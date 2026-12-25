@@ -129,12 +129,84 @@ body:has(.ec) .sh-header{display:none}
 .ec-scale span{position:absolute;right:4px;transform:translateY(50%);white-space:nowrap}
 .ec-fleet>svg{position:absolute;top:clamp(16px,3vw,44px);right:clamp(18px,3vw,52px);color:var(--accent)}
 .ec-stage .ec-fleet>p{position:static;transform:none;margin:0 0 10px}
-.ec-fleet ol{list-style:none;margin:0;padding:0}
-.ec-fleet li button{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:16px;width:100%;min-height:46px;padding:6px 8px;text-align:left;border-top:1px solid #98c9ef1a;border-radius:0}
-.ec-fleet li small{text-transform:none;letter-spacing:0;font:500 11.5px/1.4 var(--font-sans)}
+.ec-rows{list-style:none;margin:0;padding:0}
+.ec-rows li>*{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:16px;width:100%;min-height:46px;padding:6px 8px;text-align:left;border-top:1px solid #98c9ef1a;border-radius:0}
+.ec-rows li small{text-transform:none;letter-spacing:0;font:500 11.5px/1.4 var(--font-sans)}
 /* No ship goes under two pixels, so that a fighter beside a carrier is still there. */
-.ec-fleet li svg{display:block;height:auto;min-width:2px;min-height:2px;fill:var(--accent);opacity:.85}
-.ec-fleet ol:not([data-scaled]) li svg{max-width:460px;max-height:92px}
+.ec-rows li svg{display:block;height:auto;min-width:2px;min-height:2px;fill:var(--accent);opacity:.85}
+.ec-rows:not([data-scaled]) li svg{max-width:460px;max-height:92px}
+
+/* The Black Ship: people who change, and drawings that explain */
+.ec-people{display:grid;justify-items:center;gap:14px;width:100%}
+.ec-people>svg{fill:var(--accent)}
+.ec-people .ec-petals,.ec-people path{transition:fill .5s,opacity .3s}
+.ec-people .ec-see-through{opacity:.42}
+.ec-people .ec-callout path{fill:none;stroke:#dcebfa;stroke-width:.4}
+.ec-people .ec-callout text{fill:#dcebfa;font:500 4.6px var(--font-sans)}
+.ec-stage .ec-people p{font-size:14px;max-width:62ch;color:#b4cadf}
+.ec-stage :is(.ec-scene,.ec-idea,.ec-battle,.ec-houses) p{position:static;transform:none;margin:12px 0 0;max-width:76ch;color:#dcebfa;line-height:1.5}
+.ec-stage :is(.ec-scene,.ec-idea,.ec-battle,.ec-houses) .ec-note{color:var(--muted);font-size:12.5px}
+:is(.ec-scene,.ec-idea,.ec-battle)>svg{display:block;width:100%;height:auto;max-height:56dvh;margin:0 auto 12px}
+:is(.ec-scene,.ec-idea,.ec-battle)>svg text{fill:#b4cadf;font:500 15px var(--font-sans)}
+.ec-stage :is(.ec-views,.ec-steps) button,.ec-houses button{background:#162e45;color:#d4e4f6}
+.ec-stage :is(.ec-views,.ec-steps) button[aria-pressed=true],.ec-houses button[aria-pressed=true]{color:#03121e;background:var(--ice)}
+.ec-stage button:disabled{opacity:.4;cursor:default}
+.ec-scene>.ec-views{margin-bottom:14px}
+.ec-idea .ec-play{font-size:13px;color:var(--muted);max-width:640px;margin-bottom:10px}
+.ec-idea .ec-wave,.ec-idea .ec-wave path{fill:none;stroke:#83e5ff;stroke-width:2;transition:opacity .25s}
+.ec-idea .ec-wave path[stroke]{stroke:#ffd799}
+.ec-idea .ec-beam{fill:none;stroke:#9fdcff;stroke-width:7;stroke-linecap:round}
+.ec-idea .ec-measure{fill:none;stroke:#7b98ae;stroke-width:1.5}
+.ec-idea .ec-slide{transition:transform .35s}
+.ec-idea .ec-nerve{fill:none;stroke:#55677a;stroke-width:2;stroke-dasharray:4 7}
+.ec-idea .ec-nerve[data-on]{stroke:#77e9c2;stroke-dasharray:none}
+.ec-idea .ec-well{fill:none;stroke:#7b98ae;stroke-width:2.5}
+.ec-idea .ec-mark circle{fill:none;stroke:#c3b2ff;stroke-width:2}
+.ec-shields{display:grid;gap:16px;margin-bottom:16px}
+.ec-shields>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ec-shields b{flex:0 0 100%;font-weight:560}
+.ec-shields span{flex:1 1 0;height:38px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:6px;font:560 13px var(--font-mono);color:#fff;background:linear-gradient(90deg,#1f6d92 calc(100%*var(--full)),#0b1826 0);transition:--full .3s}
+.ec-shields small{flex:0 0 100%;text-transform:none;letter-spacing:0;font:500 12.5px var(--font-sans)}
+.ec-battle>svg{background:radial-gradient(#0c1d2f,#050d19);border:1px solid var(--edge);border-radius:10px}
+.ec-marker,.ec-turn{transition:transform .7s ease-in-out,opacity .4s}
+.ec-turn path{fill:currentColor;fill-opacity:.85}
+.ec-marker.ec-lost{opacity:.5}
+.ec-cross{fill:none;stroke:#ff6d5a;stroke-width:3}
+.ec-badge{fill:#050d19;stroke:currentColor;stroke-width:1.5}
+.ec-battle>svg .ec-number{fill:currentColor;font:650 14px var(--font-mono)}
+.ec-fire path{fill:none;stroke:#ffd799;stroke-width:2;stroke-dasharray:3 9;stroke-linecap:round}
+.ec-fire circle{fill:#ffd799;fill-opacity:.35}
+.ec-fire[data-by=gun] path{stroke-dasharray:none;stroke-width:1.5}
+.ec-fire[data-by=beam] path{stroke:#9fdcff;stroke-dasharray:none;stroke-width:6}
+.ec-fire[data-by=beam] circle{fill:#9fdcff}
+.ec-fire[data-by=mine] path{stroke:none}
+.ec-fire[data-by=mine] circle{fill:#ff9179;fill-opacity:.14;stroke:#ff9179;stroke-dasharray:4 5}
+.ec-key{display:none;list-style:none;margin:0 0 12px;padding:0;gap:4px 14px;flex-wrap:wrap;font-size:13px}
+.ec-key b{display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid currentColor;border-radius:50%;font:650 11px var(--font-mono)}
+.ec-steps{display:flex;gap:14px;align-items:center}
+.ec-steps span{font:500 12px var(--font-mono);color:var(--muted)}
+.ec-stage .ec-battle .ec-told{font-size:16px;min-height:4.5em}
+.ec-battle h2,.ec-houses h2{font-size:16px;font-weight:560;margin:22px 0 8px}
+.ec-houses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
+.ec-houses>p{grid-column:1/-1}
+.ec-houses section{border-top:2px solid var(--side)}
+.ec-houses [data-side=astor]{--side:#83e5ff}
+.ec-houses [data-side=waiting]{--side:#8ba0b3}
+.ec-houses [data-side=draymor]{--side:#ff9179}
+.ec-houses ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ec-houses li button{width:100%;justify-content:space-between;border:1px solid color-mix(in srgb,var(--side) 60%,transparent)}
+.ec-houses li[data-tie=head] button{border-width:2px;font-weight:650}
+.ec-houses li[data-tie=friend] button{border-style:dashed}
+.ec-houses li[data-tie=none] button{border-color:transparent}
+.ec-houses li small{text-transform:none;letter-spacing:0;font:500 11.5px var(--font-sans);color:inherit;opacity:.75}
+.ec-pin path{fill:#77e9c2}
+.ec-scene>svg .ec-pin text{fill:#77e9c2}
+.ec-scene .ec-floor{stroke:var(--edge);stroke-width:1.5}
+.ec-scene .ec-rows li>div{color:var(--muted)}
+.ec-scene .ec-rows li>div svg{fill:#5d7488}
+@media (prefers-reduced-motion:reduce){
+  .ec-people *,.ec-idea *,.ec-battle *{transition:none!important}
+}
 
 .ec-try{margin:auto;width:min(1500px,96vw);height:min(940px,94dvh);max-width:none;max-height:none;padding:0;border:1px solid var(--edge);border-radius:16px;background:#071421;color:#edf6ff}
 .ec-try::backdrop{background:#010710d4}
@@ -155,7 +227,14 @@ body:has(.ec) .sh-header{display:none}
   .ec-try>div{padding:10px}
 }
 @media (max-width:480px){
-  .ec-fleet li button{grid-template-columns:minmax(0,1fr);gap:4px}
+  .ec-houses{grid-template-columns:minmax(0,1fr)}
+  .ec-battle>svg .ec-name{display:none}
+  .ec-battle>svg .ec-number{font-size:26px}
+  .ec-battle>svg .ec-badge{r:22px}
+  .ec-key{display:flex}
+  .ec-key [hidden]{display:none}
+  :is(.ec-scene,.ec-idea)>svg text{font-size:24px}
+  .ec-rows li>*{grid-template-columns:minmax(0,1fr);gap:4px}
   .ec-reader dl>div{grid-template-columns:96px minmax(0,1fr)}
   .ec-try>header p{display:none}
   .ec-try>header h2{margin-right:auto}

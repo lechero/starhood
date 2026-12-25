@@ -1,7 +1,9 @@
 import {
   AdditiveBlending,
   BackSide,
+  Box3,
   Group,
+  InstancedMesh,
   Mesh,
   PerspectiveCamera,
   Scene,
@@ -22,12 +24,14 @@ import type { InteriorFrame } from './aurora/interior/view';
 import { auroraMaterial, maxWounds } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { makePetrel } from './aurora/petrel';
+import { places, type Company } from './black-ship/company';
+import type { Wound } from './black-ship/wounds';
 import { auroraMetres } from './canon-fleet';
 import { modelNear, OrbitInput } from './camera';
 import type { Detail } from './capitals';
 import { barrels, mountParts, unitsPerMetre } from './fitting/mount';
 import { salvo } from './fitting/salvo';
-import { yardstick, type LibraryHull } from './library-hulls';
+import { libraryHull, librarySize, yardstick, type LibraryHull } from './library-hulls';
 import { orbitOf, type Pose } from './new-species/spec';
 import { disposeModel } from './outposts/parts';
 import { shipOrbit } from './ship-transit';
@@ -82,6 +86,99 @@ function beside(metres: number, wake: () => void) {
   };
 }
 
+/** A formation of more ships than this is one draw call, without the guns nobody could make out. */
+const FEW = 12;
+const turnOf = (degrees = 0) => (degrees * Math.PI) / 180;
+/** The box round a ship and all her company, in her units. */
+function reachOf({ metres }: LibraryHull, own: Vector3, { guests }: Company) {
+  const box = new Box3(own.clone().negate(), own.clone()),
+    scale = unitsPerMetre(metres);
+  for (const guest of guests) {
+    const { metres: long, beam, height } = librarySize(guest.hull),
+      [c, s] = [Math.cos(turnOf(guest.turn)), Math.sin(turnOf(guest.turn))].map(Math.abs);
+    const half = new Vector3(long * c + beam * s, long * s + beam * c, height).multiplyScalar(scale / 2);
+    for (const place of places(guest)) {
+      const at = new Vector3(...place).multiplyScalar(scale);
+      box.expandByPoint(at.clone().add(half)).expandByPoint(at.sub(half));
+    }
+  }
+  return box;
+}
+/** Her company at true scale. Each shape loads now, and not before. Her own class
+ * flies with her, so its drives are lit. All others are guests with cold engines. */
+function gather(host: LibraryHull, { guests }: Company, skin: ShaderMaterial, lamps: Group, wake: () => void) {
+  const root = new Group(),
+    parts: ReturnType<typeof mountParts>[] = [],
+    gone: (() => void)[] = [];
+  let dead = false;
+  for (const row of guests) {
+    const guest = libraryHull(row.hull)!,
+      many = places(row).map((place) => {
+        const ship = new Group();
+        ship.position.set(...place).multiplyScalar(unitsPerMetre(host.metres));
+        ship.rotation.z = turnOf(row.turn);
+        ship.scale.setScalar(guest.metres / host.metres);
+        ship.updateMatrix();
+        if (guest.spec === host.spec) ship.add(lamps.clone());
+        return ship;
+      });
+    root.add(...many);
+    void guest.load().then((built) => {
+      if (dead) return;
+      const geometry = built.geometry();
+      gone.push(() => geometry.dispose());
+      if (many.length > FEW) {
+        const mesh = new InstancedMesh(geometry, skin, many.length);
+        many.forEach((ship, i) => mesh.setMatrixAt(i, ship.matrix));
+        gone.push(() => mesh.dispose());
+        root.add(mesh);
+      } else
+        for (const ship of many) {
+          ship.add(new Mesh(geometry, skin));
+          if (row.stripped) continue;
+          const guns = mountParts(guest.ship.frame, guest.ship.standard, skin);
+          guns.sink(skin.uniforms.quiet.value);
+          parts.push(guns);
+          ship.add(guns.root);
+        }
+      wake();
+    });
+  }
+  return {
+    root,
+    parts,
+    dispose() {
+      dead = true;
+      for (const free of gone) free();
+      for (const guns of parts) guns.dispose();
+    },
+  };
+}
+
+/** Puts out every light a hull has in her own shape, and on again. Dark glass stays where they were. */
+export function lightsOf(geometry: BufferGeometry) {
+  const { glow, color } = geometry.attributes,
+    [lit, paint] = [glow.array.slice(), color.array.slice()];
+  return (on: boolean) => {
+    glow.array.set(lit);
+    color.array.set(paint);
+    for (let i = 0; !on && i < glow.count; i++)
+      if (glow.getX(i) > 0.02) {
+        glow.setX(i, 0);
+        color.setXYZ(i, 0.012, 0.016, 0.022);
+      }
+    glow.needsUpdate = color.needsUpdate = true;
+  };
+}
+
+/** The plating at a wound, seen from outside her. */
+export function plating(mesh: Mesh, [along, angle]: Wound) {
+  const turn = turnOf(angle),
+    out = new Vector3(0, Math.sin(turn), Math.cos(turn));
+  const from = new Vector3(200 - 0.4 * along, 0, 0).addScaledVector(out, 500);
+  return new Raycaster(from, out.negate()).intersectObject(mesh, false)[0]?.point;
+}
+
 /** Thin air round a hull that passes for a world: a rim of light, and nothing in front of her. */
 const thinAir = () =>
   new Mesh(
@@ -121,12 +218,13 @@ export function libraryView(
     close: boolean;
     awake: number;
     hurt: boolean;
+    company: boolean;
   },
   /** Tells the page how long her salvo runs, in seconds. */
   span: (seconds: number) => void,
   wake: () => void,
 ) {
-  const { spec, ship, metres, hides, hurt: damage } = hull;
+  const { spec, ship, metres, hides, hurt: damage, company } = hull;
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.1, 40_000);
   const input = new OrbitInput(canvas, wake);
@@ -139,8 +237,12 @@ export function libraryView(
   scene.add(sky.group);
   const skin = auroraMaterial(undefined, false, !!damage),
     root = new Group();
+  // Her guns are here before her hull is. Until then there is only the sky.
+  root.visible = false;
   scene.add(root);
   if (spec.seamless) skin.uniforms.plates.value = 0;
+  // A black guest in a dock needs the same shine.
+  if (hides || company?.guests.some((row) => libraryHull(row.hull)?.hides)) skin.uniforms.gloss.value = 0.36;
   const parts = mountParts(ship.frame, ship.standard, skin);
   let sunk = 0;
   root.add(parts.root);
@@ -164,37 +266,46 @@ export function libraryView(
   if (air) root.add(air);
 
   let body: Mesh<BufferGeometry> | undefined,
+    /** For a wreck without power. */
+    lights: ReturnType<typeof lightsOf> | undefined,
+    lit = true,
     dead = false;
   void hull.load().then((built) => {
     if (dead) return;
     body = new Mesh(built.geometry(), skin);
     body.name = hull.name;
     root.add(body);
+    root.visible = true;
     if (damage) scar(body, damage);
+    if (damage?.unlit) lights = lightsOf(body.geometry);
     wake();
   });
 
   /** Finds the plating at each wound, and tells the paint where it burned. */
   function scar(mesh: Mesh, { wounds, heat }: NonNullable<typeof damage>) {
-    const ray = new Raycaster();
     mesh.updateMatrixWorld();
-    wounds.slice(0, maxWounds).forEach(([along, angle, size], i) => {
-      const x = 200 - 0.4 * along,
-        turn = (angle * Math.PI) / 180,
-        out = new Vector3(0, Math.sin(turn), Math.cos(turn));
-      ray.set(new Vector3(x, 0, 0).addScaledVector(out, 500), out.negate());
-      const hit = ray.intersectObject(mesh, false)[0];
-      if (hit) skin.uniforms.wounds.value[i].set(...hit.point.toArray(), size);
+    wounds.slice(0, maxWounds).forEach((wound, i) => {
+      const hit = plating(mesh, wound);
+      if (hit) skin.uniforms.wounds.value[i].set(...hit.toArray(), wound[2]);
       skin.uniforms.woundHeat.value[i] = heat;
     });
   }
 
-  let guns: ReturnType<typeof salvo> | undefined, other: ReturnType<typeof beside> | undefined;
+  let guns: ReturnType<typeof salvo> | undefined,
+    other: ReturnType<typeof beside> | undefined,
+    friends: ReturnType<typeof gather> | undefined;
   const [half, crown, keel] = [0, 1, 2].map((n) => 0.4 * Math.max(...spec.outline.map((row) => Math.abs(row[n]))));
   const tall = Math.max(crown, keel),
     whole = Math.hypot(400, 2 * half, 2 * tall);
 
-  /** Where the camera looks for each choice on the page. */
+  // With her company, the camera goes where the row says or holds them all.
+  const crowd = company && reachOf(hull, new Vector3(200, half, tall), company),
+    spread = crowd?.getSize(new Vector3()).length() ?? 0;
+  const around: Pose | undefined = company?.pose
+    ? orbitOf(company.pose)
+    : crowd && [...crowd.getCenter(new Vector3()).toArray(), 0.62, 0.98, 1.2 * spread];
+
+  /** Where the camera looks for each other choice on the page. */
   function pose(detail: Detail, shot: number, close: boolean): Pose {
     if (detail === 'Scale') {
       const { half: wide, length } = other!;
@@ -224,7 +335,8 @@ export function libraryView(
     wake();
   };
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { detail, shot, spin, seconds, close, awake, hurt } = read();
+    const { detail, shot, spin, seconds, close, awake, hurt, company: asked } = read();
+    const together = asked && detail === 'Hull' ? around : undefined;
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return false;
     if (detail === 'Scale' && !other) {
@@ -238,8 +350,8 @@ export function libraryView(
       scene.add(guns.root);
       span(guns.seconds);
     }
-    const [x, y, z, azimuth, polar, distance] = pose(detail, shot, close);
-    const key = [detail, shot, close].join();
+    const [x, y, z, azimuth, polar, distance] = together ?? pose(detail, shot, close);
+    const key = [detail, shot, close, !!together].join();
     if (key !== held) {
       target.set(x, y, z);
       if (!held || reduced || detail === 'Scale' || held.startsWith('Scale')) {
@@ -264,6 +376,10 @@ export function libraryView(
     camera.aspect = w / h;
     const far = range * Math.max(1, 1.24 / camera.aspect) * input.distance;
     camera.near = modelNear(far);
+    // The stars stay behind everything, however far the camera steps back.
+    const horizon = far + Math.max(whole, distance, together ? spread : 0);
+    camera.far = Math.max(40_000, 1.5 * horizon);
+    sky.group.scale.setScalar(horizon / 60);
     camera.updateProjectionMatrix();
     shipOrbit(input.azimuth + angle, input.polar, camera.quaternion);
     camera.position.set(0, 0, far).applyQuaternion(camera.quaternion).add(pivot);
@@ -277,7 +393,17 @@ export function libraryView(
     glow.opacity = 1 - quiet;
     skin.uniforms.quiet.value = quiet;
     skin.uniforms.wounded.value = hurt;
-    if (hides && quiet !== sunk) parts.sink((sunk = quiet));
+    if (lights && lit === hurt) lights((lit = !hurt));
+    // Her lamps are set by now, and her own class copies them.
+    if (together && !friends) {
+      friends = gather(hull, company!, skin, lamps, wake);
+      scene.add(friends.root);
+    }
+    if (friends) friends.root.visible = !!together;
+    if (hides && quiet !== sunk) {
+      for (const guns of [parts, ...(friends?.parts ?? [])]) guns.sink(quiet);
+      sunk = quiet;
+    }
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
     if (guns) {
       const time = detail === 'Weapons' ? seconds : -1;
@@ -295,6 +421,7 @@ export function libraryView(
       dead = true;
       guns?.dispose();
       parts.dispose();
+      friends?.dispose();
       other?.dispose();
       body?.geometry.dispose();
       if (air) {

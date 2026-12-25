@@ -1,62 +1,74 @@
-import { For, Show, createMemo } from 'solid-js';
+import { Show, createMemo } from 'solid-js';
+import { sideOf, type SideId } from '~/data/black-ship/text';
 import type { Faction } from '~/data/new-species/text';
 import { servesUnder, stations } from '~/data/new-species';
-import { sizeOfHull, type NewSpeciesHull } from '~/engine/new-species-fleet';
+import { blackShipSize } from '~/engine/black-ship-fleet';
+import { builtHulls as blackShipHulls, hulls as blackShips } from '~/engine/black-ship/hulls';
+import { sizeOfHull } from '~/engine/new-species-fleet';
 import { builtHulls, hulls } from '~/engine/new-species/hulls';
+import { covered, type Reading } from '~/lib/encyclopedia/page';
 import { Emblem } from './Emblem';
+import { shapeOf } from './outline';
+import { ShipRows, type Row } from './ShipRows';
 
-/** Her outline from above, bow to the right, 1,000 units long. */
-function outline(hull: NewSpeciesHull): string {
-  const rows = hulls[hull]!.spec.outline,
-    step = 1000 / (rows.length - 1);
-  const side = (sign: number) => rows.map(([half], i) => `${(1000 - i * step).toFixed(0)} ${(sign * half).toFixed(0)}`);
-  return 'M' + [...side(1), ...side(-1).reverse()].join('L') + 'Z';
+/** Every ship of a side, with the ones that the reader has not come to yet counted apart. */
+function shipsOf(side: Faction | SideId, reading: Reading): { rows: Row[]; covered: number } {
+  const theirs = builtHulls
+    .map((hull) => ({ hull, ...sizeOfHull(hull) }))
+    .filter((ship) => servesUnder(ship.fleet) === side && !ship.spoiler && !stations.includes(ship.hull))
+    .map(({ hull, name, kind, metres }): Row => ({
+      id: hull,
+      name,
+      note: kind,
+      metres,
+      ...shapeOf(hulls[hull]!.spec.outline),
+    }));
+  const guests = blackShipHulls
+    .map((hull) => ({ hull, ...blackShipSize(hull) }))
+    .filter((ship) => sideOf[ship.fleet] === side);
+  const open = guests.filter((ship) => !ship.spoiler || !covered(2, 'black-ship', reading));
+  return {
+    rows: [
+      ...theirs,
+      ...open.map(({ hull, name, kind, metres }): Row => ({
+        id: hull,
+        name,
+        note: kind,
+        metres,
+        ...shapeOf(blackShips[hull]!.spec.outline),
+      })),
+    ].sort((a, b) => a.metres - b.metres),
+    covered: guests.length - open.length,
+  };
 }
-const wide = (hull: NewSpeciesHull) => 2 * Math.max(...hulls[hull]!.spec.outline.map(([half]) => half));
 
 /** Every ship of a faction from the size table, smallest first. On one scale,
  * or each drawn to fit with her length beside her. */
-export function FleetChart(props: { faction: Faction; scaled: boolean; open: (id: string) => void }) {
-  const ships = createMemo(() =>
-    builtHulls
-      .map((hull) => ({ hull, ...sizeOfHull(hull) }))
-      .filter((ship) => servesUnder(ship.fleet) === props.faction && !ship.spoiler && !stations.includes(ship.hull))
-      .sort((a, b) => a.metres - b.metres),
-  );
-  const longest = createMemo(() => Math.max(1, ...ships().map((s) => s.metres)));
+export function FleetChart(props: {
+  faction: Faction | SideId;
+  scaled: boolean;
+  reading: Reading;
+  open: (id: string) => void;
+}) {
+  const ships = createMemo(() => shipsOf(props.faction, props.reading));
   return (
     <div class="ec-fleet">
       <Emblem faction={props.faction} size={56} />
-      <Show when={ships().length} fallback={<p>No ship of theirs is described.</p>}>
+      <Show when={ships().rows.length} fallback={<p>No ship of theirs is described.</p>}>
         <p>
           {props.scaled
             ? 'All ships on one scale, from above.'
             : 'Not to one scale: each ship is drawn to fit, with her length beside her.'}
         </p>
-        <ol data-scaled={props.scaled}>
-          <For each={ships()}>
-            {(ship) => (
-              <li>
-                <button onClick={() => props.open(ship.hull)}>
-                  <span>
-                    {ship.name}
-                    <small>
-                      {ship.kind} · {ship.metres.toLocaleString('en-US')} m
-                    </small>
-                  </span>
-                  <svg
-                    viewBox={`0 ${-wide(ship.hull) / 2} 1000 ${wide(ship.hull)}`}
-                    style={{ width: props.scaled ? (100 * ship.metres) / longest() + '%' : '100%' }}
-                    preserveAspectRatio="xMinYMid meet"
-                    aria-hidden="true"
-                  >
-                    <path d={outline(ship.hull)} />
-                  </svg>
-                </button>
-              </li>
-            )}
-          </For>
-        </ol>
+        <ShipRows rows={ships().rows} scaled={props.scaled} open={props.open} />
+      </Show>
+      <Show when={ships().covered}>
+        {(more) => (
+          <p>
+            {more() === 1 ? 'One more ship belongs' : more() + ' more ships belong'} to a later book. Say below how far
+            you have read to see {more() === 1 ? 'it' : 'them'}.
+          </p>
+        )}
       </Show>
     </div>
   );

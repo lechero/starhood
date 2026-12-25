@@ -12,6 +12,8 @@ export type Hurt = {
   heat: number;
   /** Her engines are dead. */
   dark?: true;
+  /** Her lamps and windows are out too. */
+  unlit?: true;
 };
 export const hurt: Partial<Record<BlackShipHull, Hurt>> = {
   // Too badly hit to repair, says the crew that finds her.
@@ -53,58 +55,108 @@ export const hurt: Partial<Record<BlackShipHull, Hurt>> = {
     ],
     heat: 0.9,
   },
-  // One mine in the plume, three turrets and two holes.
+  // Two holes, and a mine in the plume that took the engines on one side.
   'tbs-cayston-corvette': {
-    label: 'After four squadrons',
-    wounds: [
-      [240, 12, 10],
-      [470, -25, 12],
-      [600, 80, 15],
-      [735, 30, 9],
-      [960, -40, 22],
-    ],
-    heat: 0.7,
-  },
-  'tbs-rightful-path': {
     label: 'After Gint Trax',
     wounds: [
-      [120, 25, 10],
-      [240, -70, 13],
-      [330, 60, 17],
-      [450, -20, 14],
-      [560, 85, 19],
-      [640, -50, 12],
-      [760, 35, 15],
-      [890, -75, 18],
+      [290, 62, 20],
+      [610, 38, 25],
+      [962, 58, 20],
+      [968, 100, 24],
+      [985, 128, 18],
     ],
-    heat: 0.3,
+    heat: 0.2,
     dark: true,
+    unlit: true,
   },
-  // Rail shots that went in on one side and out on the other.
+  // Sold to the breakers of Wood Shaft. She pays for a whole new fleet.
+  'tbs-rightful-path': {
+    label: 'As scrap',
+    wounds: [
+      [90, 30, 12],
+      [170, -75, 16],
+      [250, 80, 22],
+      [340, -20, 15],
+      [410, 55, 26],
+      [480, -95, 20],
+      [560, 15, 18],
+      [630, 88, 28],
+      [710, -50, 22],
+      [790, 40, 17],
+      [870, -80, 25],
+      [940, 65, 20],
+    ],
+    heat: 0,
+    dark: true,
+    unlit: true,
+  },
+  // One rail shot went in on one side and out on the other.
   'tbs-drazzan-destroyer': {
-    label: 'After the rail guns',
+    label: 'As a wreck',
     wounds: [
-      [300, 90, 11],
-      [300, -90, 14],
-      [560, 70, 10],
-      [580, -80, 13],
-      [860, 60, 15],
-      [900, -40, 17],
+      [400, 90, 34],
+      [400, -90, 34],
     ],
-    heat: 0.8,
+    heat: 0,
     dark: true,
+    unlit: true,
   },
-  // One pilot against thirty.
-  'tbs-raptor': {
-    label: 'After the thirty',
+  // A thousand years in the debris field.
+  'tbs-navy-cruiser': {
+    label: 'Wreck at Holan',
     wounds: [
-      [250, 30, 14],
-      [430, -80, 22],
-      [560, 70, 18],
-      [700, -20, 20],
-      [880, 45, 24],
+      [70, 40, 12],
+      [160, -60, 17],
+      [240, 75, 20],
+      [330, -15, 14],
+      [390, 100, 24],
+      [460, -85, 27],
+      [540, 50, 18],
+      [620, -35, 22],
+      [690, 85, 29],
+      [770, -100, 20],
+      [850, 25, 16],
+      [930, -65, 24],
     ],
-    heat: 0.35,
+    heat: 0,
     dark: true,
+    unlit: true,
+  },
+  // Her own mine took twenty-three raiders with it. Soot from nose to tail.
+  'tbs-raptor': {
+    label: 'After Wood Shaft',
+    wounds: [
+      [130, 20, 24],
+      [270, -70, 44],
+      [380, 55, 36],
+      [470, -20, 30],
+      [580, 84, 62],
+      [640, -84, 48],
+      [720, 5, 50],
+      [840, 60, 34],
+      [900, -55, 54],
+    ],
+    heat: 0,
+    dark: true,
+    unlit: true,
+  },
+  // Stern first through a wall of rock: the engine pods, the roof and the ramp took it.
+  'tbs-d22': {
+    label: 'After the wall',
+    wounds: [
+      [745, 75, 30],
+      [735, 103, 34],
+      [750, -75, 36],
+      [740, -103, 28],
+      [860, 20, 30],
+      [850, 90, 26],
+      [860, -90, 32],
+      [830, 180, 24],
+      [985, 180, 28],
+      [560, -35, 14],
+    ],
+    heat: 0.06,
+    dark: true,
+    unlit: true,
   },
 };

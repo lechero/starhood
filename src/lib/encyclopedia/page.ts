@@ -14,6 +14,8 @@ export const kinds = {
   world: 'Worlds',
   species: 'Species',
   organization: 'Factions',
+  technology: 'Technology',
+  battle: 'Battles',
   guide: 'Guides',
 } as const;
 export type Kind = keyof typeof kinds;
@@ -32,6 +34,8 @@ type Setting = {
   finished?: number;
   /** Shown only while we work on it. It opens when its author has said yes. */
   waiting?: true;
+  /** What a wiki is worth in this universe, where it is not written by readers. */
+  wiki?: { name: string; text: string };
 };
 export const universes = {
   starhood: { name: 'Starhood' },
@@ -67,9 +71,10 @@ export const universes = {
       ],
       page: 'guide/tbs-credits',
     },
-    books: ['Book one', 'Later books'],
+    books: ['Book one', 'the later books'],
     finished: 0,
     waiting: true,
+    wiki: { name: 'Wiki', text: 'The writers’ own wiki says so.' },
   },
   real: { name: 'Real' },
 } as const satisfies Record<string, Setting>;
@@ -92,6 +97,9 @@ export const levels = {
   ours: { name: 'Ours', text: 'The source is silent, so we made it up.' },
 } as const;
 export type Level = keyof typeof levels;
+/** A level in the words of one universe. */
+export const levelIn = (universe: Universe, level: Level): { name: string; text: string } =>
+  (level === 'wiki' && settingOf(universe).wiki) || levels[level];
 
 export type Fact = {
   label: string;

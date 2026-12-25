@@ -27,6 +27,8 @@ import {
 import type { LibraryId } from './library-hulls';
 import type { Faction, SpeciesId } from '../data/new-species/text';
 import { newSpeciesPages } from '../data/new-species';
+import { blackShipPages } from '../data/black-ship';
+import type { PeopleId, SideId } from '../data/black-ship/text';
 import { classEntry, partPages } from './part-pages';
 import { components } from '../lib/fitting/components';
 
@@ -44,8 +46,10 @@ export type Source =
   /** A part of the catalog. */
   | { part: string }
   /** A flat drawing: the figure of a species, or the emblem and fleet of a faction. */
-  | { figure: SpeciesId }
-  | { fleet: Faction }
+  | { figure: SpeciesId | PeopleId }
+  | { fleet: Faction | SideId }
+  /** A drawing that explains something: an idea, a battle, a place, a comparison. */
+  | { scene: 'technology' | 'battle' | 'place' | 'line-up' | 'houses' | 'animals'; topic: string }
   | { text: true };
 export type Entry = {
   id: string;
@@ -223,6 +227,7 @@ const everything: Entry[] = [
     source: { body },
   })),
   ...newSpeciesPages,
+  ...blackShipPages,
   ...partPages(components),
 ];
 export const encyclopedia = everything.filter((entry) => isOpen(entry.universe));

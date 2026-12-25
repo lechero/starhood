@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import { isOpen } from '../lib/encyclopedia/page';
 import { partById, type Component } from '../lib/fitting/components';
 import type { Ship } from '../lib/fitting/locker';
+import { company, type Company } from './black-ship/company';
 import * as black from './black-ship/hulls';
 import { hurt, type Hurt } from './black-ship/wounds';
 import { blackShip, isBlackShip, type BlackShipHull } from './black-ship-fleet';
@@ -33,6 +34,8 @@ export type LibraryHull = {
   ship: Ship;
   /** What a battle of her story did to her, for a second look. */
   hurt?: Hurt;
+  /** Other ships beside or inside her, at true scale. */
+  company?: Company;
   /** She can go dark: her drives fade and her small guns sink into the hull. */
   hides: boolean;
   load: () => Promise<{ geometry(): BufferGeometry }>;
@@ -43,8 +46,9 @@ export function libraryHull(id: string): LibraryHull | undefined {
     ship = libraryShip(id),
     { name, metres } = librarySize(id);
   if (!built || !ship) return;
-  const hides = Object.values(ship.standard.fit).includes('skin-boogeyman');
-  return { ...built, ship, name, metres, hides, hurt: isBlackShip(id) ? hurt[id] : undefined };
+  const hides = Object.values(ship.standard.fit).some((id) => partById(id ?? '')?.effect.kind === 'cloak');
+  const more = isBlackShip(id) ? { hurt: hurt[id], company: company[id] } : {};
+  return { ...built, ship, name, metres, hides, ...more };
 }
 
 const shooting = new Set<Component['family']>(['mac', 'rail', 'energy', 'gun', 'laser', 'launcher', 'disruptor']);

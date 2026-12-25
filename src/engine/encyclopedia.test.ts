@@ -17,7 +17,8 @@ import { sites } from './outposts/catalog';
 import { workboats } from './mining-shift';
 import { classes, registry } from '../lib/flight/registry';
 
-const ours = encyclopedia.filter((e) => e.universe !== 'new-species');
+const guests = ['new-species', 'black-ship'];
+const ours = encyclopedia.filter((e) => !guests.includes(e.universe));
 const theirs = encyclopedia.filter((e) => e.universe === 'new-species');
 const count = (list: typeof encyclopedia, kind: string) => list.filter((e) => e.kind === kind).length;
 
@@ -101,9 +102,7 @@ it('has every people, power and ship of The New Species, and none of her ships i
 
 it('leads somewhere from every link, and from every ship to her people', () => {
   for (const entry of encyclopedia)
-    for (const { to } of entry.links ?? [])
-      // The ships of The Black Ship are built before they get their pages.
-      if (!to.startsWith('tbs-')) expect(entryById(to), `${entry.id} to ${to}`).toBeDefined();
+    for (const { to } of entry.links ?? []) expect(entryById(to), `${entry.id} to ${to}`).toBeDefined();
   for (const hull of newSpeciesHulls) {
     const headings = relatedTo(hull).map((group) => group.heading);
     expect(headings, hull).toContain('Faction');

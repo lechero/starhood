@@ -30,6 +30,8 @@ import '~/components/ship/encyclopedia.css';
 
 // Try parts brings the whole fitting screen, and most readers never open it.
 const TryParts = lazy(() => import('~/components/encyclopedia/TryParts'));
+// The drawings of ideas and battles come with the first page that has one.
+const Scene = lazy(() => import('~/components/encyclopedia/Scene'));
 
 const icons = {
   ship: 'ship',
@@ -41,8 +43,12 @@ const icons = {
   world: 'orbit',
   species: 'people',
   organization: 'flag',
+  technology: 'stars',
+  battle: 'shield',
   guide: 'compass',
 } as const satisfies Record<Kind, string>;
+/** Kinds that have a page. A universe that waits for its author can leave some empty. */
+const listed = kindIds.filter((id) => encyclopedia.some((entry) => entry.kind === id));
 const readKey = 'starhood:read';
 const angles = ['Angled', 'Top down', 'Side'];
 const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
@@ -79,6 +85,7 @@ export default function Encyclopedia() {
     test: 'idle',
     awake: rest(entry().source),
     hurt: false,
+    company: false,
   }));
   const [playing, play] = createSignal(false);
   const [length, setLength] = createSignal(salvoDuration);
@@ -107,8 +114,12 @@ export default function Encyclopedia() {
     const s = entry().source;
     return 'fleet' in s ? s.fleet : undefined;
   });
+  const scene = createMemo(() => {
+    const s = entry().source;
+    return 'scene' in s ? s : undefined;
+  });
   /** A page with a drawing or with words alone. It needs no 3D code at all. */
-  const flat = createMemo(() => closed() || !!figure() || !!fleet() || 'text' in entry().source);
+  const flat = createMemo(() => closed() || !!figure() || !!fleet() || !!scene() || 'text' in entry().source);
   const views = createMemo((): { key: Detail; label: string }[] => {
     const ship = capital(),
       hull = library();
@@ -186,6 +197,7 @@ export default function Encyclopedia() {
       // Nothing fires asleep.
       awake: detail === 'Weapons' ? 1 : inspection().awake,
       hurt: false,
+      company: false,
     });
   }
   function open(id: string) {
@@ -313,7 +325,14 @@ export default function Encyclopedia() {
                 {(id) => <SpeciesFigure id={id} />}
               </Show>
               <Show when={fleet()} keyed>
-                {(id) => <FleetChart faction={id} scaled={scaled()} open={follow} />}
+                {(id) => <FleetChart faction={id} scaled={scaled()} reading={reading()} open={follow} />}
+              </Show>
+              <Show when={scene()} keyed>
+                {(source) => (
+                  <Loading fallback={<p>Drawing…</p>}>
+                    <Scene source={source} reading={reading()} open={follow} />
+                  </Loading>
+                )}
               </Show>
             </Show>
             <Show when={!flat()}>
@@ -349,8 +368,8 @@ export default function Encyclopedia() {
               fallback={
                 <>
                   <p>
-                    This page gives away how {settingOf(entry().universe).books?.[entry().spoils! - 1] ?? 'the book'}{' '}
-                    ends.
+                    This page gives away something from{' '}
+                    {settingOf(entry().universe).books?.[entry().spoils! - 1] ?? 'the book'}.
                   </p>
                   <button onClick={() => lift(entry().id)}>Show it</button>
                 </>
@@ -402,9 +421,14 @@ export default function Encyclopedia() {
                   <For each={library() && inspection().detail !== 'Hull' ? [] : angled()}>
                     {(name, i) => (
                       <button
-                        aria-pressed={inspection().shot === i() ? 'true' : 'false'}
+                        aria-pressed={inspection().shot === i() && !inspection().company ? 'true' : 'false'}
                         onClick={() =>
-                          patch({ shot: i(), spin: false, awake: library() && i() ? 1 : inspection().awake })
+                          patch({
+                            shot: i(),
+                            spin: false,
+                            awake: library() && i() ? 1 : inspection().awake,
+                            company: false,
+                          })
                         }
                       >
                         {name}
@@ -415,9 +439,19 @@ export default function Encyclopedia() {
                     {(damage) => (
                       <button
                         aria-pressed={inspection().hurt ? 'true' : 'false'}
-                        onClick={() => patch({ hurt: !inspection().hurt })}
+                        onClick={() => patch({ hurt: !inspection().hurt, company: false })}
                       >
                         {damage().label}
+                      </button>
+                    )}
+                  </Show>
+                  <Show when={inspection().detail === 'Hull' && library()?.company}>
+                    {(group) => (
+                      <button
+                        aria-pressed={inspection().company ? 'true' : 'false'}
+                        onClick={() => patch({ company: !inspection().company, hurt: false, shot: 0, spin: false })}
+                      >
+                        {group().label}
                       </button>
                     )}
                   </Show>
@@ -569,7 +603,7 @@ export default function Encyclopedia() {
               onChange={(e) => filter(kindIds.find((id) => id === e.currentTarget.value))}
             >
               <option value="">All objects</option>
-              <For each={kindIds}>{(id) => <option value={id}>{kinds[id]}</option>}</For>
+              <For each={listed}>{(id) => <option value={id}>{kinds[id]}</option>}</For>
             </select>
             <select
               aria-label="Universe"

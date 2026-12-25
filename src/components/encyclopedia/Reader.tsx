@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { relatedTo, titleOf, type Entry } from '~/engine/encyclopedia';
-import { covered, factText, levels, settingOf, type Level, type Reading } from '~/lib/encyclopedia/page';
+import { covered, factText, levelIn, settingOf, type Level, type Reading } from '~/lib/encyclopedia/page';
 
 /** What a page says: facts with how sure each is, text in sections, the pages
  * it leads to, and whose story it is. Covered text is not in the page at all. */
@@ -44,10 +44,10 @@ export function Reader(props: {
                       <button
                         class="ec-level"
                         data-level={fact.level}
-                        aria-label={`${levels[fact.level].name}${fact.at ? ', ' + fact.at : ''}. What does this mean?`}
+                        aria-label={`${levelIn(props.entry.universe, fact.level).name}${fact.at ? ', ' + fact.at : ''}. What does this mean?`}
                         onClick={() => ask(asked() === fact.level ? undefined : fact.level)}
                       >
-                        {levels[fact.level].name}
+                        {levelIn(props.entry.universe, fact.level).name}
                         <Show when={fact.at}> · {fact.at}</Show>
                       </button>
                     </Show>
@@ -61,7 +61,7 @@ export function Reader(props: {
           <Show when={asked()}>
             {(level) => (
               <>
-                <b>{levels[level()].name}:</b> {levels[level()].text}
+                <b>{levelIn(props.entry.universe, level()).name}:</b> {levelIn(props.entry.universe, level()).text}
               </>
             )}
           </Show>
@@ -75,7 +75,7 @@ export function Reader(props: {
               when={!hides('#' + section.title, section.spoils)}
               fallback={
                 <button class="ec-cover" onClick={() => props.lift(props.entry.id + '#' + section.title)}>
-                  This part tells how {books()[(section.spoils ?? 1) - 1] ?? 'a book'} ends. Show it
+                  This part gives away something from {books()[(section.spoils ?? 1) - 1] ?? 'the book'}. Show it
                 </button>
               }
             >
