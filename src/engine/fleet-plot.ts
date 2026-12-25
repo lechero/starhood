@@ -1,6 +1,7 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { AdmiralMap } from './admiral-map';
 import { byTouch, canCommand, combatant, plannedPosition, type Instruction } from './fleet-orders';
+import { mapHit, type MapHit } from './ship-rendezvous';
 import type { Unit } from './vessel-battle';
 import type { BattleLayer } from './vessel-battle-view';
 
@@ -49,6 +50,26 @@ export class FleetPlot {
 
   get armed() {
     return this.layer?.control?.armed;
+  }
+
+  /** What an attack given at a point is meant for. A round can cover the hull
+   * that fired it, or the one it is about to hit. Unless the selection can
+   * shoot at that round, the order goes to the hostile whose mark is under the
+   * pointer. The margin round a mark, there for fingers, does not count. */
+  attackHit(hit: MapHit, hits: MapHit[], x: number, y: number) {
+    const game = this.layer?.game;
+    const unitOf = ({ id }: MapHit) => (id.startsWith('battle/') ? game?.get(Number(id.slice(7))) : undefined);
+    const round = unitOf(hit);
+    if (!game || !round || combatant(round)) return hit;
+    const hunted = !round.friendly && round.kind !== 'Slug';
+    if (hunted && game.commands.members.every((u) => u.kind === 'Fighter')) return hit;
+    const under = hits.filter((h) => {
+      const unit = unitOf(h);
+      return (
+        unit && !unit.friendly && combatant(unit) && Math.abs(h.x - x) <= h.w / 2 && Math.abs(h.y - y) <= h.h / 2
+      );
+    });
+    return mapHit(under, x, y) ?? hit;
   }
 
   drag = (start: Point, e: PointerEvent, phase: 'drag' | 'end' | 'cancel') => {

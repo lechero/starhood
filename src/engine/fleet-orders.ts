@@ -1,4 +1,14 @@
-import { crossing, priorities, pursue, spareOf, stationDistance, stationOrders, type Guard, type Station } from './fighter-command';
+import {
+  crossing,
+  priorities,
+  pursue,
+  spareOf,
+  stationDistance,
+  stationOrders,
+  stationPhases,
+  type Guard,
+  type Station,
+} from './fighter-command';
 import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
@@ -59,9 +69,12 @@ type Plan = { lane?: number; start: number; duration: number; origin: Vec3; firs
 type Frame = { position: Vec3; velocity: Vec3 };
 export type Task =
   | Station
-  | { kind: 'Move'; goal: Vec3; plan?: Plan; frame: Frame }
+  // Craft sent together from the catapults share a rally number, so that they
+  // still arrive together after the last of them is out.
+  | { kind: 'Move'; goal: Vec3; plan?: Plan; frame: Frame; rally?: number }
   | { kind: 'Attack'; target: number; offset: Vec3; planned: number }
   | { kind: 'Coast' | 'Hold' | 'Break off' | 'Form up' };
+type CloseMove = Extract<Task, { kind: 'Move' }> & { plan: Plan };
 /** What an order costs one ship, before it is given. */
 export interface OrderQuote {
   id: number;
@@ -81,6 +94,9 @@ interface Drawn extends OrderQuote {
   task?: Task;
 }
 
+const arrival = (plan: Plan) => plan.start + plan.duration;
+const isClose = (task?: Task): task is CloseMove => task?.kind === 'Move' && !!task.plan;
+const launching = (u: Unit) => u.deck?.launching ?? (u.lane !== undefined && u.age + 1e-8 < u.ignition);
 const rangeOf = (a: { position: Vec3 }, b: { position: Vec3 }) => Math.hypot(...subtract(a.position, b.position));
 const scale = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -323,6 +339,11 @@ export class FleetOrders {
       slots = goals.map((goal) => subtract(goal, order.point));
     }
     const frame: Frame = { position: [...game.flag.position], velocity: [...game.flag.velocity] };
+    // Flights sent one after another to the same hull share one ring.
+    const others = [...this.tasks].flatMap(([id, t]) =>
+      'phase' in t && t.kind === order.kind && t.target === target?.id && !members.some((u) => u.id === id) ? [t.phase] : [],
+    );
+    const phases = stationPhases(others, members.length);
     const drawn = members.map((unit, i): Drawn => {
       const base = { unit, id: unit.id, name: unit.name };
       if (order.kind === 'Move') return this.drawMove({ ...base }, add(order.point, slots[i]), frame, order.beside);
@@ -332,7 +353,7 @@ export class FleetOrders {
           const off = rangeOf(unit, target) - stationDistance[order.kind];
           if (off > fleetProfiles.fighter.speed * longestLocal)
             return { ...base, reason: target.name + ' is too far for a fighter' };
-          return { ...base, task: { ...order, phase: (2 * Math.PI * i) / members.length } };
+          return { ...base, task: { ...order, phase: phases[i] } };
         }
       }
       if (order.kind === 'Hold') {
@@ -490,17 +511,24 @@ export class FleetOrders {
         if (course && typeof course !== 'string') Object.assign(d, this.priced(d, course, d.task));
       }
     }
-    const local = able.filter((d) => d.task!.kind === 'Move' && (d.task as { plan?: Plan }).plan);
+    const local = able.flatMap((row) => (isClose(row.task) ? [{ row, unit: row.unit, task: row.task }] : []));
     if ((this.formation === 'Line' || (order.kind === 'Move' && order.layout)) && local.length > 1) {
-      const plans = local.map((d) => d.task as Extract<Task, { kind: 'Move' }>);
-      const arrival = Math.max(...plans.map(({ plan }) => plan!.start + plan!.duration));
-      local.forEach((d, i) => {
-        const { goal, frame } = plans[i];
-        plans[i].plan = planMove(d.unit, goal, game.time, arrival, frame);
-        d.dv = plans[i].plan!.dv;
-        d.seconds = arrival - game.time;
-      });
+      const latest = this.level(local);
+      const taken = [...this.tasks.values()].map((t) => (t.kind === 'Move' ? (t.rally ?? 0) : 0));
+      const rally = local.some(({ unit }) => launching(unit)) ? 1 + Math.max(0, ...taken) : undefined;
+      for (const { row, task } of local) {
+        if (rally) task.rally = rally;
+        row.dv = task.plan.dv;
+        row.seconds = latest - game.time;
+      }
     }
+  }
+  // Everybody takes as long as the slowest.
+  private level(group: { unit: Unit; task: CloseMove }[]) {
+    const latest = Math.max(...group.map(({ task }) => arrival(task.plan)));
+    for (const { unit, task } of group)
+      if (arrival(task.plan) < latest - 1e-8) task.plan = planMove(unit, task.goal, this.game.time, latest, task.frame);
+    return latest;
   }
 
   /** The price of an order, for the captain to look at before giving it, to
@@ -592,9 +620,23 @@ export class FleetOrders {
   // until release, retaining the formation's planned arrival where feasible.
   updateLaunch(u: Unit) {
     const task = this.tasks.get(u.id);
-    if (task?.kind !== 'Move' || !task.plan) return;
-    const earliest = this.formation === 'Line' ? task.plan.start + task.plan.duration : 0;
+    if (!isClose(task)) return;
+    const earliest = task.rally || this.formation === 'Line' ? arrival(task.plan) : 0;
     task.plan = planMove(u, task.goal, this.game.time, earliest, task.frame);
+    if (!u.deck && !launching(u)) this.released(u);
+  }
+
+  /** A craft has the controls. The others sent with her fit their burns to
+   * hers now, and not on every tick of her catapult. */
+  released(u: Unit) {
+    const own = this.tasks.get(u.id);
+    if (!isClose(own) || !own.rally) return;
+    this.level(
+      [...this.tasks].flatMap(([id, task]) => {
+        const unit = this.game.get(id);
+        return unit && isClose(task) && task.rally === own.rally ? [{ unit, task }] : [];
+      }),
+    );
   }
 
   // A place beside the flagship, corrected only when she has drifted off it.
@@ -665,15 +707,23 @@ export class FleetOrders {
 
   get summary() {
     const game = this.game;
+    // Until the last of a group is out of her tube, she sets the time for all.
+    const rallies = new Map<number, number>();
+    for (const task of this.tasks.values())
+      if (isClose(task) && task.rally)
+        rallies.set(task.rally, Math.max(rallies.get(task.rally) ?? 0, arrival(task.plan)));
     const roster = game.units.filter(canCommand).map((u) => {
       const task = this.tasks.get(u.id);
       const plan = task?.kind === 'Move' ? task.plan : undefined;
+      const common = task?.kind === 'Move' && task.rally ? rallies.get(task.rally) : undefined;
       const { course } = u;
       const eta = course
         ? Math.max(0, course.arrive - game.time)
         : plan
-          ? Math.max(0, plan.start + plan.duration - game.time)
+          ? Math.max(0, (common ?? arrival(plan)) - game.time)
           : undefined;
+      // Out of the deck's hands and with no order, she fights on her own.
+      const stage = u.deck?.stage === 'Under orders' ? 'Auto' : u.deck?.stage;
       const returning = !!game.deck?.returning(u);
       const burning = !!thrustAt(course, game.tick);
       const edge = nextEdge(course, game.tick);
@@ -687,7 +737,7 @@ export class FleetOrders {
             : 'Braking'
           : task && 'target' in task
             ? task.kind + ' ' + game.get(task.target)?.name + ('priority' in task ? ' · ' + task.priority : '')
-            : (task?.kind ?? course?.kind ?? u.deck?.stage ?? 'Auto');
+            : (task?.kind ?? course?.kind ?? stage ?? 'Auto');
       return {
         id: u.id,
         name: u.name,

@@ -22,6 +22,28 @@ const along = (from: Vec3, line: Vec3, size: number): Vec3 => {
   return [from[0] + line[0] * n, from[1] + line[1] * n, from[2] + line[2] * n];
 };
 
+/** Places on a ring for `count` more craft, as angles. They go in the widest
+ * gaps, so a flight already on station is not moved to make room. */
+export function stationPhases(occupied: number[], count: number) {
+  const turn = 2 * Math.PI;
+  if (!occupied.length) return Array.from({ length: count }, (_, i) => (i * turn) / count);
+  const taken = [...occupied].sort((a, b) => a - b);
+  return Array.from({ length: count }, () => {
+    let widest = 0;
+    let after = 0;
+    taken.forEach((phase, i) => {
+      const gap = (taken[i + 1] ?? taken[0] + turn) - phase;
+      if (gap <= widest) return;
+      widest = gap;
+      after = i;
+    });
+    const phase = (taken[after] + widest / 2) % turn;
+    taken.push(phase);
+    taken.sort((a, b) => a - b);
+    return phase;
+  });
+}
+
 // Use the original seat numbers even after casualties. Each flight launches
 // an inner and an outer pair. Story pickets have their own numbered roster.
 export function fighterGroups(game: VesselBattle, id: number) {
@@ -36,6 +58,28 @@ export function fighterGroups(game: VesselBattle, id: number) {
 
 export function threatClass(u: Pick<Unit, 'kind'>) {
   return u.kind === 'Fighter' ? 'Fighters' : u.kind === 'Ship' || u.kind === 'Shuttle' ? 'Ships' : 'Ordnance';
+}
+
+/** What a flight can be sent after or told to protect, and which of it is
+ * marked. A chosen ally stays chosen as the flight grows. If she joins it
+ * herself nobody is marked, rather than quietly guarding the flagship. */
+export function flightTargets<T extends Pick<Unit, 'id' | 'kind' | 'friendly'>>(
+  tracks: T[],
+  members: number[],
+  mission: 'Attack' | Guard['kind'],
+  priority: Priority,
+  chosen: number | undefined,
+  suggested: number | undefined,
+) {
+  const attack = mission === 'Attack';
+  const options = tracks.filter((t) =>
+    attack
+      ? !t.friendly && (priority === 'Any' || threatClass(t) === priority)
+      : t.friendly && threatClass(t) !== 'Ordnance' && !members.includes(t.id),
+  );
+  const find = (id?: number) => options.find((t) => t.id === id);
+  const fallback = attack || chosen === undefined ? (find(suggested) ?? options[0]) : undefined;
+  return { options, marked: find(chosen) ?? fallback };
 }
 
 /** Δv a fighter may spend and still get home, in m/s. */

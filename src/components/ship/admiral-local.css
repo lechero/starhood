@@ -50,6 +50,9 @@
  .sd[data-grid-battle] .am-battle-range,.sd[data-grid-battle] .am-command {right:var(--pad,16px);left:auto;transform:none}
  .sd[data-grid-battle] .am-command {top:calc(var(--battle-top,16px) + 133px);bottom:auto}
  .sd[data-grid-battle] .am-battle-range {top:calc(var(--battle-top,16px) + 83px)}
+ /* Fleet orders open over the left edge, and the weapons reach both sides of
+    a narrow window. The scale stands above them on the right. */
+ .sd[data-grid-battle][data-battle] .am-grid-scale {left:auto;right:var(--battle-edge,16px);bottom:calc(var(--battle-bottom) + 125px)}
 }
 
 .sd[data-battle] .am-battle-range {top:calc(var(--battle-top) + 83px - var(--frame-clearance,0px))}
@@ -68,6 +71,11 @@
   }
   .sd[data-compact-battle] .am-grid-scale {bottom:calc(var(--ab-foot) + 10px)}
   .sd[data-compact-battle] .am-battle-range {top:calc(var(--ab-head) + 52px)}
+  .sd[data-compact-battle][data-grid-battle] .am-grid-scale {
+    left:auto;right:var(--battle-edge);top:calc(var(--ab-head) + 8px);bottom:auto
+  }
+  /* The command bar already shows the warning. */
+  .sd[data-compact-battle][data-grid-battle]:has(.am-command) .ad-orders:not([data-open]) .ao-warning {display:none}
   .sd[data-compact-battle] .am-local {top:calc(var(--ab-head) + 52px)!important}
 }
 
@@ -181,6 +189,7 @@
   .sd[data-grid-battle] .am-command .am-message {font-size:11px;padding:0 2px}
   .sd[data-grid-battle] .am-command .am-group-list {flex-wrap:nowrap;flex-shrink:0}
   .sd[data-grid-battle] .am-command .am-group-list button {flex:none}
+  .sd[data-grid-battle][data-compact-battle] .am-grid-scale {top:auto;bottom:calc(var(--ab-foot) + 10px)}
   .sd[data-grid-battle][data-compact-battle]:has(.vb-approach) .am-grid-scale {display:none}
   @media (max-height:365px) {
     .sd[data-grid-battle][data-compact-battle] .am-battle-range {
