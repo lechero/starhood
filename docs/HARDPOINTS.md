@@ -78,7 +78,7 @@ Write one row for each mount, or for each row of equal mounts:
 9. The range picks what a part fires by its family, in `salvo.ts`. A part that throws something new needs a row there too.
 10. Run `pnpm exec vitest run src/lib/fitting src/engine/fitting`. The recipe, the price, the page in the encyclopedia and the place on the fitting screen follow from the row.
 
-Somebody who had never seen the code tried this page on 2026-12-25 with a grapple launcher, a part with a new effect. The page fell short on steps 3, 8 and 9, which are better now.
+An agent that had never seen the code tried this page on 2026-12-25 with a grapple launcher, a part with a new effect. The page fell short on steps 3, 8 and 9, which are better now.
 
 ## Recipes and prices
 
