@@ -97,9 +97,11 @@ export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
   return { stations, system, limit: Math.max(NAV_MAX, fit * 1.25, 4 * system) };
 }
 
-// Station and satellite geometry is linear. Soften the outer scale only
-// after the full moon system fits, using the same function for every fix,
+// Station and satellite geometry is linear, and so is a fight, at a small
+// world as at Earth. Soften the outer scale only past a million km and after
+// the full moon system fits, using the same function for every fix,
 // mesh, flight sample and hit target. Inclined tracks keep their true bearing.
+const LINEAR_KM = 1_010_000;
 function orbitalDistance(km: number, knee: number) {
   return km <= knee ? km : knee * (1 + Math.log(km / knee));
 }
@@ -107,7 +109,7 @@ function orbitalDistance(km: number, knee: number) {
 export function orbitProjection(radius: number, reach: number, system: number, angle: number, polar: number) {
   // The same radial function applies on both sides of the limb.
   // Normalizing by its value at reach makes every zoom step monotone.
-  const knee = 2 * system;
+  const knee = Math.max(LINEAR_KM, 2 * system);
   if (reach <= knee) return solarProjection(radius, reach, angle, polar);
   const plane = solarProjection(radius, orbitalDistance(reach, knee), angle, polar);
   return (v: Vec3) => {
@@ -515,7 +517,6 @@ export function drawLocal(
     ScopeInk & {
       orbitTrack?: import('./orbit-track').OrbitTrack;
       // Where each capital of a live engagement coasts around this world.
-      battleOrbits?: { id?: string; points: Vec3[]; friendly: boolean }[];
       // The Admiral's battle has its own tracks. Heat, signals and a drafted
       // order stand back for them.
       engaged?: boolean;
@@ -1144,10 +1145,6 @@ export function drawLocal(
     markSensors();
     ctx.restore();
   }
-  // At this scale the raiders and the flagship share almost one orbit.
-  // The gap between their lines is the whole engagement.
-  for (const orbit of layers.battleOrbits ?? [])
-    if (orbit.id === id) path(orbit.points, orbit.friendly ? '#74eaff8c' : '#ff897cb0', 1.1, [2, 5]);
   const coast = layers.orbitTrack;
   if (layers.tracks && coast && coast.id === id) {
     path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);

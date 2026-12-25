@@ -11,7 +11,7 @@ import { OrbitalPorts } from './ship-ports';
 import { solarFrame } from './ship-solar';
 import { shipOrbit } from './ship-transit';
 import { chartZoom, NAV_LIMIT, SOLAR_FIT, SOLAR_MAX, SOLAR_MIN } from './ship-zoom';
-import { VesselBattle } from './vessel-battle';
+import { arena } from './battle-trials';
 import { battleFleet } from './vessel-battle-view';
 import { engagementRange, vesselFraming } from './vessel-framing';
 
@@ -143,7 +143,7 @@ it('uses the same displacement for the orbital canvas, control collisions and hi
 });
 
 it('keeps the battle camera on the contact through the tactical pullback, rotation and a mid-zoom reversal', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const fleet = battleFleet(new Texture());
   const ship = new Group();
   ship.add(fleet.root);
@@ -215,7 +215,7 @@ it('translates the chart without resizing its orbits when picking another ship',
 });
 
 it('keeps projected metres and angle through retargeting at hull and tactical ranges', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const missile = game.order('Missiles')!;
   const fighter = game.order('Wing')!;
   const camera = new PerspectiveCamera(48, 1.6, 0.001, 100);
@@ -311,7 +311,7 @@ it('centres a launched fighter and keeps its projected position through chart ma
 });
 
 it('dollies out gradually from a newly picked contact and from an explicit close-up', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const camera = new PerspectiveCamera(48, 1.6, 0.001, 100);
   const ship = new Group();
   for (const focus of [game.order('Wing')!, game.order('Missiles')!, game.order('Torpedoes')!]) {

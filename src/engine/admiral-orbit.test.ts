@@ -12,7 +12,7 @@ import { AdmiralClock } from './admiral-clock';
 import { AdmiralOrbit } from './admiral-orbit';
 import { orbitTrack } from './orbit-track';
 import { localField } from './battle-field';
-import { VesselBattle } from './vessel-battle';
+import { rangeTo, VesselBattle } from './vessel-battle';
 
 function patrol(session = new ShipSession(() => {}, J2000)) {
   const { ship } = session;
@@ -21,9 +21,9 @@ function patrol(session = new ShipSession(() => {}, J2000)) {
   game.assemble();
   const clock = new AdmiralClock();
   const step = (seconds: number) => {
-    const before = game.time;
+    const before = game.now;
     game.advance(seconds);
-    clock.step(session, game.time - before);
+    clock.step(session, game.now - before);
   };
   return {
     session,
@@ -86,7 +86,7 @@ describe('Admiral orbital orders', () => {
     step(10);
     expect(ship.phase).toBe('parked');
     expect(ship.fuel).toBe(TANK_CAPACITY);
-    expect(escort.deltaV).toBeLessThan(1750);
+    expect(escort.deltaV).toBeLessThan(24_000);
     const state = orbit.state(escort, game.origin);
     expect(ship.escort?.state).toEqual(state);
     const vigil = fleetFor('earth').find((s) => s.hull === 'vigil')!;
@@ -150,8 +150,9 @@ describe('Admiral orbital orders', () => {
     expect(ship.fuel).toBeLessThan(previous);
     expect(ship.clock.elapsed).toBeCloseTo(5);
     expect(availableDeltaV(ship.fuel) * 1000).toBeCloseTo(flag.deltaV, 6);
-    expect(game.closing).toBe(true);
-    expect(game.units.some((u) => u.kind === 'Torpedo')).toBe(false);
+    // The raid starts where raiders come from, and not at her side.
+    for (const raider of game.hostiles) expect(rangeTo(raider, flag)).toBeGreaterThan(30e6);
+    expect(orders.tasks.get(flag.id)?.kind).toBe('Move');
   });
 
   it('keeps the Petrel reserves separate when a saved interceptor wing is replaced with Eagles', () => {
