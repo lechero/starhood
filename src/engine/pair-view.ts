@@ -54,7 +54,7 @@ export function pairView(
       hull = new Mesh(ship.flying?.() ?? ship.mesh, ship.skin);
     root.name = entry.name;
     root.add(hull);
-    if (ship.parts) root.add(ship.parts);
+    if (ship.guns) root.add(ship.guns());
     if ('shade' in ship.skin) {
       const map = hollows(root, ship.skin);
       maps.push(map);

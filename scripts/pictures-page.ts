@@ -3,15 +3,16 @@ import { Matrix4, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three
 import type { Detail } from '../src/engine/capitals';
 import { encyclopedia, entryOf, type Entry } from '../src/engine/encyclopedia';
 import { encyclopediaView } from '../src/engine/encyclopedia-view';
+import type { Offer } from '../src/engine/exhibit';
 import { carvedFigure } from '../src/engine/exforce-figure-view';
 import { sculpted } from '../src/engine/figure-view';
-import { libraryHull } from '../src/engine/library-hulls';
-import { chosen } from '../src/engine/library-looks';
 import { isSculpted } from '../src/engine/life/bodies';
 import { figure } from '../src/engine/life/figure';
-import { libraryView } from '../src/engine/library-view';
 import { studio } from '../src/engine/life/studio';
-import type { Pose } from '../src/engine/new-species/spec';
+import { orbitOf, type Pose } from '../src/engine/new-species/spec';
+import { shipStage } from '../src/engine/ship-stage';
+import { fromExforce } from '../src/engine/ship-stage/from-exforce';
+import { fromLibrary } from '../src/engine/ship-stage/from-library';
 import { fileOf } from '../src/components/encyclopedia/pictures';
 import { thumb } from '../src/components/encyclopedia/Thumb';
 
@@ -207,18 +208,12 @@ export async function take(asked: URLSearchParams) {
     beside: '',
   });
   let there = false;
-  const pages = pose
-    ? undefined
-    : encyclopediaView(
-        canvas,
-        read,
-        (offer) => {
-          there = offer.status === 'ready';
-          if (offer.status === 'failed') throw new Error('No model for ' + entry.id);
-          wake();
-        },
-        wake,
-      );
+  const heard = (offer: Offer) => {
+    there = offer.status === 'ready';
+    if (offer.status === 'failed') throw new Error('No model for ' + entry.id);
+    wake();
+  };
+  const pages = pose ? undefined : encyclopediaView(canvas, read, heard, wake);
   const renderer = pose && new WebGLRenderer({ canvas, antialias: true });
   renderer?.setSize(wide, high, false);
   for (const [i, id] of ids.entries()) {
@@ -227,22 +222,24 @@ export async function take(asked: URLSearchParams) {
     if (!found) throw new Error('No page called ' + id);
     entry = found;
     there = false;
-    const hull = 'hull' in entry.source ? libraryHull(entry.source.hull) : undefined;
+    const { source } = entry;
     // A look of your own: x, y, z, azimuth, polar and distance.
-    if (hull && pose) hull.spec = { ...hull.spec, views: [{ label: 'Own', pose }] };
-    const own = hull && renderer && libraryView(canvas, renderer, hull, () => ({ ...read(), ...chosen(read().look) }), wake, wake);
+    const load = async () => {
+      const ship = 'hull' in source ? await fromLibrary(source.hull) : 'exforce' in source && (await fromExforce(source.exforce));
+      if (!ship) throw new Error('A look of your own is for ships of the books, and not for ' + id);
+      return { ...ship, views: [{ label: 'Own', pose: orbitOf(pose!) }] };
+    };
+    const own = renderer && shipStage(canvas, renderer, load, read, heard, wake);
     // Fur gets thinner when frames are slow, so a figure is told that they are quick.
-    const draw = () => (own ? own.render(renderer, 1, true) : pages!.render(isPeople(found) ? 0.02 : 1));
+    const draw = () => (own ? own.render(renderer!, 1, true) : pages!.render(isPeople(found) ? 0.02 : 1));
     // Models arrive in their own time. Wait until nothing has asked for a frame for a while.
     wake();
     draw();
-    await hull?.load();
-    wake();
     const patience = Number(asked.get('patience') ?? 900),
       began = performance.now();
     // A station never holds still, so nobody waits longer than this for one.
     const waiting = () => performance.now() - woken < patience && performance.now() - began < patience * 8;
-    while (waiting() || (pages && !there)) {
+    while (waiting() || !there) {
       await pause(120);
       draw();
     }
@@ -263,7 +260,7 @@ export async function take(asked: URLSearchParams) {
     else if (across) {
       pen.fillStyle = '#cfe0f0';
       pen.font = '13px system-ui';
-      pen.fillText(id + (hull ? ` · ${hull.metres.toLocaleString('en-US')} m` : ''), x + 10, y + 20);
+      pen.fillText(id + (found.metres ? ` · ${found.metres.toLocaleString('en-US')} m` : ''), x + 10, y + 20);
     } else await send(picture, `${id.replaceAll('/', '-')}${shot ? '-' + shot : ''}.${kind}`, 'image/' + kind, 0.86);
     own?.dispose();
   }
