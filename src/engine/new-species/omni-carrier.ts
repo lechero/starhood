@@ -18,6 +18,7 @@ import {
   seam,
   seamGlow,
   second,
+  sleeve,
   stack,
   trapHatch,
   trench,
@@ -67,13 +68,21 @@ const reach = (() => {
       spread = Math.abs((i - 25.5) / 19.5) ** 2.3 + ((h + 0.5) / 8.3) ** 2.6 + (Math.abs(l - 8) / 8.75) ** 2.6;
     return i > 4 && spread < 0.93 + 0.14 * lump;
   };
-  const table = Array.from({ length: long }, (_, i) =>
+  const grown = Array.from({ length: long }, (_, i) =>
     Array.from({ length: high }, (_, l) => {
       let h = wide;
       while (h && !solid(i, h - 1, l)) h--;
       return h;
     }),
   );
+  // No block stands out alone: each belongs to a slab at least three wide and three high.
+  const three = [0, 1, 2],
+    slab = (i: number, l: number) => Math.min(...three.flatMap((p) => three.map((q) => grown[i + p]?.[l + q] ?? 0)));
+  const table = grown.map((column, i) =>
+    column.map((_, l) => Math.max(...three.flatMap((p) => three.map((q) => slab(i - p, l - q))))),
+  );
+  // The slot is one column wide, so it was not grown over.
+  table[4] = grown[4];
   return (i: number, l: number) => table[i]?.[l] ?? 0;
 })();
 /** The bow end of a column of blocks. */
@@ -97,8 +106,8 @@ function openSeam(b: HullBuilder, i: number) {
   widths.forEach((w, l) => {
     const z = floor + l * cell[2],
       through = Math.min(w, widths[l + 1] ?? 0);
-    if (w) bar(b, k, [core, [3 - w, w - 3], [z + 3, z + cell[2] - 3]], drive, glow);
-    if (through) bar(b, k, [core, [3 - through, through - 3], [z + cell[2] - 3, z + cell[2] + 3]], drive, glow);
+    if (w) sleeve(b, k, [core, [3 - w, w - 3], [z + 3, z + cell[2] - 3]], 0, drive, glow);
+    if (through) sleeve(b, k, [core, [3 - through, through - 3], [z + cell[2] - 3, z + cell[2] + 3]], 0, drive, glow);
     if (!w || l % 2) return;
     for (const side of sides) {
       const y: Span = side > 0 ? [w - 4, w + 2.6] : [-w - 2.6, 4 - w];
@@ -174,8 +183,8 @@ function launchCell(b: HullBuilder, at: Vec3) {
   );
   // Four arms hold her in the throat.
   for (const s of sides) {
-    bar(frigate, 1, [[51, 55], s > 0 ? [12, 22] : [-22, -12], [-2.4, 2.4]], edge);
-    bar(frigate, 1, [[51, 55], [-3, 3], s > 0 ? [9, 18] : [-18, -9]], edge);
+    sleeve(frigate, 1, [[51, 55], s > 0 ? [12, 22] : [-22, -12], [-2.4, 2.4]], 1, edge);
+    sleeve(frigate, 1, [[51, 55], [-3, 3], s > 0 ? [9, 18] : [-18, -9]], 2, edge);
   }
 }
 

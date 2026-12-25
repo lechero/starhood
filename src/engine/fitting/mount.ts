@@ -37,7 +37,9 @@ export function barrels(body: Body, loadout: Loadout): Barrel[] {
   const scale = unitsPerMetre(body.length);
   return body.hardpoints.flatMap((point) => {
     const part = partById(loadout.fit[point.id] ?? '');
-    if (!part || !drawn(point)) return [];
+    if (!part || !(drawn(point) || (point.builtIn && ['turret', 'fixed'].includes(point.mount)))) return [];
+    // A turret that is part of the hull is noted where its shots leave.
+    if (point.builtIn && point.mount === 'turret') return [{ point, part, at: point.at, facing: point.facing }];
     const matrix = seat(point, scale),
       { muzzles, hatches } = partModel(part, point.mount, detailFor(part, scale));
     // A barrel shoots the way its part looks, and a missile cell straight out of its door.

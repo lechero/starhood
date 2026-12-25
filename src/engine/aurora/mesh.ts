@@ -410,9 +410,14 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       attribute float glow;
       varying vec3 local,paint,N,eye;
       varying float emissive;
+      #include <morphtarget_pars_vertex>
       void main(){
-        vec4 place=vec4(position,1.);
-        vec3 out_=normal;
+        // Only a mesh with a second shape, such as a world that wakes, uses these.
+        vec3 transformed=position,objectNormal=normal;
+        #include <morphtarget_vertex>
+        #include <morphnormal_vertex>
+        vec4 place=vec4(transformed,1.);
+        vec3 out_=objectNormal;
         // Parts on a hull are drawn many at a time, each at its own mount.
         #ifdef USE_INSTANCING
         place=instanceMatrix*place;

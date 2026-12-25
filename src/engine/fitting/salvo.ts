@@ -104,7 +104,8 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
     if (part.family === 'mac') {
       // The rings of light fill from the breech to the muzzle, and then she fires.
       const matrix = seat(point, scale),
-        coils = macCoils(part, point.mount);
+        // The hull hides the coils of a gun it is built around.
+        coils = point.builtIn ? [] : macCoils(part, point.mount);
       coils.forEach(({ x, radius, height }, i) =>
         lights.push({
           at: new Vector3(x, 0, height).applyMatrix4(matrix).toArray() as Vec3,

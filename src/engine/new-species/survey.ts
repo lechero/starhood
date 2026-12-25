@@ -50,6 +50,8 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
       problems.push(`${point.id}: ${Math.abs(off).toFixed(2)} units ${off > 0 ? 'above' : 'below'} the plating.`);
   }
   for (const { point, part, at, facing } of barrels(frame, standard)) {
+    // A turret that is part of the hull was shaped with her.
+    if (point.builtIn && point.mount === 'turret') continue;
     const muzzle = new Vector3(...at),
       ahead = new Vector3(...facing);
     if (hit(muzzle.clone().addScaledVector(ahead, 0.02), ahead) !== undefined)

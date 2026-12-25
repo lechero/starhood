@@ -17,6 +17,8 @@ export type HullSpec = {
   outline: [half: number, crown: number, keel: number][];
   /** Two or three close views, each with a short label. */
   views: { label: string; pose: Pose }[];
+  /** Her mesh has a second shape, asleep, as its one morph target. */
+  sleeps?: true;
   /** Her mounts and what sits on them as built. */
   mounts: MountRow[];
 };

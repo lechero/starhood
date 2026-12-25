@@ -108,6 +108,26 @@ export function bar(b: HullBuilder, k: number, [x, y, z]: Box, paint: number, gl
   b.box(cx, cy, cz, length(x) * k, length(y) * k, length(z) * k, paint, glow);
 }
 
+/** A bar without the two ends that nobody sees: 8 triangles. `run` is the axis it lies along. */
+export function sleeve(b: HullBuilder, k: number, box: Box, run: 0 | 1 | 2, paint: number, glow = 0) {
+  const [p, q] = [0, 1, 2].filter((n) => n !== run);
+  const ring = (end: number) =>
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ].map(([i, j]) => {
+      const at: Vec3 = [0, 0, 0];
+      at[run] = box[run][end] * k;
+      at[p] = box[p][i] * k;
+      at[q] = box[q][j] * k;
+      return at;
+    });
+  const [a, c] = [ring(0), ring(1)];
+  for (let i = 0; i < 4; i++) b.quad(a[i], a[(i + 1) % 4], c[(i + 1) % 4], c[i], paint, glow);
+}
+
 /** Only the twelve edges of a block, for one that stands open. `thick` is the width of a beam. */
 export function cage(b: HullBuilder, k: number, box: Box, thick: number, paint = block) {
   for (let axis = 0; axis < 3; axis++) {
