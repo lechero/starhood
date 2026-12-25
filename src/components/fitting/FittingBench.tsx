@@ -126,6 +126,14 @@ export function FittingBench(props: { desk: BenchDesk }) {
     const on = document.activeElement;
     if (had && (!bench.contains(on) || on!.matches(':disabled'))) heading.focus({ preventScroll: true });
   };
+  // A yard in a career answers later, and then the button goes.
+  let within = false;
+  createEffect(
+    () => [props.desk.store, props.desk.now, props.desk.work],
+    () => {
+      if (within && document.activeElement === document.body) heading.focus({ preventScroll: true });
+    },
+  );
   const change = (to: Loadout) => {
     setSteps((s) => [...s, draft()].slice(-40));
     setDraft(to);
@@ -224,7 +232,15 @@ export function FittingBench(props: { desk: BenchDesk }) {
   });
 
   return (
-    <div id="fb" ref={(el) => (bench = el)} data-open={open()}>
+    <div
+      id="fb"
+      ref={(el) => (bench = el)}
+      data-open={open()}
+      onFocusIn={() => (within = true)}
+      onFocusOut={(e) => {
+        if (e.relatedTarget && !bench.contains(e.relatedTarget as Node)) within = false;
+      }}
+    >
       <section class="fb-mounts" aria-label="Mounts. The arrow keys choose one.">
         <Show when={props.desk.ships.length > 1}>
           <label class="fb-ship">
@@ -371,7 +387,14 @@ export function FittingBench(props: { desk: BenchDesk }) {
               On it now: <b>{onMounts(draft(), ids())}</b>
             </span>
             <Show when={ids().some((id) => draft().fit[id])}>
-              <button disabled={!!clear()} onClick={() => change(putOn(draft(), ids()))}>
+              <button
+                disabled={!!clear()}
+                onClick={() => {
+                  const was = onMounts(draft(), ids());
+                  change(putOn(draft(), ids()));
+                  say(was + ' taken off, on trial.');
+                }}
+              >
                 Take off
               </button>
             </Show>
