@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { materialIds, recipeIds } from '../flight/ship-industry';
+import { materialIds, partOf, partRecipeId, recipeIds, recipes } from '../flight/ship-industry';
 import { components, loose, partById } from './components';
 import { firstPlans, fittingHours, makeIssue, partRecipes, planPrice, priceOf, resaleOf, scrapOf } from './recipes';
 
@@ -9,7 +9,8 @@ const part = (id: string) => partById(id)!;
 describe('recipes for parts', () => {
   it('makes every part that is not bound to its ship, and nothing else', () => {
     expect(Object.keys(partRecipes).sort()).toEqual(loose.map((p) => p.id).sort());
-    for (const p of components.filter((c) => c.bound)) expect(partRecipes[p.id]).toBeUndefined();
+    for (const p of loose) expect(partOf(partRecipeId(p.id))).toBe(p);
+    for (const p of components.filter((c) => c.bound)) expect(recipes[partRecipeId(p.id)]).toBeUndefined();
   });
 
   it('asks what the card asks for the first parts', () => {
@@ -19,6 +20,7 @@ describe('recipes for parts', () => {
     expect(partRecipes['cells-m']).toEqual({ cost: { metal: 260, basalt: 80, hydrate: 30 }, hours: 16 });
     expect(partRecipes['shield-m'].hours).toBe(30);
     expect(partRecipes['reactor-m'].cost).toEqual({ metal: 380, basalt: 120, hydrate: 80, ice: 80, pgm: 30 });
+    expect(recipes.sabot).toMatchObject({ cost: { metal: 60, pgm: 1 }, hours: 2 });
   });
 
   it('gives back less than a part took, so making and scrapping never gains', () => {

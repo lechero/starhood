@@ -44,7 +44,7 @@ import { seiikiGeometry } from './seiiki';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
-function aircraft(hull: Craft) {
+export function aircraft(hull: Craft) {
   const geometry =
     hull === 'eagle'
       ? eagleGeometry()

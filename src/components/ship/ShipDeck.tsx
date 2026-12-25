@@ -4588,6 +4588,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             start={request()}
             launch={launchCraft}
             order={orderJob}
+            yard={{
+              session,
+              fleet: traffic(),
+              estate: estateOrder,
+              busy: engaged() ? 'Nobody works on a ship in action.' : undefined,
+            }}
             cancel={(queued) => industryOrder(() => session.strike(queued))}
             repeat={(sortie, on) => industryOrder(() => session.standing(sortie, on))}
             bunker={(source, pods) => industryOrder(() => session.bunker(source, pods))}
