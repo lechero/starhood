@@ -2,14 +2,14 @@ import type { Vec3 } from '../astro/kepler';
 import { G, MAX_THRUST } from './controls';
 import type { Missile } from './missile';
 import { subtract, type State } from './propagator';
+import { EVADE_RANGE, PD_RANGE } from './ranges';
 import type { Signal } from './sensors';
 
 // Game balance. A pack includes a decoy and its own maneuver propellant.
-export const PD_RANGE = 3500;
+export { EVADE_RANGE, PD_RANGE };
 export const PD_BURSTS = 2;
 export const PD_RECOVERY = 300;
 export const EVADE_PACKS = 2;
-export const EVADE_RANGE = 12000;
 const LEG = 100;
 export const EVADE_DURATION = 4 * LEG;
 

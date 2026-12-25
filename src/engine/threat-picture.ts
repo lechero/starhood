@@ -4,6 +4,7 @@
 // what this gathers.
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { hostileThrust } from '../lib/flight/ranges';
 import { reporterLine, type RaidReport } from '../lib/vessel/raid-report';
 import { assess, gauge, type Formation, type Sighted, type ThreatBoard } from '../lib/vessel/threat';
 import { capitals, fleetKey, fleetPositions, type Capital } from './capitals';
@@ -13,30 +14,27 @@ import { isJungShip, jungAnchorage, jungPicketLine, type JungShip } from './jung
 import type { DeckStatus } from './ship-ports';
 import { isRound, ratedG, type Unit } from './vessel-battle';
 
-// What each Jung class weighs in a fight, 1 to 5, and the thrust she can
-// keep up, in g. Nothing published gives either. A heavier hull is slower.
-const jungBook: Record<JungShip, [weight: number, drive: number]> = {
-  'jung-battleship': [5, 0.45],
-  'jung-carrier': [5, 0.5],
-  'jung-cruiser': [4, 0.7],
-  'jung-destroyer': [3, 0.9],
-  'jung-striker': [3, 1.1],
-  'jung-launcher': [3, 0.8],
-  'jung-frigate': [2, 0.95],
-  'jung-picket': [2, 1],
-  'jung-corvette': [2, 1.4],
-  'jung-gunboat': [1, 1.6],
-  'jung-troopship': [1, 0.5],
-  'jung-station': [0, 0],
-  'jung-engineer': [1, 0.4],
-  'jung-miner': [1, 0.3],
-  'jung-tanker': [1, 0.35],
-  'jung-tug': [0, 0.6],
+// What each Jung class weighs in a fight, 1 to 5. Nothing published gives it.
+const jungWeight: Record<JungShip, number> = {
+  'jung-battleship': 5,
+  'jung-carrier': 5,
+  'jung-cruiser': 4,
+  'jung-destroyer': 3,
+  'jung-striker': 3,
+  'jung-launcher': 3,
+  'jung-frigate': 2,
+  'jung-picket': 2,
+  'jung-corvette': 2,
+  'jung-gunboat': 1,
+  'jung-troopship': 1,
+  'jung-station': 0,
+  'jung-engineer': 1,
+  'jung-miner': 1,
+  'jung-tanker': 1,
+  'jung-tug': 0,
 };
-// The battle platform is towed into place. She fights where she lies.
-const platform: [number, number] = [5, 0.05];
-// A raider is a courier's hull with guns on it, and flies like one.
-const raider: [number, number] = [1, 1.2];
+const platformWeight = 5;
+const raiderWeight = 1;
 const jungLines: Record<string, [tag: string, name: string]> = {
   [jungAnchorage]: ['J1', 'Jung battle line'],
   [jungPicketLine]: ['J2', 'Jung picket line'],
@@ -59,7 +57,9 @@ function jungLine(s: Sky) {
     formations.push({ id, tag, name, force: 'hostile', world: host, where: worldName(s, host) });
     for (const { ship, offset, tangent, period } of fleetPositions(s, ring)) {
       if (ship.faction !== 'Jung') continue;
-      const [weight, drive] = isJungShip(ship.hull) ? jungBook[ship.hull] : platform;
+      const [weight, drive] = isJungShip(ship.hull)
+        ? [jungWeight[ship.hull], hostileThrust[ship.hull]]
+        : [platformWeight, hostileThrust['ton-emora']];
       hulls.push({
         id: fleetKey(ship),
         name: ship.name,
@@ -121,8 +121,8 @@ function raiders(s: Sky, reports: readonly RaidReport[]) {
       position: port.solar(seen),
       // She prowls her own world, and moves with it.
       velocity: world?.velocity ?? [0, 0, 0],
-      weight: raider[0],
-      drive: raider[1],
+      weight: raiderWeight,
+      drive: hostileThrust.raider,
       count: seen.count,
       doing: seen.label,
     });

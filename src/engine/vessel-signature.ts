@@ -1,5 +1,6 @@
 import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { frigateMetres, radarReach } from '../lib/flight/ranges';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import type { SensorLayer } from '../lib/vessel/sensor-layers';
 import {
@@ -8,7 +9,6 @@ import {
   emission,
   heatAt,
   heatReach,
-  radarReach,
   signalReach,
   track,
   type Emitter,
@@ -59,6 +59,7 @@ export function emitters(s: Sky, ring: Ring): Sighted[] {
         metres: vessel.metres,
         heat: heatAt(burns, elapsed),
         posture: ordered ?? habits[vessel.authority],
+        thrust: drive?.g,
         vessel,
         side: vessel.authority === 'hostile' ? 'theirs' : 'ours',
         ordered: ordered !== undefined,
@@ -139,7 +140,12 @@ export function drawSensors(
   };
   const markOf = (hull: Sighted): SensorMark => marks.get(hull.id) ?? { ...project(hull.at), size: 28 };
   // A reach wider than this is an arc from nowhere. The hull keeps her glow.
-  const far = 1.5 * Math.max(ctx.canvas.clientWidth, ctx.canvas.clientHeight);
+  const { clientWidth, clientHeight } = ctx.canvas;
+  const far = 1.5 * Math.max(clientWidth, clientHeight);
+  // Heat is filled in, so a reach that takes in the whole chart would only
+  // tint it. A ship under way shows across every orbit of her world and keeps
+  // her glow alone. The rings are left to the hulls that can hide.
+  const whole = 0.75 * Math.min(clientWidth, clientHeight);
   ctx.save();
   for (const hull of picture.all) {
     const centre = project(hull.at);
@@ -149,9 +155,9 @@ export function drawSensors(
     ctx.lineWidth = mine ? 1.5 : 1;
     if (shown.heat) {
       const warm = Math.min(1, hull.heat);
-      const ring = around(hull.at, heatReach(hull.metres, hull.heat));
+      const ring = around(hull.at, heatReach(hull));
       const size = Math.hypot(ring[0].x - centre.x, ring[0].y - centre.y);
-      if (ringed(hull) && size < far) {
+      if (ringed(hull) && size < whole) {
         trace(ring);
         // Her footprint is filled when it is hers to watch: in hand, or hot.
         if (mine || warm > cold) {
@@ -181,7 +187,7 @@ export function drawSensors(
     }
     if (shown.signals && hull.posture !== 'silent' && ringed(hull)) {
       // A link is heard this far. A radar finds a frigate this far.
-      const ring = around(hull.at, hull.posture === 'radar' ? radarReach(700) : signalReach.link);
+      const ring = around(hull.at, hull.posture === 'radar' ? radarReach(frigateMetres) : signalReach.link);
       if (Math.hypot(ring[0].x - centre.x, ring[0].y - centre.y) < far) {
         trace(ring);
         if (hull.posture === 'radar') {

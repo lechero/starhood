@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../astro/kepler';
+import { LINK_RANGE, passiveRange, QUIET_RANGE, silentRange } from '../flight/ranges';
 import {
   cold,
   coolIn,
@@ -10,12 +11,13 @@ import {
   heatReach,
   heatWord,
   holds,
-  radarReach,
   shadowed,
+  postures,
   signalReach,
   track,
   type Emitter,
   type Mover,
+  type Posture,
 } from './signature';
 
 const earth = 6371;
@@ -66,18 +68,42 @@ describe('heat', () => {
 });
 
 describe('signature', () => {
-  it('radiates with the area of the hull and nine times as much with the drive lit', () => {
+  const show = (heat: number, posture: Posture, metres = 700, thrust?: number) =>
+    heatReach({ metres, heat, posture, thrust });
+
+  it('radiates with the area of the hull and nine times as much with a burn in her radiators', () => {
     expect(emission(700, 0)).toBe(1);
     expect(emission(700, 1)).toBe(9);
     expect(emission(1400, 0)).toBe(4);
-    // Reach goes with the root of power: with the length of the hull, and three times with a plume.
-    expect(heatReach(700, 0)).toBe(6000);
-    expect(heatReach(700, 1)).toBe(18_000);
-    expect(heatReach(2800, 0)).toBe(24_000);
-    expect(radarReach(700)).toBe(30_000);
-    expect(radarReach(2800)).toBe(60_000);
     expect(signalReach.silent).toBe(0);
     expect(signalReach.radar).toBeGreaterThan(signalReach.link);
+  });
+
+  it('shows a cold hull at the range of the orbit chart, and a silent one by her length', () => {
+    for (const posture of ['link', 'radar'] as const) {
+      expect(show(0, posture)).toBe(QUIET_RANGE);
+      expect(show(0, posture, 90)).toBe(QUIET_RANGE);
+    }
+    expect(show(0, 'silent')).toBe(9000);
+    expect(show(0, 'silent', 2800)).toBe(36_000);
+    expect(show(0, 'silent', 90)).toBeLessThan(1200);
+    // Silence hides nothing on a hull twenty kilometres long.
+    expect(show(0, 'silent', 20_000)).toBeGreaterThan(QUIET_RANGE);
+    expect(show(0, 'link', 20_000)).toBe(show(0, 'silent', 20_000));
+  });
+
+  it('shows a lit drive by its thrust, and lets no warm hull run silent', () => {
+    for (const posture of postures) {
+      expect(show(1, posture, 700, 0.95)).toBe(passiveRange(0.95));
+      expect(show(1, posture, 700, 0.95)).toBeGreaterThan(show(1, posture, 700, 0.48));
+      // Out, the plume is gone at once. The radiators fade from three times the cold reach.
+      expect(show(0.99, posture, 700, 0.95)).toBeCloseTo(QUIET_RANGE * Math.sqrt(1 + 8 * 0.99), 6);
+      expect(show(cold + 0.001, posture)).toBeGreaterThan(QUIET_RANGE);
+      // A drive she reports nothing of still leaves her hot.
+      expect(show(1, posture)).toBe(3 * QUIET_RANGE);
+    }
+    expect(show(cold, 'silent')).toBe(silentRange(700));
+    expect(show(cold, 'link')).toBe(QUIET_RANGE);
   });
 
   it('knows when the world stands between two hulls', () => {
@@ -97,19 +123,22 @@ describe('who holds whom', () => {
   const at = (km: number): Vec3 => [20_000, km, 0];
 
   it('loses a cold, silent frigate beyond her radiators and finds her when she burns', () => {
-    expect(holds(watcher, hull('vigil', at(5000)), earth)).toBe('Heat');
-    expect(holds(watcher, hull('vigil', at(7000)), earth)).toBeUndefined();
-    expect(holds(watcher, hull('vigil', at(7000), { heat: 1 }), earth)).toBe('Heat');
-    expect(holds(watcher, hull('vigil', at(19_000), { heat: 1 }), earth)).toBeUndefined();
+    const lit = { heat: 1, thrust: 0.95 };
+    expect(holds(watcher, hull('vigil', at(8000)), earth)).toBe('Heat');
+    expect(holds(watcher, hull('vigil', at(10_000)), earth)).toBeUndefined();
+    expect(holds(watcher, hull('vigil', at(10_000), lit), earth)).toBe('Heat');
+    expect(holds(watcher, hull('vigil', at(970_000), lit), earth)).toBe('Heat');
+    expect(holds(watcher, hull('vigil', at(980_000), lit), earth)).toBeUndefined();
     // A battleship four times her length cannot hide at the same range.
-    expect(holds(watcher, hull('defender', at(19_000), { metres: 2800 }), earth)).toBe('Heat');
+    expect(holds(watcher, hull('defender', at(35_000), { metres: 2800 }), earth)).toBe('Heat');
   });
 
-  it('hears a ship by what she sends', () => {
+  it('hears a ship by what she sends, and sees her heat past that', () => {
     expect(holds(watcher, hull('vigil', at(8000), { posture: 'link' }), earth)).toBe('Signals');
-    expect(holds(watcher, hull('vigil', at(12_000), { posture: 'link' }), earth)).toBeUndefined();
+    expect(holds(watcher, hull('vigil', at(12_000), { posture: 'link' }), earth)).toBe('Heat');
+    expect(holds(watcher, hull('vigil', at(81_000), { posture: 'link' }), earth)).toBeUndefined();
     // A search radar is heard far beyond the range at which it finds anything.
-    expect(holds(watcher, hull('vigil', at(40_000), { posture: 'radar' }), earth)).toBe('Signals');
+    expect(holds(watcher, hull('vigil', at(85_000), { posture: 'radar' }), earth)).toBe('Signals');
     expect(holds(hull('vigil', at(40_000), { posture: 'radar' }), watcher, earth)).toBeUndefined();
   });
 
@@ -145,6 +174,7 @@ describe('what a burn gives away', () => {
     id,
     metres: 700,
     posture: 'silent',
+    thrust: 0.95,
     ...over,
     at: () => at,
   });
@@ -160,7 +190,7 @@ describe('what a burn gives away', () => {
       after: 0,
     });
     // Out of reach of a lit drive, or behind the world, the burn is hers alone.
-    expect(exposure(burn, frigate, [still('raider', [20_000, 19_000, 0])], earth)).toEqual({ state: 'unseen' });
+    expect(exposure(burn, frigate, [still('raider', [20_000, 980_000, 0])], earth)).toEqual({ state: 'unseen' });
     expect(exposure(burn, frigate, [still('raider', [-20_000, 0, 0])], earth)).toEqual({ state: 'unseen' });
     expect(exposure(burn, frigate, [], earth)).toEqual({ state: 'unseen' });
   });
@@ -185,20 +215,24 @@ describe('what a burn gives away', () => {
     });
     // Ten minutes on, her radiators still show at 10,000 km.
     expect(exposure(burn, frigate, [rounding(600)], earth)).toMatchObject({ state: 'seen', after: 600 });
-    // Forty minutes on she has cooled below that range.
-    expect(exposure(burn, frigate, [rounding(2400)], earth)).toEqual({ state: 'unseen' });
+    // Forty minutes on they are not yet cold enough to shut. At forty-six she runs silent.
+    expect(exposure(burn, frigate, [rounding(2400)], earth)).toMatchObject({ state: 'seen', after: 2400 });
+    expect(exposure(burn, frigate, [rounding(2760)], earth)).toEqual({ state: 'unseen' });
   });
 
-  it('does not blame the burn for a link the watcher comes to hear', () => {
-    // Half an hour on the raider closes inside the range of her link. Cold or hot, she is held.
+  it('does not blame the burn for a ship the watcher comes to hold anyway', () => {
+    // Half an hour on the raider comes round the world. Cold or hot, a ship under way is held.
     const linked = { ...frigate, posture: 'link' as const };
-    const closing: Mover = {
+    const rounding = (range: number): Mover => ({
       ...still('raider', [0, 0, 0]),
-      at: (time) => (time >= burn.at + 1800 ? [20_000, 8000, 0] : [20_000, 30_000, 0]),
-    };
-    expect(exposure(burn, linked, [closing], earth)).toMatchObject({ state: 'held', source: 'Signals', after: 1800 });
-    // Silent, the same pass is seen only because she is still warm: 8,000 km is past a cold frigate.
-    expect(exposure(burn, frigate, [closing], earth)).toMatchObject({ state: 'seen', source: 'Heat', after: 1800 });
+      at: (time) => (time >= burn.at + 1800 ? [20_000, range, 0] : [-20_000, 0, 0]),
+    });
+    const held = (range: number) => exposure(burn, linked, [rounding(range)], earth);
+    expect(held(LINK_RANGE - 1000)).toMatchObject({ state: 'held', source: 'Signals', after: 1800 });
+    expect(held(20_000)).toMatchObject({ state: 'held', source: 'Heat', after: 1800 });
+    // Silent, the same pass is seen only because she is still warm: 20,000 km is past a cold frigate.
+    const seen = exposure(burn, frigate, [rounding(20_000)], earth);
+    expect(seen).toMatchObject({ state: 'seen', source: 'Heat', after: 1800 });
   });
 
   it('looks where the ship will be, not where she was', () => {

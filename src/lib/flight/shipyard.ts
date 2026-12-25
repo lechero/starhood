@@ -1,3 +1,5 @@
+import { silentRanges, weaponReach } from './ranges';
+
 // Hull percentages are normalized. Armor reduces incoming damage, while
 // missile and special magazines are independent of maneuver propellant.
 export const HULLS = {
@@ -8,7 +10,7 @@ export const HULLS = {
     bursts: 2,
     packs: 2,
     armor: 0,
-    quiet: 9000,
+    quiet: silentRanges.Frigate,
     mounts: ['mac', 'torpedo'],
   },
   Destroyer: {
@@ -18,7 +20,7 @@ export const HULLS = {
     bursts: 2,
     packs: 3,
     armor: 0,
-    quiet: 16000,
+    quiet: silentRanges.Destroyer,
     mounts: ['mac', 'torpedo'],
   },
   Cruiser: {
@@ -28,7 +30,7 @@ export const HULLS = {
     bursts: 3,
     packs: 1,
     armor: 20,
-    quiet: 26000,
+    quiet: silentRanges.Cruiser,
     mounts: ['torpedo', 'mac'],
   },
   Carrier: {
@@ -38,7 +40,7 @@ export const HULLS = {
     bursts: 3,
     packs: 1,
     armor: 10,
-    quiet: 34000,
+    quiet: silentRanges.Carrier,
     mounts: ['drone'],
   },
 } as const;
@@ -48,7 +50,7 @@ export const BATTERIES = {
     name: 'MAC cannon',
     action: 'Fire MAC',
     damage: 42,
-    range: 48000,
+    range: weaponReach.mac,
     reload: 100,
     rounds: 4,
     count: 1,
@@ -58,7 +60,7 @@ export const BATTERIES = {
     name: 'Heavy torpedo',
     action: 'Fire torpedo',
     damage: 85,
-    range: 190000,
+    range: weaponReach.torpedo,
     reload: 160,
     rounds: 3,
     count: 1,
@@ -68,7 +70,7 @@ export const BATTERIES = {
     name: 'Strike wing',
     action: 'Launch wing',
     damage: 24,
-    range: 120000,
+    range: weaponReach.drone,
     reload: 210,
     rounds: 3,
     count: 3,

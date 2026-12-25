@@ -1,18 +1,29 @@
 import type { Vec3 } from '../astro/kepler';
+import {
+  frigateMetres,
+  LINK_RANGE,
+  passiveRange,
+  QUIET_RANGE,
+  RADAR_HEARD,
+  radarReach,
+  silentRange,
+} from '../flight/ranges';
 
 // What a hull gives away in orbit: the heat of her drive and radiators, and
-// the signals she sends. These are Starhood's own figures, sized for the
-// tens of thousands of km between hulls around one world. Battles have
-// their own picture in `battle-tracks.ts`, at ranges a thousand times shorter.
+// the signals she sends. Every reach comes from the shared table in
+// `flight/ranges.ts`, so a hull shows as far here as on the orbit chart.
+// Battles have their own picture in `battle-tracks.ts`, at ranges a thousand
+// times shorter.
 
-// How much a ship sends: nothing, the fleet link and her transponder, or a
-// search radar. A radar finds what heat and listening cannot, and is heard
-// from farther than anything else she does.
+// How a ship runs: silent, with her radiators shut and nothing sent; on the
+// fleet link with her transponder up; or with a search radar sweeping. A
+// radar finds a silent hull that heat and listening miss, and is heard from
+// farther than anything else she sends.
 export type Posture = 'silent' | 'link' | 'radar';
 export const postures: readonly Posture[] = ['silent', 'link', 'radar'];
 export const postureNames: Record<Posture, string> = { silent: 'Silent', link: 'Link', radar: 'Radar' };
 export const postureNotes: Record<Posture, string> = {
-  silent: 'Sends nothing and listens',
+  silent: 'Radiators shut, sends nothing',
   link: 'Fleet link and transponder',
   radar: 'Search radar sweeping',
 };
@@ -22,7 +33,8 @@ export const sources: readonly Source[] = ['Radar', 'Signals', 'Heat'];
 // A burn of the main drive: when it starts, in flight seconds, and how long it lasts.
 export type Burn = { at: number; seconds: number };
 // A hull as a sensor sees her. Positions are km from the centre of the host.
-export type Emitter = { id: string; at: Vec3; metres: number; heat: number; posture: Posture };
+// `thrust` is what her main drive gives in g, for a hull that reports one.
+export type Emitter = { id: string; at: Vec3; metres: number; heat: number; posture: Posture; thrust?: number };
 
 // Seconds for the radiators to shed a burn's heat to 1/e, and the level
 // below which a hull counts as cold again.
@@ -47,24 +59,28 @@ export function coolIn(burns: Burn[], now: number) {
     if (now > burn.at) wait = Math.max(wait, burn.at + burn.seconds - cooling * Math.log(cold) - now);
   return wait;
 }
-export const heatWord = (heat: number) => (heat >= 0.999 ? 'Drive lit' : heat > cold ? 'Cooling' : 'Cold');
+const lit = 0.999;
+export const heatWord = (heat: number) => (heat >= lit ? 'Drive lit' : heat > cold ? 'Cooling' : 'Cold');
 
-// Relative infrared power. A hull radiates with her area, a plume with her
-// thrust: the figures match a capital ship's in the battle picture.
+// Relative infrared power of the hull herself. She radiates with her area,
+// and nine times as much while her radiators carry the heat of a burn.
 const idle = 1;
-const plume = 8;
-// The length the figures below are given for: a frigate.
-const frigate = 700;
-export const emission = (metres: number, heat: number) => (metres / frigate) ** 2 * (idle + plume * Math.max(0, heat));
-// km at which a passive sensor still holds an idle frigate.
-const infrared = 6000;
-export const heatReach = (metres: number, heat: number) => infrared * Math.sqrt(emission(metres, heat));
+const burned = 8;
+const glow = (heat: number) => idle + burned * Math.max(0, heat);
+export const emission = (metres: number, heat: number) => (metres / frigateMetres) ** 2 * glow(heat);
+// km at which a passive sensor holds her. A lit drive is seen across the
+// whole of a world's orbits. Once it is out her radiators fade to the reach
+// of a ship under way, and only a cold hull can shut them and run silent. A
+// hull so long that silence shows further than that hides nothing by it.
+export function heatReach({ metres, heat, posture, thrust = 0 }: Omit<Emitter, 'id' | 'at'>) {
+  const silent = silentRange(metres);
+  const underWay = Math.max(QUIET_RANGE, silent);
+  if (heat <= cold) return posture === 'silent' ? silent : underWay;
+  const radiators = underWay * Math.sqrt(glow(heat));
+  return heat < lit ? radiators : Math.max(radiators, passiveRange(thrust));
+}
 // km at which each posture can be heard.
-export const signalReach: Record<Posture, number> = { silent: 0, link: 9000, radar: 90_000 };
-// km at which a search radar holds a hull. The return falls with the fourth
-// power of range, so a hull four times the length is seen twice as far.
-const sweep = 30_000;
-export const radarReach = (metres: number) => sweep * Math.sqrt(metres / frigate);
+export const signalReach: Record<Posture, number> = { silent: 0, link: LINK_RANGE, radar: RADAR_HEARD };
 
 const minus = (a: Vec3, b: Vec3) => a.map((x, i) => x - b[i]) as Vec3;
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -87,7 +103,7 @@ export function holds(observer: Emitter, contact: Emitter, radius: number): Sour
   const range = rangeOf(observer.at, contact.at);
   if (observer.posture === 'radar' && range <= radarReach(contact.metres)) return 'Radar';
   if (range <= signalReach[contact.posture]) return 'Signals';
-  if (range <= heatReach(contact.metres, contact.heat)) return 'Heat';
+  if (range <= heatReach(contact)) return 'Heat';
 }
 
 // The best track a group of observers has on one contact: the firmest

@@ -11,8 +11,7 @@ import type { Vec3 } from '../astro/kepler';
 import type { StarSystem } from '../astro/types';
 import { G } from '../flight/controls';
 import type { Class } from '../flight/registry';
-import { QUIET_RANGE } from '../flight/sensors';
-import { HULLS } from '../flight/shipyard';
+import { QUIET_RANGE, silentRanges } from '../flight/ranges';
 import { FACTIONS, type FactionId } from './factions';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { livingSol } from './system';
@@ -401,8 +400,7 @@ export function forcesOf(faction: FactionId) {
 
 /** How far a coasting ship of this class can be heard, in km. */
 export function quietRange(hull: Class) {
-  if (hull in HULLS) return HULLS[hull as keyof typeof HULLS].quiet;
-  return hull === 'Cutter' ? 20_000 : QUIET_RANGE;
+  return hull in silentRanges ? silentRanges[hull as keyof typeof silentRanges] : QUIET_RANGE;
 }
 
 /** A squadron is heard as well as its loudest ship. */

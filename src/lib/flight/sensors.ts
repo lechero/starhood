@@ -1,14 +1,11 @@
 import type { Vec3 } from '../astro/kepler';
 import { subtract } from './propagator';
+import { BROADCAST_RANGE, PULSE_RANGE, QUIET_RANGE, passiveRange } from './ranges';
 
-// Gameplay ranges in km. Emitted power increases with acceleration and
-// falls off with distance squared. Passive listening never emits a signal.
-export const QUIET_RANGE = 80_000;
-export const PULSE_RANGE = 3_000_000;
-export const BROADCAST_RANGE = 2 * PULSE_RANGE;
+// Passive listening never emits a signal.
+export { BROADCAST_RANGE, PULSE_RANGE, QUIET_RANGE, passiveRange };
 export const PULSE_COOLDOWN = 6 * 3600;
 const BROADCAST_MEMORY = 3600;
-export const passiveRange = (burn: number) => Math.hypot(QUIET_RANGE, 1_000_000 * Math.sqrt(Math.max(0, burn)));
 
 export interface Signal {
   id: number;

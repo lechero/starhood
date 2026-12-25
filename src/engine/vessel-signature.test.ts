@@ -155,19 +155,20 @@ describe('who holds whom around the world', () => {
     // nothing there has her in sight and she reads NO TRACK.
     const picture = sensorPicture(sky(0), ringAt(0, neptune));
     const raider = picture.all.find((one) => one.id === 'ton-emora')!;
-    expect(heatReach(raider.metres, 0)).toBeGreaterThan(100_000);
+    expect(heatReach(raider)).toBeGreaterThan(200_000);
     const ours = picture.all.filter((one) => one.side === 'ours');
     const clear = ours.some((one) => !shadowed(one.at, raider.at, neptune.globe));
     expect(!!picture.held.get('ton-emora')).toBe(clear);
     expect(sensorTag(picture, raider)!.text).toBe(clear ? 'IR' : 'NO TRACK');
   });
 
-  it('hides a silent escort that a link would give away', () => {
+  it('hides a silent escort that running on the link would give away', () => {
     // Vigil has followed Aurora out to Neptune and stands off Ton-Emora, further
-    // from the world so it can hide neither: outside her own heat, inside her link.
-    const cold = heatReach(hull('vigil', 0).metres, 0);
-    const range = (cold + 9000) / 2;
-    expect(range).toBeGreaterThan(cold);
+    // from the world so it can hide neither: past where a silent frigate shows,
+    // and well inside where one under way does.
+    const vigil = hull('vigil', 0);
+    const range = 2 * heatReach({ ...vigil, posture: 'silent' });
+    expect(range).toBeLessThan(heatReach(vigil) / 4);
     const standOff = (elapsed: number) => {
       const raider = hull('ton-emora', elapsed, neptune).at;
       const out = 1 + range / Math.hypot(...raider);
@@ -188,8 +189,8 @@ describe('who holds whom around the world', () => {
     const find = (picture: typeof before, id: string) => picture.all.find((one) => one.id === id)!;
     expect(find(before, 'vigil').side).toBe('ours');
     expect(rangeOf(find(before, 'vigil').at, find(before, 'ton-emora').at)).toBeCloseTo(range, 3);
-    expect(before.held.get('vigil')).toMatchObject({ source: 'Signals', by: 'ton-emora' });
-    expect(sensorTag(before, find(before, 'vigil'))!.text).toBe('HELD · SIG');
+    expect(before.held.get('vigil')).toMatchObject({ source: 'Heat', by: 'ton-emora' });
+    expect(sensorTag(before, find(before, 'vigil'))!.text).toBe('HELD · IR');
     // And she has the platform by its heat.
     expect(before.held.get('ton-emora')).toMatchObject({ source: 'Heat', by: 'vigil' });
     expect(sensorTag(before, find(before, 'ton-emora'))!.text).toBe('IR');
@@ -262,28 +263,31 @@ describe('heat and signals on the chart', () => {
 
   it('rings the hulls a captain decides about, each layer in its own ink', () => {
     const heat = draw({ heat: true, signals: false }, 'vigil');
-    // Six ships under your flag round Earth. Off Neptune, every hostile hull
+    // Six ships under your flag round Earth, all under way: each shows past the
+    // edge of the chart, so none has a ring. Off Neptune, every hostile hull
     // whose reach fits the chart: 100 km to the pixel, and a ring is dropped
-    // past 1,200 pixels. The raider's reach is wider than that.
+    // past 450 pixels. The raider's reach is wider than that.
     const deep = draw({ heat: true, signals: false }, undefined, neptune);
     const flagged = heat.picture.all.filter((one) => one.side === 'ours' && commandable(one.vessel));
-    const fitting = deep.picture.all.filter((one) => one.side === 'theirs' && heatReach(one.metres, 0) < 120_000);
+    const fitting = deep.picture.all.filter((one) => one.side === 'theirs' && heatReach(one) < 45_000);
     expect(flagged).toHaveLength(6);
     expect(fitting.length).toBeGreaterThan(0);
     expect(deep.picture.all.some((one) => one.id === 'ton-emora')).toBe(true);
     expect(fitting.some((one) => one.id === 'ton-emora')).toBe(false);
     const cold = (lines: typeof heat.strokes) =>
       lines.filter((line) => line.color.startsWith('#ff9d5c') && line.dash[0] === 2);
-    expect(cold(heat.strokes)).toHaveLength(flagged.length);
+    expect(cold(heat.strokes)).toHaveLength(0);
     expect(cold(deep.strokes)).toHaveLength(fitting.length);
     expect(heat.strokes.some((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toBe(false);
-    // Every hull has a halo, and no gradient runs backwards.
-    expect(heat.gradients.length).toBeGreaterThanOrEqual(heat.picture.all.length);
+    // Every hull has a halo and nothing else is filled. No gradient runs backwards.
+    expect(heat.gradients).toHaveLength(heat.picture.all.length);
     for (const [, , inner, , , outer] of heat.gradients) expect(outer).toBeGreaterThan(inner);
     const signals = draw({ heat: false, signals: true });
     expect(signals.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(6);
     expect(signals.gradients).toEqual([]);
     fleetBook.emit('vigil', 'silent', epoch);
+    // Silent, Vigil has a reach worth reading, and it is drawn.
+    expect(cold(draw({ heat: true, signals: false }, 'vigil').strokes)).toHaveLength(1);
     fleetBook.emit('scout', 'radar', epoch);
     const ordered = draw({ heat: false, signals: true });
     expect(ordered.strokes.filter((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toHaveLength(4);

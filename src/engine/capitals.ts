@@ -2,6 +2,7 @@ import { lengthM } from './aurora/airframes';
 import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
+import { hullDrives } from '../lib/flight/ranges';
 import { relativeOrbit } from './orbit-track';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
@@ -355,7 +356,14 @@ export const fleetRuns: FleetRun[] = [
       phase: 0.4,
     }),
     unit: 'hadley',
-    run: { to: 'moon', orbit: 1.28, phase: 2.2, drive: 1, dwell: [3 * hour, 7 * hour], age: 12 * hour },
+    run: {
+      to: 'moon',
+      orbit: 1.28,
+      phase: 2.2,
+      drive: hullDrives.wayfarer.g,
+      dwell: [3 * hour, 7 * hour],
+      age: 12 * hour,
+    },
   },
   {
     ...sister('intrepid', {
@@ -369,7 +377,14 @@ export const fleetRuns: FleetRun[] = [
       phase: 0.6,
     }),
     unit: 'aristarchus',
-    run: { to: 'earth', orbit: 1.71, phase: 1.15, drive: 1, dwell: [4 * hour, 8 * hour], age: 23 * hour },
+    run: {
+      to: 'earth',
+      orbit: 1.71,
+      phase: 1.15,
+      drive: hullDrives.intrepid.g,
+      dwell: [4 * hour, 8 * hour],
+      age: 23 * hour,
+    },
   },
   {
     ...sister('scout', {
@@ -383,7 +398,7 @@ export const fleetRuns: FleetRun[] = [
       phase: 1.9,
     }),
     unit: 'messier',
-    run: { to: 'moon', orbit: 1.28, phase: 1.4, drive: 2, dwell: [1 * hour, 3 * hour], age: 8 * hour },
+    run: { to: 'moon', orbit: 1.28, phase: 1.4, drive: hullDrives.scout.g, dwell: [1 * hour, 3 * hour], age: 8 * hour },
   },
 ];
 // A ship's own name on the books: her unit, or her class when she leads it.
