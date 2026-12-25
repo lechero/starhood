@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, ADMIRAL_THEATER } from './admiral-zoom';
+import { ADMIRAL_FORMATION, ADMIRAL_THEATER } from './admiral-zoom';
 import { shipOrbit } from './ship-transit';
 import type { BattleLayer } from './vessel-battle-view';
 
@@ -94,11 +94,10 @@ export class AdmiralMap {
     shipOrbit(azimuth, polar, this.rotation).invert().multiply(ship);
     let reach = 0;
     const [x, y, z] = focus.position;
-    for (const unit of game.units) {
+    // Contacts beyond the theater belong to the chart, whoever they are.
+    for (const unit of game.contacts) {
       if (
-        game.staged &&
         unit !== focus &&
-        unit.friendly &&
         Math.hypot(unit.position[0] - x, unit.position[1] - y, unit.position[2] - z) > ADMIRAL_THEATER * 1000
       )
         continue;
@@ -113,7 +112,7 @@ export class AdmiralMap {
     }
     return Math.max(
       ADMIRAL_FORMATION,
-      Math.min(game.staged ? ADMIRAL_THEATER : ADMIRAL_SECTOR, Math.ceil(reach / 500) / 2),
+      Math.min(ADMIRAL_THEATER, Math.ceil(reach / 500) / 2),
     );
   }
 
@@ -141,7 +140,12 @@ export class AdmiralMap {
     // Keep the overview stable as rounds cross the screen. Expand only
     // when a contact would run off the edge, in whole 2 km increments.
     let radius = this.extent;
-    for (const unit of game.units) radius = Math.max(radius, Math.hypot(...unit.position) + 1000);
+    const [x, y, z] = game.flag.position;
+    for (const unit of game.contacts) {
+      const [a, b, c] = (unit.friendly ? unit : game.tracks.estimate(unit)).position;
+      const reach = Math.hypot(a, b, c) + 1000;
+      if (Math.hypot(a - x, b - y, c - z) < ADMIRAL_THEATER * 1000) radius = Math.max(radius, reach);
+    }
     this.extent = Math.ceil(radius / 2000) * 2000;
   }
 
@@ -248,15 +252,18 @@ export class AdmiralMap {
     ctx.strokeRect(left, top, vw, vh);
     ctx.fillStyle = '#b3d3e6';
     ctx.font = '10px ui-monospace, monospace';
-    ctx.fillText('5 km', 8 - w / 2, h / 2 - 12);
-    ctx.fillRect(8 - w / 2, h / 2 - 8, 5000 * scale, 1);
+    const bar = [500, 200, 100, 50, 20, 10, 5].find((km) => km * 1000 * scale < w * 0.4) ?? 2;
+    ctx.fillText(bar + ' km', 8 - w / 2, h / 2 - 12);
+    ctx.fillRect(8 - w / 2, h / 2 - 8, bar * 1000 * scale, 1);
     ctx.fillStyle = '#e5faff';
     ctx.fillRect(cx - 4, cy - 0.5, 8, 1);
     ctx.fillRect(cx - 0.5, cy - 4, 1, 8);
-    for (const unit of game.units) {
-      this.point.fromArray(unit.position);
+    for (const unit of game.contacts) {
+      // A raider is drawn where the plot has her, and not at all before that.
+      this.point.fromArray((unit.friendly ? unit : game.tracks.estimate(unit)).position);
       const x = this.point.dot(this.right) * scale,
         y = this.point.dot(this.down) * scale;
+      if (Math.abs(x) > w / 2 || Math.abs(y) > h / 2) continue;
       const r = unit.kind === 'Ship' ? 3.2 : unit.kind === 'Fighter' ? 2 : 1.25;
       ctx.fillStyle = unit === game.flag ? '#ffda8b' : unit.friendly ? '#70ebff' : '#ff907c';
       ctx.beginPath();

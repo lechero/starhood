@@ -1,13 +1,29 @@
 import type { Vec3 } from '../lib/astro/kepler';
+import {
+  BEARING_ERROR,
+  craftHeat,
+  GROUND_ELEVATION,
+  GROUND_RADAR,
+  LINK_RANGE,
+  RADAR_ERROR,
+  RADAR_HEARD,
+  radarReach,
+  SEEKER_RANGE,
+  solutionError,
+} from '../lib/flight/ranges';
+import { cold, cooling, heatReach, type Posture } from '../lib/vessel/signature';
 import { gravity } from './aurora/flight-physics';
 import type { BattleField } from './battle-field';
 
-// What the plot knows about a contact, as opposed to where the contact is.
-// The simulation stays exact. This module derives the picture a sensor
-// officer would hold: thermal signature, the source of each track, where a
-// lost contact should be by now, and how far its drive could have moved it.
-export type TrackKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
-export type TrackSource = 'Link' | 'Radar' | 'Heat' | 'Lost';
+// What each side knows about a contact, as opposed to where the contact is.
+// The simulation stays exact. Both sides see by the same rules, from
+// `lib/flight/ranges.ts` and `lib/vessel/signature.ts`: heat gives a
+// direction, watching it move or a second ship gives a range, and radar gives
+// both at once. What is lost coasts on along its orbit until it is found.
+export type TrackKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo' | 'Drone' | 'Slug';
+export type TrackSource = 'Link' | 'Radar' | 'Signals' | 'Heat' | 'Lost' | 'Unseen';
+export type Side = 'ours' | 'theirs';
+export type Shot = keyof typeof solutionError;
 export interface Emitter {
   id: number;
   kind: TrackKind;
@@ -19,6 +35,15 @@ export interface Emitter {
   deltaV: number;
   age: number;
   ignition: number;
+  posture?: Posture;
+  hp?: number;
+}
+// A radar on the ground: where it stands, and which way is up.
+export interface GroundWatch {
+  id: string;
+  friendly: boolean;
+  position: Vec3;
+  up: Vec3;
 }
 export interface TrackLayers {
   history: boolean;
@@ -30,52 +55,88 @@ export interface TrackLayers {
 export const allTracks: TrackLayers = { history: true, forecast: true, possible: true, heat: true, ranges: true };
 export const noTracks: TrackLayers = { history: false, forecast: false, possible: false, heat: false, ranges: false };
 
-type Fix = { position: Vec3; velocity: Vec3; time: number; deltaV: number };
+type Motion = { position: Vec3; velocity: Vec3 };
+type Fix = Motion & { time: number; deltaV: number };
+// Where a contact was, about the world she was at, in km.
+export interface Mark {
+  host?: string;
+  at: Vec3;
+  time: number;
+  heat: number;
+}
 export interface ContactTrack {
   // Drive plume and nozzle, 0 cold to 1 at the rated burn. Lags the throttle.
   heat: number;
+  // What a sensor far away sees: 1 with the drive lit, and the radiators'
+  // slow fall after it.
+  warmth: number;
   source: TrackSource;
+  // Who holds it: a ship's number or a ground site's name.
+  by?: number | string;
+  /** The ground sites that have it on their radar. */
+  sites?: string[];
+  // How far the fix may be out, in metres, and the seconds it has been held.
+  error: number;
+  held: number;
+  // How far the direction to it has swung for our own observers, in radians.
+  sweep: number;
+  // How far the plot is out just now. Never shown, only added.
+  offset: Vec3;
   fix: Fix;
-  // Recent samples follow a turn. The wake keeps the whole engagement.
+  seen: boolean;
+  // Recent samples follow a turn, the wake the last minutes, and the log the
+  // hours of an orbit.
   recent: Vec3[];
   recentHeat: number[];
+  recentTime: number[];
   wake: Vec3[];
   wakeHeat: number[];
+  wakeTime: number[];
+  log: Mark[];
   rated: number;
 }
+// What the other side has of a ship of ours.
+export type Held = Pick<ContactTrack, 'source' | 'error' | 'held' | 'sweep' | 'offset' | 'fix' | 'seen' | 'by' | 'sites'>;
 
-const round = (kind: TrackKind) => kind === 'Missile' || kind === 'Torpedo';
-// Seconds to light and to cool. A capital's radiators hold heat long after
-// the burn. A missile motor is dark again a few seconds after cutoff.
-const thermal: Record<TrackKind, { rise: number; fall: number; idle: number; plume: number }> = {
-  Ship: { rise: 1.6, fall: 16, idle: 1, plume: 8 },
-  Fighter: { rise: 0.45, fall: 5, idle: 0.018, plume: 0.9 },
-  // A Petrel is a larger airframe on a quarter of a fighter's thrust.
-  Shuttle: { rise: 0.6, fall: 6, idle: 0.03, plume: 0.45 },
-  Missile: { rise: 0.2, fall: 2.6, idle: 0.0016, plume: 0.62 },
-  Torpedo: { rise: 0.3, fall: 3.4, idle: 0.0026, plume: 0.4 },
-};
-// An idle frigate's radiators are visible across the sector.
-const infraredReach = 42000;
-const craftRadar = { Ship: 24000, Fighter: 4200, Shuttle: 4200, Missile: 2400, Torpedo: 2800 };
-// A shuttle carries a fighter's set and returns a fighter's echo.
-export const radarReach: Record<'Ship' | 'Fighter' | 'Shuttle', Record<TrackKind, number>> = {
-  Ship: { Ship: 90000, Fighter: 9000, Shuttle: 9000, Missile: 5500, Torpedo: 6500 },
-  Fighter: craftRadar,
-  Shuttle: craftRadar,
+const rank: Record<TrackSource, number> = { Unseen: 0, Lost: 0, Heat: 1, Signals: 2, Radar: 3, Link: 4 };
+const isRound = (kind: TrackKind) => kind === 'Missile' || kind === 'Torpedo' || kind === 'Drone' || kind === 'Slug';
+// Seconds to light and to cool, for the glow a camera sees up close.
+const thermal: Record<TrackKind, { rise: number; fall: number }> = {
+  Ship: { rise: 1.6, fall: 16 },
+  Fighter: { rise: 0.45, fall: 5 },
+  Shuttle: { rise: 0.6, fall: 6 },
+  Missile: { rise: 0.2, fall: 2.6 },
+  Torpedo: { rise: 0.3, fall: 3.4 },
+  Drone: { rise: 0.2, fall: 2.6 },
+  Slug: { rise: 0.1, fall: 60 },
 };
 export const recentSamples = 49;
 export const wakeSamples = 180;
+export const logSamples = 480;
+const recentEvery = 1 / 6 - 1e-6,
+  wakeEvery = 1 - 1e-6,
+  logEvery = 60 - 1e-6;
+// Seconds between looks. A contact moves a few hundred metres in one.
+const lookEvery = 0.1 - 1e-6;
 
-// Relative infrared power. A hull radiates with its area, a plume with thrust.
-export function emission(kind: TrackKind, length: number, heat: number) {
-  const { idle, plume } = thermal[kind];
-  const area = kind === 'Ship' ? (length / 700) ** 2 : 1;
-  return area * (idle + plume * Math.max(0, heat));
+/** Metres at which a passive sensor holds a contact. */
+export function shows(unit: Pick<Emitter, 'kind' | 'length' | 'load' | 'posture'>, warmth: number) {
+  if (unit.kind !== 'Ship') {
+    const { cold: dark, lit } = craftHeat[unit.kind];
+    return 1000 * (dark + (lit - dark) * Math.min(1, Math.max(0, warmth)));
+  }
+  return 1000 * heatReach({ metres: unit.length, heat: warmth, posture: unit.posture ?? 'link', thrust: unit.load });
 }
-// Metres at which a passive sensor still holds the contact.
-export const heatReach = (kind: TrackKind, length: number, heat: number) =>
-  infraredReach * Math.sqrt(emission(kind, length, heat));
+/** Metres at which a ship's signals are heard. */
+export const heard = (posture: Posture | undefined) =>
+  1000 * (posture === 'radar' ? RADAR_HEARD : posture === 'silent' ? 0 : LINK_RANGE);
+
+// A fixed spread for each contact and side, so a plot is out by a steady
+// amount in a steady direction, and not by a new throw of the dice each tick.
+const spread = (id: number, axis: number) => {
+  const x = Math.sin(id * 127.1 + axis * 311.7) * 43758.5453;
+  return 2 * (x - Math.floor(x)) - 1;
+};
 
 // Farthest a drive can carry its craft from the ballistic point in t seconds:
 // burn in one direction until the propellant is gone, then coast.
@@ -119,129 +180,410 @@ export function forecastMarks(horizon: number) {
 export const forecastLabel = (seconds: number) =>
   seconds < 60 ? '+' + seconds + 's' : '+' + +(seconds / 60).toFixed(1) + 'm';
 
+
+/** How the world stands in the way, and what the light does. */
+export interface Sight {
+  masked: (from: Vec3, to: Vec3) => boolean;
+  /** What share of its reach a passive sensor has along this line. */
+  light?: (from: Vec3, to: Vec3) => number;
+  /** Where a contact is about the world she is at, in km. */
+  place?: (position: Vec3) => { host?: string; at: Vec3 };
+}
+
 export class BattleTracks {
   private readonly book = new Map<number, ContactTrack>();
-  private ticks = 0;
+  private readonly theirs = new Map<number, Held>();
+  private looked = -Infinity;
   time = 0;
-  // How much farther the ships' sets see than the ones they sailed with.
+  // How much farther the flagship's sets see than the ones she sailed with.
   reach = 1;
-  masked?: (from: Vec3, to: Vec3) => boolean;
-  get shipRange() {
-    return radarReach.Ship.Ship * this.reach;
-  }
+  sight?: Sight;
+  // Radars on the ground, placed anew before every look.
+  ground: GroundWatch[] = [];
+  // Whether the other side has to be found first. A drill at arm's length has
+  // everybody in plain sight.
+  hidden = false;
 
   checkpoint() {
-    return { ticks: this.ticks, time: this.time, reach: this.reach, entries: [...this.book] };
+    return {
+      time: this.time,
+      looked: this.looked,
+      reach: this.reach,
+      hidden: this.hidden,
+      entries: [...this.book],
+      theirs: [...this.theirs],
+    };
   }
   restore(save: ReturnType<BattleTracks['checkpoint']>) {
     this.book.clear();
+    this.theirs.clear();
     for (const [id, track] of save.entries) this.book.set(id, track);
-    this.ticks = save.ticks;
+    for (const [id, track] of save.theirs) this.theirs.set(id, track);
     this.time = save.time;
+    // JSON has no infinity.
+    this.looked = save.looked ?? -Infinity;
     this.reach = save.reach;
+    this.hidden = save.hidden;
   }
 
   of(unit: { id: number }) {
     return this.book.get(unit.id);
   }
+  /** What the raiders have of one of ours. */
+  heldBy(unit: { id: number }) {
+    return this.theirs.get(unit.id);
+  }
+  /** Whether a contact has ever been on this side's plot. */
+  known(unit: { id: number; friendly: boolean }) {
+    return unit.friendly || !this.hidden || !!this.book.get(unit.id)?.seen;
+  }
 
-  // Once per simulation tick, after the units have moved.
+  /** Whether our own side holds this contact now. */
+  holds(unit: { id: number; friendly: boolean }) {
+    const source = this.book.get(unit.id)?.source;
+    return unit.friendly || (source !== undefined && source !== 'Unseen' && source !== 'Lost');
+  }
+  /** Whether the side it fights against holds this contact now. */
+  held(unit: { id: number; friendly: boolean }) {
+    if (!this.hidden) return true;
+    const source = (unit.friendly ? this.theirs : this.book).get(unit.id)?.source;
+    return source !== undefined && source !== 'Unseen' && source !== 'Lost';
+  }
+  /** A contact that has been watched for hours before the fight opens. */
+  acquire<U extends Emitter>(unit: U, rated: (unit: U) => number) {
+    const track = this.open(unit, rated(unit));
+    this.book.set(unit.id, { ...track, source: 'Heat', seen: true, error: 2000, sweep: 0.3, held: 3600 });
+  }
+
+  // Contacts nobody holds coast on. The battle moves these with the ships.
+  get ghosts(): Motion[] {
+    const list: Motion[] = [];
+    for (const track of this.book.values()) if (track.source === 'Lost') list.push(track.fix);
+    for (const track of this.theirs.values()) if (track.source === 'Lost') list.push(track.fix);
+    return list;
+  }
+
+  // After every step of the clock, once the units have moved.
   observe<U extends Emitter>(units: U[], dt: number, rated: (unit: U) => number) {
     this.time += dt;
-    // A zero step only opens tracks for contacts that have just appeared.
-    const sampleRecent = dt > 0 && this.ticks % 10 === 0;
-    const sampleWake = dt > 0 && this.ticks % 60 === 0;
-    if (dt > 0) this.ticks++;
-    const watchers = units.filter((u) => u.friendly && !round(u.kind));
+    const { time } = this;
     for (const unit of units) {
       let track = this.book.get(unit.id);
-      if (!track) {
-        track = {
-          heat: 0,
-          source: unit.friendly ? 'Link' : 'Radar',
-          fix: { position: [...unit.position], velocity: [...unit.velocity], time: this.time, deltaV: unit.deltaV },
-          recent: [[...unit.position]],
-          recentHeat: [0],
-          wake: [[...unit.position]],
-          wakeHeat: [0],
-          rated: rated(unit),
-        };
-        this.book.set(unit.id, track);
-      }
+      if (!track) this.book.set(unit.id, (track = this.open(unit, rated(unit))));
       const { rise, fall } = thermal[unit.kind];
       const lit = unit.age + 1e-8 >= unit.ignition;
       const demand = lit && track.rated > 0 ? Math.min(1.25, unit.load / track.rated) : 0;
       track.heat += (demand - track.heat) * (1 - Math.exp(-dt / (demand > track.heat ? rise : fall)));
       if (track.heat < 1e-4) track.heat = 0;
-      track.source = unit.friendly ? 'Link' : this.detect(unit, track.heat, watchers);
-      if (track.source !== 'Lost')
-        track.fix = {
-          position: [...unit.position],
-          velocity: [...unit.velocity],
-          time: this.time,
-          deltaV: unit.deltaV,
-        };
-      if (sampleRecent) {
-        track.recent.push([...unit.position]);
-        track.recentHeat.push(track.heat);
-        if (track.recent.length > recentSamples) {
-          track.recent.shift();
-          track.recentHeat.shift();
-        }
-      }
-      if (sampleWake) {
-        track.wake.push([...unit.position]);
-        track.wakeHeat.push(track.heat);
-        if (track.wake.length > wakeSamples) {
-          track.wake.shift();
-          track.wakeHeat.shift();
-        }
-      }
+      const fade = unit.kind === 'Ship' ? cooling : thermal[unit.kind].fall;
+      track.warmth = lit && unit.load > 0.001 ? 1 : track.warmth * Math.exp(-dt / fade);
+      if (track.warmth < cold / 4) track.warmth = 0;
     }
+    if (time - this.looked >= lookEvery || !dt) {
+      this.look(units, Number.isFinite(this.looked) ? time - this.looked : 0);
+      this.looked = time;
+    }
+    for (const unit of units) this.write(unit, this.book.get(unit.id)!);
     if (this.book.size > units.length) {
       const live = new Set(units.map((u) => u.id));
       for (const id of this.book.keys()) if (!live.has(id)) this.book.delete(id);
+      for (const id of this.theirs.keys()) if (!live.has(id)) this.theirs.delete(id);
     }
   }
 
-  // In a live engagement even a capital needs a clear line of sight.
-  private detect(unit: Emitter, heat: number, watchers: Emitter[]): TrackSource {
-    let warm = false;
-    const thermalRange = unit.kind === 'Ship' ? 0 : heatReach(unit.kind, unit.length, heat) * this.reach;
-    for (const w of watchers) {
-      const range = Math.hypot(
-        unit.position[0] - w.position[0],
-        unit.position[1] - w.position[1],
-        unit.position[2] - w.position[2],
-      );
-      const gain = w.kind === 'Ship' ? this.reach : 1;
-      const radar = range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind] * gain;
-      // Avoid an ephemeris lookup for every out-of-range pair at 24×.
-      if (!radar && (warm || w.kind !== 'Ship' || range > thermalRange)) continue;
-      if (this.masked?.(w.position, unit.position)) continue;
-      if (radar) return 'Radar';
-      warm = true;
-    }
-    if (unit.kind === 'Ship') return this.masked ? 'Lost' : 'Radar';
-    return warm ? 'Heat' : 'Lost';
+  private open(unit: Emitter, rated: number): ContactTrack {
+    const { time } = this;
+    return {
+      heat: 0,
+      warmth: 0,
+      source: unit.friendly ? 'Link' : this.hidden ? 'Unseen' : 'Radar',
+      error: 0,
+      held: 0,
+      sweep: 0,
+      offset: [0, 0, 0],
+      fix: { position: [...unit.position], velocity: [...unit.velocity], time, deltaV: unit.deltaV },
+      seen: unit.friendly || !this.hidden,
+      recent: [[...unit.position]],
+      recentHeat: [0],
+      recentTime: [time],
+      wake: [[...unit.position]],
+      wakeHeat: [0],
+      wakeTime: [time],
+      log: [],
+      rated,
+    };
   }
 
-  // Where the plot puts the contact. A lost track coasts from its last fix,
-  // inside a sphere that grows with everything its drive could have done.
+  // Every contact against every observer of the other side.
+  private look(units: Emitter[], dt: number) {
+    const watching = units.filter((u) => !isRound(u.kind) && (u.hp ?? 1) > 0);
+    const eyes = { ours: this.linked(watching, true), theirs: this.linked(watching, false) };
+    for (const unit of units) {
+      const track = this.book.get(unit.id)!;
+      const friendly = unit.friendly ? eyes.theirs : eyes.ours;
+      if (unit.friendly) {
+        track.source = 'Link';
+        let held = this.theirs.get(unit.id);
+        if (!held) this.theirs.set(unit.id, (held = { ...this.open(unit, track.rated), source: 'Unseen', seen: false }));
+        this.hold(held, unit, track.warmth, friendly, dt);
+      } else if (this.hidden) this.hold(track, unit, track.warmth, friendly, dt);
+      else {
+        track.source = 'Radar';
+        track.fix = { position: [...unit.position], velocity: [...unit.velocity], time: this.time, deltaV: unit.deltaV };
+      }
+    }
+  }
+
+  // Who can pass on what they see. A world with stations on the ground has
+  // its own relays. Elsewhere a ship behind the world is on her own until
+  // some other ship of the side can see both her and the flagship.
+  private linked<U extends Emitter>(watching: U[], friendly: boolean) {
+    const side = watching.filter((u) => u.friendly === friendly);
+    const { sight } = this;
+    const lead = side.find((u) => u.kind === 'Ship');
+    if (!lead || !sight || this.ground.some((site) => site.friendly === friendly)) return side;
+    const heard: U[] = [lead];
+    let rest = side.filter((u) => u !== lead);
+    for (let i = 0; i < heard.length && rest.length; i++) {
+      if (heard[i].kind !== 'Ship') continue;
+      const deaf: U[] = [];
+      for (const u of rest) (sight.masked(heard[i].position, u.position) ? deaf : heard).push(u);
+      rest = deaf;
+    }
+    return heard;
+  }
+
+  // One contact as one side has it.
+  private hold(track: Held, unit: Emitter, warmth: number, eyes: Emitter[], dt: number) {
+    const lines: { line: Vec3; range: number; swing: number }[] = [];
+    let source: TrackSource = 'Unseen';
+    let near = Infinity;
+    let by: Held['by'];
+    const sites: string[] = [];
+    const take = (found: TrackSource, range: number, who: number | string) => {
+      if (rank[found] < rank[source] || (rank[found] === rank[source] && range >= near)) return;
+      source = found;
+      near = range;
+      by = who;
+    };
+    const plume = shows(unit, warmth);
+    const signals = unit.kind === 'Ship' ? heard(unit.posture) : 0;
+    const echo = 1000 * radarReach(unit.length);
+    for (const eye of eyes) {
+      const line = difference(unit.position, eye.position);
+      const range = Math.hypot(...line);
+      const gain = eye.kind === 'Ship' && eye.friendly ? this.reach : 1;
+      // A fighter's own nose radar is a small one.
+      const radar = eye.posture === 'radar' || eye.kind === 'Fighter' ? echo * gain * (eye.kind === 'Ship' ? 1 : 0.3) : 0;
+      const passive = eye.kind === 'Ship' ? plume * gain : plume * 0.3;
+      if (range > Math.max(radar, passive, signals)) continue;
+      if (this.sight?.masked(eye.position, unit.position)) continue;
+      const glare = this.sight?.light?.(eye.position, unit.position) ?? 1;
+      const found = range <= radar ? 'Radar' : range <= signals ? 'Signals' : range <= passive * glare ? 'Heat' : undefined;
+      if (!found) continue;
+      take(found, range, eye.id);
+      const drift = difference(unit.velocity, eye.velocity);
+      const along = dot(drift, line) / Math.max(1, range);
+      const across = Math.sqrt(Math.max(0, dot(drift, drift) - along * along));
+      lines.push({ line: scale(line, 1 / Math.max(1, range)), range, swing: across / Math.max(1, range) });
+    }
+    for (const site of this.ground) {
+      if (site.friendly === unit.friendly) continue;
+      const line = difference(unit.position, site.position);
+      const range = Math.hypot(...line);
+      // Its dish finds a small hull less far, by the same rule as a ship's.
+      if (range > 1000 * GROUND_RADAR * Math.min(1, radarReach(unit.length) / radarReach(700))) continue;
+      if (dot(line, site.up) / range < Math.sin((GROUND_ELEVATION * Math.PI) / 180)) continue;
+      take('Radar', range, site.id);
+      sites.push(site.id);
+      lines.push({ line: scale(line, 1 / range), range, swing: 0 });
+    }
+    track.sites = sites;
+    if (!lines.length) {
+      if (track.source !== 'Lost' && track.source !== 'Unseen') {
+        // The last look is where the coast starts from.
+        track.fix = {
+          position: sum(unit.position, track.offset),
+          velocity: sum(unit.velocity, scale(track.offset, 1 / Math.max(90, track.held))),
+          time: this.time,
+          deltaV: unit.deltaV,
+        };
+        track.source = 'Lost';
+        track.sweep = 0;
+        track.held = 0;
+      }
+      return;
+    }
+    // Two directions from two ships cross at the contact. One ship has to
+    // wait for the direction to change, and a burn spoils what she has.
+    let crossing = 0;
+    for (let i = 1; i < lines.length; i++)
+      for (let j = 0; j < i; j++) crossing = Math.max(crossing, Math.hypot(...cross(lines[i].line, lines[j].line)));
+    const swing = Math.max(...lines.map((l) => l.swing));
+    const radar = (source as TrackSource) === 'Radar';
+    if (unit.load > 0.01) track.sweep *= Math.exp(-dt / 240);
+    else track.sweep = Math.min(0.5, track.sweep + 0.25 * swing * dt);
+    const across = near * BEARING_ERROR;
+    const measured = radar
+      ? 1000 * RADAR_ERROR + across
+      : Math.min(0.4 * near, across / Math.max(1e-9, Math.hypot(crossing, track.sweep)));
+    const fresh = !track.seen || track.source === 'Unseen';
+    const known = track.source === 'Lost' ? this.strayed(track, unit) : track.error;
+    // A track gets worse no faster than the contact can stray from it.
+    const slip = dt * (25 + 0.5 * unit.load * gravity * Math.min(120, dt + 10));
+    track.error = fresh ? measured : Math.min(Math.max(measured, across), known + slip);
+    track.held += dt;
+    track.source = source;
+    track.by = by;
+    track.seen = true;
+    // The plot is out mostly along the line of sight.
+    const { line } = lines.reduce((a, b) => (b.range < a.range ? b : a));
+    const side = unit.friendly ? 7 : 0;
+    const wide = Math.min(track.error, across);
+    track.offset = [0, 1, 2].map(
+      (k) => line[k] * track.error * spread(unit.id, side) * 0.7 + wide * 0.6 * spread(unit.id, side + 1 + k),
+    ) as Vec3;
+    const settle = Math.max(90, track.held);
+    track.fix = {
+      position: sum(unit.position, track.offset),
+      velocity: sum(unit.velocity, scale(track.offset, 1 / settle)),
+      time: this.time,
+      deltaV: unit.deltaV,
+    };
+  }
+  private strayed(track: Held, unit: Emitter) {
+    const age = this.time - track.fix.time;
+    return track.error + driveReach(age, Math.max(0.5, unit.load), track.fix.deltaV);
+  }
+
+  private write(unit: Emitter, track: ContactTrack) {
+    const { time } = this;
+    const push = <T>(list: T[], value: T, most: number) => {
+      list.push(value);
+      if (list.length > most) list.shift();
+    };
+    if (time - track.recentTime.at(-1)! >= recentEvery) {
+      push(track.recent, [...unit.position], recentSamples);
+      push(track.recentHeat, track.heat, recentSamples);
+      push(track.recentTime, time, recentSamples);
+    }
+    if (time - track.wakeTime.at(-1)! >= wakeEvery) {
+      push(track.wake, [...unit.position], wakeSamples);
+      push(track.wakeHeat, track.heat, wakeSamples);
+      push(track.wakeTime, time, wakeSamples);
+    }
+    // The log is what the plot had, so it stops while a contact is lost.
+    if (unit.kind === 'Slug' || track.source === 'Lost' || track.source === 'Unseen') return;
+    if (this.sight?.place && time - (track.log.at(-1)?.time ?? -Infinity) >= logEvery) {
+      const { host, at } = this.sight.place(unit.friendly ? unit.position : track.fix.position);
+      push(track.log, { host, at, time, heat: track.warmth }, logSamples);
+    }
+  }
+
+  /** The path up to now, oldest first: minutes, then seconds, then ticks. */
+  history(unit: { id: number }, fine = false) {
+    const track = this.book.get(unit.id);
+    if (!track) return { points: [], heats: [] };
+    const until = track.source === 'Lost' ? track.fix.time : Infinity;
+    const points: Vec3[] = [],
+      heats: number[] = [];
+    const add = (list: Vec3[], heat: number[], times: number[], before: number) =>
+      list.forEach((p, i) => {
+        if (times[i] < before && times[i] <= until) {
+          points.push(p);
+          heats.push(heat[i]);
+        }
+      });
+    if (!fine) add(track.wake, track.wakeHeat, track.wakeTime, track.recentTime[0]);
+    add(track.recent, track.recentHeat, track.recentTime, Infinity);
+    return { points, heats };
+  }
+
+  /** Metres the other side's ship can be out from where the plot has her. */
+  private blur(track: Held, rated: number, length: number) {
+    if (track.source !== 'Lost') return track.error;
+    return length + track.error + driveReach(this.time - track.fix.time, rated, track.fix.deltaV);
+  }
+
+  // Where our plot puts the contact. A lost one coasts on from her last fix,
+  // inside a sphere that grows with everything her drive could have done.
   estimate(unit: Emitter) {
     const track = this.book.get(unit.id);
-    if (!track || track.source !== 'Lost')
-      return { position: unit.position, velocity: unit.velocity, age: 0, spread: 0, lost: false };
-    const age = this.time - track.fix.time;
+    if (!track || unit.friendly || track.source === 'Radar' || !this.hidden) {
+      const spread = track && !unit.friendly && this.hidden ? track.error : 0;
+      return { position: unit.position, velocity: unit.velocity, age: 0, spread, lost: false };
+    }
+    if (track.source !== 'Lost')
+      return {
+        position: sum(unit.position, track.offset),
+        velocity: track.fix.velocity,
+        age: 0,
+        spread: track.error,
+        lost: false,
+      };
     return {
-      position: track.fix.position.map((n, i) => n + track.fix.velocity[i] * age) as Vec3,
+      position: track.fix.position,
       velocity: track.fix.velocity,
-      age,
-      spread: unit.length + driveReach(age, track.rated, track.fix.deltaV),
+      age: this.time - track.fix.time,
+      spread: this.blur(track, track.rated, unit.length),
       lost: true,
     };
   }
+  /** Where the raiders think one of ours is. */
+  theirEstimate(unit: Emitter, rated: number) {
+    const track = this.theirs.get(unit.id);
+    if (!track || track.source === 'Unseen') return;
+    const lost = track.source === 'Lost';
+    return {
+      position: lost ? track.fix.position : sum(unit.position, track.offset),
+      velocity: track.fix.velocity,
+      age: lost ? this.time - track.fix.time : 0,
+      spread: this.blur(track, rated, unit.length),
+      lost,
+    };
+  }
+
+  /** How firmly a contact is held, in the three words of the plot. */
+  stage(unit: Emitter, range: number): 'Bearing' | 'Track' | 'Solution' | undefined {
+    const track = this.book.get(unit.id);
+    if (!track || track.source === 'Unseen' || track.source === 'Lost') return;
+    if (!this.hidden || track.error <= 1000 * solutionError.mac) return 'Solution';
+    return track.error > 0.15 * range ? 'Bearing' : 'Track';
+  }
+
+  /** Whether the track one side holds is good enough to shoot on. */
+  solves(target: Emitter, shot: Shot) {
+    if (!this.hidden) return true;
+    const track = target.friendly ? this.theirs.get(target.id) : this.book.get(target.id);
+    if (!track || track.source === 'Unseen' || track.source === 'Lost') return false;
+    return track.error <= 1000 * solutionError[shot];
+  }
+
+  /** Where a round should steer: the fleet's track, or its own seeker's. */
+  aim(target: Emitter, range: number): (Motion & { live: boolean }) | undefined {
+    const seeker = 1000 * SEEKER_RANGE;
+    const track = target.friendly ? this.theirs.get(target.id) : this.book.get(target.id);
+    if (!this.hidden || !track) return { position: target.position, velocity: target.velocity, live: true };
+    // Its own seeker sees better the closer it gets.
+    if (range < seeker) {
+      const blur = (0.02 * range) / seeker;
+      return { position: sum(target.position, scale(track.offset, blur)), velocity: target.velocity, live: true };
+    }
+    if (track.source === 'Unseen') return;
+    if (track.source === 'Lost') return { ...track.fix, live: false };
+    return { position: sum(target.position, track.offset), velocity: track.fix.velocity, live: true };
+  }
 }
+
+const difference = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const sum = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 
 type Forecast = { time: number; horizon: number; path: Vec3[]; step: number };
 // Forecasts change slowly compared with the frame rate. Refresh each a few

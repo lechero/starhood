@@ -1,9 +1,9 @@
-import type { Entry } from '../../engine/encyclopedia';
+import type { BookPage } from '../../engine/encyclopedia-books';
 import { factionPage, speciesPage } from './text';
 
 // Two pages of text about the universe itself. The way in comes first, so that
 // its own links stand at the head of its list.
-export const guides: Entry[] = [
+export const guides: BookPage[] = [
   {
     id: 'guide/tns-start',
     name: 'The New Species: where to begin',
