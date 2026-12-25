@@ -338,7 +338,7 @@ export const blackGuns: Component[] = [
     'fixed',
     520,
     [1100, 1400, 12],
-    { damage: 600, cycle: 600, shield: 1, armor: 1.5, charge: 60 },
+    { damage: 760, cycle: 600, shield: 1, armor: 1.5, charge: 60 },
     'Runs along the spine of a ship. It charges for a minute, everyone sees it, and one shot ends a cruiser.',
     { basis: stated('ch 15, 5:27:02; ch 15, 6:16:15'), minHull: 1500, from: 'drawing' },
   ),
