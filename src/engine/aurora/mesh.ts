@@ -252,6 +252,23 @@ export class HullBuilder {
     );
   }
 
+  // Cut a square room into the plating along any direction. The mouth is given
+  // by its middle, the unit axes across, up and out of it, and its size. What
+  // lies deeper than the room stays.
+  cutRoom(middle: Vec3, across: Vec3, up: Vec3, out: Vec3, width: number, height: number, depth: number) {
+    const pos = this.positions;
+    const along = (i: number, axis: Vec3) => axis.reduce((sum, v, k) => sum + v * (pos[3 * i + k] - middle[k]), 0);
+    this.carve(
+      [
+        (i) => -along(i, across) - width / 2,
+        (i) => along(i, across) - width / 2,
+        (i) => -along(i, up) - height / 2,
+        (i) => along(i, up) - height / 2,
+      ],
+      (face) => face.every((i) => along(i, out) < -depth),
+    );
+  }
+
   // Remove what lies inside every plane from the faces laid so far, apart
   // from the faces spared. All cuts must come before any later geometry:
   // their new vertices are numbered in one run from the first.

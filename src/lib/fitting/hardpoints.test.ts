@@ -147,11 +147,24 @@ describe('a hull written as rows', () => {
   });
 
   it('gives the standard loadout about four fifths of what the hull offers', () => {
+    const { frame, standard } = frameOf(
+      'Vigil',
+      720,
+      rows.filter((row) => row.part),
+      partById,
+    );
     expect(faults(frame, standard, partById)).toEqual([]);
     const sum = totals(frame, standard, partById);
     expect(sum.power / sum.supply).toBeGreaterThan(0.75);
     expect(sum.power / sum.supply).toBeLessThanOrEqual(0.8);
-    expect(fits(frame, standard, 'deck-port-1', part('chain-gun'), partById)).toBe('');
+  });
+
+  it('leaves room for a modest part on every free mount', () => {
+    const deck = ['port-1', 'port-2', 'starboard-1', 'starboard-2'].map((id) => ['deck-' + id, 'chain-gun']);
+    const full = { fit: { ...standard.fit, ...Object.fromEntries(deck), fin: 'plating-light' } };
+    expect(faults(frame, full, partById)).toEqual([]);
+    const small = frameOf('Courier', 120, [{ ...rows[1], count: 1, mirror: false }], partById);
+    expect(fits(small.frame, small.standard, 'deck', part('chain-gun'), partById)).toBe('');
   });
 
   it('lists every fault of a broken loadout', () => {

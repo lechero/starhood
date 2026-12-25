@@ -39,13 +39,16 @@ export function barrels(body: Body, loadout: Loadout): Barrel[] {
     const part = partById(loadout.fit[point.id] ?? '');
     if (!part || !drawn(point)) return [];
     const matrix = seat(point, scale),
-      facing = new Vector3().setFromMatrixColumn(matrix, 0).normalize().toArray() as Vec3;
-    return partModel(part, point.mount, detailFor(part, scale)).muzzles.map((muzzle) => ({
-      point,
-      part,
-      at: new Vector3(...muzzle).applyMatrix4(matrix).toArray() as Vec3,
-      facing,
-    }));
+      { muzzles, hatches } = partModel(part, point.mount, detailFor(part, scale));
+    // A barrel shoots the way its part looks, and a missile cell straight out of its door.
+    const leaving = (points: Vec3[], axis: number) =>
+      points.map((from) => ({
+        point,
+        part,
+        at: new Vector3(...from).applyMatrix4(matrix).toArray() as Vec3,
+        facing: new Vector3().setFromMatrixColumn(matrix, axis).normalize().toArray() as Vec3,
+      }));
+    return [...leaving(muzzles, 0), ...leaving(hatches, 2)];
   });
 }
 
