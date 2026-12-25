@@ -27,6 +27,8 @@ export const paint = {
   rust: 0x7b3b2e,
   window: 0xffcf87,
   engine: 0x58b7ff,
+  // The engines of the battleship.
+  violet: 0x7d6bff,
   core: 0xeaf6ff,
   field: 0x7fc4ff,
   warn: 0xff4a3a,
@@ -192,8 +194,13 @@ export const rounded =
       return [i % faces ? half * c : 0, waist + d * (d > 0 ? crown - waist : waist - keel)];
     });
 /** A wing of flat faces through its ribs: metres out, leading and trailing
- * station, thickness and height. Face 1 is the top and face 5 the underside. */
-export const sail = (yard: Yard, ribs: [out: number, lead: number, trail: number, thick: number, z: number][]) =>
+ * station, thickness and height. Face 1 is the top and face 5 the underside.
+ * A smooth one is one curve from root to tip. */
+export const sail = (
+  yard: Yard,
+  ribs: [out: number, lead: number, trail: number, thick: number, z: number][],
+  smooth = false,
+) =>
   form(
     yard,
     ribs,
@@ -210,7 +217,7 @@ export const sail = (yard: Yard, ribs: [out: number, lead: number, trail: number
         at(0, 0),
       ];
     },
-    true,
+    !smooth,
   );
 
 /** A place on the flank of a hull at a height, right way up, for a crest or a name. */
@@ -446,6 +453,8 @@ export function lamp(yard: Yard, p: Place, size: number, tint: number, coat: Coa
 /** The foot of a turret of a mount size. The place is its flat top, where the part goes. */
 export function foot(yard: Yard, p: Place, size: keyof typeof ringRadius, coat: Coat, drop = ringRadius[size] * 0.5) {
   const r = ringRadius[size];
+  // On the very largest ship nobody sees more of a small foot than its ring.
+  if (size === 'S' && yard.metres > 4000) return panel(yard, p, r * 2.6, r * 2.6, [-drop, 0], coat.trim, { round: r });
   panel(yard, p, r * 2.9, r * 2.9, [-drop, -r * 0.14], coat.plates[1], { round: r * 1.2, bevel: r * 0.14 });
   panel(yard, p, r * 2.3, r * 2.3, [-r * 0.16, 0], coat.trim, { round: r });
 }
@@ -550,13 +559,56 @@ export function bridge(
   }
 }
 
+/** A house on the deck, or one on each side, with a front that leans back and
+ * rows of windows. s is its front, z the deck it stands on and y its middle. */
+export type House = { s: number; y: number; z: number; long: number; wide: number; high: number };
+export function house(
+  yard: Yard,
+  { s, y, z, long, wide, high }: House,
+  coat: Coat,
+  o: { tint?: number; glass?: number } = {},
+) {
+  const half = wide / 2,
+    edge = Math.min(half * 0.25, high * 0.2),
+    lean = Math.min(high * 0.35, long * 0.25);
+  const knot = (at: number, top: number) => [at, half, z - high * 0.1, half, z, top - edge, half - edge, top];
+  const knots = [knot(s, z + high * 0.4), knot(s + lean, z + high), knot(s + long - lean * 0.4, z + high), knot(s + long, z + high * 0.6)]; // prettier-ignore
+  const f = y ? twin(yard, knots, faceted, y, true) : hull(yard, knots, faceted, true),
+    tint = o.tint ?? coat.plates[1],
+    roof: Span = [4.12, 5.88];
+  lay(f, (_, face) => (face === 3 || face === 6 ? coat.plates[0] : tint), { step: long });
+  const [a0, a1] = [s + lean, s + long - lean * 0.4];
+  if (a1 - a0 > 6) plate(f, { a: [a0 + 2, a1 - 2], t: roof, lift: [0.5, 1.4], tint: coat.plates[0], corner: Math.min(4, wide * 0.1), step: long }); // prettier-ignore
+  // Decks in groups of four, with a bare one between.
+  const decks = Math.floor((high - edge - 5) / 3),
+    room = Math.max(1.8, yard.metres / 380);
+  for (let d = 0; d < decks; d += 5) {
+    const n = Math.min(4, decks - d),
+      low = z + 3.4 + d * 3;
+    windows(f, coat, { s: [a0 + 1, a1 - 1], z: low, decks: n, wide: room, step: long, lift: 0.35, tint: o.glass });
+    const across = Math.floor((wide * 0.8) / (room * 1.9));
+    for (let i = 0; i <= across; i++) {
+      if (coat.wear && i % 4 === 1) continue;
+      const up = low + (n - 1) * 1.5,
+        back = Math.max(0, (up - z - high * 0.4) / (high * 0.6)) * lean;
+      for (const side of y ? sides : [1])
+        panel(yard, upon(yard, s + back, side * y + (i - across / 2) * room * 1.9, up, [1, 0, back ? lean / high : 0]), room, Math.min(3 * n - 1.4, 4), [-0.4, 0.35], o.glass ?? paint.window, { glow: i % 5 ? 1.5 : 0.9 }); // prettier-ignore
+    }
+  }
+}
+
 // ── Engines ─────────────────────────────────────────────────────────────
 
 /** An engine that fires aft: the station of its lip, its middle, radius and length. */
 export type Engine = { s: number; y: number; z: number; r: number; long: number };
-/** Engines with a bright ring in the lip. A square one has a square ring. On a
+/** Engines with a bright ring in the lip, and with `ring` a second one round the outside. A square one has a square ring. On a
  * worn ship the second is of another type. */
-export function engines(yard: Yard, list: Engine[], coat: Coat, o: { square?: boolean; glow?: number } = {}) {
+export function engines(
+  yard: Yard,
+  list: Engine[],
+  coat: Coat,
+  o: { square?: boolean; glow?: number; ring?: boolean } = {},
+) {
   const { m, b, x } = yard,
     glow = o.glow ?? paint.engine,
     [t, under] = [(v: number) => thousandths(yard, v), coat.plates[0]];
@@ -591,6 +643,7 @@ export function engines(yard: Yard, list: Engine[], coat: Coat, o: { square?: bo
     turn([[0.7, 0.56], [0.46, 0.6]], glow, 0.8); // prettier-ignore
     turn([[0.46, 0.6], [0.24, 0.62]], glow, 1.7); // prettier-ignore
     lid(m, ring(0.24, 0.62), paint.core, 2.4);
+    if (o.ring) turn([[1.06, 0.165], [1.09, 0.15], [1.09, 0.11], [1.05, 0.09]], glow, 1.4); // prettier-ignore
   });
 }
 

@@ -302,6 +302,22 @@ export function fin(h: Yard, root: Rib, tip: Rib, thick: number) {
 }
 type Rib = [lead: number, trail: number, y: number, z: number];
 
+/** A square mouth or a frame: from the wall deep inside, out to the lip and back
+ * over the outside. A step is a station, half the width, half the height and
+ * the paint of the walls that lead to it. */
+export function frame(h: Yard, steps: [s: number, wide: number, high: number, tint: number][]) {
+  const ring = ([s, w, v]: (typeof steps)[number]) => {
+    const c = v * 0.36;
+    return ([[w, c - v], [w, v - c], [w - c, v], [c - w, v], [-w, v - c], [-w, c - v], [c - w, -v], [w - c, -v]] as P2[]).map(([y, z]) => put(h, s, y, z)); // prettier-ignore
+  };
+  for (let i = 1; i < steps.length; i++) {
+    const [a, c] = [ring(steps[i - 1]), ring(steps[i])];
+    for (let k = 0; k < 8; k++) h.b.quad(a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k], steps[i][3]);
+  }
+  const wall = ring(steps[0]);
+  for (const k of [1, 3, 5]) h.b.quad(wall[0], wall[k], wall[k + 1], wall[(k + 2) % 8], steps[0][3]);
+}
+
 // ── Things on the plating ───────────────────────────────────────────────
 
 /** A spot on the hull with axes of its own: ahead, to the left and outward. */
@@ -369,9 +385,10 @@ function well(h: Yard, p: Spot, r: number) {
     plate(h, p, side > 0 ? leaf : leaf.map(([f, l]): P2 => [f, -l]).reverse(), [-pad * 2, 0], slate, { cut: pad * 0.08 }); // prettier-ignore
   }
 }
-// The same on the largest hulls, where a small well is a speck: one flat block.
+// The same on the largest hulls, where a small well is a speck: one
+// block, tall enough to look over a collar.
 const stud = (h: Yard, p: Spot, r: number) =>
-  plate(h, p, lozenge(r * 2.8, r * 3, r * 1.2), [-r * 3, 0], slate, { cut: r * 0.3 });
+  plate(h, p, lozenge(r * 2.8, r * 3, r * 1.2), [-r * 8, 0], slate, { cut: r * 0.3 });
 // A bay lies between two sills that end in a point toward the stern.
 function sill(h: Yard, p: Spot, long: number, wide: number) {
   const t = Math.min(wide * 0.16, 9),

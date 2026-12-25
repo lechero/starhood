@@ -8,6 +8,9 @@ import { spec as beak } from './beak.data';
 import { spec as caystonCorvette } from './cayston-corvette.data';
 import { spec as civilFighter } from './civil-fighter.data';
 import { spec as compostHauler } from './compost-hauler.data';
+import { spec as corvetteEscort } from './corvette-escort.data';
+import { spec as corvetteHeavy } from './corvette-heavy.data';
+import { spec as corvettePatrol } from './corvette-patrol.data';
 import { spec as corvus } from './corvus.data';
 import { spec as d22 } from './d22.data';
 import { spec as drazzanCruiser } from './drazzan-cruiser.data';
@@ -20,14 +23,26 @@ import { spec as exaltedVirtue } from './exalted-virtue.data';
 import { spec as hotPod } from './hot-pod.data';
 import { spec as impaler } from './impaler.data';
 import { spec as lifePod } from './life-pod.data';
+import { spec as lightDestroyer } from './light-destroyer.data';
 import { spec as mantis } from './mantis.data';
+import { spec as mauler } from './mauler.data';
 import { spec as miningDrone } from './mining-drone.data';
+import { spec as navyBattleship } from './navy-battleship.data';
+import { spec as navyCruiser } from './navy-cruiser.data';
+import { spec as navyDestroyer } from './navy-destroyer.data';
 import { spec as navyFrigate } from './navy-frigate.data';
 import { spec as noirNavio } from './noir-navio.data';
 import { spec as orbitalPod } from './orbital-pod.data';
 import { spec as passengerShuttle } from './passenger-shuttle.data';
 import { spec as probe } from './probe.data';
 import { spec as raptor } from './raptor.data';
+import { spec as regent } from './regent.data';
+import { spec as revenant } from './revenant.data';
+import { spec as rightfulPath } from './rightful-path.data';
+import { spec as royalFavor } from './royal-favor.data';
+import { spec as shadow } from './shadow.data';
+import { spec as tilgorFighter } from './tilgor-fighter.data';
+import { spec as urDiviner } from './ur-diviner.data';
 import { spec as wasteContainer } from './waste-container.data';
 
 // The hulls of The Black Ship that are built. The data of a ship is small and
@@ -38,6 +53,9 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-cayston-corvette': { spec: caystonCorvette, load: () => import('./cayston-corvette') },
   'tbs-civil-fighter': { spec: civilFighter, load: () => import('./civil-fighter') },
   'tbs-compost-hauler': { spec: compostHauler, load: () => import('./compost-hauler') },
+  'tbs-corvette-escort': { spec: corvetteEscort, load: () => import('./corvette-escort') },
+  'tbs-corvette-heavy': { spec: corvetteHeavy, load: () => import('./corvette-heavy') },
+  'tbs-corvette-patrol': { spec: corvettePatrol, load: () => import('./corvette-patrol') },
   'tbs-corvus': { spec: corvus, load: () => import('./corvus') },
   'tbs-d22': { spec: d22, load: () => import('./d22') },
   'tbs-drazzan-cruiser': { spec: drazzanCruiser, load: () => import('./drazzan-cruiser') },
@@ -50,14 +68,26 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-hot-pod': { spec: hotPod, load: () => import('./hot-pod') },
   'tbs-impaler': { spec: impaler, load: () => import('./impaler') },
   'tbs-life-pod': { spec: lifePod, load: () => import('./life-pod') },
+  'tbs-light-destroyer': { spec: lightDestroyer, load: () => import('./light-destroyer') },
   'tbs-mantis': { spec: mantis, load: () => import('./mantis') },
+  'tbs-mauler': { spec: mauler, load: () => import('./mauler') },
   'tbs-mining-drone': { spec: miningDrone, load: () => import('./mining-drone') },
+  'tbs-navy-battleship': { spec: navyBattleship, load: () => import('./navy-battleship') },
+  'tbs-navy-cruiser': { spec: navyCruiser, load: () => import('./navy-cruiser') },
+  'tbs-navy-destroyer': { spec: navyDestroyer, load: () => import('./navy-destroyer') },
   'tbs-navy-frigate': { spec: navyFrigate, load: () => import('./navy-frigate') },
   'tbs-noir-navio': { spec: noirNavio, load: () => import('./noir-navio') },
   'tbs-orbital-pod': { spec: orbitalPod, load: () => import('./orbital-pod') },
   'tbs-passenger-shuttle': { spec: passengerShuttle, load: () => import('./passenger-shuttle') },
   'tbs-probe': { spec: probe, load: () => import('./probe') },
   'tbs-raptor': { spec: raptor, load: () => import('./raptor') },
+  'tbs-regent': { spec: regent, load: () => import('./regent') },
+  'tbs-revenant': { spec: revenant, load: () => import('./revenant') },
+  'tbs-rightful-path': { spec: rightfulPath, load: () => import('./rightful-path') },
+  'tbs-royal-favor': { spec: royalFavor, load: () => import('./royal-favor') },
+  'tbs-shadow': { spec: shadow, load: () => import('./shadow') },
+  'tbs-tilgor-fighter': { spec: tilgorFighter, load: () => import('./tilgor-fighter') },
+  'tbs-ur-diviner': { spec: urDiviner, load: () => import('./ur-diviner') },
   'tbs-waste-container': { spec: wasteContainer, load: () => import('./waste-container') },
 };
 export const builtHulls = Object.keys(hulls) as BlackShipHull[];

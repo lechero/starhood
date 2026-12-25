@@ -2,8 +2,10 @@ import type { Vec3 } from '../astro/kepler';
 import { ENGINES } from '../flight/ranges';
 import { random } from '../world/random';
 import { battleOf, type Gun } from './battle';
+import { beamMeets, mindAt, strainOf } from './clash';
 import { partById, rounds, type Ammo } from './components';
 import { totals, type Loadout } from './hardpoints';
+import { cold, locksAt, shotHeat, warm } from './heat';
 import type { Ship } from './locker';
 
 // Two fitted ships fight, second by second. It is small on purpose: it says
@@ -122,6 +124,12 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, ro
     whole: hull,
     hull,
     shield: battle.shield.strength,
+    /** What one of several fields holds, or nothing where there is only one. */
+    layer: battle.shield.layers ? battle.shield.strength / battle.shield.layers : 0,
+    tiles: battle.tiles?.count ?? 0,
+    /** Heat that a ship with a skin or a bank keeps inside, and how tired her captain is. */
+    warmth: cold,
+    strain: 0,
     /** When the field starts to climb again after it broke. */
     back: 0,
     hole: -Infinity,
@@ -148,6 +156,8 @@ type Party = ReturnType<typeof muster>;
 /** The chance that a shot lands: the longer it flies, the farther the target has moved aside. */
 function hits(gun: Gun, range: number, target: Party) {
   if (range > gun.reach) return 0;
+  // Everybody sees a beam charge, and what is quick steps aside.
+  if (gun.charge) return beamMeets(target.length * 1000, range, gun.reach, true);
   const flight = gun.speed ? range / gun.speed : 0;
   const aside = (THRUST * target.nimble * flight ** 2) / 2;
   return AIM / (1 + (aside / target.length) ** 2);
@@ -169,10 +179,25 @@ const station = (me: Party, them: Party) =>
   ).r;
 
 /** One hit. What the field cannot hold goes on into the hull. */
-function strike(target: Party, now: number, damage: number, shield: number, armor: number, slug: boolean) {
+function strike(
+  target: Party,
+  now: number,
+  damage: number,
+  shield: number,
+  armor: number,
+  slug: boolean,
+  missile = false,
+) {
   let share = 1;
   if (target.shield > 0) {
     const worth = damage * shield * (1 - LEAN * target.view[0]);
+    // Of several fields only the outer one takes the hit, whatever it is worth.
+    const outer = target.layer && (target.shield % target.layer || target.layer);
+    if (outer && worth >= outer) {
+      target.shield = Math.max(0, target.shield - outer);
+      if (!target.shield) target.back = now + target.battle.shield.reboot * (1 - target.battle.mind.repair);
+      return;
+    }
     if (worth < target.shield) {
       target.shield -= worth;
       return;
@@ -183,7 +208,11 @@ function strike(target: Party, now: number, damage: number, shield: number, armo
   }
   const deep = slug && now < target.hole + HOLE;
   if (slug) target.hole = now;
-  target.hull -= damage * share * armor * (1 - target.battle.cut) * (deep ? DEEP : 1);
+  // A tile bursts under a missile and takes its part of it. Slugs go through.
+  const tile = !slug && missile && target.tiles > 0;
+  if (tile) target.tiles--;
+  const cut = tile ? target.battle.tiles!.cut : 0;
+  target.hull -= damage * share * armor * (1 - target.battle.cut) * (1 - cut) * (deep ? DEEP : 1);
 }
 
 /** Fight it out from a range in kilometres. The same seed gives the same fight. */
@@ -210,7 +239,7 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       if (salvos.length) {
         me.inbound = me.inbound.filter((s) => s.at > now);
         for (const { count, round } of salvos) {
-          let beams = me.battle.stops * (1 + me.battle.mind.defense),
+          let beams = me.battle.stops * (1 + mindAt(me.battle, me.strain).defense),
             through = 0;
           for (let n = 0; n < count; n++) {
             if (beams >= 1 && beams-- && roll() < STOP) continue;
@@ -219,7 +248,7 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
             through++;
           }
           const { damage, shield, armor } = rounds[round];
-          for (; through > 0; through--) blows.push(() => strike(me, now, damage, shield, armor, false));
+          for (; through > 0; through--) blows.push(() => strike(me, now, damage, shield, armor, false, true));
         }
       }
       const held = range < ROUND && them.turn > me.turn ? them.turn : 0;
@@ -228,12 +257,15 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       const climbing = me.shield < me.battle.shield.strength ? (SURGE - 1) * me.field : 0;
       const rest = me.supply - (me.draw - me.arms) - climbing - (moving[i] ? DRIVE * me.supply : 0);
       const charge = me.arms ? Math.min(1, Math.max(0, rest / me.arms)) : 1;
+      me.strain += strainOf(1, me.shield < me.battle.shield.strength, false);
+      const { aim } = mindAt(me.battle, me.strain);
+      let shots = 0;
       const worn = them.shield <= HOLD * them.battle.shield.strength;
       const bearing = me.guns.filter(({ gun }) => range <= gun.reach && bears(gun, me.view));
       const wears = !worn && bearing.some(({ gun }) => !heavy(gun) && hits(gun, range, them) > 0.3);
       for (const mount of bearing) {
         const { gun } = mount;
-        if (now < mount.ready || (wears && heavy(gun)) || !charge) continue;
+        if (now < mount.ready || (wears && heavy(gun)) || !charge || me.warmth.waits) continue;
         const chance = hits(gun, range, them);
         // Nobody wastes a slug on a target that will be gone.
         if (chance < 0.05) continue;
@@ -245,11 +277,15 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
           mount.run = 0;
         }
         mount.ready = now + wait;
-        if (roll() < chance * (1 + me.battle.mind.aim))
+        shots += shotHeat(gun.part);
+        if (roll() < chance * (1 + aim))
           blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
       }
       for (const tube of me.tubes) {
-        if (now < tube.ready || !opens(tube.door, me.view)) continue;
+        if (now < tube.ready || !opens(tube.door, me.view) || me.warmth.waits) continue;
+        // A seeker needs something to hold on to. A field under fire lights up, and then it has that.
+        const { heat, shield } = them.battle;
+        if (heat && range > locksAt(heat, them.warmth, { loud: them.shield < shield.strength })) continue;
         const fresh = Math.min(me.spare, Math.max(0, tube.tubes - tube.left));
         const count = Math.min(tube.tubes, tube.left + fresh);
         if (!count) continue;
@@ -258,7 +294,9 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         tube.ready = now + tube.cycle;
         const [round] = tube.rounds;
         them.inbound.push({ at: now + range / engines[round]!, count, round });
+        shots += shotHeat(tube.part);
       }
+      if (me.battle.heat) me.warmth = warm(me.battle.heat, me.warmth, 1, shots);
     }
     // Both fire before either counts what it cost.
     for (const blow of blows) blow();

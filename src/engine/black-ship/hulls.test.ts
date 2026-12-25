@@ -7,8 +7,8 @@ import { blackShipShip, builtHulls, hulls } from './hulls';
 
 // Hulls of the size table that nobody has built yet. The list only gets shorter.
 const waiting: string[] = blackShipHulls.filter((hull) => !hulls[hull]);
-// These have nothing one can fit.
-const bare: BlackShipHull[] = ['tbs-waste-container', 'tbs-life-pod'];
+// These have nothing one can fit, or stand empty because nobody knows what they hold.
+const bare: BlackShipHull[] = ['tbs-waste-container', 'tbs-life-pod', 'tbs-ur-diviner'];
 
 describe('the built ships of The Black Ship', () => {
   it.each(builtHulls)('%s passes the survey', async (hull) => {
