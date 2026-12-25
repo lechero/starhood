@@ -97,6 +97,14 @@ export const company: Partial<Record<BlackShipHull, readonly Company[]>> = {
       pose: [0, 60, -8, 1.62, 1.32, 430],
     },
   ],
+  // Over the clamps of the long arm, her bow to open space. She touches nothing.
+  'tbs-wood-shaft': [
+    {
+      label: 'Noir Navio in dock',
+      guests: [{ hull: 'tbs-noir-navio', at: [3000, 460, 0] }],
+      pose: [140, 16, 0, 1.15, 1.05, 300],
+    },
+  ],
   'tbs-drazzan-pod': [
     {
       label: 'The swarm',
