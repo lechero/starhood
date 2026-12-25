@@ -3,7 +3,13 @@ import { partById } from '../../lib/fitting/components';
 import { frameOf } from '../../lib/fitting/hardpoints';
 import type { Ship } from '../../lib/fitting/locker';
 import { newSpecies, type NewSpeciesHull } from '../new-species-fleet';
+import { spec as armstrong } from './armstrong.data';
+import { spec as bus } from './bus.data';
 import { spec as corvette } from './corvette.data';
+import { spec as disruptorBuoy } from './disruptor-buoy.data';
+import { spec as dropShuttle } from './drop-shuttle.data';
+import { spec as envoyShuttle } from './envoy-shuttle.data';
+import { spec as et21 } from './et-21.data';
 import { spec as lowelana } from './lowelana.data';
 import { spec as ninel } from './ninel.data';
 import { spec as omniBattleship } from './omni-battleship.data';
@@ -17,11 +23,19 @@ import { spec as republicDestroyer } from './republic-destroyer.data';
 import { spec as scout } from './scout.data';
 import type { HullSpec } from './spec';
 import { spec as urona } from './urona-3.data';
+import { spec as valor } from './valor.data';
 
 // The hulls of The New Species that are built. The data of a ship is small and
 // loads with the page. Her shape loads when somebody looks at her.
 type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry }> };
 export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
+  'tns-valor': { spec: valor, load: () => import('./valor') },
+  'tns-armstrong': { spec: armstrong, load: () => import('./armstrong') },
+  'tns-et-21': { spec: et21, load: () => import('./et-21') },
+  'tns-drop-shuttle': { spec: dropShuttle, load: () => import('./drop-shuttle') },
+  'tns-envoy-shuttle': { spec: envoyShuttle, load: () => import('./envoy-shuttle') },
+  'tns-bus': { spec: bus, load: () => import('./bus') },
+  'tns-disruptor-buoy': { spec: disruptorBuoy, load: () => import('./disruptor-buoy') },
   'tns-lowelana': { spec: lowelana, load: () => import('./lowelana') },
   'tns-ninel': { spec: ninel, load: () => import('./ninel') },
   'tns-republic-destroyer': { spec: republicDestroyer, load: () => import('./republic-destroyer') },
