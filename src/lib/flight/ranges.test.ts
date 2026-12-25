@@ -34,13 +34,11 @@ const files = (dir: string): string[] =>
 
 // A name that says how far something sees or shoots, set to a figure of a
 // thousand or more: `const weaponRange = { Missiles: 16000`, `range: 48000`.
+// `1000 * weaponReach.mac` only turns the table's km into metres.
 const figure =
-  /\b(\w*(?:range|reach|quiet|infrared|heard)\w*)\b(?:\s*:\s*[^=;{]*?)?\s*[:=]\s*(?:\{[^}]*?\b)?(\d[\d_]{3,})\b/gi;
+  /\b(\w*(?:range|reach|quiet|infrared|heard)\w*)\b(?:\s*:\s*[^=;{]*?)?\s*[:=]\s*(?:\{[^}]*?\b)?(\d[\d_]{3,})\b(?!\s*\*)/gi;
 // What still keeps a figure of its own, and why.
 const outside: Record<string, string[]> = {
-  // Battles are in metres until they are fought at the scale of the orbits.
-  'engine/vessel-battle.ts': ['weaponRange', 'fighterRange', 'defenseRange'],
-  'engine/battle-tracks.ts': ['infraredReach', 'radarReach'],
   // Widths of a chart.
   'engine/map-scale.ts': ['MIN_RANGE', 'FLEET_RANGE'],
   'engine/scope.ts': ['defaultRange'],

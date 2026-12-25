@@ -28,7 +28,7 @@ export default function TryParts(props: { ship?: string; part?: string; close: (
     dialog.showModal();
   });
   return (
-    <dialog ref={(el) => (dialog = el)} class="ec-try" aria-label="Try parts on a ship" onClose={() => props.close()}>
+    <dialog ref={(el) => (dialog = el)} class="en-try" aria-label="Try parts on a ship" onClose={() => props.close()}>
       <header>
         <h2>Try parts</h2>
         <p role="status">{said()}</p>

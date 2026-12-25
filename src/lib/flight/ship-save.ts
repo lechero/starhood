@@ -3,7 +3,7 @@ import { berths, type DockAssignments } from './ship-docking';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
 import { validWaypoint } from '../vessel/order-save';
-import type { Waypoint } from '../vessel/waypoint';
+import { ESCORT_TANK, escortReserve, type Waypoint } from '../vessel/waypoint';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
@@ -135,6 +135,7 @@ const schema = v.pipe(
       v.object({
         state: v.object({ ...point.entries, impact: v.nullable(v.string()) }),
         deltaV: v.pipe(finite, v.minValue(0)),
+        tank: v.optional(v.pipe(finite, v.minValue(1))),
       }),
     ),
     flight: v.optional(
@@ -272,7 +273,7 @@ export function saveShip(
       : !paused || settings.planning === false,
     paused,
     deckReserves: ship.deckReserves,
-    escort: ship.escort,
+    escort: ship.escort && { ...ship.escort, tank: ESCORT_TANK },
     parkedFuel: ship.phase === 'parked' && ship.fuel < TANK_CAPACITY ? ship.fuel : undefined,
     flight: ship.freeFlight && {
       reference: ship.reference.id,
@@ -318,7 +319,10 @@ export function restoreShip(save: ShipSave, nowMs: number) {
   ship.clock.rate = save.rate;
   ship.clock.paused = save.paused;
   ship.deckReserves = save.deckReserves;
-  ship.escort = save.escort;
+  if (save.escort) {
+    const { state, deltaV, tank } = save.escort;
+    ship.escort = { state, deltaV: escortReserve(deltaV, tank) };
+  }
   if (save.flight) {
     const { position, velocity, impact, reference, fuel, attitude, fromSlot } = save.flight;
     ship.reference = ship.gravity.layout.nodes[ship.gravity.layout.indexOf(reference)].body;

@@ -130,7 +130,7 @@ The system is cut into four zones by distance from the Sun. The inner worlds are
 - **The Jung.** [Where the fleet lies](JUNG-FLEET.md). No Jung hull comes inside the reaches.
 - **On the charts.** The solar chart draws a ring where each zone ends, and marks every contested, lawless or Jung-held world with who is there. The `/admiral` header names the zone Aurora is in and the standing of the world she circles. The battle bar calls battle stations a fleet exercise in patrolled space, and a raid or a Jung patrol beyond it.
 
-Cutters and raiders are part of the working traffic. They show on the charts and in the view. They do not yet stop, chase or attack anyone, and the battle is the same two raiders wherever it is fought.
+Cutters and raiders are part of the working traffic. They show on the charts and in the view. A battle begins when the player opens one or intercepts a raider. It is then fought around the world Aurora is at, as [Battles at true distances](SHIP-ART.md#battles-at-true-distances) describes.
 
 `/admiral` can tell a story over all of this, with a task force of her own and raids on the Ceres claims. See [Story mode](STORY-MODE.md).
 
