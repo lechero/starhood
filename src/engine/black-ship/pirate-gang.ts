@@ -4,6 +4,7 @@ import { partsGeometry, unitsPerMetre } from '../fitting/mount';
 import { blackShip } from '../black-ship-fleet';
 import { blackShipShip } from './hulls';
 import { geometry as fighter } from './pirate-fighter';
+import { trimMesh } from './trim';
 
 // Ten fighters of one gang. Nobody built two of them alike: each has its own
 // seed, and so its own plates, pipes and junk. The names are only seeds.
@@ -27,7 +28,9 @@ export function geometry() {
     guns = partsGeometry(frame, standard);
   return mergeGeometries(
     gang.flatMap(([seed, at]) =>
-      [fighter(seed), guns?.clone()].flatMap((piece) => piece?.translate(at[0] * k, at[1] * k, at[2] * k) ?? []),
+      [trimMesh('tbs-pirate-fighter', fighter(seed)), guns?.clone()].flatMap(
+        (piece) => piece?.translate(at[0] * k, at[1] * k, at[2] * k) ?? [],
+      ),
     ),
   );
 }

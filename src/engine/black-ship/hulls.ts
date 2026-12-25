@@ -62,6 +62,7 @@ import { spec as royalFavor } from './royal-favor.data';
 import { spec as seagull } from './seagull.data';
 import { spec as shadow } from './shadow.data';
 import { spec as tilgorFighter } from './tilgor-fighter.data';
+import { trimMesh, trimSpec } from './trim';
 import { spec as tug } from './tug.data';
 import { spec as urDiviner } from './ur-diviner.data';
 import { spec as volantisDock } from './volantis-dock.data';
@@ -74,7 +75,7 @@ import { spec as ykantiFrigate } from './ykanti-frigate.data';
 // The hulls of The Black Ship that are built. The data of a ship is small and
 // loads with the page. Her shape loads when somebody looks at her.
 type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry }> };
-export const hulls: Partial<Record<BlackShipHull, Built>> = {
+const asBuilt: Partial<Record<BlackShipHull, Built>> = {
   'tbs-aquilon': { spec: aquilon, load: () => import('./aquilon') },
   'tbs-asteroid-station': { spec: asteroidStation, load: () => import('./asteroid-station') },
   'tbs-beak': { spec: beak, load: () => import('./beak') },
@@ -142,7 +143,23 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-ykanti-freighter': { spec: ykantiFreighter, load: () => import('./ykanti-freighter') },
   'tbs-ykanti-frigate': { spec: ykantiFrigate, load: () => import('./ykanti-frigate') },
 };
-export const builtHulls = Object.keys(hulls) as BlackShipHull[];
+export const builtHulls = Object.keys(asBuilt) as BlackShipHull[];
+/** Each at the size of the table, to the metre where her builder was a little off. */
+export const hulls: Partial<Record<BlackShipHull, Built>> = Object.fromEntries(
+  builtHulls.map((hull) => {
+    const { spec, load } = asBuilt[hull]!;
+    return [
+      hull,
+      {
+        spec: trimSpec(hull, spec),
+        load: async () => {
+          const { geometry } = await load();
+          return { geometry: () => trimMesh(hull, geometry()) };
+        },
+      },
+    ];
+  }),
+);
 
 /** Paint over the parts. A pale gun would give a black ship away, and a gray one looks lost on a shell. */
 const coats: Partial<Record<BlackShipFleet, number>> = { black: 0x3b3e4a, drazzan: 0x8a7354 };
