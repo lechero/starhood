@@ -2,8 +2,18 @@ import type { MountRow } from '../../lib/fitting/hardpoints';
 
 // What a hull tells about herself, beside her mesh. It is plain data, so the
 // save and the fitting rules can read it without three.js.
-/** Where a camera looks and from where: x, y, z, azimuth, polar and distance. */
+/** Where a camera looks and from where. The azimuth of a close view runs from the
+ * bow toward port, and polar from straight above. */
 export type Pose = [x: number, y: number, z: number, azimuth: number, polar: number, distance: number];
+/** The same place for `shipOrbit`, which counts from the starboard beam. */
+export const orbitOf = ([x, y, z, azimuth, polar, distance]: Pose): Pose => [
+  x,
+  y,
+  z,
+  azimuth + Math.PI / 2,
+  polar,
+  distance,
+];
 export type HullSpec = {
   /** The color of her name and her mark on a list. */
   color: number;

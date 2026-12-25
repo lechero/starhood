@@ -27,7 +27,7 @@ import type { Detail } from './capitals';
 import { barrels, mountParts, unitsPerMetre } from './fitting/mount';
 import { salvo } from './fitting/salvo';
 import { yardstick, type LibraryHull } from './library-hulls';
-import type { Pose } from './new-species/spec';
+import { orbitOf, type Pose } from './new-species/spec';
 import { disposeModel } from './outposts/parts';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
@@ -181,7 +181,8 @@ export function libraryView(
       const long = first.part.length * unitsPerMetre(metres);
       return [first.at[0], first.at[1], first.at[2], 0.78, 1.12, Math.min(whole, Math.max(6, long * 7))];
     }
-    return spec.views[shot - 1]?.pose ?? [0, 0, 0, 0.62, 0.98, 1.36 * whole];
+    const near = spec.views[shot - 1];
+    return near ? orbitOf(near.pose) : [0, 0, 0, 0.62, 0.98, 1.36 * whole];
   }
 
   const pivot = new Vector3(),
