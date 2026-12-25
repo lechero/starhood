@@ -1,9 +1,10 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { partById } from '../../lib/fitting/components';
 import { faults, frameOf } from '../../lib/fitting/hardpoints';
 import { barrels, drawn, seat, unitsPerMetre } from '../fitting/mount';
 import { partModel } from '../fitting/parts';
 import { sizeOfHull, type NewSpeciesHull } from '../new-species-fleet';
+import { rayTree } from '../ray-tree';
 import { slice } from '../station-slice';
 import type { HullSpec } from './spec';
 
@@ -32,15 +33,7 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
     if (Math.abs(across[key] / size[key] - 1) > 0.06)
       problems.push(`The ${key} is ${across[key].toFixed(1)} m and the table says ${size[key]} m.`);
 
-  // Which way the faces look does not matter to a ray.
-  const target = new Mesh(mesh, new MeshBasicMaterial({ side: DoubleSide }));
-  const ray = new Raycaster();
-  const hit = (from: Vector3, toward: Vector3, far = 1000) => {
-    ray.set(from, toward);
-    ray.near = 0;
-    ray.far = far;
-    return ray.intersectObject(target)[0]?.distance;
-  };
+  const hit = rayTree(mesh);
   const seen = frame.hardpoints.filter(drawn);
   for (const point of seen) {
     const at = new Vector3(...point.at),
