@@ -114,6 +114,12 @@
   height:calc(100% - 2 * var(--scope-clearance));
   transition:none;
 }
+/* The chart reads these in pixels to keep its names and hulls clear of the
+   instruments. As lengths they are worked out first, whatever they are set to. */
+@property --fade-top {syntax:"<length>";inherits:false;initial-value:0px}
+@property --fade-right {syntax:"<length>";inherits:false;initial-value:0px}
+@property --fade-bottom {syntax:"<length>";inherits:false;initial-value:0px}
+@property --fade-left {syntax:"<length>";inherits:false;initial-value:0px}
 /* A close-up of the orbital chart runs past the instrument band. Fade its
    orbits out at the band's edges, where the station fit never reached. */
 .sd[data-admiral][data-vessel][data-closeup]:not([data-focus]) .sd-window .sd-scope {

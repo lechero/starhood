@@ -26,7 +26,7 @@ Orders are ticked off from what the flight itself shows, so they can be met in a
   - **Orders**: the chapter, its orders with their progress, the search chart, the claims and the signals log. An order carries a button that opens the place in the game where it is carried out, or gives the order itself. While Aurora is at another world the button plots the way there.
   - **Task force**: the formation seen from above, the four formations to choose from, and a card for every ship with her ratings, her hull and where she is. While there are ships to choose at the Moon, their cards come first.
   - **Assignments**: what the ships are away on, and what the companies ask for.
-- **The orders line.** One line over the chart with the order to work on now and its button. It turns amber while a signal waits for an answer and red while a raid is called. Notices fade after ten seconds, alarms after sixteen.
+- **The orders line.** One line over the chart with the order to work on now and its button. On a wide screen it keeps to the left corner under the header on every orbit chart, clear of the ships in the middle. It turns amber while a signal waits for an answer and red while a raid is called. Notices fade after ten seconds, alarms after sixteen.
 - **Chapter cards.** Each chapter opens with its orders on a card. The voyage clock is held while a card is up and runs on when the orders are taken. **Read the orders** on the board shows the card again.
 
 ## The task force

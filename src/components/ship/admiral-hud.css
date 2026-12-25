@@ -221,6 +221,12 @@
   display:grid;place-items:center;width:var(--key);flex:none;
   margin:0;background:none;color:var(--scale);border-radius:0 12px 12px 0;border-left:var(--rim);
 }
+/* The way back stands across from the way on, and leaves when it leads nowhere. */
+.sd[data-hud] .am-zoom .ad-back {
+  display:grid;place-items:center;width:var(--key);flex:none;
+  color:#c6e7fb;border-radius:12px 0 0 12px;border-right:var(--rim);
+}
+.sd[data-hud] .am-zoom .ad-back + .ad-reading {border-radius:0}
 .sd[data-hud] .am-zoom .ad-presets > :is(button,label):hover {background:#193854}
 .sd[data-hud] .am-zoom .ad-track {
   flex:1;min-height:0;width:100%;height:auto;container-type:size;
@@ -377,6 +383,9 @@
 .sd[data-hud][data-sheet=view] .sd-zoom > button :is(svg,span) {display:block}
 .sd[data-hud][data-sheet=view] .sd-zoom > button svg {color:var(--cyan)}
 .sd[data-hud] .am-overlays {display:flex;gap:6px;width:100%}
+/* Three switches share the line: the name and the switch, with no icon. */
+.sd[data-hud] .am-overlays button {gap:6px;padding:0 8px}
+.sd[data-hud] .am-overlays button > svg {display:none}
 .sd[data-hud] .am-overlays i {flex:none;margin-left:auto;width:24px;padding:3px;background:#31465a;border-radius:20px}
 .sd[data-hud] .am-overlays i::before {content:"";display:block;width:9px;height:9px;border-radius:100%;background:#97b1c6}
 .sd[data-hud] .am-overlays [aria-checked=true] i {background:#276078}
@@ -540,7 +549,7 @@
   .sd[data-hud] .vc-panel .vc-order,.sd[data-hud] .sd-ranges button {min-height:44px}
   .sd[data-hud] .vc-panel-head button {min-width:40px;min-height:40px}
   .sd[data-hud] .sd-time .sd-rate small {display:none}
-  .sd[data-hud] .am-overlays button {font-size:12px;gap:6px;padding:0 7px}
+  .sd[data-hud] .am-overlays button {font-size:12px;padding:0 7px}
 }
 @media(max-width:370px) {
   .sd[data-hud] {--edge-x:max(7px,env(safe-area-inset-left),env(safe-area-inset-right))}
@@ -552,7 +561,6 @@
   .sd[data-hud] .vc-count {padding:0}
   .sd[data-hud] .vc-pick {max-width:calc(100vw - 224px);gap:0}
   .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
-  .sd[data-hud] .am-overlays button > svg {display:none}
   .sd[data-hud] .vc-pick strong {font-size:18px}
   .sd[data-hud] .sn-legend {display:none}
   .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:10px}
@@ -587,8 +595,7 @@
   .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {
     left:var(--edge-x);right:auto;translate:none;width:var(--side-width);
   }
-  .sd[data-hud] .am-overlays button {padding:0 6px;gap:6px}
-  .sd[data-hud] .am-overlays button svg {flex:none}
+  .sd[data-hud] .am-overlays button {padding:0 6px}
   .sd[data-hud][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
     --chart-left:calc(var(--side-width) + var(--edge-x));
   }

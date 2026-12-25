@@ -291,21 +291,24 @@
     left:calc(50% + (var(--side-width) + var(--edge-x)) / 2);max-width:calc(100% - var(--side-width) - 3 * var(--edge-x));
   }
 }
-/* On the Local grid the bodies and ships fill the middle of the deck. The
-   orders take the corner beside them, where the chart's radius reads: the zoom
-   instrument reads it too. Whatever opens on that side moves them along, and
+/* On a chart the bodies and ships fill the middle of the deck. The orders take
+   the corner beside them. Whatever opens on that side moves them along, and
    they never cross to the chart. */
 @media(min-width:951px) and (min-height:601px) {
-  .sd[data-hud][data-local-grid] {
+  .sd[data-hud][data-navigation] {
     --beside:var(--edge-x);
     &[data-orders] {--beside:calc(var(--battle-edge) + var(--orders-width) + 10px)}
     &:has(.vc[data-open]) {--beside:calc(var(--edge-x) + 340px)}
     &[data-sheet=course] {--beside:calc(var(--edge-x) + 430px)}
     &[data-board] {--beside:calc(var(--edge-x) + var(--board-width) + 10px)}
     & > .sb-hud {
-      left:var(--beside);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;
-      max-width:min(440px,100% - var(--beside) - 350px);
+      left:var(--beside);translate:none;justify-items:start;max-width:min(440px,100% - var(--beside) - 150px);
     }
+  }
+  /* The Local grid's tools leave the head of that side free, and the zoom
+     instrument reads the chart's radius too. */
+  .sd[data-hud][data-local-grid] {
+    & > .sb-hud {top:calc(var(--am-top) + 8px);max-width:min(440px,100% - var(--beside) - 350px)}
     &:not([data-sheet=course]):has(> .sb-hud > .sb-track) .sd-radii {display:none}
     /* The card of a picked ship is under them, so the notices go to the side. */
     &:has(> .am-pick):not(:has(.vc[data-open])) > .sb-hud > .sb-track + .sb-notes {

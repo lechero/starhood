@@ -30,6 +30,11 @@ export function AdmiralRuler(props: {
   frame: (view: SmartFit) => void;
   fit: () => void;
   next?: string;
+  /** What Back returns to. Without it there is nothing to go back to. */
+  back?: string;
+  goBack?: () => void;
+  /** The zoom is about to jump away from the view on screen. */
+  leave?: () => void;
   seek: (position: number) => void;
   step: (direction: 'in' | 'out', repeat: boolean) => void;
 }) {
@@ -79,6 +84,17 @@ export function AdmiralRuler(props: {
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-presets">
+        <Show when={props.back}>
+          <button
+            class="ad-back"
+            aria-label={props.back}
+            aria-keyshortcuts="Backspace"
+            title={props.back + ' · Backspace'}
+            onClick={() => props.goBack?.()}
+          >
+            <Glyph name="back" size={16} />
+          </button>
+        </Show>
         <label class="ad-reading" title="Choose a zoom level">
           <b>
             {name()}
@@ -92,8 +108,9 @@ export function AdmiralRuler(props: {
             onChange={(event) => {
               const value = event.currentTarget.value;
               const fit = fits().find((item) => item.name === value);
-              if (fit) props.frame(fit);
-              else props.seek(Number(value));
+              if (fit) return props.frame(fit);
+              props.leave?.();
+              props.seek(Number(value));
             }}
           >
             <option value="" disabled hidden>
@@ -170,6 +187,7 @@ export function AdmiralRuler(props: {
           title="Drag for fine zoom or use the arrow keys to step"
           aria-valuetext={reading()}
           data-touching={touching()}
+          onPointerDown={() => props.leave?.()}
           onTouchStart={() => setTouching(true)}
           onTouchEnd={() => setTouching(false)}
           onTouchCancel={() => setTouching(false)}

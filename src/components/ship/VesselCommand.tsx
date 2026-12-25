@@ -1608,8 +1608,8 @@ export function VesselCommand(props: {
                   <em>{doing(vessel)}</em>
                 </span>
                 <span class="vc-row-state">
-                  {brief(vessel)}
-                  <Show when={left(vessel)}>{(text) => <em>{text()}</em>}</Show>
+                  {brief(vessel).split(' · ')[0]}
+                  <Show when={left(vessel) ?? brief(vessel).split(' · ')[1]}>{(text) => <em>{text()}</em>}</Show>
                 </span>
               </button>
             )}
@@ -1631,11 +1631,16 @@ export function VesselCommand(props: {
           </Show>
           <Show when={props.deck.charting() && commandable(selected()) && phaseOf(selected()) !== 'transfer'}>
             <p class="vc-board-hint">
-              Right-click the chart to order {selected().name}: a ship or a station to meet, open space for an orbit.
+              <span class="vc-by-mouse">Right-click the chart</span>
+              <span class="vc-by-touch">Open Bridge → Helm and point on the chart</span> to order {selected().name}: a ship
+              or a station to meet, open space for an orbit.
             </p>
           </Show>
           <Show when={props.deck.charting() && selected().authority === 'flagship' && props.deck.passage}>
-            <p class="vc-board-hint">Right-click a ship or a station on the chart to fly Aurora there.</p>
+            <p class="vc-board-hint">
+              <span class="vc-by-mouse">Right-click a ship or a station on the chart to fly Aurora there.</span>
+              <span class="vc-by-touch">Tap a ship on the chart to fly Aurora to her, or plot a course to a station.</span>
+            </p>
           </Show>
         </div>
       </Show>
