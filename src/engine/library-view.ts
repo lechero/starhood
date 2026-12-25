@@ -177,7 +177,7 @@ export function libraryView(
     }
     if (detail === 'Weapons') {
       const first = close ? barrels(ship.frame, ship.standard)[0] : undefined;
-      if (!first) return [90, 0, 0, 0.6, 0.98, 2 * whole];
+      if (!first) return [...guns!.middle.toArray(), 0.6, 0.98, 2 * whole];
       const long = first.part.length * unitsPerMetre(metres);
       return [first.at[0], first.at[1], first.at[2], 0.78, 1.12, Math.min(whole, Math.max(6, long * 7))];
     }

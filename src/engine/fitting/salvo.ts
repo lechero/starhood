@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  Box3,
   DoubleSide,
   Group,
   InstancedBufferAttribute,
@@ -308,6 +309,9 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
     targets = new InstancedMesh(shape, material, Math.max(1, plan.drones.length));
   targets.frustumCulled = false;
   root.add(targets);
+  // A bow gun fires ahead and a planet fires all round. The middle lies between her and what she shoots at.
+  const field = new Box3(new Vector3(-200, 0, 0), new Vector3(200, 0, 0));
+  for (const drone of plan.drones) field.expandByPoint(new Vector3(...drone.at));
   const place = new Matrix4(),
     spin = new Quaternion(),
     size = new Vector3(),
@@ -317,6 +321,8 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
     root,
     seconds: plan.seconds,
     starts: plan.starts,
+    /** The place a camera looks at to see her and all her targets. */
+    middle: field.getCenter(new Vector3()),
     /** Show the salvo at a time. Hidden before its start and after its end. `pixelSize` is
      * the size of a pixel one unit away, so that a thin round never falls between two. */
     update(time: number, pixelSize: number) {
