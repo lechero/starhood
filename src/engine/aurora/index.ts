@@ -8,6 +8,8 @@ import { makeFlightDeck } from './flight-deck';
 import { explorerGeometry, explorerSymbol } from './fittings';
 import { auroraMaterial } from './mesh';
 import { driveOffsets } from './shell';
+import type { Changes } from '../../lib/fitting/locker';
+import { wornParts } from '../fitting/worn';
 
 export function makeAurora(dot: Texture) {
   const registry = registryPaint();
@@ -22,9 +24,18 @@ export function makeAurora(dot: Texture) {
   const craft = makeFlightDeck(hull.material, dot);
   const damage = hullDamage(hull, dot, glow);
   ship.add(hull, symbol, craft.root, drill.battery, shields.root, damage.root);
+  // The frame of a hull is 400 units long about its middle. Hers is as she was drawn.
+  const worn = wornParts('aurora', hull.material);
+  hull.geometry.computeBoundingBox();
+  const { min, max } = hull.geometry.boundingBox!;
+  worn.root.scale.setScalar((max.x - min.x) / 400);
+  worn.root.position.x = (max.x + min.x) / 2;
+  hull.add(worn.root);
   return {
     ship,
     hull,
+    /** Show the parts a yard has fitted. */
+    dress: (changes: Changes | undefined) => worn.dress(changes),
     chart(small: boolean, magnification = 1, keepHull = false) {
       craft.root.visible = drill.battery.visible = !small;
       symbol.visible = small && !keepHull;
@@ -38,6 +49,7 @@ export function makeAurora(dot: Texture) {
     shields,
     damage,
     dispose() {
+      worn.dispose();
       damage.dispose();
       registry.dispose();
       glow.dispose();

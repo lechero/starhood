@@ -1,6 +1,8 @@
 // Vessels drawn by Ryk Brown's artists, measured from the published sheets.
 // This file holds our own measurements. The drawings stay on the author's site.
 // Aurora EV-01 has no sheet. She is read from the covers of Part 3.
+import { isNewSpecies, sizeOfHull } from './new-species-fleet';
+
 const sheets = 'https://frontierssaga.com/wp-content/uploads/2014/01/';
 export const auroraMetres = 1477;
 
@@ -386,7 +388,8 @@ export const canonFleet: Record<CanonHull, Sheet> = {
   },
 };
 // True where the author published no length and ours is worked out.
-export const inferredLength = (hull: string) => canonFleet[hull as CanonHull]?.scale === 'inferred';
+export const inferredLength = (hull: string) =>
+  isNewSpecies(hull) ? sizeOfHull(hull).basis !== 'stated' : canonFleet[hull as CanonHull]?.scale === 'inferred';
 
 type Pixel = [x: number, y: number];
 // The patch on the cover of Part 3 Episode 3, our one view of the whole hull:

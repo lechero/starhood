@@ -1,6 +1,6 @@
-import type { Named } from '~/data/encyclopedia/page';
+import type { Named, Universe } from '~/data/encyclopedia/page';
+import { covered, universes, type Reading } from '../lib/encyclopedia/page';
 import { encyclopedia, type Category, type Entry } from './encyclopedia';
-import type { Universe } from '~/data/encyclopedia/page';
 
 // Words without case, accents or punctuation: "Ta’Akar" and "ta akar" meet.
 const plain = (text: string) =>
@@ -49,8 +49,6 @@ function fit(word: string, there: string[]) {
 }
 
 type Card = { entry: Entry; name: string[]; bare: string[]; also: string[]; about: string[]; text: string[]; names: { named: Named; words: string[]; book?: number }[] };
-// What a reader who stopped at `book` may be told.
-export const open = (part: { book?: number }, book: number) => !part.book || part.book <= book;
 // Nobody types the letters before a ship's name.
 const prefix = /^(ues|uns|eas|mcs|ev) (?=[a-z])/;
 const cards: Card[] = encyclopedia.map((entry) => ({
@@ -58,7 +56,7 @@ const cards: Card[] = encyclopedia.map((entry) => ({
   name: words(entry.name),
   bare: plain(entry.name).replace(prefix, '').split(' '),
   also: words(entry.aliases ?? ''),
-  about: words([entry.type, entry.origin, entry.category].join(' ')),
+  about: words([entry.type, entry.origin, entry.category, universes[entry.universe].name].join(' ')),
   text: [],
   names: entry.named.flatMap(({ list, book }) =>
     list.map((named) => ({
@@ -92,7 +90,8 @@ export type Found = { entry: Entry; score: number; named?: Named };
 const spoken = (word: string, there: string[]) =>
   there.some((w) => w === word) ? 1 : word.length > 2 && there.some((w) => w.startsWith(word)) ? 0.7 : 0;
 
-export function find(query: string, filter: Filter = {}, book = Infinity): Found[] {
+// Without a reading setting, nothing is covered.
+export function find(query: string, filter: Filter = {}, reading?: Reading): Found[] {
   const asked = words(query);
   const found: Found[] = [];
   for (const [place, card] of cards.entries()) {
@@ -104,14 +103,15 @@ export function find(query: string, filter: Filter = {}, book = Infinity): Found
       found.push({ entry, score: 0 });
       continue;
     }
-    if (!open(entry, book)) continue;
+    const open = (part: { book?: number }) => !reading || !covered(part.book, entry.universe, reading);
+    if (!open(entry)) continue;
     let score = 0,
       named: Named | undefined,
       whole = true;
     // A ship by name may be on the page of her class. All the words must be hers.
     let best = 0;
     for (const n of card.names) {
-      if (!open(n, book)) continue;
+      if (!open(n)) continue;
       const fits = asked.map((w) => fit(w, n.words));
       if (fits.some((f) => !f)) continue;
       const sum = fits.reduce((a, b) => a + b, 0) / fits.length;
@@ -127,7 +127,7 @@ export function find(query: string, filter: Filter = {}, book = Infinity): Found
         about = fit(word, card.about);
       let value = Math.max(name * 100, also * 74, about * 46);
       if (value < 20)
-        value = Math.max(value, ...textOf(card).map((t) => (open(t, book) ? spoken(word, t.words) * 16 : 0)));
+        value = Math.max(value, ...textOf(card).map((t) => (open(t) ? spoken(word, t.words) * 16 : 0)));
       if (!value) whole = false;
       score += value;
     }

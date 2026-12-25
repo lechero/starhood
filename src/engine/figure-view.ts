@@ -1,290 +1,218 @@
-import {
-  AdditiveBlending,
-  BufferGeometry,
-  CanvasTexture,
-  Float32BufferAttribute,
-  Group,
-  LineBasicMaterial,
-  LineSegments,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Sprite,
-  SpriteMaterial,
-  Uint32BufferAttribute,
-  Vector3,
-  type Material,
-} from 'three';
-import { auroraMaterial } from './aurora/mesh';
+import { PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
-import type { Inspection } from './encyclopedia-view';
-import { loading, nothing, type Offer } from './exhibit';
-import type { Carved, Clay } from './exforce/carve';
-import { flesh } from './exforce/flesh';
-import { shipOrbit } from './ship-transit';
-import { createSky } from './sky';
-import { makeGlowTexture } from './textures';
+import type { Detail } from './capitals';
+import { handheld } from './finish/daylight';
+import { bodies, type BodyId } from './life/bodies';
+import type { Living, Order } from './life/bake.worker';
+import type { Body, Layer } from './life/body';
+import { figure, type LivingFigure } from './life/figure';
+import { studio } from './life/studio';
 
-// Carved figures stay for the visit: the human stands beside most of them.
-const carved = new Map<string, Promise<Carved>>();
-function carving(id: string) {
-  const known = carved.get(id);
-  if (known) return known;
-  const task = new Promise<Carved>((resolve, reject) => {
-    const alone = () => import('./exforce/carve').then(({ carve }) => carve(id)).then(resolve, reject);
-    try {
-      const worker = new Worker(new URL('./exforce/figure.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<{ carved?: Carved; error?: string }>) => {
-        worker.terminate();
-        if (data.carved) resolve(data.carved);
-        else reject(new Error(data.error));
-      };
-      // No worker here: carve it on the page and let it wait a moment.
-      worker.onerror = () => {
-        worker.terminate();
-        void alone();
-      };
-      worker.postMessage(id);
-    } catch {
-      void alone();
-    }
+// A living figure in the encyclopedia: it breathes, looks about and blinks,
+// and stands beside a human when a reader asks how tall it is.
+
+type Made = { body: Body; living: Living };
+/** A phone gets a coarser net and fewer layers of fur. */
+const light = handheld(),
+  rough = light ? 1.35 : 1,
+  shells = light ? 12 : 26;
+// Sculpting takes a second or so, so the last few stay ready.
+const ready = new Map<BodyId, Promise<Made>>();
+function carve(order: Order): Promise<Living> {
+  return new Promise((done, failed) => {
+    const worker = new Worker(new URL('./life/bake.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<Living>) => {
+      done(data);
+      worker.terminate();
+    };
+    worker.onerror = (e) => {
+      failed(e);
+      worker.terminate();
+    };
+    worker.postMessage(order);
   });
-  carved.set(id, task);
-  task.catch(() => carved.delete(id));
-  return task;
+}
+async function make(id: BodyId): Promise<Made> {
+  const body = await bodies[id]();
+  // The layers share nothing, so a few workers can sculpt side by side. The
+  // finest net over the largest box takes the longest.
+  const hands = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)),
+    shares = Array.from({ length: hands }, () => ({ load: 0, only: [] as string[] }));
+  const cost = (l: Layer) => (l.thin ? 0.2 : 1) * (0.007 / l.cell) ** 2 + (l.fine?.length ?? 0) * 0.6;
+  for (const layer of [...body.layers].sort((a, b) => cost(b) - cost(a))) {
+    const least = shares.reduce((a, b) => (b.load < a.load ? b : a));
+    least.load += cost(layer);
+    least.only.push(layer.name);
+  }
+  const parts = await Promise.all(shares.filter((s) => s.only.length).map(({ only }) => carve({ id, only, rough })));
+  return { body, living: { skins: parts.flatMap((p) => p.skins), coats: parts.flatMap((p) => p.coats) } };
+}
+export function sculpted(id: BodyId): Promise<Made> {
+  const known = ready.get(id);
+  if (known) return known;
+  const made = make(id);
+  ready.set(id, made);
+  made.catch(() => ready.delete(id));
+  if (ready.size > 4) ready.delete(ready.keys().next().value!);
+  return made;
 }
 
-function clayMesh(clay: Clay) {
-  const mesh = new BufferGeometry();
-  for (const { name, size, array } of clay.attributes) mesh.setAttribute(name, new Float32BufferAttribute(array, size));
-  if (clay.index) mesh.setIndex(new Uint32BufferAttribute(clay.index as Uint32Array, 1));
-  return mesh;
-}
+const HUMAN: BodyId = 'tns-human';
+const FOV = 26;
 
-// A height mark is a small plate of text that always faces the reader.
-function mark(text: string) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  ctx.font = '500 34px ui-monospace, Menlo, monospace';
-  ctx.fillStyle = '#a9c4de';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 6, 34);
-  const map = new CanvasTexture(canvas);
-  const plate = new Sprite(new SpriteMaterial({ map, transparent: true, depthWrite: false }));
-  plate.center.set(0, 0.5);
-  return plate;
-}
-
-// One people of the books, standing on a lit floor at their true height. One
-// unit is a metre. A human can stand beside them, and rings on the floor and
-// marks on the post give the scale.
 export function figureView(
   canvas: HTMLCanvasElement,
-  id: string,
-  color: number,
-  read: () => Pick<Inspection, 'shot' | 'spin' | 'look'>,
-  offer: (offer: Offer) => void,
+  renderer: WebGLRenderer,
+  id: BodyId,
+  read: () => { detail: Detail; shot: number; spin: boolean },
+  /** The names of the close looks, and that the figure is there. */
+  shots: (names: string[]) => void,
   wake: () => void,
 ) {
-  const scene = new Scene(),
-    camera = new PerspectiveCamera(32, 1, 0.01, 200),
-    input = new OrbitInput(canvas, wake);
-  input.minDistance = 0.22;
+  const input = new OrbitInput(canvas, wake);
+  input.minDistance = 0.25;
   input.maxDistance = 2.2;
-  input.maxPolar = 1.72;
-  const dot = makeGlowTexture(0.05),
-    sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
-  sky.setOpacity(0.62);
-  const skin = flesh(),
-    trim = auroraMaterial();
-  const people = new Group(),
-    friend = new Group(),
-    stage = new Group();
-  scene.add(sky.group, stage, people, friend);
-  friend.visible = false;
-  let dead = false,
-    self: Carved | undefined,
-    other: Carved | undefined,
-    asked = false;
+  input.maxPolar = 1.62;
+  const camera = new PerspectiveCamera(FOV, 1, 0.01, 60),
+    set = studio(renderer);
+  let body: Body | undefined,
+    main: LivingFigure | undefined,
+    other: { figure: LivingFigure; body: Body; x: number } | undefined,
+    asked = false,
+    slow = 0,
+    thinned = 0,
+    dead = false,
+    time = 2.2;
+  void sculpted(id).then(({ body: b, living }) => {
+    if (dead) return;
+    body = b;
+    main = figure(b, living, set.key, shells);
+    set.scene.add(main.root);
+    shots(['Whole body', ...b.views.map((v) => v.label)]);
+    wake();
+  });
 
-  const stand = (figure: Carved, into: Group) => {
-    for (const clay of figure.clay) into.add(new Mesh(clayMesh(clay), skin));
-    if (figure.extras) into.add(new Mesh(clayMesh(figure.extras), trim));
-  };
-
-  // The floor: a pool of light in the people's colour and rings half a metre apart.
-  const pool = new Mesh(
-    new PlaneGeometry(1, 1),
-    new MeshBasicMaterial({ map: dot, color, transparent: true, opacity: 0.34, blending: AdditiveBlending, depthWrite: false }),
-  );
-  const shade = new Mesh(
-    new PlaneGeometry(1, 1),
-    new MeshBasicMaterial({ map: dot, color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false }),
-  );
-  shade.position.z = 0.002;
-  const line = new LineBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false });
-  function furnish(height: number) {
-    pool.scale.setScalar(height * 3.4);
-    shade.scale.setScalar(height * 0.9);
-    const points: number[] = [];
-    for (let r = 0.5; r < Math.max(1.6, height * 1.25); r += 0.5)
-      for (let i = 0; i < 96; i++)
-        for (const j of [i, i + 1]) {
-          const a = (j * Math.PI) / 48;
-          points.push(r * Math.cos(a), r * Math.sin(a), 0.001);
-        }
-    const top = Math.ceil(height * 10) / 10,
-      post = -Math.max(0.62, height * 0.45);
-    points.push(0, post, 0, 0, post, top);
-    for (let z = 0; z <= top + 0.01; z += 0.1) {
-      const long = Math.abs(z * 2 - Math.round(z * 2)) < 0.01 ? 0.12 : 0.05;
-      points.push(0, post, z, 0, post + long, z);
-    }
-    const marks = new BufferGeometry();
-    marks.setAttribute('position', new Float32BufferAttribute(points, 3));
-    stage.add(pool, shade, new LineSegments(marks, line));
-    for (let z = 0.5; z <= top + 0.01; z += 0.5) {
-      const plate = mark(z.toFixed(1) + ' m');
-      plate.scale.set(height * 0.18, height * 0.06, 1);
-      plate.position.set(0, post - height * 0.17, z);
-      stage.add(plate);
-    }
+  function beside() {
+    if (asked || id === HUMAN) return;
+    asked = true;
+    void sculpted(HUMAN).then(({ body: b, living }) => {
+      if (dead) return;
+      const made = figure(b, living, set.key, shells);
+      const x = main!.bounds.max.x - made.bounds.min.x + 0.16;
+      made.root.position.x = x;
+      set.scene.add(made.root);
+      other = { figure: made, body: b, x };
+      held = '';
+      wake();
+    });
   }
 
-  offer(loading);
-  carving(id)
-    .then((figure) => {
-      if (dead) return;
-      self = figure;
-      stand(figure, people);
-      furnish(figure.height);
-      offer({
-        ...nothing,
-        shots: ['Standing', 'Face', 'From behind'],
-        looks:
-          id === 'human'
-            ? []
-            : [
-                { id: 'alone', label: 'Alone' },
-                { id: 'human', label: 'Beside a human' },
-              ],
-      });
-      wake();
-    })
-    .catch((error: unknown) => {
-      if (dead) return;
-      console.error(error);
-      offer({ ...nothing, status: 'failed' });
-    });
-
-  let preset = '',
-    turn = 0,
-    span = 0;
   const pivot = new Vector3(),
-    target = new Vector3();
-  const reset = () => {
-    preset = '';
-    turn = 0;
-    wake();
+    target = new Vector3(),
+    gaze = new Vector3();
+  let held = '',
+    angle = 0,
+    range = 1;
+  /** Fits a box of this width and height. */
+  const fit = (w: number, h: number) => {
+    const t = 2 * Math.tan((FOV * Math.PI) / 360);
+    return Math.max(h / t, w / (t * Math.max(0.2, camera.aspect))) * 1.16;
   };
-  const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { shot, spin, look } = read();
-    if (!canvas.clientWidth || !canvas.clientHeight) return false;
-    camera.aspect = canvas.clientWidth / canvas.clientHeight;
-    let moving = false,
-      distance = 5;
-    if (self) {
-      const pairUp = look === 'human';
-      if (pairUp && !asked) {
-        asked = true;
-        carving('human')
-          .then((figure) => {
-            if (dead) return;
-            other = figure;
-            stand(figure, friend);
-            wake();
-          })
-          .catch(() => (asked = false));
-      }
-      const both = pairUp && Boolean(other);
-      friend.visible = both;
-      const tall = both ? Math.max(self.height, other!.height) : self.height;
-      // Side by side, both looking the same way.
-      const apart = both ? 0.34 * self.height + 0.55 : 0;
-      friend.position.y = apart;
-      const face = shot === 1;
-      // On a phone the title and the buttons take a good part of the picture,
-      // so the figure stands between them.
-      const high = canvas.clientHeight,
-        low = high < 520;
-      const room = low ? Math.max(0.45, (high - 170) / high) / 1.03 : 1 / 1.38;
-      const back = face
-        ? self.face.distance
-        : Math.max(tall / room / 0.573, ((apart + tall) * 1.25) / (0.573 * Math.max(camera.aspect, 0.4)));
-      if (face) target.set(...self.face.at);
-      else target.set(0, apart / 2 - (both ? 0 : 0.05 * tall), tall * (low ? 0.5 + 19 / high / room : 0.54));
-      const key = shot + (both ? '+' : '');
-      if (preset !== key) {
-        // Azimuth a quarter turn looks the figure in the face.
-        const [azimuth, polar] = face ? [1.86, 1.5] : shot === 2 ? [-1.15, 1.4] : [2.08, 1.44];
-        if (!preset || reduced) {
+  /** Half a second of slow frames in a row, and the fur gets thinner. Twice at most. */
+  function pace(dt: number) {
+    slow = dt > 0.026 ? slow + dt : 0;
+    if (slow < 0.5 || thinned === 2) return;
+    slow = 0;
+    thinned++;
+    main?.thin();
+    other?.figure.thin();
+  }
+  const render: InteriorFrame = (_renderer, dt, reduced) => {
+    const { detail, shot, spin } = read(),
+      { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return false;
+    camera.aspect = w / h;
+    if (body && main) {
+      pace(dt);
+      const scale = detail === 'Scale';
+      if (scale) beside();
+      if (other) other.figure.root.visible = scale;
+      const { min, max } = main.bounds,
+        wide = max.x - min.x,
+        deep = max.z - min.z;
+      const pair = scale && other,
+        tall = Math.max(body.height, pair ? other!.body.height : 0),
+        left = min.x,
+        right = pair ? other!.x + other!.figure.bounds.max.x : max.x;
+      const near = scale ? undefined : body.views[shot - 1]?.pose;
+      const [x, y, z, azimuth, polar, distance] = near ?? [
+        scale ? (left + right) / 2 : 0,
+        tall * 0.5,
+        (min.z + max.z) / 2,
+        scale ? 0 : 0.5,
+        1.5,
+        fit(scale ? right - left + 0.3 : Math.hypot(wide, deep) * 0.94, tall) + deep / 2,
+      ];
+      const pose = [detail, shot, !!pair].join();
+      if (pose !== held) {
+        target.set(x, y, z);
+        set.measure(left - 0.16, tall);
+        set.light(new Vector3((left + right) / 2, tall / 2, 0), Math.max(tall, right - left, deep) * 0.62);
+        if (!held || reduced) {
+          pivot.copy(target);
+          range = distance;
           input.setAngles(azimuth, polar);
           input.setDistance(1);
-          pivot.copy(target);
-          span = back;
         } else {
-          input.setAngles(input.azimuth + turn, input.polar);
+          input.setAngles(input.azimuth + angle, input.polar);
           input.turnTo(azimuth, polar);
           input.zoomTo(1);
         }
-        turn = 0;
-        preset = key;
+        angle = 0;
+        held = pose;
       }
+      set.ruler(!near);
+      if (!reduced) time += dt;
+      if (spin) angle += dt * 0.35;
       const ease = reduced ? 1 : 1 - Math.exp(-6 * dt);
       pivot.lerp(target, ease);
-      span += (back - span) * ease;
-      moving = Math.abs(back - span) > 0.002 || pivot.distanceToSquared(target) > 1e-6;
-      distance = span;
+      range += (distance - range) * ease;
+      input.update(reduced ? 10 : dt);
+      const far = range * input.distance,
+        a = input.azimuth + angle,
+        s = Math.sin(input.polar);
+      camera.position
+        .set(Math.sin(a) * s, Math.cos(input.polar), Math.cos(a) * s)
+        .multiplyScalar(far)
+        .add(pivot);
+      camera.position.y = Math.max(0.05, camera.position.y);
+      camera.lookAt(pivot);
+      main.update(time, gaze.copy(camera.position));
+      other?.figure.update(time + 3, gaze.copy(camera.position).setX(camera.position.x - other.x));
+    } else {
+      camera.position.set(0, 1, 5);
+      camera.lookAt(0, 1, 0);
     }
-    if (spin) turn += dt * 0.35;
-    const turning = input.update(reduced ? 10 : dt);
-    distance *= input.distance;
-    camera.near = modelNear(distance);
+    camera.near = modelNear(camera.position.distanceTo(pivot));
     camera.updateProjectionMatrix();
-    shipOrbit(input.azimuth + turn, input.polar, camera.quaternion);
-    camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
     camera.updateMatrixWorld();
-    sky.group.position.copy(camera.position);
-    // Seen from under the floor, the pool of light is out of the way.
-    stage.visible = Boolean(self) && camera.position.z > 0;
-    renderer.render(scene, camera);
-    return turning || moving || spin;
+    set.render(camera);
+    return !reduced && !!main;
   };
   return {
     render,
-    reset,
+    reset() {
+      held = '';
+      wake();
+    },
     zoom: (amount: number) => input.zoomBy(amount),
     dispose() {
       dead = true;
+      main?.dispose();
+      other?.figure.dispose();
+      set.dispose();
       input.dispose();
-      const materials = new Set<Material>([skin, trim, line]);
-      scene.traverse((node) => {
-        if (node instanceof Mesh || node instanceof LineSegments || node instanceof Sprite) {
-          if (!(node instanceof Sprite)) node.geometry.dispose();
-          for (const m of [node.material].flat() as Material[]) materials.add(m);
-        }
-      });
-      for (const m of materials) {
-        if (m instanceof SpriteMaterial && m.map !== dot) m.map?.dispose();
-        m.dispose();
-      }
-      sky.dispose();
-      dot.dispose();
     },
   };
 }

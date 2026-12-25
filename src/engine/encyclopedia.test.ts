@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { addressOf, placeOf, type Place } from '../components/encyclopedia/navigation';
 import { reverse } from '../data/encyclopedia/page';
 import { silhouettes } from '../data/encyclopedia/silhouettes';
+import { factions } from '../data/new-species/org';
+import { species as storyPeoples } from '../data/new-species/species';
+import { covered, everything, finished, parseReading, settingOf, universeIds } from '../lib/encyclopedia/page';
+import { components } from '../lib/fitting/components';
 import { classes, registry } from '../lib/flight/registry';
 import { shipSite } from '../lib/flight/ship-belt';
 import { FACTION_IDS } from '../lib/world/factions';
@@ -14,13 +18,16 @@ import { capitals, craft, fleetRuns, squadrons } from './capital-table';
 import { encyclopedia, entryOf, related, showcase } from './encyclopedia';
 import { species } from './encyclopedia-exforce';
 import { classPage, entryLink, forcePages, frontiersPage, portPage, powerPage } from './encyclopedia-links';
-import { find, open, searchEntries } from './encyclopedia-search';
+import { find, searchEntries } from './encyclopedia-search';
 import { exforceFleet } from './exforce-fleet';
 import { facilitiesFor, facilityKey } from './facilities';
 import { inspectionLabel, inspectionViews } from './fleet-inspection';
 import { isArmed } from './fleet-armed';
 import { sites } from './outposts/catalog';
 import { workboats } from './mining-shift';
+import { builtHulls } from './new-species/hulls';
+import { newSpeciesCraft, newSpeciesHulls } from './new-species-fleet';
+import { classEntry } from './part-pages';
 
 const ids = (query: string, ...rest: Parameters<typeof searchEntries> extends [string, ...infer R] ? R : never) =>
   searchEntries(query, ...rest).map((e) => e.id);
@@ -39,7 +46,8 @@ describe('the pages', () => {
   // it has one.
   it('cover everything the game and the books have', () => {
     const wanted = [
-      'aurora', 'petrel', 'missile', 'torpedo', 'about/starhood', 'about/frontiers', 'about/exforce',
+      'aurora', 'petrel', 'missile', 'torpedo',
+      ...universeIds.map((id) => settingOf(id).page),
       ...[...capitals, ...craft].map((c) => c.hull),
       ...Object.values(workboats).map((b) => b.name.toLowerCase()),
       ...livingSol.bodies.map((b) => b.id),
@@ -50,10 +58,40 @@ describe('the pages', () => {
       ...FACTION_IDS.map(powerPage),
       ...exforceFleet.map((s) => s.id),
       ...species.map((s) => 'species/' + s.id),
+      ...newSpeciesHulls,
+      ...storyPeoples.map((s) => 'species/tns-' + s.id),
+      ...factions.map((f) => 'org/tns-' + f.id),
+      ...components.map((part) => 'part/' + part.id),
     ];
     expect(wanted.filter((id) => !entryOf(id))).toEqual([]);
     expect(species.length).toBe(20);
     expect(exforceFleet.length).toBe(66);
+    expect([storyPeoples.length, factions.length]).toEqual([14, 5]);
+    expect([...builtHulls].sort()).toEqual([...newSpeciesHulls].sort());
+    // The fitting screen names a class the same way as the rest of the game.
+    for (const hull of classes) expect(classEntry(hull)).toBe(classPage(hull));
+  });
+
+  it('keep the ships of the books out of the game', () => {
+    // Everything that flies, trades or fights on a live screen comes from these lists.
+    const live = new Set<string>([...[...capitals, ...craft].map((ship) => ship.hull), ...classes]);
+    expect([...newSpeciesHulls, ...exforceFleet.map((s) => s.id)].filter((id) => live.has(id))).toEqual([]);
+  });
+
+  it('link every part with the ships that carry it, and every ship with her power and people', () => {
+    const ties = (id: string, as: string) =>
+      related(entryOf(id)!)
+        .find((group) => group.as === as)
+        ?.ties.map((tie) => tie.entry.id) ?? [];
+    expect(encyclopedia.filter((e) => e.category === 'Parts').length).toBe(components.length);
+    expect(ties('part/chain-gun', 'standard on')).toContain('tns-thanatos');
+    expect(ties('tns-thanatos', 'fitted with')).toContain('part/chain-gun');
+    for (const hull of newSpeciesHulls) {
+      expect(ties(hull, 'operated by').length, hull).toBeGreaterThan(0);
+      if (!ties(hull, 'operated by').includes('org/tns-omni-union') && !['tns-disruptor-buoy', 'tns-mac-platform'].includes(hull))
+        expect(ties(hull, 'crewed by').length, hull).toBeGreaterThan(0);
+    }
+    for (const id of newSpeciesCraft) expect(entryOf(id)!.category).toBe('Small craft');
   });
 
   it('name every ship of every squadron on the page of her force and of her class', () => {
@@ -86,6 +124,12 @@ describe('the pages', () => {
       if (e.universe === 'starhood') continue;
       for (const fact of e.facts) expect(fact.tier, `${e.id}: ${fact.label}`).toBeTruthy();
       if (e.facts.some((f) => f.tier !== 'ours' && f.tier !== 'measured')) expect(e.sources.length, e.id).toBeGreaterThan(0);
+      expect(settingOf(e.universe).credit?.author, e.id).toBeTruthy();
+      for (const fact of e.facts) {
+        expect(String(fact.value), `${e.id}: ${fact.label}`).not.toMatch(/^unknown$/i);
+        // The story of The New Species is heard, so a fact names the chapter and the time.
+        if (fact.tier === 'stated' && e.category !== 'Ships') expect(fact.at, `${e.id}: ${fact.label}`).toBeTruthy();
+      }
       for (const source of e.sources) expect(source.url, e.id).toMatch(/^https:\/\//);
     }
   });
@@ -110,6 +154,8 @@ describe('the pages', () => {
     expect(entryOf('ev-01')).toMatchObject({ name: 'Aurora EV-01', size: '490 m', sizeLabel: 'Inferred length' });
     expect(entryOf('battleship')!.sizeLabel).toBe('Inferred length');
     expect(entryOf('defender')!.sizeLabel).toBe('Length');
+    expect(entryOf('tns-valor')!.sizeLabel).toBe('Inferred length');
+    expect(entryOf('tns-prime')!.sizeLabel).toBe('Diameter');
   });
 });
 
@@ -152,7 +198,7 @@ describe('links from the game', () => {
 describe('search', () => {
   it.each([
     ['aurora', 'aurora'],
-    ['   BATTLESHIP   capital ', 'avendahl'],
+    ['   BATTLESHIP   takaran capital ', 'avendahl'],
     ['talon', 'vigil'],
     ['earth Meridian 07', 'station/earth/6'],
     ['halden', 'org/halden'],
@@ -173,6 +219,9 @@ describe('search', () => {
     ['ton emora', 'ton-emora'],
     ['who serves whom', 'chart/patrons'],
     ['ceres', 'ceres'],
+    ['lalana', 'tns-lowelana'],
+    ['omni union', 'org/tns-omni-union'],
+    ['chain gun', 'part/chain-gun'],
   ])('finds %s', (query, id) => {
     expect(ids(query)[0]).toBe(id);
   });
@@ -185,18 +234,44 @@ describe('search', () => {
     for (const { entry } of find('frigate', { origin: 'Kristang' })) expect(entry.origin).toBe('Kristang');
   });
 
+  it('finds the other names of the peoples and ships of The New Species', () => {
+    expect(ids('aurora')).toContain('tns-hss-aurora');
+    expect(ids('uleena')).toContain('species/tns-urakari');
+    expect(ids('gaunt')).toContain('species/tns-gont');
+    expect(ids('omni', 'Organisations')).toContain('org/tns-omni-union');
+    expect(find('carrier', { universe: 'new-species' }).map((f) => f.entry.id)).toEqual(
+      expect.arrayContaining(['tns-thanatos', 'tns-leviathan', 'tns-omni-carrier', 'tns-hss-aurora']),
+    );
+  });
+
   it('gives nothing away from a book the reader has not reached', () => {
-    const later = encyclopedia.filter((e) => e.book && e.book > 1);
+    const later = encyclopedia.filter((e) => covered(e.book, e.universe, {}));
     expect(later.length).toBeGreaterThan(10);
-    for (const e of later) expect(find(e.name, {}, 1).some((f) => f.entry === e), e.id).toBe(false);
+    expect(new Set(later.map((e) => e.universe))).toEqual(new Set(['exforce', 'new-species']));
+    for (const e of later) {
+      expect(find(e.name, {}, {}).some((f) => f.entry === e), e.id).toBe(false);
+      expect(find(e.name, {}, { [e.universe]: e.book }).some((f) => f.entry === e), e.id).toBe(true);
+    }
+  });
+
+  it('keeps the reading of each series apart', () => {
+    const prime = entryOf('tns-prime')!;
+    expect(covered(prime.book, prime.universe, { exforce: everything })).toBe(true);
+    expect(covered(prime.book, prime.universe, { 'new-species': 1 })).toBe(false);
+    expect([finished('exforce', {}), finished('new-species', {})]).toEqual([1, 0]);
+    expect(parseReading('{"exforce":8.5,"new-species":99}')).toEqual({ exforce: 8.5, 'new-species': 99 });
+    // Nonsense, a book that is not there and a universe with no books are left out.
+    for (const text of [null, '', 'null', '7', '{"exforce":2.25,"new-species":"1","starhood":1,"x":1}'])
+      expect(parseReading(text), String(text)).toEqual({});
   });
 });
 
 it('names no covered subject on an open page', () => {
-  const covered = encyclopedia.filter((e) => e.book && e.book > 1);
+  const hidden = encyclopedia.filter((e) => covered(e.book, e.universe, {}));
   const leaks: string[] = [];
   for (const e of encyclopedia) {
-    const at = (...books: (number | undefined)[]) => Math.max(1, e.book ?? 1, ...books.map((b) => b ?? 1));
+    const start = finished(e.universe, {});
+    const at = (...books: (number | undefined)[]) => Math.max(start, e.book ?? 0, ...books.map((b) => b ?? 0));
     const said: [book: number, text: string][] = [
       [at(), e.description],
       ...e.facts.map((f): [number, string] => [at(f.book), `${f.label} ${f.value}`]),
@@ -206,15 +281,25 @@ it('names no covered subject on an open page', () => {
         group.list.map((n): [number, string] => [at(group.book, n.book), [n.name, n.note, ...(n.also ?? [])].join(' ')]),
       ),
     ];
-    for (const c of covered) {
+    for (const c of hidden) {
       if (c === e || c.universe !== e.universe) continue;
       const name = new RegExp(`\\b${c.name.replace(/[^\w ]/g, '.')}\\b`);
       for (const [book, text] of said)
-        if (!open(c, book) && name.test(text)) leaks.push(`${e.id} names ${c.name}, which is in book ${c.book}`);
+        if (c.book! > book && name.test(text)) leaks.push(`${e.id} names ${c.name}, which is in book ${c.book}`);
     }
   }
   // "Mavericks" is the title of a run of novels as well as the name of a unit.
   expect(leaks.filter((l) => !l.includes('names Mavericks'))).toEqual([]);
+  // The ending of The New Species has other names than the title of its page.
+  for (const e of encyclopedia) {
+    if (e.universe !== 'new-species' || covered(e.book, e.universe, {})) continue;
+    const said = [
+      e.name, e.type, e.description, e.aliases,
+      ...e.facts.flatMap((f) => [f.label, f.book ? '' : f.value]),
+      ...e.sections.flatMap((s) => [s.title, ...(s.book ? [] : s.text)]),
+    ].join(' ');
+    expect(said, e.id).not.toMatch(/prime 29|mobile prime|\bprimes\b/i);
+  }
 });
 
 // The words must be there at once, so nothing the page loads first may draw in

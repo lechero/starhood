@@ -47,6 +47,8 @@ export type Browse = {
   place: Accessor<Place>;
   // The address of a page, with the search and the filters as they are.
   to: (object?: string, at?: string) => string;
+  // Open a page. For a drawing whose parts are buttons and not links.
+  go: (object: string) => void;
   // Change the search or a filter and stay on the page.
   set: (change: Partial<Place>) => void;
 };

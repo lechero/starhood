@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import type { Berth } from '../lib/flight/ship-docking';
@@ -19,17 +19,31 @@ import { outpostView } from './outposts/view';
 import { disposeModel } from './outposts/parts';
 import { cycle } from './outposts/catalog';
 import type { Entry, Specimen } from './encyclopedia-entry';
+import { armamentText } from './armament';
 import { emblemView } from './emblem-view';
-import { nothing, type Offer, type StageView } from './exhibit';
+import { loading, nothing, type Offer, type StageView } from './exhibit';
+import { exforceFigureView } from './exforce-figure-view';
 import { exforceView } from './exforce-view';
 import { arsenal, isArmed, portsFor } from './fleet-arsenal';
-import { figureView } from './figure-view';
 import { skippyView } from './skippy-view';
-import { hullGeometry, hullMaterial } from './hull-material';
-import { shipModel } from '../lib/flight/ship-model';
-import { displayDesign, registry as register, type Class } from '../lib/flight/registry';
+import { partById } from '../lib/fitting/components';
+import { partModel } from './fitting/parts';
+import { libraryHull, yardstick, yardstickNames } from './library-hulls';
+import { libraryView } from './library-view';
+import { figureView, sculpted } from './figure-view';
+import type { BodyId } from './life/bodies';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
+import { displayDesign, registry, type Class } from '../lib/flight/registry';
+import { shipModel } from '../lib/flight/ship-model';
+import { hullGeometry } from './hull-material';
+import { lengthM, petrelMetres } from './aurora/airframes';
+import { rounds } from './aurora/ordnance-flight';
+import { metresPerUnit } from './aurora/shell';
+import { workboatMetresPerUnit } from './docking';
+import { daylight } from './finish/daylight';
+import { finishMaterial } from './finish/finish';
+import { hollows } from './finish/hollows';
 
 export type Inspection = {
   entry: Entry;
@@ -42,23 +56,29 @@ export type Inspection = {
   approach: number;
   track: boolean;
   test: FieldTest;
-  // The chosen look of a ship of the books: a ramp down, the cradles full.
+  /** From 0, asleep, to 1. Only for a ship that sleeps. */
+  awake: number;
+  /** The chosen look of a ship of the books: a ramp down, the cradles full. */
   look: string;
-  // The ship beside her on the scale view. Empty is the usual one.
+  /** The ship beside her on the scale view. Empty is the usual one. */
   beside: string;
 };
 
-type Thing = { model: Specimen } | { sol: Class };
-function specimen(thing: Thing) {
+const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
+/** Length in meters, and how many modeling units go to a meter. */
+const sizes: Record<Exclude<Specimen, 'aurora'>, { metres: number; unit: number }> = {
+  petrel: { metres: lengthM.petrel, unit: 1 / petrelMetres },
+  Cutter: boat(60),
+  Hauler: boat(150),
+  Tug: boat(30),
+  Missiles: { metres: rounds.Missiles.length, unit: 1 / metresPerUnit },
+  Torpedoes: { metres: rounds.Torpedoes.length, unit: 1 / metresPerUnit },
+};
+function specimen(model: Specimen) {
   const root = new Group();
-  if ('sol' in thing) {
-    const mesh = hullGeometry(shipModel(displayDesign(thing.sol, register[thing.sol].hold), register[thing.sol].paint, 'display'));
-    root.add(new Mesh(mesh, hullMaterial()));
-    return fitted(root, () => disposeModel(root));
-  }
-  const { model } = thing;
   const registry = model === 'aurora' ? registryPaint() : undefined;
-  const skin = auroraMaterial(registry);
+  // Aurora has her name in her own paint. The rest take the finish, in true size.
+  const skin = model === 'aurora' ? auroraMaterial(registry) : finishMaterial(sizes[model]);
   if (model === 'petrel') {
     const petrel = makePetrel(skin);
     petrel.rig(0, 0);
@@ -76,24 +96,65 @@ function specimen(thing: Thing) {
               : roundGeometry(model).rotateY(Math.PI / 2);
     root.add(new Mesh(geometry, skin));
   }
-  return fitted(root, () => {
-    registry?.dispose();
-    disposeModel(root);
-  });
+  centre(root);
+  return {
+    root,
+    ...worn(root, skin),
+    dispose() {
+      registry?.dispose();
+      disposeModel(root);
+    },
+  };
 }
-
-// Centred, and two units across whatever its size.
-function fitted(root: Group, dispose: () => void) {
+// What the light needs to know of a model in the finish.
+function worn(root: Group, skin: Material) {
+  if (!('shade' in skin)) return {};
+  const coat = skin as ReturnType<typeof finishMaterial>;
+  coat.shade(hollows(root, coat));
+  coat.follow(root);
+  root.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  return { coat };
+}
+// Every specimen is drawn the same size, about its own middle.
+function centre(root: Group) {
   const bounds = new Box3().setFromObject(root, true);
   const size = bounds.getSize(new Vector3());
   root.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
   root.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-root.scale.x);
-  return { root, dispose };
+}
+// A registry class with its default fit and a full hold, in its operator's
+// paint: the model the registry, the charts and the flight scene draw.
+function vessel(hull: Class) {
+  const spec = registry[hull];
+  const model = shipModel(displayDesign(hull, spec.hold), spec.paint, 'display');
+  const root = new Group();
+  const geometry = hullGeometry(model);
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!,
+    // The registry states no length. Her plates are drawn as on a ship of this size.
+    metres = 200;
+  const skin = finishMaterial({ metres, unit: (max.x - min.x) / metres });
+  root.add(new Mesh(geometry, skin));
+  centre(root);
+  return { root, ...worn(root, skin), dispose: () => disposeModel(root) };
+}
+
+// A part of the catalog, alone and turning. Its model is shared, so it is copied.
+function component(id: string) {
+  const part = partById(id)!,
+    root = new Group();
+  const skin = finishMaterial({ metres: part.length, unit: 1, machine: true });
+  root.add(new Mesh(partModel(part).geometry.clone(), skin));
+  centre(root);
+  return { root, ...worn(root, skin), dispose: () => disposeModel(root) };
 }
 
 function objectView(
   canvas: HTMLCanvasElement,
-  source: { body: Body } | Thing,
+  renderer: WebGLRenderer,
+  source: { body: Body } | { model: Specimen } | { sol: Class } | { part: string },
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -109,7 +170,14 @@ function objectView(
   scene.add(sky.group);
   const world = 'body' in source && source.body.kind !== 'star' ? planet(source.body, wake) : undefined;
   const star = 'body' in source && !world ? makeSun(wake) : undefined;
-  const craft = 'body' in source ? undefined : specimen(source);
+  const craft =
+    'model' in source
+      ? specimen(source.model)
+      : 'sol' in source
+        ? vessel(source.sol)
+        : 'part' in source
+          ? component(source.part)
+          : undefined;
   if (craft) scene.add(craft.root);
   if (world) scene.add(world.pole);
   if (star) scene.add(star.sun);
@@ -120,9 +188,11 @@ function objectView(
     previous = -1;
     wake();
   };
-  const light = new Vector3();
+  const light = new Vector3(),
+    middle = new Vector3();
+  const day = craft && 'coat' in craft && craft.coat ? daylight(renderer, scene) : undefined;
   const jd = jdFromUnixMs(Date.now());
-  const render: InteriorFrame = (renderer, dt, reduced) => {
+  const render: InteriorFrame = (_renderer, dt, reduced) => {
     const { spin, shot } = read();
     if (shot !== previous) {
       angle = 0;
@@ -142,7 +212,8 @@ function objectView(
     sky.group.position.copy(camera.position);
     light.set(0.62, -0.52, -0.73).applyQuaternion(camera.quaternion);
     world?.rotate(jd, true, light.toArray(), [light.x + 1, light.y, light.z], camera, 0);
-    renderer.render(scene, camera);
+    if (day) day.render(camera, middle, 1.8);
+    else renderer.render(scene, camera);
     return moving || spin;
   };
   return {
@@ -151,6 +222,7 @@ function objectView(
     zoom: (amount: number) => input.zoomBy(amount),
     dispose() {
       craft?.dispose();
+      day?.dispose();
       world?.dispose();
       star?.dispose();
       input.dispose();
@@ -185,18 +257,23 @@ export function encyclopediaView(
   let time = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const angles = ['Angled', 'Top down', 'Side'];
+  // Only ships of the books have a docking view, and they have a stage of their own.
+  const look = () => {
+    const { detail, ...rest } = read();
+    return { ...rest, detail: detail === 'Docking' ? ('Hull' as const) : detail };
+  };
   // A stage that is still busy when the reader turns the page may say no more.
   const stage = ({ source, color }: Entry): Stage | undefined => {
     const tell = (o: Offer) => current?.source === source && offer(o);
+    const fail = (error: unknown) => {
+      console.error(error);
+      tell({ ...nothing, status: 'failed' });
+    };
     if ('port' in source || 'capital' in source) {
       const port = 'port' in source ? source.port : source.capital;
       const guns = 'hull' in port && isArmed(port.hull) ? port.hull : undefined;
       tell({ ...nothing, weapon: guns ? `${arsenal[guns].name} · ${portsFor(guns).length} guns` : '' });
-      const look = () => {
-        const { detail, ...rest } = read();
-        return { ...rest, detail: detail === 'Docking' ? ('Hull' as const) : detail };
-      };
-      return stationView(canvas, () => ({ ...look(), port, status, shift: 'Yard', shiftTime: time }), wake);
+      return stationView(canvas, () => ({ ...look(), port, status, shift: 'Yard', shiftTime: time }), wake, renderer);
     }
     if ('site' in source)
       return outpostView(
@@ -207,15 +284,59 @@ export function encyclopediaView(
       );
     if ('exforce' in source) return exforceView(canvas, source.exforce, read, tell, wake);
     if ('species' in source)
-      return figureView(canvas, source.species.id, source.species.color, read, tell, wake);
+      return exforceFigureView(canvas, source.species.id, source.species.color, read, tell, wake);
     if ('emblem' in source) {
       tell({ ...nothing, shots: ['Angled', 'Front'] });
       return emblemView(canvas, source.emblem, parseInt(color.slice(1), 16), read, wake);
     }
     if ('skippy' in source) return skippyView(canvas, read, tell, wake);
-    if ('chart' in source) return undefined;
+    if ('hull' in source) {
+      const hull = libraryHull(source.hull)!,
+        weapon = armamentText(hull.ship);
+      const can: Offer = {
+        ...nothing,
+        shots: ['Whole ship', ...hull.spec.views.map((v) => v.label)],
+        views: [
+          { detail: 'Hull', label: 'Hull' },
+          ...(weapon ? [{ detail: 'Weapons' as const, label: 'Weapons' }] : []),
+          { detail: 'Scale', label: 'Scale' },
+        ],
+        weapon,
+        scale: yardstickNames[yardstick(hull.metres)] + ' shown alongside at the same scale.',
+        sleeps: !!hull.spec.sleeps,
+      };
+      tell(loading);
+      hull.load().then(() => tell(can), fail);
+      return libraryView(canvas, renderer, hull, look, (seconds) => tell(Object.assign(can, { seconds })), wake);
+    }
+    if ('figure' in source) {
+      const id: BodyId = `tns-${source.figure}`;
+      tell(loading);
+      // The view asks for the same figure, and it is sculpted once.
+      sculpted(id).catch(fail);
+      return figureView(
+        canvas,
+        renderer,
+        id,
+        look,
+        (shots) =>
+          tell({
+            ...nothing,
+            shots,
+            views: [
+              { detail: 'Hull', label: 'Figure' },
+              ...(source.figure === 'human' ? [] : [{ detail: 'Scale' as const, label: 'Beside a human' }]),
+            ],
+            scale:
+              'An average human stands alongside at the same scale. The marks on the pole are 10 cm apart.',
+          }),
+        wake,
+      );
+    }
+    // A chart, a fleet or plain words: nothing to turn.
+    if ('chart' in source || 'fleet' in source || 'text' in source) return undefined;
     tell({ ...nothing, shots: angles });
-    return objectView(canvas, source, read, wake);
+    return objectView(canvas, renderer, source, read, wake);
   };
   const show = (entry: Entry) => {
     active?.dispose();

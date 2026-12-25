@@ -1,15 +1,21 @@
 import { For, Show, createMemo, createSignal, useContext } from 'solid-js';
 import { universes, type Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
-import { encyclopedia, type Chart, type Entry } from '~/engine/encyclopedia';
+import type { Faction } from '~/data/new-species/text';
+import { encyclopedia, type Entry } from '~/engine/encyclopedia';
 import { species } from '~/engine/encyclopedia-exforce';
+import { isSculpted } from '~/engine/life/bodies';
 import { EmblemMark, Silhouette } from './EntryIcon';
+import { FleetChart } from './FleetChart';
 import { BrowseContext } from './navigation';
 import { drawn, outline } from './outlines';
-import { ReadingContext, type Reading } from './reading';
+import { ReadingContext, type Reader } from './reading';
+import { SpeciesFigure } from './SpeciesFigure';
 
 const tone = (color: number) => '#' + color.toString(16).padStart(6, '0');
-const known = (reading: Reading) => species.filter((s) => reading.open(s.article));
+// Both charts of peoples are about Expeditionary Force.
+const shown = (reading: Reader, book?: number) => reading.open({ book, universe: 'exforce' });
+const known = (reading: Reader) => species.filter((s) => shown(reading, s.article.book));
 
 // ---- Who serves whom.
 
@@ -17,7 +23,7 @@ function Branch(props: { of: SpeciesRecord; all: SpeciesRecord[] }) {
   const reading = useContext(ReadingContext),
     browse = useContext(BrowseContext);
   const clients = createMemo(() =>
-    props.all.filter((s) => s.patron === props.of.id && reading.open({ book: s.patronBook })),
+    props.all.filter((s) => s.patron === props.of.id && shown(reading, s.patronBook)),
   );
   return (
     <li>
@@ -45,7 +51,7 @@ function Patrons() {
     all().filter((s) => {
       if (s.coalition !== side) return false;
       const patron = s.patron && all().find((p) => p.id === s.patron);
-      return !patron || !reading.open({ book: s.patronBook });
+      return !patron || !shown(reading, s.patronBook);
     });
   const sides = [
     ['rindhalu', 'The Rindhalu and theirs', 'The oldest living species. They would like everyone to keep still.'],
@@ -126,7 +132,7 @@ function Heights() {
 
 // ---- Ships to scale.
 
-const spans = [60, 150, 400, 1000, 2000, 4000, 9000, 20000, 60000];
+const spans = [60, 150, 400, 1000, 2000, 4000, 9000, 20000, 60000, 1e6, 4e6];
 function Sizes() {
   const reading = useContext(ReadingContext),
     browse = useContext(BrowseContext);
@@ -161,7 +167,7 @@ function Sizes() {
         <label>
           Universe
           <select value={only() ?? ''} onChange={(e) => choose((e.currentTarget.value || undefined) as Universe | undefined)}>
-            <option value="">All three</option>
+            <option value="">All universes</option>
             <For each={(Object.keys(universes) as Universe[]).filter((u) => u !== 'starhood')}>
               {(u) => <option value={u}>{universes[u].name}</option>}
             </For>
@@ -190,7 +196,35 @@ function Sizes() {
   );
 }
 
-export function ChartPage(props: { entry: Entry; chart: Chart }) {
+// ---- The fleet of a power.
+
+function Fleet(props: { faction: Faction }) {
+  const browse = useContext(BrowseContext);
+  const [scaled, setScaled] = createSignal(true);
+  return (
+    <div class="en-fleet">
+      <div class="en-views" aria-label="Fleet chart" role="group">
+        <button type="button" aria-pressed={scaled() ? 'true' : 'false'} onClick={() => setScaled(true)}>
+          True scale
+        </button>
+        <button type="button" aria-pressed={scaled() ? 'false' : 'true'} onClick={() => setScaled(false)}>
+          By class
+        </button>
+      </div>
+      <FleetChart faction={props.faction} scaled={scaled()} open={(id) => browse.go(id)} />
+    </div>
+  );
+}
+
+// A people that nobody has sculpted yet has a drawing.
+const figureOf = ({ source }: Entry) =>
+  'figure' in source && !isSculpted('tns-' + source.figure) ? source.figure : undefined;
+// A page with no model to turn: a chart, the fleet of a power, a drawing, or words alone.
+export const flat = (entry: Entry) =>
+  'chart' in entry.source || 'fleet' in entry.source || 'text' in entry.source || Boolean(figureOf(entry));
+
+export function ChartPage(props: { entry: Entry }) {
+  const chart = createMemo(() => ('chart' in props.entry.source ? props.entry.source.chart : undefined));
   return (
     <section class="en-chart">
       <header>
@@ -198,15 +232,19 @@ export function ChartPage(props: { entry: Entry; chart: Chart }) {
         <h1>{props.entry.name}</h1>
         <p>{props.entry.description}</p>
       </header>
-      <Show when={props.chart === 'patrons'}>
+      <Show when={chart() === 'patrons'}>
         <Patrons />
       </Show>
-      <Show when={props.chart === 'heights'}>
+      <Show when={chart() === 'heights'}>
         <Heights />
       </Show>
-      <Show when={props.chart === 'sizes'}>
+      <Show when={chart() === 'sizes'}>
         <Sizes />
       </Show>
+      <Show when={'fleet' in props.entry.source && props.entry.source.fleet}>
+        {(faction) => <Fleet faction={faction()} />}
+      </Show>
+      <Show when={figureOf(props.entry)}>{(id) => <SpeciesFigure id={id()} />}</Show>
     </section>
   );
 }

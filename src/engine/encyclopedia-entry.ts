@@ -1,12 +1,14 @@
 import type { Emblem } from '~/data/encyclopedia/emblem';
 import type { Article, Fact, Link, Named, Section, Source, Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
+import type { Faction, SpeciesId } from '~/data/new-species/text';
 import type { Body } from '../lib/astro/types';
 import type { Class } from '../lib/flight/registry';
 import type { Round } from './aurora/ordnance-flight';
 import type { Capital } from './capital-table';
 import type { ExforceShip } from './exforce-fleet';
 import type { workboats } from './mining-shift';
+import type { NewSpeciesHull } from './new-species-fleet';
 import type { Site } from './outposts/catalog';
 import type { Port } from './ship-ports';
 
@@ -16,6 +18,7 @@ export const categories = [
   'Ships',
   'Small craft',
   'Ordnance',
+  'Parts',
   'Stations',
   'Outposts',
   'Ports',
@@ -29,7 +32,8 @@ export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
 export type Chart = 'sizes' | 'patrons' | 'heights';
 
 // What stands on the stage: a model the game already has, a hull or a figure
-// of the books, a struck emblem, or a chart that takes the whole width.
+// of the books, a struck emblem, or a chart that takes the whole width. A page
+// of words alone has no picture.
 export type Picture =
   | { capital: Capital }
   | { port: Port }
@@ -41,7 +45,14 @@ export type Picture =
   | { species: SpeciesRecord }
   | { skippy: true }
   | { emblem: Emblem }
-  | { chart: Chart };
+  | { chart: Chart }
+  // A ship, a part of the catalog, a people and the fleet of a power, all from
+  // the books that src/engine/encyclopedia-books.ts reads.
+  | { hull: NewSpeciesHull }
+  | { part: string }
+  | { figure: SpeciesId }
+  | { fleet: Faction }
+  | { text: true };
 
 export type Names = { title: string; list: Named[]; book?: number };
 export type Entry = {

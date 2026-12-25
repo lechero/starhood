@@ -1,27 +1,25 @@
 // What one page of the encyclopedia says, as plain data. Nothing in here may
 // import a model, a screen or three.js: the whole index loads with the page.
 
-export const universes = {
-  starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff },
-  frontiers: { name: 'The Frontiers Saga', short: 'Frontiers', color: 0xffb27a },
-  exforce: { name: 'Expeditionary Force', short: 'ExForce', color: 0xb9f27c },
-} as const;
-export type Universe = keyof typeof universes;
+export { universes, type Universe } from '../../lib/encyclopedia/page';
 
-// How sure we are of a line, from the surest down. The same five steps as the
-// Aurora pages in src/engine/aurora/canon.ts.
+// How sure we are of a line, from the surest down. The Aurora pages in
+// src/engine/aurora/canon.ts have most of these steps too.
 export const tiers = {
   official: { mark: 'Official', note: 'From an official drawing, sheet or book page.' },
+  stated: { mark: 'Stated', note: 'The story itself says so.' },
   author: { mark: 'Author', note: 'From the author’s own posts.' },
   wiki: { mark: 'Fan wiki', note: 'From the fan wiki. We have not checked it against the books.' },
+  worked: { mark: 'Worked out', note: 'The story compares things, and we worked this out from that.' },
   measured: { mark: 'Estimate', note: 'Measured or worked out by us from what is known.' },
   ours: { mark: 'Ours', note: 'Made up for Starhood. The source does not say.' },
 } as const;
 export type Tier = keyof typeof tiers;
 
 // A label and a value. Keep a number a number, so pages can be compared. With
-// `book`, the line is covered until the reader has read that far.
-export type Fact = { label: string; value: string | number; unit?: string; tier?: Tier; book?: number };
+// `book`, the line is covered until the reader has read that far. `at` is where
+// the source says it: a chapter and a time.
+export type Fact = { label: string; value: string | number; unit?: string; tier?: Tier; at?: string; book?: number };
 
 // A heading and its paragraphs. A paragraph is plain text.
 export type Section = { title: string; text: string[]; tier?: Tier; book?: number };
@@ -41,6 +39,8 @@ export const reverse = {
   'based at': 'home of',
   'stands at': 'has here',
   'carried by': 'carries',
+  carries: 'carried by',
+  'standard on': 'fitted with',
   'made from': 'gave parts to',
   'led by': 'leads',
   'protected by': 'protects',

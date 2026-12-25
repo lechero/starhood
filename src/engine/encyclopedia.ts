@@ -1,4 +1,5 @@
 import { reverse, type Relation } from '~/data/encyclopedia/page';
+import { bookEntries } from './encyclopedia-books';
 import { exforceEntries } from './encyclopedia-exforce';
 import { categories, entry, type Entry } from './encyclopedia-entry';
 import { frontiersEntries } from './encyclopedia-frontiers';
@@ -6,7 +7,7 @@ import { starhoodEntries } from './encyclopedia-starhood';
 
 export { categories, type Category, type Chart, type Entry, type Specimen } from './encyclopedia-entry';
 
-// Everything the encyclopedia holds, from three universes. Each page is brought
+// Everything the encyclopedia holds, from every universe. Each page is brought
 // into one shape by the file of its universe. This one puts them together and
 // finds the links between them.
 const charts: Entry[] = [
@@ -33,7 +34,7 @@ const charts: Entry[] = [
     universe: 'exforce',
     color: '#ffe3b8',
     description:
-      'Every species with a known body, drawn to one scale beside a human. Most heights are our own estimates, and each species page says which.',
+      'Every people of Expeditionary Force with a known body, drawn to one scale beside a human. Most heights are our own estimates, and each species page says which.',
     aliases: 'species size tall short compare',
     links: [{ to: 'about/exforce', as: 'see also' }],
     source: { chart: 'heights' },
@@ -53,9 +54,13 @@ const charts: Entry[] = [
 ];
 
 const order = new Map(categories.map((c, i) => [c, i]));
-export const encyclopedia: Entry[] = [...frontiersEntries, ...exforceEntries, ...starhoodEntries, ...charts].sort(
-  (a, b) => order.get(a.category)! - order.get(b.category)!,
-);
+export const encyclopedia: Entry[] = [
+  ...frontiersEntries,
+  ...exforceEntries,
+  ...bookEntries,
+  ...starhoodEntries,
+  ...charts,
+].sort((a, b) => order.get(a.category)! - order.get(b.category)!);
 const byId = new Map(encyclopedia.map((e) => [e.id, e]));
 export const entryOf = (id: string) => byId.get(id);
 
@@ -97,10 +102,10 @@ export function related(page: Entry): Ties[] {
 export const showcase = [
   'aurora',
   'dutchman-1',
-  'valkyrie',
+  'tns-thanatos',
   'species/jeraptha',
   'org/halden',
   'org/pirates',
   'ton-emora',
-  'species/wurgalan',
+  'species/tns-urakari',
 ];

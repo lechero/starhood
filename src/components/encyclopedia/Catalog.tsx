@@ -43,12 +43,12 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
     (): Filter => ({ category: place().kind, universe: place().universe, origin: place().origin }),
     { equals: (a, b) => a.category === b.category && a.universe === b.universe && a.origin === b.origin },
   );
-  const found = createMemo(() => find(query(), filter(), reading.book()));
+  const found = createMemo(() => find(query(), filter(), reading.read()));
   const visible = createMemo(() => found().filter((f) => reading.open(f.entry)));
   const covered = createMemo(() => found().length - visible().length);
   // The number beside a choice is what the reader would get by making it.
   const pool = (without: keyof Filter) =>
-    find(query(), { ...filter(), [without]: undefined }, reading.book())
+    find(query(), { ...filter(), [without]: undefined }, reading.read())
       .map((f) => f.entry)
       .filter((e) => reading.open(e));
   const kinds = createMemo(() => tally(pool('category'), (e) => e.category));
@@ -182,7 +182,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
                   browse.set({ universe: (e.currentTarget.value || undefined) as Universe | undefined, origin: undefined })
                 }
               >
-                <option value="">All three</option>
+                <option value="">All universes</option>
                 <For each={Object.keys(universes) as Universe[]}>
                   {(u) => (
                     <option value={u}>
@@ -282,8 +282,8 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
         </Show>
         <Show when={covered()}>
           <p class="en-later">
-            {covered()} more {covered() === 1 ? 'page is' : 'pages are'} covered. They come after book {reading.book()} of
-            Expeditionary Force.
+            {covered()} more {covered() === 1 ? 'page is' : 'pages are'} covered:{' '}
+            {covered() === 1 ? 'it comes' : 'they come'} later in the books than you have read.
           </p>
         </Show>
       </div>

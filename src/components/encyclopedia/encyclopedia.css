@@ -80,7 +80,7 @@ body:has(.en) .sh-header { display: none; }
 .en-list h2 svg:last-child { color: var(--muted); transition: rotate 0.2s; }
 .en-list h2 [aria-expanded='true'] svg:last-child { rotate: 180deg; }
 .en-list h3 { padding: 12px 8px 4px; color: var(--muted); font-size: 12px; font-weight: 550; }
-.en-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 48px; padding: 5px 8px; border-radius: 9px; }
+.en-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 48px; padding: 5px 8px; border-radius: 9px; }
 .en-row:hover { background: var(--lift); }
 .en-row[aria-current] { background: #16364c; }
 .en-row b { display: block; overflow: hidden; font-size: 14px; font-weight: 550; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,7 +88,10 @@ body:has(.en) .sh-header { display: none; }
 .en-row em { color: var(--muted); font: 500 12px var(--font-mono); }
 .en-none, .en-later { padding: 16px 10px; color: var(--muted); font-size: 13px; }
 
-.en-icon { display: grid; place-items: center; width: 40px; height: 36px; color: var(--tone); }
+.en-icon { position: relative; display: grid; place-items: center; overflow: hidden; width: 60px; height: 40px; padding: 3px; border-radius: 7px; color: var(--tone); }
+.en-icon:has(.en-thumb) { background: color-mix(in srgb, var(--tone) 9%, transparent); }
+/* The picture lies over the icon, which shows where a picture is missing. */
+.en-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .en-emblem path { fill: currentColor; }
 .en-emblem path[data-shade='half'] { opacity: 0.5; }
 .en-emblem path[data-shade='cut'] { fill: #071019; }
@@ -108,6 +111,8 @@ body:has(.en) .sh-header { display: none; }
 .en-wait { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 22px; color: #cfe2f5; font-size: 14px; pointer-events: none; }
 .en-wait .en-silhouette { width: min(340px, 60vw); max-height: 46dvh; color: var(--accent); overflow: visible; animation: en-ghost 1.6s ease-in-out infinite alternate; }
 @keyframes en-ghost { from { opacity: 0.1; } to { opacity: 0.26; } }
+/* A people as a soft shadow of itself, until it is sculpted. */
+.en-still { height: 56dvh; max-height: 560px; opacity: 0.34; filter: blur(5px); }
 .en-wait p { display: flex; align-items: center; gap: 10px; }
 .en-wait i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: en-wait 1.3s ease-in-out infinite alternate; }
 @keyframes en-wait { to { opacity: 0.2; scale: 0.6; } }
@@ -128,6 +133,7 @@ body:has(.en) .sh-header { display: none; }
 .en-bar button[aria-pressed='true'] { background: var(--ice); color: #03121e; }
 .en-play { display: flex; flex: 1 1 260px; align-items: center; gap: 10px; min-height: 44px; padding: 3px 10px 3px 6px; border: 1px solid var(--edge); border-radius: 11px; background: #061424e0; color: #cfe0f2; font-size: 13px; }
 label.en-play { padding-left: 14px; }
+.en-play label { display: flex; flex: 1; align-items: center; gap: 10px; }
 .en-bar > p { flex-basis: 100%; color: #c3d6ea; font-size: 13px; text-shadow: 0 1px 5px #000; }
 
 /* ---- The words. */
@@ -150,9 +156,9 @@ label.en-play { padding-left: 14px; }
 .en button.en-tier { position: relative; font: 500 11px/18px var(--font-sans); color: var(--mark, var(--muted)); }
 .en button.en-tier::after { position: absolute; inset: -12px -6px; content: ''; }
 .en button.en-tier:hover, .en-tier[aria-expanded='true'] { background: #ffffff14; }
-.en-tier:is([data-tier='official'], [data-tier='author']) { --mark: #8fe0a8; }
+.en-tier:is([data-tier='official'], [data-tier='stated'], [data-tier='author']) { --mark: #8fe0a8; }
 .en-tier[data-tier='wiki'] { --mark: #9cc4f0; }
-.en-tier[data-tier='measured'] { --mark: #e8c98a; }
+.en-tier:is([data-tier='measured'], [data-tier='worked']) { --mark: #e8c98a; }
 .en-tier[data-tier='ours'] { --mark: #d3b2ee; }
 .en-asked { min-height: 22px; margin-top: 6px; color: var(--muted); font-size: 13px; }
 .en-asked b { color: #fff; }
@@ -168,13 +174,32 @@ label.en-play { padding-left: 14px; }
 .en-ties h3 { margin-bottom: 6px; color: var(--muted); font-size: 13px; font-weight: 550; }
 .en-ties h3 em { margin-left: 4px; font-family: var(--font-mono); font-size: 12px; }
 .en-ties > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
-.en-ties a { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 10px; }
+.en-ties a { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 10px; }
 .en-ties a:hover { border-color: var(--edge-strong); background: var(--lift); }
 .en-ties b { display: block; font-size: 14px; font-weight: 550; line-height: 1.3; }
 .en-ties small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .en-sources li { padding: 5px 0; font-size: 14px; overflow-wrap: anywhere; }
 .en-article footer { padding-top: 16px; border-top: 1px solid var(--edge); color: var(--muted); font-size: 13px; }
 .en-article footer a { color: var(--ice); }
+
+/* Everyone on one floor. The row goes on to the side where it is too wide. */
+.en-lineup { position: relative; min-width: 0; padding-left: 46px; }
+.en-lineup ol { display: flex; gap: 18px; margin: 0; padding: 0 0 6px; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.en-lineup li { flex: 1 0 auto; min-width: 74px; }
+.en-lineup li button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: center; }
+.en-stand { position: relative; display: grid; place-content: end center; margin-bottom: 7px; border-bottom: 1px solid var(--edge); }
+.en-stand :is(img, svg) { display: block; fill: #5d7488; opacity: 0.72; transition: opacity 0.2s; }
+.en-lineup li[aria-current] .en-stand { border-color: var(--accent); background: linear-gradient(0deg, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%); }
+.en-lineup li:is([aria-current], :hover) :is(img, svg), .en-lineup button:focus-visible :is(img, svg) { opacity: 1; }
+.en-lineup li[aria-current] svg { fill: var(--accent); }
+.en-lineup li button:hover svg { fill: #9fc0da; }
+.en-guess { fill-opacity: 0.16; stroke: currentColor; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.en-height { position: absolute; inset-inline: 0; border-top: 1px dashed #cfe3f6a0; }
+.en-height[data-stated] { border-top-style: solid; }
+.en-lineup b { display: block; font-size: 13px; font-weight: 550; line-height: 1.3; }
+.en-lineup small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.en-scale { position: absolute; top: 0; left: 0; width: 42px; height: 230px; color: var(--muted); font: 500 11px var(--font-mono); }
+.en-scale span { position: absolute; right: 4px; translate: 0 50%; white-space: nowrap; }
 
 /* ---- Things that would give a book away. */
 .en-cover { position: relative; display: inline-flex; overflow: hidden; min-height: 30px; padding: 3px 12px; border: 1px dashed #d3b2ee77; border-radius: 8px; background: #1a1530; text-align: left; }
@@ -197,8 +222,10 @@ label.en-play { padding-left: 14px; }
 .en-front h1 { max-width: 15em; font-size: clamp(31px, 4.4vw, 60px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.04; text-wrap: balance; }
 .en-front header p { max-width: 62ch; margin-top: 16px; color: #cbdaea; font-size: 17px; text-wrap: pretty; }
 .en-front h2 { margin-top: 26px; font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
-.en-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--edge); }
+.en-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--edge); }
 .en-tiles button { display: grid; align-content: start; justify-items: start; gap: 7px; padding: 18px; border: 0; background: var(--panel); text-align: left; }
+/* Eleven kinds fill rows of four and of two when the last is a wide one. */
+.en-tiles button:last-child { grid-column: span 2; }
 .en-tiles button:hover { background: #12283b; }
 .en-tiles svg { color: var(--ice); }
 .en-tiles b { display: flex; gap: 8px; align-items: baseline; font-size: 17px; font-weight: 600; }
@@ -207,12 +234,14 @@ label.en-play { padding-left: 14px; }
 .en-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .en-picks a { display: grid; grid-template-rows: 116px 1fr; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); }
 .en-picks a:hover { border-color: var(--tone); }
-.en-picks a > :is(.en-silhouette, .en-icon) { align-self: center; justify-self: center; width: 80%; max-height: 76px; color: var(--tone); }
+.en-picks a > :is(.en-silhouette, .en-icon) { grid-row: 1; align-self: center; justify-self: center; width: 80%; max-height: 76px; color: var(--tone); }
+.en-picks a > .en-icon { width: 100%; height: 100%; max-height: none; padding: 0; border-radius: 0; }
 .en-picks .en-icon .en-emblem { width: 76px; height: 76px; }
-.en-picks a > span { grid-row: 2; padding: 14px 16px 16px; border-top: 1px solid var(--edge); color: #bccde0; font-size: 13px; line-height: 1.5; }
+.en-picks a > span:not(.en-icon) { grid-row: 2; padding: 14px 16px 16px; border-top: 1px solid var(--edge); color: #bccde0; font-size: 13px; line-height: 1.5; }
 .en-picks b { display: block; color: #fff; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
 .en-picks small { display: block; margin-bottom: 5px; color: var(--tone); font-size: 13px; }
 .en-charts, .en-universes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.en-universes { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
 .en-charts a { display: flex; gap: 14px; padding: 18px; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--muted); font-size: 13px; }
 .en-charts svg { flex: none; color: var(--tone); }
 .en-charts b { display: block; color: #fff; font-size: 16px; font-weight: 600; }
@@ -223,6 +252,8 @@ label.en-play { padding-left: 14px; }
 .en-spoilers { margin-top: 20px; padding: 20px 22px; border: 1px dashed #d3b2ee77; border-radius: 14px; background: #150f27; }
 .en-spoilers h2 { margin: 0; }
 .en-spoilers p { margin: 6px 0 14px; color: #cfc2df; }
+.en-spoilers > div { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.en-spoilers label { display: grid; gap: 5px; color: #cfc2df; font-size: 13px; }
 
 /* ---- Charts. */
 .en-chart { padding: clamp(22px, 3vw, 44px) clamp(18px, 3vw, 48px) 10px; }
@@ -271,6 +302,41 @@ label.en-play { padding-left: 14px; }
 .en-sizes a:hover b { color: var(--ice); }
 .en-sizes > ul { container-type: inline-size; }
 
+/* A people that is drawn and not sculpted. */
+.en-figure { display: grid; place-items: center; min-height: 34dvh; margin-top: 24px; text-align: center; }
+.en-figure svg { width: min(100%, 620px); height: auto; max-height: 48dvh; fill: var(--accent); }
+.en-figure .en-floor { stroke: var(--edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.en-figure .en-other { fill: #5d7488; }
+.en-figure p { font-size: 18px; }
+.en-figure small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
+/* The fleet of a power, from above. The views stand over it, and its sign beside them. */
+.en-fleet { position: relative; max-width: 1100px; margin-top: 24px; }
+.en-fleet .en-fleet { margin-top: 16px; }
+.en-fleet > .en-views { width: fit-content; }
+.en-fleet .en-views button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: #d9e8f7; font-size: 13px; font-weight: 550; }
+.en-fleet .en-views button:hover { background: #1b3a52; }
+.en-fleet .en-views button[aria-pressed='true'] { background: var(--ice); color: #03121e; }
+.en-fleet .en-fleet > svg { position: absolute; top: -62px; right: 0; color: var(--accent); }
+.en-fleet p { margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+.en-fleet ol { margin: 0; padding: 0; list-style: none; }
+.en-fleet li button { display: grid; grid-template-columns: minmax(130px, 190px) minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; min-height: 46px; padding: 6px 8px; border: 0; border-top: 1px solid var(--edge); background: none; font-size: 14px; font-weight: 550; line-height: 1.3; text-align: left; }
+.en-fleet li button:hover { background: var(--lift); }
+.en-fleet li small { display: block; color: var(--muted); font-size: 12px; font-weight: 450; }
+/* No ship goes under two pixels, so that a fighter beside a carrier is still there. */
+.en-fleet li svg { display: block; height: auto; min-width: 2px; min-height: 2px; fill: var(--accent); opacity: 0.85; }
+.en-fleet ol:not([data-scaled]) li svg { max-width: 460px; max-height: 92px; }
+
+/* ---- The fitting screen over the page. */
+.en-try { width: min(1500px, 96vw); max-width: none; height: min(940px, 94dvh); max-height: none; margin: auto; padding: 0; border: 1px solid var(--edge-strong); border-radius: 16px; background: #071421; color: #edf6ff; }
+.en-try::backdrop { background: #010710d4; }
+.en-try[open] { display: flex; flex-direction: column; }
+.en-try > header { display: flex; flex: none; align-items: center; gap: 16px; padding: 12px 20px; }
+.en-try > header h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.en-try > header p { margin: 0 auto 0 0; color: var(--muted); font-size: 14px; }
+.en-try > header button { display: grid; place-items: center; min-width: 40px; min-height: 40px; border: 0; border-radius: 8px; background: none; }
+.en-try > header button:hover { background: var(--lift); }
+.en-try > div { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+
 /* ---- Middling screens: the model on top, the words under it. */
 @media (max-width: 1240px) {
   .en-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -317,6 +383,16 @@ label.en-play { padding-left: 14px; }
   .en-ties > div { grid-template-columns: minmax(0, 1fr); }
   .en-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .en-tiles button { padding: 14px; }
+  .en-fleet .en-views button { min-height: 44px; }
+  .en-fleet .en-fleet > svg { top: -58px; width: 44px; height: 44px; }
+  .en-spoilers label, .en-spoilers select { width: 100%; }
+  .en-try { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  .en-try > div { padding: 10px; }
+}
+@media (max-width: 480px) {
+  .en-fleet li button { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .en-try > header p { display: none; }
+  .en-try > header h2 { margin-right: auto; }
 }
 @media (max-height: 520px) and (min-width: 831px) {
   .en-title h1 { font-size: 24px; }

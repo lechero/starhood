@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled, useContext } from 'solid-js';
+import { For, Loading, Show, createEffect, createMemo, createSignal, lazy, onSettled, useContext } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { auroraMetres } from '~/engine/canon-fleet';
 import { capitals, craft, isCraft } from '~/engine/capital-table';
@@ -6,11 +6,16 @@ import { dockingOptions } from '~/engine/docking';
 import { entryOf, type Entry } from '~/engine/encyclopedia';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
 import { exforceFleet } from '~/engine/exforce-fleet';
-import { loading, salvoDuration, type Offer, type StageView } from '~/engine/exhibit';
+import { loading, type Offer, type StageView } from '~/engine/exhibit';
 import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
+import { refittable, shipFor } from '~/engine/part-pages';
 import { berthNames } from '~/lib/flight/ship-docking';
 import { Silhouette } from './EntryIcon';
+import { standing } from './pictures';
 import { ReadingContext } from './reading';
+
+// Try parts brings the whole fitting screen, and most readers never open it.
+const TryParts = lazy(() => import('./TryParts'));
 
 const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
 // Starhood's ships that have a hull to dock with. Bases and platforms stay home.
@@ -40,9 +45,11 @@ export function Stage(props: { entry: Entry }) {
     test: 'idle',
     look: '',
     beside: '',
+    awake: 0,
   }));
   const [playing, play] = createSignal(false);
   const [offer, setOffer] = createSignal<Offer>(loading);
+  const [trying, tryOn] = createSignal<{ ship?: string; part?: string }>();
   const capital = createMemo(() => ('capital' in props.entry.source ? props.entry.source.capital : undefined));
   const port = createMemo(() => ('port' in props.entry.source ? props.entry.source.port : undefined));
   const book = createMemo(() => ('exforce' in props.entry.source ? props.entry.source.exforce : undefined));
@@ -53,7 +60,7 @@ export function Stage(props: { entry: Entry }) {
   const turns = () => !port() && !('site' in props.entry.source) && ['Hull', 'Battery', 'Bays'].includes(inspection().detail);
   // Any ship of the books may lie beside another, if the reader may know her.
   const mates = createMemo(() =>
-    exforceFleet.filter((ship) => ship.id !== book()?.id && reading.open({ book: entryOf(ship.id)?.book })),
+    exforceFleet.filter((ship) => ship.id !== book()?.id && reading.open({ book: entryOf(ship.id)?.book, universe: 'exforce' })),
   );
   // Whoever may come to dock. One collar fits every clamp, so Starhood's own
   // ships are welcome as well.
@@ -66,10 +73,20 @@ export function Stage(props: { entry: Entry }) {
       { name: 'Ships of Starhood', ships: ships ? ours : [] },
     ].filter((group) => group.ships.length);
   });
+  // What the fitting screen opens with from this page.
+  const trial = createMemo((): { ship?: string; part?: string } | undefined => {
+    const s = props.entry.source;
+    if ('part' in s) return shipFor(s.part) && { part: s.part };
+    const id = 'capital' in s ? s.capital.hull : 'sol' in s ? s.sol : 'hull' in s ? s.hull : props.entry.id;
+    return refittable.some((ship) => ship.id === id) ? { ship: id } : undefined;
+  });
+  // A sculpted people, cut out of its room, until the figure is there.
+  const waiting = createMemo(() => ('figure' in props.entry.source ? standing(props.entry.source.figure) : undefined));
   let canvas!: HTMLCanvasElement;
   let view: ReturnType<typeof encyclopediaView> | undefined;
   let frame = 0,
     last = 0,
+    rousing = 0,
     dead = false;
   function wake() {
     if (!frame && view && !dead) frame = requestAnimationFrame(draw);
@@ -80,9 +97,9 @@ export function Stage(props: { entry: Entry }) {
     last = now;
     const moving = view?.render(dt);
     if (playing() && inspection().detail === 'Weapons') {
-      const seconds = Math.min(salvoDuration, inspection().seconds + dt);
+      const seconds = Math.min(offer().seconds, inspection().seconds + dt);
       patch({ seconds });
-      if (seconds === salvoDuration) play(false);
+      if (seconds === offer().seconds) play(false);
     }
     if (moving || playing()) wake();
   }
@@ -93,7 +110,31 @@ export function Stage(props: { entry: Entry }) {
   function setDetail(detail: StageView) {
     const autoplay = detail === 'Weapons' && !still();
     play(autoplay);
-    patch({ detail, spin: false, seconds: autoplay ? 0 : 0.71, track: false, close: false, test: 'idle', approach: 1 });
+    patch({
+      detail,
+      spin: false,
+      seconds: autoplay ? 0 : 0.71,
+      track: false,
+      close: false,
+      test: 'idle',
+      approach: 1,
+      // Nothing fires asleep.
+      awake: detail === 'Weapons' ? 1 : inspection().awake,
+    });
+  }
+  // The slow way from one shape to the other.
+  function rouse() {
+    const from = inspection().awake,
+      to = from < 0.5 ? 1 : 0;
+    cancelAnimationFrame(rousing);
+    if (still()) return patch({ awake: to });
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, now - start) / 5000);
+      patch({ awake: from + (to - from) * t * t * (3 - 2 * t) });
+      if (t < 1 && !dead) rousing = requestAnimationFrame(step);
+    };
+    rousing = requestAnimationFrame(step);
   }
   function reset() {
     setDetail('Hull');
@@ -116,6 +157,7 @@ export function Stage(props: { entry: Entry }) {
     () => props.entry,
     () => {
       play(false);
+      cancelAnimationFrame(rousing);
       wake();
     },
   );
@@ -128,6 +170,7 @@ export function Stage(props: { entry: Entry }) {
     return () => {
       dead = true;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(rousing);
       view?.dispose();
       window.removeEventListener('keydown', keys);
     };
@@ -139,6 +182,7 @@ export function Stage(props: { entry: Entry }) {
     if (detail !== 'Scale') return '';
     const ship = capital();
     if (ship) return isCraft(ship.hull) ? lineup : 'UES Aurora shown alongside at the same scale.';
+    if (offer().scale) return offer().scale;
     return book() && book()!.metres < 130 && !inspection().beside ? 'Beside an Eagle fighter, 17 m, and a person.' : '';
   });
   return (
@@ -151,13 +195,15 @@ export function Stage(props: { entry: Entry }) {
       />
       <Show when={offer().status !== 'ready'}>
         <div class="en-wait" role="status">
-          <Silhouette id={props.entry.id} />
+          <Show when={waiting()} fallback={<Silhouette id={props.entry.id} />}>
+            {(picture) => <img class="en-still" src={picture().src} alt="" />}
+          </Show>
           <p>
             <Show
               when={offer().status === 'failed'}
               fallback={
                 <>
-                  <i aria-hidden="true" /> {'species' in props.entry.source ? 'Carving the figure…' : 'Bringing it in…'}
+                  <i aria-hidden="true" /> {'species' in props.entry.source || 'figure' in props.entry.source ? 'Carving the figure…' : 'Bringing it in…'}
                 </>
               }
             >
@@ -229,18 +275,59 @@ export function Stage(props: { entry: Entry }) {
               </>
             )}
           </Show>
-          <For each={offer().shots}>
-            {(name, i) => (
-              <button
-                type="button"
-                aria-pressed={inspection().shot === i() ? 'true' : 'false'}
-                onClick={() => patch({ shot: i(), spin: false })}
-              >
-                {name}
-              </button>
-            )}
-          </For>
         </div>
+        {/* A model with other views has its close looks on the first of them. */}
+        <Show when={offer().shots.length && (!offer().views.length || inspection().detail === 'Hull')}>
+          <div class="en-views" role="group" aria-label="Close looks">
+            <For each={offer().shots}>
+              {(name, i) => (
+                <button
+                  type="button"
+                  aria-pressed={inspection().shot === i() ? 'true' : 'false'}
+                  onClick={() => {
+                    cancelAnimationFrame(rousing);
+                    // What there is to see close by is there when she is awake.
+                    patch({ shot: i(), spin: false, awake: offer().sleeps && i() ? 1 : inspection().awake });
+                  }}
+                >
+                  {name}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={trial()}>
+          {(ask) => (
+            <div class="en-views" role="group" aria-label="Parts">
+              <button type="button" onClick={() => tryOn(ask())}>
+                {ask().part ? 'Try it on a ship' : 'Try parts'}
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={offer().sleeps && inspection().detail === 'Hull'}>
+          <div class="en-play">
+            <button type="button" onClick={rouse}>
+              {inspection().awake < 0.5 ? 'Wake it' : 'Let it sleep'}
+            </button>
+            <label>
+              Asleep{' '}
+              <input
+                aria-label="From asleep to awake"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={inspection().awake}
+                onInput={(e) => {
+                  cancelAnimationFrame(rousing);
+                  patch({ awake: e.currentTarget.valueAsNumber });
+                }}
+              />{' '}
+              Awake
+            </label>
+          </div>
+        </Show>
         <Show when={offer().looks.length > 1 && !['Weapons', 'Docking', 'Scale'].includes(inspection().detail)}>
           <div class="en-views en-looks" aria-label="Looks" role="group">
             <For each={offer().looks}>
@@ -262,7 +349,7 @@ export function Stage(props: { entry: Entry }) {
               type="button"
               aria-label={playing() ? 'Pause salvo' : 'Play salvo'}
               onClick={() => {
-                if (inspection().seconds >= salvoDuration) patch({ seconds: 0 });
+                if (inspection().seconds >= offer().seconds) patch({ seconds: 0 });
                 play(!playing());
                 wake();
               }}
@@ -273,7 +360,7 @@ export function Stage(props: { entry: Entry }) {
               aria-label="Salvo time"
               type="range"
               min="0"
-              max={salvoDuration}
+              max={offer().seconds}
               step="0.01"
               value={inspection().seconds}
               onInput={(e) => {
@@ -385,6 +472,13 @@ export function Stage(props: { entry: Entry }) {
           <p>{caption()}</p>
         </Show>
       </div>
+      <Show when={trying()}>
+        {(what) => (
+          <Loading>
+            <TryParts {...what()} close={() => tryOn(undefined)} />
+          </Loading>
+        )}
+      </Show>
     </section>
   );
 }

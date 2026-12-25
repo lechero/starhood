@@ -67,7 +67,8 @@ const fleet = [...capitals, ...craft].map((c): Entry => {
     category: isCraft(c.hull) ? 'Small craft' : 'Ships',
     type: c.kind,
     origin: c.faction,
-    universe: 'frontiers',
+    // Two frigates of the Earth fleet are our own. The rest come from the books.
+    universe: c.hull === 'vigil' || c.hull === 'wayfarer' ? 'starhood' : 'frontiers',
     description: c.role,
     color: hex(c.color),
     size: metres(c.span),
@@ -139,7 +140,7 @@ const petrel = entry({
   category: 'Small craft',
   type: 'Shuttle',
   origin: 'Aurora',
-  universe: 'frontiers',
+  universe: 'starhood',
   color: '#76dfff',
   size: metres(lengthM.petrel),
   metres: lengthM.petrel,

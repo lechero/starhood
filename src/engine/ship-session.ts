@@ -31,9 +31,18 @@ import {
   type GatherOrder,
   type Industry,
   type LaunchOrder,
+  scrap,
+  settleFit,
+  stopFit,
+  withLocker,
   type RecipeId,
   type Round,
 } from '../lib/flight/ship-industry';
+import { forget, keep, mend, type Changes } from '../lib/fitting/locker';
+import { atLeast, type Place } from '../lib/fitting/recipes';
+import type { Loadout } from '../lib/fitting/hardpoints';
+import { buyLesson, buyPart, orderFit } from '../lib/flight/ship-fitting';
+import { awayIssue, placeAt, placeOf, refitShip, type Lying } from './fitting/voyage';
 import {
   advanceMission,
   dispatch,
@@ -155,6 +164,10 @@ export class ShipSession {
       typeof start !== 'number' && start.industry && validIndustry(start.industry, start.epoch)
         ? structuredClone(start.industry)
         : openIndustry(this.ship.clock.elapsed);
+    // Parts and mounts may have changed since she was saved.
+    const { locker, notes } = mend(this.industry.locker, refitShip);
+    const log = [...notes.map((text) => ({ at: this.industry.at, text })), ...this.industry.log].slice(0, 16);
+    this.industry = { ...this.industry, locker, log };
     this.checkArrival();
     this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
@@ -238,7 +251,11 @@ export class ShipSession {
     // The place astern of her on her own circle, as it is now.
     const { offset, tangent, period } = contact;
     const rate = TAU / period;
-    const separation = yard ? 0 : kind === 'station' ? STATION_KM : Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
+    const separation = yard
+      ? 0
+      : kind === 'station'
+        ? STATION_KM
+        : Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
     const lag = separation / norm(offset),
       c = Math.cos(lag),
       s = -Math.sin(lag);
@@ -477,7 +494,11 @@ export class ShipSession {
   settleIndustry() {
     // Craft at a world she has left finish their run and come home for good.
     const industry = standDown(this.industry, this.here);
-    this.industry = settle(industry, this.ship.epoch, this.ship.clock.elapsed, this.fabricating);
+    const next = settle(industry, this.ship.epoch, this.ship.clock.elapsed, this.fabricating);
+    // A yard keeps its gang. Leave it with work in hand, and the work stops.
+    const { yard } = next;
+    const left = yard?.berth && yard.done > next.at && !atLeast(this.placeFor(yard.ship), 'yard');
+    this.industry = settleFit(left ? stopFit(next) : next, refitShip);
   }
 
   private work(change: (industry: Industry) => Industry) {
@@ -609,7 +630,48 @@ export class ShipSession {
   }
 
   fabricate(recipe: RecipeId) {
-    return this.work((industry) => order(industry, recipe));
+    return this.work((industry) => order(industry, recipe, placeAt(this.berth)));
+  }
+
+  private get lying(): Lying {
+    const away = openFleetBook()
+      .intercepts(this.ship.clock.elapsed)
+      .map((order) => order.hull);
+    return { berth: this.berth, here: this.here, away };
+  }
+  /** What lies alongside a ship that could work on her. */
+  placeFor(ship: string): Place {
+    return placeOf(ship, this.lying);
+  }
+  /** Why nothing can be fitted to a ship now, or ''. */
+  fittingHold(ship: string) {
+    return awayIssue(ship, this.lying);
+  }
+
+  /** Give a ship new parts from the store. A yard may be needed, and takes its fee. */
+  fit(id: string, to: Loadout) {
+    const ship = refitShip(id);
+    if (!ship || this.fittingHold(id)) return false;
+    return this.trade((books) => orderFit(books, this.mining, ship, to, this.placeFor(id)));
+  }
+  stopFitting() {
+    return this.work(stopFit);
+  }
+  buyPart(id: string) {
+    return this.trade((books) => buyPart(books, this.mining, id, placeAt(this.berth)));
+  }
+  buyLesson(id: string) {
+    return this.trade((books) => buyLesson(books, this.mining, id, placeAt(this.berth)));
+  }
+  scrapPart(id: string) {
+    return this.work((industry) => scrap(industry, id));
+  }
+  /** Keep a fit under a name, or strike one that was kept. */
+  keepFit(name: string, hull: string, changes?: Changes) {
+    if (!name.trim()) return false;
+    return this.work((industry) =>
+      withLocker(industry, changes ? keep(industry.locker, name, hull, changes) : forget(industry.locker, name)),
+    );
   }
 
   strike(queued: number) {

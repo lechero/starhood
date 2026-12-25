@@ -2814,6 +2814,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
+        fits: current.industry.locker.fits,
         // The belt's fields and her craft working them, for the solar chart.
         prospects: prospectPicture(
           current.industry,
@@ -4589,6 +4590,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             start={request()}
             launch={launchCraft}
             order={orderJob}
+            yard={{
+              session,
+              fleet: traffic(),
+              estate: estateOrder,
+              busy: engaged() ? 'Nobody works on a ship in action.' : undefined,
+            }}
             cancel={(queued) => industryOrder(() => session.strike(queued))}
             repeat={(sortie, on) => industryOrder(() => session.standing(sortie, on))}
             bunker={(source, pods) => industryOrder(() => session.bunker(source, pods))}

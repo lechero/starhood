@@ -15,6 +15,12 @@ export type Offer = {
   looks: { id: string; label: string }[];
   // The line under the weapons display.
   weapon: string;
+  // How many seconds that display takes.
+  seconds: number;
+  // The line under the scale display.
+  scale: string;
+  // Whether she can be asleep or awake.
+  sleeps: boolean;
   // The line under the docking display: which bay, or why she does not fit.
   dock: string;
   // The ship that comes to dock before the reader picks one.
@@ -22,8 +28,20 @@ export type Offer = {
   // Whether ships and small craft can dock with her.
   takes: { ships: boolean; craft: boolean };
 };
-export const nothing: Offer = { status: 'ready', shots: [], views: [], looks: [], weapon: '', dock: '', guest: '', takes: { ships: false, craft: false } };
-export const loading: Offer = { ...nothing, status: 'loading' };
 
-// Seconds one weapons display takes.
+// Seconds one weapons display takes, for a ship that says nothing else.
 export const salvoDuration = 6;
+export const nothing: Offer = {
+  status: 'ready',
+  shots: [],
+  views: [],
+  looks: [],
+  weapon: '',
+  seconds: salvoDuration,
+  scale: '',
+  sleeps: false,
+  dock: '',
+  guest: '',
+  takes: { ships: false, craft: false },
+};
+export const loading: Offer = { ...nothing, status: 'loading' };

@@ -1,10 +1,12 @@
 import { For, Show, createMemo, createSignal, onSettled, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { tiers, universes, type Fact, type Named, type Tier } from '~/data/encyclopedia/page';
+import { tiers, universes, type Fact, type Named, type Tier, type Universe } from '~/data/encyclopedia/page';
 import { entryOf, related, type Entry, type Tie } from '~/engine/encyclopedia';
+import { settingOf } from '~/lib/encyclopedia/page';
 import { EntryIcon } from './EntryIcon';
 import { BrowseContext } from './navigation';
 import { Cover, ReadingChoice, ReadingContext, handOver } from './reading';
+import { HeightLineup } from './SpeciesFigure';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const number = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-US') : v);
@@ -12,7 +14,7 @@ const slug = (name: string) => 'at-' + name.toLowerCase().replace(/[^a-z0-9]+/g,
 
 // Facts, and beside each a small mark that says how sure we are of it. The
 // marks open one line of plain words under the list.
-function Facts(props: { facts: Fact[] }) {
+function Facts(props: { facts: Fact[]; universe: Universe }) {
   const [asked, ask] = createSignal<Tier>();
   return (
     <section class="en-facts" aria-label="Facts">
@@ -22,7 +24,7 @@ function Facts(props: { facts: Fact[] }) {
             <div>
               <dt>{fact.label}</dt>
               <dd>
-                <Cover book={fact.book} what="this fact">
+                <Cover universe={props.universe} book={fact.book} what="this fact">
                   {number(fact.value)}
                   <Show when={fact.unit}>
                     <small> {fact.unit}</small>
@@ -38,6 +40,7 @@ function Facts(props: { facts: Fact[] }) {
                       onClick={() => ask(asked() === tier() ? undefined : tier())}
                     >
                       {tiers[tier()].mark}
+                      <Show when={fact.at}> · {fact.at}</Show>
                     </button>
                   )}
                 </Show>
@@ -66,7 +69,7 @@ function more(list: Element, change: () => void) {
 }
 
 // A long list opens on its first few lines.
-function Names(props: { title: string; list: Named[]; at?: string }) {
+function Names(props: { title: string; list: Named[]; universe: Universe; at?: string }) {
   const browse = useContext(BrowseContext);
   const few = 7;
   const wanted = () => props.list.findIndex((n) => n.name === props.at) >= few;
@@ -82,7 +85,7 @@ function Names(props: { title: string; list: Named[]; at?: string }) {
             const there = n.id ? entryOf(n.id) : undefined;
             return (
               <li id={slug(n.name)} data-at={n.name === props.at ? '' : undefined}>
-                <Cover book={n.book} what="this name">
+                <Cover universe={props.universe} book={n.book} what="this name">
                   <b>
                     <Show when={there} fallback={n.name}>
                       <a href={browse.to(n.id)}>{n.name}</a>
@@ -118,7 +121,9 @@ function Group(props: { as: string; ties: Tie[] }) {
   const [all, showAll] = createSignal(false);
   const [bare, uncover] = createSignal(false);
   const known = createMemo(() =>
-    props.ties.filter((t) => bare() || reading.open({ book: Math.max(t.book ?? 0, t.entry.book ?? 0) })),
+    props.ties.filter(
+      (t) => bare() || reading.open({ book: Math.max(t.book ?? 0, t.entry.book ?? 0), universe: t.entry.universe }),
+    ),
   );
   let list!: HTMLDivElement;
   const rows = createMemo(() => (all() || known().length <= few + 2 ? known() : known().slice(0, few)));
@@ -163,6 +168,7 @@ function Group(props: { as: string; ties: Tie[] }) {
 export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
   const browse = useContext(BrowseContext);
   const ties = createMemo(() => related(props.entry));
+  const setting = createMemo(() => settingOf(props.entry.universe));
   let root!: HTMLElement;
   onSettled(() => {
     if (props.at) root.querySelector('[data-at]')?.scrollIntoView({ block: 'center' });
@@ -180,13 +186,16 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
       <Show when={!props.brief}>
         <p class="en-lead">{props.entry.description}</p>
       </Show>
+      <Show when={'figure' in props.entry.source && props.entry.source.figure}>
+        {(id) => <HeightLineup id={id()} open={(there) => browse.go(there)} />}
+      </Show>
       <Show when={props.entry.facts.length}>
-        <Facts facts={props.entry.facts} />
+        <Facts facts={props.entry.facts} universe={props.entry.universe} />
       </Show>
       <For each={props.entry.sections}>
         {(s) => (
           <section class="en-text">
-            <Cover book={s.book} what="this part" block>
+            <Cover universe={props.entry.universe} book={s.book} what="this part" block>
               <h2>
                 {s.title}
                 <Show when={s.tier}>
@@ -204,8 +213,8 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
       </For>
       <For each={props.entry.named}>
         {(n) => (
-          <Cover book={n.book} what={'“' + n.title + '”'} block>
-            <Names title={n.title} list={n.list} at={props.at} />
+          <Cover universe={props.entry.universe} book={n.book} what={'“' + n.title + '”'} block>
+            <Names title={n.title} list={n.list} universe={props.entry.universe} at={props.at} />
           </Cover>
         )}
       </For>
@@ -241,14 +250,28 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
       </Show>
       <footer>
         <Show
-          when={props.entry.universe !== 'starhood'}
+          when={setting().credit}
           fallback={<p>The worlds are real. The people, ships and stations on them are Starhood’s own.</p>}
         >
-          <p>
-            Fan work about books by {props.entry.universe === 'exforce' ? 'Craig Alanson' : 'Ryk Brown'}. The models here
-            are our own designs.{' '}
-            <a href={browse.to('about/' + props.entry.universe)}>About {universes[props.entry.universe].name}</a>
-          </p>
+          {(credit) => (
+            <p>
+              From <cite>{setting().name}</cite> by {credit().author}. {credit().about}{' '}
+              <Show
+                when={props.entry.id !== setting().page}
+                fallback={
+                  <For each={credit().links}>
+                    {(link) => (
+                      <a href={link.url} target="_blank" rel="noopener noreferrer">
+                        {link.label}
+                      </a>
+                    )}
+                  </For>
+                }
+              >
+                <a href={browse.to(setting().page)}>About these pages</a>
+              </Show>
+            </p>
+          )}
         </Show>
       </footer>
     </article>
@@ -256,13 +279,14 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
 }
 
 // What stands in place of a page that gives something away.
-export function CoveredPage(props: { book: number; onShow: () => void }) {
+export function CoveredPage(props: { universe: Universe; book: number; onShow: () => void }) {
   return (
     <section class="en-notice">
       <Glyph name="shield" size={40} />
       <h1>This page is covered</h1>
       <p>
-        Its subject turns up in book {props.book} of Expeditionary Force, and even the name would give something away.
+        Its subject turns up in book {props.book} of {settingOf(props.universe).name}, and even the name would give something
+        away.
       </p>
       <div>
         <button type="button" onClick={() => handOver(() => props.onShow(), () => document.querySelector('.en-page h1'))}>
@@ -270,7 +294,7 @@ export function CoveredPage(props: { book: number; onShow: () => void }) {
         </button>
         <label>
           I have read as far as
-          <ReadingChoice />
+          <ReadingChoice universe={props.universe} />
         </label>
       </div>
     </section>

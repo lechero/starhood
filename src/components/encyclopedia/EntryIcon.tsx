@@ -2,18 +2,21 @@ import { For, Show } from 'solid-js';
 import type { Emblem } from '~/data/encyclopedia/emblem';
 import type { Category, Entry } from '~/engine/encyclopedia';
 import { Glyph } from '~/components/ui/icons';
+import { Emblem as FactionMark } from './Emblem';
 import { drawn, outline } from './outlines';
+import { Thumb } from './Thumb';
 
 export const glyphs = {
   Ships: 'ship',
   'Small craft': 'rocket',
   Ordnance: 'radar',
+  Parts: 'cube',
   Stations: 'station',
   Outposts: 'industry',
   Ports: 'compass',
   Worlds: 'orbit',
   Organisations: 'flag',
-  Species: 'stars',
+  Species: 'people',
   Overviews: 'trends',
 } as const satisfies Record<Category, string>;
 
@@ -53,13 +56,24 @@ export function EntryIcon(props: { entry: Entry }) {
       <Show
         when={props.entry.emblem}
         fallback={
-          <Show when={drawn(props.entry.category)} fallback={<Glyph name={glyphs[props.entry.category]} size={18} />}>
-            <Silhouette id={props.entry.id} />
+          <Show
+            when={'fleet' in props.entry.source && props.entry.source.fleet}
+            fallback={
+              <Show
+                when={drawn(props.entry.category)}
+                fallback={<Glyph name={glyphs[props.entry.category]} size={18} />}
+              >
+                <Silhouette id={props.entry.id} />
+              </Show>
+            }
+          >
+            {(faction) => <FactionMark faction={faction()} size={24} />}
           </Show>
         }
       >
         {(emblem) => <EmblemMark emblem={emblem()} size={24} />}
       </Show>
+      <Thumb entry={props.entry} />
     </span>
   );
 }

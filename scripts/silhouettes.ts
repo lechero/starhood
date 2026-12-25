@@ -16,8 +16,11 @@ import { clampMesh } from '../src/engine/exforce/docking';
 import { exforceFleet } from '../src/engine/exforce-fleet';
 import { figureMeshes, type Figure } from '../src/engine/exforce/figure';
 import type { ShipModel } from '../src/engine/exforce/model';
+import { mountParts } from '../src/engine/fitting/mount';
 import { hullGeometry } from '../src/engine/hull-material';
+import { libraryHull } from '../src/engine/library-hulls';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from '../src/engine/mining-vessels';
+import { newSpeciesHulls } from '../src/engine/new-species-fleet';
 import { silhouettes as kept } from '../src/data/encyclopedia/silhouettes';
 import { displayDesign, registry, type Class } from '../src/lib/flight/registry';
 import { shipModel } from '../src/lib/flight/ship-model';
@@ -213,6 +216,13 @@ for (const ship of exforceFleet)
     // A moving part is drawn where it belongs on the ship, so it needs no placing.
     for (const part of model.moving ?? []) root.add(new Mesh(part.geometry(), skin));
     if (model.clamp && model.bays) root.add(new Mesh(clampMesh(model.clamp, model.bays, ship.metres), skin));
+    return root;
+  });
+for (const id of newSpeciesHulls)
+  await add(id, async () => {
+    const hull = libraryHull(id)!;
+    const root = holding((await hull.load()).geometry());
+    root.add(mountParts(hull.ship.frame, hull.ship.standard, skin).root);
     return root;
   });
 for (const file of await readdir(new URL('../src/engine/exforce/figures', import.meta.url))) {

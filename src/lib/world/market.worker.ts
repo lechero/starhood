@@ -17,14 +17,14 @@ let desk: ContractDesk;
 
 /**
  * When the page must ask again, in seconds of the exchange: at its next event,
- * or when the lent ship arrives if that is sooner. Her trips are not the
- * exchange's, so without this her arrival would wait for some other ship's.
+ * or when the lent ship arrives or the yard is done if that is sooner. Those
+ * are not the exchange's, so without this they would wait for some other ship.
  */
 function nextLook(next: number, career: Career) {
-  const arrives = career.loan ? lentArrives(career.loan) : null;
+  const dates = [career.loan ? lentArrives(career.loan) : null, career.yard?.done ?? null].filter((jd) => jd !== null);
   const trade = career.trade;
-  if (arrives === null || !trade) return next;
-  return Math.min(next, Math.max(trade.time, (arrives - trade.epoch) * DAY));
+  if (!dates.length || !trade) return next;
+  return Math.min(next, Math.max(trade.time, (Math.min(...dates) - trade.epoch) * DAY));
 }
 
 // The exchange moves the ships and the money; the desk then settles the
@@ -57,7 +57,8 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       const report = settle(market.advance(data.until));
       const { career, message } = desk.command(report.career, data.command);
       market.adopt(career);
-      self.postMessage({ ...report, career, message, save: true, handled: 'contract' } satisfies Settled);
+      const next = nextLook(report.next, career);
+      self.postMessage({ ...report, career, next, message, save: true, handled: 'contract' } satisfies Settled);
     } else if (data.command?.kind === 'lent') {
       const report = settle(market.advance(data.until));
       const sent = lentCommand(report.career, data.command);

@@ -1,6 +1,6 @@
 import { For, Show, createMemo, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { universes, type Universe } from '~/data/encyclopedia/page';
+import { serials, universeIds, universes } from '~/lib/encyclopedia/page';
 import { categories, encyclopedia, entryOf, showcase, type Category } from '~/engine/encyclopedia';
 import { EntryIcon, Silhouette, glyphs } from './EntryIcon';
 import { BrowseContext } from './navigation';
@@ -10,6 +10,7 @@ const about: Record<Category, string> = {
   Ships: 'From a courier with one captain to a battle platform.',
   'Small craft': 'Fighters, dropships and working boats.',
   Ordnance: 'What Aurora throws.',
+  Parts: 'Guns, shields and drives, and which ship has them.',
   Stations: 'Every yard, depot and habitat in orbit.',
   Outposts: 'Places with their feet on the ground.',
   Ports: 'Where ships dock, trade and find work.',
@@ -35,8 +36,9 @@ export function FrontPage() {
       <header>
         <h1>Everything that flies, trades, fights or schemes</h1>
         <p>
-          {known().length} pages from three universes: Starhood’s own Sol, Ryk Brown’s Frontiers Saga and Craig Alanson’s
-          Expeditionary Force. Turn the ships round, stand them side by side, and follow the links to whoever built them.
+          {known().length} pages from four universes: Starhood’s own Sol, Ryk Brown’s Frontiers Saga, Craig Alanson’s
+          Expeditionary Force and The New Species by u/itsdirector. Turn the ships round, stand them side by side, and
+          follow the links to whoever built them.
         </p>
       </header>
       <nav class="en-tiles" aria-label="Kinds of page">
@@ -58,7 +60,10 @@ export function FrontPage() {
         <For each={picks()} keyed={(e) => e.id}>
           {(e) => (
             <a href={browse.to(e().id)} style={{ '--tone': e().color }}>
-              <Show when={'emblem' in e().source || 'species' in e().source} fallback={<Silhouette id={e().id} />}>
+              <Show
+                when={e().emblem || 'species' in e().source || 'figure' in e().source}
+                fallback={<Silhouette id={e().id} />}
+              >
                 <EntryIcon entry={e()} />
               </Show>
               <span>
@@ -87,11 +92,11 @@ export function FrontPage() {
           }}
         </For>
       </div>
-      <h2>Three universes, kept apart</h2>
+      <h2>Four universes, kept apart</h2>
       <div class="en-universes">
-        <For each={Object.keys(universes) as Universe[]}>
+        <For each={universeIds}>
           {(u) => (
-            <a href={browse.to('about/' + u)} style={{ '--tone': '#' + universes[u].color.toString(16).padStart(6, '0') }}>
+            <a href={browse.to(universes[u].page)} style={{ '--tone': '#' + universes[u].color.toString(16).padStart(6, '0') }}>
               <b>{universes[u].name}</b>
               <em>{known().filter((e) => e.universe === u).length} pages</em>
             </a>
@@ -101,12 +106,21 @@ export function FrontPage() {
       <section class="en-spoilers">
         <h2>How far have you read?</h2>
         <p>
-          Expeditionary Force has surprises worth keeping.{' '}
+          Two of the series have surprises worth keeping.{' '}
           {covered()
             ? `${covered()} pages and many lines are covered until you get there.`
             : 'Nothing is covered at the moment.'}
         </p>
-        <ReadingChoice />
+        <div>
+          <For each={serials}>
+            {(u) => (
+              <label>
+                {universes[u].name}
+                <ReadingChoice universe={u} />
+              </label>
+            )}
+          </For>
+        </div>
       </section>
     </section>
   );
