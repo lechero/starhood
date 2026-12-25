@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readEvidence } from '../../scripts/read-evidence';
-import { blackShip, blackShipHulls, isBlackShip } from './black-ship-fleet';
+import { partById } from '../lib/fitting/components';
+import { blackShipShip } from './black-ship/hulls';
+import { blackShip, blackShipHulls, isBlackShip, type BlackShipFleet } from './black-ship-fleet';
 
 const lines = readEvidence('docs/black-ship/evidence.csv'),
   byId = new Map(lines.map((l) => [l.id, l]));
@@ -25,6 +27,15 @@ describe('the evidence log of The Black Ship', () => {
     }
   });
 
+  it('gives chapter and time for all that the book states', () => {
+    for (const l of lines.filter((l) => l.level === 'stated')) {
+      expect(Number.isInteger(Number(l.chapter)), l.id).toBe(true);
+      expect(Number(l.chapter), l.id).toBeGreaterThanOrEqual(1);
+      expect(Number(l.chapter), l.id).toBeLessThanOrEqual(25);
+      expect(l.time, l.id).toMatch(/^(\d+:)?\d{1,2}:\d\d$/);
+    }
+  });
+
   // Facts in our own words. Nothing here is long enough to be the book's text.
   it('keeps every fact short', () => {
     for (const l of lines) {
@@ -45,5 +56,22 @@ describe('the evidence log of The Black Ship', () => {
   it('holds every line that a ship size rests on', () => {
     for (const hull of blackShipHulls)
       for (const id of blackShip[hull].evidence) expect(byId.has(id), `${hull}: ${id}`).toBe(true);
+  });
+
+  // guns-raptor-1 for tbs-raptor. Civil craft and stations are no warships.
+  it('holds the guns of every armed ship of the warring fleets', () => {
+    const fleets: BlackShipFleet[] = ['black', 'astor', 'navy', 'cayston', 'drazzan', 'ykanti', 'pirate'];
+    const armed = blackShipHulls.filter(
+      (hull) =>
+        fleets.includes(blackShip[hull].fleet) &&
+        Object.values(blackShipShip(hull)?.standard.fit ?? {}).some((part) =>
+          ['gun', 'launcher', 'defense'].includes(partById(part ?? '')?.effect.kind ?? ''),
+        ),
+    );
+    expect(armed.length).toBeGreaterThan(30);
+    for (const hull of armed) {
+      const id = `guns-${hull.replace(/^tbs-/, '')}-1`;
+      expect(byId.get(id)?.about, id).toBe(hull);
+    }
   });
 });
