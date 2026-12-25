@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The destroyer. The builder is in navy-destroyer.ts. One unit is 4.5 m.
@@ -109,6 +110,8 @@ export const spec: HullSpec = {
     { label: 'Pod and arm', pose: [-120, 40, 0, 2.4, 1.1, 170] },
     { label: 'The lance', pose: [120, 0, 0, 0.5, 1.15, 220] },
   ],
+  bays: fieldHangar(1800, { s: 1214, y: 102, z: 1, w: 78, h: 28, deep: 76, rim: 4 }),
+  guest: 'tbs-harrier',
   mounts: [
     { id: 'rail', name: 'Fore rail battery', size: 'L', mount: 'turret', at: [46.67, 0, 13.33], part: 'rail-l' },
     { id: 'rail-upper', name: 'Upper rail battery', size: 'L', mount: 'turret', at: [6.67, 0, 17.33], part: 'rail-l' },

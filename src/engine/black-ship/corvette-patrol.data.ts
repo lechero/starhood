@@ -1,3 +1,4 @@
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The patrol corvette. The builder is in corvette-patrol.ts. One metre is one unit.
@@ -28,6 +29,8 @@ export const spec: HullSpec = {
     { label: 'Bridge', pose: [-14, 0, 36, 0.7, 1.05, 130] },
     { label: 'Engines', pose: [-160, 0, 0, 2.6, 1.15, 170] },
   ],
+  bays: fieldHangar(400, { s: 258, y: 41, z: 0.6, w: 24, h: 11.5, deep: 22, rim: 1.3 }),
+  guest: 'tbs-raptor',
   mounts: [
     { id: 'rail', name: 'Deck rail gun', size: 'M', mount: 'turret', at: [36, 0, 25.5], part: 'rail-m' },
     {

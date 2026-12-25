@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The light destroyer. The builder is in light-destroyer.ts. One unit is 2.5 m.
@@ -85,6 +86,8 @@ export const spec: HullSpec = {
     { label: 'Pod and arm', pose: [-120, 40, 0, 2.4, 1.1, 160] },
     { label: 'The lance', pose: [110, 0, 0, 0.5, 1.15, 210] },
   ],
+  bays: fieldHangar(1000, { s: 652, y: 57, z: 1, w: 66, h: 21, deep: 46, rim: 2.4 }, { places: 2 }),
+  guest: 'tbs-raptor',
   mounts: [
     { id: 'rail-light', name: 'Fore light rail gun', size: 'M', mount: 'turret', at: [51.2, 0, 14], part: 'rail-m' },
     {

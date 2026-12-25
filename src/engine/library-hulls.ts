@@ -8,6 +8,7 @@ import { blackShip, isBlackShip, type BlackShipFleet } from './black-ship-fleet'
 import { canHide, isLibraryHull, librarySize, libraryShip, type LibraryId } from './library';
 import type { HullSpec } from './new-species/spec';
 import * as species from './new-species/hulls';
+import { looks as opened } from './new-species/looks';
 import { isNewSpecies, newSpecies, type Stock } from './new-species-fleet';
 import { clutters } from './finish/clutter';
 import type { Coat } from './finish/finish';
@@ -79,7 +80,9 @@ export function libraryHull(id: string): LibraryHull | undefined {
     { name, metres } = librarySize(id),
     coat = coatOf(id);
   if (!built || !ship) return;
-  const more = isBlackShip(id) ? { hurt: hurt[id], company: company[id], looks: looks[id] } : {};
+  const more = isBlackShip(id)
+    ? { hurt: hurt[id], company: company[id], looks: looks[id] }
+    : { looks: isNewSpecies(id) ? opened[id] : undefined };
   return { ...built, ship, name, metres, coat, hides: canHide(id), ...more };
 }
 

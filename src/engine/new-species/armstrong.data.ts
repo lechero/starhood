@@ -1,3 +1,4 @@
+import { frigate } from './docks';
 import type { HullSpec } from './spec';
 
 // USSS Armstrong, Valor's hull in the scout role. valor.ts builds both, so the
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Shuttle bay', pose: [-28, 40, -10, 1.35, 1.4, 110] },
     { label: 'Cooling fins', pose: [-110, 10, 5, 2.1, 1, 180] },
   ],
+  bays: frigate,
+  guest: 'tns-drop-shuttle',
   mounts: [
     { id: 'bow-mac', name: 'Bow MAC', size: 'L', mount: 'fixed', at: [58, 22, 10.4], part: 'mac', mirror: true },
     {

@@ -19,6 +19,7 @@ import {
   turretPad,
   type Mouth,
   type Place,
+  wall,
 } from './us-kit';
 
 // USSS Tripoli, a squared bar 4,800 m long that is all guns. Raised collars
@@ -78,7 +79,8 @@ const freeBeds = [
 ];
 const dockBays = [1, 6];
 const dock = (face: Face, k: number): Mouth => ({
-  p: spot(face, bays[k] + grid.casemate, 0),
+  // The same place as `spot` gives, with the floor of the hall under its roof on both sides.
+  p: wall(bays[k] + grid.casemate, face.out[1] * HALF.y, 0, face.out),
   w: 60 * M,
   h: 24 * M,
   depth: 50 * M,
@@ -94,6 +96,9 @@ export function geometry() {
     [970, HALF.y - 3, HALF.z - 3],
   ];
   sweep(b, bar, ([, y, z]) => squared(y, z, 6), paint.deep, { step: 40 });
+  // The two sides are alike, and so are the crown and the keel apart from the bridge.
+  for (const face of faces) bays.forEach((s, k) => plating(b, face, `${face.deck}-${k}`, s - 35.4, s + 35.4));
+  // The cuts, before anything stands on the armor. It lies over the shuttle docks too.
   b.cutBore(0, 0, 7.6 * U, at(20), at(8), 20);
   for (const face of faces.slice(2)) for (const k of dockBays) cutMouth(b, dock(face, k));
 
@@ -167,12 +172,10 @@ function plating(b: HullBuilder, face: Face, seed: string, s0: number, s1: numbe
   }
 }
 
-// One bay of one face: plating, pipes, the seats of the grid and lit decks.
+// What stands on one bay of one face: pipes, the seats of the grid and lit decks.
 function bay(b: HullBuilder, face: Face, i: number, s: number, k: number) {
   const width = face.deck ? 'deck' : 'side',
     roll = random(`tripoli-bay-${face.deck}-${k}`);
-  // The two sides are alike, and so are the crown and the keel apart from the bridge.
-  plating(b, face, `${face.deck}-${k}`, s - 35.4, s + 35.4);
   const mega = grid.mega.bays.includes(k);
   if (mega) turretPad(b, spot(face, s + grid.mega.s, 0, grid.mega.h), 'XL', LENGTH, { drop: 3 });
   seat(b, spot(face, s + grid.mac.s, 0, grid.mac.h), 17 * M * 1.1, paint.plate);
@@ -191,8 +194,9 @@ function bay(b: HullBuilder, face: Face, i: number, s: number, k: number) {
       });
     // Pipes from collar to collar, clear of the great turrets, in brackets.
     const pipe = spot(face, s, side * 7.5, 0.2);
-    for (const run of mega ? ([[-35.6, -4]] as P2[]) : ([[-35.6, 35.6]] as P2[])) {
-      rod(b, pipe, run, 0.7, k % 2 ? paint.weathered : paint.pale);
+    for (const run of mega ? ([[-36, -4]] as P2[]) : ([[-36, 36]] as P2[])) {
+      // Both ends of a long pipe are inside the collars.
+      rod(b, pipe, run, 0.7, k % 2 ? paint.weathered : paint.pale, { open: !mega });
       for (let f = run[0] + 8; f < run[1]; f += 18.4)
         block(b, shift(pipe, f, 0), [-0.8, 0.8], [-1.1, 1.1], [-0.6, 1.1], paint.deep, { round: 0 });
     }

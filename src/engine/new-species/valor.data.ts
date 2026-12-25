@@ -1,3 +1,4 @@
+import { frigate } from './docks';
 import type { HullSpec } from './spec';
 
 // USSS Valor and her nine sisters. The builder is in valor.ts, and the places
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Shuttle bay', pose: [-28, 40, -10, 1.35, 1.4, 110] },
     { label: 'Thrusters', pose: [-150, 0, 0, 2.5, 1.1, 170] },
   ],
+  bays: frigate,
+  guest: 'tns-drop-shuttle',
   mounts: [
     { id: 'bow-mac', name: 'Bow MAC', size: 'L', mount: 'fixed', at: [58, 22, 10.4], part: 'mac', mirror: true },
     { id: 'fore-deck-mac', name: 'Forward deck gun', size: 'M', mount: 'turret', at: [-28, 0, 29.2], part: 'mac-mini' },

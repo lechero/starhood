@@ -27,6 +27,52 @@ export const spec: HullSpec = {
     [46, 14, -29],
     [27, 14, 1],
   ],
+  // The four great docks. Each has clamps on a tower beside its arm, and a rail
+  // with claws round it, so a ship lies 40 m over their tips. The arm of the first
+  // dock leans away from her, and leaves room for the wings of Noir Navio.
+  bays: [
+    {
+      id: 'dock-long',
+      name: 'Dock of Noir Navio',
+      kind: 'clamp',
+      at: [148.5, 22.5, -10.9],
+      out: [0, 0, 1],
+      ahead: [1, 0, 0],
+      room: { fore: 940, aft: 940, half: 220, flare: 1.4, clear: -40 },
+      reach: 125,
+    },
+    {
+      id: 'dock-starboard',
+      name: 'Starboard destroyer dock',
+      kind: 'clamp',
+      at: [52.38, -126.23, -2.07],
+      out: [-0.01, 0.07, 1],
+      ahead: [0.19, -0.98, 0.07],
+      room: { fore: 480, aft: 480, half: 180, clear: -42 },
+      reach: 125,
+    },
+    {
+      id: 'dock-port',
+      name: 'Port destroyer dock',
+      kind: 'clamp',
+      at: [-11.03, 133.5, -14.15],
+      out: [-0.01, 0.05, 1],
+      ahead: [-0.19, 0.98, -0.05],
+      room: { fore: 480, aft: 425, half: 180, clear: -42 },
+      reach: 125,
+    },
+    {
+      id: 'dock-after',
+      name: 'After destroyer dock',
+      kind: 'clamp',
+      at: [-163.5, -13, -4.9],
+      out: [0, 0, 1],
+      ahead: [-1, 0, 0],
+      room: { fore: 900, aft: 900, half: 185, clear: -40 },
+      reach: 125,
+    },
+  ],
+  guest: 'tbs-noir-navio',
   mounts: [
     // The dock bays of the catalog end at 345 m, so the four great docks are ship clamps.
     {

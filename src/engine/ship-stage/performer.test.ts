@@ -104,12 +104,23 @@ it('fills the clamps of a star carrier, and turns to one guest on her way in', a
 }, 60_000);
 
 it('takes a guest aboard a ship of another fleet as soon as she lists a bay', async () => {
-  const [frigate, valor] = await Promise.all([fromExforce(exforceShip('kristang-frigate')!), fromLibrary('tns-valor')]);
-  const { player, body, until, told } = put({ ...valor, bays: frigate.bays });
+  const [frigate, lowelana] = await Promise.all([fromExforce(exforceShip('kristang-frigate')!), fromLibrary('tns-lowelana')]);
+  const { player, body, until, told } = put({ ...lowelana, bays: frigate.bays });
   expect(player.offer).toMatchObject({ guest: 'dodo', takes: { ships: false, craft: true } });
   await until({ detail: 'Docking', beside: 'tns-et-21' }, () => told.some(({ dock }) => !!dock));
   expect(told.at(-1)!.dock).toMatch(/landing place|too (long|wide|tall)/);
   expect(strangers(body())).toBe(told.at(-1)!.dock!.includes('too') ? 0 : 1);
+  player.dispose();
+}, 30_000);
+
+it('opens the docks of a carrier for a guest, and sends her own ships out', async () => {
+  const { player, body, until, told } = put(await fromLibrary('tns-thanatos')),
+    shut = body().geometry;
+  expect(player.offer).toMatchObject({ guest: 'tns-valor', takes: { ships: true, craft: true } });
+  await until({ detail: 'Docking', beside: 'tns-valor' }, () => told.some(({ dock }) => !!dock));
+  expect(told.at(-1)!.dock).toMatch(/10 of 10 bays can take her\. Shown: docks open\./);
+  expect(body().geometry).not.toBe(shut);
+  expect(strangers(body())).toBe(1);
   player.dispose();
 }, 30_000);
 

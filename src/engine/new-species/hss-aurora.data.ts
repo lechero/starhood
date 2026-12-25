@@ -1,3 +1,4 @@
+import { hssAurora } from './docks';
 import type { HullSpec } from './spec';
 
 // HSS Aurora, the first human carrier and now a museum. She is not UES Aurora,
@@ -31,6 +32,8 @@ export const spec: HullSpec = {
     { label: 'The last destroyer', pose: [51, 58, -6, 1.45, 1.4, 60] },
     { label: 'Visitors’ pier', pose: [185, 0, 0, 0.6, 1.2, 110] },
   ],
+  bays: hssAurora,
+  guest: 'tns-valor',
   mounts: [
     {
       id: 'deck-mac',

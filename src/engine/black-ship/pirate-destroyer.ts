@@ -141,6 +141,8 @@ export function geometry() {
     seat(y, p, 7.4, 2.8);
     if (caged) cage(y, p, 15, 5, 1);
   }
+  // The Raider bay stands on a steel foot, for four plates of the deck meet under its middle.
+  slab(y, level(y, 452, 39, 18), [-9, 9], [-9, 9], [-0.6, 1.1], paint.steel);
   for (const [s, v, z, out] of small) seat(y, level(y, s, v, z, out), 2.8, 3);
   plumbing(y, stern, { seed: 'destroyer pipes', count: 6, span: [512, 566], on: [1, 3], r: 1.1, lift: 1.8 }); // prettier-ignore
   plumbing(y, keel, { seed: 'spine pipes', count: 4, span: [64, 500], on: [KEEL, 5, 7], r: 1.3, lift: 1.4 });

@@ -31,6 +31,7 @@ export const spec: HullSpec = {
     { label: 'Bridge', pose: [6, 0, 40, 0.6, 1.05, 110] },
     { label: 'Split bow', pose: [170, 0, 0, 0.5, 1.25, 150] },
   ],
+  guest: 'tns-liberty',
   mounts: [
     // Eight cannons in four pairs.
     {

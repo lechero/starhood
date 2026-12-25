@@ -130,7 +130,7 @@ const berths = sides.flatMap((side) =>
 const cellBox = (at: Vec3) => boxAt(at, port(Math.sign(at[1])), 76, 55, 20, 3);
 
 /** One launch cell. Its mouth goes down in steps to the throat. */
-function launchCell(b: HullBuilder, at: Vec3) {
+function launchCell(b: HullBuilder, at: Vec3, clear: boolean) {
   const side = Math.sign(at[1]),
     f = place(k, at, port(side));
   const hoop = ([u, v, w]: number[]): Vec3[] => [f(-u, -v, w), f(u, -v, w), f(u, v, w), f(-u, v, w)];
@@ -158,6 +158,7 @@ function launchCell(b: HullBuilder, at: Vec3) {
   }
   const [p, q, r, s] = hoop([35, 25, -190]);
   b.quad(p, q, r, s, bed);
+  if (clear) return;
 
   // The frigate, with the lines of her own ram. Five metres of it stand out.
   const frigate = new Elsewhere(b, ([x, y, z]) => f(y, z, x - 70));
@@ -221,7 +222,8 @@ const spares: [Vec3, number][] = [
 const about = ([x, y, z]: Vec3, out: Vec3, r: number): Box =>
   [x, y, z].map((n, i) => (out[i] ? [n - 1, n + 1] : [n - r, n + r])) as Box;
 
-export function geometry() {
+/** `clear` shows her when all her frigates are out. */
+export function geometry(clear = false) {
   const b = new HullBuilder();
   // The skin is stretched: most of it is bare.
   const patterns: Pattern[] = [...Array<Pattern>(8).fill('bare'), 'slab', 'slab', 'ports'];
@@ -268,7 +270,7 @@ export function geometry() {
     });
   }
   for (const i of splits) openSeam(b, i);
-  for (const at of berths) launchCell(b, at);
+  for (const at of berths) launchCell(b, at, clear);
   for (const box of guns) trench(b, k, box, crown, [540, 572, 604]);
   for (const { box, out } of hatches) trapHatch(b, k, box, out);
   for (const [at, out] of lasers) pad(b, k, at, out, 7, 1);

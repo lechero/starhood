@@ -33,6 +33,7 @@ export const spec: HullSpec = {
     { label: 'Shell within shell', pose: [76, 20, 10, 0.9, 1.1, 90] },
     { label: 'Service dock', pose: [-56, 32, 0, 1.4, 1.3, 30] },
   ],
+  guest: 'tns-valor',
   mounts: [
     // The lance belongs to the hull and is in no catalog, so it names no part.
     { id: 'stellar-lance', name: 'Stellar lance', size: 'XL', mount: 'fixed', at: [156.8, 0, 0], builtIn: true },

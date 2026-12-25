@@ -1,3 +1,4 @@
+import { liberty } from './docks';
 import type { HullSpec } from './spec';
 
 // USSS Liberty. The builder is in liberty.ts, and the
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Landing deck', pose: [-93, 34, -2, 1.45, 1.4, 105] },
     { label: 'Kill marks', pose: [-12, 12, 26, 1.3, 1.25, 50] },
   ],
+  bays: liberty,
+  guest: 'tns-drop-shuttle',
   mounts: [
     // Captain Young calls them MAC 1 and MAC 2.
     { id: 'mac-1', name: 'MAC 1', size: 'L', mount: 'fixed', at: [123.2, 0, 5.6], part: 'mac' },

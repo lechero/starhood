@@ -1,5 +1,6 @@
 import type { BufferGeometry } from 'three';
 import type { BlackShipHull } from '../black-ship-fleet';
+import type { Bay } from '../exforce/docking';
 import type { Pose } from '../new-species/spec';
 import { trimMesh } from './trim';
 
@@ -19,6 +20,9 @@ export type Look = {
   /** The biowaste inside vents, catches a spark and burns. */
   burns?: true;
   pose?: Pose;
+  /** Bays that only this shape has, and the pages of the ships that lie in them. */
+  bays?: Bay[];
+  docked?: Record<string, string>;
 };
 
 export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {

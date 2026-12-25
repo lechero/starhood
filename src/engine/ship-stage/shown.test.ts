@@ -65,20 +65,25 @@ it('gives every look of a library ship one button, and finds it again by its nam
     expect(find(label).company).toHaveLength(guests.length);
     expect(find(label).room!.isEmpty()).toBe(false);
   }
-  expect(looksFrom(libraryHull('tns-valor')!)).toEqual([]);
+  expect(looksFrom(libraryHull('tns-lowelana')!)).toEqual([]);
 });
 
 it('lets ships in where there are clamps and small craft where there are pads', async () => {
   const [carrier, frigate, plain] = await Promise.all(
       ['dutchman-1', 'kristang-frigate', 'kristang-battleship'].map((id) => fromExforce(exforceShip(id)!)),
     ),
-    valor = await fromLibrary('tns-valor');
+    [lowelana, valor, thanatos] = await Promise.all(['tns-lowelana', 'tns-valor', 'tns-thanatos'].map(fromLibrary));
   expect(takesOf(carrier)).toEqual({ ships: true, craft: true });
   expect(takesOf(frigate)).toEqual({ ships: false, craft: true });
   expect(takesOf(plain)).toEqual({ ships: false, craft: false });
   expect(firstGuest(plain)).toBe('');
   expect(firstGuest(frigate)).toBe('dragon');
   // It takes no more than a list of bays, whatever fleet she is of.
-  expect(takesOf(valor)).toEqual({ ships: false, craft: false });
-  expect(takesOf({ ...valor, bays: frigate.bays })).toEqual({ ships: false, craft: true });
+  expect(takesOf(lowelana)).toEqual({ ships: false, craft: false });
+  expect(takesOf({ ...lowelana, bays: frigate.bays })).toEqual({ ships: false, craft: true });
+  expect(takesOf(valor)).toEqual({ ships: false, craft: true });
+  expect(firstGuest(valor)).toBe('tns-drop-shuttle');
+  // As built her docks are shut or full, and another look opens them.
+  expect(thanatos.bays).toEqual([]);
+  expect(takesOf(thanatos)).toEqual({ ships: true, craft: true });
 });

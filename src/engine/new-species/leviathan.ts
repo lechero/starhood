@@ -194,7 +194,8 @@ const beds = [
   [452, -103.5, -1],
 ];
 
-export function geometry() {
+/** `clear` opens every dock and puts nobody in it, for guests. */
+export function geometry(clear = false) {
   const b = new HullBuilder();
   sweep(b, hull, section, paint.deep, { step: 26 });
   const taken = [
@@ -226,8 +227,8 @@ export function geometry() {
   // The docks. Behind an open door lies a destroyer, held by three clamps.
   for (const side of sides) {
     for (const door of doors) {
-      dockMouth(b, dock(door, side));
-      if (!door.open) continue;
+      dockMouth(b, dock({ ...door, open: door.open || clear }, side));
+      if (clear || !door.open) continue;
       const berth = place(door.s, side * (ease(hull, door.s)[1] - 32), door.z, [0, 0, 1], [0, side, 0]);
       berthed(b, berth, 300 * M * 0.001);
       for (const f of [-14, 2, 18])
@@ -243,7 +244,7 @@ export function geometry() {
         glow: 1.4,
       });
       // A line of fighters 16 m long, noses out, along the lit floor.
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (clear ? 0 : 6); i++) {
         const q = shift(mouth.p, (i - 2.5) * 4.2, -1.1, -3);
         block(b, q, [-0.4, 0.4], [-0.25, 0.35], [-1.5, 1.5], paint.pale, { round: 0, bevel: 0 });
         block(b, q, [-1.1, 1.1], [-0.1, 0.1], [-1.5, 0.2], paint.weathered, { round: 0, bevel: 0 });

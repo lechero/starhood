@@ -36,6 +36,7 @@ export const spec: HullSpec = {
     { label: 'Claw and spines', pose: [-110, 60, 8, 2.3, 1.1, 210] },
     { label: 'Hangar side', pose: [36, 32, -16, 1.25, 1.75, 140] },
   ],
+  guest: 'tbs-raptor',
   mounts: [
     {
       id: 'spine',

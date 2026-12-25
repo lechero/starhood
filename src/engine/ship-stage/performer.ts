@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Mesh, Vector3, type Box3, type BufferGeometry, type PerspectiveCamera, type Scene, type Texture } from 'three';
+import { Group, InstancedMesh, Mesh, Raycaster, Vector3, type Box3, type BufferGeometry, type PerspectiveCamera, type Scene, type Texture } from 'three';
 import { lampsOf } from '../any-ship';
 import { auroraMaterial } from '../aurora/mesh';
 import { burning } from '../black-ship/fire';
@@ -10,6 +10,7 @@ import { clutter } from '../finish/clutter';
 import { handheld } from '../finish/daylight';
 import { hollows, type Hollows } from '../finish/hollows';
 import { yardstick, yardstickNames } from '../library-hulls';
+import { keepOf } from './bay-room';
 import { lightsOf, scar } from './damage';
 import { docks, firstGuest, takesOf } from './docks';
 import { dressing } from './dressing';
@@ -75,7 +76,8 @@ export function performer(
   if (ship.parts) root.add(ship.parts.root);
   // Before anything stands on her or moves about her.
   const own = shaped(body.geometry, hollows(root, skin)),
-    extras = ship.clutter && clutter(own.mesh, own.map, metres, ship.clutter, skin, handheld() ? 700 : undefined),
+    kept = keepOf(ship.bays ?? [], metres),
+    extras = ship.clutter && clutter(own.mesh, own.map, metres, ship.clutter, skin, handheld() ? 700 : undefined, kept),
     life = ship.life?.(wake);
   if (extras) root.add(extras);
   if (life) root.add(life.root);
@@ -169,6 +171,13 @@ export function performer(
     tell,
     () => (jumped = true),
     wake,
+    (from, to) => {
+      root.updateWorldMatrix(true, true);
+      const [a, b] = [from, to].map((p) => root.localToWorld(p.clone())),
+        way = b.clone().sub(a);
+      const line = new Raycaster(a, way.clone().normalize(), 0, way.length());
+      return !line.intersectObjects(ship.parts ? [body, ship.parts.root] : [body]).length;
+    },
   );
   root.add(quay.root);
   const guns = ship.guns(own.mesh),

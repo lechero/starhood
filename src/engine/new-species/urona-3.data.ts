@@ -1,3 +1,4 @@
+import { urona3 } from './docks';
 import type { HullSpec } from './spec';
 
 // 900 m, so 0.444 of a unit to the metre. She has no drives.
@@ -24,6 +25,8 @@ export const spec: HullSpec = {
     { label: 'Trade pier', pose: [120, 0, 4, 0.7, 1.05, 170] },
     { label: 'Sensor mast', pose: [-7, 0, 135, 0.5, 1.25, 170] },
   ],
+  bays: urona3,
+  guest: 'tns-lowelana',
   mounts: [
     {
       id: 'fore-chain-gun',

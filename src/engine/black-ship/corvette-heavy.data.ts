@@ -1,3 +1,4 @@
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The heavy corvette. The builder is in corvette-heavy.ts. One unit is 2.05 m.
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Tower and heavy gun', pose: [10, 0, 20, 0.7, 1.05, 180] },
     { label: 'Engines', pose: [-170, 0, 0, 2.6, 1.15, 220] },
   ],
+  bays: fieldHangar(820, { s: 418, y: 170, z: -8, w: 32, h: 15, deep: 34, rim: 1.8 }),
+  guest: 'tbs-d22',
   mounts: [
     {
       id: 'rail',

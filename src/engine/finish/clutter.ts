@@ -227,7 +227,9 @@ function plating(p: ArrayLike<number>, n: ArrayLike<number>, index: ArrayLike<nu
   };
 }
 
-/** Fits out a hull. `most` caps the number of things, for small screens. */
+/** Fits out a hull. `most` caps the number of things, for small screens, and
+ * `kept` says whether a place must stay empty: from its foot, up to its top,
+ * and so far round it. A guest on her way to a bay needs the room. */
 export function clutter(
   hull: BufferGeometry,
   { open }: Pick<Hollows, 'open'>,
@@ -235,6 +237,7 @@ export function clutter(
   { kinds: choice, much, bold }: Clutter,
   material: Material,
   most = 2400,
+  kept?: (foot: Vector3, top: Vector3, round: number) => boolean,
 ) {
   const p = hull.getAttribute('position').array,
     n = hull.getAttribute('normal').array,
@@ -355,7 +358,8 @@ export function clutter(
         const t = under(corner, face, 0.07 * size + 0.02);
         if (t < 0 || Math.abs(glow[index[t]]) > 0.02 || Math.abs(colorOf(t) - own) > (bold ? 0.6 : 0.16)) return false;
       }
-      return !stood.some((other) => other.at.distanceTo(foot) < 0.62 * (other.r + size));
+      if (stood.some((other) => other.at.distanceTo(foot) < 0.62 * (other.r + size))) return false;
+      return !kept?.(foot, foot.clone().addScaledVector(face, size * (tall[kind] ?? 0.3)), 0.62 * size);
     };
     if (!stands(false)) continue;
     order++;

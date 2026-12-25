@@ -1,3 +1,5 @@
+import type { Vec3 } from '../../lib/astro/kepler';
+import type { Bay } from '../exforce/docking';
 import type { HullSpec } from '../new-species/spec';
 
 // Outpost Kaelen. She is a station and has no drives: the rule is in
@@ -26,6 +28,39 @@ export const spec: HullSpec = {
     [100, 60, -60],
     [92, 50, -50],
   ],
+  // A clamp on each finished arm. Its mast stands between the claws, and its head
+  // is over their tips, because a collar is wider than the gap. The garbage hauler
+  // has a place on the short arm by the rack. The eight doors of the hangar are shut.
+  bays: [
+    ...(
+      [
+        ['Upper arm', [0, 0, 1]],
+        ['Starboard arm', [0, -1, 0]],
+        ['Lower arm', [0, 0, -1]],
+      ] as [string, Vec3][]
+    ).map(
+      ([name, out]): Bay => ({
+        id: name.toLowerCase().replace(' ', '-'),
+        name,
+        kind: 'clamp',
+        at: [-111.43, out[1] * 122.6, out[2] * 122.6],
+        out,
+        ahead: [1, 0, 0],
+        room: { fore: 420, aft: 420, half: 160, clear: -2 },
+        reach: 72,
+      }),
+    ),
+    {
+      id: 'hauler',
+      name: 'Place of the garbage hauler',
+      kind: 'pad',
+      at: [-153.71, 58.55, 0],
+      out: [0, 1, 0],
+      ahead: [1, 0, 0],
+      room: { fore: 14, aft: 14, half: 6.5, clear: 0 },
+    },
+  ],
+  guest: 'tbs-navy-frigate',
   mounts: [
     {
       id: 'pd-high',

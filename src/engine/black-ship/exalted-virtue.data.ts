@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { dock, fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The Exalted Virtue. The builder is in exalted-virtue.ts. One metre is 0.138 units.
@@ -199,6 +200,12 @@ const row = (
     ...rest,
   }));
 
+// The three mouths of the hangar gallery. Two rows of Raptors stand on the floor
+// behind each, so guests come in over them and set down at the back.
+const DECK = -14;
+const gallery = { y: 500, z: DECK, h: 46, deep: 118, rim: 5 },
+  behind = { from: 62.5, sill: 7 };
+
 export const spec: HullSpec = {
   color: 0xc9a866,
   plume: 0x58b7ff,
@@ -225,6 +232,14 @@ export const spec: HullSpec = {
     { label: 'Hangars', pose: [-112, 60, -4, 1.25, 1.35, 110] },
     { label: 'Engines', pose: [-185, 0, 0, 2.6, 1.15, 150] },
   ],
+  bays: [
+    ...fieldHangar(2900, { s: 2153, w: 48, ...gallery }, { name: 'Forward hangar', places: 2, ...behind }),
+    ...fieldHangar(2900, { s: 2265, w: 150, ...gallery }, { name: 'Middle hangar', places: 3, ...behind, sides: [1] }),
+    // Room for the yacht, on a clamp that lifts her over the Raptors.
+    dock(2900, { name: 'Yacht berth', s: 2265, y: -500 + 55.4, z: DECK + 1, wide: 142, high: 35.6, deep: 62, bow: 'ahead' }),
+    ...fieldHangar(2900, { s: 2377, w: 48, ...gallery }, { name: 'After hangar', places: 2, ...behind }),
+  ],
+  guest: 'tbs-royal-favor',
   mounts: [
     { id: 'rail-fore', name: 'Forward rail gun', size: 'L', mount: 'turret', at: [115.86, 0, 15.43], part: 'rail-l' },
     { id: 'rail-aft', name: 'After rail gun', size: 'L', mount: 'turret', at: [82.76, 0, 17.86], part: 'rail-l' },

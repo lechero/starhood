@@ -134,7 +134,9 @@ function cradle(hub: Pen, { turn, z, out, room: [long, wide, tall], ribs, seed, 
     for (let i = 0; i + 1 < ribs; i++) rail(-20, 0.4, stations[i] - 7, stations[i + 1] + 7, 0.9, lamp, 1.1);
     const [, y, h] = at(0, 4, 8),
       foot = out - long * (side > 0 ? 0.34 : 0.62);
-    const crane = [[foot, y, h], [foot + 4, y - 3, h + 20], [foot + 12, y - 14, h + 30], [foot + 18, y - 24, h + 22], [foot + 19, y - 25, h + 14]]; // prettier-ignore
+    // It is taller over the larger bay, so that a destroyer fits under its hook.
+    const up = h + 0.6 * (tall - 54);
+    const crane = [[foot, y, h], [foot + 4, y - 3, up + 20], [foot + 12, y - 14, up + 30], [foot + 18, y - 24, up + 22], [foot + 19, y - 25, up + 14]]; // prettier-ignore
     limb(p, crane.map(([a, v, w]): Vec3 => [a, side * v, w]), [3.4, 2, 2.6, 1.3, 2], guests.junor, { n: 6 }); // prettier-ignore
   }
 

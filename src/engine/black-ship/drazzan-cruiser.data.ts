@@ -1,8 +1,36 @@
+import type { Vec3 } from '../../lib/astro/kepler';
+import type { Bay } from '../exforce/docking';
 import type { HullSpec } from '../new-species/spec';
 
 // The Drazzan raiding cruiser. The builder is in drazzan-cruiser.ts, and
 // every gun and bay stands in a round nest that it grows round these places.
 // One metre is 0.129 units.
+// Landing places in the hall behind the slit, in the gaps between the sleepers.
+// The floor was grown and not laid, so every place has a slope of its own.
+const places: [at: Vec3, up: Vec3][] = [
+  [[18.4, 83.67, -2.44], [-0.024, 0.025, 1]],
+  [[-0.8, 85.68, -2.80], [-0.009, 0.03, 1]],
+  [[-20, 86.82, -2.89], [-0.006, 0.028, 1]],
+  [[-39.2, 87.32, -2.93], [0.006, 0.031, 1]],
+  [[-58.4, 86.82, -2.73], [0.014, 0.026, 1]],
+  [[-77.6, 85.30, -2.36], [0.025, 0.024, 1]],
+];
+const bays = [1, -1].flatMap((side) =>
+  places.map(([[x, y, z], [f, l, u]], i): Bay => {
+    const name = `${side > 0 ? 'Port' : 'Starboard'} hangar slit, place ${i + 1}`;
+    return {
+      id: `slit-${side > 0 ? 'port' : 'starboard'}-${i + 1}`,
+      name,
+      kind: 'pad',
+      at: [x, side * y, z],
+      out: [f, side * l, u],
+      ahead: [0, side, 0],
+      room: { fore: 25, aft: 25, half: 20, clear: 0, height: 31.5 },
+      lane: [[x, side * (y + 60), z + 0.3], [x, side * y, z + 0.3]],
+    };
+  }),
+);
+
 export const spec: HullSpec = {
   color: 0xa3ac6e,
   plume: 0x86b8ff,
@@ -30,6 +58,8 @@ export const spec: HullSpec = {
     { label: 'Engines', pose: [-185, 0, 0, 2.75, 1.2, 130] },
     { label: 'Folds of the bow', pose: [155, 0, 0, 0.5, 1.05, 130] },
   ],
+  bays,
+  guest: 'tbs-drazzan-fighter',
   mounts: [
     {
       id: 'fore-laser',

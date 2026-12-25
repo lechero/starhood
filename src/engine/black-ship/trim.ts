@@ -62,14 +62,40 @@ const unit = (v: Vec3): Vec3 => {
   const d = Math.hypot(...v);
   return [v[0] / d, v[1] / d, v[2] / d];
 };
-/** Her mounts, engines, views and outline, moved with the plating under them. */
+/** Her mounts, bays, engines, views and outline, moved with the plating under them. */
 export function trimSpec(hull: BlackShipHull, spec: HullSpec): HullSpec {
   const trim = trims[hull];
   if (!trim) return spec;
   const [across, up] = trim;
   const place = ([x, y, z]: Vec3): Vec3 => [x, y * across, z * up];
+  // How far a metre along this way reaches once she is trimmed.
+  const stretch = (way: Vec3) => Math.hypot(...place(unit(way)));
   return {
     ...spec,
+    ...(spec.bays && {
+      bays: spec.bays.map((bay) => {
+        const { out, ahead, room } = bay,
+          [long, tall] = [stretch(ahead), stretch(out)];
+        const across: Vec3 = [
+          out[1] * ahead[2] - out[2] * ahead[1],
+          out[2] * ahead[0] - out[0] * ahead[2],
+          out[0] * ahead[1] - out[1] * ahead[0],
+        ];
+        return {
+          ...bay,
+          at: place(bay.at),
+          ...(bay.lane && { lane: bay.lane.map(place) }),
+          room: {
+            ...room,
+            fore: room.fore * long,
+            aft: room.aft * long,
+            half: room.half * stretch(across),
+            clear: room.clear * tall,
+            ...(room.height && { height: room.height * tall }),
+          },
+        };
+      }),
+    }),
     drives: spec.drives.map(([y, z, ...rest]) => [y * across, z * up, ...rest]),
     outline: spec.outline.map(([half, crown, keel]) => [half * across, crown * up, keel * up]),
     views: spec.views.map(({ label, pose: [x, y, z, ...rest] }) => ({ label, pose: [...place([x, y, z]), ...rest] })),

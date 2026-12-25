@@ -1,5 +1,6 @@
 import type { MountRow } from '../../lib/fitting/hardpoints';
 import type { Vec3 } from '../../lib/astro/kepler';
+import { gontCruiser } from './docks';
 import type { HullSpec } from './spec';
 
 // The insurrection cruiser. The builder is in gont-cruiser.ts. One metre is
@@ -95,6 +96,8 @@ export const spec: HullSpec = {
     { label: 'Waist', pose: [-22, 0, 0, 1.15, 1.1, 130] },
     { label: 'Rebel paint', pose: [110, 20, 0, 1.2, 1.25, 150] },
   ],
+  bays: gontCruiser,
+  guest: 'tns-envoy-shuttle',
   mounts: [
     {
       id: 'spinal-mac',
