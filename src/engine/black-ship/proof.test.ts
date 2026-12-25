@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { answers, everyShip, rare, type Answer } from '../fitting/matrix';
 import { hasModel } from '../fitting/parts';
+import { salvoPlan } from '../fitting/salvo';
+import { refitShip } from '../fitting/voyage';
 import { battleOf } from '../../lib/fitting/battle';
 import { beamMeets, screen, strike, through, unready, whole, type Hit, type Hurt } from '../../lib/fitting/clash';
 import { components, partById, rounds } from '../../lib/fitting/components';
 import { duel } from '../../lib/fitting/duel';
-import { HOT, STANDARD_USE, layout, totals } from '../../lib/fitting/hardpoints';
-import type { Ship } from '../../lib/fitting/locker';
+import { HOT, STANDARD_USE, faults, layout, totals } from '../../lib/fitting/hardpoints';
+import { differing, loadoutOf, mend, openLocker, refit, refitIssue, stow, type Ship } from '../../lib/fitting/locker';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { partReach } from '../../lib/flight/ranges';
 import { random } from '../../lib/world/random';
 import { libraryShip, type LibraryId } from '../library-hulls';
 import { blackShipShip, builtHulls, hulls } from './hulls';
+import { roles } from './roles';
 
 // The proof of the wish behind this fleet: every part goes on any ship with
 // the hardpoint, and the battles of the book end as they did in the book.
@@ -68,6 +71,26 @@ describe('any part on any ship', () => {
   });
 });
 
+it('keeps a Hawk pod, a light laser and a heat bank on Aurora through a save, and gives them back', () => {
+  const aurora = refitShip('aurora')!;
+  const added = ['hawk-pod', 'laser-m', 'heat-bank-m'];
+  const free = added.map((id) => answers(partById(id)!).find((a) => a.id === 'aurora')!.fits[0]);
+  const wanted = { fit: { ...aurora.standard.fit, ...Object.fromEntries(added.map((id, i) => [free[i], id])) } };
+  const stored = added.reduce((locker, id) => stow(locker, id), openLocker());
+  expect(refitIssue(aurora, stored, wanted)).toBe('');
+  const fitted = refit(aurora, stored, wanted);
+  // The page is closed and opened again.
+  const { locker } = mend(JSON.parse(JSON.stringify(fitted)), refitShip);
+  const now = loadoutOf(aurora, locker.fits.aurora);
+  expect(now).toEqual(wanted);
+  const families = (loadout: typeof now) => salvoPlan(aurora.frame, loadout).shots.map((shot) => shot.family);
+  expect(families(now)).not.toEqual(families(aurora.standard));
+  // Off again: everything is back in the store, and she is as she was.
+  const back = refit(aurora, locker, aurora.standard);
+  expect(back.fits.aurora).toBeUndefined();
+  for (const id of added) expect(back.parts[id], id).toBe(1);
+});
+
 describe('the ships as built', () => {
   it.each(builtHulls)('%s keeps a fifth of power, cooling and mass to spare', (hull) => {
     const { frame, standard } = blackShipShip(hull)!;
@@ -90,6 +113,14 @@ describe('the ships as built', () => {
       count('hawk-pod'),
       count('pdl', 'pd-kinetic'),
     ]).toEqual([1, 4, 4, 8, 2, 8, 50]);
+  });
+
+  it.each(roles)('lets $hull take the job of $name on the mounts she has', ({ hull, name, changes }) => {
+    const her = ship(hull as LibraryId),
+      loadout = loadoutOf(her, changes);
+    expect(faults(her.frame, loadout, partById)).toEqual([]);
+    // The frigate is built for rapid response, so that job changes nothing.
+    expect(differing(her, her.standard, loadout).length > 0).toBe(name !== 'Rapid response');
   });
 
   it('leaves no warship blind astern', () => {

@@ -115,6 +115,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
   const quote = createMemo(() => props.desk.quote?.(draft()));
   const issue = () => props.desk.hold || quote()?.issue || '';
   const clear = createMemo(() => clearIssue(ship().frame, draft(), ids()));
+  const kept = createMemo(() => props.desk.kept?.filter((k) => k.hull === ship().hull) ?? []);
   const software = () => upgrades.filter((u) => !props.desk.known || props.desk.known.includes(u.id));
 
   const say = (text: string) => props.desk.say?.(text);
@@ -561,9 +562,9 @@ export function FittingBench(props: { desk: BenchDesk }) {
               {issue()}
             </em>
           </Show>
-          <Show when={props.desk.keep}>
+          <Show when={props.desk.keep || kept().length}>
             <div class="fb-kept">
-              <For each={props.desk.kept?.filter((k) => k.hull === ship().hull) ?? []} keyed={(k) => k.name}>
+              <For each={kept()} keyed={(k) => k.name}>
                 {(k) => (
                   <span>
                     <button
@@ -572,13 +573,15 @@ export function FittingBench(props: { desk: BenchDesk }) {
                     >
                       {k().name}
                     </button>
-                    <button aria-label={'Forget ' + k().name} onClick={() => props.desk.forget?.(k().name)}>
-                      <Glyph name="close" size={12} />
-                    </button>
+                    <Show when={props.desk.forget}>
+                      <button aria-label={'Forget ' + k().name} onClick={() => props.desk.forget!(k().name)}>
+                        <Glyph name="close" size={12} />
+                      </button>
+                    </Show>
                   </span>
                 )}
               </For>
-              <Show when={changesTo(ship(), draft())}>
+              <Show when={props.desk.keep && changesTo(ship(), draft())}>
                 {(changes) => (
                   <form
                     onSubmit={(e) => {
