@@ -5,7 +5,7 @@ import { availableDeltaV } from '../lib/flight/fuel';
 import type { FlightSimulation } from '../lib/flight/simulation';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { fix } from '../lib/vessel/track';
-import { waypointAt, waypointPlan, type Waypoint } from '../lib/vessel/waypoint';
+import { ESCORT_TANK, waypointAt, waypointPlan, type Waypoint } from '../lib/vessel/waypoint';
 import { fleetKey, fleetPositions, shipOf } from './capitals';
 import { aurora, charted, commandable, vesselFor } from './vessel-roster';
 import { fleetProfiles } from './fleet-orders';
@@ -191,7 +191,8 @@ export function planLocalGroup(
   for (const [i, key] of keys.entries()) {
     const leg = assignment(s, key, cell, goals?.[i]);
     if (typeof leg === 'string') return keys.length > 1 ? (localMember(s, key)?.ship.name ?? key) + ' · ' + leg : leg;
-    if (leg.hull === 'vigil') leg.escortDeltaV = s.escortDeltaV ?? localAssignment(s, key)?.escortDeltaV;
+    const left = leg.hull === 'vigil' ? (s.escortDeltaV ?? localAssignment(s, key)?.escortDeltaV) : undefined;
+    if (left !== undefined) Object.assign(leg, { escortDeltaV: left, escortTank: ESCORT_TANK });
     legs.push(leg);
   }
   // Slower ships determine the arrival. Stretch the other transfers without

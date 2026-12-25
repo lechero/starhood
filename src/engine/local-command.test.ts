@@ -115,6 +115,16 @@ it('rejects invalid ships, worlds, surface blocks, corrupt saves and unaffordabl
   expect(parseBook(JSON.stringify(old))?.waypoints).toEqual([]);
   expect(parseBook(JSON.stringify({ ...old, waypoints: [{ ...leg, to: [0, 0] }] }))).toBeUndefined();
 });
+it('reads what Vigil has left under a standing order against the tanks she had when it was saved', () => {
+  const leg = assignment(voyage().state(), 'fleet/vigil', block);
+  if (typeof leg === 'string') throw Error(leg);
+  const read = (left: object) =>
+    parseBook(JSON.stringify({ ...JSON.parse(fleetBook.save()), waypoints: [{ ...leg, ...left }] }))?.waypoints[0];
+  expect(read({ escortDeltaV: 875 })).toMatchObject({ escortDeltaV: 12_000, escortTank: 24_000 });
+  expect(read({ escortDeltaV: 875, escortTank: 24_000 })).toMatchObject({ escortDeltaV: 875, escortTank: 24_000 });
+  expect(read({})).toEqual(leg);
+  expect(read({ escortDeltaV: 875, escortTank: 0 })).toBeUndefined();
+});
 it('goes around the planet even for antipodal blocks and reserves a return burn', () => {
   const plan = waypointPlan('test', 'earth', 0, [7000, 0, 0], [-9000, 0, 0], 6371, { g: 0.4, deltaV: 2 });
   if (typeof plan === 'string') throw Error(plan);
