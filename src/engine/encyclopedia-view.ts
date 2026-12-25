@@ -2,7 +2,7 @@ import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, ty
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import type { Berth } from '../lib/flight/ship-docking';
-import type { Detail, FieldTest } from './capitals';
+import type { FieldTest } from './capitals';
 import { modelNear, OrbitInput } from './camera';
 import { shipOrbit } from './ship-transit';
 import { planet, makeSun } from './ship-worlds';
@@ -18,13 +18,24 @@ import { stationView } from './station-view';
 import { outpostView } from './outposts/view';
 import { disposeModel } from './outposts/parts';
 import { cycle } from './outposts/catalog';
-import type { Entry, Specimen } from './encyclopedia';
+import type { Entry, Specimen } from './encyclopedia-entry';
+import { armamentText } from './armament';
+import { emblemView } from './emblem-view';
+import { figureOffer, loading, nothing, type Offer, type StageView } from './exhibit';
+import { exforceFigureView } from './exforce-figure-view';
+import { exforceView } from './exforce-view';
+import { arsenal, isArmed, portsFor } from './fleet-arsenal';
+import { skippyView } from './skippy-view';
 import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
-import { libraryHull } from './library-hulls';
+import { libraryHull, yardstick, yardstickNames } from './library-hulls';
+import { chosen, looksOf } from './library-looks';
 import { libraryView } from './library-view';
-import { figureView } from './figure-view';
-import { isSculpted, type BodyId } from './life/bodies';
+import { shipOf, usualMate } from './company';
+import { entryOf } from './encyclopedia';
+import { pairView } from './pair-view';
+import { figureView, sculpted } from './figure-view';
+import type { BodyId } from './life/bodies';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
 import { displayDesign, registry, type Class } from '../lib/flight/registry';
@@ -40,7 +51,7 @@ import { hollows } from './finish/hollows';
 
 export type Inspection = {
   entry: Entry;
-  detail: Detail;
+  detail: StageView;
   shot: number;
   spin: boolean;
   seconds: number;
@@ -51,12 +62,10 @@ export type Inspection = {
   test: FieldTest;
   /** From 0, asleep or hidden, to 1. Only for a ship that sleeps or hides. */
   awake: number;
-  /** Show what a battle did to her. */
-  hurt: boolean;
-  /** Which group of ships that go with her, counted from 1. 0 shows none. */
-  company: number;
-  /** Which other look, counted from 1. 0 is her own. */
-  look: number;
+  /** The chosen look of a ship of the books: a ramp down, the cradles full, a hull shot up. */
+  look: string;
+  /** The ship beside her on the scale view. Empty is the usual one. */
+  beside: string;
 };
 
 const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
@@ -149,7 +158,7 @@ function component(id: string) {
 function objectView(
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
-  source: { body: Body } | { model: Specimen } | { vessel: Class } | { part: string },
+  source: { body: Body } | { model: Specimen } | { sol: Class } | { part: string },
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -168,8 +177,8 @@ function objectView(
   const craft =
     'model' in source
       ? specimen(source.model)
-      : 'vessel' in source
-        ? vessel(source.vessel)
+      : 'sol' in source
+        ? vessel(source.sol)
         : 'part' in source
           ? component(source.part)
           : undefined;
@@ -229,12 +238,12 @@ function objectView(
 
 // One WebGL context for the entire catalogue. There is no live voyage, save
 // or order dispatch here. The station and outpost renderers only need a sky.
+// Each kind of picture has a stage of its own, and tells the page through
+// `offer` what can be done with it.
 export function encyclopediaView(
   canvas: HTMLCanvasElement,
   read: () => Inspection,
-  shots: (names: string[]) => void,
-  /** How long the salvo of a ship runs, for a ship that is only in the encyclopedia. */
-  span: (seconds: number) => void,
+  offer: (offer: Offer) => void,
   wake: () => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -246,14 +255,129 @@ export function encyclopediaView(
   };
   const resize = new ResizeObserver(wake);
   resize.observe(canvas);
+  type Stage = { render: InteriorFrame; reset(): void; zoom(amount: number): void; dispose(): void };
   let current: Entry | undefined;
-  let active: ReturnType<typeof stationView> | undefined;
+  let active: Stage | undefined;
+  // The scale view of every ship is one stage: this ship, and any other beside her.
+  let pair: Stage | undefined;
+  let told = loading,
+    mooring: Offer['status'] = 'ready';
+  const report = () => offer(mooring === 'ready' ? told : { ...told, status: mooring });
+  const mate = () => {
+    const { entry, detail, beside } = read();
+    return detail === 'Scale' && shipOf(entry) ? (entryOf(beside) ?? usualMate(entry)) : undefined;
+  };
   let time = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const angles = ['Angled', 'Top down', 'Side'];
+  // Only ships of the books have a docking view, and they have a stage of their own.
+  const look = () => {
+    const { detail, ...rest } = read();
+    return { ...rest, detail: detail === 'Docking' ? ('Hull' as const) : detail };
+  };
+  // A stage that is still busy when the reader turns the page may say no more.
+  const stage = ({ source, color }: Entry): Stage | undefined => {
+    const tell = (o: Offer) => {
+      if (current?.source !== source) return;
+      told = o;
+      report();
+    };
+    const fail = (error: unknown) => {
+      console.error(error);
+      tell({ ...nothing, status: 'failed' });
+    };
+    if ('port' in source || 'capital' in source) {
+      const port = 'port' in source ? source.port : source.capital;
+      const guns = 'hull' in port && isArmed(port.hull) ? port.hull : undefined;
+      tell({ ...nothing, weapon: guns ? `${arsenal[guns].name} · ${portsFor(guns).length} guns` : '' });
+      return stationView(canvas, () => ({ ...look(), port, status, shift: 'Yard', shiftTime: time }), wake, renderer);
+    }
+    if ('site' in source)
+      return outpostView(
+        canvas,
+        () => ({ site: source.site, shot: read().shot, time, status }),
+        (shots) => tell({ ...nothing, shots }),
+        wake,
+      );
+    if ('exforce' in source) return exforceView(canvas, renderer, source.exforce, read, tell, wake);
+    if ('species' in source)
+      return exforceFigureView(canvas, source.species.id, source.species.color, read, tell, wake);
+    if ('emblem' in source) {
+      tell({ ...nothing, shots: ['Angled', 'Front'] });
+      return emblemView(canvas, source.emblem, parseInt(color.slice(1), 16), read, wake);
+    }
+    if ('skippy' in source) return skippyView(canvas, read, tell, wake);
+    if ('hull' in source) {
+      const hull = libraryHull(source.hull)!,
+        weapon = armamentText(hull.ship);
+      const can: Offer = {
+        ...nothing,
+        shots: ['Whole ship', ...hull.spec.views.map((v) => v.label)],
+        views: [
+          { detail: 'Hull', label: 'Hull' },
+          ...(weapon ? [{ detail: 'Weapons' as const, label: 'Weapons' }] : []),
+          { detail: 'Scale', label: 'Scale' },
+        ],
+        weapon,
+        scale: yardstickNames[yardstick(hull.metres)] + ' shown alongside at the same scale.',
+        sleeps: !!hull.spec.sleeps,
+        hides: hull.hides,
+        looks: looksOf(hull),
+      };
+      tell(loading);
+      hull.load().then(() => tell(can), fail);
+      const state = () => {
+        const now = look();
+        return { ...now, ...chosen(now.detail === 'Hull' ? now.look : '') };
+      };
+      return libraryView(canvas, renderer, hull, state, (seconds) => tell(Object.assign(can, { seconds })), wake);
+    }
+    if ('figure' in source) {
+      const id: BodyId = `tns-${source.figure}`;
+      tell(loading);
+      // The view asks for the same figure, and it is sculpted once.
+      sculpted(id).catch(fail);
+      return figureView(
+        canvas,
+        renderer,
+        id,
+        look,
+        (shots) =>
+          tell({
+            ...nothing,
+            ...figureOffer(source.figure === 'human'),
+            shots,
+          }),
+        wake,
+      );
+    }
+    // A chart, a drawing or plain words: nothing to turn.
+    if ('chart' in source || 'scene' in source || 'text' in source) return undefined;
+    const ship = shipOf(read().entry);
+    tell({
+      ...nothing,
+      shots: angles,
+      views: ship
+        ? [
+            { detail: 'Hull', label: 'Hull' },
+            { detail: 'Scale', label: 'Scale' },
+          ]
+        : [],
+    });
+    return objectView(canvas, renderer, source, read, wake);
+  };
+  const show = (entry: Entry) => {
+    active?.dispose();
+    pair?.dispose();
+    active = pair = undefined;
+    mooring = 'ready';
+    current = entry;
+    time = 0;
+    active = stage(entry);
+  };
   return {
     render(dt: number) {
       const { entry } = read();
-      const { source } = entry;
       if (!canvas.clientWidth || !canvas.clientHeight) return false;
       const ratio = renderer.getPixelRatio();
       if (
@@ -261,39 +385,45 @@ export function encyclopediaView(
         canvas.height !== Math.floor(canvas.clientHeight * ratio)
       )
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-      if (entry !== current) {
-        active?.dispose();
-        active = undefined;
-        current = entry;
-        time = 0;
-        if ('port' in source || 'capital' in source) {
-          const port = 'port' in source ? source.port : source.capital;
-          active = stationView(
-            canvas,
-            () => ({ ...read(), port, status, shift: 'Yard', shiftTime: time }),
-            wake,
-            renderer,
-          );
-        } else if ('site' in source) {
-          active = outpostView(canvas, () => ({ site: source.site, shot: read().shot, time, status }), shots, wake);
-        } else if ('hull' in source)
-          active = libraryView(canvas, renderer, libraryHull(source.hull)!, read, span, wake);
-        else if ('body' in source || 'model' in source || 'vessel' in source || 'part' in source)
-          active = objectView(canvas, renderer, source, read, wake);
-        else if ('figure' in source && isSculpted('tns-' + source.figure))
-          active = figureView(canvas, renderer, ('tns-' + source.figure) as BodyId, read, shots, wake);
-        // A page with a drawing has nothing to turn.
-        else active = undefined;
-      }
+      if (entry !== current) show(entry);
       if (!active) return false;
+      const beside = mate();
+      if (beside) {
+        pair ??= pairView(
+          canvas,
+          renderer,
+          entry,
+          () => mate() ?? beside,
+          (status) => {
+            mooring = status;
+            report();
+          },
+          wake,
+        );
+        return pair.render(renderer, dt, reduced.matches);
+      }
+      if (mooring !== 'ready') {
+        mooring = 'ready';
+        report();
+      }
       if (!reduced.matches) time = (time + dt) % cycle;
-      return active.render(renderer, dt, reduced.matches) || ('site' in source && !reduced.matches);
+      return active.render(renderer, dt, reduced.matches) || ('site' in entry.source && !reduced.matches);
     },
-    reset: () => active?.reset(),
-    zoom: (scale: number) => active?.zoom(scale),
+    // Try again after a model failed to load.
+    retry() {
+      if (current) show(current);
+      wake();
+    },
+    reset() {
+      pair?.reset();
+      active?.reset();
+    },
+    zoom: (scale: number) => (mate() ? pair : active)?.zoom(scale),
     dispose() {
+      current = undefined;
       resize.disconnect();
       active?.dispose();
+      pair?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

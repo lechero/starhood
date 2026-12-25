@@ -6,7 +6,7 @@ import { charges, firesHawks, type DrillId } from '../../lib/fitting/drills';
 import type { Loadout } from '../../lib/fitting/hardpoints';
 import { partReach } from '../../lib/flight/ranges';
 import { random } from '../../lib/world/random';
-import { libraryShip, type LibraryId } from '../library-hulls';
+import { libraryShip, type LibraryId } from '../library';
 import type { Body } from './mount';
 import { along, salvoPlan, type Light, type Prey, type SalvoPlan, type Shot } from './salvo';
 

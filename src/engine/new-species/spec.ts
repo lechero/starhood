@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
-import type { LibraryId } from '../library-hulls';
+import type { LibraryId } from '../library';
 
 // What a hull tells about herself, beside her mesh. It is plain data, so the
 // save and the fitting rules can read it without three.js.

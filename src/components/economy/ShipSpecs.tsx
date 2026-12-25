@@ -1,4 +1,6 @@
 import { Show, createMemo } from 'solid-js';
+import { EntryLink } from '~/components/ui/EntryLink';
+import { classPage } from '~/engine/encyclopedia-links';
 import { availableDeltaV } from '~/lib/flight/fuel';
 import { profile } from '~/lib/economy/delivery';
 import { isWarship, registry, type Class } from '~/lib/flight/registry';
@@ -22,7 +24,12 @@ export function ShipSpecs(props: {
   const delta = () => availableDeltaV(fuel(), profile(props.hull, props.load));
   return (
     <section class="ship-specs" aria-label="Ship information">
-      <h3>Specifications</h3>
+      <div class="ship-specs-head">
+        <h3>Specifications</h3>
+        <EntryLink id={classPage(props.hull)} about={'the ' + props.hull.toLowerCase()}>
+          Encyclopedia
+        </EntryLink>
+      </div>
       <dl class="ship-figures">
         <div>
           <dt>Dry mass</dt>

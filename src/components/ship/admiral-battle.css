@@ -5,8 +5,8 @@
   --battle-top:max(9px,env(safe-area-inset-top));
   --battle-bottom:max(9px,env(safe-area-inset-bottom));
   --battle-width:min(580px,100% - 2 * var(--battle-edge));
-  --ab-head:calc(var(--battle-top) + 98px);
-  --ab-foot:calc(var(--battle-bottom) + 126px);
+  --ab-head:calc(var(--battle-top) + 108px);
+  --ab-foot:calc(var(--battle-bottom) + 182px);
   --chart-padding:0px;
   --ab-sheet:min(clamp(300px,47dvh,385px),100dvh - var(--ab-head) - 72px);
   --ab-side:min(340px,53vw);
@@ -50,11 +50,11 @@
 .sd[data-compact-battle] .vb-list svg {display:block;color:var(--cyan)}
 .sd[data-compact-battle] .vb-list b {display:block;background:none;padding:0}
 .sd[data-compact-battle] .vb-event {
-  top:calc(var(--battle-top) + 62px);padding:0 3px;display:flex;align-items:center;gap:8px;
-  font:500 11px/1.35 var(--font-sans);color:#c3d7eb;
+  top:calc(var(--battle-top) + 60px);padding:0 3px;gap:5px;font:500 12px/1.35 var(--font-sans);color:#c3d7eb;
 }
-.sd[data-compact-battle] .vb-event span {order:1;flex:none;margin-left:auto;font:550 11px var(--font-mono)}
-.sd[data-compact-battle] .vb-event div {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd[data-compact-battle] .vb-event > div {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sd[data-compact-battle] .vb-event .vb-ahead {padding:0 10px;border-radius:13px}
+.sd[data-compact-battle] .vb-event .vb-ahead span {display:none}
 .sd[data-compact-battle] .vb-command {
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px;gap:5px;
   border-radius:20px;box-shadow:0 9px 26px #0006,inset 0 1px #ffffff0a;
@@ -64,8 +64,9 @@
   position:relative;grid-column:1/-1;margin-right:147px;overflow:hidden;
   color:#ffb39e;background:linear-gradient(110deg,#3b232a,#271e2b);padding:0 10px;
 }
-.sd[data-compact-battle] .vb-target .vb-lock {min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-.sd[data-compact-battle] .vb-target small {display:none}
+.sd[data-compact-battle] .vb-target .vb-lock {font-size:14px}
+.sd[data-compact-battle] .vb-target .vb-lock small {display:none}
+.sd[data-compact-battle] .vb-target .vb-lock + span small {text-transform:none;letter-spacing:0;font-size:11px;white-space:nowrap}
 .sd[data-compact-battle] .vb-target span:nth-of-type(2) {color:#ffd2c5;font-size:11px}
 .sd[data-compact-battle] .vb-target i {position:absolute;bottom:0;left:0;height:2px;background:#ff9179}
 .sd[data-compact-battle] .vb-command :is(.vb-next,.vb-fit,.vb-view) {
@@ -77,8 +78,8 @@
 .sd[data-compact-battle] .vb-command .vb-view[aria-expanded=true] {background:#20546a;color:white}
 .sd[data-compact-battle] .vb-command .vb-order {
   --weapon:#87e8ff;
-  height:56px;display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;
-  gap:4px 6px;font:560 12px/1.1 var(--font-sans);color:#eef8ff;
+  height:60px;display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;
+  gap:2px 6px;font:560 12px/1.1 var(--font-sans);color:#eef8ff;
   border:1px solid color-mix(in srgb,var(--weapon) 25%,transparent);
   background:linear-gradient(160deg,color-mix(in srgb,var(--weapon) 14%,#081629),#0b182a);
 }
@@ -90,6 +91,20 @@
   background:none;color:var(--weapon);justify-self:start;font:600 14px/1.2 var(--font-mono);
 }
 .sd[data-compact-battle] .vb-order span {grid-row:2;grid-column:1/-1}
+.sd[data-compact-battle] .vb-order small {display:block;grid-row:3;font-size:10px;white-space:nowrap;color:#b8cee0}
+.sd[data-compact-battle] .vb-order[data-action=Evade] {grid-column:span 2}
+.sd[data-compact-battle] .vb-salvo {width:auto;min-width:0;border-radius:11px;border:1px solid #8fc4e933}
+/* The whole cell opens the picker. Its number sits where the others have theirs. */
+.sd[data-compact-battle] .vb-salvo small {
+  display:block;position:absolute;inset:auto 0 9px;text-align:center;font-size:11px;letter-spacing:0;text-transform:none;color:#dcecfb;pointer-events:none;
+}
+.sd[data-compact-battle] .vb-command .vb-salvo select {
+  position:absolute;inset:0;height:100%;min-height:0;margin:0;padding:0 0 22px;border:0;border-radius:inherit;background:none;font-size:15px;
+}
+.sd[data-compact-battle] .vb-salvo {height:60px;overflow:hidden}
+.ab-tools .vb-start {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 4px 0 8px;border:var(--ab-line);border-radius:11px;background:#102338}
+.sd .ab-tools .vb-start small {text-transform:none;letter-spacing:0;font:550 12px var(--font-sans);color:#d9ebfb}
+.ab-tools .vb-start select {border:0;background:transparent;color:var(--cyan);font:550 13px var(--font-sans)}
 .sd[data-compact-battle] .vb-order:disabled {opacity:.46}
 .sd[data-compact-battle] .vb-order[data-reloading]:disabled {opacity:.78;background:#101e31}
 .sd[data-compact-battle] .vb-order:not(:disabled):active {box-shadow:inset 0 0 0 2px var(--weapon)}
@@ -129,12 +144,16 @@
     --battle-bottom:max(5px,env(safe-area-inset-bottom));
     --ab-foot:calc(var(--battle-bottom) + 72px);
   }
+  .sd[data-compact-battle] .vb-order small,.sd[data-compact-battle] .vb-salvo small {display:none}
+  .sd[data-compact-battle] .vb-command .vb-salvo {height:54px}
+  .sd[data-compact-battle] .vb-command .vb-salvo select {padding:0}
+  .sd[data-compact-battle] .vb-command .vb-order[data-action=Evade] {grid-column:auto}
   .sd[data-compact-battle] .vb-clock time {display:block;padding:0 5px}
   .sd[data-compact-battle] .vb-objective span {display:block}
-  .sd[data-compact-battle] .vb-command {grid-template-columns:minmax(128px,2.2fr) 44px repeat(4,minmax(0,1fr)) 44px 44px}
+  .sd[data-compact-battle] .vb-command {grid-template-columns:minmax(120px,2fr) 44px 44px repeat(6,minmax(0,1fr)) 44px 44px}
   .sd[data-compact-battle] .vb-command .vb-target {grid-column:auto;margin:0;height:54px}
   .sd[data-compact-battle] .vb-command :is(.vb-next,.vb-fit,.vb-view) {position:static;height:54px}
-  .sd[data-compact-battle] .vb-command .vb-order {height:54px;font-size:11px}
+  .sd[data-compact-battle] .vb-command .vb-order {height:54px;font-size:11px;padding:0 2px}
   .sd[data-compact-battle] .vb-target .vb-lock {font-size:12px}
   .sd[data-compact-battle] .vb-target svg:last-child {display:none}
 }
@@ -178,9 +197,8 @@
 .sd[data-compact-battle] .vb-drawer .vb-buttons button {padding:2px;min-width:44px;font-size:12px}
 .sd[data-compact-battle] .vb-rows {min-height:0;overflow:auto}
 .sd[data-compact-battle] .vb-rows button {gap:8px;min-height:54px;padding-inline:8px}
-.sd[data-compact-battle] .vb-rows button span:first-of-type {min-width:0;text-overflow:ellipsis;overflow:hidden}
+.sd[data-compact-battle] .vb-rows button span:first-of-type {text-overflow:ellipsis;overflow:hidden}
 .sd[data-compact-battle] .vb-rows button[data-side=enemy][aria-pressed=true] {background:#3a2733;color:#ffbeac}
-.sd[data-compact-battle] .vb-rows span:last-child {flex-shrink:0}
 .sd[data-compact-battle] .vb:has(.vb-result) :is(.vb-desk,.vb-event) {display:none}
 /* Let the player watch the squadron return after the fight. */
 .sd[data-compact-battle]:has(.vb-result) {--ab-foot:calc(var(--battle-bottom) + 188px)}
@@ -298,7 +316,7 @@
 }
 .sd .vb .vb-approach b {font:600 11px var(--font-mono);color:#89daff}
 .sd .vb .vb-approach[aria-pressed=true] {background:#123d3e;border-color:#76ead486}
-.sd[data-admiral] .vb-order[data-out-of-range]:disabled {opacity:.76;background:#0b1521;color:#9eb8cc}
+.sd[data-admiral] .vb-order[data-out-of-range]:disabled {opacity:.8;background:#10202f;color:#a9c1d3}
 .sd[data-admiral] .vb-order[data-out-of-range] b {font:550 11px var(--font-mono);color:var(--weapon,#9eb8cc)}
 .sd[data-admiral] .vb-layer-list [data-layer=ranges] i {background:linear-gradient(#66dfff 0 2px,transparent 2px 6px,#ffad70 6px 8px,transparent 8px 12px,#ffe29b 12px)}
 .sd[data-admiral] .ad-orders .ao-fleet {grid-template-columns:repeat(2,1fr)}
@@ -307,7 +325,7 @@
 @media (orientation:portrait) {
   .sd[data-compact-battle]:has(.ad-sector):not(:has(.vb-result,.vb-drawer,.ab-tools,.ad-orders[data-open])) {--intercept-inset:76px}
   .sd[data-compact-battle]:has(.vb-approach,.vb-info:not([data-home]),.vb-watch):not(:has(.vb-drawer,.ab-tools,.ad-orders[data-open])) {
-    --ab-foot:calc(var(--battle-bottom) + 175px);
+    --ab-foot:calc(var(--battle-bottom) + 232px);
   }
   .sd[data-compact-battle][data-intercept-battle]:has(.ad-orders[data-open] .ao-fleet) {--ab-sheet:min(390px,100dvh - var(--ab-head) - 120px)}
 }
@@ -342,3 +360,10 @@
 }
 .sd[data-admiral]:not([data-compact-battle]) .vb-info:has(+ .vb-approach) .vb-watch {margin-right:0}
 .sd[data-admiral]:not([data-compact-battle]) .vb-info:has(.vb-watch) + .vb-approach {right:50%;transform:translateX(50%)}
+/* A very low window has one row of weapons, which scrolls sideways. */
+@media(max-height:600px) and (max-width:539px) {
+  .sd[data-compact-battle] {--ab-foot:calc(var(--battle-bottom) + 117px)}
+  .sd[data-compact-battle] .vb-command {grid-template-columns:repeat(7,minmax(84px,1fr));overflow-x:auto;scrollbar-width:none}
+  .sd[data-compact-battle] .vb-command .vb-target {position:sticky;left:0;width:calc(var(--battle-width) - 170px)}
+  .sd[data-compact-battle] .vb-command .vb-order[data-action=Evade] {grid-column:auto}
+}

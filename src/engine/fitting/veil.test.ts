@@ -3,7 +3,7 @@ import { battleOf } from '../../lib/fitting/battle';
 import { putOn } from '../../lib/fitting/bench';
 import { cold, locksAt, seenAt } from '../../lib/fitting/heat';
 import { silentRange } from '../../lib/flight/ranges';
-import { libraryShip } from '../library-hulls';
+import { libraryShip } from '../library';
 import { veilOf } from './bench-view';
 import { frameFor } from './fleet-frames';
 

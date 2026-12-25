@@ -29,7 +29,7 @@ describe('the sculpted peoples', () => {
   });
   it.each(ids)('%s has a picture as tall as the body', async (id) => {
     const body = await bodies[id](),
-      picture = standing(id.replace('tns-', ''))!;
+      picture = standing('species/' + id)!;
     expect(sizeOf(readFileSync('public' + picture.src))).toEqual(
       [picture.wide * 200, picture.high * 200].map(Math.round),
     );

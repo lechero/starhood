@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
 import { hulls } from '~/engine/black-ship/hulls';
 import { figures } from '../figures';
-import { shapeOf } from '../outline';
+import { shapeOf } from './from-above';
 import { BattleMap } from './BattleMap';
 
 // The pictures of the technology pages. Each answers the question of its page
@@ -31,27 +31,27 @@ function Stealth() {
           : 'Hot. The skin no longer helps. Every missile finds her.',
   );
   return (
-    <div class="ec-idea">
+    <div class="en-idea">
       <svg viewBox="0 0 1000 420" role="img" aria-label={'A scan meets a black ship. ' + words()}>
         <defs>
-          <radialGradient id="ec-heat">
+          <radialGradient id="en-heat">
             <stop offset="0" stop-color="#ff8a4a" stop-opacity=".75" />
             <stop offset="1" stop-color="#ff8a4a" stop-opacity="0" />
           </radialGradient>
         </defs>
         <For each={[60, 120, 180, 240]}>
           {(r) => (
-            <path class="ec-wave" d={`M${90 + r} ${210 - r * 0.62}Q${90 + r * 1.35} 210 ${90 + r} ${210 + r * 0.62}`} />
+            <path class="en-wave" d={`M${90 + r} ${210 - r * 0.62}Q${90 + r * 1.35} 210 ${90 + r} ${210 + r * 0.62}`} />
           )}
         </For>
         {/* What comes back to the scanner, and what goes elsewhere. */}
-        <g class="ec-wave" style={{ opacity: seen() }}>
+        <g class="en-wave" style={{ opacity: seen() }}>
           <path d="M430 170Q330 210 430 250M380 185Q320 210 380 235" stroke="#ffd799" />
         </g>
-        <g class="ec-wave" style={{ opacity: 1 - seen() }}>
+        <g class="en-wave" style={{ opacity: 1 - seen() }}>
           <path d="M470 120Q620 60 860 40M470 300Q620 360 860 384" />
         </g>
-        <ellipse cx="600" cy="210" rx="250" ry="140" fill="url(#ec-heat)" style={{ opacity: heat() }} />
+        <ellipse cx="600" cy="210" rx="250" ry="140" fill="url(#en-heat)" style={{ opacity: heat() }} />
         <path
           d={noir.path}
           transform="translate(420 210) scale(.38)"
@@ -66,7 +66,7 @@ function Stealth() {
           Scanner
         </text>
       </svg>
-      <label class="ec-play">
+      <label class="en-play">
         Cold{' '}
         <input
           aria-label="Heat of the ship"
@@ -101,26 +101,26 @@ function Beam() {
   const x = createMemo(() => 330 + (far() / 300) * 560);
   const shape = createMemo(() => outlineOf(target().hull));
   return (
-    <div class="ec-idea">
+    <div class="en-idea">
       <svg
         viewBox="0 0 1000 300"
         role="img"
         aria-label={`${target().name} at ${round(far())} thousand kilometers. The beam ${hit() ? 'hits' : 'misses'}.`}
       >
         <path d={noir.path} transform="translate(30 150) scale(.2)" fill="#565a86" />
-        <path class="ec-beam" d={`M232 150H${hit() ? x() : 990}`} />
-        <g class="ec-slide" style={{ transform: `translate(${x()}px, ${hit() ? 150 : 82}px)` }}>
+        <path class="en-beam" d={`M232 150H${hit() ? x() : 990}`} />
+        <g class="en-slide" style={{ transform: `translate(${x()}px, ${hit() ? 150 : 82}px)` }}>
           <path d={shape().path} transform="scale(-.09 .09) translate(-500 0)" fill={hit() ? '#ff9179' : '#8a7354'} />
         </g>
         <Show when={hit()}>
           <circle cx={x()} cy="150" r="34" fill="#9fdcff" fill-opacity=".45" />
         </Show>
-        <path class="ec-measure" d={`M232 240H${x()}M232 232V248M${x()} 232V248`} />
+        <path class="en-measure" d={`M232 240H${x()}M232 232V248M${x()} 232V248`} />
         <text x={(232 + x()) / 2} y="272" text-anchor="middle">
           {round(far())},000 km
         </text>
       </svg>
-      <label class="ec-play">
+      <label class="en-play">
         Near{' '}
         <input
           aria-label="Distance in thousand kilometers"
@@ -133,7 +133,7 @@ function Beam() {
         />{' '}
         Far
       </label>
-      <div class="ec-views" role="group" aria-label="Target">
+      <div class="en-views" role="group" aria-label="Target">
         <For each={targets}>
           {(t) => (
             <button aria-pressed={target() === t ? 'true' : 'false'} onClick={() => aim(t)}>
@@ -148,7 +148,7 @@ function Beam() {
           ? 'A station cannot move. It hits.'
           : `A ${target().name.toLowerCase()} needs about ${target().needs} to get out of the way. It ${hit() ? 'hits' : 'misses'}.`}
       </p>
-      <p class="ec-note">The speed is worked out from the story. The seconds to dodge are our own estimate.</p>
+      <p class="en-note">The speed is worked out from the story. The seconds to dodge are our own estimate.</p>
     </div>
   );
 }
@@ -178,8 +178,8 @@ function Shields() {
     ['twin', 'Two layers'],
   ] as const;
   return (
-    <div class="ec-idea">
-      <div class="ec-shields">
+    <div class="en-idea">
+      <div class="en-shields">
         <For each={rows}>
           {([id, name]) => (
             <div>
@@ -206,7 +206,7 @@ function Shields() {
           )}
         </For>
       </div>
-      <div class="ec-views" role="group" aria-label="Weapons">
+      <div class="en-views" role="group" aria-label="Weapons">
         <button onClick={() => fire(4, 10, 'Ten small missiles.')}>Ten missiles</button>
         <button onClick={() => fire(120, 1, 'One slug of a rail gun.')}>One rail gun slug</button>
         <button
@@ -249,7 +249,7 @@ const nerves = [
 function Chair() {
   const [pilot, seat] = createSignal<(typeof pilots)[number]>(pilots[0]);
   return (
-    <div class="ec-idea">
+    <div class="en-idea">
       <svg viewBox="0 -40 1000 420" role="img" aria-label={pilot().name + '. ' + pilot().by}>
         <path
           d={noir.path}
@@ -262,7 +262,7 @@ function Chair() {
           {(n) => (
             <>
               <path
-                class="ec-nerve"
+                class="en-nerve"
                 data-on={pilot().joined}
                 d={`M500 268C500 200 ${170 + 660 * n.x} 220 ${170 + 660 * n.x} ${110 + n.y}`}
               />
@@ -277,7 +277,7 @@ function Chair() {
           <path d={figures['tbs-human']!.path} fill={pilot().joined ? '#77e9c2' : '#8ba0b3'} />
         </g>
       </svg>
-      <div class="ec-views" role="group" aria-label="Who commands">
+      <div class="en-views" role="group" aria-label="Who commands">
         <For each={pilots}>
           {(p) => (
             <button aria-pressed={pilot() === p ? 'true' : 'false'} onClick={() => seat(p)}>
@@ -314,7 +314,7 @@ const implants = [
 function Implants() {
   const [chosen, choose] = createSignal<(typeof implants)[number]>(implants[0]);
   return (
-    <div class="ec-idea">
+    <div class="en-idea">
       <svg viewBox="-70 -108 140 112" role="img" aria-label={`${chosen().name}. ${chosen().does}`}>
         <path d={figures['tbs-human']!.path} fill="#33485c" />
         <Show when={chosen().name === 'Delaxis'}>
@@ -333,7 +333,7 @@ function Implants() {
           )}
         </For>
       </svg>
-      <div class="ec-views" role="group" aria-label="Implants">
+      <div class="en-views" role="group" aria-label="Implants">
         <For each={implants}>
           {(i) => (
             <button aria-pressed={chosen() === i ? 'true' : 'false'} onClick={() => choose(i)}>
@@ -364,18 +364,18 @@ function Jumps() {
         : 'Too deep in the gravity of the star. She has to fly on.',
   );
   return (
-    <div class="ec-idea">
+    <div class="en-idea">
       <svg viewBox="0 0 1000 330" role="img" aria-label={'A star, a gravity well and a ship. ' + words()}>
         <rect x={x(shore)} y="14" width={x(1) - x(shore)} height="250" fill="#c3b2ff" fill-opacity=".09" />
         <text x={(x(shore) + x(1)) / 2} y="300" text-anchor="middle">
           Here a ship can jump
         </text>
-        <path class="ec-well" d={'M' + line} />
+        <path class="en-well" d={'M' + line} />
         <circle cx="90" cy="250" r="34" fill="#ffcf8a" />
         <Show
           when={!gone()}
           fallback={
-            <g class="ec-mark">
+            <g class="en-mark">
               <circle cx={x(at())} cy={depth(at()) - 16} r="10" />
               <circle cx={x(at())} cy={depth(at()) - 16} r="22" />
               <circle cx={x(at())} cy={depth(at()) - 16} r="36" />
@@ -389,7 +389,7 @@ function Jumps() {
           />
         </Show>
       </svg>
-      <label class="ec-play">
+      <label class="en-play">
         Star{' '}
         <input
           aria-label="Distance from the star"
@@ -405,7 +405,7 @@ function Jumps() {
         />{' '}
         Open space
       </label>
-      <div class="ec-views">
+      <div class="en-views">
         <button disabled={!free() || gone()} onClick={() => jump(true)}>
           Jump
         </button>

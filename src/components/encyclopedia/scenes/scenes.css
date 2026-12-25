@@ -1,0 +1,113 @@
+/* The drawings that explain something: an idea, a battle in steps, a chart of a
+   place, a people that changes. They come with the first page that has one. */
+.en-drawing { margin-top: 24px; color: var(--muted); }
+:is(.en-scene, .en-idea, .en-battle, .en-houses, .en-people) { margin-top: 24px; }
+:is(.en-scene, .en-idea, .en-battle, .en-houses, .en-people) p { max-width: 76ch; margin: 12px 0 0; color: #dcebfa; line-height: 1.5; }
+:is(.en-scene, .en-idea, .en-battle, .en-houses, .en-people) .en-note { color: var(--muted); font-size: 13px; }
+:is(.en-scene, .en-idea, .en-battle) > svg { display: block; width: 100%; height: auto; max-height: 56dvh; margin: 0 auto 12px; }
+:is(.en-scene, .en-idea, .en-battle) > svg text { fill: #b4cadf; font: 500 15px var(--font-sans); }
+
+/* Buttons. */
+:is(.en-scene, .en-idea, .en-people) .en-views { width: fit-content; }
+.en-scene > .en-views:first-child { margin-bottom: 14px; }
+:is(.en-scene, .en-idea, .en-battle, .en-people) :is(.en-views, .en-steps) button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: #d9e8f7; font-size: 13px; font-weight: 550; }
+.en-battle .en-steps button, .en-houses p button { min-height: 36px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: #061424e0; color: #d9e8f7; font-size: 13px; font-weight: 550; }
+:is(.en-scene, .en-idea, .en-battle, .en-people) :is(.en-views, .en-steps) button:hover:not(:disabled), .en-houses p button:hover { background: #1b3a52; }
+:is(.en-scene, .en-idea, .en-battle, .en-people) :is(.en-views, .en-steps) button[aria-pressed='true'] { background: var(--ice); color: #03121e; }
+:is(.en-idea, .en-battle) button:disabled { opacity: 0.4; cursor: default; }
+
+/* Ships from above, one under the other. */
+.en-rows { margin: 0; padding: 0; list-style: none; }
+.en-rows li > * { display: grid; grid-template-columns: minmax(130px, 190px) minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; min-height: 46px; padding: 6px 8px; border: 0; border-top: 1px solid var(--edge); background: none; font-size: 14px; font-weight: 550; line-height: 1.3; text-align: left; }
+.en-rows li button:hover { background: var(--lift); }
+.en-rows li small { display: block; color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.35; }
+/* No ship goes under two pixels, so that a fighter beside a carrier is still there. */
+.en-rows li svg { display: block; height: auto; min-width: 2px; min-height: 2px; fill: var(--accent); opacity: 0.85; }
+.en-rows:not([data-scaled]) li svg { max-width: 460px; max-height: 92px; }
+.en-rows li > div { color: var(--muted); }
+.en-rows li > div svg { fill: #5d7488; }
+
+/* A people that changes while you look. */
+.en-people { display: grid; justify-items: center; gap: 14px; }
+.en-people > svg { width: min(100%, 620px); height: auto; max-height: 48dvh; fill: var(--accent); }
+.en-people .en-floor { stroke: var(--edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.en-people .en-other { fill: #5d7488; }
+.en-people path { transition: fill 0.5s, opacity 0.3s; }
+.en-people .en-see-through { opacity: 0.42; }
+.en-people .en-callout path { fill: none; stroke: #dcebfa; stroke-width: 0.4; }
+.en-people .en-callout text { fill: #dcebfa; font: 500 4.6px var(--font-sans); }
+.en-people p { max-width: 62ch; margin: 0; color: #b4cadf; font-size: 14px; text-align: center; }
+
+/* Ideas. */
+.en-idea .en-play { max-width: 640px; margin-bottom: 10px; }
+.en-idea .en-wave, .en-idea .en-wave path { fill: none; stroke: #83e5ff; stroke-width: 2; transition: opacity 0.25s; }
+.en-idea .en-wave path[stroke] { stroke: #ffd799; }
+.en-idea .en-beam { fill: none; stroke: #9fdcff; stroke-width: 7; stroke-linecap: round; }
+.en-idea .en-measure { fill: none; stroke: #7b98ae; stroke-width: 1.5; }
+.en-idea .en-slide { transition: transform 0.35s; }
+.en-idea .en-nerve { fill: none; stroke: #55677a; stroke-width: 2; stroke-dasharray: 4 7; }
+.en-idea .en-nerve[data-on] { stroke: #77e9c2; stroke-dasharray: none; }
+.en-idea .en-well { fill: none; stroke: #7b98ae; stroke-width: 2.5; }
+.en-idea .en-mark circle { fill: none; stroke: #c3b2ff; stroke-width: 2; }
+.en-shields { display: grid; gap: 16px; margin-bottom: 16px; }
+.en-shields > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.en-shields b { flex: 0 0 100%; font-weight: 560; }
+.en-shields span { display: grid; flex: 1 1 0; place-items: center; height: 38px; border: 1px solid var(--edge); border-radius: 6px; background: linear-gradient(90deg, #1f6d92 calc(100% * var(--full)), #0b1826 0); color: #fff; font: 560 13px var(--font-mono); }
+.en-shields small { flex: 0 0 100%; color: var(--muted); font-size: 13px; }
+
+/* A battle in steps. */
+.en-battle > svg { border: 1px solid var(--edge); border-radius: 10px; background: radial-gradient(#0c1d2f, #050d19); }
+.en-marker, .en-turn { transition: transform 0.7s ease-in-out, opacity 0.4s; }
+.en-turn path { fill: currentColor; fill-opacity: 0.85; }
+.en-marker.en-lost { opacity: 0.5; }
+.en-cross { fill: none; stroke: #ff6d5a; stroke-width: 3; }
+.en-badge { fill: #050d19; stroke: currentColor; stroke-width: 1.5; }
+.en-battle > svg .en-number { fill: currentColor; font: 650 14px var(--font-mono); }
+.en-fire path { fill: none; stroke: #ffd799; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 9; }
+.en-fire circle { fill: #ffd799; fill-opacity: 0.35; }
+.en-fire[data-by='gun'] path { stroke-width: 1.5; stroke-dasharray: none; }
+.en-fire[data-by='beam'] path { stroke: #9fdcff; stroke-width: 6; stroke-dasharray: none; }
+.en-fire[data-by='beam'] circle { fill: #9fdcff; }
+.en-fire[data-by='mine'] path { stroke: none; }
+.en-fire[data-by='mine'] circle { fill: #ff9179; fill-opacity: 0.14; stroke: #ff9179; stroke-dasharray: 4 5; }
+.en-key { display: none; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; padding: 0; font-size: 13px; list-style: none; }
+.en-key b { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font: 650 11px var(--font-mono); }
+.en-steps { display: flex; align-items: center; gap: 14px; }
+.en-steps span { color: var(--muted); font: 500 12px var(--font-mono); }
+.en-battle .en-told { min-height: 4.5em; font-size: 16px; }
+.en-battle h2, .en-houses h2 { margin: 22px 0 8px; font-size: 16px; font-weight: 560; }
+
+/* Who stands with whom. */
+.en-houses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
+.en-houses > p { grid-column: 1 / -1; }
+.en-houses section { border-top: 2px solid var(--side); }
+.en-houses [data-side='astor'] { --side: #83e5ff; }
+.en-houses [data-side='waiting'] { --side: #8ba0b3; }
+.en-houses [data-side='draymor'] { --side: #ff9179; }
+.en-houses ul { display: grid; gap: 6px; }
+.en-houses li button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--side) 60%, transparent); border-radius: 8px; background: #061424e0; color: #d9e8f7; font-size: 13px; font-weight: 550; text-align: left; }
+.en-houses li button:hover { background: #1b3a52; }
+.en-houses li button[aria-pressed='true'] { background: var(--ice); color: #03121e; }
+.en-houses li[data-tie='head'] button { border-width: 2px; font-weight: 650; }
+.en-houses li[data-tie='friend'] button { border-style: dashed; }
+.en-houses li[data-tie='none'] button { border-color: transparent; }
+.en-houses li small { color: inherit; font-size: 12px; font-weight: 450; opacity: 0.75; }
+
+/* A chart of a place. */
+.en-pin path { fill: #77e9c2; }
+.en-scene > svg .en-pin text { fill: #77e9c2; }
+.en-scene .en-floor { stroke: var(--edge); stroke-width: 1.5; }
+
+@media (max-width: 830px) {
+  :is(.en-scene, .en-idea, .en-battle, .en-people, .en-houses) button { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .en-houses { grid-template-columns: minmax(0, 1fr); }
+  .en-battle > svg .en-name { display: none; }
+  .en-battle > svg .en-number { font-size: 26px; }
+  .en-battle > svg .en-badge { r: 22px; }
+  .en-key { display: flex; }
+  .en-key [hidden] { display: none; }
+  :is(.en-scene, .en-idea) > svg text { font-size: 24px; }
+  .en-rows li > * { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

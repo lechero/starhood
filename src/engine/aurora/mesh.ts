@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  type Matrix4,
   Vector3,
   Vector4,
   Color,
@@ -196,6 +197,21 @@ export class HullBuilder {
       paint,
       glow,
     );
+  }
+
+  // Lay another builder's work into this one, moved and turned as a whole.
+  // For parts that stand round an axis, or are used on several hulls.
+  graft(part: HullBuilder, place: Matrix4) {
+    const base = this.light.length,
+      point = new Vector3();
+    for (let i = 0; i < part.positions.length; i += 3) {
+      point.fromArray(part.positions, i).applyMatrix4(place);
+      this.positions.push(point.x, point.y, point.z);
+    }
+    for (const v of part.colors) this.colors.push(v);
+    for (const v of part.light) this.light.push(v);
+    for (const i of part.indices) this.indices.push(base + i);
+    for (const group of part.welds) this.welds.push(group.map((i) => base + i));
   }
 
   // The cut vertices inherit the normals of the unbroken plate. Computing

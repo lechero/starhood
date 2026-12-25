@@ -10,6 +10,7 @@ import { waypointState, type Waypoint } from '../vessel/waypoint';
 import { thrustAt } from './terminal';
 import { coursePose } from './steering';
 import { G, launchable } from './controls';
+import { shipSite } from './ship-belt';
 import { type Course, type Order, norm, sampleCourse, stationAt, stationOrbitAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
 
@@ -154,7 +155,8 @@ export class FlightSimulation {
     private readonly initialHeading = Math.PI / 3,
   ) {
     this.gravity = new Propagator(system, epoch);
-    this.references = this.gravity.layout.nodes.filter((n) => launchable(n.body)).map((n) => n.index);
+    // Every world she can sail to, the belt sites too, is one she can circle.
+    this.references = this.gravity.layout.nodes.filter((n) => shipSite(n.body)).map((n) => n.index);
     const index = this.gravity.layout.indexOf(launchSite);
     this.reference = this.gravity.layout.nodes[index]?.body;
     if (!this.reference || !launchable(this.reference)) throw new Error('Choose a planet or the Moon');
