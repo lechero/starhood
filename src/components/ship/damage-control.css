@@ -75,7 +75,7 @@
 /* A phone's battle bar has room for the flame and the count, not the word. */
 @media (max-width:740px) {
   .vb-bar .vb-damage span {display:none}
-  .vb-bar .vb-damage {flex:none; min-width:30px; justify-content:center}
+  .vb-bar .vb-damage {flex:none; min-width:36px; justify-content:center}
 }
 /* Admiral keeps its boards in the left column, clear of the zoom rail. */
 .sd[data-hud]:not([data-battle]) > section.dc {

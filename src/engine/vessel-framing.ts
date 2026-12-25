@@ -75,6 +75,13 @@ export function contactFit(battle?: BattleLayer, escortLength?: number) {
   return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
 }
 
+// The flight scene shows what is round a hull. The rest of the fight is on
+// the chart, so it never opens the view past the theater.
+const nearby = (game: BattleLayer['game'], focus: BattleLayer['focus']) =>
+  game.contacts.filter(
+    ({ position }) => Math.hypot(...position.map((x, i) => x - focus.position[i])) < ADMIRAL_THEATER * 1000,
+  );
+
 // Place the long axis along the longer screen dimension and reserve
 // clearance for labels. Refit in half-kilometre increments to avoid jitter.
 export function engagementRange({ game, focus }: BattleLayer, width: number, height: number, locked = false) {
@@ -83,13 +90,13 @@ export function engagementRange({ game, focus }: BattleLayer, width: number, hei
     // contact, even when it is on the outside of the formation.
     const [x, y, z] = focus.position;
     let reach = 0;
-    for (const unit of game.units) {
+    for (const unit of nearby(game, focus)) {
       const [a, b, c] = unit.position;
       reach = Math.max(reach, Math.hypot(a - x, b - y, c - z) + unit.length / 2);
     }
     const short = Math.min(width, height);
     const fit = Math.ceil((reach * short) / Math.max(1, short - 82) / 500) / 2;
-    return Math.min(game.staged ? ADMIRAL_THEATER : 32, Math.max(4, fit));
+    return Math.min(ADMIRAL_THEATER, Math.max(4, fit));
   }
   let left = Infinity,
     right = -Infinity,
@@ -98,7 +105,7 @@ export function engagementRange({ game, focus }: BattleLayer, width: number, hei
   for (const {
     position: [x, y],
     length,
-  } of game.units) {
+  } of nearby(game, focus)) {
     left = Math.min(left, x - length / 2);
     right = Math.max(right, x + length / 2);
     top = Math.max(top, y + length / 2);
@@ -193,7 +200,7 @@ export function vesselFraming() {
       if (pull > 0 && !options.locked) {
         min.setScalar(Infinity);
         max.setScalar(-Infinity);
-        for (const unit of game.units) {
+        for (const unit of game.contacts) {
           min.min(relative.fromArray(unit.position).addScalar(-unit.length / 2));
           max.max(relative.fromArray(unit.position).addScalar(unit.length / 2));
         }

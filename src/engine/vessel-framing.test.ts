@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { metresPerUnit } from './aurora/profile';
 import { modelNear } from './camera';
 import { shipOrbit } from './ship-transit';
-import { VesselBattle } from './vessel-battle';
+import { arena } from './battle-trials';
 import { battleFleet, type BattleLayer } from './vessel-battle-view';
 import { ADMIRAL_THEATER } from './admiral-zoom';
 import {
@@ -39,7 +39,7 @@ it('keeps the hull and station in the same 3D range when tactical layers change'
 });
 
 it('fits live contacts along the long axis in both orientations and stays inside the local lens', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const layer = { game, focus: game.flag };
   const wide = engagementRange(layer, 1200, 480);
   expect(engagementRange(layer, 480, 1200)).toEqual(wide);
@@ -54,7 +54,7 @@ it('preserves the original dock composition and shared camera when enabling batt
   shipOrbit(0.75, 1.12, camera.quaternion);
   const dock = new Vector3(0.15, 0.12, 0);
   const home = new Vector3(0, 0, 3.8).applyQuaternion(camera.quaternion).add(dock);
-  const game = new VesselBattle();
+  const game = arena();
   const ship = new Group();
   const frame = vesselFraming();
   const draw = (battle?: BattleLayer, proximity = 0) => {
@@ -87,7 +87,7 @@ it('preserves the original dock composition and shared camera when enabling batt
 });
 
 it('renders each contact once on the flight hull and keeps the selected missile centred through motion and rotation', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const ship = new Group();
   const dot = new Texture();
   const fleet = battleFleet(dot);

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
-import { BattleField } from './battle-field';
-import { canCommand, plannedPosition } from './fleet-orders';
+import { openSpace } from './battle-trials';
+import { canCommand, plannedPosition, type Task } from './fleet-orders';
 import { formationGoals, gridShapes } from './grid-formation';
 import { LocalBox } from './local-box';
 import { VesselBattle } from './vessel-battle';
@@ -48,7 +48,7 @@ describe('Local formations', () => {
   });
 
   it('uses the previewed stack for combat, including a common arrival, without changing ordinary fleet orders', () => {
-    const game = new VesselBattle('eagle', new BattleField());
+    const game = new VesselBattle('eagle', openSpace());
     const fleet = game.commands!;
     fleet.select(
       game.units
@@ -61,16 +61,19 @@ describe('Local formations', () => {
     const move = fleet.previewMove(target, layout);
     expect(move.error).toBeUndefined();
     expect(distance(move.goals[0], move.goals[1])).toBeCloseTo(1500);
-    expect(fleet.issue({ kind: 'Move', point: target, layout })).toBe(true);
-    const arrival = move.plans[0].start + move.plans[0].duration;
+    expect(fleet.issue({ kind: 'Move', point: target, layout, beside: true })).toBe(true);
     for (const [i, unit] of fleet.members.entries()) {
-      const plan = move.plans[i];
-      expect(plan.start + plan.duration).toBeCloseTo(arrival);
-      expect(distance(plannedPosition(plan, arrival), move.goals[i])).toBeLessThan(1e-6);
-      expect(fleet.tasks.get(unit.id)).toEqual({ kind: 'Move', goal: move.goals[i], plan });
+      // The order is flown in a frame that coasts with the flagship.
+      const { plan, frame } = fleet.tasks.get(unit.id) as Extract<Task, { kind: 'Move' }>;
+      const arrival = plan!.start + plan!.duration;
+      expect(arrival - game.time).toBeCloseTo(move.seconds);
+      const end = plannedPosition(plan!, arrival).map((x, k) => x + frame.position[k]) as Vec3;
+      expect(distance(end, move.goals[i])).toBeLessThan(1e-6);
+      expect(distance(move.paths[i].at(-1)!, move.goals[i])).toBeLessThan(1e-6);
+      expect(distance(move.paths[i][0], unit.position)).toBeLessThan(1e-6);
     }
     const before = [...fleet.tasks];
-    expect(fleet.issue({ kind: 'Move', point: target, layout: { ...layout, spacing: 1 } })).toBe(false);
+    expect(fleet.issue({ kind: 'Move', point: target, layout: { ...layout, spacing: 1 }, beside: true })).toBe(false);
     expect([...fleet.tasks]).toEqual(before);
     expect(fleet.formation).toBe('Screen');
     expect(fleet.previewMove(target)).toEqual(native);
