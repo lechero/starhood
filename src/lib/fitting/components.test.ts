@@ -40,7 +40,11 @@ describe('the parts catalog', () => {
 
   it('never gives a bigger size of one family less mass', () => {
     for (const id of families) {
-      const best = sizes.map((size) => family(id).filter((c) => c.size === size).map((c) => c.mass));
+      const best = sizes.map((size) =>
+        family(id)
+          .filter((c) => c.size === size)
+          .map((c) => c.mass),
+      );
       let floor = 0;
       for (const masses of best) {
         if (!masses.length) continue;
@@ -51,7 +55,11 @@ describe('the parts catalog', () => {
   });
 
   it('keeps the strength of what the yards sold before', () => {
-    expect(partById('mac')!.effect).toMatchObject({ damage: BATTERIES.mac.damage, cycle: BATTERIES.mac.reload, reach: 'mac' });
+    expect(partById('mac')!.effect).toMatchObject({
+      damage: BATTERIES.mac.damage,
+      cycle: BATTERIES.mac.reload,
+      reach: 'mac',
+    });
     expect(rounds.torpedo.damage).toBe(BATTERIES.torpedo.damage);
     expect(rounds['strike-drone'].damage).toBe(BATTERIES.drone.damage);
     const was = { 'point-defence': 'pdl-grid', armour: 'plating-light', sensors: 'sensor-suite', missiles: 'cells-m' };

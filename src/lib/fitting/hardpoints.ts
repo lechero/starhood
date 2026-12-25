@@ -149,7 +149,8 @@ export function mates(frame: Pick<Frame, 'name' | 'length'>, point: Hardpoint, p
   if (point.builtIn) return 'This is part of the hull.';
   if (!part.mounts.includes(point.mount))
     return `${point.name} takes ${takes[point.mount]}. This ${goes[part.mounts[0]]}.`;
-  if (!smaller(part.size, point.size)) return `Too big: this is size ${part.size} and the mount takes up to ${point.size}.`;
+  if (!smaller(part.size, point.size))
+    return `Too big: this is size ${part.size} and the mount takes up to ${point.size}.`;
   if (part.minHull && frame.length < part.minHull)
     return `Needs a ship of at least ${whole(part.minHull)} m. ${frame.name} is ${whole(frame.length)} m.`;
   return '';
@@ -231,6 +232,8 @@ export type MountRow = {
   step?: Vec3;
   /** Lay the same row again on the starboard side. */
   mirror?: boolean;
+  /** The name of the row that this mount is one of, when each has a place of its own. */
+  group?: string;
   builtIn?: true;
 };
 
@@ -263,7 +266,7 @@ export function layout(rows: readonly MountRow[]): { hardpoints: Hardpoint[]; st
           facing: turn(unit(row.facing ?? BOW)),
           up: turn(unit(row.up ?? CROWN)),
           ...(row.mount === 'turret' ? { arc: row.arc ?? 120 } : {}),
-          ...(count > 1 ? { group: title } : {}),
+          ...(row.group || count > 1 ? { group: row.group ?? title } : {}),
           ...(row.builtIn ? { builtIn: true as const } : {}),
         });
         if (row.part) standard.fit[id] = row.part;
@@ -275,17 +278,31 @@ export function layout(rows: readonly MountRow[]): { hardpoints: Hardpoint[]; st
 
 /** A ship as built uses this much of what she offers. */
 export const STANDARD_USE = 0.8;
-/** The frame of a hull, sized so that her standard loadout uses about four fifths of it. */
+/** What a free mount is worth to the yard that leaves it: a modest part of its size. */
+const reserve: Record<Size, { power: number; heat: number; mass: number }> = {
+  XS: { power: 1, heat: 1, mass: 5 },
+  S: { power: 5, heat: 5, mass: 60 },
+  M: { power: 14, heat: 10, mass: 1200 },
+  L: { power: 90, heat: 60, mass: 30000 },
+  XL: { power: 420, heat: 260, mass: 350000 },
+};
+/** The frame of a hull. She has a fifth to spare over her standard loadout, or
+ * enough to put a modest part on every free mount if that is more. */
 export function frameOf(name: string, length: number, rows: readonly MountRow[], lookup: Lookup) {
   const { hardpoints, standard } = layout(rows);
   const bare: Frame = { name, length, power: 0, cooling: 0, mass: 0, hardpoints };
   const sum = totals(bare, standard, lookup);
-  const spare = (used: number, supplied: number) => Math.max(0, Math.ceil(used / STANDARD_USE - supplied));
+  const free = { power: 0, heat: 0, mass: 0 };
+  for (const point of hardpoints)
+    if (!standard.fit[point.id] && !point.builtIn)
+      for (const key of ['power', 'heat', 'mass'] as const) free[key] += reserve[point.size][key];
+  const offer = (used: number, more: number) => Math.max(used / STANDARD_USE, used + more);
+  const spare = (wanted: number, supplied: number) => Math.max(2, Math.ceil(wanted - supplied));
   const frame: Frame = {
     ...bare,
-    power: Math.max(2, spare(sum.power, sum.supply)),
-    cooling: Math.max(2, spare(Math.max(sum.steady, sum.heat / HOT), sum.cooling)),
-    mass: Math.max(10, Math.ceil(sum.mass / STANDARD_USE)),
+    power: spare(offer(sum.power, free.power), sum.supply),
+    cooling: spare(Math.max(offer(sum.steady, free.heat), offer(sum.heat, free.heat) / HOT), sum.cooling),
+    mass: Math.max(10, Math.ceil(offer(sum.mass, free.mass))),
   };
   return { frame, standard };
 }
