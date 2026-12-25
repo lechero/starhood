@@ -226,7 +226,9 @@ export class HullBuilder {
     const pos = this.positions;
     this.carve(
       Array.from({ length: 8 }, (_, j) => {
-        const a = (j * Math.PI) / 4, u = Math.cos(a), v = Math.sin(a);
+        const a = (j * Math.PI) / 4,
+          u = Math.cos(a),
+          v = Math.sin(a);
         return (i: number) => (pos[3 * i] - x) * u + (pos[3 * i + 1] - y) * v - radius;
       }),
       (face) => face.every((i) => pos[3 * i + 2] < bottom),
@@ -239,7 +241,9 @@ export class HullBuilder {
     const pos = this.positions;
     this.carve(
       Array.from({ length: steps }, (_, j) => {
-        const a = (j * 2 * Math.PI) / steps, u = Math.cos(a), v = Math.sin(a);
+        const a = (j * 2 * Math.PI) / steps,
+          u = Math.cos(a),
+          v = Math.sin(a);
         return (i: number) => (pos[3 * i + 1] - y) * u + (pos[3 * i + 2] - z) * v - radius;
       }),
       (face) => face.every((i) => pos[3 * i] < from) || face.every((i) => pos[3 * i] > to),
@@ -300,14 +304,18 @@ export class HullBuilder {
         continue;
       }
       for (const distance of planes) {
-        const inside: number[] = [], outside: number[] = [];
+        const inside: number[] = [],
+          outside: number[] = [];
         for (let j = 0; j < face.length; j++) {
-          const a = face[j], b = face[(j + 1) % face.length];
-          const da = distance(a), db = distance(b);
+          const a = face[j],
+            b = face[(j + 1) % face.length];
+          const da = distance(a),
+            db = distance(b);
           if (da <= 0) inside.push(a);
           if (da >= 0) outside.push(a);
           if (da * db >= 0) continue;
-          const i = this.light.length, u = da / (da - db);
+          const i = this.light.length,
+            u = da / (da - db);
           for (let k = 0; k < 3; k++) {
             pos.push(pos[3 * a + k] * (1 - u) + pos[3 * b + k] * u);
             this.colors.push(this.colors[3 * a + k]);
@@ -397,11 +405,16 @@ export const STONE = -1;
 
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
-export function auroraMaterial(registry?: Texture, cutaway = false) {
+/** `scarred` lets a ship without Aurora's lettering show the marks of a battle. */
+export function auroraMaterial(registry?: Texture, cutaway = false, scarred = false) {
   return new ShaderMaterial({
     vertexColors: true,
     side: DoubleSide,
-    defines: { ...(registry ? { SHOW_REGISTRY: 1 } : {}), ...(cutaway ? { CUTAWAY: 1 } : {}) },
+    defines: {
+      ...(registry ? { SHOW_REGISTRY: 1 } : {}),
+      ...(cutaway ? { CUTAWAY: 1 } : {}),
+      ...(registry || scarred ? { SCARS: 1 } : {}),
+    },
     uniforms: {
       ...powerUniforms(),
       registry: { value: registry },
@@ -417,6 +430,10 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       woundHeat: { value: new Float32Array(maxWounds) },
       blazes: { value: Array.from({ length: maxBlazes }, () => new Vector4()) },
       ...severUniforms(),
+      // From 0 to 1, how far a ship that hides has gone dark.
+      quiet: { value: 0 },
+      // 0 for a hull that was grown and has no plates.
+      plates: { value: 1 },
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
@@ -442,6 +459,10 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         vec4 p=modelViewMatrix*place;
         local=place.xyz; eye=-p.xyz;
         paint=color; emissive=glow;
+        #ifdef USE_INSTANCING_COLOR
+        // Parts wear the coat of their ship. What glows keeps its own color.
+        paint*=mix(instanceColor,vec3(1.),step(.02,glow));
+        #endif
         #ifdef SHOW_REGISTRY
         showPower(position,paint,emissive);
         #endif
@@ -452,10 +473,14 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       varying vec3 local,paint,N,eye;
       varying float emissive;
       uniform sampler2D registry;
+      uniform float quiet;
+      uniform float plates;
       #ifdef SHOW_REGISTRY
       uniform bool damageVisible;
       uniform vec4 strikes[5];
       uniform float severity[5];
+      #endif
+      #ifdef SCARS
       uniform bool wounded;
       uniform vec4 wounds[${maxWounds}];
       uniform float woundHeat[${maxWounds}];
@@ -540,7 +565,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         float recess=smoothstep(.43,.49,max(inset.x,inset.y));
         panel*=1.+fine*((hash(floor(tile))-.5)*.105-.13*recess);
         // Keep the glass on the reactor domes clear of armor seams.
-        panel=stone?grit:mix(panel,1.,step(.5,emissive));
+        panel=stone?grit:mix(1.,panel,plates*step(emissive,.5));
         vec3 base=paint;
         #ifdef SHOW_REGISTRY
         // UES-AURORA-CV-01 along each aft shoulder and the hull number on
@@ -555,7 +580,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         // Grazing reflection on blue glass.
         float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
         rgb+=glass*(vec3(.11,.47,.74)*edge+vec3(.04,.18,.32)*pow(sky,5.));
-        rgb+=paint*max(0.,emissive);
+        rgb=rgb*(1.-.72*quiet)+paint*max(0.,emissive)*(1.-quiet);
         #ifdef SHOW_REGISTRY
         // Burn a ragged contact patch into the existing plating. Hot
         // fracture lines follow the actual panel seams as they cool.
@@ -575,6 +600,8 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
             rgb+=vec3(1.,.22,.034)*burn*(glow*1.8+(.31+glow)*(line*2.+crack+step(.94,grit)));
           }
         }
+        #endif
+        #ifdef SCARS
         // Battle scars stay: charred plating about a hole torn to the
         // frames, its rim and the seams round it glowing while it is hot.
         if(wounded){

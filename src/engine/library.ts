@@ -21,3 +21,5 @@ export const openHulls = libraryHulls.filter((id) => isOpen(isNewSpecies(id) ? '
 /** One of these ships as the fitting rules see her, once she is built. */
 export const libraryShip = (id: LibraryId): Ship | undefined =>
   isNewSpecies(id) ? species.newSpeciesShip(id) : black.blackShipShip(id);
+/** Whether she can go dark, and is lit until the reader asks for it. */
+export const canHide = (id: LibraryId) => Object.values(libraryShip(id)?.standard.fit ?? {}).includes('skin-boogeyman');

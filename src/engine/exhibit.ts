@@ -3,6 +3,15 @@ import type { Detail } from './capital-table';
 // The views of the ship inspector, and one more for a ship that others dock with.
 export type StageView = Detail | 'Docking';
 
+export type OtherLook = {
+  id: string;
+  label: string;
+  /** What it shows, for the line under the picture. */
+  text?: string;
+  /** It has a camera stand of its own, so the close looks go back to the first. */
+  posed?: boolean;
+};
+
 // What the picture on an encyclopedia page can do, told to the page by the
 // model once it has loaded. The buttons under the picture are drawn from this.
 export type Offer = {
@@ -12,7 +21,7 @@ export type Offer = {
   // The inspector's views, with the names this ship gives them.
   views: { detail: StageView; label: string }[];
   // Other looks of the same thing: a ramp down, the cradles full.
-  looks: { id: string; label: string }[];
+  looks: OtherLook[];
   // The line under the weapons display.
   weapon: string;
   // How many seconds that display takes.
@@ -21,6 +30,8 @@ export type Offer = {
   scale: string;
   // Whether she can be asleep or awake.
   sleeps: boolean;
+  // Whether she can go dark and hide.
+  hides: boolean;
   // The line under the docking display: which bay, or why she does not fit.
   dock: string;
   // The ship that comes to dock before the reader picks one.
@@ -40,6 +51,7 @@ export const nothing: Offer = {
   seconds: salvoDuration,
   scale: '',
   sleeps: false,
+  hides: false,
   dock: '',
   guest: '',
   takes: { ships: false, craft: false },

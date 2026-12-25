@@ -7,6 +7,7 @@ import { entryOf, type Entry } from '~/engine/encyclopedia';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
 import { loading, type Offer, type StageView } from '~/engine/exhibit';
 import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
+import { canHide } from '~/engine/library';
 import { refittable, shipFor } from '~/engine/part-pages';
 import { berthNames } from '~/lib/flight/ship-docking';
 import { Silhouette } from './EntryIcon';
@@ -20,6 +21,8 @@ const TryParts = lazy(() => import('./TryParts'));
 const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
 // The longest ship that is worth the try at a dock, in meters.
 const longest = 5000;
+// A ship that hides is lit at first, so that the reader sees her. One that sleeps is asleep.
+const rest = ({ source }: Entry) => ('hull' in source && canHide(source.hull) ? 1 : 0);
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The 3D stage. It stays in place while the reader goes from page to page, so
@@ -40,10 +43,11 @@ export function Stage(props: { entry: Entry }) {
     test: 'idle',
     look: '',
     beside: '',
-    awake: 0,
+    awake: rest(props.entry),
   }));
   const [playing, play] = createSignal(false);
   const [offer, setOffer] = createSignal<Offer>(loading);
+  const look = createMemo(() => offer().looks.find((l) => l.id === inspection().look));
   const [trying, tryOn] = createSignal<{ ship?: string; part?: string }>();
   const capital = createMemo(() => ('capital' in props.entry.source ? props.entry.source.capital : undefined));
   const port = createMemo(() => ('port' in props.entry.source ? props.entry.source.port : undefined));
@@ -164,10 +168,20 @@ export function Stage(props: { entry: Entry }) {
       window.removeEventListener('keydown', keys);
     };
   });
+  // A ship that sleeps or hides goes through the change by hand, in her own words.
+  const sleeping = createMemo(() => {
+    if (inspection().detail !== 'Hull') return undefined;
+    if (offer().sleeps) return { rouse: 'Wake it', rest: 'Let it sleep', from: 'Asleep', to: 'Awake' };
+    // What a battle or a coat of paint shows, it shows lit.
+    return offer().hides && !inspection().look
+      ? { rouse: 'Power up', rest: 'Go dark', from: 'Cold and hidden', to: 'Hot' }
+      : undefined;
+  });
   const caption = createMemo(() => {
     const { detail } = inspection();
     if (detail === 'Weapons') return offer().weapon;
     if (detail === 'Docking') return offer().dock;
+    if (detail === 'Hull') return look()?.text ?? '';
     if (detail !== 'Scale') return '';
     const mate = entryOf(inspection().beside) ?? usual();
     if (mate) return `${mate.name}, ${mate.size}, shown alongside at the same scale.`;
@@ -276,7 +290,12 @@ export function Stage(props: { entry: Entry }) {
                   onClick={() => {
                     cancelAnimationFrame(rousing);
                     // What there is to see close by is there when she is awake.
-                    patch({ shot: i(), spin: false, awake: offer().sleeps && i() ? 1 : inspection().awake });
+                    patch({
+                      shot: i(),
+                      spin: false,
+                      awake: (offer().sleeps || offer().hides) && i() ? 1 : inspection().awake,
+                      look: look()?.posed ? '' : inspection().look,
+                    });
                   }}
                 >
                   {name}
@@ -294,15 +313,16 @@ export function Stage(props: { entry: Entry }) {
             </div>
           )}
         </Show>
-        <Show when={offer().sleeps && inspection().detail === 'Hull'}>
+        <Show when={sleeping()}>
+          {(words) => (
           <div class="en-play">
             <button type="button" onClick={rouse}>
-              {inspection().awake < 0.5 ? 'Wake it' : 'Let it sleep'}
+              {inspection().awake < 0.5 ? words().rouse : words().rest}
             </button>
             <label>
-              Asleep{' '}
+              {words().from}{' '}
               <input
-                aria-label="From asleep to awake"
+                aria-label={`From ${words().from.toLowerCase()} to ${words().to.toLowerCase()}`}
                 type="range"
                 min="0"
                 max="1"
@@ -313,9 +333,10 @@ export function Stage(props: { entry: Entry }) {
                   patch({ awake: e.currentTarget.valueAsNumber });
                 }}
               />{' '}
-              Awake
+              {words().to}
             </label>
           </div>
+          )}
         </Show>
         <Show when={offer().looks.length > 1 && !['Weapons', 'Docking', 'Scale'].includes(inspection().detail)}>
           <div class="en-views en-looks" aria-label="Looks" role="group">
@@ -324,7 +345,9 @@ export function Stage(props: { entry: Entry }) {
                 <button
                   type="button"
                   aria-pressed={(inspection().look || offer().looks[0].id) === look.id ? 'true' : 'false'}
-                  onClick={() => patch({ look: i() ? look.id : '', detail: 'Hull' })}
+                  onClick={() =>
+                    patch({ look: i() ? look.id : '', detail: 'Hull', shot: look.posed ? 0 : inspection().shot })
+                  }
                 >
                   {look.label}
                 </button>

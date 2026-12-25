@@ -6,6 +6,7 @@ import { encyclopediaView } from '../src/engine/encyclopedia-view';
 import { carvedFigure } from '../src/engine/exforce-figure-view';
 import { sculpted } from '../src/engine/figure-view';
 import { libraryHull } from '../src/engine/library-hulls';
+import { chosen } from '../src/engine/library-looks';
 import { isSculpted } from '../src/engine/life/bodies';
 import { figure } from '../src/engine/life/figure';
 import { libraryView } from '../src/engine/library-view';
@@ -202,7 +203,7 @@ export async function take(asked: URLSearchParams) {
     track: false,
     test: 'idle' as const,
     awake: Number(asked.get('awake') ?? 1),
-    look: '',
+    look: asked.get('look') ?? '',
     beside: '',
   });
   let there = false;
@@ -229,7 +230,7 @@ export async function take(asked: URLSearchParams) {
     const hull = 'hull' in entry.source ? libraryHull(entry.source.hull) : undefined;
     // A look of your own: x, y, z, azimuth, polar and distance.
     if (hull && pose) hull.spec = { ...hull.spec, views: [{ label: 'Own', pose }] };
-    const own = hull && renderer && libraryView(canvas, renderer, hull, read, wake, wake);
+    const own = hull && renderer && libraryView(canvas, renderer, hull, () => ({ ...read(), ...chosen(read().look) }), wake, wake);
     // Fur gets thinner when frames are slow, so a figure is told that they are quick.
     const draw = () => (own ? own.render(renderer, 1, true) : pages!.render(isPeople(found) ? 0.02 : 1));
     // Models arrive in their own time. Wait until nothing has asked for a frame for a while.

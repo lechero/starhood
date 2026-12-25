@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
+import { Color, Group, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { partById, type Component } from '../../lib/fitting/components';
@@ -9,7 +9,7 @@ import type { Detail } from './shapes';
 // Puts the parts of a loadout on a hull. Hulls are 400 units long whatever
 // their true size, so a part is drawn at 400 / length units to the metre and
 // an 8 m gun is the same 8 m on a frigate and on a battleship.
-export type Body = Pick<Frame, 'length' | 'hardpoints'>;
+export type Body = Pick<Frame, 'length' | 'hardpoints' | 'coat'>;
 export type Barrel = { point: Hardpoint; part: Component; at: Vec3; facing: Vec3 };
 export const unitsPerMetre = (length: number) => 400 / length;
 
@@ -103,17 +103,34 @@ export function barrelTurn(time: number) {
 export function mountParts(body: Body, loadout: Loadout, material: Material, { caps = true } = {}) {
   const root = new Group();
   root.name = 'Parts';
+  const coat = body.coat === undefined ? undefined : new Color(body.coat);
+  /** Small turrets with the way out of the hull, for a ship that pulls them in. */
+  const small = new Map(
+    body.hardpoints.flatMap((point) => {
+      const part = partById(loadout.fit[point.id] ?? '');
+      const deep =
+        part && point.mount === 'turret' && point.size === 'S' && 1.3 * part.length * unitsPerMetre(body.length);
+      return deep ? [[point.id, new Vector3(...point.up).normalize().multiplyScalar(-deep)] as const] : [];
+    }),
+  );
+  const sinking: { mesh: InstancedMesh; seats: { by: Vector3; at: Matrix4 }[] }[] = [];
   const rotors: { mesh: InstancedMesh; seats: { id: string; at: Matrix4 }[] }[] = [];
   const add = (geometry: BufferGeometry, matrices: Matrix4[], name: string) => {
     const mesh = new InstancedMesh(geometry, material, matrices.length);
     mesh.name = name;
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    matrices.forEach((m, i) => {
+      mesh.setMatrixAt(i, m);
+      if (coat) mesh.setColorAt(i, coat);
+    });
     mesh.instanceMatrix.needsUpdate = true;
     root.add(mesh);
     return mesh;
   };
   for (const { geometry, matrices, ids, name, turns } of batches(body, loadout, caps)) {
-    add(turns?.still ?? geometry, matrices, name).userData.ids = ids;
+    const mesh = add(turns?.still ?? geometry, matrices, name);
+    mesh.userData.ids = ids;
+    if (ids.some((id) => small.has(id)))
+      sinking.push({ mesh, seats: ids.map((id, i) => ({ by: small.get(id) ?? new Vector3(), at: matrices[i] })) });
     if (!turns) continue;
     const seats = matrices.flatMap((m, i) =>
       turns.at.map((at) => ({ id: ids[i], at: m.clone().multiply(new Matrix4().makeTranslation(...at)) })),
@@ -131,6 +148,15 @@ export function mountParts(body: Body, loadout: Loadout, material: Material, { c
       for (const { mesh, seats } of rotors) {
         seats.forEach(({ id, at }, i) =>
           mesh.setMatrixAt(i, place.multiplyMatrices(at, turned.makeRotationX(barrelTurn(time - (starts[id] ?? 0))))),
+        );
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+    /** Pull her small turrets into the hull: 0 is out, 1 is gone. */
+    sink(amount: number) {
+      for (const { mesh, seats } of sinking) {
+        seats.forEach(({ by, at }, i) =>
+          mesh.setMatrixAt(i, turned.makeTranslation(by.x * amount, by.y * amount, by.z * amount).multiply(at)),
         );
         mesh.instanceMatrix.needsUpdate = true;
       }

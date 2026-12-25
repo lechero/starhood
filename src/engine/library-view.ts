@@ -13,6 +13,7 @@ import {
   Vector3,
   type BufferGeometry,
   type Object3D,
+  Raycaster,
   type WebGLRenderer,
 } from 'three';
 import { jdFromUnixMs } from '../lib/astro/time';
@@ -20,7 +21,7 @@ import { livingSol } from '../lib/world/system';
 import { lengthM, petrelMetres } from './aurora/airframes';
 import { explorerGeometry } from './aurora/fittings';
 import type { InteriorFrame } from './aurora/interior/view';
-import { auroraMaterial } from './aurora/mesh';
+import { auroraMaterial, maxWounds } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { makePetrel } from './aurora/petrel';
 import { auroraMetres } from './canon-fleet';
@@ -119,12 +120,20 @@ export function libraryView(
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
   hull: LibraryHull,
-  read: () => { detail: Detail; shot: number; spin: boolean; seconds: number; close: boolean; awake: number },
+  read: () => {
+    detail: Detail;
+    shot: number;
+    spin: boolean;
+    seconds: number;
+    close: boolean;
+    awake: number;
+    hurt: boolean;
+  },
   /** Tells the page how long her salvo runs, in seconds. */
   span: (seconds: number) => void,
   wake: () => void,
 ) {
-  const { spec, ship, metres } = hull;
+  const { spec, ship, metres, hides, hurt: damage } = hull;
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.1, 40_000);
   const input = new OrbitInput(canvas, wake);
@@ -135,11 +144,17 @@ export function libraryView(
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
   sky.setOpacity(0.93);
   scene.add(sky.group);
-  const skin = finishMaterial({ metres, ...hull.coat }),
-    light = daylight(renderer, scene),
+  // A fleet with a coat wears the finish and stands in daylight. The rest wear the material of the chart.
+  const finish = hull.coat && finishMaterial({ metres, ...hull.coat }),
+    light = finish && daylight(renderer, scene),
+    plain = finish ? undefined : auroraMaterial(undefined, false, !!damage),
+    skin = finish ?? plain!,
     root = new Group();
   scene.add(root);
+  const paint = plain?.uniforms;
+  if (paint && spec.seamless) paint.plates.value = 0;
   const parts = mountParts(ship.frame, ship.standard, skin);
+  let sunk = 0;
   root.add(parts.root);
   // A light in every drive.
   const glow = new SpriteMaterial({
@@ -169,17 +184,35 @@ export function libraryView(
     body = new Mesh(built.geometry(), skin);
     body.name = hull.name;
     root.add(body);
-    const map = hollows(root, skin);
-    skin.shade(map);
-    if (hull.coat?.clutter && metres > 40) {
-      extras = clutter(body.geometry, map, metres, hull.coat.clutter, skin, handheld() ? 700 : undefined);
-      root.add(extras);
+    if (damage) scar(body, damage);
+    if (finish) {
+      const map = hollows(root, finish);
+      finish.shade(map);
+      if (hull.coat?.clutter && metres > 40) {
+        extras = clutter(body.geometry, map, metres, hull.coat.clutter, finish, handheld() ? 700 : undefined);
+        root.add(extras);
+      }
+      root.traverse((o) => {
+        if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+      });
     }
-    root.traverse((o) => {
-      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
-    });
     wake();
   });
+
+  /** Finds the plating at each wound, and tells the paint where it burned. */
+  function scar(mesh: Mesh, { wounds, heat }: NonNullable<typeof damage>) {
+    const ray = new Raycaster();
+    mesh.updateMatrixWorld();
+    wounds.slice(0, maxWounds).forEach(([along, angle, size], i) => {
+      const x = 200 - 0.4 * along,
+        turn = (angle * Math.PI) / 180,
+        out = new Vector3(0, Math.sin(turn), Math.cos(turn));
+      ray.set(new Vector3(x, 0, 0).addScaledVector(out, 500), out.negate());
+      const hit = ray.intersectObject(mesh, false)[0];
+      if (hit) paint?.wounds.value[i].set(...hit.point.toArray(), size);
+      if (paint) paint.woundHeat.value[i] = heat;
+    });
+  }
 
   let guns: ReturnType<typeof salvo> | undefined, other: ReturnType<typeof beside> | undefined;
   const [half, crown, keel] = [0, 1, 2].map((n) => 0.4 * Math.max(...spec.outline.map((row) => Math.abs(row[n]))));
@@ -217,7 +250,7 @@ export function libraryView(
     wake();
   };
   const render: InteriorFrame = (_renderer, dt, reduced) => {
-    const { detail, shot, spin, seconds, close, awake } = read();
+    const { detail, shot, spin, seconds, close, awake, hurt } = read();
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return false;
     if (detail === 'Scale' && !other) {
@@ -265,14 +298,24 @@ export function libraryView(
     // Keeps the stars behind the near plane, however far back the camera stands.
     sky.group.scale.setScalar(Math.max(1, far / 700));
     if (body?.morphTargetInfluences) body.morphTargetInfluences[0] = 1 - awake;
-    lamps.visible = !spec.sleeps || awake > 0.5;
+    // A ship that hides starts lit, so that a reader sees her first.
+    const quiet = hides && detail === 'Hull' && !hurt ? 1 - awake : 0,
+      down = !!damage && hurt && !!damage.dark;
+    lamps.visible = !down && (!spec.sleeps || awake > 0.5);
+    glow.opacity = 1 - quiet;
+    if (paint) {
+      paint.quiet.value = quiet;
+      paint.wounded.value = hurt;
+    }
+    if (hides && quiet !== sunk) parts.sink((sunk = quiet));
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
     if (guns) {
       const time = detail === 'Weapons' ? seconds : -1;
       guns.update(time, (2 * Math.tan((camera.fov * Math.PI) / 360)) / h);
       if (!reduced) parts.turn(time, guns.starts);
     }
-    light.render(camera, middle, 0.52 * whole);
+    if (light) light.render(camera, middle, 0.52 * whole);
+    else renderer.render(scene, camera);
     return moving || turning || Math.abs(distance - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
   };
   return {
@@ -296,7 +339,7 @@ export function libraryView(
         air.material.dispose();
       }
       skin.dispose();
-      light.dispose();
+      light?.dispose();
       glow.dispose();
       input.dispose();
       sky.dispose();

@@ -29,6 +29,7 @@ import { skippyView } from './skippy-view';
 import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
 import { libraryHull, yardstick, yardstickNames } from './library-hulls';
+import { chosen, looksOf } from './library-looks';
 import { libraryView } from './library-view';
 import { shipOf, usualMate } from './company';
 import { entryOf } from './encyclopedia';
@@ -59,9 +60,9 @@ export type Inspection = {
   approach: number;
   track: boolean;
   test: FieldTest;
-  /** From 0, asleep, to 1. Only for a ship that sleeps. */
+  /** From 0, asleep or hidden, to 1. Only for a ship that sleeps or hides. */
   awake: number;
-  /** The chosen look of a ship of the books: a ramp down, the cradles full. */
+  /** The chosen look of a ship of the books: a ramp down, the cradles full, a hull shot up. */
   look: string;
   /** The ship beside her on the scale view. Empty is the usual one. */
   beside: string;
@@ -320,10 +321,16 @@ export function encyclopediaView(
         weapon,
         scale: yardstickNames[yardstick(hull.metres)] + ' shown alongside at the same scale.',
         sleeps: !!hull.spec.sleeps,
+        hides: hull.hides,
+        looks: looksOf(hull),
       };
       tell(loading);
       hull.load().then(() => tell(can), fail);
-      return libraryView(canvas, renderer, hull, look, (seconds) => tell(Object.assign(can, { seconds })), wake);
+      const state = () => {
+        const now = look();
+        return { ...now, ...chosen(now.detail === 'Hull' ? now.look : '') };
+      };
+      return libraryView(canvas, renderer, hull, state, (seconds) => tell(Object.assign(can, { seconds })), wake);
     }
     if ('figure' in source) {
       const id: BodyId = `tns-${source.figure}`;

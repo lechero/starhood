@@ -29,6 +29,8 @@ export type HullSpec = {
   views: { label: string; pose: Pose }[];
   /** Her mesh has a second shape, asleep, as its one morph target. */
   sleeps?: true;
+  /** She was grown, or cast in one piece: no plates and no seams. */
+  seamless?: true;
   /** Her mounts and what sits on them as built. */
   mounts: MountRow[];
 };

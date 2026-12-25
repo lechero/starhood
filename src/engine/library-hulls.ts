@@ -1,7 +1,9 @@
 import type { BufferGeometry } from 'three';
 import type { Ship } from '../lib/fitting/locker';
 import * as black from './black-ship/hulls';
-import { isLibraryHull, librarySize, libraryShip, type LibraryId } from './library';
+import { hurt, type Hurt } from './black-ship/wounds';
+import { isBlackShip } from './black-ship-fleet';
+import { canHide, isLibraryHull, librarySize, libraryShip, type LibraryId } from './library';
 import type { HullSpec } from './new-species/spec';
 import * as species from './new-species/hulls';
 import { isNewSpecies, newSpecies, type NewSpeciesHull, type Stock } from './new-species-fleet';
@@ -16,7 +18,11 @@ export type LibraryHull = {
   metres: number;
   spec: HullSpec;
   ship: Ship;
-  /** How her fleet keeps her plating. */
+  /** What a battle of her story did to her, for a second look. */
+  hurt?: Hurt;
+  /** She can go dark: her drives fade and her small guns sink into the hull. */
+  hides: boolean;
+  /** How her fleet keeps her plating. Without one she wears the light material of the chart. */
   coat?: Coat;
   load: () => Promise<{ geometry(): BufferGeometry }>;
 };
@@ -46,7 +52,8 @@ export function libraryHull(id: string): LibraryHull | undefined {
     ship = libraryShip(id),
     { name, metres } = librarySize(id),
     coat = isNewSpecies(id) ? coatOf(id) : undefined;
-  if (built && ship) return { ...built, ship, name, metres, coat };
+  if (!built || !ship) return;
+  return { ...built, ship, name, metres, coat, hides: canHide(id), hurt: isBlackShip(id) ? hurt[id] : undefined };
 }
 
 /** What stands beside a hull in the scale view. */
