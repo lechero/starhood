@@ -1,0 +1,195 @@
+// What each ship class of the living Sol is like to fly and to meet. Her
+// numbers, role, operator and description are in src/lib/flight/registry.ts
+// and the page reads them from there.
+import type { Class } from '../../lib/flight/registry';
+import type { Article } from '../encyclopedia/page';
+
+export const classArticles: Record<Class, Article> = {
+  Hauler: {
+    summary: 'The ship that everybody has flown and nobody has a picture of. If it came in a box, a hauler brought it.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'She does what you ask, a little later than you asked it. Loaded, she takes a long time to start and a longer time to stop, so you plan your braking over breakfast. Empty, she is almost lively. No two loads balance alike, and a good pilot can tell by the hum which pod was packed in a hurry.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'She is on every plot and in every queue. Raiders like her, because there is something in every hold. Customs officers sigh, because there is something in every hold.',
+        ],
+      },
+    ],
+  },
+  Courier: {
+    summary: 'A pilot’s seat, a strong box and far more engine than either needs. Every free captain starts in one, and some never want another.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'Quick to answer and quick to punish. She leaps when she is light, and she can brake so late that dock crews have a word for it. There is one cabin. You will learn exactly how loud your cooling pump is. The hold is small, so carry dear things or carry them often.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'You see her go past. A raider will look, do the sum and leave her alone, unless somebody has told them what is in the box. If you do meet trouble in a courier, run. It is what she is for.',
+        ],
+      },
+    ],
+  },
+  Tanker: {
+    summary: 'A slow and careful ship that carries what every other ship needs. Everyone is pleased to see her, from a safe distance.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'The load moves. Start a turn and it goes on turning after you have stopped, so you learn to steer once, gently, and wait. Tanker pilots are calm people, or they become calm. Nobody runs aboard, and nobody has worn metal heels twice.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'She has the right of way, whatever the rules say. A depot that has been waiting for her will ring the bell. Raiders want the cargo badly and shoot at her with great care, which gives an escort time to work.',
+        ],
+      },
+    ],
+  },
+  Prospector: {
+    summary: 'Half ship and half tool. She goes out for months to places with no name and comes home covered in dust.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'In open space she is a brick. She was built for the last hundred metres, where she can creep up to a tumbling rock, match it and hold on. Then the work starts, and the whole hull rings with it for weeks. Crews say that the silence afterwards is what wakes them.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'Usually as a light on a rock where you did not expect one. Call before you come close. A crew that has just found something good will be very friendly, will tell you nothing and will want to know when you are leaving.',
+        ],
+      },
+    ],
+  },
+  'Bulk freighter': {
+    summary: 'A mountain with a drive. She is the cheapest way to move a great deal of anything to someone who is in no hurry.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'You do not steer her so much as make a suggestion. Everything she does was decided hours ago. When she is full there is no quick stop, no clever turn and very little fuel to spare for a change of mind, so the skill is all in the plan. Pilots who come from couriers find it maddening. Pilots who stay learn to knit.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'Give her room. She has seen you, and there is nothing she can do about it. For raiders she is slow, rich and very hard to carry away, so they take the best frame and leave her the rest.',
+        ],
+      },
+    ],
+  },
+  Liner: {
+    summary: 'A hotel that crosses space on time. The passengers see stars and dinner. The crew see the clock.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'The rule is that nobody must notice. A liner is flown so that a full glass on deck six stays full, which takes better hands than any fighting ship. Behind the carpet it is another world, of narrow ladders, hot pipes and stewards who can run without seeming to.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'She is all lights, and she will not change course for you. She does not carry much worth stealing, but her passengers are important to somebody, so she seldom sails far without an escort. Raiders who stop a liner make the news for a month and hate every day of it.',
+        ],
+      },
+    ],
+  },
+  Cutter: {
+    summary: 'The small, busy boat that wants to see your papers. Every police force and port guard in Sol flies the same one.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'She can turn round inside her own shadow, and in a crowded harbour nothing touches her. Out in the lanes she is short of legs and shorter of comfort. The bunks fold, and so must you. New crews are sick for a week and then cannot fly anything else without complaining.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'First a light, then a voice, then a request to hold your course. She is not much of a warship. One cutter will not stop a raider, and they both know it. But she can talk to things that will, and she writes everything down.',
+        ],
+      },
+    ],
+  },
+  Frigate: {
+    summary: 'A narrow, quiet ship that lives by not being noticed. Escorts and raiders fly the same hull, for the same reason.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'Most of the job is waiting. You cut the drive, let her cool and drift with everything turned down, while the crew whisper for no good reason. When it is time she is fast and light, and she has to be, because there is almost nothing between you and the other side. A frigate that is still being hit has already made her mistake.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'You do not, at first. There is an empty place on the plot, and then there is not. If her transponder comes on, she is somebody’s escort. If it stays dark, check what you are carrying and how much of it you would miss.',
+        ],
+      },
+    ],
+  },
+  Destroyer: {
+    summary: 'A very large gun with a crew. She is made to get there first and to settle the matter before anyone else arrives.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'The gun runs down the middle and does not turn, so you aim the ship. A good helm and a good gunner have to think as one person. When it fires, every cup aboard jumps off its hook. She is louder than a frigate and thinner than a cruiser, and her crew will tell you that both are signs of character.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'Watch the bow. If it is pointing at you, so is everything else. Her slug cannot be shot down and it does not follow you either, so keep moving sideways. Mars builds its navy round her, and one crew of raiders has got hold of one. Nobody has ever explained how.',
+        ],
+      },
+    ],
+  },
+  Cruiser: {
+    summary: 'The ship that stands in the way. She can take more punishment than anything her own size, and it is her job to.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'Heavy, steady and slow to be surprised. The crew live deep inside, behind armour, and may go a week without seeing a window. You do not dodge in a cruiser. You pick the place where the trouble is coming from, put her there and leave her there while the small ships get away behind you.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'You will hear her long before you can do anything about it, and she does not mind. Raiders do not fight cruisers. They look up when the next one is due and arrange to be elsewhere. A cruiser over a port is the quietest thing in Sol.',
+        ],
+      },
+    ],
+  },
+  Carrier: {
+    summary: 'The largest warship in Sol and the rarest. She hardly ever moves, and everyone always knows where she is.',
+    sections: [
+      {
+        title: 'To fly',
+        text: [
+          'It is less like flying than like being mayor. She has streets, a bakery and two flight decks that never sleep. She does no fighting with her own hands. She sends drones, three at a time, and the people who fly them do it from chairs, with their shoes off.',
+        ],
+      },
+      {
+        title: 'To meet',
+        text: [
+          'She is the loudest ship there is, so the surprise is never where she is. It is how far away she can reach you. Get close and she is in real trouble, which is why there is always a cruiser next to her, looking bored.',
+        ],
+      },
+    ],
+  },
+};

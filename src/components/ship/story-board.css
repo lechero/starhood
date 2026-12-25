@@ -173,10 +173,15 @@
   left:calc(50% + (var(--board-width) + var(--edge-x)) / 2);
   max-width:min(400px,100% - var(--board-width) - 3 * var(--edge-x) - 60px);
 }
-/* The course sheet takes the same side of the deck as a board does. On a small
-   screen without a side to spare it opens along the foot, out of their way. */
-@media(min-width:951px), (min-width:560px) and (max-height:600px), (min-width:700px) and (orientation:landscape) {
+/* The course sheet takes the same side of the deck as a board does. */
+@media(min-width:951px) {
   .sd[data-hud][data-sheet=course] > .sb-hud {left:calc(50% + 215px);max-width:min(400px,100% - 430px - 3 * var(--edge-x) - 60px)}
+}
+/* The middle of a narrower one is not clear of an open ship list. */
+@media(min-width:951px) and (max-width:1240px) and (min-height:601px) {
+  .sd[data-hud]:has(.vc[data-open]):not([data-local-grid]) > .sb-hud {
+    left:calc(var(--edge-x) + 350px);translate:none;justify-items:start;max-width:calc(100% - var(--edge-x) - 600px);
+  }
 }
 /* An orbit chart keeps its own tools along its head. The orders sit under them. */
 .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 58px)}
@@ -254,10 +259,19 @@
 }
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] > .sb-hud {max-width:calc(100% - 2 * var(--edge-x))}
-  .sd[data-hud][data-board] > .sb-hud {display:none}
+  .sd[data-hud][data-board] > .sb-hud {left:50%;max-width:calc(100% - 2 * var(--edge-x))}
+  /* The story's own board says all of this itself. */
+  .sd[data-hud][data-board=story] > .sb-hud {display:none}
   /* Here the orbit chart's tools drop under the header. */
   .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 70px)}
   .sb-reckon {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* A small window lying down gives its left side to a board or the course sheet.
+   The orders take the middle of the rest. */
+@media(min-width:700px) and (max-width:950px) and (min-height:601px) and (orientation:landscape) {
+  .sd[data-hud]:is([data-board],[data-sheet=course]) > .sb-hud {
+    left:calc(50% + (var(--side-width) + var(--edge-x)) / 2);max-width:calc(100% - var(--side-width) - 3 * var(--edge-x));
+  }
 }
 /* On the Local grid the bodies and ships fill the middle of the deck. The
    orders take the corner beside them, where the chart's radius reads: the zoom
@@ -288,6 +302,11 @@
     & > .sb-hud {
       left:var(--edge-x);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;max-width:calc(50% - 190px);
     }
+    /* A board takes that corner, and they cross to the other one. */
+    @media (min-width:700px) {
+      &[data-board] > .sb-hud {left:auto;right:var(--edge-x);justify-items:end}
+      &[data-board] .sb-track[data-raid] .sb-track-go {display:none}
+    }
     @media (max-width:799px) {& .sb-track-go {display:none}}
   }
 }
@@ -317,11 +336,34 @@
 @media(max-height:600px) and (max-width:499px) and (orientation:portrait) {
   .sd[data-hud][data-local-grid] > .sb-hud {top:calc(var(--am-top) + 58px)}
 }
-/* On a short screen the ship list comes up under them, and stops there. */
-@media(max-height:600px) {
-  .sd[data-hud]:is([data-local-grid],:not([data-navigation])):has(> .sb-hud > .sb-track) .vc[data-open] :is(.vc-sheet,.vc-board,.vc-stations,.vc-aiming) {
-    --above:58px;max-height:min(56dvh,100% - var(--am-top) - var(--shelf) - var(--above));
-    @media (max-width:499px) and (orientation:portrait) {--above:108px}
+/* The zoom rail comes up beside them on the smallest screens. On an orbit chart
+   the orders keep to its left, in words alone. */
+@media(max-width:499px) and (max-height:620px) {
+  .sd[data-hud][data-navigation]:not([data-sheet],[data-grid-battle],[data-orders],:has(.vc[data-open])) {
+    & > .sb-hud {left:var(--edge-x);translate:none;justify-items:start;max-width:calc(100% - 2 * var(--edge-x) - 112px)}
+    & .sb-track-go {display:none}
+  }
+}
+/* The orbit readout of a small screen starts under them. */
+@media(max-width:950px) and (min-height:601px), (max-width:499px) and (orientation:portrait) {
+  .sd[data-hud]:has(> .sb-hud > .sb-track) .sn-orbit {top:max(6px,var(--am-top) + 58px - var(--chart-inset,0px))}
+}
+/* Where a list or a board comes up from the foot, it stops under them. */
+@media(max-width:950px) and (min-height:601px), (max-width:499px) and (orientation:portrait) {
+  .sd[data-hud]:has(> .sb-hud > .sb-track) {
+    --above:58px;--under:calc(100% - var(--am-top) - var(--shelf) - var(--above));
+    &[data-navigation] {--above:120px}
+    &[data-local-grid] {
+      @media (max-height:600px) {--above:108px}
+      @media (orientation:landscape) {--above:58px}
+    }
+    & .vc[data-open] :is(.vc-sheet:not(.vc-panel),.vc-board,.vc-stations,.vc-aiming) {max-height:min(56dvh,var(--under))}
+    /* A station's panel stands on the row of stations. */
+    @media (orientation:landscape) {& .vc[data-open] .vc-panel {max-height:min(47dvh,var(--under) - 60px)}}
+    @media (max-width:699px),(orientation:portrait) {
+      & > .am-board {max-height:min(62dvh,var(--under))}
+      &[data-board] > .sb-hud > .sb-notes {display:none}
+    }
   }
 }
 /* A picked ship's card fills that side of a short screen. Only a raid and the
@@ -345,9 +387,46 @@
       left:calc(var(--battle-edge) + var(--orders-width) + 10px);
       @media (orientation:portrait) {left:var(--edge-x)}
     }
+    @media (min-width:700px) and (min-height:601px) and (orientation:landscape) {
+      &[data-board] > .sb-hud {left:auto;right:var(--edge-x)}
+    }
     & .sb-track-go {display:none}
     & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
     & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  }
+}
+/* The dock of a short screen keeps to the left, and the zoom rail at its right
+   goes when a panel opens. The orders take that place: any panel ends above it,
+   and neither the chart nor its tools reach it. */
+@media(min-width:500px) and (max-height:600px) {
+  .sd[data-hud]:is([data-sheet],[data-submenu],:has(.vc[data-open])) {
+    & > .sb-hud {
+      --from:calc(var(--edge-x) + min(345px,100% - 2 * var(--edge-x) - 205px) + 10px);
+      top:auto;bottom:calc(var(--foot) + (var(--dock) - 44px) / 2);left:var(--from);translate:none;
+      justify-items:start;max-width:calc(100% - var(--from) - var(--edge-x));
+    }
+    /* The notices come up over them, clear of a panel wider than the dock. */
+    & > .sb-hud > .sb-notes {order:-1;padding-left:max(0px,var(--side-width,0px) - 345px)}
+    & :is(.sb-track-say,.sb-invite) {justify-content:flex-start;width:auto;padding:5px 14px 5px 12px}
+    & .sb-track span:not(.tb-lamp) {position:static;width:auto;height:auto;clip-path:none}
+    @media (min-width:740px) {& .sb-track-go {display:block}}
+    @media (max-width:739px) {& .sb-track-go {display:none}}
+    @media (max-width:559px) {& > .sb-hud > .sb-notes {display:none}}
+  }
+}
+/* A smaller one lying down has its dock right across. The mark keeps the edge
+   of the deck, and the panels open beside it. */
+@media(max-width:499px) and (max-height:600px) and (orientation:landscape) {
+  .sd[data-hud]:has(> .sb-hud > .sb-track):is([data-sheet],[data-submenu],:has(.vc[data-open])) {
+    & > .sb-hud {left:var(--edge-x);translate:none;top:calc(var(--am-top) + 8px);justify-items:start}
+    & .sb-track-go,& > .sb-hud > .sb-notes {display:none}
+    & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
+    & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    & .vc[data-open] :is(.vc-sheet,.vc-board,.vc-stations,.vc-aiming),
+    &:is([data-sheet=view],[data-submenu]) > .sd-zoom,
+    & > :is(.am-board,.am-ops,.sd-console[data-expanded]) {
+      left:calc(var(--edge-x) + 52px);right:var(--edge-x);width:auto;margin:0;translate:none;
+    }
   }
 }
 @media(max-width:480px) {

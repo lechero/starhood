@@ -155,7 +155,10 @@ export class Propagator {
   /** Pick an orbital reference for instruments, never a cutoff for physics.
    * Keep the ephemeris cursor at the time of the supplied position. */
   orbitalHost(position: Vec3, sites: readonly number[]) {
-    let strongest = 1e-12;
+    // A world holds what is near it out to where the Sun's tide takes over:
+    // 1.5 million km for Earth, 220,000 for Ceres.
+    const sun = subtract(position, this.position(0));
+    let strongest = (3 * this.mu[0]) / Math.hypot(...sun) ** 3;
     let host: number | undefined;
     for (const i of sites) {
       const r = subtract(position, this.position(3 * i));
@@ -192,13 +195,48 @@ export class Propagator {
   /** Sixth-order step with a constant applied acceleration.
    * Position-only forces converge two powers of h per correction. */
   step(state: State, seconds: number, thrustX = 0, thrustY = 0, thrustZ = 0, cache?: StepCache) {
-    const { position: p, velocity: v } = state;
-    const { abs, nodes: bodies } = this.layout;
-    const old = this.previous;
-    old.set(abs);
+    this.previous.set(this.layout.abs);
     const times = this.interior(state.elapsed, seconds, cache);
+    this.collocate(state, seconds, times, thrustX, thrustY, thrustZ, this.stages, this.delta);
+    this.seek(state.elapsed + seconds);
+    this.arrive(state, seconds, this.stages, this.delta);
+    if (state.impact) this.seek(state.elapsed);
+  }
+
+  /** The same step for many states at one instant. They share the four
+   * ephemerides, which cost more than the pull on a state does. Thrust is in
+   * km/s². A state that meets a surface stops there, at its own time. */
+  stepAll(states: readonly State[], seconds: number, thrust?: readonly (Vec3 | undefined)[], cache?: StepCache) {
+    if (!states.length) return;
+    const { elapsed } = states[0];
+    this.seek(elapsed);
+    this.previous.set(this.layout.abs);
+    const times = this.interior(elapsed, seconds, cache);
+    while (this.batch.length < states.length)
+      this.batch.push({ stages: nodes.map((): Vec3 => [0, 0, 0]), delta: [0, 0, 0] });
+    states.forEach((state, i) => {
+      const push = thrust?.[i];
+      const { stages, delta } = this.batch[i];
+      this.collocate(state, seconds, times, push?.[0] ?? 0, push?.[1] ?? 0, push?.[2] ?? 0, stages, delta);
+    });
+    this.seek(elapsed + seconds);
+    states.forEach((state, i) => this.arrive(state, seconds, this.batch[i].stages, this.batch[i].delta));
+  }
+  private readonly batch: { stages: Vec3[]; delta: Vec3 }[] = [];
+
+  /** Accelerations at the three nodes and the displacement over the step. */
+  private collocate(
+    { position: p, velocity: v }: State,
+    seconds: number,
+    times: Float64Array[],
+    thrustX: number,
+    thrustY: number,
+    thrustZ: number,
+    stages: Vec3[],
+    delta: Vec3,
+  ) {
     const h2 = seconds * seconds;
-    const { stages, positions, delta } = this;
+    const { positions } = this;
     for (let i = 0; i < 3; i++) {
       const dt = nodes[i] * seconds;
       for (let k = 0; k < 3; k++) positions[i][k] = p[k] + v[k] * dt;
@@ -224,7 +262,14 @@ export class Propagator {
       delta[k] = v[k] * seconds;
       for (let i = 0; i < 3; i++) delta[k] += h2 * weights[i] * (1 - nodes[i]) * stages[i][k];
     }
-    this.seek(state.elapsed + seconds);
+  }
+
+  /** Move the state along the step, up to the first surface it meets. The
+   * cursor stands at the end of the step and `previous` at its start. */
+  private arrive(state: State, seconds: number, stages: Vec3[], delta: Vec3) {
+    const { position: p, velocity: v } = state;
+    const { abs, nodes: bodies } = this.layout;
+    const old = this.previous;
     let fraction = 1;
     for (const { body, index } of bodies) {
       const o = 3 * index;
@@ -247,6 +292,5 @@ export class Propagator {
       for (let i = 0; i < 3; i++) v[k] += seconds * fraction * weights[i] * stages[i][k];
     }
     state.elapsed += seconds * fraction;
-    if (state.impact) this.seek(state.elapsed);
   }
 }

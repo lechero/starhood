@@ -46,7 +46,7 @@ node --import tsx scripts/evidence.ts liberty-18                  # what rests o
 2. Read the art direction for her fleet. Use its kit.
 3. Write `<name>.ts` with `geometry()` and `<name>.data.ts` with her mounts. Leave guns out of the mesh: they are parts and stand on her mounts.
 4. Run the views script until the survey finds no problems, and look at the pictures.
-5. Add her to `src/engine/new-species/hulls.ts`. Now she has a page, a place in her faction's chart, a turn on the weapons range and a seat on the fitting screen.
+5. Add her to `src/engine/new-species/hulls.ts`. Now she has a page, a place in her faction's fleet, a turn on the weapons range and a seat on the fitting screen.
 6. Write her text in `src/data/new-species/ships/<fleet>.ts`: what she does in the story, how our hull is built, her crew and the ships she belongs with. Length, beam, height, crew and weapons come from the tables. Do not type them again.
 
 ## Add a species or a faction
@@ -55,7 +55,7 @@ node --import tsx scripts/evidence.ts liberty-18                  # what rests o
 2. Write one file in `species/` or `org/`, and add it to the index beside it.
 3. Give every fact a level: `official` with chapter and time, `worked` when it follows from other facts, `ours` when we chose it. The page shows the level beside the fact.
 4. A species that the book describes gets a figure in `src/components/encyclopedia/figures.ts`, drawn from the words alone. One that it does not describe gets none, and the page says so.
-5. Link one way only. `relatedTo` finds the way back.
+5. Link one way only. `related` finds the way back.
 
 ## Spoilers
 

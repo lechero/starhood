@@ -78,6 +78,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A way to the encyclopedia from any screen: see components/ui/EntryLink. */
+.entry-link {
+  color: inherit;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.entry-link:hover {
+  color: var(--color-accent);
+  text-decoration-style: solid;
+}
+.entry-link:has(> svg:only-child) {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  text-decoration: none;
+}
+
 /* Body labels are positioned every frame by the engine (see engine/labels.ts). */
 .sh-label {
   position: absolute;

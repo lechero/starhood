@@ -10,6 +10,7 @@ import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import { lengthM } from '~/engine/aurora/airframes';
 import { approachDistance, assignedDock, canReserve, dockingOptions } from '~/engine/docking';
 import { approachSeconds, berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
+import { EntryLink } from '~/components/ui/EntryLink';
 import { designFor, designs, facilitiesFor, facilityKey, supportRadius } from '~/engine/facilities';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import {
@@ -465,7 +466,10 @@ export function StationInspector(props: {
                     ? 'Support orbit'
                     : 'Transfer berth')}
           </small>
-          <h2>{props.port.name}</h2>
+          <h2>
+            {props.port.name}{' '}
+            <EntryLink id={'hull' in props.port ? props.port.hull : facilityKey(props.port)} about={props.port.name} class="ai-entry" />
+          </h2>
           <Show when={dockView() && port()}>
             {(site) => (
               <div class="ai-docking">

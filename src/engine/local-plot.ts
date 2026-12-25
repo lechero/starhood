@@ -1,11 +1,11 @@
-import { ADMIRAL_THEATER } from './admiral-zoom';
 import type { Waypoint } from '../lib/vessel/waypoint';
 import type { BoxTarget } from './local-box';
-import { canCommand, combatant, plannedPosition, type FleetOrders } from './fleet-orders';
+import { canCommand, combatant, type FleetOrders } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { blockSize, drawBlockGrid } from './admiral-local';
+import { BATTLE_GRID_KM } from './admiral-zoom';
 import { fleetKey } from './capitals';
 import {
   drawAssignment,
@@ -91,10 +91,10 @@ function preview(
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = '#77fbd9';
     ctx.lineWidth = 1.5;
-    for (const [i, plan] of tools.movement.plans.entries()) {
+    for (const [i, path] of tools.movement.paths.entries()) {
       ctx.beginPath();
-      for (let step = 0; step <= 24; step++) {
-        const p = plane.project(kilometres(plannedPosition(plan, plan.start + (plan.duration * step) / 24)));
+      for (const at of path) {
+        const p = plane.project(kilometres(at));
         ctx.lineTo(p.x, p.y);
       }
       ctx.stroke();
@@ -171,23 +171,25 @@ export function drawLocalOrders(
 
 // The encounter coasts with the fleet. Use its non-rotating axes in km
 // for the blocks, and keep orders, formation slots and tracks in metres.
+// A contact farther off than the grid reaches is on the chart instead, and
+// one that nobody has found is on neither.
 export function battleGridFit(game: BattleLayer['game'], focus?: number) {
-  // A detached escort can be thousands of km away after a previous
-  // engagement. As in Fleet, fit the local action until she is pinned.
-  const anchor = (focus && game.get(focus)) || game.flag;
-  const positions = game.units
-    .filter((u) => u.hp > 0 && combatant(u))
-    .filter((u) => !game.fighting || !u.friendly || Math.hypot(...subtract(u.position, anchor.position)) <= ADMIRAL_THEATER * 1000)
+  const contacts = game.units
+    .filter((u) => u.hp > 0 && combatant(u) && (u.friendly || game.tracks.known(u)))
     .map((u) => ({ id: u.id, p: game.tracks.estimate(u).position }));
+  const near = (from: Vec3) =>
+    contacts.filter((u) => Math.hypot(...subtract(u.p, from)) <= 1000 * BATTLE_GRID_KM).map((u) => u.p);
+  const about = contacts.find((u) => u.id === focus)?.p;
+  const positions = near(about ?? game.flag.position);
   if (!positions.length) return { center: game.flag.position, radius: 18 };
   const center =
-    positions.find((u) => u.id === focus)?.p ??
+    about ??
     ([0, 1, 2].map((i) => {
-      const values = positions.map((u) => u.p[i]);
+      const values = positions.map((p) => p[i]);
       return (Math.min(...values) + Math.max(...values)) / 2;
     }) as Vec3);
-  const distance = Math.max(...positions.map((u) => Math.hypot(...subtract(u.p, center)))) / 1000;
-  return { center, radius: Math.min(2000, Math.max(4, Math.ceil(distance * 1.35))) };
+  const distance = Math.max(...positions.map((p) => Math.hypot(...subtract(p, center)))) / 1000;
+  return { center, radius: Math.min(BATTLE_GRID_KM, Math.max(4, Math.ceil(distance * 1.35))) };
 }
 
 export function battlePlane(width: number, height: number, angle: number, polar: number, reach: number, center: Vec3) {
@@ -245,6 +247,7 @@ export function drawBattleGrid(
     tracks,
     overview: 0,
     symbols: true,
+    fleet: true,
     safe: { left: 16, right: w - 16, top: Math.min(140, h * 0.2), bottom: h - Math.min(186, h * 0.27) },
   });
   orders.bind(layer);

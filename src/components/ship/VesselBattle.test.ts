@@ -1,9 +1,12 @@
 import { flush } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { BattleField } from '~/engine/battle-field';
+import { gather, openSpace, patrol } from '~/engine/battle-trials';
+import type { OrbitField } from '~/engine/orbit-field';
 import { createBattleControls } from './VesselBattle';
 
-function startBattle(field?: () => BattleField) {
+// A fight in open space at arm's length, or at Aurora's own station.
+const station = () => patrol().orbit;
+function startBattle(field: () => OrbitField = openSpace) {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const frame = vi.fn();
   const hold = vi.fn();
@@ -15,6 +18,9 @@ function startBattle(field?: () => BattleField) {
     field,
   );
   battle.show();
+  gather(battle.game()!);
+  // At a real station a fight opens paused.
+  if (!battle.running()) battle.toggle();
   flush();
   return { battle, frame, hold };
 }
@@ -24,24 +30,27 @@ afterEach(() => vi.unstubAllGlobals());
 it('advances the same physics at the selected speed across local and orbital camera changes', () => {
   const { battle } = startBattle();
   const local = startBattle().battle;
-  battle.setSpeed(2);
-  local.setSpeed(2);
+  for (const one of [battle, local]) {
+    one.setCareful(false);
+    one.setSpeed(10);
+  }
   flush();
   for (let i = 1; i <= 80; i++) {
-    battle.tick(i * 125, 0.125, i <= 4 || i > 76);
-    local.tick(i * 125, 0.125, true);
+    battle.tick(i * 125, 0.025, i <= 4 || i > 76);
+    local.tick(i * 125, 0.025, true);
     flush();
     if (i === 40) {
       expect(battle.running()).toBe(true);
-      expect(battle.status()).toBe('00:10');
+      expect(battle.status()).toBe('0:10');
     }
   }
   expect(battle.hud()).toEqual(local.hud());
-  expect(battle.hud().time).toBe(20);
+  expect(battle.hud().time).toBeCloseTo(20);
 });
 
 it('keeps the orbital camera in place when a followed missile expires and the battle ends', () => {
   const { battle, frame } = startBattle();
+  battle.setCareful(false);
   battle.order('Missiles');
   flush();
   const shot = battle.launch()!;
@@ -53,12 +62,14 @@ it('keeps the orbital camera in place when a followed missile expires and the ba
   expect(layer.game.get(shot)).toBeUndefined();
   expect(layer.focus).toBe(layer.game.flag);
   expect(battle.hud().focus.id).toBe(layer.game.flag.id);
-  battle.tick(151000, 131, false);
+  layer.game.commit();
+  for (const raider of layer.game.targets) raider.hp = 0;
+  battle.tick(120000, 100, false);
   flush();
   expect(frame).not.toHaveBeenCalled();
   expect(battle.hud().result).toBeTruthy();
   expect(battle.running()).toBe(false);
-  expect(battle.status()).toBe(battle.hud().health ? 'Won' : 'Lost');
+  expect(battle.status()).toBe('Won');
 });
 
 it('keeps explicit pause and hide independent of zoom, and resumes without catch-up', () => {
@@ -69,7 +80,7 @@ it('keeps explicit pause and hide independent of zoom, and resumes without catch
   battle.tick(11000, 10, false);
   battle.tick(12000, 1, true);
   flush();
-  expect(battle.hud().time).toBe(1);
+  expect(battle.hud().time).toBeCloseTo(1);
   expect(battle.status()).toBe('Paused');
   battle.toggle();
   flush();
@@ -82,11 +93,33 @@ it('keeps explicit pause and hide independent of zoom, and resumes without catch
   flush();
   battle.tick(19000, 1, false);
   flush();
-  expect(battle.hud().time).toBe(3);
+  expect(battle.hud().time).toBeCloseTo(3);
+});
+
+it('slows down by itself for an impact, and says why', () => {
+  const { battle } = startBattle();
+  const game = battle.game()!;
+  const [rook] = game.targets;
+  battle.setSpeed(60);
+  flush();
+  game.launch(rook, game.flag, 'Missiles');
+  // It has to be seen before anybody can be told of it.
+  battle.tick(16, 0.002, false);
+  battle.tick(100, 0.1, false);
+  flush();
+  expect(battle.notice()).toMatch(/^1× · .*M01|^1× · .*issile/);
+  // A tenth of a second for the viewer, and no more for the battle.
+  expect(game.now).toBeCloseTo(0.22, 1);
+  // The new contact took the clock down to 10×, and left it there.
+  expect(battle.speed()).toBe(10);
+  battle.setCareful(false);
+  battle.tick(200, 0.1, false);
+  expect(game.now).toBeCloseTo(1.2, 1);
 });
 
 it('zooms from an orbital contact to its live model without changing the firing order', () => {
   const { battle, frame } = startBattle();
+  battle.order('Missiles');
   battle.tick(3000, 3, false);
   battle.panel('contacts');
   flush();
@@ -121,6 +154,13 @@ it('follows ships, fighters and live rounds in place and only fits the model on 
     const ship = battle.hud().contacts.find((c) => c.kind === kind && c.name !== 'Aurora')!;
     battle.focus(ship.id, false, 'browse');
     flush();
+    // One of our own fighters asks for her orders, over the list.
+    expect(!!battle.flight()).toBe(kind === 'Fighter');
+    if (battle.flight()) {
+      battle.dismissFlight();
+      battle.panel('contacts');
+      flush();
+    }
     expect(battle.drawer()).toBe('contacts');
     expect(battle.tick(0, 0, false)?.focus.id).toBe(ship.id);
     expect(battle.hud().target?.id).toBe(lock);
@@ -143,7 +183,7 @@ it('follows ships, fighters and live rounds in place and only fits the model on 
 });
 
 it('accepts fleet orders while paused without changing the followed contact or losing orders at chart scale', () => {
-  const { battle, frame } = startBattle(() => new BattleField());
+  const { battle, frame } = startBattle(station);
   vi.stubGlobal('confirm', () => true);
   expect(battle.hud().fleet!.roster.map((u) => u.name)).toEqual(['Aurora', 'Vigil']);
   battle.deploy('eagles');
@@ -166,7 +206,7 @@ it('accepts fleet orders while paused without changing the followed contact or l
   expect(selected.map((u) => u.id)).toEqual(fighters);
   expect(selected[0].eta).toBeGreaterThan(0);
   expect(selected[0].eta).toBe(selected[1].eta);
-  expect(battle.tick(2000, 2, true)!.game.time).toBe(0);
+  expect(battle.tick(2000, 2, true)!.game.now).toBe(0);
   battle.toggle();
   flush();
   battle.tick(3000, 1, false);
@@ -191,31 +231,33 @@ it('carries deck focus, orders, clock and recovery through a hidden battle', () 
     () => {},
     () => 'eagle',
     undefined,
-    () => new BattleField(),
+    station,
   );
   controls.deploy('petrels');
-  controls.setSpeed(2);
+  controls.setCareful(false);
+  controls.toggle();
+  controls.setSpeed(10);
   flush();
-  expect(controls.tick(2500, 2.5, false)).toBeUndefined();
+  expect(controls.tick(500, 0.5, false)).toBeUndefined();
   const game = controls.game()!;
   const shuttle = game.deck!.active[0].unit!;
-  expect(game.time).toBe(5);
+  expect(game.now).toBeCloseTo(5);
   controls.toggle();
   flush();
   controls.show(shuttle.name);
   flush();
   expect(controls.tick(3000, 0.5, true)!.focus).toBe(shuttle);
   expect(controls.hud().elapsed).toBe(0);
-  expect(controls.hud().time).toBe(5);
+  expect(controls.hud().time).toBeCloseTo(5);
   controls.issue({ kind: 'Coast' });
   controls.hide();
   flush();
   expect(controls.tick(4000, 1, false)).toBeUndefined();
-  expect(game.time).toBe(5);
+  expect(game.now).toBeCloseTo(5);
   controls.toggle();
   flush();
-  controls.tick(13500, 9.5, false);
-  expect(game.time).toBe(24);
+  controls.tick(5900, 1.9, false);
+  expect(game.now).toBeCloseTo(24);
   expect(shuttle.age).toBeCloseTo(game.time);
   expect(game.commands!.tasks.get(shuttle.id)?.kind).toBe('Coast');
   controls.show(shuttle.name);
@@ -224,17 +266,18 @@ it('carries deck focus, orders, clock and recovery through a hidden battle', () 
   controls.recall('selected');
   controls.hide();
   flush();
-  controls.tick(40000, 38, false);
+  controls.tick(13500, 7.6, false);
   expect(shuttle.deck!.stage).toBe('Secured');
   expect(game.get(shuttle.id)).toBeUndefined();
   expect(game.deck!.active).toHaveLength(1);
   controls.recall();
   flush();
-  controls.tick(165000, 125, false);
+  controls.tick(38500, 25, false);
   flush();
   expect(game.deck!.active).toHaveLength(0);
-  expect(controls.running()).toBe(false);
-  expect(controls.sharedClock()).toBe(false);
+  // The raid is still hours out, so the clock goes on without the deck.
+  expect(game.fighting).toBe(true);
+  expect(controls.sharedClock()).toBe(true);
 });
 
 it('opens Orders on a live shuttle without starting battle, changing view or resetting the clock', () => {
@@ -245,12 +288,14 @@ it('opens Orders on a live shuttle without starting battle, changing view or res
     frame,
     () => 'eagle',
     undefined,
-    () => new BattleField(),
+    station,
   );
   controls.deploy('petrels', false);
-  controls.setSpeed(2);
+  controls.setCareful(false);
+  controls.toggle();
+  controls.setSpeed(10);
   flush();
-  controls.tick(2000, 2, false);
+  controls.tick(400, 0.4, false);
   const game = controls.game()!;
   const shuttle = game.deck!.active[0].unit!;
   controls.toggle();
@@ -263,20 +308,22 @@ it('opens Orders on a live shuttle without starting battle, changing view or res
   expect(controls.running()).toBe(false);
   const layer = controls.tick(4000, 2, true)!;
   expect(layer.focus).toBe(shuttle);
-  expect(game.time).toBe(4);
+  expect(game.now).toBeCloseTo(4);
   expect(controls.standDown()).toBe(false);
   layer.control!.issue({ kind: 'Move', point: [-2300, 1600, 0] });
   controls.toggle();
   flush();
-  controls.tick(5000, 1, true);
+  controls.tick(4200, 0.2, true);
   controls.command();
   flush();
   expect(controls.hud().raiders).toBe(0);
-  expect(controls.hud().time).toBe(6);
+  expect(controls.hud().time).toBeCloseTo(6);
   controls.show();
   flush();
   expect(controls.tick(5000, 0, true)!.focus).toBe(shuttle);
-  expect(controls.hud().raiders).toBe(2);
+  // Warned of a raid that nobody has on the sensors yet.
+  expect(controls.hud().raiders).toBe(0);
+  expect(controls.hud().unseen).toBeTruthy();
   expect(game.commands!.tasks.get(shuttle.id)?.kind).toBe('Move');
   expect(frame).not.toHaveBeenCalled();
 });
@@ -288,11 +335,12 @@ it('can stand down with the deck secured and release voyage time', () => {
     vi.fn(),
     () => 'eagle',
     undefined,
-    () => new BattleField(),
+    station,
   );
   controls.command();
+  controls.toggle();
   flush();
-  expect(controls.tick(1000, 1, true)!.game.time).toBe(1);
+  expect(controls.tick(1000, 1, true)!.game.now).toBeCloseTo(1);
   expect(controls.standDown()).toBe(true);
   flush();
   expect(controls.running()).toBe(false);
@@ -308,9 +356,11 @@ it('returns from a successful patrol battle to the surviving ships without a fre
     vi.fn(),
     () => 'eagle',
     undefined,
-    () => new BattleField(),
+    station,
   );
   controls.command();
+  controls.setCareful(false);
+  controls.toggle();
   flush();
   const game = controls.game()!;
   const vigil = game.units[1];
@@ -320,12 +370,13 @@ it('returns from a successful patrol battle to the surviving ships without a fre
   controls.show();
   flush();
   expect(controls.canMuster()).toBe(false);
-  for (const enemy of game.targets) enemy.hp = 0;
-  controls.tick(5200, 0.2, true);
+  game.commit();
+  for (const enemy of game.hostiles) enemy.hp = 0;
+  controls.tick(95000, 90, true);
   flush();
   expect(controls.hud().result).toBe('Sector clear');
   expect(controls.canMuster()).toBe(true);
-  const state = [game.time, ...vigil.position, ...vigil.velocity, vigil.deltaV];
+  const state = [game.now, ...vigil.position, ...vigil.velocity, vigil.deltaV];
   controls.command();
   flush();
   expect(controls.patrol()).toBe(true);
@@ -333,7 +384,7 @@ it('returns from a successful patrol battle to the surviving ships without a fre
   expect(controls.game()).toBe(game);
   expect(game.get(vigil.id)).toBe(vigil);
   expect(game.commands!.tasks.get(vigil.id)?.kind).toBe('Move');
-  expect([game.time, ...vigil.position, ...vigil.velocity, vigil.deltaV]).toEqual(state);
+  expect([game.now, ...vigil.position, ...vigil.velocity, vigil.deltaV]).toEqual(state);
   controls.issue({ kind: 'Coast' });
   expect(game.commands!.tasks.get(vigil.id)?.kind).toBe('Coast');
   controls.show();
@@ -343,7 +394,7 @@ it('returns from a successful patrol battle to the surviving ships without a fre
 });
 
 it('watches either fleet without taking the main camera, weapons lock or command group', () => {
-  const { battle, frame, hold } = startBattle(() => new BattleField());
+  const { battle, frame, hold } = startBattle(station);
   battle.toggle();
   flush();
   const { game } = battle.tick(0, 0, true)!;
@@ -362,7 +413,7 @@ it('watches either fleet without taking the main camera, weapons lock or command
     expect(layer.focus).toBe(game.flag);
     expect(layer.control!.armed).toBe('Move');
     expect(game.lock).toBe(lock);
-    expect(game.time).toBe(0);
+    expect(game.now).toBeCloseTo(0);
     expect([...game.commands!.selected]).toEqual(fighters);
   }
   battle.watch(undefined);
@@ -373,21 +424,21 @@ it('watches either fleet without taking the main camera, weapons lock or command
 });
 
 it('follows new fighters at battle speed and drops a destroyed subject without reframing the main view', () => {
-  const { battle, frame } = startBattle(() => new BattleField());
+  const { battle, frame } = startBattle(station);
   // The rest of her squadron is still out when the exercise restarts.
   vi.stubGlobal('confirm', () => true);
   battle.order('Wing');
-  battle.setSpeed(2);
+  battle.setSpeed(10);
   flush();
   const id = battle.launch()!;
   battle.watch(id);
   flush();
-  const layer = battle.tick(250, 0.25, true)!;
+  const layer = battle.tick(50, 0.05, true)!;
   // With a field the reinforcement is one of Aurora's own deck fighters.
   expect(layer.spectator?.deck?.fighter).toBe(true);
   expect(layer.spectator?.age).toBeCloseTo(0.5);
   layer.spectator!.hp = 0;
-  battle.tick(500, 0.25, true);
+  battle.tick(100, 0.05, true);
   flush();
   expect(layer.game.get(id)).toBeUndefined();
   expect(battle.watched()?.id).toBe(layer.game.flag.id);
@@ -416,8 +467,116 @@ it('cycles battle locks without moving the camera or losing the selected unit', 
   expect(battle.hud().target?.id).toBe(first.id);
 });
 
+it('runs on to the next event and stops short of it, never after', () => {
+  const { battle } = startBattle(station);
+  const game = battle.game()!;
+  game.commit();
+  const [rook] = game.targets;
+  battle.toggle();
+  flush();
+  // One missile a long way off, and nothing else to stop for.
+  const shot = game.launch(rook, game.flag, 'Missiles');
+  shot.position = [game.flag.position[0] + 4e6, game.flag.position[1], game.flag.position[2]];
+  shot.due = game.now + 400;
+  let clock = 0;
+  let stops = 0;
+  for (let run = 0; run < 12 && stops < 1; run++) {
+    const due = game.outlook.events.find((e) => e.kind === 'impact');
+    battle.nextEvent();
+    flush();
+    for (let i = 0; i < 4000 && battle.advancing(); i++) {
+      battle.tick((clock += 16), 0.016, false);
+      flush();
+    }
+    expect(battle.advancing()).toBe(false);
+    expect(battle.running()).toBe(false);
+    const now = game.outlook.events.find((e) => e.kind === 'impact');
+    if (due && now) expect(game.now).toBeLessThan(now.time);
+    if (battle.notice().startsWith('In ')) {
+      stops++;
+      expect(battle.notice()).toMatch(/^In \d+:\d\d · /);
+    }
+  }
+  expect(stops).toBe(1);
+});
+
+it('says what an order costs on the line above the chart, and takes it back with the order', () => {
+  const { battle } = startBattle(station);
+  const game = battle.game()!;
+  const [rook] = game.targets;
+  battle.arm('Attack');
+  const order = { kind: 'Attack', target: rook.id } as const;
+  battle.ask(order, 'Tap again');
+  flush();
+  expect(battle.asked(order)).toBe(true);
+  expect(battle.asked({ kind: 'Attack', target: rook.id + 1 })).toBe(false);
+  expect(battle.draft()!.said).toMatch(/Tap again to attack$|·/);
+  battle.arm(undefined);
+  flush();
+  expect(battle.draft()).toBeUndefined();
+});
+
+it('puts away a fight saved before battles had true distances, says so once and can start a new one', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(
+    () => {},
+    () => {},
+    () => 'eagle',
+    undefined,
+    station,
+  );
+  // As the store had it: the old arena in metres, with a clock rate that is gone.
+  const old = { state: { version: 1, wing: 'eagle', flag: 1, ticks: 12_750, closing: true, units: [] }, selected: 1, speed: 24 };
+  controls.restore([['home', old]]);
+  flush();
+  expect(controls.wasRetired()).toBe(true);
+  expect(controls.wasRetired()).toBe(false);
+  expect(controls.game()?.fighting ?? false).toBe(false);
+  // It is not written back.
+  expect(controls.checkpoint([])).toBeUndefined();
+  controls.show();
+  flush();
+  expect(controls.game()!.fighting).toBe(true);
+  expect(controls.game()!.flag.hp).toBe(100);
+});
+
+it('meets the ships a story raid brings, and the exercise when there is none', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  let raid = true;
+  const controls = createBattleControls(
+    () => {},
+    () => {},
+    () => 'eagle',
+    undefined,
+    station,
+    undefined,
+    undefined,
+    undefined,
+    () =>
+      raid
+        ? { tag: 'raid:2', hostiles: [{ name: 'Rust Heron', hull: 'vigil', hp: 70 }], message: 'Defend Occator' }
+        : undefined,
+  );
+  const raiders = () => controls.game()!.hostiles.filter((u) => u.kind === 'Ship').map((u) => u.name);
+  controls.show();
+  flush();
+  expect(raiders()).toEqual(['Rust Heron']);
+  expect(controls.game()!.cast).toBe('raid:2');
+  expect(controls.game()!.message).toBe('Defend Occator');
+  // A fight in hand is not cleared away for another.
+  expect(controls.fresh()).toBe(false);
+  controls.game()!.result = 'Sector clear';
+  controls.game()!.fighting = false;
+  expect(controls.fresh()).toBe(true);
+  raid = false;
+  controls.show();
+  flush();
+  expect(raiders()).toEqual(['Rook', 'Talon']);
+  expect(controls.game()!.cast).toBe('');
+});
+
 it('holds a live clock only while briefing a fighter and leaves additive selection alone', () => {
-  const { battle } = startBattle(() => new BattleField());
+  const { battle } = startBattle(station);
   battle.order('Wing');
   flush();
   const game = battle.game()!;
@@ -432,6 +591,10 @@ it('holds a live clock only while briefing a fighter and leaves additive selecti
   expect(game.time).toBe(0);
   expect(battle.flight()?.squadron).toHaveLength(12);
   const pair = battle.flight()!.pair.map((u) => u.id);
+  // The panel asks before the order is given, for the flight it would go to.
+  expect(battle.refusal(pair, { kind: 'Defend', target: game.flag.id, priority: 'Any' })).toBe('');
+  expect(battle.refusal(pair, { kind: 'Defend', target: pair[0], priority: 'Any' })).toBe('Choose another allied unit');
+  expect([...game.commands!.selected]).toEqual([pair[0]]);
   battle.assignFlight(pair, { kind: 'Defend', target: game.flag.id, priority: 'Ordnance' });
   flush();
   expect(battle.running()).toBe(true);
