@@ -244,6 +244,7 @@ const unseen = (b: Battle) => Math.min(LONG, coldFor(b));
 const armorOf = (e: Extract<Effect, { kind: 'armor' }>) => [
   ...(e.cut ? ['stops ' + text(e.cut * 100) + '% of a hit'] : []),
   ...(e.tiles ? [`${e.tiles} tiles take ${text((e.missiles ?? 0) * 100)}% of a missile`] : []),
+  ...(e.heals ? [text(e.heals * 100) + '% of the hull grows back in a day'] : []),
 ];
 /** What the quieter kinds of part do: one figure each. */
 function more(e: Effect): string[] {
@@ -295,7 +296,10 @@ export function figuresOf(part: Component): string[] {
               : e.kind === 'armor'
                 ? armorOf(e)
                 : e.kind === 'thrust'
-                  ? ['+' + e.gain * 100 + '% thrust']
+                  ? [
+                      '+' + e.gain * 100 + '% thrust',
+                      ...(e.plume ? ['drive seen at ' + text(e.plume * 100) + '% of the range'] : []),
+                    ]
                   : e.kind === 'sensor'
                     ? ['+' + e.gain * 100 + '% sensor reach']
                     : e.kind === 'hold'

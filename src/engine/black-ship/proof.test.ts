@@ -177,6 +177,18 @@ describe('the battles of the book', () => {
     expect(strike(corvette.battle, unready(struck), mine).hull).toBe(0);
   });
 
+  it('costs a wing with flares about eleven fighters in six volleys of forty Hawks', () => {
+    const { length: metres } = ship('tbs-raptor').frame;
+    const kills = middle((seed) => {
+      const roll = random(seed);
+      return Array.from({ length: 6 }, () => through(roll, { rounds: 40, stops: 0, metres, flares: true })).reduce(
+        (a, b) => a + b,
+      );
+    });
+    expect(kills).toBeGreaterThanOrEqual(5);
+    expect(kills).toBeLessThanOrEqual(20);
+  });
+
   it('opens the Impaler in the ambush, because her fields are off', () => {
     const cruiser = party('tbs-impaler');
     const asleep = unready(cruiser.fresh);

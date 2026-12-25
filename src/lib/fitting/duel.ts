@@ -1,11 +1,11 @@
 import type { Vec3 } from '../astro/kepler';
 import { ENGINES } from '../flight/ranges';
 import { random } from '../world/random';
-import { battleOf, type Gun } from './battle';
-import { beamMeets, mindAt, strainOf } from './clash';
+import { battleOf, type Battle, type Gun } from './battle';
+import { aimAt, beamMeets, finds, linkAim, mindAt, strainOf } from './clash';
 import { partById, rounds, type Ammo } from './components';
 import { totals, type Loadout } from './hardpoints';
-import { cold, locksAt, shotHeat, warm } from './heat';
+import { cold, locksAt, shotHeat, SWEEP, warm } from './heat';
 import type { Ship } from './locker';
 
 // Two fitted ships fight, second by second. It is small on purpose: it says
@@ -53,6 +53,8 @@ export type Fighter = {
   loadout?: Loadout;
   /** Where the other ship lies as she sees it, in her own axes. Dead ahead when absent. */
   view?: Vec3;
+  /** A friend near by who does not shoot. With a link aboard both, they aim by one map. */
+  friend?: Pick<Battle, 'links'>;
 };
 export type Duel = {
   /** Null when both are gone, or when both break off with the same share of hull. */
@@ -112,7 +114,7 @@ const engines: Record<Ammo, number | undefined> = {
   'drone-ripper': undefined,
 };
 
-function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, roll: () => number) {
+function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend }: Fighter, roll: () => number) {
   const { frame } = ship;
   const battle = battleOf(ship, loadout);
   const sum = totals(frame, loadout, partById);
@@ -136,6 +138,7 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, ro
     );
   return {
     battle,
+    friend,
     length: frame.length / 1000,
     whole: hull,
     hull,
@@ -146,6 +149,12 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, ro
     /** Heat that a ship with a skin or a bank keeps inside, and how tired her captain is. */
     warmth: cold,
     strain: 0,
+    /** Until when she is heard after a sweep, holds what a sweep or a probe found, and flies on her burner. */
+    heard: -1,
+    holds: -1,
+    burns: -1,
+    probes: battle.probes ?? 0,
+    burner: battle.burner,
     /** When the field starts to climb again after it broke. */
     back: 0,
     hole: -Infinity,
@@ -254,12 +263,18 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       const salvos = me.inbound.filter((s) => s.at <= now);
       if (salvos.length) {
         me.inbound = me.inbound.filter((s) => s.at > now);
+        // The burner is good for one run, and this is what it is for.
+        if (me.burner) {
+          me.burns = now + me.burner.seconds;
+          me.burner = undefined;
+        }
+        const quick = me.nimble * (now < me.burns ? me.battle.burner!.times : 1);
         for (const { count, round } of salvos) {
           let beams = me.battle.stops * (1 + mindAt(me.battle, me.strain).defense),
             through = 0;
           for (let n = 0; n < count; n++) {
             if (beams >= 1 && beams-- && roll() < STOP) continue;
-            if (roll() > CATCH / me.nimble) continue;
+            if (roll() > CATCH / quick) continue;
             if (me.decoys > 0 && me.decoys--) continue;
             through++;
           }
@@ -275,6 +290,7 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       const charge = me.arms ? Math.min(1, Math.max(0, rest / me.arms)) : 1;
       me.strain += strainOf(1, me.shield < me.battle.shield.strength, false);
       const { aim } = mindAt(me.battle, me.strain);
+      const sure = (1 + aim + linkAim(me.battle, me.friend, them.battle, range)) * aimAt(me.battle, them.battle);
       let shots = 0;
       const worn = them.shield <= HOLD * them.battle.shield.strength;
       const bearing = me.guns.filter(({ gun }) => range <= gun.reach && bears(gun, me.view));
@@ -294,14 +310,20 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         }
         mount.ready = now + wait;
         shots += shotHeat(gun.part);
-        if (roll() < chance * (1 + aim))
-          blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
+        if (roll() < chance * sure) blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
       }
       for (const tube of me.tubes) {
         if (now < tube.ready || !opens(tube.door, me.view) || me.warmth.waits) continue;
         // A seeker needs something to hold on to. A field under fire lights up, and then it has that.
         const { heat, shield } = them.battle;
-        if (heat && range > locksAt(heat, them.warmth, { loud: them.shield < shield.strength })) continue;
+        const shows = { loud: them.shield < shield.strength, sweeps: now < them.heard };
+        if (heat && now >= me.holds && range > locksAt(heat, them.warmth, shows)) {
+          // A probe looks without a sound. A sweep finds her too, and tells everybody who made it.
+          if (me.probes > 0) me.probes--;
+          else if (finds(me.battle, range)) me.heard = now + SWEEP;
+          else continue;
+          me.holds = now + SWEEP;
+        }
         const fresh = Math.min(me.spare, Math.max(0, tube.tubes - tube.left));
         const count = Math.min(tube.tubes, tube.left + fresh);
         if (!count) continue;

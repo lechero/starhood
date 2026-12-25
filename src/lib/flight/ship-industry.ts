@@ -3,6 +3,7 @@ import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { meanMotion, orbitPosition, type Vec3 } from '../astro/kepler';
 import type { Orbit } from '../astro/types';
 import { random } from '../world/random';
+import { aboard, haulWith } from '../fitting/aboard';
 import { loose, partById, type Component } from '../fitting/components';
 import {
   loadoutOf,
@@ -344,6 +345,8 @@ const BUNKERS = 2000,
   MAX_BAYS = 4,
   MAX_PICKETS = 3,
   MAX_DRONES = 6,
+  /** With racks of probes in every bay she has. */
+  MOST_DRONES = 30,
   MAX_QUEUE = 8,
   MAX_SORTIES = 6;
 
@@ -441,7 +444,7 @@ const state = v.object({
   // Flights saved before the story had none of these: fighters to stand over
   // a claim, drones on the rack, and counts of all she has built and landed.
   pickets: v.optional(count(MAX_PICKETS), 0),
-  drones: v.optional(count(MAX_DRONES), 0),
+  drones: v.optional(count(MOST_DRONES), 0),
   built: v.optional(v.record(recipe, count(1_000_000)), {}),
   landed: v.optional(count(1_000_000_000), 0),
   log: v.pipe(v.array(v.object({ at: seconds, text: v.pipe(v.string(), v.maxLength(120)) })), v.maxLength(16)),
@@ -504,9 +507,13 @@ export const stored = (s: Industry) => materialIds.reduce((n, id) => n + s.store
 /** Ore on its way home that the bunkers already keep room for. */
 export const inbound = (s: Industry) => [...s.sorties, ...s.local.runs].reduce((n, x) => n + (x.kg ?? 0), 0);
 export const room = (s: Industry) => capacity(s) - stored(s) - inbound(s);
-export const lift = (s: Industry) => LIFT + LIFT_TIER * s.tiers.frames;
+/** What Aurora's fitted rooms do on the way. Hers as built are in the figures of this file already. */
+const rooms = (s: Industry) => aboard(Object.values(s.locker.fits.aurora?.fit ?? {}));
+export const lift = (s: Industry) => Math.round((LIFT + LIFT_TIER * s.tiers.frames) * haulWith(rooms(s).diggers));
 export const driveOf = (s: Industry, craft: Craft) => craftSpecs[craft].drive + s.tiers.drives;
-export const pace = (s: Industry) => 1 + 0.25 * s.tiers.tooling;
+export const pace = (s: Industry) => 1 + 0.25 * (s.tiers.tooling + rooms(s).tooling);
+/** Recon drones and probes she has racks for. */
+export const droneLimit = (s: Industry) => Math.min(MOST_DRONES, MAX_DRONES + rooms(s).probes);
 export function ready(s: Industry, craft: Craft) {
   return s.craft[craft] - [...s.sorties, ...s.local.runs].filter((x) => x.craft === craft).length;
 }
@@ -515,7 +522,7 @@ export function ready(s: Industry, craft: Craft) {
 export const battleKit = (s: Industry) => ({
   Missiles: Math.min(s.magazine.missiles, 12 + 4 * s.tiers.racks),
   Torpedoes: Math.min(s.magazine.torpedoes, 6 + 2 * s.tiers.racks),
-  reach: 1 + 0.15 * s.tiers.sensors,
+  reach: 1 + 0.15 * s.tiers.sensors + (rooms(s).scans ? 0.5 : 0),
 });
 
 const key = (field: number, deposit: number) => field + '/' + deposit;
@@ -569,7 +576,7 @@ export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none'): st
   if (id.startsWith('part/')) {
     if (!part || part.bound) return 'Cannot be made';
     if (!s.locker.plans.includes(part.id)) return 'Needs the drawings';
-    const issue = makeIssue(part, s.tiers.tooling, place);
+    const issue = makeIssue(part, Math.max(s.tiers.tooling, rooms(s).tooling), place);
     if (issue) return issue;
     if (storeTaken(s) + terms[part.size].slots > storeSize(s)) return 'No room in the parts store';
   } else if (isLoad(id)) {
@@ -581,7 +588,7 @@ export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none'): st
   } else if (id === 'pickets') {
     if (s.pickets + waiting >= MAX_PICKETS) return 'No room for another flight';
   } else if (id === 'drones') {
-    if (s.drones + waiting >= MAX_DRONES) return 'Drone rack full';
+    if (s.drones + waiting >= droneLimit(s)) return 'Drone rack full';
   } else if (id === 'fabricator') {
     if (s.bays.length + waiting >= MAX_BAYS) return 'No room for another bay';
   } else if (isRefit(id) && nextTier(s, id) > maxTier) return 'Fully fitted';
@@ -880,7 +887,7 @@ function deliver(s: Industry, id: RecipeId, at: number): Industry {
     return { ...s, pickets, log: done('Picket flight ' + pickets + ' ready') };
   }
   if (id === 'drones') {
-    const drones = Math.min(MAX_DRONES, s.drones + 1);
+    const drones = Math.min(MOST_DRONES, s.drones + 1);
     return { ...s, drones, log: done('Recon drone on the rack · ' + drones + ' aboard') };
   }
   if (id === 'fabricator') {

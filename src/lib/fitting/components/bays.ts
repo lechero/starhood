@@ -225,7 +225,7 @@ export const blackBays: Component[] = [
     0.2,
     [4, 2, 0.4, 4],
     { kind: 'hold', room: [36, 20, 7], takes: 'pods', count: 8 },
-    'Eight pods of ten troopers each. They fall on a world or bite into a hull.',
+    'Eight pods of ten troopers each. Starhood has no boarding yet, so they only add to her strength.',
     stated('ch 15, 5:29:30'),
   ),
   place(
@@ -237,7 +237,7 @@ export const blackBays: Component[] = [
     0.08,
     [14, 8, 1, 10],
     { kind: 'hold', room: [110, 50, 10], takes: 'pods', count: 20 },
-    'Twenty large pods in two rows. A raid begins when these doors open.',
+    'Twenty large pods in two rows. Starhood has no boarding yet, so they only add to her strength.',
     workedOut('ch 16, 6:37:59'),
   ),
   place(
@@ -249,7 +249,7 @@ export const blackBays: Component[] = [
     0.08,
     [30, 20, 0, 12],
     { kind: 'hold', room: [100, 50, 14], takes: 'drones', count: 100 },
-    'A hundred drones go out to a rock and come home with ore.',
+    'A hundred drones go out to a rock. With them a run brings home half as much ore again.',
     stated('ch 15, 5:31:57'),
   ),
   place(
@@ -261,7 +261,7 @@ export const blackBays: Component[] = [
     0.3,
     [30, 24, 0, 6],
     { kind: 'workshop', makes: 'S' },
-    'Makes parts up to size S on the way, with no dock in sight.',
+    'Makes parts up to size S on the way, a quarter faster than the benches she sailed with.',
     ours,
   ),
   place(
@@ -286,7 +286,7 @@ export const blackBays: Component[] = [
     0.3,
     [2, 1, 0, 2],
     { kind: 'care', beds: 4, days: 3 },
-    'Four beds with lids. A hurt crew member is back at work in three days.',
+    'Four beds with lids heal in three days. Starhood counts no hurt crew yet, so they only stand ready.',
     stated('ch 17, 7:12:44'),
   ),
   place(
@@ -298,7 +298,7 @@ export const blackBays: Component[] = [
     0.3,
     [1, 0, 0, 4],
     { kind: 'hold', room: [12, 9, 3], takes: 'prisoners', count: 40 },
-    'Forty bunks behind strong doors.',
+    'Forty bunks behind strong doors. Starhood takes no prisoners yet, so they stay empty.',
     stated('ch 15, 5:31:57'),
   ),
   place(
@@ -310,7 +310,7 @@ export const blackBays: Component[] = [
     0.15,
     [8, 2, 0, 5],
     { kind: 'garden', feeds: 200 },
-    'Food for two hundred, and the only green place aboard.',
+    'Food for two hundred, and the only green place aboard. Starhood does not count food yet.',
     stated('ch 15, 5:31:10'),
   ),
   place(
