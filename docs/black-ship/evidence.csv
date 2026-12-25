@@ -291,12 +291,12 @@ lacoa-1,species/animals,A lacoa is a bug that people eat.,20,8:14:40,stated,capt
 faswa-1,species/animals,On Volantis the faswa sing when it gets dark.,17,7:06:14,stated,caption,captions,
 coup-1,org/draymor,Duke Draymor storms the Council of Nobles and takes power.,1,8:04,stated,caption,captions,
 coup-2,org/draymor,Duke Draymor calls himself regent.,3,31:13,stated,caption,captions,
-astor-1,org/astor,"Kalon, Winfield and Valto are vassals of House Astor.",,,wiki,wiki,,
-astor-2,org/astor,"Finnegan, Gimor, Lintar and Tempest are allies of House Astor.",,,wiki,wiki,,conflicts with neutral-2
+astor-1,org/astor,"Kalon, Winfield and Valto are vassals of House Astor.",,,wiki,wiki,star map,
+astor-2,org/astor,"Finnegan, Gimor, Lintar and Tempest are allies of House Astor.",,,wiki,wiki,star map,conflicts with neutral-2
 astor-3,org/astor,"The 1st, 2nd, 4th, 7th and 8th Fleet stay with the Prince.",,,wiki,wiki,,
 astor-4,org/astor,The Prince and his officers say that loyalty is its own reward.,10,3:11:29,stated,caption,captions,
 draymor-1,org/draymor,"Cayston, Cintor and Tigan are vassals of House Draymor.",,,wiki,wiki,,
-draymor-2,org/draymor,"Anderson, Ishtal and Wunder are allies of House Draymor.",,,wiki,wiki,,spoiler: Anderson
+draymor-2,org/draymor,"Anderson, Ishtal and Wunder are allies of House Draymor.",,,wiki,wiki,star map,spoiler: Anderson
 draymor-3,org/draymor,"The 3rd, 6th and 9th Fleet and most of the 10th follow the Duke.",,,wiki,wiki,,
 ishtal-1,org/ishtal,"House Ishtal went over to the Duke, and Lukax Ishtal stayed with the Prince.",12,3:53:43,stated,caption,captions,
 neutral-1,org/neutral,House Ionatti and House Emerald declare that they are neutral.,8,2:06:32,stated,caption,captions,

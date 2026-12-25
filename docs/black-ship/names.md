@@ -1,6 +1,6 @@
 # The Black Ship: names and their spelling
 
-The story was heard, not read. Captions spell names by ear, so this list turns what they say into names. The wiki of the authors settles a spelling where it has the name. `src/engine/black-ship-names.test.ts` reads the first table and fails when one of the heard forms stands in our pages, parts or ships.
+The story was heard, not read. Captions spell names by ear, so this list turns what they say into names. The wiki of the authors settles a spelling where it has the name. So does the [star map](https://dheidland.github.io/tbsu-stellar-cartography/) that the wiki links to, if the neighbors on it agree with the story. `src/engine/black-ship-names.test.ts` reads the first table and fails when one of the heard forms stands in our pages, parts or ships.
 
 ## Settled
 
@@ -29,6 +29,11 @@ The story was heard, not read. Captions spell names by ear, so this list turns w
 | Jincho | Gino, Gincho | Title of a video |
 | Clix'al | Clicka, clicks all | Wiki |
 | Faswa | Fadas | Wiki |
+| Firentis | Ferentes, Ferentis, Fentis, Fenus | Star map. It lies beside Cayston and Finnegan, as in ch 36 |
+| Duovanni | Davani, Duvani | Star map. It lies beside Draymor |
+| Haist | Haste | Star map. It lies beside Arnav, as in ch 49 |
+| Hillburrow | Hillboro | Star map. It lies beside Arnav, as in ch 49 |
+| Galvante | Galante | Star map. It lies on the outer edge, where the cattle ship came in (ch 46) |
 
 ## Not settled
 
@@ -43,7 +48,8 @@ We use the form in the first column. Each one waits for somebody who can look at
 | Raging Absolution, Justice Herald | | By ear only |
 | Falo, Keon | Faldo, Kyoni | By ear only. A world and its system |
 | Matcha | Macha | The place of the knighting, by ear only |
-| Ferentes | Fenus, Fentis, Ferentis | A great house of Book two. The better captions of late chapters say Ferentes or Ferentis |
+| Arante | Ironte | A house on Volantis. Perhaps the Amarante of the star map, but nothing says where Volantis lies |
+| Rhine | | A neighbor of House Firentis. The star map has no such name there |
 | Hastrung, Hego | Hrung, Hong; Hrego, Heggo | A system of Book two and its world |
 | Maximillian Usser | Maximilian, Userek | By ear only |
 | Longstride | Long Stride to Perfection | On the wiki the flagship of the Ykanti. In Book two a black cruiser has the name |

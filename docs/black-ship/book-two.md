@@ -88,7 +88,7 @@ First the fighters cripple the cattle ship, a cruiser and a destroyer, and lead 
 
 - **Drazzan** are three beings that grew into one: a small reptile, a plant that eats meat, and a fungus (ch 44, 035 15:22). They have no voice and speak with colors on the eyestalk (ch 44, 035 17:41). They never harm each other (ch 44, 035 14:34). Warriors are 2.5 m tall (ch 45, 042 24:12). They fear fire.
 - **Ykanti** have six eyes that move one by one, six fingers, a beak, fur, feathers and small useless wings (ch 43, 033 10:28; ch 48, 068 6:33). Their ships need fewer people and less room than ours (ch 0, 086 5:32).
-- **House Ferentes** feeds the Principality and stays neutral. It builds nothing larger than small frigates (ch 43, 028 22:59).
+- **House Firentis** feeds the Principality and stays neutral. It builds nothing larger than small frigates (ch 43, 028 22:59).
 - **The Royal Navy** has ten fleets. Four sided with the Duke, one of them only in part (ch 26, 001 0:48).
 - **The seller of the black ships** talks to the Duke through a blue screen with a white dot, and sends no more ships (ch 31, 007 27:02 and 28:37). Who it is stays open, and we do not guess.
 - **Nobility** has 16 ranks, from the Prince to a knight (ch 0, video 126). The numbers are our count of the order in which they are told.
