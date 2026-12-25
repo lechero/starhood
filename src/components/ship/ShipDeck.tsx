@@ -781,14 +781,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (props.admiral && preview()) cancel();
       // Start a phone engagement with the combatants in frame, even from
       // a system chart. Keep following a craft the user is already watching.
-      const fitOnEntry = props.admiral && !tracked && !onGrid;
+      const fitOnEntry = props.admiral && !tracked;
       encounter.show(tracked);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
-      if (fitOnEntry) {
+      // Entering on Local keeps its current projection and grid controls.
+      if (fitOnEntry && !onGrid) {
         setTacticalInk(true);
         setNavigationInk(false);
         fitFleet();
-      } else if (!tracked && local) view?.frameContact(true);
+      } else if (!onGrid && !tracked && local) view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }

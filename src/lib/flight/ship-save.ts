@@ -2,6 +2,8 @@ import * as v from 'valibot';
 import { berths, type DockAssignments } from './ship-docking';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
+import { validWaypoint } from '../vessel/order-save';
+import type { Waypoint } from '../vessel/waypoint';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
@@ -18,8 +20,6 @@ import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
 import { passageCourse } from './passage';
-import { validWaypoint } from '../vessel/order-save';
-import type { Waypoint } from '../vessel/waypoint';
 
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
