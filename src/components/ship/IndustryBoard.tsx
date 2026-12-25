@@ -18,6 +18,7 @@ import {
   holdOre,
   inbound,
   launchIssue,
+  loadLimit,
   left,
   lift,
   magazineSize,
@@ -39,13 +40,17 @@ import {
   type Industry,
   type LaunchOrder,
   type Material,
+  type Load,
   type RecipeId,
+  type Refit,
+  type WorkId,
 } from '~/lib/flight/ship-industry';
 import { livingSol } from '~/lib/world/system';
 import { RateSelect } from './FlightTime';
+import { PartRecipes, PartStore, VoyageBench, type YardDesk } from './PartsWorks';
 import './industry.css';
 
-export const industryTabs = ['Prospecting', 'Fabrication', 'Stores'] as const;
+export const industryTabs = ['Prospecting', 'Fabrication', 'Stores', 'Fitting'] as const;
 export type IndustryTab = (typeof industryTabs)[number];
 export type IndustryDesk = {
   industry: Industry;
@@ -61,6 +66,8 @@ export type IndustryDesk = {
   // The clock can be held or run only while she is moored.
   clock: { held: boolean; rate: number; moored: boolean };
   start?: { tab?: IndustryTab; field?: number };
+  // Parts for hardpoints, and the yard that fits them.
+  yard: YardDesk;
   launch: (order: LaunchOrder) => boolean;
   order: (id: RecipeId) => boolean;
   cancel: (queued: number) => boolean;
@@ -437,14 +444,15 @@ function Prospecting(props: {
 
 function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void }) {
   const state = () => props.desk.industry;
-  const standing = (id: RecipeId) => {
+  const standing = (id: WorkId) => {
     const s = state();
     if (id === 'missiles' || id === 'torpedoes') return s.magazine[id] + ' / ' + magazineSize[id];
     if (id === 'scout' || id === 'harvester') return s.craft[id] + ' of ' + craftSpecs[id].limit;
     if (id === 'fabricator') return s.bays.length + ' of 4 bays';
     if (id === 'pickets') return s.pickets + ' of 3 flights';
     if (id === 'drones') return s.drones + ' of 6 aboard';
-    return 'Tier ' + s.tiers[id] + ' of ' + maxTier;
+    if (id in s.loads) return s.loads[id as Load] + ' of ' + loadLimit;
+    return 'Tier ' + s.tiers[id as Refit] + ' of ' + maxTier;
   };
   return (
     <div class="ib-works">
@@ -540,6 +548,7 @@ function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void })
           </section>
         )}
       </For>
+      <PartRecipes works={props.desk} say={props.say} />
     </div>
   );
 }
@@ -620,6 +629,7 @@ function Stores(props: { desk: IndustryDesk; say: (text: string) => void }) {
           </For>
         </div>
       </section>
+      <PartStore works={props.desk} say={props.say} />
       <section>
         <h4>From the cargo hold</h4>
         <Show
@@ -763,6 +773,9 @@ export function IndustryBoard(props: IndustryDesk) {
         </Show>
         <Show when={tab() === 'Stores'}>
           <Stores desk={props} say={say} />
+        </Show>
+        <Show when={tab() === 'Fitting'}>
+          <VoyageBench works={props} say={say} />
         </Show>
       </div>
       <footer>

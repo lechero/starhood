@@ -215,6 +215,8 @@ export function faults(frame: Frame, loadout: Loadout, lookup: Lookup): string[]
 
 // ── Describing a hull ───────────────────────────────────────────────────
 
+/** A name inside a sentence. MAC and other short names in capitals stay as they are. */
+const lowered = (name: string) => name.replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase());
 /** A mount, or a row of equal ones, and the part that sits there as built. */
 export type MountRow = {
   id: string;
@@ -254,7 +256,7 @@ export function layout(rows: readonly MountRow[]): { hardpoints: Hardpoint[]; st
     for (const side of row.mirror ? [1, -1] : [1]) {
       const flank = row.mirror ? (side > 0 ? 'port' : 'starboard') : '';
       const turn = ([x, y, z]: Vec3): Vec3 => [x, side * y, z];
-      const title = flank ? `${flank === 'port' ? 'Port' : 'Starboard'} ${row.name.toLowerCase()}` : row.name;
+      const title = flank ? `${flank === 'port' ? 'Port' : 'Starboard'} ${lowered(row.name)}` : row.name;
       for (let i = 0; i < count; i++) {
         const id = [row.id, flank, count > 1 ? i + 1 : ''].filter(Boolean).join('-');
         hardpoints.push({

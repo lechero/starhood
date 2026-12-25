@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { random } from '../world/random';
-import { materials, recipeIds, refits, type Material, type RecipeId } from '../flight/ship-industry';
+import { materials, recipeIds, refits, type Material, type WorkId } from '../flight/ship-industry';
 import {
   BOUNTY,
   chapterIds,
@@ -133,7 +133,7 @@ export interface StoryFacts {
   // Ore her own craft and rig have brought aboard, and jobs her bays have
   // finished, over the whole flight.
   landed: number;
-  built: Partial<Record<RecipeId, number>>;
+  built: Partial<Record<WorkId, number>>;
   // Nothing more of the kind can be ordered, so the story does not ask for it.
   capped: { weapons: boolean; refit: boolean; craft: boolean };
   pickets: number;
@@ -214,7 +214,7 @@ function ruleOut(s: Story, n: number): { story: Story; named: string[] } {
   return { story: { ...s, ruled: [...s.ruled, ...ruled] }, named: ruled.map((zone) => zoneOf(zone).name) };
 }
 
-const builtSince = (s: Story, f: StoryFacts, ids: readonly RecipeId[]) =>
+const builtSince = (s: Story, f: StoryFacts, ids: readonly WorkId[]) =>
   ids.reduce((n, id) => n + Math.max(0, (f.built[id] ?? 0) - (s.marks.built[id] ?? 0)), 0);
 
 // ── Objectives ──────────────────────────────────────────────────────────

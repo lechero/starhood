@@ -3,6 +3,32 @@ import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { meanMotion, orbitPosition, type Vec3 } from '../astro/kepler';
 import type { Orbit } from '../astro/types';
 import { random } from '../world/random';
+import { loose, partById, type Component } from '../fitting/components';
+import {
+  loadoutOf,
+  lockerSchema,
+  handled,
+  learn,
+  openLocker,
+  refit,
+  refitIssue,
+  STORE,
+  storeUsed,
+  stow,
+  type Locker,
+  type Ship,
+} from '../fitting/locker';
+import {
+  fittingFee,
+  fittingHours,
+  makeIssue,
+  partRecipes,
+  scrapOf,
+  terms,
+  yardIssue,
+  type Place,
+} from '../fitting/recipes';
+import type { Loadout } from '../fitting/hardpoints';
 import { G } from './controls';
 import type { Source } from './ship-freight';
 import { gatherSeconds, siteLeg, siteOf, surveySeconds, type LocalSite } from './ship-sites';
@@ -165,9 +191,9 @@ export function runSeconds(rangeKm: number, drive: number) {
 export const refits = ['bunkers', 'frames', 'drives', 'tooling', 'sensors', 'racks'] as const;
 export type Refit = (typeof refits)[number];
 export const maxTier = 3;
-type Group = 'Munitions' | 'Craft' | 'Refit';
+type Group = 'Munitions' | 'Craft' | 'Refit' | 'Components';
 type Recipe = { name: string; group: Group; cost: Bill; hours: number; text: string };
-export const recipes = {
+const works = {
   missiles: {
     name: 'Missile reload',
     group: 'Munitions',
@@ -259,15 +285,58 @@ export const recipes = {
     hours: 18,
     text: 'Four more missiles and two more torpedoes ready in battle.',
   },
+  sabot: {
+    name: 'Sabot rounds',
+    group: 'Munitions',
+    cost: { metal: 60, pgm: 1 },
+    hours: 2,
+    text: 'One load of armor-piercing darts for chain guns.',
+  },
+  nuclear: {
+    name: 'Nuclear missiles',
+    group: 'Munitions',
+    cost: { metal: 60, hydrate: 30, pgm: 12 },
+    hours: 8,
+    text: 'One load of four heavy warheads for missile cells.',
+  },
+  mines: {
+    name: 'Seeker mines',
+    group: 'Munitions',
+    cost: { metal: 80, basalt: 20, pgm: 4 },
+    hours: 5,
+    text: 'One load of six mines for a mine rail.',
+  },
 } as const satisfies Record<string, Recipe>;
-export type RecipeId = keyof typeof recipes;
-export const recipeIds = Object.keys(recipes) as RecipeId[];
+export type WorkId = keyof typeof works;
+/** A recipe for a part from the catalog in lib/fitting. */
+export type PartRecipeId = `part/${string}`;
+export type RecipeId = WorkId | PartRecipeId;
+export const partRecipeId = (part: string): PartRecipeId => `part/${part}`;
+export const recipes: Record<RecipeId, Recipe> = {
+  ...works,
+  ...Object.fromEntries(
+    loose.map((part) => [
+      partRecipeId(part.id),
+      { name: part.name, group: 'Components' as const, text: part.text, ...partRecipes[part.id] },
+    ]),
+  ),
+};
+/** Everything but the parts, which have a list of their own. */
+export const recipeIds = Object.keys(works) as WorkId[];
 export const recipeGroups: Group[] = ['Munitions', 'Craft', 'Refit'];
 const isRefit = (id: RecipeId): id is Refit => refits.some((r) => r === id);
+/** The part a recipe makes, if it makes one. */
+export const partOf = (id: RecipeId): Component | undefined =>
+  id.startsWith('part/') ? partById(id.slice('part/'.length)) : undefined;
 
 export const magazineSize = { missiles: 120, torpedoes: 60 } as const;
 export type Round = keyof typeof magazineSize;
 const batch = { missiles: 12, torpedoes: 2 } as const;
+// Loads for parts that use more than one kind of round.
+export const loads = ['sabot', 'nuclear', 'mines'] as const;
+export type Load = (typeof loads)[number];
+export const loadLimit = 12;
+const isLoad = (id: RecipeId): id is Load => loads.some((load) => load === id);
 const BUNKERS = 2000,
   BUNKER_TIER = 1000,
   LIFT = 400,
@@ -279,12 +348,15 @@ const BUNKERS = 2000,
   MAX_SORTIES = 6;
 
 // ── State ───────────────────────────────────────────────────────────────
+type Entry = { at: number; text: string };
+const note = (s: { log: Entry[] }, at: number, text: string) => [{ at, text }, ...s.log].slice(0, 16);
 const seconds = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(1e11));
 const kg = v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(1_000_000));
 const count = (max: number, min = 0) => v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
 const index = count(fieldCount - 1);
 const coordinate = v.pipe(v.number(), v.finite());
-const recipe = v.picklist(recipeIds);
+const recipe = v.pipe(v.string(), v.maxLength(64));
+const known = (id: string): id is RecipeId => Object.hasOwn(recipes, id);
 const sortie = v.pipe(
   v.object({
     craft: v.picklist(craftKinds),
@@ -329,6 +401,10 @@ const local = v.object({
   taken: v.record(siteId, v.object({ kg, at: seconds })),
   proven: v.array(siteId),
 });
+// The quartermaster left one gun in the store, so the first thing a captain
+// does with a hardpoint can be to put something on it.
+const firstLocker = () => openLocker({ 'chain-gun': 1 });
+const noLoads = () => ({ sabot: 0, nuclear: 0, mines: 0 });
 const openLocal = (): v.InferOutput<typeof local> => ({ runs: [], taken: {}, proven: [] });
 const state = v.object({
   // The voyage time everything below is settled to.
@@ -339,6 +415,23 @@ const state = v.object({
   surveyed: v.pipe(v.array(index), v.maxLength(fieldCount)),
   // Work at the world she circles, which flights saved before it had none of.
   local: v.optional(local, openLocal),
+  // Parts, fits and drawings, and the loads they fire. Older flights had none.
+  locker: v.optional(lockerSchema, firstLocker),
+  loads: v.optional(v.object({ sabot: count(loadLimit), nuclear: count(loadLimit), mines: count(loadLimit) }), noLoads),
+  // A ship in the hands of a yard gang, and the loadout she will have.
+  yard: v.optional(
+    v.nullable(
+      v.object({
+        ship: v.string(),
+        fit: v.record(v.string(), v.string()),
+        upgrades: v.optional(v.array(v.string())),
+        done: seconds,
+        // Work that only the yard alongside can do.
+        berth: v.boolean(),
+      }),
+    ),
+    null,
+  ),
   // Ore taken or booked from a deposit, by 'field/deposit'.
   taken: v.record(v.pipe(v.string(), v.regex(/^\d{1,2}\/[0-2]$/)), kg),
   bays: v.pipe(v.array(v.nullable(job)), v.minLength(1), v.maxLength(MAX_BAYS)),
@@ -353,11 +446,24 @@ const state = v.object({
   landed: v.optional(count(1_000_000_000), 0),
   log: v.pipe(v.array(v.object({ at: seconds, text: v.pipe(v.string(), v.maxLength(120)) })), v.maxLength(16)),
 });
-export const industrySchema = v.pipe(
+const mended = v.pipe(
   state,
+  // A job this version does not know is struck, and the flight goes on.
+  v.transform((s) => {
+    const queue = s.queue.filter(known);
+    const bays = s.bays.map((b) => (b && known(b.recipe) ? { ...b, recipe: b.recipe } : null));
+    const struck = s.queue.length - queue.length + s.bays.filter((b) => b && !known(b.recipe)).length;
+    const log = struck
+      ? note(s, s.at, struck + ' unknown job' + (struck > 1 ? 's' : '') + ' struck from the bays')
+      : s.log;
+    return { ...s, queue, bays, log };
+  }),
+);
+export type Industry = v.InferOutput<typeof mended>;
+export const industrySchema = v.pipe(
+  mended,
   v.check((s) => craftKinds.every((kind) => ready(s, kind) >= 0)),
 );
-export type Industry = v.InferOutput<typeof state>;
 /** Whether a saved state fits the belt of its own flight. */
 export function validIndustry(s: Industry, epoch: number) {
   const fields = beltFields(epoch);
@@ -386,6 +492,9 @@ export const openIndustry = (at = 0): Industry => ({
   drones: 0,
   built: {},
   landed: 0,
+  locker: firstLocker(),
+  loads: noLoads(),
+  yard: null,
   log: [],
 });
 
@@ -443,10 +552,29 @@ export function bill(s: Industry, id: RecipeId): { cost: Bill; seconds: number }
 const short = (s: Industry, cost: Bill) =>
   (Object.entries(cost) as [Material, number][]).find(([material, amount]) => s.stores[material] < amount);
 
-/** Why a recipe cannot be ordered now. */
-export function orderIssue(s: Industry, id: RecipeId): string | undefined {
+// ── The parts store ─────────────────────────────────────────────────────
+export const storeSize = (s: Industry) => STORE + 20 * s.tiers.bunkers;
+/** Places taken: by parts in store, by jobs under way and by parts a yard gang holds. */
+export const storeTaken = (s: Industry) =>
+  storeUsed(s.locker.parts) +
+  [...s.queue, ...s.bays.map((b) => b?.recipe)].reduce((sum, id) => {
+    const part = id && partOf(id);
+    return part ? sum + terms[part.size].slots : sum;
+  }, 0);
+
+/** Why a recipe cannot be ordered now. The place is what lies alongside. */
+export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none'): string | undefined {
   const waiting = pending(s, id);
-  if (id === 'missiles' || id === 'torpedoes') {
+  const part = partOf(id);
+  if (id.startsWith('part/')) {
+    if (!part || part.bound) return 'Cannot be made';
+    if (!s.locker.plans.includes(part.id)) return 'Needs the drawings';
+    const issue = makeIssue(part, s.tiers.tooling, place);
+    if (issue) return issue;
+    if (storeTaken(s) + terms[part.size].slots > storeSize(s)) return 'No room in the parts store';
+  } else if (isLoad(id)) {
+    if (s.loads[id] + waiting >= loadLimit) return 'Racks full';
+  } else if (id === 'missiles' || id === 'torpedoes') {
     if (s.magazine[id] + batch[id] * waiting >= magazineSize[id]) return 'Magazines full';
   } else if (id === 'scout' || id === 'harvester') {
     if (s.craft[id] + waiting >= craftSpecs[id].limit) return 'No berth for another';
@@ -456,7 +584,7 @@ export function orderIssue(s: Industry, id: RecipeId): string | undefined {
     if (s.drones + waiting >= MAX_DRONES) return 'Drone rack full';
   } else if (id === 'fabricator') {
     if (s.bays.length + waiting >= MAX_BAYS) return 'No room for another bay';
-  } else if (nextTier(s, id) > maxTier) return 'Fully fitted';
+  } else if (isRefit(id) && nextTier(s, id) > maxTier) return 'Fully fitted';
   if (s.queue.length >= MAX_QUEUE) return 'Queue full';
   const lack = short(s, bill(s, id).cost);
   if (lack) return 'Short of ' + materials[lack[0]].name.toLowerCase();
@@ -500,7 +628,6 @@ export function quoteRun(s: Industry, field: Field, craft: Craft, epoch: number,
 }
 
 // ── Orders ──────────────────────────────────────────────────────────────
-const note = (s: Industry, at: number, text: string) => [{ at, text }, ...s.log].slice(0, 16);
 const add = (stores: Stock, cost: Bill, sign: 1 | -1): Stock => {
   const next = { ...stores };
   for (const [material, amount] of Object.entries(cost) as [Material, number][]) next[material] += sign * amount;
@@ -622,8 +749,8 @@ export function shift(s: Industry, material: Material, amount: number): Industry
 }
 
 /** Pay for a job and put it in the queue. A free bay takes it at once. */
-export function order(s: Industry, id: RecipeId): Industry {
-  if (orderIssue(s, id)) return s;
+export function order(s: Industry, id: RecipeId, place?: Place): Industry {
+  if (orderIssue(s, id, place)) return s;
   return assign({ ...s, stores: add(s.stores, bill(s, id).cost, -1), queue: [...s.queue, id] });
 }
 /** Strike a job no bay has started, and have its material back. */
@@ -635,6 +762,70 @@ export function cancel(s: Industry, queued: number): Industry {
   const rest = { ...s, queue };
   return { ...rest, stores: add(s.stores, bill(rest, id).cost, 1) };
 }
+/** Why a part in store cannot be broken up. */
+export function scrapIssue(s: Industry, id: string): string | undefined {
+  if (!s.locker.parts[id]) return 'None in store';
+  const back = Object.values(scrapOf(id)).reduce((sum, amount) => sum + amount, 0);
+  if (room(s) < back) return 'Bunkers full';
+}
+/** Break up a part for some of its material. Whoever takes one apart knows how it is made. */
+export function scrap(s: Industry, id: string): Industry {
+  if (scrapIssue(s, id)) return s;
+  const part = partById(id)!;
+  const fresh = !s.locker.plans.includes(id);
+  return {
+    ...s,
+    stores: add(s.stores, scrapOf(id), 1),
+    locker: learn(stow(s.locker, id, -1), id),
+    log: note(s, s.at, part.name + ' scrapped' + (fresh ? ' · drawings made' : '')),
+  };
+}
+
+/** What a change of fit would take: the gang's time, its fee, and why it cannot be done. */
+export function quoteFit(s: Industry, ship: Ship, to: Loadout, place: Place) {
+  const from = loadoutOf(ship, s.locker.fits[ship.id]);
+  const parts = handled(ship, from, to);
+  const hours = fittingHours(parts);
+  const needsYard = parts.map((id) => yardIssue(partById(id)!, place));
+  const berth = parts.some((id) => yardIssue(partById(id)!, 'none'));
+  const issue = s.yard
+    ? 'The gang is still at work on ' + (s.yard.ship === ship.id ? 'her' : 'another ship') + '.'
+    : refitIssue(ship, s.locker, to, storeSize(s)) || needsYard.find(Boolean) || '';
+  return { hours, fee: berth ? fittingFee(parts) : 0, berth, issue, changes: parts.length };
+}
+/** Hand her to the gang. The parts go on her when it is done, and wait in store until then. */
+export function startFit(s: Industry, ship: Ship, to: Loadout, place: Place): Industry {
+  const { hours, berth, issue } = quoteFit(s, ship, to, place);
+  if (issue) return s;
+  const upgrades = to.upgrades?.length ? { upgrades: to.upgrades } : {};
+  return {
+    ...s,
+    yard: { ship: ship.id, fit: { ...to.fit }, ...upgrades, done: s.at + hours * 3600, berth },
+    log: note(s, s.at, ship.frame.name + ' in hand · ' + hours + ' h'),
+  };
+}
+/** Stop the gang, or lose it by leaving the yard. Everything stays as it was. */
+export function stopFit(s: Industry): Industry {
+  return s.yard ? { ...s, yard: null, log: note(s, s.at, 'Yard work stopped. Nothing was changed') } : s;
+}
+/** Finish the yard's work when its time has come. */
+export function settleFit(s: Industry, shipOf: (id: string) => Ship | undefined): Industry {
+  if (!s.yard || s.at < s.yard.done) return s;
+  const ship = shipOf(s.yard.ship);
+  const to = { fit: s.yard.fit, ...(s.yard.upgrades ? { upgrades: s.yard.upgrades } : {}) };
+  const idle = { ...s, yard: null };
+  if (!ship) return idle;
+  const issue = refitIssue(ship, s.locker, to, storeSize(s));
+  if (issue) return { ...idle, log: note(s, s.yard.done, 'Yard work stopped · ' + issue) };
+  return {
+    ...idle,
+    locker: refit(ship, s.locker, to),
+    log: note(s, s.yard.done, ship.frame.name + ' ready · new parts fitted'),
+  };
+}
+/** Swap the locker for another, after a purchase or a change of names. */
+export const withLocker = (s: Industry, locker: Locker): Industry => (locker === s.locker ? s : { ...s, locker });
+
 /** Move her own rigs' ore from the cargo hold into the bunkers. */
 export function stock(s: Industry, material: Material, amount: number): Industry {
   return amount > 0 ? shift(s, material, amount) : s;
@@ -696,6 +887,15 @@ function deliver(s: Industry, id: RecipeId, at: number): Industry {
     if (s.bays.length >= MAX_BAYS) return s;
     return { ...s, bays: [...s.bays, null], log: done('Fabricator bay ' + (s.bays.length + 1) + ' online') };
   }
+  const part = partOf(id);
+  if (part) return { ...s, locker: stow(s.locker, part.id), log: done(part.name + ' in store') };
+  if (isLoad(id))
+    return {
+      ...s,
+      loads: { ...s.loads, [id]: Math.min(loadLimit, s.loads[id] + 1) },
+      log: done(recipes[id].name + ' in the racks'),
+    };
+  if (!isRefit(id)) return s;
   const tiers = { ...s.tiers, [id]: Math.min(maxTier, s.tiers[id] + 1) };
   return { ...s, tiers, log: done(recipes[id].name + ' fitted · tier ' + tiers[id]) };
 }
