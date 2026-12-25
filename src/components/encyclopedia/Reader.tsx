@@ -1,7 +1,8 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { relatedTo, titleOf, type Entry } from '~/engine/encyclopedia';
+import { hidden, relatedTo, titleOf, type Entry } from '~/engine/encyclopedia';
 import { covered, factText, levels, settingOf, type Level, type Reading } from '~/lib/encyclopedia/page';
+import { Thumb } from './Thumb';
 
 /** What a page says: facts with how sure each is, text in sections, the pages
  * it leads to, and whose story it is. Covered text is not in the page at all. */
@@ -95,6 +96,9 @@ export function Reader(props: {
                     {(entry) => (
                       <li>
                         <button style={{ '--tone': entry.color }} onClick={() => props.open(entry.id)}>
+                          <Show when={!hidden(entry, props.reading)}>
+                            <Thumb entry={entry} />
+                          </Show>
                           {titleOf(entry, props.reading)}
                         </button>
                       </li>

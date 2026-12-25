@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import type { Berth } from '../lib/flight/ship-docking';
@@ -23,11 +23,20 @@ import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
 import { libraryHull } from './library-hulls';
 import { libraryView } from './library-view';
+import { figureView } from './figure-view';
+import { isSculpted, type BodyId } from './life/bodies';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
 import { displayDesign, registry, type Class } from '../lib/flight/registry';
 import { shipModel } from '../lib/flight/ship-model';
-import { hullGeometry, hullMaterial } from './hull-material';
+import { hullGeometry } from './hull-material';
+import { lengthM, petrelMetres } from './aurora/airframes';
+import { rounds } from './aurora/ordnance-flight';
+import { metresPerUnit } from './aurora/shell';
+import { workboatMetresPerUnit } from './docking';
+import { daylight } from './finish/daylight';
+import { finishMaterial } from './finish/finish';
+import { hollows } from './finish/hollows';
 
 export type Inspection = {
   entry: Entry;
@@ -44,10 +53,21 @@ export type Inspection = {
   awake: number;
 };
 
+const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
+/** Length in meters, and how many modeling units go to a meter. */
+const sizes: Record<Exclude<Specimen, 'aurora'>, { metres: number; unit: number }> = {
+  petrel: { metres: lengthM.petrel, unit: 1 / petrelMetres },
+  Cutter: boat(60),
+  Hauler: boat(150),
+  Tug: boat(30),
+  Missiles: { metres: rounds.Missiles.length, unit: 1 / metresPerUnit },
+  Torpedoes: { metres: rounds.Torpedoes.length, unit: 1 / metresPerUnit },
+};
 function specimen(model: Specimen) {
   const root = new Group();
   const registry = model === 'aurora' ? registryPaint() : undefined;
-  const skin = auroraMaterial(registry);
+  // Aurora has her name in her own paint. The rest take the finish, in true size.
+  const skin = model === 'aurora' ? auroraMaterial(registry) : finishMaterial(sizes[model]);
   if (model === 'petrel') {
     const petrel = makePetrel(skin);
     petrel.rig(0, 0);
@@ -68,11 +88,23 @@ function specimen(model: Specimen) {
   centre(root);
   return {
     root,
+    ...worn(root, skin),
     dispose() {
       registry?.dispose();
       disposeModel(root);
     },
   };
+}
+// What the light needs to know of a model in the finish.
+function worn(root: Group, skin: Material) {
+  if (!('shade' in skin)) return {};
+  const coat = skin as ReturnType<typeof finishMaterial>;
+  coat.shade(hollows(root, coat));
+  coat.follow(root);
+  root.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  return { coat };
 }
 // Every specimen is drawn the same size, about its own middle.
 function centre(root: Group) {
@@ -87,22 +119,30 @@ function vessel(hull: Class) {
   const spec = registry[hull];
   const model = shipModel(displayDesign(hull, spec.hold), spec.paint, 'display');
   const root = new Group();
-  root.add(new Mesh(hullGeometry(model), hullMaterial()));
+  const geometry = hullGeometry(model);
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!,
+    // The registry states no length. Her plates are drawn as on a ship of this size.
+    metres = 200;
+  const skin = finishMaterial({ metres, unit: (max.x - min.x) / metres });
+  root.add(new Mesh(geometry, skin));
   centre(root);
-  return { root, dispose: () => disposeModel(root) };
+  return { root, ...worn(root, skin), dispose: () => disposeModel(root) };
 }
 
 // A part of the catalog, alone and turning. Its model is shared, so it is copied.
 function component(id: string) {
-  const skin = auroraMaterial(),
+  const part = partById(id)!,
     root = new Group();
-  root.add(new Mesh(partModel(partById(id)!).geometry.clone(), skin));
+  const skin = finishMaterial({ metres: part.length, unit: 1, machine: true });
+  root.add(new Mesh(partModel(part).geometry.clone(), skin));
   centre(root);
-  return { root, dispose: () => disposeModel(root) };
+  return { root, ...worn(root, skin), dispose: () => disposeModel(root) };
 }
 
 function objectView(
   canvas: HTMLCanvasElement,
+  renderer: WebGLRenderer,
   source: { body: Body } | { model: Specimen } | { vessel: Class } | { part: string },
   read: () => Inspection,
   wake: () => void,
@@ -137,9 +177,11 @@ function objectView(
     previous = -1;
     wake();
   };
-  const light = new Vector3();
+  const light = new Vector3(),
+    middle = new Vector3();
+  const day = craft && 'coat' in craft && craft.coat ? daylight(renderer, scene) : undefined;
   const jd = jdFromUnixMs(Date.now());
-  const render: InteriorFrame = (renderer, dt, reduced) => {
+  const render: InteriorFrame = (_renderer, dt, reduced) => {
     const { spin, shot } = read();
     if (shot !== previous) {
       angle = 0;
@@ -159,7 +201,8 @@ function objectView(
     sky.group.position.copy(camera.position);
     light.set(0.62, -0.52, -0.73).applyQuaternion(camera.quaternion);
     world?.rotate(jd, true, light.toArray(), [light.x + 1, light.y, light.z], camera, 0);
-    renderer.render(scene, camera);
+    if (day) day.render(camera, middle, 1.8);
+    else renderer.render(scene, camera);
     return moving || spin;
   };
   return {
@@ -168,6 +211,7 @@ function objectView(
     zoom: (amount: number) => input.zoomBy(amount),
     dispose() {
       craft?.dispose();
+      day?.dispose();
       world?.dispose();
       star?.dispose();
       input.dispose();
@@ -218,12 +262,20 @@ export function encyclopediaView(
         time = 0;
         if ('port' in source || 'capital' in source) {
           const port = 'port' in source ? source.port : source.capital;
-          active = stationView(canvas, () => ({ ...read(), port, status, shift: 'Yard', shiftTime: time }), wake);
+          active = stationView(
+            canvas,
+            () => ({ ...read(), port, status, shift: 'Yard', shiftTime: time }),
+            wake,
+            renderer,
+          );
         } else if ('site' in source) {
           active = outpostView(canvas, () => ({ site: source.site, shot: read().shot, time, status }), shots, wake);
-        } else if ('hull' in source) active = libraryView(canvas, libraryHull(source.hull)!, read, span, wake);
+        } else if ('hull' in source)
+          active = libraryView(canvas, renderer, libraryHull(source.hull)!, read, span, wake);
         else if ('body' in source || 'model' in source || 'vessel' in source || 'part' in source)
-          active = objectView(canvas, source, read, wake);
+          active = objectView(canvas, renderer, source, read, wake);
+        else if ('figure' in source && isSculpted('tns-' + source.figure))
+          active = figureView(canvas, renderer, ('tns-' + source.figure) as BodyId, read, shots, wake);
         // A page with a drawing has nothing to turn.
         else active = undefined;
       }
