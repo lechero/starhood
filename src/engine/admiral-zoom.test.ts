@@ -24,6 +24,14 @@ import { rings } from './ship-tactical';
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
 
+it('reopens the Local course beyond the ring at the size of the move and returns to ordinary fits on recall', () => {
+  const zoom = admiralZoom(earth, 42000, 0, 0, 1, 0, 48000);
+  const chart = zoom.read('navigation', chartZoom(earth, 42000), true);
+  expect(zoom.range(chart.localFit.position)).toBeCloseTo(57600, 4);
+  expect(zoom.needsUpdate(42000, 0, 48000)).toBe(false);
+  expect(zoom.needsUpdate(42000, 0)).toBe(true);
+});
+
 it('runs the ruler through the handoff around a ring: the chart picks up at the range the flight scene ends on', () => {
   for (const fit of [0, 4, 17.5, 32]) {
     const zoom = admiralZoom(earth, altitude, 0, fit);

@@ -151,7 +151,7 @@ export class OrderBook {
 
   // Validate the entire formation against the same snapshot. No ship burns
   // or gets saved until all its companions can accept their slots.
-  sendToBlocks(orders: { leg: Waypoint; budget: number }[], epoch: number) {
+  sendToBlocks(orders: { leg: Waypoint; budget: number }[], epoch: number, transfer?: () => void) {
     if (!orders.length || !Number.isFinite(epoch)) return false;
     if (orders.some(({ leg, budget }) => !validWaypoint(leg) || !Number.isFinite(budget))) return false;
     if (new Set(orders.map(({ leg }) => leg.hull)).size !== orders.length) return false;
@@ -165,6 +165,7 @@ export class OrderBook {
       if (previous?.returning || (!previous && (leg.returning || this.dispatchHold(hull, start)))) return false;
       if (this.spent(hull) + leg.burn > budget + 1e-8) return false;
     }
+    transfer?.();
     this.epoch = epoch;
     for (const { leg } of orders) {
       this.waypoints.set(leg.hull, leg);
@@ -172,6 +173,12 @@ export class OrderBook {
     }
     this.changed();
     return true;
+  }
+
+  takeWaypoint(leg: Waypoint) {
+    if (this.waypoints.get(leg.hull) !== leg) return;
+    this.waypoints.delete(leg.hull);
+    this.changed();
   }
 
   dispatchHold(hull: string, now: number) {

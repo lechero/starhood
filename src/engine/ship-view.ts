@@ -1553,8 +1553,10 @@ export function shipView(
         // A moving ship can enter or leave a local fit without any camera input.
         if (admiral) {
           const nearKm = held?.lens?.nearKm ?? Math.min(1, contactFit(battle || undefined, escortLength) || 1);
-          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm);
+          const leg = s.freeFlight?.waypoint;
+          const localKm = leg?.host === center ? Math.max(Math.hypot(...leg.from), Math.hypot(...leg.to)) : 0;
+          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm)) {
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm);
             rulerDistance = 0;
           }
         } else if (
@@ -1727,7 +1729,8 @@ export function shipView(
       const hullSize = admiralHullSize(Math.min(fw, fh));
       const focus = locked
         ? {
-            name: observer?.ship.name ?? pinned?.name ?? remote?.ship.name ?? layers.escort,
+            name: blockView && !observer && !remote ? undefined :
+              observer?.ship.name ?? pinned?.name ?? remote?.ship.name ?? layers.escort,
             hull: observer?.ship.hull ?? remote?.ship.hull,
             unit: observer?.ship.unit ?? remote?.ship.unit,
             admiral,

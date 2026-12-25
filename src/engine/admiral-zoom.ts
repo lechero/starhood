@@ -106,6 +106,7 @@ export function admiralZoom(
   engagementKm = 0,
   nearKm = 1,
   courseKm = routeKm,
+  waypointKm = 0,
 ) {
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
@@ -154,8 +155,11 @@ export function admiralZoom(
   // The ruler, menu and cycle all use these same live ranges. In a short
   // transfer (e.g. Earth–Moon), keep Orbit inside the fitted course even
   // after the ship has left the station ring.
-  const orbitKm =
-    hostDistance <= orbit.stations || (courseKm > 0 && courseKm <= orbit.system) ? orbit.stations : orbit.system;
+  // Reopening a Local transfer should frame the fleet at both ends of
+  // the trip, even when Aurora has left the outer station ring.
+  const orbitKm = waypointKm
+    ? Math.max(orbit.stations, waypointKm)
+    : hostDistance <= orbit.stations || (courseKm > 0 && courseKm <= orbit.system) ? orbit.stations : orbit.system;
   const fits: SmartFit[] = [];
   function fit(name: SmartView, km: number): SmartFit {
     const position = stopPosition(spans, km);
@@ -239,8 +243,8 @@ export function admiralZoom(
     return { mode: 'tactical', distance: span, following: false } as const;
   }
   const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
-  function needsUpdate(distance: number, battleKm: number) {
-    return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
+  function needsUpdate(distance: number, battleKm: number, localKm = 0) {
+    return waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
   return {
     levels,

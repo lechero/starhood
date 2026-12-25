@@ -1,6 +1,10 @@
 import { afterEach, expect, it } from 'vitest';
 import { J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
+import { parseShipSave, saveShip } from '../lib/flight/ship-save';
+import { availableDeltaV } from '../lib/flight/fuel';
+import { ShipSession } from './ship-session';
+import { AdmiralOrbit } from './admiral-orbit';
 import { subtract } from '../lib/flight/propagator';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import { parseBook } from '../lib/vessel/order-save';
@@ -230,4 +234,100 @@ it('keeps every order and reserve untouched if a slot is invalid or one member c
     ),
   ).toBe(false);
   expect(fleetBook.save()).toBe(start);
+});
+
+const mixed = ['aurora', 'fleet/vigil', key, 'fleet/defender', 'fleet/wayfarer', 'fleet/scout', 'fleet/ev-01'];
+const formation = { shape: 'Wedge', spacing: 1800 } as const;
+
+it('takes the carrier and escort to the same block as the fleet, saves mid-flight and returns to the moving yard', () => {
+  const session = new ShipSession(() => {}, J2000);
+  session.nav.discard();
+  const status = session.snapshot(true);
+  const plans = planLocalGroup(status, mixed, block, formation);
+  if (typeof plans === 'string') throw Error(plans);
+  expect(plans).toHaveLength(7);
+  const flag = plans[0];
+  expect(plans.every((leg) => leg.end === flag.end)).toBe(true);
+  const startFuel = availableDeltaV(session.ship.fuel);
+  expect(dispatchLocal(status, mixed, block, formation, session.ship)).toBeUndefined();
+  expect(availableDeltaV(session.ship.fuel)).toBeCloseTo(startFuel - flag.burn);
+  expect(session.berth).toBeUndefined();
+  expect(session.ship.freeFlight?.waypoint).toEqual(flag);
+  const save = (s: ShipSession) => parseShipSave(saveShip(s.ship, s.nav, 1000));
+  const fly = (s: ShipSession, t: number) => {
+    s.ship.clock.elapsed = t;
+    s.ship.sync();
+    return s.snapshot(true);
+  };
+  fly(session, flag.end / 2);
+  const fleet = fleetBook.save();
+  const saved = save(session);
+  fleetBook.clear();
+  fleetBook.restore(fleet);
+  const reload = new ShipSession(() => {}, saved, 1000);
+  expect(reload.ship.fuel).toBe(session.ship.fuel);
+  expect(reload.ship.state).toEqual(session.ship.state);
+  expect(Math.hypot(...subtract(reload.ship.relativePosition(), waypointAt(flag, flag.end / 2)))).toBeLessThan(1e-6);
+  const holding = fly(reload, flag.end + 4000);
+  const ring = holding.orbitFor('earth');
+  const ships = fleetPositions(holding, ring);
+  expect(Math.hypot(...subtract(reload.ship.relativePosition(), flag.to))).toBeLessThan(1e-6);
+  for (const leg of plans.slice(1)) expect(ships.find((p) => p.ship.hull === leg.hull)?.offset).toEqual(leg.to);
+  expect(dispatchLocal(holding, mixed, undefined, undefined, reload.ship)).toBeUndefined();
+  const back = reload.ship.freeFlight!.waypoint!;
+  expect(back.returning).toBe(true);
+  fly(reload, back.end);
+  expect(reload.berth?.slot).toBeNull();
+  expect(Math.hypot(...subtract(reload.ship.relativePosition(), back.to))).toBeLessThan(1e-6);
+  expect(reload.ship.fuel).toBe(session.ship.fuel);
+  const parked = new ShipSession(() => {}, save(reload), 1000);
+  expect(parked.ship.fuel).toBe(session.ship.fuel);
+  expect(parked.berth?.slot).toBeNull();
+});
+
+it('hands off the live escort at the current position and returns both ships to Battle without stale orders', () => {
+  const session = new ShipSession(() => {}, J2000);
+  session.nav.discard();
+  const { ship } = session;
+  const escort = structuredClone(ship.state);
+  escort.position[1] += 4;
+  ship.escort = { state: escort, deltaV: 1234 };
+  const s = session.snapshot(true);
+  const start = subtract(escort.position, s.orbitFor('earth').position);
+  expect(dispatchLocal(s, mixed, block, formation, ship)).toBeUndefined();
+  expect(ship.escort).toBeUndefined();
+  const leg = fleetBook.waypoint('vigil', 0)!;
+  expect(leg.from).toEqual(start);
+  ship.clock.elapsed = leg.end + 1;
+  ship.sync();
+  const orbit = new AdmiralOrbit(session.snapshot(true), ship);
+  const game = new VesselBattle('eagle', orbit, true);
+  game.assemble();
+  const vigil = game.units.find((u) => u.model === 'vigil')!;
+  expect(vigil.deltaV).toBe(1234);
+  const at = orbit.state(vigil, game.origin);
+  expect(
+    Math.hypot(...subtract(subtract(at.position, session.snapshot(true).orbitFor('earth').position), leg.to)),
+  ).toBeLessThan(1e-6);
+  expect(fleetBook.waypoint('vigil', ship.clock.elapsed)).toEqual(leg);
+  game.advance(0.1);
+  expect(ship.freeFlight?.waypoint).toBeUndefined();
+  expect(ship.escort).toBeDefined();
+  expect(fleetBook.waypoint('vigil', ship.clock.elapsed)).toBeUndefined();
+  expect(fleetBook.waypoint('intrepid', ship.clock.elapsed)).toBeDefined();
+});
+
+it('rejects a mixed order without spending fuel, moving the escort or sending a partial fleet', () => {
+  const session = new ShipSession(() => {}, J2000);
+  session.nav.discard();
+  const { ship } = session;
+  const s = session.snapshot(true);
+  const fuel = ship.fuel,
+    saved = fleetBook.save();
+  expect(dispatchLocal(s, mixed, block, { ...formation, spacing: 0.01 }, ship)).toMatch(/spacing/);
+  expect(dispatchLocal(s, mixed, block, formation)).toMatch(/Refresh/);
+  expect(dispatchLocal(s, [...mixed, 'fleet/cruiser'], block, formation, ship)).toMatch(/command/);
+  expect(ship.fuel).toBe(fuel);
+  expect(ship.freeFlight).toBeUndefined();
+  expect(fleetBook.save()).toBe(saved);
 });

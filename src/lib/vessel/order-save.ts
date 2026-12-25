@@ -94,6 +94,7 @@ export function validWaypoint(value: unknown): value is Waypoint {
   const w = record(value);
   const position = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(finite) && Math.hypot(...v) > 0;
   return typeof w.hull === 'string' && typeof w.host === 'string' && position(w.from) && position(w.to) &&
+    (w.escortDeltaV === undefined || (w.hull === 'vigil' && finite(w.escortDeltaV) && w.escortDeltaV >= 0)) &&
     typeof w.arc === 'boolean' && typeof w.returning === 'boolean' &&
     finite(w.start) && finite(w.end) && finite(w.ramp) && w.ramp > 0 && w.end - w.start + 1e-6 >= 2 * w.ramp &&
     finite(w.burn) && (w.returning ? w.burn === 0 : w.burn > 0) && finite(w.reserve) && w.reserve > 0;

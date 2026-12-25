@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { draftPlan } from '../lib/vessel/draft';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { courseOf } from '../lib/vessel/orders';
-import { waypointAt } from '../lib/vessel/waypoint';
+import { waypointAt, waypointVelocity } from '../lib/vessel/waypoint';
 import type { DeckStatus } from './ship-ports';
 
 type Ring = ReturnType<DeckStatus['orbitFor']>;
@@ -32,10 +32,8 @@ export function orderedPosition(hull: string, s: Clock, ring: Ring) {
   const leg = book.waypoint(hull, elapsed);
   if (leg && leg.host === ring.host.id) {
     const offset = waypointAt(leg, elapsed);
-    const after = waypointAt(leg, elapsed + 0.5);
-    const before = waypointAt(leg, elapsed - 0.5);
-    const tangent = after.map((v,i) => v - before[i]) as Vec3;
-    return {period: TAU, offset, tangent, live: true, orbit: undefined};
+    const tangent = waypointVelocity(leg, elapsed);
+    return { period: TAU, offset, tangent, live: true, orbit: undefined };
   }
   if (!fix) return;
   // The views take velocity as tangent × TAU / period.

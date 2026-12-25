@@ -11,7 +11,7 @@ import { AdmiralDock, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock
 import { AdmiralRuler } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
-import { localShip } from '~/engine/local-command';
+import { dispatchLocal, localShip } from '~/engine/local-command';
 import { ShipCard } from './ShipCard';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
 import { haulFix, worldOf, type HaulOrder } from '~/lib/flight/ship-hauls';
@@ -342,6 +342,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function followFleet(ship: Capital, close = false) {
     setPickedShip(undefined);
     if (sheet() === 'course') setSheet(undefined);
+    if (!close && localGrid() && !gridOrders.detail()) return centerLocal(fleetKey(ship));
     const live =
       props.admiral &&
       encounter.enabled() &&
@@ -400,6 +401,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setVesselTarget(undefined);
     setRendezvous(false);
     if (target.name === 'Local') {
+      // Local centers on a pin. Keep the voyage snapshot as the flagship
+      // so following another hull cannot rename Aurora in the roster.
+      setFollowingShip(undefined);
       if (encounter.enabled() && !localGrid()) gridOrders.fit();
       view?.openLocal(target.position);
     } else view?.zoomStop(target.position, false);
@@ -1907,6 +1911,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let updated = false;
   const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
   const phaseLabel = () => {
+    const local = free() && s().freeFlight?.waypoint;
+    if (local) return local.returning ? 'Returning to yard' : s().state.elapsed >= local.end ? 'Holding position' : 'Local transfer';
     if (free()) return s().state.impact ? 'Impact' : s().burn > 0 ? 'Under thrust' : 'Coasting';
     if (s().motion.jets) return phase() === 'accelerating' ? 'Undocking' : 'Docking';
     // She docks at a berth. Off a ship or a named station she holds station.
@@ -2317,15 +2323,28 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       gridOrders.fit();
       if (!encounter.enabled()) encounter.command();
       const game = encounter.game();
-      const units = game?.units.filter((u) => u.friendly && u.hp>0 && (
-        (keys.includes('aurora') && u === game.flag) || (keys.includes('fleet/vigil') && u.model==='vigil')
+      const units = game?.units.filter((u) => u.friendly && u.hp > 0 && (
+        (keys.includes('aurora') && u === game.flag) || (keys.includes('fleet/vigil') && u.model === 'vigil')
       )) ?? [];
-      if (units.length) encounter.select(units.map(u => u.id));
+      if (units.length) encounter.select(units.map((u) => u.id));
       if (units.length === 1) gridOrders.center(units[0].id);
       setOrdersOpen(!!game?.patrolling);
     },
     (key) => setPickedShip(shipOf(key)),
     () => !sheet() && !panel() && !focused() && !battlePane() && !encounter.drawer() && !preview() && !pickedShip(),
+    () => onRun() ? 'Recover cargo shuttles first' : undefined,
+    (keys, cell, layout) => {
+      const error = dispatchLocal(s(), keys, cell, layout, session.ship);
+      if (error) return error;
+      if (keys.includes('aurora') || keys.includes('fleet/vigil')) {
+        if (encounter.patrol() && encounter.standDown()) {
+          setOrdersOpen(false);
+          carrierClock.release(session);
+        }
+        if (keys.includes('aurora') && session.nav.planning) session.nav.discard();
+        refresh();
+      }
+    },
   );
   function tick(time: number) {
     request = 0;
@@ -3192,6 +3211,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         setBattlePane(undefined);
         return;
       }
+      if (event.code === 'Escape' && gridOrders.editing()) return gridOrders.editGroup();
       if (event.code === 'Escape' && gridOrders.boxing()) return gridOrders.box();
       if (event.code === 'Escape' && (gridOrders.draft() || gridOrders.key())) {
         if (gridOrders.draft()) gridOrders.clear();
@@ -6363,7 +6383,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 {planning()
                   ? 'Planned course'
                   : free()
-                    ? 'Free flight'
+                    ? s().freeFlight?.waypoint ? 'Local orders' : 'Free flight'
                     : parked()
                       ? 'Earth orbit'
                       : docked()
@@ -6393,7 +6413,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     ? s().burn.toFixed(2) + ' g · Under thrust'
                     : s().state.impact
                       ? 'Impact · ' + s().state.impact
-                      : 'Coasting'
+                      : phaseLabel()
                   : parked()
                     ? 'Velocity matched'
                     : station()}

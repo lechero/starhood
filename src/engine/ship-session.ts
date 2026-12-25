@@ -635,6 +635,7 @@ export class ShipSession {
       berth: this.berth,
       deckReserves: admiral ? this.ship.deckReserves : undefined,
       escortFix,
+      escortDeltaV: escortFix && this.ship.escort?.deltaV,
       escortHost: host === undefined ? undefined : this.ship.gravity.layout.nodes[host].body.id,
       here: this.here,
       docks: this.docks,

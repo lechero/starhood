@@ -145,7 +145,7 @@ export function AdmiralLocal(props: {
           class="am-command"
           data-detail={ops().detail()}
           data-aiming={!!ops().draft() && !ops().boxing()}
-          data-group={ops().grouped() && !ops().boxing()}
+          data-group={(ops().grouped() || ops().editing()) && !ops().boxing()}
           role="group"
           aria-label="Local movement orders"
         >
@@ -160,198 +160,230 @@ export function AdmiralLocal(props: {
               </div>
             }
           >
-            <Show when={ops().alternateName()}>
-              <div class="am-alternate">
-                Separate fleet
-                <button onClick={() => ops().switchGroup()}>Select {ops().alternateName()} instead</button>
+            <Show when={ops().editing()}>
+              <div class="am-roster" role="group" aria-label="Formation members">
+                <For each={ops().options()} keyed={false}>
+                  {(item) => (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={ops().keys().includes(item().key)}
+                        onChange={() => ops().toggleMember(item().key)}
+                      />
+                      {item().name}
+                    </label>
+                  )}
+                </For>
               </div>
-            </Show>
-            <Show when={ops().grouped() && battle().armed() !== 'Attack'}>
-              <Show when={!ops().draft()}>
-                <div class="am-group-list" aria-label="Selected vessels" role="group">
-                  <For each={ops().members()} keyed={false}>
-                    {(u) => (
-                      <button
-                        aria-label={'Remove ' + u().name + ' from selection'}
-                        title={'Remove ' + u().name}
-                        onClick={() => ops().remove(u().key)}
-                      >
-                        {u().name} <Glyph name="close" size={11} />
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </Show>
-              <div class="am-formation">
-                <label title="Choose the arrangement around the destination">
-                  <Glyph name="fleet" size={14} />
-                  {ops().shape() ?? 'Fleet · ' + battle().hud().fleet!.formation}
-                  <Glyph name="down" size={12} />
-                  <select
-                    aria-label="Move formation"
-                    value={ops().shape() ?? ''}
-                    onChange={(e) => {
-                      const value = e.currentTarget.value as GridShape | '';
-                      ops().configure(value || undefined, value ? ops().spacing() : undefined);
-                    }}
-                  >
-                    <Show when={ops().detail()}>
-                      <option value="">Fleet · {battle().hud().fleet!.formation}</option>
-                    </Show>
-                    <For each={gridShapes}>{(shape) => <option value={shape}>{shape}</option>}</For>
-                  </select>
-                </label>
-                <label title="Center-to-center distance between adjacent ships">
-                  Spacing
-                  <input
-                    type="number"
-                    min="0.001"
-                    step="any"
-                    placeholder="Auto"
-                    aria-label="Formation spacing in kilometers"
-                    value={ops().shape() && Number.isFinite(ops().spacing()) ? ops().spacing() : ''}
-                    onInput={(e) => ops().configure(ops().shape() ?? 'Line', e.currentTarget.valueAsNumber)}
-                  />
-                  km
-                </label>
-                <button
-                  aria-label="Reset formation spacing"
-                  title="Use default spacing"
-                  onClick={() => ops().configure(ops().shape())}
-                >
-                  <Glyph name="reset" size={14} />
+              <div class="am-command-row">
+                <button onClick={() => ops().selectAll()}>Select all</button>
+                <span class="am-message" role="status">
+                  {ops().keys().length} selected
+                </span>
+                <button class="am-send" onClick={() => ops().editGroup()}>
+                  Done
                 </button>
               </div>
             </Show>
-            <Show when={ops().draft() && ops().ready()}>
-              <div class="am-height">
-                <strong>
-                  X {cell().x} · Y {cell().y}
-                </strong>
-                <button aria-label="Lower one block" onClick={() => change(-1)}>
-                  −
-                </button>
-                <label>
-                  Z{' '}
-                  <input
-                    type="number"
-                    step="any"
-                    min={-limit()}
-                    max={limit()}
-                    aria-label="Z height in kilometers"
-                    value={Number(cell().z.toFixed(3))}
-                    onInput={(e) => ops().height(e.currentTarget.valueAsNumber)}
-                  />{' '}
-                  km
-                </label>
-                <button aria-label="Raise one block" onClick={() => change(1)}>
-                  +
-                </button>
-                <button aria-label="Reset height" onClick={() => ops().height(0)}>
-                  <Glyph name="reset" size={14} />
-                </button>
-                <input
-                  aria-label="Adjust Z height"
-                  type="range"
-                  min={-limit()}
-                  max={limit()}
-                  step="any"
-                  value={cell().z}
-                  onInput={(e) => ops().height(e.currentTarget.valueAsNumber)}
-                />
-              </div>
-            </Show>
-            <div class="am-command-row">
-              <Show when={!ops().draft()}>{boxButton()}</Show>
-              <Show
-                when={ops().detail()}
-                fallback={
-                  <label class="am-unit">
-                    <Glyph name="ship" size={15} />
-                    {ops().grouped() ? ops().members().length + ' ships' : (ops().name() ?? 'Move')}{' '}
+            <Show when={!ops().editing()}>
+              <Show when={ops().grouped() && battle().armed() !== 'Attack'}>
+                <Show when={!ops().draft()}>
+                  <div class="am-group-list" aria-label="Selected vessels" role="group">
+                    <For each={ops().members()} keyed={false}>
+                      {(u) => (
+                        <button
+                          aria-label={'Remove ' + u().name + ' from selection'}
+                          title={'Remove ' + u().name}
+                          onClick={() => ops().remove(u().key)}
+                        >
+                          {u().name} <Glyph name="close" size={11} />
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+                <div class="am-formation">
+                  <label title="Choose the arrangement around the destination">
+                    <Glyph name="fleet" size={14} />
+                    {ops().shape() ?? 'Fleet · ' + battle().hud().fleet!.formation}
                     <Glyph name="down" size={12} />
                     <select
-                      aria-label="Vessel to move"
-                      value={ops().grouped() ? '' : ops().key()}
+                      aria-label="Move formation"
+                      value={ops().shape() ?? ''}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value as GridShape | '';
+                        ops().configure(value || undefined, value ? ops().spacing() : undefined);
+                      }}
+                    >
+                      <Show when={ops().detail()}>
+                        <option value="">Fleet · {battle().hud().fleet!.formation}</option>
+                      </Show>
+                      <For each={gridShapes}>{(shape) => <option value={shape}>{shape}</option>}</For>
+                    </select>
+                  </label>
+                  <label title="Center-to-center distance between adjacent ships">
+                    Spacing
+                    <input
+                      type="number"
+                      min="0.001"
+                      step="any"
+                      placeholder="Auto"
+                      aria-label="Formation spacing in kilometers"
+                      value={ops().shape() && Number.isFinite(ops().spacing()) ? ops().spacing() : ''}
+                      onInput={(e) => ops().configure(ops().shape() ?? 'Line', e.currentTarget.valueAsNumber)}
+                    />
+                    km
+                  </label>
+                  <button
+                    aria-label="Reset formation spacing"
+                    title="Use default spacing"
+                    onClick={() => ops().configure(ops().shape())}
+                  >
+                    <Glyph name="reset" size={14} />
+                  </button>
+                </div>
+              </Show>
+              <Show when={ops().draft() && ops().ready()}>
+                <div class="am-height">
+                  <strong>
+                    X {cell().x} · Y {cell().y}
+                  </strong>
+                  <button aria-label="Lower one block" onClick={() => change(-1)}>
+                    −
+                  </button>
+                  <label>
+                    Z{' '}
+                    <input
+                      type="number"
+                      step="any"
+                      min={-limit()}
+                      max={limit()}
+                      aria-label="Z height in kilometers"
+                      value={Number(cell().z.toFixed(3))}
+                      onInput={(e) => ops().height(e.currentTarget.valueAsNumber)}
+                    />{' '}
+                    km
+                  </label>
+                  <button aria-label="Raise one block" onClick={() => change(1)}>
+                    +
+                  </button>
+                  <button aria-label="Reset height" onClick={() => ops().height(0)}>
+                    <Glyph name="reset" size={14} />
+                  </button>
+                  <input
+                    aria-label="Adjust Z height"
+                    type="range"
+                    min={-limit()}
+                    max={limit()}
+                    step="any"
+                    value={cell().z}
+                    onInput={(e) => ops().height(e.currentTarget.valueAsNumber)}
+                  />
+                </div>
+              </Show>
+              <div class="am-command-row">
+                <Show when={!ops().draft()}>{boxButton()}</Show>
+                <Show when={!ops().detail() && !ops().draft()}>
+                  <button
+                    class="am-group"
+                    aria-label="Choose formation members"
+                    title="Choose formation members"
+                    onClick={() => ops().editGroup()}
+                  >
+                    <Glyph name="fleet" size={16} />
+                    <span>Group</span>
+                  </button>
+                </Show>
+                <Show
+                  when={ops().detail()}
+                  fallback={
+                    <label class="am-unit">
+                      <Glyph name="ship" size={15} />
+                      {ops().grouped() ? ops().members().length + ' ships' : (ops().name() ?? 'Move')}{' '}
+                      <Glyph name="down" size={12} />
+                      <select
+                        aria-label="Vessel to move"
+                        value={ops().grouped() ? '' : ops().key()}
+                        onChange={(event) => ops().choose(event.currentTarget.value)}
+                      >
+                        <option value="">Select a vessel</option>
+                        <For each={ops().options()} keyed={false}>
+                          {(p) => <option value={p().key}>{p().name}</option>}
+                        </For>
+                      </select>
+                    </label>
+                  }
+                >
+                  <label class="am-unit">
+                    <Glyph name="ship" size={15} />
+                    {selected().length > 1 ? selected().length + ' units' : (selected()[0]?.name ?? 'Move')}{' '}
+                    <Glyph name="down" size={12} />
+                    <select
+                      aria-label="Battle unit to move"
+                      value={selected().length === 1 ? String(selected()[0].id) : ''}
                       onChange={(event) => ops().choose(event.currentTarget.value)}
                     >
-                      <option value="">Select a vessel</option>
-                      <For each={ops().options()} keyed={false}>
-                        {(p) => <option value={p().key}>{p().name}</option>}
+                      <option value="" disabled>
+                        Choose a unit
+                      </option>
+                      <For each={ops().roster()} keyed={false}>
+                        {(u) => <option value={String(u().id)}>{u().name}</option>}
                       </For>
                     </select>
                   </label>
-                }
-              >
-                <label class="am-unit">
-                  <Glyph name="ship" size={15} />
-                  {selected().length > 1 ? selected().length + ' units' : (selected()[0]?.name ?? 'Move')}{' '}
-                  <Glyph name="down" size={12} />
-                  <select
-                    aria-label="Battle unit to move"
-                    value={selected().length === 1 ? String(selected()[0].id) : ''}
-                    onChange={(event) => ops().choose(event.currentTarget.value)}
-                  >
-                    <option value="" disabled>
-                      Choose a unit
-                    </option>
-                    <For each={ops().roster()} keyed={false}>
-                      {(u) => <option value={String(u().id)}>{u().name}</option>}
-                    </For>
-                  </select>
-                </label>
-              </Show>
-              <span class="am-message" role="status" data-error={!!ops().quote()?.error}>
-                {ops().message()}
-              </span>
-              <Show
-                when={ops().draft() && ops().ready()}
-                fallback={
-                  <>
-                    <Show when={!ops().detail() && !ops().key()}>
-                      <button
-                        title="Open the tactical grid"
-                        onClick={() => (ops().active() ? ops().toggle() : props.openBattle())}
-                      >
-                        <Glyph name="cube" size={14} /> Battle grid
-                      </button>
-                    </Show>
-                    <Show when={ops().detail() && battle().patrol()}>
-                      <button title="Begin fleet exercise on the grid" onClick={() => props.openBattle()}>
-                        Battle grid
-                      </button>
-                    </Show>
-                    <Show when={ops().detail() && !battle().patrol()}>
-                      <button
-                        aria-pressed={battle().armed() === 'Attack' ? 'true' : 'false'}
-                        onClick={() => battle().arm(battle().armed() === 'Attack' ? undefined : 'Attack')}
-                      >
-                        Attack
-                      </button>
-                    </Show>
-                    <Show when={ops().key()}>
-                      <Show when={ops().canRecall()}>
-                        <button onClick={() => ops().recall()}>Recall</button>
-                      </Show>
-                      <Show when={!ops().grouped()}>
-                        <button aria-label="Ship details" onClick={() => ops().info()}>
-                          <Glyph name="ship" size={16} />
+                </Show>
+                <span class="am-message" role="status" data-error={!!ops().quote()?.error}>
+                  {ops().message()}
+                </span>
+                <Show
+                  when={ops().draft() && ops().ready()}
+                  fallback={
+                    <>
+                      <Show when={!ops().detail() && !ops().key()}>
+                        <button
+                          title="Open the tactical grid"
+                          onClick={() => (ops().active() ? ops().toggle() : props.openBattle())}
+                        >
+                          <Glyph name="cube" size={14} /> Battle grid
                         </button>
                       </Show>
-                    </Show>
-                  </>
-                }
-              >
-                <button class="am-send" disabled={!ops().quote()?.text} onClick={() => ops().send()}>
-                  Send
-                </button>
-              </Show>
-              <Show when={ops().key() || ops().draft()}>
-                <button aria-label="Cancel move" onClick={() => (ops().draft() ? ops().clear() : ops().cancel())}>
-                  <Glyph name="close" size={14} />
-                </button>
-              </Show>
-            </div>
+                      <Show when={ops().detail() && battle().patrol()}>
+                        <button title="Begin fleet exercise on the grid" onClick={() => props.openBattle()}>
+                          Battle grid
+                        </button>
+                      </Show>
+                      <Show when={ops().detail() && !battle().patrol()}>
+                        <button
+                          aria-pressed={battle().armed() === 'Attack' ? 'true' : 'false'}
+                          onClick={() => battle().arm(battle().armed() === 'Attack' ? undefined : 'Attack')}
+                        >
+                          Attack
+                        </button>
+                      </Show>
+                      <Show when={ops().key()}>
+                        <Show when={ops().canRecall()}>
+                          <button onClick={() => ops().recall()}>Recall</button>
+                        </Show>
+                        <Show when={!ops().grouped() && ops().key() !== 'aurora'}>
+                          <button aria-label="Ship details" onClick={() => ops().info()}>
+                            <Glyph name="ship" size={16} />
+                          </button>
+                        </Show>
+                      </Show>
+                    </>
+                  }
+                >
+                  <button class="am-send" disabled={!ops().quote()?.text} onClick={() => ops().send()}>
+                    Send
+                  </button>
+                </Show>
+                <Show when={ops().key() || ops().draft()}>
+                  <button aria-label="Cancel move" onClick={() => (ops().draft() ? ops().clear() : ops().cancel())}>
+                    <Glyph name="close" size={14} />
+                  </button>
+                </Show>
+              </div>
+            </Show>
           </Show>
         </div>
       </Show>

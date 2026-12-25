@@ -1,5 +1,5 @@
 import type { Vec3 } from '../astro/kepler';
-import { subtract } from '../flight/propagator';
+import { subtract, type Propagator, type State } from '../flight/propagator';
 
 // A station-keeping assignment in the host's non-rotating axes, in km.
 // The normal fleet orbit keeps running while the ship is away. Recall
@@ -16,6 +16,8 @@ export type Waypoint = {
   burn: number;
   reserve: number;
   returning: boolean;
+  // The escort's separate close-combat reserve, in m/s.
+  escortDeltaV?: number;
 };
 
 const norm = (v: Vec3) => Math.hypot(...v);
@@ -99,4 +101,23 @@ export function waypointAt(plan: Waypoint, now: number): Vec3 {
         ? total - (left * left) / (2 * plan.ramp)
         : t - plan.ramp / 2;
   return path(plan.from, plan.to, plan.arc).point(travel / total);
+}
+
+export function waypointVelocity(plan: Waypoint, now: number): Vec3 {
+  if (now <= plan.start || now >= plan.end) return [0, 0, 0];
+  return subtract(waypointAt(plan, now + 0.5), waypointAt(plan, now - 0.5));
+}
+
+// Keep the voyage and the tactical frame on the same host-relative track.
+export function waypointState(plan: Waypoint, elapsed: number, gravity: Propagator): State {
+  const index = gravity.layout.indexOf(plan.host) * 3;
+  const velocity = gravity.velocity(index, elapsed);
+  const position = gravity.position(index);
+  const offset = waypointAt(plan, elapsed);
+  const drift = waypointVelocity(plan, elapsed);
+  for (let i = 0; i < 3; i++) {
+    position[i] += offset[i];
+    velocity[i] += drift[i];
+  }
+  return { position, velocity, elapsed, impact: null };
 }

@@ -32,6 +32,7 @@ export type LocalTools = {
   courses?: Waypoint[];
   frameId: string;
   keys: string[];
+  flagship?: Waypoint;
   boxing: boolean;
   canBox: boolean;
   selectBox: (ids: string[], additive: boolean) => void;
@@ -118,27 +119,36 @@ export function drawLocalOrders(
   const from: Vec3[] = [];
   const hits: MapHit[] = [];
   const targets: BoxTarget[] = [];
-  if (!frame.ship.outside && !frame.view.follow?.hull)
-    targets.push(frame.view.screen({ key: 'aurora', x: frame.ship.x, y: frame.ship.y }));
+  const highlight = (p: Point, size: number) => {
+    ctx.save();
+    ctx.strokeStyle = '#78ffdc';
+    ctx.lineWidth = 2;
+    const r = Math.max(12, size * 0.68);
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, Math.PI * (i / 2 + 0.11), Math.PI * (i / 2 + 0.39));
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  if (!frame.view.follow?.hull) {
+    if (tools.flagship?.host === frame.id) drawAssignment(ctx, frame, tools.flagship, now);
+    if (!frame.ship.outside) {
+      targets.push(frame.view.screen({ key: 'aurora', x: frame.ship.x, y: frame.ship.y }));
+      if (tools.keys.includes('aurora')) {
+        from.push(frame.offset);
+        highlight(frame.ship, frame.size);
+      }
+    }
+  }
   for (const p of frame.fleet) {
     const key = fleetKey(p.ship);
     const selected = tools.keys.includes(key);
     if (selected) from.push(p.offset);
     const leg = !p.ship.unit && book.waypoint(p.ship.hull, now);
-    if (((frame.resolved && p.shown > 0.2) || leg) && localShip(key)) {
+    if (((frame.resolved && (p.shown > 0.2 || frame.company.includes(p))) || leg) && localShip(key)) {
       targets.push(frame.view.screen({ key, x: p.x, y: p.y }));
-      if (selected && tools.keys.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = '#78ffdc';
-        ctx.lineWidth = 2;
-        const r = Math.max(12, p.size * 0.68);
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, r, Math.PI * (i / 2 + 0.11), Math.PI * (i / 2 + 0.39));
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
+      if (selected && tools.keys.length > 1) highlight(p, p.size);
     }
     if (!leg || leg.host !== frame.id) continue;
     drawAssignment(ctx, frame, leg, now);

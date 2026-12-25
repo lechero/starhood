@@ -8,7 +8,7 @@ import type { Unit, VesselBattle } from './vessel-battle';
 
 export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
 export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
-const fleetProfiles = {
+export const fleetProfiles = {
   shuttle: { g: craftDrive.petrels.g, speed: 120, standOff: 0 },
   flagship: { g: 0.48, speed: 210, standOff: 6500 },
   frigate: { g: 0.95, speed: 260, standOff: 4400 },
@@ -182,11 +182,11 @@ export class FleetOrders {
     if (!members.length) return { goals: [], plans: [], error: 'Select allied units' };
     const game = this.game;
     const goals = layout
-      ? formationGoals(members.map(u => u.position), point, layout)
-      : offsets(members, point, this.formation).map(slot => add(point, slot));
-    if (typeof goals === 'string') return {goals: [], plans: [], error: goals};
-    if (layout && members.length > 1 && layout.spacing < Math.max(...members.map(u=>u.length)))
-      return {goals: [], plans: [], error: 'Increase spacing to clear the largest hull'};
+      ? formationGoals(members.map((u) => u.position), point, layout)
+      : offsets(members, point, this.formation).map((slot) => add(point, slot));
+    if (typeof goals === 'string') return { goals: [], plans: [], error: goals };
+    if (layout && members.length > 1 && layout.spacing < Math.max(...members.map((u) => u.length)))
+      return { goals: [], plans: [], error: 'Increase spacing to clear the largest hull' };
     const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
     if ((layout || this.formation === 'Line') && plans.length > 1) {
       const arrival = Math.max(...plans.map((p) => p.start + p.duration));
@@ -199,7 +199,7 @@ export class FleetOrders {
     const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
     const error = short < 0 ? undefined :
       members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
-    return {goals, plans, error};
+    return { goals, plans, error };
   }
 
   issue(order: Instruction) {

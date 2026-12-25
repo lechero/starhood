@@ -5,7 +5,8 @@ import { advanceCourse } from './playback';
 import { holdAt } from './intercept';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, reserve, type Leg } from './route';
-import { TANK_CAPACITY, availableDeltaV, fuelAt } from './fuel';
+import { TANK_CAPACITY, availableDeltaV, fuelAt, propellant } from './fuel';
+import { waypointState, type Waypoint } from '../vessel/waypoint';
 import { thrustAt } from './terminal';
 import { coursePose } from './steering';
 import { G, launchable } from './controls';
@@ -108,7 +109,22 @@ export class FlightSimulation {
   deckReserves?: number[];
   escort?: { state: State; deltaV: number };
   // In free flight, sync advances the last inertial state under gravity.
-  freeFlight?: { acceleration: Vec3; fromSlot?: number | null; startFuel: number };
+  freeFlight?: { acceleration: Vec3; fromSlot?: number | null; startFuel: number; waypoint?: Waypoint };
+
+  // The carrier owns her own tank and save. Navigation and AdmiralOrbit
+  // replace freeFlight when they take the helm, retiring the Local course.
+  flyLocal(waypoint: Waypoint, restoredFuel?: number) {
+    const startFuel = this.freeFlight?.startFuel ?? this.fuel;
+    this.remainingFuel = restoredFuel ?? Math.max(0, this.fuel - propellant(this.fuel, waypoint.burn));
+    this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(waypoint.host)].body;
+    this.route = [];
+    this.freeFlight = { waypoint, startFuel, acceleration: [0, 0, 0] };
+    this.sync();
+  }
+
+  restoreParkedFuel(fuel: number) {
+    this.remainingFuel = fuel;
+  }
   setFlight(
     state: State,
     fuel: number,
@@ -155,7 +171,9 @@ export class FlightSimulation {
   /** Sensor sweeps at high warp only need positions. Avoid three extra
    * ephemeris evaluations per parked ship to derive its velocity. */
   positionAt(elapsed: number, gravity: Propagator) {
-    if (this.freeFlight) return this.stateAt(elapsed, gravity).position;
+    const leg = this.onLocalCourse(elapsed);
+    if (leg) return waypointState(leg, elapsed, gravity).position;
+    if (this.freeFlight && !this.freeFlight.waypoint) return this.stateAt(elapsed, gravity).position;
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed).position;
@@ -173,9 +191,16 @@ export class FlightSimulation {
     return position;
   }
 
+  private onLocalCourse(elapsed: number) {
+    const leg = this.freeFlight?.waypoint;
+    return leg && (!leg.returning || elapsed < leg.end) ? leg : undefined;
+  }
+
   /** Also used with a separate ephemeris for non-mutating fleet previews. */
   stateAt(elapsed: number, gravity: Propagator): State {
-    if (this.freeFlight) return gravity.coast(structuredClone(this.state), elapsed);
+    const leg = this.onLocalCourse(elapsed);
+    if (leg) return waypointState(leg, elapsed, gravity);
+    if (this.freeFlight && !this.freeFlight.waypoint) return gravity.coast(structuredClone(this.state), elapsed);
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed);
@@ -203,6 +228,15 @@ export class FlightSimulation {
     // when Aurora executes a transfer or the player advances voyage time.
     if (this.escort && this.escort.state.elapsed < elapsed) {
       this.escort.state = this.gravity.coast(structuredClone(this.escort.state), elapsed);
+    }
+    if (this.freeFlight?.waypoint) {
+      if (this.onLocalCourse(elapsed)) {
+        this.state = this.stateAt(elapsed, this.gravity);
+        return;
+      }
+      // Recall meets the launch yard at its future orbital phase. A large
+      // warp step may already be well beyond that rendezvous.
+      this.freeFlight = undefined;
     }
     if (this.freeFlight) {
       this.setFlight(this.stateAt(elapsed, this.gravity), this.fuel, this.freeFlight.fromSlot);
@@ -259,6 +293,7 @@ export class FlightSimulation {
         this.freeFlight.startFuel,
       );
       copy.reference = this.reference;
+      if (this.freeFlight.waypoint) copy.flyLocal(this.freeFlight.waypoint, this.fuel);
       copy.attitude.orientation.copy(this.attitude.orientation);
       return copy;
     }

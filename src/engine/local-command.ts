@@ -1,11 +1,15 @@
 import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
+import { availableDeltaV } from '../lib/flight/fuel';
+import type { FlightSimulation } from '../lib/flight/simulation';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { fix } from '../lib/vessel/track';
 import { waypointAt, waypointPlan, type Waypoint } from '../lib/vessel/waypoint';
 import { fleetKey, fleetPositions, shipOf } from './capitals';
-import { charted, commandable, vesselFor } from './vessel-roster';
+import { aurora, charted, commandable, vesselFor } from './vessel-roster';
+import { fleetProfiles } from './fleet-orders';
+import { yardOffset } from './facilities';
 import type { DeckStatus } from './ship-ports';
 import { LOCAL_LIMIT_KM } from './admiral-zoom';
 import { formationGoals, type GridFormation } from './grid-formation';
@@ -69,27 +73,48 @@ export function localShip(key: string) {
   return commandable(vessel) && vessel.drive ? { ship, drive: vessel.drive } : undefined;
 }
 
+export function localAssignment(s: DeckStatus, key: string) {
+  if (key === 'aurora') return s.freeFlight?.waypoint;
+  const member = localShip(key);
+  return member && openFleetBook().waypoint(member.ship.hull, s.state.elapsed);
+}
+
+function localMember(s: DeckStatus, key: string) {
+  if (key !== 'aurora') return localShip(key);
+  return {
+    ship: { id: s.reference, hull: aurora.id, name: aurora.name, span: aurora.metres },
+    drive: { g: fleetProfiles.flagship.g, deltaV: availableDeltaV(s.liveFuel) },
+  };
+}
+
 export function assignment(s: DeckStatus, key: string, cell?: Cell, slot?: Vec3): Waypoint | string {
-  const subject = localShip(key);
+  const subject = localMember(s, key);
   if (!subject) return 'Select a ship under your command';
   const { ship, drive } = subject;
   const host = ship.id,
     hull = ship.hull,
     now = s.state.elapsed;
   if (cell && cell.host !== host) return 'Select a ship orbiting this world';
-  if (hull === 'vigil' && s.escortFix) return 'Vigil is flying with Aurora';
+  const flag = key === 'aurora';
+  if (flag) {
+    if (s.state.impact || s.preview || s.appending || (s.phase !== 'parked' && s.phase !== 'arrived' && !s.freeFlight))
+      return 'Finish the current manoeuvre first';
+    if (host !== 'earth') return 'Join the fleet at Earth first';
+  }
   const book = openFleetBook();
   book.sight(s.jd - now / SECONDS_PER_DAY);
-  const previous = book.waypoint(hull, now);
+  const previous = localAssignment(s, key);
   if (previous?.returning) return 'Returning to orbit';
-  if (!previous) {
+  if (!flag && !previous) {
     const hold = book.dispatchHold(hull, now);
     if (hold) return hold;
   }
   const ring = s.orbitFor(host);
-  const from = fleetPositions(s, ring).find((p) => fleetKey(p.ship) === key)?.offset;
+  const from = flag
+    ? subtract(s.state.position, ring.position)
+    : fleetPositions(s, ring).find((p) => fleetKey(p.ship) === key)?.offset;
   if (!from) return 'Ship unavailable';
-  const remaining = { ...drive, deltaV: drive.deltaV - book.spent(hull) };
+  const remaining = flag ? drive : { ...drive, deltaV: drive.deltaV - book.spent(hull) };
   if (cell) {
     if (
       !(cell.block > 0) ||
@@ -112,16 +137,22 @@ export function assignment(s: DeckStatus, key: string, cell?: Cell, slot?: Vec3)
   // precisely the phase it will have reached on the voyage clock.
   const orbit = charted(host)(hull)!;
   const at = (t: number) => book.fix(hull, t, ring.period) ?? fix(orbit, t, ring.period);
-  const radius = at(now).radius * ring.radius;
+  const radius = flag ? ring.radius : at(now).radius * ring.radius;
   const start = Math.hypot(...from);
   const distance = Math.hypot(radius - start, Math.PI * Math.max(radius, start));
   const peak = Math.min(3, previous.reserve / 2, Math.sqrt(distance * drive.g * 0.00980665));
   const duration = distance / peak + peak / (drive.g * 0.00980665);
-  const target = at(now + duration);
-  const angle = target.angle - (TAU * (now % ring.period)) / ring.period;
-  const to = ring.slots[0].map(
-    (x, i) => target.radius * (Math.cos(angle) * x + Math.sin(angle) * ring.slots[2][i]),
-  ) as Vec3;
+  const arrival = now + duration;
+  let to: Vec3;
+  if (flag) {
+    to = yardOffset({ state: { ...s.state, elapsed: arrival }, departure: null }, ring);
+  } else {
+    const target = at(arrival);
+    const angle = target.angle - (TAU * (now % ring.period)) / ring.period;
+    to = ring.slots[0].map(
+      (x, i) => target.radius * (Math.cos(angle) * x + Math.sin(angle) * ring.slots[2][i]),
+    ) as Vec3;
+  }
   const leg = waypointPlan(hull, host, now, from, to, ring.host.radiusKm, remaining, previous, true);
   return typeof leg === 'string' ? leg : { ...leg, end: now + duration };
 }
@@ -133,17 +164,24 @@ export function planLocalGroup(
   layout?: GridFormation,
 ): Waypoint[] | string {
   if (!keys.length) return 'Select a ship';
+  if (new Set(keys).size !== keys.length) return 'Choose each ship once';
   let goals: Vec3[] | undefined;
   if (cell && keys.length > 1) {
     if (!layout) return 'Choose a formation';
     if (!s.bodies.some((p) => p.body.id === cell.host)) return 'Unknown world';
-    const fleet = fleetPositions(s, s.orbitFor(cell.host));
+    const ring = s.orbitFor(cell.host);
+    const fleet = fleetPositions(s, ring);
     const positions: Vec3[] = [];
     for (const key of keys) {
-      const member = fleet.find((p) => fleetKey(p.ship) === key);
-      if (!member || !localShip(key)) return 'Select ships under your command around this world';
+      const member = localMember(s, key);
+      const offset =
+        key === 'aurora'
+          ? subtract(s.state.position, ring.position)
+          : fleet.find((p) => fleetKey(p.ship) === key)?.offset;
+      if (!member || !offset || member.ship.id !== cell.host)
+        return 'Select ships under your command around this world';
       if (layout.spacing * 1000 < member.ship.span) return 'Increase spacing to clear ' + member.ship.name;
-      positions.push(member.offset);
+      positions.push(offset);
     }
     const slots = formationGoals(positions, destination(cell), layout);
     if (typeof slots === 'string') return slots;
@@ -152,7 +190,8 @@ export function planLocalGroup(
   const legs: Waypoint[] = [];
   for (const [i, key] of keys.entries()) {
     const leg = assignment(s, key, cell, goals?.[i]);
-    if (typeof leg === 'string') return keys.length > 1 ? (shipOf(key)?.name ?? key) + ' · ' + leg : leg;
+    if (typeof leg === 'string') return keys.length > 1 ? (localMember(s, key)?.ship.name ?? key) + ' · ' + leg : leg;
+    if (leg.hull === 'vigil') leg.escortDeltaV = s.escortDeltaV ?? localAssignment(s, key)?.escortDeltaV;
     legs.push(leg);
   }
   // Slower ships determine the arrival. Stretch the other transfers without
@@ -164,12 +203,35 @@ export function planLocalGroup(
   return legs;
 }
 
-export function dispatchLocal(s: DeckStatus, key: string | string[], cell?: Cell, layout?: GridFormation) {
+export function dispatchLocal(
+  s: DeckStatus,
+  key: string | string[],
+  cell?: Cell,
+  layout?: GridFormation,
+  ship?: FlightSimulation,
+) {
   const keys = typeof key === 'string' ? [key] : key;
   const plans = planLocalGroup(s, keys, cell, layout);
   if (typeof plans === 'string') return plans;
-  const orders = plans.map((leg, i) => ({ leg, budget: localShip(keys[i])!.drive.deltaV }));
-  if (!openFleetBook().sendToBlocks(orders, s.jd - s.state.elapsed / SECONDS_PER_DAY))
+  const flag = plans.find((leg) => leg.hull === 'aurora');
+  const escort = plans.some((leg) => leg.hull === 'vigil') && s.escortFix;
+  if (
+    (flag || escort) &&
+    (!ship ||
+      ship.state !== s.state ||
+      ship.clock.elapsed !== s.state.elapsed ||
+      (flag && flag.burn > availableDeltaV(ship.fuel) + 1e-8))
+  )
+    return 'Refresh the fleet position';
+  const orders = plans.flatMap((leg, i) => (leg === flag ? [] : [{ leg, budget: localShip(keys[i])!.drive.deltaV }]));
+  // Aurora spends actual voyage fuel. A detached Vigil hands her current
+  // position back to the fleet book. Validate every member before either.
+  const transfer = () => {
+    if (escort) ship!.escort = undefined;
+    if (flag) ship!.flyLocal(flag);
+  };
+  if (!orders.length) transfer();
+  else if (!openFleetBook().sendToBlocks(orders, s.jd - s.state.elapsed / SECONDS_PER_DAY, transfer))
     return 'Orders changed · Select the ships again';
 }
 

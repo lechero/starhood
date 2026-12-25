@@ -2,19 +2,18 @@ import { createMemo, createSignal } from 'solid-js';
 import type { createBattleControls } from './VesselBattle';
 import type { GridReading } from '~/engine/admiral-local';
 import { battleGridFit, type LocalTools } from '~/engine/local-plot';
-import type { GridShape } from '~/engine/grid-formation';
+import type { GridFormation, GridShape } from '~/engine/grid-formation';
 import { canCommand } from '~/engine/fleet-orders';
 import {
   planLocalGroup,
   destination,
-  dispatchLocal,
+  localAssignment,
   heightLimit,
   localShip,
   metres,
   type Cell,
 } from '~/engine/local-command';
 import type { DeckStatus } from '~/engine/ship-ports';
-import { openFleetBook } from '~/lib/vessel/fleet-book';
 
 type Controls = ReturnType<typeof createBattleControls>;
 const eta = (s: number) =>
@@ -28,6 +27,8 @@ export function createLocalOrders(
   begin: (keys: string[]) => void,
   inspect: (key: string) => void,
   allowed: () => boolean,
+  flagshipHold: () => string | undefined,
+  dispatch: (keys: string[], cell?: Cell, layout?: GridFormation) => string | undefined,
 ) {
   const active = createMemo(() => !!grid() && battle.enabled() && !!battle.hud()?.fleet);
   const [overview, setOverview] = createSignal(() => {
@@ -45,9 +46,9 @@ export function createLocalOrders(
     frameId();
     return false;
   });
-  const [alternate, setAlternate] = createSignal<string[]>(() => {
+  const [editing, setEditing] = createSignal(() => {
     frameId();
-    return [];
+    return false;
   });
   const fleetFormation = createMemo(() => (detail() ? battle.hud().fleet?.formation : undefined));
   const [customShape, setCustomShape] = createSignal<GridShape | undefined>(() => {
@@ -104,15 +105,30 @@ export function createLocalOrders(
     wake();
   }
   function box() {
+    setEditing(false);
     setBoxing((b) => !b);
     if (battle.armed()) battle.arm();
     setNote('');
     wake();
   }
   const closeShip = (id: string) => id === 'aurora' || id === 'fleet/vigil';
+  const hasTrack = (id: string) => !!localAssignment(status(), id);
+  function editGroup() {
+    clear();
+    setEditing((value) => !value);
+  }
+  function toggleMember(id: string) {
+    clear();
+    setKeys((list) => (list.includes(id) ? list.filter((k) => k !== id) : [...list, id]));
+  }
+  function selectAll() {
+    clear();
+    setKeys(options().map((p) => p.key));
+  }
   function selectBox(ids: string[], additive: boolean) {
     if (!enabled()) return;
     setBoxing(false);
+    setEditing(false);
     if (!ids.length) {
       setNote('No commandable ships in box');
       return;
@@ -125,14 +141,14 @@ export function createLocalOrders(
       battle.select(group.map(Number));
       return;
     }
-    const planetary = group.filter((id) => !closeShip(id) && options().some((p) => p.key === id));
-    const fleet = group.filter(closeShip);
-    setKeys(planetary);
-    if (planetary.length && fleet.length) setAlternate(fleet);
-    else if (fleet.length) {
+    const ships = group.filter((id) => options().some((p) => p.key === id));
+    // Keep the original close-up shortcut for a fresh escort-only box.
+    // A mixed group, an additive gesture or an existing track stays in Local.
+    if (!additive && ships.length && ships.every((id) => closeShip(id) && !hasTrack(id))) {
+      setKeys([]);
       setOverview(false);
-      begin(fleet);
-    }
+      begin(ships);
+    } else setKeys(ships);
   }
   function remove(id: string) {
     clear();
@@ -140,7 +156,6 @@ export function createLocalOrders(
     else setKeys((list) => list.filter((k) => k !== id));
   }
   function clear() {
-    setAlternate([]);
     setDraft(undefined);
     setNote('');
     wake();
@@ -148,17 +163,19 @@ export function createLocalOrders(
   function cancel() {
     clear();
     setKeys([]);
+    setEditing(false);
     setBoxing(false);
     if (battle.armed()) battle.arm();
   }
   function choose(id: string) {
     clear();
     setBoxing(false);
+    setEditing(false);
     if (detail()) {
       if (id) battle.select([Number(id)]);
       return;
     }
-    if (closeShip(id)) {
+    if (closeShip(id) && !hasTrack(id)) {
       setKeys([]);
       setOverview(false);
       begin([id]);
@@ -208,7 +225,7 @@ export function createLocalOrders(
       return;
     }
     setNote('');
-    setAlternate([]);
+    setEditing(false);
     setDraft((last) => ({ ...cell, z: Math.max(-heightLimit(cell), Math.min(heightLimit(cell), last?.z ?? 0)) }));
     wake();
   }
@@ -220,11 +237,18 @@ export function createLocalOrders(
   }
   const assignments = createMemo(() => {
     if (!grid() || !keys().length) return [];
-    const book = openFleetBook(),
-      now = status().state.elapsed;
-    return keys().map((id) => book.waypoint(localShip(id)!.ship.hull, now));
+    return keys().map((id) => localAssignment(status(), id));
   });
   const canRecall = () => assignments().some((a) => a && !a.returning);
+  function hold(ships: string[]) {
+    const reason = ships.includes('aurora') && flagshipHold();
+    if (reason) return reason;
+    if (!ships.some(closeShip)) return;
+    const hud = battle.hud();
+    if (battle.remote()) return 'Leave the remote engagement first';
+    if (hud?.operating && hud.fighting) return 'Finish the battle before moving this group';
+    if (hud?.operating && hud.deployed) return 'Recover deployed craft first';
+  }
   const quote = createMemo(() => {
     const cell = draft();
     if (!cell || !ready()) return;
@@ -242,6 +266,8 @@ export function createLocalOrders(
       const dv = Math.max(...plans.map((p) => p.dv));
       return { movement, text: eta(seconds) + ' · ' + Math.ceil(dv) + ' m/s Δv' + (plans.length > 1 ? ' max' : '') };
     }
+    const reason = hold(keys());
+    if (reason) return { error: reason };
     const courses = planLocalGroup(status(), keys(), cell, layout());
     if (typeof courses === 'string') return { error: courses };
     const peak = Math.max(...courses.map((p) => p.burn));
@@ -261,7 +287,7 @@ export function createLocalOrders(
         return;
       }
     } else {
-      const error = dispatchLocal(status(), keys(), cell, layout());
+      const error = hold(keys()) ?? dispatch(keys(), cell, layout());
       if (error) {
         setNote(error);
         return;
@@ -271,7 +297,7 @@ export function createLocalOrders(
   }
   function recall() {
     const returning = keys().filter((_, i) => assignments()[i] && !assignments()[i]?.returning);
-    const error = dispatchLocal(status(), returning);
+    const error = hold(returning) ?? dispatch(returning);
     clear();
     if (error) setNote(error);
   }
@@ -312,6 +338,7 @@ export function createLocalOrders(
       invalid: !!quote()?.error,
       courses: quote()?.courses,
       keys: keys(),
+      flagship: status().freeFlight?.waypoint,
       frameId: frameId(),
       boxing: boxing(),
       canBox: enabled() && !(active() && battle.hud().result),
@@ -330,11 +357,11 @@ export function createLocalOrders(
     name,
     members,
     grouped,
-    alternateName: () =>
-      alternate()
-        .map((k) => options().find((p) => p.key === k)?.name)
-        .join(' + '),
-    switchGroup: () => selectBox(alternate(), false),
+    editing,
+    editGroup,
+    toggleMember,
+    selectAll,
+    keys,
     spacing,
     shape,
     configure,

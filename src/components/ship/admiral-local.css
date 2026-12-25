@@ -137,8 +137,27 @@
 @media(max-width:365px){
   .am-command-row .am-unit svg:first-child,.am-command-row .am-box svg,.am-formation label:first-child svg:first-child {display:none}
 }
-.am-command .am-alternate {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 3px;color:#ffdcaa;font-size:11px}
-.am-command .am-alternate button {color:#ffe2b7;background:#352d29;font-size:11px;white-space:normal}
+.am-command .am-group {background:#132d40;color:#a6eaff}
+.am-roster {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:38dvh;overflow-y:auto}
+.am-command .am-roster label {justify-content:flex-start;background:#11263d;cursor:pointer;min-height:36px}
+.am-command .am-roster label:has(:checked) {background:#153d3d;color:#93ffe1}
+.am-roster input {appearance:auto;accent-color:#79edce;width:14px;height:14px;margin:0 4px}
+.am-command .am-group-list {flex-wrap:wrap;max-height:62px;overflow-y:auto}
+.am-command[data-group] .am-group span {display:none}
+@media(max-width:480px){
+  .am-command .am-group span,.am-command-row .am-box svg {display:none}
+  .am-command-row .am-unit {flex-shrink:1}
+}
 @media (max-width:470px){
  .sd[data-grid-battle] .am-grid-scale {display:none}
+}
+/* The mobile zoom rail spans the order bar. Only the visible instruments
+   should take taps, and the minus button must clear the group controls. */
+@media (max-width:600px){
+  .sd[data-hud][data-local-grid] .am-zoom {pointer-events:none}
+  .sd[data-hud][data-local-grid] .am-zoom :is(.ad-presets,.ad-track,button) {pointer-events:auto}
+  .sd[data-hud][data-local-grid]:not([data-grid-battle]) .am-zoom > button:last-of-type {margin-top:62px}
+  .sd[data-hud][data-local-grid]:not([data-grid-battle]) .am-zoom::before {bottom:calc(var(--key) + 62px)}
+  .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom :is(.ad-track,button:not(:last-of-type)),
+  .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom::before {visibility:hidden}
 }
