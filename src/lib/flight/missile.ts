@@ -2,24 +2,16 @@ import type { Vec3 } from '../astro/kepler';
 import type { Battery } from './shipyard';
 import { G } from './controls';
 import { Propagator, type State, subtract, surfaceCrossing } from './propagator';
+import { ENGINES, MISSILE_RANGE } from './ranges';
 
 // Fictional game units. A missile inherits its launcher's inertial motion,
 // then uses its own drive and propellant, independent of the ship's tank.
-export const MISSILE_G = 32;
-export const MISSILE_FUEL = 200;
-export const MISSILE_LIFE = 7200;
-export const MISSILE_RANGE = 450_000;
-export const MISSILE_SPEED = 78;
+export { ENGINES, MISSILE_RANGE };
+export const { g: MISSILE_G, fuel: MISSILE_FUEL, life: MISSILE_LIFE, speed: MISSILE_SPEED } = ENGINES.missile;
 const DRY_MASS = 100;
 const EXHAUST = 110;
 const HIT_RADIUS = 180;
-export const MAC_SPEED = 420;
-export const ENGINES = {
-  missile: { g: MISSILE_G, speed: MISSILE_SPEED, life: MISSILE_LIFE, fuel: MISSILE_FUEL },
-  mac: { g: 0, speed: MAC_SPEED, life: 130, fuel: 0 },
-  torpedo: { g: 15, speed: 54, life: 4600, fuel: 160 },
-  drone: { g: 46, speed: 92, life: 1800, fuel: 240 },
-};
+export const MAC_SPEED = ENGINES.mac.speed;
 
 export type Weapon = 'missile' | Battery;
 export const ordnance = { missile: 'Missile', mac: 'MAC', drone: 'Drone', torpedo: 'Torpedo' };

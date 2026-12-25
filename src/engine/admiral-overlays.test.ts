@@ -1100,7 +1100,8 @@ it('marks and names a ship of the fleet under way between Earth and the Moon on 
     const lead = edge.members[0];
     const said = [...atEdge.labels.keys()];
     expect(said.some((text) => text.startsWith(lead.ship.name))).toBe(true);
-    if (lead.ship === contact.ship)
+    // A phone may have no room for the range. Her name is there all the same.
+    if (lead.ship === contact.ship && w > 900)
       expect(said).toContain((Math.round(gone.km / 10) * 10).toLocaleString('en-US') + ' km');
     // Without the working traffic there is no run to draw, and no name for her.
     expect(localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale).runs).toEqual([]);

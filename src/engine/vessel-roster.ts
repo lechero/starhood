@@ -1,4 +1,5 @@
 import { TAU } from '../lib/astro/constants';
+import { hullDrives, type Drive } from '../lib/flight/ranges';
 import { berthId, berthSlot } from '../lib/vessel/orders';
 import type { Circle } from '../lib/vessel/track';
 import { auroraMetres, inferredLength } from './canon-fleet';
@@ -33,7 +34,7 @@ export interface Vessel {
   battery?: string;
   bays?: string;
   // Sustained thrust in g and the engine Δv kept for orbit work, in km/s.
-  drive?: { g: number; deltaV: number };
+  drive?: Drive;
   // A tender gives reaction mass from her own reserve to a ship in company.
   tender?: boolean;
   capital?: Capital;
@@ -63,16 +64,7 @@ export const authorityNames: Record<Authority, string> = {
 // The published numbers of the class leaders, from the canon sheets, and the
 // number in the title of the later Aurora's first book.
 const registries: Partial<Record<Hull, string>> = { defender: 'BV-01', intrepid: 'BV-03', 'ev-01': 'EV-01' };
-// Starhood's own figures. Nothing published gives these hulls a thrust or a
-// reserve. The frigates match their battle drives in `fleet-orders.ts`.
-const drives: Partial<Record<Hull, Vessel['drive']>> = {
-  vigil: { g: 0.95, deltaV: 24 },
-  wayfarer: { g: 0.95, deltaV: 36 },
-  scout: { g: 1.5, deltaV: 30 },
-  'ev-01': { g: 1.1, deltaV: 32 },
-  defender: { g: 0.48, deltaV: 18 },
-  intrepid: { g: 0.4, deltaV: 16 },
-};
+const drives: Partial<Record<Hull, Drive>> = hullDrives;
 
 // The hulls built to carry reaction mass for the others.
 const tenders: Hull[] = ['wayfarer'];

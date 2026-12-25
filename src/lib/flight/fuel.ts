@@ -1,3 +1,4 @@
+import { EXHAUST_SPEED } from './ranges';
 import { impulse, terminalTime } from './terminal';
 import type { Course } from './navigation';
 
@@ -5,7 +6,7 @@ import type { Course } from './navigation';
 // The drive throttles force with wet mass to hold a constant acceleration.
 export const DRY_MASS = 10_000;
 export const TANK_CAPACITY = 20_000;
-export const EXHAUST_SPEED = 250;
+export { EXHAUST_SPEED };
 
 export interface MassProfile {
   dryKg: number;

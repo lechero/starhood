@@ -25,6 +25,7 @@ import {
 import { burnSeconds, habits, sensorPicture, sourceTags } from '~/engine/vessel-signature';
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
+import { frigateMetres, radarReach } from '~/lib/flight/ranges';
 import { aimedOrder, showDraft, type ChartAim } from '~/lib/vessel/draft';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
@@ -47,7 +48,6 @@ import {
   postureNames,
   postureNotes,
   postures,
-  radarReach,
   signalReach,
   type Exposure,
   type Mover,
@@ -863,6 +863,7 @@ export function VesselCommand(props: {
       id: vessel.id,
       metres: vessel.metres,
       posture: book.posture(vessel.id) ?? habits[vessel.authority],
+      thrust: g,
       at: (time) => placeOf(fix(leg(time), time, ring().period)),
     };
     return [plan.depart, plan.arrive].map((at, i) =>
@@ -943,7 +944,7 @@ export function VesselCommand(props: {
           heatWord(hull.heat) +
           (cooling ? ', cold in ' + span(hull.cool) : '') +
           ' · seen to ' +
-          km(heatReach(hull.metres, hull.heat)) +
+          km(heatReach(hull)) +
           ' km',
       },
       {
@@ -955,7 +956,7 @@ export function VesselCommand(props: {
       },
     ];
     if (hull.posture === 'radar')
-      lines.push({ name: 'Radar', value: 'Finds a frigate at ' + km(radarReach(700)) + ' km' });
+      lines.push({ name: 'Radar', value: 'Finds a frigate at ' + km(radarReach(frigateMetres)) + ' km' });
     const fix = track && named(track.by) + ' by ' + sourceWords[track.source] + ', ' + km(track.range) + ' km';
     if (hull.side === 'ours')
       return [...lines, { name: 'Held by', value: fix ?? 'No hostile holds her', alert: !!fix }];

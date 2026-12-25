@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal, onSettled } from 'solid-js';
 import { paths } from '~/router';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { Nightwatch, LIMIT, REINFORCEMENTS, type Theater } from '~/lib/flight/theater';
+import { PD_RANGE } from '~/lib/flight/ranges';
 import { BATTERIES } from '~/lib/flight/shipyard';
 import { HullIcon } from '../viewer/HullView';
 import { defaultLayers } from '~/engine/view-layers';
@@ -749,8 +750,8 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
                 <h3>Position the fleet</h3>
                 <p>
                   Choose groups on the chart or roster. Use Multi-select or Shift to combine them. Screen sends escorts
-                  to the relay. Move sets a waypoint in the orbital band. Defense rings show ready batteries within
-                  3,500 km.
+                  to the relay. Move sets a waypoint in the orbital band. Defense rings show ready batteries within{' '}
+                  {PD_RANGE.toLocaleString('en-US')} km.
                 </p>
                 <h3>Intercept a raider</h3>
                 <p>
