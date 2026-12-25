@@ -1,5 +1,6 @@
 import type { BufferGeometry } from 'three';
 import type { Ship } from '../lib/fitting/locker';
+import { company, type Company } from './black-ship/company';
 import * as black from './black-ship/hulls';
 import { hurt, type Hurt } from './black-ship/wounds';
 import { isBlackShip } from './black-ship-fleet';
@@ -20,6 +21,8 @@ export type LibraryHull = {
   ship: Ship;
   /** What a battle of her story did to her, for a second look. */
   hurt?: Hurt;
+  /** Other ships beside or inside her, at true scale. */
+  company?: Company;
   /** She can go dark: her drives fade and her small guns sink into the hull. */
   hides: boolean;
   /** How her fleet keeps her plating. Without one she wears the light material of the chart. */
@@ -53,7 +56,8 @@ export function libraryHull(id: string): LibraryHull | undefined {
     { name, metres } = librarySize(id),
     coat = isNewSpecies(id) ? coatOf(id) : undefined;
   if (!built || !ship) return;
-  return { ...built, ship, name, metres, coat, hides: canHide(id), hurt: isBlackShip(id) ? hurt[id] : undefined };
+  const more = isBlackShip(id) ? { hurt: hurt[id], company: company[id] } : {};
+  return { ...built, ship, name, metres, coat, hides: canHide(id), ...more };
 }
 
 /** What stands beside a hull in the scale view. */

@@ -1,7 +1,7 @@
 import { For, Show, createMemo, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { universeIds, universes } from '~/lib/encyclopedia/page';
-import { categories, encyclopedia, entryOf, showcase, type Category } from '~/engine/encyclopedia';
+import { serials, universeIds, universes, type Universe } from '~/lib/encyclopedia/page';
+import { encyclopedia, entryOf, listed, showcase, type Category } from '~/engine/encyclopedia';
 import { EntryIcon, Silhouette, glyphs } from './EntryIcon';
 import { BrowseContext } from './navigation';
 import { ReadingContext, ReadingList } from './reading';
@@ -17,8 +17,20 @@ const about: Record<Category, string> = {
   Worlds: 'The Sun, the planets and their moons.',
   Organisations: 'Companies, governments, navies, clans and crews.',
   Species: 'Who is out there, and who they answer to.',
+  Technology: 'How the machines of the books work.',
+  Battles: 'Who stood where, step by step.',
   Overviews: 'Charts, and the books behind the pages.',
 };
+const whose: Record<Universe, string> = {
+  starhood: 'Starhood’s own Sol',
+  frontiers: 'Ryk Brown’s Frontiers Saga',
+  exforce: 'Craig Alanson’s Expeditionary Force',
+  'new-species': 'The New Species by u/itsdirector',
+  'black-ship': 'The Black Ship by u/EkhidnaWritez',
+};
+const counted = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][n] ?? String(n);
+const upper = (text: string) => text[0].toUpperCase() + text.slice(1);
+const listOf = (names: string[]) => names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
 
 export function FrontPage() {
   const reading = useContext(ReadingContext),
@@ -36,13 +48,13 @@ export function FrontPage() {
       <header>
         <h1>Everything that flies, trades, fights or schemes</h1>
         <p>
-          {known().length} pages from four universes: Starhood’s own Sol, Ryk Brown’s Frontiers Saga, Craig Alanson’s
-          Expeditionary Force and The New Species by u/itsdirector. Turn the ships round, stand them side by side, and
+          {known().length} pages from {counted(universeIds.length)} universes: {listOf(universeIds.map((u) => whose[u]))}.
+          Turn the ships round, stand them side by side, and
           follow the links to whoever built them.
         </p>
       </header>
       <nav class="en-tiles" aria-label="Kinds of page">
-        <For each={categories}>
+        <For each={listed}>
           {(c) => (
             <button type="button" onClick={() => browse.set({ kind: c })}>
               <Glyph name={glyphs[c]} size={22} />
@@ -92,7 +104,7 @@ export function FrontPage() {
           }}
         </For>
       </div>
-      <h2>Four universes, kept apart</h2>
+      <h2>{upper(counted(universeIds.length))} universes, kept apart</h2>
       <div class="en-universes">
         <For each={universeIds}>
           {(u) => (
@@ -106,7 +118,7 @@ export function FrontPage() {
       <section class="en-spoilers">
         <h2>How far have you read?</h2>
         <p>
-          Two of the series have surprises worth keeping.{' '}
+          {upper(counted(serials.length))} of the series have surprises worth keeping.{' '}
           {covered()
             ? `${covered()} pages and many lines are covered until you get there.`
             : 'Nothing is covered at the moment.'}

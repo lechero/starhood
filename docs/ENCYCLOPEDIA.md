@@ -30,10 +30,13 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 | Text about the Frontiers powers | `src/data/frontiers/` |
 | Text about Expeditionary Force | `src/data/exforce/` |
 | Text about The New Species | `src/data/new-species/` |
+| Text about The Black Ship | `src/data/black-ship/` |
 | Pages of the ship parts | `src/engine/part-pages.ts` |
 | Search | `src/engine/encyclopedia-search.ts` |
 | Links from the rest of the game | `src/engine/encyclopedia-links.ts`, `src/components/ui/EntryLink.tsx` |
 | The 3D stage | `src/components/encyclopedia/Stage.tsx`, `src/engine/encyclopedia-view.ts` |
+| Drawings that explain an idea, a battle or a place | `src/components/encyclopedia/Scene.tsx`, `scenes/` |
+| Other looks of a ship: hurt, or with her company | `src/engine/library-looks.ts` |
 
 ## Rules
 
@@ -43,6 +46,7 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 - **Write a link once**, on the page where it fits best. The other page shows it by itself, in its own words. `reverse` in `page.ts` has the pairs.
 - **A fact from a book needs a `tier`**, and a page with such facts needs a source. Use `ours` for what we made up.
 - **Give a spoiler its book number**: on a page, a fact, a section, a name or a link. If the name of a covered page is in an open text, a test fails.
+- **A universe can wait.** With `waiting: true` in its row of `universes`, it shows only while we work on it. A visitor to the live site sees none of it: no page, no search result, no link, no heading and no number that counts it. The Black Ship waits until its author says yes. `black-ship-pages.test.ts` sees to it.
 - **Write in your own words.** Link to pictures and never copy them.
 - **To link from a screen of the game**, use `<EntryLink id={powerPage(id)} about={name}>`. It opens in a new tab, so the flight goes on.
 
@@ -50,7 +54,7 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 
 A new class, port, power, station or capital gets a page by itself, because the lists are built from the game’s own tables. A test fails until its text is written. For a new organisation, add a record to a file in `organisations/`. For an Expeditionary Force ship or species, see [EXFORCE-FLEET.md](EXFORCE-FLEET.md).
 
-The New Species and the ship parts write their pages in a shape of their own, `BookPage`. `fromBook` in `encyclopedia-books.ts` turns each one into an entry, so those files do not need to know how the encyclopedia shows them. A new book universe needs a row in `universes`, with its books if it has something to give away. It can then write entries itself, or write `BookPage` records and add them to the last line of `encyclopedia-books.ts`.
+The New Species, The Black Ship and the ship parts write their pages in a shape of their own, `BookPage`. `fromBook` in `encyclopedia-books.ts` turns each one into an entry, so those files do not need to know how the encyclopedia shows them. A new book universe needs a row in `universes`, with its books if it has something to give away. It can then write entries itself, or write `BookPage` records and add them to the last line of `encyclopedia-books.ts`.
 
 ### What a new universe gets by itself
 
@@ -62,6 +66,7 @@ These read the entries, whatever universe they are from. Do not build one of the
 | A fleet on the page of a power or a people | links from its ships, and their lengths and outlines | `FleetList.tsx` |
 | A seat beside any ship, in **Scale** and in **Docking** | a length, and a kind of model that `anyShip` can build | `company.ts`, `any-ship.ts`, `pair-view.ts` |
 | An emblem in the list and on the stage | `emblem`, and `source: { emblem }` when it is the picture of the page | `emblem.ts`, `emblem-view.ts` |
+| A drawing that answers in place of a model | `source: { scene, topic }`, and the drawing in `Scene.tsx` | `Scene.tsx`, `scenes/` |
 | The buttons under a standing figure | `figureOffer` in what its view offers | `exhibit.ts` |
 | A row in **How far I’ve read** | `books` in its row of `universes` | `reading.tsx` |
 

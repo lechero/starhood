@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { tiers, universes, type Fact, type Named, type Tier, type Universe } from '~/data/encyclopedia/page';
+import { tierIn, universes, type Fact, type Named, type Tier, type Universe } from '~/data/encyclopedia/page';
 import { entryOf, related, type Entry, type Tie } from '~/engine/encyclopedia';
 import { settingOf } from '~/lib/encyclopedia/page';
 import { EntryIcon } from './EntryIcon';
@@ -40,7 +40,7 @@ function Facts(props: { facts: Fact[]; universe: Universe }) {
                       aria-expanded={asked() === tier() ? 'true' : 'false'}
                       onClick={() => ask(asked() === tier() ? undefined : tier())}
                     >
-                      {tiers[tier()].mark}
+                      {tierIn(props.universe, tier()).mark}
                       <Show when={fact.at}> · {fact.at}</Show>
                     </button>
                   )}
@@ -54,7 +54,7 @@ function Facts(props: { facts: Fact[]; universe: Universe }) {
         <Show when={asked()}>
           {(tier) => (
             <>
-              <b>{tiers[tier()].mark}.</b> {tiers[tier()].note}
+              <b>{tierIn(props.universe, tier()).mark}.</b> {tierIn(props.universe, tier()).note}
             </>
           )}
         </Show>
@@ -209,8 +209,8 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
                 {s.title}
                 <Show when={s.tier}>
                   {(tier) => (
-                    <span class="en-tier" data-tier={tier()} title={tiers[tier()].note}>
-                      {tiers[tier()].mark}
+                    <span class="en-tier" data-tier={tier()} title={tierIn(props.entry.universe, tier()).note}>
+                      {tierIn(props.entry.universe, tier()).mark}
                     </span>
                   )}
                 </Show>
@@ -249,8 +249,8 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
                   <Show when={s.by}> by {s.by}</Show>
                   <Show when={s.tier}>
                     {(tier) => (
-                      <span class="en-tier" data-tier={tier()} title={tiers[tier()].note}>
-                        {tiers[tier()].mark}
+                      <span class="en-tier" data-tier={tier()} title={tierIn(props.entry.universe, tier()).note}>
+                        {tierIn(props.entry.universe, tier()).mark}
                       </span>
                     )}
                   </Show>

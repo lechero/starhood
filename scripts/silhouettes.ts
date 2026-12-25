@@ -5,7 +5,10 @@
 // the bow to the right, and people face you. Run it after a model changes. With
 // ids, only those are drawn again and the rest of the file is kept.
 import { readdir, writeFile } from 'node:fs/promises';
-import { Group, Mesh, Texture, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, ShapeUtils, Texture, Vector2, Vector3, type Object3D } from 'three';
+import { figures } from '../src/components/encyclopedia/figures';
+import { peoples } from '../src/data/black-ship/species';
+import { builtHulls as blackShips } from '../src/engine/black-ship/hulls';
 import { explorerGeometry } from '../src/engine/aurora/fittings';
 import { auroraMaterial } from '../src/engine/aurora/mesh';
 import { roundGeometry } from '../src/engine/aurora/ordnance';
@@ -218,7 +221,7 @@ for (const ship of exforceFleet)
     if (model.clamp && model.bays) root.add(new Mesh(clampMesh(model.clamp, model.bays, ship.metres), skin));
     return root;
   });
-for (const id of newSpeciesHulls)
+for (const id of [...newSpeciesHulls, ...blackShips])
   await add(id, async () => {
     const hull = libraryHull(id)!;
     const root = holding((await hull.load()).geometry());
@@ -232,6 +235,49 @@ for (const file of await readdir(new URL('../src/engine/exforce/figures', import
   const { figure } = (await import(`../src/engine/exforce/figures/${file}`)) as { figure: Figure };
   const { clay, extras } = figureMeshes(figure);
   await add('species/' + id, () => holding(...clay, ...(extras ? [extras] : [])), front, figure.height);
+}
+
+// A people that is drawn and not sculpted: its flat figure, cut into triangles.
+function cut(path: string, metres: number) {
+  const out: number[] = [];
+  const n = (text: string) => (text.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+  for (const piece of path.split('M').slice(1)) {
+    const line: Vector2[] = [];
+    for (const [, kind, text] of ('M' + piece).matchAll(/([MLCA])([^MLCAZ]*)/g)) {
+      const v = n(text);
+      if (kind === 'M' || kind === 'L') for (let i = 0; i < v.length; i += 2) line.push(new Vector2(v[i], v[i + 1]));
+      else if (kind === 'C')
+        for (let i = 0; i < v.length; i += 6) {
+          const p = [line.at(-1)!, ...[0, 2, 4].map((k) => new Vector2(v[i + k], v[i + k + 1]))];
+          for (let s = 1; s <= 8; s++) {
+            const [t, u] = [s / 8, 1 - s / 8];
+            const mix = (key: 'x' | 'y') =>
+              u ** 3 * p[0][key] + 3 * u * u * t * p[1][key] + 3 * u * t * t * p[2][key] + t ** 3 * p[3][key];
+            line.push(new Vector2(mix('x'), mix('y')));
+          }
+        }
+      else {
+        // Every arc in a figure is one half of an oval.
+        const [rx, ry, turn, , , x, y] = v,
+          from = line.at(-1)!.clone(),
+          middle = from.clone().add(new Vector2(x, y)).divideScalar(2),
+          a = (turn * Math.PI) / 180,
+          start = (from.x - middle.x) * Math.cos(a) + (from.y - middle.y) * Math.sin(a) < 0 ? Math.PI : 0;
+        for (let s = 1; s <= 16; s++) {
+          const at = start + (Math.PI * s) / 16;
+          line.push(new Vector2(rx * Math.cos(at), ry * Math.sin(at)).rotateAround(new Vector2(), a).add(middle));
+        }
+      }
+    }
+    if (line[0].distanceTo(line.at(-1)!) < 1e-6) line.pop();
+    for (const face of ShapeUtils.triangulateShape(line, []))
+      for (const i of face) out.push(0, (line[i].x * metres) / 100, (-line[i].y * metres) / 100);
+  }
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(out), 3));
+}
+for (const { id, height } of peoples) {
+  const figure = figures[id];
+  if (figure && height) await add('species/' + id, () => holding(cut(figure.path, height.meters)), front, height.meters);
 }
 
 const rows = Object.entries(out)

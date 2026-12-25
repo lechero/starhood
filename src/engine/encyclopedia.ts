@@ -63,6 +63,8 @@ export const encyclopedia: Entry[] = [
   ...starhoodEntries,
   ...charts,
 ].sort((a, b) => order.get(a.category)! - order.get(b.category)!);
+/** Those with a page. A universe that waits for its author can leave a kind empty. */
+export const listed = categories.filter((c) => encyclopedia.some((e) => e.category === c));
 const byId = new Map(encyclopedia.map((e) => [e.id, e]));
 export const entryOf = (id: string) => byId.get(id);
 

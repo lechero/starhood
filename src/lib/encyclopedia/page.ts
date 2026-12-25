@@ -14,6 +14,8 @@ export const kinds = {
   world: 'Worlds',
   species: 'Species',
   organization: 'Factions',
+  technology: 'Technology',
+  battle: 'Battles',
   guide: 'Guides',
 } as const;
 export type Kind = keyof typeof kinds;
@@ -21,7 +23,8 @@ export const kindIds = Object.keys(kinds) as Kind[];
 
 // ── Universes ───────────────────────────────────────────────────────────
 
-export type Credit = { author: string; about: string; links: { label: string; url: string }[] };
+/** `level` is how sure a fact from there is. Without one, the story itself says it. */
+export type Credit = { author: string; about: string; links: { label: string; url: string; level?: Level }[] };
 type Setting = {
   name: string;
   short: string;
@@ -36,6 +39,8 @@ type Setting = {
   finished?: number;
   /** Shown only while we work on it. It opens when its author has said yes. */
   waiting?: true;
+  /** The mark for a wiki that readers did not write. */
+  wiki?: { mark: string; note: string };
 };
 export const universes = {
   starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff, page: 'about/starhood' },
@@ -115,8 +120,8 @@ export const universes = {
       about: 'A fan work, and not official. The models are our own, built to the sizes the author has published.',
       links: [
         { label: 'The story, read by SciFi Stories', url: 'https://www.youtube.com/watch?v=YWEGUfIptxI' },
-        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez' },
-        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com' },
+        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez', level: 'author' },
+        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com', level: 'wiki' },
       ],
     },
     books: [
@@ -125,6 +130,7 @@ export const universes = {
     ],
     finished: 0,
     waiting: true,
+    wiki: { mark: 'Wiki', note: 'From the writers’ own wiki.' },
   },
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;

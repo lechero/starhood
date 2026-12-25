@@ -1,4 +1,5 @@
 import { isOpen } from '../lib/encyclopedia/page';
+import { partById } from '../lib/fitting/components';
 import type { Ship } from '../lib/fitting/locker';
 import * as black from './black-ship/hulls';
 import { blackShip, isBlackShip, type BlackShipHull } from './black-ship-fleet';
@@ -22,4 +23,5 @@ export const openHulls = libraryHulls.filter((id) => isOpen(isNewSpecies(id) ? '
 export const libraryShip = (id: LibraryId): Ship | undefined =>
   isNewSpecies(id) ? species.newSpeciesShip(id) : black.blackShipShip(id);
 /** Whether she can go dark, and is lit until the reader asks for it. */
-export const canHide = (id: LibraryId) => Object.values(libraryShip(id)?.standard.fit ?? {}).includes('skin-boogeyman');
+export const canHide = (id: LibraryId) =>
+  Object.values(libraryShip(id)?.standard.fit ?? {}).some((part) => partById(part ?? '')?.effect.kind === 'cloak');

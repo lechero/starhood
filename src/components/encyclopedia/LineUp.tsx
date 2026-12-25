@@ -1,5 +1,5 @@
 import { For, Show, createMemo, onSettled, useContext } from 'solid-js';
-import { tiers, type Tier } from '~/data/encyclopedia/page';
+import { tierIn, type Tier } from '~/data/encyclopedia/page';
 import { encyclopedia, type Entry } from '~/engine/encyclopedia';
 import { settingOf } from '~/lib/encyclopedia/page';
 import { BrowseContext } from './navigation';
@@ -76,7 +76,7 @@ export function LineUp(props: { peoples: Entry[]; current?: string; mixed?: bool
                   <b>{e().name}</b>
                   <small>
                     {e().height
-                      ? `${meters(e().height!.metres)} · ${tiers[e().height!.tier].mark}`
+                      ? `${meters(e().height!.metres)} · ${tierIn(e().universe, e().height!.tier).mark}`
                       : 'Body not described'}
                   </small>
                   <Show when={props.mixed}>

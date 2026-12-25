@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, useContext } from 'solid-js';
+import { For, Loading, Show, createMemo, createSignal, lazy, useContext } from 'solid-js';
 import type { Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
 import { encyclopedia, type Entry } from '~/engine/encyclopedia';
@@ -11,6 +11,9 @@ import { BrowseContext } from './navigation';
 import { drawn } from './outlines';
 import { ReadingContext, type Reader } from './reading';
 import { SpeciesFigure } from './SpeciesFigure';
+
+// The drawings of ideas and battles come with the first page that has one.
+const Scene = lazy(() => import('./Scene'));
 
 const tone = (color: number) => '#' + color.toString(16).padStart(6, '0');
 // Who serves whom is a chart of Expeditionary Force.
@@ -172,10 +175,11 @@ const figureOf = ({ source }: Entry) =>
   'figure' in source && !isSculpted('tns-' + source.figure) ? source.figure : undefined;
 // A page with no model to turn: a chart, a drawing, or words alone.
 export const flat = (entry: Entry) =>
-  'chart' in entry.source || 'text' in entry.source || Boolean(figureOf(entry));
+  'chart' in entry.source || 'scene' in entry.source || 'text' in entry.source || Boolean(figureOf(entry));
 
 export function ChartPage(props: { entry: Entry }) {
   const chart = createMemo(() => ('chart' in props.entry.source ? props.entry.source.chart : undefined));
+  const scene = createMemo(() => ('scene' in props.entry.source ? props.entry.source : undefined));
   return (
     <section class="en-chart">
       <header>
@@ -191,6 +195,13 @@ export function ChartPage(props: { entry: Entry }) {
       </Show>
       <Show when={chart() === 'sizes'}>
         <Sizes />
+      </Show>
+      <Show when={scene()}>
+        {(source) => (
+          <Loading fallback={<p class="en-drawing">Drawing…</p>}>
+            <Scene source={source()} />
+          </Loading>
+        )}
       </Show>
       <Show when={figureOf(props.entry)}>{(id) => <SpeciesFigure id={id()} />}</Show>
     </section>

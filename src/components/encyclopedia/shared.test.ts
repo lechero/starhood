@@ -4,7 +4,7 @@ import { silhouettes } from '~/data/encyclopedia/silhouettes';
 import sizes from '~/data/encyclopedia/line-up.json';
 import { mates, shipOf, ships, usualMate } from '~/engine/company';
 import { encyclopedia, entryOf, related } from '~/engine/encyclopedia';
-import * as page from '~/lib/encyclopedia/page';
+import { serials, universeIds } from '~/lib/encyclopedia/page';
 import { fleetOf } from './FleetList';
 import { standers } from './LineUp';
 import { fileOf, standing } from './pictures';
@@ -12,9 +12,6 @@ import { fileOf, standing } from './pictures';
 // What every universe gets from its entries alone. These fail when a series
 // falls out of something that the others are in.
 const from = (list: { universe: string }[]) => [...new Set(list.map((e) => e.universe))].sort();
-// The Black Ship has a name already, and gets her pages later.
-const [serials, universeIds] = [page.serials, page.universeIds].map((ids) =>
-  ids.filter((id) => !page.settingOf(id).waiting));
 
 describe('the line-up of heights', () => {
   it('has every people with a figure, of every series', () => {

@@ -16,6 +16,8 @@ export const glyphs = {
   Worlds: 'orbit',
   Organisations: 'flag',
   Species: 'people',
+  Technology: 'stars',
+  Battles: 'shield',
   Overviews: 'trends',
 } as const satisfies Record<Category, string>;
 

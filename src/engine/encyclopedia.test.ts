@@ -46,8 +46,7 @@ describe('the pages', () => {
   it('cover everything the game and the books have', () => {
     const wanted = [
       'aurora', 'petrel', 'missile', 'torpedo',
-      // The Black Ship has a name already, and gets her pages later.
-      ...universeIds.filter((id) => !settingOf(id).waiting).map((id) => settingOf(id).page),
+      ...universeIds.map((id) => settingOf(id).page),
       ...[...capitals, ...craft].map((c) => c.hull),
       ...Object.values(workboats).map((b) => b.name.toLowerCase()),
       ...livingSol.bodies.map((b) => b.id),
@@ -107,8 +106,6 @@ describe('the pages', () => {
   it('lead only to pages that exist, and each link is shown at both ends', () => {
     for (const e of encyclopedia) {
       for (const link of e.links) {
-        // The ships of The Black Ship are built before they get their pages.
-        if (link.to.startsWith('tbs-')) continue;
         const there = entryOf(link.to);
         expect(there, `${e.id} to ${link.to}`).toBeTruthy();
         const back = related(there!).find((group) => group.as === reverse[link.as]);
@@ -247,7 +244,7 @@ describe('search', () => {
   it('gives nothing away from a book the reader has not reached', () => {
     const later = encyclopedia.filter((e) => covered(e.book, e.universe, {}));
     expect(later.length).toBeGreaterThan(10);
-    expect(new Set(later.map((e) => e.universe))).toEqual(new Set(['exforce', 'new-species']));
+    expect(new Set(later.map((e) => e.universe))).toEqual(new Set(['exforce', 'new-species', 'black-ship']));
     for (const e of later) {
       expect(find(e.name, {}, {}).some((f) => f.entry === e), e.id).toBe(false);
       expect(find(e.name, {}, { [e.universe]: e.book }).some((f) => f.entry === e), e.id).toBe(true);

@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled, useContext } from 'solid-js';
 import { SearchIcon, Glyph } from '~/components/ui/icons';
 import { universes, type Universe } from '~/data/encyclopedia/page';
-import { categories, encyclopedia, type Category, type Entry } from '~/engine/encyclopedia';
+import { categories, encyclopedia, listed, type Category, type Entry } from '~/engine/encyclopedia';
 import { find, type Filter, type Found } from '~/engine/encyclopedia-search';
 import { universeIds } from '~/lib/encyclopedia/page';
 import { EntryIcon, glyphs } from './EntryIcon';
@@ -166,7 +166,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
                 onChange={(e) => browse.set({ kind: (e.currentTarget.value || undefined) as Category | undefined })}
               >
                 <option value="">Everything</option>
-                <For each={categories}>
+                <For each={listed}>
                   {(c) => (
                     <option value={c} disabled={!kinds().get(c)}>
                       {c} ({kinds().get(c) ?? 0})

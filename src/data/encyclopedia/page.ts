@@ -1,6 +1,8 @@
 // What one page of the encyclopedia says, as plain data. Nothing in here may
 // import a model, a screen or three.js: the whole index loads with the page.
 
+import { settingOf, type Universe } from '../../lib/encyclopedia/page';
+
 export { universes, type Universe } from '../../lib/encyclopedia/page';
 
 // How sure we are of a line, from the surest down. The Aurora pages in
@@ -15,6 +17,9 @@ export const tiers = {
   ours: { mark: 'Ours', note: 'Made up for Starhood. The source does not say.' },
 } as const;
 export type Tier = keyof typeof tiers;
+/** The mark in the words of one universe. Not every wiki is written by readers. */
+export const tierIn = (universe: Universe, tier: Tier): { mark: string; note: string } =>
+  (tier === 'wiki' && settingOf(universe).wiki) || tiers[tier];
 
 // A label and a value. Keep a number a number, so pages can be compared. With
 // `book`, the line is covered until the reader has read that far. `at` is where

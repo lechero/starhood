@@ -426,12 +426,14 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
       // them. `wounded` is on only while the hull itself is drawn: her
       // craft share this material and their own coordinates.
       wounded: { value: false },
-      wounds: { value: Array.from({ length: maxWounds }, () => new Vector4()) },
+      wounds: { value: Array.from({ length: maxWounds }, () => new Vector4(0, 0, 0, 0)) },
       woundHeat: { value: new Float32Array(maxWounds) },
-      blazes: { value: Array.from({ length: maxBlazes }, () => new Vector4()) },
+      blazes: { value: Array.from({ length: maxBlazes }, () => new Vector4(0, 0, 0, 0)) },
       ...severUniforms(),
       // From 0 to 1, how far a ship that hides has gone dark.
       quiet: { value: 0 },
+      // Dark paint takes no shine. A black hull that hides gets some, or nobody sees her.
+      gloss: { value: 0 },
       // 0 for a hull that was grown and has no plates.
       plates: { value: 1 },
       ceiling: { value: 50 },
@@ -474,6 +476,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
       varying float emissive;
       uniform sampler2D registry;
       uniform float quiet;
+      uniform float gloss;
       uniform float plates;
       #ifdef SHOW_REGISTRY
       uniform bool damageVisible;
@@ -575,7 +578,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;
-        rgb+=(stone?.05:mix(.035,1.,metal))*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
+        rgb+=(stone?.05:mix(.035,1.,max(metal,gloss)))*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
           +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
         // Grazing reflection on blue glass.
         float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
@@ -619,7 +622,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
             float hot=woundHeat[i];
             rgb=mix(rgb,vec3(.022,.014,.016)*(.4+grit),burn);
             rgb=mix(rgb,vec3(.004,.003,.004),pit);
-            rgb+=vec3(1.,.24,.04)*burn*(1.-.7*pit)*(hot*1.5+(.1+hot)*(line*1.7+crack+step(.94,grit)))
+            rgb+=vec3(1.,.24,.04)*burn*(1.-.7*pit)*(hot*1.5+(min(.1,hot*4.)+hot)*(line*1.7+crack+step(.94,grit)))
               +vec3(1.,.5,.14)*rim*hot*1.6;
           }
           // A fire lights the plating about it.

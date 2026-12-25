@@ -233,8 +233,10 @@ label.en-play { padding-left: 14px; }
 .en-front h2 { margin-top: 26px; font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
 .en-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--edge); }
 .en-tiles button { display: grid; align-content: start; justify-items: start; gap: 7px; padding: 18px; border: 0; background: var(--panel); text-align: left; }
-/* Eleven kinds fill rows of four and of two when the last is a wide one. */
-.en-tiles button:last-child { grid-column: span 2; }
+/* The last of the kinds is as wide as it takes to fill its row of four, or of two. */
+.en-tiles button:last-child:nth-child(4n + 1) { grid-column: span 4; }
+.en-tiles button:last-child:nth-child(4n + 2) { grid-column: span 3; }
+.en-tiles button:last-child:nth-child(4n + 3) { grid-column: span 2; }
 .en-tiles button:hover { background: #12283b; }
 .en-tiles svg { color: var(--ice); }
 .en-tiles b { display: flex; gap: 8px; align-items: baseline; font-size: 17px; font-weight: 600; }
@@ -336,6 +338,8 @@ label.en-play { padding-left: 14px; }
 /* ---- Middling screens: the model on top, the words under it. */
 @media (max-width: 1240px) {
   .en-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .en-tiles button:last-child:nth-child(odd) { grid-column: span 2; }
+  .en-tiles button:last-child:nth-child(even) { grid-column: auto; }
   .en-page[data-kind='model'] { display: block; }
   .en-show { position: relative; height: 62dvh; }
   .en-page[data-kind='model'] .en-article { border-left: 0; border-top: 1px solid var(--edge); }

@@ -351,8 +351,8 @@ export function encyclopediaView(
         wake,
       );
     }
-    // A chart or plain words: nothing to turn.
-    if ('chart' in source || 'text' in source) return undefined;
+    // A chart, a drawing or plain words: nothing to turn.
+    if ('chart' in source || 'scene' in source || 'text' in source) return undefined;
     const ship = shipOf(read().entry);
     tell({
       ...nothing,

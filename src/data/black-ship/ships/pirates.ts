@@ -1,0 +1,86 @@
+import type { BlackShipHull } from '../../../engine/black-ship-fleet';
+import { sidePage, type ShipText } from '../text';
+
+export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
+  'tbs-pirate-fighter': {
+    sections: [
+      {
+        title: 'What the wiki tells',
+        text: 'Pirates have no shipyard. They take a civil craft and add guns until it will not carry more. The result is about as good as a Seagull, the cheapest fighter of the Navy.',
+      },
+      {
+        title: 'How she is built',
+        text: 'A fat square wedge under plates that do not match, with pipes on the outside and yellow warning paint round the missile tubes. Small blue lamps look out of the bow like the eyes of a spider. The words on her side are painted by hand, and they are ours.',
+      },
+    ],
+    crew: ['tbs-human'],
+    links: [{ to: 'tbs-civil-fighter', as: 'see also' }],
+    aliases: 'raider scrap',
+  },
+  'tbs-pirate-gunship': {
+    sections: [
+      {
+        title: 'What the wiki tells',
+        text: 'A small civil ship with a crew, rebuilt to stop other civil ships. Pirates have boarded Navy vessels as well. In the book an officer remembers such a day, and the commoner who died to save them.',
+      },
+      {
+        title: 'How she is built',
+        text: 'A long flat bug with armor in rows like tiles on a roof. The turrets stand where there was room, so the left side does not match the right.',
+      },
+    ],
+    crew: ['tbs-human'],
+    links: [{ to: 'tbs-patrol-gunship', as: 'see also' }],
+    aliases: 'raider skull',
+  },
+  'tbs-pirate-destroyer': {
+    sections: [
+      {
+        title: 'What the wiki tells',
+        text: 'A freighter that calls herself a destroyer. A real one of the Navy is half as long again and would not need to stop for her.',
+      },
+      {
+        title: 'How she is built',
+        text: 'You can still see the freighter: a long spine with frames for cargo, now filled with armor and guns. There is a skull plate with red lamps at the bow, thin masts point in all directions, and one of her three engines is larger than the others.',
+      },
+    ],
+    crew: ['tbs-human'],
+    links: [
+      { to: 'tbs-freighter', as: 'see also' },
+      { to: 'tbs-light-destroyer', as: 'see also' },
+    ],
+    aliases: 'converted freighter boast',
+  },
+  'tbs-pirate-light-freighter': {
+    sections: [
+      {
+        title: 'What the wiki tells',
+        text: 'She carries what the fighters take. A freighter does not look like a pirate until she is close, and that is worth more than a gun.',
+      },
+      {
+        title: 'How she is built',
+        text: 'A cathedral that flies: a narrow bow, a broad stern and one tall tower with a mast. Every surface is full of pipes, ribs and small boxes, with a few warm windows between them.',
+      },
+    ],
+    crew: ['tbs-human'],
+    links: [{ to: 'tbs-pirate-heavy-freighter', as: 'sister of' }],
+    aliases: 'cargo smuggler tower',
+  },
+  'tbs-pirate-heavy-freighter': {
+    sections: [
+      {
+        title: 'What the wiki tells',
+        text: 'The heavy freighter is the largest ship that a civilian may own. Pirates make a home of one. It has a hangar, a market, a workshop and a brig, and it can leave before the Navy comes.',
+      },
+      {
+        title: 'How she is built',
+        text: 'A mountain at the stern and a long flat hold in front of it, with round pods along the sides like boilers. A wide ramp at the bow lets raiders and their loot in. Orange lights burn everywhere, and there are two rows of engines.',
+      },
+    ],
+    crew: ['tbs-human'],
+    links: [
+      { to: 'tbs-pirate-fighter', as: 'carries' },
+      { to: sidePage('tbs-wood-shaft'), as: 'see also' },
+    ],
+    aliases: 'mobile base mother ship',
+  },
+};

@@ -1,5 +1,6 @@
 import type { Emblem } from '~/data/encyclopedia/emblem';
 import type { Fact, Relation, Tier } from '~/data/encyclopedia/page';
+import { blackShipPages } from '../data/black-ship';
 import { newSpeciesPages } from '../data/new-species';
 import type { SpeciesId } from '../data/new-species/text';
 import {
@@ -13,12 +14,12 @@ import {
   type Universe,
 } from '../lib/encyclopedia/page';
 import { components, partById } from '../lib/fitting/components';
-import { entry, type Category, type Entry } from './encyclopedia-entry';
+import { entry, type Category, type Drawing, type Entry } from './encyclopedia-entry';
 import { librarySize, type LibraryId } from './library';
 import { partPages } from './part-pages';
 
-// The New Species and the catalog of ship parts write their pages in a shape of
-// their own, in src/lib/encyclopedia/page.ts. Here each is brought into the
+// The New Species, The Black Ship and the catalog of ship parts write their
+// pages in a shape of their own, in src/lib/encyclopedia/page.ts. Here each is brought into the
 // shape that the encyclopedia shows. Another book universe that writes the same
 // way needs one line at the bottom.
 export type BookPage = {
@@ -44,7 +45,13 @@ export type BookPage = {
   /** The book this whole page gives away. Her name is covered with it. */
   spoils?: number;
   secret?: true;
-  source: { hull: LibraryId } | { part: string } | { figure: SpeciesId } | { emblem: Emblem } | { text: true };
+  source:
+    | { hull: LibraryId }
+    | { part: string }
+    | { figure: SpeciesId }
+    | { emblem: Emblem }
+    | { scene: Drawing; topic: string }
+    | { text: true };
 };
 
 const categories: Record<Kind, Category> = {
@@ -57,6 +64,8 @@ const categories: Record<Kind, Category> = {
   world: 'Worlds',
   species: 'Species',
   organization: 'Organisations',
+  technology: 'Technology',
+  battle: 'Battles',
   guide: 'Overviews',
 };
 const tiers: Record<Level, Tier> = {
@@ -115,10 +124,10 @@ export function fromBook(page: BookPage): Entry {
     links: (page.links ?? []).map(({ to, as }) => ({ to, as: relations[as] })),
     // A page that is all our own work has no source to name.
     sources: facts.some((f) => f.tier !== 'ours')
-      ? (credit?.links ?? []).map(({ label, url }) => ({ title: label, url, tier: 'stated' as const }))
+      ? (credit?.links ?? []).map(({ label, url, level = 'official' }) => ({ title: label, url, tier: tiers[level] }))
       : [],
     source: page.source,
   });
 }
 
-export const bookEntries: Entry[] = [...newSpeciesPages, ...partPages(components)].map(fromBook);
+export const bookEntries: Entry[] = [...newSpeciesPages, ...blackShipPages, ...partPages(components)].map(fromBook);

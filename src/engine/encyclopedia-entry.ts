@@ -25,11 +25,15 @@ export const categories = [
   'Worlds',
   'Organisations',
   'Species',
+  'Technology',
+  'Battles',
   'Overviews',
 ] as const;
 export type Category = (typeof categories)[number];
 export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
 export type Chart = 'sizes' | 'patrons' | 'heights';
+/** Drawings that explain something, and which one of them. */
+export type Drawing = 'technology' | 'battle' | 'place' | 'line-up' | 'houses' | 'animals' | 'people';
 
 // What stands on the stage: a model the game already has, a hull or a figure
 // of the books, a struck emblem, or a chart that takes the whole width. A page
@@ -50,6 +54,8 @@ export type Picture =
   | { hull: LibraryId }
   | { part: string }
   | { figure: SpeciesId }
+  // A drawing that answers: an idea, a battle in steps, a chart of a place.
+  | { scene: Drawing; topic: string }
   | { text: true };
 
 export type Height = { metres: number; tier: Tier };
