@@ -48,11 +48,11 @@
 .sd[data-local-grid][data-compact-battle]:has(.ad-orders[data-open]) .am-command {display:none}
 @media(min-width:951px) and (min-height:601px){
  .sd[data-grid-battle] .am-battle-range,.sd[data-grid-battle] .am-command {right:var(--pad,16px);left:auto;transform:none}
- .sd[data-grid-battle] .am-command {top:calc(var(--battle-top,16px) + 128px);bottom:auto}
- .sd[data-grid-battle] .am-battle-range {top:calc(var(--battle-top,16px) + 78px)}
+ .sd[data-grid-battle] .am-command {top:calc(var(--battle-top,16px) + 133px);bottom:auto}
+ .sd[data-grid-battle] .am-battle-range {top:calc(var(--battle-top,16px) + 83px)}
 }
 
-.sd[data-battle] .am-battle-range {top:calc(var(--battle-top) + 77px - var(--frame-clearance,0px))}
+.sd[data-battle] .am-battle-range {top:calc(var(--battle-top) + 83px - var(--frame-clearance,0px))}
 @media(max-width:950px),(max-height:600px){
   .sd[data-hud] .am-command {bottom:max(14px,var(--shelf) + 58px - var(--frame-clearance))}
   .sd[data-hud] .am-grid-scale {bottom:max(12px,var(--shelf) + 111px - var(--frame-clearance))}

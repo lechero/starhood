@@ -6,6 +6,9 @@
   min-height:28px;padding:3px 9px;border:1px solid #78d7ff54;background:#0a2335;color:#98e9ff;font-size:12px
 }
 .sd[data-vessel] .vb-event .bc-switch button:hover {background:#16425b}
+/* Beside Next event on a phone, the two are as easy to hit as it is. */
+.sd[data-vessel][data-compact-battle] .vb-event .bc-switch button {min-height:40px;padding:3px 8px;border-radius:12px}
+.sd[data-compact-battle] .vb-event .bc-switch svg {display:none}
 dialog.bc {
   --line:1px solid #88c4ef30;--mint:#83f0cb;--ink:#96b3cb;--alert:#ffa391;
   color-scheme:dark;box-sizing:border-box;color:#ecf5ff;background:#081626;
@@ -42,7 +45,7 @@ dialog.bc {
 .bc h3 {margin:18px 0 8px;color:#8fdefd}
 .bc-choice,.bc-priority {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .bc-choice button {flex-wrap:wrap;padding:11px 3px;gap:4px}
-.bc-choice small {width:100%;font-size:10px;letter-spacing:0}
+.sd .bc-choice small {justify-content:center;width:100%;text-align:center;font-size:10px;letter-spacing:0}
 .bc-priority {grid-template-columns:repeat(4,minmax(0,1fr))}
 .bc-priority button {padding:4px 1px;min-height:31px;font-size:12px}
 .bc-targets,.bc-list {display:flex;flex-direction:column;gap:4px;overflow:auto;overscroll-behavior:contain}
@@ -135,6 +138,12 @@ dialog.bc {
   .bc-targets span {font-size:11px}
   .bc-scope .bc-close-range {padding-inline:5px}
 }
+/* An upright phone has height to spare. Two rows give "Past 48,000 km" room. */
+@media (max-width:700px) and (min-height:600px) {
+  .bc-scope>footer {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bc-scope .bc-lock {grid-column:1 / -1}
+  .bc-scope>footer button:not(.bc-lock) {min-height:42px}
+}
 @media (max-height:530px) {
   .bc-scope>header,.bc-scope>footer,.bc-log,.bc-heading,.bc-detail {padding-block:3px}
   .bc-scope>footer button {min-height:32px}
@@ -162,6 +171,9 @@ dialog.bc {
   .bc-zooms button {padding:4px;min-width:35px}
   .bc-axis {left:9px;bottom:46px}
   .bc-stage>aside[data-open] {inset:0;padding:6px;gap:5px}
+  .bc-scope>footer svg {display:none}
+  .bc-scope>footer button:not(.bc-lock) {flex-direction:column;gap:0;padding:2px;font-size:12px;line-height:1.25}
+  .bc-scope>footer button b {white-space:nowrap}
   @media(max-height:360px) {
     .bc-axis,.bc-detail>div:first-child small {display:none}
     .bc-detail {gap:2px;font-size:11px}

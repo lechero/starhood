@@ -1,11 +1,14 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { AdmiralMap } from './admiral-map';
-import { canCommand, combatant, plannedPosition } from './fleet-orders';
+import { byTouch, canCommand, combatant, plannedPosition, type Instruction } from './fleet-orders';
+import type { Unit } from './vessel-battle';
 import type { BattleLayer } from './vessel-battle-view';
 
 type Point = { x: number; y: number };
 type Project = (p: Vec3) => Point & { visible: boolean };
 type Box = { left: number; top: number; right: number; bottom: number };
+
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 export function insideBox(box: Box, point: Point) {
   return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
@@ -17,14 +20,23 @@ export class FleetPlot {
   private points = new Map<number, Point>();
   private box?: Box;
   private layer?: BattleLayer;
+  private chart?: (x: number, y: number) => Vec3 | undefined;
+  private resting?: ReturnType<typeof setTimeout>;
+  // An order that a finger has asked the price of, and where.
+  private asked?: Point & { order: Instruction };
 
   constructor(
     private map: AdmiralMap,
     private wake: () => void,
   ) {}
 
-  bind(layer?: BattleLayer) {
+  // `chart` finds the place under a point of the orbital chart. The marks
+  // drawn there carry their own names, and need no picks of ours.
+  bind(layer?: BattleLayer, chart?: (x: number, y: number) => Vec3 | undefined) {
     this.layer = layer?.control ? layer : undefined;
+    this.chart = this.layer && chart;
+    if (!this.layer?.control?.armed) this.asked = undefined;
+    if (this.chart) this.points.clear();
     if (!this.layer) {
       this.box = undefined;
       this.points.clear();
@@ -32,7 +44,7 @@ export class FleetPlot {
   }
 
   get enabled() {
-    return !!this.layer && (this.map.active || this.layer.game.patrolling);
+    return !!this.layer && (!!this.chart || this.map.active || this.layer.game.patrolling);
   }
 
   get armed() {
@@ -59,10 +71,32 @@ export class FleetPlot {
     this.wake();
   };
 
-  click(e: MouseEvent, id: string | undefined, rect: DOMRect, context = false) {
+  /** Rest the mouse on the chart with an order armed to see what it costs. */
+  hover(e: PointerEvent, id: string | undefined, rect: DOMRect) {
+    clearTimeout(this.resting);
     const control = this.layer?.control;
-    if (!this.enabled || !control || !this.layer) return false;
-    const { game } = this.layer;
+    if (!this.enabled || !control?.armed || !control.ask || e.buttons || e.pointerType === 'touch') return;
+    this.resting = setTimeout(() => {
+      const order = this.order(e, this.unitAt(e, id), rect);
+      if (order) control.ask?.(order, 'Click');
+    }, 140);
+  }
+  rest() {
+    clearTimeout(this.resting);
+  }
+
+  private order(e: MouseEvent, unit: Unit | undefined, rect: DOMRect): Instruction | undefined {
+    const armed = this.layer?.control?.armed;
+    const hostile = unit && !unit.friendly ? unit : undefined;
+    if (armed === 'Attack' || (hostile && !armed)) return hostile && { kind: 'Attack', target: hostile.id };
+    const point = this.chart
+      ? this.chart(e.clientX, e.clientY)
+      : this.map.destination(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2);
+    // Seen from the edge, a point on the chart names no place.
+    return point && { kind: 'Move', point };
+  }
+  private unitAt(e: MouseEvent, id: string | undefined) {
+    const { game } = this.layer!;
     let unit = id?.startsWith('battle/')
       ? game.get(Number(id.slice(7)))
       : id === 'flagship' || id === 'aurora'
@@ -78,19 +112,37 @@ export class FleetPlot {
         }
       }
     }
+    return unit;
+  }
+
+  click(e: MouseEvent, id: string | undefined, rect: DOMRect, context = false) {
+    const control = this.layer?.control;
+    if (!this.enabled || !control || !this.layer) return false;
+    this.rest();
+    const unit = this.unitAt(e, id);
     if (context || control.armed) {
-      const hostile = unit && !unit.friendly ? unit : undefined;
-      if (control.armed === 'Attack' || (hostile && !control.armed)) {
-        control.issue({ kind: 'Attack', target: hostile?.id ?? 0 });
-      } else {
-        const point = this.map.destination(
-          e.clientX - rect.left - rect.width / 2,
-          e.clientY - rect.top - rect.height / 2,
-        );
-        control.issue({ kind: 'Move', point });
+      const order = this.order(e, unit, rect);
+      if (!order) {
+        // Nobody there. The fleet says so.
+        if (control.armed === 'Attack') control.issue({ kind: 'Attack', target: 0 });
+        return true;
       }
+      // A finger has not seen the price yet. The same place again gives the order.
+      if (control.ask && byTouch(e)) {
+        const { asked } = this;
+        if (!asked || asked.order.kind !== order.kind || Math.hypot(asked.x - e.clientX, asked.y - e.clientY) > 30) {
+          this.asked = { x: e.clientX, y: e.clientY, order };
+          control.ask(order, 'Tap again');
+          return true;
+        }
+        this.asked = undefined;
+        control.issue(asked.order);
+        return true;
+      }
+      control.issue(order);
       return true;
     }
+    this.asked = undefined;
     if (e.shiftKey && unit) {
       if (canCommand(unit)) control.select([unit.id], true);
       return true;
@@ -118,17 +170,23 @@ export class FleetPlot {
       const task = game.commands.tasks.get(unit.id);
       if (selected && task) {
         const anchor = 'target' in task && game.get(task.target);
-        const goal = task.kind === 'Move' ? task.goal : anchor ? game.tracks.estimate(anchor).position : undefined;
+        const goal =
+          task.kind === 'Move'
+            ? add(task.goal, task.frame.position)
+            : anchor
+              ? game.tracks.estimate(anchor).position
+              : undefined;
         const color = task.kind === 'Attack' ? '#ff8b79' : '#75f5c5';
         ctx.strokeStyle = color;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         let last = p;
         if (goal) {
-          if (task.kind === 'Move') {
-            const remaining = task.plan.start + task.plan.duration - game.time;
+          if (task.kind === 'Move' && task.plan) {
+            const { plan, frame } = task;
+            const remaining = plan.start + plan.duration - game.time;
             for (let i = 1; i < 32 && remaining > 0; i++) {
-              const sample = project(plannedPosition(task.plan, game.time + (remaining * i) / 32));
+              const sample = project(add(plannedPosition(plan, game.time + (remaining * i) / 32), frame.position));
               if (sample.visible) ctx.lineTo(sample.x, sample.y);
             }
           }

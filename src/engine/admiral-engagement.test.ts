@@ -6,14 +6,17 @@ import { fleetBook } from '../lib/vessel/fleet-book';
 import { deploymentId, engagementId, OrderBook } from '../lib/vessel/orders';
 import { AdmiralClock } from './admiral-clock';
 import { AdmiralOrbit } from './admiral-orbit';
-import { BattleField, localField } from './battle-field';
+import { BattleField } from './battle-field';
+import { openSpace, park, spaceAt, trialDay } from './battle-trials';
 import { dispatchIntercept, interceptCommand } from './fleet-intercepts';
 import { ShipSession } from './ship-session';
 import { threatWorlds } from './space-operations';
-import { isRound, rangeTo, ratedG, VesselBattle } from './vessel-battle';
+import { rangeTo, ratedG, VesselBattle } from './vessel-battle';
 
 afterEach(() => fleetBook.clear());
 
+// Aurora fights nothing at home here.
+const nowhere = () => openSpace();
 const responders = ['wayfarer', 'defender', 'intrepid'];
 function send() {
   const session = new ShipSession(() => {}, J2000);
@@ -28,7 +31,7 @@ function send() {
   function arrive(i: number) {
     session.advance(orders[i].arrive - session.ship.clock.elapsed);
     const mission = interceptCommand(session.snapshot(true), orders[i])!;
-    const field = localField(mission.observer.status, session.ship.gravity);
+    const field = spaceAt(session, mission.observer.status);
     return { mission, field };
   }
   return { orders, arrive };
@@ -38,14 +41,15 @@ it('restores a battle from another arriving ship, adds reinforcements once and s
   const { orders, arrive } = send();
   const first = arrive(0);
   expect(first.mission.members).toHaveLength(1);
-  const controls = () => createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn());
+  const controls = () => createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn(), nowhere);
   const lead = controls();
   lead.takeCommand(first.mission, first.field);
   flush();
   lead.directAttack();
-  lead.setSpeed(4);
+  lead.setSpeed(10);
   flush();
   lead.tick(1000, 0.5, false);
+  lead.game()!.commit();
   lead.game()!.flag.hp = 63;
   const snapshot = JSON.stringify(lead.checkpoint(orders));
   const all = arrive(2);
@@ -55,9 +59,9 @@ it('restores a battle from another arriving ship, adds reinforcements once and s
   resumed.takeCommand(all.mission, all.field);
   flush();
   const game = resumed.game()!;
-  expect(resumed.speed()).toBe(4);
+  expect(resumed.speed()).toBe(10);
   expect(resumed.running()).toBe(false);
-  expect(game.time).toBeCloseTo(2);
+  expect(game.now).toBeCloseTo(5);
   expect(game.flag.hp).toBe(63);
   expect(game.flag.model).toBe(orders[0].hull);
   expect(game.commands!.tasks.get(game.flag.id)?.kind).toBe('Attack');
@@ -66,19 +70,25 @@ it('restores a battle from another arriving ship, adds reinforcements once and s
   expect(resumed.hud().ammo.Missiles).toBe(36);
   expect(game.commands!.issue({ kind: 'Attack', target: game.lock })).toBe(true);
   const target = game.get(game.lock)!;
+  target.mind = undefined;
+  target.docked = 0;
+  target.hp = target.maxHp = 900;
   game.shooters.forEach((unit, i) => {
-    unit.position = [target.position[0] - 9000, target.position[1] + (i - 1) * 4200, 0];
+    unit.position = [target.position[0] - 9000, target.position[1] + (i - 1) * 4200, target.position[2]];
+    unit.velocity = [...target.velocity];
   });
+  game.tracks.acquire(target, ratedG);
   game.tracks.observe(game.units, 0, ratedG);
   game.order('Torpedoes');
-  expect(game.units.filter(isRound).map((u) => u.launcher)).toEqual(game.shooters.map((u) => u.id));
+  // Timed to arrive together, so not all of them leave at once.
+  game.advance(8);
+  const fired = game.log.filter((e) => / fires T/.test(e.text)).map((e) => e.unit);
+  expect(fired.sort()).toEqual(game.shooters.map((u) => u.id));
   const next = new VesselBattle('eagle', all.field, false, all.mission);
   next.resume(JSON.parse(JSON.stringify(game.checkpoint())));
   expect(next.shooters.map((u) => (u.rack ?? next).ammo.Torpedoes)).toEqual([5, 5, 5]);
   expect(next.commands!.tasks.size).toBe(3);
-  expect(next.order('Torpedoes')).toBeUndefined();
-  next.advance(0.1);
-  expect(next.units.filter(isRound).length).toBeGreaterThanOrEqual(3);
+  expect(next.shooters.map((u) => (u.rack ?? next).ready)).toEqual(game.shooters.map((u) => (u.rack ?? game).ready));
 });
 
 it('hands command to a survivor and returns the disabled ship and inbound relief with distinct outcomes', () => {
@@ -89,7 +99,7 @@ it('hands command to a survivor and returns the disabled ship and inbound relief
   const first = game.flag;
   game.shooters.find((u) => u !== first)!.rack!.ammo.Missiles = 4;
   first.hp = 0;
-  game.advance(0.1);
+  game.advance(90);
   expect(game.lost).toEqual([deploymentId(mission.order)]);
   expect(game.flag).not.toBe(first);
   expect(game.ammo.Missiles).toBe(4);
@@ -97,8 +107,9 @@ it('hands command to a survivor and returns the disabled ship and inbound relief
   const resumed = new VesselBattle('eagle', field, false, mission);
   resumed.resume(JSON.parse(JSON.stringify(game.checkpoint())));
   expect(resumed.shooters).toHaveLength(1);
+  resumed.commit();
   resumed.get(resumed.lock)!.hp = 0;
-  resumed.advance(0.1);
+  resumed.advance(90);
   expect(resumed.outcome).toBe('cleared');
   const at = mission.order.arrive;
   expect(fleetBook.finishIntercept(mission.order, at, 'cleared', resumed.lost)).toBe(true);
@@ -113,13 +124,17 @@ it('hands command to a survivor and returns the disabled ship and inbound relief
 });
 
 it('resumes Aurora with the same orbital state, sensor upgrade and 12 active deck craft', () => {
-  const session = new ShipSession(() => {}, J2000);
+  const session = new ShipSession(() => {}, trialDay);
   const carrier = () => new VesselBattle('eagle', new AdmiralOrbit(session.snapshot(), session.ship), true);
   const game = carrier();
   game.tracks.reach = 1.3;
   game.assemble();
-  game.engage();
-  expect(rangeTo(game.flag, game.get(game.lock)!)).toBeGreaterThan(game.tracks.shipRange);
+  const { position, velocity } = game.space.state(game.flag, game.origin);
+  game.engage('Inbound', 2);
+  // The raid opens without moving anybody, and with nobody on the plot.
+  expect(game.space.state(game.flag, game.origin)).toMatchObject({ position, velocity });
+  expect(game.targets).toEqual([]);
+  expect(rangeTo(game.flag, game.hostiles[0])).toBeGreaterThan(30e6);
   expect(game.order('Missiles')).toBeUndefined();
   game.order('Wing');
   game.advance(3);
@@ -132,36 +147,42 @@ it('resumes Aurora with the same orbital state, sensor upgrade and 12 active dec
     game.deck!.active.map((slot) => slot.unit!.position),
   );
   expect(resumed.orbit!.state(resumed.flag, resumed.origin)).toEqual(game.orbit!.state(game.flag, game.origin));
-  expect(resumed.tracks.shipRange).toBe(117000);
+  expect(resumed.tracks.reach).toBe(1.3);
   expect(resumed.ready.Wing).toBe(game.ready.Wing);
   resumed.advance(2);
-  expect(resumed.time).toBeCloseTo(5);
+  expect(resumed.now).toBeCloseTo(5);
   expect(resumed.deck!.active.every((slot) => slot.unit?.deck === slot.rig)).toBe(true);
+  // Told to put an older fight back, it says so and changes nothing.
   expect(() => carrier().resume({ ...JSON.parse(saved), units: [] })).toThrow('Incomplete engagement');
+  expect(() => carrier().resume({ ...JSON.parse(saved), version: 1 })).toThrow('older battle');
 });
 
-it('requires a clear line around the orbital primary for both a radar track and a shot', () => {
+it('requires a clear line around the world for both a track and a shot', () => {
   const { arrive } = send();
-  const { mission } = arrive(0);
-  const field = new BattleField({ name: 'Moon', mu: 1e10, radius: 3000, position: [-5000, 0, 0], velocity: [0, 0, 0] });
+  const { mission, field } = arrive(0);
   const game = new VesselBattle('eagle', field, false, mission);
-  expect(game.targets.every((u) => !field.occluded(game.flag.position, u.position, game.origin))).toBe(true);
   const target = game.get(game.lock)!;
-  const [x, y, z] = game.flag.position;
-  target.position = [x + 10000, y, z];
-  game.tracks.observe(game.units, 0, ratedG);
+  target.mind = undefined;
+  target.posture = 'link';
+  const { host, at } = game.space.about(game.flag.position, game.origin);
+  expect(host).toBe('jupiter');
+  // Straight through the middle of Jupiter to the far side, and then beside us.
+  park(game, target, field.thrustIn(at.map((x) => -2 * x) as never));
+  game.tracks.observe(game.units, 1, ratedG);
   expect(game.tracks.of(target)?.source).toBe('Lost');
-  expect(game.order('Missiles')).toBeUndefined();
-  target.position = [x, y + 10000, z];
-  game.tracks.observe(game.units, 0, ratedG);
-  expect(game.tracks.of(target)?.source).toBe('Radar');
+  expect(game.blocked(game.flag, target, 'Missiles')).toBe('Track lost');
+  park(game, target, field.thrustIn(at.map((x) => x / 10) as never));
+  game.tracks.acquire(target, ratedG);
+  game.tracks.observe(game.units, 1, ratedG);
+  expect(game.tracks.of(target)?.source).toBe('Heat');
   expect(game.order('Missiles')?.launcher).toBe(game.flag.id);
+  expect(new BattleField().reading.name).toBe('Open space');
 });
 
 it('keeps individual move orders when the rest of the formation changes targets', () => {
   const { arrive } = send();
   const { mission, field } = arrive(2);
-  const controls = createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn());
+  const controls = createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn(), nowhere);
   controls.takeCommand(mission, field);
   flush();
   const game = controls.game()!;
