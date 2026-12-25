@@ -139,7 +139,14 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       new BufferAttribute(
         new Float32Array(
           free.map((p) =>
-            chosen.includes(p.id) ? (loadout.fit[p.id] && drawn(p) ? WORN : CHOSEN) : loadout.fit[p.id] ? FILLED : FREE,
+            // A wide ring shows the part inside it. Rings of a whole row would cover one another.
+            chosen.includes(p.id)
+              ? loadout.fit[p.id] && drawn(p) && chosen.length < 5
+                ? WORN
+                : CHOSEN
+              : loadout.fit[p.id]
+                ? FILLED
+                : FREE,
           ),
         ),
         1,
@@ -236,7 +243,9 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       );
       const long = { XS: 5, S: 12, M: 34, L: 90, XL: 260 }[shown[0].size] * unitsPerMetre(ship.frame.length);
       const inside = !drawn(shown[0]);
-      const near = inside ? size * 0.7 : Math.min(size * 0.7, Math.max(8, long * 4, spread * 2.8));
+      const near = inside
+        ? size * 0.7
+        : Math.min(size * (spread > size * 0.25 ? 0.95 : 0.7), Math.max(8, long * 4, spread * 2.8));
       if (reduced.matches) input.setDistance(near / size);
       else input.zoomTo(near / size);
       wake();
