@@ -317,6 +317,25 @@ it('hands off the live escort at the current position and returns both ships to 
   expect(fleetBook.waypoint('intrepid', ship.clock.elapsed)).toBeDefined();
 });
 
+it('takes Vigil off her Local order when a battle opened under it is resumed from a checkpoint and flown', () => {
+  const session = new ShipSession(() => {}, J2000);
+  session.nav.discard();
+  const { ship } = session;
+  expect(dispatchLocal(session.snapshot(true), mixed, block, formation, ship)).toBeUndefined();
+  const open = () => new VesselBattle('eagle', new AdmiralOrbit(session.snapshot(true), ship), true);
+  const looked = open();
+  looked.engage();
+  const saved = structuredClone(looked.checkpoint());
+  const game = open();
+  game.resume(saved);
+  // Looking at the grid, before or after a reload, leaves her orders alone.
+  expect(fleetBook.waypoint('vigil', ship.clock.elapsed)).toBeDefined();
+  game.advance(0.1);
+  expect(ship.escort).toBeDefined();
+  expect(fleetBook.waypoint('vigil', ship.clock.elapsed)).toBeUndefined();
+  expect(fleetBook.waypoint('intrepid', ship.clock.elapsed)).toBeDefined();
+});
+
 it('rejects a mixed order without spending fuel, moving the escort or sending a partial fleet', () => {
   const session = new ShipSession(() => {}, J2000);
   session.nav.discard();

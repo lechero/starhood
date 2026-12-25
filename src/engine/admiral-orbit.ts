@@ -70,6 +70,11 @@ export class AdmiralOrbit extends BattleField {
     this.tank = saved.tank;
     this.manual = saved.manual;
     this.fromSlot = saved.fromSlot;
+    // The grid may have been left before Vigil was flown. Her order still
+    // stands, and is taken over with her once the fight runs.
+    const book = openFleetBook();
+    book.sight(this.ship.epoch);
+    this.escortCourse = (!this.ship.escort && book.waypoint('vigil', this.frame.elapsed)) || undefined;
   }
 
   get deckReserves() {

@@ -255,6 +255,20 @@
   .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 70px)}
   .sb-reckon {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* A phone lying down has the Local grid's tools at the right of the chart's
+   head, clear of the names on the zoom rail. The orders keep to the left of
+   them, or beside the card of a picked ship. */
+@media(max-height:600px) and (min-width:600px) and (max-width:950px) {
+  .sd[data-local-grid][data-hud][data-vessel] .sd-window .am-local {right:calc(var(--edge-x) + 112px)}
+  .sd[data-hud][data-local-grid] > .sb-hud {
+    left:var(--edge-x);translate:none;top:calc(var(--am-top) + 1px);justify-items:start;
+    max-width:calc(100% - 2 * var(--edge-x) - 375px);
+  }
+  .sd[data-hud][data-local-grid]:has(> .am-pick) > .sb-hud {
+    left:calc(var(--edge-x) + 294px);top:calc(var(--am-top) + 48px);
+    max-width:calc(100% - 2 * var(--edge-x) - 420px);
+  }
+}
 @media(max-width:480px) {
   .sb-track b {font-size:12.5px}
   .sd[data-hud] .sb-track-go {padding:0 11px}
