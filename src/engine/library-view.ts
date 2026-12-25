@@ -24,6 +24,7 @@ import type { InteriorFrame } from './aurora/interior/view';
 import { auroraMaterial, maxWounds } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { makePetrel } from './aurora/petrel';
+import { burning } from './black-ship/fire';
 import { places, type Company } from './black-ship/company';
 import type { Wound } from './black-ship/wounds';
 import { auroraMetres } from './canon-fleet';
@@ -218,13 +219,14 @@ export function libraryView(
     close: boolean;
     awake: number;
     hurt: boolean;
-    company: boolean;
+    company: number;
+    look: number;
   },
   /** Tells the page how long her salvo runs, in seconds. */
   span: (seconds: number) => void,
   wake: () => void,
 ) {
-  const { spec, ship, metres, hides, hurt: damage, company } = hull;
+  const { spec, ship, metres, hides, hurt: damage, company = [], looks = [] } = hull;
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.1, 40_000);
   const input = new OrbitInput(canvas, wake);
@@ -235,14 +237,15 @@ export function libraryView(
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
   sky.setOpacity(0.93);
   scene.add(sky.group);
-  const skin = auroraMaterial(undefined, false, !!damage),
+  const skin = auroraMaterial(undefined, false, !!damage || looks.some((look) => look.burns)),
     root = new Group();
   // Her guns are here before her hull is. Until then there is only the sky.
   root.visible = false;
   scene.add(root);
   if (spec.seamless) skin.uniforms.plates.value = 0;
   // A black guest in a dock needs the same shine.
-  if (hides || company?.guests.some((row) => libraryHull(row.hull)?.hides)) skin.uniforms.gloss.value = 0.36;
+  if (hides || company.some(({ guests }) => guests.some((row) => libraryHull(row.hull)?.hides)))
+    skin.uniforms.gloss.value = 0.36;
   const parts = mountParts(ship.frame, ship.standard, skin);
   let sunk = 0;
   root.add(parts.root);
@@ -293,17 +296,39 @@ export function libraryView(
 
   let guns: ReturnType<typeof salvo> | undefined,
     other: ReturnType<typeof beside> | undefined,
-    friends: ReturnType<typeof gather> | undefined;
+    fire: ReturnType<typeof burning> | undefined;
+  const friends = new Map<Company, ReturnType<typeof gather>>(),
+    /** Her other shapes, each made when somebody first asks for it. */
+    shapes = new Map<() => Promise<BufferGeometry>, Mesh | undefined>();
   const [half, crown, keel] = [0, 1, 2].map((n) => 0.4 * Math.max(...spec.outline.map((row) => Math.abs(row[n]))));
   const tall = Math.max(crown, keel),
     whole = Math.hypot(400, 2 * half, 2 * tall);
 
   // With her company, the camera goes where the row says or holds them all.
-  const crowd = company && reachOf(hull, new Vector3(200, half, tall), company),
-    spread = crowd?.getSize(new Vector3()).length() ?? 0;
-  const around: Pose | undefined = company?.pose
-    ? orbitOf(company.pose)
-    : crowd && [...crowd.getCenter(new Vector3()).toArray(), 0.62, 0.98, 1.2 * spread];
+  const crowds = company.map((group) => {
+    const crowd = reachOf(hull, new Vector3(200, half, tall), group),
+      spread = crowd.getSize(new Vector3()).length();
+    const around: Pose = group.pose
+      ? orbitOf(group.pose)
+      : [...crowd.getCenter(new Vector3()).toArray(), 0.62, 0.98, 1.2 * spread];
+    return { group, spread, around };
+  });
+
+  /** One of her other shapes, once it has loaded. */
+  function otherShape(load: () => Promise<BufferGeometry>) {
+    if (!shapes.has(load)) {
+      shapes.set(load, undefined);
+      void load().then((geometry) => {
+        if (dead) return geometry.dispose();
+        if (load === damage?.shape && damage.unlit) lightsOf(geometry)(false);
+        const mesh = new Mesh(geometry, skin);
+        root.add(mesh);
+        shapes.set(load, mesh);
+        wake();
+      });
+    }
+    return shapes.get(load);
+  }
 
   /** Where the camera looks for each other choice on the page. */
   function pose(detail: Detail, shot: number, close: boolean): Pose {
@@ -335,8 +360,9 @@ export function libraryView(
     wake();
   };
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { detail, shot, spin, seconds, close, awake, hurt, company: asked } = read();
-    const together = asked && detail === 'Hull' ? around : undefined;
+    const { detail, shot, spin, seconds, close, awake, hurt, company: asked, look: chosen } = read();
+    const together = detail === 'Hull' ? crowds[asked - 1] : undefined,
+      look = detail === 'Hull' ? looks[chosen - 1] : undefined;
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return false;
     if (detail === 'Scale' && !other) {
@@ -350,8 +376,9 @@ export function libraryView(
       scene.add(guns.root);
       span(guns.seconds);
     }
-    const [x, y, z, azimuth, polar, distance] = together ?? pose(detail, shot, close);
-    const key = [detail, shot, close, !!together].join();
+    const [x, y, z, azimuth, polar, distance] =
+      together?.around ?? (look?.pose ? orbitOf(look.pose) : pose(detail, shot, close));
+    const key = [detail, shot, close, asked, chosen].join();
     if (key !== held) {
       target.set(x, y, z);
       if (!held || reduced || detail === 'Scale' || held.startsWith('Scale')) {
@@ -377,7 +404,7 @@ export function libraryView(
     const far = range * Math.max(1, 1.24 / camera.aspect) * input.distance;
     camera.near = modelNear(far);
     // The stars stay behind everything, however far the camera steps back.
-    const horizon = far + Math.max(whole, distance, together ? spread : 0);
+    const horizon = far + Math.max(whole, distance, together?.spread ?? 0);
     camera.far = Math.max(40_000, 1.5 * horizon);
     sky.group.scale.setScalar(horizon / 60);
     camera.updateProjectionMatrix();
@@ -389,19 +416,34 @@ export function libraryView(
     // A ship that hides starts lit, so that a reader sees her first.
     const quiet = hides && detail === 'Hull' && !hurt ? 1 - awake : 0,
       down = !!damage && hurt && !!damage.dark;
-    lamps.visible = !down && (!spec.sleeps || awake > 0.5);
+    // Until another shape has loaded, her own stays in the picture.
+    const load = look?.load ?? (hurt ? damage?.shape : undefined),
+      shape = load && otherShape(load),
+      bare = shape && (look ? look.bare : true);
+    if (body) body.visible = !shape;
+    for (const mesh of shapes.values()) if (mesh) mesh.visible = mesh === shape;
+    parts.root.visible = !bare;
+    lamps.visible = !down && !bare && !(shape && look?.dark) && (!spec.sleeps || awake > 0.5);
     glow.opacity = 1 - quiet;
     skin.uniforms.quiet.value = quiet;
     skin.uniforms.wounded.value = hurt;
     if (lights && lit === hurt) lights((lit = !hurt));
-    // Her lamps are set by now, and her own class copies them.
-    if (together && !friends) {
-      friends = gather(hull, company!, skin, lamps, wake);
-      scene.add(friends.root);
+    if (look?.burns && !fire) {
+      fire = burning(skin, dot);
+      scene.add(fire.root);
     }
-    if (friends) friends.root.visible = !!together;
+    if (fire && !look?.burns) fire.restart();
+    if (fire) fire.root.visible = !!look?.burns;
+    if (look?.burns) fire!.update(dt, renderer.domElement.height, reduced);
+    // Her lamps are set by now, and her own class copies them.
+    if (together && !friends.has(together.group)) {
+      const made = gather(hull, together.group, skin, lamps, wake);
+      friends.set(together.group, made);
+      scene.add(made.root);
+    }
+    for (const [group, made] of friends) made.root.visible = group === together?.group;
     if (hides && quiet !== sunk) {
-      for (const guns of [parts, ...(friends?.parts ?? [])]) guns.sink(quiet);
+      for (const guns of [parts, ...[...friends.values()].flatMap((made) => made.parts)]) guns.sink(quiet);
       sunk = quiet;
     }
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
@@ -411,7 +453,13 @@ export function libraryView(
       if (!reduced) parts.turn(time, guns.starts);
     }
     renderer.render(scene, camera);
-    return moving || turning || Math.abs(distance - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
+    return (
+      moving ||
+      turning ||
+      (look?.burns && !reduced) ||
+      Math.abs(distance - range) > 0.02 ||
+      pivot.distanceToSquared(target) > 0.0001
+    );
   };
   return {
     render,
@@ -421,7 +469,9 @@ export function libraryView(
       dead = true;
       guns?.dispose();
       parts.dispose();
-      friends?.dispose();
+      fire?.dispose();
+      for (const made of friends.values()) made.dispose();
+      for (const mesh of shapes.values()) mesh?.geometry.dispose();
       other?.dispose();
       body?.geometry.dispose();
       if (air) {

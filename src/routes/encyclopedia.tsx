@@ -85,7 +85,8 @@ export default function Encyclopedia() {
     test: 'idle',
     awake: rest(entry().source),
     hurt: false,
-    company: false,
+    company: 0,
+    look: 0,
   }));
   const [playing, play] = createSignal(false);
   const [length, setLength] = createSignal(salvoDuration);
@@ -197,7 +198,8 @@ export default function Encyclopedia() {
       // Nothing fires asleep.
       awake: detail === 'Weapons' ? 1 : inspection().awake,
       hurt: false,
-      company: false,
+      company: 0,
+      look: 0,
     });
   }
   function open(id: string) {
@@ -421,13 +423,16 @@ export default function Encyclopedia() {
                   <For each={library() && inspection().detail !== 'Hull' ? [] : angled()}>
                     {(name, i) => (
                       <button
-                        aria-pressed={inspection().shot === i() && !inspection().company ? 'true' : 'false'}
+                        aria-pressed={
+                          inspection().shot === i() && !inspection().company && !inspection().look ? 'true' : 'false'
+                        }
                         onClick={() =>
                           patch({
                             shot: i(),
                             spin: false,
                             awake: library() && i() ? 1 : inspection().awake,
-                            company: false,
+                            company: 0,
+                            look: 0,
                           })
                         }
                       >
@@ -439,22 +444,42 @@ export default function Encyclopedia() {
                     {(damage) => (
                       <button
                         aria-pressed={inspection().hurt ? 'true' : 'false'}
-                        onClick={() => patch({ hurt: !inspection().hurt, company: false })}
+                        onClick={() => patch({ hurt: !inspection().hurt, company: 0, look: 0 })}
                       >
                         {damage().label}
                       </button>
                     )}
                   </Show>
-                  <Show when={inspection().detail === 'Hull' && library()?.company}>
-                    {(group) => (
+                  <For each={inspection().detail === 'Hull' ? library()?.looks : []}>
+                    {(look, i) => (
                       <button
-                        aria-pressed={inspection().company ? 'true' : 'false'}
-                        onClick={() => patch({ company: !inspection().company, hurt: false, shot: 0, spin: false })}
+                        aria-pressed={inspection().look === i() + 1 ? 'true' : 'false'}
+                        onClick={() =>
+                          patch({ look: inspection().look === i() + 1 ? 0 : i() + 1, hurt: false, company: 0, shot: 0 })
+                        }
                       >
-                        {group().label}
+                        {look.label}
                       </button>
                     )}
-                  </Show>
+                  </For>
+                  <For each={inspection().detail === 'Hull' ? library()?.company : []}>
+                    {(group, i) => (
+                      <button
+                        aria-pressed={inspection().company === i() + 1 ? 'true' : 'false'}
+                        onClick={() =>
+                          patch({
+                            company: inspection().company === i() + 1 ? 0 : i() + 1,
+                            look: 0,
+                            hurt: false,
+                            shot: 0,
+                            spin: false,
+                          })
+                        }
+                      >
+                        {group.label}
+                      </button>
+                    )}
+                  </For>
                   <Show when={trial()}>
                     {(with_) => (
                       <button class="ec-fit" onClick={() => tryOn(with_())}>
@@ -574,6 +599,7 @@ export default function Encyclopedia() {
               <p class="ec-lead">
                 {(inspection().detail === 'Weapons' && weapon()) ||
                   (inspection().detail === 'Scale' && beside()) ||
+                  (inspection().detail === 'Hull' && library()?.looks?.[inspection().look - 1]?.text) ||
                   entry().description}
               </p>
               <Show when={figure()} keyed>

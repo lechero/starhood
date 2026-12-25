@@ -30,6 +30,7 @@ node --import tsx scripts/fitting-table.ts
 
 - Sizes: `src/engine/black-ship-fleet.ts`. No length is typed anywhere else.
 - Hulls: `src/engine/black-ship/`. `<ship>.data.ts` holds the mounts, `<ship>.ts` builds the shape, and `hulls.ts` lists them. The kits are shared shapes for one side.
+- Second looks: `wounds.ts` is what a battle did to a ship, `company.ts` is who flies or lies beside her, and `looks.ts` is other paint, another state or a small thing that belongs to her. A line in one of these files gives her page a button.
 - Parts: `src/lib/fitting/components/`, with `universe: 'black-ship'`. They fit on every ship of the game that has the right mount. How mounts work is in [HARDPOINTS.md](../HARDPOINTS.md).
 - Pages: `src/data/black-ship/`.
 - The ships are guests. They are in the encyclopedia, on the fitting screen and on the weapons range. None is in `capitals`, so none ever flies on a live chart.

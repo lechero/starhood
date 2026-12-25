@@ -44,8 +44,10 @@ export type Inspection = {
   awake: number;
   /** Show what a battle did to her. */
   hurt: boolean;
-  /** Show the ships that go with her. */
-  company: boolean;
+  /** Which group of ships that go with her, counted from 1. 0 shows none. */
+  company: number;
+  /** Which other look, counted from 1. 0 is her own. */
+  look: number;
 };
 
 function specimen(model: Specimen) {

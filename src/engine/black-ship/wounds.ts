@@ -1,3 +1,4 @@
+import type { BufferGeometry } from 'three';
 import type { BlackShipHull } from '../black-ship-fleet';
 
 // What a battle of the book did to a ship. A wound is a place along her length
@@ -14,6 +15,8 @@ export type Hurt = {
   dark?: true;
   /** Her lamps and windows are out too. */
   unlit?: true;
+  /** Her hull is bent. Her guns are gone with what they stood on. */
+  shape?: () => Promise<BufferGeometry>;
 };
 export const hurt: Partial<Record<BlackShipHull, Hurt>> = {
   // Too badly hit to repair, says the crew that finds her.
@@ -139,6 +142,7 @@ export const hurt: Partial<Record<BlackShipHull, Hurt>> = {
     heat: 0,
     dark: true,
     unlit: true,
+    shape: async () => (await import('./raptor')).wreck(),
   },
   // Stern first through a wall of rock: the engine pods, the roof and the ramp took it.
   'tbs-d22': {

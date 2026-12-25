@@ -4,7 +4,8 @@ import { blackShip, type BlackShipHull } from '../black-ship-fleet';
 import { maxWounds } from '../aurora/mesh';
 import { plating } from '../library-view';
 import { rayTree } from '../ray-tree';
-import { company, places, type Guest } from './company';
+import { company, places, type Company, type Guest } from './company';
+import { wings } from './hangars';
 import { hulls } from './hulls';
 import { hurt } from './wounds';
 
@@ -33,9 +34,11 @@ async function boxes(guest: Guest) {
   geometry.computeBoundingBox();
   return places(guest).map((at) => geometry.boundingBox!.clone().translate(new Vector3(...at)));
 }
-type Row = [BlackShipHull, NonNullable<(typeof company)[BlackShipHull]>];
-/** The hosts that are built. */
-const rows = (Object.entries(company) as Row[]).filter(([host]) => hulls[host]);
+type Row = [BlackShipHull, Company];
+/** Every group of the hosts that are built. */
+const rows = (Object.entries(company) as [BlackShipHull, readonly Company[]][]).flatMap(([host, groups]) =>
+  hulls[host] ? groups.map((group): Row => [host, group]) : [],
+);
 /** Their guests lie inside them. */
 const docks = new Set<BlackShipHull>(['tbs-exalted-virtue', 'tbs-asteroid-station']);
 
@@ -45,8 +48,11 @@ it('brings only ships that are built, and none that would give a later book away
       expect(hulls[hull], hull).toBeDefined();
       expect('spoiler' in blackShip[hull], hull).toBe(false);
     }
-  const count = (host: BlackShipHull) => 1 + company[host]!.guests.reduce((sum, row) => sum + places(row).length, 0);
-  expect([count('tbs-beak'), count('tbs-raptor'), count('tbs-drazzan-pod')]).toEqual([3, 5, 200]);
+  const count = (host: BlackShipHull) =>
+    company[host]!.map(({ guests }) => 1 + guests.reduce((sum, row) => sum + places(row).length, 0));
+  expect([count('tbs-beak'), count('tbs-drazzan-pod')]).toEqual([[3], [200]]);
+  // Squadron, wedge, wing and talon.
+  expect(count('tbs-raptor')).toEqual(Object.values(wings));
 });
 
 it('keeps every ship clear of the others, and puts the same swarm in the same places', async () => {
@@ -56,14 +62,14 @@ it('keeps every ship clear of the others, and puts the same swarm in the same pl
     const touching = all.flatMap((box, i) => all.slice(i + 1).filter((other) => box.intersectsBox(other)));
     expect(touching.length, host).toBe(0);
   }
-  const [swarm] = company['tbs-drazzan-pod']!.guests;
+  const [swarm] = company['tbs-drazzan-pod']![0].guests;
   expect(places(swarm)).toEqual(places(swarm));
 });
 
 it('fits the yacht and the hauler side by side in the mouth of the hangar', async () => {
   // The clear opening, 142 by 38 m, over the fighters on the floor.
   const mouth = new Box3(new Vector3(-886, -Infinity, -33), new Vector3(-744, Infinity, 5));
-  const guests = await Promise.all(company['tbs-exalted-virtue']!.guests.map(boxes));
+  const guests = await Promise.all(company['tbs-exalted-virtue']![0].guests.map(boxes));
   for (const [box] of guests) expect(mouth.containsBox(box)).toBe(true);
 });
 

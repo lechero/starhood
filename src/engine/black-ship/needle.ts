@@ -55,7 +55,10 @@ const cheek: Cut[] = [
   [12.6, 0.1, 0, -0.4, -0.2, 2, 0],
 ];
 
-export function geometry() {
+/** How far the ground is under her middle line when she stands. */
+export const FLOOR = 2.7;
+/** In flight, or on the ground. */
+export function geometry(landed = false) {
   const y = yard(22),
     hull = body(y, spine),
     glass = body(y, dome);
@@ -147,11 +150,19 @@ export function geometry() {
 
   // She lands on the feet of a bird. In flight they lie folded on her belly.
   for (const side of sides) {
-    const knee: Vec3 = [y.x(14.6), side * 0.5, -0.82],
-      ankle: Vec3 = [y.x(12.4), side * 0.46, -0.9];
-    pipe(y.pen, [[y.x(12.9), side * 0.42, -0.6], knee, ankle], 0.07, paint.metal, { n: 8 }); // prettier-ignore
-    for (const toe of [-0.22, 0, 0.22])
-      pipe(y.pen, [ankle, [y.x(11.7), side * 0.46 + toe * 0.8, -0.86], [y.x(11.1), side * 0.46 + toe * 1.2, -0.8]], 0.045, paint.gold, { n: 6 }); // prettier-ignore
+    const hip: Vec3 = [y.x(12.9), side * 0.42, -0.6],
+      knee: Vec3 = landed ? [y.x(14.3), side * 1.3, -1.5] : [y.x(14.6), side * 0.5, -0.82],
+      ankle: Vec3 = landed ? [y.x(12.7), side * 1.5, -FLOOR + 0.12] : [y.x(12.4), side * 0.46, -0.9];
+    pipe(y.pen, [hip, knee, ankle], landed ? 0.1 : 0.07, paint.metal, { n: 8 });
+    for (const toe of [-0.22, 0, 0.22]) {
+      const v = side * 0.46 + toe * 0.8;
+      const [joint, claw]: Vec3[] = landed
+        ? [[y.x(11.9), side * 1.5 + toe * 1.9, -FLOOR + 0.16], [y.x(11.2), side * 1.5 + toe * 3.2, -FLOOR]]
+        : [[y.x(11.7), v, -0.86], [y.x(11.1), v + toe * 0.4, -0.8]]; // prettier-ignore
+      pipe(y.pen, [ankle, joint, claw], landed ? 0.07 : 0.045, paint.gold, { n: 6 });
+    }
+    // A fourth toe points back, or she would tip over on her tail.
+    if (landed) pipe(y.pen, [ankle, [y.x(13.5), side * 1.55, -FLOOR]], 0.07, paint.gold, { n: 6 });
   }
   return y.done();
 }
