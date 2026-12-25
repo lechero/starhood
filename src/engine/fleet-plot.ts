@@ -117,9 +117,9 @@ export class FleetPlot {
       const selected = game.commands.selected.has(unit.id);
       const task = game.commands.tasks.get(unit.id);
       if (selected && task) {
-        const attack = task.kind === 'Attack' && game.get(task.target);
-        const goal = task.kind === 'Move' ? task.goal : attack ? attack.position : undefined;
-        const color = attack ? '#ff8b79' : '#75f5c5';
+        const anchor = 'target' in task && game.get(task.target);
+        const goal = task.kind === 'Move' ? task.goal : anchor ? game.tracks.estimate(anchor).position : undefined;
+        const color = task.kind === 'Attack' ? '#ff8b79' : '#75f5c5';
         ctx.strokeStyle = color;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -150,7 +150,7 @@ export class FleetPlot {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.beginPath();
-        ctx.arc(last.x, last.y, attack ? 16 : 6, 0, Math.PI * 2);
+        ctx.arc(last.x, last.y, task.kind === 'Attack' ? 16 : 6, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (!selected && !(this.box && insideBox(this.box, screen))) continue;

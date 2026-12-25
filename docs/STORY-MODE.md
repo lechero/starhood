@@ -49,6 +49,20 @@ A supplied claim pays a retainer of 60 cr and sends 40 kg of what it digs every 
 
 A fight takes Aurora off her berth, and her craft fly only from one. The orders line offers **Return to berth** afterwards. The standing order for harvesters ends when she leaves, so it has to be given again.
 
+### Commanding a raid
+
+Both **Battle stations** and **Battle grid** on Local take you into the same raid. Switch between **Fleet**, **Grid** and **Circular** during a fight. Fleet keeps the original camera and fire controls. Grid gives a block destination, Z height and a formation preview. Circular fills the screen with a bearing plot, an allied roster and a threat list. On phones, tap **Allies** or **Threats** to open each list.
+
+Select Aurora or another ally to center Circular. Bearings run clockwise from the encounter's +X axis toward +Y. Elevation is above or below the encounter plane. Range includes height, and positive closure means the contact is getting closer. Dashed spokes show estimated positions for lost tracks. A distant escort stays selectable at the rim. Select a hostile ship or fighter to change the weapons lock. Selecting an incoming round leaves that lock alone.
+
+Select a deployed fighter to hold the clock and open **Flight control**. Choose the fighter, its wingman pair, or the available squadron. Opposite seats in the same launch lane of a flight form a pair. Returning craft are unavailable. Story pickets have their own roster. **Select only** keeps the group ready for the existing movement controls. Shift-click still edits a group.
+
+- **Attack** pursues a specific contact. Fighters can intercept missiles and torpedoes with their guns.
+- **Patrol** circles an ally and pursues nearby threats.
+- **Defend** holds a close screen around an ally. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
+
+The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position.
+
 ## The search
 
 Six zones could hide a squadron: the Hilda triangle, Jupiter's Greek and Trojan camps, the Himalia group, the Phoebe reach and the Chiron drift. Where the incursion lies is drawn from the flight's own epoch, so it differs from flight to flight and stays put on one.

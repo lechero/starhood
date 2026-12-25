@@ -94,7 +94,7 @@ export function AdmiralLocal(props: {
             <button aria-label="Zoom in on battle grid" onClick={() => ops().zoom(0.8)}>
               +
             </button>
-            <button aria-label="Fit battle grid" title="Fit all combatants" onClick={() => ops().fit()}>
+            <button aria-label="Fit battle grid" title="Fit the local engagement" onClick={() => ops().fit()}>
               {admiralRange(ops().range())} <Glyph name="focus" size={13} />
             </button>
             <button aria-label="Zoom out on battle grid" onClick={() => ops().zoom(1.25)}>

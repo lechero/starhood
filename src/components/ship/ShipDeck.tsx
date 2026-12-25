@@ -98,6 +98,7 @@ import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
+import { BattleScope, FighterOrders } from './BattleCommand';
 import { AdmiralOrders } from './AdmiralOrders';
 import { AdmiralClock } from '~/engine/admiral-clock';
 import { admiralRates, BattleContacts, createBattleControls, TrackMenu, VesselBattlePanel } from './VesselBattle';
@@ -641,6 +642,19 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     else showDamage();
   }
   const [battlePane, setBattlePane] = createSignal<'view' | 'orders'>();
+  const [circular, setCircular] = createSignal(false);
+  function projection(mode: 'Circular' | 'Grid' | 'Fleet') {
+    setBattlePane(undefined);
+    encounter.open(undefined);
+    setCircular(mode === 'Circular');
+    if (mode === 'Fleet') fitFleet();
+    if (mode === 'Grid') {
+      const fit = scale()?.admiral?.localFit;
+      gridOrders.fit();
+      if (fit) frameView(fit);
+    }
+    wake();
+  }
   const compactBattle = () => props.admiral && smallScreen() && engaged();
   const showBattleTools = () =>
     compactBattle() && battlePane() === 'view' && !focused() && !encounter.drawer() && !encounter.hud().result;
@@ -773,6 +787,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     changeBattle(false);
   }
   function changeBattle(onGrid: boolean) {
+    setCircular(false);
     if (encounter.remote()) return leaveIntercept();
     if (session.ship.state.impact) return;
     setBattlePane(undefined);
@@ -950,10 +965,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   const [inside, setInside] = createSignal<InteriorFocus>();
-  type Recovery = { course: Course } | { port: Port; dock: Berth };
+  type Recovery = { course: Course } | { port: Port; dock: Berth } | { returnTo: NonNullable<Course['passage']>; drive: number };
   const [departure, setDeparture] = createSignal<Recovery & { view: ReturnType<typeof mode> }>();
   const recoveryTarget = () => {
     const hold = departure();
+    if (hold && 'returnTo' in hold) return hold.returnTo.name;
     if (hold) return 'course' in hold ? name(hold.course.target) : berthNames[hold.dock];
   };
   const [strike, setStrike] = createSignal<ShieldRun>();
@@ -3077,7 +3093,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // Return to the live departure point before recovering the wing.
     session.nav.scrub(0);
     setPreview(false);
-    beginRecovery({ course });
+    // During post-battle recovery the carrier keeps moving, so its first
+    // tick invalidates the frozen solution. Keep only the chosen destination.
+    if (course.passage && encounter.sharedClock() && encounter.game()?.result && session.ship.freeFlight) {
+      session.nav.discard();
+      beginRecovery({ returnTo: course.passage, drive: course.drive });
+    } else beginRecovery({ course });
   }
   function beginRecovery(order: Recovery) {
     setSheet(undefined);
@@ -3099,6 +3120,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if ('course' in hold) return depart(hold.course, fleet);
     setFlights(fleet);
     exitWatch();
+    if ('returnTo' in hold) {
+      if (session.nav.planning || session.ship.state.impact || session.nav.drive !== hold.drive) return refresh();
+      if (blocked(departureHold(plant(), hold.drive))) return;
+      const reason = sendPassage(hold.returnTo.to);
+      if (reason) {
+        sayStory(reason);
+        refresh();
+      }
+      return;
+    }
     if (session.berth && facilityKey(session.berth) === facilityKey(hold.port))
       session.reserveDock(hold.port, hold.dock);
     refresh();
@@ -3409,6 +3440,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         }
       });
     const key = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog.bc')) return;
       if (inTransit()) {
         if (event.code === 'Escape') exitTransit();
         if (event.code === 'Space' && event.target === scope && !docked()) {
@@ -3937,6 +3969,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const hold = passageHold();
     if (hold) return hold;
     settle();
+    return sendPassage(to);
+  }
+  function sendPassage(to: string) {
     carrierClock.release(session);
     const quote = session.flyTo(to);
     if (!quote.ok) return quote.reason;
@@ -4386,6 +4421,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <VesselBattlePanel
           controls={encounter}
           compact={compactBattle()}
+          circular={props.admiral ? () => projection('Circular') : undefined}
+          switchGrid={props.admiral && !encounter.remote() ? () => projection(gridOrders.detail() ? 'Fleet' : 'Grid') : undefined}
+          onGrid={gridOrders.detail()}
           tools={showBattleTools()}
           toggleTools={() => setBattlePane('view')}
           fit={() => gridOrders.detail() ? gridOrders.fit() : fitFleet()}
@@ -4402,6 +4440,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           }
           close={toggleBattle}
         />
+        <Show when={circular() && !encounter.hud().result}>
+          <BattleScope controls={encounter} projection={projection} close={() => setCircular(false)} />
+        </Show>
         <Show when={showBattleTools()}>
           <section class="ab-tools" aria-label="Battle view controls">
             <header>
@@ -4480,6 +4521,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             />
           </Show>
         </Show>
+      </Show>
+      <Show when={encounter.flight()}>
+        {(flight) => <FighterOrders controls={encounter} flight={flight()} />}
       </Show>
       <Show when={showInset() && snapshot()}>
         <aside

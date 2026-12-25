@@ -5,7 +5,7 @@
   --battle-top:max(9px,env(safe-area-inset-top));
   --battle-bottom:max(9px,env(safe-area-inset-bottom));
   --battle-width:min(580px,100% - 2 * var(--battle-edge));
-  --ab-head:calc(var(--battle-top) + 82px);
+  --ab-head:calc(var(--battle-top) + 98px);
   --ab-foot:calc(var(--battle-bottom) + 126px);
   --chart-padding:0px;
   --ab-sheet:min(clamp(300px,47dvh,385px),100dvh - var(--ab-head) - 72px);

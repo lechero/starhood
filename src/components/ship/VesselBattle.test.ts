@@ -415,3 +415,35 @@ it('cycles battle locks without moving the camera or losing the selected unit', 
   flush();
   expect(battle.hud().target?.id).toBe(first.id);
 });
+
+it('holds a live clock only while briefing a fighter and leaves additive selection alone', () => {
+  const { battle } = startBattle(() => new BattleField());
+  battle.order('Wing');
+  flush();
+  const game = battle.game()!;
+  const pilots = game.deck!.squadron(0);
+  battle.select([pilots[0].id], true);
+  flush();
+  expect(battle.flight()).toBeUndefined();
+  expect(battle.running()).toBe(true);
+  battle.focus(pilots[0].id);
+  flush();
+  battle.tick(2000, 2, true);
+  expect(game.time).toBe(0);
+  expect(battle.flight()?.squadron).toHaveLength(12);
+  const pair = battle.flight()!.pair.map((u) => u.id);
+  battle.assignFlight(pair, { kind: 'Defend', target: game.flag.id, priority: 'Ordnance' });
+  flush();
+  expect(battle.running()).toBe(true);
+  expect([...game.commands!.selected]).toEqual(pair);
+  expect([...game.commands!.tasks.keys()]).toEqual(pair);
+  battle.toggle();
+  flush();
+  battle.select([pilots[1].id]);
+  flush();
+  expect(battle.flight()?.pair[1]).toBe(pilots[0]);
+  battle.dismissFlight();
+  flush();
+  expect(battle.running()).toBe(false);
+  expect(game.commands!.tasks.size).toBe(2);
+});

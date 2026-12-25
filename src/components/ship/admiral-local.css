@@ -161,3 +161,38 @@
   .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom :is(.ad-track,button:not(:last-of-type)),
   .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom::before {visibility:hidden}
 }
+/* Keep the middle of a short tactical chart clear for hits on the grid. */
+@media (min-width:620px) and (max-height:520px) {
+  .sd[data-grid-battle] .am-battle-range {
+    left:var(--battle-edge,10px);transform:none;flex-wrap:wrap;width:195px;justify-content:space-between;
+    padding:4px;gap:4px
+  }
+  .sd[data-grid-battle] .am-battle-range label {max-width:126px}
+  .sd[data-grid-battle] .am-command {
+    top:var(--ab-head,96px);right:var(--battle-edge,10px);left:auto;bottom:auto;transform:none;
+    max-width:268px;max-height:calc(100dvh - var(--ab-head,96px) - var(--battle-bottom,8px) - 116px);overflow:auto
+  }
+  .sd[data-grid-battle] .am-command[data-aiming] {max-width:314px}
+  .sd[data-grid-battle] .am-formation {grid-template-columns:minmax(0,1fr) 117px 32px}
+  .sd[data-grid-battle] .am-formation input {width:40px}
+  .sd[data-grid-battle] .am-command :is(button,label) {padding-inline:5px;font-size:11px}
+  .sd[data-grid-battle] .am-command .am-unit {max-width:115px}
+  .sd[data-grid-battle] .am-command .am-box svg {display:none}
+  .sd[data-grid-battle] .am-command .am-message {font-size:11px;padding:0 2px}
+  .sd[data-grid-battle] .am-command .am-group-list {flex-wrap:nowrap;flex-shrink:0}
+  .sd[data-grid-battle] .am-command .am-group-list button {flex:none}
+  .sd[data-grid-battle][data-compact-battle]:has(.vb-approach) .am-grid-scale {display:none}
+  @media (max-height:365px) {
+    .sd[data-grid-battle][data-compact-battle] .am-battle-range {
+      width:268px;flex-wrap:nowrap;padding:3px
+    }
+    .sd[data-grid-battle][data-compact-battle] .am-battle-range button:is(:first-child,:last-child) {
+      position:absolute;top:-44px;left:142px
+    }
+    .sd[data-grid-battle][data-compact-battle] .am-battle-range button:last-child {left:192px}
+    .sd[data-grid-battle][data-compact-battle] .am-command {
+      gap:3px;padding:3px;max-height:calc(100dvh - var(--ab-head) - var(--battle-bottom) - 119px)
+    }
+    .sd[data-grid-battle] .am-command :is(button,label) {min-height:26px}
+  }
+}

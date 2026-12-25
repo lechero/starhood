@@ -1,3 +1,4 @@
+import { ADMIRAL_THEATER } from './admiral-zoom';
 import type { Waypoint } from '../lib/vessel/waypoint';
 import type { BoxTarget } from './local-box';
 import { canCommand, combatant, plannedPosition, type FleetOrders } from './fleet-orders';
@@ -171,8 +172,12 @@ export function drawLocalOrders(
 // The encounter coasts with the fleet. Use its non-rotating axes in km
 // for the blocks, and keep orders, formation slots and tracks in metres.
 export function battleGridFit(game: BattleLayer['game'], focus?: number) {
+  // A detached escort can be thousands of km away after a previous
+  // engagement. As in Fleet, fit the local action until she is pinned.
+  const anchor = (focus && game.get(focus)) || game.flag;
   const positions = game.units
     .filter((u) => u.hp > 0 && combatant(u))
+    .filter((u) => !game.fighting || !u.friendly || Math.hypot(...subtract(u.position, anchor.position)) <= ADMIRAL_THEATER * 1000)
     .map((u) => ({ id: u.id, p: game.tracks.estimate(u).position }));
   if (!positions.length) return { center: game.flag.position, radius: 18 };
   const center =
