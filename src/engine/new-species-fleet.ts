@@ -29,6 +29,8 @@ export type Size = {
   /** The line of reasoning, with the evidence it rests on. */
   why: string;
   at?: string;
+  /** Lines of docs/new-species/evidence.csv that the size rests on. */
+  evidence: readonly string[];
   sisters?: string[];
   crew?: string;
   /** Tells how the book ends. It stays covered until the reader opens it. */
@@ -47,6 +49,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'A little larger than Lowelana. Omni Union destroyers are larger than she is.',
     at: 'ch 2, 8:53; ch 3, 20:43',
+    evidence: ['valor-1', 'valor-6'],
     sisters: ['Pride', 'Shield', 'Rosenthal', 'Spear', 'Gambler', 'Grateful', 'Carnivore', 'Bulk', 'Sword'],
   },
   'tns-armstrong': {
@@ -60,6 +63,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Called a scout ship and a frigate. We read her as the frigate hull in the scout role.',
     at: 'ch 19, 3:23:57; ch 22, 4:05:52',
+    evidence: ['armstrong-7', 'armstrong-12'],
   },
   'tns-liberty': {
     name: 'USSS Liberty',
@@ -72,6 +76,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'United Systems destroyers are half again the size of the Republic’s.',
     at: 'ch 36, 7:48:48',
+    evidence: ['liberty-18'],
     sisters: ['Orion'],
     crew: 'A company of about 130 Marines besides her crew',
   },
@@ -86,6 +91,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'The anchor of the ladder. Two bus rides of 8 and 10 minutes, at 15 km/h with stops, cover most of her length.',
     at: 'ch 9, 1:21:12 and 1:26:15',
+    evidence: ['bus-1', 'thanatos-14', 'thanatos-1'],
   },
   'tns-leviathan': {
     name: 'USSS Leviathan',
@@ -98,6 +104,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'She dwarfs Thanatos, and battleships look slightly smaller than she does.',
     at: 'ch 12, 1:55:39 and 1:56:21',
+    evidence: ['leviathan-15', 'leviathan-13', 'tripoli-4'],
     sisters: ['Kali'],
   },
   'tns-tripoli': {
@@ -111,6 +118,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Twice as long as Thanatos and half as thick.',
     at: 'ch 12, 1:57:11',
+    evidence: ['tripoli-6'],
     sisters: ['Agincourt', 'Arumara'],
   },
   'tns-lacedaemon': {
@@ -124,6 +132,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'A little larger than a standard battleship, mostly from extra armor.',
     at: 'ch 33, 7:10:32',
+    evidence: ['lacedaemon-1'],
   },
   'tns-nidhogg': {
     name: 'USSS Nidhogg',
@@ -136,6 +145,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'The book says only that armor, reactors and shield generators make her so large. Twice a battleship is our choice.',
     at: 'ch 35, 7:34:18',
+    evidence: ['nidhogg-15'],
     spoiler: true,
   },
   'tns-et-21': {
@@ -149,6 +159,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'Between the Jung fighter and our own craft. Fifty of them fill one bay.',
     at: 'ch 21, 4:01:04',
+    evidence: ['et-21-2'],
     crew: 'One, or none',
   },
   'tns-drop-shuttle': {
@@ -162,6 +173,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'Room for 13 armored Marines and a crate.',
     at: 'ch 35, 7:40:27',
+    evidence: ['drop-shuttle-4'],
     crew: 'A squad of 13',
   },
   'tns-envoy-shuttle': {
@@ -175,6 +187,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'The same frame as the drop shuttle, without the armor.',
     at: 'ch 28, 5:46:53',
+    evidence: ['envoy-shuttle-1'],
   },
   'tns-bus': {
     name: 'Ship’s bus',
@@ -187,6 +200,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'The size of a city minibus.',
     at: 'ch 9, 1:21:12; ch 28, 5:48:11',
+    evidence: ['bus-1', 'bus-3'],
   },
   'tns-disruptor-buoy': {
     name: 'Disruptor buoy',
@@ -199,6 +213,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'Small enough to be dropped from a missile bay.',
     at: 'ch 33, 7:07:51',
+    evidence: ['part-disruptor-9'],
     crew: 'None',
   },
   'tns-mac-platform': {
@@ -212,6 +227,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'Long enough for a heavy MAC and the power to feed it.',
     at: 'ch 19, 3:19:28',
+    evidence: ['mac-platform-1'],
   },
   'tns-hss-aurora': {
     name: 'HSS Aurora',
@@ -224,6 +240,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'She must hold eight early destroyers of about 250 m.',
     at: 'ch 36, 8:03:59',
+    evidence: ['hss-aurora-2'],
   },
   'tns-gont-cruiser': {
     name: 'Insurrection cruiser',
@@ -236,6 +253,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Larger than a destroyer and much smaller than a battleship: near the midpoint of the two by ratio.',
     at: 'ch 34, 7:22:14',
+    evidence: ['gont-cruiser-2', 'org-united-systems-86'],
   },
   'tns-lowelana': {
     name: 'RSV Lowelana',
@@ -248,6 +266,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'A corvette’s hull with a crew of up to 50, a little smaller than Valor.',
     at: 'ch 1, 4:17; ch 2, 8:53',
+    evidence: ['lowelana-8', 'lowelana-9'],
     crew: '38 aboard, up to 50',
   },
   'tns-ninel': {
@@ -261,6 +280,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Thanatos is at least twice any battleship the Republic has seen, so 1,200 m is the most she can be.',
     at: 'ch 1, 6:41; ch 27, 5:25:58',
+    evidence: ['thanatos-1', 'ninel-3'],
   },
   'tns-republic-destroyer': {
     name: 'Republic destroyer',
@@ -273,6 +293,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'United Systems destroyers are half again its size.',
     at: 'ch 36, 7:48:48',
+    evidence: ['liberty-18'],
   },
   'tns-corvette': {
     name: 'Republic corvette',
@@ -285,6 +306,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Lowelana was built as one and then enlarged.',
     at: 'ch 1, 4:00',
+    evidence: ['lowelana-8'],
   },
   'tns-scout': {
     name: 'Republic scout ship',
@@ -297,6 +319,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'About half the size of a corvette, with less than half the weapons.',
     at: 'ch 14, 2:08:57',
+    evidence: ['scout-1'],
   },
   'tns-urona-3': {
     name: 'Station Urona 3',
@@ -309,6 +332,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'One of its repair bays takes Lowelana with room to walk round her.',
     at: 'ch 15, 2:19:50',
+    evidence: ['urona-3-6', 'thanatos-27'],
   },
   'tns-omni-destroyer': {
     name: 'Omni Union destroyer',
@@ -321,6 +345,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Larger than Valor.',
     at: 'ch 3, 20:43',
+    evidence: ['valor-6'],
     crew: 'None',
   },
   'tns-omni-battleship': {
@@ -334,6 +359,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Under half of Thanatos, and smaller than a United Systems battleship.',
     at: 'ch 1, 6:41; ch 34, 7:23:02',
+    evidence: ['thanatos-1', 'omni-battleship-5'],
     crew: 'None',
   },
   'tns-omni-cruiser': {
@@ -347,6 +373,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Near the midpoint, by ratio, of the destroyer and the battleship.',
     at: 'ch 7, 1:09:26',
+    evidence: ['part-mac-5', 'org-omni-union-11'],
     crew: 'None',
   },
   'tns-omni-frigate': {
@@ -360,6 +387,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Just under Valor, since a frigate is the small end of their line.',
     at: 'ch 22, 4:07:17',
+    evidence: ['event-battle-of-sol-12'],
     crew: 'None',
   },
   'tns-omni-disruptor': {
@@ -373,6 +401,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'It barely counts as a corvette. The ring round it is ours.',
     at: 'ch 7, 1:03:05',
+    evidence: ['omni-disruptor-1'],
     crew: 'None',
   },
   'tns-omni-carrier': {
@@ -386,6 +415,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'It looks like a battleship, only fatter.',
     at: 'ch 16, 2:44:17',
+    evidence: ['omni-carrier-1'],
     crew: 'None',
   },
   'tns-omni-transport': {
@@ -399,6 +429,7 @@ export const newSpecies = {
     basis: 'inferred',
     why: 'Counted among the small ships at the stronghold.',
     at: 'ch 16, 2:44:17',
+    evidence: ['omni-transport-1'],
     crew: 'None',
   },
   'tns-prime': {
@@ -412,6 +443,7 @@ export const newSpecies = {
     basis: 'ours',
     why: 'People take it for a planet, so it is a little larger than Mars.',
     at: 'ch 35, 7:37:06; ch 39, 8:54:53',
+    evidence: ['prime-6'],
     crew: 'One Prime',
     spoiler: true,
   },
