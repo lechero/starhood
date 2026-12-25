@@ -1,4 +1,14 @@
-import { Mesh, Sphere, PerspectiveCamera, type BufferGeometry, type ShaderMaterial, Scene, Vector3 } from 'three';
+import {
+  Mesh,
+  Sphere,
+  PerspectiveCamera,
+  type BufferGeometry,
+  type ShaderMaterial,
+  Scene,
+  Vector3,
+  type Object3D,
+  type WebGLRenderer,
+} from 'three';
 import { modelNear, OrbitInput } from './camera';
 import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
@@ -16,6 +26,10 @@ import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
+import { daylight } from './finish/daylight';
+import { finishMaterial } from './finish/finish';
+import { hollows } from './finish/hollows';
+import { isJungShip } from './jung-fleet';
 import { makeGlowTexture } from './textures';
 import type { InteriorFrame } from './aurora/interior/view';
 
@@ -54,6 +68,11 @@ function makeLighter() {
   };
 }
 
+const shadeOwn = (coat: ReturnType<typeof finishMaterial> | undefined, root: Object3D) =>
+  coat?.shade(hollows(root, coat));
+/** The Jung keep their ships dark, and light nothing that need not be lit. */
+const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
+
 // One world unit is a kilometre. Fit each hull by moving the camera.
 export function stationView(
   canvas: HTMLCanvasElement,
@@ -72,6 +91,8 @@ export function stationView(
     close: boolean;
   },
   wake: () => void,
+  /** Shows ships in the finish of the encyclopedia: true metal, with shadows. */
+  finish?: WebGLRenderer,
 ) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.001, 100);
@@ -97,6 +118,9 @@ export function stationView(
   let host = '',
     world: ReturnType<typeof planet> | undefined;
   let capital: ReturnType<typeof makeCapital> | undefined;
+  const wears: { coat?: ReturnType<typeof finishMaterial> } = {};
+  const light = finish && daylight(finish, scene),
+    nowhere = new Vector3();
   let preset = '',
     spinAngle = 0,
     range = 0;
@@ -139,8 +163,17 @@ export function stationView(
     const rotating = spin && 'hull' in port && detail === 'Hull';
     if ('hull' in port) {
       if (!capital) {
-        capital = makeCapital(port, dot);
+        delete wears.coat;
+        capital = makeCapital(
+          port,
+          dot,
+          light && port.hull !== 'karuzara'
+            ? (metres, unit) =>
+                (wears.coat = finishMaterial({ metres, unit, ...(isJungShip(port.hull) ? jungCoat : {}) }))
+            : undefined,
+        );
         scene.add(capital.root);
+        shadeOwn(wears.coat, capital.root);
       }
       unit = 0.001 * (detail === 'Scale' && isCraft(port.hull) ? lineupMetresPerUnit : capital.metresPerModelUnit);
       capital.root.scale.setScalar(unit);
@@ -256,7 +289,15 @@ export function stationView(
     const surface = renderer.domElement,
       base = surface.getBoundingClientRect();
     renderer.setViewport(rect.left - base.left, base.bottom - rect.bottom, rect.width, rect.height);
-    renderer.render(scene, camera);
+    const { coat } = wears;
+    if (light && coat && capital) {
+      const { root } = capital;
+      coat.follow(root);
+      root.traverse((o) => {
+        if (o instanceof Mesh) o.castShadow = o.receiveShadow = o.material === coat;
+      });
+      light.render(camera, nowhere, 0.62 * unit * ('hull' in port ? port.span / capital.metresPerModelUnit : 1));
+    } else renderer.render(scene, camera);
     renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     return moving || transitioning || rotating || animated;
   };
@@ -273,6 +314,7 @@ export function stationView(
       reference?.geometry.dispose();
       reference?.material.dispose();
       capital?.dispose();
+      light?.dispose();
       world?.dispose();
       sky.dispose();
       dot.dispose();

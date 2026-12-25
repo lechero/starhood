@@ -3,7 +3,9 @@ import { partById, type Component } from '../lib/fitting/components';
 import type { Ship } from '../lib/fitting/locker';
 import type { HullSpec } from './new-species/spec';
 import { hulls, newSpeciesShip } from './new-species/hulls';
-import { isNewSpecies, newSpecies } from './new-species-fleet';
+import { isNewSpecies, newSpecies, type NewSpeciesHull, type Stock } from './new-species-fleet';
+import { clutters } from './finish/clutter';
+import type { Coat } from './finish/finish';
 
 // Ships one can look up and never meet. They are in no orbit, on no chart and
 // in no roster, because the game's own list, `capitals`, does not know them.
@@ -13,13 +15,42 @@ export type LibraryHull = {
   metres: number;
   spec: HullSpec;
   ship: Ship;
+  /** How her fleet keeps her plating. */
+  coat?: Coat;
   load: () => Promise<{ geometry(): BufferGeometry }>;
 };
+const coats: Record<Stock, Coat> = {
+  'united-systems': { lamps: 0.3, lampColor: [0.82, 0.92, 1], open: 0.55, worn: 0.5, clutter: clutters.navy },
+  republic: {
+    lamps: 0.3,
+    lampColor: [1, 0.84, 0.58],
+    open: 0.12,
+    worn: 0.45,
+    plated: 0.42,
+    clutter: clutters.republic,
+  },
+  // Our own choice: nobody lights the hull of a machine.
+  'omni-union': { lamps: 0, open: 0.35, worn: 0.2, clutter: clutters.machine },
+  'gont-insurrection': { lamps: 0.35, open: 0.85, worn: 1, clutter: clutters.patched },
+  'old-human': { lamps: 0.2, open: 0.6, worn: 0.85, clutter: clutters.navy },
+};
+function coatOf(id: NewSpeciesHull): Coat {
+  const { fleet, metres } = newSpecies[id],
+    coat = coats[fleet];
+  return fleet === 'united-systems' && metres > 4000 ? { ...coat, clutter: clutters.giant } : coat;
+}
 export function libraryHull(id: string): LibraryHull | undefined {
   if (!isNewSpecies(id)) return;
   const built = hulls[id],
     ship = newSpeciesShip(id);
-  if (built && ship) return { ...built, ship, name: newSpecies[id].name, metres: newSpecies[id].metres };
+  if (built && ship)
+    return {
+      ...built,
+      ship,
+      name: newSpecies[id].name,
+      metres: newSpecies[id].metres,
+      coat: coatOf(id),
+    };
 }
 
 const shooting = new Set<Component['family']>(['mac', 'rail', 'energy', 'gun', 'laser', 'launcher', 'disruptor']);

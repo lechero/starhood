@@ -7,6 +7,7 @@ import { sculpted } from '../src/engine/figure-view';
 import { libraryHull } from '../src/engine/library-hulls';
 import { isSculpted } from '../src/engine/life/bodies';
 import { figure } from '../src/engine/life/figure';
+import { libraryView } from '../src/engine/library-view';
 import { studio } from '../src/engine/life/studio';
 import type { Pose } from '../src/engine/new-species/spec';
 
@@ -150,8 +151,9 @@ export async function take(asked: URLSearchParams) {
     const hull = 'hull' in entry.source ? libraryHull(entry.source.hull) : undefined;
     // A look of your own: x, y, z, azimuth, polar and distance.
     if (hull && pose) hull.spec = { ...hull.spec, views: [{ label: 'Own', pose }] };
-    const own = undefined as undefined | { render(...x: unknown[]): boolean; dispose(): void };
-    const draw = () => (own ? own.render(renderer, 1, true) : pages!.render(0.02));
+    const own = hull && renderer && libraryView(canvas, renderer, hull, read, wake, wake);
+    // Fur gets thinner when frames are slow, so a figure is told that they are quick.
+    const draw = () => (own ? own.render(renderer, 1, true) : pages!.render('figure' in found.source ? 0.02 : 1));
     // Models arrive in their own time. Wait until nothing has asked for a frame for a while.
     wake();
     draw();
