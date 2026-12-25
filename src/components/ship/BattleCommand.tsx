@@ -352,11 +352,13 @@ export function BattleScope(props: {
                 </div>
                 <div>
                   <small>Range</small>
+                  {t().lost || t().rough ? 'Est. ' : ''}
                   {battleDistance(t().range)}
                 </div>
                 <div>
                   <small>Closure</small>
-                  {metresPerSecond(t().closure)}
+                  {/* A direction alone does not say how fast she comes. */}
+                  {t().rough ? 'Unknown' : metresPerSecond(t().closure)}
                 </div>
               </div>
             )}
@@ -422,7 +424,7 @@ export function BattleScope(props: {
           <Glyph name="focus" size={18} />
           <div>
             <small>{hud().flagship} lock</small>
-            {locked()?.name ?? 'None'} {locked()?.lost ? '· Est.' : locked() ? '· ' + locked()!.hull + '%' : ''}
+            {locked()?.name ?? 'None'} {locked()?.lost ? '· Est.' : locked()?.hull === undefined ? '' : '· ' + locked()!.hull + '%'}
           </div>
         </button>
         <For each={orders}>
