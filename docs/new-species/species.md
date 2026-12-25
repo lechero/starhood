@@ -104,7 +104,8 @@ An insect-like people who helped to found the United Systems.
 
 **Body**
 
-- Insect-like (ch 3, 27:05; ch 16, 2:42:37). That is all the log has.
+- Insect-like (ch 3, 27:05; ch 16, 2:42:37). That is all that book one has.
+- Book two adds eight limbs, eight eyes and mandibles (ch 1, 1:45), joints that bend the way others expect and smooth movement (ch 1, 1:52), a carapace (ch 36, 7:07:51) and claws, which they nibble clean under stress (ch 39, 7:38:17). It calls them short (ch 5, 56:30).
 - They depend heavily on machines for comfort and for survival (ch 32, 6:57:16). Why is not given.
 
 **Society and government**
@@ -121,17 +122,17 @@ An insect-like people who helped to found the United Systems.
 - Alumari serve aboard USSS Thanatos (ch 3, 27:05).
 - The first modern battleship of the United Systems had an Alumari name that means Spear of Justice (ch 36, 8:04:48).
 - One Alumari serves in the Marine squad (ch 30, 6:14:39).
-- Ours: machines close at hand. An Alumari cabin has its own air and climate unit, and a bridge post has a socket for it. Seats wait until we know the number of legs.
+- Ours: machines close at hand. An Alumari cabin has its own air and climate unit, and a bridge post has a socket for it. They rest on a low saddle, with the legs free.
 
-**Height for the line-up:** 1.7 m, ours. An Alumari Marine rides in the same shuttle as the rest of the squad (ch 30, 6:14:39; ch 30, 6:28:51), so the body is close to human size.
+**Height for the line-up:** 1.5 m, ours. Book two uses them as an example of a short people (ch 5, 56:30). Yet one of them rides with the Marine squad (ch 30, 6:14:39; ch 30, 6:28:51), and one suit of armor can fit a human or an Alumari (book two, ch 21, 4:10:58), so they cannot be much smaller. It was 1.7 m before book two.
 
-**Silhouette:** Insect-like, and nothing more is written. Draw a plain standing insect-like figure with a dashed outline, and label it as ours. Stance, number of limbs, wings, antennae and head shape are not given. Do not borrow the ten limbs of the Kinran.
+**Figure:** Eight limbs, eight eyes, mandibles, claws and a carapace are stated. The stance, the colors, the number of limbs that stand and the pack on the back are ours. Wings and antennae are not given. Do not borrow the ten limbs of the Kinran.
 
 **Gaps and conflicts**
 
 - The card says that they treated the humans as prey. The log says that they tried to exploit the envoys (ch 12, 1:50:17). We follow the log.
 - The card calls the novel a romance that they are proud of. The log has neither point.
-- Body, mass, life span and diet: not given. Of all the member peoples this is the thinnest entry.
+- Mass, life span and diet: not given.
 
 ---
 
@@ -185,7 +186,7 @@ A people who have not reached space, and who will join when they do.
 
 **Height for the line-up:** Not described.
 
-**Silhouette:** Not described. Show an empty outline with those two words, or their world.
+**Silhouette:** Not described. The figure is a sealed suit lent to a guest, and the page says that the suit is ours.
 
 **Gaps and conflicts:** Everything else. Do not fill it in.
 
@@ -475,14 +476,14 @@ A people beaten in a war without mercy, held to one world ever since.
 
 **Height for the line-up:** Not described.
 
-**Silhouette:** Not described. The picture for this entry is their world from orbit, with the guard above it.
+**Silhouette:** Not described. The figure is a robe and a veil that hide everything, and the page says that they are ours. Not in the teal of the Republic: the Dorin were never part of it.
 
 **Gaps and conflicts**
 
 - The vote failed by two (ch 12, 1:52:50). Elsewhere more than half voted against (ch 16, 2:39:18). Both can be true.
 - An old slur about them appears in the log (ch 16, 2:37:43). Leave it out of the encyclopedia.
 - Spoiler: the dreadnought USSS Nidhogg was built after this war, to deter anyone who would wipe out a people (ch 36, 8:06:58; ch 41, 9:18:17).
-- These lines describe an attempt to end a people. Keep the entry plain, and draw no bodies.
+- These lines describe an attempt to end a people. Keep the entry plain, and show nothing of the killing.
 
 ---
 
@@ -555,9 +556,9 @@ Three heights are stated. The rest follow two rules.
 | --- | --- | --- | --- |
 | Human | 1.87 | Stated | Average (ch 4, 29:56) |
 | Gont | 1.75 | Inferred | A little taller than Uleena (ch 9, 1:23:26), whose people average 1.6 m. To the top of the head |
-| Alumari | 1.7 | Ours | One rides with the Marine squad (ch 30, 6:14:39; ch 30, 6:28:51) |
+| Alumari | 1.5 | Ours | Short (book two, ch 5, 56:30), yet one rides with the Marine squad (ch 30, 6:14:39) |
 | Knuknu | 1.7 | Ours | One rides with the Marine squad (ch 30, 6:14:39; ch 30, 6:28:51) |
-| Uluna | Not described | None | No body in the log |
+| Uluna | Not described | None | No body in either book. The figure shows a suit |
 | Urakari | 1.6 | Stated | Average (ch 1, 0:32) |
 | Iselin | 1.75 | Stated | Average (ch 14, 2:08:08) |
 | Junor | 1.7 | Ours | In mechanical limbs, beside other crews (ch 13, 1:58:56; ch 27, 5:26:15) |
@@ -566,4 +567,4 @@ Three heights are stated. The rest follow two rules.
 | Mdkpnz | 1.7 | Ours | Humanoid, no other hint (ch 13, 2:00:06) |
 | Kinran | 1.9 | Ours | Imposing, with the front raised (ch 14, 2:12:07) |
 | Oan | 1.7 | Ours | Almost the same body as the Knuknu (ch 13, 2:00:55) |
-| Dorin | Not described | None | No body in the log |
+| Dorin | Not described | None | No body in either book. The figure shows a robe and a veil |

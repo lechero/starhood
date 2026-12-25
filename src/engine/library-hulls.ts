@@ -10,7 +10,9 @@ import { blackShip, isBlackShip, type BlackShipHull } from './black-ship-fleet';
 import type { SizeRow } from './fleet-table';
 import type { HullSpec } from './new-species/spec';
 import * as species from './new-species/hulls';
-import { isNewSpecies, newSpecies, type NewSpeciesHull } from './new-species-fleet';
+import { isNewSpecies, newSpecies, type NewSpeciesHull, type Stock } from './new-species-fleet';
+import { clutters } from './finish/clutter';
+import type { Coat } from './finish/finish';
 
 // Ships one can look up and never meet. They are in no orbit, on no chart and
 // in no roster, because the game's own list, `capitals`, does not know them.
@@ -41,17 +43,40 @@ export type LibraryHull = {
   looks?: readonly Look[];
   /** She can go dark: her drives fade and her small guns sink into the hull. */
   hides: boolean;
+  /** How her fleet keeps her plating. Without one she wears the light material of the chart. */
+  coat?: Coat;
   load: () => Promise<{ geometry(): BufferGeometry }>;
 };
+const coats: Record<Stock, Coat> = {
+  'united-systems': { lamps: 0.3, lampColor: [0.82, 0.92, 1], open: 0.55, worn: 0.5, clutter: clutters.navy },
+  republic: {
+    lamps: 0.3,
+    lampColor: [1, 0.84, 0.58],
+    open: 0.12,
+    worn: 0.45,
+    plated: 0.42,
+    clutter: clutters.republic,
+  },
+  // Our own choice: nobody lights the hull of a machine.
+  'omni-union': { lamps: 0, open: 0.35, worn: 0.2, clutter: clutters.machine },
+  'gont-insurrection': { lamps: 0.35, open: 0.85, worn: 1, clutter: clutters.patched },
+  'old-human': { lamps: 0.2, open: 0.6, worn: 0.85, clutter: clutters.navy },
+};
+function coatOf(id: NewSpeciesHull): Coat {
+  const { fleet, metres } = newSpecies[id],
+    coat = coats[fleet];
+  return fleet === 'united-systems' && metres > 4000 ? { ...coat, clutter: clutters.giant } : coat;
+}
 export function libraryHull(id: string): LibraryHull | undefined {
   if (!isLibraryHull(id)) return;
   const built = builtHull(id),
     ship = libraryShip(id),
-    { name, metres } = librarySize(id);
+    { name, metres } = librarySize(id),
+    coat = isNewSpecies(id) ? coatOf(id) : undefined;
   if (!built || !ship) return;
   const hides = Object.values(ship.standard.fit).some((id) => partById(id ?? '')?.effect.kind === 'cloak');
   const more = isBlackShip(id) ? { hurt: hurt[id], company: company[id], looks: looks[id] } : {};
-  return { ...built, ship, name, metres, hides, ...more };
+  return { ...built, ship, name, metres, coat, hides, ...more };
 }
 
 const shooting = new Set<Component['family']>(['mac', 'rail', 'energy', 'gun', 'laser', 'launcher', 'disruptor']);
