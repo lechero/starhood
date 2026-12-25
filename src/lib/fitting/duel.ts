@@ -89,11 +89,27 @@ const aspects: Vec3[] = [1, 0, -1].flatMap((x) =>
 
 const heavy = (gun: Gun) => gun.armor > gun.shield;
 const pace = (gun: Gun) => (gun.damage * (gun.shield + gun.armor)) / 2 / gun.cycle;
-/** Mines and boarding drones wait for a ship to come to them, so they have no part in a duel. */
-const engines: Partial<Record<Ammo, number>> = {
+/**
+ * Kilometres a second of each round on its way to the other ship. Mines and
+ * boarding drones wait for a ship to come to them, counter missiles meet other
+ * missiles, and shells leave a gun. None of those is fired at a ship here.
+ */
+const engines: Record<Ammo, number | undefined> = {
   missile: ENGINES.missile.speed,
+  'missile-hawk': ENGINES.missile.speed,
+  'missile-nuclear': ENGINES.missile.speed,
+  'missile-singularity': ENGINES.missile.speed,
   torpedo: ENGINES.torpedo.speed,
   'strike-drone': ENGINES.drone.speed,
+  slug: undefined,
+  sabot: undefined,
+  ball: undefined,
+  incendiary: undefined,
+  'mine-seeker': undefined,
+  'mine-emp': undefined,
+  'mine-tactical': undefined,
+  'counter-missile': undefined,
+  'drone-ripper': undefined,
 };
 
 function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, roll: () => number) {

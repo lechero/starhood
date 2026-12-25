@@ -237,7 +237,7 @@ export const blackElectronics: Component[] = [
     effect: { kind: 'probes', count: 4 },
     rating: 0.2,
     text: 'Four probes that drift ahead and look, while the ship stays where she is.',
-    basis: stated('ch 15, 5:29:30'),
+    basis: ours,
     universe: 'black-ship',
   },
   {
@@ -271,7 +271,7 @@ export const blackElectronics: Component[] = [
     effect: { kind: 'hack', aim: 0.1 },
     rating: 0.6,
     text: 'Gets into the computers of an enemy. A ship without a mind of her own aims worse.',
-    basis: stated('ch 13, 5:06:54'),
+    basis: stated('ch 15, 6:12:11'),
     universe: 'black-ship',
   },
   {

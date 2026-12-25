@@ -83,9 +83,9 @@
 #fb .fb-kept {display:flex;flex-wrap:wrap;justify-content:end;gap:6px}
 #fb .fb-kept span,#fb .fb-kept form {display:inline-flex}
 #fb .fb-kept :is(button,input) {min-height:32px;padding:3px 10px;font-size:12.5px}
-#fb .fb-kept span>button:first-child,#fb .fb-kept input {border-radius:6px 0 0 6px}
+#fb .fb-kept span>button:first-child:not(:last-child),#fb .fb-kept input {border-radius:6px 0 0 6px}
 #fb .fb-kept input {width:130px}
-#fb .fb-kept :is(span,form)>button:last-child {border-radius:0 6px 6px 0;border-left:none}
+#fb .fb-kept :is(span,form)>button:last-child:not(:first-child) {border-radius:0 6px 6px 0;border-left:none}
 
 @media (max-width:1020px) {
   #fb {grid-template-columns:minmax(200px,250px) minmax(0,1fr);grid-template-rows:auto auto auto;height:auto}

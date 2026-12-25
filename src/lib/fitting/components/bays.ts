@@ -250,7 +250,7 @@ export const blackBays: Component[] = [
     [30, 20, 0, 12],
     { kind: 'hold', room: [100, 50, 14], takes: 'drones', count: 100 },
     'A hundred drones go out to a rock and come home with ore.',
-    stated('ch 15, 5:31:10'),
+    stated('ch 15, 5:31:57'),
   ),
   place(
     'fabricator-m',
@@ -299,7 +299,7 @@ export const blackBays: Component[] = [
     [1, 0, 0, 4],
     { kind: 'hold', room: [12, 9, 3], takes: 'prisoners', count: 40 },
     'Forty bunks behind strong doors.',
-    ours,
+    stated('ch 15, 5:31:57'),
   ),
   place(
     'garden',

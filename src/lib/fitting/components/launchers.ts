@@ -163,7 +163,7 @@ export const blackLaunchers: Component[] = [
     effect: { kind: 'launcher', tubes: 5, holds: 50, cycle: 10, rounds: ['missile-hawk'] },
     rating: 1.8,
     text: 'Five tubes behind one door, and five more Hawks ten seconds later. One Hawk is weak and forty are not.',
-    basis: stated('ch 15, 5:28:40; ch 15, 6:10:35'),
+    basis: stated('ch 15, 5:27:53; ch 15, 6:10:35'),
     universe: 'black-ship',
   },
   {

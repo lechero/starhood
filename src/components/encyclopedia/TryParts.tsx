@@ -1,6 +1,7 @@
 import { createMemo, createSignal, onSettled } from 'solid-js';
 import { FittingBench, type BenchDesk } from '~/components/fitting/FittingBench';
 import { Glyph } from '~/components/ui/icons';
+import { roles } from '~/engine/black-ship/roles';
 import { refittable, shipFor, shipToTry } from '~/engine/part-pages';
 import { partById } from '~/lib/fitting/components';
 
@@ -21,7 +22,7 @@ export default function TryParts(props: { ship?: string; part?: string; close: (
       { standard } = ship,
       on = trial();
     const now = on?.ship.id === id() ? { ...standard, fit: { ...standard.fit, [on.mount]: props.part! } } : standard;
-    return { ships, ship, choose, now, say };
+    return { ships, ship, choose, now, say, kept: roles };
   });
   onSettled(() => {
     dialog.showModal();
