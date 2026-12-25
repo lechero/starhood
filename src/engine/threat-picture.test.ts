@@ -194,4 +194,29 @@ describe('a fight in hand', () => {
     // The far formations are still on the board, under the fight.
     expect(board.groups.length).toBeGreaterThan(1);
   });
+
+  it('says nothing of a raider that nobody has found', () => {
+    const flag = unit({ id: 0, friendly: true, name: 'Aurora' });
+    const board = threatPicture(deck(), { title: 'Fleet exercise', foe: 'Raiders', flag, units: [flag] });
+    expect(board.condition).toBe('clear');
+    expect(board.groups.some((group) => group.tag === 'E1')).toBe(false);
+  });
+
+  it('has the figures of the plot, and not where she really is', () => {
+    const flag = unit({ id: 0, friendly: true, name: 'Aurora' });
+    const raider = unit({ id: 1, position: [70e6, 0, 0], velocity: [-9000, 0, 0] });
+    const read = (clear: boolean) =>
+      threatPicture(deck(), {
+        title: 'Fleet exercise',
+        foe: 'Raiders',
+        flag,
+        units: [flag, raider],
+        plot: () => ({ position: [82e6, 0, 0], velocity: [-3000, 0, 0], clear }),
+      }).groups[0].members[0];
+    expect(read(false).range).toBeCloseTo(82_000, 3);
+    expect(read(false).closing).toBeCloseTo(3, 6);
+    // A smudge of heat does not say how her hull is.
+    expect(read(false).hp).toBeUndefined();
+    expect(read(true).hp).toBe(50);
+  });
 });

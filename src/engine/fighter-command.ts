@@ -1,12 +1,26 @@
-import { subtract } from '../lib/flight/propagator';
 import type { Vec3 } from '../lib/astro/kepler';
+import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
+import { subtract } from '../lib/flight/propagator';
+import { craftDrive, gravity } from './aurora/flight-physics';
 import type { Unit, VesselBattle } from './vessel-battle';
 
-export const stationDistance = { Patrol: 2800, Defend: 850 };
+/** How far off the hull each mission keeps, in metres. A patrol stays inside
+ * the reach of its own guns, so that it still covers the ship it circles. */
+export const stationDistance = { Patrol: 100_000, Defend: 850 };
+// Once round in two hours. Thrust pays for every turn in free fall, and a
+// quicker lap would use up a fighter's Δv.
+const lap = (2 * Math.PI) / 7200;
 export const priorities = ['Any', 'Fighters', 'Ordnance', 'Ships'] as const;
 export type Priority = (typeof priorities)[number];
 export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority };
 export type Station = Guard & { phase: number };
+type Fix = { position: Vec3; velocity: Vec3 };
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const along = (from: Vec3, line: Vec3, size: number): Vec3 => {
+  const n = size / Math.max(1e-9, Math.hypot(...line));
+  return [from[0] + line[0] * n, from[1] + line[1] * n, from[2] + line[2] * n];
+};
 
 // Use the original seat numbers even after casualties. Each flight launches
 // an inner and an outer pair. Story pickets have their own numbered roster.
@@ -21,56 +35,78 @@ export function fighterGroups(game: VesselBattle, id: number) {
 }
 
 export function threatClass(u: Pick<Unit, 'kind'>) {
-  return u.kind === 'Fighter' ? 'Fighters' : u.kind === 'Missile' || u.kind === 'Torpedo' ? 'Ordnance' : 'Ships';
+  return u.kind === 'Fighter' ? 'Fighters' : u.kind === 'Ship' || u.kind === 'Shuttle' ? 'Ships' : 'Ordnance';
 }
 
-// All steering is in the encounter frame. A screen stays close to the
-// protected hull. Patrols sweep a wider circle and can pursue farther out.
+/** Δv a fighter may spend and still get home, in m/s. */
+export const spareOf = (u: Unit) => u.deltaV - (u.friendly ? 1800 : 200);
+
+/** Where a contact passes a fighter that only coasts: in how many seconds,
+ * and how far off, as a line from the fighter. */
+export function crossing(u: Fix, contact: Fix) {
+  const offset = subtract(contact.position, u.position);
+  const drift = subtract(contact.velocity, u.velocity);
+  const seconds = Math.max(0, -dot(offset, drift) / Math.max(1e-9, dot(drift, drift)));
+  const miss = offset.map((x, i) => x + drift[i] * seconds) as Vec3;
+  return { offset, drift, seconds, miss };
+}
+
+// Fighters have little Δv. They match what is slow, and get in line with what
+// goes by too fast to follow, such as a round.
+export function pursue(u: Unit, contact: Fix): [Vec3, number] {
+  const { g } = craftDrive.eagles;
+  const spare = spareOf(u);
+  if (spare <= 0) return [u.velocity, 0];
+  const { offset, drift, seconds, miss } = crossing(u, contact);
+  const range = Math.max(1, Math.hypot(...offset));
+  if (Math.hypot(...drift) > spare / 2) {
+    const wide = Math.hypot(...miss);
+    if (seconds <= 1 || wide < 80_000) return [u.velocity, 0];
+    return [along(u.velocity, miss, Math.min(spare / 3, (wide - 50_000) / seconds)), g];
+  }
+  // Stand off a little and circle, inside the reach of her guns.
+  const gap = range - 60_000;
+  const closing = Math.sign(gap) * Math.min(spare / 3, Math.sqrt(1.2 * g * gravity * Math.abs(gap)));
+  return [along(contact.velocity, offset, closing), g];
+}
+
+// A screen stays close to the hull it protects and fires at what its guns
+// reach. A patrol sweeps a wider circle and flies out to meet a threat.
 export function stationOrders(game: VesselBattle, u: Unit, anchor: Unit, task: Station) {
   const patrol = task.kind === 'Patrol';
+  const guns = 1000 * FIGHTER_RANGE;
   const radius = anchor.length / 2 + stationDistance[task.kind];
-  const angle = task.phase + (patrol ? game.time * 0.045 : 0);
-  const offset: Vec3 = [radius * Math.cos(angle), radius * Math.sin(angle), 180 * Math.sin(angle)];
+  const angle = task.phase + (patrol ? game.time * lap : 0);
+  const offset: Vec3 = [radius * Math.cos(angle), radius * Math.sin(angle), 0.06 * radius * Math.sin(angle)];
   let pick: Unit | undefined;
   let best = Infinity;
   for (const other of game.units) {
-    if (other.friendly || !other.hp || other.deck?.mechanical || game.tracks.of(other)?.source === 'Lost') continue;
+    // Nothing stops a slug.
+    if (other.friendly || !other.hp || other.kind === 'Slug' || other.deck?.mechanical) continue;
+    if (!game.tracks.held(other)) continue;
     const type = threatClass(other);
     if (task.priority !== 'Any' && type !== task.priority) continue;
     const range = Math.hypot(...subtract(other.position, anchor.position));
-    if (range > radius + (patrol ? 4800 : 3000)) continue;
+    if (range > 1000 * SORTIE_RANGE) continue;
     const distance = Math.hypot(...subtract(other.position, u.position));
     // Screens stay on station. A distant inbound missile must not
     // distract a defender from one already crossing its gun envelope.
     if ((!patrol || type === 'Ordnance') && !game.gunSolution(u, other, distance)) continue;
     const inbound = type === 'Ordnance' && other.target === anchor.id;
-    const score = distance + range * 0.4 - (inbound ? 4000 : other.target === anchor.id ? 1200 : 0);
+    const score = distance + range * 0.4 - guns * (inbound ? 2.5 : other.target === anchor.id ? 0.75 : 0);
     if (score < best) {
       best = score;
       pick = other;
     }
   }
   u.target = pick?.id ?? 0;
-  // Defenders keep their station while firing, leaving no hole in the screen.
-  if (patrol && pick && threatClass(pick) !== 'Ordnance') {
-    const separation = Math.max(450, pick.length * 0.6) / radius;
-    const point = pick.position.map((v, i) => v + offset[i] * separation) as Vec3;
-    return { point, drift: pick.velocity };
-  }
-  const point: Vec3 = [anchor.position[0] + offset[0], anchor.position[1] + offset[1], anchor.position[2] + offset[2]];
   const drift: Vec3 = [...anchor.velocity];
   if (patrol) {
-    drift[0] -= offset[1] * 0.045;
-    drift[1] += offset[0] * 0.045;
+    drift[0] -= offset[1] * lap;
+    drift[1] += offset[0] * lap;
   }
-  return { point, drift };
-}
-
-// Cut across a missile's path instead of trying to match its speed.
-export function interceptPoint(unit: Unit, round: Pick<Unit, 'position' | 'velocity'>): Vec3 {
-  const dp = subtract(round.position, unit.position);
-  const dv = subtract(round.velocity, unit.velocity);
-  const dot = dp[0] * dv[0] + dp[1] * dv[1] + dp[2] * dv[2];
-  const lead = Math.min(5, Math.max(0, -dot / Math.max(1, Math.hypot(...dv) ** 2)));
-  return round.position.map((n, i) => n + round.velocity[i] * lead) as Vec3;
+  const point: Vec3 = [anchor.position[0] + offset[0], anchor.position[1] + offset[1], anchor.position[2] + offset[2]];
+  // Defenders keep their station while firing, leaving no hole in the screen.
+  const chase = patrol && pick && threatClass(pick) !== 'Ordnance' ? game.tracks.estimate(pick) : undefined;
+  return { point, drift, chase };
 }

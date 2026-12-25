@@ -8,12 +8,12 @@ import {
   radarReach,
   silentRange,
 } from '../flight/ranges';
+import { shadowed } from '../flight/sight';
 
 // What a hull gives away in orbit: the heat of her drive and radiators, and
 // the signals she sends. Every reach comes from the shared table in
 // `flight/ranges.ts`, so a hull shows as far here as on the orbit chart.
-// Battles have their own picture in `battle-tracks.ts`, at ranges a thousand
-// times shorter.
+// A battle asks the same questions of the same functions, in `battle-tracks.ts`.
 
 // How a ship runs: silent, with her radiators shut and nothing sent; on the
 // fleet link with her transponder up; or with a search radar sweeping. A
@@ -83,18 +83,10 @@ export function heatReach({ metres, heat, posture, thrust = 0 }: Omit<Emitter, '
 export const signalReach: Record<Posture, number> = { silent: 0, link: LINK_RANGE, radar: RADAR_HEARD };
 
 const minus = (a: Vec3, b: Vec3) => a.map((x, i) => x - b[i]) as Vec3;
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const rangeOf = (a: Vec3, b: Vec3) => Math.hypot(...minus(a, b));
 
-// Whether the world stands between two hulls: the line from one to the other
-// passes inside `radius` km of its centre.
-export function shadowed(a: Vec3, b: Vec3, radius: number) {
-  const line = minus(b, a);
-  const length = dot(line, line);
-  if (!(length > 0)) return false;
-  const along = Math.min(1, Math.max(0, -dot(a, line) / length));
-  return Math.hypot(...a.map((x, i) => x + line[i] * along)) < radius;
-}
+// Whether the world stands between two hulls. Battles go by the same test.
+export { shadowed };
 
 // How an observer holds a contact, by the firmest source she has. Undefined
 // when she does not: out of reach of all three, or behind the world.

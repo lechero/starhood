@@ -43,6 +43,7 @@ A supplied claim pays a retainer of 60 cr and sends 40 kg of what it digs every 
 - The first raid is called six hours after the first claim is supplied. Later ones come every 2.5 days, and every 3.5 days once the search has its clue.
 - A warning gives ten hours to meet the raid and slows a voyage clock running faster than one minute a second.
 - **Battle stations** on the orders line opens the fight with the raiders named, the task force and up to two picket flights, two fighters each. The window stops running while the fight is on. A fight left half done is picked up again from the same button, and it survives a reload.
+- The raiders come in from 95,000 km out, as in every battle at [true distances](SHIP-ART.md#battles-at-true-distances). In test fights at Ceres they were first found 21 to 107 minutes in, and the fights ended after one to two and a quarter hours of battle time. Run the clock at 600× or use **Next event**.
 - Driving the raiders off, or holding out until they break off, pays a bounty of 150 cr a raider and costs the claim nothing.
 - A raid that is lost or not met plunders the claim: 35 points of condition, less 10 a picket flight and 20 for a ship on guard, and never less than 5.
 - Chapter 2 sends one raider. From chapter 3 they come in pairs. The first raid of the search is Hollow Crown with a Jung-built gunboat.
@@ -53,13 +54,13 @@ A fight takes Aurora off her berth, and her craft fly only from one. The orders 
 
 Both **Battle stations** and **Battle grid** on Local take you into the same raid. Switch between **Fleet**, **Grid** and **Circular** during a fight. Fleet keeps the original camera and fire controls. Grid gives a block destination, Z height and a formation preview. Circular fills the screen with a bearing plot, an allied roster and a threat list. On phones, tap **Allies** or **Threats** to open each list.
 
-Select Aurora or another ally to center Circular. Bearings run clockwise from the encounter's +X axis toward +Y. Elevation is above or below the encounter plane. Range includes height, and positive closure means the contact is getting closer. Dashed spokes show estimated positions for lost tracks. A distant escort stays selectable at the rim. Select a hostile ship or fighter to change the weapons lock. Selecting an incoming round leaves that lock alone.
+Select Aurora or another ally to center Circular. Bearings run clockwise from the encounter's +X axis toward +Y. Elevation is above or below the encounter plane. Range includes height, and positive closure means the contact is getting closer. Dashed spokes show estimated positions for lost tracks, and a contact nobody has found yet is not shown. The rings are the same railgun, point defense and fighter gun ranges as on the chart. A distant escort stays selectable at the rim. Select a hostile ship or fighter to change the weapons lock. Selecting an incoming round leaves that lock alone.
 
 Select a deployed fighter to hold the clock and open **Flight control**. Choose the fighter, its wingman pair, or the available squadron. Opposite seats in the same launch lane of a flight form a pair. Returning craft are unavailable. Story pickets have their own roster. **Select only** keeps the group ready for the existing movement controls. Shift-click still edits a group.
 
-- **Attack** pursues a specific contact. Fighters can intercept missiles and torpedoes with their guns.
-- **Patrol** circles an ally and pursues nearby threats.
-- **Defend** holds a close screen around an ally. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
+- **Attack** pursues a specific contact up to 3,500 km away. Fighters can intercept missiles and torpedoes with their guns, which reach 300 km. A round is far too fast to follow, so they get in line with where it will pass. The order is refused when that is out of reach.
+- **Patrol** circles an ally 100 km beyond its hull, once round in two hours, and flies out to meet ships and fighters within 3,500 km.
+- **Defend** holds a close screen 850 m off an ally's hull and fires at what its guns reach. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
 
 The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position.
 

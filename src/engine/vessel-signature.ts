@@ -1,6 +1,7 @@
 import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { frigateMetres, radarReach } from '../lib/flight/ranges';
+import { sightRadius } from '../lib/flight/sight';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import type { SensorLayer } from '../lib/vessel/sensor-layers';
 import {
@@ -72,7 +73,7 @@ export function emitters(s: Sky, ring: Ring): Sighted[] {
 // Who holds whom: the best track the other side has on every hull.
 export function sensorPicture(s: Sky, ring: Ring) {
   const all = emitters(s, ring);
-  const radius = ring.host.radiusKm;
+  const radius = sightRadius(ring.host);
   const sides: Record<Side, Sighted[]> = {
     ours: all.filter((hull) => hull.side === 'ours'),
     theirs: all.filter((hull) => hull.side === 'theirs'),

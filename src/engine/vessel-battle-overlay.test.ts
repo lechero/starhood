@@ -1,3 +1,4 @@
+import { Group, PerspectiveCamera } from 'three';
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { allTracks, noTracks, type TrackLayers } from './battle-tracks';
@@ -5,8 +6,9 @@ import { mapHit } from './ship-rendezvous';
 import { ShipSession } from './ship-session';
 import { AdmiralOrbit } from './admiral-orbit';
 import { J2000 } from '../lib/astro/constants';
-import { VesselBattle } from './vessel-battle';
-import { drawContacts, drawRanges, drawSpectator, type PlotView } from './vessel-battle-overlay';
+import { arena } from './battle-trials';
+import { VesselBattle, km, rangeTo } from './vessel-battle';
+import { clearWindow, drawContacts, drawRanges, drawSpectator, sceneProjector, type PlotView } from './vessel-battle-overlay';
 
 // Records what a frame asks of the canvas. Rasterisation is the browser's.
 function ink() {
@@ -95,7 +97,7 @@ it('rules round range rings for every scale from a formation to the theater', ()
 });
 
 it('leaves the magnified flagship visible and pickable without drawing a second symbol over it', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const battle = { game, focus: game.flag };
   const page = ink();
   const view = plan(0.001, noTracks, game.flag.position);
@@ -115,7 +117,7 @@ it('leaves the magnified flagship visible and pickable without drawing a second 
 });
 
 it('keeps every contact pickable at its plotted position whichever track layers are drawn', () => {
-  const game = new VesselBattle();
+  const game = arena();
   game.order('Missiles');
   game.order('Wing');
   game.advance(9);
@@ -133,7 +135,7 @@ it('keeps every contact pickable at its plotted position whichever track layers 
 });
 
 it('draws each track layer only when it is switched on', () => {
-  const game = new VesselBattle();
+  const game = arena();
   game.order('Missiles');
   game.advance(8);
   const battle = { game, focus: game.flag };
@@ -169,11 +171,10 @@ it('draws each track layer only when it is switched on', () => {
 });
 
 it('plots a contact the sensors have lost where it should be and says so', () => {
-  const game = new VesselBattle();
-  const raider = game.units.find((unit) => unit.kind === 'Ship' && !unit.friendly)!;
-  const lost = game.order('Wing')!;
+  const game = arena();
+  const [lost, raider] = game.targets;
   game.advance(4);
-  // Stand in for a cold round far outside every sensor: freeze its fix.
+  // Stand in for a hull gone cold behind a world: freeze its fix.
   const track = game.tracks.of(lost)!;
   track.source = 'Lost';
   track.fix = { ...track.fix, position: [...lost.position], velocity: [...lost.velocity], time: game.time - 12 };
@@ -196,7 +197,7 @@ it('plots a contact the sensors have lost where it should be and says so', () =>
 });
 
 it('points from the edge of the clear window to capitals beyond it', () => {
-  const game = new VesselBattle();
+  const game = arena();
   game.advance(2);
   const capitals = game.units.filter((unit) => unit.kind === 'Ship' && unit !== game.flag);
   // Close on the flagship: the escort and both raiders are kilometres outside.
@@ -208,14 +209,45 @@ it('points from the edge of the clear window to capitals beyond it', () => {
   drawContacts(page.ctx, { game, focus: game.flag }, view);
   for (const ship of capitals) expect(page.text.some((label) => label.startsWith(ship.name + ' '))).toBe(true);
   expect(page.text.filter((label) => label.endsWith(' km')).length).toBe(capitals.length);
+  // On the grid the ranges are the flagship's, whoever is being followed.
+  const [rook] = game.hostiles;
+  const range = rook.name + ' ' + km(rangeTo(game.flag, rook));
+  const grid = ink();
+  drawContacts(grid.ctx, { game, focus: rook }, { ...view, fleet: true });
+  expect(grid.text).toContain(range);
+  expect(page.text).toContain(range);
   // The inset on a chart is too small to point anywhere.
   const inset = ink();
   drawContacts(inset.ctx, { game, focus: game.flag }, { ...view, compact: true });
   expect(inset.text.some((label) => label.endsWith(' km'))).toBe(false);
 });
 
+it('points the same way to a raider at any distance, before the eye or behind it', () => {
+  const box = { left: 0, top: 0, width: 1000, height: 600 };
+  const canvas = { getBoundingClientRect: () => box, clientWidth: 1000, clientHeight: 600 } as unknown as HTMLCanvasElement;
+  // Close on the hull, with the far limit of the meshes just past it.
+  const camera = new PerspectiveCamera(40, 1000 / 600, 0.02, 100);
+  camera.position.set(0, 0, 5);
+  camera.updateMatrixWorld();
+  const { project } = sceneProjector(camera, canvas, canvas, new Group());
+  // Up and to the right, ahead of the eye: 50 m off and 50,000 km off.
+  for (const far of [1, 1e6]) {
+    const p = project([30 * far, 20 * far, -40 * far]);
+    expect(p).toMatchObject({ visible: true, behind: false });
+    expect(p.x).toBeGreaterThan(500);
+    expect(p.y).toBeLessThan(300);
+  }
+  // Behind the eye she is still up and to the right.
+  for (const far of [1, 1e6]) {
+    const p = project([30 * far, 20 * far, 40 * far]);
+    expect(p).toMatchObject({ visible: false, behind: true });
+    expect(p.x).toBeGreaterThan(500);
+    expect(p.y).toBeLessThan(300);
+  }
+});
+
 it('offers only ships and fighters to the spectator and keeps impacts visible without labels', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const view = plan(0.04, noTracks);
   const page = ink();
   const hits = drawSpectator(page.ctx, game, game.flag, view, true);
@@ -239,8 +271,51 @@ it('switches the sensor and weapon layer independently of the tactical grid', ()
     drawContacts(frame.ctx, { game, focus: game.flag }, plan(zoom, { ...noTracks, ranges }, game.flag.position));
     return frame.text;
   };
-  expect(plot(0.003, true)).toContain('RADAR 90 km');
-  expect(plot(0.015, true)).toEqual(expect.arrayContaining(['MSL 16 km', 'TORP 12 km']));
-  expect(plot(0.08, true)).toContain('PD 1.35 km');
-  expect(plot(0.015, false)).not.toContain('MSL 16 km');
+  const named = (text: string[], name: string) => text.some((label) => label.startsWith(name + ' '));
+  // Each ring where it fits the picture, from the railgun's down to the guns'.
+  expect(named(plot(6e-6, true), 'RAILGUN')).toBe(true);
+  expect(named(plot(8e-5, true), 'PD')).toBe(true);
+  expect(named(plot(5e-4, true), 'PD GUNS')).toBe(true);
+  expect(named(plot(8e-5, false), 'PD')).toBe(false);
+});
+
+it.each([true, false])('keeps a battle contact on its free side as the camera zooms (compact=%s)', (compact) => {
+  const { ctx } = ink();
+  const game = arena();
+  const focus = game.units.find((unit) => unit.kind === 'Fighter')!;
+  const id = 'battle/' + focus.id;
+  const draw = (x: number, pixels: number) => {
+    const hits = drawContacts(ctx, { game, focus }, {
+      left: 0,
+      top: 0,
+      w: 360,
+      h: 180,
+      tracks: noTracks,
+      overview: 0,
+      compact,
+      project: (p) => ({ x, y: 90, visible: p === focus.position }),
+      size: () => pixels,
+    });
+    const label = hits.find((hit) => hit.id === id && hit.h === 20)!;
+    expect(mapHit(hits, label.x, label.y)?.id).toBe(id);
+    return label.x + label.w / 2 - x;
+  };
+  const nearEdge = draw(330, 12);
+  expect(nearEdge).toBeLessThan(0);
+  expect(draw(180, 12)).toBe(nearEdge);
+  expect(draw(180, 60)).toBeLessThan(nearEdge);
+  expect(draw(22, 12)).toBeGreaterThan(0);
+});
+
+it('finds the part of the scene that no panel covers', () => {
+  // The orders down the left, the bar along the top and the desk at the foot,
+  // each measured from the middle of a 1440 by 900 window.
+  const panels = [
+    { x: -585, y: 30, w: 230, h: 820 },
+    { x: 0, y: -355, w: 920, h: 44 },
+    { x: 0, y: 340, w: 920, h: 60 },
+    { x: 610, y: -300, w: 180, h: 145 },
+  ];
+  expect(clearWindow(panels, 1440, 900)).toEqual({ left: 250, top: 117, right: 1440, bottom: 760 });
+  expect(clearWindow([], 390, 844)).toEqual({ left: 0, top: 0, right: 390, bottom: 844 });
 });

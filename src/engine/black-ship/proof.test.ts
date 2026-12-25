@@ -12,7 +12,7 @@ import { differing, loadoutOf, mend, openLocker, refit, refitIssue, stow, type S
 import type { Vec3 } from '../../lib/astro/kepler';
 import { partReach } from '../../lib/flight/ranges';
 import { random } from '../../lib/world/random';
-import { libraryShip, type LibraryId } from '../library-hulls';
+import { libraryShip, type LibraryId } from '../library';
 import { blackShipShip, builtHulls, hulls } from './hulls';
 import { roles } from './roles';
 

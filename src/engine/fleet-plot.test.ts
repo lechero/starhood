@@ -1,14 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { AdmiralMap } from './admiral-map';
-import { BattleField } from './battle-field';
+import { arena, patrol } from './battle-trials';
 import { FleetPlot } from './fleet-plot';
-import { VesselBattle } from './vessel-battle';
 
 it('selects by projected position and routes right-click, shift and armed taps independently of follow', () => {
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const plot = new FleetPlot(map, vi.fn());
-  const game = new VesselBattle('eagle', new BattleField());
+  const game = arena();
   const fleet = game.commands!;
   const control = { select: fleet.select.bind(fleet), issue: fleet.issue.bind(fleet) };
   map.enable(true);
@@ -41,13 +40,19 @@ it('selects by projected position and routes right-click, shift and armed taps i
   expect(fleet.members).toHaveLength(4);
   expect(plot.click(event(0, 0), 'battle/' + wing.id, rect)).toBe(false);
   expect(plot.click(event(550, 250), undefined, rect, true)).toBe(true);
-  expect(fleet.tasks.get(game.flag.id)).toMatchObject({ kind: 'Move', goal: [-5200, 1500, 0] });
+  // The goal is kept against the frame it was given in.
+  const goal = () => {
+    const task = fleet.tasks.get(game.flag.id);
+    if (task?.kind !== 'Move') throw Error('Expected movement');
+    return task.goal.map((x, i) => Math.round(x + task.frame.position[i]));
+  };
+  expect(goal()).toEqual([-5200, 1500, 0]);
   const enemy = game.targets[1];
   plot.click(event(0, 0), 'battle/' + enemy.id, rect, true);
   expect(fleet.tasks.get(wing.id)).toMatchObject({ kind: 'Attack', target: enemy.id });
   plot.bind({ game, control: { ...control, armed: 'Move' }, focus: game.flag });
   expect(plot.click(event(500, 350), undefined, rect)).toBe(true);
-  expect(fleet.tasks.get(game.flag.id)).toMatchObject({ kind: 'Move', goal: [-6200, -500, 0] });
+  expect(goal()).toEqual([-6200, -500, 0]);
   expect(map.pivot).toBeUndefined();
   plot.bind();
   expect(plot.click(event(500, 350), undefined, rect, true)).toBe(false);
@@ -56,7 +61,7 @@ it('selects by projected position and routes right-click, shift and armed taps i
 it('projects local patrol orders onto an angled focal plane without enabling map panning', () => {
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const plot = new FleetPlot(map, vi.fn());
-  const game = new VesselBattle('eagle', new BattleField(), true);
+  const { game } = patrol();
   game.assemble();
   const fleet = game.commands!;
   const camera = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4);
@@ -68,9 +73,49 @@ it('projects local patrol orders onto an angled focal plane without enabling map
   expect(plot.click(click, undefined, rect, true)).toBe(true);
   const task = fleet.tasks.get(game.flag.id);
   if (task?.kind !== 'Move') throw Error('Expected movement');
-  expect(task.goal[0]).toBe(game.flag.position[0] + 500);
-  expect(task.goal[1]).toBeCloseTo(game.flag.position[1] + Math.SQRT1_2 * 1000);
+  // A point is kept against the frame it was given in.
+  expect(task.frame.position).toEqual(game.flag.position);
+  expect(task.goal[0]).toBeCloseTo(500);
+  expect(task.goal[1]).toBeCloseTo(Math.SQRT1_2 * 1000);
   expect(task.goal[2]).toBeCloseTo(Math.SQRT1_2 * 1000);
   game.engage();
   expect(plot.click(click, undefined, rect, true)).toBe(false);
+});
+
+it('tells a finger what an order costs before it gives it, and a mouse once it rests', () => {
+  vi.useFakeTimers();
+  try {
+    const map = new AdmiralMap(vi.fn(), vi.fn());
+    const plot = new FleetPlot(map, vi.fn());
+    const game = arena();
+    const [rook] = game.targets;
+    const issue = vi.fn(),
+      ask = vi.fn();
+    const control = { select: vi.fn(), issue, ask, armed: 'Move' as 'Move' | 'Attack' };
+    // The orbital chart is under the pointer: a place for every pixel.
+    plot.bind({ game, control, focus: game.flag }, (x, y) => [1000 * x, 1000 * y, 0]);
+    const rect = { left: 0, top: 0, width: 800, height: 600 } as DOMRect;
+    const at = (clientX: number, clientY: number, pointerType: string) =>
+      ({ clientX, clientY, pointerType, buttons: 0 }) as PointerEvent;
+    plot.click(at(300, 200, 'touch'), undefined, rect);
+    expect(issue).not.toHaveBeenCalled();
+    const first = { kind: 'Move', point: [300_000, 200_000, 0] };
+    expect(ask).toHaveBeenLastCalledWith(first, 'Tap again');
+    // Somewhere else is another question. The same place is the answer.
+    plot.click(at(500, 200, 'touch'), undefined, rect);
+    expect(issue).not.toHaveBeenCalled();
+    plot.click(at(508, 196, 'touch'), undefined, rect);
+    expect(issue).toHaveBeenCalledExactlyOnceWith({ kind: 'Move', point: [500_000, 200_000, 0] });
+    issue.mockClear();
+    ask.mockClear();
+    control.armed = 'Attack';
+    for (let x = 0; x < 20; x++) plot.hover(at(x, 5, 'mouse'), undefined, rect);
+    plot.hover(at(21, 5, 'mouse'), 'battle/' + rook.id, rect);
+    vi.advanceTimersByTime(500);
+    expect(ask).toHaveBeenCalledExactlyOnceWith({ kind: 'Attack', target: rook.id }, 'Click');
+    plot.click(at(21, 5, 'mouse'), 'battle/' + rook.id, rect);
+    expect(issue).toHaveBeenCalledExactlyOnceWith({ kind: 'Attack', target: rook.id });
+  } finally {
+    vi.useRealTimers();
+  }
 });

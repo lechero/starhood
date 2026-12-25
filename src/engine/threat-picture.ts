@@ -139,6 +139,8 @@ export interface Engagement {
   units: readonly Unit[];
   // What holds each contact, by its number.
   source?: (unit: Unit) => string | undefined;
+  // Where the plot has her, and whether it is good enough to read her hull.
+  plot?: (unit: Unit) => { position: Vec3; velocity: Vec3; clear: boolean };
 }
 function engaged(s: Sky, fight: Engagement) {
   const id = 'engaged';
@@ -147,19 +149,20 @@ function engaged(s: Sky, fight: Engagement) {
     .filter((unit) => !unit.friendly && !isRound(unit) && unit.hp > 0)
     .map((unit): Sighted => {
       const ship = unit.kind === 'Ship';
+      const held = fight.plot?.(unit) ?? { ...unit, clear: true };
       return {
         id: 'battle/' + unit.id,
         name: unit.name,
         kind: ship ? 'Warship' : unit.kind,
         force: 'hostile',
         group: id,
-        position: add(s.state.position, metres(unit.position, fight.flag.position)),
-        velocity: add(s.state.velocity, metres(unit.velocity, fight.flag.velocity)),
+        position: add(s.state.position, metres(held.position, fight.flag.position)),
+        velocity: add(s.state.velocity, metres(held.velocity, fight.flag.velocity)),
         weight: ship ? 3 : 1,
         drive: ratedG(unit),
         doing: 'Engaging',
         engaged: true,
-        hp: Math.round((100 * unit.hp) / unit.maxHp),
+        hp: held.clear ? Math.round((100 * unit.hp) / unit.maxHp) : undefined,
         source: fight.source?.(unit),
       };
     });

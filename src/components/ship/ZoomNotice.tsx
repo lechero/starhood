@@ -24,10 +24,15 @@ export function ZoomButton(props: { direction: 'in' | 'out'; zoom: (direction: '
   );
 }
 
-export function ZoomNotice(props: { hint?: ZoomHint }) {
+export function ZoomNotice(props: { hint?: ZoomHint; note?: string }) {
   return (
     <div role="status" aria-atomic="true" class="sd-zoom-notice">
-      <Show when={props.hint}>
+      <Show when={props.note}>
+        <span class="sd-zoom-hint" data-stop>
+          {props.note}
+        </span>
+      </Show>
+      <Show when={!props.note && props.hint}>
         {(hint) => (
           <span class="sd-zoom-hint" data-stop={hint().stopped || undefined}>
             <Glyph name={hint().direction === 'out' ? 'minus' : 'plus'} size={16} />
