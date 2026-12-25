@@ -1,0 +1,262 @@
+/* The story: a board docked with the others, a line of orders over the chart,
+   the notices under it, and a card for each chapter's orders. */
+.sb,.sb-hud,.sb-brief {--ink:#c4b5ff}
+.sb[data-raid],.sb-track[data-raid] {--ink:#ff8674}
+.sb[data-complete],.sb-track[data-complete],.sb-brief[data-complete] {--ink:#7dffcf}
+
+/* Four boards share the switch now. */
+.bs-tabs {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.sd[data-hud] .bs-tabs button {padding-inline:8px}
+
+.sb .tb-head h2 {font-size:24px;text-transform:none;letter-spacing:-.02em}
+.sb-body {display:grid;align-content:start;gap:14px;padding:12px 14px 16px}
+.sb-part {display:grid;gap:8px}
+.sb-part h3 {
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;padding-bottom:6px;
+  border-bottom:1px solid #a7d6ff24;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4;
+}
+.sb-part h3 code {font:550 10.5px/1.3 var(--font-mono);letter-spacing:.02em;text-transform:none;color:#d6e7f5}
+.sb-say {margin:0;font:450 13px/1.55 var(--font-sans);color:#c5d8e8}
+.sb-fine {margin:0;font:450 11.5px/1.45 var(--font-sans);color:#8ba4ba}
+
+/* The chapters, as the steps of one command. */
+.sb-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.sb-steps li {
+  display:grid;align-content:start;gap:4px;padding-top:7px;border-top:3px solid #1c3950;font:500 10.5px/1.25 var(--font-sans);color:#7f9bb3;
+}
+.sb-steps i {font:600 9.5px/1 var(--font-mono);font-style:normal}
+.sb-steps li[data-done] {border-color:#7dffcf;color:#a8e9d2}
+.sb-steps li[aria-current] {border-color:var(--ink);color:#f1ecff}
+.sb-arc {display:grid;gap:0;list-style:none;margin:0;padding:0}
+.sb-arc li {display:grid;grid-template-columns:26px minmax(0,1fr);gap:0 10px;align-items:center;padding:9px 0;border-top:1px solid #a7d6ff14}
+.sb-arc li:first-child {border-top:0}
+.sb-arc i {
+  grid-row:1/3;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--ink) 55%,transparent);font:600 11px/1 var(--font-mono);font-style:normal;color:var(--ink);
+}
+.sb-arc b {font:600 13.5px/1.25 var(--font-sans);color:#eef7ff}
+.sb .sb-arc small {font:450 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#93adc4}
+
+/* Buttons that give an order. */
+.sd[data-hud] .sb-do {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border-radius:9px;
+  background:color-mix(in srgb,var(--ink) 20%,#0c1c2c);border:1px solid color-mix(in srgb,var(--ink) 55%,transparent);
+  color:#fff;font:600 12.5px var(--font-sans);white-space:nowrap;transition:background .15s;
+}
+.sd[data-hud] .sb-do:hover:not(:disabled) {background:color-mix(in srgb,var(--ink) 32%,#0c1c2c)}
+.sd[data-hud] .sb-do:disabled {opacity:.45;cursor:not-allowed}
+.sd[data-hud] .sb-begin {min-height:46px;font-size:13.5px}
+.sb-row {display:flex;flex-wrap:wrap;gap:8px}
+.sb-row:empty {display:none}
+.sb-row > .sb-do {flex:1 1 auto}
+
+/* The orders of the chapter. */
+.sb-goals {display:grid;gap:2px;list-style:none;margin:0;padding:0}
+.sb-goals li {display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:start;padding:7px 8px;border-radius:9px}
+.sb-goals li[data-next] {background:#16233fb8;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 38%,transparent)}
+.sb-goals li > i {
+  display:grid;place-items:center;width:16px;height:16px;margin-top:1px;border-radius:50%;border:1.5px solid #46627a;
+  font:700 10px/1 var(--font-sans);font-style:normal;color:#04121c;
+}
+.sb-goals li[data-next] > i {border-color:var(--ink)}
+.sb-goals li[data-done] > i {background:#7dffcf;border-color:#7dffcf}
+.sb-goals b {display:block;font:550 12.5px/1.35 var(--font-sans);color:#e6f2fc}
+.sb-goals li[data-done] b {color:#8ba4ba;font-weight:450}
+.sb-goals p {margin:3px 0 0;font:450 11.5px/1.45 var(--font-sans);color:#a9bfd2}
+.sd[data-hud] .sb-goals button,.sd[data-hud] :is(.sb-claims,.sb-force,.sb-zones) button {
+  display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:8px;border:var(--rim);background:#102536;
+  color:#d6ebfa;font:550 11.5px var(--font-sans);white-space:nowrap;
+}
+.sd[data-hud] .sb :is(.sb-goals,.sb-claims,.sb-force,.sb-zones) button:hover:not(:disabled) {background:#193a55;color:#fff}
+.sd[data-hud] .sb :is(.sb-goals,.sb-claims,.sb-force,.sb-zones) button:disabled {opacity:.42;cursor:not-allowed}
+.sd[data-hud] .sb-goals li[data-next] button {border-color:color-mix(in srgb,var(--ink) 55%,transparent);color:#fff}
+.sb-meter {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:6px}
+.sb-meter i {display:block;height:5px;border-radius:3px;background:#13283a;overflow:hidden}
+.sb-meter u {display:block;height:100%;border-radius:3px;background:var(--ink);text-decoration:none;transition:width .4s}
+.sb-meter code {font:550 10.5px/1 var(--font-mono);color:#c5d8e8}
+.sb-claims .sb-meter u {background:var(--claim,#7dffcf)}
+.sb-meter[data-low] u {background:#ff9d6c}
+.sb-meter[data-low] code {color:#ffb590}
+
+/* Rows of ships, claims and search zones. */
+.sb-claims,.sb-force,.sb-zones {display:grid;list-style:none;margin:0;padding:0}
+:is(.sb-claims,.sb-force,.sb-zones) li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #a7d6ff14;
+}
+:is(.sb-claims,.sb-force,.sb-zones) li:first-child {border-top:0;padding-top:0}
+:is(.sb-claims,.sb-force,.sb-zones) b {display:block;font:550 12.5px/1.3 var(--font-sans);color:#e6f2fc}
+.sb :is(.sb-claims,.sb-force,.sb-zones) small {font:450 11px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:#93adc4}
+:is(.sb-claims,.sb-force,.sb-zones) em {font:550 10px/1.2 var(--font-mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#8ba4ba;white-space:nowrap}
+.sb-claims li {padding-left:10px;border-left:3px solid var(--claim,#46627a);border-top:0;margin-top:6px}
+.sb-claims li:first-child {margin-top:0;padding-top:7px}
+.sb-claims li[data-raided] em {color:#ff8674}
+.sb-force li[data-away] b {color:#8ba4ba}
+.sd[data-hud] .sb-force button[aria-pressed=true] {border-color:#ffd27780;color:#ffe3b0;background:#2d220f}
+.sb-zones li[data-state=empty] b,.sb-zones li[data-state=ruled] b {color:#7f9bb3;text-decoration:line-through}
+.sb-zones li[data-state=outbound] em {color:#ffd277}
+.sb-zones li[data-state=found] em {color:#ff8674}
+.sb-zones li[data-state=found] b {color:#ffd0c8}
+
+/* A raid called on the claims, and how long there is to meet it. */
+.sb-raid {
+  display:grid;gap:6px;padding:12px;border-radius:12px;background:linear-gradient(150deg,#3a1614e6,#1c0d12e6);
+  border:1px solid #ff867480;box-shadow:0 0 0 3px #ff867414;
+}
+.sb .sb-raid small {color:#ffb3a6}
+.sb-raid b {font:600 17px/1.2 var(--font-sans);letter-spacing:-.01em;color:#fff}
+.sb-raid p {margin:0;font:450 12.5px/1.45 var(--font-sans);color:#f3cfc8}
+.sb-raid > i {display:block;height:5px;border-radius:3px;background:#4a1d1a;overflow:hidden}
+.sb-raid > i u {display:block;height:100%;background:#ff8674;text-decoration:none;transition:width .4s}
+.sb-raid[data-engaged] > i {display:none}
+.sb-raid em {font:450 11.5px/1.4 var(--font-sans);font-style:normal;color:#ffb3a6}
+.sd[data-hud] .sb-raid .sb-do {margin-top:2px;background:#8f2c22;border-color:#ff9d8f;min-height:44px;font-size:13.5px}
+.sd[data-hud] .sb-raid .sb-do:hover:not(:disabled) {background:#b0382b}
+
+/* What the search found, and the reckoning. */
+.sb-found {
+  display:grid;gap:5px;padding:12px;border-radius:12px;background:linear-gradient(150deg,#0f2b2ae6,#0a1722e6);border:1px solid #7dffcf66;
+}
+.sb-found > small {display:block;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#9fe9cf}
+.sb-found > b {font:600 17px/1.2 var(--font-sans);letter-spacing:-.01em;color:#fff}
+.sb-found > p {margin:0;font:450 12px/1.45 var(--font-sans);color:#c5e6dc}
+.sb-reckon {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 0;padding-top:9px;border-top:1px solid #7dffcf33}
+.sb-reckon dt {font:500 9px/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:#8fbdb0}
+.sb-reckon dd {margin:3px 0 0;font:600 15px/1.2 var(--font-mono);color:#f2fffa;white-space:nowrap}
+.sb-reckon dd em {font:500 10.5px var(--font-mono);font-style:normal;color:#8fbdb0}
+
+/* The search chart: zones round the Sun, and the drones on their way. */
+.sb-scope {display:block;width:100%;height:auto;max-height:min(34dvh,300px)}
+.sb-scope-rim {fill:#04101cb8;stroke:#7fc8ef59;stroke-width:1}
+.sb-scope-ring {fill:none;stroke:#7fc8ef26;stroke-width:.7}
+.sb-scope-sun {fill:#ffe9a8}
+.sb-scope-world {fill:#8fb4cf}
+.sb-scope-name {font:500 7px var(--font-mono);fill:#7f9bb3;paint-order:stroke;stroke:#04101c;stroke-width:2.4px}
+.sb-scope-flag {fill:#ffd277;stroke:#04101c;stroke-width:.8}
+.sb-scope-own {font:600 7.5px var(--font-mono);fill:#ffd277;text-anchor:middle;paint-order:stroke;stroke:#04101c;stroke-width:2.4px}
+.sb-scope-zone path {fill:#04101c;stroke:#c4b5ff;stroke-width:1.3}
+.sb-scope-zone text {font:550 7.5px var(--font-sans);fill:#d9d0ff;text-anchor:middle;paint-order:stroke;stroke:#04101c;stroke-width:2.6px}
+.sb-scope-zone line {stroke:#ffd277;stroke-width:.9;stroke-dasharray:2 3}
+.sb-scope-drone {fill:#ffd277}
+.sb-scope-zone[data-state=outbound] path {stroke:#ffd277}
+.sb-scope-zone[data-state=outbound] text {fill:#ffe3b0}
+.sb-scope-zone:is([data-state=empty],[data-state=ruled]) path {stroke:#46627a}
+.sb-scope-zone:is([data-state=empty],[data-state=ruled]) text {fill:#5f7b91}
+.sb-scope-zone[data-state=found] path {fill:#ff8674;stroke:#ffd0c8}
+.sb-scope-zone[data-state=found] text {fill:#ffd0c8;font-weight:700}
+.sb-scope-ping {fill:none;stroke:#ff8674;stroke-width:1;animation:sb-ping 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes sb-ping {from {scale:.4;opacity:1} to {scale:1.5;opacity:0}}
+
+/* What has been signalled, newest first. */
+.sb-log {display:grid;gap:0;list-style:none;margin:0;padding:0}
+.sb-log li {display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:6px 0 6px 9px;border-left:2px solid #2b4760}
+.sb-log time {font:500 10px/1.5 var(--font-mono);color:#7f9bb3;white-space:nowrap}
+.sb-log p {margin:0;font:450 11.5px/1.45 var(--font-sans);color:#c5d8e8}
+.sb-log li[data-tone=good] {border-color:#7dffcf}
+.sb-log li[data-tone=warn] {border-color:#ffd277}
+.sb-log li[data-tone=alarm] {border-color:#ff8674}
+
+.sb-foot {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sb-foot span {flex:1 1 100%;font:450 11.5px/1.4 var(--font-sans);color:#c5d8e8}
+.sd[data-hud] .sb-foot button {
+  display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:8px;color:#a9c0d4;font:550 11.5px var(--font-sans);
+}
+.sd[data-hud] .sb-foot button:hover {background:#12304a99;color:#fff}
+.sd[data-hud] .sb-foot button:last-child {margin-left:auto}
+.sd[data-hud] .sb-foot button[data-warn] {border:1px solid #ff867480;color:#ffb3a6}
+
+/* The orders in hand, over the chart, with the notices under them. */
+.sd[data-hud] > .sb-hud {
+  top:calc(var(--am-top) + 8px);left:50%;translate:-50% 0;z-index:3;display:grid;justify-items:center;gap:6px;
+  width:max-content;max-width:min(520px,100% - 2 * var(--edge-x));pointer-events:none;
+}
+.sd[data-hud][data-board] > .sb-hud {
+  left:calc(50% + (var(--board-width) + var(--edge-x)) / 2);
+  max-width:min(400px,100% - var(--board-width) - 3 * var(--edge-x) - 60px);
+}
+/* The course sheet takes the same side of the deck as a board does. */
+.sd[data-hud][data-sheet=course] > .sb-hud {left:calc(50% + 215px);max-width:min(400px,100% - 430px - 3 * var(--edge-x) - 60px)}
+/* An orbit chart keeps its own tools along its head. The orders sit under them. */
+.sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 58px)}
+.sb-hud > * {pointer-events:auto}
+.sb-track {
+  display:flex;align-items:stretch;max-width:100%;border-radius:12px;background:#081729d9;border:1px solid color-mix(in srgb,var(--ink) 42%,transparent);
+  box-shadow:0 8px 24px #0006;backdrop-filter:blur(14px);overflow:hidden;
+}
+.sd[data-hud] .sb-track-say,.sd[data-hud] .sb-invite {
+  display:flex;align-items:center;gap:10px;min-width:0;min-height:42px;padding:5px 14px 5px 12px;text-align:left;color:#d6e7f5;
+}
+.sd[data-hud] .sb-track-say:hover,.sd[data-hud] .sb-invite:hover {background:#12304a99}
+.sb-track svg {flex:none;color:var(--ink)}
+.sb-track span:not(.tb-lamp) {display:grid;gap:1px;min-width:0}
+.sb-track small {font:550 9px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-track b {font:600 13px/1.25 var(--font-sans);color:#f1ecff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd[data-hud] .sb-track-go {
+  flex:none;padding:0 14px;border-left:1px solid color-mix(in srgb,var(--ink) 38%,transparent);
+  background:color-mix(in srgb,var(--ink) 18%,transparent);color:#fff;font:600 12px var(--font-sans);white-space:nowrap;
+}
+.sd[data-hud] .sb-track-go:hover:not(:disabled) {background:color-mix(in srgb,var(--ink) 34%,transparent)}
+.sd[data-hud] .sb-track-go:disabled {opacity:.45;cursor:not-allowed}
+.sb-track[data-raid] {background:#2c1010e6;animation:sb-alarm 1.6s ease-in-out infinite}
+.sb-track[data-raid] b {color:#ffe1db}
+.sb-track[data-raid] .tb-lamp {animation:tb-pulse 1.1s ease-in-out infinite}
+@keyframes sb-alarm {50% {box-shadow:0 8px 24px #0006,0 0 0 4px #ff867433}}
+.sb-invite {border-color:#a7d6ff36}
+.sb-invite b {color:#d9d0ff}
+
+.sb-notes {display:grid;justify-items:center;gap:5px;list-style:none;margin:0;padding:0;max-width:100%}
+.sb-notes li {
+  --tone:#8fd4ff;display:flex;align-items:stretch;max-width:100%;border-radius:10px;background:#081729e6;border:1px solid #a7d6ff2e;
+  border-left:3px solid var(--tone);box-shadow:0 8px 24px #0006;backdrop-filter:blur(14px);animation:sb-note .28s ease-out;overflow:hidden;
+}
+.sb-notes li[data-tone=good] {--tone:#7dffcf}
+.sb-notes li[data-tone=warn] {--tone:#ffd277}
+.sb-notes li[data-tone=alarm] {--tone:#ff8674}
+.sd[data-hud] .sb-notes button {padding:7px 10px;text-align:left;color:#dcebf7;font:450 12px/1.4 var(--font-sans)}
+.sd[data-hud] .sb-notes button:last-child {flex:none;display:grid;place-items:center;width:30px;padding:0;color:#7f9bb3}
+.sd[data-hud] .sb-notes button:hover {background:#12304a99;color:#fff}
+@keyframes sb-note {from {opacity:0;translate:0 -8px}}
+
+/* A chapter's orders, read over the whole deck. */
+.sd[data-hud] > .sb-brief {
+  inset:0;z-index:30;display:grid;place-items:center;padding:max(20px,var(--edge-y)) max(16px,var(--edge-x));overflow:auto;
+  background:radial-gradient(120% 90% at 50% 40%,#040c1873,#01050cd9 72%);backdrop-filter:blur(2.5px);animation:sb-fade .5s ease-out;
+}
+.sb-brief::before,.sb-brief::after {content:"";position:absolute;inset:0 0 auto;height:min(9dvh,70px);background:#000;pointer-events:none}
+.sb-brief::after {inset:auto 0 0}
+.sb-brief article {
+  position:relative;z-index:1;display:grid;gap:12px;width:min(600px,100%);padding:clamp(22px,4vw,40px);border-radius:18px;
+  background:linear-gradient(160deg,#111f38f7,#060d1af7 75%);border:1px solid color-mix(in srgb,var(--ink) 45%,transparent);
+  box-shadow:0 30px 90px #000a,inset 0 1px #e0f6ff0f;color:#e9f4ff;animation:sb-rise .6s cubic-bezier(.2,.7,.2,1);
+}
+.sb-brief article > small {font:600 10.5px/1.3 var(--font-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--ink)}
+.sb-brief h2 {margin:0;font:650 clamp(34px,6vw,54px)/1 var(--font-sans);letter-spacing:-.035em;color:#fff}
+.sb-brief article > em {
+  justify-self:start;margin-top:-4px;padding:0 0 10px;font:550 11px/1.3 var(--font-mono);font-style:normal;letter-spacing:.12em;
+  text-transform:uppercase;color:#93adc4;border-bottom:1px solid color-mix(in srgb,var(--ink) 45%,transparent);
+}
+.sb-brief article > p {margin:0;font:450 clamp(14px,1.6vw,16px)/1.6 var(--font-sans);color:#d2e2f0}
+.sb-brief-goals {display:grid;gap:5px;list-style:none;margin:4px 0 0;padding:12px 0 0;border-top:1px solid #a7d6ff24}
+.sb-brief-goals li {position:relative;padding-left:20px;font:500 13px/1.4 var(--font-sans);color:#c5d8e8}
+.sb-brief-goals li::before {content:"";position:absolute;left:2px;top:5px;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink)}
+.sb-brief-goals li[data-done] {color:#7f9bb3}
+.sb-brief-goals li[data-done]::before {background:#7dffcf;border-color:#7dffcf}
+.sd[data-hud] .sb-brief .sb-do {justify-self:start;min-height:46px;margin-top:6px;padding:0 22px;font-size:14px}
+@keyframes sb-fade {from {opacity:0}}
+@keyframes sb-rise {from {opacity:0;translate:0 22px}}
+
+@media (prefers-reduced-motion:reduce) {
+  .sb-brief,.sb-brief article,.sb-notes li,.sb-track[data-raid],.sb-scope-ping {animation:none!important}
+  .sb-meter u,.sb-raid > i u {transition:none}
+}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] > .sb-hud {max-width:calc(100% - 2 * var(--edge-x))}
+  .sd[data-hud][data-board] > .sb-hud {display:none}
+  /* Here the orbit chart's tools drop under the header. */
+  .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 70px)}
+  .sb-reckon {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px) {
+  .sb-track b {font-size:12.5px}
+  .sd[data-hud] .sb-track-go {padding:0 11px}
+  .sb-steps li {font-size:10px}
+}

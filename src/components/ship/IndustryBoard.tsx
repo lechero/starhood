@@ -442,6 +442,8 @@ function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void })
     if (id === 'missiles' || id === 'torpedoes') return s.magazine[id] + ' / ' + magazineSize[id];
     if (id === 'scout' || id === 'harvester') return s.craft[id] + ' of ' + craftSpecs[id].limit;
     if (id === 'fabricator') return s.bays.length + ' of 4 bays';
+    if (id === 'pickets') return s.pickets + ' of 3 flights';
+    if (id === 'drones') return s.drones + ' of 6 aboard';
     return 'Tier ' + s.tiers[id] + ' of ' + maxTier;
   };
   return (

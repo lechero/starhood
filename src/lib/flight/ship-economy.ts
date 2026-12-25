@@ -22,7 +22,7 @@ const port = v.picklist(buyers),
 const offer = v.object({ source, port, pods: v.picklist([4, 6, 8]), delivered: amount, bonus: amount });
 export type Contract = v.InferOutput<typeof offer>;
 const entry = v.object({
-  kind: v.picklist(['Sale', 'Bonus', 'Mining', 'Upgrade', 'Haul', 'Station', 'Dividend', 'Bounty']),
+  kind: v.picklist(['Sale', 'Bonus', 'Mining', 'Upgrade', 'Haul', 'Station', 'Dividend', 'Bounty', 'Retainer']),
   text: v.pipe(v.string(), v.maxLength(160)),
   change: v.pipe(v.number(), v.safeInteger()),
 });

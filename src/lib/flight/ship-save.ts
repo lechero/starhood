@@ -18,6 +18,7 @@ import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
 import { passageCourse } from './passage';
+import { storySchema, type Story } from '../story/story';
 
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
@@ -110,6 +111,8 @@ const schema = v.pipe(
     // Bays and bunkers that do not read back are opened afresh, not the flight lost.
     industry: v.optional(v.fallback(v.nullable(industrySchema), null)),
     systems: v.optional(v.fallback(v.nullable(gridSchema), null)),
+    // A story that does not read back is dropped. The flight goes on without it.
+    story: v.optional(v.fallback(v.nullable(storySchema), null)),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
     elapsed: seconds,
@@ -236,6 +239,7 @@ export function saveShip(
   docks?: DockAssignments,
   industry?: Industry,
   battles?: unknown,
+  story?: Story | null,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -253,6 +257,7 @@ export function saveShip(
     fleet,
     jobs,
     industry,
+    story: story ?? undefined,
     epoch: ship.epoch,
     atMs,
     elapsed,

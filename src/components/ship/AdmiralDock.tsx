@@ -4,7 +4,7 @@ import type { CommandSection } from './VesselCommand';
 
 // The boards are docked in the view beside the chart, and one turns into
 // another by the switch at its head. The other sheets lie over a corner of it.
-export type AdmiralBoard = 'threats' | 'contracts' | 'economy';
+export type AdmiralBoard = 'threats' | 'contracts' | 'economy' | 'story';
 export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view' | 'operations';
 
 const tools = [

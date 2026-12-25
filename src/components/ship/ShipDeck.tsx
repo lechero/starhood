@@ -35,6 +35,16 @@ import { ManageBoard, type ManagePick, type ManageStart } from './ManageBoard';
 import { ThreatBoard, ThreatChip } from './ThreatBoard';
 import { BoardSwitch, type BoardTab } from './BoardSwitch';
 import { ContractBoard } from './ContractBoard';
+import {
+  StoryBoard,
+  StoryBriefing,
+  StoryTrack,
+  storyInk,
+  storyWord,
+  type StoryDoes,
+  type StoryNotice,
+} from './StoryBoard';
+import type { Go, StoryAction, StoryView } from '~/lib/story/story';
 import { huntPicture, huntWord, type HuntCard, type HuntPicture } from '~/engine/hunt-picture';
 import type { VesselBattle } from '~/engine/vessel-battle';
 import { FACTIONS } from '~/lib/world/factions';
@@ -584,6 +594,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         );
       },
     },
+    // A raid on the claims brings its own ships, and the task force fights
+    // beside her wherever she is.
+    () => {
+      if (!props.admiral) return;
+      const cast = session.storyBattle;
+      if (!cast) return;
+      const raid = !!session.story?.raid?.engaged;
+      return {
+        tag: cast.tag,
+        hostiles: raid ? cast.hostiles : undefined,
+        allies: cast.allies,
+        pickets: raid ? cast.pickets : 0,
+        message: raid ? cast.message : '',
+      };
+    },
   );
   const [smallScreen, setSmallScreen] = createSignal(false);
   // The damage control plot stands beside the view, in or out of a fight.
@@ -751,7 +776,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         setSheet('contracts');
         sayHunt(huntDebrief);
         huntDebrief = '';
+      } else if (props.admiral && storyDebrief) {
+        // And a raid on the claims on the story's.
+        setSheet('story');
+        sayStory(storyDebrief);
       }
+      storyDebrief = '';
     } else {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
@@ -759,6 +789,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       // Start a phone engagement with the combatants in frame, even from
       // a system chart. Keep following a craft the user is already watching.
       const fitOnEntry = props.admiral && !tracked;
+      // A fight joined at Ceres while a raid is called is that raid.
+      const fought = encounter.game();
+      if (props.admiral && (!fought || (!fought.fighting && !fought.result)) && session.storyOrder({ kind: 'engage' }))
+        store.write(session, atMs);
       encounter.show(tracked);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
       if (fitOnEntry) {
@@ -924,7 +958,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // A board is docked beside the chart and stays while the chart is worked.
   const deckBoard = (): AdmiralBoard | undefined => {
     const current = sheet();
-    return hasDock() && (current === 'threats' || current === 'contracts' || current === 'economy')
+    return hasDock() &&
+      (current === 'threats' || current === 'contracts' || current === 'economy' || current === 'story')
       ? current
       : undefined;
   };
@@ -935,7 +970,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       current === 'course' ||
       current === 'threats' ||
       current === 'contracts' ||
-      current === 'economy'
+      current === 'economy' ||
+      current === 'story'
       ? undefined
       : current;
   };
@@ -963,6 +999,209 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [huntFocus, setHuntFocus] = createSignal<string>();
   const [huntNotice, setHuntNotice] = createSignal('');
   let huntFade: ReturnType<typeof setTimeout> | undefined;
+  // The story: what it shows, what it has just said, and the chapter card.
+  const story = (): StoryView | undefined => (props.admiral ? snapshot()?.story : undefined);
+  const [storyNotice, setStoryNotice] = createSignal('');
+  const [storyNotes, setStoryNotes] = createSignal<StoryNotice[]>([]);
+  const [rereading, setRereading] = createSignal(false);
+  let storyFade: ReturnType<typeof setTimeout> | undefined;
+  let storySeen: number | undefined;
+  let storyDebrief = '';
+  const noteFades = new Map<number, ReturnType<typeof setTimeout>>();
+  // Said at the head of the Story board when it is up, and over the chart
+  // when it is not.
+  let ownNotes = 0;
+  // What the battle is called while it is a raid out of the story.
+  const [raidFight, setRaidFight] = createSignal('');
+  function sayStory(text: string) {
+    if (!text) return;
+    if (deckBoard() === 'story') {
+      clearTimeout(storyFade);
+      setStoryNotice(text);
+      storyFade = setTimeout(() => setStoryNotice(''), 9000);
+      return;
+    }
+    const n = --ownNotes;
+    noteFades.set(
+      n,
+      setTimeout(() => dropNote(n), 10000),
+    );
+    setStoryNotes((notes) => [...notes, { n, text, tone: 'info' as const }].slice(-3));
+  }
+  function dropNote(n: number) {
+    clearTimeout(noteFades.get(n));
+    noteFades.delete(n);
+    setStoryNotes((notes) => notes.filter((note) => note.n !== n));
+  }
+  // What the story logged since it was last read comes up over the chart.
+  // A story found in a save says nothing it said before.
+  function readStory(view?: StoryView) {
+    if (!view) {
+      storySeen = undefined;
+      return;
+    }
+    const seen = storySeen;
+    storySeen = view.serial;
+    if (seen === undefined || view.serial <= seen) return;
+    const fresh = view.log.filter((entry) => entry.n > seen).reverse();
+    for (const entry of fresh)
+      noteFades.set(
+        entry.n,
+        setTimeout(() => dropNote(entry.n), entry.tone === 'alarm' ? 16000 : 10000),
+      );
+    setStoryNotes((notes) => [...notes, ...fresh.map(({ n, text, tone }) => ({ n, text, tone }))].slice(-3));
+  }
+  // The chapter's orders are read over the deck, never over a fight.
+  const briefing = () => {
+    const view = story();
+    return view && hasDock() && !inside() && (!view.chapter.briefed || rereading()) ? view : undefined;
+  };
+  function storyOrder(action: StoryAction) {
+    settle();
+    const hold = session.story && session.storyIssue(action);
+    if (!session.storyOrder(action)) {
+      if (hold) sayStory(hold);
+      return false;
+    }
+    refresh();
+    return true;
+  }
+  function openStory() {
+    changeSheet('story');
+    refresh(false);
+  }
+  // Why an order's place in the game cannot be opened now.
+  function goHold(where: Go) {
+    if (where === 'moon' || where === 'ceres') return s().here === where ? 'Aurora is there.' : courseHold();
+    if (where === 'resources')
+      return s().here || adrift() ? undefined : 'Her craft fly from a berth. Bring Aurora in first.';
+    if (where !== 'battle') return;
+    const view = story();
+    if (s().state.impact) return 'Aurora is lost.';
+    if (encounter.remote()) return 'Leave the intercept first.';
+    if (!view?.raid) return 'No raid is called.';
+    if (view.raid.engaged) return;
+    return view.raid.hold;
+  }
+  function go(where: Go) {
+    if (goHold(where)) return;
+    if (where === 'moon' || where === 'ceres') return huntCourse(where);
+    if (where === 'resources') {
+      if (!adrift()) return openManage({ tab: 'Resources' });
+      // A fight takes her off her berth, and her craft fly only from one.
+      const ground = session.huntGround;
+      const berth = ground ? session.quotePassage('station/' + ground + '/0') : undefined;
+      sayStory('Aurora left her berth for the fight. Berth her again and her craft can work.');
+      if (!berth?.ok) return plot();
+      plotTo(berth.to);
+      return changeSheet('course');
+    }
+    if (where === 'fabricate') return openIndustry('Fabrication');
+    meetRaid();
+  }
+  // Battle stations. A fight already decided is cleared away first, so the
+  // raiders are met by a battle of their own.
+  function meetRaid() {
+    if (engaged()) return;
+    const game = encounter.game();
+    if (game?.fighting && !game.result) {
+      if (game.cast !== session.storyBattle?.tag) sayStory('Finish the fight in hand first.');
+      return toggleBattle();
+    }
+    if (!encounter.fresh()) return sayStory('Recover the craft still out, then call battle stations again.');
+    toggleBattle();
+  }
+  // Off her berth and free to lay a course back to one.
+  const adrift = () => !s().here && !courseHold() && free();
+  const storyDoes: StoryDoes = {
+    goWord: (where) => (where === 'resources' && adrift() ? 'Return to berth' : undefined),
+    begin() {
+      settle();
+      if (!session.beginStory()) return;
+      refresh();
+    },
+    leave() {
+      if (!session.abandonStory()) return;
+      if (storyHeld) {
+        storyHeld = false;
+        atMs = Date.now();
+        session.ship.clock.paused = false;
+      }
+      setRaidFight('');
+      setRereading(false);
+      for (const fade of noteFades.values()) clearTimeout(fade);
+      noteFades.clear();
+      setStoryNotes([]);
+      refresh();
+    },
+    order: storyOrder,
+    go,
+    goHold,
+    orders: () => setRereading(true),
+  };
+  // A chapter's orders are read with the voyage clock held, and the clock
+  // runs on again once they are taken, if it was the orders that held it.
+  let storyHeld = false;
+  function holdForOrders() {
+    // A flight reset or another deck's save can take the story away under a card.
+    if (!session.story) storyHeld = false;
+    if (
+      !session.story ||
+      session.story.briefed ||
+      storyHeld ||
+      !hasDock() ||
+      session.ship.clock.paused ||
+      encounter.sharedClock() ||
+      preview() ||
+      patrolRun()
+    )
+      return;
+    settle();
+    session.ship.clock.paused = true;
+    storyHeld = true;
+    refresh();
+  }
+  function takeOrders() {
+    setRereading(false);
+    if (storyHeld) {
+      storyHeld = false;
+      atMs = Date.now();
+      session.ship.clock.paused = false;
+    }
+    if (story() && !story()!.chapter.briefed) storyOrder({ kind: 'brief' });
+    else refresh();
+    canvas.focus({ preventScroll: true });
+  }
+  // A raid's fight is settled the moment it is decided, whoever is watching.
+  function settleStoryFight(game?: VesselBattle) {
+    session.fighting = !!game && game.fighting && !game.result && !game.intercept;
+    const raid = session.story?.raid;
+    // The fight keeps the raid's name after it is settled, until another is joined.
+    if (!raid) {
+      if (raidFight() && !game?.cast.startsWith('raid:')) setRaidFight('');
+      return;
+    }
+    const tag = session.storyBattle?.tag;
+    const mine = !!game && !game.intercept && !!tag?.startsWith('raid:') && game.cast === tag;
+    const name = mine ? (session.storyBattle?.title ?? '') : '';
+    if (name !== raidFight()) setRaidFight(name);
+    if (!raid.engaged) {
+      // A fight found already joined, as after a reload, is still this raid's.
+      if (mine && game!.fighting && !game!.result && session.storyOrder({ kind: 'engage' })) refresh();
+      return;
+    }
+    if (!mine) {
+      // The fight never opened, or the deck came back without it.
+      if (session.storyOrder({ kind: 'disengage' })) refresh();
+      return;
+    }
+    if (!game!.result) return;
+    const won = game!.result !== 'Aurora disabled';
+    if (!session.storyOrder({ kind: 'battle', result: won ? 'won' : 'lost' })) return;
+    storyDebrief = session.story?.log[0]?.text ?? '';
+    setTraffic(session.fleet);
+    refresh();
+  }
   function sayHunt(text: string) {
     clearTimeout(huntFade);
     setHuntNotice(text);
@@ -1086,6 +1325,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (deckBoard() === next) return changeSheet();
     if (next === 'economy') return openManage();
     if (next === 'contracts') return openContracts();
+    if (next === 'story') return openStory();
     changeSheet(next);
   }
   // The bounties, opened at the world asked for.
@@ -1944,6 +2184,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
     setSnapshot(current);
+    if (props.admiral) readStory(current.story);
+    // The story moves on the voyage clock, with nobody giving an order.
+    if (current.storyMoved && !preview()) store.write(session, atMs);
     if (pinLapsed(current, host(), pinnedAt)) setHost('');
     updated = false;
     // The boards are read a few times a second, and at once when she arrives
@@ -2317,7 +2560,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (game.outcome === 'cleared') broughtIn(mission.order.world, mission.order.target, game.flag.name);
       refresh();
     }
-    if (props.admiral && game && !mission) settleHuntFight(game);
+    // A raid on the claims is the story's fight, never a contract's.
+    if (props.admiral && !mission) {
+      settleStoryFight(game);
+      holdForOrders();
+    }
+    // A raid out of the story is no contract's fight. Any other is, with or without the task force in it.
+    if (props.admiral && game && !mission && !game.cast.startsWith('raid:')) settleHuntFight(game);
     if (props.admiral && !preview()) watchSweeps();
     const elapsed = shared ? game!.time - before : 0;
     const run = patrolRun();
@@ -3166,10 +3415,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           !event.repeat &&
           hasDock() &&
           !focused() &&
-          (event.code === 'KeyB' || event.code === 'KeyC' || event.code === 'KeyE')
+          (event.code === 'KeyB' || event.code === 'KeyC' || event.code === 'KeyE' || event.code === 'KeyM')
         ) {
           event.preventDefault();
-          toggleBoard(event.code === 'KeyB' ? 'threats' : event.code === 'KeyC' ? 'contracts' : 'economy');
+          toggleBoard(
+            event.code === 'KeyB'
+              ? 'threats'
+              : event.code === 'KeyC'
+                ? 'contracts'
+                : event.code === 'KeyE'
+                  ? 'economy'
+                  : 'story',
+          );
           return;
         }
       }
@@ -3900,6 +4157,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         shortcut: 'C',
       },
       { key: 'economy', name: 'Economy', word: cr(account(traffic(), session.mining).balance), shortcut: 'E' },
+      { key: 'story', name: 'Story', word: storyWord(story()), ink: storyInk(story()), shortcut: 'M' },
     ];
   };
   const boardLead = () => (
@@ -4043,7 +4301,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           admiral={props.admiral}
           panning={panning()}
           chart={overhead()}
-          encounter={encounters[watch()?.zone ?? 'core'].title}
+          encounter={raidFight() || encounters[watch()?.zone ?? 'core'].title}
           damage={
             encounter.remote()
               ? undefined
@@ -4907,6 +5165,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               )}
             </Show>
           </Show>
+          <Show when={hasDock() && !focused() && !inside() && !spaceMap()}>
+            <StoryTrack
+              view={story()}
+              notices={storyNotes()}
+              open={deckBoard() === 'story'}
+              does={storyDoes}
+              show={openStory}
+              dismiss={dropNote}
+            />
+          </Show>
+          <Show when={deckBoard() === 'story' && !focused()}>
+            <StoryBoard
+              view={story()}
+              does={storyDoes}
+              lead={boardLead()}
+              notice={storyNotice()}
+              close={() => changeSheet()}
+            />
+          </Show>
+          <Show when={briefing()}>{(view) => <StoryBriefing view={view()} take={takeOrders} />}</Show>
           <Show when={deckBoard() === 'threats' && !focused() && threats()}>
             {(picture) => (
               <ThreatBoard
