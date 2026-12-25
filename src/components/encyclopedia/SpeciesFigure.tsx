@@ -6,6 +6,7 @@ import { speciesPage, type SpeciesId } from '~/data/new-species/text';
 import { levels, type Level } from '~/lib/encyclopedia/page';
 import { DrazzanFigure, YkantiFigure } from './BlackShipFigures';
 import { figures } from './figures';
+import { standing } from './pictures';
 
 type Kin = {
   id: SpeciesId | PeopleId;
@@ -19,18 +20,19 @@ const all: readonly Kin[] = [
   ...species.map((s): Kin => ({ ...s, page: speciesPage(s.id), beside: 'human' })),
   ...peoples.map((p): Kin => ({ ...p, page: peoplePage(p.id), beside: 'tbs-human' })),
 ];
-/** Everyone of one story whose height we know, smallest first. */
+const reach = (s: Kin) => s.height?.meters ?? standing(s.id)?.high ?? 0;
+/** Everyone of one story that we can stand on a floor, smallest first. */
 const kinOf = (id: Kin['id']) => {
   const { beside } = all.find((s) => s.id === id)!;
   return all
-    .filter((s) => s.beside === beside && s.height && figures[s.id])
-    .sort((a, b) => a.height!.meters - b.height!.meters);
+    .filter((s) => s.beside === beside && (standing(s.id) || (s.height && figures[s.id])))
+    .sort((a, b) => reach(a) - reach(b));
 };
 /** The height that a line-up has to hold, and the marks beside it. */
-const topOf = (kin: readonly Kin[]) => 1.1 * Math.max(2, ...kin.map((s) => s.height!.meters));
+const topOf = (kin: readonly Kin[]) => 1.1 * Math.max(2, ...kin.map(reach));
 const marksOf = (top: number) => [...Array(Math.floor(top * 2) + 1)].map((_, i) => i / 2);
 /** The height of the line-up in pixels, and in the units of a figure of this height. */
-const floor = 180,
+const floor = 230,
   tall = (height: number, top: number) => (100 * top) / height;
 const meters = (n: number) => n.toLocaleString('en-US') + ' m';
 
@@ -102,23 +104,38 @@ export function HeightLineup(props: { id: SpeciesId | PeopleId; open: (id: strin
           {(s) => (
             <li aria-current={s.id === props.id ? 'true' : undefined}>
               <button onClick={() => props.open(s.page)}>
-                <svg
-                  viewBox={`${-figures[s.id]!.half} ${-tall(s.height!.meters, top())} ${2 * figures[s.id]!.half} ${tall(s.height!.meters, top())}`}
-                  style={{ width: (floor * 2 * figures[s.id]!.half) / tall(s.height!.meters, top()) + 'px' }}
-                  height={floor}
-                  aria-hidden="true"
-                >
-                  <path class={figures[s.id]!.guess && 'ec-guess'} d={figures[s.id]!.path} />
-                  <path
-                    class="ec-height"
-                    data-stated={s.height!.level === 'official'}
-                    d="M-60 -100H60"
-                    vector-effect="non-scaling-stroke"
-                  />
-                </svg>
+                <span class="ec-stand" style={{ height: floor + 'px' }}>
+                  {standing(s.id) ? (
+                    <img
+                      src={standing(s.id)!.src}
+                      alt=""
+                      loading="lazy"
+                      width={(standing(s.id)!.wide * floor) / top()}
+                      height={(standing(s.id)!.high * floor) / top()}
+                    />
+                  ) : (
+                    <svg
+                      viewBox={`${-figures[s.id]!.half} ${-tall(s.height!.meters, top())} ${2 * figures[s.id]!.half} ${tall(s.height!.meters, top())}`}
+                      width={(floor * 2 * figures[s.id]!.half) / tall(s.height!.meters, top())}
+                      height={floor}
+                      aria-hidden="true"
+                    >
+                      <path class={figures[s.id]!.guess && 'ec-guess'} d={figures[s.id]!.path} />
+                    </svg>
+                  )}
+                  <Show when={s.height}>
+                    {(height) => (
+                      <i
+                        class="ec-height"
+                        data-stated={height().level === 'official'}
+                        style={{ bottom: (100 * height().meters) / top() + '%' }}
+                      />
+                    )}
+                  </Show>
+                </span>
                 <b>{s.name}</b>
                 <small>
-                  {meters(s.height!.meters)} · {levels[s.height!.level].name}
+                  {s.height ? `${meters(s.height.meters)} · ${levels[s.height.level].name}` : 'Body not described'}
                 </small>
               </button>
             </li>
