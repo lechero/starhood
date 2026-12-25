@@ -12,10 +12,12 @@ import { spec as envoyShuttle } from './envoy-shuttle.data';
 import { spec as et21 } from './et-21.data';
 import { spec as gontCruiser } from './gont-cruiser.data';
 import { spec as hssAurora } from './hss-aurora.data';
+import { spec as lacedaemon } from './lacedaemon.data';
 import { spec as leviathan } from './leviathan.data';
 import { spec as liberty } from './liberty.data';
 import { spec as lowelana } from './lowelana.data';
 import { spec as macPlatform } from './mac-platform.data';
+import { spec as nidhogg } from './nidhogg.data';
 import { spec as ninel } from './ninel.data';
 import { spec as omniBattleship } from './omni-battleship.data';
 import { spec as omniCarrier } from './omni-carrier.data';
@@ -40,6 +42,8 @@ export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-armstrong': { spec: armstrong, load: () => import('./armstrong') },
   'tns-liberty': { spec: liberty, load: () => import('./liberty') },
   'tns-thanatos': { spec: thanatos, load: () => import('./thanatos') },
+  'tns-lacedaemon': { spec: lacedaemon, load: () => import('./lacedaemon') },
+  'tns-nidhogg': { spec: nidhogg, load: () => import('./nidhogg') },
   'tns-leviathan': { spec: leviathan, load: () => import('./leviathan') },
   'tns-tripoli': { spec: tripoli, load: () => import('./tripoli') },
   'tns-et-21': { spec: et21, load: () => import('./et-21') },
