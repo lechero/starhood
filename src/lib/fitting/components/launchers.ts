@@ -202,6 +202,24 @@ export const blackLaunchers: Component[] = [
     basis: stated('ch 6, 1:32:06; ch 8, 2:20:13'),
     universe: 'black-ship',
   },
+  {
+    id: 'dart-pod-xs',
+    name: 'Short-range missile pod',
+    family: 'launcher',
+    size: 'XS',
+    mounts: ['external'],
+    length: 2.6,
+    mass: tonnes(2.6),
+    power: 1,
+    heat: 0,
+    crew: 0,
+    ammo: ['missile-dart'],
+    effect: { kind: 'launcher', tubes: 8, holds: 8, cycle: 30, rounds: ['missile-dart'] },
+    rating: 0.35,
+    text: 'Eight small missiles in one box. A Mantis tank has it behind the turret on her roof.',
+    basis: stated('ch 54, 14:21; ch 54, 19:01'),
+    universe: 'black-ship',
+  },
 ];
 
 export type Round = {
@@ -324,6 +342,16 @@ export const rounds: Record<Ammo, Round> = {
     stoppable: true,
     text: 'A third of a common missile, and weak against a shield. It comes in volleys.',
     at: 'ch 6, 1:32:06; ch 15, 6:14:41',
+  },
+  'missile-dart': {
+    id: 'missile-dart',
+    name: 'Short-range missile',
+    damage: 2.5,
+    shield: 0.4,
+    armor: 1.2,
+    stoppable: true,
+    text: 'Made for the tread of a tank and for a flyer close by. Its motor burns only for seconds.',
+    at: 'ch 54, 19:01',
   },
   'mine-tactical': {
     id: 'mine-tactical',

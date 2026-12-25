@@ -111,6 +111,9 @@ const special: Record<string, Pattern> = {
   'coil-xs': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
   'coil-s': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
   'pd-kinetic': { rounds: 16, gap: 0.05, flight: 0.3, tail: 0.05, width: 0.03, color: 0xffcf83 },
+  'pd-xs': { rounds: 16, gap: 0.05, flight: 0.3, tail: 0.05, width: 0.03, color: 0xffcf83 },
+  'cannon-tri-s': { rounds: 2, gap: 0.9, flight: 0.5, tail: 0.12, width: 0.05, color: 0xffb060 },
+  'rail-micro-xs': { rounds: 1, gap: 0, flight: 0.3, tail: 0.4, width: 0.06, color: 0xbfe2ff },
 };
 const patternOf = (part: Component) =>
   special[part.id] ??
@@ -151,7 +154,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
   order.forEach((guns, place) => {
     const { part, point } = guns[0];
     const pattern = patternOf(part),
-      stream = part.family === 'gun' || part.id === 'pd-kinetic',
+      stream = part.family === 'gun' || part.id.startsWith('pd-'),
       long = Math.max(0.5, part.length * scale);
     const up = guns[0].facing[2] > 0.9 && part.family === 'launcher';
     let start = (starts[point.id] = place * step);

@@ -105,6 +105,7 @@ const pace = (gun: Gun) => (gun.damage * (gun.shield + gun.armor)) / 2 / gun.cyc
 const engines: Record<Ammo, number | undefined> = {
   missile: ENGINES.missile.speed,
   'missile-hawk': ENGINES.missile.speed,
+  'missile-dart': ENGINES.missile.speed / 2,
   'missile-nuclear': ENGINES.missile.speed,
   'missile-singularity': ENGINES.missile.speed,
   torpedo: ENGINES.torpedo.speed,

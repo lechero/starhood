@@ -247,3 +247,52 @@ export function probeRack(pen: Pen, l: number) {
     plate,
   );
 }
+
+/** Eight short missiles in a box on a foot, four over four. The front is open. */
+export function dartPod(pen: Pen, l: number): Vec3[] {
+  const w = 0.24 * l,
+    foot = 0.09 * l,
+    top = 0.34 * l,
+    mouth = 0.4 * l,
+    r = 0.044 * l;
+  extrude(
+    pen,
+    'y',
+    [
+      [-0.22 * l, -0.02 * l],
+      [0.2 * l, -0.02 * l],
+      [0.1 * l, foot + 0.01 * l],
+      [-0.12 * l, foot + 0.01 * l],
+    ],
+    [-0.12 * l, 0.12 * l],
+    dark,
+    { cut: 0.014 * l },
+  );
+  extrude(
+    pen,
+    'y',
+    [
+      [-0.46 * l, foot],
+      [mouth - 0.05 * l, foot],
+      [mouth - 0.01 * l, top],
+      [-0.36 * l, top],
+      [-0.46 * l, top - 0.08 * l],
+    ],
+    [-w, w],
+    shell,
+    { cut: 0.018 * l },
+  );
+  const out: Vec3[] = [];
+  for (const z of [foot + 0.065 * l, foot + 0.18 * l])
+    for (const y of spread(4, -0.165 * l, 0.165 * l)) {
+      tube(pen, [[mouth - 0.09 * l, r], [mouth, r]], dark, { y, z, hole: pen.near ? 0.8 * r : 0, deep: 0.05 * l, cap: bore, ends: 'last', n: pen.near ? 10 : 4 }); // prettier-ignore
+      if (pen.near)
+        tube(pen, [[mouth - 0.045 * l, 0.6 * r], [mouth - 0.008 * l, 0.12 * r]], [warning], { y, z, ends: 'last', n: 8 }); // prettier-ignore
+      out.push([mouth, y, z]);
+    }
+  if (!pen.near) return out;
+  for (const x of [-0.24 * l, 0.02 * l, 0.2 * l])
+    block(pen, [x, x + 0.03 * l], [-w - 0.012 * l, w + 0.012 * l], [foot + 0.02 * l, top + 0.01 * l], plate, { cut: 0.008 * l }); // prettier-ignore
+  pen.b.box(-0.1 * l, 0, top + 0.012 * l, 0.12 * l, 0.1 * l, 0.02 * l, lamp, 0.9);
+  return out;
+}
