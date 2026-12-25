@@ -391,13 +391,20 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       varying vec3 local,paint,N,eye;
       varying float emissive;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        local=position; eye=-p.xyz;
+        vec4 place=vec4(position,1.);
+        vec3 out_=normal;
+        // Parts on a hull are drawn many at a time, each at its own mount.
+        #ifdef USE_INSTANCING
+        place=instanceMatrix*place;
+        out_=mat3(instanceMatrix)*normal;
+        #endif
+        vec4 p=modelViewMatrix*place;
+        local=place.xyz; eye=-p.xyz;
         paint=color; emissive=glow;
         #ifdef SHOW_REGISTRY
         showPower(position,paint,emissive);
         #endif
-        N=normalMatrix*normal;
+        N=normalMatrix*out_;
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader: `
