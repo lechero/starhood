@@ -149,7 +149,8 @@ export function mates(frame: Pick<Frame, 'name' | 'length'>, point: Hardpoint, p
   if (point.builtIn) return 'This is part of the hull.';
   if (!part.mounts.includes(point.mount))
     return `${point.name} takes ${takes[point.mount]}. This ${goes[part.mounts[0]]}.`;
-  if (!smaller(part.size, point.size)) return `Too big: this is size ${part.size} and the mount takes up to ${point.size}.`;
+  if (!smaller(part.size, point.size))
+    return `Too big: this is size ${part.size} and the mount takes up to ${point.size}.`;
   if (part.minHull && frame.length < part.minHull)
     return `Needs a ship of at least ${whole(part.minHull)} m. ${frame.name} is ${whole(frame.length)} m.`;
   return '';

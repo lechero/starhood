@@ -22,7 +22,16 @@ import {
 // The rule on a small frigate of our own: two guns, a bay, two machines.
 const rows: MountRow[] = [
   { id: 'bow', name: 'Bow gun', size: 'L', mount: 'fixed', at: [150, 0, 5], part: 'mac' },
-  { id: 'deck', name: 'Deck gun', size: 'S', mount: 'turret', at: [40, 12, 9], count: 2, step: [-30, 0, 0], mirror: true },
+  {
+    id: 'deck',
+    name: 'Deck gun',
+    size: 'S',
+    mount: 'turret',
+    at: [40, 12, 9],
+    count: 2,
+    step: [-30, 0, 0],
+    mirror: true,
+  },
   { id: 'core', name: 'Reactor room', size: 'M', mount: 'internal', at: [-60, 0, 0], part: 'reactor-m' },
   { id: 'spare', name: 'Machine room', size: 'L', mount: 'internal', at: [-90, 0, 0], part: 'shield-m' },
   { id: 'keel', name: 'Keel gun', size: 'L', mount: 'fixed', at: [100, 0, -9], part: 'mac', builtIn: true },
@@ -55,11 +64,21 @@ describe('the fit rule', () => {
   });
 
   it('takes a smaller part on a larger mount of the same type', () => {
-    expect(sizes.map(sizes.indexOf, sizes)).toEqual([0, 1, 2, 3, 4]);
+    expect(sizes).toEqual(['XS', 'S', 'M', 'L', 'XL']);
     expect(smaller('XS', 'XL')).toBe(true);
     expect(smaller('XL', 'L')).toBe(false);
     expect(say('spare', 'shield-s')).toBe('');
-    expect([3, 5, 14, 15, 49, 50, 149, 150, 9000].map(sizeOf)).toEqual(['XS', 'S', 'S', 'M', 'M', 'L', 'L', 'XL', 'XL']);
+    expect([3, 5, 14, 15, 49, 50, 149, 150, 9000].map(sizeOf)).toEqual([
+      'XS',
+      'S',
+      'S',
+      'M',
+      'M',
+      'L',
+      'L',
+      'XL',
+      'XL',
+    ]);
   });
 
   it('lets a gun run hot for a while and a machine never', () => {
@@ -118,7 +137,9 @@ describe('a hull written as rows', () => {
       'keel',
       'fin',
     ]);
-    const [port, starboard] = ['deck-port-2', 'deck-starboard-2'].map((id) => frame.hardpoints.find((p) => p.id === id)!);
+    const [port, starboard] = ['deck-port-2', 'deck-starboard-2'].map((id) =>
+      frame.hardpoints.find((p) => p.id === id)!,
+    );
     expect(port).toMatchObject({ name: 'Port deck gun 2', at: [10, 12, 9], group: 'Port deck gun', arc: 120 });
     expect(starboard).toMatchObject({ name: 'Starboard deck gun 2', at: [10, -12, 9] });
     for (const p of layout([{ ...rows[1], facing: [1, 1, 0], up: [0, 3, 3] }]).hardpoints)
