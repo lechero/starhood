@@ -110,3 +110,6 @@ Also:
 
 - Weapon ranges live in `src/lib/flight/ranges.ts`, parts and their rules in
   `src/lib/fitting`. A new hull brings her own mounts: `docs/HARDPOINTS.md`.
+- The Black Ship waits for its author, and a production build leaves it out.
+  Every file about it needs `black-ship` in its path, and shared code must not
+  name it: "A universe can wait" in `docs/ENCYCLOPEDIA.md`.

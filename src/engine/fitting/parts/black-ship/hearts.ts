@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../lib/astro/kepler';
+import type { Vec3 } from '../../../../lib/astro/kepler';
 import {
   ball,
   block,
@@ -29,7 +29,7 @@ import {
   windows,
   type Pen,
   type Span,
-} from '../shapes';
+} from '../../shapes';
 
 // Machinery of The Black Ship. The glow shows how much power runs through a
 // part, and its color what kind of part it is.

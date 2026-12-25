@@ -1,4 +1,3 @@
-import type { PeopleId } from '~/data/black-ship/text';
 import type { SpeciesId } from '~/data/new-species/text';
 
 // Flat figures of the peoples, drawn by us from what the story says and from
@@ -12,12 +11,12 @@ export type Figure = {
   /** The story says so little that this is a guess, so it is drawn as an outline. */
   guess?: true;
 };
-type Point = [x: number, y: number];
+export type Point = [x: number, y: number];
 type Joint = [x: number, y: number, r: number];
 
 const n = (v: number) => +v.toFixed(2);
 /** Every piece winds the same way, so that pieces that overlap melt into one shape. */
-function closed(points: Point[], smooth = false): string {
+export function closed(points: Point[], smooth = false): string {
   const area = points.reduce((sum, [x, y], i) => {
     const [a, b] = points[(i + 1) % points.length];
     return sum + x * b - a * y;
@@ -39,13 +38,13 @@ function closed(points: Point[], smooth = false): string {
     'Z'
   );
 }
-const oval = (x: number, y: number, rx: number, ry = rx, turn = 0): string => {
+export const oval = (x: number, y: number, rx: number, ry = rx, turn = 0): string => {
   const [c, s] = [Math.cos((turn * Math.PI) / 180) * rx, Math.sin((turn * Math.PI) / 180) * rx];
   const arc = `A${rx} ${ry} ${turn} 0 1`;
   return `M${n(x - c)} ${n(y - s)}${arc} ${n(x + c)} ${n(y + s)}${arc} ${n(x - c)} ${n(y - s)}Z`;
 };
 /** A limb: round joints of different widths with a straight piece between each two. */
-const limb = (...joints: Joint[]): string =>
+export const limb = (...joints: Joint[]): string =>
   joints
     .map(([x, y, r], i) => {
       const next = joints[i + 1];
@@ -65,9 +64,9 @@ const limb = (...joints: Joint[]): string =>
     })
     .join('');
 /** Both sides of a body seen from the front. */
-const pair = (draw: (side: 1 | -1) => string) => draw(1) + draw(-1);
+export const pair = (draw: (side: 1 | -1) => string) => draw(1) + draw(-1);
 /** A trunk from its half widths, top to bottom. */
-const trunk = (...rows: [y: number, half: number][]) =>
+export const trunk = (...rows: [y: number, half: number][]) =>
   closed([...rows.map(([y, h]): Point => [h, y]), ...[...rows].reverse().map(([y, h]): Point => [-h, y])], true);
 
 const legs = (wide = 1, hip = 4.8) =>
@@ -76,7 +75,7 @@ const legs = (wide = 1, hip = 4.8) =>
       limb([s * hip, -50, 5.2 * wide], [s * (hip + 0.7), -27, 3.6 * wide], [s * (hip + 0.9), -5, 2.2 * wide]) +
       oval(s * (hip + 2.2), -1.7, 3.8, 1.7),
   );
-const arms = (shoulder: number, y = -78, wide = 1, reach = 1) =>
+export const arms = (shoulder: number, y = -78, wide = 1, reach = 1) =>
   pair((s) =>
     limb(
       [s * shoulder, y, 3.1 * wide],
@@ -138,97 +137,13 @@ const bird =
     )
     .join('');
 
-const person: Figure = {
+export const person: Figure = {
   half: 21,
   path: oval(0, -91.6, 5.3, 7.2) + oval(0, -94, 6.2, 6) + neck + chest + arms(11) + legs(),
 };
 
-// The pieces of the Drazzan and of the Ykanti stand alone, because their pages
-// color petals and feathers and look under the skin.
-export const drazzanPieces = {
-  petals: [...Array(9)].map((_, i) => {
-    const turn = -90 + i * 40,
-      a = (turn * Math.PI) / 180;
-    return oval(9.6 * Math.cos(a), -85.6 + 9.6 * Math.sin(a), 4.8, 3.1, turn);
-  }),
-  body:
-    oval(0, -85.6, 7.4, 7.2) +
-    limb([0, -79, 2.6], [0, -72, 4.4], [0, -58, 6.4], [0, -45, 7]) +
-    pair(
-      (s) =>
-        // Two legs that bend up before they come down, and two that do not.
-        limb([s * 4, -45, 4], [s * 17, -57, 2.7], [s * 21, -30, 2], [s * 28, -1.6, 1.4]) +
-        limb([s * 3, -44, 3.6], [s * 10, -33, 2.7], [s * 7.5, -16, 1.9], [s * 13, -1.6, 1.4]) +
-        // Four vines a side in place of arms, each with a claw.
-        [0, 1, 2, 3]
-          .map((i) =>
-            limb(
-              [s * 3.6, -75 + i * 1.5, 1.7],
-              [s * (15 + 2 * i), -90 + i * 9, 1.4],
-              [s * (27 + 2.5 * i), -81 + i * 11, 1.1],
-              [s * (30 - 2 * i), -66 + i * 11, 0.8],
-              [s * (34 - 3 * i), -62 + i * 11, 0.4],
-            ),
-          )
-          .join('') +
-        // Two small arms a side at the belly.
-        limb([s * 5, -56, 1.3], [s * 12, -51, 1], [s * 15, -56, 0.5]) +
-        limb([s * 5.4, -51, 1.3], [s * 11, -45.5, 1], [s * 15, -49, 0.5]),
-    ),
-  eyes: [...Array(12)].map((_, i): Point => {
-    const ring = i < 4 ? 2.2 : 4.9,
-      a = ((i < 4 ? i * 90 + 45 : (i - 4) * 45) * Math.PI) / 180;
-    return [ring * Math.cos(a), -85.6 + ring * Math.sin(a)];
-  }),
-  /** The one that thinks: round like a mushroom, behind the chest. */
-  head: oval(0, -64, 5.4, 3.9) + trunk([-62.5, 1.8], [-58, 1.6], [-54, 2.2]),
-};
-export const ykantiPieces = {
-  body:
-    oval(0, -92, 6.6, 7.9) +
-    closed([
-      [-2.4, -92],
-      [0, -82.6],
-      [2.4, -92],
-    ]) +
-    limb([0, -86, 3.4], [0, -78, 5]) +
-    trunk([-82, 5], [-77, 10.6], [-66, 11.4], [-55, 8], [-46, 5.6], [-38, 7.4], [-33, 6]) +
-    arms(10.4, -75, 0.78, 0.92) +
-    // The tail comes round to the side.
-    limb([2, -38, 3], [20, -28, 2.5], [44, -22, 1.8], [72, -27, 0.8]) +
-    pair(
-      (s) =>
-        limb([s * 5, -35, 4.6], [s * 8.2, -21, 2.5], [s * 5.6, -10, 1.5], [s * 6.4, -1.8, 1.5]) +
-        [-5, -3, -1, 1, 3, 5].map((x) => limb([s * 6.4, -1.8, 1], [s * 6.4 + x, -0.7, 0.6])).join(''),
-    ),
-  /** Head, neck, forearms, thighs, the small wings and the tail. Longer on a woman. */
-  feathers: (long: number) =>
-    [-26, -13, 0, 13, 26]
-      .map((turn) => {
-        const a = ((turn - 90) * Math.PI) / 180,
-          r = 4.4 * long;
-        return oval((5 + r) * Math.cos(a), -94.6 + (1 + r) * Math.sin(a), r, 1.7, turn - 90);
-      })
-      .join('') +
-    pair(
-      (s) =>
-        oval(s * 6.4, -82, 1.5, 3.4 * long, s * -14) +
-        oval(s * 15.6, -53, 1.6, 4.6 * long, s * -8) +
-        oval(s * 9.4, -28, 1.8, 4.4 * long, s * 12) +
-        // Wings too small to fly with.
-        oval(s * 14, -76, 2.2, 5.6 * long, s * 38) +
-        oval(s * 16.2, -72, 1.8, 4.6 * long, s * 58),
-    ) +
-    [0, 1, 2, 3].map((i) => oval(38 + i * 11, -21.4 - i * 1.4, 7 * long, 1.9 + 0.3 * long, 8 - i * 6)).join(''),
-  /** Three pairs, from the front to the side. */
-  eyes: ([-5.7, -3.9, -1.9, 1.9, 3.9, 5.7] as const).map((x, i): Point => [x, [-93, -94.6, -93.4][i < 3 ? i : 5 - i]]),
-};
-
-export const figures: Partial<Record<SpeciesId | PeopleId, Figure>> = {
+export const figures: Partial<Record<SpeciesId, Figure>> = {
   human: person,
-  'tbs-human': person,
-  'tbs-drazzan': { half: 40, path: drazzanPieces.body + drazzanPieces.petals.join('') + drazzanPieces.head },
-  'tbs-ykanti': { half: 40, path: ykantiPieces.body + ykantiPieces.feathers(1) },
   // Four legs of a bear, and an upright chest in front.
   gont: {
     half: 56,

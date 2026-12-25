@@ -1,5 +1,6 @@
 import type { Bill, Material } from '../flight/ship-industry';
 import { loose, partById, type Component, type Family } from './components';
+import { blackEffort } from './components/black-ship';
 import type { Size } from './hardpoints';
 
 // What it takes to make a part, to store it, to fit it and to buy it.
@@ -59,19 +60,7 @@ const effort: Record<string, number> = {
   emitter: 0.4,
   'cargo-frame': 0.4,
   'cargo-frame-l': 0.4,
-  'pd-kinetic': 0.6,
-  'coil-xs': 0.8,
-  'mine-clip': 0.4,
-  'pd-xs': 0.6,
-  'captains-chair': 4,
-  'skin-m': 3,
-  'skin-l': 3,
-  'skin-xl': 3,
-  'pulse-beam': 2,
-  'pulse-beam-turret': 2,
-  'shield-twin-l': 1.6,
-  'shield-twin-xl': 1.6,
-  'hangar-field': 0.4,
+  ...blackEffort,
 };
 /** What the career's four refits cost before they were parts. */
 const listed: Record<string, number> = {

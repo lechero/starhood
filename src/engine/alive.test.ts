@@ -1,10 +1,10 @@
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { finishMaterial } from '../finish/finish';
-import { libraryHull } from '../library-hulls';
+import { finishMaterial } from './finish/finish';
+import { libraryHull } from './library-hulls';
 import { alive } from './alive';
-import { hulls } from './hulls';
-import { cage, geometry, inner } from './ur-diviner';
+import { hulls } from './black-ship/hulls';
+import { cage, geometry, inner } from './black-ship/ur-diviner';
 
 const settled = () => new Promise((done) => setTimeout(done, 0));
 

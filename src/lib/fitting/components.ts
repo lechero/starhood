@@ -1,11 +1,12 @@
 import { isOpen } from '../encyclopedia/universes';
-import { bays, blackBays } from './components/bays';
-import { blackElectronics, electronics, upgrades, type Upgrade } from './components/electronics';
-import { blackGuns, fleetGuns, guns } from './components/guns';
-import { blackLaunchers, launchers } from './components/launchers';
-import { blackMachinery, machinery } from './components/machinery';
+import { bays } from './components/bays';
+import { blackParts } from './components/black-ship';
+import { electronics, upgrades, type Upgrade } from './components/electronics';
+import { fleetGuns, guns } from './components/guns';
+import { launchers } from './components/launchers';
+import { machinery } from './components/machinery';
 import { macs } from './components/macs';
-import { blackProtection, protection } from './components/protection';
+import { protection } from './components/protection';
 import type { Component, Family } from './components/types';
 
 // The one table of parts. Each family keeps its own file, and adds rows
@@ -20,13 +21,7 @@ export const components: readonly Component[] = [
   ...machinery,
   ...electronics,
   ...bays,
-  // The parts of The Black Ship.
-  ...blackGuns,
-  ...blackLaunchers,
-  ...blackProtection,
-  ...blackMachinery,
-  ...blackElectronics,
-  ...blackBays,
+  ...blackParts,
 ];
 const byId = new Map(components.map((part) => [part.id, part]));
 export const partById = (id: string): Component | undefined => byId.get(id);

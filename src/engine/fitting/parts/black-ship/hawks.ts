@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../lib/astro/kepler';
+import type { Vec3 } from '../../../../lib/astro/kepler';
 import {
   ball,
   block,
@@ -20,7 +20,7 @@ import {
   tube,
   warning,
   type Pen,
-} from '../shapes';
+} from '../../shapes';
 
 // The launchers of The Black Ship. All of them are low boxes, and the doors
 // tell them apart: five large round ones, a grid of small ones, or a lid.

@@ -25,7 +25,7 @@ import type { InteriorFrame } from './aurora/interior/view';
 import { auroraMaterial, maxWounds } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { makePetrel } from './aurora/petrel';
-import { alive } from './black-ship/alive';
+import { alive } from './alive';
 import { burning } from './black-ship/fire';
 import { places, type Company } from './black-ship/company';
 import type { Wound } from './black-ship/wounds';

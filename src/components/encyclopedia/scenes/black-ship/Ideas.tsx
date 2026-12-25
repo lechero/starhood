@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
 import { hulls } from '~/engine/black-ship/hulls';
-import { figures } from '../figures';
-import { shapeOf } from './from-above';
+import { figures } from './figures';
+import { shapeOf } from '../from-above';
 import { BattleMap } from './BattleMap';
 
 // The pictures of the technology pages. Each answers the question of its page
@@ -274,7 +274,7 @@ function Chair() {
           )}
         </For>
         <g transform="translate(500 372) scale(1.04)">
-          <path d={figures['tbs-human']!.path} fill={pilot().joined ? '#77e9c2' : '#8ba0b3'} />
+          <path d={figures['tbs-human'].path} fill={pilot().joined ? '#77e9c2' : '#8ba0b3'} />
         </g>
       </svg>
       <div class="en-views" role="group" aria-label="Who commands">
@@ -316,7 +316,7 @@ function Implants() {
   return (
     <div class="en-idea">
       <svg viewBox="-70 -108 140 112" role="img" aria-label={`${chosen().name}. ${chosen().does}`}>
-        <path d={figures['tbs-human']!.path} fill="#33485c" />
+        <path d={figures['tbs-human'].path} fill="#33485c" />
         <Show when={chosen().name === 'Delaxis'}>
           <path d="M0-84V-50" stroke="#ff9fb2" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 3.4" />
         </Show>

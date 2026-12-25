@@ -1,7 +1,7 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
-import type { Skin } from '../finish/finish';
-import { libraryHull } from '../library-hulls';
-import type { HullSpec } from '../new-species/spec';
+import type { Skin } from './finish/finish';
+import { libraryHull } from './library-hulls';
+import type { HullSpec } from './new-species/spec';
 
 // The few things about a ship that move while somebody looks at her: a ball
 // that turns in its cage, a bad lamp, and small craft that come and go. With

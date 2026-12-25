@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addressOf, placeOf, type Place } from '../components/encyclopedia/navigation';
 import { factText, reverse, tierIn } from '../data/encyclopedia/page';
-import { silhouettes } from '../data/encyclopedia/silhouettes';
+import { outlines } from '../data/encyclopedia/outlines';
 import { factions } from '../data/new-species/org';
 import { species as storyPeoples } from '../data/new-species/species';
 import { aboutPage, covered, everything, finished, parseReading, settingOf, universeIds } from '../lib/encyclopedia/universes';
@@ -133,8 +133,8 @@ describe('the pages', () => {
 
   it('have an outline for every ship and every species with a body', () => {
     const drawn = encyclopedia.filter((e) => ['Ships', 'Small craft', 'Ordnance'].includes(e.category));
-    expect(drawn.filter((e) => !silhouettes[e.id]).map((e) => e.id)).toEqual([]);
-    expect(species.filter((s) => s.height && !silhouettes['species/' + s.id]).map((s) => s.id)).toEqual([]);
+    expect(drawn.filter((e) => !outlines[e.id]).map((e) => e.id)).toEqual([]);
+    expect(species.filter((s) => s.height && !outlines['species/' + s.id]).map((s) => s.id)).toEqual([]);
   });
 
   it('offer the correct inspector controls on every fleet and fighter model', () => {

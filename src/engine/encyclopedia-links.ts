@@ -1,3 +1,4 @@
+import { blackShipMoved } from '../data/black-ship/universe';
 import type { Class } from '../lib/flight/registry';
 import type { FactionId } from '../lib/world/factions';
 
@@ -10,8 +11,7 @@ export const entryLink = (id: string, name?: string) =>
 const moved: Record<string, string> = {
   'guide/tns-start': 'about/new-species',
   'guide/tns-credits': 'about/new-species',
-  'guide/tbs-start': 'about/black-ship',
-  'guide/tbs-credits': 'about/black-ship',
+  ...blackShipMoved,
 };
 export const movedTo = (id: string) => (Object.hasOwn(moved, id) ? moved[id] : id);
 

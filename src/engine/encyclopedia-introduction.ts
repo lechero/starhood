@@ -1,4 +1,3 @@
-import { introduction as blackShip } from '~/data/black-ship/introduction';
 import type { Introduction } from '~/data/encyclopedia/introduction';
 import { tierIn, tiers, type Fact, type Link, type Section, type Tier, type Universe } from '~/data/encyclopedia/page';
 import { introduction as exforce } from '~/data/exforce/introduction';
@@ -7,6 +6,7 @@ import { introduction as newSpecies } from '~/data/new-species/introduction';
 import { introduction as starhood } from '~/data/starhood/introduction';
 import { aboutPage, bookNumber, finished, settingOf } from '../lib/encyclopedia/universes';
 import { livingSol } from '../lib/world/system';
+import { blackShipIntroduction } from './encyclopedia-black-ship';
 import { credits, entry, hex, type Entry, type Picture } from './encyclopedia-entry';
 import { exforceFleet } from './exforce-fleet';
 
@@ -16,7 +16,7 @@ const introductions: Record<Universe, [text: Introduction, source: Picture]> = {
   frontiers: [frontiers, { model: 'aurora' }],
   exforce: [exforce, { exforce: exforceFleet.find((s) => s.id === 'dutchman-1')! }],
   'new-species': [newSpecies, { hull: 'tns-thanatos' }],
-  'black-ship': [blackShip, { hull: 'tbs-noir-navio' }],
+  ...blackShipIntroduction,
 };
 
 const lower = (text: string) => text[0].toLowerCase() + text.slice(1);
