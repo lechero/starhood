@@ -1,0 +1,72 @@
+import type { HullSpec } from './spec';
+
+// 100 m, so 4 units to the metre.
+export const spec: HullSpec = {
+  color: 0xa79ce0,
+  plume: 0x4fe3cd,
+  lips: -200,
+  drives: [[36, 0.8, 46]],
+  outline: [
+    [12, 26, 9],
+    [68, 57, -39],
+    [87, 61, -58],
+    [94, 59, -66],
+    [97, 56, -70],
+    [97, 88, -76],
+    [113, 103, -76],
+    [121, 59, -60],
+    [121, 65, -45],
+    [119, 69, -27],
+    [115, 27, -23],
+  ],
+  views: [
+    { label: 'Bow gun', pose: [110, 0, 14, 0.5, 0.95, 210] },
+    { label: 'Engines', pose: [-130, 0, 4, -2.4, 1.1, 250] },
+  ],
+  mounts: [
+    { id: 'bow-gun', name: 'Bow cannon', size: 'M', mount: 'fixed', at: [94.8, 0, 10], part: 'rail-m' },
+    {
+      id: 'deck-gun',
+      name: 'Deck gun',
+      size: 'S',
+      mount: 'turret',
+      at: [32, 23.98, 20.3],
+      up: [0, 0.38, 0.925],
+      arc: 100,
+      part: 'rail-s',
+      mirror: true,
+    },
+    {
+      id: 'keel-gun',
+      name: 'Keel gun',
+      size: 'S',
+      mount: 'turret',
+      at: [60.08, 20.78, -26.42],
+      up: [0.048, 0.313, -0.948],
+      arc: 110,
+      part: 'rail-s',
+      mirror: true,
+    },
+    {
+      id: 'missile-rack',
+      name: 'Missile box',
+      size: 'S',
+      mount: 'bay',
+      at: [-16, 0, -29.2],
+      up: [0, 0, -1],
+      part: 'rack-s',
+    },
+    { id: 'reactor', name: 'Reactor', size: 'M', mount: 'internal', at: [-90, 0, 2], part: 'reactor-m' },
+    { id: 'warp-drive', name: 'Warp drive', size: 'M', mount: 'internal', at: [-10, 0, -5], part: 'ftl-m' },
+    { id: 'shield', name: 'Shield generator', size: 'M', mount: 'internal', at: [44, 0, -8], part: 'shield-m' },
+    // Free: a stud on the back, where the refit later sets the sensors.
+    {
+      id: 'back-stud',
+      name: 'Back fitting',
+      size: 'S',
+      mount: 'external',
+      at: [-103.93, 0, 26],
+      up: [0.057, 0, 0.998],
+    },
+  ],
+};

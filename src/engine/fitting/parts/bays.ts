@@ -472,11 +472,12 @@ export function shipDock(pen: Pen, l: number, room: Room, ship: Room) {
   pen.b.box(0.988 * x, 0, 0.9 * top, 1, 1.62 * y, 0.8, lamp, 1.1);
 }
 
-/** A block that lands by itself: legs and jets folded in, and a ramp at one end. */
+/** A block that lands by itself: legs and jets folded in, and a ramp at one end.
+ * It hangs from its mount as large as it is, since nothing holds it but the locks. */
 export function dropBlock(pen: Pen, l: number) {
   const h = 0.5 * l,
     w = 0.43 * l,
-    top = 0.12 * l;
+    top = 0.72 * l;
   block(pen, [-h, h], [-w, w], [-0.05 * l, top], shell, { cut: 0.05 * l, cap: plate });
   for (const u of [-0.36 * l, 0.36 * l])
     for (const v of [-0.3 * l, 0.3 * l]) {
@@ -510,30 +511,39 @@ export function dropBlock(pen: Pen, l: number) {
   block(pen, [-0.13 * l, 0.13 * l], [-0.12 * l, 0.12 * l], [top - 0.01 * l, top + 0.02 * l], dark, { cap: shell });
   pen.b.box(0, 0, top + 0.021 * l, 0.012 * l, 0.22 * l, 0.004 * l, warning);
   for (const side of [-1, 1]) {
-    pen.b.box(0, side * w, 0.075 * l, 0.8 * l, 0.006 * l, 0.018 * l, warning);
+    for (const z of [0.07 * l, top - 0.045 * l]) pen.b.box(0, side * w, z, 0.8 * l, 0.006 * l, 0.018 * l, warning);
     for (const u of spread(4, -0.33 * l, 0.33 * l))
       block(
         pen,
         [u - 0.012 * l, u + 0.012 * l],
         [side * w - 0.012 * l, side * w + 0.012 * l],
-        [-0.05 * l, 0.1 * l],
+        [-0.05 * l, top - 0.02 * l],
         dark,
       );
-    windows(pen, 5, [-0.24 * l, 0.24 * l], side * (w + 0.005 * l), 0.035 * l);
+    // Panels between the ribs, and two rows of lights.
+    for (const u of [-0.22 * l, 0, 0.22 * l])
+      block(
+        pen,
+        [u - 0.08 * l, u + 0.08 * l],
+        [side * w - 0.007 * l, side * w + 0.007 * l],
+        [0.26 * l, 0.5 * l],
+        plate,
+      );
+    for (const z of [0.17 * l, 0.58 * l]) windows(pen, 5, [-0.24 * l, 0.24 * l], side * (w + 0.005 * l), z);
   }
   extrude(
     pen,
     'x',
     [
-      [-0.2 * l, -0.045 * l],
-      [0.2 * l, -0.045 * l],
-      [0.17 * l, 0.085 * l],
-      [-0.17 * l, 0.085 * l],
+      [-0.2 * l, 0.3 * l],
+      [0.2 * l, 0.3 * l],
+      [0.24 * l, top - 0.03 * l],
+      [-0.24 * l, top - 0.03 * l],
     ],
-    [h - 0.005 * l, h + 0.008 * l],
+    [h - 0.005 * l, h + 0.012 * l],
     plate,
   );
-  pen.b.box(h + 0.01 * l, 0, 0.096 * l, 0.004 * l, 0.3 * l, 0.012 * l, lamp, 1.1);
+  pen.b.box(h + 0.01 * l, 0, 0.27 * l, 0.004 * l, 0.36 * l, 0.014 * l, lamp, 1.1);
 }
 
 /** Racks of freight containers, each 12 m by 2.4 m by 2.6 m. */

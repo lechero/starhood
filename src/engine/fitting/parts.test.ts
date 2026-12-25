@@ -63,7 +63,9 @@ describe('part models', () => {
     for (const { part, mount, geometry, name } of models) {
       if (mount !== 'bay') continue;
       const { min, max } = extent(geometry);
-      expect(max.z, name).toBeLessThanOrEqual(0.15 * part.length);
+      // A drop block hangs outside, as large as the 18 m of room in it.
+      if (part.id === 'drop-block') expect(max.z).toBeGreaterThan(18);
+      else expect(max.z, name).toBeLessThanOrEqual(0.15 * part.length);
       expect(min.z, name).toBeGreaterThanOrEqual(-0.1 * part.length);
     }
   });
