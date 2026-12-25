@@ -10,6 +10,7 @@ import { spec as disruptorBuoy } from './disruptor-buoy.data';
 import { spec as dropShuttle } from './drop-shuttle.data';
 import { spec as envoyShuttle } from './envoy-shuttle.data';
 import { spec as et21 } from './et-21.data';
+import { spec as liberty } from './liberty.data';
 import { spec as lowelana } from './lowelana.data';
 import { spec as ninel } from './ninel.data';
 import { spec as omniBattleship } from './omni-battleship.data';
@@ -22,6 +23,7 @@ import { spec as omniTransport } from './omni-transport.data';
 import { spec as republicDestroyer } from './republic-destroyer.data';
 import { spec as scout } from './scout.data';
 import type { HullSpec } from './spec';
+import { spec as thanatos } from './thanatos.data';
 import { spec as urona } from './urona-3.data';
 import { spec as valor } from './valor.data';
 
@@ -31,6 +33,8 @@ type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry 
 export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-valor': { spec: valor, load: () => import('./valor') },
   'tns-armstrong': { spec: armstrong, load: () => import('./armstrong') },
+  'tns-liberty': { spec: liberty, load: () => import('./liberty') },
+  'tns-thanatos': { spec: thanatos, load: () => import('./thanatos') },
   'tns-et-21': { spec: et21, load: () => import('./et-21') },
   'tns-drop-shuttle': { spec: dropShuttle, load: () => import('./drop-shuttle') },
   'tns-envoy-shuttle': { spec: envoyShuttle, load: () => import('./envoy-shuttle') },
