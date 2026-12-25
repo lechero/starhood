@@ -4,11 +4,11 @@ import { frameFor } from '../../engine/fitting/fleet-frames';
 import { battleKit, droneLimit, openIndustry, lift, orderIssue, pace, type Industry } from '../flight/ship-industry';
 import { aboard, haulWith } from './aboard';
 import { battleOf } from './battle';
-import { finds, linkAim, minesWaiting } from './clash';
+import { finds, hullPoints, linkAim, minesWaiting, regrow, whole } from './clash';
 import { partById } from './components';
 import { duel } from './duel';
 import { fits, frameOf, type MountRow } from './hardpoints';
-import { cold, seenAt, shownAt } from './heat';
+import { burnsAt, cold, seenAt, shownAt } from './heat';
 import { makeIssue } from './recipes';
 
 const none = aboard([]);
@@ -116,6 +116,17 @@ it('takes the link from two frigates inside the reach of a scrambler, and gives 
     ).reduce((sum, { seconds }) => sum + seconds, 0);
   expect(takes(frigate)).toBeLessThan(takes(undefined));
   expect(takes(frigate, { scrambler: 'scrambler' })).toBe(takes(undefined, { scrambler: 'scrambler' }));
+});
+
+it('shows a covered drive from half as far, and lets a grown shell heal in days', () => {
+  expect(burnsAt(fight(1800, { drive: 'quiet-drive-l' }), 2)).toBeCloseTo(burnsAt(fight(1800, {}), 2) / 2);
+  const shell = fight(2000, { armor: 'shell-l' }),
+    plates = fight(2000, { armor: 'plating' });
+  const half = { ...whole(shell, 2000), hull: hullPoints(2000) / 2 };
+  expect(regrow(shell, half, 10, 2000).hull).toBeCloseTo(0.8 * hullPoints(2000));
+  expect(regrow(shell, half, 100, 2000).hull).toBe(hullPoints(2000));
+  expect(regrow(plates, half, 100, 2000).hull).toBe(half.hull);
+  expect(regrow(shell, { ...half, hull: 0 }, 100, 2000).hull).toBe(0);
 });
 
 it('makes an enemy without a mind miss more, and lets a burner outrun the first missiles', () => {

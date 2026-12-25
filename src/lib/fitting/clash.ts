@@ -76,6 +76,12 @@ export function mend(battle: Battle, now: Hurt, seconds: number): Hurt {
   return { ...now, layers, down };
 }
 
+/** What a grown shell makes good by itself. It needs days, so it never helps in the fight. */
+export const regrow = (battle: Battle, now: Hurt, days: number, metres: number): Hurt =>
+  now.hull > 0 && battle.heals
+    ? { ...now, hull: Math.min(hullPoints(metres), now.hull + battle.heals * days * hullPoints(metres)) }
+    : now;
+
 // ── Missing ─────────────────────────────────────────────────────────────
 
 /** Metres of hull that a beam with a long charge cannot miss at the end of its reach. */

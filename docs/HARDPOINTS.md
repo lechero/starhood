@@ -103,6 +103,8 @@ What a part does outside a gun duel is in three small places. `aboard.ts` has th
 | Active scanner | Finds everything cold and still within its reach. For a minute she shows from twice as far, and no skin hides her. In the career her sets see half as far again. |
 | Tactical link | Two linked ships aim a tenth better, unless a scrambler is in reach. |
 | Burner | Once in a duel, when the first missiles arrive: three times the thrust for twenty seconds. |
+| Quiet drive | Her burn is seen from half as far. |
+| Drazzan shell | Three percent of the hull grows back in a day. |
 
 - Aurora has a mount for all of these but the drone bay. The full fabricator costs her the drive or the shield room, because those are the only rooms of size L inside her.
 - Pod racks, the brig, the sick bay and the garden have a model, a price and a weight in a raid, and no rule. The game has no boarding, no prisoners, no hurt crew and no food. Their texts say so.

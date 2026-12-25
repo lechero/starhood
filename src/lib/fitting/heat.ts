@@ -1,4 +1,4 @@
-import { QUIET_RANGE, silentRange } from '../flight/ranges';
+import { passiveRange, QUIET_RANGE, silentRange } from '../flight/ranges';
 import { partById } from './components';
 import type { Battle } from './battle';
 
@@ -91,6 +91,8 @@ export function seenAt(store: HeatStore, now: Heat, disturbed?: Disturbed): numb
   const hot = shows + (most - silent) * Math.max(0, (full - WARM) / (1 - WARM));
   return shownAt(hot * (now.vent ? VENT_SHOWS : 1), disturbed?.sweeps);
 }
+/** How far off a burn of so many g is seen, in km. Covers over the plume shorten that, and no skin does. */
+export const burnsAt = ({ plume = 1 }: Pick<Battle, 'plume'>, g: number) => passiveRange(g) * plume;
 /** How far off a seeker can lock on to her. A set course needs no lock. */
 export const locksAt = (store: HeatStore, now: Heat, disturbed?: Disturbed) =>
   hiding(store, now, disturbed) > 0.5 ? LOCK_HIDDEN : Infinity;
