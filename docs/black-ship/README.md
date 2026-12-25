@@ -9,6 +9,7 @@ A fan study of *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddi
 | File | What it answers | How it is made |
 | --- | --- | --- |
 | [evidence.csv](evidence.csv) | How do you know? One fact in a row, with chapter and time | By hand |
+| [book-two.md](book-two.md), [evidence-book-two.csv](evidence-book-two.csv) | What do later chapters add? **All spoilers** | By hand |
 | [scale.md](scale.md), [line-up.svg](line-up.svg) | How large is every ship, and why? | From the size table |
 | [species.md](species.md) | How large are a seat, a door and a deck for each people? | By hand |
 | [fleets.md](fleets.md) | Who are the sides, which ships do they have, and do their fighters fit inside? | From the page data |
@@ -45,4 +46,6 @@ node --import tsx scripts/fitting-table.ts
 
 ## How it was read
 
-All 25 chapters of automatic captions were read from start to end by four readers, and a script checked that every time exists. **Nobody has compared the numbers with the written chapters yet.** That needs a person in a normal browser, because Reddit refuses automatic readers. The wiki refuses them too, since the day of the first reading.
+All 25 chapters of automatic captions were read from start to end by four readers, and a script checked that every time exists. Book two, chapters 26 to 50, was read in the same way, from about 36 hours of video.
+
+**Nobody has compared the numbers with the written chapters yet.** That needs a person in a normal browser, because Reddit refuses automatic readers. The wiki refuses them too, since the day of the first reading.
