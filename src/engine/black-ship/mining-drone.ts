@@ -5,14 +5,22 @@ import { body, lay, yard } from '../new-species/craft-kit';
 import { band, bell, dark, disc, limb, round, run, shingle } from './civil-kit';
 
 // The mining drone, 6 m: a cage round a tank, with a drill laser in front and
-// a claw on each side of it. Two hundred of them feed the workshops of one
-// black ship. Everything is in metres.
+// eight arms round it. Two hundred of them feed the workshops of one black
+// ship. Everything is in metres.
 /** The cage in section, from the keel up the port side. */
 const CAGE: [number, number][] = [
   [0.85, -1.3],
   [1.5, -0.62],
   [1.5, 0.62],
   [0.85, 1.3],
+];
+
+/** Where the elbows of the arms on one side are, across and up. */
+const ARMS: [number, number][] = [
+  [0.72, 1.36],
+  [1.84, 0.5],
+  [1.84, -0.5],
+  [0.72, -1.36],
 ];
 
 export function geometry() {
@@ -72,15 +80,20 @@ export function geometry() {
   }
 
   for (const side of sides) {
-    // ── A claw ──
-    const at = (s: number, v: number, z: number): Vec3 => [x(s), side * v, z];
-    const flat: Vec3 = [0, 0, 1];
-    limb(y, [[at(2.34, 1.47, 0), 0.34, 0.24], [at(1.45, 1.84, 0), 0.34, 0.26], [at(1.05, 1.76, 0), 0.26, 0.24]], flat, dark.slate, dark.rim); // prettier-ignore
-    ball(pen, ...at(1.45, 1.8, 0), 0.19, dark.rim, 0, 10);
-    // One finger outside and two inside, that close past each other.
-    limb(y, [[at(1.1, 1.8, 0), 0.24, 0.12], [at(0.62, 1.95, 0), 0.22, 0.12], [at(0.2, 1.72, 0), 0.12, 0.08], [at(0.012, 1.42, 0), 0.03, 0.03]], flat, dark.void, dark.rim); // prettier-ignore
-    for (const z of [-0.16, 0.16])
-      limb(y, [[at(1.1, 1.66, z), 0.1, 0.12], [at(0.7, 1.34, z), 0.1, 0.12], [at(0.3, 1.22, z), 0.07, 0.08], [at(0.08, 1.4, z), 0.02, 0.03]], flat, dark.void, dark.rim); // prettier-ignore
+    // ── Four of the eight arms ──
+    // Each folds out from the front of the cage and closes on the rock with two fingers.
+    for (const [v, z] of ARMS) {
+      const r = Math.hypot(v, z),
+        out: Vec3 = [0, (side * v) / r, z / r],
+        flat: Vec3 = [0, -out[2], out[1]];
+      const at = (s: number, k: number): Vec3 => [x(s), side * v * k, z * k];
+      limb(y, [[at(1.75, 0.78), 0.2, 0.18], [at(1.3, 1), 0.22, 0.2], [at(1.1, 0.98), 0.18, 0.16]], flat, dark.slate, dark.rim); // prettier-ignore
+      ball(pen, ...at(1.3, 0.98), 0.13, dark.rim, 0, 8);
+      limb(y, [[at(1.14, 0.98), 0.12, 0.1], [at(0.72, 0.92), 0.14, 0.1], [at(0.5, 0.84), 0.11, 0.09]], flat, dark.void, dark.rim); // prettier-ignore
+      ball(pen, ...at(0.5, 0.84), 0.09, dark.rim, 0, 8);
+      for (const k of [0.95, 0.68])
+        limb(y, [[at(0.5, 0.84), 0.09, 0.07], [at(0.26, k), 0.08, 0.06], [at(0.012, 0.8), 0.03, 0.03]], flat, dark.void, dark.rim); // prettier-ignore
+    }
 
     // ── Two small engines ──
     for (const z of [-0.62, 0.62]) {

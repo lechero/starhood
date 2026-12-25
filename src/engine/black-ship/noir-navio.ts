@@ -52,7 +52,7 @@ const steps = [
     [1350, 34, 20, 144, 172],
   ]),
 ];
-/** The keel plate under the four heavy lasers. */
+/** The keel plate under two of the four heavy lasers. */
 const keel = tier([
   [610, 34, 20, -112, -124],
   [680, 74, 52, -118, -178],
@@ -198,10 +198,10 @@ export function geometry() {
       hood(h, spot(h, s, side * 104, 96, [0, 0, 1], [0, -side, 0]), 58, 62, 25, 6);
     }
 
-  // Hot slots, deep between the plates of the block and in the palms of the claws.
-  for (const side of sides) {
-    for (const s of [1490, 1530, 1570]) slot(h, spot(h, s, side * 141, 64, [0, 0.84, 0.54].map((v, i) => (i === 1 ? side * v : v)) as Vec3), 24, 3.4, violet.glow, 0.5); // prettier-ignore
-  }
+  // Hot slots, deep between the plates of the block, on the flank under the Hawk pods.
+  for (const side of sides)
+    for (const s of [1490, 1530, 1570])
+      slot(h, spot(h, s, side * 137, -64, [0, side * 0.92, -0.39]), 24, 3.4, violet.glow, 0.5);
 
   // Low and wide drives, two over two behind a shelf, and a small one at each side.
   drive(h, 1724, 58, 42, 100, 50, violet);

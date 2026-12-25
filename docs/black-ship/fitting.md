@@ -142,9 +142,9 @@ A ship as built uses about four fifths of what she offers. A ship with free moun
 | --- | ---: | ---: | ---: |
 | Jung destroyer | 100 | 0 | 2 minutes |
 | Drazzan raiding destroyer | 100 | 0 | 3 minutes |
-| Drazzan raiding cruiser | 100 | 0 | 7 minutes |
+| Drazzan raiding cruiser | 98 | 0 | 6 minutes |
 | Navy destroyer | 100 | 0 | 3 minutes |
-| Navy cruiser | 3 | 0 | 30 minutes |
+| Navy cruiser | 0 | 0 | 30 minutes |
 | Navy battleship | 0 | 100 | 2 minutes |
 | Impaler | 0 | 100 | 2 minutes |
 | USSS Tripoli | 0 | 100 | 18 seconds |
