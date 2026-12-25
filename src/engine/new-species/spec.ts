@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import type { Bay } from '../exforce/docking';
 import type { LibraryId } from '../library';
 
 // What a hull tells about herself, beside her mesh. It is plain data, so the
@@ -42,6 +43,11 @@ export type HullSpec = {
     /** Small craft that come and go, each from one place to another, in hull units. */
     lanes?: { hull: LibraryId; ways: [from: Vec3, to: Vec3][] };
   };
+  /** Where craft land and ships dock, in the openings of her own shape. The rows
+   * are in ../bay-rows.ts. The hangars that are parts of her fit come on top. */
+  bays?: Bay[];
+  /** The page of the ship or craft that comes to dock first. */
+  guest?: string;
   /** Her mounts and what sits on them as built. */
   mounts: MountRow[];
 };

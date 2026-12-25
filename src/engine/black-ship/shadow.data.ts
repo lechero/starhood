@@ -25,6 +25,7 @@ export const spec: HullSpec = {
     [189, 48, -49],
     [201, -11, -68],
   ],
+  guest: 'tbs-raptor',
   mounts: [
     { id: 'rail', name: 'Rail gun', size: 'L', mount: 'turret', at: [-13.33, 0.01, 18.29], part: 'rail-l' },
     {

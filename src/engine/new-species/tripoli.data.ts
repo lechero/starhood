@@ -1,3 +1,4 @@
+import { tripoli } from './docks';
 import type { HullSpec } from './spec';
 
 // USSS Tripoli, and Agincourt and Arumara with her. The builder is in
@@ -30,6 +31,8 @@ export const spec: HullSpec = {
     { label: 'Bridge', pose: [20, 0, 8, 0.9, 0.95, 60] },
     { label: 'Gun grid', pose: [85, 8, 4, 1.1, 1.05, 70] },
   ],
+  bays: tripoli,
+  guest: 'tns-drop-shuttle',
   mounts: [
     {
       id: 'spinal-mac',

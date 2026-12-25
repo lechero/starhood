@@ -26,6 +26,7 @@ export const spec: HullSpec = {
     { label: 'Frigate cells', pose: [-15, 60, 0, 1.2, 1.3, 130] },
     { label: 'Open seam', pose: [45, 40, 20, 0.9, 1, 150] },
   ],
+  guest: 'tns-omni-frigate',
   mounts: [
     {
       id: 'upper-cell',

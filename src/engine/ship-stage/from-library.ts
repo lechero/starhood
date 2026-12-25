@@ -3,12 +3,15 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { armamentText } from '../armament';
 import { alive } from '../alive';
 import { places, type Company } from '../black-ship/company';
+import type { Bay } from '../exforce/docking';
 import { finishMaterial, type Skin } from '../finish/finish';
+import { landings } from '../fitting/landings';
 import { barrels, mountParts, unitsPerMetre } from '../fitting/mount';
 import { salvo } from '../fitting/salvo';
 import { librarySize } from '../library';
 import { libraryHull, type LibraryHull } from '../library-hulls';
 import { orbitOf, type Pose } from '../new-species/spec';
+import { clampOf } from './clamp-styles';
 import type { Guns, ShownLook, ShownShip } from './shown';
 
 // The ships of library.ts, for the stage: The New Species and The Black Ship.
@@ -66,6 +69,8 @@ export function looksFrom(hull: LibraryHull): ShownLook[] {
         ...look,
         id: 'look-' + (i + 1),
         shape: load,
+        // Her hangars are parts of her fit, and a bare hull has none of them.
+        ...(look.bare && { bays: look.bays ?? [] }),
         ...(pose && { pose: orbitOf(pose), apart: true }),
       }),
     ),
@@ -73,6 +78,9 @@ export function looksFrom(hull: LibraryHull): ShownLook[] {
   ];
   return others.length ? [{ id: 'own', label: 'As built' }, ...others] : [];
 }
+
+/** The bays of a hull as she is: those in her own shape, and those in the hangars of her fit. */
+export const baysOf = ({ spec, ship }: LibraryHull): Bay[] => [...(spec.bays ?? []), ...landings(ship)];
 
 /** Half her length, her beam and the taller of her crown and her keel. */
 function halfOf({ spec }: LibraryHull) {
@@ -112,7 +120,8 @@ export async function fromLibrary(id: string): Promise<ShownShip> {
   if (!hull) throw new Error('There is no hull called ' + id);
   const { name, metres, spec, ship, coat, hides } = hull,
     built = await hull.load(),
-    looks = looksFrom(hull);
+    looks = looksFrom(hull),
+    bays = baysOf(hull);
   const skin = finishMaterial({
     metres,
     ...coat,
@@ -132,6 +141,9 @@ export async function fromLibrary(id: string): Promise<ShownShip> {
     lamps: { places: spec.drives.map(([y, z, size, x = spec.lips]) => [y, z, size, x]), color: spec.plume },
     views: spec.views.map(({ label, pose }) => ({ label, pose: orbitOf(pose) })),
     looks,
+    bays,
+    clamp: clampOf(hull, [...bays, ...looks.flatMap((look) => look.bays ?? [])]),
+    guest: spec.guest,
     guns: () => gunsOf(hull, parts, skin),
     sleeps: !!spec.sleeps,
     hides,

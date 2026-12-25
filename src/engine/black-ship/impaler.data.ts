@@ -36,6 +36,7 @@ export const spec: HullSpec = {
     { label: 'Nacelles', pose: [-140, 20, 0, 2.5, 1.15, 230] },
     { label: 'Intakes', pose: [-66, 30, 8, 0.6, 1.2, 130] },
   ],
+  guest: 'tbs-raptor',
   mounts: [
     {
       id: 'rail',

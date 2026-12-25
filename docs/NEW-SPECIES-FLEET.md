@@ -11,6 +11,7 @@ These ships are guests. They appear in the encyclopedia, on the fitting screen a
 | Lengths, roles, reasons | [`src/engine/new-species-fleet.ts`](../src/engine/new-species-fleet.ts) |
 | Hulls | `src/engine/new-species/<name>.ts` |
 | Mounts, drives, close views | `src/engine/new-species/<name>.data.ts` |
+| Docks and hangars, and the looks that open them | `src/engine/new-species/docks.ts` and `looks.ts` |
 | Colors and shapes of each fleet | [art direction](new-species/art-direction.md) and the `*-kit.ts` files |
 | Every fact, with chapter and time | [`new-species/evidence.csv`](new-species/evidence.csv) |
 | How sure we are of each size | [scale study](new-species/scale.md) |
@@ -48,6 +49,26 @@ node --import tsx scripts/evidence.ts liberty-18                  # what rests o
 4. Run the views script until the survey finds no problems, and look at the pictures.
 5. Add her to `src/engine/new-species/hulls.ts`. Now she has a page, a place in her faction's fleet, a turn on the weapons range and a seat on the fitting screen.
 6. Write her text in `src/data/new-species/ships/<fleet>.ts`: what she does in the story, how our hull is built, her crew and the ships she belongs with. Length, beam, height, crew and weapons come from the tables. Do not type them again.
+
+## Docks and hangars
+
+Thirteen ships and stations can take a guest. Their pages have the **Docking** view. All sizes are measured in our models, for the book gives none.
+
+| Host | Bays | Usual guest | Good to know |
+| --- | --- | --- | --- |
+| Valor, Armstrong | A shuttle bay on each side | Drop shuttle | One bay is too short for her. She needs the look **Bulkhead folded**, where one hall runs through the ship |
+| Liberty | A landing deck on each side | Drop shuttle | |
+| Thanatos | 10 docks, 12 places for fighters | Valor | Shut or full as built. The look **Docks open** has room |
+| Leviathan | 30 docks, 50 places for fighters | Liberty | The look **Docks open** again |
+| Lacedaemon, Nidhogg | One dock in the port side | Valor | A ship lies in it as built. The second look has it empty |
+| Ninel | A scout dock in each wing | Scout | The dock is a shallow frame. The scout lies along the wing, on a clamp over the rim |
+| Tripoli | 4 shuttle docks with two places each | Drop shuttle | |
+| Insurrection cruiser | A hangar on each side with two places | Envoy shuttle | |
+| HSS Aurora | 5 docks | Valor | Two more are shut, and one holds the old destroyer. Liberty is too long |
+| Omni Union carrier | 24 cells | Omni frigate | Each frigate shuts her own cell. The look **Cells empty** sends them out |
+| Urona 3 | 2 repair bays | Lowelana | The broken cradle astern and the full shelf of shuttles take nobody |
+
+No other model has an open door or a dock. [ENCYCLOPEDIA.md](ENCYCLOPEDIA.md#give-a-ship-a-docking-bay) says how to add a bay.
 
 ## Add a species or a faction
 

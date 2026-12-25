@@ -76,7 +76,8 @@ const dock: Mouth = { p: wall(640, 81, 0, [0, 1, 0]), w: 27, h: 8.4, depth: 9, p
 const PORTS = [[75, 46], [309, 20], [523, 20], [737, 20], [919, 34]]; // prettier-ignore
 const PORT = { deck: { off: 24, w: 24 }, side: { off: 20, w: 19 } };
 
-export function geometry(lit = 3) {
+/** `clear` leaves nobody in the service dock, for a guest. */
+export function geometry(lit = 3, clear = false) {
   const b = new HullBuilder();
   for (const shell of [third, second, ...outer]) skin(b, shell, shell === third ? paint.weathered : paint.deep);
   outer.forEach((shell, i) => armor(b, shell, i));
@@ -97,7 +98,7 @@ export function geometry(lit = 3) {
     for (const s of [shell.s[0] + 10.5, shell.s[1] - 10.5]) emitters(b, shell, s);
     guns(b, shell, i);
   });
-  service(b);
+  service(b, clear);
   stern(b);
   return b.geometry();
 }
@@ -323,12 +324,14 @@ function guns(b: HullBuilder, shell: Shell, i: number) {
 
 // What little life there is: the dock, one bridge line, two empty beds and
 // the hatches of the crew.
-function service(b: HullBuilder) {
+function service(b: HullBuilder, clear: boolean) {
   dockMouth(b, dock);
-  const berth = place(640, 81 - 4.4, 0.2);
-  berthed(b, berth, 160 * M * 0.001);
-  for (const f of sides)
-    block(b, shift(berth, f * 5, 0), [-0.4, 0.4], [-0.7, 0.7], [-4.2, -1], paint.weathered, { round: 0 });
+  if (!clear) {
+    const berth = place(640, 81 - 4.4, 0.2);
+    berthed(b, berth, 160 * M * 0.001);
+    for (const f of sides)
+      block(b, shift(berth, f * 5, 0), [-0.4, 0.4], [-0.7, 0.7], [-4.2, -1], paint.weathered, { round: 0 });
+  }
 
   // The bridge has no windows, only a line of cameras under a hood.
   const bridge = place(576, 0, 70.5);

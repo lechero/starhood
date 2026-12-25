@@ -1,3 +1,4 @@
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The escort corvette. The builder is in corvette-escort.ts. One unit is 1.55 m.
@@ -28,6 +29,8 @@ export const spec: HullSpec = {
     { label: 'Prong', pose: [90, 76, 4, 1.1, 1.05, 170] },
     { label: 'Engine pods', pose: [-150, 0, 0, 2.5, 1.15, 210] },
   ],
+  bays: fieldHangar(620, { s: 345, y: 143.6, z: 1.2, w: 25, h: 12, deep: 24, rim: 1.5 }),
+  guest: 'tbs-raptor',
   mounts: [
     {
       id: 'rail',

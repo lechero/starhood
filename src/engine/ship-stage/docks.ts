@@ -6,12 +6,13 @@ import { approach, berth, clampMesh, clampParts, dock, type Bay, type Berthed, t
 import { aboard, type Pose } from '../exforce/model';
 import type { Offer } from '../exhibit';
 import { sunlit, type Others } from './others';
+import { seatsAt } from './pier';
 import type { ShownLook, ShownShip } from './shown';
 
 // Her clamps and landing places, whoever lies in them, and one guest on her
 // way in. A ship of any fleet that lists her bays gets all of it.
 
-type Host = Pick<ShownShip, 'looks' | 'bays' | 'clamp' | 'docked'>;
+type Host = Pick<ShownShip, 'looks' | 'bays' | 'clamp' | 'docked' | 'guest'>;
 
 /** Her looks that have a bay for a guest, the ship as she is first. */
 const harbours = (ship: Host, kind: Bay['kind']) =>
@@ -29,11 +30,12 @@ export const takesOf = (ship: Host): Offer['takes'] => ({
 export function firstGuest(ship: Host) {
   const { ships, craft } = takesOf(ship);
   if (!ships && !craft) return '';
+  if (ship.guest) return ship.guest;
   const known = [...ship.looks.map((look) => look.docked), ship.docked].flatMap((d) => Object.values(d ?? {}));
   return known.find((id) => entryOf(id)?.category === (ships ? 'Ships' : 'Small craft')) ?? (ships ? 'kristang-frigate' : 'dodo');
 }
 
-type Arrival = { id: string; bay?: Bay; guest?: AnyShip; rest?: Grip; mesh?: Mesh; parts?: Mesh[] };
+type Arrival = { id: string; bay?: Bay; guest?: AnyShip; rest?: Grip; mesh?: Mesh; parts?: Mesh[]; seat?: Pose };
 
 export function docks(
   ship: ShownShip,
@@ -44,6 +46,8 @@ export function docks(
   /** The camera goes to the guest at once. */
   jump: () => void,
   wake: () => void,
+  /** Whether nothing of the ship is between two places. */
+  clearTo: (from: Vector3, to: Vector3) => boolean,
 ) {
   const root = new Group(),
     skin: Material = ship.skin,
@@ -147,7 +151,14 @@ export function docks(
         return piece;
       });
     if (parts.length) root.add(...parts);
-    Object.assign(next, { bay, guest, rest, mesh, parts });
+    // Her own hull must not hide the way in, nor the guest once she is docked.
+    const seats = seatsAt(bay, (400 * guest.metres) / metres),
+      shape = guest.mesh;
+    if (!shape.boundingBox) shape.computeBoundingBox();
+    const middle = shape.boundingBox!.getCenter(new Vector3()).applyMatrix4(approach(bay, metres, guest, rest, 1).matrix),
+      seen = seats.filter(({ from, focus }) => clearTo(from, focus)),
+      { pose: seat } = seen.find(({ from }) => clearTo(from, middle)) ?? seen[0] ?? seats[0];
+    Object.assign(next, { bay, guest, rest, mesh, parts, seat });
     const shown = look ? ` Shown: ${look.label.toLowerCase()}.` : '';
     tell({
       dock: `${bay.name}. ${count} of ${bays.length} ${kind === 'pad' ? 'landing places' : 'bays'} can take ${kind === 'pad' ? 'this craft' : 'her'}.${shown}`,
@@ -173,27 +184,8 @@ export function docks(
       mesh.matrix.copy(now.matrix);
       for (const [i, { matrix }] of moving(bay, now).entries()) parts[i].matrix.copy(matrix);
     },
-    /** Off the side of the bay, far enough to see all of the way in. */
-    pier(): Pose {
-      const { bay, guest } = coming ?? {};
-      if (!bay || !guest) return [0, 0, 0, 0.64, 0.94, 620];
-      const long = (400 * guest.metres) / metres,
-        out = new Vector3(...bay.out),
-        ahead = new Vector3(...bay.ahead);
-      if (bay.lane) {
-        // Look into the hangar from beside the way in.
-        const home = new Vector3(...bay.at),
-          way = new Vector3(...bay.lane[0]).sub(home).normalize();
-        const eye = way.clone().addScaledVector(ahead, 0.62).add(new Vector3(0, 0, 0.42)).normalize(),
-          [x, y, z] = home.addScaledVector(way, 0.4 * long).toArray();
-        return [x, y, z, Math.atan2(eye.y, eye.x) + Math.PI / 2, Math.acos(eye.z), 5.2 * long];
-      }
-      const [x, y, z] = new Vector3(...bay.at).addScaledVector(out, 0.3 * long).toArray(),
-        from = out.clone().cross(ahead);
-      if (from.z < 0) from.negate();
-      from.addScaledVector(ahead, 0.75).addScaledVector(out, 0.35).normalize();
-      return [x, y, z, Math.atan2(from.y, from.x) + Math.PI / 2, Math.acos(from.z), 3.1 * long];
-    },
+    /** Where to stand to see her come in. */
+    pier: (): Pose => coming?.seat ?? [0, 0, 0, 0.64, 0.94, 620],
     dispose() {
       dead = true;
       clear();

@@ -114,6 +114,8 @@ export type ShownShip = {
   bays?: Bay[];
   clamp?: Clamp;
   docked?: Record<string, string>;
+  /** The page of the one that comes to dock before the reader picks one. */
+  guest?: string;
   /** Whose world lies below her. Without one there are only stars. */
   world?: string;
   /** She jumps in when her page opens. */

@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     { label: 'Pods and feathers', pose: [-90, 40, 10, 1, 1.0, 230] },
     { label: 'Seven engines', pose: [-180, 0, 0, 2.6, 1.15, 190] },
   ],
+  guest: 'tbs-needle',
   mounts: [
     {
       id: 'bow',

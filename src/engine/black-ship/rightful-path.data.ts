@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The battlecruiser of House Cayston. The builder is in rightful-path.ts.
@@ -123,6 +124,8 @@ export const spec: HullSpec = {
     { label: 'Tower and funnels', pose: [30, 0, 28, 0.8, 1.05, 190] },
     { label: 'Six engines', pose: [-180, 0, 0, 2.6, 1.15, 200] },
   ],
+  bays: fieldHangar(3400, { s: 2330, y: 571, z: -8, w: 196, h: 62, deep: 150, rim: 8 }, { places: 3 }),
+  guest: 'tbs-harrier',
   mounts: [
     { id: 'rail', name: 'Bow rail battery', size: 'L', mount: 'turret', at: [161.18, 0, 19.53], part: 'rail-l' },
     {

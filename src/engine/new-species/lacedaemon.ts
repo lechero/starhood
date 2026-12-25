@@ -90,7 +90,8 @@ const squared = ([, y, z]: number[]): P2[] =>
     3,
   );
 
-export function geometry() {
+/** `clear` leaves nobody in the state dock, for a guest. */
+export function geometry(clear = false) {
   const b = new HullBuilder();
   // The bar, plated where it shows, and the walls. The bore and the dock are
   // cut from all of it.
@@ -115,7 +116,7 @@ export function geometry() {
   muzzle(b);
   for (const face of outer) bays.forEach((s, k) => bay(b, face, s, k));
   joints.forEach((s, j) => clamps(b, s, j));
-  stateDock(b);
+  stateDock(b, clear);
   citadel(b);
   stern(b);
   return b.geometry();
@@ -262,12 +263,14 @@ function muzzle(b: HullBuilder) {
 
 // The dock with an admiral's frigate at her berth, and rows of lit decks
 // either side of the door.
-function stateDock(b: HullBuilder) {
+function stateDock(b: HullBuilder, clear: boolean) {
   dockMouth(b, dock);
-  const berth = place(bays[DOCK], WALLS.y - 8, MID + 0.4);
-  berthed(b, berth, 160 * M * 0.001);
-  for (const f of [-9, 9])
-    block(b, shift(berth, f, 0), [-0.7, 0.7], [-1.2, 1.2], [-6.6, -2], paint.weathered, { round: 0 });
+  if (!clear) {
+    const berth = place(bays[DOCK], WALLS.y - 8, MID + 0.4);
+    berthed(b, berth, 160 * M * 0.001);
+    for (const f of [-9, 9])
+      block(b, shift(berth, f, 0), [-0.7, 0.7], [-1.2, 1.2], [-6.6, -2], paint.weathered, { round: 0 });
+  }
   for (const f of sides) decks(b, wall(bays[DOCK] + f * 31, WALLS.y + 1, MID, [0, 1, 0]), 9, 9 * 3.6 * M, 9, 13, { seed: 'state', drop: 1.4 }); // prettier-ignore
 }
 

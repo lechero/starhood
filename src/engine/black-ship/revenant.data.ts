@@ -28,6 +28,7 @@ export const spec: HullSpec = {
     [261, 141, -125],
     [244, 132, 48],
   ],
+  guest: 'tbs-d22',
   mounts: [
     {
       id: 'rail',

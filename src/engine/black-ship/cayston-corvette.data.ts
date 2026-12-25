@@ -1,3 +1,4 @@
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The Cayston corvette. The builder is in cayston-corvette.ts. One metre is half a unit.
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Bridge and masts', pose: [6, 0, 34, 0.9, 1.05, 130] },
     { label: 'Engines', pose: [-180, 0, 0, 2.6, 1.15, 150] },
   ],
+  bays: fieldHangar(800, { s: 592, y: 92, z: -12, w: 42, h: 17, deep: 40, rim: 3 }),
+  guest: 'tbs-raptor',
   mounts: [
     { id: 'spine', name: 'Spinal rail gun', size: 'XL', mount: 'fixed', at: [110.6, 0, -9.25], part: 'rail-xl' }, // prettier-ignore
     { id: 'laser-bow', name: 'Forward heavy laser', size: 'L', mount: 'turret', at: [133, 0, 28.5], part: 'laser-l' },

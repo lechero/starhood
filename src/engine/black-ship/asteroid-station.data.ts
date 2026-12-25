@@ -1,3 +1,4 @@
+import type { Bay } from '../exforce/docking';
 import type { HullSpec } from '../new-species/spec';
 
 // The hidden station of House Cayston. She is a rock and has no drives: the
@@ -26,6 +27,35 @@ export const spec: HullSpec = {
     [249, 206, -219],
     [45, 25, -44],
   ],
+  // The cave is open to port. The great clamps take a ship that comes in sideways,
+  // and the two small berths one that backs in, her bow to open space.
+  bays: [
+    {
+      id: 'berth',
+      name: 'Great clamps',
+      kind: 'clamp',
+      at: [7.5, 45, -33.41],
+      out: [0, 0, 1],
+      ahead: [1, 0, 0],
+      room: { fore: 268, aft: 268, half: 114, clear: -1.5, height: 350 },
+      reach: 24,
+      lane: [[7.5, 300, -33.41]],
+    },
+    ...[18.58, -28.09].map(
+      (z, i): Bay => ({
+        id: `berth-small-${i + 1}`,
+        name: `Small berth ${i + 1}`,
+        kind: 'clamp',
+        at: [-157.33, 41.67, z],
+        out: [0, 0, 1],
+        ahead: [0, 1, 0],
+        room: { fore: 176, aft: 176, half: 78, clear: -1.5, height: 75 },
+        reach: 24,
+        lane: [[-157.33, 200, z]],
+      }),
+    ),
+  ],
+  guest: 'tbs-beak',
   mounts: [
     // They hold Noir Navio by the keel. The hull has more claws along the cut.
     { id: 'berth', name: 'Ship clamps', size: 'XL', mount: 'external', at: [7.5, 45, -43.67], part: 'berth-xl' },

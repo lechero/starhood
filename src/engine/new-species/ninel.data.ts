@@ -1,3 +1,4 @@
+import { ninel } from './docks';
 import type { HullSpec } from './spec';
 
 // 1,200 m, so a third of a unit to the metre.
@@ -29,6 +30,8 @@ export const spec: HullSpec = {
     { label: 'Workshop arms', pose: [112, 22, 2, 1.1, 1.2, 80] },
     { label: 'Tail', pose: [-170, 0, 4, -2.5, 1.1, 150] },
   ],
+  bays: ninel,
+  guest: 'tns-scout',
   mounts: [
     {
       id: 'bow-gun',

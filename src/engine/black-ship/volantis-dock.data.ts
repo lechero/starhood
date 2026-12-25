@@ -58,6 +58,7 @@ export const spec: HullSpec = {
     [157, 73, -73],
     [31, 31, -31],
   ],
+  guest: 'tbs-passenger-shuttle',
   mounts: [
     {
       id: 'bay',

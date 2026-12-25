@@ -14,6 +14,8 @@
 //   &pose=0,0,0,0.6,1,200 looks at a place from an azimuth, polar and distance.
 //   &awake=0 lets a ship go dark, and &look picks one of her other looks: hurt
 //   after a battle, company-1 her first company, look-1 her first other shape.
+//   &detail=Docking shows her usual guest, &beside=tns-valor another one, and
+//   &approach says how far in the guest is: 0 is far out and 1 is docked.
 import { createServer } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

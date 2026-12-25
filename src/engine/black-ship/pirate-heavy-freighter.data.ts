@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     { label: 'Boilers', pose: [40, 40, -10, 1.0, 0.95, 230] },
     { label: 'Mountain', pose: [-90, 0, 40, 0.8, 1.05, 220] },
   ],
+  guest: 'tbs-pirate-fighter',
   mounts: [
     // No freight part is larger than L, so each hold takes a large frame.
     {

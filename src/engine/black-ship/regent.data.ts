@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     [86, 49, -50],
     [75, 57, -57],
   ],
+  guest: 'tbs-raptor',
   mounts: [
     // The lance belongs to the hull and is in no catalog, so it names no part.
     { id: 'lance', name: 'Positron lance', size: 'XL', mount: 'fixed', at: [186.21, 0, 5.47], builtIn: true },

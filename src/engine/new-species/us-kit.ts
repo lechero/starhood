@@ -500,14 +500,15 @@ export function bayBed(
 }
 
 /** A round rod along a place, for pipes and for the ribs of the squared
- * ships. The place is its axis, so a rod on the plating is half sunk. */
+ * ships. The place is its axis, so a rod on the plating is half sunk. An open
+ * one has no caps, for a pipe that ends inside other parts. */
 export function rod(
   b: HullBuilder,
   p: Place,
   [f0, f1]: Span,
   r: number,
   tint: number,
-  o: { n?: number; cap?: number } = {},
+  o: { n?: number; cap?: number; open?: boolean } = {},
 ) {
   const n = o.n ?? 8;
   const ends = [f0, f1].map((f) =>
@@ -516,7 +517,8 @@ export function rod(
       return on(p, f, r * Math.cos(a), r * Math.sin(a));
     }),
   );
-  b.skin(ends, tint, o.cap ?? tint);
+  if (o.open) b.shell(ends, tint);
+  else b.skin(ends, tint, o.cap ?? tint);
 }
 
 /** A shelf with a row of small turrets, for ships whose hull is a kilometer or
@@ -873,6 +875,8 @@ export type Mouth = {
   decks?: number;
   /** Door leaves drawn across the mouth. */
   shut?: boolean;
+  /** The hall has no back wall, because it goes on to the door in the other side. */
+  through?: boolean;
   /** Square edges and two ribs to a leaf, for a ship with thirty docks. */
   plain?: boolean;
   livery?: Livery;
@@ -884,7 +888,7 @@ export function cutMouth(b: HullBuilder, { p, w, h, depth }: Mouth) {
 /** The mouth itself: a frame with dock lights, a lit hall behind it and the leaves of its door. */
 export function dockMouth(
   b: HullBuilder,
-  { p, w, h, depth, proud = 4, decks = 0, shut, plain, livery = paint }: Mouth,
+  { p, w, h, depth, proud = 4, decks = 0, shut, through, plain, livery = paint }: Mouth,
 ) {
   const [x, y] = [w / 2, h / 2],
     t = Math.min(w, h) * 0.12;
@@ -897,7 +901,8 @@ export function dockMouth(
   wallTo(corner(-1, -1), corner(1, -1), livery.pale, 0.5);
   wallTo(corner(-1, 1), corner(1, 1), livery.deep, 0.1);
   for (const side of sides) wallTo(corner(side, -1), corner(side, 1), livery.plate, 0.32);
-  b.quad(on(p, -x, -y, -depth), on(p, x, -y, -depth), on(p, x, y, -depth), on(p, -x, y, -depth), livery.plate, 0.4);
+  if (!through)
+    b.quad(on(p, -x, -y, -depth), on(p, x, -y, -depth), on(p, x, y, -depth), on(p, -x, y, -depth), livery.plate, 0.4);
   for (const f of [-0.5, 0.5])
     block(
       b,

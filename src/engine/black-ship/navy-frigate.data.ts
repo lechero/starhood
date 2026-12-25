@@ -1,3 +1,4 @@
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The Navy frigate. The builder is in navy-frigate.ts. One metre is 1.333 units.
@@ -24,6 +25,8 @@ export const spec: HullSpec = {
     { label: 'Shuttle door', pose: [-37, 65, 2, 1.35, 1.35, 120] },
     { label: 'Engines', pose: [-160, 0, 0, 2.6, 1.15, 190] },
   ],
+  bays: fieldHangar(300, { s: 178, y: 48.6, z: 1, w: 27, h: 13, deep: 24, rim: 1.5 }, { sill: 1.8 }),
+  guest: 'tbs-raptor',
   mounts: [
     { id: 'rail', name: 'Deck rail gun', size: 'M', mount: 'turret', at: [114.67, 0, 41.33], part: 'rail-m' },
     { id: 'laser', name: 'Wing laser', size: 'M', mount: 'turret', at: [-56, 84, -15.2], facing: [1, 1, 0], arc: 90, part: 'laser-m', mirror: true }, // prettier-ignore

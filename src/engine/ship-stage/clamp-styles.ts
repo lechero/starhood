@@ -1,0 +1,32 @@
+import { blackShipClamps, oddClamps } from '../black-ship/clamps';
+import { blackShip, isBlackShip, type BlackShipFleet } from '../black-ship-fleet';
+import { clampFor, type Style } from '../exforce/clamps';
+import type { Bay, Clamp } from '../exforce/docking';
+import { isNewSpecies, newSpecies, type Stock } from '../new-species-fleet';
+import type { LibraryHull } from '../library-hulls';
+
+// One clamp takes the ships of every fleet, and each fleet paints it her own way.
+export type { Style };
+export type Paint = Omit<Style, 'reach'>;
+const navy: Paint = { paint: 0x8d959c, metal: 0x5b636b, dark: 0x23282e, lit: 0xffc98a };
+const paints: Partial<Record<Stock | BlackShipFleet, Paint>> = {
+  'united-systems': { paint: 0x8592a0, metal: 0x5e6c7c, dark: 0x1a2029, lit: 0x9fd0ff, lamp: 0xf2f7ff },
+  republic: { paint: 0xd6cdbb, metal: 0x99907c, dark: 0x4d473c, lit: 0xffd49a },
+  'omni-union': { paint: 0x4a4e56, metal: 0x34373d, dark: 0x101216, lit: 0xd8e0ff, lamp: 0xd8e0ff },
+  'old-human': { paint: 0xd2d6d8, metal: 0x9a917f, dark: 0x434a50, lit: 0xffe9c4 },
+  ...blackShipClamps,
+};
+const odd: Partial<Record<string, Partial<Style>>> = {
+  // Thin enough to stand in the frame of a scout dock.
+  'tns-ninel': { mast: [6.6, 5.9] },
+  ...oddClamps,
+};
+
+/** The clamp for all her bays, with a mast as long as the farthest one needs. */
+export function clampOf({ ship, metres }: Pick<LibraryHull, 'ship' | 'metres'>, bays: readonly Bay[]): Clamp | undefined {
+  const reaches = bays.filter((bay) => bay.kind === 'clamp').map((bay) => bay.reach ?? 0),
+    { id } = ship;
+  if (!reaches.length) return;
+  const fleet = isNewSpecies(id) ? newSpecies[id].fleet : isBlackShip(id) ? blackShip[id].fleet : 'navy';
+  return clampFor(metres, { ...(paints[fleet] ?? navy), reach: Math.max(...reaches), ...odd[id] });
+}

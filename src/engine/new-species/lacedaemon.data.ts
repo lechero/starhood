@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     { label: 'Command citadel', pose: [28, 0, 12, 0.8, 0.95, 70] },
     { label: 'State dock', pose: [50, 14, 0, 1.3, 1.3, 40] },
   ],
+  guest: 'tns-valor',
   mounts: [
     {
       id: 'spinal-mac',

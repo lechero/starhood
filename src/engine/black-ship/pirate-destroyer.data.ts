@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     { label: 'Frames and guns', pose: [20, 20, 0, 0.9, 0.85, 250] },
     { label: 'Three teal engines', pose: [-170, 0, 0, 2.6, 1.15, 210] },
   ],
+  guest: 'tbs-pirate-fighter',
   mounts: [
     { id: 'gun-one', name: 'Fore starboard rail gun', ...gun, at: [140.65, -25.16, 17.94], up: [0, 0, 1] },
     { id: 'gun-two', name: 'Fore port rail gun', ...gun, at: [101.94, 25.16, 17.94], up: [0, 0, 1] },
@@ -67,7 +68,8 @@ export const spec: HullSpec = {
       name: 'Raider bay',
       size: 'M',
       mount: 'bay',
-      at: [-91.61, 25.16, 11.61],
+      // On a steel foot, so that no plate of the deck comes up through the floor.
+      at: [-91.61, 25.16, 12.37],
       up: [0, 0, 1],
       part: 'shuttle-bay',
     },

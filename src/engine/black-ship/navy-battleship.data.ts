@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The battleship. The builder is in navy-battleship.ts. One unit is 14.5 m.
@@ -235,6 +236,11 @@ export const spec: HullSpec = {
     { label: 'Great guns', pose: [104, 0, 14, 0.6, 1.1, 130] },
     { label: 'Violet engines', pose: [-180, 0, 0, 2.6, 1.15, 220] },
   ],
+  bays: [
+    ...fieldHangar(5800, { s: 4186, y: 1100.5, z: 2, w: 236, h: 76, deep: 190, rim: 9 }, { name: 'Forward hangar', places: 4 }),
+    ...fieldHangar(5800, { s: 4530, y: 1107, z: 2, w: 236, h: 76, deep: 190, rim: 9 }, { name: 'After hangar', places: 4 }),
+  ],
+  guest: 'tbs-mauler-iv',
   mounts: [
     { id: 'main', name: 'Main battery', size: 'XL', mount: 'turret', at: [118.62, 0, 11.45], part: 'rail-xl' },
     {

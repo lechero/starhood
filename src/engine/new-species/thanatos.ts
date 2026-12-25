@@ -191,7 +191,8 @@ const roads = [
   [500, 566, 0.38],
 ];
 
-export function geometry() {
+/** `clear` opens every dock and puts nobody in it, for guests. */
+export function geometry(clear = false) {
   const b = new HullBuilder();
   sweep(b, hull, section, paint.deep, { step: 18 });
   const taken = [
@@ -225,8 +226,8 @@ export function geometry() {
   for (const side of sides) {
     for (const s of docks) {
       const mouth = dock(s, side);
-      dockMouth(b, mouth);
-      if (!open(s, side)) continue;
+      dockMouth(b, { ...mouth, shut: mouth.shut && !clear });
+      if (clear || !open(s, side)) continue;
       const berth = place(s, side * (ease(hull, s)[1] - 41), -1, [0, 0, 1], [0, side, 0]);
       berthed(b, berth, 160 * M * 0.001);
       for (const f of [-20, 0, 20])
@@ -234,7 +235,7 @@ export function geometry() {
           block(b, shift(berth, f, l * 9, 0), [-1.6, 1.6], [-2.4, 2.4], [-9, 9], paint.weathered, { round: 0 });
     }
     dockMouth(b, slot(side));
-    for (let i = 0; i < 7; i++) fighter(b, on(slot(side).p, (i - 3) * 8, -2.6, -5), side);
+    for (let i = 0; i < (clear ? 0 : 7); i++) fighter(b, on(slot(side).p, (i - 3) * 8, -2.6, -5), side);
   }
 
   // The split end, with four braking jets between the slabs.

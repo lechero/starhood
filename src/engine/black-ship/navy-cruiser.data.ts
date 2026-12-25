@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import { fieldHangar } from '../bay-rows';
 import type { HullSpec } from '../new-species/spec';
 
 // The cruiser. The builder is in navy-cruiser.ts. One unit is 6.25 m.
@@ -148,6 +149,8 @@ export const spec: HullSpec = {
     { label: 'Raised wing tip', pose: [-150, 90, 0, 1, 1.1, 170] },
     { label: 'Four engines', pose: [-180, 0, 0, 2.6, 1.15, 200] },
   ],
+  bays: fieldHangar(2500, { s: 1636, y: 226, z: 3, w: 176, h: 46, deep: 130, rim: 6 }, { places: 3 }),
+  guest: 'tbs-aquilon',
   mounts: [
     { id: 'rail', name: 'Fore rail battery', size: 'L', mount: 'turret', at: [76.8, 0, 13.76], part: 'rail-l' },
     { id: 'rail-upper', name: 'Upper rail battery', size: 'L', mount: 'turret', at: [40, 0, 17.92], part: 'rail-l' },

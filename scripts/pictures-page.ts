@@ -189,6 +189,8 @@ export async function take(asked: URLSearchParams) {
   picture.height = Math.ceil(across ? ids.length / across : 1) * high;
 
   let woken = 0,
+    // The one that comes to dock, unless the address names another.
+    guest = '',
     entry = entryOf(ids[0])!;
   const wake = () => void (woken = performance.now());
   const read = () => ({
@@ -200,16 +202,17 @@ export async function take(asked: URLSearchParams) {
     seconds: Number(asked.get('seconds') ?? 0.71),
     close: asked.has('close'),
     berth: 'arm-a' as const,
-    approach: 0,
+    approach: Number(asked.get('approach') ?? 0),
     track: false,
     test: 'idle' as const,
     awake: Number(asked.get('awake') ?? 1),
     look: asked.get('look') ?? '',
-    beside: '',
+    beside: asked.get('beside') ?? (asked.get('detail') === 'Docking' ? guest : ''),
   });
   let there = false;
   const heard = (offer: Offer) => {
     there = offer.status === 'ready';
+    guest = offer.guest;
     if (offer.status === 'failed') throw new Error('No model for ' + entry.id);
     wake();
   };
@@ -222,6 +225,7 @@ export async function take(asked: URLSearchParams) {
     if (!found) throw new Error('No page called ' + id);
     entry = found;
     there = false;
+    guest = '';
     const { source } = entry;
     // A look of your own: x, y, z, azimuth, polar and distance.
     const load = async () => {

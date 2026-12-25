@@ -30,6 +30,7 @@ export const spec: HullSpec = {
     { label: 'Fins and drives', pose: [-140, 0, 14, 2.5, 1.1, 190] },
     { label: 'Belly door', pose: [-60, 0, -24, 2.0, 2.2, 170] },
   ],
+  guest: 'tbs-raptor',
   mounts: [
     {
       id: 'pod',

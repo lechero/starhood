@@ -26,6 +26,7 @@ export const spec: HullSpec = {
     { label: 'Fin and drives', pose: [-150, 0, 14, 2.5, 1.15, 170] },
     { label: 'Shuttle bay', pose: [-120, 0, -20, 2.2, 2.2, 150] },
   ],
+  guest: 'tbs-raptor',
   mounts: [
     {
       id: 'rail-top',

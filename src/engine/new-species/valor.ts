@@ -134,13 +134,14 @@ const shoulder = (side: number) => place(720, side * 72.5, 19.5, [0, side, 1]);
 // The small shuttle bay: a door in each side, 13 m by 7.5 m, for a drop
 // shuttle 11 m wide and 7 m high. The bulkhead on the keel line folds away
 // when one of 24 m lies across the ship.
-const shuttle = (side: number): Mouth => ({
+const shuttle = (side: number, through = false): Mouth => ({
   p: wall(570, side * 113, -26, [0, side, 0]),
   w: 82,
   h: 47,
-  depth: 111,
+  depth: through ? 113 : 111,
   proud: 6,
-  decks: 2,
+  decks: through ? 0 : 2,
+  through,
 });
 
 // What stands on her sides, as station and height: chain guns fore, midships
@@ -171,8 +172,10 @@ export type Fit = {
   livery?: Livery;
   /** Sensors, fins and escape pods in place of guns and most of the missiles. */
   scout?: boolean;
+  /** The bulkhead between her shuttle bays is folded away, so one hall runs through her. */
+  through?: boolean;
 };
-export function frigate({ number, livery = paint, scout = false }: Fit) {
+export function frigate({ number, livery = paint, scout = false, through = false }: Fit) {
   const b = new HullBuilder();
   const coat = { livery };
 
@@ -197,9 +200,9 @@ export function frigate({ number, livery = paint, scout = false }: Fit) {
     ...coat,
   });
   cutTrench(b, trench);
-  for (const side of sides) cutMouth(b, shuttle(side));
+  for (const side of sides) cutMouth(b, shuttle(side, through));
   gunTrench(b, trench, coat);
-  for (const side of sides) dockMouth(b, { ...shuttle(side), ...coat });
+  for (const side of sides) dockMouth(b, { ...shuttle(side, through), ...coat });
 
   // The stem, banded like the hull, and the nose either side of it with the
   // doors of a cargo bay: 8.5 m by 8 m.
@@ -437,4 +440,4 @@ export function berthed(b: HullBuilder, p: Place, k: number) {
   }
 }
 
-export const geometry = () => frigate({ number: '07' });
+export const geometry = (through = false) => frigate({ number: '07', through });
