@@ -754,10 +754,11 @@ describe('choosing a scenario', () => {
   function bridge(cast?: () => BattleScenario | undefined) {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const refit = vi.fn();
+    const frame = vi.fn();
     const { orbit } = patrol();
     const controls = createBattleControls(
       () => {},
-      () => {},
+      frame,
       () => 'eagle',
       undefined,
       () => orbit,
@@ -769,7 +770,7 @@ describe('choosing a scenario', () => {
     controls.show();
     flush();
     const raiders = () => controls.game()!.hostiles.filter((u) => u.kind === 'Ship').map((u) => u.name);
-    return { controls, refit, raiders };
+    return { controls, refit, raiders, frame };
   }
   const quiet = {
     armor: { strike: () => ({ hull: 100, note: '' }) },
@@ -909,6 +910,69 @@ describe('choosing a scenario', () => {
     expect(raiders()).toEqual(['Iron Oath']);
   });
 
+  it('frames the first incoming salvo once, without re-pausing when the same missile returns to radar', () => {
+    const { controls, frame } = bridge();
+    controls.choose('mars-crossing');
+    flush();
+    const game = controls.game()!;
+    const guard = game.contacts.find(u => u.name === 'Ardent')!;
+    expect(game.targets).toHaveLength(0);
+    frame.mockClear();
+    game.flag.posture = 'radar';
+    controls.setSpeed(10);
+    controls.toggle();
+    flush();
+    const launch = (name: string, target = guard.id) => {
+      const shot = game.create(name, 'Missiles', 'Missile', false, [0, 0, 0], [0, 0, 0], 1);
+      shot.target = target;
+      shot.launcher = game.hostiles[0].id;
+      park(game, shot, [4e6, 0, 0], [-100, 0, 0]);
+      return shot;
+    };
+    const shots = [launch('A'), launch('B')];
+    controls.tick(500, 0.5, true);
+    flush();
+    expect(game.sightings).toHaveLength(2);
+    expect(shots.map(s => game.tracks.of(s)?.source)).toEqual(['Radar', 'Radar']);
+    expect(controls.running()).toBe(false);
+    expect(frame).toHaveBeenCalledWith(true, true);
+    expect(controls.hud().incoming).toMatchObject([{ label: '2 missiles', name: 'Ardent', ids: shots.map(s => s.id) }]);
+    expect(controls.briefing()).toBeUndefined();
+    for (const shot of shots) game.tracks.of(shot)!.source = 'Lost';
+    shots.push(launch('C'));
+    controls.toggle();
+    flush();
+    controls.tick(1000, 0.5, true);
+    flush();
+    expect(shots.every(s => game.tracks.holds(s))).toBe(true);
+    expect(controls.running()).toBe(true);
+    const danger = launch('D', game.flag.id);
+    controls.tick(1500, 0.5, true);
+    flush();
+    expect(controls.alert()).toEqual([danger.id]);
+    expect(controls.running()).toBe(false);
+    expect(frame).toHaveBeenCalledOnce();
+  });
+
+  it('explains a bearing-only pursuit both paused and under way without issuing orders', () => {
+    const { controls } = bridge();
+    controls.choose('ceres-pursuit');
+    flush();
+    const game = controls.game()!;
+    const target = game.hostiles[0];
+    game.tracks.of(target)!.error = 2e7;
+    const ids = [game.flag.id];
+    const reason = controls.refusal(ids, { kind: 'Attack', target: target.id });
+    expect(reason).toContain('Only a bearing on ' + target.name);
+    expect(controls.attackBlock(ids, target.id)).toBe(reason);
+    controls.toggle();
+    flush();
+    expect(controls.attackBlock(ids, target.id)).toBe(reason);
+    game.tracks.of(target)!.error = 100;
+    expect(controls.attackBlock(ids, target.id)).toBe('');
+    expect(game.commands.tasks.has(game.flag.id)).toBe(false);
+  });
+
   it.each([1, 600])('stops a hidden Admiral clock at the first contact at %i×', speed => {
     const { controls } = bridge();
     const game = controls.game()!;
@@ -978,6 +1042,41 @@ describe('choosing a scenario', () => {
       flush();
       expect(controls.running()).toBe(true);
     }
+  });
+
+  it('can pause a 600× run for a brief shot without firing or transferring the watch to another lock', () => {
+    const { controls } = bridge();
+    controls.choose('ceres-pursuit');
+    flush();
+    const game = controls.game()!;
+    const [barb, briar] = game.hostiles;
+    controls.lock(barb.id);
+    controls.toggleShotWatch();
+    flush();
+    expect(controls.shotWatch()).toBe(barb);
+    controls.lock(briar.id);
+    flush();
+    expect(controls.shotWatch()).toBeUndefined();
+    const ammo = { ...game.ammo };
+    // A short opening inside one wall-clock frame.
+    const block = game.blocked.bind(game);
+    vi.spyOn(game, 'blocked').mockImplementation((unit, target, shell, wait) =>
+      unit === game.flag ? (game.time >= 2 && game.time < 15 ? '' : 'Behind Ceres') : block(unit, target, shell, wait));
+    controls.toggleShotWatch();
+    controls.setSpeed(600);
+    controls.setCareful(false);
+    controls.toggle();
+    flush();
+    expect(controls.shotWatch()).toBe(briar);
+    expect(game.lock).toBe(briar.id);
+    controls.tick(500, 0.5, true);
+    flush();
+    expect(game.time).toBeGreaterThanOrEqual(2);
+    expect(game.time).toBeLessThan(15);
+    expect(controls.running()).toBe(false);
+    expect(controls.notice()).toBe('Clear shot · Briar');
+    expect(controls.shotWatch()).toBeUndefined();
+    expect(game.ammo).toEqual(ammo);
   });
 
   it('stops next event on a fighter contact and orders a pair to guard a specific ship', () => {

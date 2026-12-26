@@ -5,13 +5,13 @@ import type { CommandSection } from './VesselCommand';
 
 export const admiralBoards = ['operations', 'threats', 'contracts', 'economy', 'story'] as const;
 export type AdmiralBoard = (typeof admiralBoards)[number];
-export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view';
+export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view' | 'fire' | 'air';
 export type AdmiralTray = 'ship' | 'clock' | 'zoom';
 
 const stations = [
   ['Helm', 'compass', 'Take the helm', '#85e6ff'],
   ['Tactical', 'focus', 'Fire control', '#ffa48e'],
-  ['CAC', 'rocket', 'Combat air control', '#c3abff'],
+  ['CAC', 'rocket', 'Air wing · Combat air control', '#c3abff'],
   ['Economy', 'trends', 'Stations, cargo and ledger', '#7cebc1'],
 ] as const;
 export type AdmiralStation = (typeof stations)[number][0];
@@ -28,6 +28,7 @@ export function AdmiralDock(props: {
   look: () => void;
   observing: boolean;
   course?: string;
+  destination?: JSX.Element;
   next: string;
   hull: number;
   fuel: number;
@@ -62,17 +63,17 @@ export function AdmiralDock(props: {
         </Show>
       </button>
       <nav class="am-shortcuts" aria-label="Admiral shortcuts">
-        <button data-tool="tactical" data-alarm={props.alarm} aria-label="Tactical view"
+        <button data-tool="tactical" data-alarm={props.alarm} aria-label="Formation"
           title={props.tactical ? 'Return to ship' : 'Show formation and tactical tracks'}
           aria-pressed={props.tactical ? 'true' : 'false'} onClick={() => props.look()}>
-          <Glyph name="radar" size={23} /><span>Tactical</span>
+          <Glyph name="radar" size={23} /><span>Formation</span>
         </button>
         <Show when={!props.observing}>
-          <button data-tool="course" aria-label="Course" title={props.course ?? 'Course'}
+          <button data-tool="course" aria-label="Course" title={props.course ? 'Course · ' + props.course : 'Course'}
             aria-expanded={props.sheet === 'course' ? 'true' : 'false'}
             onClick={() => props.change(props.sheet === 'course' ? undefined : 'course')}>
-            <Glyph name="route" size={20} />
-            <span>Course<Show when={props.course}><small>{props.course}</small></Show></span>
+            {props.destination ?? <Glyph name="route" size={19}/>}
+            <span>{props.course ?? 'Course'}</span>
           </button>
         </Show>
       </nav>
@@ -96,7 +97,7 @@ export function AdmiralDock(props: {
               <button data-station={name} title={title} aria-keyshortcuts={name === 'Helm' ? 'H' : name === 'Economy' ? 'E' : undefined}
                 style={{ '--ink': ink }} disabled={name === 'Helm' ? !props.helm : name !== 'Economy' && !props.command}
                 onClick={() => props.station(name)}>
-                <Glyph name={icon} size={22} />{name}
+                <Glyph name={icon} size={21} />{name === 'Tactical' ? 'Fire control' : name === 'CAC' ? 'Air wing' : name}
               </button>
             )}
           </For>

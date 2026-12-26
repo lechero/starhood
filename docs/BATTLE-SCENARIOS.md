@@ -10,7 +10,11 @@ Open **Bridge crew**. On a phone, tap the bar under the clock. Select a contact 
 - In **Air wing** (CAC), pick the lead and choose **Solo**, **Pair** or **Squadron**. **Protect ship** offers **Defend** for a close screen or **Patrol** for a wider orbit. **Intercept** sends the selected fighters after a specific contact.
 - In **Fleet** (Comms), **Select combat ships** leaves the protected ship out of a group attack. Select its row individually to give it orders.
 
-**Timeline → Auto-pause** always stops for newly detected ships and fighters. By default, guided weapons also pause the clock and leave your current station open. Choose **All contacts** to catch railgun volleys too. **Next event** advances to a decision point. Automatic slowdown is a separate setting.
+**Timeline → Auto-pause** always stops for newly detected ships and fighters. By default, guided weapons also pause the clock and leave your current station open. Choose **All contacts** to catch railgun volleys too. A missile that drops off radar and reappears won't interrupt the same order twice. **Next event** advances to a decision point. Automatic slowdown is a separate setting.
+
+The first warning can arrive before you see a launcher. The overview fits the incoming fire around the flagship. Sensors groups each weapon type by target. **All tracks** still lists individual rounds. On Sensors, Tactical or Fleet, choose **Cover** beside a ship to prepare an Air wing order. The number shows the guided weapons heading for that ship and the timer counts down to the earliest expected arrival. Check the lead and group size, then choose **Defend**.
+
+When all loaded weapons are blocked, **Pause for shot** watches the flagship's current lock. Resume the clock to wait for an opening. The clock stops as soon as a weapon can fire, even at high speed. Check Tactical's estimate before firing. Changing the lock cancels the watch.
 
 Use the **Zoom level** menu on the ruler to jump to a light-travel range. On a phone, open **View** first. The adjacent **Distance units** menu changes labels without moving the camera. **Auto · light travel** switches from metres and kilometres to light-seconds and larger units. A light-week spans seven days and a light-month is one twelfth of a Julian light-year. The outer ranges use the existing logarithmic Sol chart.
 
@@ -20,7 +24,7 @@ Each location has its own clock, flight path, wing, magazines and damage model. 
 
 - **Ceres pursuit** starts 6,000 km from the center of Ceres, closing at 1.40 km/s. Barb and Briar approach from opposite sides of Aurora’s stern. Barb starts 3,000–3,500 km astern and gains 2.4 km/s along your course. Briar starts another 1,100 km back and gains 2.8 km/s. Compare the plotted tracks with the changing range to Ceres. Try a turn with Vigil screening you, then restart and send a squadron to cover the stern.
 - **Lunar rescue** starts 963 km above the Moon. The scout Kepler has 65% hull, two incoming missiles and four Jung bombers nearby. Open **Fighters**, select Falcon 2, then choose **With wingman → Defend → Missiles + → Kepler**. Send the other pair after the bombers. Kepler’s fate appears in the report as an extra challenge.
-- **Mars crossing** starts in a circular orbit 5,100 km from the center of Mars. Crossfire, Spur and Fang start 95,000 km away and may be hidden by Mars. Use **Next event** to reach first contact. Send Ardent and the pickets to intercept the missile frigate before the two strike destroyers close.
+- **Mars crossing** starts in a circular orbit 5,100 km from the center of Mars. Crossfire, Spur and Fang start 95,000 km away and may be hidden by Mars. Send the pickets to defend Ardent and use **Next event** to reach first contact. Lock Crossfire when the missile frigate appears. A bearing alone may leave the fleet unable to pursue. Watch for a ranged fix and a clear line past Mars before the two strike destroyers close.
 
 ## Practice at your current location
 

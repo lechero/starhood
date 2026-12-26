@@ -177,3 +177,31 @@
   .sd[data-hud] .hh-pad button[aria-pressed=true] {animation:hh-burn 1.1s ease-in-out infinite}
 }
 @keyframes hh-burn {50% {box-shadow:0 0 24px #ff9a2e88,inset 0 0 0 1px #ffb84dcc}}
+
+/* Keep the chosen fix and the review step in the first screenful. */
+.hh[data-contact] .hh-aim {padding:0;border:0;gap:4px}
+.hh[data-contact] .hh-aim label {order:3}
+.hh[data-contact] .hh-eyes {order:4}
+.hh[data-contact] .hh-lines {order:5}
+.hh[data-contact] header p,.hh[data-contact] header small {display:none}
+.hh[data-contact] header {align-items:center}
+.hh[data-contact] h2 {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd[data-hud] .hh[data-contact] .hh-more {
+  display:block;min-height:36px;padding:0 10px;border:var(--rim);border-radius:8px;
+  background:#0f2434;color:#bcd3e2;font:600 12px var(--font-sans)
+}
+.sd[data-hud] .hh[data-contact] .hh-close {margin:-5px -8px -5px 0}
+.sd[data-hud] .hh .hh-frame {
+  display:flex;align-items:center;gap:4px;border-radius:8px;margin-left:auto;padding:0 7px;
+  color:#90e6ff;background:#102e41;min-height:34px;font:550 12px var(--font-sans)
+}
+.hh .hh-aim-reads {align-items:center;gap:6px;flex-wrap:wrap}
+.hh .hh-aim-reads b {font-size:14px}
+.hh .hh-aim-reads span {font-size:11px}
+.hh-confirm {display:grid;grid-template-rows:46px auto;gap:5px}
+.sd[data-hud] .hh-confirm button:first-child {background:#142c41;color:#def3ff;border-radius:9px}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] .hh[data-contact]:not([data-more]) > :is(dl,.hh-go,.hh-verdict,.hh-hint:not([data-held])),
+  .hh[data-contact]:not([data-more]) .hh-lines {display:none}
+  .sd[data-hud] > .hh[data-contact] {gap:4px;padding-block:8px}
+}

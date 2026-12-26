@@ -379,3 +379,39 @@
   .sd[data-compact-battle] .vb-command .vb-target {position:sticky;left:0;width:calc(var(--battle-width) - 170px)}
   .sd[data-compact-battle] .vb-command .vb-order[data-action=Evade] {grid-column:auto}
 }
+
+/* No weapons lock yet. Keep the two usable orders on the same row. */
+.vb-command .vb-scan {
+  display:flex;align-items:center;gap:10px;flex:3 1 0;min-width:0;padding:0 10px;
+  color:var(--cyan);font:560 13px var(--font-sans);
+}
+.vb-scan[data-incoming] {color:#ffd198}
+.sd .vb .vb-scan small {display:block;color:#adc4d9;text-transform:none;letter-spacing:0;font:500 11px var(--font-mono)}
+.vb-command[data-searching] button[aria-pressed=true] {background:#123b40;color:#82f6d5}
+.sd[data-compact-battle] .vb-command[data-searching] {grid-template-columns:repeat(4,minmax(0,1fr))}
+.sd[data-compact-battle] .vb-scan {grid-column:1/-1;margin-right:98px;height:44px;padding:0 5px;gap:6px}
+.sd[data-compact-battle] .vb-command[data-searching] button {font-size:11px;height:60px}
+.sd[data-compact-battle] .vb-command[data-searching] .vb-order {grid-column:auto}
+.sd[data-compact-battle] .vb-command[data-searching] :is(.vb-fit,.vb-view) {height:44px}
+@media(max-height:600px) and (min-width:540px) {
+  .sd[data-compact-battle] .vb-command[data-searching] {grid-template-columns:minmax(135px,2fr) repeat(4,minmax(0,1fr)) 44px 44px}
+  .sd[data-compact-battle] .vb-scan {grid-column:auto;margin:0;font-size:11px}
+  .sd[data-compact-battle] .vb-scan svg {display:none}
+  .sd[data-compact-battle] .vb-command[data-searching] button {height:54px}
+}
+
+.vb-command .vb-window {
+  flex:4 1 0;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;
+  color:#ffc58c;background:#211e29;border-radius:8px;padding-left:12px;font:550 12px var(--font-mono);
+}
+.vb-window span {overflow:hidden;text-overflow:ellipsis}
+.vb-command .vb-window button {flex:0 0 auto;color:var(--cyan);background:#123049}
+.vb-window button[aria-pressed=true] {color:#ffd198;background:#443024}
+.sd[data-compact-battle] .vb-window {grid-column:span 3;padding-left:7px;font-size:11px}
+.sd[data-compact-battle] .vb-window button {font-size:11px;height:60px}
+.sd[data-compact-battle] .vb-command[data-waiting] .vb-order[data-action=Wing] {grid-column:span 2}
+@media(max-height:600px) {
+  .sd[data-compact-battle] .vb-window {grid-column:span 4}
+  .sd[data-compact-battle] .vb-window button {height:54px}
+  .sd[data-compact-battle] .vb-command[data-waiting] .vb-order[data-action=Wing] {grid-column:auto}
+}

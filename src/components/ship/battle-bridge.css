@@ -19,6 +19,15 @@
 .bb-body header,.bb-body label {display:flex;align-items:center;justify-content:space-between;gap:5px;color:#94adc7}
 .bb-body header {padding:1px 8px;display:grid;gap:1px;border-left:2px solid var(--station);margin:4px 1px;font-size:11px}
 .bb-body .bb-inbound {color:#ffd392}
+.bb-salvos {display:grid;gap:4px;max-height:100px;overflow:auto;scrollbar-width:thin}
+.bb-body .bb-cover {
+  display:flex;gap:7px;align-items:center;text-align:left;padding:6px 8px;min-height:44px;
+  color:#ffd198;background:linear-gradient(110deg,#352426,#211e29);border-color:#ffb76542;
+}
+.bb-body .bb-cover:hover,.bb-body .bb-cover:focus-visible {border-color:#ffd198}
+.bb-cover span {flex:1;font-size:12px}
+.sd .bb-crew .bb-cover small {display:block;text-transform:none;font:500 11px var(--font-mono);color:#eab187;letter-spacing:0}
+.bb-cover time {font:600 13px var(--font-mono);color:#ffe7c6}
 .bb-body .bb-solution {color:#8ce5ce}
 .bb-guard {display:grid;gap:7px}
 .bb-mission {border-top:1px solid #264056;padding-top:7px}

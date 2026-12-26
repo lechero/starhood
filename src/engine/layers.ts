@@ -8,6 +8,12 @@ export interface MapLayers {
   mapWind: boolean;
   mapWindEnlarged: boolean;
   mapSolLine: boolean;
+  /** Beyond the catalogued stars: the Galaxy's spiral arms, drawn and named. */
+  galaxyArms: boolean;
+  /** Nebulae, clusters and the other places worth finding in it. */
+  galaxyPlaces: boolean;
+  /** The Sun's orbit, the line to the centre, the Local Bubble and the Radcliffe Wave. */
+  galaxyGuides: boolean;
 }
 
 export interface Layers extends MapLayers {
@@ -43,4 +49,7 @@ export const DEFAULT_LAYERS: Layers = {
   mapClouds: true,
   mapWind: true,
   mapWindEnlarged: true,
+  galaxyArms: true,
+  galaxyPlaces: true,
+  galaxyGuides: true,
 };

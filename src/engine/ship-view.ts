@@ -907,7 +907,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1269,6 +1269,14 @@ export function shipView(
       stationReturn = undefined;
       input.zoomTo(target);
     },
+    /** Overlay the working grid without fitting a new view or turning the camera. */
+    gridLayer(host?: string) {
+      if (host && (mode !== 'navigation' || chartTarget)) return;
+      showGrid(!!host);
+      gridPin = host ? { key: 'aurora', host } : undefined;
+      updateRuler(zoomMode());
+      wake();
+    },
     openLocal(position: number) {
       if (!scaleFits) return;
       const entering = !blockView;
@@ -1320,6 +1328,19 @@ export function shipView(
     frameContact(wide: boolean, overview = false) {
       fitOverview = overview;
       map?.follow();
+      // The overview already uses the orbital chart. A detour through
+      // tactical here races the camera signal on the contact frame and
+      // leaves a distant raid at the default formation distance.
+      if (admiral && wide && overview && mode === 'navigation' && !following) {
+        showGrid(false);
+        restoreChart();
+        held = undefined;
+        cancelZoom();
+        inspectingBays = autoFrame = false;
+        fitEngagement = true;
+        wake();
+        return;
+      }
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
         switchCamera(next);

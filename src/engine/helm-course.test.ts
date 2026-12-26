@@ -96,12 +96,12 @@ describe('the helm at the Moon', () => {
     session.ship.clock.paused = true;
     const before = structuredClone(session.ship.state);
     expect(session.helmInk()!.whatIf).toBeUndefined();
-    const up = session.helmInk(undefined, 0, undefined, { axis: 'prograde', g: 0.2 })!.whatIf!;
+    const up = session.helmInk(undefined, 0, undefined, true, { axis: 'prograde', g: 0.2 })!.whatIf!;
     expect(up).toMatchObject({ host: 'moon', end: 'orbit', note: 'held 1 min · 118 m/s' });
     expect(up.text).toMatch(/^High point /);
-    const down = session.helmInk(undefined, 0, undefined, { axis: 'retrograde', g: 1 })!.whatIf!;
+    const down = session.helmInk(undefined, 0, undefined, true, { axis: 'retrograde', g: 1 })!.whatIf!;
     expect(down).toMatchObject({ end: 'impact', text: 'Falls to the Moon' });
-    const out = session.helmInk(undefined, 0, undefined, { axis: 'prograde', g: 1 })!.whatIf!;
+    const out = session.helmInk(undefined, 0, undefined, true, { axis: 'prograde', g: 1 })!.whatIf!;
     expect(out).toMatchObject({ end: 'escape', text: 'Leaves for Earth' });
     expect(session.ship.state).toEqual(before);
     expect(session.ship.freeFlight?.burn).toBeUndefined();

@@ -121,6 +121,7 @@ export function PlaceCard(props: {
   name: string;
   detail: string;
   orbit: () => void;
+  jobs?: () => void;
   inspect?: () => void;
   plot?: () => void;
   economy?: () => void;
@@ -140,6 +141,9 @@ export function PlaceCard(props: {
       <div class="am-pick-does am-place">
         <Show when={props.plot}>
           <button class="am-pick-go" onClick={() => props.plot?.()}><Glyph name="route" /> Plot course</button>
+        </Show>
+        <Show when={props.jobs}>
+          <button onClick={() => props.jobs?.()}><Glyph name="jobs" /> Jobs</button>
         </Show>
         <Show when={props.inspect}>
           <button onClick={() => props.inspect?.()}><Glyph name="station" /> Inspect</button>
