@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sol } from '../../data/sol';
 import { J2000 } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
-import { burnAhead, carryAt, predictCourse } from './course-ahead';
+import { burnAhead, burnAheadSteps, carryAt, predictCourse, predictCourseSteps } from './course-ahead';
 import { burnFrame, orbitOf, predictPath } from './hand-helm';
 import { Propagator, subtract, type State } from './propagator';
 import { FlightSimulation } from './simulation';
@@ -120,6 +120,33 @@ describe('a burn looked at before it is lit', () => {
     // A minute at one g, though she comes half way round first.
     expect(ahead!.deltaV).toBeGreaterThan(0.58);
     expect(ahead!.deltaV).toBeLessThan(0.6);
+  });
+
+  it('comes out the same a step at a time, taken in turns on one cursor', () => {
+    const sim = adrift('moon');
+    const leaving = pushed(sim, 'moon', 0, 0.5);
+    const burn = { axis: 'prograde', g: 1 } as const;
+    const course = predictCourse(look, leaving, world('moon'), sim.references);
+    const ahead = burnAhead(look, sim.state, sim.fuel, burn, 60, sim.references, bow(sim));
+    const jobs = [
+      predictCourseSteps(look, leaving, world('moon'), sim.references),
+      burnAheadSteps(look, sim.state, sim.fuel, burn, 60, sim.references, bow(sim)),
+    ] as const;
+    const steps = [0, 0];
+    const answers = jobs.map(() => undefined as unknown);
+    for (let left = 2; left; ) {
+      jobs.forEach((job, i) => {
+        if (answers[i]) return;
+        const step = job.next();
+        // Someone else reads the sky in between.
+        look.seek(86400 * (i + 1));
+        steps[i]++;
+        if (step.done) left -= (answers[i] = step.value) ? 1 : 0;
+      });
+    }
+    expect(answers).toEqual([course, ahead]);
+    // Fine enough to be put down at the end of any frame.
+    expect(Math.min(...steps)).toBeGreaterThan(100);
   });
 
   it('leaves the flight as it was, and is nothing without fuel', () => {

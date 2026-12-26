@@ -3,14 +3,15 @@ import {
   ALIGNED,
   HELM_TURN_RATE,
   burnDirection,
-  coastLeg,
-  flyHand,
+  coastLegSteps,
+  flyHandSteps,
   type HandBurn,
   type LegOptions,
   type PathMark,
   type Prediction,
 } from './hand-helm';
 import { subtract, type Propagator, type State } from './propagator';
+import { atOnce, type Steps } from './steps';
 
 // The way ahead of her past the world that holds her now. A path that leaves
 // one world's hold is flown on about the next, leg after leg, under the pull
@@ -70,22 +71,27 @@ export interface CourseOptions {
  * worlds that can hold her. Use a cursor of its own: the flight's stays on
  * the clock.
  */
-export function predictCourse(
+export function predictCourse(...from: Parameters<typeof predictCourseSteps>) {
+  return atOnce(predictCourseSteps(...from));
+}
+
+/** The same, a step at a time. The cursor may be moved between two steps. */
+export function* predictCourseSteps(
   g: Propagator,
   start: State,
   host: number,
   sites: readonly number[],
   options: CourseOptions = {},
-): Course {
+): Steps<Course> {
   const { first, legs: most = 4 } = options;
   let left = options.steps ?? 600;
   const state = structuredClone(start);
-  const legs = [coastLeg(g, state, host, sites, first)];
+  const legs = [yield* coastLegSteps(g, state, host, sites, first)];
   while (legs.length < most && left > 0) {
     const last = legs.at(-1)!;
     const into = last.end === 'escape' ? last.marks.at(-1)?.into : undefined;
     if (into === undefined) break;
-    const leg = coastLeg(g, state, into, sites, { steps: Math.min(left, 320) });
+    const leg = yield* coastLegSteps(g, state, into, sites, { steps: Math.min(left, 320) });
     left -= leg.points.length - 1;
     legs.push(leg);
   }
@@ -162,7 +168,12 @@ export interface BurnAhead {
  * it first, as she does on the clock, and that takes its own time. Nothing
  * where no drive would be lit.
  */
-export function burnAhead(
+export function burnAhead(...from: Parameters<typeof burnAheadSteps>) {
+  return atOnce(burnAheadSteps(...from));
+}
+
+/** The same, a step at a time. The cursor may be moved between two steps. */
+export function* burnAheadSteps(
   g: Propagator,
   start: State,
   fuel: number,
@@ -171,7 +182,7 @@ export function burnAhead(
   sites: readonly number[],
   bow: Vec3,
   options: CourseOptions = { legs: 3, steps: 320 },
-): BurnAhead | undefined {
+): Steps<BurnAhead | undefined> {
   if (start.impact || !(fuel > 0) || !(seconds > 0)) return;
   g.seek(start.elapsed);
   const from = g.orbitalHost(start.position, sites) ?? 0;
@@ -180,9 +191,9 @@ export function burnAhead(
   const off = Math.acos(Math.max(-1, Math.min(1, dot(bow, burnDirection(burn.axis, r, v)))));
   const turning = Math.max(0, off - ALIGNED) / HELM_TURN_RATE;
   const state = structuredClone(start);
-  const flown = flyHand(g, state, fuel, burn, start.elapsed + turning + seconds, sites, bow);
+  const flown = yield* flyHandSteps(g, state, fuel, burn, start.elapsed + turning + seconds, sites, bow);
   if (!(flown.spent > 0)) return;
   g.seek(state.elapsed);
   const host = g.orbitalHost(state.position, sites) ?? 0;
-  return { burn, seconds, deltaV: flown.spent, course: predictCourse(g, state, host, sites, options) };
+  return { burn, seconds, deltaV: flown.spent, course: yield* predictCourseSteps(g, state, host, sites, options) };
 }
