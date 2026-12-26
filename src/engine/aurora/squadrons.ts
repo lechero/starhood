@@ -103,6 +103,12 @@ export function musterRoll(wing: Wing, strength = Infinity): WingState['squadron
     };
   });
 }
+/** The same wing by stand: which of them have a fighter. */
+export function mannedStands(wing: Wing, strength: number): boolean[] {
+  const manned: boolean[] = [];
+  for (const [i, { stand }] of wingPlan(wing).seats.entries()) manned[stand] = i < strength;
+  return manned;
+}
 const laneNames = ['port', 'centre', 'starboard'];
 /** A touchdown spot as flight control calls it. */
 export const spotName = (spot: Pick<ApronSpot, 'lane' | 'row'>) => 'Apron ' + laneNames[spot.lane] + ' ' + spot.row;

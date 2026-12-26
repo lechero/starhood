@@ -63,6 +63,9 @@ export type Flights = Record<Craft, Flight> & {
   pods?: number;
   secondAway?: boolean;
   secondPods?: number;
+  /** By stand, whether she has a fighter for it. Read where no deck keeps count
+   * of the wing. A full wing when left out. */
+  stands?: readonly boolean[];
 };
 export const duration = { eagles: 11, petrels: 13 };
 export const initialFlights = (): Flights => ({
@@ -272,13 +275,16 @@ export function deckLoad(flights: Flights) {
   const wing = flights.eagles.wing;
   const lead = wing ? 2 : pair(false),
     second = wing ? 2 : pair(true);
+  const empty = flights.stands?.filter((manned) => !manned).length ?? 0;
   return {
     leadEagle: lead === 2,
     secondEagle: second === 2,
     leadPetrel,
     eagles: wing
       ? wing.aboard.filter(Boolean).length - (wing.aboard.length - 8)
-      : 4 + lead + second - (flights.eagles.live ? 0 : (flights.eagles.lost?.length ?? 0)),
+      : 4 + lead + second - empty - (flights.eagles.live ? 0 : (flights.eagles.lost?.length ?? 0)),
+    /** Fighters in the air. Those she has lost are not among them. */
+    out: wing ? wing.squadrons.reduce((sum, squadron) => sum + squadron.out, 0) : 4 - lead - second,
     petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', 1, true)),
   };
 }

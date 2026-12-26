@@ -412,6 +412,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
   }
   const freight = new Map<number, ReturnType<typeof deckFreight>>();
   let battleLanes = false;
+  let previousStands: Flights['stands'];
   let previousEagles: Flights['eagles'] | undefined,
     previousPetrels: Flights['petrels'] | undefined,
     previousAway = 0,
@@ -461,6 +462,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       } else if (
         squadron ||
         previousEagles !== eagles ||
+        previousStands !== flights.stands ||
         previousVisibility !== visibility ||
         battleLanes ||
         battle?.laneStart.length
@@ -469,7 +471,6 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           // Back to the four duty fighters of a replay: stow the pool and its gear.
           squadron = false;
           fly([], visibility, fighterTime);
-          for (const { spare } of fighters) spare.root.visible = true;
         }
         battleLanes = !!battle?.laneStart.length;
         for (const lift of lifts) {
@@ -492,8 +493,12 @@ export function makeFlightDeck(material: Material, dot: Texture) {
             clamp: false,
           });
         }
+        const { stands, fighterX, reserveX } = parking(wing);
         for (const fighter of fighters) {
-          const { escort, lead, side, fire, lights, door } = fighter;
+          const { escort, spare, lead, side, fire, lights, door } = fighter;
+          const manned = (x: number) =>
+            flights.stands?.[stands.findIndex((s) => s.flying && s.side === side && s.x === x)] ?? true;
+          spare.root.visible = manned(reserveX(lead));
           const live = eagles.live?.member(side, !lead);
           const outbound = live?.outbound ?? eagles.outbound;
           const t = live?.phase ?? localTime(eagles, 'eagles', !lead);
@@ -512,12 +517,13 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           place(escort.root, p, deckScale(wing));
           escort.root.visible =
             !eagles.lost?.includes(escort.root.name) &&
+            (outbound || t < 1 || manned(fighterX(lead))) &&
             launch === undefined &&
             !p.internal &&
             (!fighter.airborne || visibility > 0);
           escort.rig(p.gear, p.spread);
           fire(p, fighterTime);
-          lights(p, t, outbound, fighterTime, { at: parking(wing).fighterX(lead) });
+          lights(p, t, outbound, fighterTime, { at: fighterX(lead) });
         }
       }
       if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== away)
@@ -538,6 +544,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           lights(p, t, outbound, shuttleTime, { absent });
         }
       previousEagles = eagles;
+      previousStands = flights.stands;
       previousPetrels = petrels;
       previousAway = away;
       previousVisibility = visibility;

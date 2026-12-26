@@ -1,7 +1,7 @@
 import { AdmiralClock } from './admiral-clock';
 import { ShipSession } from './ship-session';
 import { J2000 } from '../lib/astro/constants';
-import { deckLoad } from './aurora/sortie';
+import { deckLoad, securedFlights } from './aurora/sortie';
 import { describe, expect, it, vi } from 'vitest';
 import { gather, park, stationSpace } from './battle-trials';
 import { VesselBattle, battleStep } from './vessel-battle';
@@ -9,7 +9,7 @@ import { subtract } from '../lib/flight/propagator';
 import { craftDrive } from './aurora/flight-physics';
 import { apron, lengthM } from './aurora/airframes';
 import { metresPerUnit } from './aurora/profile';
-import { laneStagger, musterRoll, spotName, tubeCycle } from './aurora/squadrons';
+import { laneStagger, mannedStands, musterRoll, spotName, tubeCycle } from './aurora/squadrons';
 import { liftClear, transfer } from './aurora/live-sortie';
 import { makeFlightDeck } from './aurora/flight-deck';
 import { MeshBasicMaterial, Texture } from 'three';
@@ -750,6 +750,18 @@ describe('A wing of so many fighters', () => {
     deck.provision(55);
     expect(aboard(deck)).toBe(48);
     expect(deck.squadrons).toEqual(musterRoll('eagle', 55));
+  });
+
+  it('empties the same stands as the hangar draws before there is a deck, and calls none of them away', () => {
+    const { deck } = exercise();
+    for (const strength of [55, 48, 43, 38, 7, 0]) {
+      deck.provision(strength);
+      const flights = deck.flights(false);
+      expect(mannedStands('eagle', strength)).toEqual(flights.eagles.wing!.aboard);
+      const resting = deckLoad({ ...securedFlights, stands: mannedStands('eagle', strength) });
+      expect(resting).toMatchObject({ eagles: deckLoad(flights).eagles, out: 0 });
+      expect(deckLoad(flights).out).toBe(0);
+    }
   });
 
   it('reports each fighter that is lost once, and gives her seat to a new one', () => {
