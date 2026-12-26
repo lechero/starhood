@@ -33,10 +33,9 @@ import { rangeTo, ratedG, VesselBattle, type FlagArmor, type Rack } from '../src
 import { classMetres } from '../src/lib/fitting/class-frames';
 import { partById } from '../src/lib/fitting/components';
 import { hullDrives } from '../src/lib/flight/ranges';
-import { LIMP_HULL, raiders } from '../src/lib/uncharted/raiders';
+import { fightBase, LIMP_HULL, raiders } from '../src/lib/uncharted/raiders';
 import { magpie } from '../src/lib/uncharted/ship';
 import { lines } from '../src/lib/uncharted/upgrades';
-import { fightOdds } from '../src/lib/world/encounters';
 
 const FIGHTS = Number(process.argv[2] ?? 40);
 const BELT = 30;
@@ -247,15 +246,17 @@ for (const { fit, fights } of results) {
 }
 
 // The odds the meeting card shows for the same two ships (src/lib/uncharted/raiders.ts, `answers`):
-// her hull and guns against theirs, less 12, and then the crew's points.
+// her hull and guns against theirs by the rule itself, and then the crew's points
+// (src/lib/uncharted/crew.ts, `fightPoints`): nobody at Tactical -15, her first officer of skill 2 +10.
+// "off by" is the fight less the card with that officer, the card a new captain sees.
 console.log('\nThe card against the fight');
-cells(['Fit', 'us', 'them', 'card bare', 'no Tact.', 'Tact. 3', 'fight', 'off by']);
+cells(['Fit', 'us', 'them', 'card bare', 'no Tact.', 'Tact. 2', 'fight', 'off by']);
 for (const { fit, rate } of results) {
   const us = fit.hull + 25 * 2 + (fit.mounts - 2) * 18,
     them = raider.hull + raider.guns * 30,
-    bare = Math.round(100 * fightOdds(us, them)) - 12;
+    bare = fightBase(us, them);
   const clamp = (p: number) => Math.max(5, Math.min(95, p));
-  cells([fit.name, us, them, clamp(bare) + '%', clamp(bare - 15) + '%', clamp(bare + 18) + '%', percent(rate), Math.round(100 * rate) - clamp(bare)]);
+  cells([fit.name, us, them, clamp(bare) + '%', clamp(bare - 15) + '%', clamp(bare + 10) + '%', percent(rate), Math.round(100 * rate) - clamp(bare + 10)]);
 }
 
 table('2. The pirate crew of the battle page left alone: she never finds a round worth firing', { belt: BELT, gunner: false });
