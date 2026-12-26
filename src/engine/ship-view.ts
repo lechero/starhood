@@ -1320,6 +1320,19 @@ export function shipView(
     frameContact(wide: boolean, overview = false) {
       fitOverview = overview;
       map?.follow();
+      // The overview already uses the orbital chart. A detour through
+      // tactical here races the camera signal on the contact frame and
+      // leaves a distant raid at the default formation distance.
+      if (admiral && wide && overview && mode === 'navigation' && !following) {
+        showGrid(false);
+        restoreChart();
+        held = undefined;
+        cancelZoom();
+        inspectingBays = autoFrame = false;
+        fitEngagement = true;
+        wake();
+        return;
+      }
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
         switchCamera(next);

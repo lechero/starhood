@@ -115,27 +115,36 @@ export class Outlook {
     return [...this.rounds(), ...this.list.events.filter((e) => e.time > now + 0.05)].sort((a, b) => a.time - b.time);
   }
 
-  // Rounds in the air, by target. These change every second.
-  private rounds() {
-    const { game } = this;
-    const flights = new Map<string, Upcoming & { count: number; kind: 'impact'; name: string; prey: string }>();
-    for (const round of game.contacts) {
-      if (!isRound(round)) continue;
-      const target = game.get(round.target);
-      if (!target) continue;
-      const time = this.due(round, target);
-      if (time === undefined) continue;
-      const id = round.kind + '/' + target.id;
-      const held = flights.get(id);
-      if (held) {
-        held.count++;
-        held.time = Math.min(held.time, time);
-      } else
-        flights.set(id, { time, kind: 'impact', text: '', danger: target.friendly, count: 1, name: round.kind, prey: target.name });
+  /** A salvo follows the first expected arrival, regardless of launch order. */
+  salvos(contacts = this.game.contacts) {
+    const flights = new Map<string, { rounds: Unit[]; lead: Unit; prey: Unit; due: number }>();
+    for (const round of contacts) {
+      // Last-known positions remain in All tracks, but a lost weapon
+      // cannot supply a current arrival time or an active salvo count.
+      if (!isRound(round) || this.game.tracks.of(round)?.source === 'Lost') continue;
+      const prey = this.game.get(round.target);
+      if (!prey || !this.game.tracks.known(prey)) continue;
+      const key = round.kind + '/' + round.friendly + '/' + prey.id;
+      const due = this.due(round, prey) ?? Infinity;
+      const flight = flights.get(key);
+      if (!flight) flights.set(key, { rounds: [round], lead: round, prey, due });
+      else {
+        flight.rounds.push(round);
+        if (due < flight.due) {
+          flight.lead = round;
+          flight.due = due;
+        }
+      }
     }
-    return [...flights.values()].map(({ count, name, prey, ...event }) => ({
-      ...event,
-      text: salvo(name, count) + ' → ' + prey,
+    return [...flights.values()].sort((a, b) => a.due - b.due);
+  }
+
+  private rounds(): Upcoming[] {
+    return this.salvos().filter(f => Number.isFinite(f.due)).map(({ lead, prey, rounds, due }) => ({
+      kind: 'impact',
+      time: due,
+      danger: prey.friendly,
+      text: salvo(lead.kind, rounds.length) + ' → ' + prey.name,
     }));
   }
   /** When a round reaches the hull it was fired at. */
