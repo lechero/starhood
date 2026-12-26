@@ -2,7 +2,7 @@ import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { routeElapsedAt } from '../lib/flight/playback';
-import { shipStep } from '../lib/flight/ship-playback';
+import { autoRate, shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { account, recordEntry, rollMarkets } from '../lib/flight/ship-economy';
 import { beltSite } from '../lib/flight/ship-belt';
@@ -825,10 +825,13 @@ export class ShipSession {
         this.industry = shift(this.industry, effect.material, fits(this.industry, effect.kg));
       } else if (effect.kind === 'drone') this.industry = expendDrone(this.industry);
       // A warning that arrives at a week a second would be over before it was read.
+      // Auto has no rate of its own: under way it shows any flight in half a minute.
       else {
-        const { rate } = this.ship.clock;
-        if (rate !== ALARM_RATE) this.hurried = rate > ALARM_RATE ? rate : 0;
-        this.ship.clock.rate = Math.min(rate, ALARM_RATE);
+        const { clock, course } = this.ship;
+        const under = course && clock.elapsed < course.arrival;
+        const fast = (clock.rate || (under ? autoRate(course) : 1)) > ALARM_RATE;
+        if (clock.rate !== ALARM_RATE) this.hurried = fast ? clock.rate : undefined;
+        if (fast) clock.rate = ALARM_RATE;
       }
     }
   }
@@ -872,19 +875,24 @@ export class ShipSession {
     this.apply(effects);
     if (action.kind === 'answer') this.runOn();
     // A fight has a clock of its own, and what it was before is long past.
-    else if (action.kind === 'engage') this.hurried = 0;
+    else if (action.kind === 'engage') this.hurried = undefined;
     return true;
   }
 
-  // The rate a signal slowed the clock from. Answered, it runs on as it did,
-  // unless something else is waiting or somebody has set the clock since.
-  private hurried = 0;
+  // The rate a signal slowed the clock from, where 0 is Auto. Answered, it runs
+  // on as it did, unless something else is waiting or somebody has set the clock since.
+  private hurried: number | undefined;
   private runOn() {
     const { clock } = this.ship;
     const waiting = !!this.story && signalsOf(this.story, this.storyFacts()).length > 0;
     if (waiting || this.story?.raid) return;
-    if (this.hurried && clock.rate === ALARM_RATE) clock.rate = this.hurried;
-    this.hurried = 0;
+    if (this.hurried !== undefined && clock.rate === ALARM_RATE) clock.rate = this.hurried;
+    this.hurried = undefined;
+  }
+
+  /** The rate a signal took the clock down from (0 is Auto), while it still runs at the slower one. */
+  get slowedFrom() {
+    return this.ship.clock.rate === ALARM_RATE ? this.hurried : undefined;
   }
 
   /** Who fights beside her here, and whom a raid brings. */
@@ -931,6 +939,7 @@ export class ShipSession {
       ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks)),
       passage: this.passage(),
       effectiveRate: this.effectiveRate,
+      slowedFrom: this.slowedFrom,
       previewRate: this.previewRate,
       story: this.story ? picture(this.story, this.storyFacts()) : undefined,
       // The story changed in this reading, so the deck should save it.

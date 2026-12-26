@@ -88,7 +88,7 @@ Two signals come in on the way from the Moon to Ceres, ten and forty-four hours 
 - **A shadow astern**: send the van back (guns), close up and go dark (eyes, best in a column), or hold course.
 - **Mayday**: send a ship across (care), drop a relief pod, or pass it on.
 
-A signal slows a voyage clock running faster than one minute a second and waits three hours. The clock runs on at its old rate once it is answered. Without an answer the choice named on the card is taken.
+A signal slows a voyage clock running faster than one minute a second and waits three hours. That includes **Auto** under way, which plays a whole flight in about half a minute: the clock then reads **Slowed · signal**. The clock runs on at its old rate, Auto included, once it is answered. **Pause** on the clock holds it for as long as you like. Without an answer the choice named on the card is taken.
 
 ## Assignments
 
@@ -122,7 +122,7 @@ A supplied claim pays a retainer of 60 cr and sends 40 kg of what it digs every 
 ## Raids
 
 - The first raid is called six hours after the first claim is supplied. Later ones come every 2.5 days, and every 3.5 days once the search has its clue.
-- A warning gives ten hours to meet the raid, more with a patrol out or in line abreast, and slows a voyage clock running faster than one minute a second.
+- A warning gives ten hours to meet the raid, more with a patrol out or in line abreast, and slows a voyage clock running faster than one minute a second, Auto under way included.
 - **Battle stations** on the orders line opens the fight with the raiders named, the task force and up to two picket flights, two fighters each. The window stops running while the fight is on. A fight left half done is picked up again from the same button, and it survives a reload.
 - The raiders come in from 95,000 km out, as in every battle at [true distances](SHIP-ART.md#battles-at-true-distances). In test fights at Ceres they were first found 21 to 107 minutes in, and the fights ended after one to two and a quarter hours of battle time. Run the clock at 600× or use **Next event**.
 - **Meet them out** or **Lie in wait** is chosen on the raid card before the fight. Lying in wait brings the raiders in close, about 6,000 km out, and 25% down. It pays half as much again in bounty, and costs the claim 8 points while they are over it.

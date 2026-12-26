@@ -150,6 +150,7 @@ import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 import { routePlayhead } from '~/lib/flight/playback';
+import { shipRates, stepRate } from '~/lib/flight/ship-playback';
 import { destinations, passagesInReach } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
@@ -3237,6 +3238,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     refresh(!preview());
   }
+  // A step along the rates the clock in charge offers. The battle keeps its own.
+  function stepClock(direction: 1 | -1) {
+    const own = encounter.sharedClock() && !preview();
+    const rate = preview() ? s().previewRate : s().rate;
+    const next = stepRate(own ? admiralRates : shipRates, rate, direction, s().effectiveRate);
+    if (next !== undefined) setRate(next);
+  }
   function toggleOrbit() {
     if (patrolRun()) return endPatrolRun();
     if (encounter.sharedClock()) return encounter.toggle();
@@ -3893,6 +3901,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           event.preventDefault();
           if (!event.repeat) pause();
         }
+        clockKey(event);
         return;
       }
       if (freeView()) {
@@ -4055,6 +4064,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (parked() || docked()) toggleOrbit();
         else pause();
       }
+      clockKey(event);
+    };
+    // Comma and full stop step the clock slower and faster, wherever it shows.
+    const clockKey = (event: KeyboardEvent) => {
+      if (event.code !== 'Comma' && event.code !== 'Period') return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]'))
+        return;
+      event.preventDefault();
+      stepClock(event.code === 'Period' ? 1 : -1);
     };
     const release = (event: KeyboardEvent) => view?.map?.key(event.code, false);
     const stopMap = () => view?.map?.stop();
@@ -6290,7 +6309,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             cinematic={cinematic()}
             setRate={setRate}
             toggleOrbit={toggleOrbit}
-            toggleFlight={hasDock() && (preview() || !s().planning) ? pause : undefined}
+            toggleFlight={(preview() || !s().planning) && !s().state.impact ? pause : undefined}
           />
         </Show>
         <Show when={inTransit()}>

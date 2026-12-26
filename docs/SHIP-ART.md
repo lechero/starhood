@@ -316,6 +316,8 @@ A battle is saved with the voyage. One saved before true distances cannot be car
 
 Open **Course** on the bridge to see the transfer in the main view. Drag or use the arrow keys to orbit. Pinch, scroll or use **+** and **−** to zoom. **Route** fits the whole trip, **Aurora** follows the ship and **Arrival** centres the planned berth. **Chase** follows the bow as Aurora turns. Use **Top down** or **Angled** to leave Chase. **Orbits** and **Labels** switch independently.
 
+The flight clock leads with **Pause**, which turns amber and reads **Resume** while the clock is held. **Space** does the same. The arrows either side of the rate step it slower and faster, as do **,** and **.**, and the rate itself opens the whole list. **Auto** plays a whole flight in about half a minute, so a long one passes at days a second: the rate shows how fast that is, and one step slower from Auto lands on the next fixed rate below it. On a narrow phone Auto is picked from the list, and on `/admiral` the arrows give way to the list too.
+
 Choose **Preview** to follow a rehearsal without advancing the flight clock. The cyan line shows the remaining course. Dashes trail Aurora and the amber arc tracks the destination to the rendezvous. Earth–Moon transfers move with Earth. Other transfers use the Sun as their origin. The scale bar applies to the projected paths. The models are enlarged for visibility and dotted lines connect separated models to their positions.
 
 With WebGL, select the arrival station to inspect its docks. On devices without WebGL the chart uses the lightweight Aurora mesh and a rendered station thumbnail. The route and camera controls use the same projection in both modes.

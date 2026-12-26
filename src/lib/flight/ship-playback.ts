@@ -5,6 +5,20 @@ import { playback, secondsAt } from './playback';
 export const shipRates = [0, 1, 10, 60, 600, 3600, 18000, 86400, 4320000] as const;
 export const cinematicTiming = { release: 8, turn: 6, burn: 5, flip: 10, capture: 12 };
 
+/** What Auto runs a flight at, taken over the whole of it: any flight plays in the same half minute. */
+export function autoRate(c: Course) {
+  return (c.arrival - c.samples[0].elapsed) / playback(c).total;
+}
+
+/** The next fixed rate up or down the list, or nothing at its end. Auto (0) is
+ * left for the fixed rate next to the one the clock is really running at. */
+export function stepRate(rates: readonly number[], rate: number, direction: 1 | -1, running = 1) {
+  const fixed = rates.filter((r) => r > 0).sort((a, b) => a - b);
+  const from = rate || running || 1;
+  const next = direction > 0 ? fixed.find((r) => r > from * 1.001) : fixed.findLast((r) => r < from * 0.999);
+  return next ?? (rate ? undefined : direction > 0 ? fixed.at(-1) : fixed[0]);
+}
+
 // Preserve the length and midpoint of each Auto burn, but leave enough
 // frames to see the yard fall away and the station close in. Work in the
 // existing playback coordinate so saves, seeks and the speed plot agree.
