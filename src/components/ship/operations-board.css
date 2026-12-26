@@ -68,3 +68,18 @@
   .op-next {padding:11px 12px 12px;gap:4px}
   .op-next > b {font-size:16.5px}
 }
+
+.sd[data-hud] .op-job {display:flex;align-items:center;text-align:left;gap:12px;padding:12px 14px;border:1px solid #65ecc352;background:#10302f;color:#c1e9e1;border-radius:11px;font-size:12px}
+.sd[data-hud] .op-job:hover {background:#16413e}
+.op-job>span {flex:1}
+.op-job strong {color:#f3fffd;font-size:14px}
+.op-job small {display:block;color:#89eaca;margin-bottom:3px}
+.op-job b {font:600 12px var(--font-mono);white-space:nowrap;color:#97f5d7}
+
+
+.op-watch {background:#0b1c2b;border:1px solid #a7d6ff25;border-radius:10px;padding:0 12px;color:#c7dceb;font:500 12px/1.5 var(--font-sans)}
+.op-watch summary {cursor:pointer;padding:12px 0;color:#e9f4ff;font-size:13px;font-weight:600}
+.op-watch p {display:flex;justify-content:space-between;gap:8px;margin:4px 0}
+.op-watch span {text-align:right}
+.op-watch h3 {margin-top:12px}
+.sd[data-hud] .op-watch button {color:#8fe3ff;min-height:42px}

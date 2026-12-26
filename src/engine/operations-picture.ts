@@ -96,7 +96,8 @@ export interface OperationsDesk {
   // Whether the ships about her can be given orders.
   muster: boolean;
   // The job taken from a station, and whether it is ready to be claimed.
-  mission?: { name: string; ready: boolean };
+  mission?: { name: string; ready: boolean; pay?: string; where?: string; destination?: string };
+  practice?: boolean;
   refuel: boolean;
   holds: {
     course?: string;
@@ -157,17 +158,27 @@ function nextStep(d: OperationsDesk): NextStep {
   if (d.fight)
     return {
       kind: 'fight',
-      head: 'Battle in hand',
+      head: d.practice ? 'Practice · Paused' : 'Battle in hand',
       title: 'Return to the fight',
       say: d.fight,
       call: { word: 'Return to battle', deed: { to: 'battle' }, hold: holds.battle },
     };
+  const job = d.mission;
+  if (job?.ready || (job && !flying(d) && (!s.planning || (job.destination && job.destination !== s.target)))) {
+    return {
+      kind: 'order',
+      head: 'Station job' + (job.pay ? ' · ' + job.pay : ''),
+      title: job.name,
+      say: job.ready ? 'Delivery confirmed. Collect the reward on the station board.' : 'Next stop · ' + job.where,
+      call: { word: job.ready ? 'Review payment' : 'Open mission', deed: { to: 'jobs' } },
+    };
+  }
   if (s.planning) {
     const other: Call = { word: 'Change', deed: { to: 'destinations' } };
     if (s.course)
       return {
         kind: 'course',
-        head: 'Course plotted',
+        head: job ? job.name + ' · ' + job.pay : story ? story.chapter.title + ' · Course' : s.target === 'moon' && s.here === 'earth' ? 'Suggested course' : 'Course plotted',
         title: 'Fly to ' + bound(d, s.course),
         say:
           span(s.course.arrival - s.voyage.elapsed) +
@@ -213,7 +224,7 @@ function nextStep(d: OperationsDesk): NextStep {
   if (course)
     return {
       kind: 'flight',
-      head: 'Under way',
+      head: job ? job.name + ' · Under way' : 'Under way',
       title: 'Bound for ' + bound(d, course),
       say: span(course.arrival - s.voyage.elapsed) + ' to run. Bays and craft keep working on the way.',
       call: { word: 'Course and clock', deed: { to: 'course' } },
@@ -397,6 +408,8 @@ function offers(d: OperationsDesk): Offer[] {
       : 'Her craft and cargo are worked from a berth. She is under way.';
   // On a course already, the next one starts where it ends.
   const course = flying(d);
+  const bounty = hunts?.cards.find(card => card.stage === 'fixed');
+  const live = story?.raid ? 'First Command · Defend the claim' : bounty ? 'Contract · ' + bounty.name : undefined;
   // A raid, a signal or a fight comes before a plan, and the plan holds the clock.
   const planned = s.planning && (story?.raid || story?.signals.length || d.fight);
   const rows: Offer[] = [
@@ -455,9 +468,9 @@ function offers(d: OperationsDesk): Offer[] {
   } else if (!story)
     rows.push({
       id: 'force',
-      name: 'Raise a task force',
-      note: 'First Command, a story told on this flight',
-      word: 'See the story',
+      name: 'First Command',
+      note: 'Story · Raise a task force and defend Ceres',
+      word: 'Briefing',
       deed: { to: 'story' },
     });
   rows.push(
@@ -477,7 +490,7 @@ function offers(d: OperationsDesk): Offer[] {
       id: 'haul',
       name: 'Haul cargo',
       note: work ? plural(work.jobs.count, 'job') + ' · best pays ' + credits(work.jobs.best) : 'Jobs between stations',
-      word: 'See jobs',
+      word: 'Cargo runs',
       deed: { to: 'economy', tab: 'Cargo jobs' },
       hold: berth ?? (!work?.jobs.count ? 'No cargo is posted at ' + here + '.' : undefined),
     },
@@ -504,7 +517,7 @@ function offers(d: OperationsDesk): Offer[] {
       id: 'jobs',
       name: d.mission ? 'Station job' : 'Station jobs',
       note: d.mission?.name ?? 'Courier, freight and rescue work',
-      word: d.mission?.ready ? 'Claim' : d.mission ? 'View' : 'See jobs',
+      word: d.mission?.ready ? 'Review' : d.mission ? 'Mission' : 'Station board',
       deed: { to: 'jobs' },
     },
     {
@@ -518,10 +531,10 @@ function offers(d: OperationsDesk): Offer[] {
     {
       id: 'battle',
       name: 'Battle stations',
-      note: d.fight ?? d.drill,
-      word: d.fight ? 'Return' : 'Call',
-      deed: { to: 'battle' },
-      hold: holds.battle,
+      note: d.fight ?? live ?? d.drill + ' · Training only',
+      word: d.fight ? 'Return' : live ? 'Engage' : 'Practice',
+      deed: story?.raid ? {to:'go', where:'battle'} : { to: 'battle' },
+      hold: story?.raid ? holds.go('battle') : holds.battle,
     },
   );
   return rows;
@@ -554,10 +567,16 @@ export function operationsPicture(d: OperationsDesk): OperationsPicture {
   // What the card at the head already asks for is not asked for twice.
   const asked = [next.call, next.other].filter((call) => call && !call.hold).map((call) => plain(call!.deed));
   const rest = offers(d).filter((offer) => !asked.includes(plain(offer.deed)));
+  const open = rest.filter((offer) => !offer.hold);
+  // Surface the two starting points only on an otherwise free deck.
+  if (!d.story && !d.fight && !d.mission && !d.hunts?.inHand && !flying(d)) {
+    const first = (row: Offer) => Number(row.id === 'battle' || row.id === 'force');
+    open.sort((a, b) => first(b) - first(a));
+  }
   return {
     next,
     running: running(d),
-    open: rest.filter((offer) => !offer.hold),
+    open,
     shut: rest.flatMap((offer) => (offer.hold ? [{ ...offer, hold: sentence(offer.hold) }] : [])),
   };
 }

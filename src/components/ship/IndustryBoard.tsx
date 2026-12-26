@@ -1,3 +1,4 @@
+import { modalBack } from './voyage-history';
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { AU_KM, SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
@@ -785,12 +786,14 @@ export function IndustryBoard(props: IndustryDesk) {
   const busy = () => state().sorties.length > 0 || state().bays.some(Boolean);
   onSettled(() => {
     dialog.showModal();
+    const cleanup = modalBack(dialog, () => dialog.close());
     // Opened from the menu, start on the nearest field still to be surveyed.
-    if (picked() >= 0) return;
+    if (picked() >= 0) return cleanup;
     const fields = beltFields(props.epoch);
     const near = (field: Field) => range(fieldPosition(field, props.epoch, props.elapsed), props.aurora);
     const unknown = fields.filter((field) => fieldStatus(props.industry, field) === 'unknown');
     pick((unknown.length ? unknown : fields).reduce((a, b) => (near(b) < near(a) ? b : a)).index);
+    return cleanup;
   });
   return (
     <dialog ref={(el) => (dialog = el)} aria-labelledby="ib-title" class="ib-board" onClose={() => props.close()}>

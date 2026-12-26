@@ -75,6 +75,9 @@ export const PD_RANGE = 3500;
 // Guns and lasers of the point defense, and what a fighter shoots with.
 export const GUN_RANGE = 500;
 export const FIGHTER_RANGE = 300;
+// Inner chart radii in km, shared by the tactical ruler and fighter scope.
+export const FORMATION_RADIUS = 4;
+export const FLIGHT_RADIUS = 32;
 // A squadron flies out to meet what comes inside this.
 export const SORTIE_RANGE = 3500;
 // Inside this a ship starts to evade an incoming round.

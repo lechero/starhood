@@ -54,7 +54,8 @@ import {
   writeGuest,
 } from './career-sync';
 import { LivingForces } from './living-forces';
-import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
+import { LentSection } from './LentShipCard';
+import { saveText, CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
 import { PortForces, TrafficCard } from './TrafficCard';
 import { JobsCard } from './JobsCard';
 import { contactAhead } from './contact';
@@ -94,7 +95,7 @@ const portAtBody = (bodyId: string) => PORT_IDS.find((id) => PORTS[id].bodyId ==
  * the powers that run them and the player's career. Sol's clock carries on
  * while nobody watches, so coming back finds it further along.
  */
-export function LivingSol() {
+export function LivingSol(props: { commissioned?: boolean }) {
   let viewport!: HTMLDivElement;
   let labels!: HTMLDivElement;
   let overlay!: HTMLCanvasElement;
@@ -415,8 +416,23 @@ export function LivingSol() {
     );
     simulation = world;
   };
+  let handingOver = false;
+  async function switchBridge(to: '/admiral?career=1' | '/living?captain=1') {
+    if (!store || handingOver || busy() || store.isStopped) return;
+    handingOver = true;
+    try {
+      await store.save();
+      if (!store.canLeave) return;
+      // The completed save includes this order. A second pagehide write
+      // would race the destination page's account revision.
+      store = null;
+      window.location.assign(to);
+    } finally {
+      handingOver = false;
+    }
+  }
   const submit = (command: Command | ContractCommand | LentCommand) => {
-    if (!simulation || store?.isStopped || loadError() || busy()) return;
+    if (handingOver || !simulation || store?.isStopped || loadError() || busy()) return;
     setMessage('');
     setJobMessage('');
     setBusy(
@@ -478,6 +494,10 @@ export function LivingSol() {
           ? addLog(resumed.career, resumed.career.clock.jd, 'Signed in: this career now lives in your account.')
           : resumed.career;
         begin(next);
+        if (props.commissioned || url.searchParams.has('captain')) {
+          setPanel('captain');
+          setGuideMin(true);
+        }
         setAwayDays(resumed.awayDays);
         refreshSecurity();
         setStartJd(next.clock.jd);
@@ -502,6 +522,11 @@ export function LivingSol() {
       }
     };
     const onPageHide = () => void store?.save(true);
+    // Browser Back can restore a whole page from memory, including the
+    // old career revision. Reopen the authoritative career on that path.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
     const autosave = setInterval(() => void store?.save(), AUTOSAVE_MS);
     const tick = setInterval(refreshSecurity, 1000);
     let frame = 0,
@@ -522,6 +547,7 @@ export function LivingSol() {
     frame = requestAnimationFrame(animate);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
@@ -531,6 +557,7 @@ export function LivingSol() {
       clearTimeout(toastTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       void store?.save(true);
       forces.dispose();
     };
@@ -915,7 +942,7 @@ export function LivingSol() {
               </div>
             </Show>
 
-            <Show when={guideShown()}>
+            <Show when={guideShown() && !props.commissioned}>
               <FirstRunGuide
                 guide={guide()!}
                 minimized={guideMin()}
@@ -1227,8 +1254,27 @@ export function LivingSol() {
                   onClose={() => setPanel(null)}
                 />
               </Show>
-              <Show when={panel() === 'captain'}>
+              <Show when={panel() === 'captain' && props.commissioned}>
+                <section class="panel lv-card" aria-label="Commissioned bridge">
+                  <header class="lv-card-head">
+                    <div><p class="lv-kicker">Admiral · Living Sol</p><h2>Naval commission</h2></div>
+                    <span class="lv-credits tabular">¢ {Math.floor(c().credits).toLocaleString('en-US')}</span>
+                  </header>
+                  <p class="lv-note" role="status">{saveText(where(), save())} · Sol time</p>
+                  <Show when={c().loan} fallback={<p class="lv-note">No active loan. Visit the Captain card in Living Sol to enlist.</p>}>
+                    {(loan) => <LentSection career={c()} loan={loan()} jd={watchJd()} near={nearLent()}
+                      busy={save().status === 'conflict' ? 'Reload your career' : loadError() || busy()}
+                      onPick={selectSquadron} onCommand={submit} plotted={lentTo()} />}
+                  </Show>
+                  <Show when={jobMessage()}><p role="status">{jobMessage()}</p></Show>
+                  <button class="lv-button" disabled={!!busy() || save().status === 'conflict'}
+                    onClick={() => void switchBridge('/living?captain=1')}>Return to Living Sol</button>
+                  <a class="lv-link" href="/admiral?board=operations">Local Admiral · separate flight and clock</a>
+                </section>
+              </Show>
+              <Show when={panel() === 'captain' && !props.commissioned}>
                 <CaptainCard
+                  onBridge={() => void switchBridge('/admiral?career=1')}
                   shipIndex={index()}
                   career={c()}
                   session={session()}

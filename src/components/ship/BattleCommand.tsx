@@ -16,17 +16,22 @@ import { isRound, metresPerSecond } from '~/engine/vessel-battle';
 import { BattleIcon, contactClass } from './BattleIcon';
 import { battlePicture, scopeHit, fighterReach, paintScope, degrees, type ScopeHit } from '~/engine/battle-scope';
 import { BattleClock, battleDistance, NextEvent, orders, sources, type createBattleControls } from './VesselBattle';
+import { modalBack } from './voyage-history';
 import './battle-command.css';
 
 type Controls = ReturnType<typeof createBattleControls>;
 type Flight = NonNullable<ReturnType<typeof fighterGroups>>;
 type Mission = 'Attack' | 'Defend' | 'Patrol';
 
-function useModal() {
+function useModal(dismiss?: () => void) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {
     dialog.showModal();
-    return () => dialog.close();
+    const cleanup = dismiss && modalBack(dialog, dismiss);
+    return () => {
+      cleanup?.();
+      dialog.close();
+    };
   });
   return (element: HTMLDialogElement) => {
     dialog = element;
@@ -57,7 +62,7 @@ export function FighterOrders(props: {
   flight: Flight & { inspected?: number };
   frame?: (id: number, km: number) => void;
 }) {
-  const modal = useModal();
+  const modal = useModal(() => props.controls.dismissFlight());
   const c = () => props.controls;
   const hud = () => c().hud();
   const lead = () => props.flight.solo[0];
@@ -248,7 +253,7 @@ export function BattleScope(props: {
   projection: (mode: 'Fleet' | 'Grid' | 'Circular' | 'Fighters', pilot?: { id: number; km: number }) => void;
   close: () => void;
 }) {
-  const modal = useModal();
+  const modal = useModal(() => props.close());
   const c = () => props.controls;
   const hud = () => c().hud();
   const roster = () => hud().fleet!.roster;

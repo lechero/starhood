@@ -1,35 +1,50 @@
 import { OrderBook } from './orders';
+import { parseBook } from './order-save';
 
 const key = 'starhood:vessel-orders';
-// This browser's fleet orders, shared by every view of the flight. /ship and
-// /admiral draw a ship that /vessel sent somewhere on the same transfer.
 export const fleetBook = new OrderBook();
 let opened = false;
 
-// Storage can be missing, full or blocked. Orders then last for the visit.
+// Re-read before committing. A storage event can arrive *after* another
+// tab has issued an order. Never write a stale copy back over that order.
+export function connectFleetBook(book: OrderBook, storage: Pick<Storage,'getItem'|'setItem'>) {
+  let last = storage.getItem(key);
+  book.restore(last);
+  book.source = () => {
+    try { return storage.getItem(key); } catch { return last; }
+  };
+  function sync() {
+    const current = book.source!();
+    if (current === last) return;
+    const here = parseBook(book.save())?.epoch;
+    const there = parseBook(current)?.epoch;
+    // Keep an unrelated tab's flight on disk. A local reset can still
+    // adopt it through OrderBook.sight when the player joins that epoch.
+    if (here !== undefined && there !== undefined && Math.abs(here - there) > 1 / 86400) return;
+    last = current;
+    book.restore(current, true);
+  }
+  book.subscribe((persist) => {
+    if (!persist) return;
+    try {
+      if (storage.getItem(key) !== last) return sync();
+      const raw = book.save();
+      storage.setItem(key, raw);
+      last = raw;
+    } catch {
+      // Storage can be blocked or full. Keep flying in memory.
+    }
+  });
+  return sync;
+}
+
 export function openFleetBook() {
   if (opened || typeof window === 'undefined') return fleetBook;
   opened = true;
   try {
-    fleetBook.restore(window.localStorage.getItem(key));
-    fleetBook.source = () => {
-      try {
-        return window.localStorage.getItem(key);
-      } catch {
-        return null;
-      }
-    };
-    fleetBook.subscribe((persist) => {
-      if (!persist) return;
-      try {
-        window.localStorage.setItem(key, fleetBook.save());
-      } catch {
-        // Keep flying on the orders in memory.
-      }
-    });
-    // Another tab gave an order. Fly the same fleet here.
+    const sync = connectFleetBook(fleetBook, window.localStorage);
     window.addEventListener('storage', (event) => {
-      if (event.key === key && event.newValue !== fleetBook.save()) fleetBook.restore(event.newValue, true);
+      if (event.key === key || event.key === null) sync();
     });
   } catch {
     // Private windows may refuse storage altogether.

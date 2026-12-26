@@ -131,7 +131,7 @@ export interface VesselDeck {
   passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
   // What Aurora should be ready for where she lies: the zone, and who holds the world she circles.
   watch?: () => Watch | undefined;
-  // One word for hostile ships in a fight with her now, which goes before the zone.
+  // An imminent or active engagement takes precedence over the local zone.
   alarm?: () => string | undefined;
 }
 
@@ -219,6 +219,7 @@ type FleetTab = 'vessels' | 'orders' | 'signals';
 
 export function VesselCommand(props: {
   deck: VesselDeck;
+  referencePage?: (id: string) => string;
   admiral?: boolean;
   section?: CommandSection;
   onSection?: (section?: CommandSection) => void;
@@ -1943,7 +1944,7 @@ export function VesselCommand(props: {
                       }
                     >
                       {(href) => (
-                        <a class="vc-order" href={href()} target="_blank" rel="noopener">
+                        <a class="vc-order" href={href()}>
                           <Glyph name={order().glyph} size={16} />
                           <span>{order().name}</span>
                           <em>{order().state}</em>
@@ -2109,7 +2110,7 @@ export function VesselCommand(props: {
                           <span>Inspect her in 3D</span>
                           <em>Model</em>
                         </button>
-                        <a class="vc-order" href={entryLink(ship().hull)} target="_blank" rel="noopener">
+                        <a class="vc-order" href={(props.referencePage ?? entryLink)(ship().hull)}>
                           <Glyph name="book" size={16} />
                           <span>Encyclopedia</span>
                           <em>{km(selected().metres)} m</em>

@@ -1,12 +1,47 @@
-import { Show } from 'solid-js';
+import { createEffect, createSignal, onSettled } from 'solid-js';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
+import { withBridge } from '~/lib/flight/bridge-link';
 import { paths } from '../router';
 import { Glyph } from './ui/icons';
 
 export function TopBar() {
   const location = useLocation();
   const routing = useIsRouting();
+  const [saved, setSaved] = createSignal(false);
+  let menu!: HTMLDetailsElement;
+  const refresh = () => {
+    try {
+      setSaved(!!localStorage.getItem('starhood:ship'));
+    } catch {
+      setSaved(false);
+    }
+  };
+  createEffect(() => location.pathname, () => {
+    menu.open = false;
+    refresh();
+  });
+  onSettled(() => {
+    const dismiss = (event: Event) => {
+      if (!menu.contains(event.target as Node)) menu.open = false;
+    };
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !menu.open) return;
+      e.stopPropagation();
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    };
+    window.addEventListener('keydown', close, true);
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('keydown', close, true);
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      window.removeEventListener('storage', refresh);
+    };
+  });
   return (
     <header class="sh-header" aria-busy={routing() ? 'true' : 'false'}>
       <a href={paths()} class="sh-brand">
@@ -27,102 +62,39 @@ export function TopBar() {
         Starhood
       </a>
       <nav aria-label="Main">
-        <a
-          href={paths()}
-          class="sh-link"
-          aria-current={
-            ![
-              '/systems',
-              '/ship',
-              '/vessel',
-              '/admiral',
-              '/encyclopedia',
-              '/game',
-              '/command',
-              '/economy',
-              '/living',
-            ].includes(location.pathname)
-              ? 'page'
-              : undefined
-          }
-        >
-          <Glyph name="orbit" /> Explorer
+        <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral() + '?board=operations'} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
+          <Glyph name="flag" size={16} />
+          <span>{location.pathname === '/admiral' ? '' : saved() ? 'Continue ' : 'Play '}</span>Admiral
         </a>
-        <a href={paths.systems()} class="sh-link" aria-current={location.pathname === '/systems' ? 'page' : undefined}>
-          <Glyph name="stars" /> <span>Star systems</span>
+        <a class="sh-link" aria-label="Explorer" href={paths()} aria-current={location.pathname === '/' ? 'page' : undefined}>
+          <Glyph name="orbit" /><span>Explorer</span>
         </a>
-        <a
-          href={paths.ship()}
-          class="sh-link sh-ship-link"
-          aria-label="Ship"
-          aria-current={location.pathname === '/ship' ? 'page' : undefined}
-        >
-          <Glyph name="ship" /> <span>Ship</span>
+        <a class="sh-link" aria-label="Encyclopedia" href={withBridge(paths.encyclopedia(), location.pathname + location.search)}>
+          <Glyph name="book" /><span>Encyclopedia</span>
         </a>
-        <Show when={['/ship', '/vessel', '/admiral'].includes(location.pathname)}>
-          <a
-            href={paths.vessel()}
-            class="sh-link"
-            aria-label="Vessel"
-            aria-current={location.pathname === '/vessel' ? 'page' : undefined}
-          >
-            <Glyph name="compass" /> <span>Vessel</span>
-          </a>
-          <a
-            href={paths.admiral()}
-            class="sh-link"
-            aria-label="Admiral"
-            aria-current={location.pathname === '/admiral' ? 'page' : undefined}
-          >
-            <Glyph name="flag" /> <span>Admiral</span>
-          </a>
-        </Show>
-        <a
-          href={paths.encyclopedia()}
-          class="sh-link sh-book-link"
-          aria-label="Encyclopedia"
-          title="Encyclopedia"
-          aria-current={location.pathname === '/encyclopedia' ? 'page' : undefined}
-        >
-          <Glyph name="book" />
-          <span>Encyclopedia</span>
-        </a>
-        <a
-          href={paths.game()}
-          class="sh-link sh-game-link"
-          aria-label="Game"
-          aria-current={location.pathname === '/game' ? 'page' : undefined}
-        >
-          <Glyph name="game" /> <span>Game</span>
-        </a>
-        <a
-          href={paths.command()}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            if (!window.dispatchEvent(new Event('starhood:command', { cancelable: true }))) e.preventDefault();
-          }}
-          class="sh-link sh-command-link"
-          aria-label="Fleet command"
-          aria-current={location.pathname === '/command' ? 'page' : undefined}
-        >
-          <Glyph name="shield" /> <span>Fleet command</span>
-        </a>
-        <a
-          href={paths.economy()}
-          class="sh-link sh-economy-link"
-          aria-label="Economy"
-          aria-current={location.pathname === '/economy' ? 'page' : undefined}
-        >
-          <Glyph name="layers" /> <span>Economy</span>
-        </a>
-        <a
-          href={paths.living()}
-          class="sh-link sh-living-link"
-          aria-label="Living Sol"
-          aria-current={location.pathname === '/living' ? 'page' : undefined}
-        >
-          <Glyph name="rocket" /> <span>Living Sol</span>
-        </a>
+        <details ref={menu} class="sh-places">
+          <summary aria-label="All destinations"><Glyph name="apps" /><span>More</span><Glyph name="down" size={13} /></summary>
+          <div onClick={(event) => {
+            if ((event.target as Element).closest('a')) menu.open = false;
+          }}>
+            <small>Aurora · Local voyage</small>
+            <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Operations</em></a>
+            <a href={paths.ship()}><Glyph name="ship" />Ship <em>Flight deck</em></a>
+            <a href={paths.vessel()}><Glyph name="compass" />Vessel <em>Helm</em></a>
+            <small>Separate saves &amp; exercises</small>
+            <a href={paths.living()}><Glyph name="rocket" />Living Sol <em>Career</em></a>
+            <a href={paths.game()}><Glyph name="game" />Courier <em>Lunar express</em></a>
+            <a href={paths.command()} onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              if (!window.dispatchEvent(new Event('starhood:command', { cancelable: true }))) e.preventDefault();
+            }}>
+              <Glyph name="shield" />Nightwatch <em>Fleet command</em>
+            </a>
+            <small>Explore</small>
+            <a href={paths.economy()}><Glyph name="layers" />Ship registry <em>Traffic demo</em></a>
+            <a href={paths.systems()}><Glyph name="stars" />Star systems</a>
+          </div>
+        </details>
       </nav>
     </header>
   );
