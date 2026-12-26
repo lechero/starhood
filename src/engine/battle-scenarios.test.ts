@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { subtract } from '../lib/flight/propagator';
 import { hostileThrust, hullDrives } from '../lib/flight/ranges';
 import { castOf, exerciseById, exerciseOf, exercises, listShips } from './battle-scenarios';
-import { park, patrol, patrolAt } from './battle-trials';
+import { park, patrol, patrolAt, practice } from './battle-trials';
 import { capitals } from './capital-table';
 import { fighterGroups } from './fighter-command';
 import { posts } from './fleet-orders';
@@ -12,10 +13,11 @@ import { ratedG, type Unit, type VesselBattle } from './vessel-battle';
 const ships = (game: VesselBattle, friendly: boolean) =>
   game.units.filter((u) => u.kind === 'Ship' && u.friendly === friendly);
 function joined(id: string) {
-  const { game } = patrol();
-  game.scenario = castOf(exerciseById(id)!);
+  const exercise = exerciseById(id)!;
+  const { game } = practice(exercise.location);
+  game.scenario = castOf(exercise);
   game.assemble();
-  game.engage(exerciseById(id)!.start, 3);
+  game.engage(exercise.start, 3);
   return game;
 }
 
@@ -72,6 +74,56 @@ describe('the scenarios', () => {
     expect(exerciseOf(again.cast)?.name).toBe('Battle line');
     const load = (g: VesselBattle) => g.units.map((u) => [u.name, u.model, u.driveG, u.rack]);
     expect(load(again)).toEqual(load(game));
+  });
+});
+
+describe('location drills', () => {
+  it('brings two frigates up on opposite quarters as Aurora approaches Ceres', () => {
+    const game = joined('ceres-pursuit');
+    const { flag, space, origin } = game;
+    const inbound = () => space.about(flag.position, origin);
+    const start = space.state(flag, origin);
+    const velocity = subtract(start.velocity, space.world('ceres', space.elapsed).velocity);
+    expect(inbound().host).toBe('ceres');
+    expect(Math.hypot(...inbound().at)).toBeCloseTo(6000);
+    expect(velocity[0]).toBeCloseTo(-1.4);
+    const frigates = ships(game, false);
+    expect(frigates.map((u) => u.model)).toEqual(['jung-frigate', 'jung-frigate']);
+    expect(game.targets).toEqual(frigates);
+    const range = (ship: Unit) => Math.hypot(...subtract(ship.position, flag.position));
+    const ranges = frigates.map(range);
+    for (const ship of frigates) {
+      const offset = subtract(space.state(ship, origin).position, start.position);
+      expect(offset.reduce((sum, d, i) => sum + d * velocity[i], 0)).toBeLessThan(0);
+    }
+    const [a, b] = frigates.map((ship) => ship.position[1] - flag.position[1]);
+    expect(a * b).toBeLessThan(0);
+    expect(ranges[1] - ranges[0]).toBeGreaterThan(1e6);
+    game.advance(20);
+    expect(Math.hypot(...inbound().at)).toBeLessThan(5980);
+    frigates.forEach((ship, i) => expect(range(ship)).toBeLessThan(ranges[i] - 40_000));
+  });
+
+  it('starts in lunar orbit with missiles aimed at the damaged scout', () => {
+    const game = joined('lunar-rescue');
+    expect(game.space.about(game.flag.position, game.origin).host).toBe('moon');
+    const scout = game.units.find((u) => u.name === 'Kepler')!;
+    expect(scout.hp / scout.maxHp).toBeCloseTo(0.65);
+    expect(game.units.filter((u) => u.model === 'falcon')).toHaveLength(4);
+    expect(game.targets.filter((u) => u.model === 'jung-bomber')).toHaveLength(4);
+    expect(game.units.filter((u) => u.kind === 'Missile').map((u) => u.target)).toEqual([scout.id, scout.id]);
+  });
+
+  it('starts a high speed flyby at Mars with a cruiser and a picket pair', () => {
+    const game = joined('mars-crossing');
+    const { space, flag, origin } = game;
+    const here = space.about(flag.position, origin);
+    expect(here.host).toBe('mars');
+    expect(Math.hypot(...here.at)).toBeCloseTo(5100);
+    expect(game.start).toBe('Flyby');
+    expect(ships(game, true).map((u) => u.model)).toContain('cruiser');
+    expect(game.units.filter((u) => u.friendly && u.wingNumber)).toHaveLength(2);
+    expect(Math.hypot(...subtract(game.hostiles[0].velocity, flag.velocity))).toBeGreaterThan(14_000);
   });
 });
 

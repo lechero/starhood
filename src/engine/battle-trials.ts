@@ -2,6 +2,8 @@ import { Quaternion } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { AdmiralOrbit } from './admiral-orbit';
+import type { PracticeLocation } from './battle-scenarios';
+import { PracticeOrbit } from './practice-orbit';
 import { OrbitField } from './orbit-field';
 import { ShipSession } from './ship-session';
 import type { DeckStatus } from './ship-ports';
@@ -32,6 +34,12 @@ export function patrol(wing: Wing = 'eagle', day = trialDay) {
   const orbit = new AdmiralOrbit(session.snapshot(true), session.ship);
   const game = new VesselBattle(wing, orbit, true);
   return { session, orbit, game };
+}
+
+export function practice(location?: PracticeLocation, wing: Wing = 'eagle') {
+  if (!location) return patrol(wing);
+  const orbit = new PracticeOrbit(location, trialDay);
+  return { session: orbit.session, orbit, game: new VesselBattle(wing, orbit, true) };
 }
 
 /** The same carrier on a round orbit about another world, `radius` km from

@@ -1,6 +1,16 @@
 # Battle scenarios
 
-Fifteen fights to pick from on `/admiral`. Open **Operations → Battle stations → Scenarios**. On a phone, find **Scenarios** under **View** during battle. Filter by difficulty or choose **Dogfights** to start with fighters already in gun range. The two lineups show the types of ships on each side. Pick an exercise to start over with a whole Aurora and the clock paused.
+There are 18 fights on `/admiral`. Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
+
+## Practice at another world
+
+Each location has its own clock, flight path, wing, magazines and damage model. The voyage waits while you practice. **Restart battle** resets the ships and varies the encounter. Exiting battle or reloading ends the location drill. The other exercises continue to use Aurora’s current location and can be saved with the voyage.
+
+- **Ceres pursuit** starts 6,000 km from the center of Ceres, closing at 1.40 km/s. Barb and Briar approach from opposite sides of Aurora’s stern. Barb starts 3,000–3,500 km astern and gains 2.4 km/s along your course. Briar starts another 1,100 km back and gains 2.8 km/s. Compare the plotted tracks with the changing range to Ceres. Try a turn with Vigil screening you, then restart and send a squadron to cover the stern.
+- **Lunar rescue** starts 963 km above the Moon. The scout Kepler has 65% hull, two incoming missiles and four Jung bombers nearby. Open **Fighters**, select Falcon 2, then choose **With wingman → Defend → Missiles + → Kepler**. Send the other pair after the bombers. Kepler’s fate appears in the report as an extra challenge.
+- **Mars crossing** starts in a circular orbit 5,100 km from the center of Mars. Crossfire, Spur and Fang start 95,000 km away and may be hidden by Mars. Use **Next event** to reach first contact. Send Ardent and the pickets to intercept the missile frigate before the two strike destroyers close.
+
+## Practice at your current location
 
 For a close fight, pick **Fighter scramble**, then **Fighters**. Nightfall starts 240 km away with four Jung fighters deployed and a missile already headed for Aurora. Select a picket, take its wingman, choose **Defend → Missiles + → Aurora** and send the order. The other pair can attack a Jung fighter. Resume at 1× to watch the intercept. See [fighter orders and zoom](STORY-MODE.md#commanding-a-raid).
 
@@ -8,12 +18,15 @@ For a close fight, pick **Fighter scramble**, then **Fighters**. Nightfall start
 
 **Shipyard raid** opens in high orbit. Assign the pickets to defend Pathfinder, your unarmed scout. Use **Next event** to advance to first contact. Find Red Rain, the missile frigate, among the yard crews and silence it before closing with Spindle, the assembly station. Keeping the scout or the base alive is an extra challenge. Both exercises still score Aurora’s survival.
 
-A scenario is an exercise. Aurora fights it wherever she is, with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
+A scenario is an exercise. Aurora starts with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
 
-**Next raid** still says how they come in. A scenario sets it to its own way, and you can choose another before you restart. The battle and its scenario are saved with the voyage.
+**Next raid** still says how they come in. A scenario sets it to its own way, and you can choose another before you restart. **Pursuit** works for other scenarios too. The attackers overtake the flagship along her local flight path.
 
 | Scenario | Level | Against | With Aurora and Vigil | Comes in |
 | --- | --- | --- | --- | --- |
+| Ceres pursuit | Hard | 2 Jung frigates | None | Pursuit |
+| Lunar rescue | Easy | Jung carrier with 4 bombers, corvette | Damaged FTL scout, 4 Falcons | Scramble |
+| Mars crossing | Even | Missile frigate, 2 strike destroyers | Takaran cruiser, 2 picket fighters | Flyby |
 | Rook and Talon | Easy | Wayfarer, Vigil | None | Inbound |
 | Fighter scramble | Even | Nightfall with 4 Jung fighters | 4 picket fighters | Scramble |
 | Falcon screen | Even | Jung carrier with 6 bombers, missile frigate, corvette | Karuzara, 4 Falcons | Scramble |
@@ -38,10 +51,13 @@ Hull strength, magazines, salvo size and the number of heavy guns are in `fits` 
 
 ## How they play out
 
-Every scenario was simulated 20 times with nobody at the guns and 20 times with a gunner who fires, dodges and launches the squadrons but never moves the ship. All 480 battles in the original twelve scenarios ran to completion on 2026-12-25. All 40 Fighter scramble runs and all 80 runs of the two new exercises also finished. Replay those three with `node --import tsx scripts/battle-scenarios.ts 20 scramble falcon-screen yard-raid`.
+Every scenario was simulated 20 times with nobody at the guns and 20 times with a gunner who fires, dodges and launches the squadrons but never moves the ship. All 120 runs of the three location drills finished. Replay them with `node --import tsx scripts/battle-scenarios.ts 20 ceres-pursuit lunar-rescue mars-crossing`. Each captain faces the same 20 seeds. The other 15 rows are from the earlier 600 runs.
 
 | Scenario | Aurora held: nobody | Aurora held: gunner | All beaten: gunner | Her lowest hull: gunner | Own ships lost: gunner |
 | --- | --- | --- | --- | --- | --- |
+| Ceres pursuit | 45% | 100% | 100% | 15% | 0.0 |
+| Lunar rescue | 100% | 100% | 100% | 95% | 0.0 |
+| Mars crossing | 100% | 100% | 55% | 99% | 0.8 |
 | Rook and Talon | 100% | 100% | 100% | 97% | 0.1 |
 | Fighter scramble | 100% | 100% | 100% | 98% | 0.0 |
 | Falcon screen | 45% | 100% | 100% | 95% | 0.7 |
@@ -64,7 +80,7 @@ A battle also ends when the last raiders have broken off without the fuel to lea
 
 ## Adding one
 
-1. Add an entry to `exercises` in [battle-scenarios.ts](../src/engine/battle-scenarios.ts). Up to six ships against her and up to four beside her. Give each a name no other ship on the chart has.
+1. Add an entry to `exercises` in [battle-scenarios.ts](../src/engine/battle-scenarios.ts). Up to six ships against her and up to four beside her. Give each a name no other ship on the chart has. For an independent exercise, set `location.world` and `location.radius` in km. Add `location.approach` for radial and transverse speeds in km/s, or omit it to start in a circular orbit.
 2. A class that has not fought in a scenario yet needs a row in `fits`, and her thrust in `src/lib/flight/ranges.ts`.
 3. Run `node --import tsx scripts/battle-scenarios.ts 20 <id>` and set the level by what it prints.
 4. `battle-scenarios.test.ts` checks the ships, and `battle-simulation.test.ts` plays each scenario to its end.

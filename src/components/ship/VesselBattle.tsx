@@ -22,13 +22,14 @@ import {
   type Unit,
   type Wreck,
 } from '~/engine/vessel-battle';
+import { PracticeOrbit, practiceArmor } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { engagementId, type Intercept } from '~/lib/vessel/orders';
 import type { InterceptCommand } from '~/engine/fleet-intercepts';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { Shell } from '~/engine/battle-weapons';
 import { battleMission, liveMission } from '~/engine/battle-mission';
-import { castOf, exerciseById, exerciseOf, exercises, listShips, nameShips } from '~/engine/battle-scenarios';
+import { castOf, exerciseById, exerciseOf, exercises, listShips, nameShips, type PracticeLocation } from '~/engine/battle-scenarios';
 import { raidStarts, type RaidStart } from '~/engine/raid-start';
 import { passiveRange, silentRange } from '~/lib/flight/ranges';
 import type { TrackLayers, TrackSource } from '~/engine/battle-tracks';
@@ -153,6 +154,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     evading: crew.every((u) => u.jink),
     start: game.start,
     exercise: exerciseOf(game.cast)?.name,
+    practice: game.orbit instanceof PracticeOrbit,
     elapsed: game.battleTime,
     shared: !!game.deck,
     operating: !!game.deck && game.operating,
@@ -174,6 +176,8 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
       }),
     },
     message: game.message,
+    briefing: game.orbit instanceof PracticeOrbit && exerciseOf(game.cast)?.start === game.start
+      ? game.scenario?.message : undefined,
     health: health(game.flag),
     raiders: game.targets.filter((u) => u.kind === 'Ship').length,
     unseen: game.targets.every((u) => u.kind !== 'Ship'),
@@ -440,24 +444,24 @@ export function createBattleControls(
     game.deck.provision(magazine.wing());
     game.deck.onLoss = magazine.lose;
   }
-  function start(keepInventory = false) {
+  function start(keepInventory = false, location?: PracticeLocation) {
     setFlight(undefined);
     setAdvancing(false);
-    const local = field();
+    const local = location ? new PracticeOrbit(location, game?.space.epoch ?? field().epoch) : field();
     const shared = local instanceof AdmiralOrbit;
     arm(undefined);
     const previous = (keepInventory || shared) && !exerciseOf(game?.cast ?? '') ? game?.deck : undefined;
     game = new VesselBattle(wing(), local, shared);
-    if (previous && game.deck) game.deck.restore(previous);
-    const kit = magazine?.kit();
+    if (!location && previous && game.deck) game.deck.restore(previous);
+    const kit = location ? undefined : magazine?.kit();
     if (kit) {
       game.ammo.Missiles = kit.Missiles;
       game.ammo.Torpedoes = kit.Torpedoes;
       game.tracks.reach = kit.reach;
       game.onFire = magazine!.spend;
     }
-    provision();
-    if (damage) {
+    if (!location) provision();
+    if (!location && damage) {
       game.armor = damage.armor;
       brief();
     }
@@ -479,6 +483,7 @@ export function createBattleControls(
       // whatever she has left aboard, and nothing comes out of her own store.
       if (exerciseOf(battle.scenario?.tag ?? '')) {
         battle.armor = undefined;
+        if (battle.orbit instanceof PracticeOrbit) battle.orbit.wear = practiceArmor(battle, battle.orbit.session);
         battle.flag.hp = battle.flag.maxHp;
         Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
@@ -560,7 +565,10 @@ export function createBattleControls(
     if (game?.intercept && !game.result && active.has(engagementId(game.intercept.order)))
       saved.set(engagementId(game.intercept.order), encode({ game, selected, speed: speed() }));
     const home = local ?? parkLocal();
-    if (home.game?.orbit && (home.game.fighting || (home.game.result && home.game.deck?.active.length)))
+    // A practice location lasts until the simulator closes. Its independent
+    // flight must never be restored against the voyage clock.
+    if (home.game?.orbit && !(home.game.orbit instanceof PracticeOrbit) &&
+      (home.game.fighting || (home.game.result && home.game.deck?.active.length)))
       saved.set('home', encode({ game: home.game, selected: home.selected, speed: home.speed }));
     return saved.size ? [...saved] : undefined;
   }
@@ -682,7 +690,7 @@ export function createBattleControls(
     }
   }
   function held(craft: Craft) {
-    const reason = launchHold?.(craft);
+    const reason = !(game?.orbit instanceof PracticeOrbit) && launchHold?.(craft);
     if (reason && game) {
       game.message = reason;
       if (game.commands) game.commands.warning = reason;
@@ -716,7 +724,21 @@ export function createBattleControls(
     if (game.deck.recall(units)) arm(undefined);
     publish();
   }
+  function endExercise() {
+    if (!game || !exerciseOf(game.cast) || game.intercept) return;
+    if (game.orbit instanceof PracticeOrbit) {
+      picked = 'standard';
+      showExercise(picked);
+      setOpening('Inbound');
+      setLaunch(undefined);
+    }
+    game = undefined;
+    run(false);
+    dismissFlight();
+    setData(undefined);
+  }
   function hide() {
+    if (game?.orbit instanceof PracticeOrbit) endExercise();
     setFlight(undefined);
     arm(undefined);
     enable(false);
@@ -731,8 +753,9 @@ export function createBattleControls(
     if (!raiding() && clearDeck()) again();
   }
   function again() {
-    if (!raiding()) damage?.refit?.();
-    start();
+    const location = exerciseById(picked)?.location;
+    if (!location && !raiding()) damage?.refit?.();
+    start(false, location);
     if (game?.deck) engage(game);
     publish();
     frame(!!game?.commands);
@@ -797,6 +820,7 @@ export function createBattleControls(
         heard = id;
       }
     }
+    if (game.orbit instanceof PracticeOrbit && game.now > began) game.orbit.wear?.(game.now - began);
     // A patrol or a fight at home goes on beside the one at this link.
     const home = local?.game;
     if (home?.deck && home.operating && game.now > began) home.advance(game.now - began);
@@ -951,13 +975,7 @@ export function createBattleControls(
       return true;
     },
     // A real raid can replace a simulation, even with simulated craft out.
-    endExercise() {
-      if (!game || !exerciseOf(game.cast) || game.intercept) return;
-      game = undefined;
-      run(false);
-      dismissFlight();
-      setData(undefined);
-    },
+    endExercise,
     // Live operations have to wait for the surviving craft to land.
     fresh() {
       if (!game) return true;
@@ -1344,11 +1362,14 @@ export function NextRaid(props: { controls: Controls }) {
 function BattleScenarios(props: { controls: Controls }) {
   const actions = () => props.controls;
   const held = () => actions().noChoice();
-  const filters = ['All', 'Dogfights', 'Easy', 'Even', 'Hard'] as const;
+  const filters = ['All', 'Locations', 'Dogfights', 'Easy', 'Even', 'Hard'] as const;
   const [filter, setFilter] = createSignal<(typeof filters)[number]>('All');
-  const choices = () => exercises.filter((item) =>
-    filter() === 'All' || (filter() === 'Dogfights' ? item.start === 'Scramble' : item.level === filter()),
-  );
+  const choices = () => exercises.filter((item) => {
+    const key = filter();
+    if (key === 'Locations') return !!item.location;
+    if (key === 'Dogfights') return item.start === 'Scramble';
+    return key === 'All' || item.level === key;
+  });
   const hull = (id: string) => capitals.find((ship) => ship.hull === id)?.hull ?? 'unknown';
   let rows!: HTMLDivElement;
   // The list opens at the scenario that is on.
@@ -1364,7 +1385,7 @@ function BattleScenarios(props: { controls: Controls }) {
           <Glyph name="close" />
         </button>
       </header>
-      <p>{held() || 'Pick one to start it. The clock waits for you.'}</p>
+      <p>{held() || 'Start paused. Location drills leave your voyage untouched and end when you leave battle.'}</p>
       <nav class="vb-buttons" aria-label="Filter scenarios">
         <For each={filters}>
           {(key) => (
@@ -1390,6 +1411,13 @@ function BattleScenarios(props: { controls: Controls }) {
             >
               <span>
                 <strong>{item.name}</strong> <em data-level={item.level}>{item.level}</em>
+                <Show when={item.location}>
+                  {(place) => (
+                    <span class="vb-location" data-world={place().world}>
+                      {place().world} · {place().radius.toLocaleString('en-US')} km from center · {item.start}
+                    </span>
+                  )}
+                </Show>
                 <span class="vb-lineup" aria-hidden="true">
                   <BattleIcon model="aurora" size={38} />
                   <BattleIcon model="vigil" size={26} />
@@ -1474,6 +1502,7 @@ export function VesselBattlePanel(props: {
   const hud = () => actions().hud();
   const mission = () => hud().intercept;
   const exitLabel = () => mission() ? 'Back to threats' :
+    hud().practice ? 'End practice and return to voyage' :
     props.admiral && hud().result ? 'Back to ' + hud().report.destination : 'Hide battle';
   const lastLaunch = () =>
     hud().contacts.find(
@@ -1589,7 +1618,7 @@ export function VesselBattlePanel(props: {
           </nav>
         </Show>
         <div>
-          <Show when={actions().draft()?.said ?? actions().notice()} fallback={<>{hud().elapsed < 1 ? hud().report.objective : hud().message}</>}>
+          <Show when={actions().draft()?.said ?? actions().notice()} fallback={<>{hud().elapsed < 1 ? hud().briefing ?? hud().report.objective : hud().message}</>}>
             <b>{actions().draft()?.said ?? actions().notice()}</b>
           </Show>
         </div>
@@ -1878,7 +1907,7 @@ export function VesselBattlePanel(props: {
               </p>
             )}
           </Show>
-          <Show when={hud().deployed}>
+          <Show when={!hud().practice && hud().deployed}>
             <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
           </Show>
           <Show when={!actions().noChoice()}><NextRaid controls={actions()} /></Show>

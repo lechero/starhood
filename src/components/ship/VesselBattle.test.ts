@@ -1,6 +1,7 @@
 import { flush } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gather, openSpace, patrol } from '~/engine/battle-trials';
+import { PracticeOrbit } from '~/engine/practice-orbit';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { BattleScenario } from '~/engine/vessel-battle';
 import { createBattleControls } from './VesselBattle';
@@ -822,6 +823,49 @@ describe('choosing a scenario', () => {
     controls.show();
     flush();
     expect(raiders()).toEqual(['Iron Oath']);
+  });
+
+  it('keeps location drills off the voyage clock, its deck and its save', () => {
+    const { controls, refit } = bridge();
+    const voyage = controls.game()!.orbit!;
+    const original = structuredClone(voyage.checkpoint());
+    controls.choose('ceres-pursuit');
+    flush();
+    const chase = controls.game()!;
+    expect(chase.orbit).not.toBe(voyage);
+    const practice = chase.orbit as PracticeOrbit;
+    expect(practice.chart.reference).toBe('ceres');
+    expect(practice.chart.state.elapsed).toBe(0);
+    expect(controls.hud().briefing).toContain('Two frigates closing astern');
+    expect(chase.orbit!.track(chase.flag, chase.origin).reference).toBe('ceres');
+    expect(controls.running()).toBe(false);
+    expect(controls.checkpoint([])).toBeUndefined();
+    controls.toggle();
+    flush();
+    controls.tick(500, 5, true);
+    expect(chase.now).toBeGreaterThan(0);
+    expect(practice.chart.state.elapsed).toBeCloseTo(chase.now);
+    expect(practice.chart.reference).toBe('ceres');
+    expect(voyage.checkpoint()).toEqual(original);
+    controls.restart();
+    flush();
+    expect(controls.game()!.now).toBe(0);
+    expect(controls.game()!.orbit).not.toBe(chase.orbit);
+    expect(controls.running()).toBe(false);
+    controls.choose('lunar-rescue');
+    flush();
+    expect(controls.game()!.standing('Kepler')).toBeCloseTo(0.65);
+    expect(refit).not.toHaveBeenCalled();
+    controls.hide();
+    flush();
+    expect(controls.game()).toBeUndefined();
+    expect(controls.sharedClock()).toBe(false);
+    expect(controls.exercise()).toBe('standard');
+    controls.show();
+    flush();
+    expect(controls.game()!.orbit).toBe(voyage);
+    expect(controls.game()!.start).toBe('Inbound');
+    expect(voyage.checkpoint()).toEqual(original);
   });
 
   it('has full racks in a scenario and takes nothing from her own store', () => {

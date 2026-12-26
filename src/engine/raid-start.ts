@@ -8,9 +8,10 @@ import type { OrbitField } from './orbit-field';
 
 // Where a raid comes from. Every start is a real orbit or pass about the
 // world the fight is at, and no ship already there is moved to make room.
-export type RaidStart = 'Inbound' | 'Flyby' | 'High orbit' | 'Low orbit' | 'Far side' | 'Close pass' | 'Scramble';
+export type RaidStart = 'Inbound' | 'Flyby' | 'High orbit' | 'Low orbit' | 'Far side' | 'Close pass' | 'Scramble' | 'Pursuit';
 export const raidStarts: { start: RaidStart; note: string }[] = [
   { start: 'Inbound', note: 'From 95,000 km out on a pass close by' },
+  { start: 'Pursuit', note: 'Closing from astern on alternate quarters' },
   { start: 'Flyby', note: 'Fast past the world, one chance to shoot' },
   { start: 'High orbit', note: 'Above you, with the slower orbit' },
   { start: 'Low orbit', note: 'Below you, gaining on every turn' },
@@ -78,7 +79,7 @@ export function approach(
 /** Where the lead raider is as the raid is first possible to see. A raid that
  * starts in orbit has its velocity with it. One that comes in has still to
  * be aimed, which takes the planner far longer than choosing the way. */
-export function raidEntry(space: OrbitField, ship: State, start: RaidStart, seed: number, habit: Habit) {
+export function raidEntry(space: OrbitField, ship: State, start: RaidStart, seed: number, habit: Habit, slot = 0) {
   const host = space.hostOf(ship.position);
   const body = host ? space.world(host, ship.elapsed) : undefined;
   const world: World | undefined = body && { ...body, radius: space.sightRadius(host!) };
@@ -94,6 +95,20 @@ export function raidEntry(space: OrbitField, ship: State, start: RaidStart, seed
       Math.sin(lift),
     );
   const angle = (n: number) => 2 * Math.PI * chance(seed, n);
+  if (start === 'Pursuit') {
+    // Match the world's drift. Stagger ships along the local flight path
+    // and leave a passing lane on each side of the flagship.
+    const course = world ? v : ship.velocity;
+    const forward: Vec3 = size(course) > 1e-8 ? unit(course) : [0, 1, 0];
+    const up: Vec3 = Math.abs(forward[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const side = unit(cross(forward, world && size(normal) > 0.9 ? normal : up));
+    const trail = 3000 + 500 * chance(seed, 1) + 1100 * slot;
+    const beam = (slot % 2 ? -1 : 1) * (480 + 120 * slot);
+    return {
+      from: add(add(ship.position, forward, -trail), side, beam),
+      velocity: add(ship.velocity, forward, 2.4 + 0.4 * slot),
+    };
+  }
   if (start === 'Scramble') {
     // The lead crosses our bow from above the local horizon. Share the
     // orbital velocity so the fighters have time to fight on this pass.
@@ -146,8 +161,8 @@ export function raidEntry(space: OrbitField, ship: State, start: RaidStart, seed
 }
 
 /** The lead raider's inertial state at that moment. */
-export function raidState(space: OrbitField, ship: State, start: RaidStart, seed: number, habit: Habit): Motion {
-  const entry = raidEntry(space, ship, start, seed, habit);
+export function raidState(space: OrbitField, ship: State, start: RaidStart, seed: number, habit: Habit, slot = 0): Motion {
+  const entry = raidEntry(space, ship, start, seed, habit, slot);
   const { from } = entry;
   if (entry.velocity) return { position: from, velocity: entry.velocity };
   const { world, near, fast, speed } = entry;
