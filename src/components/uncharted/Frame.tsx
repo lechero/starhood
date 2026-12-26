@@ -66,7 +66,11 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   }
   function go(order: Order) {
     // Under way the sheet shows the course she is on. At a berth it is laid to where the story points.
-    if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? deck().course(order.to) : deck().change('course');
+    if (order.go === 'course') {
+      // The course sheet stands where a board stands: the board gives it the place.
+      ui().setBoard(undefined);
+      return order.to && game().inPort && order.to !== game().world ? deck().course(order.to) : deck().change('course');
+    }
     if (order.go === 'ship') return ui().setBoard('ship');
     if (!order.go) return deck().tell(order.hint);
     if (order.at && order.at !== town()) return deck().tell(order.hint + ' That is at ' + towns[order.at].name + '.');

@@ -13,7 +13,7 @@
   padding:0 12px;border-left:1px solid #a7d6ff24;background:none;color:#ffe2a6;font:600 12px/1 var(--font-mono);
 }
 .sd[data-hud] .uc-track .uc-track-purse.sb-track-go:hover {background:#12304a99;color:#fff0cf}
-.uc-track .uc-track-purse .uc-icon {color:#ffd277;vertical-align:-3px;margin-right:6px}
+.uc-track .uc-track-purse .uc-icon {display:inline-block;color:#ffd277;vertical-align:-3px;margin-right:6px}
 @media (max-width:490px) {
   /* On a phone the order keeps the room: the purse is its figure alone. */
   .sd[data-hud] .uc-track .uc-track-purse.sb-track-go {padding:0 9px;font-size:11.5px}
