@@ -35,6 +35,19 @@ it('reopens the Local course beyond the ring at the size of the move and returns
   expect(zoom.needsUpdate(42000, 0)).toBe(true);
 });
 
+it('keeps the flagship overview on the ruler beside a close battle and coalesces equal fits', () => {
+  for (const battle of [32, 5000]) {
+    const zoom = admiralZoom(earth, altitude, 0, battle, 1, 0, 0, ADMIRAL_FORMATION, 5000);
+    const index = zoom.levels.findIndex(level => level.name === 'Overview');
+    expect(index).toBeGreaterThan(zoom.edge);
+    expect(zoom.lens(index)).toMatchObject({ mode: 'navigation', following: false });
+    expect(zoom.range(index)).toBeCloseTo(5000, 4);
+    expect(zoom.levels.some(level => level.name === 'Battle')).toBe(battle === 32);
+    expect(zoom.needsUpdate(altitude, battle, 0, ADMIRAL_FORMATION, 5000)).toBe(false);
+    expect(zoom.needsUpdate(altitude, battle, 0, ADMIRAL_FORMATION, 9000)).toBe(true);
+  }
+});
+
 it('runs the ruler through the handoff around a ring: the chart picks up at the range the flight scene ends on', () => {
   for (const fit of [0, 4, 17.5, 32]) {
     const zoom = admiralZoom(earth, altitude, 0, fit);

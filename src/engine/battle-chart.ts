@@ -61,6 +61,18 @@ export function battleRings(game: VesselBattle) {
   return set;
 }
 
+/** Flagship-centred chart. Only measured tracks count, never the distance
+ * back to the planet or a contact the sensors have yet to pick up. */
+export function overviewReach(game: VesselBattle) {
+  let km = 1.5 * ADMIRAL_THEATER;
+  for (const unit of game.contacts) {
+    if (!unit.hp || !game.tracks.holds(unit)) continue;
+    const fix = unit.friendly ? unit : game.tracks.estimate(unit);
+    km = Math.max(km, 1.28 * size(minus(fix.position, game.flag.position)) / 1000);
+  }
+  return stepped(km);
+}
+
 /** Km from the middle of the chart that take in every known ship, or nothing
  * while they are all close enough for the flight scene. `wide` says that the
  * chart is the view now, so that a pass along the limit does not flick. */
@@ -173,7 +185,7 @@ export function contactBoxes(frame: Frame, game: VesselBattle): Box[] {
 export function drawBattleLayer(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
-  { game, focus, control, aside }: BattleLayer,
+  { game, focus, control, aside, highlight }: BattleLayer,
   tracks: TrackLayers,
   blocked: Box[] = [],
   /** Names of stations and the like. A contact would rather not cover them. */
@@ -469,7 +481,7 @@ export function drawBattleLayer(
   for (const round of contacts) {
     if (!isRound(round)) continue;
     const prey = game.get(round.target);
-    if (!prey) continue;
+    if (!prey || !game.tracks.known(prey)) continue;
     const key = round.kind + round.friendly + prey.id;
     const due = game.outlook.due(round, prey) ?? Infinity;
     const held = flights.get(key);
@@ -479,13 +491,13 @@ export function drawBattleLayer(
     } else flights.set(key, { rounds: [round], prey, due });
   }
   for (const { rounds, prey, due } of flights.values()) {
-    const ink = rounds[0].friendly ? cyan : red;
+    const ink = rounds[0].friendly ? cyan : '#ffba68';
     const at = rounds.map((r) => project(about((r.friendly ? r : game.tracks.estimate(r)).position)));
     const lead = at[0];
     const path = Number.isFinite(due) && prey.kind === 'Ship' ? game.outlook.path(prey) : undefined;
     const end = path?.host === frame.id ? pathAt(path, due) : undefined;
     const goal = end ? project(end) : project(about((prey.friendly ? prey : game.tracks.estimate(prey)).position));
-    line([lead, goal], ink + '80', 1, [1, 4]);
+    line([lead, goal], ink + 'bd', 1.4, [3, 4]);
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -495,11 +507,15 @@ export function drawBattleLayer(
     }
     ctx.stroke();
     at.forEach((p, i) => {
-      const pixels = markSize(rounds[i].kind, frame.reach);
+      const picked = focus === rounds[i] || highlight?.includes(rounds[i].id);
+      const pixels = markSize(rounds[i].kind, frame.reach, picked);
+      hits.push({ id: 'battle/' + rounds[i].id, ...p, w: 20, h: 20 });
       mark(p, identity(rounds[i]), ink, pixels, Math.atan2(goal.y - p.y, goal.x - p.x));
     });
-    if (!near(lead, 0) || !Number.isFinite(due)) continue;
-    plate(100_000 + rounds[0].id, lead, [salvo(rounds[0].kind, rounds.length) + ' · ' + clock(due - game.now)], ink, 8);
+    if (!near(lead, 0)) continue;
+    const label = salvo(rounds[0].kind, rounds.length) + (Number.isFinite(due) ? ' · ' + clock(due - game.now) : '');
+    const box = plate(100_000 + rounds[0].id, lead, [label, '→ ' + prey.name], ink, 9, [[label]]);
+    if (box) hits.push({ id: 'battle/' + rounds[0].id, ...box });
   }
 
   // ── Who is where ──
@@ -561,7 +577,9 @@ export function drawBattleLayer(
       if (box) hits.push({ id, ...box });
       continue;
     }
-    const picked = contact === target || contact === focus;
+    const alerted = !!highlight?.includes(contact.id);
+    const picked = alerted || contact === target || contact === focus;
+    if (alerted) line([here, p], '#ff9a7db0', 1.4, [6, 5]);
     const model = identity(contact);
     const pixels = markSize(contact.kind, frame.reach, picked);
     const rim = Math.max(13, pixels / 2 + 4);
@@ -597,21 +615,42 @@ export function drawBattleLayer(
     const box = plate(contact.id, p, text, ink, picked ? rim + 4 : side / 2 + 2, less, model);
     if (box) hits.push({ id, ...box });
   }
-  // Only the craft being followed gets a name at orbital scale.
+  // A flight shares a plate only while its members occupy the same
+  // patch of sky. Each pilot keeps an individual mark and hit target.
+  const groups: { craft: Unit; p: Point; count: number; ink: string; side: number }[] = [];
   for (const craft of contacts) {
     if (craft.kind !== 'Fighter' && craft.kind !== 'Shuttle') continue;
     if (craft.deck?.mechanical) continue;
     const fix = craft.friendly ? craft : game.tracks.estimate(craft);
     const at = about(fix.position);
     const p = project(at);
-    if (!near(p, 0) || (craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6)) continue;
+    if (!near(p, 0)) continue;
     const ink = craft.friendly ? cyan : red;
-    const pixels = markSize(craft.kind, frame.reach, craft === focus);
+    const picked = craft === focus || highlight?.includes(craft.id);
+    const pixels = markSize(craft.kind, frame.reach, picked);
     const next = project(plus(at, space.thrustOut(fix.velocity)));
-    mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
-    const side = Math.max(14, pixels);
-    hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
-    if (craft === focus) plate(craft.id, p, [craft.name], ink, side / 2 + 2);
+    const aboard = craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6;
+    if (!aboard) mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
+    const side = Math.max(20, pixels);
+    if (!aboard) hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
+    const nearby = groups.find(g => craft.friendly === g.craft.friendly && craft.kind === g.craft.kind &&
+      Math.hypot(g.p.x - p.x, g.p.y - p.y) < 30);
+    if (nearby) {
+      nearby.count++;
+      if (picked) Object.assign(nearby, { p, craft, side });
+    } else groups.push({ craft, p, count: 1, ink, side });
+  }
+  for (const { craft, p, count, ink, side } of groups) {
+    const fix = craft.friendly ? craft : game.tracks.estimate(craft);
+    if (tracks.forecast && game.tracks.holds(craft)) {
+      const drift = minus(fix.velocity, flag.velocity);
+      const vector = project(about(plus(fix.position, drift, 30)));
+      line([p, vector], ink + 'ba', 1.3, [3, 3]);
+    }
+    const label = count > 1 ? count + ' ' + craft.kind.toLowerCase() + 's' : craft.name;
+    const gap = Math.hypot(p.x - here.x, p.y - here.y) < frame.size ? frame.size * 0.8 : side / 2 + 2;
+    const box = plate(craft.id, p, [label], ink, gap, [], identity(craft));
+    if (box) hits.push({ id: 'battle/' + craft.id, ...box });
   }
   ctx.restore();
   return hits;

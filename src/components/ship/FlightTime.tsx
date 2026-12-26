@@ -18,11 +18,12 @@ export function RateSelect(props: {
   value: number;
   change: (rate: number) => void;
   rates?: readonly number[];
+  label?: string;
   preview?: boolean;
 }) {
   return (
     <select
-      aria-label={props.preview ? 'Preview time scale' : 'Time acceleration'}
+      aria-label={props.label ?? (props.preview ? 'Preview time scale' : 'Time acceleration')}
       value={props.value}
       onChange={(e) => props.change(Number(e.currentTarget.value))}
     >
@@ -38,6 +39,7 @@ export function TimeScale(props: {
   value: number;
   change: (rate: number) => void;
   rates?: readonly number[];
+  label?: string;
   preview?: boolean;
   /** What to show for the rate, where its plain name says too little. */
   reading?: string;
@@ -62,7 +64,7 @@ export function TimeScale(props: {
       </button>
       <span class="ts-reading">
         {props.reading ?? rateLabel(props.value)} <Glyph name="down" size={12} />
-        <RateSelect rates={props.rates} preview={props.preview} value={props.value} change={props.change} />
+        <RateSelect label={props.label} rates={props.rates} preview={props.preview} value={props.value} change={props.change} />
       </span>
       <button
         class="ts-step"

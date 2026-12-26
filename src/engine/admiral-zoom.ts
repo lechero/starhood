@@ -132,6 +132,7 @@ export function admiralZoom(
   courseKm = routeKm,
   waypointKm = 0,
   fleetKm = ADMIRAL_FORMATION,
+  overviewKm = 0,
 ) {
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
@@ -178,6 +179,13 @@ export function admiralZoom(
       const after = charts.findIndex(([, , span]) => span > engagementKm);
       charts.splice(after < 0 ? charts.length : after, 0, ['Battle', 'navigation', engagementKm]);
     }
+  }
+  if (overviewKm > ADMIRAL_THEATER && overviewKm < SOLAR_MIN) {
+    // At sensor distances the two fits can coincide. Keep one stable tick.
+    const twin = charts.findIndex(([, , km]) => Math.abs(Math.log(km / overviewKm)) < BATTLE_TWIN);
+    if (twin >= 0) charts.splice(twin, 1);
+    const after = charts.findIndex(([, , km]) => km > overviewKm);
+    charts.splice(after < 0 ? charts.length : after, 0, ['Overview', 'navigation', overviewKm]);
   }
   charts.push(['Inner Sol', 'solar', SOLAR_FIT], ['Belt', 'solar', BELT_FIT]);
   charts.push(['Giants', 'solar', 11 * AU_KM], ['Outer Sol', 'solar', SOLAR_MAX]);
@@ -285,8 +293,8 @@ export function admiralZoom(
     return { mode: 'tactical', distance: span, following: false } as const;
   }
   const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
-  function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION) {
-    return fleetKm !== companyKm || waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
+  function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION, overview = 0) {
+    return overviewKm !== overview || fleetKm !== companyKm || waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
   return {
     levels,

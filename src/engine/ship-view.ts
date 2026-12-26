@@ -107,7 +107,7 @@ import {
   rangeProbe,
   rangeScale,
 } from './admiral-mark';
-import { battleReach, battleRings, contactBoxes, drawBattleLayer, tellsApart } from './battle-chart';
+import { overviewReach, battleReach, battleRings, contactBoxes, drawBattleLayer, tellsApart } from './battle-chart';
 import { observed as deckOf } from './fleet-observer';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
@@ -324,6 +324,7 @@ export function shipView(
   let chaseYaw = 0;
   let chaseTilt = 1.08;
   let fitEngagement = false;
+  let fitOverview = false;
   const map = admiral
     ? new AdmiralMap(wake, (free) => {
         if (free) fitEngagement = false;
@@ -531,7 +532,9 @@ export function shipView(
     const keepGrid = fine && blockView && gridReading && scaleFits?.localAt(position, gridReading.radius);
     showGrid(pose.mode === 'navigation' && (openGrid || !!keepGrid));
     held = carry;
-    if (scaleFits?.levels[position]?.name === 'Battle' && !map?.pivot) fitEngagement = true;
+    const preset = scaleFits?.levels[position]?.name;
+    fitOverview = preset === 'Overview';
+    if ((preset === 'Battle' || fitOverview) && !map?.pivot) fitEngagement = true;
     // Commit slider input before the next animation frame. A mode change
     // also updates the bound range element during this microtask.
     updateRuler(zoomMode());
@@ -1310,7 +1313,8 @@ export function shipView(
       // stop, keep this physical distance as the other ships move.
       fitEngagement = false;
     },
-    frameContact(wide: boolean) {
+    frameContact(wide: boolean, overview = false) {
+      fitOverview = overview;
       map?.follow();
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
@@ -1586,6 +1590,8 @@ export function shipView(
       const selectedCraft = layers.escort ? escorts.find(({ root }) => root.name === layers.escort) : undefined;
       const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
       const sidePanels = battle && battle.game.fleet && !layers.compactBattle;
+      const overviewKm = battle && admiral && battle.game.fighting ? overviewReach(battle.game) : 0;
+      const battleOverview = fitEngagement && fitOverview && overviewKm > 0;
       fightKm = battle && orbitalScale ? battleReach(battle.game, orbitalScale.stations, fightKm > 0) : 0;
       const companyShips = alone && s.force ? formationInSight(s.force, s.state.elapsed) : [];
       const engagementKm = fightKm && admiral
@@ -1616,8 +1622,8 @@ export function shipView(
           // Fit the whole formation, including room for the lateral trim.
           // Use assigned posts so the tick stays still as the ships turn.
           const fleetKm = formationRange(companyShips);
-          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm);
+          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm)) {
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm);
             rulerDistance = 0;
           }
         } else if (
@@ -1707,23 +1713,25 @@ export function shipView(
         reportZoomHint();
         restoreChart();
       }
+      // Keep the regular close Battle stop available while inspecting Overview.
+      const fitKm = battleOverview ? overviewKm : fightKm;
       // A fitted fight changes from the scene to the chart and back by itself.
       const view =
         fitEngagement && battle && (cameraMode === 'tactical' || cameraMode === 'navigation')
-          ? fightKm
+          ? fitKm
             ? 'navigation'
             : 'tactical'
           : undefined;
       const next = handoffMode ?? view ?? cameraMode;
       if (next !== cameraMode) {
         const chart = next === 'navigation' && view;
-        switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fightKm), following: false } : undefined);
+        switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fitKm), following: false } : undefined);
         changeCamera(next);
         // The switch was the fit's own. It goes on holding the camera.
         if (view && !handoffMode) fitEngagement = true;
       }
       if (view === 'navigation' && next === view && !following) {
-        const distance = chartZoom(orbitalScale, fightKm);
+        const distance = chartZoom(orbitalScale, fitKm);
         if (scaleFits) input.minDistance = Math.min(input.minDistance, scaleFits.chartNear);
         if (Math.abs(distance - input.requestedDistance) > 1e-4) input.zoomTo(distance);
       }
@@ -1832,7 +1840,7 @@ export function shipView(
       const tacticalWeight = proximity - chartWeight;
       const blend = chartWeight + tacticalWeight * formation.blend;
       const locked = admiral && next !== 'cinematic' && !watch && !layers.exercise && !layers.strike && !inspectingBays;
-      const pinned = locked && battle && battle.focus !== battle.game.flag ? battle.focus : undefined;
+      const pinned = locked && !battleOverview && battle && battle.focus !== battle.game.flag ? battle.focus : undefined;
       const hullSize = admiralHullSize(Math.min(fw, fh));
       const focus = locked
         ? {
@@ -1843,7 +1851,7 @@ export function shipView(
             admiral,
             picked,
             hullSize,
-            radius: held?.radius,
+            radius: battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
             workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
             controls: blend > 0 ? chartOverlays() : [],

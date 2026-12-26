@@ -97,6 +97,7 @@ export function AdmiralOrders(props: {
   local?: boolean;
   fit?: () => void;
   standDown?: () => void;
+  crew?: () => void;
   expanded?: boolean;
   onExpand?: (open: boolean) => void;
 }) {
@@ -175,6 +176,9 @@ export function AdmiralOrders(props: {
       </button>
       <Show when={open()}>
         <div class="ao-body">
+          <Show when={props.crew}>
+            <button class="ao-fit" onClick={() => props.crew?.()}><Glyph name="left" size={14} /> Bridge crew</button>
+          </Show>
           <Show when={patrol()}>
             <button class="ao-fit" onClick={fit} title="Top down · Frame all units">
               <Glyph name="radar" size={15} /> Fit fleet
