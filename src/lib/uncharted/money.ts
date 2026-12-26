@@ -4,7 +4,8 @@ import { cr, did, no, type Did, type Game, type LedgerKind } from './types';
 // so every amount on a screen is the amount that was booked.
 
 export const LEDGER_ROWS = 200;
-export const OPENING_PURSE = 2_500;
+/** What a captain begins with. It fills the tanks and the store room, pays the berth, and leaves enough to trade on. */
+export const OPENING_PURSE = 4_000;
 
 /** Book an amount, in or out. The purse never goes below zero here: ask `afford` first. */
 export function book(game: Game, kind: LedgerKind, text: string, amount: number): Game {

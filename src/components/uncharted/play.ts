@@ -5,7 +5,7 @@ import { placeIds, type Did, type Game, type PlaceId } from '~/lib/uncharted/typ
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'port' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story';
+export type BoardId = 'port' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.

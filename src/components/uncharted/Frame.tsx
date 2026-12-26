@@ -11,6 +11,7 @@ import { answerSignal, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharte
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { daysAboard } from '~/lib/uncharted/harbour';
 import { freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
+import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
 import { LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
 import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
@@ -146,6 +147,16 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         >
           <DeckIcon name="layers" size={20} />
           <span>View</span>
+        </button>
+        <button
+          data-tool="settings"
+          title="Settings, and starting again"
+          aria-label="Settings"
+          aria-expanded={props.ui.board() === 'settings' ? 'true' : 'false'}
+          onClick={() => board('settings')}
+        >
+          <Icon name="settings" size={20} />
+          <span>Settings</span>
         </button>
       </nav>
       <button
@@ -327,6 +338,17 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         const g = props.deck.session().extra as Game;
         if (g.tally.casts > 0 && !g.meeting && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('port');
       }
+    },
+  );
+  // Another game has begun: the boards of the old one go, and the first page of the story stands in front.
+  createEffect(
+    () => game().seed,
+    (seed, before) => {
+      if (before === undefined || seed === before) return;
+      props.ui.setBoard(undefined);
+      props.ui.setAshore(false);
+      setLeaving(false);
+      setDrop(0);
     },
   );
   // Her racks and cradles show what she carries, and her hull what the yards and the fights have done to her.
@@ -791,6 +813,18 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </>
                 )}
               </Show>
+            </div>
+          </Show>
+
+          <Show when={props.ui.board() === 'settings'}>
+            <Head icon="settings" title="Settings" sub={game().name + ' · ' + day(now())} onClose={() => props.ui.setBoard(undefined)} />
+            <div class="uc-scroll">
+              <h3>This game</h3>
+              <p class="uc-hint">The game saves itself in this browser as you play.</p>
+              <button class="uc-go" data-quiet aria-haspopup="dialog" onClick={() => props.deck.reset()}>
+                <Glyph name="reset" size={16} /> Restart the game
+              </button>
+              <p class="uc-hint">You begin again at Highport with {cr(OPENING_PURSE)}, and this game is lost. You are asked first.</p>
             </div>
           </Show>
         </section>

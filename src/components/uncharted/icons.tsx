@@ -36,6 +36,8 @@ const drawn = {
   clock: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17Zm0 4V12l3 2',
   bench: 'M4 9h16v3H4V9Zm2 3v8m12-8v8M8 9V6h8v3m-9 7h10',
   deed: 'M6 3.500h9l3 3V20.500H6V3.500Zm9 0v3h3M9 10h6m-6 3.500h6M12 17a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3Z',
+  /** Two sliders. */
+  settings: 'M4 8h8m5 0h3M14.500 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5ZM4 16h3m5 0h8M9.500 13.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z',
   raider: 'M12 3 4 9l3 9 5 3 5-3 3-9-8-6Zm-3 8 2 1.500M15 11l-2 1.500M10 16h4',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
