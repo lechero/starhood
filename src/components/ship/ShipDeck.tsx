@@ -4183,14 +4183,28 @@ export function ShipDeck(props: {
       />
     </Show>
   );
+  // The course key of a frame's own dock shows what Aurora's shows.
+  const frameMark = (to: NonNullable<ReturnType<typeof courseMark>>) => ({
+    name: to.name,
+    icon: (
+      <Show when={to.stop} fallback={<Planet id={to.world} />}>
+        {(stop) => <Glyph name={stop().startsWith('fleet/') ? 'ship' : 'station'} size={19} />}
+      </Show>
+    ),
+  });
   const deckFrame: DeckFrame = {
     helm: {
       ready: () =>
-        !!(!focused() && !panel() && !preview() && !spaceLayer() && !surface() && !inside() && !departure() && !cinematic() &&
-        !observer() && !encounter.hud()?.practice && !inactiveCanvas() && !s().state.impact),
+        !!(!observer() && !preview() && !surface() && !departure() && !cinematic() &&
+        !encounter.hud()?.practice && !inactiveCanvas() && !s().state.impact),
       shown: () => !!helmShown(),
       inHand: () => !!s().freeFlight,
-      take: () => openHelm(),
+      take: () => takeStation('Helm'),
+    },
+    fan: { open: () => tray() === 'ship', toggle: () => toggleTray('ship') },
+    mark: () => {
+      const to = courseMark();
+      return to ? frameMark(to) : undefined;
     },
     status: s,
     session: () => session,

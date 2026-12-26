@@ -24,23 +24,21 @@ import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
-import './deck-own.css';
 import './uncharted.css';
 
-// The frame of the Uncharted page on the shared deck: a dock of the
-// captain's own boards where Admiral's is, the boards beside the chart, the
-// town when she lies at one, and the cards that ask for an answer.
+// The frame of the Uncharted page on the shared deck. It stands where
+// Admiral's dock stands and in the same shape: the chart's tools at the top,
+// a tab on the left edge, the ashore and course keys in the corner, and the
+// ship's key with its fan of stations in the middle. Her boards stand beside
+// the chart, the town is a screen of its own, and cards ask for an answer.
 
-const tools: [BoardId | 'plot' | 'transit' | 'view', Parameters<typeof Glyph>[0]['name'], string][] = [
-  ['port', 'apps', 'Port'],
-  ['ship', 'ship', 'Ship'],
-  ['jobs', 'jobs', 'Jobs'],
-  ['plot', 'route', 'Course'],
-  ['transit', 'orbit', 'Transit'],
-  ['crew', 'people', 'Crew'],
-  ['ledger', 'trends', 'Ledger'],
-  ['story', 'book', 'Story'],
-  ['view', 'cube', 'View'],
+type GlyphName = Parameters<typeof Glyph>[0]['name'];
+/** The stations of the fan, left to right. The fifth, above them, is the ship herself. */
+const stations: [BoardId | 'helm', GlyphName, string, string, string][] = [
+  ['helm', 'compass', 'Helm', 'Take the helm · H', '#85e6ff'],
+  ['crew', 'people', 'Crew', 'Officers, hands and wages', '#c3abff'],
+  ['ledger', 'trends', 'Ledger', 'The purse and the books · E', '#7cebc1'],
+  ['story', 'book', 'Story', 'The story so far · M', '#ffd28a'],
 ];
 /** Aurora's boards, asked for by a key or a link, and the board of hers that answers. */
 const answer: Partial<Record<AdmiralSheet, BoardId>> = {
@@ -52,75 +50,200 @@ const answer: Partial<Record<AdmiralSheet, BoardId>> = {
   contracts: 'jobs',
   helm: 'ship',
 };
+const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUpperCase() + world.slice(1);
+
+/** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
+function useWays(deck: () => DeckFrame, ui: () => Ui) {
+  const { game, change, now } = usePlay(deck, ui);
+  const town = () => game().call?.town;
+  function ashore(place?: PlaceId) {
+    const here = town();
+    if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
+    ui().setSaid('');
+    ui().setPlace(place && towns[here].places.includes(place) ? place : undefined);
+    if (!ui().ashore()) change(wentAshore);
+    ui().setAshore(true);
+  }
+  function go(order: Order) {
+    // Under way the sheet shows the course she is on. At a berth it is laid to where the story points.
+    if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? deck().course(order.to) : deck().change('course');
+    if (order.go === 'ship') return ui().setBoard('ship');
+    if (!order.go) return deck().tell(order.hint);
+    if (order.at && order.at !== town()) return deck().tell(order.hint + ' That is at ' + towns[order.at].name + '.');
+    ashore(order.go === 'town' ? undefined : order.go);
+  }
+  /** What the key that does an order says. */
+  function goWord(order: Order) {
+    if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? 'Plot ' + worldName(order.to) : 'Course';
+    if (order.go === 'ship') return 'Ship';
+    const here = town();
+    if (!order.go) return 'How';
+    if (!here || (order.at && order.at !== here)) return 'Where';
+    return order.go !== 'town' && towns[here].places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
+  }
+  const where = () => {
+    const g = game();
+    if (g.call) return 'Berthed at ' + towns[g.call.town].name;
+    const status = deck().status();
+    const to = status.course && status.course.arrival > now() ? status.course.target : undefined;
+    if (to) return 'Bound for ' + worldName(to) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
+    return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
+  };
+  return { ashore, go, goWord, where, town };
+}
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
-  const { game } = usePlay(() => props.deck, () => props.ui);
+  const { game, fuel, now } = usePlay(() => props.deck, () => props.ui);
+  const ways = useWays(() => props.deck, () => props.ui);
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
+  const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
+  const tank = () => (100 * fuel()) / sheet(game()).tankKg;
+  const readings = () => 'Hull ' + Math.round(hull()) + '% · Fuel ' + Math.round(tank()) + '%';
+  /** One of her boards, with whatever sheet or fan the deck had up put away. */
+  const board = (key: BoardId, toggle = true) => {
+    props.deck.change();
+    if (toggle) props.ui.toggle(key);
+    else props.ui.setBoard(key);
+  };
+  /** One of the deck's own sheets, in place of a board of hers. */
+  const sheetOf = (key: 'course' | 'view') => {
+    props.ui.setBoard(undefined);
+    props.deck.change(props.deck.sheet() === key ? undefined : key);
+  };
+  const head = () => {
+    const chapter = chapterOf(game());
+    return chapter ? chapter.title + ' · Chapter ' + chapter.n + ' of ' + chapters.length : day(now()) + ' · Free trading';
+  };
   return (
-    <>
-      <div class="uc-dock">
+    <Show when={!props.ui.ashore()}>
+      <nav class="am-tools" aria-label="Chart tools">
+        <button
+          data-tool="port"
+          data-live={!!game().call}
+          aria-keyshortcuts="G"
+          title={next() + ' · Port (G)'}
+          aria-label="Port"
+          aria-expanded={props.ui.board() === 'port' ? 'true' : 'false'}
+          onClick={() => board('port')}
+        >
+          <Glyph name="apps" size={18} />
+          <span>Port</span>
+        </button>
+        <button
+          data-tool="view"
+          title="Camera and overlays"
+          aria-label="View"
+          aria-expanded={props.deck.sheet() === 'view' ? 'true' : 'false'}
+          onClick={() => sheetOf('view')}
+        >
+          <Glyph name="layers" size={19} />
+          <span>View</span>
+        </button>
+      </nav>
+      <button
+        class="am-fleet"
+        data-tool="jobs"
+        aria-label="Jobs"
+        title="Jobs in hand and where they go"
+        aria-expanded={props.ui.board() === 'jobs' ? 'true' : 'false'}
+        onClick={() => board('jobs')}
+      >
+        <Glyph name="jobs" size={21} />
+        Jobs
+        <Show when={game().jobs.length}>
+          <em title="Jobs in hand">{game().jobs.length}</em>
+        </Show>
+      </button>
+      <nav class="am-shortcuts" aria-label="Captain’s shortcuts">
+        <Show when={game().call}>
+          {(call) => (
+            <button data-tool="ashore" data-live aria-label={'Go ashore at ' + towns[call().town].name} title={'Go ashore at ' + towns[call().town].name} onClick={() => ways.ashore()}>
+              <Icon name="harbour" size={23} />
+              <span>Ashore</span>
+            </button>
+          )}
+        </Show>
+        <button
+          data-tool="course"
+          data-live={props.deck.preview()}
+          aria-label="Course"
+          title={props.deck.mark()?.name ? 'Course · ' + props.deck.mark()!.name : 'Course'}
+          aria-expanded={props.deck.sheet() === 'course' ? 'true' : 'false'}
+          onClick={() => sheetOf('course')}
+        >
+          {props.deck.mark()?.icon ?? <Glyph name="route" size={19} />}
+          <span>{props.deck.mark()?.name ?? 'Course'}</span>
+        </button>
+      </nav>
+      <div class="sb-hud" data-open={props.ui.board() === 'story'}>
+        <Show when={props.ui.board() !== 'story'}>
+          <div class="sb-track uc-track" data-complete={!!game().story?.ended}>
+            <button class="sb-track-say" title="Open the story · M" onClick={() => board('story', false)}>
+              <Glyph name="book" size={15} />
+              <span>
+                <small>{head()}</small>
+                <b>{nextOrder(game())?.text ?? ways.where()}</b>
+              </span>
+            </button>
+            <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
+              <Icon name="purse" size={15} />
+              {cr(game().purse)}
+            </button>
+            <Show when={nextOrder(game())}>
+              {(order) => (
+                <button class="sb-track-go" title={order().hint} onClick={() => ways.go(order())}>
+                  {ways.goWord(order())}
+                </button>
+              )}
+            </Show>
+          </div>
+        </Show>
+      </div>
+      <div class="am-dock">
         {props.deck.leg()}
-        <nav aria-label="Captain’s controls">
-          <For each={tools}>
-            {([key, icon, label]) => (
+        <button
+          class="am-ship"
+          aria-label="Ship controls"
+          title={'Ship controls · ' + readings()}
+          aria-expanded={props.deck.fan.open() ? 'true' : 'false'}
+          aria-controls="uc-stations"
+          onClick={() => props.deck.fan.toggle()}
+        >
+          <svg class="am-gauges" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="36" />
+            <circle cx="40" cy="40" r="36" pathLength="100" stroke={hull() < 30 ? '#ff9274' : '#81f0c4'} stroke-dasharray={hull() * 0.425 + ' 100'} transform="rotate(103.5 40 40)" />
+            <circle cx="40" cy="40" r="36" pathLength="100" stroke={tank() < 15 ? '#ffb061' : '#70dfff'} stroke-dasharray={tank() * 0.425 + ' 100'} transform="rotate(-76.5 40 40)" />
+          </svg>
+          <Glyph name={props.deck.fan.open() ? 'close' : 'ship'} size={31} />
+          <Glyph name="down" size={15} />
+        </button>
+        <nav id="uc-stations" class="am-fan" aria-label="Ship stations" hidden={!props.deck.fan.open()}>
+          <For each={stations}>
+            {([key, icon, name, title, ink]) => (
               <button
-                data-tool={key}
-                hidden={key === 'transit' && !props.deck.transit()}
-                data-live={(key === 'port' && !!game().call) || (key === 'jobs' && game().jobs.length > 0) || (key === 'plot' && props.deck.preview())}
-                aria-label={key === 'port' ? label + ' · ' + next() : label}
-                title={key === 'port' ? next() + ' · Port (G)' : key === 'transit' ? 'Fit the transfer on the chart' : undefined}
-                aria-current={key === 'transit' && props.deck.onRoute() ? 'location' : undefined}
-                aria-expanded={
-                  key === 'transit' ? undefined : (key === 'plot' ? props.deck.sheet() === 'course' : key === 'view' ? props.deck.sheet() === 'view' : props.ui.board() === key) ? 'true' : 'false'
-                }
+                data-station={name}
+                title={title}
+                aria-keyshortcuts={key === 'helm' ? 'H' : key === 'ledger' ? 'E' : key === 'story' ? 'M' : undefined}
+                style={{ '--ink': ink }}
+                disabled={key === 'helm' && !props.deck.helm.ready()}
                 onClick={() => {
-                  if (key === 'transit') return props.deck.transit()?.();
-                  if (key === 'plot' || key === 'view') {
-                    props.ui.setBoard(undefined);
-                    const sheet = key === 'plot' ? 'course' : 'view';
-                    return props.deck.change(props.deck.sheet() === sheet ? undefined : sheet);
-                  }
-                  props.deck.change();
-                  props.ui.toggle(key);
+                  if (key !== 'helm') return board(key, false);
+                  props.ui.setBoard(undefined);
+                  props.deck.helm.take();
                 }}
               >
                 <Glyph name={icon} size={21} />
-                <span>{label}</span>
+                {name}
               </button>
             )}
           </For>
+          <button class="am-bridge" title="Her decks, her yard work, her craft and the bench" onClick={() => board('ship', false)}>
+            Ship <Glyph name="right" size={14} />
+            <small>{readings()}</small>
+          </button>
         </nav>
       </div>
-      <Show when={!props.ui.board() && !props.ui.ashore() && !props.deck.sheet() && props.deck.helm.ready() && !props.deck.helm.shown()}>
-        <button class="uc-helm" aria-keyshortcuts="H" title="Take the helm · H" onClick={() => props.deck.helm.take()}>
-          <Glyph name="compass" size={19} />
-          <span>
-            Helm
-            <small>{props.deck.helm.inHand() ? 'In hand' : 'Cast off, burn, dock'}</small>
-          </span>
-        </button>
-      </Show>
-      <div class="uc-strip" role="group" aria-label="The ship’s books">
-        <button class="uc-chip" aria-pressed={props.ui.board() === 'ledger' ? 'true' : 'false'} title="The purse and the ledger" onClick={() => props.ui.toggle('ledger')}>
-          <Icon name="purse" size={18} />
-          <span>
-            <small>Purse</small>
-            <b>{cr(game().purse)}</b>
-          </span>
-          <span class="uc-chip-more">
-            <small>Wages a day</small>
-            <b>{cr(wagesPerDay(game()))}</b>
-          </span>
-        </button>
-        <button class="uc-chip" aria-pressed={props.ui.board() === 'port' ? 'true' : 'false'} data-quiet={!game().call} title="Where she lies and what to do next" onClick={() => props.ui.toggle('port')}>
-          <Icon name="harbour" size={18} />
-          <span>
-            <small>{game().call ? 'In port' : 'Stores'}</small>
-            <b>{game().call ? towns[game().call!.town].name : daysOf(Math.floor(daysAboard(game())))}</b>
-          </span>
-        </button>
-      </div>
-    </>
+    </Show>
   );
 }
 
@@ -156,22 +279,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
 
-  function ashore(place?: PlaceId) {
-    const here = town();
-    if (!here) return props.deck.tell('She lies at no port. A town is reached from a berth.');
-    props.ui.setSaid('');
-    props.ui.setPlace(place && towns[here].places.includes(place) ? place : undefined);
-    if (!props.ui.ashore()) change(wentAshore);
-    props.ui.setAshore(true);
-  }
-  function go(order: Order) {
-    // Under way the sheet shows the course she is on. At a berth it is laid to where the story points.
-    if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? props.deck.course(order.to) : props.deck.change('course');
-    if (order.go === 'ship') return props.ui.setBoard('ship');
-    if (!order.go) return props.deck.tell(order.hint);
-    if (order.at && order.at !== town()) return props.deck.tell(order.hint + ' That is at ' + towns[order.at].name + '.');
-    ashore(order.go === 'town' ? undefined : order.go);
-  }
+  const { ashore, go, where } = useWays(() => props.deck, () => props.ui);
   const say = (made: boolean) => {
     setTold(last());
     if (!made && last()) props.deck.tell(last());
@@ -277,19 +385,32 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return daysOf(Math.round(typicalDays(town() ?? 'highport', to, game())));
   };
   const far = (to: TownId) => !!town() && typicalDays(town()!, to, game()) > s().provisionsDays;
-  const where = () => {
-    const g = game();
-    if (g.call) return 'Berthed at ' + towns[g.call.town].name;
-    const status = props.deck.status();
-    const to = status.course && status.course.arrival > now() ? status.course.target : undefined;
-    if (to) return 'Bound for ' + (townOn(to)?.name ?? to.charAt(0).toUpperCase() + to.slice(1)) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
-    return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
-  };
+  /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
+  const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
+    { key: 'port', name: 'Port', word: game().call ? 'In port' : 'Flying', ink: '#8fe3ff' },
+    { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
+    { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
+    { key: 'crew', name: 'Crew', word: game().crew.length + ' hands' },
+    { key: 'ledger', name: 'Ledger', word: game().purse.toLocaleString('en-US') },
+    { key: 'story', name: 'Story', word: chapterOf(game()) ? chapterOf(game())!.n + ' of ' + chapters.length : 'Left', ink: '#c4b5ff' },
+  ];
 
   return (
     <>
       <Show when={props.ui.board() && !props.ui.ashore()}>
         <section class="am-board uc-board" aria-label={props.ui.board()}>
+          <div class="bs">
+            <nav class="bs-tabs" aria-label="Boards">
+              <For each={tabs()} keyed={false}>
+                {(tab) => (
+                  <button aria-pressed={props.ui.board() === tab().key ? 'true' : 'false'} title={tab().name} style={{ '--ink': tab().ink }} onClick={() => props.ui.setBoard(tab().key)}>
+                    <b>{tab().name}</b>
+                    <small>{tab().word}</small>
+                  </button>
+                )}
+              </For>
+            </nav>
+          </div>
           <Show when={props.ui.board() === 'port'}>
             <Head icon="harbour" title={game().name} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">

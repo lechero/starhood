@@ -1,10 +1,23 @@
 /* The Uncharted frame on the shared deck. It borrows the deck's glass, rim
    and shade, and adds the town: a screen of its own over the chart. */
 .uc-icon {flex:none}
-.uc-dock nav button {min-width:68px}
-.uc-dock nav button[data-tool=port]:not([aria-expanded=true]) {color:#f2faff;box-shadow:inset 0 0 0 1px #74dfff2e}
-.uc-dock nav button[data-live]::after {
-  content:"";position:absolute;top:7px;right:12px;width:6px;height:6px;border-radius:50%;background:#7be0a4;box-shadow:0 0 8px #7be0a4;
+/* Her dock is the deck's own: the same keys in the same places, styled by the
+   deck. Two things are hers. The way ashore is a round key in the corner, as
+   Aurora's formation key is. And the purse stands on the track of orders: it
+   is one of the track's keys, so it gives up its room wherever they do. */
+.sd[data-hud] [data-tool=ashore] {padding:0;width:var(--control);border-radius:50%;color:#f2faff}
+.sd[data-hud] [data-tool=ashore] span {display:none}
+.sd[data-hud] [data-tool=ashore] .uc-icon {color:#96eaff}
+/* It says nothing of how it is displayed: the deck's rules show and hide the track's keys. */
+.sd[data-hud] .uc-track .uc-track-purse.sb-track-go {
+  padding:0 12px;border-left:1px solid #a7d6ff24;background:none;color:#ffe2a6;font:600 12px/1 var(--font-mono);
+}
+.sd[data-hud] .uc-track .uc-track-purse.sb-track-go:hover {background:#12304a99;color:#fff0cf}
+.uc-track .uc-track-purse .uc-icon {color:#ffd277;vertical-align:-3px;margin-right:6px}
+@media (max-width:490px) {
+  /* On a phone the order keeps the room: the purse is its figure alone. */
+  .sd[data-hud] .uc-track .uc-track-purse.sb-track-go {padding:0 9px;font-size:11.5px}
+  .uc-track .uc-track-purse .uc-icon {display:none}
 }
 
 /* Boards beside the chart */
@@ -230,7 +243,6 @@
   .uc-answers {grid-template-columns:1fr}
   .uc-signed {grid-template-columns:1fr}
   .uc-reach {grid-template-columns:1fr 1fr}
-  .uc-dock nav button {min-width:0}
 }
 @media (max-width:520px) {
   .uc-doors {grid-template-columns:1fr}

@@ -9,6 +9,10 @@ type DeckStatus = ReturnType<ShipSession['snapshot']>;
 export interface DeckFrame {
   /** The helm, for a frame that draws its own dock: whether she can be taken in hand now, whether the helm is up, and taking it. */
   helm: { ready(): boolean; shown(): boolean; inHand(): boolean; take(): void };
+  /** The fan of stations over the ship's key. The deck keeps it, so it closes when a tray or a sheet opens. */
+  fan: { open(): boolean; toggle(): void };
+  /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
+  mark: () => { name?: string; icon: JSX.Element } | undefined;
   status: () => DeckStatus;
   session: () => ShipSession;
   /** What her game keeps, as of the deck's last reading. */
