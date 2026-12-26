@@ -110,7 +110,7 @@ Lay one over a picture to see whether it fits. Each is an SVG and a PNG with a c
 | --- | --- |
 | [`template-wide`](uncharted-art/template-wide.png) | the safe box, the horizon and the six lots of a wide ground, each with a post at its size, a door and an adult |
 | [`template-tall`](uncharted-art/template-tall.png) | the same for a tall ground |
-| [`template-post`](uncharted-art/template-post.png) | the canvas of a post, 768 × 768: the ground line 700 px down, the door's middle 384 px across, and the box no solid part may leave (24 to 744 across, 40 to 700 down) |
+| [`template-post`](uncharted-art/template-post.png) | the canvas of a post, 768 × 768: the ground line 700 px down, the door's middle 384 px across, the keeper's middle 540 px across, and the box no solid part may leave (24 to 744 across, 40 to 700 down) |
 | [`template-figure`](uncharted-art/template-figure.png) | the canvas of a figure, 480 px high: head heights, the middle line, the boots |
 
 They are drawn from the table in code. After a change there, write them again:
@@ -169,10 +169,38 @@ A keeper's name, role and look are in `keepers` in [`towns.ts`](../src/lib/uncha
 
 ## From a painting to the page
 
-1. Paint on the template, at full size or larger. The masters stay outside the repository.
-2. Size them into `public/uncharted` as WebP, in both sizes. The script for that is still to come (K16 on the board).
-3. `port-kit.test.ts` holds every file in the kit's folders to its row: a name the table knows, its pixels, clear or solid, and its weight.
-4. When a port's ground, posts and keepers are all in, add the port to `painted` in `port-kit.ts`. The page shows the street for a painted port and the list of doors for the rest. A port added too soon fails a test that names each file it lacks.
+One script does it: `scripts/uncharted-kit.ts`. It needs `cwebp` and `dwebp` (`brew install webp`) and `rsvg-convert` (`brew install librsvg`).
+
+1. **Paint on the template**, at the picture's size or larger, and save each master as a PNG. A master is filed as its picture is: `grounds/highport-wide.png`, `posts/core-bar.png`, `keepers/odile-brandt.png`, `props/pods.png`, `rooms/core-bar.png`. The masters stay outside the repository.
+2. **Size them** into `public/uncharted`, the full and the small WebP of each:
+
+   ```bash
+   node --import tsx scripts/uncharted-kit.ts --from=<folder of masters>
+   ```
+
+   Each picture is written at the best of five qualities that fits its weight. The same masters give the same bytes. `--only=posts`, `--only=core-bar` or `--only=posts/core-bar` does a part.
+3. **Look at them** on sheets: each port whose ground is painted, put together wide and tall as the page will, and each kind of picture side by side on white and on navy.
+
+   ```bash
+   node --import tsx scripts/uncharted-kit.ts --review=<folder for the sheets>
+   ```
+
+   What is not painted yet shows as the template's outline, so a port can be looked at while it is being made.
+4. **Add the port** to `painted` in `port-kit.ts` when its ground, posts and keepers are all in. The page shows the street for a painted port and the list of doors for the rest. A port added too soon fails a test that names each file it lacks.
+
+A picture that breaks a rule is refused by name and not written:
+
+| Refused | Why |
+| --- | --- |
+| A master smaller than its picture, or of another shape | a picture is never made larger or stretched |
+| A figure wider than 260 px at 480 high | it would not fit beside a door |
+| A picture too heavy at the lowest quality | the weights in the table above |
+| A post, a keeper or a prop with a filled corner | it was not cut out |
+| A post or a filler solid outside 24 to 744 across and 40 to 700 down | it would cover its neighbour or its name. The outer line may lie across the ground line |
+| A post or a filler that does not reach the ground line, or whose shadow runs below 730 | it would float over its lot |
+| A keeper whose boots are not at 472 px, or who does not stand in the middle | it would not stand at the door |
+
+`port-kit.test.ts` holds every file in the kit's folders to its row all the same: a name the table knows, its pixels, clear or solid, and its weight.
 
 ## Where to edit
 
@@ -181,5 +209,6 @@ A keeper's name, role and look are in `keepers` in [`towns.ts`](../src/lib/uncha
 | A lot, a safe box, the canvas of a post or a figure, a weight | `src/lib/uncharted/port-kit.ts`, then write the templates again |
 | The dress a port wears | `dressOf` in `port-kit.ts` |
 | A colour of the palette | `palette` in `port-kit.ts`, the style block above, then write the templates again |
-| How a template is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
+| How a template or a review sheet is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
+| What a finished picture is refused for | `src/lib/uncharted/port-kit-export.ts` |
 | A port's places, names and keepers | `src/lib/uncharted/towns.ts` |

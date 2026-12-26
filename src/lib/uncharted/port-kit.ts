@@ -93,6 +93,8 @@ export const postCanvas = {
   /** A door is 1.25 adults high. */
   doorHigh: 300,
   adult: 240,
+  /** A keeper stands beside the door, their middle here and their boots on the ground line. */
+  keeper: 540,
 };
 
 /** The canvas of a standing figure, in pixels. Its width is what the figure needs, and no more than `wide`. */
@@ -171,6 +173,26 @@ export function openLots(id: TownId, framing: Framing): Lot[] {
 export function plateOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number, number] {
   const [left, , right] = solidOn(frame, lot);
   return [left, lot.y, right, lot.y + frame.plate];
+}
+
+/** The canvas of a post on a lot, in percent of the picture: left, top, and its side across and down. */
+export function canvasOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number, number] {
+  const across = (frame.post * lot.size) / postCanvas.side;
+  const down = (across * frame.width) / frame.height;
+  return [lot.x - postCanvas.door * across, lot.y - postCanvas.ground * down, postCanvas.side * across, postCanvas.side * down];
+}
+
+/**
+ * The picture of a keeper at the door of a post on a lot, in percent of the
+ * picture: its middle across, its bottom edge, and its height. The figure in
+ * it is as tall as the post's adult, with its boots on the lot's foot line.
+ */
+export function figureOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number] {
+  const across = (frame.post * lot.size) / postCanvas.side;
+  const down = (across * frame.width) / frame.height;
+  const boots = figureCanvas.height - figureCanvas.clear;
+  const high = (postCanvas.adult * down * figureCanvas.height) / boots;
+  return [lot.x + (postCanvas.keeper - postCanvas.door) * across, lot.y + (high * figureCanvas.clear) / figureCanvas.height, high];
 }
 
 /** The solid part of a post on a lot, in percent of the picture: left, top, right, bottom. */
