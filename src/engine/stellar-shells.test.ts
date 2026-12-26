@@ -1,4 +1,3 @@
-import { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import nearby from '../data/nearby.json';
@@ -12,7 +11,7 @@ const layers: MapLayers = {
   lightTime: false,
   mapNames: true, mapStalks: true, mapSolLine: true, mapRings: true,
   mapClouds: true, mapWind: true, mapWindEnlarged: true,
-  galaxyArms: true, galaxyPlaces: true, galaxyGuides: true,
+  galaxyModel: true, galaxyArms: true, galaxyPlaces: true, galaxyGuides: true,
 };
 
 describe('Stellar shells', () => {
@@ -42,7 +41,7 @@ describe('Stellar shells', () => {
   });
 
   it.each([0, 1])('centres one shell per system at the interstellar scale (distance blend %i)', (blend) => {
-    const field = new StarFieldLayer(nearby, new BufferGeometry());
+    const field = new StarFieldLayer(nearby);
     const display = (au: number) => displayDistance(au, 0.1, blend, 115000);
     field.remap(display);
     const unit = display(LY_AU * 5) / (LY_AU * 5);
@@ -69,10 +68,11 @@ describe('Stellar shells', () => {
     set({ mapRings: false });
     expect(mesh.geometry.instanceCount).toBeGreaterThan(cloudCount);
     expect(mesh.geometry.instanceCount).toBeLessThanOrEqual(cloudCount * 2);
-    expect(field.rings.every((ring) => !ring.line.visible)).toBe(true);
     expect(spheres.getW(1) / unit).toBeCloseTo(75 * 200, 1);
     set({ mapWindEnlarged: false });
     expect(mesh.geometry.instanceCount).toBe(cloudCount);
+    set({ galaxyModel: false });
+    expect(mesh.visible).toBe(false);
     set({ mapClouds: false, mapWind: false });
     expect(mesh.visible).toBe(false);
     field.shells.showLocal(display, display(100000) * 3, 1);

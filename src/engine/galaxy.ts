@@ -8,7 +8,7 @@
  * in; the engine gives it a scale and puts its origin on the Sun.
  *
  * What is data and what is not (see docs/galaxy.md):
- * - Arm lines, the Sun's place, the landmarks, the rings: data.
+ * - Arm lines, the Sun's place, the landmarks: data.
  * - The picture of the disc and every star particle: a model built around
  *   those arm lines (lib/astro/galaxy.ts). No particle is a real star.
  *
@@ -61,6 +61,7 @@ import {
   REDDENING,
   type StarCloud,
   TINT,
+  armMeasured,
   armPath,
   armRadius,
   fromDisc,
@@ -78,6 +79,8 @@ import type { MapLayers } from './layers';
 export interface GalaxyView {
   /** How much of the layer shows, 0 to 1: it arrives as the view leaves the catalogued stars. */
   level: number;
+  /** Cross-fade between the measured map and its illustrated surroundings. */
+  model: number;
   /** True radius of the view, parsecs. */
   reachPc: number;
   pixelRatio: number;
@@ -90,9 +93,6 @@ export interface GalaxyView {
 
 /** Writes where a point given in ecliptic parsecs from the Sun falls on screen; false if it is behind the camera. */
 export type GalaxyProjector = (x: number, y: number, z: number, out: number[]) => boolean;
-
-/** Heliocentric rings in the plane of the disc, light years. */
-const RING_LY = [500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000];
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -137,10 +137,14 @@ attribute float aSize;
 varying vec3 vColor;
 void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // The target is one camera unit away. Cull the far side of the
+  // Galaxy through the local view, and ease points past the near plane.
+  float depth = gl_Position.w;
+  float visible = smoothstep(0.06, 0.35, depth) * (1.0 - smoothstep(2.2, 5.5, depth));
   float size = aSize * uSize;
   // Below the smallest dot that can be drawn, a star gets dimmer rather than smaller.
   float drawn = max(size, 1.5);
-  vColor = aColor * uAlpha * (size * size) / (drawn * drawn);
+  vColor = aColor * visible * uAlpha * (size * size) / (drawn * drawn);
   gl_PointSize = drawn * uPixelRatio;
 }
 `;
@@ -230,6 +234,7 @@ varying vec3 vAt;
 
 ${LAYERS_GLSL}
 void main() {
+  if (uOpacity <= 0.0) discard;
   vec3 ray = normalize(vAt - uEye);
   vec3 safe = mix(ray, vec3(1e-6), lessThan(abs(ray), vec3(1e-6)));
   vec3 a = (-uBox - uEye) / safe;
@@ -387,9 +392,11 @@ void main() {
   float size = aSize * uSize;
   // Below the smallest dot that can be drawn, a star gets dimmer rather than smaller.
   float drawn = max(size, 1.5);
+  float depth = gl_Position.w;
+  float visible = smoothstep(0.06, 0.35, depth) * (1.0 - smoothstep(2.2, 5.5, depth));
   vec3 seen = throughDust((uToDisc * vec4(position, 1.0)).xyz);
   float exposure = mix(1.0, uExposure, ${f(EDGE_ON.points)});
-  vColor = aColor * seen * (uAlpha * exposure) * (size * size) / (drawn * drawn);
+  vColor = aColor * seen * (visible * uAlpha * exposure) * (size * size) / (drawn * drawn);
   gl_PointSize = drawn * uPixelRatio;
 }
 `;
@@ -435,13 +442,14 @@ void main() {
 const LINE_FRAGMENT = /* glsl */ `
 uniform float uOpacity;
 uniform float uDash;
+uniform float uModel;
 varying float vAlong;
 varying float vSolid;
 varying vec3 vColor;
 void main() {
   // Solid where the line is measured, dashed where it is not.
-  if (vSolid < 0.5 && fract(vAlong / uDash) > 0.5) discard;
-  gl_FragColor = vec4(vColor * uOpacity * mix(0.6, 1.0, vSolid), 1.0);
+  if (vSolid < 0.5 && (uModel == 0.0 || fract(vAlong / uDash) > 0.5)) discard;
+  gl_FragColor = vec4(vColor * uOpacity * mix(0.6 * uModel, 1.0, vSolid), 1.0);
   #include <colorspace_fragment>
 }
 `;
@@ -456,7 +464,7 @@ attribute vec2 aWindow;
 varying vec3 vColor;
 void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  float shown = smoothstep(aWindow.x * 0.8, aWindow.x, uReach) * (1.0 - smoothstep(aWindow.y, aWindow.y * 1.25, uReach));
+  float shown = (aWindow.x == 0.0 ? 1.0 : smoothstep(aWindow.x * 0.8, aWindow.x, uReach)) * (1.0 - smoothstep(aWindow.y, aWindow.y * 1.25, uReach));
   vColor = aColor * uOpacity * shown;
   gl_PointSize = aSize * uPixelRatio;
 }
@@ -474,9 +482,11 @@ void main() {
 }
 `;
 
+type StarPoints = Points<BufferGeometry, ShaderMaterial>;
+
 interface ArmName {
   slot: number;
-  /** Places along the arm where its name could go: ecliptic parsecs. */
+  /** Candidate label positions: ecliptic parsecs (x, y, z) and a measured flag. */
   candidates: Float32Array;
   chosen: number;
   /** The widest view the name is shown in, light years. */
@@ -511,13 +521,13 @@ export class GalaxyLayer {
   private readonly toDisc = fromDiscKpc().invert();
   private readonly fromView = new Matrix4();
   private readonly ahead = new Vector3();
-  private stars: ShaderMaterial | null = null;
-  private local: { points: Points; material: ShaderMaterial } | null = null;
+  private stars: StarPoints | null = null;
+  private local: StarPoints | null = null;
+  private bubbleStars: StarPoints | null = null;
   private readonly satellites: ShaderMaterial;
   private readonly ribbons: ShaderMaterial;
   private readonly armLines: ShaderMaterial;
   private readonly armGroup = new Group();
-  private readonly rings: { line: LineLoop; ly: number; slot: number; at: Vec3 }[] = [];
   private readonly bubble: LineBasicMaterial;
   private readonly bubbleGroup = new Group();
   private readonly wave: Line;
@@ -668,7 +678,7 @@ export class GalaxyLayer {
           );
           const at = galacticToEcliptic(discPoint(armRadius(arm, beta)!, beta));
           if (!names.has(label.text)) names.set(label.text, []);
-          names.get(label.text)!.push(...at);
+          names.get(label.text)!.push(...at, Number(armMeasured(arm, beta)));
         }
         for (const [text, candidates] of names) {
           this.armNames.push({
@@ -715,7 +725,7 @@ export class GalaxyLayer {
         new ShaderMaterial({
           vertexShader: LINE_VERTEX,
           fragmentShader: LINE_FRAGMENT,
-          uniforms: { uOpacity: { value: 0 }, uDash: { value: 400 } },
+          uniforms: { uOpacity: { value: 0 }, uDash: { value: 400 }, uModel: { value: 1 } },
           ...additive,
         }),
       );
@@ -724,26 +734,6 @@ export class GalaxyLayer {
       lines.renderOrder = 3;
       this.armGroup.add(ribbonMesh, lines);
       this.group.add(this.armGroup);
-    }
-
-    // ── Rings of distance from the Sun, in the plane of the disc ──────────
-    for (const ly of RING_LY) {
-      const line = new LineLoop(
-        this.unitCircle,
-        this.track(new LineBasicMaterial({ color: '#8fa3bf', opacity: 0, ...additive })),
-      );
-      line.scale.setScalar(ly / PC_LY);
-      this.add(line, 3);
-      // Named where it crosses the way the Sun is heading, clear of the line to the centre.
-      const at = galacticToEcliptic(galacticLonLat(62, 0, ly / PC_LY));
-      this.rings.push({ line, ly, slot: specs.length, at });
-      specs.push({
-        id: `galaxy-ring-${ly}`,
-        text: `${formatNumber(ly)} ly`,
-        kind: 'galaxy-ring',
-        priority: 8,
-        interactive: false,
-      });
     }
 
     // ── The Local Bubble, as the sphere it is not ─────────────────────────
@@ -856,23 +846,23 @@ export class GalaxyLayer {
     this.volume = this.makeVolume(build.disc, build.near, steps);
     // Fewer stretches where the glow takes fewer steps: on a phone.
     const veil = steps > 40 ? 8 : 5;
-    this.stars = this.discStarMaterial(this.volume, build.disc, veil);
-    this.add(this.starPoints(build.stars, this.stars), 2);
-    const material = this.discStarMaterial(this.volume, build.disc, veil);
-    const points = this.starPoints(build.local, material);
-    this.local = { points, material };
-    this.add(points, 2);
+    this.stars = this.starPoints(build.stars, this.discStarMaterial(this.volume, build.disc, veil));
+    this.add(this.stars, 2);
+    this.local = this.starPoints(build.local, this.discStarMaterial(this.volume, build.disc, veil));
+    this.bubbleStars = this.starPoints(build.bubble, this.discStarMaterial(this.volume, build.disc, veil));
+    this.add(this.local, 2);
+    this.add(this.bubbleStars, 2);
   }
 
   /** Fade and size everything for a view. True while something is still fading in. */
   setView(view: GalaxyView): boolean {
-    const { level, reachPc, pixelRatio, layers } = view;
+    const { level, model, reachPc, pixelRatio, layers } = view;
     this.group.visible = level > 0.003;
     if (!this.group.visible) return false;
     const ly = reachPc * PC_LY;
     const arriving = this.built && this.arrival < 1;
-    if (arriving) this.arrival = Math.min(1, this.arrival + view.dt / 1.4);
-    const shown = level * ease(this.arrival);
+    if (arriving) this.arrival = Math.min(1, this.arrival + view.dt / 0.85);
+    const shown = level * model * ease(this.arrival);
     /** 0 in a view of the Sun's surroundings, 1 in a view of the whole disc. */
     const wide = rise(ly, 6000, 60_000);
     const near = 1 - rise(ly, 9000, 30_000);
@@ -883,7 +873,7 @@ export class GalaxyLayer {
     // The picture carries a view of the whole disc, where a quarter of a million points would
     // run together into white; close in it is only a glow behind them, and the points carry the view.
     const crowd = rise(ly, 2500, 30_000);
-    const sparkle = mix(1, 0.11, crowd);
+    const sparkle = mix(1, 0.045, crowd);
     const pointSize = mix(1.25, 0.7, crowd);
     if (this.volume) {
       // From inside the disc every line of sight runs through it on a slant, which lights the whole
@@ -892,40 +882,34 @@ export class GalaxyLayer {
       // Only for a view from outside the disc: closer in the camera is among the stars it would be exposing for.
       const exposure = mix(EDGE_ON.exposure, 1, ease(clamp01(steep / EDGE_ON.below)));
       this.volume.uniforms.uExposure.value = mix(1, exposure, rise(ly, 8000, 30_000));
-      this.volume.uniforms.uOpacity.value = shown * haze * mix(0.3, 1, rise(ly, 4000, 40_000));
+      this.volume.uniforms.uOpacity.value = shown * rise(ly, 480, 3500) * haze * mix(0.3, 1, rise(ly, 4000, 40_000));
       this.volume.uniforms.uNear.value = near;
     }
-    if (this.stars) {
-      this.stars.uniforms.uAlpha.value = shown * sparkle;
-      this.stars.uniforms.uSize.value = pointSize;
-      this.stars.uniforms.uPixelRatio.value = pixelRatio;
-    }
-    if (this.local) {
-      this.local.points.visible = near > 0.01;
-      this.local.material.uniforms.uAlpha.value = shown * near * sparkle;
-      this.local.material.uniforms.uSize.value = pointSize;
-      this.local.material.uniforms.uPixelRatio.value = pixelRatio;
-    }
-    this.satellites.uniforms.uAlpha.value = level * rise(ly, 16_000, 60_000) * 0.8;
+    const illuminate = (points: StarPoints | null, brightness: number, size: number) => {
+      if (!points) return;
+      points.visible = shown * brightness > 0;
+      const u = points.material.uniforms;
+      u.uAlpha.value = shown * brightness;
+      u.uSize.value = size;
+      u.uPixelRatio.value = pixelRatio;
+    };
+    illuminate(this.stars, sparkle * rise(ly, 500, 3000), pointSize);
+    illuminate(this.local, sparkle * near, pointSize);
+    illuminate(this.bubbleStars, 1 - rise(ly, 360, 2400), mix(1.8, 0.75, rise(ly, 200, 1900)));
+    this.satellites.uniforms.uAlpha.value = model * level * rise(ly, 16_000, 60_000) * 0.8;
     this.satellites.uniforms.uSize.value = 1;
     this.satellites.uniforms.uPixelRatio.value = pixelRatio;
 
     const arms = layers.galaxyArms ? level * rise(ly, 600, 2400) * open : 0;
     this.armGroup.visible = arms > 0.004;
     // From inside an arm its band is a fog over everything, so it waits for a view that takes in its width.
-    this.ribbons.uniforms.uOpacity.value = arms * rise(ly, 1800, 9000) * mix(0.1, 0.03, wide);
+    this.ribbons.uniforms.uOpacity.value = model * arms * rise(ly, 1800, 9000) * mix(0.1, 0.03, wide);
     this.armLines.uniforms.uOpacity.value = arms * 0.85;
+    this.armLines.uniforms.uModel.value = model;
     // Dashes that stay a readable length on screen, in steps so they do not crawl while zooming.
     this.armLines.uniforms.uDash.value = Math.pow(2, Math.round(Math.log2(reachPc / 28)));
 
-    for (const ring of this.rings) {
-      const ratio = ring.ly / ly;
-      const opacity = layers.mapRings ? level * rise(ratio, 0.07, 0.13) * (1 - rise(ratio, 1.7, 2.6)) * open : 0;
-      ring.line.visible = opacity > 0.01;
-      (ring.line.material as LineBasicMaterial).opacity = opacity * 0.3;
-    }
-
-    const guides = layers.galaxyGuides ? level : 0;
+    const guides = layers.galaxyGuides ? level * model : 0;
     this.bubble.opacity = guides * rise(ly, 170, 420) * (1 - rise(ly, 3600, 9000)) * 0.5;
     this.bubbleGroup.visible = this.bubble.opacity > 0.01;
     const wave = guides * rise(ly, 800, 2000) * (1 - rise(ly, 26_000, 60_000));
@@ -990,8 +974,9 @@ export class GalaxyLayer {
       let keptScore = Infinity;
       if (namesOn && ly <= name.maxLy) {
         const c = name.candidates;
-        for (let k = 0; k < c.length / 3; k++) {
-          if (!project(c[k * 3], c[k * 3 + 1], c[k * 3 + 2], out) || !inView(out[0], out[1], 70, 34)) continue;
+        for (let k = 0; k < c.length / 4; k++) {
+          if (!layers.galaxyModel && !c[k * 4 + 3]) continue;
+          if (!project(c[k * 4], c[k * 4 + 1], c[k * 4 + 2], out) || !inView(out[0], out[1], 70, 34)) continue;
           const score = Math.hypot(out[0] - width / 2, (out[1] - height / 2) * 1.3);
           if (k === name.chosen) keptScore = score;
           if (score < bestScore) {
@@ -1004,18 +989,14 @@ export class GalaxyLayer {
       }
       name.chosen = best;
       if (best >= 0)
-        project(name.candidates[best * 3], name.candidates[best * 3 + 1], name.candidates[best * 3 + 2], out);
+        project(name.candidates[best * 4], name.candidates[best * 4 + 1], name.candidates[best * 4 + 2], out);
       this.labels.place(name.slot, out[0], out[1], 0, best >= 0);
     }
 
-    for (const ring of this.rings) {
-      const ok = live && ring.line.visible && project(ring.at[0], ring.at[1], ring.at[2], out);
-      this.labels.place(ring.slot, out[0] + 6, out[1], 0, ok && inView(out[0], out[1], 0, 12));
-    }
     for (const guide of this.guides) {
       const ok =
         live &&
-        layers.galaxyGuides &&
+        layers.galaxyModel && layers.galaxyGuides &&
         ly >= guide.from &&
         ly <= guide.to &&
         project(guide.at[0], guide.at[1], guide.at[2], out);
@@ -1168,7 +1149,7 @@ export class GalaxyLayer {
     );
   }
 
-  private starPoints(cloud: StarCloud, material: ShaderMaterial): Points {
+  private starPoints(cloud: StarCloud, material: ShaderMaterial): StarPoints {
     const geometry = this.track(new BufferGeometry());
     geometry.setAttribute('position', new BufferAttribute(cloud.positions, 3));
     geometry.setAttribute('aColor', new BufferAttribute(cloud.colors, 3));

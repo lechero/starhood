@@ -4,14 +4,26 @@ Zoom out of any system and keep going. The planets give way to the neighbouring 
 Milky Way: first the Local Bubble, then the Orion Arm, then the whole disc with its bar, its arms and its
 satellite galaxies. It is one continuous view, so nothing is swapped on the way out.
 
-- **Getting there.** Scroll out, press the spiral button on the camera rail, or choose **Local Bubble**,
-  **Orion Arm** or **Milky Way** under **Layers → Go to**.
+- **Getting there.** Scroll, pinch or drag the ruler on the right. The ruler runs from close-up at the top
+  to the satellite galaxies at the bottom. Choose a named stop for a guided move, or open the view radius
+  for the full list of presets. A wheel or pinch takes over mid-zoom. Dragging the sky takes over the turn.
+- **Known** shows catalogued stars, landmarks and the measured stretches of the arms. **Known + model**
+  adds the illustrative sky, neighbouring stellar shells, inferred arms, galactic guides and modelled light.
+  The switch preserves the camera and selection. Planetary orbits, belts and solar wind have their own layers.
+- **Distance rings** measure from Sol by default on the home map. Pick a body, neighbouring star or landmark
+  to measure from it. The rings follow the camera's change of plane. In light-time mode, dotted rings
+  around a selected body show its surroundings alongside the fainter rings from the star. The **Distance rings**
+  switch in **Layers** controls rings across the entire trip. In a compressed
+  planetary view the rings use the local scale of the selected planet out to its distance from the star.
+  Enlarged planets and moon orbits remain map symbols.
 - **Landmarks.** The list on the left holds more than eighty places, grouped from the Sun's surroundings
   outward. Pick one in the list and the view glides over to it; pick its dot on the map and its card opens
   with the distance, where that distance comes from, and a button to centre the view there.
 - **Layers.** Spiral arms, landmarks, names, distance rings, and the guides (the Sun's orbit, the Local Bubble
   and the Radcliffe Wave) each have a switch.
-- **Going home.** The arrow at the top of the list returns to the system the view started from.
+- **Going home.** Zooming back in from the full disc retraces the path to the system. After centring on a
+  landmark, choose a preset or use **Reset view** to leave it. The arrow at the top of the list also returns
+  to the system the view started from.
 
 ## What is measured and what is not
 
@@ -104,9 +116,9 @@ it toward the Sagittarius arm; that spur is drawn dashed.
 
 ## The disc as a volume (`DiscModel`, `src/engine/galaxy-build.ts`)
 
-The glow and the star points come from one model of where the light is, worked out in a web worker when the
-view first reaches the Galaxy. The arms, rings and landmarks draw straight away; the glow and points fade in a
-second or two later.
+The glow and the star points come from one model of where the light is. A web worker starts at a view
+radius of eight light years, or when a galaxy preset is chosen. The camera turns gradually between 55 and
+3,500 light years. The layer fades depend on distance, so loading a larger catalogue leaves the camera steady.
 
 - **Old stars.** A disc that falls off exponentially with a scale length of 2.6 kpc (Bland-Hawthorn & Gerhard
   2016), thinned inside the bar's reach, with a bulge and a bar 5 kpc in half-length lying 30° from the line
@@ -120,7 +132,8 @@ second or two later.
 
 The model is sampled on a grid and used twice: packed into a map of the whole disc (and a finer one of the
 4 kpc round the Sun) with one channel each for old stars, young stars, nebulae and dust, and as the odds for
-scattering about 250,000 points. In a wide view the map carries the image and the points add sparkle; close in,
+scattering about 260,000 points. A denser sample within 480 pc of the Sun fills the transition to the Local Bubble.
+The points fade with depth to keep distant stars out of close views. In a wide view the map carries the image and the points add sparkle; close in,
 the points carry it. Half as many points are made on a small screen.
 
 The disc is not a flat sheet. It is drawn as a slab 3 kpc deep on either side of the midplane, and each pixel
@@ -163,8 +176,8 @@ views narrower than about 7,000 light years that haze is held down to a little o
 backdrop to the points and the landmarks.
 
 Those points stand in for a few hundred billion stars. Their density follows the model; none of them is a
-star from a catalogue. The catalogued stars of the [neighbourhood map](stellar-shells.md) are still there in a
-view of the arm, as one bright knot round the Sun, which is a fair picture of how far our census reaches.
+star from a catalogue. The stars of the [neighbourhood map](stellar-shells.md) fade between 85 and 1,300 light years of view
+radius as their positions crowd together around the Sun.
 
 ## Landmarks (`src/data/galaxy-landmarks.ts`)
 

@@ -51,32 +51,36 @@ export function NeighbourhoodPanel(props: {
           <Toggle label="Line to Sol" checked={props.layers.mapSolLine} onChange={(on) => props.onLayer('mapSolLine', on)} />
         </Show>
       </div>
-      <div class="mt-2">
-        <div class="flex items-center gap-2">
-          <span class="size-3 shrink-0 rounded-full border border-sky-300 bg-sky-400/20" aria-hidden="true" />
-          <Toggle label="Oort clouds" checked={props.layers.mapClouds} onChange={(on) => props.onLayer('mapClouds', on)} />
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="size-3 shrink-0 rounded-full border border-amber-300 bg-amber-400/20" aria-hidden="true" />
-          <Toggle label="Astrospheres" checked={props.layers.mapWind} onChange={(on) => props.onLayer('mapWind', on)} />
-        </div>
-        <Show when={props.layers.mapWind}>
-          <div class="mt-1 ml-5">
-            <Segmented label="Astrosphere size" value={props.layers.mapWindEnlarged ? 'large' : 'true'}
-              options={WIND_SIZES} onChange={(size) => props.onLayer('mapWindEnlarged', size === 'large')} />
-            <p class="mt-1.5 text-[11px] text-subtle">
-              {props.layers.mapWindEnlarged ? 'Only stellar wind bubbles are enlarged.' : 'At true size most wind bubbles are smaller than a pixel.'}
-            </p>
+      <Toggle label="Show modelled surroundings" checked={props.layers.galaxyModel}
+        onChange={on => props.onLayer('galaxyModel', on)} />
+      <Show when={props.layers.galaxyModel}>
+        <div class="mt-2">
+          <div class="flex items-center gap-2">
+            <span class="size-3 shrink-0 rounded-full border border-sky-300 bg-sky-400/20" aria-hidden="true" />
+            <Toggle label="Oort clouds" checked={props.layers.mapClouds} onChange={(on) => props.onLayer('mapClouds', on)} />
           </div>
-        </Show>
-        <Show when={props.layers.mapClouds || props.layers.mapWind}>
-          <p class="mt-2 text-[11px] text-muted">
-            Solid edges show estimates. Dashed edges use Sol’s cloud or wind radius for comparison. Select a star for details.
-          </p>
-        </Show>
-      </div>
-      <ShellDetails id={props.id} name={props.name} stars={props.stars}
-        mass={props.mass} clouds={props.layers.mapClouds} wind={props.layers.mapWind} lightTime={props.layers.lightTime} />
+          <div class="flex items-center gap-2">
+            <span class="size-3 shrink-0 rounded-full border border-amber-300 bg-amber-400/20" aria-hidden="true" />
+            <Toggle label="Astrospheres" checked={props.layers.mapWind} onChange={(on) => props.onLayer('mapWind', on)} />
+          </div>
+          <Show when={props.layers.mapWind}>
+            <div class="mt-1 ml-5">
+              <Segmented label="Astrosphere size" value={props.layers.mapWindEnlarged ? 'large' : 'true'}
+                options={WIND_SIZES} onChange={(size) => props.onLayer('mapWindEnlarged', size === 'large')} />
+              <p class="mt-1.5 text-[11px] text-subtle">
+                {props.layers.mapWindEnlarged ? 'Only stellar wind bubbles are enlarged.' : 'At true size most wind bubbles are smaller than a pixel.'}
+              </p>
+            </div>
+          </Show>
+          <Show when={props.layers.mapClouds || props.layers.mapWind}>
+            <p class="mt-2 text-[11px] text-muted">
+              Solid edges show estimates. Dashed edges use Sol’s cloud or wind radius for comparison. Select a star for details.
+            </p>
+          </Show>
+        </div>
+        <ShellDetails id={props.id} name={props.name} stars={props.stars}
+          mass={props.mass} clouds={props.layers.mapClouds} wind={props.layers.mapWind} lightTime={props.layers.lightTime} />
+      </Show>
     </section>
   );
 }

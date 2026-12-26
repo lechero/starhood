@@ -69,6 +69,8 @@ import type { StarField, StarSystem } from '../lib/astro/types';
 import { OrbitInput } from './camera';
 import { createCurrentSheet } from './current-sheet';
 import { FlightLayer, type FlightControls, type FlightSnapshot } from './flight';
+import { ExplorerRings } from './explorer-rings';
+import { GALAXY_VIEW_LY, galaxyBlend, zoomProgress, type ZoomBounds } from './explorer-scale';
 import { GalaxyLayer } from './galaxy';
 import type { GalaxyBuild } from './galaxy-build';
 import { LabelLayer, type LabelSpec } from './labels';
@@ -96,10 +98,7 @@ export interface CameraView {
 /** The wide views beyond the catalogued stars: the Sun's surroundings, its arm, the whole disc. */
 export type GalaxyPreset = 'bubble' | 'arm' | 'galaxy';
 
-/** The farthest the view pulls back, light years: far enough to take in the Galaxy's satellites. */
-const GALAXY_VIEW_LY = 520_000;
-
-export interface EngineSnapshot {
+export interface EngineSnapshot extends ZoomBounds {
   jd: number;
   /** On-screen scale near the focus, or null when no single scale applies (a wide logarithmic view). */
   scaleBar: { px: number; au: number } | null;
@@ -179,6 +178,10 @@ export interface Engine {
   setRate(rate: number): void;
   setJd(jd: number): void;
   zoom(factor: number): void;
+  /** Scrub the current view without moving its focus. */
+  seekRadius(au: number): void;
+  /** Keep names and scales clear of the zoom controls. */
+  reserveZoom(rect: DOMRect | null): void;
   resetView(): void;
   setFocus(id: string, reachAu?: number): void;
   setScale(distance: DistanceMode, size: SizeMode): void;
@@ -343,7 +346,7 @@ export function createEngine(options: EngineOptions): Engine {
     awake = true;
   };
   const input = new OrbitInput(viewport, wake, () => {
-    if (!flight) options.onCloseZoom?.(layout.nodes[focus].body.id);
+    if (!flight && !anchor.at) options.onCloseZoom?.(layout.nodes[focus].body.id);
   });
   let flight: FlightLayer | null = null;
   let parked: FlightLayer | null = null;
@@ -352,7 +355,6 @@ export function createEngine(options: EngineOptions): Engine {
   // ── Neighbouring stars (see starfield.ts) ───────────────────────────────
   let stars: StarFieldLayer | null = null;
   let starLabelBase = 0;
-  let ringLabelBase = 0;
   let shellLabelBase = 0;
   /** Fades the field in when it arrives after the first frame. */
   let starOpacity = 0;
@@ -375,6 +377,9 @@ export function createEngine(options: EngineOptions): Engine {
   let galaxyWorker: Worker | null = null;
   /** 0 among the catalogued stars, 1 once the view is well beyond them. */
   let galaxyLevel = 0;
+  let model = Number(layers.galaxyModel);
+  const centrePc = galacticToEcliptic(fromDisc(MILKY_WAY, 0, 0));
+  const centreOffset = [0, 0, 0];
   let galaxyActive = false;
   /** How far the catalogued stars have given way to the model of the disc. */
   let catalogueFade = 0;
@@ -410,6 +415,8 @@ export function createEngine(options: EngineOptions): Engine {
 
   /** A timed zoom, for jumps too large to ease through in a blink. */
   const dolly = { t: 1, from: 0, to: 0, seconds: 1, generation: 0, aim: null as (() => number) | null };
+  // Preset turns run with the dolly. A manual rotation releases the bearing.
+  let bearing: { azimuth: number; polar: number; turn: number; incline: number; generation: number } | null = null;
   /** Carries the camera target from this system to a neighbouring star. */
   const travel = {
     star: -1,
@@ -685,28 +692,18 @@ export function createEngine(options: EngineOptions): Engine {
     };
   });
 
-  // ── The grid follows round intervals in the active distance units. ──────
-  const gridGroup = new Group();
-  frame.add(gridGroup);
-  // Light-time rings are drawn in dots, and show with the light-time scale whether or not the grid does.
+  // Dotted light-time rings around the primary, alongside the body-specific
+  // measurement rings. The Explorer ruler takes over on the interstellar map.
   const lightGroup = new Group();
   frame.add(lightGroup);
-  const gridRings: { line: Line; au: number; light: boolean }[] = [];
-  {
-    const first = Math.floor(Math.log10(Math.max(layout.d0 * 4, 1e-4)));
-    const last = Math.ceil(Math.log10(layout.extentAu));
-    for (let p = first; p <= last; p++) {
-      gridRings.push({ ...makeRing(Math.pow(10, p), '#9aa4b2', 0.2, 0, gridGroup), light: false });
-    }
-    // Include the cloud views of systems whose catalogued orbits are very compact.
-    for (const au of lightRings(Math.max(layout.extentAu, LY_AU))) {
-      if (au < layout.nodes[0].body.radiusKm / AU_KM) continue;
+  const primaryRings = lightRings(Math.max(layout.extentAu, LY_AU))
+    .filter((au) => au >= layout.nodes[0].body.radiusKm / AU_KM)
+    .map((au) => {
       const line = new Line(dotted, dots('#8fe6ff', 0.42));
       line.frustumCulled = false;
       lightGroup.add(line);
-      gridRings.push({ line, au, light: true });
-    }
-  }
+      return { au, line };
+    });
 
   // The same steps round whichever body is in focus. A ring within its moons is a circle at their
   // scale; a wider one is traced through the map of the system (see SystemLayout.surroundings).
@@ -749,10 +746,10 @@ export function createEngine(options: EngineOptions): Engine {
       priority: KIND_PRIORITY.region,
       interactive: false,
     })),
-    ...gridRings.map((ring) => ({
+    ...primaryRings.map((ring) => ({
       id: `grid-${ring.au}`,
-      text: ring.light ? lightRingName(ring.au) : formatDistance(ring.au),
-      kind: ring.light ? 'light-ring' : 'region',
+      text: lightRingName(ring.au),
+      kind: 'light-ring',
       priority: KIND_PRIORITY.region + 1,
       interactive: false,
     })),
@@ -765,8 +762,9 @@ export function createEngine(options: EngineOptions): Engine {
     })),
   ];
   const regionLabelBase = layout.count;
-  const gridLabelBase = regionLabelBase + system.regions.length;
-  const aroundLabelBase = gridLabelBase + gridRings.length;
+  let zoomBox: number[] = [];
+  const primaryRingLabelBase = regionLabelBase + system.regions.length;
+  const aroundLabelBase = primaryRingLabelBase + primaryRings.length;
   /** The body the focus is measured to, or -1; and whether the next pick chooses it. */
   let aim = -1;
   let aiming = false;
@@ -784,6 +782,8 @@ export function createEngine(options: EngineOptions): Engine {
     if (id.startsWith('star:')) return pickStar(id.slice(5));
     pickBody(id, !!event?.shiftKey);
   });
+  const rings = options.galaxy ? track(new ExplorerRings(circle, GALACTIC_AXES[2], labelLayer)) : null;
+  if (rings) frame.add(rings.group);
   labelLayer.setFocus(focus);
   labelLayer.setLightTime(layers.lightTime);
 
@@ -845,9 +845,10 @@ export function createEngine(options: EngineOptions): Engine {
     return galaxy.landmarkAt(clientX - rect.left, clientY - rect.top, radius);
   };
 
+  const cataloguePickable = () => mapActive && catalogueFade <= 0.6;
   /** The star drawn nearest a point on screen, within `radius` pixels, or -1. */
   const starAt = (clientX: number, clientY: number, radius: number): number => {
-    if (flight || !stars || !mapActive || catalogueFade > 0.6) return -1;
+    if (flight || !stars || !cataloguePickable()) return -1;
     const rect = viewport.getBoundingClientRect();
     const px = clientX - rect.left;
     const py = clientY - rect.top;
@@ -961,7 +962,7 @@ export function createEngine(options: EngineOptions): Engine {
       }
       for (const ring of visual.rings) ring.line.scale.setScalar(layout.display(ring.au));
     }
-    for (const ring of gridRings) ring.line.scale.setScalar(layout.display(ring.au));
+    for (const ring of primaryRings) ring.line.scale.setScalar(layout.display(ring.au));
     starsDirty = true;
   };
 
@@ -971,7 +972,9 @@ export function createEngine(options: EngineOptions): Engine {
     const h = Math.max(1, viewport.clientHeight);
     if (w === width && h === height) return;
     if (!flight && width > 1 && height > 1) {
-      input.setDistance((input.distance * screenFit(width, height)) / screenFit(w, h));
+      const ratio = screenFit(width, height) / screenFit(w, h);
+      input.setDistance(input.distance * ratio);
+      if (dolly.t < 1) dolly.from += Math.log(ratio);
     }
     width = w;
     height = h;
@@ -1010,10 +1013,19 @@ export function createEngine(options: EngineOptions): Engine {
     return Math.min(stars.nearestAu * 0.55, Math.max(extent * 1.15, stars.nearestAu * 0.03));
   };
   const displayReach = (au: number) => displayDistance(au, layout.d0, layout.blend.distance, systemEdge());
+  // Around a planet, use the same local scale as its moons until the
+  // circles reach the primary. Beyond it they join the system's radial map.
+  const focusScale = (df: number) => localScale(df, layout.d0, layout.blend.distance);
+  const focusRadius = (au: number, df: number) => au < df ? au * focusScale(df) : displayReach(au);
   const viewReach = (D: number): number => {
     const halfView = D * HALF_FOV_TAN * screenFit(width, height);
     if (layout.blend.distance === 0) return halfView;
     const df = anchorDistance(focus);
+    if (options.galaxy && !flight) {
+      return halfView < layout.display(df)
+        ? halfView / focusScale(df)
+        : trueDistance(halfView, layout.d0, layout.blend.distance, systemEdge());
+    }
     return Math.max(
       0,
       trueDistance(layout.display(df) + halfView, layout.d0, layout.blend.distance, systemEdge()) - df,
@@ -1027,19 +1039,31 @@ export function createEngine(options: EngineOptions): Engine {
    * own units: a view of the nearest stars is a different distance in each.
    */
   const dollyTo = (aim: () => number, delaySeconds = 0, maxSeconds = 3.2) => {
+    bearing = null;
     dolly.aim = aim;
     dolly.from = Math.log(input.distance);
     dolly.to = Math.log(aim());
-    dolly.seconds = Math.min(maxSeconds, Math.max(0.45, 0.27 * Math.abs(dolly.to - dolly.from)));
+    const span = Math.abs(dolly.to - dolly.from);
+    dolly.seconds = options.galaxy
+      ? Math.min(maxSeconds, 0.55 + span * 0.32)
+      : Math.min(maxSeconds, Math.max(0.45, 0.27 * span));
     dolly.t = -delaySeconds / dolly.seconds;
     dolly.generation = input.zoomGeneration;
     wake();
   };
 
+  const turnWithZoom = (azimuth: number, polar: number) => {
+    const delta = azimuth - input.azimuth;
+    bearing = {
+      azimuth: input.azimuth, polar: input.polar, generation: input.rotationGeneration,
+      turn: Math.atan2(Math.sin(delta), Math.cos(delta)), incline: polar - input.polar,
+    };
+  };
+
   /** Hand the camera target back to the body in focus, gliding from wherever it is now. */
   const glideBack = () => {
     const f = focus * 3;
-    fly.offset = [target[0] - layout.pos[f], target[1] - layout.pos[f + 1], target[2] - layout.pos[f + 2]];
+    fly.offset = target.map((value, i) => value - layout.pos[f + i] - centreOffset[i]);
     fly.aim = null;
     fly.logFrom = fly.logTo = Math.log(input.distance);
     fly.bump = 0;
@@ -1123,7 +1147,7 @@ export function createEngine(options: EngineOptions): Engine {
       setHover(-1);
       selectedStar = -1;
     }
-    const layer = track(new StarFieldLayer(field, circle));
+    const layer = track(new StarFieldLayer(field));
     stars = layer;
     frame.add(layer.group, layer.shells.mesh);
     starScreen = new Float32Array(layer.count * 2).fill(Number.NaN);
@@ -1137,15 +1161,6 @@ export function createEngine(options: EngineOptions): Engine {
         title: `Select ${label.text}`,
         badge: label.badge,
         group: 'stars',
-      })),
-    );
-    ringLabelBase = labelLayer.add(
-      layer.rings.map((ring) => ({
-        id: `range-${ring.au}`,
-        text: ring.text,
-        kind: 'region',
-        priority: KIND_PRIORITY.region + 2,
-        interactive: false,
       })),
     );
     if (!isSol) {
@@ -1274,8 +1289,15 @@ export function createEngine(options: EngineOptions): Engine {
       starOpacity = Math.min(1, starOpacity + dt / 0.9);
       awake = true;
     }
+    const modelTarget = Number(layers.galaxyModel);
+    if (model !== modelTarget) {
+      model += Math.sign(modelTarget - model) * Math.min(Math.abs(modelTarget - model), dt / 0.48);
+      awake = true;
+    }
+    input.zoomFrequency = options.galaxy && !flight ? 18 : 0;
+    const wasZooming = input.distance !== input.requestedDistance;
     const moving = input.update(dt);
-    if (!(awake || layoutDirty || moving)) return;
+    if (!(awake || layoutDirty || moving || wasZooming)) return;
     awake = false;
 
     // 1. Where everything is.
@@ -1296,7 +1318,8 @@ export function createEngine(options: EngineOptions): Engine {
         const df = anchorDistance(focus);
         input.setDistance(
           keepDistance.kind === 'reach'
-            ? (displayReach(df + keepDistance.value) - layout.display(df)) / (HALF_FOV_TAN * screenFit(width, height))
+            ? (options.galaxy ? focusRadius(keepDistance.value, df) : displayReach(df + keepDistance.value) - layout.display(df))
+              / (HALF_FOV_TAN * screenFit(width, height))
             : keepDistance.value * localScale(df, layout.d0, blend.distance),
         );
       }
@@ -1305,7 +1328,7 @@ export function createEngine(options: EngineOptions): Engine {
         input.setDistance(keepSize.value * unit);
       }
     }
-    if (focusing && input.zoomGeneration === fly.zoomGeneration) {
+    if (focusing && !dollying && input.zoomGeneration === fly.zoomGeneration) {
       // A layer change or resize can move the endpoint while in transit.
       if (fly.aim) fly.logTo = Math.log(fly.aim());
       const e = ease(fly.t);
@@ -1314,8 +1337,12 @@ export function createEngine(options: EngineOptions): Engine {
     if (dollying) {
       // A wheel or pinch takes over from a timed zoom at once.
       if (input.zoomGeneration === dolly.generation && dolly.aim) {
-        if (blendingDistance) dolly.to = Math.log(dolly.aim());
-        input.setDistance(Math.exp(dolly.from + (dolly.to - dolly.from) * glide(Math.max(0, dolly.t))));
+        dolly.to = Math.log(dolly.aim());
+        const t = options.galaxy ? zoomProgress(dolly.t) : glide(Math.max(0, dolly.t));
+        input.setDistance(Math.exp(dolly.from + (dolly.to - dolly.from) * t));
+        if (bearing && input.rotationGeneration === bearing.generation) {
+          input.setAngles(bearing.azimuth + bearing.turn * t, bearing.polar + bearing.incline * t);
+        }
       } else {
         dolly.t = 1;
         dolly.aim = null;
@@ -1324,7 +1351,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (dolly.t >= 1 && !blendingDistance) dolly.aim = null;
     input.minDistance = layout.radius[focus] * (flight?.camera === 'chase' ? 0.04 : 1.25);
     // Centred on a place in the Galaxy there is no system underneath to zoom into.
-    if (anchor.at && anchor.arrived) input.minDistance = distanceForReach(anchor.minReachAu);
+    if (anchor.at) input.minDistance = distanceForReach(anchor.minReachAu);
     input.maxDistance = Math.max(
       layout.display(layout.extentAu) * 4,
       stars ? distanceForReach(options.galaxy ? GALAXY_VIEW_LY * LY_AU : stars.extentAu * 1.2) : 0,
@@ -1351,6 +1378,13 @@ export function createEngine(options: EngineOptions): Engine {
       input.zoomSpeed =
         to > from ? 1 + 1.8 * smoothstep(from, from + 1.2, reachLog) * (1 - smoothstep(to - 1.2, to, reachLog)) : 1;
 
+      // A single wheel notch would cross several compressed orbits in the
+      // outer system. Ease back to full speed as stellar distances turn linear.
+      if (options.galaxy) {
+        const compressed = smoothstep(0, 3, reachLog - Math.log(layout.d0)) * (1 - neighbourhood);
+        input.zoomSpeed *= 1 - 0.56 * compressed * blend.distance;
+      }
+
       // At close range keep neighbouring stars far enough away to read as sky.
       const lift = 1 + 8 * blend.distance * (1 - smoothstep(0, 0.6, neighbourhood)) ** 2;
       if (starsDirty || Math.abs(lift - starLift) > 1e-4) {
@@ -1363,31 +1397,26 @@ export function createEngine(options: EngineOptions): Engine {
     // Keep the map and its controls in sync without flickering around one zoom threshold.
     mapActive = neighbourhood > 0.6 || (mapActive && neighbourhood >= 0.35);
 
-    // Past the stars that are catalogued one by one lies the Galaxy. On the way out the Galaxy's
-    // layer fades in, the star map's rings and stalks bow out, the camera's pole swings round to
-    // the Galaxy's, and last the catalogued stars themselves give way to the model of the disc.
-    let wide = 0;
-    let tilt = 0;
-    if (!flight && stars && options.galaxy) {
-      const over = reachLog - Math.log(Math.max(stars.extentAu, 150 * LY_AU));
-      galaxyLevel = smoothstep(Math.log(0.6), Math.log(2), over);
-      wide = smoothstep(Math.log(1.1), Math.log(3), over);
-      tilt = smoothstep(Math.log(1.5), Math.log(10), over);
-      catalogueFade = smoothstep(Math.log(2.2), Math.log(9), over);
-    } else {
-      galaxyLevel = catalogueFade = 0;
-    }
-    galaxyActive = wide > 0.6 || (galaxyActive && wide >= 0.35);
-    if (galaxyLevel > 0) openGalaxy();
+    // Warm up the worker while the catalogue still fills the screen. The
+    // illustrated points then arrive behind the stars as their names fade.
+    const blendGalaxy = !flight && stars && options.galaxy ? galaxyBlend(reachAu / LY_AU) : null;
+    const tilt = blendGalaxy?.tilt ?? 0;
+    const wide = blendGalaxy?.wide ?? 0;
+    galaxyLevel = blendGalaxy?.level ?? 0;
+    catalogueFade = blendGalaxy?.catalogueFade ?? 0;
+    if (blendGalaxy && (reachAu >= 8 * LY_AU || anchor.at)) openGalaxy();
+    if (anchor.at && !flight) galaxyLevel = Math.max(galaxyLevel, ease(anchor.t));
+    galaxyActive = wide > 0.6 || (galaxyActive && wide >= 0.35) || (!!anchor.at && galaxyLevel > 0.5);
     galaxyUnits = (displayReach(1e9) / 1e9) * PC_AU;
     for (let c = 0; c < 3; c++) sunAt[c] = stars && stars.solIndex >= 0 ? stars.pos[stars.solIndex * 3 + c] : 0;
 
     // 3. Re-centre and scale the scene around the camera target.
     const f3 = focus * 3;
     const settle = flight ? 1 - ease(fly.t) : settleNow();
-    target[0] = layout.pos[f3] + fly.offset[0] * settle;
-    target[1] = layout.pos[f3 + 1] + fly.offset[1] * settle;
-    target[2] = layout.pos[f3 + 2] + fly.offset[2] * settle;
+    for (let c = 0; c < 3; c++) {
+      centreOffset[c] = (blendGalaxy?.centre ?? 0) * (sunAt[c] + centrePc[c] * galaxyUnits - layout.pos[f3 + c]);
+      target[c] = layout.pos[f3 + c] + centreOffset[c] + fly.offset[c] * settle;
+    }
     if (travel.star >= 0 && stars) {
       const e = glide(travel.t);
       const s = travel.star * 3;
@@ -1396,15 +1425,15 @@ export function createEngine(options: EngineOptions): Engine {
     if (anchor.at) {
       let f = 1;
       if (!anchor.arrived) {
-        // Tied to the zoom as well as to time, so both ends stay in view. Pulling back, where it
-        // started drifts off-centre only as fast as the view widens; closing in, the goal comes
-        // to the centre as the view narrows.
-        const e = glide(anchor.t);
+        // Follow the planned zoom even if a gesture takes over the dolly.
+        // Pulling back, the start drifts off-centre as the view widens.
+        // Closing in, the goal comes to the centre as the view narrows.
+        const e = zoomProgress(anchor.t);
         f =
           anchor.distanceTo > anchor.distanceFrom
-            ? e * Math.min(1, D / anchor.distanceTo)
-            : 1 - (1 - e) * Math.min(1, D / anchor.distanceFrom);
-        if (f > 0.9995) {
+            ? e * Math.min(1, (anchor.distanceFrom / anchor.distanceTo) ** (1 - e))
+            : 1 - (1 - e) * Math.min(1, (anchor.distanceTo / anchor.distanceFrom) ** e);
+        if (anchor.t >= 1 || f > 0.9995) {
           f = 1;
           anchor.arrived = true;
         }
@@ -1455,7 +1484,7 @@ export function createEngine(options: EngineOptions): Engine {
 
     flight?.update(now, (D * AU_KM) / pxPerUnitAtOne, camera, width, height, D * AU_KM);
     sky.group.position.copy(camera.position);
-    sky.setOpacity(flight || layers.stars ? 1 - neighbourhood : 0);
+    sky.setOpacity(flight ? 1 : layers.stars ? (1 - neighbourhood) * model : 0);
 
     // 4. Bodies, labels, orbits.
     const { pos, radius, nodes } = layout;
@@ -1584,7 +1613,7 @@ export function createEngine(options: EngineOptions): Engine {
       glow.scale.setScalar(Math.max(visuals[0].mesh.scale.x * (isSol ? 12 : 7), minUnits));
     }
 
-    // 5. Regions and grid.
+    // 5. Regions and stellar boundaries.
     const showSheet = isSol && !flight && !mapActive && layers.currentSheet;
     if (showSheet && !sheet) {
       sheet = track(createCurrentSheet(layout, visuals[0].spinRate));
@@ -1599,8 +1628,7 @@ export function createEngine(options: EngineOptions): Engine {
       }
     }
     regionGroup.visible = !flight && !mapActive && layers.regions;
-    gridGroup.visible = !flight && !mapActive && layers.grid;
-    lightGroup.visible = !flight && !mapActive && layers.lightTime;
+    lightGroup.visible = !flight && !mapActive && layers.lightTime && layers.mapRings;
     /** Pixels a display unit spans at the distance of the camera's target. */
     const pxPerUnit = k * pxPerUnitAtOne;
     const aroundOn = lightGroup.visible && focus !== 0;
@@ -1627,23 +1655,19 @@ export function createEngine(options: EngineOptions): Engine {
         regionLabelBase + visual.index,
         layout.display(visual.labelAu),
         305 - visual.index * 9,
-        regionGroup.visible && (layers.grid || reachAu > system.regions[visual.index].outerAu * 0.65),
+        regionGroup.visible && reachAu > system.regions[visual.index].outerAu * 0.65,
       );
     }
     const lightExtent = Math.min(systemEdge(), Math.max(layout.extentAu, stars?.shells.focus.outerAu ?? 0));
-    gridRings.forEach((ring, n) => {
-      ring.line.visible = ring.light ? ring.au <= lightExtent : !layers.lightTime;
-      if (ring.light) {
-        const material = ring.line.material as LineDashedMaterial;
-        const px = ring.line.scale.x * pxPerUnit;
-        // The Sun's rings step back while another body's are being read.
-        material.opacity = (aroundOn ? 0.5 : 0.95) * smoothstep(8, 26, px);
-        spaceDots(material, TAU * px, TAU);
-      }
-      // Start on the left on phones so a spelled-out light unit fits beside the ring.
-      const azimuth = ring.light && width < 600 ? 202 : 22;
-      const shown = (ring.light ? lightGroup : gridGroup).visible && ring.line.visible;
-      placeRingLabel(gridLabelBase + n, ring.line.scale.x, azimuth, shown);
+    primaryRings.forEach((ring, n) => {
+      ring.line.visible = ring.au <= lightExtent;
+      const material = ring.line.material as LineDashedMaterial;
+      const px = ring.line.scale.x * pxPerUnit;
+      // The primary's rings step back while another body's are being read.
+      material.opacity = (aroundOn ? 0.5 : 0.95) * smoothstep(8, 26, px);
+      spaceDots(material, TAU * px, TAU);
+      const shown = lightGroup.visible && ring.line.visible;
+      placeRingLabel(primaryRingLabelBase + n, ring.line.scale.x, width < 600 ? 202 : 22, shown);
     });
 
     // 5b. Light-time rings round the body in focus.
@@ -1779,7 +1803,7 @@ export function createEngine(options: EngineOptions): Engine {
       selectedTag.style.display = hoverTag.style.display = 'none';
     } else if (stars) {
       const field = stars;
-      const shown = (mapActive || layers.stars) && starOpacity > 0;
+      const shown = (mapActive || layers.stars) && starOpacity > 0 && catalogueFade < 1;
       field.group.visible = shown;
       // The stretch of space in view: as far from the target as the screen's longer side shows.
       // The stretch of space the view is about: out to the screen's sides when it is wide. A tall
@@ -1789,7 +1813,7 @@ export function createEngine(options: EngineOptions): Engine {
       field.setView({
         map: neighbourhood, mapActive, opacity: starOpacity * (1 - catalogueFade), pixelRatio: renderer.getPixelRatio(),
         target, reach: span, layers, selected: selectedStar >= 0 ? selectedStar : hoverStar,
-        pixelsPerUnit: k * pxPerUnitAtOne, galaxy: wide,
+        pixelsPerUnit: k * pxPerUnitAtOne, galaxy: wide, model: ease(model),
       });
       if (!mapActive) {
         // Sol already has its own particle cloud and heliopause in the regions layer.
@@ -1812,7 +1836,7 @@ export function createEngine(options: EngineOptions): Engine {
       viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const m = viewProjection.elements;
       const sp = field.pos;
-      for (let i = 0; i < field.count; i++) {
+      const projectStar = (i: number) => {
         const s = i * 3;
         // System frame to three's axes, relative to the camera target.
         const x = (sp[s] - target[0]) * k;
@@ -1821,15 +1845,22 @@ export function createEngine(options: EngineOptions): Engine {
         const w = m[3] * x + m[7] * y + m[11] * z + m[15];
         if (w <= 0) {
           starScreen[i * 2] = Number.NaN;
-          continue;
+          return;
         }
         starScreen[i * 2] = (((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * 0.5 + 0.5) * width;
         starScreen[i * 2 + 1] = ((-(m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * 0.5 + 0.5) * height;
-      }
+      };
+      // Only the picked star needs a screen position after the catalogue
+      // stops accepting clicks. The planetary sky needs none at all.
+      const pickable = cataloguePickable();
+      if (pickable) {
+        for (let i = 0; i < field.count; i++) projectStar(i);
+      } else if (mapActive && selectedStar >= 0) projectStar(selectedStar);
 
-      const named = shown && mapActive && layers.mapNames && catalogueFade < 0.45;
+      const named = shown && pickable && layers.mapNames && wide < 0.95;
       // Enough names to read the map by, few enough to still see it. The rest are a hover away.
-      labelLayer.cap('stars', Math.round(Math.min(64, Math.max(16, (width * height) / 20_000))));
+      const limit = Math.min(48, Math.max(12, (width * height) / 24_000));
+      labelLayer.cap('stars', Math.round(limit * (1 - 0.86 * wide)));
       for (let n = 0; n < field.labels.length; n++) {
         const star = field.labels[n].star;
         const sx = starScreen[star * 2];
@@ -1848,19 +1879,15 @@ export function createEngine(options: EngineOptions): Engine {
           star !== hoverStar;
         labelLayer.place(starLabelBase + n, sx, sy, field.mapPx[star] / 2 + 3, wanted);
       }
-      field.rings.forEach((ring, n) =>
-        placeRingLabel(ringLabelBase + n, ring.line.scale.x, 200, shown && ring.line.visible),
-      );
-
       // Names arrive with the map rather than popping in one by one.
       const arrived = Math.min(1, Math.max(0, (neighbourhood - 0.2) / 0.5) * starOpacity);
-      const fadeNow = (arrived * (1 - catalogueFade)).toFixed(2);
+      const fadeNow = (arrived * (1 - wide)).toFixed(2);
       if (fadeNow !== labelFade) {
         labelFade = fadeNow;
         options.labels.style.setProperty('--sh-neighbours', fadeNow);
       }
       placeTag(selectedTag, selectedStar);
-      placeTag(hoverTag, hoverStar === selectedStar ? -1 : hoverStar);
+      placeTag(hoverTag, pickable && hoverStar !== selectedStar ? hoverStar : -1);
 
       if (travel.star >= 0 && travel.t >= 1 && travel.done) {
         const done = travel.done;
@@ -1869,6 +1896,32 @@ export function createEngine(options: EngineOptions): Engine {
       }
     }
 
+    // Centre the scale on a pick even when the camera is still looking
+    // at Sol. An explicitly centred landmark survives closing its card.
+    if (rings) {
+      const centre = rings.group.position;
+      const place = selectedPlace && galaxyActive ? galaxy?.position(selectedPlace) : null;
+      if (place) {
+        centre.fromArray(place).multiplyScalar(galaxyUnits);
+        centre.x += sunAt[0];
+        centre.y += sunAt[1];
+        centre.z += sunAt[2];
+      } else if (stars && selectedStar >= 0 && mapActive) centre.fromArray(stars.pos, selectedStar * 3);
+      else if (anchor.at) centre.fromArray(target);
+      else centre.fromArray(pos, f3);
+      const df = anchorDistance(focus);
+      const linear = galaxyUnits / PC_AU;
+      rings.update({
+        enabled: !flight && layers.mapRings && !lightGroup.visible, light: layers.lightTime,
+        radius: au => focusRadius(au, df) * (1 - neighbourhood) + au * linear * neighbourhood,
+        camera, target, distance: D, tilt, azimuth: input.azimuth, width, height,
+        halfView: D * HALF_FOV_TAN * screenFit(width, height),
+        bodyPx: mapActive ? 0 : visuals[focus].px,
+      });
+    }
+    labelLayer.enabled = !flight && (mapActive || layers.labels);
+    const reserved = labelLayer.commit(width, zoomBox);
+
     // 6b. The Galaxy around them.
     if (galaxy) {
       if (galaxyLevel > 0 && !flight) {
@@ -1876,6 +1929,7 @@ export function createEngine(options: EngineOptions): Engine {
         galaxy.group.position.set(sunAt[0], sunAt[1], sunAt[2]);
         const view = {
           level: galaxyLevel,
+          model: ease(model),
           reachPc: reachAu / PC_AU,
           pixelRatio: renderer.getPixelRatio(),
           layers,
@@ -1897,16 +1951,13 @@ export function createEngine(options: EngineOptions): Engine {
           width,
           height,
           view,
-          // The primary keeps its own name, which the Galaxy's names leave room for.
-          [primaryX - 14, primaryY - 12, primaryX + 64, primaryY + 12],
+          reserved,
         );
       } else if (galaxy.group.visible) {
         galaxy.hide();
       }
     }
 
-    labelLayer.enabled = !flight && (mapActive || layers.labels);
-    labelLayer.commit(width);
     layoutDirty = false;
 
     renderer.render(scene, camera);
@@ -1928,9 +1979,10 @@ export function createEngine(options: EngineOptions): Engine {
     if (flight && reportFlight && now - lastSnapshot > 90) {
       lastSnapshot = now;
       reportFlight(flight.snapshot());
-    } else if (!flight && (now - lastSnapshot > 120 || scaleSettled)) {
+    } else if (!flight && (now - lastSnapshot > 120 || scaleSettled || (dollying && dolly.t >= 1) || (wasZooming && !moving))) {
       lastSnapshot = now;
       options.onSnapshot({
+        minAu: viewReach(input.minDistance), maxAu: viewReach(input.maxDistance),
         jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100, galaxyActive, anchored: !!anchor.at,
         windDays: sheet?.mesh.visible ? sheet.travelDays : null,
         parentAu: layers.lightTime && !mapActive ? layout.parentDistancesAu() : undefined,
@@ -2116,11 +2168,24 @@ export function createEngine(options: EngineOptions): Engine {
       };
     },
     zoom(factor) {
-      input.zoomBy(factor);
+      input.zoomBy(options.galaxy && !flight ? factor ** input.zoomSpeed : factor);
+    },
+    seekRadius(au) {
+      if (flight || !Number.isFinite(au) || au <= 0) return;
+      input.zoomGeneration++;
+      input.zoomTo(focusRadius(au, anchorDistance(focus)) / (HALF_FOV_TAN * screenFit(width, height)));
+    },
+    reserveZoom(rect) {
+      const { left, top } = viewport.getBoundingClientRect();
+      zoomBox = rect?.width
+        ? [rect.left - left - 6, rect.top - top - 6, rect.right - left + 6, rect.bottom - top + 6]
+        : [];
+      wake();
     },
     resetView() {
-      resetAngles();
       api.frameExtent(options.frameAu ?? layout.planetExtentAu);
+      if (options.galaxy) turnWithZoom(isSol ? 0.86 : -0.9, width < 600 ? 0.64 : isSol ? 0.98 : 1.05);
+      else resetAngles();
     },
     setTraffic(layer) {
       traffic = layer;
@@ -2243,13 +2308,18 @@ export function createEngine(options: EngineOptions): Engine {
       const to = () => padding !== 1 || au > layout.extentAu * 1.5
         ? distanceForReach(au) * padding
         : frameDistance(au);
-      if (fly.t < 1) {
+      if (options.galaxy) {
+        // Preserve the current target glide, but give each new preset a
+        // fresh zoom from the current frame, even when retargeted mid-trip.
+        fly.aim = null;
+        fly.zoomGeneration = -1;
+        dollyTo(to, 0, 5.4);
+      } else if (fly.t < 1) {
         fly.aim = to;
         fly.logTo = Math.log(to());
         fly.bump = 0;
       } else {
-        // Out to the Galaxy is a long way: take the time to see what is passed.
-        dollyTo(to, 0, au > 1000 * LY_AU ? 5.4 : 3.2);
+        dollyTo(to);
       }
       wake();
     },
@@ -2285,14 +2355,8 @@ export function createEngine(options: EngineOptions): Engine {
     showGalaxy(view) {
       if (!options.galaxy || !stars) return;
       openGalaxy();
-      if (view === 'galaxy') {
-        // The whole disc, centred on its centre, seen from behind and above the Sun.
-        anchorTo(galacticToEcliptic(fromDisc(MILKY_WAY, 0, 0)), 62_000 * LY_AU, 60 * LY_AU);
-        input.turnTo(galaxyAzimuth, 0.74);
-      } else {
-        api.frameExtent((view === 'arm' ? 10_000 : 1500) * LY_AU);
-        input.turnTo(galaxyAzimuth, view === 'arm' ? 0.8 : 0.95);
-      }
+      api.frameExtent((view === 'galaxy' ? 62_000 : view === 'arm' ? 10_000 : 1500) * LY_AU);
+      turnWithZoom(galaxyAzimuth, view === 'galaxy' ? 0.74 : view === 'arm' ? 0.8 : 0.95);
     },
     selectLandmark(id) {
       selectedPlace = id;

@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 import { Toggle } from '~/components/ui/Toggle';
 import { ARMS } from '~/data/galaxy-arms';
@@ -49,6 +49,11 @@ export function GalaxyPanel(props: {
       </div>
       <div class="mt-3 border-y border-line py-2">
         <Toggle
+          label="Modelled stars and inferred arms"
+          checked={props.layers.galaxyModel}
+          onChange={(on) => props.onLayer('galaxyModel', on)}
+        />
+        <Toggle
           label="Spiral arms"
           checked={props.layers.galaxyArms}
           onChange={(on) => props.onLayer('galaxyArms', on)}
@@ -64,11 +69,13 @@ export function GalaxyPanel(props: {
           checked={props.layers.mapRings}
           onChange={(on) => props.onLayer('mapRings', on)}
         />
-        <Toggle
-          label="Sun’s orbit, bubble and wave"
-          checked={props.layers.galaxyGuides}
-          onChange={(on) => props.onLayer('galaxyGuides', on)}
-        />
+        <Show when={props.layers.galaxyModel}>
+          <Toggle
+            label="Sun’s orbit, bubble and wave"
+            checked={props.layers.galaxyGuides}
+            onChange={(on) => props.onLayer('galaxyGuides', on)}
+          />
+        </Show>
       </div>
       <ul class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted">
         <For each={NAMED}>
@@ -81,9 +88,10 @@ export function GalaxyPanel(props: {
         </For>
       </ul>
       <p class="mt-2 text-[11px] leading-snug text-muted">
-        <span class="text-fg">Solid</span> arm lines are fitted to the measured distances of about 200 star-forming
-        regions. <span class="text-fg">Dashed</span> lines join them up where nothing has been measured, which is most
-        of the far side. The stars and dust are painted from a model of the disc, not from a survey.
+        <span class="text-fg">Solid</span> arm lines follow distance measurements for about 200 star-forming regions.
+        <Show when={props.layers.galaxyModel} fallback=" Gaps show where the arm paths are uncertain.">
+          {' '}<span class="text-fg">Dashed</span> lines fill in the gaps. A model supplies the background stars and dust.
+        </Show>
       </p>
     </section>
   );

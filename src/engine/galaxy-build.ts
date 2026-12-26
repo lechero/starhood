@@ -33,6 +33,8 @@ export interface GalaxyBuild {
   stars: StarCloud;
   /** A denser sample around the Sun, for close views. */
   local: StarCloud;
+  /** A third, closer sample for the gap between the catalogue and the Orion Arm. */
+  bubble: StarCloud;
 }
 
 /** Radius of the finer picture and the denser stars around the Sun, kpc. */
@@ -62,11 +64,20 @@ export function buildGalaxy(detail: number): GalaxyBuild {
     warp: WARP,
     withinKpc: LOCAL_KPC,
   });
+  const bubble = scatterStars(nearGrid, MILKY_WAY, {
+    old: Math.round(3600 * scale),
+    young: Math.round(2900 * scale),
+    nebulae: 0,
+    seed: 1307,
+    warp: WARP,
+    withinKpc: 0.48,
+  });
   return {
     disc: picture(grid),
     near: picture(nearGrid),
     stars,
     local,
+    bubble,
   };
 }
 
@@ -77,6 +88,6 @@ function picture(grid: DiscGrid): DiscPicture {
 /** The buffers of a build, to hand across threads without copying. */
 export function buildBuffers(build: GalaxyBuild): ArrayBuffer[] {
   const arrays: ArrayBufferView[] = [build.disc.data, build.near.data];
-  for (const cloud of [build.stars, build.local]) arrays.push(cloud.positions, cloud.colors, cloud.sizes);
+  for (const cloud of [build.stars, build.local, build.bubble]) arrays.push(cloud.positions, cloud.colors, cloud.sizes);
   return arrays.map((array) => array.buffer as ArrayBuffer);
 }

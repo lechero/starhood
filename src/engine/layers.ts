@@ -10,6 +10,8 @@ export interface MapLayers {
   mapSolLine: boolean;
   /** Beyond the catalogued stars: the Galaxy's spiral arms, drawn and named. */
   galaxyArms: boolean;
+  /** Include the illustrative sky, inferred arms and modelled light of the Galaxy. */
+  galaxyModel: boolean;
   /** Nebulae, clusters and the other places worth finding in it. */
   galaxyPlaces: boolean;
   /** The Sun's orbit, the line to the centre, the Local Bubble and the Radcliffe Wave. */
@@ -24,7 +26,6 @@ export interface Layers extends MapLayers {
   currentSheet: boolean;
   sheetHistory: boolean;
   sheetTiltDeg: number;
-  grid: boolean;
   minor: boolean;
   /** Neighbouring stars in the planetary sky. */
   stars: boolean;
@@ -36,7 +37,6 @@ export const DEFAULT_LAYERS: Layers = {
   orbits: true,
   labels: true,
   regions: true,
-  grid: false,
   minor: false,
   stars: true,
   currentSheet: false,
@@ -50,6 +50,7 @@ export const DEFAULT_LAYERS: Layers = {
   mapWind: true,
   mapWindEnlarged: true,
   galaxyArms: true,
+  galaxyModel: true,
   galaxyPlaces: true,
   galaxyGuides: true,
 };
