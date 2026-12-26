@@ -248,6 +248,8 @@
 /* Keep the compact picker, with a larger touch area above the chart. */
 @media (pointer:coarse) {
   .sd[data-hud] .so-frame .vf-picker select {top:50%;height:max(100%,40px);translate:0 -50%}
+  /* Mobile WebKit ignores min-height on native target pickers. */
+  .sd[data-hud] :is(.hh-aim,.vc-field) select {height:44px}
 }
 /* Only Ship shifts for the dock. Fleet, Orbit, Route and Sol share one centre. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
@@ -823,6 +825,9 @@
   }
   .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(39dvh - 60px)}
   .sd[data-hud][data-list] {--sheet-size:clamp(280px,44dvh,420px)}
+  /* Reserve the target row below both review buttons, including on short phones. */
+  .sd[data-hud][data-helm]:has(> .hh[data-contact]) {--sheet-size:max(244px,39dvh)}
+  .sd[data-hud] > .hh[data-contact] {max-height:min(var(--sheet-size,39dvh),100% - var(--shelf) - var(--am-top))}
   .sd[data-hud][data-sheet=helm]:has(.vc-review) {--sheet-size:max(252px,39dvh)}
   .sd[data-hud] .vc[data-open] .vc-panel:has(.vc-review) {max-height:calc(var(--sheet-size,39dvh) - 60px)}
   .sd[data-hud] > .sd-console[data-expanded] {gap:8px;padding:10px}

@@ -58,6 +58,7 @@ import {
 } from '~/lib/vessel/signature';
 import { fix, lapsOf, type Circle, type Fix } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
+import { createOrderReview } from './order-review';
 import { OrderPlot } from './OrderPlot';
 import {
   berthSlot,
@@ -1232,17 +1233,15 @@ export function VesselCommand(props: {
   }
   // Reviewing a draft is local to this ship and this order. A chart tap,
   // edit, switch of ship or leaving Helm always requires a fresh review.
-  const [reviewOrder, setReviewOrder] = createSignal(false);
-  const reviewKey = createMemo(() => {
+  const review = createOrderReview(() => {
     if (station() !== 'helm') return;
     const vessel = selected();
     return [vessel.id, draft().kind, draft().altitude, draft().target, standing(vessel)?.depart].join('/');
-  });
-  createEffect(reviewKey, () => { setReviewOrder(false); });
-  function reviewFlight() {
+  }, commit);
+  function reviewFlight(event: MouseEvent) {
     if (barred()) return;
     if (!props.deck.charting()) props.deck.chart();
-    setReviewOrder(true);
+    review.begin(event);
   }
   function withdraw(hull: string) {
     settle();
@@ -2263,17 +2262,13 @@ export function VesselCommand(props: {
                                     <strong>{selected().name} → {goal(plan().order)}</strong>
                                     <span>{span(plan().arrive - now())} · Δv {metres(totalDeltaV(plan()))}</span>
                                   </p>
-                                  <Show when={reviewOrder() && !barred()} fallback={
+                                  <Show when={review.active() && !barred()} fallback={
                                     <button class="vc-commit" disabled={!!barred()} onClick={reviewFlight}>
                                       {barred() ?? 'Review order'}
                                     </button>
                                   }>
-                                    <button class="vc-order" onClick={() => setReviewOrder(false)}>Cancel review</button>
-                                    <button class="vc-commit" onClick={event => {
-                                      if (event.detail > 1) return;
-                                      setReviewOrder(false);
-                                      commit();
-                                    }}>
+                                    <button class="vc-order" onClick={review.cancel}>Cancel review</button>
+                                    <button class="vc-commit" onClick={review.confirm}>
                                       {phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order'}
                                     </button>
                                   </Show>

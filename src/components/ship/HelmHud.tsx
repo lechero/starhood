@@ -1,7 +1,8 @@
-import { For, Show, createEffect, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { LegLine } from '~/engine/helm-course';
+import { createOrderReview } from './order-review';
 import './helm-hud.css';
 
 /** The keys of the six burns, as the deck binds them while she is in hand. */
@@ -116,13 +117,13 @@ export function HelmHud(props: {
   };
   // A phone keeps the chart above the helm: the readings wait behind Details.
   const [more, setMore] = createSignal(false);
-  const [review, setReview] = createSignal<string>();
-  const reviewing = () => review() === props.view.aim?.to && !!review();
+  const target = createMemo(() => props.view.aim?.to);
+  const review = createOrderReview(() => {
+    const aim = props.view.aim;
+    return aim?.action && aim.to + '/' + aim.action.kind;
+  }, () => props.act());
   let panel!: HTMLElement;
-  createEffect(() => props.view.aim?.to, () => {
-    panel.scrollTop = 0;
-    setReview(undefined);
-  });
+  createEffect(target, () => { panel.scrollTop = 0; });
   return (
     <section ref={el => (panel = el)} class="hh" data-contact={!!props.view.aim} aria-label="Helm" data-mode={props.view.mode} data-lit={props.view.lit} data-more={more()}>
       <header>
@@ -225,10 +226,10 @@ export function HelmHud(props: {
                 </Show>
                 <Show when={aim().action}>
                   {(action) => (
-                    <Show when={reviewing() && action().kind !== 'plot'} fallback={
-                      <button class="hh-go" data-kind={action().kind} onClick={() => {
+                    <Show when={review.active() && action().kind !== 'plot'} fallback={
+                      <button class="hh-go" data-kind={action().kind} onClick={event => {
                         if (action().kind === 'plot') props.act();
-                        else setReview(aim().to);
+                        else review.begin(event);
                       }}>
                         <Glyph name={action().kind === 'dock' ? 'station' : 'route'} size={16} />
                         <span>
@@ -238,12 +239,8 @@ export function HelmHud(props: {
                       </button>
                     }>
                       <div class="hh-confirm">
-                        <button onClick={() => setReview(undefined)}>Cancel review</button>
-                        <button class="hh-go" data-kind={action().kind} onClick={(event) => {
-                          if (event.detail > 1) return;
-                          setReview(undefined);
-                          props.act();
-                        }}>
+                        <button onClick={review.cancel}>Cancel review</button>
+                        <button class="hh-go" data-kind={action().kind} onClick={review.confirm}>
                           <span>{action().label}<small>{action().detail}</small></span>
                         </button>
                       </div>
