@@ -12,10 +12,13 @@ export const burnKeys: Record<BurnAxis, { code: string; cap: string }> = {
   normal: { code: 'KeyQ', cap: 'Q' },
   antinormal: { code: 'KeyE', cap: 'E' },
 };
-const groups = [
-  { kind: 'ship', name: 'Ships' },
-  { kind: 'station', name: 'Stations' },
+// How the chart is looked at while she is flown: the perspectives of the main view.
+const eyes = [
+  { key: 'top', name: 'Above', title: 'Look straight down on her orbit' },
+  { key: 'angled', name: 'Tilted', title: 'Look at her orbit from an angle' },
+  { key: 'side', name: 'Edge-on', title: 'Look along the plane, where the tilt between two orbits shows' },
 ] as const;
+export type HelmEye = (typeof eyes)[number]['key'];
 // The pad reads in pairs: along the orbit, across it in its plane, and out of the plane.
 const pad: BurnAxis[] = ['prograde', 'retrograde', 'radialIn', 'radialOut', 'normal', 'antinormal'];
 
@@ -31,8 +34,11 @@ export interface HelmAim {
   range: string;
   /** How she moves past it: closing, opening or holding, and how fast. */
   drift: string;
-  /** Bring her in by hand, or have the helm fly her there. */
-  action?: { kind: 'dock' | 'fly'; label: string; detail?: string };
+  /** How it lies to her: the angle between the orbits, how far it stands off
+   * her plane, the nearest she comes to it. The chart draws each of them. */
+  lines: HelmReading[];
+  /** Bring her in by hand, have the helm fly her there, or plot a course to its world. */
+  action?: { kind: 'dock' | 'fly' | 'plot'; label: string; detail?: string };
   /** Why neither can be done just now, or what she is already doing about it. */
   note?: string;
 }
@@ -58,7 +64,14 @@ export interface HelmView {
   /** The view is too close to show the way ahead, and the hint offers the chart. */
   chart?: boolean;
   aim?: HelmAim;
-  targets: { to: string; name: string; kind: 'ship' | 'station' }[];
+  /** Every ship and station in reach of the helm, nearest first, under the
+   * heading it is listed by: ships and stations of her world, then the worlds beyond. */
+  targets: { to: string; name: string; kind: 'ship' | 'station'; range: string; group: string }[];
+  /** How far the helm looks, and the perspective the chart is seen from. */
+  reach: string;
+  /** The same, short enough for a button. */
+  reachMark: string;
+  eye?: string;
 }
 
 // The helm in the captain's hand, over the main view: where she is, the orbit
@@ -74,8 +87,11 @@ export function HelmHud(props: {
   aim: (to?: string) => void;
   act: () => void;
   chart: () => void;
+  /** Look at the chart another way, or take it out to the whole of the helm's reach. */
+  look: (eye: HelmEye | 'reach') => void;
   close: () => void;
 }) {
+  const groups = () => [...new Set(props.view.targets.map((target) => target.group))];
   // A burn is held for as long as the button is, unless it is latched.
   const press = (axis: BurnAxis, event: PointerEvent & { currentTarget: HTMLButtonElement }) => {
     if (event.button !== 0 || props.view.burnHold) return;
@@ -232,15 +248,17 @@ export function HelmHud(props: {
             <span>Target</span>
             <select aria-label="Target" onChange={(event) => props.aim(event.currentTarget.value || undefined)}>
               <option value="" selected={!props.view.aim}>
-                Pick her in the view, or here
+                {props.view.targets.length
+                  ? 'Pick her in the view, or here · ' + props.view.targets.length + ' in reach'
+                  : 'Pick her in the view, or here'}
               </option>
-              <For each={groups} keyed={false}>
+              <For each={groups()} keyed={false}>
                 {(group) => (
-                  <optgroup label={group().name}>
-                    <For each={props.view.targets.filter((target) => target.kind === group().kind)} keyed={false}>
+                  <optgroup label={group()}>
+                    <For each={props.view.targets.filter((target) => target.group === group())} keyed={false}>
                       {(target) => (
                         <option value={target().to} selected={target().to === props.view.aim?.to}>
-                          {target().name}
+                          {target().name + ' · ' + target().range}
                         </option>
                       )}
                     </For>
@@ -249,6 +267,27 @@ export function HelmHud(props: {
               </For>
             </select>
           </label>
+          <div class="hh-eyes" role="group" aria-label="Chart view">
+            <span>View</span>
+            <For each={eyes}>
+              {(eye) => (
+                <button
+                  aria-pressed={props.view.eye === eye.key ? 'true' : 'false'}
+                  title={eye.title}
+                  onClick={() => props.look(eye.key)}
+                >
+                  {eye.name}
+                </button>
+              )}
+            </For>
+            <button
+              class="hh-reach"
+              title={'Take the chart out to everything within ' + props.view.reach}
+              onClick={() => props.look('reach')}
+            >
+              {props.view.reachMark}
+            </button>
+          </div>
           <Show when={props.view.aim}>
             {(aim) => (
               <>
@@ -256,6 +295,18 @@ export function HelmHud(props: {
                   <b>{aim().range}</b>
                   <span>{aim().drift}</span>
                 </p>
+                <Show when={aim().lines.length}>
+                  <dl class="hh-lines">
+                    <For each={aim().lines} keyed={false}>
+                      {(line) => (
+                        <div data-line={line().name}>
+                          <dt>{line().name}</dt>
+                          <dd>{line().value}</dd>
+                        </div>
+                      )}
+                    </For>
+                  </dl>
+                </Show>
                 <Show when={aim().action}>
                   {(action) => (
                     <button class="hh-go" data-kind={action().kind} onClick={() => props.act()}>

@@ -82,6 +82,22 @@
 .hh .hh-aim-reads b {font:600 15px var(--font-mono);color:#eef7ff}
 .hh .hh-aim-reads span {font-size:12px;color:#a9c4d8}
 .hh .hh-aim-note {color:#ffd98a}
+/* How the chart is looked at, and out to where. */
+.hh-eyes {display:flex;align-items:center;gap:5px;min-width:0}
+.hh-aim > * {min-width:0}
+.hh-eyes > span {margin-right:3px;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#a9c4d8}
+.sd[data-hud] .hh-eyes button {flex:1;min-width:0;min-height:34px;padding:0 6px;border:var(--rim);border-radius:8px;background:#0f2434;color:#d6ebfa;font:580 11.5px var(--font-sans);white-space:nowrap}
+.sd[data-hud] .hh-eyes button[aria-pressed=true] {background:#14506b;border-color:#6fd8ffa0;color:#effaff}
+.sd[data-hud] .hh-eyes .hh-reach {flex:none;padding:0 8px;border-color:#5fb8d880;color:#a8e6ff;font-family:var(--font-mono);font-size:11px}
+/* The lines the chart draws to what she is flown at, each in the ink it is drawn in. */
+.hh dl.hh-lines {display:grid;grid-template-columns:1fr;gap:3px;margin:0}
+.hh .hh-lines div {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-left:8px;border-left:2px solid #c9b6ff}
+.hh .hh-lines div[data-line=Nearest] {border-left-color:#ffe08a}
+.hh .hh-lines div[data-line=Circles] {border-left-color:#5fb8d8}
+.hh .hh-lines dt {font:600 10px var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:#a9c4d8}
+.hh .hh-lines dd {margin:0;font:560 12.5px var(--font-mono);color:#eef7ff;text-align:right}
+.sd[data-hud] .hh-go[data-kind=plot] {background:#3a2d0f;border-color:#ffd27a80;color:#ffe6ae}
+.sd[data-hud] .hh-go[data-kind=plot]:hover {background:#4a3912}
 .sd[data-hud] .hh-go {
   display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:4px 12px;width:100%;
   border:1px solid #6fd8ffa0;border-radius:10px;background:#14506b;color:#effaff;font:620 14px var(--font-sans);text-align:left;
@@ -128,6 +144,10 @@
   .sd[data-hud] .hh-pad button {padding:0 8px;font-size:12.5px}
   .hh kbd {display:none}
   .hh-aim {gap:6px;padding-top:7px}
+  .sd[data-hud] .hh-eyes button {min-height:36px}
+  .hh[data-mode=hand]:not([data-more]) .hh-lines {display:none}
+  /* With something picked at a berth, the lines to it take the room of the hint. */
+  .hh[data-mode=berth]:has(.hh-lines) .hh-hint:not([data-held]):not(:has(button)) {display:none}
   /* In hand she is flown by the chart: the helm folds to the burns, and the readings wait behind a button. */
   .sd[data-hud] .hh[data-mode=hand] .hh-more {
     display:block;min-height:36px;margin:-3px 0 0;padding:0 10px;flex-shrink:0;

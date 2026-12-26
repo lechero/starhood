@@ -280,11 +280,32 @@ Gravity is not a drawing. She coasts and burns under the same many-body pull tha
 
 - **Fly to *name*** hands her to the flight computer: the powered flight of the section above, with its time and Δv quoted on the button. It is offered from a berth and from free flight alike.
 - **Dock at *name*** takes its place for a station she has been flown close to: inside 40 km and slower than 80 m/s past it. She flies the last of the way herself and takes the berth. The yard she has just left is in reach at once.
-- A ship of another world cannot be a target. The card says to plot a course, and **Navigate** on that ship’s card opens the course planner as before. **Navigate** on a ship of her own world opens the helm with her as the target.
+- **Plot a course to *world*** takes its place for a ship or a station of another world, with that ship as the last of the way. The course is the planner’s own and is drawn dashed on the chart as any plotted course is. Plotted, the button reads **Fly the course to *world*** with the time and the Δv. **Navigate** on the card of a ship within the helm’s reach opens the helm with her as the target. Farther off it opens the course planner as before.
+
+**Everything within a million km.** The helm looks 1,000,000 km round her (`HELM_HORIZON_KM` in `src/lib/flight/nav-plot.ts`), whichever world a ship circles. From Earth orbit that takes in the Moon and everything about it.
+
+- **Target** lists all of it, nearest first, each with its range: **Ships** and **Stations** of her own world, then a heading for each world beyond, such as **Around the Moon**. The first line counts what is in reach.
+- **1M km** on the card takes the chart out to the whole of that reach. A dashed ring, **Helm horizon**, is its edge.
+- At that width a world’s ships fall on one point. They share one mark, a ring about a dot, named **Moon · 8 in reach**. Click it to pick the nearest, or pick from the list. A ship or station the chart has no marker of its own for gets a small diamond or square in its own colour.
+
+**The course before it is flown.** With a target of her own world picked, the flight the helm would fly is drawn at once as a dashed **green** line from her to where the target will be: a cross marks where the drive is lit if she waits on her orbit first, and a ring marks **Arrive** with the time. Nothing is committed until **Fly to *name*** is chosen. Pick another target and the line follows.
+
+**How the target lies to her.** The card lists the figures and the chart draws each one in the same ink.
+
+- **Planes** is the angle between her orbit and the target’s. A dashed **violet** line through the world is where the two planes cross, with a wedge at each end that points the way the target goes through hers, and the target’s own circle is drawn dashed in amber.
+- **Off her plane** is how far the target stands above (+) or below (−) the plane of her orbit. A dotted line drops from it to the place in her plane under it.
+- **Nearest** is the least distance the two come to if nothing is done, and when: two **yellow** rings joined by a line, one where she is then and one where the target is. In hand it follows the way ahead as she burns.
+- For one of another world the card gives the world it circles and how many degrees above or below her plane it lies.
+
+The lines are drawn where the chart is close enough to tell them apart. Farther out only the bracket, the line of sight and the range stay.
+
+**Perspectives.** **View** on the card turns the main view without leaving the helm: **Above** looks straight down on the orbits, **Tilted** is the usual angle, and **Edge-on** looks along the plane, where a tilt between two orbits shows as an open angle.
 
 Under way to a target the card reads **On course** and only reports. She answers the helm again when she arrives, and the card stays up to cast off again.
 
 On a phone the helm is a sheet above the dock with the burns in two rows. **Readings** unfolds the figures. The followed ship is the middle of the chart, and with a target picked the sheet reaches up over her. Drop the target to see her again.
+
+`src/lib/flight/nav-plot.ts` holds the geometry: `planeGap`, `heightAbove`, `closestApproach` and the horizon. `ShipSession.navContacts` lists what is in reach, `helmTarget` reads one of them, `navLines` takes the lines to it, and `helmInk` hands the chart all of it as `NavInk` (`src/engine/helm-chart.ts`).
 
 `src/lib/flight/hand-helm.ts` holds the helm’s rules: the burn frame, `flyHand`, which burns and coasts in one step, `orbitOf` for the readings and `predictPath` for the way ahead and its marks. `FlightSimulation.castOff` and `setBurn` in `simulation.ts` are the two orders, and `sync` flies them. `ShipSession` adds the holds, `helmPicture` (the path, taken again as she burns and kept while she coasts), `helmTarget`, `dock` and the clock’s two limits in `helmRate`. `src/engine/helm-chart.ts` draws the path, the marks, the target and the thrust arrow on the frame `drawLocal` hands it. The card is `src/components/ship/HelmHud.tsx`. `hand-helm.test.ts` and `ship-helm.test.ts` fly every case on the deck’s own clock.
 

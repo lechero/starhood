@@ -94,7 +94,20 @@ import {
   type HelmOrbit,
   type Prediction,
 } from '../lib/flight/hand-helm';
-import type { HelmInk } from './helm-chart';
+import { helmDistance, spoken, type HelmInk, type NavInk } from './helm-chart';
+import {
+  HELM_HORIZON_KM,
+  circleAt,
+  circleOf,
+  circlePoints,
+  closestApproach,
+  elevationOf,
+  footOn,
+  heightAbove,
+  planeGap,
+  planeOf,
+  type Circle,
+} from '../lib/flight/nav-plot';
 import type { State } from '../lib/flight/propagator';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { reserve } from '../lib/flight/route';
@@ -130,6 +143,8 @@ const COMPANY_LENGTHS = 3;
 const STATION_KM = 3;
 // Past this she has lost the ship she was keeping company with.
 const COMPANY_LOST_KM = 60;
+// A colour of the tables as a chart inks it.
+const ink = (color: number) => '#' + color.toString(16).padStart(6, '0');
 // The yard is a berth she goes back to. She keeps company with nobody there.
 export const atYard = (to: string) => to.endsWith('/yard');
 
@@ -167,7 +182,15 @@ export interface HelmTarget {
   name: string;
   /** The world it circles, and where it lies about that world, in km. */
   host: string;
+  hostName: string;
   at: Vec3;
+  /** That is another world than hers: the helm cannot fly her there, a course can. */
+  far: boolean;
+  /** Where it is and how it moves, as she is placed. */
+  position: Vec3;
+  velocity: Vec3;
+  /** The circle it keeps about its world. Nothing for a ship between burns. */
+  circle?: Circle;
   range: number;
   /** How fast she passes it, and how fast the range closes. Opening is negative. */
   speed: number;
@@ -176,6 +199,36 @@ export interface HelmTarget {
   window: DockWindow;
   /** Why the helm cannot fly her there just now. */
   hold?: string;
+}
+// A ship or a station within the helm's horizon, whichever world it circles.
+export interface NavContact {
+  to: string;
+  name: string;
+  kind: 'ship' | 'station';
+  note: string;
+  color: string;
+  /** The world it circles, and whether that is hers. */
+  world: string;
+  worldName: string;
+  near: boolean;
+  /** Where it lies from the world she circles, in km. */
+  at: Vec3;
+  range: number;
+  /** How fast the range closes. Opening is negative. */
+  closing: number;
+}
+// How what the helm is aimed at lies to her: the angle between the two
+// orbits, how far it stands off her plane, and the nearest she comes to it
+// if nothing is done. The places are about the world the helm's ink is about.
+export interface NavLines {
+  to: string;
+  /** Degrees between her orbit and its own. Nothing for one of another world. */
+  inclination?: number;
+  /** How far it stands off her plane, in km, and how high she sees it, in degrees. */
+  height?: number;
+  elevation?: number;
+  approach?: { range: number; seconds: number };
+  ink: NonNullable<NavInk['lines']>;
 }
 // Her orbit and the way ahead with the drive dark, about the world that holds her.
 export interface HelmPicture {
@@ -490,20 +543,111 @@ export class ShipSession {
     return stations.sort((a, b) => a.range - b.range);
   }
 
-  /** A ship or a station of the world she is at, as the helm sees it from
-   * here. Nothing if it is no such thing, or lies about another world. */
+  // The worlds near enough to have ships within the helm's horizon, hers first.
+  private worldsInSight(state: State) {
+    const live = this.ship.gravity;
+    live.seek(state.elapsed);
+    const here = this.ship.reference.id;
+    const worlds = [here];
+    live.layout.nodes.forEach(({ body }, index) => {
+      if (body.id === here || body.kind === 'star' || !(live.mu[index] > 0)) return;
+      if (norm(subtract(live.position(3 * index), state.position)) < HELM_HORIZON_KM * 1.2) worlds.push(body.id);
+    });
+    return worlds;
+  }
+
+  // A ship or a station as a place on its circle, whichever world in sight it circles.
+  private navPlace(to: string, state: State) {
+    for (const world of this.worldsInSight(state)) {
+      const ring = this.ports.ringAt(world, state.elapsed, state.position);
+      const contact = this.contact(to, ring, state);
+      if (contact) return { ring, contact };
+    }
+  }
+
+  // Every ship and station in the helm's horizon, as it was last looked for.
+  private sighted?: { atMs: number; state: State; contacts: NavContact[] };
+
+  /** Every ship and station within the helm's horizon of her, nearest first,
+   * whichever world it circles. The ships that sail with her are not listed,
+   * nor is where she lies. */
+  navContacts(nowMs = performance.now()): NavContact[] {
+    const { state, reference } = this.ship;
+    const kept = this.sighted;
+    if (kept && (kept.state === state || nowMs - kept.atMs < 700)) return kept.contacts;
+    const here = this.berth ? facilityKey(this.berth) : this.company?.to;
+    const contacts: NavContact[] = [];
+    const home = this.ports.ringAt(reference.id, state.elapsed, state.position).position;
+    for (const world of this.worldsInSight(state)) {
+      const ring = this.ports.ringAt(world, state.elapsed, state.position);
+      if (!(ring.period > 0) || !Number.isFinite(ring.period)) continue;
+      const add = (
+        item: Pick<NavContact, 'to' | 'name' | 'kind' | 'note' | 'color'>,
+        place: { offset: Vec3; tangent: Vec3; period: number },
+      ) => {
+        if (item.to === here) return;
+        const rate = TAU / place.period;
+        const position = place.offset.map((x, i) => x + ring.position[i]) as Vec3;
+        const velocity = place.tangent.map((x, i) => x * rate + ring.velocity[i]) as Vec3;
+        const apart = subtract(position, state.position);
+        const drift = subtract(velocity, state.velocity);
+        const range = norm(apart);
+        if (!(range <= HELM_HORIZON_KM)) return;
+        contacts.push({
+          ...item,
+          world,
+          worldName: ring.host.name,
+          near: world === reference.id,
+          at: subtract(position, home),
+          range,
+          closing: range > 1e-9 ? -(apart[0] * drift[0] + apart[1] * drift[1] + apart[2] * drift[2]) / range : 0,
+        });
+      };
+      for (const port of facilitiesFor(world)) {
+        const to = facilityKey(port);
+        const place = this.contact(to, ring, state);
+        if (place) add({ to, name: port.name, kind: 'station', note: place.note, color: ink(port.color) }, place);
+      }
+      for (const place of fleetPositions({ state, jd: this.ship.jd, force: this.force }, ring)) {
+        const hull = place.ship;
+        if (sailsWith(this.force, hull)) continue;
+        if (!hull.unit && openFleetBook().intercept(hull.hull, state.elapsed)) continue;
+        add(
+          {
+            to: fleetKey(hull),
+            name: hull.name,
+            kind: 'ship',
+            note: hull.faction + ' ' + hull.kind,
+            color: ink(hull.color),
+          },
+          place,
+        );
+      }
+    }
+    contacts.sort((a, b) => a.range - b.range);
+    this.sighted = { atMs: nowMs, state, contacts };
+    return contacts;
+  }
+
+  /** A ship or a station within the helm's horizon, as the helm sees it from
+   * here. Nothing if it is no such thing. One of another world is far: the
+   * helm cannot fly her there, and a course can. */
   helmTarget(to: string): HelmTarget | undefined {
     const { ship } = this;
     const { state, reference } = ship;
-    const ring = this.ports.ringAt(reference.id, state.elapsed, state.position);
     const plan = this.passageTo(to);
     let place: { name: string; position: Vec3; velocity: Vec3 } | undefined;
+    let world = this.ports.ringAt(reference.id, state.elapsed, state.position);
+    let steady = true;
     if (typeof plan !== 'string') place = { name: plan.order.name, ...plan.target };
     else {
       // Somewhere she cannot be flown to just now is still somewhere.
-      const contact = this.contact(to, ring, state);
-      if (contact) {
+      const found = this.navPlace(to, state);
+      if (found) {
+        const { ring, contact } = found;
         const rate = TAU / contact.period;
+        world = ring;
+        steady = !('live' in contact && contact.live);
         place = {
           name: contact.name,
           position: contact.offset.map((x, i) => x + ring.position[i]) as Vec3,
@@ -517,43 +661,165 @@ export class ShipSession {
     const range = norm(apart);
     const speed = norm(drift);
     const closing = range > 1e-9 ? -(apart[0] * drift[0] + apart[1] * drift[1] + apart[2] * drift[2]) / range : 0;
-    const docks = typeof plan !== 'string' && (plan.order.slot !== undefined || atYard(to));
+    const far = world.host.id !== reference.id;
+    const docks = !far && typeof plan !== 'string' && (plan.order.slot !== undefined || atYard(to));
+    const at = subtract(place.position, world.position);
     return {
       to,
       name: place.name,
-      host: reference.id,
-      at: subtract(place.position, ring.position),
+      host: world.host.id,
+      hostName: world.host.name,
+      at,
+      far,
+      position: place.position,
+      velocity: place.velocity,
+      circle: steady ? circleOf(at, subtract(place.velocity, world.velocity)) : undefined,
       range,
       speed,
       closing,
       docks,
       window: dockingWindow(range, speed),
-      hold: typeof plan === 'string' ? plan : undefined,
+      hold: far
+        ? place.name + ' circles ' + spoken(world.host.name) + '. Plot a course there to reach her'
+        : typeof plan === 'string'
+          ? plan
+          : undefined,
     };
   }
 
-  /** What the helm in hand inks on the chart: the way ahead of her, the push
-   * of the drive, and the ship or station she is flown at. */
-  helmInk(to?: string, nowMs = performance.now()): HelmInk | undefined {
+  // The lines to what the helm is aimed at, as they were last taken.
+  private lined?: { to: string; state: State; maneuvers: number; lines: NavLines };
+
+  /** How what the helm is aimed at lies to her: the angle between the two
+   * orbits, how far it stands off her plane and the nearest she comes to it. */
+  navLines(to: string, nowMs = performance.now()): NavLines | undefined {
     const { ship } = this;
+    const { state } = ship;
+    const kept = this.lined;
+    if (kept && kept.to === to && kept.state === state && kept.maneuvers === ship.maneuvers) return kept.lines;
+    const aim = this.helmTarget(to);
+    if (!aim || state.impact) return;
+    const picture = this.helmPicture(nowMs);
+    const live = ship.gravity;
+    live.seek(state.elapsed);
+    const host = picture ? picture.path.host : live.layout.indexOf(ship.reference.id);
+    const centre = subtract(live.position(3 * host), [0, 0, 0]);
+    const moves = subtract(live.velocity(3 * host, state.elapsed), [0, 0, 0]);
+    const r = subtract(state.position, centre);
+    const v = subtract(state.velocity, moves);
+    const there = subtract(aim.position, centre);
+    const plane = planeOf(r, v);
+    const lines: NavLines = { to, ink: {} };
+    if (plane) {
+      lines.height = heightAbove(there, plane);
+      lines.elevation = elevationOf(subtract(there, r), plane);
+      if (Math.abs(lines.height) >= 1)
+        lines.ink.drop = { from: there, foot: footOn(there, plane), height: lines.height };
+    }
+    const circle = !aim.far && aim.circle && live.layout.nodes[host].body.id === aim.host ? aim.circle : undefined;
+    if (circle) {
+      lines.ink.circle = circlePoints(circle);
+      const other = planeOf(circle.offset, circle.tangent);
+      if (plane && other) {
+        const gap = planeGap(plane, other);
+        lines.inclination = gap.inclination;
+        if (gap.node) {
+          const reach = Math.max(norm(r), norm(circle.offset)) * 1.12;
+          lines.ink.nodes = {
+            up: gap.node.map((x) => x * reach) as Vec3,
+            down: gap.node.map((x) => -x * reach) as Vec3,
+            inclination: gap.inclination,
+          };
+        }
+      }
+      // The way ahead of her: the path the helm drew, or the circle she keeps at a berth.
+      let fixes: number[] | undefined, own: Vec3[] | undefined;
+      if (picture) {
+        const first = picture.path.times.findIndex((t) => t > state.elapsed);
+        if (first >= 0) {
+          fixes = [state.elapsed, ...picture.path.times.slice(first)];
+          own = [r, ...picture.path.points.slice(first)];
+        }
+      } else {
+        const mine = circleOf(r, v);
+        if (mine) {
+          fixes = Array.from({ length: 121 }, (_, i) => state.elapsed + (mine.period * i) / 120);
+          own = fixes.map((t) => circleAt(mine, t - state.elapsed));
+        }
+      }
+      const pass = fixes && own && closestApproach(fixes, own, (t) => circleAt(circle, t - state.elapsed));
+      // A pass is worth a mark where it is ahead of her and nearer than she is now.
+      if (pass && pass.elapsed - state.elapsed > 30 && pass.range < aim.range * 0.97) {
+        lines.approach = { range: pass.range, seconds: pass.elapsed - state.elapsed };
+        lines.ink.approach = { at: pass.at, other: pass.other, ...lines.approach };
+      }
+    }
+    this.lined = { to, state, maneuvers: ship.maneuvers, lines };
+    return lines;
+  }
+
+  /** What the helm in hand inks on the chart: the way ahead of her, the push
+   * of the drive, everything in reach, and the ship or station she is flown
+   * at with the course there and how it lies to her. `quote` is the flight
+   * the helm would fly to it, where one was asked for. */
+  helmInk(to?: string, nowMs = performance.now(), quote?: PassageQuote): HelmInk | undefined {
+    const { ship } = this;
+    const { state } = ship;
     const picture = this.helmPicture(nowMs);
     const aim = to ? this.helmTarget(to) : undefined;
-    if (!picture && !aim) return;
-    const target = aim && {
-      name: aim.name,
-      at: aim.at,
-      ready: ship.freeFlight ? aim.docks && aim.window === 'ready' : !aim.hold,
-      note: aim.range < 100 ? aim.range.toFixed(1) + ' km' : Math.round(aim.range).toLocaleString('en-US') + ' km',
-    };
-    if (!picture) return { host: ship.reference.id, elapsed: ship.state.elapsed, kind: 'orbit', target };
     const live = ship.gravity;
+    live.seek(state.elapsed);
+    const home = live.layout.indexOf(ship.reference.id);
+    const host = picture ? picture.path.host : home;
+    const centre = subtract(live.position(3 * host), [0, 0, 0]);
+    // From the world the ink is about to the world she circles.
+    const shift = subtract(live.position(3 * home), centre);
+    const moved = (v: Vec3): Vec3 => [v[0] + shift[0], v[1] + shift[1], v[2] + shift[2]];
+    const target = aim && {
+      to: aim.to,
+      name: aim.name,
+      at: subtract(aim.position, centre),
+      ready: ship.freeFlight ? aim.docks && aim.window === 'ready' : !aim.hold,
+      note:
+        helmDistance(aim.range) +
+        (aim.speed < 0.0005
+          ? ''
+          : ' · ' + (aim.closing >= 0 ? 'closing ' : 'opening ') + Math.abs(aim.closing).toFixed(2) + ' km/s'),
+    };
+    let course: NavInk['course'];
+    if (aim && !aim.far && quote?.ok && quote.to === aim.to) {
+      // Each leg is flown about the world she circles.
+      const points: Vec3[] = [];
+      let burn: Vec3 | undefined;
+      for (const leg of quote.legs)
+        leg.samples.forEach((fix, i) => {
+          const p = moved(subtract(fix.position, leg.originPath[i]));
+          if (!burn && leg === quote.legs[0] && fix.elapsed >= leg.departure) burn = p;
+          points.push(p);
+        });
+      if (points.length > 1) course = { points, burn: quote.wait > 60 ? burn : undefined, seconds: quote.seconds };
+    }
+    const nav: NavInk = {
+      horizon: HELM_HORIZON_KM,
+      contacts: this.navContacts(nowMs).map(({ to: key, name, kind, color, worldName, near, at }) => ({
+        to: key,
+        name,
+        kind,
+        color,
+        world: worldName,
+        near,
+        at: moved(at),
+      })),
+      course,
+      lines: aim ? this.navLines(aim.to, nowMs)?.ink : undefined,
+    };
+    if (!picture) return { host: ship.reference.id, elapsed: state.elapsed, kind: 'orbit', target, nav };
     const burn = ship.freeFlight?.burn;
     let thrust: HelmInk['thrust'];
-    if (burn && !ship.state.impact) {
+    if (burn && !state.impact) {
       const index = picture.path.host;
-      live.seek(ship.state.elapsed);
-      const r = subtract(ship.state.position, live.position(3 * index));
-      const v = subtract(ship.state.velocity, live.velocity(3 * index, ship.state.elapsed));
+      const r = subtract(state.position, live.position(3 * index));
+      const v = subtract(state.velocity, live.velocity(3 * index, state.elapsed));
       thrust = {
         direction: burnDirection(burn.axis, r, v),
         lit: !ship.clock.paused && !ship.freeFlight?.turning && ship.fuel > 0,
@@ -563,12 +829,12 @@ export class ShipSession {
     return {
       host: picture.host.id,
       path: picture.path,
-      elapsed: ship.state.elapsed,
+      elapsed: state.elapsed,
       kind: picture.path.end === 'impact' ? 'impact' : picture.path.end === 'escape' ? 'escape' : picture.orbit.kind,
       round: picture.orbit.eccentricity < 0.01,
       thrust,
-      // The mark lies about the world the path is about, wherever the target is.
-      target: target && aim!.host === picture.host.id ? target : undefined,
+      target,
+      nav,
       onward: leaves?.into !== undefined ? live.layout.nodes[leaves.into].body.name : undefined,
     };
   }
