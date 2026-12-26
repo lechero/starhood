@@ -1,5 +1,5 @@
 import { For, Show, createMemo, useContext } from 'solid-js';
-import { Glyph } from '~/components/ui/icons';
+import { Glyph, SearchIcon } from '~/components/ui/icons';
 import { aboutPage, serials, settingOf, universeIds, universes } from '~/lib/encyclopedia/universes';
 import { encyclopedia, entryOf, listed, showcase, type Category } from '~/engine/encyclopedia';
 import { EntryIcon, Silhouette, glyphs } from './EntryIcon';
@@ -49,11 +49,14 @@ export function FrontPage() {
           Turn the ships round, stand them side by side, and
           follow the links to whoever built them.
         </p>
+        <button type="button" class="en-find" onClick={() => browse.list({}, true)}>
+          <SearchIcon /> Search ships, people, places
+        </button>
       </header>
       <nav class="en-tiles" aria-label="Kinds of page">
         <For each={listed}>
           {(c) => (
-            <button type="button" onClick={() => browse.set({ kind: c })}>
+            <button type="button" onClick={() => browse.list({ kind: c })}>
               <Glyph name={glyphs[c]} size={22} />
               <b>
                 {c}

@@ -54,5 +54,8 @@ export type Browse = {
   go: (object: string) => void;
   // Change the search or a filter and stay on the page.
   set: (change: Partial<Place>) => void;
+  // Show the index with this change made, and go to its search box when the
+  // reader wants to type. On a wide screen the index is always there.
+  list: (change?: Partial<Place>, typing?: boolean) => void;
 };
 export const BrowseContext = createContext<Browse>();
