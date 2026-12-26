@@ -95,7 +95,7 @@ export function AdmiralLocal(props: {
               +
             </button>
             <button aria-label="Fit battle grid" title="Fit the local engagement" onClick={() => ops().fit()}>
-              {admiralRange(ops().range())} <Glyph name="focus" size={13} />
+              {admiralRange(ops().range(), battle().units())} <Glyph name="focus" size={13} />
             </button>
             <button aria-label="Zoom out on battle grid" onClick={() => ops().zoom(1.25)}>
               −
@@ -390,7 +390,7 @@ export function AdmiralLocal(props: {
       <div class="am-grid-scale" title="Length of each side of a grid block">
         <Glyph name="cube" size={19} />
         <span>
-          {admiralRange(ops().detail() ? blockSize(ops().range()) : props.grid.block)} <small>/ block</small>
+          {admiralRange(ops().detail() ? blockSize(ops().range()) : props.grid.block, battle().units())} <small>/ block</small>
         </span>
       </div>
     </>

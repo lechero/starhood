@@ -1,3 +1,4 @@
+import { lightRanges, distanceUnit, type DistanceUnit } from '~/lib/astro/admiral-distance';
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import {
   admiralPosition,
@@ -23,6 +24,8 @@ const views = {
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;
+  units: DistanceUnit;
+  changeUnits: (unit: DistanceUnit) => void;
   battleRadius?: number;
   vertical?: boolean;
   canRoute: boolean;
@@ -65,7 +68,7 @@ export function AdmiralRuler(props: {
   });
   const stops = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
   const fits = createMemo(() => stops().flatMap((fit) => fit.name === 'Orbit' ? [fit, scale().localFit] : [fit]));
-  const labels = createMemo(() => fitLabels(fits(), height()));
+  const labels = createMemo(() => fitLabels(fits(), height(), scale().levels.at(-1)!.log));
   const index = () => scale().position;
   const level = () => scale().current;
   const active = () => smartBand(scale(), props.route);
@@ -76,9 +79,11 @@ export function AdmiralRuler(props: {
   const selection = () => {
     const fit = props.vertical && fitted();
     if (fit) return fit.name;
+    const light = lightRanges.find(item => Math.abs(item.km / scale().place.km - 1) < 1e-6);
+    if (!props.route && light) return 'km:' + light.km;
     return !props.route && level() === scale().levels[index()] ? String(index()) : '';
   };
-  const range = () => props.battleRadius ? admiralRange(props.battleRadius) : level().range;
+  const range = () => props.battleRadius ? admiralRange(props.battleRadius, props.units) : level().range;
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
@@ -110,7 +115,11 @@ export function AdmiralRuler(props: {
               const fit = fits().find((item) => item.name === value);
               if (fit) return props.frame(fit);
               props.leave?.();
-              props.seek(Number(value));
+              if (value.startsWith('km:')) {
+                const km = Number(value.slice(3));
+                const log = admiralTick(scale(), 'log') + Math.log(km / scale().place.km);
+                props.seek(admiralPosition(scale().levels, log, 'log'));
+              } else props.seek(Number(value));
             }}
           >
             <option value="" disabled hidden>
@@ -128,7 +137,7 @@ export function AdmiralRuler(props: {
               </optgroup>
             </Show>
             <optgroup label="Detailed ranges">
-              <For each={scale().levels} keyed={false}>
+              <For each={scale().levels.filter(item => !item.name.startsWith('Light-'))} keyed={false}>
                 {(item, i) => (
                   <option value={String(i)}>
                     {item().name} · {item().range}
@@ -136,6 +145,22 @@ export function AdmiralRuler(props: {
                 )}
               </For>
             </optgroup>
+            <optgroup label="Light travel">
+              <For each={lightRanges}>{item => (
+                <option value={'km:' + item.km}>{item.name} · {admiralRange(item.km, props.units)}</option>
+              )}</For>
+            </optgroup>
+          </select>
+        </label>
+        <label class="ad-units" title="Distance units · A light-month is one twelfth of a light-year">
+          {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
+          <Glyph name="down" size={11} />
+          <select aria-label="Distance units" value={props.units} onChange={event => props.changeUnits(distanceUnit(event.currentTarget.value))}>
+            <option value="auto">Auto · metric and AU</option>
+            <option value="light">Auto · light travel</option>
+            <option value="km">Kilometres</option>
+            <option value="au">Astronomical units</option>
+            <For each={lightRanges}>{item => <option value={item.unit}>{item.name}s · {item.unit}</option>}</For>
           </select>
         </label>
         <button

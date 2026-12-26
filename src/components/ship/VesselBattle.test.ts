@@ -860,6 +860,42 @@ describe('choosing a scenario', () => {
     expect(controls.running()).toBe(true);
   });
 
+  it.each([
+    ['guided', 'Slug', false], ['guided', 'Missile', true],
+    ['all', 'Slug', true], ['hulls', 'Missile', false],
+  ] as const)('uses the %s policy for a %s without disrupting the station', (policy, kind, pause) => {
+    const { controls } = bridge();
+    controls.choose('ceres-pursuit');
+    flush();
+    const game = controls.game()!;
+    const target = game.hostiles[0];
+    controls.inspect(target.id);
+    controls.setContactPolicy(policy);
+    controls.setUnits('ls');
+    controls.toggle();
+    flush();
+    const shot = game.create('Test', kind === 'Slug' ? 'Slugs' : 'Missiles', kind, false, [0, 0, 0], [0, 0, 0], 1);
+    shot.target = game.flag.id;
+    shot.launcher = target.id;
+    park(game, shot, [40_000, 0, 0], [-100, 0, 0]);
+    controls.tick(500, 0.5, true);
+    flush();
+    expect(game.tracks.holds(shot)).toBe(true);
+    expect(controls.running()).toBe(!pause);
+    expect(controls.alert()?.includes(shot.id) ?? false).toBe(pause);
+    expect(controls.briefing()).toBeUndefined();
+    expect(controls.inspected()).toBe(target.id);
+    expect(controls.distance(299792458)).toBe('1 ls');
+    if (pause) {
+      expect(controls.hud().contacts.find(c => c.id === shot.id)?.target).toBe('Aurora');
+      controls.toggle();
+      flush();
+      controls.tick(600, 0.1, true);
+      flush();
+      expect(controls.running()).toBe(true);
+    }
+  });
+
   it('stops next event on a fighter contact and orders a pair to guard a specific ship', () => {
     const { controls } = bridge();
     const game = controls.game()!;

@@ -3,7 +3,7 @@ import { formatDistance } from '../lib/astro/format';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
-import { admiralRange } from './admiral-zoom';
+import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { labelSlots } from './label-slots';
 import { bearing } from './scope';
 import type { localFrame } from './ship-local';
@@ -53,7 +53,7 @@ function figureRoom(frame: ReturnType<typeof localFrame>, blocked: Box[], plate 
 // in the plane the fleet circles in. A ring grows with the zoom, fades in as
 // it clears her marker and leaves by the edge of the chart, so open space
 // reads as a distance at every notch. Returns the room its figures took.
-export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, blocked: Box[]) {
+export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, blocked: Box[], units?: DistanceUnit) {
   const taken: Box[] = [];
   if (frame.ship.outside || frame.wide) return taken;
   const { ring, offset, project, fix } = frame;
@@ -95,7 +95,7 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
       ctx.stroke();
       ctx.setLineDash([]);
       if (fade < 0.5) continue;
-      const text = admiralRange(km);
+      const text = admiralRange(km, units);
       const w = ctx.measureText(text).width + 8,
         h = 13;
       // The figure sits on the line, at whichever side of the ring is free.
@@ -121,7 +121,7 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
 // it, its range and its bearing. Over a hull or a station the line ends on
 // her and the range is hers. Over open space the point is taken in the
 // plane the fleet circles in. Returns the reading it drew.
-export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, pointer: Point) {
+export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, pointer: Point, units?: DistanceUnit) {
   const { offset, fix } = frame;
   const from = (p: Point) => Math.hypot(p.x - pointer.x, p.y - pointer.y);
   const near = (p: Point, reach: number) => from(p) < reach;
@@ -138,7 +138,7 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   const km = norm(subtract(place, offset));
   const target = hull?.ship.name ?? port?.site.port.name;
   // A crowded chart cannot name every hull. The one pointed at is.
-  const text = (target ? target + '  ' : '') + admiralRange(km) + '  ' + bearing(offset, place);
+  const text = (target ? target + '  ' : '') + admiralRange(km, units) + '  ' + bearing(offset, place);
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const { centre } = frame.view;
@@ -197,6 +197,7 @@ export function orbitalRanges(
   status: DeckStatus,
   blocked: Box[] = [],
   set: readonly Ring[] = rings,
+  units?: DistanceUnit,
 ) {
   const taken: Box[] = [];
   if (frame.ship.outside) return taken;
@@ -231,7 +232,7 @@ export function orbitalRanges(
     for (const p of round) ctx.lineTo(p.x, p.y);
     ctx.stroke();
     if (d <= near) continue;
-    const text = ring.short + ' ' + admiralRange(ring.km) + (ring.note ? ' · ' + ring.note : '');
+    const text = ring.short + ' ' + admiralRange(ring.km, units) + (ring.note ? ' · ' + ring.note : '');
     const w = ctx.measureText(text).width + 10,
       h = 14;
     // The diagonals first: the round ranges write their figures on the axes.
@@ -264,6 +265,7 @@ export function fleetBearings(
   blocked: Omit<MapHit, 'id'>[],
   followed?: string,
   origin: Point = { x: 0, y: 0 },
+  units: DistanceUnit = 'auto',
 ) {
   const contacts = tacticalContacts(dial, status);
   const local = contacts.filter(
@@ -298,7 +300,7 @@ export function fleetBearings(
     const x = origin.x + point.x,
       y = origin.y + point.y;
     if (Math.abs(x) > width / 2 - 6 || Math.abs(y) > height / 2 - 6) continue;
-    const caption = body.name + ' · ' + formatDistance(p.km / AU_KM);
+    const caption = body.name + ' · ' + (units === 'auto' ? formatDistance(p.km / AU_KM) : admiralRange(p.km, units));
     const w = ctx.measureText(caption).width + 16;
     ctx.fillStyle = '#7ff5cc';
     ctx.fillRect(x - 3, y - 3, 6, 6);

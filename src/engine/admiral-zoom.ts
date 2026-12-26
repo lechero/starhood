@@ -1,3 +1,4 @@
+import { admiralRange, lightRanges, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { FLIGHT_RADIUS, FORMATION_RADIUS } from '../lib/flight/ranges';
 import { AU_KM } from '../lib/astro/constants';
 import { rings } from './ship-tactical';
@@ -61,14 +62,14 @@ export function nextSmartFit(fits: SmartFit[], position: number, route: boolean)
 
 // Align labels with the logarithmic marks, moving them just enough to
 // preserve thumb space. On short screens borrow the space beside + and −.
-export function fitLabels(fits: SmartFit[], height: number) {
+export function fitLabels(fits: SmartFit[], height: number, maxLog: number) {
   const count = fits.length;
   const gap = Math.min(44, (height + 84) / count);
   const reach = Math.max(0, height - 16);
   const spare = Math.max(0, (gap * (count - 1) - reach) / 2);
   let previous = 8 - spare - gap;
   return fits.map((fit, i) => {
-    const mark = 8 + (reach * fit.log) / fits[count - 1].log;
+    const mark = 8 + (reach * fit.log) / maxLog;
     const last = 8 + reach + spare - (count - 1 - i) * gap;
     const center = Math.min(last, Math.max(mark, previous + gap));
     previous = center;
@@ -83,11 +84,7 @@ export function smartBand(scale: AdmiralScale, route: boolean): SmartView {
   return zone === 'ship' ? 'Ship' : zone === 'tactical' ? 'Fleet' : zone === 'solar' ? 'Sol' : 'Orbit';
 }
 
-export function admiralRange(span: number) {
-  if (span < 1) return Math.round(span * 1000) + ' m';
-  if (span >= 0.0999 * AU_KM) return (span / AU_KM).toFixed(2) + ' AU';
-  return span.toLocaleString('en-US', { maximumFractionDigits: span < 10 ? 2 : span <= 32 ? 1 : 0 }) + ' km';
-}
+export { admiralRange };
 
 // Between the flight scene's last range and the chart's first close-up there
 // is open space around the ship. It is crossed at the pace of the theater.
@@ -133,11 +130,12 @@ export function admiralZoom(
   waypointKm = 0,
   fleetKm = ADMIRAL_FORMATION,
   overviewKm = 0,
+  units: DistanceUnit = 'auto',
 ) {
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
   const rangeText = (zone: Zone, span: number) =>
-    zone === 'ship' ? (nearKm / (span * SHIP_MAX)).toFixed(2) + '×' : admiralRange(span);
+    zone === 'ship' ? (nearKm / (span * SHIP_MAX)).toFixed(2) + '×' : admiralRange(span, units);
   const levels: Preset[] = [];
   const spans: number[] = [];
   function add(name: string, zone: Zone, span: number) {
@@ -189,6 +187,8 @@ export function admiralZoom(
   }
   charts.push(['Inner Sol', 'solar', SOLAR_FIT], ['Belt', 'solar', BELT_FIT]);
   charts.push(['Giants', 'solar', 11 * AU_KM], ['Outer Sol', 'solar', SOLAR_MAX]);
+  for (const range of lightRanges)
+    if (range.km > SOLAR_MAX) charts.push([range.name, 'solar', range.km]);
   // The station ring of a small asteroid is closer than the theater edge.
   // Its chart is then the next thing worth seeing, so stop the flight scene short.
   for (const [name, span] of [
@@ -211,7 +211,7 @@ export function admiralZoom(
   function fit(name: SmartView, km: number): SmartFit {
     const position = stopPosition(spans, km);
     const log = Math.log(Math.min(km, SOLAR_MAX) / spans[0]);
-    const range = name === 'Ship' ? levels[1].range : admiralRange(km);
+    const range = name === 'Ship' ? levels[1].range : admiralRange(km, units);
     return { name, position, log, range };
   }
   fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || fleetKm), fit('Orbit', orbitKm));
@@ -245,7 +245,7 @@ export function admiralZoom(
     if (mode === 'navigation' && grid)
       return {
         ...reading,
-        current: { name: 'Local', zone: 'local', range: admiralRange(Math.min(span, LOCAL_LIMIT_KM)) },
+        current: { name: 'Local', zone: 'local', range: admiralRange(Math.min(span, LOCAL_LIMIT_KM), units) },
       };
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
@@ -298,6 +298,7 @@ export function admiralZoom(
   }
   return {
     levels,
+    units,
     nearKm,
     chartNear,
     edge,

@@ -1,3 +1,4 @@
+import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { pickedMark, reserveTraffic } from './chart-layout';
 import {
   chartHull,
@@ -527,6 +528,7 @@ export function drawLocal(
       // The Admiral's battle has its own tracks. Heat, signals and a drafted
       // order stand back for them.
       engaged?: boolean;
+      units?: DistanceUnit;
       // The worlds' working traffic, for the charts that show it.
       harbour?: Harbour;
       // Whose the stations are and the cargo runs between them, for the Manage board.
@@ -538,6 +540,8 @@ export function drawLocal(
 ) {
   const { id, ring, radius, reach, resolve, planets, project, ship, size, stops } = frame;
   const { follow } = frame.view;
+  const fixed = layers.units && layers.units !== 'auto';
+  const rangeLabel = (km: number) => fixed ? admiralRange(km, layers.units) : formatDistance(km / AU_KM);
   const admiral = !!follow?.admiral;
   const fleet = layers.tactical || layers.independent ? frame.fleet : [];
   // The ships of the fleet on a run, where a marker is drawn for one.
@@ -674,7 +678,7 @@ export function drawLocal(
     const before = labels.length;
     const says: ({ text: string; color: string } | undefined)[] = [undefined];
     if (p.away || range) {
-      const distance = formatDistance(p.km / AU_KM).toUpperCase();
+      const distance = rangeLabel(p.km).toUpperCase();
       const speed = Math.abs(p.rate).toFixed(1);
       const closing = p.rate < 0;
       says.unshift({ text: distance, color: '#c3d8ea' });
@@ -708,7 +712,7 @@ export function drawLocal(
     if (small) return;
     // The worlds are named first. The figure takes a place they leave free.
     captions.push(() => {
-      const text = formatDistance(km / AU_KM);
+      const text = rangeLabel(km);
       const w = ctx.measureText(text).width + 8;
       const h = 15;
       const turns = d > radius ? [0.06, -0.06, 0.94, 1.06, 0.14, -0.14, 0.86, 1.14] : [0.5, 0.25, 0.75, 1.5];
@@ -758,6 +762,8 @@ export function drawLocal(
   const sighted = new Map(sensors?.picture.all.map((hull) => [hull.id, hull]));
   // The ships off the view, each where the way to her crosses its edge.
   function markEdges(ink: number) {
+    // At battle scale leave the rim to actual threats, not passing traffic.
+    if (layers.engaged) return;
     ctx.save();
     ctx.globalAlpha = ink;
     for (const mark of frame.edges) {
@@ -770,7 +776,7 @@ export function drawLocal(
       const before = labels.length;
       const more = mark.members.length - 1;
       const name = lead.ship.name + (more ? ' +' + more : '');
-      const away = (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
+      const away = fixed ? rangeLabel(lead.km) : (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
       const key = 'edge/' + unitOf(mark.members[0].ship);
       label(mark, name, color, 15, key, { text: away, color: '#c3d8ea' }, true);
       if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
@@ -885,7 +891,8 @@ export function drawLocal(
       const tag = hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
       // Up close the gaps are worth reading. Whole tens keep a running clock calm.
-      const range = frame.closeup > 1.5 ? ' · ' + (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km' : '';
+      const range = frame.closeup > 1.5
+        ? ' · ' + (fixed ? rangeLabel(p.km) : (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km') : '';
       const color = '#' + p.ship.color.toString(16);
       const gap = p.size * 0.61 + (admiral ? 6 : 0);
       if (named < capacity || tag) label(p, p.ship.name + range, color, gap, p.ship.name, tag);
@@ -1046,7 +1053,7 @@ export function drawLocal(
       ctx.setLineDash([2, 5]);
       arc(centre, d, '#739ec34d');
       ctx.setLineDash([]);
-      if (!small) label({ x: 0, y: d }, formatDistance(km / AU_KM), '#98b2ca', 2);
+      if (!small) label({ x: 0, y: d }, rangeLabel(km), '#98b2ca', 2);
     }
     if (!admiral) {
       const sun = project(ring.position.map((v) => -v) as Vec3);
@@ -1545,7 +1552,7 @@ export function drawLocal(
     const title = body.body.name;
     const gap = body.size + 6;
     if (!small && (target || body === neighbour))
-      label(point, title + ' · ' + formatDistance(body.km / AU_KM), color, gap, title);
+      label(point, title + ' · ' + rangeLabel(body.km), color, gap, title);
     if (labels.length === before) label(point, title, color, gap);
     const key = selectable ? body.body.id : 'host/' + body.body.id;
     hits.push({ id: key, ...point, w: 30, h: 30 });
@@ -1605,7 +1612,7 @@ export function drawLocal(
   const tag = docked
     ? 'AURORA · ' + docked.name
     : ship.outside
-      ? 'AURORA · ' + formatDistance(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.offset) / AU_KM)
+      ? 'AURORA · ' + rangeLabel(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.offset))
       : 'AURORA';
   if (!frame.overview) {
     const id = follow && docked ? facilityKey(docked) : undefined;

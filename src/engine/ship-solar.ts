@@ -1,3 +1,4 @@
+import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { reserveTraffic } from './chart-layout';
 import { orbitalFleet } from './capitals';
 import type { DeckStatus } from './ship-ports';
@@ -370,6 +371,7 @@ export function drawSolar(
   prospects?: ProspectPicture,
   // The rings between the zones of the system, and who holds each world.
   watch = false,
+  units: DistanceUnit = 'auto',
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -565,7 +567,7 @@ export function drawSolar(
     for (const mark of frame.edges) {
       const { lead, next, more } = takeTurns(mark, target);
       const name = lead.name + (more ? ' +' + more : '');
-      const away = small ? '' : formatDistance(lead.km / AU_KM) + ' away';
+      const away = small ? '' : (units === 'auto' ? formatDistance(lead.km / AU_KM) : admiralRange(lead.km, units)) + ' away';
       const [first = '', ...others] = next;
       if (label(mark, 12, name, lead.color, away, first) || label(mark, 12, name, lead.color, '', first))
         for (const id of others) hits.push({ ...blocked.at(-1)!, id });
@@ -577,7 +579,7 @@ export function drawSolar(
       frame.overview ? room / 2 : d,
       frame.view.follow?.name ?? 'AURORA',
       '#8beaff',
-      frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
+      frame.outside ? admiralRange(Math.hypot(...s.state.position), units) : '',
     );
   if (berth && frame.boundary(berth) > 1 && frame.overview) {
     // The world she is bound for is already at the edge, on the same bearing.
@@ -621,7 +623,7 @@ export function drawSolar(
           ? ''
           : wary
             ? wary
-            : p.au.toFixed(2) + ' AU';
+            : admiralRange(p.au * AU_KM, units);
       // A ship over her world covers it. Its name goes clear of her marker.
       const off = Math.hypot(ship.x - p.x, ship.y - p.y) + size * 0.56;
       const near = !frame.overview && frame.view.follow && off < p.size + size * 1.12 ? Math.max(p.size, off) : p.size;

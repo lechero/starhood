@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '../lib/astro/admiral-distance';
 import { eagleParts, makeEagle } from './aurora/eagles';
 import { deckScale } from './aurora/airframes';
 import {
@@ -36,6 +37,7 @@ import {
 } from './vessel-battle';
 
 export interface BattleLayer {
+  units?: DistanceUnit;
   control?: CommandInput;
   highlight?: number[];
   game: VesselBattle;

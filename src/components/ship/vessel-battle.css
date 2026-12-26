@@ -133,6 +133,7 @@
 .vb-ahead time {font:500 12px var(--font-mono);color:#ffcf8a}
 .vb .vb-ahead[aria-pressed=true] {background:#3a2d1d;color:#ffdda6;border-color:#ffcf8a66}
 .vb-desk {bottom:var(--battle-bottom)}
+.sd .vb-desk[hidden],.sd .vb-info[data-quiet]:not(:has(.vb-watch)),.sd .vb-info[data-quiet] > :not(.vb-watch) {display:none}
 .vb-info {margin:0 4px 13px;gap:24px;text-shadow:0 1px 6px #000}
 .vb-info .vb-current {display:block;padding:4px 5px;text-align:left;text-shadow:inherit}
 .vb-current strong {display:flex;align-items:center;gap:10px;font-size:clamp(21px,2.4vw,30px);letter-spacing:-.035em;font-weight:550}
@@ -180,8 +181,8 @@
 /* A long line of what is known of a contact wraps. The range is never cut. */
 .vb-rows button span:first-of-type {min-width:0}
 .vb-rows button span:first-of-type small {white-space:normal}
-.vb-rows span:last-child {margin-left:auto;flex-shrink:0;text-align:right;font:500 12px var(--font-mono)}
-.sd .vb .vb-rows span:last-child small {color:var(--muted)}
+.vb-rows button > span:last-child {margin-left:auto;flex-shrink:0;text-align:right;font:500 12px var(--font-mono)}
+.sd .vb .vb-rows button > span:last-child small {color:var(--muted)}
 .vb-rows p {padding:14px;color:var(--muted)}
 .vb-timeline {overflow:auto;overscroll-behavior:contain}
 .vb-timeline > :not(header) {padding-inline:8px}
@@ -195,12 +196,16 @@
 .vb-timeline li[data-danger],.vb-timeline li[data-danger] time {color:#ffa593}
 .sd .vb .vb-scenarios {width:min(440px,100% - var(--battle-edge)*2)}
 .vb-scenarios > p {padding:2px 8px 8px;color:var(--muted);font-size:13px}
-.vb-scenarios .vb-rows button {display:block;padding:10px 8px;white-space:normal}
+.sd .vb .vb-scenarios .vb-rows button {
+  display:block;white-space:normal;border-radius:8px;margin-bottom:5px;border:1px solid #26435b;
+  background:#0b1c2d;padding:10px 12px;
+}
+.sd .vb .vb-scenarios .vb-rows button:is(:hover,:focus-visible,[aria-pressed=true]) {border-color:#5ac7eb;background:#10293e}
 .sd .vb .vb-scenarios .vb-rows button > span {display:block;margin:0;font:450 13px/1.4 var(--font-sans);text-align:left}
 .vb-scenarios strong {font-size:15px;font-weight:600}
-.vb-scenarios button > span > span {display:block;margin:2px 0 5px;color:#c4d6e6;font:inherit;text-align:left}
+.vb-scenarios .vb-rows button > span > span {display:block;margin:2px 0 5px;color:#c4d6e6;font:inherit;text-align:left}
 .sd .vb .vb-scenarios button > span > .vb-location {
-  display:flex;align-items:center;gap:7px;margin:6px 0;color:#a9cee7;
+  display:inline-flex;align-items:center;gap:7px;margin:2px 6px;color:#a9cee7;
   font:500 11px/1.35 var(--font-mono);text-transform:uppercase;letter-spacing:.02em;
 }
 .vb-location::before {
@@ -212,9 +217,9 @@
 .vb-scenarios em {margin-left:6px;padding:1px 6px;border-radius:5px;font:550 11px var(--font-mono);background:#193247;color:#a9d8f0}
 .vb-scenarios em[data-level=Easy] {background:#123a33;color:#8df0c4}
 .vb-scenarios em[data-level=Hard] {background:#41242a;color:#ffb3a4}
-.sd .vb .vb-scenarios .vb-rows small {font:450 12px/1.45 var(--font-sans);text-transform:none;letter-spacing:0;color:#ffa593;text-align:left}
+.sd .vb .vb-scenarios .vb-rows small {display:block;font:450 12px/1.45 var(--font-sans);text-transform:none;letter-spacing:0;color:#ffa593;text-align:left}
 .sd .vb .vb-scenarios .vb-rows small[data-side=ally] {color:var(--cyan)}
-.sd .vb .vb-scenarios .vb-rows small b {display:inline-block;min-width:62px;font-weight:550;color:var(--muted)}
+.sd .vb .vb-scenarios .vb-lineup svg {height:29px}
 .sd .vb .vb-result {z-index:4;top:45%;left:50%;transform:translate(-50%,-50%);padding:22px;text-align:center;min-width:260px}
 .vb-result h2 {font-size:26px;margin:6px 0 16px}
 .vb-result div {justify-content:center;gap:7px}
@@ -335,3 +340,7 @@
 .sd .vb .vb-result {max-height: min(80dvh, 500px);overflow:auto;pointer-events:auto}
 .vb-result p {font:500 13px/1.45 var(--font-sans);color:#bfdaed;margin:6px 0}
 .vb-result div {flex-wrap:wrap}
+
+.sd .vb-result p.bb-outcome {color:#ffd29b;margin:8px 0}
+.sd .vb-timeline label:has(select) {display:grid;gap:6px}
+.sd .vb-timeline label select {min-width:0;width:100%;font-size:12px;background:#0b2132;color:#c2eeff;padding:7px;border-radius:6px}

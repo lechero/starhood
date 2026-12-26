@@ -1,6 +1,7 @@
+import type { DistanceUnit } from '../lib/astro/admiral-distance';
 import { BATTLE_GRID_KM } from './admiral-zoom';
 import { bearing, scopeRadius } from './battle-bearing';
-import { facing, isRound, km, type VesselBattle } from './vessel-battle';
+import { facing, isRound, plotDistance, type VesselBattle } from './vessel-battle';
 import { markSize, paintMark } from './battle-art';
 import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
 import { fighterRings, weaponRings } from './vessel-battle-overlay';
@@ -90,6 +91,7 @@ export function paintScope(
   marked: number | undefined,
   reach: number,
   fighters = false,
+  units?: DistanceUnit,
 ) {
   const ctx = canvas.getContext('2d')!;
   const [w, h] = size;
@@ -141,7 +143,7 @@ export function paintScope(
     circle(r, i === 4 ? '#64cced99' : '#63abda52');
     ctx.fillStyle = '#87acc1';
     if (i !== 4 && !compact) {
-      ctx.fillText(km(r / scale), cx + 34, cy + r - 10);
+      ctx.fillText(plotDistance(r / scale, units), cx + 34, cy + r - 10);
       labels.push({ x: cx, y: cy + r - 18, w: 72, h: 16 });
     }
   }
@@ -223,7 +225,7 @@ export function paintScope(
       (p.lost || p.rough ? '~' : '') +
       p.name +
       (p.friendly ? '' : '  ' + degrees(p.azimuth)) +
-      (beyond || (p.grouped && !compact) ? ' · ' + km(p.range) : '');
+      (beyond || (p.grouped && !compact) ? ' · ' + plotDistance(p.range, units) : '');
     const inset = p.grouped ? 24 : 0;
     const width = ctx.measureText(label).width + 14 + inset;
     const gap = p.grouped ? 58 : Math.max(14, p.width / 2 + 7);

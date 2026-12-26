@@ -1,3 +1,4 @@
+import { lightYearKm, type DistanceUnit } from '../lib/astro/admiral-distance';
 import {
   AdditiveBlending,
   Matrix4,
@@ -459,7 +460,7 @@ export function shipView(
           ? Math.min(bounds.min, scaleFits.chartNear)
           : bounds.min;
     input.minDistance = Math.min(start, near);
-    input.maxDistance = Math.max(start, bounds.max);
+    input.maxDistance = Math.max(start, scaleFits && scale === 'solar' ? lightYearKm : bounds.max);
     input.setDistance(start);
     input.zoomVelocity = pace;
     if (start !== distance) input.zoomTo(distance);
@@ -1405,6 +1406,7 @@ export function shipView(
         damage?: HullDamage;
         tracks: boolean;
         // Battle plot layers. Without them the plot follows `tracks`.
+        units?: DistanceUnit;
         trackInk?: TrackLayers;
         orbitTrack?: import('./orbit-track').OrbitTrack;
         // The helm in hand: the way ahead of her, its marks and her target, for the orbital charts.
@@ -1622,8 +1624,8 @@ export function shipView(
           // Fit the whole formation, including room for the lateral trim.
           // Use assigned posts so the tick stays still as the ships turn.
           const fleetKm = formationRange(companyShips);
-          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm);
+          if (!scaleFits || scaleFits.units !== (layers.units ?? 'auto') || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm)) {
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units);
             rulerDistance = 0;
           }
         } else if (
@@ -2000,7 +2002,7 @@ export function shipView(
           : [];
         if (admiral && tacticalInk && !battle && courseInk > 0) {
           ctx.globalAlpha = ink.tactical * courseInk;
-          hits.push(...fleetBearings(ctx, dial, s, [...chartOverlays(), ...hits], undefined, map.ship));
+          hits.push(...fleetBearings(ctx, dial, s, [...chartOverlays(), ...hits], undefined, map.ship, layers.units));
         }
         ctx.restore();
         if (admiral) {
@@ -2760,7 +2762,7 @@ export function shipView(
             compass.length ? rim : overlays,
             next === 'ship' || labels,
             compassStrength > 0
-              ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked))]
+              ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked, layers.units))]
               : tacticalInk && !observer ? closeContacts(s, focal, aircraft?.root.name) : [],
             !!vectors,
             { ...closeInk, open },
@@ -2804,7 +2806,7 @@ export function shipView(
             localAlpha * (local?.resolved ? 1 - local.resolve : 1) * (1 - ramp(systemMix, 0, 0.26));
           if (weight > 0) {
             ctx.globalAlpha = Math.min(1, weight) * ink.tactical;
-            bearings = fleetBearings(ctx, dial, s, overlays, observer && fleetKey(observer.ship));
+            bearings = fleetBearings(ctx, dial, s, overlays, observer && fleetKey(observer.ship), undefined, layers.units);
             overlays.push(...bearings);
           }
         }
@@ -2823,13 +2825,13 @@ export function shipView(
             ctx.globalAlpha = localAlpha * ranges;
             if (ranges > 0) {
               const keepOff = battle ? [...blocked, ...contactBoxes(local, battle.game)] : blocked;
-              blocked.push(...orbitalRanges(ctx, local, s, keepOff, battle ? battleRings(battle.game) : undefined));
+              blocked.push(...orbitalRanges(ctx, local, s, keepOff, battle ? battleRings(battle.game) : undefined, layers.units));
             }
             // The Admiral reads open space by its ranges: with the tactical
             // ink, and in any close-up, where little else gives the scale.
             const scale = admiral && !battle && !local.grid ? Math.max(ink.tactical, local.closeup > 1 ? ink.navigation : 0) : 0;
             ctx.globalAlpha = localAlpha * scale * local.resolve;
-            if (scale > 0 && local.resolved) blocked.push(...rangeScale(ctx, local, blocked));
+            if (scale > 0 && local.resolved) blocked.push(...rangeScale(ctx, local, blocked, layers.units));
             ctx.globalAlpha = localAlpha;
             const marks = drawLocal(
               ctx,
@@ -2841,6 +2843,7 @@ export function shipView(
                 orbitTrack: battle && tacticalInk ? undefined : layers.orbitTrack,
                 helm: battle || observer ? undefined : layers.helm,
                 engaged: admiral && !!battle,
+                units: layers.units,
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
                 assist: layers.assist,
@@ -2882,7 +2885,7 @@ export function shipView(
             if (probe && admiral && tacticalInk && !local.grid && !battle && local.resolved && localAlpha > 0.6) {
               const { centre } = local.view;
               ctx.globalAlpha = localAlpha * ink.tactical;
-              rangeProbe(ctx, local, { x: probe.x + centre.x, y: probe.y + centre.y });
+              rangeProbe(ctx, local, { x: probe.x + centre.x, y: probe.y + centre.y }, layers.units);
             }
             return marks;
           });
@@ -2903,6 +2906,7 @@ export function shipView(
                 working,
                 layers.prospects,
                 layers.security,
+                layers.units,
               ),
             )
             // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.
@@ -2996,7 +3000,7 @@ export function shipView(
         ctx.save();
         ctx.translate(-centre.x, -centre.y);
         ctx.globalAlpha = smooth(gridMix);
-        drawGridCursor(ctx, local, localTools?.key ? undefined : pointer);
+        drawGridCursor(ctx, local, localTools?.key ? undefined : pointer, layers.units);
         if (blockView && localTools) {
           const plot = drawLocalOrders(ctx, localTools, local, s.state.elapsed, pointer);
           hits.push(...plot.hits);
@@ -3021,7 +3025,7 @@ export function shipView(
           radius === undefined
             ? ''
             : admiral && !inspect
-              ? admiralRange(radius)
+              ? admiralRange(radius, layers.units)
               : radius >= AU_KM * 0.0999
                 ? (radius / AU_KM).toFixed(2) + ' AU'
                 : Math.round(radius).toLocaleString('en-US') + ' km';

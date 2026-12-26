@@ -1,3 +1,4 @@
+import { admiralRange, distanceUnit, lightRanges, lightYearKm } from '../lib/astro/admiral-distance';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { AU_KM, J2000 } from '../lib/astro/constants';
@@ -269,7 +270,7 @@ it('aligns the ruler to each live range and keeps labels separate on short and t
     const zoom = admiralZoom(earth, 100000, course);
     const { fits } = zoom.read('ship', 1);
     for (const height of [106, 170, 221, 370]) {
-      const labels = fitLabels(fits, height);
+      const labels = fitLabels(fits, height, zoom.levels.at(-1)!.log);
       labels.forEach(({ center, mark, gap }, i) => {
         expect(center - gap / 2).toBeGreaterThanOrEqual(-42.01);
         expect(center + gap / 2).toBeLessThanOrEqual(height + 42.01);
@@ -593,4 +594,25 @@ it('frames moving escorts on the regular log ruler without moving its formation 
   const battle = admiralZoom(earth, altitude, 400000, 16, 1, 400000, 0, km);
   const fight = battle.read('ship', 1).fits.find((fit) => fit.name === 'Fleet')!;
   expect(battle.lens(fight.position).distance).toBeCloseTo(16);
+});
+
+it('reaches each light travel range, keeping the Sol shortcut at the planets', () => {
+  const zoom = admiralZoom(earth, altitude, 0, 0, 1, 0, 0, ADMIRAL_FORMATION, 0, 'light');
+  for (const { unit, km } of lightRanges) {
+    const lens = zoom.lens(zoom.at({ km }));
+    const scale = zoom.read(lens.mode, lens.distance);
+    expect(scale.place.km / km).toBeCloseTo(1, 8);
+    expect(scale.current.range).toBe('1 ' + unit);
+    expect(admiralRange(km, unit)).toBe('1 ' + unit);
+  }
+  expect(zoom.range(zoom.levels.length - 1)).toBe(lightYearKm);
+  const sol = zoom.read('ship', 1).fits.at(-1)!;
+  expect(zoom.range(sol.position)).toBe(34 * AU_KM);
+  expect(admiralRange(0.85, 'light')).toBe('850 m');
+  expect(admiralRange(0.85, 'km')).toBe('0.85 km');
+  expect(admiralRange(1, 'ly')).toMatch(/e-.* ly$/);
+  expect(admiralRange(lightYearKm / 12, 'lmo')).toBe('1 lmo');
+  expect(admiralRange(299792.458 * 86400 * 7, 'lw')).toBe('1 lw');
+  expect(distanceUnit('bad')).toBe('auto');
+  expect(distanceUnit('lmo')).toBe('lmo');
 });

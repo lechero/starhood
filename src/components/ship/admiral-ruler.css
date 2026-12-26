@@ -21,8 +21,8 @@
 .sd[data-admiral] .ad-reading svg {position:absolute;right:6px;top:11px;color:inherit}
 /* Deck selects have a minimum width. This invisible one must not outgrow
    its label, or the whole deck scrolls sideways. */
-.sd[data-admiral] :is(.ad-reading,.ad-angle) select {position:absolute;inset:0;width:100%;min-width:0;height:100%;opacity:0;cursor:pointer}
-.sd[data-admiral] :is(.ad-reading,.ad-angle):is(:hover,:focus-within) {outline:1px solid var(--scale)}
+.sd[data-admiral] :is(.ad-reading,.ad-angle,.ad-units) select {position:absolute;inset:0;width:100%;min-width:0;height:100%;opacity:0;cursor:pointer}
+.sd[data-admiral] :is(.ad-reading,.ad-angle,.ad-units):is(:hover,:focus-within) {outline:1px solid var(--scale)}
 .sd[data-admiral] .ad-ruler button.ad-advance {
   width:24px;min-width:24px;min-height:34px;flex:0 0 24px;padding:0;
   color:var(--scale);background:color-mix(in srgb,var(--scale) 8%,#061020);margin-left:-9px;
@@ -95,4 +95,14 @@
 @media(max-width:480px){
   .sd[data-admiral] .am-local label {padding-inline:6px;font-size:11px}
   .sd[data-admiral] .am-local button {padding-inline:7px}
+}
+
+.sd[data-admiral] .ad-units {
+  position:relative;display:flex;align-items:center;justify-content:center;flex:none;
+  width:54px;gap:3px;min-height:34px;color:var(--scale);font:550 11px var(--font-sans);
+  background:color-mix(in srgb,var(--scale) 8%,#061020);border-radius:6px;margin-left:-9px;
+}
+.sd[data-hud] .am-zoom .ad-units {margin:0;border-left:var(--rim);border-radius:0;background:none}
+@media (max-width:1050px) {
+  .sd[data-admiral] .ad-units {margin-left:-4px;width:48px}
 }

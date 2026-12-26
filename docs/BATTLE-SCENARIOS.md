@@ -2,6 +2,18 @@
 
 There are 18 fights on `/admiral`. Choose **Operations → Battle stations → Practice** to open the list. During a battle, open **Scenarios** or **View → Scenarios** on a phone. Each exercise opens paused. Choose **Locations** for a new battlefield or **Dogfights** for fighters already in gun range.
 
+## Give orders while paused
+
+Open **Bridge crew**. On a phone, tap the bar under the clock. Select a contact on **Sensors** to inspect it. **Tactical** keeps the existing weapons lock until you issue a new one. Check the estimated hits and flight time before firing from the weapons bar.
+
+- Use **Helm** to evade or plot a move, then **Nav** to choose a burn and return to **Flagship overview**.
+- In **Air wing** (CAC), pick the lead and choose **Solo**, **Pair** or **Squadron**. **Protect ship** offers **Defend** for a close screen or **Patrol** for a wider orbit. **Intercept** sends the selected fighters after a specific contact.
+- In **Fleet** (Comms), **Select combat ships** leaves the protected ship out of a group attack. Select its row individually to give it orders.
+
+**Timeline → Auto-pause** always stops for newly detected ships and fighters. By default, guided weapons also pause the clock and leave your current station open. Choose **All contacts** to catch railgun volleys too. **Next event** advances to a decision point. Automatic slowdown is a separate setting.
+
+Use the **Zoom level** menu on the ruler to jump to a light-travel range. On a phone, open **View** first. The adjacent **Distance units** menu changes labels without moving the camera. **Auto · light travel** switches from metres and kilometres to light-seconds and larger units. A light-week spans seven days and a light-month is one twelfth of a Julian light-year. The outer ranges use the existing logarithmic Sol chart.
+
 ## Practice at another world
 
 Each location has its own clock, flight path, wing, magazines and damage model. The voyage waits while you practice. **Restart battle** resets the ships and varies the encounter. Exiting battle or reloading ends the location drill. The other exercises continue to use Aurora’s current location and can be saved with the voyage.
@@ -20,7 +32,7 @@ For a close fight, pick **Fighter scramble**, then **Fighters**. Nightfall start
 
 A scenario is an exercise. Aurora starts with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
 
-**Next raid** still says how they come in. A scenario sets it to its own way, and you can choose another before you restart. **Pursuit** works for other scenarios too. The attackers overtake the flagship along her local flight path.
+In a named exercise, use **Timeline → Next raid** to change the opening before restarting. **Pursuit** works for other scenarios too. The attackers overtake the flagship along her local flight path.
 
 | Scenario | Level | Against | With Aurora and Vigil | Comes in |
 | --- | --- | --- | --- | --- |
