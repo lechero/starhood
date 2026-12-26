@@ -1,8 +1,13 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { pathAhead, type OrbitKind, type PathMark, type Prediction } from '../lib/flight/hand-helm';
+import { flybyWords, type CourseInk, type LegInk, type LegMark, type Track } from './helm-course';
+import { helmDistance, helmTime, spoken } from './helm-words';
+
+export { helmDistance, helmTime, spoken };
 
 type Point = { x: number; y: number };
+export type Box = { left: number; right: number; top: number; bottom: number };
 
 /**
  * The helm's own ink on an orbital chart, while the captain has her in hand:
@@ -24,10 +29,28 @@ export interface HelmInk {
   thrust?: { direction: Vec3; lit: boolean };
   /** What she is flown at: where it lies about the same world, and whether it can be taken from here. */
   target?: { to?: string; name: string; at: Vec3; ready: boolean; note: string };
-  /** The world a path that leaves passes on to. */
+  /** The world a path that leaves passes on to, and whether that one goes
+   * round the world she leaves: then she meets it. */
   onward?: string;
+  meets?: boolean;
+  /** Where that takes her: the legs about the worlds after this one. */
+  ahead?: CourseInk;
+  /** Where a burn leaves her if it is held a while more, chosen or lit. */
+  whatIf?: WhatIfInk;
   /** Everything in reach of the helm, and how what she is flown at lies to her. */
   nav?: NavInk;
+}
+
+/** The course a burn would leave her on, about the world it is drawn about. */
+export interface WhatIfInk {
+  host: string;
+  points: Vec3[];
+  end: Prediction['end'];
+  ahead: CourseInk;
+  /** The place on it that says how it comes out, and what is said there. */
+  mark?: Vec3;
+  text: string;
+  note: string;
 }
 
 /**
@@ -74,6 +97,11 @@ export interface HelmChart {
   /** A step of the chart's own scale in km, for a direction drawn at her. */
   step: number;
   inView(p: Point): boolean;
+  /** The world the chart is about, by its id, and where any world lies from it, in km. */
+  about?: string;
+  world?(id: string): Vec3 | undefined;
+  /** The chart's edges. A line is followed no farther than a little past them. */
+  box?: Box;
   /** Whether the chart already marks a ship or a station, by its key. */
   marked?(to: string): boolean;
   /** Let a mark of the helm's be picked as that ship or station. */
@@ -92,25 +120,6 @@ export interface HelmChart {
 const inks: Record<OrbitKind, string> = { orbit: '#7fe9ff', impact: '#ff8f7a', escape: '#ffd27a' };
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-export function helmDistance(km: number) {
-  const size = Math.abs(km);
-  if (size >= 1e7) return (km / 1e6).toFixed(0) + ' M km';
-  if (size >= 1e6) return (km / 1e6).toFixed(2) + ' M km';
-  if (size >= 100) return Math.round(km).toLocaleString('en-US') + ' km';
-  return km.toFixed(1) + ' km';
-}
-
-export function helmTime(seconds: number) {
-  const s = Math.max(0, seconds);
-  if (s < 90) return Math.round(s) + ' s';
-  if (s < 5400) return Math.round(s / 60) + ' min';
-  if (s < 2 * 86400) return (s / 3600).toFixed(1) + ' h';
-  return (s / 86400).toFixed(1) + ' d';
-}
-
-/** A world as it is spoken of: the Sun and the Moon take their article. */
-export const spoken = (name: string) => (name === 'Sun' || name === 'Moon' ? 'the ' + name : name);
-
 // A name goes as near its mark as there is room for.
 function name(
   chart: HelmChart,
@@ -123,6 +132,114 @@ function name(
   reaches: readonly number[] = [0, 16, 34],
 ) {
   for (const out of reaches) if (chart.label(p, text, color, gap + out, key, tag)) return;
+}
+
+/**
+ * The parts of a line that cross a box, each with how far along the line it
+ * begins. The way round the Sun runs millions of pixels off a chart of the
+ * Moon, and a dashed stroke is paid for by its length, seen or not.
+ */
+export function clipLine(points: readonly Point[], box: Box) {
+  const runs: { from: number; points: Point[] }[] = [];
+  let run: { from: number; points: Point[] } | undefined;
+  let along = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    let t0 = 0,
+      t1 = 1;
+    for (const [p, q] of [
+      [-dx, a.x - box.left],
+      [dx, box.right - a.x],
+      [-dy, a.y - box.top],
+      [dy, box.bottom - a.y],
+    ]) {
+      if (p === 0) {
+        if (q < 0) t1 = -1;
+      } else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+    if (t0 <= t1) {
+      const at = (t: number) => ({ x: a.x + dx * t, y: a.y + dy * t });
+      if (!run || t0 > 0) runs.push((run = { from: along + t0 * length, points: [t0 > 0 ? at(t0) : a] }));
+      run.points.push(t1 < 1 ? at(t1) : b);
+      if (t1 < 1) run = undefined;
+    } else run = undefined;
+    along += length;
+  }
+  return runs;
+}
+
+function strokeLine(
+  ctx: CanvasRenderingContext2D,
+  chart: HelmChart,
+  points: readonly Point[],
+  width: number,
+  style: string,
+  dash: number[] = [],
+) {
+  const gap = 60;
+  const { box } = chart;
+  const runs = box
+    ? clipLine(points, { left: box.left - gap, right: box.right + gap, top: box.top - gap, bottom: box.bottom + gap })
+    : [{ from: 0, points }];
+  const beat = dash.reduce((a, b) => a + b, 0);
+  ctx.lineWidth = width;
+  ctx.strokeStyle = style;
+  ctx.setLineDash(dash);
+  for (const run of runs) {
+    // The dashes keep their places as the chart moves under its edges.
+    ctx.lineDashOffset = beat ? run.from % beat : 0;
+    ctx.beginPath();
+    for (const p of run.points) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
+}
+
+// Which way she goes along a line, at even places of it that are in view.
+function arrows(
+  ctx: CanvasRenderingContext2D,
+  chart: HelmChart,
+  points: readonly Point[],
+  color: string,
+  first = 46,
+  every = 120,
+) {
+  ctx.fillStyle = color;
+  const { box } = chart;
+  for (const run of box ? clipLine(points, box) : [{ from: 0, points }]) {
+    let along = run.from;
+    let next = first + Math.max(0, Math.ceil((along - first) / every)) * every;
+    for (let i = 1; i < run.points.length; i++) {
+      const a = run.points[i - 1],
+        b = run.points[i];
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      if (!(length > 0)) continue;
+      while (along + length >= next) {
+        const t = (next - along) / length;
+        const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        next += every;
+        if (!chart.inView(p) || Math.hypot(p.x - chart.fix.x, p.y - chart.fix.y) < chart.size) continue;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, 4.2);
+        ctx.lineTo(-1.5, 0);
+        ctx.lineTo(-4, -4.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      along += length;
+    }
+  }
 }
 
 const markNames: Record<PathMark['kind'], string> = {
@@ -149,51 +266,135 @@ export function drawHelmPath(ctx: CanvasRenderingContext2D, ink: HelmInk, chart:
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const stroke = (width: number, style: string, dash: number[] = []) => {
-    ctx.beginPath();
-    for (const p of points) ctx.lineTo(p.x, p.y);
-    ctx.lineWidth = width;
-    ctx.strokeStyle = style;
-    ctx.setLineDash(dash);
-    ctx.stroke();
-  };
+  const stroke = (width: number, style: string, dash: number[] = []) =>
+    strokeLine(ctx, chart, points, width, style, dash);
   // A soft bed under the line, so it reads over a lit world and a busy ring.
   stroke(6, color + '24');
   ctx.shadowColor = color;
   ctx.shadowBlur = 7;
   stroke(2, color + 'f0', closed ? [] : [9, 5]);
   ctx.shadowBlur = 0;
-  ctx.setLineDash([]);
-  // Which way she goes round it.
-  let run = 0;
-  let next = 46;
-  ctx.fillStyle = color;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
-      b = points[i];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (!(length > 0)) continue;
-    while (run + length >= next) {
-      const t = (next - run) / length;
-      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      next += 120;
-      if (!chart.inView(p) || Math.hypot(p.x - chart.fix.x, p.y - chart.fix.y) < chart.size) continue;
-      const heading = Math.atan2(b.y - a.y, b.x - a.x);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(heading);
-      ctx.beginPath();
-      ctx.moveTo(6, 0);
-      ctx.lineTo(-4, 4.2);
-      ctx.lineTo(-1.5, 0);
-      ctx.lineTo(-4, -4.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    run += length;
-  }
+  arrows(ctx, chart, points, color);
+  if (ink.ahead) drawAhead(ctx, ink.ahead, elapsed, chart, points);
+  if (ink.whatIf) drawWhatIf(ctx, ink.whatIf, chart);
   ctx.restore();
+}
+
+// The legs after the first, each in an ink of its own. One that ends on the ground is red.
+const legInks = ['#a9b8ff', '#ff9ed2', '#9fe8a8'];
+const legInk = (leg: LegInk) => (leg.end === 'impact' ? inks.impact : legInks[(leg.leg - 1) % legInks.length]);
+
+// A leg that comes in from a greater world is drawn as that one sees it, so
+// that it joins the leg before. On a chart of the world she passes, close
+// enough to read the pass itself, it is drawn about that world.
+function framed(leg: LegInk, chart: HelmChart) {
+  const { own, carried } = leg;
+  const lay = (track: Track) => {
+    const origin = chart.world?.(track.host);
+    return origin && { origin, points: track.points.map((v) => chart.project(add(v, origin))) };
+  };
+  const close = chart.about === own.host || !carried ? lay(own) : undefined;
+  const near = !!close && (!carried || !small(chart, close.points, 0.4));
+  const line = near ? close : lay(carried!);
+  if (!line) return;
+  return {
+    near,
+    points: line.points,
+    at: (mark: LegMark) => chart.project(add((near ? undefined : mark.carried) ?? mark.at, line.origin)),
+  };
+}
+
+// How far a line reaches on the chart, across. A line that falls together to
+// a point at this scale says nothing there.
+function across(points: readonly Point[]) {
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity;
+  for (const p of points) {
+    left = Math.min(left, p.x);
+    right = Math.max(right, p.x);
+    top = Math.min(top, p.y);
+    bottom = Math.max(bottom, p.y);
+  }
+  return Math.hypot(right - left, bottom - top);
+}
+
+const small = ({ box }: HelmChart, points: readonly Point[], share = 0.75) =>
+  !box || across(points) < share * Math.min(box.right - box.left, box.bottom - box.top);
+
+// Where that takes her: the legs about the next worlds, and those worlds
+// where they will be by then.
+function drawAhead(
+  ctx: CanvasRenderingContext2D,
+  ahead: CourseInk,
+  elapsed: number,
+  chart: HelmChart,
+  firstLeg: readonly Point[],
+  faint?: string,
+) {
+  const { trace } = ahead;
+  const from = trace && chart.world?.(trace.host);
+  // Close in, her own world stands still and the path about it is the one to
+  // read. The line that goes along with it is for a chart that holds them both.
+  if (trace && from && small(chart, firstLeg)) {
+    const next = trace.times.findIndex((t) => t > elapsed);
+    const left = next < 0 ? [] : trace.points.slice(next);
+    const points = [chart.fix, ...left.map((v) => chart.project(add(v, from)))];
+    strokeLine(ctx, chart, points, 1.3, faint ? faint + '60' : inks.escape + '90', [2, 5]);
+  }
+  // Drawn about the world she passes, that world is there itself.
+  const there = new Set<number>();
+  for (const leg of ahead.legs) {
+    const line = framed(leg, chart);
+    if (line?.near) there.add(leg.leg);
+    if (!line || across(line.points) < 18) continue;
+    if (faint) {
+      strokeLine(ctx, chart, line.points, 1.6, faint + 'b8', [1.5, 5]);
+      continue;
+    }
+    const color = legInk(leg);
+    strokeLine(ctx, chart, line.points, 6, color + '1f');
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 5;
+    strokeLine(ctx, chart, line.points, 1.8, color + 'e6', leg.end === 'orbit' ? [] : [9, 5]);
+    ctx.shadowBlur = 0;
+    arrows(ctx, chart, line.points, color, 60, 150);
+  }
+  if (faint) return;
+  for (const ghost of ahead.ghosts) {
+    const origin = chart.world?.(ghost.host);
+    if (!origin || (ghost.why === 'pass' && there.has(ghost.leg))) continue;
+    const p = chart.project(add(ghost.at, origin));
+    if (!chart.inView(p)) continue;
+    const rim = chart.project(add(add(ghost.at, [ghost.radiusKm, 0, 0]), origin));
+    const r = Math.max(5, Math.hypot(rim.x - p.x, rim.y - p.y));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, TAU);
+    ctx.fillStyle = '#9fb9d02e';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#cfe2f2b0';
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// Where a burn leaves her if it is held a while more: a dotted line, since
+// she is not on it yet, and red where it brings her down.
+const whatIfInk = (whatIf: WhatIfInk) => (whatIf.end === 'impact' ? '#ffb3a3' : '#ffffff');
+function whatIfLine(whatIf: WhatIfInk, chart: HelmChart) {
+  const origin = chart.world?.(whatIf.host);
+  return origin && whatIf.points.map((v) => chart.project(add(v, origin)));
+}
+function drawWhatIf(ctx: CanvasRenderingContext2D, whatIf: WhatIfInk, chart: HelmChart) {
+  const points = whatIfLine(whatIf, chart);
+  if (!points) return;
+  const color = whatIfInk(whatIf);
+  strokeLine(ctx, chart, points, 1.8, color + 'd8', [1.5, 5]);
+  arrows(ctx, chart, points, color, 90, 170);
+  drawAhead(ctx, whatIf.ahead, 0, chart, points, color);
 }
 
 const navInks = { course: '#8dffd0', plane: '#c9b6ff', pass: '#ffe08a', ring: '#5fb8d8' };
@@ -448,6 +649,70 @@ export function drawHelmContacts(ctx: CanvasRenderingContext2D, ink: HelmInk, ch
   ctx.restore();
 }
 
+// The low and the high points of the legs to come, where they end, and the
+// worlds she passes with what each pass does to her.
+function drawAheadMarks(ctx: CanvasRenderingContext2D, ahead: CourseInk, elapsed: number, chart: HelmChart) {
+  const tag = (seconds: number, more = '') => ({ text: 'in ' + helmTime(seconds) + more, color: '#9fc3d9' });
+  for (const leg of ahead.legs) {
+    const line = framed(leg, chart);
+    if (!line || across(line.points) < 18) continue;
+    const color = legInk(leg);
+    for (const mark of leg.marks) {
+      const p = line.at(mark);
+      if (!chart.inView(p)) continue;
+      const pass = leg.flyby && mark.kind === 'periapsis' && mark.elapsed === leg.flyby.elapsed ? leg.flyby : undefined;
+      // Within a pass the low point is the one that counts.
+      if (leg.flyby && !pass) continue;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = '#04111fd9';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (mark.kind === 'impact') {
+        for (const turn of [1, -1]) {
+          ctx.moveTo(p.x - 6, p.y - 6 * turn);
+          ctx.lineTo(p.x + 6, p.y + 6 * turn);
+        }
+        ctx.lineWidth = 2.4;
+      } else {
+        const tall = mark.kind === 'apoapsis' ? 7 : 5;
+        ctx.moveTo(p.x, p.y - tall);
+        ctx.lineTo(p.x + 5, p.y);
+        ctx.lineTo(p.x, p.y + tall);
+        ctx.lineTo(p.x - 5, p.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.stroke();
+      const key = 'helm/leg/' + leg.leg + '/' + mark.kind;
+      const seconds = mark.elapsed - elapsed;
+      if (pass)
+        name(chart, p, 'Past ' + spoken(leg.name) + ' ' + helmDistance(pass.altitude), color, 13, key, tag(seconds, ' · ' + flybyWords(pass)), [0, 16, 34, 56]);
+      else
+        name(
+          chart,
+          p,
+          mark.kind === 'escape'
+            ? (mark.meets ? 'Meets ' : 'Leaves for ') + spoken(mark.into!)
+            : mark.kind === 'impact'
+              ? 'Falls to ' + spoken(leg.name)
+              : leg.name + ' ' + (mark.kind === 'periapsis' ? 'low ' : 'high ') + helmDistance(mark.altitude),
+          color,
+          11,
+          key,
+          tag(seconds),
+        );
+    }
+  }
+  for (const ghost of ahead.ghosts) {
+    // A pass is named at its low point. A world she leaves is named where she leaves it.
+    if (ghost.why !== 'leave') continue;
+    const origin = chart.world?.(ghost.host);
+    const p = origin && chart.project(add(ghost.at, origin));
+    if (p && chart.inView(p))
+      name(chart, p, ghost.name + ' by then', '#cfe2f2', 10, 'helm/ghost/' + ghost.leg, tag(ghost.elapsed - elapsed));
+  }
+}
+
 /** Its marks and their names, the push of the drive and the target, over everything else. */
 export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart: HelmChart) {
   const { origin, fix } = chart;
@@ -491,7 +756,7 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
       const what =
         mark.kind === 'escape'
           ? ink.onward
-            ? 'Leaves for ' + spoken(ink.onward)
+            ? (ink.meets ? 'Meets ' : 'Leaves for ') + spoken(ink.onward)
             : markNames.escape
           : mark.kind === 'impact'
             ? markNames.impact
@@ -504,6 +769,25 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
       });
     }
   }
+  if (ink.whatIf) {
+    const { host, mark, text, note } = ink.whatIf;
+    const from = chart.world?.(host);
+    const color = whatIfInk(ink.whatIf);
+    let p = mark && from && chart.project(add(mark, from));
+    const there = !!p && chart.inView(p);
+    // Past the edge of the chart it is named on the last of the line that shows.
+    if (!there) p = whatIfLine(ink.whatIf, chart)?.findLast((at) => chart.inView(at));
+    if (p) {
+      if (there) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, TAU);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      name(chart, p, text, color, 9, 'helm/what-if', { text: note, color: '#ffce85' }, [0, 16, 34, 56]);
+    }
+  }
+  if (ink.ahead) drawAheadMarks(ctx, ink.ahead, ink.elapsed, chart);
   if (ink.nav && origin) drawNavMarks(ctx, ink.nav, chart, origin);
   const { target } = ink;
   if (target && origin) {

@@ -95,7 +95,9 @@ it('anchors world trails and the log plot to live 3D bearings including altitude
       const fix = subtract(site.position, s.state.position);
       expect(arc[0]).toEqual(fix);
       const p = project(fix);
-      const radial = (km: number) => (km < 1010000 ? km : 1010000 * (1 + Math.log(km / 1010000)));
+      // The physical grid is linear out to its 2 million km limit.
+      const knee = 2_000_000;
+      const radial = (km: number) => (km < knee ? km : knee * (1 + Math.log(km / knee)));
       const length = (300 * radial(Math.hypot(...fix))) / radial(1.5 * AU_KM);
       const expected = new Vector3(...fix).normalize().applyQuaternion(q).multiplyScalar(length);
       expect(p.x).toBeCloseTo(expected.x, 6);

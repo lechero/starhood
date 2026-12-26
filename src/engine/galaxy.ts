@@ -1,0 +1,1061 @@
+/**
+ * The Milky Way, drawn around the star systems once the view has pulled back
+ * past the stars that are catalogued one by one.
+ *
+ * Everything here is in heliocentric galactic parsecs: +X toward the Galactic
+ * Centre, +Y the way the Sun is carried round, +Z toward the north Galactic
+ * pole. The group's rotation turns that into the frame the systems are drawn
+ * in; the engine gives it a scale and puts its origin on the Sun.
+ *
+ * What is data and what is not (see docs/galaxy.md):
+ * - Arm lines, the Sun's place, the landmarks, the rings: data.
+ * - The picture of the disc and every star particle: a model built around
+ *   those arm lines (lib/astro/galaxy.ts). No particle is a real star.
+ *
+ * Nothing here hides anything else, so nothing tests or writes depth: light
+ * only ever adds up.
+ */
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DataTexture,
+  DoubleSide,
+  Group,
+  Line,
+  LineBasicMaterial,
+  LineLoop,
+  LineSegments,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  Mesh,
+  Points,
+  RGBAFormat,
+  SRGBColorSpace,
+  ShaderMaterial,
+  UnsignedByteType,
+  Vector3,
+} from 'three';
+
+import { ARMS, MILKY_WAY, WARP } from '../data/galaxy-arms';
+import {
+  KIND_COLOR,
+  LANDMARKS,
+  LOCAL_BUBBLE_PC,
+  RADCLIFFE_WAVE,
+  TIER_WINDOW,
+  type Landmark,
+} from '../data/galaxy-landmarks';
+import { DEG, PC_LY, TAU } from '../lib/astro/constants';
+import { formatNumber } from '../lib/astro/format';
+import {
+  GALACTIC_AXES,
+  type StarCloud,
+  armPath,
+  armRadius,
+  fromDisc,
+  galacticLonLat,
+  galacticToEcliptic,
+  mulberry32,
+  toDisc,
+  warpHeight,
+} from '../lib/astro/galaxy';
+import type { Vec3 } from '../lib/astro/kepler';
+import { type DiscPicture, type GalaxyBuild, LOCAL_KPC } from './galaxy-build';
+import { LabelLayer, type LabelSpec } from './labels';
+import type { MapLayers } from './layers';
+
+export interface GalaxyView {
+  /** How much of the layer shows, 0 to 1: it arrives as the view leaves the catalogued stars. */
+  level: number;
+  /** True radius of the view, parsecs. */
+  reachPc: number;
+  pixelRatio: number;
+  layers: MapLayers;
+  /** Seconds since the last frame, for what fades in. */
+  dt: number;
+}
+
+/** Writes where a point given in ecliptic parsecs from the Sun falls on screen; false if it is behind the camera. */
+export type GalaxyProjector = (x: number, y: number, z: number, out: number[]) => boolean;
+
+/** Heliocentric rings in the plane of the disc, light years. */
+const RING_LY = [500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000];
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const ease = (t: number) => t * t * (3 - 2 * t);
+/** 0 below `lo`, 1 above `hi`, smooth in the logarithm between: for quantities that span orders of magnitude. */
+const rise = (x: number, lo: number, hi: number) => ease(clamp01(Math.log(x / lo) / Math.log(hi / lo)));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Height of the disc's midplane above the Sun at a point of the plane, parsecs: the warp, less the Sun's own height. */
+function discHeight(p: ArrayLike<number>): number {
+  const disc = toDisc(MILKY_WAY, p);
+  return warpHeight(WARP, disc.r, disc.beta) * 1000 - MILKY_WAY.sunHeightPc;
+}
+
+/** A point of the disc, warp included: heliocentric galactic parsecs. */
+function discPoint(rKpc: number, betaDeg: number): Vec3 {
+  return fromDisc(MILKY_WAY, rKpc, betaDeg, warpHeight(WARP, rKpc, betaDeg) * 1000);
+}
+
+/** The view radius, light years, between which a landmark is drawn and named. */
+function landmarkWindow(landmark: Landmark): [number, number] {
+  // What crowds round the black hole only comes apart from it in a close view of the centre.
+  if (landmark.tier === 'centre' && landmark.rank > 0) return [0, 2600];
+  return TIER_WINDOW[landmark.tier];
+}
+
+const STAR_VERTEX = /* glsl */ `
+uniform float uPixelRatio;
+uniform float uSize;
+uniform float uAlpha;
+attribute vec3 aColor;
+attribute float aSize;
+varying vec3 vColor;
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  float size = aSize * uSize;
+  // Below the smallest dot that can be drawn, a star gets dimmer rather than smaller.
+  float drawn = max(size, 1.5);
+  vColor = aColor * uAlpha * (size * size) / (drawn * drawn);
+  gl_PointSize = drawn * uPixelRatio;
+}
+`;
+
+const STAR_FRAGMENT = /* glsl */ `
+varying vec3 vColor;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  if (r > 1.0) discard;
+  float glow = pow(1.0 - r, 1.7);
+  gl_FragColor = vec4(vColor * glow, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const PICTURE_VERTEX = /* glsl */ `
+varying vec2 vUv;
+varying vec2 vPlace;
+void main() {
+  vUv = uv;
+  vPlace = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+// Two pictures share the disc: the whole of it, and a finer one of the Sun's
+// surroundings that takes over inside a circle when the view is close.
+const PICTURE_FRAGMENT = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uOpacity;
+uniform float uNear;
+uniform float uNearRadius;
+uniform float uIsNear;
+varying vec2 vUv;
+varying vec2 vPlace;
+void main() {
+  float inside = uNear * (1.0 - smoothstep(0.62 * uNearRadius, 0.96 * uNearRadius, length(vPlace)));
+  float share = mix(1.0 - inside, inside, uIsNear);
+  gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uOpacity * share, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const RIBBON_VERTEX = /* glsl */ `
+attribute float aAcross;
+attribute vec3 aColor;
+varying float vAcross;
+varying vec3 vColor;
+void main() {
+  vAcross = aAcross;
+  vColor = aColor;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const RIBBON_FRAGMENT = /* glsl */ `
+uniform float uOpacity;
+varying float vAcross;
+varying vec3 vColor;
+void main() {
+  float a = vAcross * vAcross;
+  gl_FragColor = vec4(vColor * uOpacity * exp(-3.4 * a) * (1.0 - a), 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const LINE_VERTEX = /* glsl */ `
+attribute float aAlong;
+attribute float aSolid;
+attribute vec3 aColor;
+varying float vAlong;
+varying float vSolid;
+varying vec3 vColor;
+void main() {
+  vAlong = aAlong;
+  vSolid = aSolid;
+  vColor = aColor;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const LINE_FRAGMENT = /* glsl */ `
+uniform float uOpacity;
+uniform float uDash;
+varying float vAlong;
+varying float vSolid;
+varying vec3 vColor;
+void main() {
+  // Solid where the line is measured, dashed where it is not.
+  if (vSolid < 0.5 && fract(vAlong / uDash) > 0.5) discard;
+  gl_FragColor = vec4(vColor * uOpacity * mix(0.6, 1.0, vSolid), 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const PLACE_VERTEX = /* glsl */ `
+uniform float uPixelRatio;
+uniform float uOpacity;
+uniform float uReach;
+attribute vec3 aColor;
+attribute float aSize;
+attribute vec2 aWindow;
+varying vec3 vColor;
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  float shown = smoothstep(aWindow.x * 0.8, aWindow.x, uReach) * (1.0 - smoothstep(aWindow.y, aWindow.y * 1.25, uReach));
+  vColor = aColor * uOpacity * shown;
+  gl_PointSize = aSize * uPixelRatio;
+}
+`;
+
+const PLACE_FRAGMENT = /* glsl */ `
+varying vec3 vColor;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  if (r > 1.0) discard;
+  float dot = smoothstep(0.42, 0.3, r);
+  float ring = smoothstep(0.16, 0.0, abs(r - 0.8)) * 0.6;
+  gl_FragColor = vec4(vColor * (dot + ring), 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+interface ArmName {
+  slot: number;
+  /** Places along the arm where its name could go: ecliptic parsecs. */
+  candidates: Float32Array;
+  chosen: number;
+  /** The widest view the name is shown in, light years. */
+  maxLy: number;
+}
+
+interface Guide {
+  slot: number;
+  at: Vec3;
+  /** View radius, light years, between which it is named. */
+  from: number;
+  to: number;
+}
+
+/** The Sun's lap of the Galaxy, million years: 2π·8.15 kpc at 236 km/s (Reid et al. 2019). */
+const GALACTIC_YEAR_MYR = 212;
+
+const additive = { blending: AdditiveBlending, transparent: true, depthWrite: false, depthTest: false } as const;
+
+export class GalaxyLayer {
+  readonly group = new Group();
+  /** Whether the star field and the picture have arrived. */
+  built = false;
+
+  private readonly disposables: { dispose(): void }[] = [];
+  private readonly labels: LabelLayer;
+  private readonly unitCircle: BufferGeometry;
+
+  private readonly pictures: { mesh: Mesh; material: ShaderMaterial }[] = [];
+  private stars: ShaderMaterial | null = null;
+  private local: { points: Points; material: ShaderMaterial } | null = null;
+  private readonly satellites: ShaderMaterial;
+  private readonly ribbons: ShaderMaterial;
+  private readonly armLines: ShaderMaterial;
+  private readonly armGroup = new Group();
+  private readonly rings: { line: LineLoop; ly: number; slot: number; at: Vec3 }[] = [];
+  private readonly bubble: LineBasicMaterial;
+  private readonly bubbleGroup = new Group();
+  private readonly wave: Line;
+  private readonly frameGroup = new Group();
+  private readonly frameMaterials: LineBasicMaterial[] = [];
+  private readonly places: Points;
+
+  /** Landmark positions, ecliptic parsecs from the Sun. */
+  private readonly placeAt: Float32Array;
+  /** Where each landmark was on screen in the last frame, NaN when it is not shown. */
+  private readonly placeScreen: Float32Array;
+  private readonly armNames: ArmName[] = [];
+  private readonly guides: Guide[] = [];
+  private readonly selectedTag: HTMLElement;
+  private readonly hoverTag: HTMLElement;
+  /** A ring round the Sun, which is otherwise one dot among a quarter of a million. */
+  private readonly homeTag: HTMLElement;
+  private selected = -1;
+  private hovered = -1;
+  /** 0 to 1 as the star field and picture fade in after arriving. */
+  private arrival = 0;
+  private readonly scratch = [0, 0];
+
+  constructor(
+    private readonly host: HTMLElement,
+    onPick: (id: string) => void,
+    private readonly anisotropy: number,
+  ) {
+    const [x, y, z] = GALACTIC_AXES;
+    this.group.quaternion.setFromRotationMatrix(
+      new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)),
+    );
+    this.group.visible = false;
+
+    this.unitCircle = this.track(new BufferGeometry());
+    {
+      const n = 360;
+      const points = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) {
+        points[k * 3] = Math.cos((k / n) * TAU);
+        points[k * 3 + 1] = Math.sin((k / n) * TAU);
+      }
+      this.unitCircle.setAttribute('position', new BufferAttribute(points, 3));
+    }
+
+    const specs: LabelSpec[] = [];
+
+    // ── Landmarks ─────────────────────────────────────────────────────────
+    const count = LANDMARKS.length;
+    this.placeAt = new Float32Array(count * 3);
+    this.placeScreen = new Float32Array(count * 2).fill(Number.NaN);
+    {
+      const position = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const windows = new Float32Array(count * 2);
+      const color = new Color();
+      LANDMARKS.forEach((landmark, i) => {
+        const at = galacticLonLat(landmark.l, landmark.b, landmark.pc);
+        position.set(at, i * 3);
+        this.placeAt.set(galacticToEcliptic(at), i * 3);
+        color.set(KIND_COLOR[landmark.kind]);
+        colors.set([color.r, color.g, color.b], i * 3);
+        sizes[i] = landmark.kind === 'star' ? 8 : landmark.kind === 'satellite' ? 9 : 10;
+        const [from, to] = landmarkWindow(landmark);
+        windows[i * 2] = from;
+        // Infinity does not survive a float attribute on every driver.
+        windows[i * 2 + 1] = Number.isFinite(to) ? to : 1e12;
+        specs.push({
+          id: landmark.id,
+          text: landmark.name,
+          kind: 'galaxy-place',
+          priority: 4 + landmark.rank / 100,
+          interactive: true,
+          title: `Select ${landmark.name}`,
+          tint: KIND_COLOR[landmark.kind],
+          group: 'places',
+        });
+      });
+      const geometry = this.track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(position, 3));
+      geometry.setAttribute('aColor', new BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new BufferAttribute(sizes, 1));
+      geometry.setAttribute('aWindow', new BufferAttribute(windows, 2));
+      this.places = new Points(
+        geometry,
+        this.track(
+          new ShaderMaterial({
+            vertexShader: PLACE_VERTEX,
+            fragmentShader: PLACE_FRAGMENT,
+            uniforms: { uPixelRatio: { value: 1 }, uOpacity: { value: 0 }, uReach: { value: 1 } },
+            ...additive,
+          }),
+        ),
+      );
+      this.add(this.places, 4);
+    }
+
+    // ── Spiral arms: a soft band, and the line it was fitted along ────────
+    {
+      const ribbon = { position: [] as number[], across: [] as number[], color: [] as number[], index: [] as number[] };
+      const line = { position: [] as number[], along: [] as number[], solid: [] as number[], color: [] as number[] };
+      const color = new Color();
+      for (const arm of ARMS) {
+        const path = armPath(arm, MILKY_WAY, 1);
+        const n = path.beta.length;
+        const pts = path.points;
+        for (let k = 0; k < n; k++) pts[k * 3 + 2] = discHeight(pts.subarray(k * 3, k * 3 + 3));
+        color.set(arm.color);
+        const base = ribbon.position.length / 3;
+        let along = 0;
+        for (let k = 0; k < n; k++) {
+          const a = Math.max(0, k - 1) * 3;
+          const b = Math.min(n - 1, k + 1) * 3;
+          const tx = pts[b] - pts[a];
+          const ty = pts[b + 1] - pts[a + 1];
+          const length = Math.hypot(tx, ty) || 1;
+          const half = 2.1 * path.width[k];
+          const nx = (-ty / length) * half;
+          const ny = (tx / length) * half;
+          // Fade the ends, and show a stretch nobody has measured more faintly.
+          const ends = ease(clamp01(k / 14)) * ease(clamp01((n - 1 - k) / 26));
+          const f = ends * arm.strength * (path.measured[k] ? 1 : 0.55);
+          const o = k * 3;
+          ribbon.position.push(pts[o] + nx, pts[o + 1] + ny, pts[o + 2], pts[o] - nx, pts[o + 1] - ny, pts[o + 2]);
+          ribbon.across.push(1, -1);
+          ribbon.color.push(color.r * f, color.g * f, color.b * f, color.r * f, color.g * f, color.b * f);
+          if (k < n - 1) {
+            const v = base + k * 2;
+            ribbon.index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+            const step = Math.hypot(pts[o + 3] - pts[o], pts[o + 4] - pts[o + 1], pts[o + 5] - pts[o + 2]);
+            const tip = ease(clamp01(k / 8)) * ease(clamp01((n - 1 - k) / 14));
+            line.position.push(pts[o], pts[o + 1], pts[o + 2], pts[o + 3], pts[o + 4], pts[o + 5]);
+            line.along.push(along, along + step);
+            line.solid.push(path.measured[k], path.measured[k]);
+            for (let c = 0; c < 2; c++) line.color.push(color.r * tip, color.g * tip, color.b * tip);
+            along += step;
+          }
+        }
+
+        // Somewhere to write the arm's name, every few degrees along it.
+        if (arm.labels.length === 0) continue;
+        const names = new Map<string, number[]>();
+        const first = arm.nodes[0].beta;
+        const last = arm.nodes[arm.nodes.length - 1].beta;
+        for (let beta = first - 8; beta > last + 14; beta -= 4) {
+          const label = arm.labels.reduce((best, next) =>
+            Math.abs(next.beta - beta) < Math.abs(best.beta - beta) ? next : best,
+          );
+          const at = galacticToEcliptic(discPoint(armRadius(arm, beta)!, beta));
+          if (!names.has(label.text)) names.set(label.text, []);
+          names.get(label.text)!.push(...at);
+        }
+        for (const [text, candidates] of names) {
+          this.armNames.push({
+            slot: specs.length,
+            candidates: Float32Array.from(candidates),
+            chosen: -1,
+            // The two small arms by the bar are named only in a view close enough to tell them from it.
+            maxLy: arm.id.endsWith('3kpc') ? 38_000 : Infinity,
+          });
+          specs.push({
+            id: `arm:${arm.id}:${text}`,
+            text,
+            kind: 'galaxy-arm',
+            priority: 3 + (arm.major ? 0 : 0.2),
+            interactive: false,
+            tint: arm.color,
+            centred: true,
+          });
+        }
+      }
+      const ribbonGeometry = this.track(new BufferGeometry());
+      ribbonGeometry.setAttribute('position', new BufferAttribute(Float32Array.from(ribbon.position), 3));
+      ribbonGeometry.setAttribute('aAcross', new BufferAttribute(Float32Array.from(ribbon.across), 1));
+      ribbonGeometry.setAttribute('aColor', new BufferAttribute(Float32Array.from(ribbon.color), 3));
+      ribbonGeometry.setIndex(new BufferAttribute(Uint32Array.from(ribbon.index), 1));
+      this.ribbons = this.track(
+        new ShaderMaterial({
+          vertexShader: RIBBON_VERTEX,
+          fragmentShader: RIBBON_FRAGMENT,
+          uniforms: { uOpacity: { value: 0 } },
+          ...additive,
+        }),
+      );
+      const ribbonMesh = new Mesh(ribbonGeometry, this.ribbons);
+      ribbonMesh.frustumCulled = false;
+      ribbonMesh.renderOrder = 1;
+
+      const lineGeometry = this.track(new BufferGeometry());
+      lineGeometry.setAttribute('position', new BufferAttribute(Float32Array.from(line.position), 3));
+      lineGeometry.setAttribute('aAlong', new BufferAttribute(Float32Array.from(line.along), 1));
+      lineGeometry.setAttribute('aSolid', new BufferAttribute(Float32Array.from(line.solid), 1));
+      lineGeometry.setAttribute('aColor', new BufferAttribute(Float32Array.from(line.color), 3));
+      this.armLines = this.track(
+        new ShaderMaterial({
+          vertexShader: LINE_VERTEX,
+          fragmentShader: LINE_FRAGMENT,
+          uniforms: { uOpacity: { value: 0 }, uDash: { value: 400 } },
+          ...additive,
+        }),
+      );
+      const lines = new LineSegments(lineGeometry, this.armLines);
+      lines.frustumCulled = false;
+      lines.renderOrder = 3;
+      this.armGroup.add(ribbonMesh, lines);
+      this.group.add(this.armGroup);
+    }
+
+    // ── Rings of distance from the Sun, in the plane of the disc ──────────
+    for (const ly of RING_LY) {
+      const line = new LineLoop(
+        this.unitCircle,
+        this.track(new LineBasicMaterial({ color: '#8fa3bf', opacity: 0, ...additive })),
+      );
+      line.scale.setScalar(ly / PC_LY);
+      this.add(line, 3);
+      // Named where it crosses the way the Sun is heading, clear of the line to the centre.
+      const at = galacticToEcliptic(galacticLonLat(62, 0, ly / PC_LY));
+      this.rings.push({ line, ly, slot: specs.length, at });
+      specs.push({
+        id: `galaxy-ring-${ly}`,
+        text: `${formatNumber(ly)} ly`,
+        kind: 'galaxy-ring',
+        priority: 8,
+        interactive: false,
+      });
+    }
+
+    // ── The Local Bubble, as the sphere it is not ─────────────────────────
+    this.bubble = this.track(new LineBasicMaterial({ color: '#7fd4ff', opacity: 0, ...additive }));
+    for (let plane = 0; plane < 3; plane++) {
+      const line = new LineLoop(this.unitCircle, this.bubble);
+      // Two upright hoops, each turned so neither is edge-on from the Sun–centre line.
+      if (plane > 0) line.rotation.set(Math.PI / 2, 0, plane === 1 ? Math.PI / 4 : -Math.PI / 4, 'ZYX');
+      line.scale.setScalar(LOCAL_BUBBLE_PC);
+      line.frustumCulled = false;
+      line.renderOrder = 3;
+      this.bubbleGroup.add(line);
+    }
+    this.group.add(this.bubbleGroup);
+    const guide = (id: string, text: string, galactic: Vec3, from: number, to: number, priority = 6) => {
+      this.guides.push({ slot: specs.length, at: galacticToEcliptic(galactic), from, to });
+      specs.push({ id, text, kind: 'galaxy-guide', priority, interactive: false });
+    };
+    guide('local-bubble', 'Local Bubble', [0, 0, LOCAL_BUBBLE_PC], 260, 5200);
+
+    // ── The Radcliffe Wave: a curve through its clouds ────────────────────
+    {
+      const spine = RADCLIFFE_WAVE.map(([l, b, pc]) => galacticLonLat(l, b, pc));
+      const curve = spline(spine, 18);
+      const geometry = this.track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(curve, 3));
+      this.wave = new Line(geometry, this.track(new LineBasicMaterial({ color: '#ffb27a', opacity: 0, ...additive })));
+      this.add(this.wave, 3);
+      const mid = Math.floor(curve.length / 6) * 3 + 3 * 18;
+      guide('radcliffe-wave', 'Radcliffe Wave', [curve[mid], curve[mid + 1], curve[mid + 2]], 1500, 26_000);
+    }
+
+    // ── The frame: the Sun's orbit, the line to the centre, the bar ───────
+    {
+      const n = 720;
+      const points = new Float32Array((n + 1) * 3);
+      const colors = new Float32Array((n + 1) * 3);
+      for (let k = 0; k <= n; k++) {
+        // From the Sun backward round the orbit: brightest just behind it, like a planet's trail.
+        const behind = (k / n) * 360;
+        points.set(discPoint(MILKY_WAY.r0Kpc, -behind), k * 3);
+        const f = 0.16 + 0.84 * Math.exp(-behind / 70);
+        colors.set([0.55 * f, 0.78 * f, 1.0 * f], k * 3);
+      }
+      const geometry = this.track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(points, 3));
+      geometry.setAttribute('color', new BufferAttribute(colors, 3));
+      const orbit = new Line(geometry, this.frameMaterial({ vertexColors: true }));
+      const centre = fromDisc(MILKY_WAY, 0, 0);
+      const toCentre = this.track(new BufferGeometry());
+      toCentre.setAttribute('position', new BufferAttribute(Float32Array.from([0, 0, 0, ...centre]), 3));
+      const line = new Line(toCentre, this.frameMaterial({ color: '#9fc4ff' }));
+      for (const object of [orbit, line]) {
+        object.frustumCulled = false;
+        object.renderOrder = 3;
+        this.frameGroup.add(object);
+      }
+      this.group.add(this.frameGroup);
+      const centreLy = Number((MILKY_WAY.r0Kpc * 1000 * PC_LY).toPrecision(3));
+      guide(
+        'to-centre',
+        `${formatNumber(centreLy)} ly to the centre`,
+        [centre[0] * 0.55, 0, centre[2] * 0.55],
+        9000,
+        90_000,
+      );
+      guide(
+        'sun-orbit',
+        `Sun’s orbit · ${GALACTIC_YEAR_MYR} million years a lap`,
+        discPoint(MILKY_WAY.r0Kpc, -52),
+        16_000,
+        160_000,
+      );
+      guide('bar', 'Bar', discPoint(MILKY_WAY.barHalfLengthKpc * 0.62, MILKY_WAY.barAngleDeg), 9000, 120_000, 3.5);
+      guide(
+        'bar-far',
+        'Bar',
+        discPoint(MILKY_WAY.barHalfLengthKpc * 0.62, MILKY_WAY.barAngleDeg + 180),
+        9000,
+        120_000,
+        3.6,
+      );
+    }
+
+    // ── Satellite galaxies: a puff of stars each ──────────────────────────
+    this.satellites = this.starMaterial();
+    this.add(this.starPoints(satelliteStars(), this.satellites), 2);
+
+    this.labels = new LabelLayer(host, specs, onPick);
+    this.labels.enabled = false;
+
+    const makeTag = (kind: string) => {
+      const el = document.createElement('div');
+      el.className = 'sh-tag';
+      el.dataset.kind = kind;
+      el.style.display = 'none';
+      el.append(document.createElement('i'), document.createElement('span'));
+      host.append(el);
+      return el;
+    };
+    this.selectedTag = makeTag('selected');
+    this.hoverTag = makeTag('hover');
+    this.homeTag = makeTag('home');
+  }
+
+  /** Take the star field and the pictures once they have been worked out. */
+  adopt(build: GalaxyBuild): void {
+    if (this.built) return;
+    this.built = true;
+    this.pictures.push(this.picture(build.disc, false), this.picture(build.near, true));
+    this.stars = this.starMaterial();
+    this.add(this.starPoints(build.stars, this.stars), 2);
+    const material = this.starMaterial();
+    const points = this.starPoints(build.local, material);
+    this.local = { points, material };
+    this.add(points, 2);
+  }
+
+  /** Fade and size everything for a view. True while something is still fading in. */
+  setView(view: GalaxyView): boolean {
+    const { level, reachPc, pixelRatio, layers } = view;
+    this.group.visible = level > 0.003;
+    if (!this.group.visible) return false;
+    const ly = reachPc * PC_LY;
+    const arriving = this.built && this.arrival < 1;
+    if (arriving) this.arrival = Math.min(1, this.arrival + view.dt / 1.4);
+    const shown = level * ease(this.arrival);
+    /** 0 in a view of the Sun's surroundings, 1 in a view of the whole disc. */
+    const wide = rise(ly, 6000, 60_000);
+    const near = 1 - rise(ly, 9000, 30_000);
+
+    // The picture carries a view of the whole disc, where a quarter of a million points would
+    // run together into white; close in it is only a glow behind them, and the points carry the view.
+    const crowd = rise(ly, 2500, 30_000);
+    const sparkle = mix(1, 0.11, crowd);
+    const pointSize = mix(1.25, 0.7, crowd);
+    for (const { material } of this.pictures) {
+      material.uniforms.uOpacity.value = shown * mix(0.3, 1, rise(ly, 4000, 40_000));
+      material.uniforms.uNear.value = near;
+    }
+    if (this.stars) {
+      this.stars.uniforms.uAlpha.value = shown * sparkle;
+      this.stars.uniforms.uSize.value = pointSize;
+      this.stars.uniforms.uPixelRatio.value = pixelRatio;
+    }
+    if (this.local) {
+      this.local.points.visible = near > 0.01;
+      this.local.material.uniforms.uAlpha.value = shown * near * sparkle;
+      this.local.material.uniforms.uSize.value = pointSize;
+      this.local.material.uniforms.uPixelRatio.value = pixelRatio;
+    }
+    this.satellites.uniforms.uAlpha.value = level * rise(ly, 16_000, 60_000) * 0.8;
+    this.satellites.uniforms.uSize.value = 1;
+    this.satellites.uniforms.uPixelRatio.value = pixelRatio;
+
+    const arms = layers.galaxyArms ? level * rise(ly, 600, 2400) : 0;
+    this.armGroup.visible = arms > 0.004;
+    // From inside an arm its band is a fog over everything, so it waits for a view that takes in its width.
+    this.ribbons.uniforms.uOpacity.value = arms * rise(ly, 1800, 9000) * mix(0.1, 0.03, wide);
+    this.armLines.uniforms.uOpacity.value = arms * 0.85;
+    // Dashes that stay a readable length on screen, in steps so they do not crawl while zooming.
+    this.armLines.uniforms.uDash.value = Math.pow(2, Math.round(Math.log2(reachPc / 28)));
+
+    for (const ring of this.rings) {
+      const ratio = ring.ly / ly;
+      const opacity = layers.mapRings ? level * rise(ratio, 0.07, 0.13) * (1 - rise(ratio, 1.7, 2.6)) : 0;
+      ring.line.visible = opacity > 0.01;
+      (ring.line.material as LineBasicMaterial).opacity = opacity * 0.3;
+    }
+
+    const guides = layers.galaxyGuides ? level : 0;
+    this.bubble.opacity = guides * rise(ly, 170, 420) * (1 - rise(ly, 3600, 9000)) * 0.5;
+    this.bubbleGroup.visible = this.bubble.opacity > 0.01;
+    const wave = guides * rise(ly, 800, 2000) * (1 - rise(ly, 26_000, 60_000));
+    this.wave.visible = wave > 0.01;
+    (this.wave.material as LineBasicMaterial).opacity = wave * 0.95;
+    const frame = guides * rise(ly, 4500, 14_000);
+    this.frameGroup.visible = frame > 0.01;
+    for (const material of this.frameMaterials) material.opacity = frame * 0.6;
+
+    const places = this.places.material as ShaderMaterial;
+    this.places.visible = layers.galaxyPlaces;
+    places.uniforms.uOpacity.value = level;
+    places.uniforms.uReach.value = ly;
+    places.uniforms.uPixelRatio.value = pixelRatio;
+    return arriving;
+  }
+
+  /**
+   * Name what is in view. Call once a frame, after `setView`. `reserved` is
+   * screen space other labels already hold, as flat [left, top, right, bottom] boxes.
+   */
+  placeLabels(
+    project: GalaxyProjector,
+    width: number,
+    height: number,
+    view: GalaxyView,
+    reserved: readonly number[] = [],
+  ): void {
+    const { level, layers } = view;
+    const ly = view.reachPc * PC_LY;
+    const out = this.scratch;
+    const live = level > 0.5;
+    this.labels.enabled = live;
+    const fade = level.toFixed(2);
+    if (this.host.style.getPropertyValue('--sh-galaxy') !== fade) this.host.style.setProperty('--sh-galaxy', fade);
+
+    const inView = (x: number, y: number, marginX: number, marginY: number) =>
+      x > marginX && x < width - marginX && y > marginY && y < height - marginY;
+
+    // Landmarks.
+    const at = this.placeAt;
+    // Fewer names in a view of the whole disc, where the arms' own names need the room.
+    const room = (width * height) / mix(42_000, 78_000, rise(ly, 14_000, 50_000));
+    this.labels.cap('places', Math.round(Math.min(30, Math.max(8, room))));
+    for (let i = 0; i < LANDMARKS.length; i++) {
+      const [from, to] = landmarkWindow(LANDMARKS[i]);
+      // The selected landmark stays, however far the view has moved from the one it belongs to.
+      const shown = live && layers.galaxyPlaces && (i === this.selected || (ly >= from * 0.9 && ly <= to * 1.1));
+      const ok = shown && project(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], out);
+      this.placeScreen[i * 2] = ok ? out[0] : Number.NaN;
+      this.placeScreen[i * 2 + 1] = out[1];
+      const named =
+        ok && layers.mapNames && i !== this.selected && i !== this.hovered && inView(out[0], out[1], -20, -10);
+      this.labels.place(i, out[0], out[1], 5, named);
+    }
+
+    // Arm names: one each, at whichever place along the arm is nearest the middle of the view.
+    const namesOn = live && layers.galaxyArms && layers.mapNames && ly > 1400;
+    for (const name of this.armNames) {
+      let best = -1;
+      let bestScore = Infinity;
+      let keptScore = Infinity;
+      if (namesOn && ly <= name.maxLy) {
+        const c = name.candidates;
+        for (let k = 0; k < c.length / 3; k++) {
+          if (!project(c[k * 3], c[k * 3 + 1], c[k * 3 + 2], out) || !inView(out[0], out[1], 70, 34)) continue;
+          const score = Math.hypot(out[0] - width / 2, (out[1] - height / 2) * 1.3);
+          if (k === name.chosen) keptScore = score;
+          if (score < bestScore) {
+            bestScore = score;
+            best = k;
+          }
+        }
+        // Stay put unless somewhere clearly better has come into view, so names do not hop about.
+        if (keptScore < bestScore * 1.5 + 40) best = name.chosen;
+      }
+      name.chosen = best;
+      if (best >= 0)
+        project(name.candidates[best * 3], name.candidates[best * 3 + 1], name.candidates[best * 3 + 2], out);
+      this.labels.place(name.slot, out[0], out[1], 0, best >= 0);
+    }
+
+    for (const ring of this.rings) {
+      const ok = live && ring.line.visible && project(ring.at[0], ring.at[1], ring.at[2], out);
+      this.labels.place(ring.slot, out[0] + 6, out[1], 0, ok && inView(out[0], out[1], 0, 12));
+    }
+    for (const guide of this.guides) {
+      const ok =
+        live &&
+        layers.galaxyGuides &&
+        ly >= guide.from &&
+        ly <= guide.to &&
+        project(guide.at[0], guide.at[1], guide.at[2], out);
+      this.labels.place(guide.slot, out[0] + 6, out[1], 0, ok && inView(out[0], out[1], 0, 12));
+    }
+    this.labels.commit(width, reserved);
+    this.placeTag(this.selectedTag, this.selected);
+    this.placeTag(this.hoverTag, this.hovered === this.selected ? -1 : this.hovered);
+    const home = live && ly > 700 && project(0, 0, 0, out);
+    this.homeTag.style.display = home ? '' : 'none';
+    if (home) this.homeTag.style.transform = `translate(${out[0].toFixed(1)}px,${out[1].toFixed(1)}px)`;
+  }
+
+  /** The landmark drawn nearest a point of the view, within `radius` pixels. */
+  landmarkAt(x: number, y: number, radius: number): string | null {
+    let best = -1;
+    let bestD = radius * radius;
+    for (let i = 0; i < LANDMARKS.length; i++) {
+      const dx = this.placeScreen[i * 2] - x;
+      const dy = this.placeScreen[i * 2 + 1] - y;
+      const d = dx * dx + dy * dy; // NaN for a landmark not shown, which never wins
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best >= 0 ? LANDMARKS[best].id : null;
+  }
+
+  select(id: string | null): void {
+    const next = id ? LANDMARKS.findIndex((landmark) => landmark.id === id) : -1;
+    if (next === this.selected) return;
+    // Its dot is drawn in every view while it is selected, and goes back to its own views after.
+    const windows = this.places.geometry.getAttribute('aWindow') as BufferAttribute;
+    if (this.selected >= 0) {
+      const [from, to] = landmarkWindow(LANDMARKS[this.selected]);
+      windows.setXY(this.selected, from, Number.isFinite(to) ? to : 1e12);
+    }
+    if (next >= 0) windows.setXY(next, 0, 1e12);
+    windows.needsUpdate = true;
+    this.selected = next;
+  }
+
+  hover(id: string | null): boolean {
+    const next = id ? LANDMARKS.findIndex((landmark) => landmark.id === id) : -1;
+    if (next === this.hovered) return false;
+    this.hovered = next;
+    return true;
+  }
+
+  /** Where a landmark is: ecliptic parsecs from the Sun. */
+  position(id: string): Vec3 | null {
+    const i = LANDMARKS.findIndex((landmark) => landmark.id === id);
+    return i < 0 ? null : [this.placeAt[i * 3], this.placeAt[i * 3 + 1], this.placeAt[i * 3 + 2]];
+  }
+
+  /** Nothing of the layer is named or drawn until the next view. */
+  hide(): void {
+    this.group.visible = false;
+    if (this.labels.enabled) {
+      this.labels.enabled = false;
+      this.labels.commit(0);
+    }
+    this.placeScreen.fill(Number.NaN);
+    this.selectedTag.style.display = this.hoverTag.style.display = this.homeTag.style.display = 'none';
+  }
+
+  dispose(): void {
+    this.labels.dispose();
+    this.selectedTag.remove();
+    this.hoverTag.remove();
+    this.homeTag.remove();
+    this.host.style.removeProperty('--sh-galaxy');
+    this.group.removeFromParent();
+    for (const d of this.disposables) d.dispose();
+  }
+
+  private placeTag(el: HTMLElement, index: number): void {
+    const x = index >= 0 ? this.placeScreen[index * 2] : Number.NaN;
+    if (Number.isNaN(x)) {
+      if (el.style.display !== 'none') el.style.display = 'none';
+      return;
+    }
+    const landmark = LANDMARKS[index];
+    if (el.dataset.place !== landmark.id) {
+      el.dataset.place = landmark.id;
+      el.lastElementChild!.textContent = `${landmark.name} · ${formatNumber(Number((landmark.pc * PC_LY).toPrecision(3)))} ly`;
+    }
+    el.style.display = '';
+    el.style.transform = `translate(${x.toFixed(1)}px,${this.placeScreen[index * 2 + 1].toFixed(1)}px)`;
+  }
+
+  private track<T extends { dispose(): void }>(x: T): T {
+    this.disposables.push(x);
+    return x;
+  }
+
+  private add(object: Points | Line | Mesh, order: number): void {
+    object.frustumCulled = false;
+    object.renderOrder = order;
+    this.group.add(object);
+  }
+
+  private frameMaterial(options: { color?: string; vertexColors?: boolean }): LineBasicMaterial {
+    const material = this.track(new LineBasicMaterial({ ...options, opacity: 0, ...additive }));
+    this.frameMaterials.push(material);
+    return material;
+  }
+
+  private starMaterial(): ShaderMaterial {
+    return this.track(
+      new ShaderMaterial({
+        vertexShader: STAR_VERTEX,
+        fragmentShader: STAR_FRAGMENT,
+        uniforms: { uPixelRatio: { value: 1 }, uSize: { value: 1 }, uAlpha: { value: 0 } },
+        ...additive,
+      }),
+    );
+  }
+
+  private starPoints(cloud: StarCloud, material: ShaderMaterial): Points {
+    const geometry = this.track(new BufferGeometry());
+    geometry.setAttribute('position', new BufferAttribute(cloud.positions, 3));
+    geometry.setAttribute('aColor', new BufferAttribute(cloud.colors, 3));
+    geometry.setAttribute('aSize', new BufferAttribute(cloud.sizes, 1));
+    geometry.setDrawRange(0, cloud.count);
+    return new Points(geometry, material);
+  }
+
+  /** A picture of the disc laid on its midplane, warp and all. */
+  private picture(picture: DiscPicture, isNear: boolean): { mesh: Mesh; material: ShaderMaterial } {
+    const texture = this.track(
+      new DataTexture(picture.image, picture.size, picture.size, RGBAFormat, UnsignedByteType),
+    );
+    texture.colorSpace = SRGBColorSpace;
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = this.anisotropy;
+    texture.needsUpdate = true;
+
+    const n = isNear ? 32 : 80;
+    const position = new Float32Array((n + 1) * (n + 1) * 3);
+    const uv = new Float32Array((n + 1) * (n + 1) * 2);
+    const index = new Uint16Array(n * n * 6);
+    const [cx, cy] = picture.centre;
+    const half = picture.halfKpc;
+    for (let j = 0, v = 0; j <= n; j++) {
+      for (let i = 0; i <= n; i++, v++) {
+        const x = cx - half + (2 * half * i) / n;
+        const y = cy - half + (2 * half * j) / n;
+        position.set(discPoint(Math.hypot(x, y), Math.atan2(y, x) / DEG), v * 3);
+        uv[v * 2] = i / n;
+        uv[v * 2 + 1] = j / n;
+      }
+    }
+    for (let j = 0, k = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = j * (n + 1) + i;
+        const b = a + n + 1;
+        index.set([a, a + 1, b, a + 1, b + 1, b], k);
+        k += 6;
+      }
+    }
+    const geometry = this.track(new BufferGeometry());
+    geometry.setAttribute('position', new BufferAttribute(position, 3));
+    geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+    geometry.setIndex(new BufferAttribute(index, 1));
+    const material = this.track(
+      new ShaderMaterial({
+        vertexShader: PICTURE_VERTEX,
+        fragmentShader: PICTURE_FRAGMENT,
+        uniforms: {
+          uMap: { value: texture },
+          uOpacity: { value: 0 },
+          uNear: { value: 0 },
+          uNearRadius: { value: LOCAL_KPC * 1000 },
+          uIsNear: { value: isNear ? 1 : 0 },
+        },
+        // Seen from both poles.
+        side: DoubleSide,
+        ...additive,
+      }),
+    );
+    const mesh = new Mesh(geometry, material);
+    this.add(mesh, 0);
+    return { mesh, material };
+  }
+}
+
+/** A smooth curve through points (Catmull–Rom), `steps` samples to each stretch. */
+function spline(points: Vec3[], steps: number): Float32Array {
+  const out: number[] = [];
+  const at = (k: number) => points[Math.min(points.length - 1, Math.max(0, k))];
+  for (let k = 0; k < points.length - 1; k++) {
+    const [p0, p1, p2, p3] = [at(k - 1), at(k), at(k + 1), at(k + 2)];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      for (let c = 0; c < 3; c++) {
+        out.push(
+          0.5 *
+            (2 * p1[c] +
+              (p2[c] - p0[c]) * t +
+              (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t +
+              (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t * t * t),
+        );
+      }
+    }
+  }
+  out.push(...points[points.length - 1]);
+  return Float32Array.from(out);
+}
+
+/**
+ * Stand-in stars for the satellite galaxies: each a ball with the size that
+ * holds half its light, the Large Magellanic Cloud flattened and given its
+ * bar, the Sagittarius dwarf drawn out along its orbit. Shapes are sketches.
+ */
+function satelliteStars(): StarCloud {
+  const rand = mulberry32(88_172_645);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(TAU * rand());
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const sizes: number[] = [];
+  for (const galaxy of LANDMARKS) {
+    if (galaxy.kind !== 'satellite' || !galaxy.sizePc) continue;
+    const centre = galacticLonLat(galaxy.l, galaxy.b, galaxy.pc);
+    const sight = centre.map((c) => c / galaxy.pc);
+    // A Plummer sphere holds half its light, as seen on the sky, inside its scale radius.
+    const scale = galaxy.sizePc / 2;
+    const count =
+      galaxy.id === 'lmc' ? 9000 : galaxy.id === 'smc' ? 3200 : galaxy.id === 'sagittarius-dwarf' ? 2600 : 260;
+    // Two directions across the line of sight, for the Large Cloud's disc and bar.
+    const across = normalise([sight[1], -sight[0], 0]);
+    const normal = normalise([sight[0] + 0.7 * across[0], sight[1] + 0.7 * across[1], sight[2] + 0.7 * across[2]]);
+    const bar = normalise(cross(normal, across));
+    for (let n = 0; n < count; n++) {
+      // Stop at the radius that holds 97% of it, or a few stars would land absurdly far out.
+      const r = scale / Math.sqrt(Math.pow(0.97 * rand(), -2 / 3) - 1);
+      const cosT = 2 * rand() - 1;
+      const sinT = Math.sqrt(1 - cosT * cosT);
+      const phi = TAU * rand();
+      let p: Vec3 = [r * sinT * Math.cos(phi), r * sinT * Math.sin(phi), r * cosT];
+      let young = rand() < 0.08;
+      if (galaxy.id === 'lmc') {
+        young = rand() < 0.3;
+        if (rand() < 0.22) {
+          const along = gauss() * scale * 0.5;
+          p = [0, 1, 2].map((c) => bar[c] * along + gauss() * scale * 0.11) as Vec3;
+          young = false;
+        }
+        const out = p[0] * normal[0] + p[1] * normal[1] + p[2] * normal[2];
+        p = p.map((c, k) => c - 0.8 * out * normal[k]) as Vec3;
+      } else if (galaxy.id === 'smc') {
+        young = rand() < 0.4;
+        const out = p[0] * sight[0] + p[1] * sight[1] + p[2] * sight[2];
+        // The Small Cloud is several times deeper along the line of sight than it is wide.
+        p = p.map((c, k) => c + 1.4 * out * sight[k]) as Vec3;
+      } else if (galaxy.id === 'sagittarius-dwarf') {
+        // Its orbit carries it almost straight over the Galaxy's poles.
+        const axis = normalise([0.08, 0.2, 1]);
+        const out = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+        p = p.map((c, k) => c + 2.2 * out * axis[k]) as Vec3;
+      }
+      positions.push(centre[0] + p[0], centre[1] + p[1], centre[2] + p[2]);
+      const bright = 0.2 + 0.6 * rand() ** 3;
+      if (young && rand() < 0.06) colors.push(1 * bright, 0.34 * bright, 0.5 * bright);
+      else if (young) colors.push(0.6 * bright, 0.76 * bright, 1 * bright);
+      else colors.push(1 * bright, 0.88 * bright, 0.72 * bright);
+      sizes.push(1.1 + 1.3 * rand() ** 2);
+    }
+  }
+  return {
+    count: sizes.length,
+    positions: Float32Array.from(positions),
+    colors: Float32Array.from(colors),
+    sizes: Float32Array.from(sizes),
+  };
+}
+
+function normalise(v: number[]): Vec3 {
+  const length = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / length, v[1] / length, v[2] / length];
+}
+
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}

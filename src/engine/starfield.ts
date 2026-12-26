@@ -41,6 +41,8 @@ export interface StarView {
   pixelsPerUnit: number;
   layers: MapLayers;
   selected: number;
+  /** 0 to 1 as the view pulls back into the Galaxy, where the rings and stalks of this map bow out. */
+  galaxy?: number;
 }
 
 /** Stars that can carry a label. The rest are named on hover. */
@@ -348,7 +350,7 @@ export class StarFieldLayer {
     const close = this.closeReach / reach;
     u.uShrink.value = Math.min(1, Math.max(0.6, Math.pow(close, 0.3)));
     const spread = Math.min(1, Math.max(0, (close - 0.3) / 0.4));
-    const aid = mapActive ? MathUtils.smoothstep(map, 0.35, 1) * opacity : 0;
+    const aid = mapActive ? MathUtils.smoothstep(map, 0.35, 1) * opacity * (1 - (view.galaxy ?? 0)) : 0;
     // At wide zoom, keep shells in the same neighbourhood as the height lines.
     // Picking a more distant star always brings its outline back.
     if (mapActive) {

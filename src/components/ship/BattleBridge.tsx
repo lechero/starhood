@@ -49,6 +49,8 @@ export function createFlightDraft(ops: () => Controls) {
 // never gives a ship new orders or transfers its weapons lock.
 export function BattleBridge(props: {
   controls: Controls;
+  station?: Station;
+  close?: () => void;
   overview: () => void;
   standDown?: () => void;
   battle?: () => void;
@@ -59,12 +61,19 @@ export function BattleBridge(props: {
   const hud = () => ops().hud();
   const fleet = () => hud().fleet!;
   const flag = () => hud().flagId;
-  const [station, setStation] = createSignal<Station>('Sensors');
-  const [full, setFull] = createSignal(false);
-  const [visible, setVisible] = createSignal(true);
+  // Only a new hull briefing resets the desk. Acknowledging an alert or
+  // receiving a guided-fire warning keeps the captain's current choices.
+  const report = createMemo<number[] | undefined>(previous => ops().briefing() ?? previous);
+  const [station, setStation] = createSignal<Station>(() => report() ? 'Sensors' : props.station ?? 'Sensors');
+  const perReport = <T,>(initial: T) => createSignal<T>(() => {
+    report();
+    return initial;
+  });
+  const [full, setFull] = perReport(false);
+  const [visible, setVisible] = perReport(true);
   const expanded = () => props.expanded ?? visible();
-  const [category, setCategory] = createSignal<Priority>('Any');
-  const [receipt, say] = createSignal('');
+  const [category, setCategory] = perReport<Priority>('Any');
+  const [receipt, say] = perReport('');
   const [intercepting, setIntercepting] = createSignal(false);
   const { pilot, setPilot, group, setGroup, guard, setGuard, priority, setPriority } = createFlightDraft(ops);
   const [ships, setShips] = createSignal<number[]>();
@@ -72,8 +81,36 @@ export function BattleBridge(props: {
   const detail = () => stations.find(s => s.name === station())!;
   const contacts = createMemo(() => hud().contacts.filter(u => !u.friendly)
     .sort((a, b) => Number(b.held) - Number(a.held) || a.range - b.range));
+  // Keep the full set of individual rounds in All tracks. At a station
+  // represent each stream by its next arrival, or the round being inspected.
+  const streams = createMemo(() => {
+    const chosen = ops().inspected();
+    const leads = new Map<number, string>();
+    for (const f of hud().incoming) {
+      const id = chosen !== undefined && f.ids.includes(chosen) ? chosen : f.id;
+      leads.set(id, f.label);
+    }
+    return leads;
+  });
+  const plotted = createMemo(() => contacts().filter(u => !isRound(u) || streams().has(u.id) ||
+    u.id === ops().inspected() || (u.held && !u.target)));
+  const covers = createMemo(() => {
+    const rows = new Map<number, { name: string; count: number; eta?: number }>();
+    for (const f of hud().incoming) {
+      if (f.kind === 'Slug' || !friendlies().some(u => u.id === f.target)) continue;
+      const row = rows.get(f.target);
+      if (row) row.count += f.ids.length;
+      else rows.set(f.target, { name: f.name, count: f.ids.length, eta: f.eta });
+    }
+    return [...rows].map(([id, row]) => ({ id, ...row }));
+  });
+  function cover(id: number) {
+    change('CAC');
+    setGuard(id);
+    setPriority('Ordnance');
+  }
   // Inspecting a round on Sensors must not turn it into a ship's attack order.
-  const filtered = createMemo(() => contacts().filter(u => {
+  const filtered = createMemo(() => plotted().filter(u => {
     switch (station()) {
       case 'Sensors': return category() === 'Any' || threatClass(u) === category();
       case 'CAC': return u.held && u.kind !== 'Slug';
@@ -95,13 +132,23 @@ export function BattleBridge(props: {
   const escorts = () => friendlies().filter(u => (ships() ?? [flag()]).includes(u.id)).map(u => u.id);
   const objective = () => friendlies().find(u => u.name === hud().protect);
   const protectedShip = () => friendlies().find(u => u.id === (guard() ?? objective()?.id ?? flag()));
-  const inbound = () => contacts().filter(u => u.held && isRound(u) && u.kind !== 'Slug' && u.target === protectedShip()?.name).length;
+  const inbound = () => covers().find(row => row.id === protectedShip()?.id);
   // The chosen group is a pending selection. Its lead's current order
   // is independent until the captain explicitly sends a new one.
   const which = () => flight()?.[group()].map(u => u.id) ?? [];
   const ready = () => hud().squadrons?.some(s => s.ready > 0);
   const toShip = () => fleet().roster.find(u => u.id === flag());
   const attackable = () => threat()?.held && threatClass(threat()!) !== 'Ordnance';
+  const attackBlock = createMemo(() => {
+    const track = threat();
+    if (!expanded() || !track?.held || full()) return '';
+    switch (station()) {
+      case 'CAC': return intercepting() ? ops().attackBlock(which(), track.id) : '';
+      case 'Tactical': return ops().attackBlock([flag()], track.id);
+      case 'Comms': return ops().attackBlock(escorts(), track.id);
+      default: return '';
+    }
+  });
   const solution = createMemo(() => {
     const target = hud().target;
     if (!target || station() !== 'Tactical' || threat()?.id !== target.id) return;
@@ -120,7 +167,7 @@ export function BattleBridge(props: {
   };
   function filter(kind: Priority) {
     setCategory(kind);
-    const first = contacts().find(u => kind === 'Any' || threatClass(u) === kind);
+    const first = plotted().find(u => kind === 'Any' || threatClass(u) === kind);
     if (first) inspect(first.id);
   }
   function change(name: Station) {
@@ -132,13 +179,6 @@ export function BattleBridge(props: {
     if (props.expanded === undefined) setVisible(value);
     else props.onExpand(value);
   }
-  createEffect(() => ops().briefing(), ids => {
-    if (!ids?.length) return;
-    change('Sensors');
-    setVisible(true);
-    setFull(false);
-    setCategory('Any');
-  });
   // A new drill can reuse the same numeric hull and flight IDs.
   createEffect(() => hud() && ops().game(), (game, previous) => {
     if (game === previous) return;
@@ -175,9 +215,12 @@ export function BattleBridge(props: {
       <AdmiralOrders controls={ops()} fit={props.overview} standDown={props.standDown} expanded={props.expanded} onExpand={props.onExpand} crew={() => setFull(false)} />
     }>
       <aside class="ad-orders bb-crew" aria-label="Bridge crew" data-open={expanded()} data-contact={!!ops().alert()}>
+        <Show when={props.close}>
+          <button class="bb-close" aria-label="Close bridge crew" onClick={() => props.close?.()}><Glyph name="close" /></button>
+        </Show>
         <button class="ao-title" aria-expanded={expanded() ? 'true' : 'false'} onClick={() => expand(!expanded())}>
           <Glyph name="compass" size={16} /><strong>Bridge crew</strong>
-          <Show when={contacts().length}><b title="Hostile tracks">{contacts().length}</b></Show><Glyph name="down" size={14} />
+          <Show when={plotted().length}><b title="Hostile tracks and salvos">{plotted().length}</b></Show><Glyph name="down" size={14} />
         </button>
         <Show when={expanded()}>
           <div class="bb-body" data-station={station()} style={{ '--station': detail().color }}>
@@ -190,18 +233,34 @@ export function BattleBridge(props: {
               )}</For>
             </nav>
             <header><strong>{detail().name} · {detail().officer}</strong><span>{detail().duty}</span></header>
+            <Show when={station() === 'Tactical' || station() === 'Comms' || station() === 'Sensors'}>
+              <Show when={covers().length}>
+                <div class="bb-salvos" aria-label="Incoming guided fire">
+                  <For each={covers()} keyed={false}>{row => (
+                    <button class="bb-cover" aria-label={'Cover ' + row().name} title="Prepare air cover against incoming ordnance"
+                      onClick={() => cover(row().id)}>
+                      <Glyph name="shield" size={16} />
+                      <span>Cover {row().name}<small>{row().count} inbound</small></span>
+                      <Show when={row().eta !== undefined}><time>{clock(row().eta!)}</time></Show>
+                      <Glyph name="right" size={13} />
+                    </button>
+                  )}</For>
+                </div>
+              </Show>
+            </Show>
             <Show when={station() !== 'Helm' && station() !== 'CAC'}>
-              <Show when={threat()} fallback={<p>{contacts().length ? 'No matching tracks' : 'Scanning · No hostile tracks'}</p>}>
+              <Show when={threat()} fallback={<p>{hud().incoming.length && (station() !== 'Sensors' || category() === 'Ships')
+                ? 'Searching for launchers' : plotted().length ? 'No matching tracks' : 'Scanning · No hostile tracks'}</p>}>
                 {track => (
                   <div class="bb-track">
                     <BattleIcon model={track().model} size={28} hostile />
-                    <div><strong>{track().name}</strong>
+                    <div><strong>{streams().get(track().id) ?? track().name}</strong>
                       <small>{track().held ? distance(track().range) + ' · ' + (track().target ? '→ ' + track().target : contactClass(track())) : 'Lost · last estimate'}</small>
                     </div>
                     <Show when={station() !== 'Sensors' && filtered().length > 1}>
                       <Glyph name="down" size={14} />
                       <select aria-label="Threat" value={track().id} onChange={e => inspect(+e.currentTarget.value)}>
-                        <For each={filtered()} keyed={false}>{u => <option value={u().id}>{u().name} · {distance(u().range)}</option>}</For>
+                        <For each={filtered()} keyed={false}>{u => <option value={u().id}>{streams().get(u().id) ?? u().name} · {distance(u().range)}</option>}</For>
                       </select>
                     </Show>
                   </div>
@@ -218,7 +277,8 @@ export function BattleBridge(props: {
               <div class="bb-list">
                 <For each={filtered()} keyed={false}>{u => (
                   <button aria-pressed={threat()?.id === u().id ? 'true' : 'false'} onClick={() => inspect(u().id)}>
-                    <BattleIcon model={u().model} size={19} hostile /><span>{u().name}{u().target && ' → ' + u().target}</span><small>{u().held ? distance(u().range) : 'Lost'}</small>
+                    <BattleIcon model={u().model} size={19} hostile /><span>{streams().get(u().id) ?? u().name}{u().target && ' → ' + u().target}</span>
+                    <Show when={!isRound(u())}><small>{u().held ? distance(u().range) : 'Lost'}</small></Show>
                   </button>
                 )}</For>
               </div>
@@ -245,7 +305,7 @@ export function BattleBridge(props: {
             </Show>
             <Show when={station() === 'Navigation'}>
               <p>{hud().flagship} · {toShip()?.action} {toShip()?.eta ? '· ETA ' + clock(toShip()!.eta!) : ''}</p>
-              <button disabled={!threat()?.held} onClick={fly}>Go to track position</button>
+              <Show when={threat()?.held}><button onClick={fly}>Go to track position</button></Show>
               <div class="bb-split">
                 <For each={['Easy', 'Hard'] as const}>{mode =>
                   <button aria-pressed={fleet().pace === mode ? 'true' : 'false'} onClick={() => ops().pace(mode)}>{mode} burn</button>
@@ -254,9 +314,9 @@ export function BattleBridge(props: {
               <button onClick={() => props.overview()}>Flagship overview</button>
               <Show when={hud().events[0]}>{event => <p>{event().text} · {clock(event().time - hud().time)}</p>}</Show>
             </Show>
-            <Show when={station() === 'Tactical'}>
-              <button disabled={!attackable()} onClick={() => { ops().select([flag()]); ops().lock(threat()!.id); }}>Lock for {hud().flagship}</button>
-              <button disabled={!attackable()} onClick={() => intercept([flag()])}>Pursue and attack</button>
+            <Show when={station() === 'Tactical' && attackable()}>
+              <button onClick={() => { ops().select([flag()]); ops().lock(threat()!.id); }}>Lock for {hud().flagship}</button>
+              <button disabled={!!attackBlock()} onClick={() => intercept([flag()])}>Pursue and attack</button>
               <p>{hud().target ? 'Lock · ' + hud().target!.name + ' · ' + hud().target!.stage : 'No weapons lock'}</p>
               <Show when={solution()}>{best => (
                 <p class="bb-solution">{best().hits ? best().name + ' · ~' + best().hits + ' through in ' + best().time : 'Low odds · Hold fire or increase salvo'}</p>
@@ -288,9 +348,9 @@ export function BattleBridge(props: {
                 <Show when={!intercepting()} fallback={
                   <Show when={threat()} fallback={<p>No interceptable tracks</p>}>
                     <select aria-label="Threat" value={threat()?.id} onChange={e => inspect(+e.currentTarget.value)}>
-                      <For each={filtered()} keyed={false}>{u => <option value={u().id}>{u().name} · {distance(u().range)}{u().target && ' → ' + u().target}</option>}</For>
+                      <For each={filtered()} keyed={false}>{u => <option value={u().id}>{streams().get(u().id) ?? u().name} · {distance(u().range)}{u().target && ' → ' + u().target}</option>}</For>
                     </select>
-                    <button disabled={!which().length || !threat()?.held} onClick={() => intercept(which())}>Attack · {threat()?.name}</button>
+                    <button disabled={!which().length || !threat()?.held || !!attackBlock()} onClick={() => intercept(which())}>Attack · {threat()?.name}</button>
                   </Show>
                 }>
                   <div class="bb-guard">
@@ -306,7 +366,10 @@ export function BattleBridge(props: {
                       </select>
                     </label>
                   </div>
-                  <Show when={inbound()}><p class="bb-inbound">{inbound()} inbound → {protectedShip()?.name}</p></Show>
+                  <Show when={inbound()}>{row => (
+                    <p class="bb-inbound">{row().count} inbound → {row().name}
+                      {row().eta !== undefined && ' · ' + clock(row().eta!)}</p>
+                  )}</Show>
                   <div class="bb-split">
                     <button disabled={!hud().fighting || !which().length || !protectedShip()} onClick={() => defend('Defend')}>Defend</button>
                     <button disabled={!hud().fighting || !which().length || !protectedShip()} onClick={() => defend('Patrol')}>Patrol</button>
@@ -331,9 +394,14 @@ export function BattleBridge(props: {
                   <button aria-pressed={fleet().formation === shape ? 'true' : 'false'} onClick={() => ops().formation(shape)}>{shape}</button>
                 }</For>
               </div>
-              <button disabled={!escorts().length || !attackable()} onClick={() => intercept(escorts())}>Attack · {escorts().length} selected</button>
+              <Show when={attackable()}>
+                <button disabled={!escorts().length || !!attackBlock()} onClick={() => intercept(escorts())}>Attack · {escorts().length} selected</button>
+              </Show>
               <Show when={escorts().some(id => id !== flag())}><button onClick={() => send(escorts().filter(id => id !== flag()), { kind: 'Form up' })}>Form on {hud().flagship}</button></Show>
             </Show>
+            <Show when={attackBlock()}>{why => (
+              <p class="bb-inbound">{why()}{why().includes('Only a bearing') && ' · Wait for range'}</p>
+            )}</Show>
             <Show when={receipt() || fleet().warning}><p role="status">{receipt() || fleet().warning}</p></Show>
             <Show when={props.battle}>
               <button onClick={() => props.battle?.()}>Battle stations</button>

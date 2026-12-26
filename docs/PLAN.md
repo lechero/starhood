@@ -24,6 +24,8 @@ src/
   data/sol.ts     curated Sol system (JPL elements), bundled so the home view needs no request
   engine/         three.js scene; loaded with a dynamic import, never on the server
   engine/starfield.ts  the neighbouring stars: one point set that is both the sky and the map
+  engine/galaxy.ts     the Milky Way beyond them: arms, landmarks, a painted disc and its star points
+  data/galaxy-*.ts     the arm fits and the landmarks, each with its source
   components/     viewer UI (HUD, time bar, scale controls, body and neighbour lists, info panel) + ui/ primitives
   routes/         /  (Sol)   /systems  (catalog)   /systems/[id]  (any system in 3D)   /api/*
   server/db/      Drizzle schema, client (migrates and seeds Sol on first open), upsert store
@@ -80,6 +82,26 @@ Zooming out of a system does not end at its edge: the same view carries on to th
   viewer while the 3D engine loads rather than with the page, cached for the session, and fetched for the
   destination before a trip sets off. A snapshot of the nearest 80 systems around Sol provides an
   immediate map before catalog sync. The live field replaces it as soon as data is available.
+
+## Galaxy (`src/engine/galaxy.ts`, `src/lib/astro/galaxy.ts`)
+
+The same zoom carries on past the catalogued stars to the Local Bubble, the Orion Arm and the whole Milky Way.
+Sources, the model and what is only illustrative are in [the Galaxy view](galaxy.md).
+
+- **Still one frame.** The Galaxy is placed in the ecliptic axes every system shares, through the IAU galactic
+  axes, with the disc centred on Sagittarius A* and the Sun 20.8 pc above its midplane. As the view widens the
+  camera's pole turns from ecliptic north to galactic north, so every projection the labels and picking rely on
+  keeps working.
+- **Measured and modelled, kept apart.** Arm centrelines are the maser-parallax fits of Reid et al. 2019 where
+  those exist (solid) and joins between them elsewhere (dashed). Landmarks carry catalogue distances and their
+  source. The glow of the disc and its quarter of a million points come from a density model and stand for no
+  real stars.
+- **Built off the main thread.** The disc model is sampled on a grid in a web worker the first time the view
+  reaches the Galaxy; the grid is painted as a picture and used as the odds for scattering the points. Arms,
+  rings and landmarks draw at once and the rest fades in.
+- **Somewhere to go.** A landmark can be picked on the map or in the list; the view glides to it in step with
+  the zoom, so both ends stay in sight, and glides back when the user heads home. Only a viewer that asks for
+  it (`galaxy: true`) gets any of this.
 
 ## Fleet command
 
@@ -191,6 +213,7 @@ show what is running; `task image:run` runs the production image locally on port
 | 3   | Sol in 3D: bodies, moons, orbits, asteroid and Kuiper belts, Oort cloud, time and scale controls   | done   |
 | 4   | Database, NASA ingest, catalog page, any system in the viewer                                      | done   |
 | 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
+| 5b  | Galaxy: the Local Bubble, the Orion Arm and the Milky Way as the next zoom levels, with landmarks  | started, see [the Galaxy view](galaxy.md) |
 | 6   | Fidelity: Earth close-up texture, moon orbits and small bodies                                  | Bundled, see [orbit accuracy](sol-orbits.md) |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
 | 8   | Deployment: Docker image on the hardlysimple k3s cluster (`task deploy`); scheduled ingest         | deploy done, scheduled ingest later |
@@ -210,6 +233,8 @@ show what is running; `task image:run` runs the production image locally on port
 - A multiple star is one point, its brightest member. Star sizes and temperatures from CNS5 are estimated from
   Gaia colour and brightness and flagged as such. A star with no measured size is drawn as a dwarf of its
   temperature.
+- The Galaxy's far side is inferred, its star field is a model, and landmarks are dots without pictures:
+  [known gaps](galaxy.md#known-gaps).
 - Proper names come from a hand-kept table of 55 well-known neighbours, each checked against the catalogue's
   distance. Everything else is listed by its Gliese–Jahreiss number.
 

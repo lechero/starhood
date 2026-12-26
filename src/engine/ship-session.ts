@@ -61,7 +61,7 @@ import { beginSweep, dropHunt, leaveHunts, loseFix, signHunt, subdue } from '../
 import type { StationPart } from '../lib/flight/ship-holdings';
 import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { siteOf } from '../lib/flight/ship-sites';
-import { stationOf } from '../lib/flight/ship-stations';
+import { stationOf, stationWorlds } from '../lib/flight/ship-stations';
 import {
   acceptJob,
   assignment,
@@ -74,9 +74,12 @@ import {
 import { OrbitalPorts, orbitalPort, type Passage, type Port } from './ship-ports';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { patrolPicture } from './fleet-intercepts';
-import { quietRaiders } from './harbour';
+import { compassDegrees, relativeMotion } from './ship-speed';
+import { sensorPicture } from './vessel-signature';
+import { authorityFor } from './vessel-roster';
+import { harbour, quietRaiders } from './harbour';
 import type { RaidReport } from '../lib/vessel/raid-report';
-import { fleetKey, fleetPositions, shipOf } from './capitals';
+import { fleetKey, fleetPositions, fleetRuns, plies, shipOf, type Capital } from './capitals';
 import { sailsWith, taskForce } from './task-force';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -88,13 +91,14 @@ import {
   burnDirection,
   dockingWindow,
   orbitOf,
-  predictPath,
   type DockWindow,
   type HandBurn,
   type HelmOrbit,
   type Prediction,
 } from '../lib/flight/hand-helm';
+import { burnAhead, predictCourse, type BurnAhead, type Course as WayAhead } from '../lib/flight/course-ahead';
 import { helmDistance, spoken, type HelmInk, type NavInk } from './helm-chart';
+import { burnOutcome, courseInk, type CourseInk } from './helm-course';
 import {
   HELM_HORIZON_KM,
   circleAt,
@@ -209,6 +213,12 @@ export interface HelmTarget {
   velocity: Vec3;
   /** The circle it keeps about its world. Nothing for a ship between burns. */
   circle?: Circle;
+  /** Ecliptic azimuth from Aurora, independent of camera tilt and zoom. */
+  bearing?: number;
+  /** Range now to the planned point astern, distinct from the tracked hull. */
+  rendezvous?: number;
+  /** A scheduled run is a track, never a fixed destination. */
+  traffic?: string;
   range: number;
   /** How fast she passes it, and how fast the range closes. Opening is negative. */
   speed: number;
@@ -253,7 +263,22 @@ export interface HelmPicture {
   host: { id: string; name: string; radiusKm: number };
   orbit: HelmOrbit;
   path: Prediction;
+  /** The same way past that world: the path is the first of its legs, and
+   * the ink is the rest of them as a chart draws them. */
+  course: WayAhead;
+  ahead: CourseInk;
 }
+// A burn chosen or lit, and where it leaves her if it is held a while more.
+export interface HelmWhatIf {
+  ahead: BurnAhead;
+  /** How it comes out, in a few words, and the burn it takes. */
+  text: string;
+  note: string;
+}
+/** How much longer a burn is taken to be held when its outcome is looked at, in seconds under thrust. */
+export const HELM_WHAT_IF = 60;
+// It is taken again this often while she moves, in ms.
+const WHAT_IF_EVERY_MS = 260;
 // The way ahead is taken again this often while the drive changes it, in ms.
 const PATH_EVERY_MS = 110;
 
@@ -340,12 +365,27 @@ export class ShipSession {
     return met && !atYard(met.to) ? met : undefined;
   }
 
+  private get sky() {
+    const { state, jd, escort, gravity, references } = this.ship;
+    const escortFix = escort?.state;
+    const index = escortFix && gravity.orbitalHost(escortFix.position, references);
+    const escortHost = index === undefined ? undefined : gravity.layout.nodes[index].body.id;
+    return { state, jd, force: this.force, escortFix, escortHost };
+  }
+
+  // A known orbit is not a sensor fix. In particular a silent hostile behind
+  // a planet cannot be located from the navigation picker or the pinned line.
+  private tracked(hull: Capital, ring: ReturnType<OrbitalPorts['ringAt']>) {
+    if (authorityFor(hull) !== 'hostile') return true;
+    return !!sensorPicture(this.sky, ring).held.get(hull.hull);
+  }
+
   // A ship or a station of this world that is no numbered berth, as a point
   // on a circle: where it is from the world, the same a quarter turn on, and
   // how long it takes round. The yard and the named stations are met as a
   // ship is, on the circle they keep.
   private contact(to: string, ring: ReturnType<OrbitalPorts['ringAt']>, state: State) {
-    const [kind, world, slot] = to.split('/');
+    const [kind, world] = to.split('/');
     if (world !== undefined && kind === 'station') {
       if (world !== ring.host.id) return;
       const port = facilitiesFor(world).find((item) => facilityKey(item) === to);
@@ -355,10 +395,12 @@ export class ShipSession {
         const tangent: Vec3 = [-offset[1], offset[0], 0];
         return { name: port.name, note: designs[designFor(port)].name, span: 0, offset, tangent, period: ring.period };
       }
-      const site = supportContact(ring, Number(slot), state.elapsed);
+      const site = port.slot < 8
+        ? { offset: ring.slots[port.slot], tangent: ring.slots[(port.slot + 2) % 8], period: ring.period }
+        : supportContact(ring, port.slot, state.elapsed);
       return site && { name: port.name, note: designs[designFor(port)].name, span: 0, ...site };
     }
-    const hull = fleetPositions({ state, jd: this.ship.jd, force: this.force }, ring).find(
+    const hull = fleetPositions(this.sky, ring).find(
       (p) => fleetKey(p.ship) === to,
     );
     if (!hull || (!hull.ship.unit && openFleetBook().intercept(hull.ship.hull, state.elapsed))) return;
@@ -454,9 +496,9 @@ export class ShipSession {
           color: port.color,
         }),
       ),
-      ...fleetPositions({ state: ship.state, jd: ship.jd, force: this.force }, ring)
+      ...fleetPositions(this.sky, ring)
         // The ships in formation go where Aurora goes. There is no flying to them.
-        .filter(({ ship: hull }) => !sailsWith(this.force, hull))
+        .filter(({ ship: hull }) => !sailsWith(this.force, hull) && this.tracked(hull, ring))
         .filter(({ ship: hull }) => hull.unit || !openFleetBook().intercept(hull.hull, ship.state.elapsed))
         .map(({ ship: hull }) =>
           offer({
@@ -590,7 +632,7 @@ export class ShipSession {
     const here = this.ship.reference.id;
     const worlds = [here];
     live.layout.nodes.forEach(({ body }, index) => {
-      if (body.id === here || body.kind === 'star' || !(live.mu[index] > 0)) return;
+      if (body.id === here || !stationWorlds.includes(body.id) || !(live.mu[index] > 0)) return;
       if (norm(subtract(live.position(3 * index), state.position)) < HELM_HORIZON_KM * 1.2) worlds.push(body.id);
     });
     return worlds;
@@ -598,61 +640,86 @@ export class ShipSession {
 
   // A ship or a station as a place on its circle, whichever world in sight it circles.
   private navPlace(to: string, state: State) {
+    const hull = shipOf(to);
+    if (hull && plies(hull)) {
+      const fix = this.runTracks().fix(hull);
+      const ring = this.ports.ringAt(fix.host, state.elapsed, state.position);
+      return { ring, contact: { name: hull.name, ...fix }, traffic: fix.seen.label };
+    }
+    // Visibility belongs to the observer. The passage solver and a ship
+    // already keeping station still need the physical orbit during occlusion.
     for (const world of this.worldsInSight(state)) {
       const ring = this.ports.ringAt(world, state.elapsed, state.position);
+      if (hull && !this.tracked(hull, ring)) continue;
       const contact = this.contact(to, ring, state);
       if (contact) return { ring, contact };
     }
   }
 
+  // Use the very same scheduled fleet tracks as the chart and observer.
+  // Never extrapolate a circular orbit for a ship making a crossing.
+  private runTracks() {
+    const clock = this.ports.snapshot(this.nav.snapshot());
+    return harbour(clock);
+  }
+
+  // The chart, picker and approach geometry must all sample the same point.
+  private navFix(
+    ring: ReturnType<OrbitalPorts['ringAt']>,
+    contact: { offset: Vec3 } & ({ tangent: Vec3; period: number } | { velocity: Vec3 }),
+  ) {
+    const position = contact.offset.map((x, i) => x + ring.position[i]) as Vec3;
+    const velocity = ring.velocity.map((v, i) => v + ('velocity' in contact
+      ? contact.velocity[i] : contact.tangent[i] * (TAU / contact.period))) as Vec3;
+    const { range, speed, radial } = relativeMotion(this.ship.state, position, velocity);
+    if (!(range <= HELM_HORIZON_KM)) return;
+    return { position, velocity, range, speed, closing: -radial };
+  }
+
   // Every ship and station in the helm's horizon, as it was last looked for.
-  private sighted?: { atMs: number; state: State; contacts: NavContact[] };
+  private sighted?: { state: State; escort?: State; contacts: NavContact[] };
 
   /** Every ship and station within the helm's horizon of her, nearest first,
    * whichever world it circles. The ships that sail with her are not listed,
    * nor is where she lies. */
-  navContacts(nowMs = performance.now()): NavContact[] {
+  navContacts(): NavContact[] {
     const { state, reference } = this.ship;
     const kept = this.sighted;
-    if (kept && (kept.state === state || nowMs - kept.atMs < 700)) return kept.contacts;
+    const escort = this.ship.escort?.state;
+    if (kept && kept.state === state && kept.escort === escort) return kept.contacts;
     const here = this.berth ? facilityKey(this.berth) : this.company?.to;
     const contacts: NavContact[] = [];
     const home = this.ports.ringAt(reference.id, state.elapsed, state.position).position;
+    const add = (
+      ring: ReturnType<OrbitalPorts['ringAt']>,
+      item: Pick<NavContact, 'to' | 'name' | 'kind' | 'note' | 'color'>,
+      fix: ReturnType<ShipSession['navFix']>,
+    ) => {
+      if (!fix || item.to === here) return;
+      contacts.push({
+        ...item,
+        world: ring.host.id,
+        worldName: ring.host.name,
+        near: ring.host.id === reference.id,
+        at: subtract(fix.position, home),
+        range: fix.range,
+        closing: fix.closing,
+      });
+    };
     for (const world of this.worldsInSight(state)) {
       const ring = this.ports.ringAt(world, state.elapsed, state.position);
       if (!(ring.period > 0) || !Number.isFinite(ring.period)) continue;
-      const add = (
-        item: Pick<NavContact, 'to' | 'name' | 'kind' | 'note' | 'color'>,
-        place: { offset: Vec3; tangent: Vec3; period: number },
-      ) => {
-        if (item.to === here) return;
-        const rate = TAU / place.period;
-        const position = place.offset.map((x, i) => x + ring.position[i]) as Vec3;
-        const velocity = place.tangent.map((x, i) => x * rate + ring.velocity[i]) as Vec3;
-        const apart = subtract(position, state.position);
-        const drift = subtract(velocity, state.velocity);
-        const range = norm(apart);
-        if (!(range <= HELM_HORIZON_KM)) return;
-        contacts.push({
-          ...item,
-          world,
-          worldName: ring.host.name,
-          near: world === reference.id,
-          at: subtract(position, home),
-          range,
-          closing: range > 1e-9 ? -(apart[0] * drift[0] + apart[1] * drift[1] + apart[2] * drift[2]) / range : 0,
-        });
-      };
       for (const port of facilitiesFor(world)) {
         const to = facilityKey(port);
         const place = this.contact(to, ring, state);
-        if (place) add({ to, name: port.name, kind: 'station', note: place.note, color: ink(port.color) }, place);
+        if (place) add(ring, { to, name: port.name, kind: 'station', note: place.note, color: ink(port.color) }, this.navFix(ring, place));
       }
-      for (const place of fleetPositions({ state, jd: this.ship.jd, force: this.force }, ring)) {
+      for (const place of fleetPositions(this.sky, ring)) {
         const hull = place.ship;
-        if (sailsWith(this.force, hull)) continue;
+        if (sailsWith(this.force, hull) || !this.tracked(hull, ring)) continue;
         if (!hull.unit && openFleetBook().intercept(hull.hull, state.elapsed)) continue;
         add(
+          ring,
           {
             to: fleetKey(hull),
             name: hull.name,
@@ -660,12 +727,20 @@ export class ShipSession {
             note: hull.faction + ' ' + hull.kind,
             color: ink(hull.color),
           },
-          place,
+          this.navFix(ring, place),
         );
       }
     }
+    const runs = this.runTracks();
+    for (const hull of fleetRuns) {
+      const run = runs.fix(hull);
+      const ring = this.ports.ringAt(run.host, state.elapsed, state.position);
+      add(ring, {
+        to: fleetKey(hull), name: hull.name, kind: 'ship', note: run.seen.label, color: ink(hull.color),
+      }, this.navFix(ring, run));
+    }
     contacts.sort((a, b) => a.range - b.range);
-    this.sighted = { atMs: nowMs, state, contacts };
+    this.sighted = { state, contacts, escort };
     return contacts;
   }
 
@@ -675,38 +750,22 @@ export class ShipSession {
   helmTarget(to: string): HelmTarget | undefined {
     const { ship } = this;
     const { state, reference } = ship;
-    const plan = this.passageTo(to);
-    let place: { name: string; position: Vec3; velocity: Vec3 } | undefined;
-    let world = this.ports.ringAt(reference.id, state.elapsed, state.position);
-    let steady = true;
-    if (typeof plan !== 'string') place = { name: plan.order.name, ...plan.target };
-    else {
-      // Somewhere she cannot be flown to just now is still somewhere.
-      const found = this.navPlace(to, state);
-      if (found) {
-        const { ring, contact } = found;
-        const rate = TAU / contact.period;
-        world = ring;
-        steady = !('live' in contact && contact.live);
-        place = {
-          name: contact.name,
-          position: contact.offset.map((x, i) => x + ring.position[i]) as Vec3,
-          velocity: contact.tangent.map((x, i) => x * rate + ring.velocity[i]) as Vec3,
-        };
-      }
-    }
+    const found = this.navPlace(to, state);
+    if (!found) return;
+    const { ring: world, contact, traffic } = found;
+    const place = this.navFix(world, contact);
     if (!place) return;
+    const { range, speed, closing } = place;
     const apart = subtract(place.position, state.position);
-    const drift = subtract(place.velocity, state.velocity);
-    const range = norm(apart);
-    const speed = norm(drift);
-    const closing = range > 1e-9 ? -(apart[0] * drift[0] + apart[1] * drift[1] + apart[2] * drift[2]) / range : 0;
+    const steady = !traffic && !('live' in contact && contact.live);
+    // Keep the safe approach point independent of the tracked hull.
+    const plan = this.passageTo(to);
     const far = world.host.id !== reference.id;
     const docks = !far && typeof plan !== 'string' && (plan.order.slot !== undefined || atYard(to));
     const at = subtract(place.position, world.position);
     return {
       to,
-      name: place.name,
+      name: contact.name,
       host: world.host.id,
       hostName: world.host.name,
       at,
@@ -719,8 +778,13 @@ export class ShipSession {
       closing,
       docks,
       window: dockingWindow(range, speed),
-      hold: far
-        ? place.name + ' circles ' + spoken(world.host.name) + '. Plot a course there to reach her'
+      bearing: Math.hypot(apart[0], apart[1]) > 1e-6
+        ? compassDegrees(Math.atan2(apart[1], apart[0])) : undefined,
+      rendezvous: typeof plan !== 'string' && plan.order.separation
+        ? norm(subtract(plan.target.position, state.position)) : undefined,
+      traffic,
+      hold: traffic ? traffic + ' · Scheduled traffic cannot take a rendezvous order' : far
+        ? contact.name + ' circles ' + spoken(world.host.name) + '. Plot a course there to reach her'
         : typeof plan === 'string'
           ? plan
           : undefined,
@@ -728,7 +792,7 @@ export class ShipSession {
   }
 
   // The lines to what the helm is aimed at, as they were last taken.
-  private lined?: { to: string; state: State; maneuvers: number; lines: NavLines };
+  private lined?: { to: string; state: State; escort?: State; maneuvers: number; lines: NavLines };
 
   /** How what the helm is aimed at lies to her: the angle between the two
    * orbits, how far it stands off her plane and the nearest she comes to it. */
@@ -736,7 +800,9 @@ export class ShipSession {
     const { ship } = this;
     const { state } = ship;
     const kept = this.lined;
-    if (kept && kept.to === to && kept.state === state && kept.maneuvers === ship.maneuvers) return kept.lines;
+    const escort = ship.escort?.state;
+    if (kept && kept.to === to && kept.state === state && kept.escort === escort && kept.maneuvers === ship.maneuvers)
+      return kept.lines;
     const aim = this.helmTarget(to);
     if (!aim || state.impact) return;
     const picture = this.helmPicture(nowMs);
@@ -794,15 +860,22 @@ export class ShipSession {
         lines.ink.approach = { at: pass.at, other: pass.other, ...lines.approach };
       }
     }
-    this.lined = { to, state, maneuvers: ship.maneuvers, lines };
+    this.lined = { to, state, escort, maneuvers: ship.maneuvers, lines };
     return lines;
   }
 
   /** What the helm in hand inks on the chart: the way ahead of her, the push
    * of the drive, everything in reach, and the ship or station she is flown
    * at with the course there and how it lies to her. `quote` is the flight
-   * the helm would fly to it, where one was asked for. */
-  helmInk(to?: string, nowMs = performance.now(), quote?: PassageQuote): HelmInk | undefined {
+   * the helm would fly to it, where one was asked for, and `considered` a
+   * burn looked at and not lit. */
+  helmInk(
+    to?: string,
+    nowMs = performance.now(),
+    quote?: PassageQuote,
+    showContacts = true,
+    considered?: HandBurn,
+  ): HelmInk | undefined {
     const { ship } = this;
     const { state } = ship;
     const picture = this.helmPicture(nowMs);
@@ -841,7 +914,7 @@ export class ShipSession {
     }
     const nav: NavInk = {
       horizon: HELM_HORIZON_KM,
-      contacts: this.navContacts(nowMs).map(({ to: key, name, kind, color, worldName, near, at }) => ({
+      contacts: (showContacts ? this.navContacts() : []).map(({ to: key, name, kind, color, worldName, near, at }) => ({
         to: key,
         name,
         kind,
@@ -876,6 +949,9 @@ export class ShipSession {
       target,
       nav,
       onward: leaves?.into !== undefined ? live.layout.nodes[leaves.into].body.name : undefined,
+      meets: leaves?.into !== undefined && live.layout.nodes[leaves.into].parent === picture.path.host,
+      ahead: picture.ahead,
+      whatIf: this.helmWhatIf(considered, nowMs) && this.whatIf?.ink,
     };
   }
 
@@ -931,7 +1007,8 @@ export class ShipSession {
     const flight = ship.freeFlight;
     if (!flight || flight.waypoint || ship.state.impact || ship.clock.paused) return Infinity;
     let cap = flight.burn ? HELM_BURN_RATE : Infinity;
-    const falls = this.helmPicture()?.path.marks.find((mark) => mark.kind === 'impact');
+    // Also where she comes down on a world past this one.
+    const falls = this.helmPicture()?.course.legs.at(-1)!.marks.find((mark) => mark.kind === 'impact');
     if (falls)
       cap = Math.min(cap, Math.max(HELM_BURN_RATE, (falls.elapsed - ship.state.elapsed) / HELM_IMPACT_WARNING));
     return cap;
@@ -957,20 +1034,86 @@ export class ShipSession {
     const host = { id: body.id, name: body.name, radiusKm: body.radiusKm };
     const kept = this.path;
     if (kept && kept.picture.path.host === index) {
-      const { path } = kept.picture;
+      const { path, course, ahead } = kept.picture;
       const flown = state.elapsed - path.from;
       const fresh =
         kept.state === state ||
         (kept.maneuvers !== ship.maneuvers
-          ? // The drive is changing it. Take it again a few times a second.
-            nowMs - kept.atMs < PATH_EVERY_MS
+          ? // The drive is changing it. Take it again a few times a second, and
+            // at once when it goes dark or the clock is held: what is drawn
+            // then stays, and near escape a tenth of a second of thrust is days.
+            !!ship.freeFlight.burn && !ship.clock.paused && nowMs - kept.atMs < PATH_EVERY_MS
           : // The same coast still, with most of it ahead of her.
             flown >= 0 && flown <= (path.times.at(-1)! - path.from) * 0.3);
-      if (fresh) return { host, orbit, path };
+      if (fresh) return { host, orbit, path, course, ahead };
     }
-    const path = predictPath((this.lookahead ??= new Propagator(livingSol, ship.epoch)), state, index, ship.references);
-    this.path = { picture: { host, orbit, path }, atMs: nowMs, state, maneuvers: ship.maneuvers };
-    return this.path.picture;
+    const course = predictCourse(this.looking(), state, index, ship.references);
+    const picture = { host, orbit, path: course.legs[0], course, ahead: courseInk(live.layout, course) };
+    this.path = { picture, atMs: nowMs, state, maneuvers: ship.maneuvers };
+    return picture;
+  }
+  /** How far out a chart about her world has to reach to hold a leg of the
+   * way ahead, in km from her. A pass is framed with the world she meets. */
+  helmReach(leg: number): number | undefined {
+    const picture = this.helmPicture();
+    const item = picture?.ahead.legs.find((it) => it.leg === leg);
+    if (!picture || !item) return;
+    const live = this.ship.gravity;
+    const { state } = this.ship;
+    live.seek(state.elapsed);
+    const track = item.carried ?? item.own;
+    const from = subtract(live.position(3 * live.layout.indexOf(track.host)), state.position);
+    return 1.08 * Math.max(...track.points.map((p) => norm([p[0] + from[0], p[1] + from[1], p[2] + from[2]])));
+  }
+  private looking() {
+    return (this.lookahead ??= new Propagator(livingSol, this.ship.epoch));
+  }
+
+  // The last burn looked at, how it comes out, and the real time it was taken at.
+  private whatIf?: {
+    burn: HandBurn;
+    state: State;
+    maneuvers: number;
+    atMs: number;
+    result?: HelmWhatIf;
+    ink?: HelmInk['whatIf'];
+  };
+
+  /** Where a burn leaves her if it is held a minute more from here: the one
+   * in hand, or while the drive is dark the one `considered`. */
+  helmWhatIf(considered?: HandBurn, nowMs = performance.now()): HelmWhatIf | undefined {
+    const { ship } = this;
+    const flight = ship.freeFlight;
+    const burn = flight?.burn ?? considered;
+    if (!burn || !flight || flight.waypoint || ship.state.impact || this.nav.forecasting) return void (this.whatIf = undefined);
+    const kept = this.whatIf;
+    if (
+      kept?.burn.axis === burn.axis &&
+      kept.burn.g === burn.g &&
+      ((kept.state.elapsed === ship.state.elapsed && kept.maneuvers === ship.maneuvers) ||
+        (!ship.clock.paused && nowMs - kept.atMs < WHAT_IF_EVERY_MS))
+    )
+      return kept.result;
+    const bow = ship.attitude.forward.toArray() as Vec3;
+    const ahead = burnAhead(this.looking(), ship.state, ship.fuel, burn, HELM_WHAT_IF, ship.references, bow);
+    this.whatIf = { burn, state: ship.state, maneuvers: ship.maneuvers, atMs: nowMs };
+    if (!ahead) return;
+    const { layout } = ship.gravity;
+    const [path] = ahead.course.legs;
+    const outcome = burnOutcome(ahead, layout);
+    const change = ahead.deltaV * 1000;
+    const note = 'held 1 min · ' + (change < 10 ? change.toFixed(1) : change.toFixed(0)) + ' m/s';
+    this.whatIf.result = { ahead, text: outcome.text, note };
+    this.whatIf.ink = {
+      host: layout.nodes[path.host].body.id,
+      points: path.points,
+      end: path.end,
+      ahead: courseInk(layout, ahead.course),
+      mark: outcome.mark?.at,
+      text: outcome.text,
+      note,
+    };
+    return this.whatIf.result;
   }
 
   // Her flight to a ship or a station, or the ship she keeps company with.

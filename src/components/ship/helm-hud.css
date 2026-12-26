@@ -23,6 +23,27 @@
 .hh .hh-verdict {padding:6px 9px;border-radius:8px;font:600 12.5px var(--font-sans);background:#0d2d3d;color:#8eeeff}
 .hh .hh-verdict[data-tone=impact] {background:#3d1b1d;color:#ffa493}
 .hh .hh-verdict[data-tone=escape] {background:#352b10;color:#ffd98a}
+/* Where she goes after that, a line for each world, in the ink of its leg on the chart. */
+.hh-onward {display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.sd[data-hud] .hh-onward button {
+  --leg:#a9b8ff;
+  display:block;width:100%;min-height:32px;padding:5px 9px;border:0;border-left:3px solid var(--leg);border-radius:0 8px 8px 0;
+  background:#0f2434a6;color:#e4f2fc;font:560 12.5px/1.3 var(--font-sans);text-align:left;
+}
+.sd[data-hud] .hh-onward li:nth-child(2) button {--leg:#ff9ed2}
+.sd[data-hud] .hh-onward li:nth-child(3) button {--leg:#9fe8a8}
+.sd[data-hud] .hh-onward button[data-tone=impact] {--leg:#ff8f7a;color:#ffbfb2}
+.sd[data-hud] .hh-onward button:hover {background:#183a52}
+.sd[data-hud] .hh-onward button small {display:block;margin-top:1px;font:500 11px var(--font-mono);letter-spacing:0;text-transform:none;color:#a9c4d8}
+.sd[data-hud] .hh-onward button[data-tone=gain] small {color:#8ff0b4}
+.sd[data-hud] .hh-onward button[data-tone=loss] small {color:#ffc58f}
+/* What the burn looked at would do: the dotted line on the chart, in words. */
+.hh .hh-what-if {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-left:8px;border-left:2px dotted #fff}
+.hh .hh-what-if b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#fff}
+.hh .hh-what-if[data-idle] {border-left-color:#a7d6ff4d;color:#a9c4d8;font-size:12px}
+/* A finger has no way to look before it presses. */
+@media(hover:none) {.hh .hh-what-if[data-idle] {display:none}}
+.hh .hh-what-if span {font:500 11px var(--font-mono);color:#ffce85;white-space:nowrap}
 .hh dl {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
 .hh dt {font-size:10.5px;color:#93adc2}
 .hh dd {margin:2px 0 0;font:550 13px var(--font-mono);color:#eef7ff;white-space:nowrap}
@@ -106,35 +127,8 @@
 .sd[data-hud] .hh-go[data-kind=dock] {background:#12533f;border-color:#7dffc4a8}
 .sd[data-hud] .hh-go[data-kind=dock]:hover {background:#17694f}
 .sd[data-hud] .hh-go:disabled {opacity:.5}
-.sd[data-hud] .hh-go small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-transform:none;color:#c9e8f7}
+.sd[data-hud] :is(.hh-go,.hh-quote) small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-wrap:balance;text-transform:none;color:#c9e8f7}
 
-/* She opens from the edge of the view. */
-.sd[data-hud] .hh-open {
-  position:absolute;z-index:3;left:var(--edge-x);bottom:var(--shelf);
-  display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 10px;
-  border:1px solid #7fe9ff4d;border-radius:13px;background:linear-gradient(115deg,#12303fed,#0c192bee);color:#a8f1ff;
-  text-align:left;font:600 13px/1.2 var(--font-sans);
-}
-.sd[data-hud] .hh-open small {display:block;color:#bcd3e2;font:500 10px/1.25 var(--font-mono);letter-spacing:0;text-transform:none}
-.sd[data-hud] .hh-open[data-lit] {border-color:#ffb84d99;color:#ffd79a}
-.sd[data-hud]:has(> .am-battle) .hh-open {bottom:calc(var(--shelf) + 52px)}
-/* In free flight the chart reads her speed in that corner. The helm opens from above it. */
-.sd[data-hud]:has(.sd-window .sn-vector) .hh-open {bottom:calc(var(--shelf) + 100px)}
-.sd[data-hud]:has(> .am-battle):has(.sd-window .sn-vector) .hh-open {bottom:calc(var(--shelf) + 110px)}
-/* The Local order bar needs the full width for Box, Group and the Z controls. */
-@media (max-width:950px) {
-  .sd[data-hud][data-local-grid] .hh-open small {display:none}
-}
-@media (max-width:599px) {
-  .sd[data-hud][data-local-grid] > .hh-open {
-    top:calc(var(--edge-y) + 66px);bottom:auto;width:42px;padding:0;
-    flex-direction:column;justify-content:center;gap:1px;font-size:10px;
-  }
-  .sd[data-hud][data-local-grid]:has(> .hh-open) .sd-window .am-local {
-    left:calc(var(--edge-x) + 48px);right:var(--edge-x);margin-inline:auto;
-    width:max-content;max-width:calc(100% - 2 * var(--edge-x) - 48px);
-  }
-}
 /* The helm has the left of the view to itself. It reads her speed, and the
    story's orders move to its side. */
 .sd[data-hud][data-helm] > :is(.am-battle,.sd-radii) {display:none}
@@ -154,6 +148,7 @@
   .hh dl {grid-template-columns:repeat(3,1fr);gap:5px 8px}
   .hh dt {font-size:10px}
   .hh dd {font-size:12px;margin-top:1px}
+  .hh[data-mode=hand]:not([data-more]) .hh-onward li:nth-child(n+2) {display:none}
   .hh-pad {grid-template-columns:repeat(3,1fr);grid-auto-flow:column;grid-template-rows:repeat(2,auto)}
   .sd[data-hud] .hh-pad button {padding:0 8px;font-size:12.5px}
   .hh kbd {display:none}
@@ -182,3 +177,36 @@
   .sd[data-hud] .hh-pad button[aria-pressed=true] {animation:hh-burn 1.1s ease-in-out infinite}
 }
 @keyframes hh-burn {50% {box-shadow:0 0 24px #ff9a2e88,inset 0 0 0 1px #ffb84dcc}}
+
+/* Keep the chosen fix and the review step in the first screenful. */
+.hh[data-contact] .hh-aim {padding:0;border:0;gap:4px}
+.hh[data-contact] .hh-aim label {order:3}
+.hh[data-contact] .hh-eyes {order:4}
+.hh[data-contact] .hh-lines {order:5}
+.hh[data-contact] header p,.hh[data-contact] header small {display:none}
+.hh[data-contact] header {align-items:center}
+.hh[data-contact] h2 {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd[data-hud] .hh[data-contact] .hh-more {
+  display:block;min-height:36px;padding:0 10px;border:var(--rim);border-radius:8px;
+  background:#0f2434;color:#bcd3e2;font:600 12px var(--font-sans)
+}
+.sd[data-hud] .hh[data-contact] .hh-close {margin:-5px -8px -5px 0}
+.sd[data-hud] .hh .hh-frame {
+  display:flex;align-items:center;gap:4px;border-radius:8px;margin-left:auto;padding:0 7px;
+  color:#90e6ff;background:#102e41;min-height:34px;font:550 12px var(--font-sans)
+}
+.hh .hh-aim-reads {align-items:center;gap:6px;flex-wrap:wrap}
+.hh .hh-aim-reads b {font-size:14px}
+.hh .hh-aim-reads span {font-size:11px}
+/* Keep Review and Cancel in the same column. A second tap there cannot fly or dock. */
+.hh-review,.hh-confirm {display:grid;grid-template-columns:40% minmax(0,1fr);gap:6px}
+.hh-review .hh-quote,.sd[data-hud] :is(.hh-review,.hh-confirm) button {
+  min-height:46px;padding:4px 6px;font-size:13px;text-align:center;overflow-wrap:anywhere;
+}
+.hh-review .hh-quote {display:grid;align-content:center;color:#e8f6ff;font-weight:600}
+.sd[data-hud] .hh-confirm button:first-child {background:#142c41;color:#def3ff;border-radius:9px}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] .hh[data-contact]:not([data-more]) > :is(dl,.hh-go,.hh-verdict,.hh-hint:not([data-held])),
+  .hh[data-contact]:not([data-more]) .hh-lines {display:none}
+  .sd[data-hud] > .hh[data-contact] {gap:4px;padding-block:8px}
+}

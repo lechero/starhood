@@ -503,36 +503,3 @@ export function ThreatBoard(props: {
     </section>
   );
 }
-
-// The board's state in a line, for the strip at the head of the deck.
-export function ThreatChip(props: { board: ThreatPicture; open: boolean; toggle: () => void }) {
-  const condition = () => conditions[props.board.condition];
-  const nearest = () => props.board.nearest;
-  return (
-    <button
-      class="am-chip tb-chip"
-      data-condition={props.board.condition}
-      style={{ '--ink': condition().ink }}
-      aria-pressed={props.open ? 'true' : 'false'}
-      aria-keyshortcuts="B"
-      title={callout(props.board) + ' · B to toggle'}
-      onClick={() => props.toggle()}
-    >
-      <i class="tb-lamp" />
-      <span>
-        <small>Threats</small>
-        <b>{condition().word}</b>
-      </span>
-      <Show when={nearest()}>
-        {(group) => (
-          <span class="am-chip-more">
-            <small>
-              {group().tag} · {group().engaged ? 'Engaged' : spanText(group().reach)}
-            </small>
-            <b>{rangeText(group().range)}</b>
-          </span>
-        )}
-      </Show>
-    </button>
-  );
-}

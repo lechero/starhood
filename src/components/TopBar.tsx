@@ -67,7 +67,7 @@ export function TopBar() {
         Starhood
       </a>
       <nav aria-label="Main">
-        <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral() + '?board=operations'} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
+        <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral()} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
           <Glyph name="flag" size={16} />
           <span>{location.pathname === '/admiral' ? '' : saved() ? 'Continue ' : 'Play '}</span>Admiral
         </a>
@@ -87,7 +87,7 @@ export function TopBar() {
             if ((event.target as Element).closest('a')) menu.open = false;
           }}>
             <small>Aurora · Local voyage</small>
-            <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Operations</em></a>
+            <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Flight deck</em></a>
             <a href={paths.ship()}><Glyph name="ship" />Ship <em>Flight deck</em></a>
             <a href={paths.vessel()}><Glyph name="compass" />Vessel <em>Helm</em></a>
             <small>Windfall · A ship of your own</small>

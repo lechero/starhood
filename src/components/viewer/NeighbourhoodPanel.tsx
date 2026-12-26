@@ -33,7 +33,7 @@ export function NeighbourhoodPanel(props: {
         </button>
       </header>
       <div class="mt-3 flex gap-1.5">
-        <For each={props.presets.filter((p) => p.stars)}>
+        <For each={props.presets.filter((p) => p.stars || p.galaxy === 'galaxy')}>
           {(preset) => (
             <button type="button" class="flex-1 rounded-md border border-line bg-raised py-1.5 text-xs text-muted hover:bg-hover hover:text-fg pointer-coarse:py-2.5 pointer-coarse:text-[13px]"
               onClick={() => props.onPreset(preset)}>

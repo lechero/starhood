@@ -178,16 +178,16 @@ The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`, and `order-s
 
 Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. When following another ship or craft, select the gold flag to return to Aurora.
 
-Drag to orbit and pinch to zoom. The bottom controls open one panel at a time. Tap the active button again to close it. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
+Drag to orbit and pinch to zoom. On a phone, tap the scale below the zoom ruler for presets. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
 
-- **Fleet** shows the ships you command. Tap the vessel name at the top left to browse the full roster.
-- **Bridge** opens Helm and the other four stations for the selected vessel.
-- **Course** on a phone opens Aurora’s flight plan. On a wide screen select the route at bottom left. Choose a destination, preview the trip or execute the course. The clock at the top can pause or resume a preview or flight with the plan closed.
-- **Manage** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
+- **Fleet** on the left shows the ships you command. Tap the vessel name at the top left to browse the full roster.
+- **Ship controls** at bottom center opens Helm, Tactical, CAC and Economy. Choose **Bridge** for the selected vessel’s stations. The separate radar button at bottom left switches between the formation and Aurora.
+- **Course** at bottom left opens Aurora’s flight plan. Choose a destination, preview the trip or execute the course. The button at bottom right pauses or resumes the flight. Tap the time for speed controls.
+- **Economy** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
 - **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
 - **Operations** says what to do next, what is under way and what can be started: a course, cargo, fabrication, station jobs, fleet orders or battle stations. **Aurora** at its foot has her stores, **Decks** and **Flight deck**.
 
-Click a ship, airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
+Select a ship and choose **Follow**, or click an airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Select a world or station to see its available actions. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
 
 For fine zoom, pinch, turn the wheel or drag the ruler on the right. Move up to see the hull more closely and down to see the wider system. With the ruler focused, the up and down arrow keys follow the same direction. Short ticks divide the space between named distances. **+** and **−** move one small step at a time. Open the range readout below the ruler to jump to any named level. The arrow beside the readout advances to the next major view. In Battle the ruler runs across the bottom. **Formation** shows the local group at 4 km. **Battle** fits the live contacts around the selected ship. **Sector** pulls back to 32 km, the edge of the 3D battlefield. **Approach** and **Theater** keep the flight scene to scale out to 512 km. If two levels coincide, the ruler shows one tick. Between two named levels the readout keeps the name of the nearer one, so every notch reads as a place and a range: **Sector · 42 km**, **Vicinity · 1,410 km**.
 
@@ -261,7 +261,7 @@ She stands off a named station 3 km astern of it on its own circle. Her status r
 
 ### Taking the helm on `/admiral`
 
-Aurora can be flown by hand. **Helm** at the lower left of the main view opens it, and so do **H** and **Bridge → Take the helm**. It is a card over the view, not a board: the chart stays in the middle and draws what the helm does.
+To fly Aurora by hand, open the ship menu and select **Helm**, press **H** or use **Bridge → Take the helm**. The chart shows the effect of each burn above the helm card on a phone and beside it on a wide screen.
 
 - **Cast off.** At a berth, or in company with a ship, the card has one button. It lets go with a push of 3 m/s, starts the clock and leaves her coasting on the orbit she was on. A course plotted from the berth and not yet flown is put away. The holds are those of any departure: shuttles out, aircraft still to recover, a battle on the clock, a preview running.
 - **Six burns.** **Prograde** and **Retrograde** (**W**, **S**) raise and lower the far side of the orbit. **Radial in** and **Radial out** (**A**, **D**) turn it within its plane. **Normal** and **Anti-normal** (**Q**, **E**) tilt it. A burn lasts as long as its key or button is held. **Latch** keeps it lit until **Cut** (**X**). The bow comes round first, and the card reads **Coming about** until the drive lights.
@@ -275,8 +275,17 @@ The helm flies on the voyage clock. **Space** holds it and a held clock burns no
 
 - A whole **cyan** loop is an orbit that holds. Diamonds mark its **Low point** and **High point** with the altitude and the time until she is there. An orbit as good as round has neither.
 - A dashed **red** path falls to the world and ends on a cross, **Impact**, with the time left.
-- A dashed **amber** path leaves the world’s hold. A double ring marks where, and names the world she passes on to.
+- A dashed **amber** path leaves the world’s hold. A double ring marks where, and names the world she passes on to: **Leaves for Earth**, or **Meets the Moon** for one that goes round the world she is leaving.
 - An arrow at her marker shows where the drive pushes: amber while it burns, grey and dashed while she comes about or the clock is held.
+
+**Look before you burn.** Point at one of the six burns, or move to it with **Tab**, and the chart draws a dotted white line: the course she is left on if that burn is held for one minute under thrust at the throttle set. The card says the same in words, such as **High point 4,085 km · held 1 min · 118 m/s**. The line is red where the burn brings her down. It works with the clock held, and while a burn is lit it runs a minute ahead of her. A finger has nothing to point with, so on a phone the line shows once a burn is pressed.
+
+**Past this world.** Where the way ahead leaves the hold of one world it goes on about the next, up to four worlds along, each leg in an ink of its own. The card lists them under the burns, and a tap on one takes the chart out to it.
+
+- **Round Earth** gives the low and the high point of the orbit she comes to. **Falls to Earth in 2.1 d** is a leg that ends on the ground.
+- **Past the Moon at 17,725 km in 2.8 d** is a flyby: in past a world and out again. Under it stands what the pass does to her, as in **turns 24° · gains 0.35 km/s**. The gain is her change of speed about the greater world, read at the passed world’s distance from it. Pass behind the Moon and she gains, ahead of it and she loses. That is a slingshot.
+- A dashed disc is a world where it will be when she gets there. **Moon by then** marks where the Moon is as she leaves it.
+- To set one up from the yard’s orbit, burn prograde until the high point is near the Moon’s distance, about 2.1 km/s in all. The Moon has to be there when she arrives: if the card does not read **Meets the Moon**, start the burn from another part of the orbit. Once it does, short burns at **Trim** move the pass, and the line on the card says how near it is and what it gives.
 
 Gravity is not a drawing. She coasts and burns under the same many-body pull that plans her transfers (`Propagator`), so a prograde burn at the low point raises the high point, a retrograde one drops it into the air, and enough of either lets go of Earth.
 
@@ -312,6 +321,8 @@ On a phone the helm is a sheet above the dock with the burns in two rows. **Read
 `src/lib/flight/nav-plot.ts` holds the geometry: `planeGap`, `heightAbove`, `closestApproach` and the horizon. `ShipSession.navContacts` lists what is in reach, `helmTarget` reads one of them, `navLines` takes the lines to it, and `helmInk` hands the chart all of it as `NavInk` (`src/engine/helm-chart.ts`).
 
 `src/lib/flight/hand-helm.ts` holds the helm’s rules: the burn frame, `flyHand`, which burns and coasts in one step, `orbitOf` for the readings and `predictPath` for the way ahead and its marks. `FlightSimulation.castOff` and `setBurn` in `simulation.ts` are the two orders, and `sync` flies them. `ShipSession` adds the holds, `helmPicture` (the path, taken again as she burns and kept while she coasts), `helmTarget`, `dock` and the clock’s two limits in `helmRate`. `src/engine/helm-chart.ts` draws the path, the marks, the target and the thrust arrow on the frame `drawLocal` hands it. The card is `src/components/ship/HelmHud.tsx`. `hand-helm.test.ts` and `ship-helm.test.ts` fly every case on the deck’s own clock.
+
+`src/lib/flight/course-ahead.ts` takes the way ahead past the world that holds her. `predictCourse` chains the legs `coastLeg` flies, each about its own world with `carry`, where that world is about the greater one, so either can be the frame it is drawn in. `Course.flybys` reads every pass: the low point, the turn, and the speed about the greater world before and after. `burnAhead` flies a burn on from a copy of her state and gives the course it leaves. A planner of slingshots can be built on these three: they take any state, touch nothing of the flight, and one call takes some tens of milliseconds at most. `src/engine/helm-course.ts` turns a course into ink and into the lines of the card, and `ShipSession.helmWhatIf` keeps the burn looked at. `course-ahead.test.ts` flies a pass of the Moon on the voyage clock and finds it where it was drawn.
 
 ### Fleet orders on `/admiral`
 

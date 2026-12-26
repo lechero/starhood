@@ -8,7 +8,7 @@ The story is a gameplay choice (tier E). It is opt-in, it never resets the fligh
 
 From Home, choose **Play Admiral** or **Continue Admiral**. [Flying from Admiral](ADMIRAL.md) covers the Moon run, escort postings, battle recovery and the separate Living Sol commission.
 
-Open **Operations** in the dock (**G**) and turn to **Story**, or press **M**. **Begin the story** starts it on the flight as it stands, wherever Aurora is. **Leave the story** at the foot of the board drops it and leaves the flight, the fleet's books and the bunkers as they are.
+Open **Operations** at the upper right (**G**) and turn to **Story**, or press **M**. **Begin the story** starts it on the flight as it stands, wherever Aurora is. **Leave the story** at the foot of the board drops it and leaves the flight, the fleet's books and the bunkers as they are.
 
 | Chapter | Where | Orders |
 | --- | --- | --- |

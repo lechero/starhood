@@ -4,7 +4,7 @@
   --edge-x:max(clamp(16px,2.1vw,36px),env(safe-area-inset-left),env(safe-area-inset-right));
   --edge-y:max(clamp(14px,2.6dvh,30px),env(safe-area-inset-top));
   --foot:max(clamp(16px,3.2dvh,36px),env(safe-area-inset-bottom));
-  --dock:66px;
+  --dock:80px;
   --shelf:calc(var(--foot) + var(--dock) + 12px);
   --glass:linear-gradient(130deg,#102235fa,#060f1cf7 78%);
   --rim:1px solid #a7d6ff36;
@@ -26,7 +26,7 @@
 }
 .sd[data-hud]:not([data-focus]):has(.vc[data-open]) .sd-radii {display:none}
 
-/* Ship identity and the clock stay outside the instrument sheets. */
+/* Ship identity stays outside the instrument sheets. */
 .sd[data-hud] .sd-menu {
   left:var(--edge-x);top:calc(var(--edge-y) + 5px);
   width:46px;height:46px;border-radius:50%;border:1px solid #90defd60;
@@ -106,69 +106,7 @@
 }
 .sd[data-hud] .sd-modes button.sd-expand svg {width:20px;height:20px}
 .sd[data-hud] .sd-modes .ad-home {position:absolute;right:0;top:54px;height:40px;padding-inline:12px}
-.sd[data-hud]:not([data-focus]) > .sd-time {
-  inset:var(--edge-y) calc(var(--edge-x) + 56px) auto auto;
-  height:44px;display:flex;flex-direction:row;align-items:center;width:auto;margin:0;
-  padding:0;gap:10px;font-size:13px;border:0;background:none;box-shadow:none;
-  text-shadow:0 1px 6px #000;
-}
-.sd[data-hud] .sd-time time {display:block}
-.sd[data-hud] .sd-time small {font-size:9px;color:#9eb4ca;margin-bottom:3px}
-/* Pause keeps the corner by the screen's edge, the last thing in the row. */
-.sd[data-hud] .sd-time .sd-hold {
-  order:3;min-width:98px;height:42px;min-height:0;border-radius:21px;
-  background:#102a3eda;border-color:#72d9ff66;text-shadow:none;
-}
-.sd[data-hud] .sd-time[data-held] .sd-hold {background:#ffc079;border-color:transparent}
-.sd[data-hud] .sd-rate {display:block;padding-left:12px}
-.sd[data-hud] .sd-time .ts-step {background:#102a3eda;border:1px solid #72d9ff26}
-.sd[data-hud] .sd-time .sd-auto {background:#081729b8}
-.sd[data-hud] .sd-time .sd-auto[aria-pressed=true] {background:#1d4a63}
-/* Beside the strip of chips there is room for the named button or for Auto's
-   own, not both: Auto stays in the rate's list. Narrower, pause is a disc. */
-@media(max-width:1440px) {
-  .sd[data-hud] .sd-time .sd-auto {display:none}
-  .sd[data-hud] .sd-time time small span {display:none}
-  .sd[data-hud] .sd-time .ts-reading {min-width:80px}
-}
-@media(max-width:1240px) {
-  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px}
-  .sd[data-hud] .sd-rate {padding-left:8px}
-  .sd[data-hud] .sd-time .ts-step {width:28px}
-  .sd[data-hud] .sd-time .sd-hold {width:42px;min-width:42px;padding:0;border-radius:50%}
-  .sd[data-hud] .sd-time .sd-hold span {display:none}
-}
-
-/* Primary controls sit at the thumb edge. The course summary doubles as
-   its opener on a wide display. */
-.sd[data-hud] .am-dock {
-  bottom:var(--foot);left:50%;translate:-50% 0;display:flex;flex-direction:column;padding:5px;
-  background:linear-gradient(155deg,#102336dd,#081423e6);
-  border:var(--rim);border-radius:19px;box-shadow:var(--shade);backdrop-filter:blur(20px);
-}
-.am-dock nav {display:flex;gap:3px}
-.am-dock nav button {
-  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;
-  position:relative;height:calc(var(--dock) - 12px);min-width:78px;
-  font:530 12px/1.15 var(--font-sans);letter-spacing:.01em;color:#d4e4f2;border-radius:13px;
-}
-.am-dock nav button[hidden],.am-dock nav button[data-tool=course] {display:none}
-.am-dock svg {color:#91dfff}
-/* Where to begin: the tool that says what to do next. */
-.am-dock nav button[data-tool=operations]:not([aria-expanded=true]) {color:#f2faff;box-shadow:inset 0 0 0 1px #74dfff2e}
-.am-dock :is([aria-expanded=true],[aria-current=location]) {background:#153853;color:white;box-shadow:inset 0 0 0 1px #74dfff38}
-.am-dock :is([aria-expanded=true],[aria-current=location]) svg {color:#a7f4ff;filter:drop-shadow(0 0 6px #50daff80)}
-/* Signals nobody has read: a count, or a dot when all that is new is a track won or lost. */
-.am-dock em {
-  position:absolute;top:2px;left:calc(50% + 9px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;
-  background:#6cf8c5;color:#04231a;font:600 10px/16px var(--font-mono);font-style:normal;text-align:center;
-}
-.am-dock em[data-quiet] {top:5px;left:calc(50% + 11px);min-width:6px;height:6px;padding:0;background:#6cf8c5b3}
-.am-dock [data-live]::after {
-  content:"";position:absolute;top:5px;left:calc(50% + 11px);
-  width:6px;height:6px;border-radius:50%;background:#ffcb83;box-shadow:0 0 8px #ffbd5799;
-}
-.sd[data-hud] > .sd-open,.sd[data-hud] > .sd-zoom {display:none}
+.sd[data-hud] > .sd-console:not([data-expanded]),.sd[data-hud] > .sd-open,.sd[data-hud] > .sd-zoom {display:none}
 .sd[data-hud] .sd-route {position:relative;padding-right:32px;gap:14px;min-width:0}
 .sd[data-hud] .sd-route > div {min-width:0}
 .sd[data-hud] .sd-route h2 {white-space:nowrap;overflow:hidden;font-size:19px}
@@ -176,15 +114,6 @@
   position:absolute;display:flex;align-items:center;justify-content:flex-end;inset:0;color:var(--cyan);
 }
 .sd[data-hud] .sd-details:not(:disabled):hover {background:transparent}
-.sd[data-hud] .sd-console:not([data-expanded]) {
-  inset:auto auto var(--foot) var(--edge-x);width:fit-content;max-width:calc(50vw - 225px);
-  min-height:var(--dock);padding:0;background:none;backdrop-filter:none;border:0;box-shadow:none;
-}
-.sd[data-hud] .sd-console:not([data-expanded]) > :not(.sd-route),
-.sd[data-hud] .sd-console:not([data-expanded]) .sd-station {display:none}
-.sd[data-hud] .sd-console:not([data-expanded]) .sd-route {min-height:54px}
-.sd[data-hud] .sd-console:not([data-expanded]) .sd-route small {font-size:10px;margin-bottom:4px}
-.sd[data-hud] .sd-console:not([data-expanded]) .sd-route:hover h2 {color:var(--cyan)}
 .sd[data-hud] .sd-route > i {display:block;width:40px;flex-shrink:0}
 .sd[data-hud] .sd-route .sd-details svg {width:18px}
 
@@ -319,6 +248,8 @@
 /* Keep the compact picker, with a larger touch area above the chart. */
 @media (pointer:coarse) {
   .sd[data-hud] .so-frame .vf-picker select {top:50%;height:max(100%,40px);translate:0 -50%}
+  /* Mobile WebKit ignores min-height on native target pickers. */
+  .sd[data-hud] :is(.hh-aim,.vc-field) select {height:44px}
 }
 /* Only Ship shifts for the dock. Fleet, Orbit, Route and Sol share one centre. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
@@ -327,7 +258,7 @@
   }
 }
 @media(max-width:950px),(max-height:600px) {
-  .sd[data-hud] .am-zoom {--rail-bottom:var(--shelf);height:clamp(350px,43dvh,405px);margin-bottom:0}
+  .sd[data-hud] .am-zoom {--rail-bottom:var(--shelf);height:clamp(350px,43dvh,405px)}
   .sd[data-hud] .ad-views {width:62px}
   .sd[data-hud] .ad-views button {min-width:54px;font-size:11px}
   .sd[data-hud] .ad-views button span {gap:4px;padding-inline:6px}
@@ -351,11 +282,11 @@
 @media(max-height:600px) and (min-width:500px) {
   .sd[data-hud] .sn-orbit {left:var(--edge-x);top:12px}
   .sd[data-hud] :is(.sn-contact,.sn-heading) {bottom:max(10px,var(--foot) + 62px - var(--frame-clearance))}
-  .sd[data-hud] .am-zoom {--rail-bottom:var(--foot);--rail-top:calc(var(--edge-y) + 64px);height:80dvh}
+  .sd[data-hud] .am-zoom {--rail-top:calc(var(--edge-y) + 52px);height:75dvh}
   .sd[data-hud]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 100px)}
 }
 
-/* A single open sheet, above the dock and below the flight clock. */
+/* A single open sheet, above the dock. */
 .sd[data-hud]:is([data-sheet=view],[data-submenu=deck],[data-submenu=assist]) > .sd-zoom,
 .sd[data-hud] > .sd-console[data-expanded] {
   inset:auto auto var(--shelf) 50%;translate:-50% 0;
@@ -384,7 +315,12 @@
   background:var(--glass);z-index:5;max-height:calc(100% - var(--shelf) - var(--am-top));
 }
 .sd[data-hud]:has(.sd-nav[data-open]) .sd-console {display:none}
-.sd[data-hud] .sd-shade,.sd[data-hud] .sd-shade:not(:disabled):hover {display:block;inset:0;z-index:4;background:transparent}
+@media(min-width:951px) and (min-height:601px) {
+  /* Reserve the same clear chart space for the review as for the picker. */
+  .sd[data-hud][data-sheet=course]:not([data-list],[data-focus]) .sd-window {
+    --chart-left:calc(415px + var(--edge-x));
+  }
+}
 .sd[data-hud] .am-heading {
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
   font:560 16px var(--font-sans);padding-left:6px;
@@ -447,7 +383,6 @@
   top:calc(var(--am-top) + 10px);max-height:calc(100% - var(--am-top) - var(--shelf) - 12px);
 }
 
-.am-dock .am-short {display:none}
 .sd[data-hud] .am-battle {
   position:absolute;z-index:3;left:var(--edge-x);bottom:var(--shelf);
   display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;
@@ -457,12 +392,6 @@
 }
 .am-battle small {display:block;color:#dbbfbf;font:500 10px/1.25 var(--font-mono)}
 .sd[data-hud] .am-battle[data-active] {border-color:#ff97757a;background:#3a232df7}
-@media (max-width:480px), (min-width:500px) and (max-height:600px) {
-  .sd[data-hud] .am-dock .am-long {display:none}
-  .sd[data-hud] .am-dock .am-short {display:inline}
-  .sd[data-hud] .am-dock nav button[data-tool=operations]:not([hidden]) {flex:1}
-}
-
 /* Narrow displays keep all tools within reach. Move instrument sheets
    down to meet the dock, leaving the upper part of the chart interactive. */
 @media(max-width:950px),(max-height:600px) {
@@ -470,22 +399,10 @@
     --edge-x:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
     --edge-y:max(10px,env(safe-area-inset-top));
     --foot:max(10px,env(safe-area-inset-bottom));
-    --dock:62px;
+    --dock:68px;
     --am-top:calc(var(--edge-y) + 60px);
   }
   .sd[data-hud] .sd-window {--chart-inset:min(15dvh,120px)}
-  /* Keep the ship above a phone sheet. A chart aim always uses the
-     unaltered chart and its full hit area. */
-  @media (orientation:portrait) {
-    .sd[data-hud][data-sheet]:not([data-overhead],[data-focus],[data-cinematic],[data-tactical]) .sd-window {
-      --chart-inset:min(16dvh,125px);
-      --chart-bottom:var(--sheet-edge,min(51dvh,430px));
-    }
-    .sd[data-hud][data-sheet=course] {--sheet-edge:min(60dvh,var(--shelf) + 255px)}
-    .sd[data-hud][data-submenu] {--sheet-edge:calc(var(--shelf) + 46dvh)}
-    .sd[data-hud]:is([data-sheet=view],[data-submenu]) > .sd-zoom {max-height:46dvh}
-    .sd[data-hud]:has(.vc[data-station]) {--sheet-edge:min(61dvh,510px)}
-  }
   .sd[data-hud] .sd-radii:not([hidden]) {display:none}
   .sd[data-hud][data-vessel] .sd-window .so-frame {top:-24px}
   .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
@@ -498,7 +415,7 @@
   .sd[data-hud] .sd-menu {top:var(--edge-y);width:42px;height:42px}
   .sd[data-hud] .sd-menu svg {width:25px;height:25px}
   .sd[data-hud] .vc-id {padding-left:50px}
-  .sd[data-hud] .vc-pick {min-height:40px;gap:0 3px;max-width:min(100%,calc(100vw - 250px))}
+  .sd[data-hud] .vc-pick {min-height:40px;gap:0 3px;max-width:min(100%,calc(100vw - 226px))}
   .sd[data-hud] .vc-pick strong {font-size:21px}
   .sd[data-hud] .am-registry {font-size:9px;letter-spacing:.08em}
   .sd[data-hud] :is(.vc-where,.vc-word) {margin-top:0;font-size:11px;max-width:calc(100vw - 155px)}
@@ -520,77 +437,46 @@
   @media (orientation:portrait) {
     .sd[data-hud][data-orders] .ad-orders[data-open] {
       inset:auto auto var(--shelf) 50%;translate:-50% 0;
-      width:min(430px,100% - 2 * var(--edge-x));max-height:46dvh;
+      width:min(430px,100% - 2 * var(--edge-x));
       background:var(--glass);border-radius:16px;
     }
     .sd[data-hud][data-orders] .ao-groups {display:flex}
     .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .am-zoom {display:none}
-    .sd[data-hud][data-orders]:not([data-sheet],[data-overhead],[data-focus]):has(.ad-orders[data-open]) .sd-window {
-      --chart-bottom:calc(46dvh + var(--shelf));
-    }
-    .sd[data-hud] .vc[data-open] .vc-panel {max-height:clamp(195px,70dvh - 195px,47dvh)}
   }
   .sd[data-hud] .vc-stations button {font-size:10.5px}
-  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px;right:calc(var(--edge-x) + 50px);height:42px;font-size:12px;max-width:none}
-  .sd[data-hud] .sd-rate {min-width:0;width:auto;padding:0;border:0}
-  /* A phone on its side has the bar's whole width: the steps stay. */
-  .sd[data-hud] .sd-time .ts-step {display:grid;height:42px}
-  .sd[data-hud] .sd-time .ts-reading {flex:none;height:42px;background:none}
-  .sd[data-hud] .sd-time .ts-reading select {left:auto;right:0;width:max(100%,44px);height:44px;top:50%;translate:0 -50%}
-  .sd[data-hud] .sd-time time {display:flex;order:0;margin:0;overflow:visible}
-  .sd[data-hud] .sd-time small {font-size:8px;margin:0}
-  .sd[data-hud] .sd-time time small {display:flex}
-  .sd[data-hud] .sd-time .sd-hold {width:42px;min-width:42px;border-radius:50%}
-  .sd[data-hud] .sd-time .sd-hold span {display:none}
   .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
-  .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2)}
-  .am-dock nav {gap:0}
-  .sd[data-hud] .am-dock nav button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
-  .sd[data-hud] .am-dock nav button[data-tool=operations] {flex:1.26}
-  .sd[data-hud][data-sheet] :is(.am-zoom,.sn-contact),.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
+  .sd[data-hud][data-sheet] .sn-contact,.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
   .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {left:50%;translate:-50% 0}
   .sd[data-hud] > .sd-console[data-expanded] {padding:12px}
   .sd[data-hud] .sd-nav[data-open] {max-height:calc(100% - var(--shelf) - var(--edge-y))}
   .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:11px}
+  .sd[data-hud] .sd-console[data-expanded] .sd-numbers:has(em) {padding-bottom:14px}
   .sd[data-hud] .sd-zoom .sd-perspectives button {flex-direction:column}
   .sd[data-hud] .sd-zoom .sd-perspectives button span {font-size:11px}
 }
 @media(max-width:590px) {
-  .sd[data-hud] .sd-time time {
-    position:absolute;top:6px;left:0;display:flex;gap:4px;pointer-events:none;
-    font-size:10px;color:#c5d6e5;
-  }
-  .sd[data-hud] .sd-time[data-running] time {color:#82f6c6}
-  .sd[data-hud] .sd-time .ts-reading {font-size:11px;gap:2px;height:28px;padding:0}
-  .sd[data-hud] .sd-rate {min-width:72px;max-width:76px;padding-top:14px}
-  .sd[data-hud] .sd-time :is(.ts-step,.sd-auto) {display:none}
-  .sd[data-hud] .vc-pick {max-width:calc(100vw - 266px)}
+  .sd[data-hud] .vc-pick {max-width:calc(100vw - 222px)}
   .sd[data-hud] .vc-pick[data-long] strong {font-size:16px}
   .sd[data-hud] :is(.vc-where,.vc-word) {max-width:calc(100vw - 95px)}
   .sd[data-hud] .vc-id .am-registry {font-size:8.5px;letter-spacing:.06em}
-  .sd[data-hud] .am-dock nav button {gap:4px}
   .sd[data-hud] .sn-legend .sn-lines {display:none}
   .sd[data-hud] .vc-panel .vc-order,.sd[data-hud] .sd-ranges button {min-height:44px}
   .sd[data-hud] .vc-panel-head button {min-width:40px;min-height:40px}
-  .sd[data-hud] .sd-time .sd-rate small {display:none}
   .sd[data-hud] .am-overlays button {font-size:12px;padding:0 7px}
 }
 @media(max-width:370px) {
   .sd[data-hud] {--edge-x:max(7px,env(safe-area-inset-left),env(safe-area-inset-right))}
   .sd[data-hud] .vc-id .am-registry {font-size:8px}
   .sd[data-hud] .vc-id .am-registry span {display:none}
-  .sd[data-hud] .sd-time .ts-reading {font-size:10px}
-  .sd[data-hud]:not([data-focus]) > .sd-time {gap:4px;right:calc(var(--edge-x) + 46px)}
   .sd[data-hud] .vc-id {padding-left:46px}
   .sd[data-hud] .vc-count {padding:0}
-  .sd[data-hud] .vc-pick {max-width:calc(100vw - 224px);gap:0}
-  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px}
+  .sd[data-hud] .vc-pick {max-width:calc(100vw - 200px);gap:0}
   .sd[data-hud] .vc-pick strong {font-size:18px}
   .sd[data-hud] .sn-legend {display:none}
   .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:10px}
 }
 @media(max-height:500px) {
-  .sd[data-hud] {--edge-y:max(5px,env(safe-area-inset-top));--dock:55px;--foot:max(5px,env(safe-area-inset-bottom));--shelf:calc(var(--foot) + 61px)}
+  .sd[data-hud] {--edge-y:max(5px,env(safe-area-inset-top));--dock:58px;--foot:max(5px,env(safe-area-inset-bottom));--shelf:calc(var(--foot) + 61px)}
   .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(100% - var(--am-top) - var(--shelf) - 59px)}
   .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px}
   .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {display:none}
@@ -600,16 +486,11 @@
 
 /* The minimap and orbit actions must stay clear of a full slider drag. */
 @media(min-width:500px) and (max-height:600px) {
-  .sd[data-hud] .am-dock {left:var(--edge-x);translate:none;width:min(345px,100% - 2 * var(--edge-x) - 205px)}
   .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px;right:calc(var(--edge-x) + 56px)}
 }
 @media(min-width:500px) {
   .sd[data-hud][data-orders] .ad-sector {top:calc(var(--edge-y) + 58px);right:calc(var(--edge-x) + 56px)}
 }
-@media(min-width:500px) and (max-width:555px) and (max-height:600px) {
-  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px}
-}
-
 /* In landscape a centred sheet would cover the ship. Keep a clear
    viewport beside the tools, including on short phones and tablets. */
 @media(min-width:560px) and (max-height:600px), (min-width:700px) and (max-width:950px) and (orientation:landscape) {
@@ -623,6 +504,11 @@
   .sd[data-hud][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
     --chart-left:calc(var(--side-width) + var(--edge-x));
   }
+  .sd[data-hud]:is([data-helm],[data-orders]:has(.ad-orders[data-open])) .sd-window {
+    --chart-left:calc(306px + var(--edge-x));
+  }
+  .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .ad-sector,
+  .sd[data-hud][data-helm] .sd-window .so-frame {display:none}
 }
 
 /* The ship picked on the chart. The chart keeps its names and its edge marks
@@ -716,33 +602,388 @@
   .sd[data-hud] .am-leg button,.am-leg time {font-size:11px}
   .am-leg input {width:18%}
 }
-@media(max-height:600px) and (min-width:500px) {
-  .sd[data-hud]:has(.ad-back) .am-dock {width:min(345px,100% - 2 * var(--edge-x) - 248px)}
-  .sd[data-hud] .am-dock:has(.am-leg) {width:min(430px,100% - 2 * var(--edge-x) - 248px)}
-  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px;letter-spacing:0;padding:0}
-}
 @media(max-width:365px),(max-height:600px) and (max-width:590px) {
   .sd[data-hud] .am-leg button {font-size:10px;padding:0}
   .am-leg time {display:none}
 }
 
-@media(max-width:380px),(max-height:600px) {
-  .sd[data-hud]:has(.am-leg) .am-battle {justify-content:center;width:42px}
-  .sd[data-hud]:has(.am-leg) .am-battle span {display:none}
+/* Only the controls themselves intercept chart gestures. */
+.sd[data-hud] {
+  --key-glass:linear-gradient(145deg,#132c41ed,#061323ed 80%);
+  --key-rim:1px solid #8cc9ef45;
+  --control:54px;
+  --corner:calc(var(--foot) + (var(--dock) - var(--control)) / 2);
 }
-@media(min-width:500px) and (max-width:555px) and (max-height:600px) {
-  .sd[data-hud] .am-zoom .ad-presets:has(.ad-back) .ad-advance {display:none}
-  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:9px}
-  .am-dock nav button[data-tool=threats] > u {left:calc(50% + 8px);width:6px;height:6px}
-  .sd[data-hud] .am-dock:has(.am-leg),.sd[data-hud]:has(.ad-back) .am-dock {
-    width:calc(100% - 2 * var(--edge-x) - 205px);
+.sd[data-hud] :is(.am-tools,.am-shortcuts) {display:flex;align-items:center;gap:9px}
+.sd[data-hud] .am-tools {top:var(--edge-y);right:calc(var(--edge-x) + 53px);z-index:4}
+.sd[data-hud] .am-shortcuts {bottom:var(--corner);left:var(--edge-x)}
+.sd[data-hud] [data-tool] {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
+  height:var(--control);padding-inline:15px;min-width:44px;
+  background:var(--key-glass);border:var(--key-rim);border-radius:16px;
+  color:#e4f2ff;box-shadow:0 6px 24px #0003;font:560 13px/1.2 var(--font-sans);
+}
+.sd[data-hud] [data-tool] svg {color:#96eaff;flex:none}
+.sd[data-hud] .am-tools button {height:44px;border-radius:12px;background:#071729d9}
+.sd[data-hud] [data-tool]:is([aria-pressed=true],[aria-expanded=true]) {
+  background:#113c53;border-color:#76dbfc;color:#fff;
+}
+.sd[data-hud] [data-tool]:hover {background:#153952}
+.sd[data-hud] [data-tool]:is([data-live],[data-alarm])::after {
+  content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;
+  color:#82ebce;background:currentColor;box-shadow:0 0 8px currentColor;
+}
+.sd[data-hud] [data-tool][data-alarm]::after {color:#ff987c}
+.sd[data-hud] .am-fleet {
+  position:absolute;left:0;top:42%;height:66px;flex-direction:column;gap:4px;
+  padding:0 12px 0 max(env(safe-area-inset-left),10px);border-left:none;
+  font-size:11px;border-radius:0 16px 16px 0;
+}
+.am-fleet em {
+  position:absolute;right:-5px;top:-4px;min-width:16px;height:16px;padding:0 4px;
+  border-radius:9px;background:#83f3c9;color:#06251b;font:650 11px/16px var(--font-mono);
+}
+.sd[data-hud]:is([data-sheet],[data-board],[data-orders],[data-helm],[data-submenu],:has(.am-pick)) > .am-fleet {display:none}
+.sd[data-hud] [data-tool=tactical] {padding:0;width:var(--control);border-radius:50%}
+.sd[data-hud] [data-tool=tactical] span {display:none}
+.sd[data-hud] [data-tool=course] {height:44px;padding-inline:12px;border-radius:14px;gap:7px}
+.sd[data-hud] [data-tool=course] span {
+  overflow:hidden;text-overflow:ellipsis;max-width:12ch;white-space:nowrap;font-size:12px
+}
+.sd[data-hud] .am-dock {
+  bottom:var(--foot);left:50%;translate:-50% 0;width:var(--dock);height:var(--dock);z-index:5;
+}
+.sd[data-hud] .am-ship {
+  display:grid;place-items:center;position:relative;width:100%;height:100%;border-radius:50%;
+  color:#c3f4ff;background:radial-gradient(circle at 50% 35%,#1d4e66,#092034 54%,#041321 56%);
+  border:1px solid #95dff451;box-shadow:0 0 32px #4bd7ff21,0 6px 20px #0009;
+}
+.sd[data-hud] .am-ship:is(:hover,[aria-expanded=true]) {color:white;box-shadow:0 0 32px #50d7ff54}
+.am-ship > svg:last-child {position:absolute;top:1%;rotate:180deg;color:#92e7ff}
+.am-ship[aria-expanded=true] > svg:last-child {rotate:0deg}
+.am-ship > svg:nth-child(2) {filter:drop-shadow(0 0 5px #4bd7ff66)}
+.am-gauges {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:3;stroke-linecap:round}
+.am-gauges circle:first-child {stroke:#2b455b}
+.am-fan {
+  --reach:clamp(86px,24vw,98px);
+  --diameter:calc(.72 * var(--reach));
+  position:absolute;left:50%;bottom:calc(50% + 13px);width:0;height:0;
+}
+.am-fan::before {
+  content:"";position:absolute;pointer-events:none;bottom:-24px;left:0;translate:-50% 0;
+  width:calc(2 * var(--reach) + 160px);height:calc(var(--reach) + 155px);
+  background:radial-gradient(ellipse 50% 53% at center,#020918ed 24%,#061223a6 61%,transparent);
+  z-index:-1;
+}
+.sd[data-hud] .am-fan button {
+  position:absolute;bottom:0;left:0;translate:-50% 0;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;
+  border:1px solid color-mix(in srgb,var(--ink) 50%,transparent);
+  color:#f1f8ff;background:linear-gradient(160deg,color-mix(in srgb,var(--ink) 17%,#0b1725),#051225 85%);
+  box-shadow:0 6px 14px #0007;font:570 12px/1.2 var(--font-sans);
+}
+.sd[data-hud] .am-fan [data-station] {width:var(--diameter);aspect-ratio:1;border-radius:50%;padding:0;font-size:11px;letter-spacing:-.02em}
+.am-fan button svg {color:var(--ink)}
+.sd[data-hud] .am-fan button:nth-child(1) {left:calc(-1 * var(--reach))}
+.sd[data-hud] .am-fan button:nth-child(4) {left:var(--reach)}
+.sd[data-hud] .am-fan button:nth-child(2) {left:calc(-.397 * var(--reach));bottom:calc(.52 * var(--reach))}
+.sd[data-hud] .am-fan button:nth-child(3) {left:calc(.397 * var(--reach));bottom:calc(.52 * var(--reach))}
+.sd[data-hud] .am-fan button:not(:disabled):hover {border-color:var(--ink);background:#163952}
+.sd[data-hud] .am-fan button:disabled {filter:grayscale(1);opacity:.65}
+.sd[data-hud] .am-fan .am-bridge {
+  --ink:#96eaff;bottom:calc(.52 * var(--reach) + var(--diameter) + 6px);border-radius:13px;
+  flex-direction:row;flex-wrap:wrap;width:172px;gap:1px 5px;padding:7px 4px;
+}
+.am-fan .am-bridge small {width:100%;text-align:center;text-transform:none;color:#b1ccdf;font:500 10px var(--font-mono);letter-spacing:0}
+@media(prefers-reduced-motion:no-preference) {
+  .am-fan {animation:am-rise .17s ease-out}
+  @keyframes am-rise {from {opacity:0;translate:0 12px}}
+}
+.am-dock .am-leg {
+  position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 0;margin:0;
+  width:min(580px,100vw - 2 * var(--edge-x));background:var(--glass);border:var(--rim);border-radius:12px;
+}
+.sd[data-tray=ship] .am-leg {display:none}
+.am-pick-does.am-place {flex-wrap:wrap}
+.sd[data-hud] .am-place button {flex:1 1 43%;padding:0 3px;font-size:12px}
+
+/* The clock and its disclosure stay under the right thumb. */
+.sd[data-hud]:not([data-focus]) > .sd-time {
+  --clock:clamp(58px,6.6vw,72px);
+  position:absolute;inset:auto var(--edge-x) calc(var(--foot) + (var(--dock) - var(--clock)) / 2) auto;
+  margin:0;transform:none;width:auto;height:var(--clock);display:flex;flex-direction:row-reverse;
+  align-items:center;gap:0;max-width:none;padding:4px;border:1px solid #ffc17888;border-radius:40px;
+  background:linear-gradient(115deg,#112739fa,#0a1726fa 65%,#63412a);box-shadow:0 6px 24px #0006;z-index:5;
+}
+.sd[data-hud]:not([data-focus]) > .sd-time[data-running] {
+  border-color:#84f1ca80;background:linear-gradient(115deg,#112739fa,#0a1726fa 65%,#114844);
+}
+.sd[data-hud] .sd-time .sd-hold {
+  padding:0;min-width:0;width:calc(var(--clock) - 10px);height:calc(var(--clock) - 10px);border-radius:50%;
+}
+.sd[data-hud] .sd-hold span {display:none}
+.sd[data-hud] .sd-time .sd-hold svg {width:23px;height:23px}
+.am-clock b {color:#b4d7e9;text-transform:uppercase;font:600 10px var(--font-mono);letter-spacing:.1em}
+.sd[data-hud] .sd-time .am-clock {
+  display:grid;gap:3px;align-content:center;justify-items:end;min-height:44px;
+  padding:0 13px 0 16px;color:#edfbff;font:550 16px/1.15 var(--font-mono);border-radius:24px;
+}
+.sd[data-hud] .am-clock small {
+  display:flex;gap:3px;margin:0;align-items:center;color:#ffca81;font:540 11px/1.15 var(--font-sans);
+  letter-spacing:0;text-transform:none;
+}
+.sd[data-hud] .sd-time[data-running] .am-clock small {color:#84f1ca}
+.am-clock[aria-expanded=false] svg {rotate:180deg}
+.sd[data-hud] .sd-clock-settings {
+  display:grid;position:absolute;right:0;bottom:calc(100% + 12px);width:256px;
+  grid-template-columns:1fr auto;align-items:center;gap:12px;
+  padding:14px;background:var(--glass);border:var(--rim);border-radius:16px;box-shadow:var(--shade);
+}
+.sd[data-hud] .sd-clock-settings time {display:flex;gap:7px;align-items:center;justify-content:space-between;grid-column:1/-1;margin:0;order:0}
+.sd[data-hud] .sd-clock-settings small,.sd[data-hud] .sd-clock-settings small span {display:inline;margin:0;font-size:10px}
+.sd[data-hud] .sd-clock-settings .sd-rate {display:grid;gap:5px;padding:0;border:0}
+.sd[data-hud] .sd-clock-settings .sd-auto {align-self:end;height:42px}
+.sd[data-hud] .sd-clock-settings .ts-step {width:38px;height:42px}
+.sd[data-hud] .sd-clock-settings .ts-reading {min-width:86px;height:42px;font-size:12px}
+.sd[data-hud][data-space-layer]:not([data-focus]) > .sd-time {z-index:6}
+.sd[data-hud] .am-zoom > .am-scale {display:none}
+
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] {--control:50px}
+  .sd[data-hud] .am-tools {gap:6px;right:calc(var(--edge-x) + 48px)}
+  .sd[data-hud] .am-tools button {height:42px;min-width:42px;padding:0 10px}
+  .sd[data-hud] .am-tools span {display:none}
+  .sd[data-hud] .am-fleet {font-size:10px;padding-right:8px;padding-left:max(7px,env(safe-area-inset-left));height:58px}
+  .sd[data-hud] .am-zoom > .am-scale {
+    position:absolute;right:calc(100% + 6px);bottom:0;width:76px;padding:0 8px;justify-content:center;
+    display:flex;gap:4px;background:var(--key-glass);border:var(--rim);border-radius:14px;
+    font:550 12px var(--font-sans);color:#c3f4ff;
   }
+  .sd[data-hud]:not([data-tray=zoom]) .am-zoom :is(.ad-views,.ad-presets > :not(.ad-back)) {display:none}
+  .sd[data-hud]:not([data-tray=zoom]) .ad-presets {right:calc(100% + 87px);border:none;background:none}
+  .sd[data-hud]:not([data-tray=zoom]) .am-zoom .ad-back {border:var(--rim);border-radius:14px;background:var(--key-glass)}
+  .sd[data-hud][data-tray=zoom] .am-zoom {z-index:4}
+  .sd[data-hud][data-tray=zoom] .am-scale {top:0;bottom:auto;right:calc(100% + 84px);width:var(--key)}
+  .sd[data-hud][data-tray=zoom] .am-scale svg {width:18px;height:18px}
+  .sd[data-hud][data-tray=zoom] .ad-presets {background:#091b2dfc}
+  .sd[data-hud][data-tray=zoom] .ad-views button span {background:#081629ef}
+  .sd[data-hud][data-tray=ship] .am-zoom {visibility:hidden}
+  .sd[data-hud] .am-shortcuts {gap:6px}
+  .sd[data-hud] .am-zoom > .am-scale svg {width:13px;height:13px}
+  .sd[data-hud] [data-tool=course] {padding-inline:11px;gap:6px}
+  .sd[data-hud] .sd-time .am-clock {font-size:12px;padding:0 8px}
+}
+@media(max-width:490px) {
+  .sd[data-hud] [data-tool=course] {flex-direction:column;font-size:11px;gap:3px;min-width:60px;padding:0 8px}
+  .sd[data-hud] [data-tool=course] span {max-width:7ch;font-size:10px}
+  .sd[data-hud] .am-fan {bottom:calc(50% + 36px)}
+  .sd[data-hud] .sd-time .am-clock {padding:0 6px;gap:1px}
+  .am-clock b {font-size:8px}
+  .sd[data-hud] .am-fan [data-station] {font-size:11px}
+  .sd[data-hud] .sd-time .am-clock {font-size:11px}
+  .sd[data-hud][data-tray=clock] .am-zoom,
+  .sd[data-hud]:has(.am-pick) :is(.ad-presets,.am-scale,.sn-legend,.sn-vector) {visibility:hidden}
+  .sd[data-hud]:has(.am-pick) .am-pick {bottom:var(--shelf);width:calc(100% - var(--edge-x) * 2 - 54px)}
+  .sd[data-hud][data-vessel] .sd-window .so-frame > span {display:none}
+}
+@media(max-width:370px) {
+  .sd[data-hud] {--control:48px;--dock:62px}
+  .sd[data-hud] .am-shortcuts {gap:4px}
+  .sd[data-hud] [data-tool=course] {min-width:54px;padding-inline:5px}
+  .sd[data-hud] .sd-time .am-clock {width:64px;padding:0 4px;font-size:10px}
+  .sd[data-hud] .sd-time .am-clock small {font-size:9.5px;gap:2px;white-space:nowrap}
+  .sd[data-hud] .sd-time .am-clock svg {width:10px}
+  .sd[data-hud] .am-fan [data-station] {font-size:10px}
+  .sd[data-hud]:not([data-focus]) > .sd-time {--clock:54px}
+  .sd[data-hud] .am-destinations span {display:none}
+  .sd[data-hud] .am-destinations svg:last-child {margin-left:auto}
+}
+@media(max-height:600px) and (min-width:500px) {
+  .sd[data-hud] .am-fan {--reach:88px}
+  .sd[data-hud] .am-fan [data-station] {font-size:10.5px}
+}
+@media(min-width:491px) and (max-width:650px) {
+  .sd[data-hud] .am-fan {bottom:calc(50% + 34px)}
+  .sd[data-hud] [data-tool=course] span {max-width:8ch}
 }
 
-@media(min-width:951px) and (max-width:1140px) and (min-height:601px) {
-  .sd[data-hud]:has(.am-leg) .am-dock nav button {min-width:66px;flex:1}
-  .sd[data-hud]:has(.am-leg) .sd-console:not([data-expanded]) {max-width:calc(50vw - 280px)}
+/* The crew scrolls independently of the flight screen. */
+.sd[data-hud] .ad-orders.bb-crew {width:min(306px,100% - var(--edge-x) * 2)}
+.sd[data-hud] .bb-crew .bb-close {
+  position:absolute;z-index:2;right:0;top:0;width:42px;height:40px;min-height:40px;background:transparent;
 }
-@media(min-width:500px) and (max-height:600px) {
-  .sd[data-hud]:has(.am-leg) .am-battle {bottom:auto;top:var(--edge-y);left:calc(46% + 28px)}
+.sd[data-hud] .bb-crew .ao-title {padding-right:44px}
+.sd[data-hud] .bb-body nav {grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.sd[data-hud] .bb-body nav button {font-size:10px}
+.sd[data-hud] .bb-body header {display:flex;flex-wrap:wrap}
+@media (max-width:950px) and (orientation:portrait) {
+  .sd[data-hud][data-orders] .ad-orders[data-open],.sd[data-hud] .vc[data-open] :is(.vc-sheet,.vc-board),
+  .sd[data-hud] > .am-board,.sd[data-hud] > .hh,
+  .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open],
+  .sd[data-hud]:is([data-sheet=view],[data-submenu]) > .sd-zoom {
+    max-height:min(39dvh,100% - var(--shelf) - var(--am-top));
+  }
+  .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(39dvh - 60px)}
+  .sd[data-hud][data-list] {--sheet-size:clamp(280px,44dvh,420px)}
+  /* Keep the picker and chart controls below the review row on short phones. */
+  .sd[data-hud][data-helm]:has(> .hh[data-contact]) {--sheet-size:max(232px,39dvh)}
+  .sd[data-hud] > .hh[data-contact] {max-height:min(var(--sheet-size,39dvh),100% - var(--shelf) - var(--am-top))}
+  .sd[data-hud][data-sheet=helm]:has(.vc-review) {--sheet-size:max(252px,39dvh)}
+  .sd[data-hud] .vc[data-open] .vc-panel:has(.vc-review) {max-height:calc(var(--sheet-size,39dvh) - 60px)}
+  .sd[data-hud] > .sd-console[data-expanded] {gap:8px;padding:10px}
+  .sd[data-hud][data-sheet=fleet] > .am-fleet {display:flex;top:24%}
+  .sd[data-hud] .vc-board-head b {display:none}
+  .sd[data-hud] .vc-board-head {justify-content:space-between}
+
+  /* Keep picks and labels in the visible area above the sheet. */
+  .sd[data-hud][data-admiral]:is([data-sheet],[data-board],[data-helm],[data-orders]:has(.ad-orders[data-open])):not([data-focus],[data-surface]) .sd-window {
+    --chart-bottom:calc(var(--shelf) + var(--sheet-size,39dvh));
+    --chart-inset:min(13dvh,100px);
+  }
+  .sd[data-hud]:is([data-sheet],[data-helm],[data-orders]) .sd-window :is(.sn-vector,.sn-contact,.sn-legend,.so-frame),
+  .sd[data-hud][data-orders] .ad-sector {display:none}
+}
+
+/* The contact card occupies the same strip as the optional orbit tools. */
+.sd[data-hud]:has(.am-pin) .sd-window .so-frame {display:none}
+
+/* Inspection is independent of the command watch. */
+.sd[data-hud] :is(.am-watch,.am-pin) {
+  position:absolute;z-index:3;display:grid;gap:10px;background:var(--glass);border:var(--rim);border-radius:16px;
+  box-shadow:var(--shade);color:#e5f5ff;left:var(--edge-x);top:calc(var(--am-top) + 10px)
+}
+.sd[data-hud] .am-watch {width:min(310px,100% - var(--edge-x) * 2);padding:12px}
+.am-watch header,.am-watch > div {display:flex;justify-content:space-between;align-items:center;gap:6px}
+.am-watch h2,.am-watch p {margin:0}
+.am-watch h2 {font:600 19px var(--font-sans)}
+.am-watch p {font:500 13px/1.45 var(--font-sans);color:#ccdef0}
+.am-watch small,.am-pin small {font:500 11px/1.3 var(--font-mono);color:#aac9df}
+.sd[data-hud] :is(.am-watch,.am-pin) button {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:40px;
+  border-radius:11px;color:inherit;font:580 13px var(--font-sans)
+}
+.sd[data-hud] .am-watch > div button {flex:1;background:#15304a}
+.sd[data-hud] .am-watch > div button:last-child {color:#052033;background:#8ce4ff}
+.sd[data-hud] .am-pin {
+  top:var(--am-top);left:50%;translate:-50% 0;grid-template-columns:auto minmax(0,1fr) auto;gap:0;
+  max-width:min(275px,75vw);border-color:#82ddff66
+}
+.sd[data-hud] .am-pin button:first-child {color:#84dfff}
+.sd[data-hud] .am-pin button:nth-child(2) {display:grid;gap:1px;text-align:left;align-content:center;justify-content:start}
+.am-pin strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sd[data-hud] :is(.am-pin,.am-watch) button:hover {background:#1b3950}
+@media (max-width:950px) and (orientation:portrait) {
+  .sd[data-hud] .am-watch {top:auto;bottom:var(--shelf);width:calc(100% - var(--edge-x) * 2);max-height:39dvh;overflow:auto}
+}
+@media (orientation:landscape) and (max-height:600px) {
+  .sd[data-hud] .am-watch {max-height:calc(100% - var(--am-top) - var(--shelf) - 12px);overflow:auto}
+  .sd[data-hud] .am-pin {top:var(--edge-y)}
+}
+
+/* Anchors change distance. The buttons next to them change the chart. */
+.am-zoom .ad-layers {
+  position:absolute;right:calc(100% + 12px);bottom:calc(100% + 6px);display:flex;gap:4px;
+  align-items:center;justify-content:end;white-space:nowrap
+}
+.sd[data-hud] .ad-layers button {
+  display:flex;gap:5px;align-items:center;padding:0 10px;min-height:44px;background:var(--key-glass);
+  border:var(--rim);border-radius:12px;color:#c1e6f9;font:550 12px var(--font-sans)
+}
+.sd[data-hud] .ad-layers button[aria-pressed=true] {color:#b4ffdc;border-color:#76dfbe}
+.sd[data-hud] .ad-layers button[aria-disabled=true] {color:#99adbf}
+.ad-layers small {position:absolute;top:calc(100% + 4px);right:0;font:500 10px var(--font-mono);color:#a7bdd3;text-shadow:0 1px 4px #000}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud]:not([data-tray=zoom]) .ad-layers {display:none}
+  .sd[data-hud] .am-zoom .ad-layers {right:calc(100% + 140px);top:0;bottom:auto;flex-wrap:wrap;width:100px}
+  .sd[data-hud] .ad-layers button {min-width:94px;justify-content:center}
+  .sd[data-hud] .ad-layers small {white-space:normal;text-align:right}
+  .sd[data-hud][data-tray=zoom] .am-zoom {z-index:6}
+}
+@media (max-width:950px) and (orientation:portrait) {
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]) .am-zoom {
+    display:flex;--rail-top:calc(var(--edge-y) + 70px);--rail-bottom:calc(var(--shelf) + var(--sheet-size,39dvh) + 14px);
+    height:400px;--key:44px
+  }
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders])[data-tray=zoom] .am-zoom {
+    --rail-bottom:calc(var(--shelf) + 12px);height:min(48dvh,350px);
+    margin-block:0;box-shadow:0 0 0 100vmax #0209155c
+  }
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom],[data-route-lens]) .am-zoom .ad-presets {
+    right:auto;left:calc(var(--edge-x) * 2 + var(--key) - 100vw)
+  }
+  .sd[data-hud][data-tray=zoom] .am-zoom .ad-presets {background:#081629}
+}
+@media(max-height:690px) and (orientation:portrait) {
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom {--rail-top:80px}
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom > button:last-of-type {display:none}
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom::before {bottom:0}
+}
+
+/* The first paid run stays close to Course, separate from a plain transfer. */
+.sd[data-hud] .am-courier {
+  position:absolute;z-index:3;left:var(--edge-x);bottom:var(--shelf);border:1px solid #78eaca55;
+  border-radius:14px;background:var(--glass);color:#e8f6ff;box-shadow:var(--shade);
+  display:flex;flex-direction:column;width:min(304px,100% - var(--edge-x) * 2 - 54px);overflow:hidden
+}
+.sd[data-hud] .am-courier[data-flight] {bottom:auto;top:calc(var(--am-top) + 10px)}
+/* The disclosure stays under the finger when a docked job expands upwards.
+   Plot and Accept use opposite columns so a repeated tap cannot take a job. */
+.am-courier:not([data-flight]) > div:first-child {order:1}
+.am-courier:not([data-flight]) > p:first-of-type {margin-top:10px}
+.am-courier > div {display:flex;align-items:stretch}
+.sd[data-hud] .am-courier button {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:36px;
+  color:#bcd3e2;padding:0 6px;font:550 12px var(--font-sans)
+}
+.sd[data-hud] .am-courier .am-offer {padding:8px 0 8px 12px;flex:1;text-align:left;color:#e3f4ff}
+.am-offer span {display:grid;flex:1;gap:3px}
+.am-offer svg:first-child,.am-offer em {color:#81f1c6}
+.am-offer em {font:600 11px var(--font-mono);white-space:nowrap;margin-left:4px}
+.am-offer small,.am-courier p {color:#a7bfd2;font:500 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none}
+.am-courier p {margin:0 12px 8px}
+.am-courier p + div {display:grid;grid-template-columns:35% minmax(0,1fr);gap:6px;margin:6px}
+.am-courier[data-plot] .am-next {order:-1}
+.sd[data-hud] .am-courier .am-next {background:#9df4d4;color:#082a27;border-radius:10px}
+.sd[data-hud] .am-courier button:hover {filter:brightness(1.15)}
+@media(max-height:700px) {
+  .sd[data-hud] .am-courier {width:min(254px,100% - var(--edge-x) * 2 - 54px)}
+  .sd[data-hud] .am-courier .am-offer {padding-inline-start:8px}
+  .am-offer > svg:first-child {display:none}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  /* Clear the Fleet tab without shifting the job when it expands. */
+  .sd[data-hud] .am-courier {left:calc(var(--edge-x) + 44px)}
+}
+
+.hh h2 em {margin-left:7px;color:#88dfff;font:540 12px var(--font-mono)}
+.vc-inset summary {cursor:pointer;padding:9px 0;color:#9aceed;font:550 12px var(--font-sans)}
+.sd[data-hud] .vc-panel:has(> .vc-inset) {display:flex;flex-direction:column}
+.sd[data-hud] .vc-panel > * {flex-shrink:0}
+.sd[data-hud] .vc-panel-head {order:-2}
+.sd[data-hud] .vc-panel > .vc-inset {order:10}
+/* Review stays left. Only the right column can issue the order. */
+.vc-review {order:-1;display:grid;grid-template-columns:40% minmax(0,1fr);gap:6px;padding-bottom:6px}
+.vc-review p {
+  grid-row:1;grid-column:2;min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;
+  justify-content:space-between;align-items:center;align-content:center;gap:3px;margin:0 4px
+}
+.vc-review:has(.vc-order) p,.vc-review .vc-refused {grid-column:1/-1}
+.vc-review:not(:has(.vc-order)) .vc-commit {grid-row:1;grid-column:1}
+.vc-review span {font:500 11px var(--font-mono);color:#92dcff}
+.sd .vc-review :is(.vc-commit,.vc-order) {position:static;box-shadow:none;justify-content:center;min-height:44px;padding:4px;text-align:center;font-size:13px}
+.sd .vc-review .vc-order {background:#15304a}
+.sd[data-hud] .sd-console[data-expanded] .sd-actions {grid-row:3}
+.sd[data-hud] .sd-console[data-expanded] .sd-actions button {min-height:44px}
+.sd[data-hud] .am-fan [data-station=Tactical] {font-size:10px}
+
+.sd[data-hud] [data-tool=course] .sd-planet {width:20px;flex-shrink:0;font-size:12px}
+.sd[data-hud][data-tray=ship] .am-dock {z-index:7}
+.sd[data-hud][data-tray=ship] .am-fan::before {background:radial-gradient(ellipse 52% 54% at center,#020918 38%,#061223ec 72%,transparent)}
+.sd[data-hud] .am-pin small {letter-spacing:0;text-transform:none;max-width:175px;white-space:normal}
+.sd[data-hud] .am-pin button:nth-child(2) {grid-template-columns:minmax(0,1fr)}
+@media (max-width:950px) and (orientation:portrait) {
+  .sd[data-hud][data-sheet]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 105px)}
+  .sd[data-hud][data-tray=ship] :is(.am-watch,.am-board,.hh,.vc-sheet,.vc-board,.sd-console,.am-pick,.sd-nav,.ad-orders,.vc-stations) {visibility:hidden}
+  .sd[data-hud]:has(.am-courier:not([data-flight])):not([data-tray=zoom]) .am-zoom {--rail-bottom:calc(var(--shelf) + 70px)}
+  .sd[data-hud]:has(.am-courier[data-expanded]:not([data-flight])) .am-zoom {--rail-bottom:calc(var(--shelf) + 156px)}
 }

@@ -49,7 +49,7 @@ export const HELM_IMPACT_WARNING = 10;
 const BURN_STEP = 4;
 // She comes about at this rate, in radians a second, and lights the drive once the bow is this near.
 export const HELM_TURN_RATE = (12 * Math.PI) / 180;
-const ALIGNED = (4 * Math.PI) / 180;
+export const ALIGNED = (4 * Math.PI) / 180;
 const TURN_STEP = 0.5;
 /** The push that carries her clear of a berth, along the bow. */
 export const CAST_OFF_SPEED = 0.003;
@@ -225,6 +225,11 @@ export interface PathMark {
   /** Leaving, the world whose hold she passes into, by its place in the layout. The Sun's is 0. */
   into?: number;
 }
+/** Where she is and how she moves about a world, in km and km/s. */
+export interface Fix {
+  r: Vec3;
+  v: Vec3;
+}
 export interface Prediction {
   /** The world the path is drawn about, by its place in the layout. */
   host: number;
@@ -235,52 +240,104 @@ export interface Prediction {
   times: number[];
   marks: PathMark[];
   end: 'orbit' | 'impact' | 'escape' | 'horizon';
+  /** Where that world is from the one it goes round at each of those times, in
+   * km. A point and its carry together are the path as that other world sees
+   * it. Nothing for the Sun. */
+  carry?: Vec3[];
+  /** How she moves about that world where the path begins and where it ends. */
+  start: Fix;
+  stop: Fix;
+}
+
+/** How far a leg of the way ahead is followed. */
+export interface LegOptions {
+  /** No farther ahead than this, in seconds. */
+  horizon?: number;
+  steps?: number;
+  /** The longest step, in seconds, where no world is near enough to shorten it. */
+  longest?: number;
+}
+
+// Where the range turns between three fixes of a path, the middle one the
+// nearest or the farthest of them. The range squared runs very nearly as a
+// parabola there, so its vertex is the moment, and the path is read at that.
+// A step near a world is some degrees round it: without this a low point
+// would be read ten km and more too high.
+function turningPoint([a, b, c]: Vec3[], [ta, tb, tc]: number[]) {
+  const slope = (dot(b, b) - dot(a, a)) / (tb - ta);
+  const bend = ((dot(c, c) - dot(b, b)) / (tc - tb) - slope) / (tc - ta);
+  const vertex = (ta + tb) / 2 - slope / (2 * bend);
+  const elapsed = Number.isFinite(vertex) ? Math.max(ta, Math.min(tc, vertex)) : tb;
+  const wa = ((elapsed - tb) * (elapsed - tc)) / ((ta - tb) * (ta - tc));
+  const wb = ((elapsed - ta) * (elapsed - tc)) / ((tb - ta) * (tb - tc));
+  const wc = ((elapsed - ta) * (elapsed - tb)) / ((tc - ta) * (tc - tb));
+  return { at: a.map((x, i) => x * wa + b[i] * wb + c[i] * wc) as Vec3, elapsed };
 }
 
 /**
- * Where she goes from here with the drive dark: the path ahead about a world
- * under the pull of everything, once round if it closes, and otherwise down
- * to the surface, out of that world's hold, or as far as the look ahead
- * goes. `sites` are the worlds that can hold her. Use a cursor of its own:
- * the flight's stays on the clock.
+ * One leg of the way ahead: `state` is flown on with the drive dark, under
+ * the pull of everything, and its path is kept about the world that holds
+ * her. It ends once round if it closes, on the surface, where she passes
+ * into the hold of another world, or as far as the look ahead goes. The state
+ * is moved in place and left where the leg ends, so the next leg can be flown
+ * from it. `sites` are the worlds that can hold her.
  */
-export function predictPath(
+export function coastLeg(
   g: Propagator,
-  start: State,
+  state: State,
   host: number,
   sites: readonly number[],
-  options: { horizon?: number; steps?: number } = {},
+  options: LegOptions = {},
 ): Prediction {
-  const { horizon = 40 * 86400, steps = 420 } = options;
-  const state = structuredClone(start);
-  const radius = g.layout.nodes[host].body.radiusKm;
+  // About the Sun a year and more goes by between two worlds, and a step may
+  // be days long. About a world a step is hours long only far out, where her
+  // path bends slowly. A world near by shortens either.
+  const {
+    horizon = host === 0 ? 3 * 365.25 * 86400 : 60 * 86400,
+    steps = 420,
+    longest = host === 0 ? 5 * 86400 : 4 * 3600,
+  } = options;
+  const from = state.elapsed;
+  const { body, parent } = g.layout.nodes[host];
+  const radius = body.radiusKm;
   const place = () => subtract(state.position, g.position(3 * host));
+  const carried = () => subtract(g.position(3 * host), g.position(3 * parent));
+  const fix = (): Fix => ({ r: place(), v: subtract(state.velocity, g.velocity(3 * host, state.elapsed)) });
   g.seek(state.elapsed);
-  const points: Vec3[] = [place()];
+  const start = fix();
+  const points: Vec3[] = [start.r];
   const times = [state.elapsed];
+  const carry = parent >= 0 ? [carried()] : undefined;
   const marks: PathMark[] = [];
   let end: Prediction['end'] = 'horizon';
   let swept = 0;
-  // About the Sun a step may be days long. A world near by shortens it.
-  const longest = host === 0 ? 5 * 86400 : 3600;
+  if (state.impact) {
+    // She is down already. There is no way ahead of her.
+    marks.push({ kind: 'impact', at: start.r, elapsed: state.elapsed, altitude: 0 });
+    end = 'impact';
+  }
   for (let n = 0; n < steps; n++) {
     if (state.impact) break;
     g.seek(state.elapsed);
-    const dt = Math.min(stride(g, state, longest), start.elapsed + horizon - state.elapsed);
+    const dt = Math.min(stride(g, state, longest), from + horizon - state.elapsed);
     if (dt <= 0) break;
     g.step(state, dt);
     const at = place();
     const before = points.at(-1)!;
     points.push(at);
     times.push(state.elapsed);
+    carry?.push(carried());
     const last = points.length - 1;
     if (last >= 2) {
-      // A turning point of the range, as near as the steps find it.
+      // A turning point of the range.
       const a = norm(points[last - 2]),
         b = norm(before),
         c = norm(at);
       const kind = b < a && b <= c ? 'periapsis' : b > a && b >= c ? 'apoapsis' : undefined;
-      if (kind) marks.push({ kind, at: before, elapsed: times[last - 1], altitude: b - radius });
+      if (kind) {
+        const turn = turningPoint(points.slice(-3), times.slice(-3));
+        marks.push({ kind, ...turn, altitude: norm(turn.at) - radius });
+      }
     }
     if (state.impact) {
       marks.push({ kind: 'impact', at, elapsed: state.elapsed, altitude: 0 });
@@ -300,7 +357,26 @@ export function predictPath(
       break;
     }
   }
-  return { host, from: start.elapsed, points, times, marks, end };
+  g.seek(state.elapsed);
+  return { host, from, points, times, marks, end, carry, start, stop: points.length > 1 ? fix() : start };
+}
+
+/**
+ * Where she goes from here with the drive dark: the path ahead about a world
+ * under the pull of everything, once round if it closes, and otherwise down
+ * to the surface, out of that world's hold, or as far as the look ahead
+ * goes. `sites` are the worlds that can hold her. Use a cursor of its own:
+ * the flight's stays on the clock. `predictCourse` follows her on from where
+ * this ends, into the hold of the next world.
+ */
+export function predictPath(
+  g: Propagator,
+  start: State,
+  host: number,
+  sites: readonly number[],
+  options: LegOptions = {},
+): Prediction {
+  return coastLeg(g, structuredClone(start), host, sites, options);
 }
 
 /** The part of a predicted path that is still ahead of her. */

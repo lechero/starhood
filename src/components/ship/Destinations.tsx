@@ -43,6 +43,7 @@ export interface CoursePick {
   // What the captain should hear before flying it, though it may be flown.
   warning?: string;
   ready: boolean;
+  review: () => void;
   preview: () => void;
   execute: () => void;
   word: string;
@@ -270,6 +271,9 @@ export function Destinations(props: {
                 <p class="ds-via">{pick().via}</p>
               </Show>
             </div>
+            <button class="ds-review" onClick={() => pick().review()}>
+              Review course <Glyph name="right" size={14} />
+            </button>
             <div class="ds-does">
               <button class="sd-secondary" disabled={!pick().ready} onClick={() => pick().preview()}>
                 Preview

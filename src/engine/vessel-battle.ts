@@ -998,10 +998,11 @@ export class VesselBattle {
       const track = this.tracks.of(unit)!;
       const held = track.source !== 'Unseen' && track.source !== 'Lost';
       if (this.watchContacts && held && (was === 'Unseen' || was === 'Lost')) {
-        // Announce a stream of incoming rounds once per weapon and defended ship.
-        const incoming = isRound(unit) && watched.some((other) =>
-          other.kind === unit.kind && other.target === unit.target &&
-          before.get(other) !== 'Unseen' && before.get(other) !== 'Lost' && this.tracks.holds(other));
+        // A brief sensor dropout does not end a salvo. Count previously
+        // seen rounds still in flight, even if a fresh round appears on
+        // the sweep that reacquires them. A new target still gets a warning.
+        const incoming = isRound(unit) && watched.some(other =>
+          other.kind === unit.kind && other.target === unit.target && before.get(other) !== 'Unseen');
         if (!incoming) this.sightings.push(unit.id);
       }
       if (unit.kind !== 'Ship') continue;
@@ -1910,7 +1911,7 @@ export class VesselBattle {
 
   /** Run the clock on. With `stop` it halts as soon as something happens
    * that the captain should see, and the rest of the time is given back. */
-  advance(seconds: number, stop: boolean | 'contact' = false, policy: ContactPolicy = 'guided') {
+  advance(seconds: number, stop: boolean | 'contact' = false, policy: ContactPolicy = 'guided', until?: () => boolean) {
     this.sightings.length = 0;
     this.watchContacts = stop ? policy : undefined;
     const before = this.now;
@@ -1932,7 +1933,9 @@ export class VesselBattle {
         this.step();
         this.settle(battleStep);
       }
-      if (this.sightings.length || (stop === true && this.alarm)) {
+      // Inspect only settled states. A fast frame can span the whole
+      // interval between a usable firing solution and losing sight again.
+      if (until?.() || this.sightings.length || (stop === true && this.alarm)) {
         this.alarm = true;
         this.carry = 0;
         break;

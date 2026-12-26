@@ -13,7 +13,7 @@ import { labelSlots } from './label-slots';
 import { fleetPositions, fleetKey, fleetFor, unitOf, type Capital } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
 import { drawSensors, sensorPicture, sensorTag } from './vessel-signature';
-import { commandable, fleetHost, rosterFor } from './vessel-roster';
+import { authorityFor, commandable, fleetHost, rosterFor } from './vessel-roster';
 import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -106,10 +106,10 @@ export const atWorld = (s: DeckStatus, id: string) =>
   norm(subtract(s.state.position, s.orbitFor(id).position)) <= orbitScale(s, id).stations;
 
 // Station and satellite geometry is linear, and so is a fight, at a small
-// world as at Earth. Soften the outer scale only past a million km and after
+// world as at Earth. Soften the outer scale only beyond the grid and after
 // the full moon system fits, using the same function for every fix,
 // mesh, flight sample and hit target. Inclined tracks keep their true bearing.
-const LINEAR_KM = 1_010_000;
+const LINEAR_KM = LOCAL_LIMIT_KM;
 function orbitalDistance(km: number, knee: number) {
   return km <= knee ? km : knee * (1 + Math.log(km / knee));
 }
@@ -153,7 +153,8 @@ export function localFrame(
   // How far the chart has opened from the station fit to the whole system.
   // By then the Admiral's shows every world: on the view, or marked at its edge.
   const admiral = !!follow?.admiral;
-  const open = admiral && !blocks ? ramp(zoom, 1.35, 1.9) : 0;
+  const overlay = blocks?.pin?.key === 'aurora';
+  const open = admiral && (!blocks || overlay) ? ramp(zoom, 1.35, 1.9) : 0;
   const kin = (world: string) => world === id || world === companion || world === s.target;
   const sites = s.bodies.filter(({ body, position }) =>
     blocks ? norm(subtract(position, ring.position)) <= LOCAL_LIMIT_KM : wide || open > 0 || kin(body.id),
@@ -163,7 +164,7 @@ export function localFrame(
   const margin = admiral ? 12 + (OUTSKIRTS - 12) * open * ramp(Math.min(width, height), 420, 620) : 12;
   let radius = Math.max(30, Math.min(width, height) / 2 - margin);
   // Inside the station fit the chart is a close-up around the followed ship.
-  const closeup = blocks ? 1 : Math.max(1, scale.stations / reach);
+  const closeup = blocks && !overlay ? 1 : Math.max(1, scale.stations / reach);
   if (follow) {
     // Fit the whole ring once. A close-up magnifies that chart about the
     // ship, so the rim keeps its place and reads the range from her.
@@ -182,7 +183,7 @@ export function localFrame(
       // The grid can continue under the instruments and out to the sides.
       // Keep the near-orbit globe clear of the command bar.
       const localRadius = Math.min(width * .46, height * (reach < ring.host.radiusKm * 1.6 ? .42 : .5));
-      radius = fitted + (localRadius - fitted) * (blocks?.mix ?? 0);
+      radius = overlay ? fitted : fitted + (localRadius - fitted) * (blocks?.mix ?? 0);
     }
   }
   // Closing on the ring opens room between the hulls. Let them grow into it,
@@ -192,7 +193,15 @@ export function localFrame(
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
   // The followed ship is the chart's own. A sister of her class is another ship.
   const followed = follow?.unit ?? follow?.hull;
-  const ships = fleetPositions(s, ring).filter((p) => unitOf(p.ship) !== followed);
+  // A known orbit is not a live fix. Keep unobserved hostiles out of
+  // Aurora's chart, its edge arrows, the Grid picker and hit testing.
+  let tracks: ReturnType<typeof sensorPicture> | undefined;
+  const ships = fleetPositions(s, ring).filter(({ ship }) => {
+    if (unitOf(ship) === followed) return false;
+    if (!admiral || followed || authorityFor(ship) !== 'hostile') return true;
+    tracks ??= sensorPicture(s, ring);
+    return !!tracks.held.get(ship.hull);
+  });
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const sailing = traffic?.fleet(id) ?? [];
   const grid =
@@ -211,7 +220,7 @@ export function localFrame(
     : orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
   view.lock(fix);
-  if (grid && blocks) {
+  if (grid && blocks && !overlay) {
     const center = project(grid.origin);
     view.lock({
       x: fix.x * (1 - blocks.mix) + center.x * blocks.mix,
@@ -1165,14 +1174,23 @@ export function drawLocal(
   // In hand she has the way ahead of her drawn under the pull of everything.
   // It takes the place of the orbit she would keep about this world alone.
   const helm = layers.helm;
+  const worldAt = (world: string): Vec3 | undefined =>
+    world === id
+      ? [0, 0, 0]
+      : world === 'sun'
+        ? (ring.position.map((v) => -v) as Vec3)
+        : planets.find((p) => p.body.id === world)?.offset;
   const helmChart: HelmChart | undefined = helm && {
     project,
-    origin:
-      helm.host === id
-        ? [0, 0, 0]
-        : helm.host === 'sun'
-          ? (ring.position.map((v) => -v) as Vec3)
-          : planets.find((p) => p.body.id === helm.host)?.offset,
+    origin: worldAt(helm.host),
+    about: id,
+    world: worldAt,
+    box: {
+      left: viewport.x - width / 2,
+      right: viewport.x + width / 2,
+      top: viewport.y - height / 2,
+      bottom: viewport.y + height / 2,
+    },
     at: frame.offset,
     fix: ship,
     size,
@@ -1346,14 +1364,6 @@ export function drawLocal(
       // station by its name.
       if (follow && Math.hypot(p.x - ship.x, p.y - ship.y) < size * 0.3) continue;
       const selected = p.slot === active?.slot;
-      if (frame.overview && !selected) {
-        hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 10, h: 10 });
-        ctx.fillStyle = '#09111f';
-        ctx.strokeStyle = '#9ab8cd';
-        ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
-        ctx.strokeRect(p.x - 3, p.y - 3, 6, 6);
-        continue;
-      }
       const design = designFor(p.port);
       const yard = hasModule(p.port, 'slips') || hasModule(p.port, 'cradle');
       const color = selected
@@ -1371,7 +1381,21 @@ export function drawLocal(
                   : design === 'depot'
                     ? '#75e5c2'
                     : '#c8ddf5';
+      // Keep the solar wings and the station's role legible at Orbit. Shrink
+      // the ink in dense rings, never the pick area.
       hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 24, h: 24 });
+      ctx.save();
+      if (frame.overview && !selected) {
+        ctx.translate(p.x, p.y);
+        const scale = Math.min(1, Math.max(.72, r / 95));
+        ctx.scale(scale, scale);
+        ctx.translate(-p.x, -p.y);
+        ctx.lineWidth = 1.5;
+        ctx.fillStyle = '#041120dd';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = '#081526';
       ctx.strokeStyle = color;
       ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
@@ -1390,6 +1414,7 @@ export function drawLocal(
       }
       if (mine && mine.slot === p.slot) arc(p, 14, '#' + mine.color.toString(16));
       if (selected) arc(p, 10, mint);
+      ctx.restore();
     }
     // The books, over the stations they are kept for: a cargo run is a line
     // round the world with the craft on it, a holding is a ring in its own
@@ -1475,8 +1500,8 @@ export function drawLocal(
       const share = economy && holdingTag(economy.holdings, key);
       const inHand = !!economy && (key === economy.station || key === economy.route?.to || key === economy.route?.from);
       const alongside = selected && berth && s.local?.range === 0;
-      if (alongside && !share && !inHand) continue;
-      if (selected || (!frame.overview && r > 80) || share || inHand) {
+      if (alongside && !frame.overview && !share && !inHand) continue;
+      if (selected || r > 80 || (frame.overview && p.slot === null) || share || inHand) {
         const before = labels.length;
         // The station she lies at is under her own mark, so its name stands
         // clear of that, and steps out until it finds room.
@@ -1494,7 +1519,7 @@ export function drawLocal(
                   : name.split(' ').at(-1)!,
               inHand ? '#ffffff' : selected ? mint : '#c8ddf5',
               gap,
-              economy ? key : undefined,
+              economy || frame.overview ? key : undefined,
               share || undefined,
               // Her own station is named even where it crosses the world's disc.
               !!share || inHand,

@@ -371,3 +371,24 @@ it('keeps the bunkers, a scout on its way and a job in a bay across a reload, an
   }
   expect(first.reset(() => {}, 6000)?.industry.sorties).toEqual([]);
 });
+
+it('a plain flight or an abandoned dispatch pays nothing and leaves the next courier available', () => {
+  for (const abandoned of [false, true]) {
+    const { store } = setup();
+    const outbound = store();
+    const live = outbound.open(() => {}, 1000);
+    if (abandoned) {
+      expect(live.accept(posting(live.jobs, live.berth!, 'courier'))).toBe(true);
+      live.abandon();
+    }
+    expect(live.nav.execute()).toBe(true);
+    outbound.write(live, 1000);
+    const arrived = store().open(() => {}, 86401000);
+    expect(arrived.berth?.id).toBe('moon');
+    expect(arrived.claim()).toBe(false);
+    expect(arrived.fleet.exchange.rewards).toBe(0);
+    const back = posting(arrived.jobs, arrived.berth!, 'courier');
+    expect(back.steps[0].world).toBe('earth');
+    expect(arrived.accept(back)).toBe(true);
+  }
+});

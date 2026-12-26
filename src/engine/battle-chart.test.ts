@@ -365,6 +365,31 @@ describe('what is drawn', () => {
     for (const u of [pilot, round]) expect(hits.some(h => h.id === 'battle/' + u.id)).toBe(true);
   });
 
+  it('points to the first arriving missile off screen and keeps unseen rounds out of the count', () => {
+    const { game, session } = patrol();
+    game.assemble();
+    game.engage('Inbound', 2);
+    const [later, first] = [3e9, 2e9, 1e9].map((distance, i) => {
+      const shot = game.create('M' + i, 'Missiles', 'Missile', false, [0, 0, 0], [0, 0, 0], 1);
+      shot.target = game.flag.id;
+      park(game, shot, [distance, 0, 0], [-1000, 0, 0]);
+      if (i !== 2) game.tracks.acquire(shot, ratedG);
+      return shot;
+    });
+    const [flight] = game.outlook.salvos();
+    expect(flight.rounds).toEqual([later, first]);
+    expect(flight.lead).toBe(first);
+    const { text, hits } = chart(game, session.snapshot(true));
+    expect(text).toContain('2 missiles · ' + clock(flight.due - game.now));
+    expect(text).toContain('→ ' + game.flag.name);
+    const pointer = hits.find(h => h.id === 'battle/' + first.id && h.w === 30);
+    expect(pointer?.x).toBeGreaterThan(0);
+    expect(pointer?.x).toBeLessThan(1200);
+    game.tracks.of(first)!.source = 'Lost';
+    expect(game.outlook.salvos()[0].rounds).toEqual([later]);
+    expect(game.contacts).toContain(first);
+  });
+
   it('gives a salvo in flight one name and the time to arrival', () => {
     const { game, session } = patrol();
     game.assemble();

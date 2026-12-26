@@ -145,6 +145,7 @@ import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { drawFlightVectors } from './ship-vectors';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, transitAngle, TransitCamera } from './ship-transit';
+import { facilityKey } from './facilities';
 import { makeStation } from './orbital-station';
 import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
 import type { InteriorFrame } from './aurora/interior/view';
@@ -732,6 +733,7 @@ export function shipView(
   const escorts = craft.tracked;
   let escortMarker: Object3D | undefined;
   const models = new Map<Object3D, string>();
+  const places = new Map<Object3D, string>();
   const history = flightTracks(dot);
   let combat: ReturnType<typeof battleFleet> | undefined;
   // Metres in the keel frame, for instrument ink drawn without a battle.
@@ -912,7 +914,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-battle, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1063,16 +1065,12 @@ export function shipView(
   let picked: string | undefined;
   const pickAdmiral = admiralPicker();
   function pickedId(event: MouseEvent, id?: string) {
-    if ((id && id !== 'aurora') || !models.size) return id;
+    if ((id && id !== 'aurora') || (!models.size && !places.size)) return id;
     const rect = canvas.getBoundingClientRect();
-    return (
-      pickModel(
-        models,
-        camera,
-        (2 * (event.clientX - rect.left)) / rect.width - 1,
-        1 - (2 * (event.clientY - rect.top)) / rect.height,
-      ) ?? id
-    );
+    const x = (2 * (event.clientX - rect.left)) / rect.width - 1;
+    const y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
+    // A real hull wins over Aurora's mark. Worlds behind it never do.
+    return pickModel(models, camera, x, y) ?? id ?? (places.size ? pickModel(places, camera, x, y) : undefined);
   }
   // Point at the fleet chart: the contact under the pointer, and the orbit
   // through that point of the ring's plane.
@@ -1278,6 +1276,14 @@ export function shipView(
       stationReturn = undefined;
       input.zoomTo(target);
     },
+    /** Overlay the working grid without fitting a new view or turning the camera. */
+    gridLayer(host?: string) {
+      if (host && (mode !== 'navigation' || chartTarget)) return;
+      showGrid(!!host);
+      gridPin = host ? { key: 'aurora', host } : undefined;
+      updateRuler(zoomMode());
+      wake();
+    },
     openLocal(position: number) {
       if (!scaleFits) return;
       const entering = !blockView;
@@ -1329,6 +1335,19 @@ export function shipView(
     frameContact(wide: boolean, overview = false) {
       fitOverview = overview;
       map?.follow();
+      // The overview already uses the orbital chart. A detour through
+      // tactical here races the camera signal on the contact frame and
+      // leaves a distant raid at the default formation distance.
+      if (admiral && wide && overview && mode === 'navigation' && !following) {
+        showGrid(false);
+        restoreChart();
+        held = undefined;
+        cancelZoom();
+        inspectingBays = autoFrame = false;
+        fitEngagement = true;
+        wake();
+        return;
+      }
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
         switchCamera(next);
@@ -1467,6 +1486,7 @@ export function shipView(
         renderer.setSize(w, h, false);
       trackHits = [];
       models.clear();
+      places.clear();
       if (escortMarker) escortMarker.visible = false;
       const fadeStep = admiral && !reduced.matches ? dt / 0.32 : 1;
       const tacticalGoal = Number(layers.tacticalInk),
@@ -2470,6 +2490,7 @@ export function shipView(
       const sited = berth ?? standoff;
       station.mesh.visible = !!sited && blend < 1 && !layers.strike;
       if (sited && station.mesh.visible) {
+        if (locked && !battle) places.set(station.mesh, facilityKey(sited.port));
         station.show(sited.port, dock);
         if (sited.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
@@ -3147,6 +3168,9 @@ export function shipView(
         world.pole.position.copy(camera.position).addScaledVector(from, 28);
         world.pole.scale.setScalar(size);
         world.pole.visible = size > 1e-5;
+        // A world can fill much more than its label's hit area. Keep chart
+        // marks ahead of the backdrop and raycast only on an actual tap.
+        if (locked && !battle && world.pole.visible) places.set(world.pole, 'host/' + body.id);
         const resolved = !!marker?.visible && (marker.size > 48 || (detail > 0 && body.id === local?.id));
         world.rotate(
           s.jd,

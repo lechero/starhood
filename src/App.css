@@ -175,6 +175,42 @@
   font-weight: 500;
 }
 
+/* The Galaxy (engine/galaxy.ts). The engine fades these in as the view leaves the catalogued stars. */
+.sh-label[data-kind^='galaxy'] {
+  opacity: var(--sh-galaxy, 0);
+}
+
+.sh-label[data-kind='galaxy-place'] {
+  font-size: 12px;
+}
+
+/* An arm's name, written along it in the arm's own colour. */
+.sh-label[data-kind='galaxy-arm'] {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--sh-tint, #fff) 70%, #fff);
+  pointer-events: none;
+  cursor: default;
+}
+
+.sh-label:is([data-kind='galaxy-ring'], [data-kind='galaxy-guide']) {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-subtle);
+  pointer-events: none;
+  cursor: default;
+}
+
+.sh-label[data-kind='galaxy-guide'] { color: #a9c7ee; }
+.sh-label:is([data-kind='galaxy-arm'], [data-kind='galaxy-ring'], [data-kind='galaxy-guide']) i {
+  display: none;
+}
+
 /* How many planets a neighbour is known to have. */
 .sh-label b {
   margin-left: -2px;
@@ -216,6 +252,17 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
 }
+
+/* The Sun, seen from far enough out that it needs pointing at. */
+.sh-tag[data-kind='home'] i {
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgb(82 168 255 / 0.2), 0 0 14px 2px rgb(82 168 255 / 0.45);
+}
+.sh-tag[data-kind='home'] span { display: none; }
 
 .sh-tag[data-kind='selected'] i {
   border-color: var(--color-accent);
@@ -465,6 +512,7 @@ button:disabled { opacity: 0.5; }
 }
 @media (max-width: 570px) {
   .sh-shell-key { left: 0; transform: none; bottom: 94px; gap: 9px; font-size: 10px; }
+  .sh-galaxy-key-note { display: none; }
   .sh-scale.is-light { bottom: 94px; }
   .sh-scale.is-light:has(~ .sh-shell-key) { bottom: 124px; }
   .sh-wind-key { flex-direction: column; align-items: flex-start; gap: 2px; }

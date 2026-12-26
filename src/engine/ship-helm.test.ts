@@ -8,7 +8,9 @@ import { norm, stationAt } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { parseShipSave, saveShip } from '../lib/flight/ship-save';
 import { livingSol } from '../lib/world/system';
+import { fleetPositions } from './capitals';
 import { ShipSession } from './ship-session';
+import { localFrame } from './ship-local';
 
 // Aurora fresh at the Meridian Yard, the clock held as a new flight opens.
 const atYard = () => new ShipSession(() => {}, J2000);
@@ -344,6 +346,52 @@ describe('what the helm is flown at', () => {
     expect(bare.nav!.contacts.length).toBeGreaterThan(15);
   });
 
+  it('measures a hull, a berth and a scheduled run at one epoch, independently of the flight plan', () => {
+    for (const session of [atYard(), adrift()]) {
+      run(session, 2);
+      for (const key of ['fleet/intrepid', 'station/earth/0', 'fleet/hadley']) {
+        const listed = session.navContacts().find(c => c.to === key)!;
+        const aim = session.helmTarget(key)!;
+        expect(aim.range).toBeCloseTo(listed.range, 6);
+        expect(aim.closing).toBeCloseTo(listed.closing, 6);
+        expect(session.helmInk(key)!.target!.at).toEqual(listed.at);
+        if (key === 'fleet/intrepid') {
+          expect(Math.abs(aim.range - aim.rendezvous!)).toBeGreaterThan(0.1);
+          expect(session.quotePassage(key)).toMatchObject({ ok: true });
+        } else expect(aim.rendezvous).toBeUndefined();
+        if (key === 'fleet/hadley') {
+          expect(aim.hold).toContain('Scheduled traffic');
+          expect(aim.circle).toBeUndefined();
+          expect(session.quotePassage(key).ok).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('loses and reacquires a silent ship as the escort crosses the limb', () => {
+    const session = adrift();
+    const { ship } = session;
+    const ring = session.snapshot(true).orbitFor('neptune');
+    const mark = fleetPositions({ state: ship.state }, ring).find(fix => fix.ship.hull === 'ton-emora')!;
+    const place = (scale: number) => ({
+      ...ship.state,
+      position: mark.offset.map((x, i) => ring.position[i] + x * scale) as Vec3,
+      velocity: ring.velocity,
+    });
+    ship.setFlight(place(1.3), ship.fuel);
+    const key = 'fleet/ton-emora';
+    for (const side of [1, -1, 1]) {
+      ship.escort = { state: place(side * 1.01), deltaV: 0 };
+      expect(!!session.helmTarget(key)).toBe(side > 0);
+      expect(session.navContacts().some(item => item.to === key)).toBe(side > 0);
+      expect(!!session.helmInk(key)?.target).toBe(side > 0);
+      expect(session.passageOffers().some(item => item.to === key)).toBe(side > 0);
+      expect(!!session.navLines(key)).toBe(side > 0);
+      const chart = localFrame(session.snapshot(true), 390, 844, 1, 0, 'neptune', 0, undefined, { admiral: true });
+      expect(chart.fleet.some(p => p.ship.hull === 'ton-emora')).toBe(side > 0);
+    }
+  });
+
   it('knows nothing of a ship of another world, or of no ship at all', () => {
     const session = atYard();
     expect(session.helmTarget('station/mars/0')).toBeUndefined();
@@ -422,7 +470,7 @@ describe('everything within the horizon of the helm', () => {
 
   it('reads one of the Moon as far: a course to plot, not a flight of the helm', () => {
     const session = atYard();
-    const far = session.navContacts().find((c) => c.world === 'moon')!;
+    const far = session.navContacts().find((c) => c.world === 'moon' && c.kind === 'station')!;
     const target = session.helmTarget(far.to)!;
     expect(target).toMatchObject({ host: 'moon', hostName: 'Moon', far: true, docks: false });
     expect(target.hold).toContain('circles the Moon');
