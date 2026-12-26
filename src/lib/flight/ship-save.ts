@@ -13,7 +13,7 @@ import { miningSchema, type Mining } from './ship-mining';
 import { industrySchema, type Industry } from './ship-industry';
 import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, G } from './controls';
-import { TANK_CAPACITY } from './fuel';
+import { TANK_CAPACITY, type MassProfile } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
 import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
@@ -28,6 +28,14 @@ const vector = v.tuple([finite, finite, finite]);
 const site = v.picklist(livingSol.bodies.filter(shipSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(DRIVE_SETTINGS), longCoast: v.boolean() };
 const point = v.object({ elapsed: seconds, position: vector, velocity: vector });
+// What another ship than Aurora weighed when a course was laid. Hers has none.
+const kg = v.pipe(finite, v.minValue(0), v.maxValue(1e9));
+const mass = v.object({
+  dryKg: kg,
+  tankKg: kg,
+  cargoKg: kg,
+  trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
+});
 const transfer = v.pipe(
   v.object({
     ...settings,
@@ -44,6 +52,7 @@ const transfer = v.pipe(
     arrival: seconds,
     outbound: vector,
     inbound: vector,
+    mass: v.optional(mass),
   }),
   v.check(
     (c) =>
@@ -70,6 +79,7 @@ const passage = v.pipe(
     // The station she docks at. Without one she holds the orbit she arrives on.
     slot: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7))),
     separation: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(1000))),
+    mass: v.optional(mass),
     legs: v.pipe(
       v.array(
         v.object({
@@ -96,6 +106,11 @@ const passage = v.pipe(
 const schema = v.pipe(
   v.object({
     version: v.literal(1),
+    // The hull this flight is for. Without one it is Aurora's.
+    hull: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32))),
+    // What a game that rides on the flight keeps. It has its own version
+    // and validation, as the battles have.
+    extra: v.optional(v.unknown()),
     // Tactical records have their own version and validation. A damaged
     // checkpoint cannot invalidate the voyage or its inventory.
     battles: v.optional(v.unknown()),
@@ -124,6 +139,8 @@ const schema = v.pipe(
     orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
     parkedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY))),
+    // A ship that pays for her fuel takes on part of a tank at a berth.
+    dockedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY))),
     // Forty interceptors or forty-eight Eagles, then the two Petrels.
     deckReserves: v.optional(
       v.pipe(
@@ -213,6 +230,7 @@ function pack(course: Course) {
     wait,
     portArcs: course.portArcs,
     lateral: course.ports ? true : undefined,
+    mass: course.mass,
   };
 }
 
@@ -225,6 +243,7 @@ function packPassage(legs: Course[]) {
     drive: last.drive,
     slot: last.intercept ? undefined : last.slot,
     separation: last.intercept?.separation,
+    mass: last.mass,
     legs: legs.map((c) => ({
       from: fix(c.samples[0]),
       startFuel: c.startFuel,
@@ -254,6 +273,8 @@ export function saveShip(
   industry?: Industry,
   battles?: unknown,
   story?: Story | null,
+  // Another ship than Aurora, and the game that rides on her flight.
+  more?: { hull?: string; extra?: unknown },
 ) {
   const { target, drive, longCoast, call, onward } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -270,6 +291,8 @@ export function saveShip(
   };
   return JSON.stringify({
     version: 1,
+    hull: more?.hull,
+    extra: more?.extra,
     battles,
     docks,
     mining,
@@ -289,7 +312,8 @@ export function saveShip(
     paused,
     deckReserves: ship.deckReserves,
     escort: ship.escort && { ...ship.escort, tank: ESCORT_TANK },
-    parkedFuel: ship.phase === 'parked' && ship.fuel < TANK_CAPACITY ? ship.fuel : undefined,
+    parkedFuel: ship.phase === 'parked' && ship.fuel < ship.tank ? ship.fuel : undefined,
+    dockedFuel: ship.mass && ship.phase === 'arrived' ? ship.fuel : undefined,
     flight: ship.freeFlight && {
       reference: ship.reference.id,
       waypoint: ship.freeFlight.waypoint,
@@ -301,7 +325,7 @@ export function saveShip(
       fromSlot: ship.freeFlight.fromSlot,
       impact: ship.state.impact,
     },
-    refueled: ship.phase === 'arrived' && ship.fuel === TANK_CAPACITY,
+    refueled: ship.phase === 'arrived' && ship.fuel === ship.tank,
     course: passage ? null : ship.course && pack(ship.course),
     passage,
     draft: ship.course && !passage ? null : draft,
@@ -328,8 +352,11 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
   clock.paused = clock.elapsed >= course.arrival && !course.passage;
 }
 
-export function restoreShip(save: ShipSave, nowMs: number) {
+/** `weighs` is what another ship than Aurora weighs now. A course she was
+ * on is solved again from what she weighed when it was laid. */
+export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile) {
   const ship = new FlightSimulation(livingSol, 'earth', save.epoch);
+  if (weighs) ship.weigh(weighs, true);
   const c = save.course;
   ship.clock.elapsed = save.elapsed;
   ship.clock.rate = save.rate;
@@ -370,6 +397,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
           start: { ...leg.from, impact: null },
           drive: p.drive,
           fuel: leg.startFuel,
+          ...(p.mass ? { mass: p.mass } : {}),
           slot: holds ? undefined : p.slot,
           separation: i < p.legs.length - 1 ? 0 : p.separation,
         },
@@ -381,6 +409,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
     });
     ship.sync();
     if (save.refueled) ship.refuel();
+    if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
     catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
     return ship;
   }
@@ -400,6 +429,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
     state: wait[0],
     fuel: c.startFuel,
     destinationSlot: c.slot,
+    ...(c.mass ? { mass: c.mass } : {}),
   };
   const course = resumeTransfer(new Propagator(flightSystem(c), save.epoch), order, c, wait);
   ship.route = [{ course, refuel: false }];
@@ -408,6 +438,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
   // same instant. Only an explicit post-arrival refill overrides the reserve.
   ship.sync();
   if (save.refueled) ship.refuel();
+  if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
   catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
   return ship;
 }

@@ -151,6 +151,8 @@ export const hullDrives = {
   'ev-01': { g: 1.1, deltaV: 32 },
   defender: { g: 0.48, deltaV: 18 },
   intrepid: { g: 0.4, deltaV: 16 },
+  // The captain's own trader on the uncharted run: one g all day, this in a hurry.
+  magpie: { g: 1.5, deltaV: 28 },
 } satisfies Record<string, Drive>;
 // Aurora on her main drives in a fight, the least her course board sets. Her
 // Δv is what is in the tank. The figure here is for an exercise.

@@ -2,7 +2,7 @@
  * unit independent of the article being read or compared. */
 export function bridgeLink(value?: string) {
   const [route, query] = (value ?? '').split('?');
-  if (route !== '/admiral' && route !== '/ship' && route !== '/vessel') return;
+  if (route !== '/admiral' && route !== '/ship' && route !== '/vessel' && route !== '/uncharted') return;
   const from = new URLSearchParams(query);
   const to = new URLSearchParams();
   const follow = from.get('follow');

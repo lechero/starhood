@@ -1,7 +1,7 @@
 import { TAU } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { G } from './controls';
-import { availableDeltaV, propellant } from './fuel';
+import { availableDeltaV, propellant, type MassProfile } from './fuel';
 import { subtract, type Propagator, type State } from './propagator';
 
 // The helm in the captain's own hand: she casts off, lights the drive along
@@ -137,6 +137,8 @@ export function flyHand(
   until: number,
   sites: readonly number[],
   bow: Vec3,
+  // Another ship than Aurora burns on her own mass. Hers is the default.
+  mass?: MassProfile,
 ) {
   let acceleration: Vec3 = [0, 0, 0];
   let turning = false;
@@ -167,9 +169,9 @@ export function flyHand(
     turning = false;
     let dt = Math.min(left, BURN_STEP, stride(g, state, BURN_STEP));
     // The last of the tank burns for as long as it lasts, and no longer.
-    const reach = availableDeltaV(fuel);
+    const reach = availableDeltaV(fuel, mass);
     if (thrust * dt >= reach) dt = reach / thrust;
-    const used = Math.min(fuel, propellant(fuel, thrust * dt));
+    const used = Math.min(fuel, propellant(fuel, thrust * dt, mass));
     acceleration = scale(direction, thrust);
     g.seek(state.elapsed);
     g.step(state, dt, acceleration[0], acceleration[1], acceleration[2]);

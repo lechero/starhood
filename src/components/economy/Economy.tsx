@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '../ui/icons';
 import { HullIcon } from '../viewer/HullView';
-import { classes, displayDesign, isMerchant, registry, type Class, type Merchant } from '~/lib/flight/registry';
+import { displayDesign, isMerchant, laneClasses, registry, type Class, type Merchant } from '~/lib/flight/registry';
 import { newRun, ports } from '~/lib/economy/delivery';
 import { driveAt } from '~/lib/flight/simulation';
 import { Portrait } from './Portrait';
@@ -26,7 +26,7 @@ export function Economy() {
   const design = createMemo(() => displayDesign(selected(), load()));
   const [filter, setFilter] = createSignal('All');
   const entries = createMemo(() =>
-    classes.filter((h) => filter() === 'All' || isMerchant(h) === (filter() === 'Civil')),
+    laneClasses.filter((h) => filter() === 'All' || isMerchant(h) === (filter() === 'Civil')),
   );
   const burn = () => (run().course ? driveAt(run().course!, run().time) : 0);
   let scroll!: HTMLDivElement;
@@ -54,7 +54,7 @@ export function Economy() {
   };
   onSettled(() => {
     const hull = new URLSearchParams(location.search).get('hull');
-    const found = classes.find((c) => c === hull);
+    const found = laneClasses.find((c) => c === hull);
     if (found) choose(found);
     else if(new URLSearchParams(location.search).get('view')==='traffic') setTraffic(true);
     return ()=>lanes.dispose();

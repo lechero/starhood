@@ -704,6 +704,14 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
   height:38px; padding:0 15px; border-radius:9px; white-space:nowrap; gap:0;
   background:linear-gradient(115deg,#89f1db,#8cdffc); color:#061929; font-weight:700;
 }
+.sh-header .sh-uncharted {
+  display:flex; align-items:center; height:38px; padding:0 13px; border-radius:9px; white-space:nowrap;
+  font-size:14px; font-weight:650; color:#d9f3ff; border:1px solid #3d6f8c; background:#0c2032;
+}
+.sh-uncharted svg {margin-right:8px;color:#89f1db}
+.sh-uncharted span {white-space:pre;font-weight:550}
+.sh-uncharted b {font-weight:inherit}
+.sh-uncharted:hover {border-color:#89f1db;color:white}
 .sh-admiral svg {margin-right:8px}
 .sh-admiral span {white-space:pre}
 .sh-admiral:hover {filter:brightness(1.09)}
@@ -724,6 +732,8 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 @media (max-width:950px) {
   .sh-places>div {position:fixed;top:58px;right:10px}
   .sh-header .sh-admiral {font-size:13px;padding:0 11px;height:34px}
+  .sh-header .sh-uncharted {font-size:13px;padding:0 10px;height:34px}
+  .sh-header .sh-uncharted span {display:none}
   .sh-header nav .sh-link span,.sh-places summary span,.sh-places summary svg:last-child {display:none}
   .sh-header .sh-brand {font-size:0;gap:0}
   .sh-header .sh-link,.sh-places summary {min-width:32px;justify-content:center}
@@ -732,6 +742,8 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 @media (max-width:530px) {
   .sh-header nav .sh-admiral {padding:0 9px}
   .sh-header nav .sh-admiral svg {display:none}
+  /* A phone's bar has no room beside the explorer's Fly button: Uncharted is in More there. */
+  .sh-header nav .sh-uncharted {display:none}
 }
 @media (max-width:359px) {
   .sh-header nav a[aria-label=Explorer] {display:none}

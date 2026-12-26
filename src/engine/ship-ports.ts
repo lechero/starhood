@@ -199,6 +199,8 @@ export type Passage = {
   range?: number;
 };
 export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
+  // What the charts write beside the player's ship. Left out, she is Aurora.
+  shipName?: string;
   docks?: DockAssignments;
   berth?: Port;
   passage?: Passage;

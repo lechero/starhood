@@ -32,8 +32,12 @@ Triangle counts follow for each class with a full hold or its default Baffles fi
 | Destroyer | 4,178 | 1,806 | 6,696 | 18,596 |
 | Cruiser | 5,572 | 1,910 | 6,960 | 18,804 |
 | Carrier | 5,098 | 1,756 | 6,674 | 19,292 |
+| Magpie | – | 1,184 | 6,546 | 16,216 |
+| Wren | – | – | – | 2,482 |
 
 The flight models of one ship of each class total 63,136 triangles, where revision 1 used 39,922. Each hull uses one draw call. These counts exclude exhaust, labels, renderer overhead and caches. The tests bound every chart symbol to fewer than 2,600 triangles, every flight model to fewer than 8,000 and every display model to fewer than 22,000.
+
+The Magpie and the Wren came after revision 1 and are not in those totals. The Magpie is the captain's own class on `/uncharted`, built in `src/engine/classes/magpie.ts` like the eleven. With her racks empty she has 944, 4,786 and 14,296 triangles. The yard work a captain buys is drawn over her hull by `src/engine/uncharted/windfall-dress.ts` and adds up to 12,938 triangles with every line at its last tier and all 28 added pods aboard. The Wren is the shuttle she carries in her cradles, `src/engine/uncharted/wren.ts`: one model at every distance, 1,958 triangles empty and 2,482 with her drill pack.
 
 ## Local browser check
 

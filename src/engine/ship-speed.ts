@@ -116,7 +116,8 @@ export function explainMotion(s: DeckStatus, id: string) {
   if (s.local && s.orbit && ['parked', 'arrived', 'waiting'].includes(phase)) {
     const host = speedBodyName(s.orbit.host.id, true);
     return (
-      'Aurora and ' +
+      (s.shipName ?? 'Aurora') +
+      ' and ' +
       s.local.port.name +
       ' orbit ' +
       host +

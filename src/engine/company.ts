@@ -4,7 +4,7 @@ import type { Picture } from './encyclopedia-entry';
 // Which ships can lie beside which, for the scale view and the docking view of
 // every ship page. No universe has a list of its own. Whatever has a hull and a
 // length is in it, so a new fleet joins when its pages do.
-export type ShipSource = Extract<Picture, { exforce: unknown } | { hull: unknown } | { capital: unknown } | { model: unknown }>;
+export type ShipSource = Extract<Picture, { exforce: unknown } | { hull: unknown } | { capital: unknown } | { model: unknown } | { sol: unknown }>;
 
 /** Built of many parts, and moored nowhere. */
 const bases = ['karuzara', 'ton-emora'];
@@ -14,7 +14,7 @@ const most = 250;
 /** The model of a page, if that page is about a ship with a length. */
 export function shipOf({ id, category, source, metres }: Entry): ShipSource | undefined {
   if (!metres || !(category === 'Ships' || category === 'Small craft') || bases.includes(id)) return undefined;
-  return 'exforce' in source || 'hull' in source || 'capital' in source || 'model' in source ? source : undefined;
+  return 'exforce' in source || 'hull' in source || 'capital' in source || 'model' in source || 'sol' in source ? source : undefined;
 }
 export const ships = encyclopedia.filter(shipOf);
 

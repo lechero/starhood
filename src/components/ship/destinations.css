@@ -51,6 +51,7 @@
 .ds-pick b {display:block;font:600 17px/1.2 var(--font-sans);letter-spacing:-.02em;color:#f2f9ff}
 .ds-pick p {margin:4px 0 0;font:450 12px/1.4 var(--font-sans);color:#c5d8e8}
 .ds-pick .ds-via {color:#8ee4ff}
+.ds-pick .ds-warning {color:#ffd38a}
 .ds-pick .ds-error {color:#ffb3a6}
 .ds-does {display:flex;gap:8px}
 .sd .ds-does button {min-height:42px;border-radius:9px;font-size:13.5px}

@@ -1,0 +1,457 @@
+# Flying Uncharted
+
+Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 2,500 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
+
+The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the clock work as they do there. What is different is who pays.
+
+## A first run
+
+1. On the **Port** board choose **Go ashore**. The shuttle takes you across to Highport.
+2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
+3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
+4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
+5. Come back aboard, lay a course for the Moon on the chart and fly it.
+6. At Shackleton Port go ashore, open the job board and choose **Hand over**. The pay is booked once, with what Operations added to it.
+7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
+
+The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
+
+## What stops her casting off
+
+The deck says the first of these that holds, with the number:
+
+- A raider is astern, or at your claim, and has not been answered.
+- Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
+- The berth is not paid.
+- The crew is owed more than the purse holds.
+- Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
+- A craft is out at a claim. Recall it.
+
+A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
+
+**She can never be stranded.** With an empty purse and tanks too empty to reach the next port, the job board of every port shows one job paid in advance. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+
+## The harbour office
+
+- **The berth** is paid once a call. The fee is in the ports table.
+- **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
+- **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
+- **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
+- **Her name** can be changed here: 2 to 24 characters, letters, digits, spaces, a hyphen and an apostrophe. The first change is free. After that it costs 50 cr.
+- **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 2,500 cr and the sum of the ledger.
+
+When stores run out under way the crew goes on short rations: every desk works one skill point lower until she berths. A steward aboard prevents that.
+
+## The job board
+
+A board shows cargo and passengers for the ports on its lanes (see Ports). It changes every three days and is the same after a reload. Highport, Shackleton Port, Phobos Yard and Occator post for one another, and each has one more posting for a port further out.
+
+- Each posting says the pay, the days allowed, the pods or cabins it needs, and what it **leaves you** after fuel, wages and stores for the crossing of that date.
+- You can hold **three jobs** at a time. A fourth is refused until one is handed over.
+- A posting for a crossing longer than her stores last, or one that burns more than her tanks hold this month, is refused with the figure. A bigger store room or bigger tanks take it.
+- A job is loaded at the port it came from and handed over at the port it is for. Anywhere else the board says where it belongs.
+- **Give it back** before casting off returns the goods and any advance, once.
+- **Late pay** falls by 2% for each day late and never below half.
+- Cargo pays by the pod and by the day: a long crossing pays 95 cr a pod and 2.5 cr a day, a short hop less. A passenger pays for boarding and by the day (see Fares).
+- The **five first assignments** stay on the board of their port until taken: two at Highport for the Moon, two at Shackleton Port for Mars, and food from Phobos Yard to Occator. In a slow month they pay more and allow more days.
+
+The crossing times on the board come from the planner and the date. The Moon to Mars takes 18 days in the best month and 65 in the worst. Mars to Ceres takes 34 to 116.
+
+## The exchange
+
+Each port sells what it makes and buys what it lacks. The table under Goods has every price with its reason.
+
+- You pay 5% over the list price and are paid 5% under it. Operations improves both by 1.5% a skill point.
+- Each pod you sell lowers the price of the next, and each pod you buy raises it. Forty-eight pods move a price by a third, and it never moves further. A full hold of 20 pods moves it by a seventh. The port forgets in ten days.
+- The exchange shows the prices of every port she has seen, with the day she saw them.
+- Goods that belong to a job are not yours to sell.
+- Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
+- Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
+
+A full hold of the best goods between two ports earns about half to as much as a job for the same crossing. Food from Mars to Ceres and ice back is the best loop.
+
+## The shipyard
+
+Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
+
+- **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
+- **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
+- **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 600 cr.
+- **Repair docks**: Terminator Foundry, Rheasilvia Works and Pallas Freehold have a dock and no yard. A dock mends a hull for 9 cr a point and fits a drill pack. It fits no upgrade and sells no craft. Ishtar Aerostat and Psyche Deep have nobody who mends a hull, so she is not held there at 10 points: she may limp on to a port that can.
+
+## The bar
+
+- **Buy a round** costs 20 cr and tells one thing you have not heard. **Buy the good bottle** costs 60 cr and lets you choose what it is about: prices, a posting, a raider, somebody looking for a berth, or a claim.
+- Three rounds a call. A bar with nothing new to tell says so and takes no money.
+- Everything told is true on the day it is told, and each note carries the day it stops being true. Nothing is told twice.
+- The bar is also where crew are found: **Sign on** and **Let go**.
+
+## The claims office
+
+Three ports have one. See Claims below for the sites and a worked example.
+
+- **Occator Exchange**: the registrar keeps every paper, from the ground of Ceres to the deep belt.
+- **Rheasilvia Works**: the registrar of the deep belt keeps the five papers beside Vesta, Pallas and Psyche and shows three of them.
+- **Pallas Freehold**: a deed table. A deed costs a quarter less there. Nobody checks its paper: no assay is sold at the table, and no registrar has a record of the deed.
+
+## The ship
+
+| | |
+| --- | --- |
+| Class | Magpie |
+| Registry | MG-0417 |
+| Length | 140 m |
+| Dry mass | 8 t |
+| Tank | 12 t |
+| Hold | 20 pods of 50 kg |
+| Cabins | 4 |
+| Bunks for crew | 6 |
+| Drive | 1 g and 1.5 g |
+| Provisions | 120 days |
+| Cradles | 2, for craft up to 25 m |
+| Fabricator | 1 line, tooling 0, a 600 kg bunker |
+| Hull | 60 points |
+| Small craft | One Wren shuttle: 19 m, 4 seats, 2 pods |
+
+Small craft a yard sells:
+
+| Craft | Length | Price | Yard | |
+| --- | --- | --- | --- | --- |
+| Wren shuttle | 19 m | 1,400 cr | tier 1 | Four seats and two pods. Takes a drill pack. |
+| Harvester | 24 m | 3,800 cr | tier 2 | Digs alone and brings four pods a trip. |
+| Light fighter | 21 m | 9,500 cr | tier 3 | One seat and two guns. Raiders count it before they close. |
+
+Her trips on 26 December 2026 with a full hold, from the planner the deck uses:
+
+| Crossing | At 1 g | At 1.5 g |
+| --- | --- | --- |
+| Earth to the Moon | 1.0 days, 0.9 t | 0.8 days, 1.0 t |
+| The Moon to Mars | 26.1 days, 7.5 t | 22.5 days, 8.5 t |
+| Mars to Ceres | 34.0 days, 8.7 t | 29.4 days, 9.4 t |
+| Earth to Ceres | 44.9 days, 8.2 t | 38.8 days, 9.1 t |
+| Ceres to Vesta | 76.8 days, 8.3 t | 66.4 days, 9.3 t |
+
+The days change with the date. Over three years of departures, with a full hold at 1 g:
+
+| Crossing | Shortest | Median | Longest | Share of her tank |
+| --- | --- | --- | --- | --- |
+| Earth to the Moon | 1.0 days | 1.1 days | 1.2 days | 6% |
+| The Moon to Mars | 17.5 days | 46.8 days | 65.4 days | 75% |
+| Mars to Ceres | 34.0 days | 84.7 days | 116.0 days | 72% |
+| Earth to Ceres | 44.1 days | 76.9 days | 104.4 days | 76% |
+| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 68% |
+| Earth to Jupiter | 118.0 days | 148.6 days | 174.7 days | 87% |
+
+Every crossing between the first four ports fits her 120 days of stores. Jupiter has no port, so she must carry the way back: that needs a larger store room and bigger tanks, and Jupiter is not part of this game yet.
+
+The five further ports, over the same three years with a full hold at 1 g:
+
+| Crossing | Shortest | Median | Longest | Share of her tank | Dates with no course |
+| --- | --- | --- | --- | --- | --- |
+| Earth to Venus | 7.8 days | 33.6 days | 46.9 days | 73% | 5 in 100 |
+| Earth to Mercury | 14.9 days | 28.5 days | 39.1 days | 71% | 4 in 100 |
+| Venus to Mercury | 7.2 days | 23.4 days | 31.8 days | 73% | none |
+| Mercury to Earth | 14.9 days | 28.4 days | 39.1 days | 81% | 4 in 100 |
+| Mars to Venus | 19.4 days | 44.5 days | 64.2 days | 74% | 3 in 100 |
+| Mars to Vesta | 25.9 days | 82.9 days | 106.9 days | 67% | 1 in 100 |
+| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 68% | none |
+| Ceres to Psyche | 11.7 days | 16.6 days | 64.8 days | 67% | none |
+| Ceres to Pallas | 46.8 days | 71.2 days | 88.6 days | 69% | none |
+| Vesta to Pallas | 21.8 days | 38.6 days | 67.7 days | 70% | none |
+| Mars to Psyche | 34.7 days | 87.0 days | 127.5 days | 67% | 3 in 100 |
+| Vesta to Psyche | 13.9 days | 87.2 days | 129.1 days | 66% | none |
+| Psyche to Pallas | 55.0 days | 65.9 days | 135.2 days | 68% | none |
+
+A new captain reaches all five as she is built. Each sells fuel and stores, so nothing is asked for the way back. Her 12 t tank is enough for every one of these crossings, except from Earth to Mercury on two dates in three years.
+
+Three crossings can be longer than her 120 days of stores: Mars to Psyche and Vesta to Psyche on about one date in five, and Psyche to Pallas on one in eight. On those dates the course is refused and so is a posting for it. A second store module (160 days) covers every one of them, or she takes the other way round: Psyche by way of Ceres is never more than 65 days.
+
+Toward the Sun the planner sometimes finds no clear course at her thrust: the last column. Lying over for a fortnight clears it.
+
+## Ports
+
+| Port | World | Under | Yard | Fuel a tonne | Berth | Stores, a head a day | Sells | Claims office |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Highport | Earth | Earth Accord | yard, tier 3 | 120 cr | 60 cr | 2 cr | machinery, food | no |
+| Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 80 cr | 40 cr | 3 cr | propellant, metals | no |
+| Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 110 cr | 50 cr | 2 cr | food | no |
+| Occator Exchange | Ceres | Occator Water Company | outfitter | 90 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
+| Ishtar Aerostat | Venus | Independents | none | 85 cr | 20 cr | 3 cr | propellant | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 130 cr | 45 cr | 4 cr | metals | no |
+| Rheasilvia Works | Vesta | Halden Ore | repair dock | 100 cr | 40 cr | 4 cr | metals, basalt | the deep belt |
+| Psyche Deep | Psyche | Halden Ore | none | 140 cr | 35 cr | 5 cr | iron-nickel | no |
+| Pallas Freehold | Pallas | Nobody | repair dock | 125 cr | 25 cr | 5 cr | machinery, food, propellant | a table, no paper checked |
+
+"Under" is who runs the port. A port with no yard and no dock mends nothing.
+
+### The five further ports
+
+- **Ishtar Aerostat** rides above the clouds of Venus and belongs to nobody but its co-op. It is the nearest of the five and the cheapest berth in Sol. It sells propellant and buys machinery, food, ice and metals. Its board posts for Highport, Shackleton Port, Phobos Yard and Terminator Foundry.
+- **Terminator Foundry** walks the line between day and night on Mercury. It buys every ore at the best price in Sol and its price hardly moves. It sells metals. Its board posts for Highport, Shackleton Port and Ishtar Aerostat. A crossing to Mercury burns most of a tank.
+- **Rheasilvia Works** is Halden Ore's refinery on Vesta. It sells metals and basalt and is hungry for food and machinery. The registrar of the deep belt sits here. Its board posts for Occator, Phobos Yard, Psyche Deep and Pallas Freehold.
+- **Psyche Deep** is a Halden shaft town on a world of metal: the cheapest iron-nickel in Sol and the dearest fuel. Its board posts for Occator, Phobos Yard, Rheasilvia Works and Pallas Freehold. It lies furthest outside the patrol line, so the way there is the likeliest to meet a raider.
+- **Pallas Freehold** flies no flag. Goods cost more and fetch more, a deed costs a quarter less, and nobody asks for a paper. Its board posts for Occator, Rheasilvia Works and Psyche Deep.
+
+Crew sign on at the first four ports only. Nobody is looking for a berth further out.
+
+## Goods
+
+Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is what you pay where it is sold. "Pays" is what you get where it is wanted.
+
+| Goods | Highport | Shackleton Port | Phobos Yard | Occator Exchange |
+| --- | --- | --- | --- | --- |
+| Machinery | costs 189 (made here) | pays 228 (the slips) | pays 285 (the yards) | pays 323 (nothing is made here) |
+| Food | costs 84 (grown below) | pays 114 (nothing grows) | costs 74 (the farms of Mars) | pays 219 (every meal came a long way) |
+| Propellant | · | costs 63 (made here) | pays 190 (ships bound out) | · |
+| Water ice | pays 181 (the ring drinks) | · | pays 143 (the farms) | costs 63, pays 57 (cut below) |
+| Metals | pays 143 (the yards) | costs 116 (smelted here) | pays 228 (the slips) | · |
+| Hydrated ore | · | pays 200 (the fuel works) | · | costs 79, pays 71 (cut below) |
+| Iron-nickel | pays 304 (the yards) | · | pays 266 (the slips) | pays 143 (for the trip in) |
+| Basalt | · | pays 81 (the builders) | · | pays 38 (ballast) |
+| Platinum group | pays 2,280 (the electronics works) | · | · | pays 1,045 (for the trip in) |
+
+The five further ports:
+
+| Goods | Ishtar Aerostat | Terminator Foundry | Rheasilvia Works | Psyche Deep | Pallas Freehold |
+| --- | --- | --- | --- | --- | --- |
+| Machinery | pays 247 (nothing is built on a raft) | pays 257 (the heat eats it) | pays 333 (the works wear it out) | pays 361 (the shafts break it) | costs 336 (no papers) |
+| Food | pays 124 (no ground to grow on) | pays 143 (far from any farm) | pays 228 (three shifts eat) | pays 257 (the end of every lane) | costs 200 (no papers) |
+| Propellant | costs 74 (distilled from the air) | · | pays 219 (ore ships bound in) | pays 247 (nobody makes it here) | costs 168 (no papers) |
+| Water ice | pays 190 (water is weight) | pays 200 (nothing stays frozen) | pays 105 (no ice on Vesta) | pays 133 (a world of metal) | pays 114 (no questions) |
+| Metals | pays 181 (the raft grows) | costs 100 (smelted on the spot) | costs 126 (refined below) | · | pays 219 (no questions) |
+| Hydrated ore | · | pays 209 (water for the works) | · | · | pays 143 (no questions) |
+| Iron-nickel | · | pays 323 (the furnaces never stop) | pays 162 (the refinery) | costs 126, pays 114 (the whole world is ore) | pays 219 (no questions) |
+| Basalt | · | pays 95 (furnace lining) | costs 32, pays 29 (spoil from the shafts) | · | pays 67 (no questions) |
+| Platinum group | · | pays 2,375 (refined here) | pays 1,140 (for the trip in) | pays 1,093 (for the trip in) | pays 1,425 (no questions) |
+
+## Upgrades
+
+Each cell is her new number, the price, the mass it adds and the hours on the slip. Every line is grown at a yard: the bench makes parts and stores, and grows no line.
+
+| Line | Desk | As built | Tier 1 | Tier 2 | Tier 3 | Grown by |
+| --- | --- | --- | --- | --- | --- | --- |
+| Drive | Helm | 1.5 g | 2 g · 1,900 cr · +150 kg · 6 h | 2.5 g · 5,800 cr · +300 kg · 24 h | 3 g · 19,000 cr · +500 kg · 72 h | a yard |
+| Tanks | Helm | 12 t | 15 t · 1,500 cr · +300 kg · 6 h | 18 t · 4,600 cr · +600 kg · 24 h | 22 t · 15,000 cr · +900 kg · 72 h | a yard |
+| Provisions | Helm | 120 days | 160 days · 1,300 cr · +100 kg · 6 h | 200 days · 4,200 cr · +200 kg · 24 h | 260 days · 14,000 cr · +350 kg · 72 h | a yard |
+| Frame | Tactical | 60 hull points | 80 hull points · 1,700 cr · +400 kg · 6 h | 100 hull points · 5,200 cr · +800 kg · 24 h | 130 hull points · 17,000 cr · +1400 kg · 72 h | a yard |
+| Gun mounts | Tactical | 2 mounts | 3 mounts · 1,600 cr · +120 kg · 6 h | 4 mounts · 5,500 cr · +300 kg · 24 h | 5 mounts · 16,000 cr · +480 kg · 72 h | a yard |
+| Reactor | Tactical | 100 % power | 125 % power · 2,000 cr · +150 kg · 6 h | 150 % power · 6,000 cr · +350 kg · 24 h | 200 % power · 20,000 cr · +600 kg · 72 h | a yard |
+| Hold | Operations | 20 pods | 28 pods · 1,400 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
+| Cabins | Operations | 4 cabins | 6 cabins · 1,200 cr · +200 kg · 6 h | 8 cabins · 4,000 cr · +400 kg · 24 h | 12 cabins · 13,000 cr · +800 kg · 72 h | a yard |
+| Cradles | Operations | 2 cradles | 3 cradles · 1,800 cr · +200 kg · 6 h | 4 cradles · 5,400 cr · +400 kg · 24 h | 4 cradles · 18,000 cr · +700 kg · 72 h | a yard |
+| Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
+| Tooling | Engineering | level 0 | level 1 · 1,300 cr · +60 kg · 6 h | level 2 · 4,800 cr · +120 kg · 24 h | level 3 · 16,000 cr · +180 kg · 72 h | a yard |
+| Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
+
+A long leg with a full hold leaves 1,700 to 2,900 cr. Tier 1 costs 1,200 to 2,000 cr, about one run. Tier 3 costs 12,000 to 20,000 cr, seven to ten runs. The added mass costs fuel on every crossing after.
+
+## The bench
+
+Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+
+| Item | Takes | Hours | Needs | Does |
+| --- | --- | --- | --- | --- |
+| Patch plate | 30 kg metal | 2 h | nothing more | Mends 5 hull points under way, or puts a breakdown right on the spot |
+| Decoys | 20 kg metal | 1.5 h | nothing more | 6 points better at getting clear, once |
+| Chain gun belts | 25 kg metal | 1 h | nothing more | 5 points better in a fight, once |
+| Four missiles | 80 kg metal, 20 kg basalt | 3 h | gun mounts at tier 2 | 10 points better in a fight, once |
+| Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
+| Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
+
+## Crew
+
+She has four desks and six bunks. Four officers come with her. Twelve more people look for a berth, three at each port. Two or three of them are in the bar on a given day, drawn from the save, so a reload shows the same faces. Somebody let go is paid what they are owed and waits at that port.
+
+| Name | Desk | Skill | Wage a day | Found at | |
+| --- | --- | --- | --- | --- | --- |
+| Junia Vale | Helm | 2 | 8 cr | Highport | Light hand: the drive gives 3% more for the same fuel |
+| Dov Marchetti | Tactical | 2 | 8 cr | Highport | Counts rounds: 5 points better in a fight when the hull is under half |
+| Sefa Lindqvist | Operations | 3 | 9 cr | Highport | Knows a clerk: the berth at Highport costs half |
+| Mirela Castellan | Engineer | 2 | 9 cr | Highport | Slip-trained: repairs in a yard take a fifth less time |
+| Caspian Oyelaran | Helm | 4 | 16 cr | Highport | Academy pilot, first in the year. |
+| Marguerite Zeller | Steward | 3 | 12 cr | Highport | Liner steward, eleven years. |
+| Tobias Renkema | Gunner | 3 | 12 cr | Highport | Navy gunner on half pay. |
+| Ingrid Mwangi | Engineer | 3 | 12 cr | Shackleton Port | Fitter off the slips, laid off between hulls. |
+| Pavo Lindahl | Shuttle pilot | 2 | 9 cr | Shackleton Port | Shuttle pilot for the tanker piers. |
+| Noor Aldaine | Operations | 2 | 9 cr | Shackleton Port | A young purser with one good reference. |
+| Greta Okonkwo | Gunner | 2 | 9 cr | Phobos Yard | Left the Commonwealth navy with a clean record. |
+| Silas Varga | Helm | 3 | 12 cr | Phobos Yard | Helmsman on the farm transports. |
+| Amara Dufresne | Steward | 2 | 9 cr | Phobos Yard | Ran a canteen for a mine crew. |
+| Jorun Keita | Prospector | 2 | 9 cr | Occator Exchange | Dug ice on Ceres for a company that folded. |
+| Tamsin Wetherby | Prospector | 3 | 12 cr | Occator Exchange | Surveyed the drift for the registrar. |
+| Ezekiel Moto | Shuttle pilot | 3 | 12 cr | Occator Exchange | A pilot who knows the drift round Ceres. |
+
+What a skill point does:
+
+| Desk | Effect of each point | Grows with |
+| --- | --- | --- |
+| Helm | 2% more from the drive for the same fuel, and 4 points at getting clear of a raider | crossings: 5, 15, 40, 100 |
+| Tactical | 5 points in a fight, 3 more at skill 3 and 6 more at skill 5 | meetings: 2, 6, 15, 40 |
+| Operations | 1.5% on every price, 2% on every job, loading 10% faster | cr of deals: 10,000, 40,000, 150,000, 500,000 |
+| Engineer | repairs and the bench 10% faster. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
+| Gunner | a second gun in a fight: 4 points and 2 a skill point | meetings: 2, 6, 15, 40 |
+| Shuttle pilot | shuttle trips 10% quicker, and two craft out at once | shuttle runs: 10, 30, 80, 200 |
+| Prospector | a quarter more ore a trip, and a free look at a site's ground | pods dug: 50, 200, 600, 2,000 |
+| Steward | fares pay 4% more, and short rations cost no desk a point | parties carried: 3, 10, 25, 60 |
+
+A skill stops at 5. An empty desk works at skill 0 and the deck says what that costs: the drive gives 5% less, guns fire at half rate, loading takes half as long again.
+
+On 1.5% of days under way something small fails. It costs one patch plate if the bench has made one. Without a plate it costs 4 to 8 hours of mending at the next berth, 12 at most for a crossing. It never costs hull points.
+
+## Fares
+
+She has four cabins. A party pays for boarding and by the day for 30 days, then a quarter of the daily rate. Each kind has one wish. A wish met adds the tip. A wish missed still pays the fare.
+
+| Party | Heads | Boarding, a head | A day, a head | Wish | Tip | Found at |
+| --- | --- | --- | --- | --- | --- | --- |
+| Survey team | 3 to 4 | 40 cr | 28 cr | Room for their instrument cases: 2 free pods when they go ashore | 15% | Highport, Shackleton Port, Ishtar Aerostat |
+| Company clerk | 1 | 45 cr | 26 cr | To arrive on the day, not a day late | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
+| Miners on rotation | 2 to 4 | 20 cr | 12 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
+| A family moving out | 3 to 4 | 30 cr | 21 cr | No fight on the way: run or pay, do not shoot | 20% | Highport, Phobos Yard, Ishtar Aerostat |
+| Navy officer on leave | 1 | 55 cr | 42 cr | No stop on the way | 15% | Phobos Yard, Highport |
+| Somebody who gives no name | 1 | 90 cr | 53 cr | To be ashore before you see the harbour master | 20% | Occator Exchange, Pallas Freehold |
+| Two engineers and their crates | 2 | 60 cr | 35 cr | Their crates beside them: do not sell the hold out from under them | 10% | a first assignment only |
+
+## Claims
+
+Sixteen sites: six on the ground of Ceres, five rocks in the drift round it, five in the deep belt beside Vesta, Pallas and Psyche. The paper gives a range of pods. What is really there was drawn once for your save, inside that range. Two sites are better than their paper.
+
+| Site | Ring | Near | Ore | Grade | Paper says | Price | Lane |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kerwan Shelf | ground | Ceres | Hydrated ore | D | 40 to 80 pods | 2,200 cr | quiet |
+| Haulani Rim | ground | Ceres | Water ice | D | 50 to 80 pods | 1,800 cr | quiet |
+| Dantu Flats | ground | Ceres | Hydrated ore | C | 100 to 180 pods | 4,600 cr | quiet |
+| Yalode Deep | ground | Ceres | Water ice | C | 140 to 220 pods | 5,200 cr | watched |
+| Urvara Terrace | ground | Ceres | Hydrated ore | C | 120 to 220 pods | 6,400 cr | quiet |
+| Juling Shade | ground | Ceres | Water ice | D | 40 to 70 pods | 2,000 cr | quiet |
+| Piazzi’s Crumb | drift | Ceres | Hydrated ore | C | 100 to 200 pods | 4,200 cr | quiet |
+| The Sisters | drift | Ceres | Iron-nickel | B | 300 to 520 pods | 14,500 cr | watched |
+| Lantern Rock | drift | Ceres | Iron-nickel | C | 120 to 210 pods | 6,800 cr | watched |
+| Cold Harbour | drift | Ceres | Hydrated ore | B | 320 to 600 pods | 12,800 cr | quiet |
+| Tin Kettle | drift | Ceres | Iron-nickel | C | 110 to 190 pods | 5,900 cr | raided |
+| Vestalia Ledge | deep | Vesta | Basalt | B | 380 to 600 pods | 12,000 cr | watched |
+| Divalia Trench | deep | Vesta | Iron-nickel | B | 300 to 560 pods | 17,500 cr | watched |
+| Freeholder’s Luck | deep | Pallas | Iron-nickel | A | 800 to 1,300 pods | 36,000 cr | raided |
+| Panthia Lode | deep | Psyche | Platinum group | A | 800 to 1,100 pods | 58,000 cr | raided |
+| The Long Pour | deep | Psyche | Iron-nickel | A | 1000 to 1,500 pods | 42,000 cr | watched |
+
+The registrar at Occator lists three or four sites and changes the list every six days. One small site is always on it. Rheasilvia Works shows three papers of the deep belt. The table at Pallas Freehold turns the same cabinet over from another end.
+
+- **Buy an assay**: 5% of the price and six hours. It narrows the range to a tenth either side of the truth and changes nothing in the ground.
+- A good assay raises the price by a third, unless you buy within the day.
+- You can hold eight deeds. The office buys a deed back for 60% of a fair price for what is left. An empty site says so and is handed back for nothing.
+- **A deed from the table at Pallas Freehold** costs a quarter less. No assay is sold there, so you buy on the paper alone, or on what a prospector aboard reads from the samples. A registrar will not take such a deed back. The table does, for 40% of a fair price.
+- **Digging**: a Wren with a drill pack brings 2 pods every 3 hours from the ground of Ceres, 16 pods a day, and every 4.5 hours from the drift. A harvester brings 4 pods every 3.2 hours, 30 a day. A prospector adds a quarter. Without a shuttle pilot one craft is out at a time.
+- Digging stops when the hold is full or the site is empty, and the log says which. **Recall** brings a craft back at once with nothing aboard.
+- She must lie at the world the site is near: Ceres for the ground and the drift, Vesta, Pallas or Psyche for the deep belt.
+
+### A worked example
+
+Haulani Rim is on the list at 1,800 cr. The paper says 50 to 80 pods of water ice.
+
+1. The assay costs 90 cr and takes six hours. It reads 47 to 57 pods: a poor site, at the low end of its paper, so the price stays at 1,800 cr.
+2. You buy the deed and have the outfitter fit a drill pack for 600 cr.
+3. The Wren brings 16 pods a day. Sold at Occator as they come aboard, day 1 pays 903 cr, day 2 pays 808 cr and day 3 pays 722 cr. The price falls because one port is buying all of it. On day 3 the deed and the drill pack are paid for.
+4. On day 4 the last 4 pods come up and sell for 171 cr. There were 52 pods. The deed is handed back for nothing.
+
+The site brought 2,604 cr against 2,490 cr for the deed, the pack and the assay, and the drill pack is yours for the next one. The same ice pays 143 cr a pod at Phobos Yard and 181 cr at Highport, against 57 cr here. The small sites teach the trade. The money is in a bigger site, or in carrying the ore inward.
+
+### An outpost
+
+A claims office sends builders to a site you hold. The outpost stands in 12 hours, and you need not wait for it. It digs 6 pods a day into a bunker of 24 pods, whether you are there or not, and stops when the bunker is full or the ground is empty. What it digs comes out of the site's reserve, like anything a craft brings up.
+
+| Grade of the site | An outpost costs |
+| --- | --- |
+| D | 900 cr |
+| C | 1,500 cr |
+| B | 2,400 cr |
+| A | 3,600 cr |
+
+Three works can be added at a claims office, each once:
+
+| Work | Price | What it does |
+| --- | --- | --- |
+| A second drill | 900 cr | Digs 12 pods a day in place of 6. |
+| A bigger bunker | 800 cr | Holds 60 pods in place of 24. |
+| A beacon | 1,200 cr | The patrols hear it: a raided site counts as watched, and a watched one as quiet. |
+
+- **Bring up** what the bunker holds when she lies at the world of the site: Ceres for the ground and the drift, the port of its own world for a deep site. The pods go into the free part of the hold as your own goods, at no cost. Twenty pods take about three hours.
+- A full bunker waits for you. A run to Mars and back finds it full.
+- One hold from the bunker, sold at the port beside the site, pays for the outpost on a grade D site. Two holds pay for it anywhere the ore is not basalt.
+- When room is made in a full bunker the drill starts again from that hour.
+- The outpost goes with the deed when you hand it back. Bring up the bunker first.
+- A deed from the table at Pallas Freehold gets its builders and its works from that table only.
+
+### Claim jumpers
+
+A site listed **watched** or **raided** draws jumpers once it has an outpost. A quiet site is never jumped, and neither is a deed with nothing built on it.
+
+- A watched site is jumped in about one window of twelve days in four, a raided one in one in two.
+- **The warning comes first**: a note in the log, and a record on the Ship board and in the claims office with its deadline. They arrive six days after the warning.
+- **Be there.** If she lies at the world of the site when they come, the raider's card opens, at your claim. Win the fight or pay the toll and the bunker is untouched. Run, or lose the fight, and they take their share. The toll is half of what their share is worth, 200 cr at least. No answer in six hours counts as paying.
+- **Post a guard.** A claims office hires a cutter from Ironvale Security for 30 cr a day, twelve days at a time, paid in advance. While it stands over the site nothing is taken. Hiring again adds days.
+- **Take the loss.** Away and unguarded, a watched site loses a third of the bunker and a raided one half of it. **Let them have it** marks the warning as read.
+- They never take the deed, the outpost or its works, and they never touch the purse.
+- A beacon moves a site one step down the list: raided to watched, watched to quiet.
+
+Whether a guard pays depends on the ore. Jumpers cost a raided site 70 cr a day or more with a full bunker, so the cutter at 30 cr earns its fee. A watched seam of iron-nickel loses about 23 cr a day, near enough the fee to be a matter of taste. Watched ice loses 9 cr a day: let them have it, or fit a beacon.
+
+## Raiders
+
+The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may come up astern: once a crossing at most.
+
+- The chance grows with what the hold is worth: 0.15 for each AU she moves outside the line with an empty hold, 0.8 with 3,000 cr of goods aboard. A full hold from Mars to Ceres meets one in about half the crossings.
+- Which raider works the lane changes every eight days, and the bar knows her name. The meeting is drawn from the save, so a reload does not change it.
+- The card shows three answers with the odds and what makes them.
+  - **Run**: her drive against theirs, Helm, and her load. Dropping pods of your own astern helps. Caught, she loses 12 to 21 hull points and a third of your own goods.
+  - **Fight**: her hull and guns against theirs, Tactical and a gunner. With her starting fit and an officer of skill 2 at Tactical the card reads 65% against Cold Tithe, and 95% with 100 hull points and a third mount: what 40 fights of each fit gave when flown without a screen (`scripts/uncharted-battle.ts`). Won, it costs 8 to 28 hull points and the wreck pays 150 to 400 cr. Lost, it costs 40 to 54 points and half your own goods.
+  - **Pay**: a quarter of what she carries is worth, 200 cr at least. A purse too small pays what it holds and half your own goods.
+- Goods that belong to a job are never taken. No answer in six hours counts as paying.
+- **She cannot be lost.** Her hull never falls below 10 points. At 10 a tug brings her in to the next port for 120 cr, booked once, and a yard must mend her before she casts off.
+
+## How the numbers were set
+
+`scripts/uncharted-balance.ts` plays three captains from Highport to Ceres and then a month of claims, over nine saves, with the real planner. The table is the middle save, start 26 December 2026.
+
+| Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Careful | 2,500 | 2,330 | 4,065 | 5,571 | 4,770 to 7,496 | 10,100 | 65 | day 3 | 5 of 9 | never |
+| Greedy | 2,500 | 4,809 | 6,091 | 8,860 | 7,401 to 11,846 | 15,235 | 55 | day 3 | 2 of 9 | never |
+| Careless | 2,500 | 3,302 | 4,648 | 5,043 | 5,022 to 6,293 | 10,222 | 64 | day 3 | 5 of 9 | never |
+
+- **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
+- **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
+- **Careless** takes the first job on the board, buys no stores and pays every toll.
+
+A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 8,125 cr.
+
+The table was run again after the five further ports, outposts and claim jumpers went in, and did not change: the three captains fly the first run only, and its boards post what they posted before.
+
+Run it with `node --import tsx scripts/uncharted-balance.ts`. Add `--date=400` for a start so many days later, `--seeds=20` for more saves, `--legs` for the quick estimate in place of the planner, `--trail` for what each captain did. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above, and with `--further` the crossings of the five further ports (about twenty minutes).
+
+## Where to edit
+
+Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
+
+| To change | Edit |
+| --- | --- |
+| Her mass, tank, hold, drive and stores | `ship.ts` |
+| Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
+| Prices and how far a sale moves them | `goods.ts` |
+| Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
+| Passengers and their wishes | `fares.ts` |
+| Upgrade lines, prices and hours | `upgrades.ts` |
+| Repairs, small craft, the drill pack | `yard.ts` |
+| Bench items | `bench.ts` |
+| Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
+| Raiders, the odds and the tow | `raiders.ts`, and `raider-crews.ts` for who they are |
+| Rumours | `bar.ts` |
+| Sites, assays and digging | `claims.ts` |
+| Outposts, their works, claim jumpers and the guard | `outposts.ts` |
+| The story's chapters and orders | `story-script.ts` |
+| What the keepers and the crew say | `words.ts` |
+| Crossing days and fuel for the boards | `legs.ts` |
+| Casting off, berthing, wages, breakdowns | `game.ts` |
+| What a save holds | `types.ts` and `save.ts` |
+| The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
+| The captains of the balance script | `sim.ts` |

@@ -40,6 +40,8 @@ export interface CoursePick {
   arrival?: string;
   fuel?: string;
   error?: string;
+  // What the captain should hear before flying it, though it may be flown.
+  warning?: string;
   ready: boolean;
   review: () => void;
   preview: () => void;
@@ -67,6 +69,8 @@ export function Destinations(props: {
   turn: (kind: PlaceKind) => void;
   // Whether the stations and the ships of a world can be picked.
   deep: boolean;
+  // The kinds of place this ship can ask for. Without it, the ones there always were.
+  kinds?: readonly PlaceKind[];
   open: boolean;
   chooseWorld: (id: string) => void;
   chooseStop: (world: string, to: string) => void;
@@ -123,7 +127,7 @@ export function Destinations(props: {
         </button>
       </div>
       <div class="sd-filters">
-        <For each={props.deep ? placeKinds : (['All', 'Mining'] as const)}>
+        <For each={props.kinds ?? (props.deep ? placeKinds : (['All', 'Mining'] as const))}>
           {(kind) => (
             <button aria-pressed={props.kind === kind ? 'true' : 'false'} onClick={() => props.turn(kind)}>
               {kind}
@@ -259,6 +263,9 @@ export function Destinations(props: {
                     {pick().time} · arrives {pick().arrival} · {pick().fuel} left
                   </Show>
                 </p>
+              </Show>
+              <Show when={pick().warning && !pick().error}>
+                <p class="ds-via ds-warning" role="status">{pick().warning}</p>
               </Show>
               <Show when={pick().via && !pick().error}>
                 <p class="ds-via">{pick().via}</p>
