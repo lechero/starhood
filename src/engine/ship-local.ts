@@ -44,6 +44,7 @@ import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart'
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { gridOrigin, localPrimary, type GridPin } from './admiral-local';
 import { LOCAL_LIMIT_KM, nearOrbitKm } from './admiral-zoom';
+import { drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
 
 type Point = { x: number; y: number };
 const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
@@ -530,6 +531,8 @@ export function drawLocal(
       harbour?: Harbour;
       // Whose the stations are and the cargo runs between them, for the Manage board.
       economy?: EconomyInk;
+      // The way ahead of her and what she is flown at, while the helm is in hand.
+      helm?: HelmInk;
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
@@ -1152,7 +1155,30 @@ export function drawLocal(
     ctx.restore();
   }
   const coast = layers.orbitTrack;
-  if (layers.tracks && coast && coast.id === id) {
+  // In hand she has the way ahead of her drawn under the pull of everything.
+  // It takes the place of the orbit she would keep about this world alone.
+  const helm = layers.helm;
+  const helmChart: HelmChart | undefined = helm && {
+    project,
+    origin:
+      helm.host === id
+        ? [0, 0, 0]
+        : helm.host === 'sun'
+          ? (ring.position.map((v) => -v) as Vec3)
+          : planets.find((p) => p.body.id === helm.host)?.offset,
+    at: frame.offset,
+    fix: ship,
+    size,
+    step: reach * 0.01,
+    inView,
+    label(p, text, color, gap, key, tag) {
+      const before = labels.length;
+      label(p, text, color, gap, key, tag, true);
+      return labels.length > before;
+    },
+  };
+  if (helm && helmChart) drawHelmPath(ctx, helm, helmChart);
+  else if (layers.tracks && coast && coast.id === id) {
     path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);
     path(coast.points.slice(0, 10), '#dfccff', 2.2);
   }
@@ -1234,6 +1260,8 @@ export function drawLocal(
     label(host, ring.host.name, '#d7eaff', (covered ? Math.max(host.size, off + size * 0.66) : host.size) + 5);
   }
 
+  // The helm's marks are named before the traffic, which gives way to them.
+  if (helm && helmChart) drawHelmMarks(ctx, helm, helmChart);
   const active =
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
   // Ships on their own business: under the fleet's markers, and named last.

@@ -1,0 +1,388 @@
+import { describe, expect, it } from 'vitest';
+import { J2000 } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
+import { TANK_CAPACITY, availableDeltaV } from '../lib/flight/fuel';
+import { DOCK_RANGE_KM, HELM_BURN_RATE, HELM_IMPACT_WARNING } from '../lib/flight/hand-helm';
+import { norm, stationAt } from '../lib/flight/navigation';
+import { Propagator, subtract } from '../lib/flight/propagator';
+import { parseShipSave, saveShip } from '../lib/flight/ship-save';
+import { livingSol } from '../lib/world/system';
+import { ShipSession } from './ship-session';
+
+// Aurora fresh at the Meridian Yard, the clock held as a new flight opens.
+const atYard = () => new ShipSession(() => {}, J2000);
+// The deck's own clock, a thirtieth of a second at a time.
+function run(session: ShipSession, seconds: number) {
+  for (let frame = 0; frame < Math.round(seconds * 30); frame++) session.advance(1 / 30);
+}
+function adrift() {
+  const session = atYard();
+  expect(session.castOff()).toBeUndefined();
+  return session;
+}
+// Put her beside a numbered berth of Earth: astern of it, closing slowly.
+function beside(session: ShipSession, slot: number, km: number, closing = 0.01) {
+  const { ship } = session;
+  const g = new Propagator(livingSol, ship.epoch);
+  const { state } = stationAt(g, 'earth', ship.clock.elapsed, ship.state.position, slot);
+  const earth = 3 * g.layout.indexOf('earth');
+  g.seek(state.elapsed);
+  const along = subtract(state.velocity, g.velocity(earth, state.elapsed));
+  const speed = norm(along);
+  const tangent = along.map((v) => v / speed) as Vec3;
+  ship.setFlight(
+    {
+      elapsed: state.elapsed,
+      impact: null,
+      position: state.position.map((x, i) => x - tangent[i] * km) as Vec3,
+      velocity: state.velocity.map((v, i) => v + tangent[i] * closing) as Vec3,
+    },
+    ship.fuel,
+  );
+}
+
+describe('casting off', () => {
+  it('leaves the yard for free flight and starts the clock', () => {
+    const session = atYard();
+    expect(session.snapshot().berth?.name).toBe('Meridian Yard');
+    expect(session.nav.planning).toBe(true);
+    expect(session.ship.clock.paused).toBe(true);
+    expect(session.castOff()).toBeUndefined();
+    const { ship } = session;
+    expect(ship.freeFlight).toBeTruthy();
+    expect(ship.clock.paused).toBe(false);
+    // The course plotted from the berth went with the berth.
+    expect(session.nav.planning).toBe(false);
+    const status = session.snapshot();
+    expect(status.berth).toBeUndefined();
+    expect(status.phase).toBe('coasting');
+    expect(status.freeFlight?.fromSlot).toBeNull();
+    expect(session.castOff()).toBe('Aurora is already under way');
+  });
+
+  it('is held while a shuttle is out or a course is being flown', () => {
+    const out = atYard();
+    const [first, second] = out.fleet.shuttles;
+    out.fleet = { ...out.fleet, shuttles: [{ ...first, at: 'selene' }, second] };
+    expect(out.castOff()).toBe('Recover the cargo shuttles first');
+    expect(out.ship.freeFlight).toBeUndefined();
+
+    const bound = atYard();
+    const quote = bound.flyTo('fleet/intrepid');
+    if (!quote.ok) throw new Error(quote.reason);
+    bound.advance(1 / 30);
+    expect(bound.castOff()).toBe('Aurora is under way. Wait for her to arrive');
+  });
+
+  it('lets go of a ship she keeps company with', () => {
+    const session = atYard();
+    const quote = session.flyTo('fleet/intrepid');
+    if (!quote.ok) throw new Error(quote.reason);
+    session.ship.clock.elapsed = quote.legs.at(-1)!.arrival + 5;
+    session.ship.sync();
+    expect(session.snapshot().passage).toMatchObject({ state: 'keeping', name: 'Intrepid' });
+    expect(session.castOff()).toBeUndefined();
+    const status = session.snapshot();
+    expect(status.passage).toBeUndefined();
+    // She left no berth, so none is drawn beside her.
+    expect(status.freeFlight?.fromSlot).toBeUndefined();
+  });
+});
+
+describe('burning by hand', () => {
+  it('needs her to be away first', () => {
+    expect(atYard().burn({ axis: 'prograde', g: 1 })).toBe('Cast off first');
+  });
+
+  it('follows the voyage clock, its rate and its pause', () => {
+    const session = adrift();
+    const { ship } = session;
+    expect(session.burn({ axis: 'prograde', g: 1 })).toBeUndefined();
+    // Held, nothing burns.
+    ship.clock.paused = true;
+    const tank = ship.fuel;
+    run(session, 1);
+    expect(ship.fuel).toBe(tank);
+    expect(ship.freeFlight?.burn).toEqual({ axis: 'prograde', g: 1 });
+    // Auto is real time in free flight: two seconds of clock for two of the deck's.
+    ship.clock.paused = false;
+    const from = ship.clock.elapsed;
+    run(session, 2);
+    expect(ship.clock.elapsed - from).toBeCloseTo(2, 6);
+    expect(ship.fuel).toBeLessThan(tank);
+    expect(session.snapshot().burn).toBeCloseTo(1, 6);
+    // A fast clock is held back while the drive is lit, and let go with it.
+    ship.clock.rate = 3600;
+    const lit = ship.clock.elapsed;
+    run(session, 1);
+    expect(ship.clock.elapsed - lit).toBeCloseTo(HELM_BURN_RATE, 6);
+    expect(session.effectiveRate).toBeCloseTo(HELM_BURN_RATE, 6);
+    session.burn();
+    expect(session.snapshot().burn).toBe(0);
+    const dark = ship.clock.elapsed;
+    run(session, 1);
+    expect(ship.clock.elapsed - dark).toBeCloseTo(3600, 3);
+    expect(ship.clock.rate).toBe(3600);
+  });
+
+  it('changes the orbit the helm reads', () => {
+    const session = adrift();
+    const before = session.helmPicture()!;
+    expect(before.host.id).toBe('earth');
+    expect(before.orbit.kind).toBe('orbit');
+    expect(before.path.end).toBe('orbit');
+    session.burn({ axis: 'prograde', g: 1 });
+    run(session, 40);
+    session.burn();
+    const after = session.helmPicture(performance.now() + 1000)!;
+    expect(after.orbit.apoapsis).toBeGreaterThan(before.orbit.apoapsis + 1500);
+    expect(after.path).not.toBe(before.path);
+    expect(after.path.marks.some((mark) => mark.kind === 'apoapsis')).toBe(true);
+    expect(availableDeltaV(TANK_CAPACITY) - availableDeltaV(session.ship.fuel)).toBeGreaterThan(0.3);
+  });
+
+  it('keeps the path while she coasts and takes it again as she burns', () => {
+    const session = adrift();
+    const first = session.helmPicture(0)!;
+    run(session, 2);
+    // Coasting on: the same path, though the reading of the orbit is new.
+    const coasting = session.helmPicture(10_000)!;
+    expect(coasting.path).toBe(first.path);
+    // Under thrust it is taken again, a few times a second and no more.
+    session.burn({ axis: 'prograde', g: 1 });
+    run(session, 1);
+    const burning = session.helmPicture(10_050)!;
+    expect(burning.path).not.toBe(first.path);
+    run(session, 0.1);
+    expect(session.helmPicture(10_100)!.path).toBe(burning.path);
+    expect(session.helmPicture(10_200)!.path).not.toBe(burning.path);
+    session.burn();
+    run(session, 1);
+    // With the drive dark it is kept again.
+    const settled = session.helmPicture(10_400)!;
+    expect(settled.path).not.toBe(burning.path);
+    run(session, 1);
+    expect(session.helmPicture(20_000)!.path).toBe(settled.path);
+  });
+
+  it('is saved as a free flight with the drive dark', () => {
+    const session = adrift();
+    session.burn({ axis: 'prograde', g: 1 });
+    run(session, 10);
+    const saved = parseShipSave(saveShip(session.ship, session.nav, 1000));
+    expect(saved.flight?.reference).toBe('earth');
+    const resumed = new ShipSession(() => {}, saved, 1000);
+    expect(resumed.ship.freeFlight).toBeTruthy();
+    expect(resumed.ship.freeFlight?.burn).toBeUndefined();
+    expect(resumed.ship.state.position).toEqual(session.ship.state.position);
+    expect(resumed.ship.fuel).toBeCloseTo(session.ship.fuel, 6);
+    expect(resumed.helmPicture()?.orbit.kind).toBe('orbit');
+  });
+});
+
+describe('docking by hand', () => {
+  it('lists the stations of her world, the yard she left first', () => {
+    const session = adrift();
+    const stations = session.helmStations();
+    expect(stations.length).toBeGreaterThan(8);
+    expect(stations[0]).toMatchObject({
+      to: 'station/earth/yard',
+      name: 'Meridian Yard',
+      docks: true,
+      window: 'ready',
+    });
+    expect(stations[0].range).toBeLessThan(1);
+    expect(stations.at(-1)!.window).toBe('far');
+    for (let i = 1; i < stations.length; i++) expect(stations[i].range).toBeGreaterThanOrEqual(stations[i - 1].range);
+    // At a berth there is nothing to take.
+    expect(atYard().helmStations()).toEqual([]);
+  });
+
+  it('goes back into the yard from beside it', () => {
+    const session = adrift();
+    run(session, 20);
+    const quote = session.dock('station/earth/yard');
+    if (!quote.ok) throw new Error(quote.reason);
+    expect(quote.seconds).toBeLessThanOrEqual(900);
+    expect(quote.legs).toHaveLength(1);
+    session.ship.clock.elapsed = quote.legs[0].arrival + 5;
+    session.ship.sync();
+    const status = session.snapshot();
+    expect(status.berth?.name).toBe('Meridian Yard');
+    expect(status.freeFlight).toBeUndefined();
+    expect(session.castOffHold()).toBeUndefined();
+  });
+
+  it('takes a numbered berth she has been flown close to', () => {
+    const session = adrift();
+    beside(session, 2, 12);
+    const [nearest] = session.helmStations();
+    expect(nearest).toMatchObject({ to: 'station/earth/2', docks: true, window: 'ready' });
+    expect(nearest.range).toBeCloseTo(12, 1);
+    const quote = session.dock(nearest.to);
+    if (!quote.ok) throw new Error(quote.reason);
+    expect(quote.wait).toBe(0);
+    expect(quote.deltaV).toBeLessThan(1);
+    // Flown on the deck's clock to the berth.
+    const { ship } = session;
+    for (let frame = 0; frame < 40_000 && ship.clock.elapsed < quote.legs[0].arrival; frame++) session.advance(1 / 30);
+    session.advance(1 / 30);
+    expect(ship.phase).toBe('arrived');
+    expect(session.berth).toMatchObject({ id: 'earth', slot: 2 });
+    expect(ship.freeFlight).toBeUndefined();
+    // And she can leave it again.
+    expect(session.castOff()).toBeUndefined();
+    expect(ship.freeFlight?.fromSlot).toBe(2);
+  });
+
+  it('says why a station cannot be taken from here', () => {
+    const session = adrift();
+    beside(session, 2, DOCK_RANGE_KM * 3);
+    expect(session.dock('station/earth/2')).toMatchObject({
+      ok: false,
+      reason: 'Meridian 03 is too far off to take by hand',
+    });
+    beside(session, 2, 10, 0.5);
+    expect(session.dock('station/earth/2')).toMatchObject({
+      ok: false,
+      reason: 'Too fast past Meridian 03. Slow down',
+    });
+    expect(session.ship.freeFlight).toBeTruthy();
+  });
+});
+
+describe('falling to a world', () => {
+  // Brake her on the spot until the way ahead ends on the ground.
+  function falling() {
+    const session = adrift();
+    const { ship } = session;
+    const g = ship.gravity;
+    const earth = 3 * g.layout.indexOf('earth');
+    g.seek(ship.state.elapsed);
+    const about = subtract(ship.state.velocity, g.velocity(earth, ship.state.elapsed));
+    const home = g.velocity(earth, ship.state.elapsed);
+    ship.setFlight({ ...ship.state, velocity: home.map((v, i) => v + about[i] * 0.3) as Vec3 }, ship.fuel);
+    return session;
+  }
+
+  it('holds a fast clock back so there is time to do something about it', () => {
+    const session = falling();
+    const { ship } = session;
+    const picture = session.helmPicture()!;
+    expect(picture.path.end).toBe('impact');
+    const strike = picture.path.marks.find((mark) => mark.kind === 'impact')!;
+    const left = strike.elapsed - ship.clock.elapsed;
+    expect(left).toBeGreaterThan(600);
+    // A day a second would have her down within the frame.
+    ship.clock.rate = 86400;
+    session.advance(1 / 30);
+    expect(ship.state.impact).toBeNull();
+    expect(session.effectiveRate).toBeLessThanOrEqual(left / HELM_IMPACT_WARNING + 1e-6);
+    expect(session.effectiveRate).toBeGreaterThan(HELM_BURN_RATE);
+    expect(ship.clock.rate).toBe(86400);
+    // Left alone she still comes down, and no sooner than the warning allows.
+    let frames = 0;
+    while (!ship.state.impact && frames < 30 * 600) {
+      session.advance(1 / 30);
+      frames++;
+    }
+    expect(ship.state.impact).toBe('Earth');
+    expect(frames / 30).toBeGreaterThan(HELM_IMPACT_WARNING);
+    expect(session.castOff()).toBe('Aurora is down on Earth');
+    expect(session.burn({ axis: 'prograde', g: 1 })).toBe('Aurora is down on Earth');
+  });
+
+  it('lets the clock go again once a burn has lifted the low point', () => {
+    const session = falling();
+    const { ship } = session;
+    ship.clock.rate = 3600;
+    session.advance(1 / 30);
+    expect(session.effectiveRate).toBeLessThan(3600);
+    // Give her back the speed of a round orbit.
+    const g = ship.gravity;
+    const earth = 3 * g.layout.indexOf('earth');
+    g.seek(ship.state.elapsed);
+    const home = g.velocity(earth, ship.state.elapsed);
+    const about = subtract(ship.state.velocity, home);
+    const r = norm(subtract(ship.state.position, g.position(earth)));
+    const round = Math.sqrt(g.mu[earth / 3] / r) / norm(about);
+    ship.setFlight({ ...ship.state, velocity: home.map((v, i) => v + about[i] * round) as Vec3 }, ship.fuel);
+    // The way ahead is taken again a moment after the drive has changed it.
+    expect(session.helmPicture(performance.now() + 1000)!.path.end).toBe('orbit');
+    session.advance(1 / 30);
+    expect(session.effectiveRate).toBeCloseTo(3600, 3);
+  });
+});
+
+describe('what the helm is flown at', () => {
+  it('reads a ship of her world from the berth and offers the flight', () => {
+    const session = atYard();
+    const target = session.helmTarget('fleet/intrepid')!;
+    expect(target).toMatchObject({ to: 'fleet/intrepid', name: 'Intrepid', host: 'earth', docks: false });
+    expect(target.hold).toBeUndefined();
+    expect(target.range).toBeGreaterThan(100);
+    // About Earth, on the ring the fleet keeps.
+    expect(norm(target.at)).toBeGreaterThan(6371);
+    expect(norm(target.at)).toBeLessThan(60_000);
+    // At a berth the chart marks only the target: there is no way ahead to draw.
+    const ink = session.helmInk('fleet/intrepid')!;
+    expect(ink.path).toBeUndefined();
+    expect(ink.target).toMatchObject({ name: 'Intrepid', ready: true });
+    expect(session.helmInk()).toBeUndefined();
+  });
+
+  it('knows nothing of a ship of another world, or of no ship at all', () => {
+    const session = atYard();
+    expect(session.helmTarget('station/mars/0')).toBeUndefined();
+    expect(session.helmTarget('fleet/nobody')).toBeUndefined();
+  });
+
+  it('reads the yard she has just left as close, slow and ready to take', () => {
+    const session = adrift();
+    run(session, 2);
+    const yard = session.helmStations()[0];
+    const target = session.helmTarget(yard.to)!;
+    expect(target).toMatchObject({ docks: true, window: 'ready' });
+    expect(target.range).toBeLessThan(1);
+    // She drifts away from it at the push of the cast off: opening, slowly.
+    expect(target.speed).toBeLessThan(0.01);
+    expect(target.closing).toBeLessThan(0);
+  });
+});
+
+describe('the ink of the helm on the chart', () => {
+  it('draws the way ahead about the world that holds her, and the push of the drive', () => {
+    const session = adrift();
+    const { ship } = session;
+    const coasting = session.helmInk()!;
+    expect(coasting).toMatchObject({ host: 'earth', kind: 'orbit', round: true });
+    expect(coasting.path!.end).toBe('orbit');
+    expect(coasting.thrust).toBeUndefined();
+    session.burn({ axis: 'retrograde', g: 1 });
+    // The bow comes round first: the drive is set, and dark.
+    session.advance(1 / 30);
+    const turning = session.helmInk()!;
+    expect(turning.thrust).toMatchObject({ lit: false });
+    expect(norm(turning.thrust!.direction)).toBeCloseTo(1, 9);
+    run(session, 40);
+    expect(session.helmInk()!.thrust).toMatchObject({ lit: true });
+    // Held, it is set and not lit.
+    ship.clock.paused = true;
+    expect(session.helmInk()!.thrust).toMatchObject({ lit: false });
+  });
+
+  it('names the world a path that leaves passes on to', () => {
+    const session = adrift();
+    const { ship } = session;
+    const g = ship.gravity;
+    const earth = 3 * g.layout.indexOf('earth');
+    g.seek(ship.state.elapsed);
+    const home = g.velocity(earth, ship.state.elapsed);
+    const about = subtract(ship.state.velocity, home);
+    ship.setFlight({ ...ship.state, velocity: home.map((v, i) => v + about[i] * 1.6) as Vec3 }, ship.fuel);
+    const ink = session.helmInk()!;
+    expect(ink.kind).toBe('escape');
+    expect(ink.onward).toBe('Sun');
+    expect(ink.path!.marks.at(-1)).toMatchObject({ kind: 'escape', into: 0 });
+  });
+});

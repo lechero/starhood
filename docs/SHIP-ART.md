@@ -230,6 +230,7 @@ Aurora can fly to any ship round Earth and to any station there: the numbered be
 
 - **From the chart.** With Aurora in hand, right-click a ship or a numbered station. Helm opens with a **Fly to** card.
 - **From a ship’s card.** Select another vessel and choose **Bridge → Helm → Fly Aurora to her**. The chart stays as it is.
+- **From the helm.** Open the helm (**H**) and click a ship or a station in the view. See **Taking the helm** below.
 - **From Plot course.** **Bridge → Helm → Plot course** lists them under the worlds, as **Stations · Earth orbit** and **Ships · Earth orbit**, each with its travel time and the fuel it burns. **All**, **Stations**, **Ships** and **Mining** filter the list. A row that takes more than one run reads **2 legs**. While a course is being plotted, a click on a ship or a station on the chart picks it too.
 
 The card quotes the flight before she moves: when the burn starts, what it burns in km/s and in kg of fuel, and when she is there. **Fly to *name*** commits it and **Put the flight away** drops it. The quote is taken again every few seconds while the card is open, since both ships keep moving. The card says why when there is no flight: she is already under way, her shuttles are out, the tank cannot pay for it, or the ship named is in the middle of a burn of her own.
@@ -253,6 +254,39 @@ She stands off a named station 3 km astern of it on its own circle. Her status r
 `Navigation.plot` in `src/engine/guidance.ts` plots a passage in the planner that plans transfers. The session hands it `passageOffers()`, one offer for every ship and station with the order to fly there or the reason there is none. The workers solve the selected flight first, then one fills in the worlds and the others the passages (`src/lib/flight/solve.ts`); results are kept apart in `flights`, and `passagesInReach` in `reach.ts` ranks them for the list. `flightLegs` in `ship-tracks.ts` gives the chart every leg of the flight plotted or flown. `src/engine/ship-company.ts` finds the hull and the station in sight, and `ship-view.ts` draws them in the frame the docked station is drawn in.
 
 `src/lib/flight/passage.ts` plans it. `sketch` judges a run from its two burns alone, without touching the ephemeris: the thrust it needs and how near the world it passes. `planPassage` searches flight lengths from ten minutes to two hours with it, confirms the first that fits with the real solver (`interceptArcs`), and otherwise steps back round the target’s own circle or waits on hers, whichever arrives first. `ShipSession.quotePassage` and `flyTo` name the target (`fleet/<hull>` or `station/<host>/<slot>`), `FlightSimulation.embark` flies the legs, and `ship-save.ts` keeps them. `ship-passage.test.ts` flies every case through the deck’s own clock.
+
+### Taking the helm on `/admiral`
+
+Aurora can be flown by hand. **Helm** at the lower left of the main view opens it, and so do **H** and **Bridge → Take the helm**. It is a card over the view, not a board: the chart stays in the middle and draws what the helm does.
+
+- **Cast off.** At a berth, or in company with a ship, the card has one button. It lets go with a push of 3 m/s, starts the clock and leaves her coasting on the orbit she was on. A course plotted from the berth and not yet flown is put away. The holds are those of any departure: shuttles out, aircraft still to recover, a battle on the clock, a preview running.
+- **Six burns.** **Prograde** and **Retrograde** (**W**, **S**) raise and lower the far side of the orbit. **Radial in** and **Radial out** (**A**, **D**) turn it within its plane. **Normal** and **Anti-normal** (**Q**, **E**) tilt it. A burn lasts as long as its key or button is held. **Latch** keeps it lit until **Cut** (**X**). The bow comes round first, and the card reads **Coming about** until the drive lights.
+- **Throttle.** **Trim** is 0.02 g, for the last metres a second. **Cruise** is 0.2 g and **Full** 1 g.
+- **Readings.** Altitude, speed, Δv left, the low and the high point of the orbit and the time once round it. The line above them is the verdict: **Orbit holds**, **Falls to Earth in 24 min** or **Leaves Earth for the Sun in 3.7 d**.
+- **Esc** cuts the drive, then drops the target, then closes the helm.
+
+The helm flies on the voyage clock. **Space** holds it and a held clock burns nothing: the card reads **Drive set** and offers **Resume**. While the drive is lit the clock runs at ten times at most, whatever the rate is set to, and goes back to that rate when the drive is cut. When the way ahead ends on the ground the clock leaves at least ten seconds of your own time before she strikes. Closing the helm, opening a board, and leaving the tab or the window all cut the drive. A burn is not saved: a flight reloaded mid-burn comes back coasting.
+
+**The way ahead on the chart.** On the orbital chart (**Orbit** and **Local** on the ruler) her course is drawn from where she is, under the gravity of every world, and it moves as she burns. **Chart** on the card opens that chart from a close-up.
+
+- A whole **cyan** loop is an orbit that holds. Diamonds mark its **Low point** and **High point** with the altitude and the time until she is there. An orbit as good as round has neither.
+- A dashed **red** path falls to the world and ends on a cross, **Impact**, with the time left.
+- A dashed **amber** path leaves the world’s hold. A double ring marks where, and names the world she passes on to.
+- An arrow at her marker shows where the drive pushes: amber while it burns, grey and dashed while she comes about or the clock is held.
+
+Gravity is not a drawing. She coasts and burns under the same many-body pull that plans her transfers (`Propagator`), so a prograde burn at the low point raises the high point, a retrograde one drops it into the air, and enough of either lets go of Earth.
+
+**A target.** Click any ship or station in the view, or choose it under **Target**. The chart brackets it and draws a line to it, and the card gives the range and how fast it closes or opens.
+
+- **Fly to *name*** hands her to the flight computer: the powered flight of the section above, with its time and Δv quoted on the button. It is offered from a berth and from free flight alike.
+- **Dock at *name*** takes its place for a station she has been flown close to: inside 40 km and slower than 80 m/s past it. She flies the last of the way herself and takes the berth. The yard she has just left is in reach at once.
+- A ship of another world cannot be a target. The card says to plot a course, and **Navigate** on that ship’s card opens the course planner as before. **Navigate** on a ship of her own world opens the helm with her as the target.
+
+Under way to a target the card reads **On course** and only reports. She answers the helm again when she arrives, and the card stays up to cast off again.
+
+On a phone the helm is a sheet above the dock with the burns in two rows. **Readings** unfolds the figures. The followed ship is the middle of the chart, and with a target picked the sheet reaches up over her. Drop the target to see her again.
+
+`src/lib/flight/hand-helm.ts` holds the helm’s rules: the burn frame, `flyHand`, which burns and coasts in one step, `orbitOf` for the readings and `predictPath` for the way ahead and its marks. `FlightSimulation.castOff` and `setBurn` in `simulation.ts` are the two orders, and `sync` flies them. `ShipSession` adds the holds, `helmPicture` (the path, taken again as she burns and kept while she coasts), `helmTarget`, `dock` and the clock’s two limits in `helmRate`. `src/engine/helm-chart.ts` draws the path, the marks, the target and the thrust arrow on the frame `drawLocal` hands it. The card is `src/components/ship/HelmHud.tsx`. `hand-helm.test.ts` and `ship-helm.test.ts` fly every case on the deck’s own clock.
 
 ### Fleet orders on `/admiral`
 

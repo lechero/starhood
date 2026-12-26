@@ -1,0 +1,282 @@
+import { For, Show, createSignal } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
+import { burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
+import './helm-hud.css';
+
+/** The keys of the six burns, as the deck binds them while she is in hand. */
+export const burnKeys: Record<BurnAxis, { code: string; cap: string }> = {
+  prograde: { code: 'KeyW', cap: 'W' },
+  retrograde: { code: 'KeyS', cap: 'S' },
+  radialIn: { code: 'KeyA', cap: 'A' },
+  radialOut: { code: 'KeyD', cap: 'D' },
+  normal: { code: 'KeyQ', cap: 'Q' },
+  antinormal: { code: 'KeyE', cap: 'E' },
+};
+const groups = [
+  { kind: 'ship', name: 'Ships' },
+  { kind: 'station', name: 'Stations' },
+] as const;
+// The pad reads in pairs: along the orbit, across it in its plane, and out of the plane.
+const pad: BurnAxis[] = ['prograde', 'retrograde', 'radialIn', 'radialOut', 'normal', 'antinormal'];
+
+export interface HelmReading {
+  name: string;
+  value: string;
+  unit?: string;
+}
+/** The ship or station she is being flown at, and what the helm can do about it. */
+export interface HelmAim {
+  to: string;
+  name: string;
+  range: string;
+  /** How she moves past it: closing, opening or holding, and how fast. */
+  drift: string;
+  /** Bring her in by hand, or have the helm fly her there. */
+  action?: { kind: 'dock' | 'fly'; label: string; detail?: string };
+  /** Why neither can be done just now, or what she is already doing about it. */
+  note?: string;
+}
+export interface HelmView {
+  /** At a berth or in company, flown by hand, on a course of the helm's own, or lost. */
+  mode: 'berth' | 'hand' | 'bound' | 'down';
+  place: string;
+  doing: string;
+  /** How the way ahead ends. */
+  verdict?: { text: string; tone: 'orbit' | 'impact' | 'escape' };
+  readings: HelmReading[];
+  /** Why she cannot cast off, at a berth. */
+  castOffHold?: string;
+  /** The burn asked for, and why none can be. */
+  burn?: BurnAxis;
+  burnHold?: string;
+  lit: boolean;
+  throttle: number;
+  latch: boolean;
+  hint?: string;
+  /** The clock is held, and the hint offers to let it run. */
+  held: boolean;
+  /** The view is too close to show the way ahead, and the hint offers the chart. */
+  chart?: boolean;
+  aim?: HelmAim;
+  targets: { to: string; name: string; kind: 'ship' | 'station' }[];
+}
+
+// The helm in the captain's hand, over the main view: where she is, the orbit
+// she is on, the six burns, and the ship or station she is flown at. The
+// chart behind it draws what each of them does.
+export function HelmHud(props: {
+  view: HelmView;
+  castOff: () => void;
+  burn: (axis?: BurnAxis) => void;
+  throttle: (index: number) => void;
+  latch: (on: boolean) => void;
+  resume: () => void;
+  aim: (to?: string) => void;
+  act: () => void;
+  chart: () => void;
+  close: () => void;
+}) {
+  // A burn is held for as long as the button is, unless it is latched.
+  const press = (axis: BurnAxis, event: PointerEvent & { currentTarget: HTMLButtonElement }) => {
+    if (event.button !== 0 || props.view.burnHold) return;
+    if (props.view.latch) return props.burn(props.view.burn === axis ? undefined : axis);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    props.burn(axis);
+  };
+  const lift = (axis: BurnAxis) => {
+    if (!props.view.latch && props.view.burn === axis) props.burn();
+  };
+  // A phone keeps the chart above the helm: the readings wait behind More.
+  const [more, setMore] = createSignal(false);
+  return (
+    <section class="hh" aria-label="Helm" data-mode={props.view.mode} data-lit={props.view.lit} data-more={more()}>
+      <header>
+        <div>
+          <small>
+            Helm <b>/</b>{' '}
+            {props.view.mode === 'hand'
+              ? 'In hand'
+              : props.view.mode === 'bound'
+                ? 'On course'
+                : props.view.mode === 'down'
+                  ? 'Lost'
+                  : 'Standing by'}
+          </small>
+          <h2>{props.view.place}</h2>
+          <p>{props.view.doing}</p>
+        </div>
+        <button
+          class="hh-more"
+          aria-expanded={more() ? 'true' : 'false'}
+          title="Her readings: altitude, speed, the low and the high point"
+          onClick={() => setMore(!more())}
+        >
+          {more() ? 'Less' : 'Readings'}
+        </button>
+        <button class="hh-close" aria-label="Close the helm" title="Close the helm (H)" onClick={() => props.close()}>
+          <Glyph name="close" size={15} />
+        </button>
+      </header>
+      <Show when={props.view.verdict}>
+        {(verdict) => (
+          <p class="hh-verdict" data-tone={verdict().tone}>
+            {verdict().text}
+          </p>
+        )}
+      </Show>
+      <Show when={props.view.readings.length}>
+        <dl>
+          <For each={props.view.readings} keyed={false}>
+            {(reading) => (
+              <div>
+                <dt>{reading().name}</dt>
+                <dd>
+                  {reading().value} <em>{reading().unit}</em>
+                </dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </Show>
+      <Show when={props.view.mode === 'berth'}>
+        <button
+          class="hh-go"
+          disabled={!!props.view.castOffHold}
+          title={props.view.castOffHold ?? 'Let go and fly her by hand'}
+          onClick={() => props.castOff()}
+        >
+          <Glyph name="rocket" size={16} /> Cast off
+        </button>
+      </Show>
+      <Show when={props.view.mode === 'hand'}>
+        <div class="hh-pad" role="group" aria-label="Burns">
+          <For each={pad}>
+            {(axis) => (
+              <button
+                data-axis={axis}
+                aria-pressed={props.view.burn === axis ? 'true' : 'false'}
+                aria-keyshortcuts={burnKeys[axis].cap}
+                disabled={!!props.view.burnHold}
+                title={burnNotes[axis] + ' · hold ' + burnKeys[axis].cap}
+                onPointerDown={(event) => press(axis, event)}
+                onPointerUp={() => lift(axis)}
+                onPointerCancel={() => lift(axis)}
+                onLostPointerCapture={() => lift(axis)}
+                onClick={(event) => {
+                  // A press that came from no pointer: the keyboard or a screen reader. It latches.
+                  if (event.detail === 0 && !props.view.burnHold)
+                    props.burn(props.view.burn === axis ? undefined : axis);
+                }}
+                onContextMenu={(event) => event.preventDefault()}
+              >
+                <span>{burnNames[axis]}</span>
+                <kbd>{burnKeys[axis].cap}</kbd>
+              </button>
+            )}
+          </For>
+        </div>
+        <div class="hh-drive">
+          <div class="hh-throttle" role="group" aria-label="Throttle">
+            <For each={helmThrottles}>
+              {(step, i) => (
+                <button
+                  aria-pressed={props.view.throttle === i() ? 'true' : 'false'}
+                  title={step.name + ' · ' + step.g + ' g'}
+                  onClick={() => props.throttle(i())}
+                >
+                  {step.name}
+                  <small>{step.g} g</small>
+                </button>
+              )}
+            </For>
+          </div>
+          <button
+            class="hh-latch"
+            aria-pressed={props.view.latch ? 'true' : 'false'}
+            title="Latched, a burn stays lit until it is cut. Otherwise it burns while held"
+            onClick={() => props.latch(!props.view.latch)}
+          >
+            Latch
+          </button>
+          <button
+            class="hh-cut"
+            disabled={!props.view.burn}
+            aria-keyshortcuts="X"
+            title="Cut the drive (X)"
+            onClick={() => props.burn()}
+          >
+            Cut
+          </button>
+        </div>
+      </Show>
+      <p class="hh-hint" role="status" data-held={props.view.held}>
+        <Show when={props.view.held && props.view.mode !== 'berth'}>
+          <button onClick={() => props.resume()}>
+            <Glyph name="forward" size={13} /> Resume
+          </button>
+        </Show>
+        <span>{props.view.hint ?? props.view.burnHold ?? ''}</span>
+        <Show when={props.view.chart}>
+          <button
+            class="hh-chart"
+            title="Open the orbital chart, where the way ahead is drawn"
+            onClick={() => props.chart()}
+          >
+            <Glyph name="orbit" size={13} /> Chart
+          </button>
+        </Show>
+      </p>
+      <Show when={props.view.mode !== 'down'}>
+        <div class="hh-aim">
+          <label>
+            <span>Target</span>
+            <select aria-label="Target" onChange={(event) => props.aim(event.currentTarget.value || undefined)}>
+              <option value="" selected={!props.view.aim}>
+                Pick her in the view, or here
+              </option>
+              <For each={groups} keyed={false}>
+                {(group) => (
+                  <optgroup label={group().name}>
+                    <For each={props.view.targets.filter((target) => target.kind === group().kind)} keyed={false}>
+                      {(target) => (
+                        <option value={target().to} selected={target().to === props.view.aim?.to}>
+                          {target().name}
+                        </option>
+                      )}
+                    </For>
+                  </optgroup>
+                )}
+              </For>
+            </select>
+          </label>
+          <Show when={props.view.aim}>
+            {(aim) => (
+              <>
+                <p class="hh-aim-reads">
+                  <b>{aim().range}</b>
+                  <span>{aim().drift}</span>
+                </p>
+                <Show when={aim().action}>
+                  {(action) => (
+                    <button class="hh-go" data-kind={action().kind} onClick={() => props.act()}>
+                      <Glyph name={action().kind === 'dock' ? 'station' : 'route'} size={16} />
+                      <span>
+                        {action().label}
+                        <Show when={action().detail}>
+                          <small>{action().detail}</small>
+                        </Show>
+                      </span>
+                    </button>
+                  )}
+                </Show>
+                <Show when={aim().note}>
+                  <p class="hh-aim-note">{aim().note}</p>
+                </Show>
+              </>
+            )}
+          </Show>
+        </div>
+      </Show>
+    </section>
+  );
+}

@@ -81,7 +81,20 @@ import { sailsWith, taskForce } from './task-force';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationAt, type Course } from '../lib/flight/navigation';
-import { planPassage, type PassageOffer, type PassageOrder } from '../lib/flight/passage';
+import { planDocking, planPassage, type PassageOffer, type PassageOrder } from '../lib/flight/passage';
+import {
+  HELM_BURN_RATE,
+  HELM_IMPACT_WARNING,
+  burnDirection,
+  dockingWindow,
+  orbitOf,
+  predictPath,
+  type DockWindow,
+  type HandBurn,
+  type HelmOrbit,
+  type Prediction,
+} from '../lib/flight/hand-helm';
+import type { HelmInk } from './helm-chart';
 import type { State } from '../lib/flight/propagator';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { reserve } from '../lib/flight/route';
@@ -135,6 +148,43 @@ export type PassageQuote =
       fuel: number;
     }
   | { ok: false; to: string; name?: string; reason: string };
+
+// A station of the world she flies round, as the helm in hand sees it: how
+// far off, how fast she passes it, and whether it can be taken from here.
+export interface HelmStation {
+  to: string;
+  name: string;
+  /** A berth she docks at, or a station she only stands off. */
+  docks: boolean;
+  range: number;
+  speed: number;
+  window: DockWindow;
+}
+// A ship or a station picked for the helm: where it lies, how she moves past
+// it, and whether the helm can take her there.
+export interface HelmTarget {
+  to: string;
+  name: string;
+  /** The world it circles, and where it lies about that world, in km. */
+  host: string;
+  at: Vec3;
+  range: number;
+  /** How fast she passes it, and how fast the range closes. Opening is negative. */
+  speed: number;
+  closing: number;
+  docks: boolean;
+  window: DockWindow;
+  /** Why the helm cannot fly her there just now. */
+  hold?: string;
+}
+// Her orbit and the way ahead with the drive dark, about the world that holds her.
+export interface HelmPicture {
+  host: { id: string; name: string; radiusKm: number };
+  orbit: HelmOrbit;
+  path: Prediction;
+}
+// The way ahead is taken again this often while the drive changes it, in ms.
+const PATH_EVERY_MS = 110;
 
 /** A single ship and a single clock. Guidance owns the worker, the frozen
  * departure and the separate preview ephemeris, just as on the fleet deck. */
@@ -371,6 +421,250 @@ export class ShipSession {
     this.nav.onward = undefined;
     if (this.ship.embark(quote.legs)) return quote;
     return { ok: false, to, name: quote.name, reason: 'The helm did not take the course. Try again' };
+  }
+
+  // ── The helm in hand ──────────────────────────────────────────────────
+  /** Why she cannot cast off just now, or nothing. */
+  castOffHold() {
+    const { ship, nav } = this;
+    if (ship.state.impact) return 'Aurora is down on ' + ship.state.impact;
+    if (ship.freeFlight) return 'Aurora is already under way';
+    if (nav.forecasting) return 'Leave the course preview first';
+    if (ship.course && ship.phase !== 'arrived') return 'Aurora is under way. Wait for her to arrive';
+    if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
+  }
+
+  /** Let go of her berth, or of the ship she keeps company with, and fly on
+   * in the captain's own hand. The clock runs: she is under way. */
+  castOff() {
+    const hold = this.castOffHold();
+    if (hold) return hold;
+    const berth = this.berth;
+    if (this.nav.planning) this.nav.discard();
+    this.nav.onward = undefined;
+    if (!this.ship.castOff(berth ? berth.slot : undefined)) return 'The helm did not answer. Try again';
+    this.ship.clock.paused = false;
+    this.path = undefined;
+  }
+
+  /** Why the drive cannot be lit by hand just now, or nothing. */
+  burnHold() {
+    const { ship, nav } = this;
+    if (ship.state.impact) return 'Aurora is down on ' + ship.state.impact;
+    if (!ship.freeFlight) return 'Cast off first';
+    if (ship.freeFlight.waypoint) return 'She is flying a local order';
+    if (nav.forecasting) return 'Leave the course preview first';
+    if (!(ship.fuel > 0)) return 'The tank is dry';
+  }
+
+  /** Light the drive along a direction of her orbit, or let it go dark. It
+   * burns on the voyage clock, and not at all while that is held. */
+  burn(burn?: HandBurn) {
+    const { ship, nav } = this;
+    if (!burn) {
+      ship.setBurn();
+      return;
+    }
+    const hold = this.burnHold();
+    if (hold) return hold;
+    // A course plotted from here is plotted from an orbit she is about to leave.
+    if (nav.planning) nav.discard();
+    if (!ship.setBurn(burn)) return 'The helm did not answer. Try again';
+  }
+
+  /** The stations of the world she flies round, nearest first. */
+  helmStations(): HelmStation[] {
+    const { ship } = this;
+    if (!ship.freeFlight || ship.freeFlight.waypoint || ship.state.impact) return [];
+    const { position, velocity } = ship.state;
+    const stations: HelmStation[] = [];
+    for (const port of facilitiesFor(ship.reference.id)) {
+      const to = facilityKey(port);
+      const plan = this.passageTo(to);
+      if (typeof plan === 'string') continue;
+      const range = norm(subtract(plan.target.position, position));
+      const speed = norm(subtract(plan.target.velocity, velocity));
+      const docks = plan.order.slot !== undefined || atYard(to);
+      stations.push({ to, name: port.name, docks, range, speed, window: dockingWindow(range, speed) });
+    }
+    return stations.sort((a, b) => a.range - b.range);
+  }
+
+  /** A ship or a station of the world she is at, as the helm sees it from
+   * here. Nothing if it is no such thing, or lies about another world. */
+  helmTarget(to: string): HelmTarget | undefined {
+    const { ship } = this;
+    const { state, reference } = ship;
+    const ring = this.ports.ringAt(reference.id, state.elapsed, state.position);
+    const plan = this.passageTo(to);
+    let place: { name: string; position: Vec3; velocity: Vec3 } | undefined;
+    if (typeof plan !== 'string') place = { name: plan.order.name, ...plan.target };
+    else {
+      // Somewhere she cannot be flown to just now is still somewhere.
+      const contact = this.contact(to, ring, state);
+      if (contact) {
+        const rate = TAU / contact.period;
+        place = {
+          name: contact.name,
+          position: contact.offset.map((x, i) => x + ring.position[i]) as Vec3,
+          velocity: contact.tangent.map((x, i) => x * rate + ring.velocity[i]) as Vec3,
+        };
+      }
+    }
+    if (!place) return;
+    const apart = subtract(place.position, state.position);
+    const drift = subtract(place.velocity, state.velocity);
+    const range = norm(apart);
+    const speed = norm(drift);
+    const closing = range > 1e-9 ? -(apart[0] * drift[0] + apart[1] * drift[1] + apart[2] * drift[2]) / range : 0;
+    const docks = typeof plan !== 'string' && (plan.order.slot !== undefined || atYard(to));
+    return {
+      to,
+      name: place.name,
+      host: reference.id,
+      at: subtract(place.position, ring.position),
+      range,
+      speed,
+      closing,
+      docks,
+      window: dockingWindow(range, speed),
+      hold: typeof plan === 'string' ? plan : undefined,
+    };
+  }
+
+  /** What the helm in hand inks on the chart: the way ahead of her, the push
+   * of the drive, and the ship or station she is flown at. */
+  helmInk(to?: string, nowMs = performance.now()): HelmInk | undefined {
+    const { ship } = this;
+    const picture = this.helmPicture(nowMs);
+    const aim = to ? this.helmTarget(to) : undefined;
+    if (!picture && !aim) return;
+    const target = aim && {
+      name: aim.name,
+      at: aim.at,
+      ready: ship.freeFlight ? aim.docks && aim.window === 'ready' : !aim.hold,
+      note: aim.range < 100 ? aim.range.toFixed(1) + ' km' : Math.round(aim.range).toLocaleString('en-US') + ' km',
+    };
+    if (!picture) return { host: ship.reference.id, elapsed: ship.state.elapsed, kind: 'orbit', target };
+    const live = ship.gravity;
+    const burn = ship.freeFlight?.burn;
+    let thrust: HelmInk['thrust'];
+    if (burn && !ship.state.impact) {
+      const index = picture.path.host;
+      live.seek(ship.state.elapsed);
+      const r = subtract(ship.state.position, live.position(3 * index));
+      const v = subtract(ship.state.velocity, live.velocity(3 * index, ship.state.elapsed));
+      thrust = {
+        direction: burnDirection(burn.axis, r, v),
+        lit: !ship.clock.paused && !ship.freeFlight?.turning && ship.fuel > 0,
+      };
+    }
+    const leaves = picture.path.marks.find((mark) => mark.kind === 'escape');
+    return {
+      host: picture.host.id,
+      path: picture.path,
+      elapsed: ship.state.elapsed,
+      kind: picture.path.end === 'impact' ? 'impact' : picture.path.end === 'escape' ? 'escape' : picture.orbit.kind,
+      round: picture.orbit.eccentricity < 0.01,
+      thrust,
+      // The mark lies about the world the path is about, wherever the target is.
+      target: target && aim!.host === picture.host.id ? target : undefined,
+      onward: leaves?.into !== undefined ? live.layout.nodes[leaves.into].body.name : undefined,
+    };
+  }
+
+  /** Bring her in by hand: the last of the way to a station she has been
+   * flown close to. Farther off the helm flies her there with `flyTo`. */
+  quoteDocking(to: string): PassageQuote {
+    const plan = this.passageTo(to);
+    if (typeof plan === 'string') return { ok: false, to, reason: plan };
+    const { name } = plan.order;
+    const { position, velocity } = this.ship.state;
+    const window = dockingWindow(
+      norm(subtract(plan.target.position, position)),
+      norm(subtract(plan.target.velocity, velocity)),
+    );
+    if (window !== 'ready')
+      return {
+        ok: false,
+        to,
+        name,
+        reason: window === 'far' ? name + ' is too far off to take by hand' : 'Too fast past ' + name + '. Slow down',
+      };
+    const result = planDocking(plan.gravity, plan.order, plan.target);
+    if ('error' in result) return { ok: false, to, name, reason: result.error.replace(/\.$/, '') };
+    const [leg] = result.legs;
+    const now = leg.samples[0].elapsed;
+    return {
+      ok: true,
+      to,
+      name,
+      legs: result.legs,
+      wait: 0,
+      seconds: leg.arrival - now,
+      deltaV: leg.deltaV,
+      fuel: leg.startFuel - reserve(leg),
+    };
+  }
+
+  dock(to: string): PassageQuote {
+    const quote = this.quoteDocking(to);
+    if (!quote.ok) return quote;
+    if (this.nav.planning) this.nav.discard();
+    this.nav.onward = undefined;
+    this.ship.setBurn();
+    if (this.ship.embark(quote.legs)) return quote;
+    return { ok: false, to, name: quote.name, reason: 'The helm did not take the approach. Try again' };
+  }
+
+  /** The fastest the clock may run while she is flown by hand. With the
+   * drive lit it runs no faster than a burn can be let go of, and falling to
+   * a world it leaves the time to do something about it. */
+  private helmRate() {
+    const { ship } = this;
+    const flight = ship.freeFlight;
+    if (!flight || flight.waypoint || ship.state.impact || ship.clock.paused) return Infinity;
+    let cap = flight.burn ? HELM_BURN_RATE : Infinity;
+    const falls = this.helmPicture()?.path.marks.find((mark) => mark.kind === 'impact');
+    if (falls)
+      cap = Math.min(cap, Math.max(HELM_BURN_RATE, (falls.elapsed - ship.state.elapsed) / HELM_IMPACT_WARNING));
+    return cap;
+  }
+
+  // The way ahead, as it was last taken, and the real time it was taken at.
+  private path?: { picture: HelmPicture; atMs: number; state: State; maneuvers: number };
+
+  /** Her orbit about the world that holds her and the way ahead of her with
+   * the drive dark, while she is flown by hand. The path is costly, so it is
+   * kept until a burn changes it or she has flown a good part of it. */
+  helmPicture(nowMs = performance.now()): HelmPicture | undefined {
+    const { ship } = this;
+    if (!ship.freeFlight || ship.freeFlight.waypoint || this.nav.forecasting) return;
+    const { state } = ship;
+    const live = ship.gravity;
+    live.seek(state.elapsed);
+    const index = live.orbitalHost(state.position, ship.references) ?? 0;
+    const { body } = live.layout.nodes[index];
+    const r = subtract(state.position, live.position(3 * index));
+    const v = subtract(state.velocity, live.velocity(3 * index, state.elapsed));
+    const orbit = orbitOf(r, v, live.mu[index], body.radiusKm);
+    const host = { id: body.id, name: body.name, radiusKm: body.radiusKm };
+    const kept = this.path;
+    if (kept && kept.picture.path.host === index) {
+      const { path } = kept.picture;
+      const flown = state.elapsed - path.from;
+      const fresh =
+        kept.state === state ||
+        (kept.maneuvers !== ship.maneuvers
+          ? // The drive is changing it. Take it again a few times a second.
+            nowMs - kept.atMs < PATH_EVERY_MS
+          : // The same coast still, with most of it ahead of her.
+            flown >= 0 && flown <= (path.times.at(-1)! - path.from) * 0.3);
+      if (fresh) return { host, orbit, path };
+    }
+    const path = predictPath((this.lookahead ??= new Propagator(livingSol, ship.epoch)), state, index, ship.references);
+    this.path = { picture: { host, orbit, path }, atMs: nowMs, state, maneuvers: ship.maneuvers };
+    return this.path.picture;
   }
 
   // Her flight to a ship or a station, or the ship she keeps company with.
@@ -990,7 +1284,9 @@ export class ShipSession {
     } else {
       const before = ship.clock.elapsed;
       const departed = ship.phase !== 'arrived';
-      catchUpShip(ship, seconds, cinematic);
+      const rate = ship.clock.rate || 1;
+      const cap = this.helmRate();
+      catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic);
       if (departed) this.checkArrival();
       this.effectiveRate = (ship.clock.elapsed - before) / seconds;
     }

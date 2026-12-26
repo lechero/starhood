@@ -1403,6 +1403,8 @@ export function shipView(
         // Battle plot layers. Without them the plot follows `tracks`.
         trackInk?: TrackLayers;
         orbitTrack?: import('./orbit-track').OrbitTrack;
+        // The helm in hand: the way ahead of her, its marks and her target, for the orbital charts.
+        helm?: import('./helm-chart').HelmInk;
         reference: string;
         vectors: boolean;
         assist?: AssistSettings;
@@ -2829,6 +2831,7 @@ export function shipView(
                 ...ink,
                 // In a fight every ship has her course drawn with the rest of it.
                 orbitTrack: battle && tacticalInk ? undefined : layers.orbitTrack,
+                helm: battle || observer ? undefined : layers.helm,
                 engaged: admiral && !!battle,
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
