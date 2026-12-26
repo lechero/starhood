@@ -61,7 +61,7 @@ export function CourierCue(props: {
     <Show when={job() && job()!.key !== props.hidden && job()}>
       {item => (
         <aside class="am-courier" aria-label="Courier job" data-active={!!item().active} data-expanded={expanded()}
-          data-flight={!props.status.berth || props.preview}>
+          data-flight={!props.status.berth || props.preview} data-plot={!item().active && !item().planned}>
           <div>
             <button class="am-offer" aria-expanded={expanded() ? 'true' : 'false'} onClick={() => setExpanded(!expanded())}>
               <Glyph name="jobs" size={18} />
@@ -76,7 +76,7 @@ export function CourierCue(props: {
             </button>
           </div>
           <Show when={expanded()}>
-            <p>{item().active ? 'Dispatches' : 'Accept before departure to earn the reward'} · Fuel {tank(props.status.liveFuel)}</p>
+            <p>{item().ready ? 'Payment ready' : item().active ? 'Dispatches aboard' : 'Accept before departure'} · Fuel {tank(props.status.liveFuel)}</p>
             <Show when={!item().active && !item().planned}><p>{item().detail}</p></Show>
             <div>
               <button onClick={() => props.board()}>Jobs</button>

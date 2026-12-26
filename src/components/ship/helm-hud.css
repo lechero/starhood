@@ -127,7 +127,7 @@
 .sd[data-hud] .hh-go[data-kind=dock] {background:#12533f;border-color:#7dffc4a8}
 .sd[data-hud] .hh-go[data-kind=dock]:hover {background:#17694f}
 .sd[data-hud] .hh-go:disabled {opacity:.5}
-.sd[data-hud] .hh-go small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-transform:none;color:#c9e8f7}
+.sd[data-hud] :is(.hh-go,.hh-quote) small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-wrap:balance;text-transform:none;color:#c9e8f7}
 
 /* The helm has the left of the view to itself. It reads her speed, and the
    story's orders move to its side. */
@@ -198,7 +198,12 @@
 .hh .hh-aim-reads {align-items:center;gap:6px;flex-wrap:wrap}
 .hh .hh-aim-reads b {font-size:14px}
 .hh .hh-aim-reads span {font-size:11px}
-.hh-confirm {display:grid;grid-template-rows:46px auto;gap:5px}
+/* Keep Review and Cancel in the same column. A second tap there cannot fly or dock. */
+.hh-review,.hh-confirm {display:grid;grid-template-columns:40% minmax(0,1fr);gap:6px}
+.hh-review .hh-quote,.sd[data-hud] :is(.hh-review,.hh-confirm) button {
+  min-height:46px;padding:4px 6px;font-size:13px;text-align:center;overflow-wrap:anywhere;
+}
+.hh-review .hh-quote {display:grid;align-content:center;color:#e8f6ff;font-weight:600}
 .sd[data-hud] .hh-confirm button:first-child {background:#142c41;color:#def3ff;border-radius:9px}
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] .hh[data-contact]:not([data-more]) > :is(dl,.hh-go,.hh-verdict,.hh-hint:not([data-held])),

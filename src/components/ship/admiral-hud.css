@@ -825,8 +825,8 @@
   }
   .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(39dvh - 60px)}
   .sd[data-hud][data-list] {--sheet-size:clamp(280px,44dvh,420px)}
-  /* Reserve the target row below both review buttons, including on short phones. */
-  .sd[data-hud][data-helm]:has(> .hh[data-contact]) {--sheet-size:max(244px,39dvh)}
+  /* Keep the picker and chart controls below the review row on short phones. */
+  .sd[data-hud][data-helm]:has(> .hh[data-contact]) {--sheet-size:max(232px,39dvh)}
   .sd[data-hud] > .hh[data-contact] {max-height:min(var(--sheet-size,39dvh),100% - var(--shelf) - var(--am-top))}
   .sd[data-hud][data-sheet=helm]:has(.vc-review) {--sheet-size:max(252px,39dvh)}
   .sd[data-hud] .vc[data-open] .vc-panel:has(.vc-review) {max-height:calc(var(--sheet-size,39dvh) - 60px)}
@@ -923,9 +923,13 @@
 .sd[data-hud] .am-courier {
   position:absolute;z-index:3;left:var(--edge-x);bottom:var(--shelf);border:1px solid #78eaca55;
   border-radius:14px;background:var(--glass);color:#e8f6ff;box-shadow:var(--shade);
-  width:min(304px,100% - var(--edge-x) * 2 - 54px);overflow:hidden
+  display:flex;flex-direction:column;width:min(304px,100% - var(--edge-x) * 2 - 54px);overflow:hidden
 }
 .sd[data-hud] .am-courier[data-flight] {bottom:auto;top:calc(var(--am-top) + 10px)}
+/* The disclosure stays under the finger when a docked job expands upwards.
+   Plot and Accept use opposite columns so a repeated tap cannot take a job. */
+.am-courier:not([data-flight]) > div:first-child {order:1}
+.am-courier:not([data-flight]) > p:first-of-type {margin-top:10px}
 .am-courier > div {display:flex;align-items:stretch}
 .sd[data-hud] .am-courier button {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:36px;
@@ -937,13 +941,18 @@
 .am-offer em {font:600 11px var(--font-mono);white-space:nowrap;margin-left:4px}
 .am-offer small,.am-courier p {color:#a7bfd2;font:500 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none}
 .am-courier p {margin:0 12px 8px}
-.am-courier p + div {gap:6px;margin:6px}
-.sd[data-hud] .am-courier .am-next {background:#9df4d4;color:#082a27;flex:1;border-radius:10px}
+.am-courier p + div {display:grid;grid-template-columns:35% minmax(0,1fr);gap:6px;margin:6px}
+.am-courier[data-plot] .am-next {order:-1}
+.sd[data-hud] .am-courier .am-next {background:#9df4d4;color:#082a27;border-radius:10px}
 .sd[data-hud] .am-courier button:hover {filter:brightness(1.15)}
 @media(max-height:700px) {
   .sd[data-hud] .am-courier {width:min(254px,100% - var(--edge-x) * 2 - 54px)}
   .sd[data-hud] .am-courier .am-offer {padding-inline-start:8px}
   .am-offer > svg:first-child {display:none}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  /* Clear the Fleet tab without shifting the job when it expands. */
+  .sd[data-hud] .am-courier {left:calc(var(--edge-x) + 44px)}
 }
 
 .hh h2 em {margin-left:7px;color:#88dfff;font:540 12px var(--font-mono)}
@@ -952,10 +961,16 @@
 .sd[data-hud] .vc-panel > * {flex-shrink:0}
 .sd[data-hud] .vc-panel-head {order:-2}
 .sd[data-hud] .vc-panel > .vc-inset {order:10}
-.vc-review {order:-1;display:grid;gap:4px;padding-bottom:6px}
-.vc-review p {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:3px;margin:0 6px 3px}
+/* Review stays left. Only the right column can issue the order. */
+.vc-review {order:-1;display:grid;grid-template-columns:40% minmax(0,1fr);gap:6px;padding-bottom:6px}
+.vc-review p {
+  grid-row:1;grid-column:2;min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;
+  justify-content:space-between;align-items:center;align-content:center;gap:3px;margin:0 4px
+}
+.vc-review:has(.vc-order) p,.vc-review .vc-refused {grid-column:1/-1}
+.vc-review:not(:has(.vc-order)) .vc-commit {grid-row:1;grid-column:1}
 .vc-review span {font:500 11px var(--font-mono);color:#92dcff}
-.sd .vc-review :is(.vc-commit,.vc-order) {position:static;box-shadow:none;justify-content:center;min-height:44px}
+.sd .vc-review :is(.vc-commit,.vc-order) {position:static;box-shadow:none;justify-content:center;min-height:44px;padding:4px;text-align:center;font-size:13px}
 .sd .vc-review .vc-order {background:#15304a}
 .sd[data-hud] .sd-console[data-expanded] .sd-actions {grid-row:3}
 .sd[data-hud] .sd-console[data-expanded] .sd-actions button {min-height:44px}

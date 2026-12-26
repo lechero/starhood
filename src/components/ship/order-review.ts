@@ -2,8 +2,8 @@ import { createMemo, createSignal } from 'solid-js';
 
 type Press = Pick<MouseEvent, 'timeStamp' | 'detail' | 'clientX' | 'clientY'>;
 
-// The bottom sheet can put Confirm under the original finger. Mobile
-// WebKit reports detail=1 for both taps. Allow keys and a distinct tap.
+// Protect taps near the boundary between Review and Confirm. Mobile WebKit
+// reports detail=1 for both taps. Allow keys and a distinct tap.
 export function repeatedPress(first: Press, next: Press) {
   if (!first.detail || !next.detail) return false;
   return next.detail > 1 || (
