@@ -284,6 +284,21 @@
 @media(max-width:950px) and (min-height:601px) and (orientation:portrait) {
   .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 94px)}
 }
+/* On a phone the zoom rail and its names have the right side of the chart, and
+   a few notices reach down to them. They keep to its left. */
+@media(max-width:499px) {
+  .sd[data-hud] > .sb-hud,.sd[data-hud][data-board] > .sb-hud {left:var(--edge-x);right:var(--edge-x);translate:none;width:auto}
+  .sd[data-hud] .sb-notes {justify-self:start;justify-items:start;max-width:min(100%,100vw - 2 * var(--edge-x) - 112px)}
+  /* The way back to Aurora stands at the end of their line. */
+  .sd[data-hud]:has(.ad-home):not([data-navigation],[data-tactical]) > .sb-hud {right:calc(var(--edge-x) + 50px);max-width:none}
+}
+/* A bigger one lying down has the Fleet picker at the head of those names, and
+   the orbit dial at the left. They sit between the two. */
+@media(min-width:500px) and (max-width:760px) and (max-height:600px) {
+  .sd[data-hud]:not([data-local-grid],[data-sheet],[data-submenu],:has(.vc[data-open]),:has(.am-leg)) > .sb-hud {
+    left:calc(var(--edge-x) + 70px);right:calc(var(--edge-x) + 132px);translate:none;width:auto;max-width:none;
+  }
+}
 /* A small window lying down gives its left side to a board or the course sheet.
    The orders take the middle of the rest. */
 @media(min-width:700px) and (max-width:950px) and (min-height:601px) and (orientation:landscape) {
@@ -359,15 +374,33 @@
 }
 /* The zoom rail comes up beside them on the smallest screens. On an orbit chart
    the orders keep to its left, in words alone. */
-@media(max-width:499px) and (max-height:620px) {
+@media(max-width:499px) and (max-height:650px) {
   .sd[data-hud][data-navigation]:not([data-sheet],[data-grid-battle],[data-orders],:has(.vc[data-open])) {
     & > .sb-hud {left:var(--edge-x);translate:none;justify-items:start;max-width:calc(100% - 2 * var(--edge-x) - 112px)}
+    & .sb-track-go {display:none}
+  }
+}
+/* Under way the dock is taller and the rail starts higher, beside them on a
+   bigger phone too. On the smallest it does so in every view. */
+@media(max-width:499px) and (max-height:700px) and (orientation:portrait) {
+  .sd[data-hud][data-navigation]:has(.am-leg):not([data-sheet],[data-grid-battle],[data-orders],:has(.vc[data-open])) {
+    & > .sb-hud {justify-items:start;max-width:calc(100% - 2 * var(--edge-x) - 112px)}
+    & .sb-track-go {display:none}
+  }
+}
+@media(max-width:499px) and (max-height:600px) and (orientation:portrait) {
+  .sd[data-hud]:has(.am-leg):not([data-tactical],[data-sheet],[data-submenu],:has(.vc[data-open])) {
+    & > .sb-hud {justify-items:start;max-width:calc(100% - 2 * var(--edge-x) - 112px)}
     & .sb-track-go {display:none}
   }
 }
 /* The orbit readout of a small screen starts under them. */
 @media(max-width:950px) and (min-height:601px), (max-width:499px) and (orientation:portrait) {
   .sd[data-hud]:has(> .sb-hud > .sb-track) .sn-orbit {top:max(6px,var(--am-top) + 58px - var(--chart-inset,0px))}
+}
+/* So does the heading of a phone held upright. */
+@media(max-width:499px) and (orientation:portrait) {
+  .sd[data-hud][data-tactical]:has(> .sb-hud > .sb-track) .sd-window .sn-heading {top:max(6px,var(--am-top) + 58px - var(--chart-inset,0px))}
 }
 /* Where a list or a board comes up from the foot, it stops under them. */
 @media(max-width:950px) and (min-height:601px), (max-width:499px) and (orientation:portrait) {
@@ -487,10 +520,7 @@
     }
     /* Under way a short one lying down has the mark in its header instead. */
     @media (max-width:499px) and (orientation:portrait) {
-      &:has(.am-leg) > .sb-hud {
-        top:calc(var(--am-top) + 8px);left:var(--edge-x);right:calc(var(--picker-end) + 78px);
-        translate:none;width:auto;max-width:none;
-      }
+      &:has(.am-leg) > .sb-hud {right:calc(var(--picker-end) + 78px);max-width:none}
     }
   }
 }
@@ -500,9 +530,14 @@
 @media(max-width:950px) and (min-height:601px) {
   .sd[data-hud][data-route-lens] > .sb-hud {top:var(--am-top)}
 }
-@media(max-height:600px) {
+/* A short screen under way has only the mark, in its header. An upright phone
+   has the clock and the ship's name there, and keeps the orders under them. */
+@media(max-height:600px) and (min-width:500px), (max-height:600px) and (orientation:landscape) {
   .sd[data-hud]:has(.am-leg):not([data-sheet],[data-submenu],:has(.vc[data-open])) {
-    & > .sb-hud {top:var(--edge-y);left:46%;translate:-50% 0}
+    & > .sb-hud {
+      top:var(--edge-y);left:46%;right:auto;translate:-50% 0;justify-items:center;width:max-content;
+      max-width:min(92% - 2 * var(--edge-x),108% - 284px);
+    }
     & .sb-track-go {display:none}
     & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
     & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
