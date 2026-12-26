@@ -64,14 +64,14 @@ describe('one table for every range', () => {
       Pulse: PULSE_RANGE,
       Missiles: weaponReach.missile,
       Passive: QUIET_RANGE,
-      Railguns: weaponReach.mac,
+      Railguns: weaponReach.rail,
       PD: PD_RANGE,
     });
     for (const key of ['mac', 'torpedo', 'drone'] as const) expect(BATTERIES[key].range).toBe(weaponReach[key]);
   });
 
   it('gives a round the life to cross its own reach', () => {
-    for (const key of ['mac', 'torpedo', 'drone', 'missile'] as const)
+    for (const key of ['mac', 'rail', 'torpedo', 'drone', 'missile'] as const)
       expect(ENGINES[key].speed * ENGINES[key].life).toBeGreaterThan(weaponReach[key]);
   });
 });

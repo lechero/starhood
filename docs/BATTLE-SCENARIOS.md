@@ -51,30 +51,30 @@ Hull strength, magazines, salvo size and the number of heavy guns are in `fits` 
 
 ## How they play out
 
-Every scenario was simulated 20 times with nobody at the guns and 20 times with a gunner who fires, dodges and launches the squadrons but never moves the ship. All 120 runs of the three location drills finished. Replay them with `node --import tsx scripts/battle-scenarios.ts 20 ceres-pursuit lunar-rescue mars-crossing`. Each captain faces the same 20 seeds. The other 15 rows are from the earlier 600 runs.
+Every scenario was simulated 20 times with nobody at the guns and 20 times with a gunner who fires, dodges and launches the squadrons but never moves the ship. All 720 battles ran to completion on 2026-12-26, with rail guns that reach 36,000 km at 360 km/s. Replay them with `node --import tsx scripts/battle-scenarios.ts 20`, or add the ids of the ones you want. Each captain faces the same 20 seeds.
 
 | Scenario | Aurora held: nobody | Aurora held: gunner | All beaten: gunner | Her lowest hull: gunner | Own ships lost: gunner |
 | --- | --- | --- | --- | --- | --- |
-| Ceres pursuit | 45% | 100% | 100% | 15% | 0.0 |
+| Ceres pursuit | 45% | 95% | 95% | 10% | 0.1 |
 | Lunar rescue | 100% | 100% | 100% | 95% | 0.0 |
-| Mars crossing | 100% | 100% | 55% | 99% | 0.8 |
-| Rook and Talon | 100% | 100% | 100% | 97% | 0.1 |
+| Mars crossing | 100% | 100% | 65% | 99% | 0.8 |
+| Rook and Talon | 100% | 100% | 100% | 96% | 0.1 |
 | Fighter scramble | 100% | 100% | 100% | 98% | 0.0 |
-| Falcon screen | 45% | 100% | 100% | 95% | 0.7 |
-| Shipyard raid | 100% | 100% | 20% | 97% | 0.8 |
+| Falcon screen | 35% | 100% | 100% | 95% | 0.7 |
+| Shipyard raid | 100% | 100% | 20% | 98% | 0.7 |
 | Lone frigate | 100% | 100% | 95% | 100% | 0.0 |
-| War game | 100% | 100% | 90% | 99% | 0.0 |
-| Convoy | 100% | 100% | 85% | 98% | 0.7 |
-| Carrier strike | 100% | 100% | 40% | 95% | 0.4 |
-| Pirate gang | 100% | 100% | 45% | 95% | 0.3 |
-| Cruiser duel | 100% | 100% | 80% | 91% | 0.8 |
-| Gunboat pack | 45% | 85% | 0% | 60% | 0.3 |
-| Missile ambush | 100% | 100% | 75% | 100% | 0.9 |
-| Torpedo run | 100% | 100% | 25% | 97% | 1.2 |
-| Battle line | 85% | 95% | 65% | 85% | 1.4 |
-| Battle platform | 35% | 50% | 50% | 37% | 2.9 |
+| War game | 100% | 100% | 80% | 100% | 0.0 |
+| Convoy | 100% | 100% | 60% | 98% | 0.7 |
+| Carrier strike | 100% | 100% | 30% | 96% | 0.4 |
+| Pirate gang | 100% | 100% | 45% | 95% | 0.2 |
+| Cruiser duel | 100% | 100% | 95% | 94% | 0.9 |
+| Gunboat pack | 40% | 90% | 0% | 67% | 0.2 |
+| Missile ambush | 100% | 100% | 80% | 100% | 0.9 |
+| Torpedo run | 100% | 100% | 20% | 97% | 1.1 |
+| Battle line | 85% | 95% | 70% | 79% | 1.4 |
+| Battle platform | 35% | 35% | 35% | 35% | 3.6 |
 
-The level follows from this. **Easy** is won with hardly a mark, **Even** costs plating or the odd ship, and **Hard** costs a ship nearly every time, or now and then Aurora herself. In Shipyard raid, Aurora survived all 20 gunner runs but the gunner cleared the yard just four times. Try maneuvering to cut off the retreat.
+The level follows from this. **Easy** is won with hardly a mark, **Even** costs plating or the odd ship, and **Hard** costs a ship nearly every time, or now and then Aurora herself. Battle platform is the hardest: with a gunner who never moves her, she survived seven of 20. In Shipyard raid, Aurora survived all 20 gunner runs but the gunner cleared the yard just four times. Try maneuvering to cut off the retreat.
 
 A battle also ends when the last raiders have broken off without the fuel to leave, nobody has fired for six hours and none of ours is on the way to finish them.
 

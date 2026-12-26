@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
-import { PD_RANGE, solutionError, weaponReach } from '../lib/flight/ranges';
+import { ENGINES, PD_RANGE, partReach, partSpeed, solutionError, weaponReach } from '../lib/flight/ranges';
 import { arms, closest, cruise, dodged, slugHit, slugOdds, type Shell } from './battle-weapons';
 import { duel, openSpace, park, stationSpace } from './battle-trials';
 import { channelsOf, leak } from './close-defense';
 import { gravity } from './aurora/flight-physics';
 import { rangeTo, ratedG, tickWithin, type Unit, type VesselBattle } from './vessel-battle';
+import { weaponRings } from './vessel-battle-overlay';
 
 const size = (v: Vec3) => Math.hypot(...v);
 /** Fly until the round is done, and say how near it came and when. */
@@ -36,9 +37,9 @@ function open(game: VesselBattle, range: number): Vec3 {
 }
 
 describe('slugs', () => {
-  it('bends with gravity to a coasting target 48,000 km off, to within the track', () => {
+  it('bends with gravity to a coasting target 35,000 km off, to within the track', () => {
     const { game, rook } = duel(stationSpace(), [1, 0, 0]);
-    park(game, rook, open(game, 47_000_000), [900, -700, 300]);
+    park(game, rook, open(game, 35_000_000), [900, -700, 300]);
     rook.length = 1;
     game.tracks.acquire(rook, ratedG);
     const { flag } = game;
@@ -49,25 +50,31 @@ describe('slugs', () => {
     const line = [...rook.position].map((x, i) => x - flag.position[i]) as Vec3;
     const shot = game.launch(flag, rook, 'Slugs');
     const flown = flight(game, shot, rook, 200);
-    expect(flown.miss).toBeLessThan(1000 * solutionError.mac);
+    expect(flown.miss).toBeLessThan(1000 * solutionError.rail);
     expect(flown.miss).toBeLessThan(200);
-    expect(flown.seconds).toBeGreaterThan(105);
+    expect(flown.seconds).toBeGreaterThan(90);
     expect(Math.abs(flown.seconds - seconds) / seconds).toBeLessThan(0.05);
     // Straight at where she will be, with nothing said about gravity, it is out by kilometres.
     const pull = subtract(game.space.tide(rook.position, game.origin), game.space.tide(flag.position, game.origin));
     expect((size(pull) * flown.seconds ** 2) / 2).toBeGreaterThan(3000);
-    expect(size(line)).toBeCloseTo(47e6, -3);
+    expect(size(line)).toBeCloseTo(35e6, -3);
   });
 
   it('hits what cannot tell it is coming, and misses what steps aside in time', () => {
     const length = 700;
     expect(slugHit(0, length)).toBeGreaterThan(0.85);
     expect(slugHit(1500, length)).toBeLessThan(0.05);
-    // A frigate at 0.95 g has moved a kilometre by the time a slug has come 3,600 km.
-    const safe = (km: number) => slugOdds(length, dodged(0.95, km / 420, 0.25));
+    // A frigate at 0.95 g has moved 470 m by the time a slug has come 3,600 km.
+    const safe = (km: number) => slugOdds(length, dodged(0.95, km / ENGINES.rail.speed, 0.25));
     expect(safe(400)).toBeGreaterThan(0.85);
     expect(safe(20_000)).toBeLessThan(0.08);
-    expect(dodged(0.95, 3600 / 420)).toBeCloseTo(0.5 * 0.95 * gravity * (3600 / 420) ** 2, 6);
+    expect(dodged(0.95, 10)).toBeCloseTo(0.5 * 0.95 * gravity * 10 ** 2, 6);
+  });
+
+  it('is the rail gun of the catalog, as far and as fast', () => {
+    expect(arms.Slugs.reach).toBe(1000 * partReach.rail);
+    expect(arms.Slugs.speed).toBe(1000 * partSpeed.rail!);
+    expect(weaponRings.find(([, name]) => name === 'RAILGUN')![0]).toBe(arms.Slugs.reach);
   });
 
   it('asks more of a track than anything that steers', () => {

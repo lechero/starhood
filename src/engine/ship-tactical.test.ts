@@ -2,8 +2,8 @@ import { Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
+import { weaponReach } from '../lib/flight/ranges';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { BATTERIES } from '../lib/flight/shipyard';
 import { dialRadius, HULL_RANGE, rangeGuides, rings, smooth, tacticalProjection, toward } from './ship-tactical';
 import { TACTICAL_FIT, TACTICAL_MAX } from './ship-zoom';
 import { overheadPose, shipOrbit, hullPose, screenDirection } from './ship-transit';
@@ -14,7 +14,7 @@ it('fits all five systems around Aurora at the Pulse stop', () => {
     PULSE_RANGE,
     MISSILE_RANGE,
     QUIET_RANGE,
-    BATTERIES.mac.range,
+    weaponReach.rail,
     PD_RANGE,
   ]);
   const radii = rings.map((ring) => dial.toPixels(ring.km));

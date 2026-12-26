@@ -43,7 +43,7 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 /** The nearest a slug can be fired from at a ship of this length and thrust
  * before she has time to move half of herself out of the way, in km. */
 export const dodgeRange = (length: number, g: number) =>
-  g > 0 ? (ENGINES.mac.speed * Math.sqrt(length / (g * gravity))) : Infinity;
+  g > 0 ? (ENGINES.rail.speed * Math.sqrt(length / (g * gravity))) : Infinity;
 
 /** The chart's rings in a fight. The same circles as at any other time, with
  * how long a round takes to get there, and inside them the dodge line. */
@@ -57,7 +57,7 @@ export function battleRings(game: VesselBattle) {
     const seconds = shell && flightSeconds(shell, [1000 * ring.km, 0, 0], [0, 0, 0]);
     return { ...ring, note: seconds ? clock(seconds) : undefined };
   });
-  if (line < weaponReach.mac) set.push({ short: 'No dodge', km: line, color: gold, dash: [2, 3] });
+  if (line < weaponReach.rail) set.push({ short: 'No dodge', km: line, color: gold, dash: [2, 3] });
   return set;
 }
 
@@ -390,7 +390,7 @@ export function drawBattleLayer(
   const contacts = aside ? game.contacts.filter((u) => !u.friendly || isRound(u)) : game.contacts;
   const ships = contacts.filter((u) => u.kind === 'Ship' && u.hp);
   const target = game.get(game.lock);
-  const identity = (u: Unit): Mark => u.friendly || game.tracks.solves(u, 'mac') ? u.model : 'unknown';
+  const identity = (u: Unit): Mark => u.friendly || game.tracks.solves(u, 'rail') ? u.model : 'unknown';
   const mark = (p: Point, model: Mark, ink: string, pixels: number, angle: number) => {
     ctx.save();
     ctx.translate(p.x, p.y);

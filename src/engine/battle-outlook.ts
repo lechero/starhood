@@ -189,11 +189,11 @@ export class Outlook {
     };
     // The nearest she comes, and when she is first inside the railgun's reach.
     let nearest = { time: from, km: range(from) };
-    let inside = nearest.km < weaponReach.mac;
+    let inside = nearest.km < weaponReach.rail;
     for (let t = from + 30; t <= until; t += 30) {
       const d = range(t);
       if (d < nearest.km) nearest = { time: t, km: d };
-      if (d < weaponReach.mac !== inside) {
+      if (d < weaponReach.rail !== inside) {
         inside = !inside;
         events.push({ time: t, kind: 'close', text: target.name + (inside ? ' inside' : ' leaves') + ' railgun reach' });
       }
