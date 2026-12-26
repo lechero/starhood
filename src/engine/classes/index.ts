@@ -11,6 +11,7 @@ import { destroyer } from './destroyer';
 import { frigate } from './frigate';
 import { hauler } from './hauler';
 import { liner } from './liner';
+import { magpie } from './magpie';
 import { prospector } from './prospector';
 import { tanker } from './tanker';
 import { quality, type Built, type Ctx } from './kit';
@@ -23,6 +24,7 @@ const yards: Record<Class, (c: Ctx) => Built> = {
   Prospector: prospector,
   'Bulk freighter': bulkFreighter,
   Liner: liner,
+  Magpie: magpie,
   Cutter: cutter,
   Frigate: frigate,
   Destroyer: destroyer,

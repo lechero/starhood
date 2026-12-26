@@ -3,8 +3,8 @@ import type { VisibleDesign } from './ship-model';
 
 export const merchant = ['Hauler', 'Courier', 'Tanker', 'Prospector', 'Bulk freighter', 'Liner'] as const;
 export type Merchant = (typeof merchant)[number];
-export type Class = Merchant | Hull | 'Cutter';
-export const classes: Class[] = [...merchant, 'Cutter', 'Frigate', 'Destroyer', 'Cruiser', 'Carrier'];
+export type Class = Merchant | Hull | 'Cutter' | 'Magpie';
+export const classes: Class[] = [...merchant, 'Magpie', 'Cutter', 'Frigate', 'Destroyer', 'Cruiser', 'Carrier'];
 export const isWarship = (name: Class): name is Hull => Object.hasOwn(HULLS, name);
 export const isMerchant = (name: Class): name is Merchant => merchant.some((type) => type === name);
 
@@ -22,6 +22,8 @@ interface RegistryEntry {
   description: string;
   fitting: string;
   assignment: string;
+  /** The captain's own boat. No line flies her, no yard sells her and no fleet musters her. */
+  playerOnly?: true;
 }
 const naval = { dry: 10, tank: 20, hold: 0 };
 export const registry: Record<Class, RegistryEntry> = {
@@ -108,6 +110,21 @@ export const registry: Record<Class, RegistryEntry> = {
     fitting: 'Habitat decks',
     assignment: 'Scheduled service',
   },
+  Magpie: {
+    code: 'MG',
+    role: 'Light armed trader',
+    operator: 'Free captains',
+    paint: '#2fb5a8',
+    dry: 8,
+    tank: 12,
+    hold: 1,
+    price: 90000,
+    description:
+      'A wedge cabin and twin drives stand at the ends of an open keel beam. Twenty pods ride on racks along it and two small craft hang in cradles under the stern, so every port can count her load before she docks.',
+    fitting: 'Pod racks and two cradles',
+    assignment: 'Small loads, odd jobs',
+    playerOnly: true,
+  },
   Cutter: {
     ...naval,
     code: 'PC',
@@ -165,6 +182,10 @@ export const registry: Record<Class, RegistryEntry> = {
     assignment: 'Task group command',
   },
 };
+
+// The classes that work Sol's lanes: what a registry lists, a line flies and a
+// yard sells. The captain's own boat is not among them.
+export const laneClasses: Class[] = classes.filter((name) => !registry[name].playerOnly);
 
 export function displayDesign(hull: Class, load = 0): VisibleDesign {
   return isWarship(hull) ? blueprint(hull) : { hull, load };

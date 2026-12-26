@@ -1,6 +1,6 @@
 import type { Vec3 } from '../astro/kepler';
 import { DRIVE_SETTINGS, G } from './controls';
-import { availableDeltaV, propellant } from './fuel';
+import { availableDeltaV, propellant, type MassProfile } from './fuel';
 import { interceptArcs, norm, type Course } from './navigation';
 import { subtract, surfaceCrossing, type Propagator, type State } from './propagator';
 
@@ -23,6 +23,8 @@ export interface PassageOrder {
   start: State;
   drive: number;
   fuel: number;
+  // Another ship than Aurora flies on her own mass. Hers is the default.
+  mass?: MassProfile;
   // A station of the ring: she docks there. Without one she holds the orbit
   // she arrives on, which is the orbit of the ship she came to meet.
   slot?: number;
@@ -174,7 +176,8 @@ export function passageCourse(
     departure,
     arrival: end.elapsed,
     startFuel: fuel,
-    fuelUsed: propellant(fuel, arcs.deltaV),
+    fuelUsed: propellant(fuel, arcs.deltaV, order.mass),
+    ...(order.mass ? { mass: { ...order.mass } } : {}),
     originPath,
     targetPath: originPath,
     earthPath,
@@ -242,7 +245,7 @@ function hop(
   const own = circling(g, order.body, order.start);
   const sight = g.layout.nodes[order.body].body.radiusKm * SIGHT;
   const limit = order.drive * G * EASE;
-  const budget = availableDeltaV(order.fuel);
+  const budget = availableDeltaV(order.fuel, order.mass);
   const departure = order.start.elapsed + wait;
   const from = own.about(departure);
   const leaving = own.drift(departure);
@@ -274,7 +277,7 @@ export function planDocking(g: Propagator, order: PassageOrder, target: State): 
   if (start.impact || target.elapsed !== start.elapsed || !g.layout.nodes[order.body])
     return { error: 'Check the departure.' };
   const circle = circling(g, order.body, target);
-  const budget = availableDeltaV(fuel);
+  const budget = availableDeltaV(fuel, order.mass);
   let needed = Infinity;
   for (const seconds of APPROACHES) {
     const course = passageCourse(g, order, start.elapsed, circle.at(start.elapsed + seconds));
@@ -344,7 +347,7 @@ export function planPassage(g: Propagator, order: PassageOrder, target: State): 
   if (best) return { legs: best };
   return {
     error: Number.isFinite(solves.needed)
-      ? 'Insufficient fuel. Need ' + solves.needed.toFixed(1) + ' km/s Δv, have ' + availableDeltaV(fuel).toFixed(1) + '.'
+      ? 'Insufficient fuel. Need ' + solves.needed.toFixed(1) + ' km/s Δv, have ' + availableDeltaV(fuel, order.mass).toFixed(1) + '.'
       : 'No clear run round ' + site.name + ' from here.',
   };
 }

@@ -95,7 +95,7 @@ export function openContacts(s: DeckStatus, planets: number, flag?: DeckStatus) 
   }
   if (!flag) return kept;
   const [x, y, z] = subtract(flag.state.position, s.state.position);
-  const aurora = { id: 'flagship', name: 'Aurora', color: flagGold, target: false, selectable: true, minor: false };
+  const aurora = { id: 'flagship', name: s.shipName ?? 'Aurora', color: flagGold, target: false, selectable: true, minor: false };
   return [{ ...aurora, yaw: Math.atan2(y, x), range: Math.hypot(x, y, z) }, ...kept];
 }
 

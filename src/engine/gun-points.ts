@@ -15,6 +15,14 @@ export const fighterGuns: Record<Exclude<Fighter, JungCraft>, Vec3[]> = {
   jung: pair(5.558, 0, -0.588, 0.13),
 };
 export const gunLength = 2.24;
+// The Magpie's two gun rings, in the units of her class hull (240 to her
+// 140 m): the deck ring in the tub on her beam, then the chin mount under
+// the cabin, which hangs down. Her frame in lib/fitting/class-frames.ts
+// lists the same two places in the units of a fitting screen.
+export const magpieGuns: Vec3[] = [
+  [-2, 0, 10],
+  [96, 0, -9.35],
+];
 export const frigateBows: Record<'vigil' | 'wayfarer', Vec3[]> = {
   vigil: [[111, 0, 17]],
   wayfarer: pair(148, 0, 24, 29),

@@ -4,6 +4,8 @@
 import type { Class } from '../../lib/flight/registry';
 import type { Article } from '../encyclopedia/page';
 
+/** The classes whose length is stated. Such a page has its place in the order by size and a scale view. The registry states none: hers is on her ship sheet. */
+export const classLengths: Partial<Record<Class, number>> = { Magpie: 140 };
 export const classArticles: Record<Class, Article> = {
   Hauler: {
     summary: 'The ship that everybody has flown and nobody has a picture of. If it came in a box, a hauler brought it.',
@@ -107,6 +109,32 @@ export const classArticles: Record<Class, Article> = {
       },
     ],
   },
+  Magpie: {
+    summary:
+      'A small trader with two guns, twenty pods and nowhere to hide either. Every Magpie has had an owner before you, and it shows.',
+    sections: [
+      {
+        title: 'What she is like',
+        text: [
+          'A cabin, a beam and two drives. The load rides outside on racks, where the cold is free and every port can count it. Two small craft hang in cradles under the stern, because she is too small to keep them indoors. She makes one g all day and one and a half when it matters, and at one and a half something in the galley always comes loose.',
+          'There are four cabins for passengers and six bunks for the crew, and after a week nobody is sure which is which. Every one of her kind has been mended by someone in a hurry. Somewhere on her is a plate from another ship, and it is usually the best plate she has.',
+        ],
+      },
+      {
+        title: 'Who flies them',
+        text: [
+          'Free captains who could not afford a courier, or who had one and wanted to carry more than a box. A Magpie takes the jobs between the jobs: twenty pods to a rock that no line calls at, four passengers who ask no questions and answer none, a drill and its crew to a place that has no name yet.',
+          'She carries two small guns. One shoots at missiles and the other at whoever sent them. Neither will win a fight, but both are better than a strongly worded letter.',
+        ],
+      },
+      {
+        title: 'Not to be confused with',
+        text: [
+          'The courier. A courier is fast, sealed and proud, and carries one dear thing in a vault. A Magpie is none of those, and carries anything. From far off they are easy to tell apart: the courier is the one that has already gone.',
+        ],
+      },
+    ],
+  },
   Cutter: {
     summary: 'The small, busy boat that wants to see your papers. Every police force and port guard in Sol flies the same one.',
     sections: [
@@ -192,4 +220,32 @@ export const classArticles: Record<Class, Article> = {
       },
     ],
   },
+};
+
+// The Magpie's own boat. She is no class of the registry, so her page has its
+// numbers from src/lib/uncharted/ship.ts and its words from here.
+export const wrenArticle: Article = {
+  summary:
+    'A shuttle that is mostly frame: two seats, two clamps and four small thrusters. She hangs under a Magpie and does everything the ship is too big to do.',
+  sections: [
+    {
+      title: 'What she is like',
+      text: [
+        'A blunt cabin with two seats, and behind it an open frame with two clamps. The clamps take two pods, or a cabin module for passengers, or a drill pack. Whatever she carries rides outside, so a port can count it before you have said a word.',
+        'She has no drive worth the name. Four small thrusters stand on outriggers, and she has skids to stand on herself. She lets go of her cradle, sinks clear of the ship and goes about her business, and a leg to a station or a rock takes her as long as it takes anyone.',
+      ],
+    },
+    {
+      title: 'Who flies them',
+      text: [
+        'Whoever the captain can spare. A Magpie leaves the yard with one, and a second costs less than most things that keep air in. Yards sell them without questions, because there is nothing about a Wren to ask.',
+      ],
+    },
+    {
+      title: 'Not to be confused with',
+      text: [
+        'The Petrel. A Petrel has a ramp, a roof over its cargo and a hangar to go home to, and is too long for a cradle by a wide margin. A Wren has never been indoors.',
+      ],
+    },
+  ],
 };

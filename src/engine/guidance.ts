@@ -411,6 +411,14 @@ export class Navigation {
     this.solve();
   }
 
+  /** Solve the course in hand again: her fuel or her load has changed. */
+  replan() {
+    if (!this.planning) return;
+    this.resetResults();
+    if (this.bound) this.plot(this.bound, this.drive);
+    else this.plan(this.target, this.drive);
+  }
+
   refuel() {
     if (!this.sim.refuel() || !this.planning) return;
     this.resetResults();

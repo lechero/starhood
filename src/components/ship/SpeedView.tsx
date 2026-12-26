@@ -464,7 +464,7 @@ export function SpeedView(props: {
               </span>
             </Show>
             <Show when={!props.live}>
-              <span>Tank Δv {availableDeltaV(s().fuel, course()?.mass).toFixed(1)} km/s</span>
+              <span>Tank Δv {availableDeltaV(s().fuel, course()?.mass ?? s().mass).toFixed(1)} km/s</span>
             </Show>
           </div>
         </div>

@@ -10,6 +10,9 @@ import {
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { classLengths } from '../data/starhood/classes';
+import { displayDesign, registry } from '../lib/flight/registry';
+import { shipModel } from '../lib/flight/ship-model';
 import { petrelMetres } from './aurora/airframes';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
@@ -25,6 +28,7 @@ import { loadHull } from './exforce/load';
 import { parked } from './exforce/model';
 import { finishMaterial } from './finish/finish';
 import { mountParts } from './fitting/mount';
+import { hullGeometry } from './hull-material';
 import { libraryHull } from './library-hulls';
 import { isJungShip } from './jung-fleet';
 import { jungCoat } from './station-view';
@@ -193,6 +197,24 @@ export async function anyShip(source: ShipSource, dot: Texture, grain?: number):
         if (lamps.children.length) body.add(...lamps.children);
         model.dispose();
         skin?.dispose();
+      },
+    };
+  }
+  if ('sol' in source) {
+    // A class of the registry, as her own page draws her, at the length her page states.
+    const spec = registry[source.sol],
+      mesh = hullGeometry(shipModel(displayDesign(source.sol, spec.hold), spec.paint, 'display'));
+    mesh.computeBoundingBox();
+    const { min, max } = mesh.boundingBox!,
+      long = classLengths[source.sol] ?? 200,
+      skin = finishMaterial({ metres: long, unit: (max.x - min.x) / long });
+    return {
+      mesh,
+      skin,
+      metres: (400 * long) / (max.x - min.x),
+      dispose() {
+        mesh.dispose();
+        skin.dispose();
       },
     };
   }

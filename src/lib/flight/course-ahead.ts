@@ -10,6 +10,7 @@ import {
   type PathMark,
   type Prediction,
 } from './hand-helm';
+import type { MassProfile } from './fuel';
 import { subtract, type Propagator, type State } from './propagator';
 import { atOnce, type Steps } from './steps';
 
@@ -182,6 +183,8 @@ export function* burnAheadSteps(
   sites: readonly number[],
   bow: Vec3,
   options: CourseOptions = { legs: 3, steps: 320 },
+  // Another ship than Aurora burns on her own mass. Hers is the default.
+  mass?: MassProfile,
 ): Steps<BurnAhead | undefined> {
   if (start.impact || !(fuel > 0) || !(seconds > 0)) return;
   g.seek(start.elapsed);
@@ -191,7 +194,7 @@ export function* burnAheadSteps(
   const off = Math.acos(Math.max(-1, Math.min(1, dot(bow, burnDirection(burn.axis, r, v)))));
   const turning = Math.max(0, off - ALIGNED) / HELM_TURN_RATE;
   const state = structuredClone(start);
-  const flown = yield* flyHandSteps(g, state, fuel, burn, start.elapsed + turning + seconds, sites, bow);
+  const flown = yield* flyHandSteps(g, state, fuel, burn, start.elapsed + turning + seconds, sites, bow, mass);
   if (!(flown.spent > 0)) return;
   g.seek(state.elapsed);
   const host = g.orbitalHost(state.position, sites) ?? 0;

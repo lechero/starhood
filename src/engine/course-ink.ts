@@ -1,3 +1,4 @@
+import { flagGold, pennant, type ChartFlags } from './chart-flags';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { duration, formatDistance } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
@@ -56,6 +57,8 @@ export function drawCourse(
     overlays?: Omit<MapHit, 'id'>[];
     route?: boolean;
     assist?: AssistSettings;
+    // The worlds where the player holds a place of their own, and what to say of each.
+    flags?: ChartFlags;
   } = {},
 ) {
   const { tracks = true, overlays = [], assist } = options;
@@ -406,10 +409,15 @@ export function drawCourse(
   }
   const berth = port.name + ' · ' + berthNames[assignedDock(port, s.docks)];
   if (!caption(station, berth, amber, arrivalId) && options.route) caption(station, port.name, amber, arrivalId);
-  caption(ship, 'Aurora', ice, 'aurora');
+  caption(ship, s.shipName ?? 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
     caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    const held = options.flags?.[b.id];
+    if (held && f.visible(p)) {
+      pennant(ctx, p, p.r);
+      caption(p, held, flagGold, undefined, true);
+    }
   }
   if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);

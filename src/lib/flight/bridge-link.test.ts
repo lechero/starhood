@@ -7,6 +7,7 @@ it('keeps the original flight and named ship when the reader changes articles', 
   expect(back).toBe('/admiral?follow=fleet%2Fmessier&zoom=3.12');
   expect(bridgeLink('/ship')).toBe('/ship');
   expect(bridgeLink('/vessel?follow=defender')).toBe('/vessel?follow=defender');
+  expect(bridgeLink('/uncharted?zoom=2.5&board=operations')).toBe('/uncharted?zoom=2.5&board=operations');
 });
 it('does not use arbitrary URLs or carry commands back to the bridge', () => {
   expect(bridgeLink('//example.com')).toBeUndefined();

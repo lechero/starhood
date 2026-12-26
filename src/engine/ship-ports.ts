@@ -199,6 +199,10 @@ export type Passage = {
   range?: number;
 };
 export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
+  // What the charts write beside the player's ship. Left out, she is Aurora.
+  shipName?: string;
+  // What another ship than Aurora weighs, for what her tank is worth.
+  mass?: import('../lib/flight/fuel').MassProfile;
   docks?: DockAssignments;
   berth?: Port;
   passage?: Passage;

@@ -12,7 +12,7 @@ const build = (hull: Class, detail: Detail = 'display', fit: Partial<VisibleDesi
 const triangles = (hull: Class, detail: Detail = 'display', fit: Partial<VisibleDesign> = {}) =>
   build(hull, detail, fit).colors.length;
 // The merchants whose hold is carried in the open, where the load shows.
-const laden: Class[] = ['Hauler', 'Bulk freighter', 'Tanker', 'Courier', 'Prospector', 'Liner'];
+const laden: Class[] = ['Hauler', 'Bulk freighter', 'Tanker', 'Courier', 'Prospector', 'Liner', 'Magpie'];
 
 describe('the class hulls', () => {
   it('carries a unit normal and a glow at each corner of each triangle', () => {

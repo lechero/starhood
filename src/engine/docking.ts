@@ -40,12 +40,13 @@ export function assignedDock(port: Port, docks?: DockAssignments): Berth {
 
 // Ship centre in station metres. The side couplers meet the port rail.
 // Inside a yard Aurora backs down the open lane with her bow facing out.
-export function dockPose(port: Port, berth: Berth) {
+// A smaller hull lies closer to the arm: `halfBeam` is hers, in metres.
+export function dockPose(port: Port, berth: Berth, halfBeam = 22 * metresPerUnit) {
   const scale = stationScale(port);
   if (berth === 'cradle') return { x: 0, y: axial(527, scale), z: 0, angle: Math.PI / 2 };
   if (berth === 'slip-1' || berth === 'slip-2')
     return { x: (berth === 'slip-1' ? -124 : 124) * scale, y: axial(480, scale), z: 6 * scale, angle: Math.PI / 2 };
-  return { x: 0, y: contact - 22 * metresPerUnit, z: berth === 'arm-b' ? -armSpacing : 0, angle: 0 };
+  return { x: 0, y: contact - halfBeam, z: berth === 'arm-b' ? -armSpacing : 0, angle: 0 };
 }
 
 export function stationReference(port: Port) {

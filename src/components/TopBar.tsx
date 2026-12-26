@@ -1,7 +1,9 @@
 import { createEffect, createSignal, onSettled } from 'solid-js';
+import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { withBridge } from '~/lib/flight/bridge-link';
+import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '../router';
 import { Glyph } from './ui/icons';
 
@@ -9,12 +11,16 @@ export function TopBar() {
   const location = useLocation();
   const routing = useIsRouting();
   const [saved, setSaved] = createSignal(false);
+  // Uncharted keeps a flight of its own under its own key.
+  const [chartered, setChartered] = createSignal(false);
   let menu!: HTMLDetailsElement;
   const refresh = () => {
     try {
       setSaved(!!localStorage.getItem('starhood:ship'));
+      setChartered(!!localStorage.getItem('starhood:uncharted'));
     } catch {
       setSaved(false);
+      setChartered(false);
     }
   };
   createEffect(() => location.pathname, () => {
@@ -66,6 +72,10 @@ export function TopBar() {
           <Glyph name="flag" size={16} />
           <span>{location.pathname === '/admiral' ? '' : saved() ? 'Continue ' : 'Play '}</span>Admiral
         </a>
+        <a class="sh-uncharted" aria-label={chartered() ? 'Continue Uncharted' : 'Play Uncharted'} href={paths.uncharted()} aria-current={location.pathname === '/uncharted' ? 'page' : undefined}>
+          <svg width="18" height="18" viewBox={`0 0 ${markBox} ${markBox}`} fill="currentColor" aria-hidden="true"><path d={windfallMark} /></svg>
+          <span>{location.pathname === '/uncharted' ? '' : chartered() ? 'Continue ' : 'Play '}</span><b>Uncharted</b>
+        </a>
         <a class="sh-link" aria-label="Explorer" href={paths()} aria-current={location.pathname === '/' ? 'page' : undefined}>
           <Glyph name="orbit" /><span>Explorer</span>
         </a>
@@ -81,6 +91,8 @@ export function TopBar() {
             <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Flight deck</em></a>
             <a href={paths.ship()}><Glyph name="ship" />Ship <em>Flight deck</em></a>
             <a href={paths.vessel()}><Glyph name="compass" />Vessel <em>Helm</em></a>
+            <small>{magpie.name} · A ship of your own</small>
+            <a href={paths.uncharted()}><Glyph name="route" />Uncharted <em>Free captain</em></a>
             <small>Separate saves &amp; exercises</small>
             <a href={paths.living()}><Glyph name="rocket" />Living Sol <em>Career</em></a>
             <a href={paths.game()}><Glyph name="game" />Courier <em>Lunar express</em></a>

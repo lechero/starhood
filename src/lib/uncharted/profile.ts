@@ -1,0 +1,97 @@
+import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
+import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
+import { note } from './money';
+import { jdFromUnixMs } from '../astro/time';
+import { openGame, readGame } from './save';
+import { siteOf } from './claims';
+import { magpie } from './ship';
+import { townOn } from './towns';
+import { sheet } from './upgrades';
+import type { Game } from './types';
+
+// The deck profile of the Uncharted page: one small ship of the captain's
+// own, no navy, no free fuel, and a game of trade and claims on the flight.
+
+export const UNCHARTED_KEY = 'starhood:uncharted';
+export const UNCHARTED_ORDERS_KEY = 'starhood:uncharted-orders';
+
+export const windfall: PlayerShip = {
+  hull: magpie.id,
+  name: magpie.name,
+  prefix: '',
+  registry: magpie.registry,
+  class: magpie.class,
+  lengthM: magpie.metres,
+  dryKg: magpie.dryKg,
+  tankKg: magpie.tankKg,
+  drives: magpie.drive,
+  pods: magpie.pods,
+  shuttles: 1,
+};
+
+/** Where a slice this page could not read is set aside, so it is never simply lost. */
+export const UNCHARTED_UNREAD_KEY = 'starhood:uncharted:unread';
+/** Open the game the save kept. One that cannot be read is kept aside, and the new log says so. */
+function open(saved: unknown): Game {
+  const read = readGame(saved);
+  // A new flight begins on today's date, as the deck's own clock does: the game keeps it to reckon crossings by.
+  if (read || saved === undefined || saved === null) return read ?? openGame(saved, jdFromUnixMs(Date.now()));
+  let aside = false;
+  try {
+    localStorage.setItem(UNCHARTED_UNREAD_KEY, JSON.stringify(saved));
+    aside = true;
+  } catch {
+    // No storage to keep it in: the new game still opens.
+  }
+  return note(openGame(undefined), 'Her old log could not be read, so she starts afresh.' + (aside ? ' A copy of it is kept.' : ''));
+}
+
+/** A world in the list of destinations: its port town, the claims held there and whether a job is bound for it. */
+function place(game: Game, world: string) {
+  const town = townOn(world);
+  const held = game.deeds.filter((deed) => siteOf(deed.site)?.near === world).map((deed) => siteOf(deed.site)!.name);
+  const wanted = !!town && game.jobs.some((job) => job.to === town.id);
+  if (!town && !held.length) return;
+  const claims = held.length ? (held.length > 2 ? held.length + ' claims of yours' : 'Your claim' + (held.length > 1 ? 's' : '') + ': ' + held.join(', ')) : '';
+  return { note: [town?.name, claims].filter(Boolean).join(' · '), wanted };
+}
+
+/** What the charts write under a world where the captain holds a claim. */
+function flags(game: Game) {
+  const held: Record<string, string[]> = {};
+  for (const deed of game.deeds) {
+    const site = siteOf(deed.site);
+    if (site) (held[site.near] ??= []).push(site.name);
+  }
+  const worlds = Object.entries(held);
+  if (!worlds.length) return;
+  return Object.fromEntries(worlds.map(([world, names]) => [world, names.length > 1 ? names.length + ' claims of yours' : 'Your claim · ' + names[0]]));
+}
+
+export const unchartedGame: DeckGame<Game> = {
+  open,
+  place,
+  flags,
+  mass: massOf,
+  drives: (game) => sheet(game).drives,
+  startFuel: START_FUEL_KG,
+  hold: courseHold,
+  warn: courseWarning,
+  tick,
+  name: (game) => game.name,
+};
+
+export const unchartedProfile: DeckProfile = {
+  id: 'uncharted',
+  layout: { unified: true, admiral: true },
+  saveKey: UNCHARTED_KEY,
+  ordersKey: UNCHARTED_ORDERS_KEY,
+  ship: windfall,
+  fleet: 'none',
+  story: null,
+  freeFuel: false,
+  rank: 'Captain',
+  page: '/uncharted',
+  resetNote: 'Her purse, her crew, her upgrades and every deed go with the flight. Aurora’s flight on the Admiral page is not touched.',
+  game: unchartedGame as DeckGame,
+};

@@ -32,7 +32,7 @@ export const categories = [
   'Overviews',
 ] as const;
 export type Category = (typeof categories)[number];
-export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
+export type Specimen = 'aurora' | 'petrel' | 'wren' | keyof typeof workboats | Round;
 export type Chart = 'sizes' | 'patrons' | 'heights';
 /** Drawings that explain something, and which one of them. */
 export type Drawing = 'technology' | 'battle' | 'place' | 'line-up' | 'houses' | 'animals' | 'people';

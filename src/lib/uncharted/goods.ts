@@ -1,0 +1,214 @@
+import { credit, haggle } from './crew';
+import { book, short } from './money';
+import { sheet } from './upgrades';
+import { cr, did, no, dayOf, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
+import { towns } from './towns';
+import { afterDeal, answer, say } from './words';
+
+// Buy low at one port and sell high at another, by the pod. One scale for the
+// whole page: a pod is 50 kg, a price is credits for a pod.
+
+export const goodsNames: Record<GoodsId, string> = {
+  machinery: 'Machinery',
+  food: 'Food',
+  propellant: 'Propellant',
+  ice: 'Water ice',
+  metals: 'Metals',
+  hydrate: 'Hydrated ore',
+  'iron-nickel': 'Iron-nickel',
+  basalt: 'Basalt',
+  pgm: 'Platinum group',
+};
+
+/** What a pod is worth at each exchange on a quiet day, with the reason in a word. */
+export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why: string]>>> = {
+  highport: {
+    machinery: [180, 'made here'],
+    food: [80, 'grown below'],
+    ice: [190, 'the ring drinks'],
+    metals: [150, 'the yards'],
+    'iron-nickel': [320, 'the yards'],
+    pgm: [2_400, 'the electronics works'],
+  },
+  shackleton: {
+    propellant: [60, 'made here'],
+    metals: [110, 'smelted here'],
+    machinery: [240, 'the slips'],
+    food: [120, 'nothing grows'],
+    hydrate: [210, 'the fuel works'],
+    basalt: [85, 'the builders'],
+  },
+  'phobos-yard': {
+    food: [70, 'the farms of Mars'],
+    machinery: [300, 'the yards'],
+    propellant: [200, 'ships bound out'],
+    ice: [150, 'the farms'],
+    metals: [240, 'the slips'],
+    'iron-nickel': [280, 'the slips'],
+  },
+  occator: {
+    ice: [60, 'cut below'],
+    hydrate: [75, 'cut below'],
+    machinery: [340, 'nothing is made here'],
+    food: [230, 'every meal came a long way'],
+    'iron-nickel': [150, 'for the trip in'],
+    basalt: [40, 'ballast'],
+    pgm: [1_100, 'for the trip in'],
+  },
+  ishtar: {
+    propellant: [70, 'distilled from the air'],
+    machinery: [260, 'nothing is built on a raft'],
+    food: [130, 'no ground to grow on'],
+    ice: [200, 'water is weight'],
+    metals: [190, 'the raft grows'],
+  },
+  terminator: {
+    metals: [95, 'smelted on the spot'],
+    'iron-nickel': [340, 'the furnaces never stop'],
+    hydrate: [220, 'water for the works'],
+    basalt: [100, 'furnace lining'],
+    pgm: [2_500, 'refined here'],
+    food: [150, 'far from any farm'],
+    ice: [210, 'nothing stays frozen'],
+    machinery: [270, 'the heat eats it'],
+  },
+  rheasilvia: {
+    metals: [120, 'refined below'],
+    basalt: [30, 'spoil from the shafts'],
+    food: [240, 'three shifts eat'],
+    machinery: [350, 'the works wear it out'],
+    ice: [110, 'no ice on Vesta'],
+    propellant: [230, 'ore ships bound in'],
+    'iron-nickel': [170, 'the refinery'],
+    pgm: [1_200, 'for the trip in'],
+  },
+  'psyche-deep': {
+    'iron-nickel': [120, 'the whole world is ore'],
+    food: [270, 'the end of every lane'],
+    machinery: [380, 'the shafts break it'],
+    ice: [140, 'a world of metal'],
+    propellant: [260, 'nobody makes it here'],
+    pgm: [1_150, 'for the trip in'],
+  },
+  // The black market: no papers, so dearer to buy and better to sell.
+  'pallas-freehold': {
+    machinery: [320, 'no papers'],
+    food: [190, 'no papers'],
+    propellant: [160, 'no papers'],
+    ice: [120, 'no questions'],
+    hydrate: [150, 'no questions'],
+    'iron-nickel': [230, 'no questions'],
+    basalt: [70, 'no questions'],
+    pgm: [1_500, 'no questions'],
+    metals: [230, 'no questions'],
+  },
+};
+
+/** How many pods, bought or sold, move a price by a third. A port's row may say more: a steady buyer. */
+export const DEPTH = 48;
+const SWING = 1 / 3;
+const SPREAD = 0.05;
+/** A port forgets what you sold it in about ten days. */
+const MEMORY = 10 * DAY;
+
+/** How far she has pushed a price here: plus when she sold, minus when she bought. */
+export function glut(game: Game, town: TownId, goods: GoodsId) {
+  const mark = game.glut[town]?.[goods];
+  if (!mark) return 0;
+  return mark.pods * Math.max(0, 1 - (game.at - mark.at) / MEMORY);
+}
+const mid = (town: TownId, goods: GoodsId, pushed: number) => {
+  const base = prices[town][goods]?.[0];
+  if (base === undefined) return undefined;
+  return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / (towns[town].depth ?? DEPTH))));
+};
+export const sellsHere = (town: TownId, goods: GoodsId) => towns[town].sells.includes(goods);
+export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.includes(goods);
+
+/** What so many pods cost here now. Each pod moves the price for the next. */
+export function quoteBuy(game: Game, town: TownId, goods: GoodsId, pods: number) {
+  if (!sellsHere(town, goods)) return undefined;
+  let total = 0;
+  const start = glut(game, town, goods);
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start - i)! * (1 + SPREAD) * (1 - haggle(game));
+  return Math.round(total);
+}
+export function quoteSell(game: Game, town: TownId, goods: GoodsId, pods: number) {
+  if (!wantsHere(town, goods)) return undefined;
+  let total = 0;
+  const start = glut(game, town, goods);
+  for (let i = 0; i < pods; i++) total += mid(town, goods, start + i)! * (1 - SPREAD) * (1 + haggle(game));
+  return Math.round(total);
+}
+
+export const usedPods = (game: Pick<Game, 'hold'>) => game.hold.reduce((n, lot) => n + lot.pods, 0);
+export const freePods = (game: Pick<Game, 'hold' | 'upgrades'>) => sheet(game).pods - usedPods(game);
+export const ownPods = (game: Pick<Game, 'hold'>, goods: GoodsId) =>
+  game.hold.filter((lot) => lot.goods === goods && !lot.job).reduce((n, lot) => n + lot.pods, 0);
+export const ownCost = (game: Pick<Game, 'hold'>, goods: GoodsId) =>
+  game.hold.filter((lot) => lot.goods === goods && !lot.job).reduce((n, lot) => n + (lot.cost ?? 0), 0);
+
+/** Put pods in the hold. Her own goods of one kind are kept as one lot. */
+export function stow(hold: Lot[], goods: GoodsId, pods: number, cost = 0, job?: string): Lot[] {
+  if (job) return [...hold, { goods, pods, job }];
+  const own = hold.find((lot) => lot.goods === goods && !lot.job);
+  if (!own) return [...hold, { goods, pods, cost }];
+  return hold.map((lot) => (lot === own ? { ...lot, pods: lot.pods + pods, cost: (lot.cost ?? 0) + cost } : lot));
+}
+/** Take her own pods of one kind out of the hold. */
+export function unstow(hold: Lot[], goods: GoodsId, pods: number): Lot[] {
+  return hold
+    .map((lot) => {
+      if (lot.goods !== goods || lot.job) return lot;
+      const left = lot.pods - pods;
+      return { ...lot, pods: left, cost: lot.pods ? Math.round(((lot.cost ?? 0) * left) / lot.pods) : 0 };
+    })
+    .filter((lot) => lot.pods > 0);
+}
+function push(game: Game, town: TownId, goods: GoodsId, pods: number): Game['glut'] {
+  return { ...game.glut, [town]: { ...game.glut[town], [goods]: { pods: glut(game, town, goods) + pods, at: game.at } } };
+}
+
+/** One pod is a pod: the ledger counts as people do. */
+const podsOf = (pods: number) => (pods === 1 ? '1 pod' : pods + ' pods');
+
+export function buy(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
+  if (pods < 1) return no('Say how many pods.');
+  const cost = quoteBuy(game, town, goods, pods);
+  if (cost === undefined) return no(towns[town].name + ' does not sell ' + goodsNames[goods].toLowerCase() + '.');
+  if (pods > freePods(game)) return no(answer(game, town, 'exchange', 'full', 'The hold has room for ' + freePods(game) + ' more pods.'));
+  const missing = short(game, cost);
+  if (missing) return no(answer(game, town, 'exchange', 'short', 'You are ' + cr(missing) + ' short for ' + pods + ' pods.'));
+  let next = book(game, 'Trade', say.booking('bought', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), -cost);
+  next = { ...next, hold: stow(next.hold, goods, pods, cost), glut: push(game, town, goods, -pods) };
+  next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1 } };
+  return did(credit(next, 'operations', cost), answer(game, town, 'exchange', 'bought', pods + ' pods aboard for ' + cr(cost) + '.'));
+}
+
+export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm'];
+export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
+  if (pods < 1) return no('Say how many pods.');
+  const gain = quoteSell(game, town, goods, pods);
+  if (gain === undefined) return no(towns[town].name + ' does not buy ' + goodsNames[goods].toLowerCase() + '.');
+  if (pods > ownPods(game, goods)) return no(answer(game, town, 'exchange', 'none', 'You have ' + ownPods(game, goods) + ' pods of your own to sell.'));
+  const cost = Math.round((ownCost(game, goods) * pods) / ownPods(game, goods));
+  const ore = ores.includes(goods) && cost === 0;
+  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), gain);
+  next = { ...next, hold: unstow(next.hold, goods, pods), glut: push(game, town, goods, pods) };
+  next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1, oreSold: next.tally.oreSold + (ore ? pods : 0) } };
+  return did(
+    afterDeal(credit(next, 'operations', gain), gain, cost),
+    answer(game, town, 'exchange', 'sold', 'Sold for ' + cr(gain) + (cost ? ', ' + cr(gain - cost) + (gain >= cost ? ' over' : ' under') + ' what they cost.' : '.')),
+  );
+}
+
+/** Write down what this exchange asks today, to read at another port. */
+export function seePrices(game: Game, town: TownId): Game {
+  const day = dayOf(game.at);
+  if (game.seen[town]?.day === day) return game;
+  const shown: Partial<Record<GoodsId, number>> = {};
+  for (const goods of Object.keys(prices[town]) as GoodsId[]) shown[goods] = Math.round(mid(town, goods, glut(game, town, goods))!);
+  return { ...game, seen: { ...game.seen, [town]: { day, prices: shown } } };
+}
+/** The price on a quiet day, for the rumours and the sums. */
+export const listPrice = (town: TownId, goods: GoodsId) => prices[town][goods]?.[0];

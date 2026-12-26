@@ -3,6 +3,7 @@ import { sol } from '../../data/sol';
 import { J2000 } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { burnAhead, burnAheadSteps, carryAt, predictCourse, predictCourseSteps } from './course-ahead';
+import { availableDeltaV } from './fuel';
 import { burnFrame, orbitOf, predictPath } from './hand-helm';
 import { Propagator, subtract, type State } from './propagator';
 import { FlightSimulation } from './simulation';
@@ -147,6 +148,18 @@ describe('a burn looked at before it is lit', () => {
     expect(answers).toEqual([course, ahead]);
     // Fine enough to be put down at the end of any frame.
     expect(Math.min(...steps)).toBeGreaterThan(100);
+  });
+
+  it('burns another ship on her own mass, and no longer than her tank lasts', () => {
+    const sim = adrift('moon');
+    const burn = { axis: 'prograde', g: 1 } as const;
+    const light = { dryKg: 2000, tankKg: 400, cargoKg: 0 };
+    const held = (seconds: number, mass?: typeof light) =>
+      burnAhead(look, sim.state, 1, burn, seconds, sim.references, bow(sim), undefined, mass)!.deltaV;
+    // A kilogram of fuel, burned until it is gone.
+    expect(held(600)).toBeCloseTo(availableDeltaV(1), 6);
+    expect(held(600, light)).toBeCloseTo(availableDeltaV(1, light), 6);
+    expect(held(600, light)).toBeGreaterThan(4 * held(600));
   });
 
   it('leaves the flight as it was, and is nothing without fuel', () => {

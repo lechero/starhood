@@ -1,3 +1,4 @@
+import { pennant, type ChartFlags } from './chart-flags';
 import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { reserveTraffic } from './chart-layout';
 import { orbitalFleet } from './capitals';
@@ -372,6 +373,9 @@ export function drawSolar(
   // The rings between the zones of the system, and who holds each world.
   watch = false,
   units: DistanceUnit = 'auto',
+  // What the chart says of the player's own: her name where she is not Aurora, and the
+  // worlds where a place is theirs with what to write under each.
+  own: { name?: string; flags?: ChartFlags } = {},
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -577,7 +581,7 @@ export function drawSolar(
     label(
       ship,
       frame.overview ? room / 2 : d,
-      frame.view.follow?.name ?? 'AURORA',
+      frame.view.follow?.name ?? own.name?.toUpperCase() ?? 'AURORA',
       '#8beaff',
       frame.outside ? admiralRange(Math.hypot(...s.state.position), units) : '',
     );
@@ -605,8 +609,12 @@ export function drawSolar(
     const priority = (p: (typeof worlds)[number]) =>
       p.body.id === target ? 0 : frame.overview && beltSite(p.body.id) ? 2 : 1;
     for (const p of worlds.sort((a, b) => priority(a) - priority(b))) {
+      // A world where the player holds a place keeps its name on the smallest chart, under a pennant.
+      const held = own.flags?.[p.body.id];
+      if (held) pennant(ctx, p, p.size);
       if (p.ships && hits.some((h) => h.id === 'fleet-at/' + p.body.id)) continue;
       if (
+        !held &&
         frame.overview &&
         (small || halfW < 300) &&
         beltSite(p.body.id) &&
@@ -618,8 +626,9 @@ export function drawSolar(
         p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
       // A world to be wary of says why, in place of its distance.
       const wary = watched?.lines.get(p.body.id)?.text;
-      const detail =
-        small || (frame.overview && halfW < 300) || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM)
+      const detail = held
+        ? held
+        : small || (frame.overview && halfW < 300) || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM)
           ? ''
           : wary
             ? wary

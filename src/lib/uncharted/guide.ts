@@ -1,0 +1,108 @@
+import { recipes } from './bench';
+import { sites } from './claims';
+import { hires, officers, stationNames, type Person } from './crew';
+import { fares } from './fares';
+import { goodsNames, prices, sellsHere, wantsHere } from './goods';
+import { craftKinds, magpie, wren, POD_KG } from './ship';
+import { towns } from './towns';
+import { OUTPOST_PRICE, works } from './outposts';
+import { fareIds, firstTownIds, goodsIds, lineIds, outpostWorks, townIds, type TownId } from './types';
+import { figure, hoursOnSlip, lines } from './upgrades';
+
+// The tables of the player's guide, written from the same records the rules
+// read. `docs/UNCHARTED.md` holds these rows, and a test fails when the guide
+// and the game stop agreeing. Not used by the page.
+
+const n = (value: number) => value.toLocaleString('en-US');
+const row = (...cells: (string | number)[]) => '| ' + cells.join(' | ') + ' |';
+const tonnes = (kg: number) => kg / 1000 + ' t';
+
+/** What you pay for a pod at a port that sells it, and what you are paid where it is wanted, on a quiet day with nobody at Operations. */
+export const cost = (list: number) => Math.round(list * 1.05);
+export const bid = (list: number) => Math.round(list * 0.95);
+
+export const shipRows = () => [
+  row('Class', magpie.class),
+  row('Registry', magpie.registry),
+  row('Length', magpie.metres + ' m'),
+  row('Dry mass', tonnes(magpie.dryKg)),
+  row('Tank', tonnes(magpie.tankKg)),
+  row('Hold', magpie.pods + ' pods of ' + POD_KG + ' kg'),
+  row('Cabins', magpie.cabins),
+  row('Bunks for crew', magpie.bunks),
+  row('Drive', magpie.drive.map((g) => g + ' g').join(' and ')),
+  row('Provisions', magpie.provisionsDays + ' days'),
+  row('Cradles', magpie.cradles + ', for craft up to ' + magpie.cradleMetres + ' m'),
+  row('Fabricator', magpie.fabricator.lines + ' line, tooling ' + magpie.fabricator.tooling + ', a ' + magpie.fabricator.bunkerKg + ' kg bunker'),
+  row('Hull', magpie.hullPoints + ' points'),
+  row('Small craft', 'One ' + wren.class + ' shuttle: ' + wren.metres + ' m, ' + wren.seats + ' seats, ' + wren.pods + ' pods'),
+];
+
+export const portRows = () =>
+  townIds.map((id) => {
+    const t = towns[id];
+    return row(
+      t.name, t.worldName, t.owner, t.yard >= 2 ? 'yard, tier ' + t.yard : t.yard === 1 ? 'outfitter' : t.places.includes('yard') ? 'repair dock' : 'none', n(t.fuelPerTonne) + ' cr', t.berthFee + ' cr', t.provisionsPerHeadDay + ' cr',
+      t.sells.map((g) => goodsNames[g].toLowerCase()).join(', '),
+      !t.cabinet ? 'no' : t.cabinet.unchecked ? 'a table, no paper checked' : t.cabinet.rings ? 'the deep belt' : 'yes',
+    );
+  });
+
+/** One row for each kind of goods: at each port what a pod costs, what it fetches, and why. */
+export const priceRows = (ids: readonly TownId[] = firstTownIds) =>
+  goodsIds.map((goods) =>
+    row(
+      goodsNames[goods],
+      ...ids.map((id) => {
+        const entry = prices[id][goods];
+        if (!entry) return '·';
+        const parts = [sellsHere(id, goods) ? 'costs ' + n(cost(entry[0])) : '', wantsHere(id, goods) ? 'pays ' + n(bid(entry[0])) : ''].filter(Boolean);
+        return parts.join(', ') + ' (' + entry[1] + ')';
+      }),
+    ),
+  );
+
+export const lineRows = () =>
+  lineIds.map((id) => {
+    const line = lines[id];
+    return row(
+      line.name, line.dept, figure(line, line.steps[0]),
+      ...[0, 1, 2].map((t) => figure(line, line.steps[t + 1]) + ' · ' + n(line.price[t]) + ' cr · +' + line.mass[t] + ' kg · ' + hoursOnSlip[t] + ' h'),
+      'a yard',
+    );
+  });
+
+export const benchRows = () =>
+  Object.values(recipes).map((r) =>
+    row(
+      r.name,
+      [r.metal + ' kg metal', r.basalt ? r.basalt + ' kg basalt' : '', r.pgm ? r.pgm + ' kg platinum group' : ''].filter(Boolean).join(', '),
+      r.hours + ' h',
+      r.lines ? 'a second line' : r.tooling ? 'tooling ' + r.tooling : r.mounts ? 'gun mounts at tier 2' : 'nothing more',
+      r.does,
+    ),
+  );
+
+const person = (p: Person) => row(p.name, stationNames[p.station], p.skill, p.wage + ' cr', towns[p.town].name, p.trait ?? p.was);
+export const crewRows = () => [...officers, ...hires].map(person);
+
+export const fareRows = () =>
+  fareIds.map((id) => {
+    const f = fares[id];
+    return row(
+      f.name, f.heads[0] === f.heads[1] ? f.heads[0] : f.heads[0] + ' to ' + f.heads[1], f.boarding + ' cr', f.perDay + ' cr',
+      f.asks, f.tip ? Math.round(f.tip * 100) + '%' : 'none', f.found.length ? f.found.map((t) => towns[t].name).join(', ') : 'a first assignment only',
+    );
+  });
+
+export const siteRows = () =>
+  sites.map((s) =>
+    row(s.name, s.ring, s.near[0].toUpperCase() + s.near.slice(1), goodsNames[s.ore], s.grade, s.reserve[0] + ' to ' + n(s.reserve[1]) + ' pods', n(s.price) + ' cr', s.risk),
+  );
+
+export const craftRows = () =>
+  Object.values(craftKinds).map((c) => row(c.name, c.metres + ' m', n(c.price) + ' cr', 'tier ' + c.yard, c.word));
+
+/** What an outpost costs, by the grade of the ground, and the three works. */
+export const outpostRows = () => (['D', 'C', 'B', 'A'] as const).map((grade) => row(grade, n(OUTPOST_PRICE[grade]) + ' cr'));
+export const workRows = () => outpostWorks.map((work) => row(works[work].name, n(works[work].price) + ' cr', works[work].does));

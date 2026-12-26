@@ -9,6 +9,7 @@ import { planet, makeSun } from './ship-worlds';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
+import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
 import { registryPaint } from './aurora/paint';
 import { auroraMaterial } from './aurora/mesh';
@@ -70,6 +71,7 @@ const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
 /** Length in meters, and how many modeling units go to a meter. */
 const sizes: Record<Exclude<Specimen, 'aurora'>, { metres: number; unit: number }> = {
   petrel: { metres: lengthM.petrel, unit: 1 / petrelMetres },
+  wren: { metres: wrenMetres, unit: 1 },
   Cutter: boat(60),
   Hauler: boat(150),
   Tug: boat(30),
@@ -85,6 +87,15 @@ function specimen(model: Specimen) {
     const petrel = makePetrel(skin);
     petrel.rig(0, 0);
     root.add(petrel.root);
+  } else if (model === 'wren') {
+    // As she works: a pod in each bay. What she does not carry is left off the stage.
+    const wren = makeWren(skin);
+    wren.load('two');
+    for (const part of wren.root.children.filter((part) => !part.visible)) {
+      wren.root.remove(part);
+      (part as Mesh).geometry.dispose();
+    }
+    root.add(wren.root);
   } else {
     const geometry =
       model === 'aurora'

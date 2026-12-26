@@ -19,7 +19,7 @@ export default function Encyclopedia() {
   const reading = createReading();
   const place = createMemo(() => placeOf(location.search));
   const back = () => place().bridge ?? '/vessel';
-  const bridgeName = () => back().startsWith('/admiral') ? 'Admiral' : back().startsWith('/ship') ? 'Ship' : 'Vessel';
+  const bridgeName = () => back().startsWith('/admiral') ? 'Admiral' : back().startsWith('/uncharted') ? 'Uncharted' : back().startsWith('/ship') ? 'Ship' : 'Vessel';
   // On a phone the index is a sheet over the page, and a step of its own. So
   // going back from a page returns to the list, and going back from the list
   // closes it. The step holds the address that the sheet was opened on.

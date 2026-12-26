@@ -12,15 +12,18 @@ export interface MassProfile {
   dryKg: number;
   tankKg: number;
   cargoKg: number;
+  /** How much more her drive gives for the same fuel in a good hand. 1 when unsaid. */
+  trim?: number;
 }
 export const inertMass = (mass?: MassProfile) => (mass ? mass.dryKg + mass.cargoKg : DRY_MASS);
+const exhaust = (mass?: MassProfile) => (mass?.trim ? EXHAUST_SPEED * mass.trim : EXHAUST_SPEED);
 
 export function availableDeltaV(fuel: number, mass?: MassProfile) {
-  return EXHAUST_SPEED * Math.log1p(fuel / inertMass(mass));
+  return exhaust(mass) * Math.log1p(fuel / inertMass(mass));
 }
 
 export function propellant(fuel: number, deltaV: number, mass?: MassProfile) {
-  return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / EXHAUST_SPEED);
+  return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / exhaust(mass));
 }
 
 /** Integrate thrust magnitude in km/s. Braking also costs propellant. */

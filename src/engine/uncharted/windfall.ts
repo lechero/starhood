@@ -1,0 +1,426 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  ConeGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  ShaderMaterial,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
+  type BufferGeometry,
+  type Object3D,
+  type Texture,
+} from 'three';
+import { HullBuilder } from '../aurora/mesh';
+import { green, navy } from '../classes/kit';
+import { magpieCradleRig, magpieMetresPerUnit } from '../classes/magpie';
+import { partsGeometry } from '../fitting/mount';
+import { hullGeometry, hullMaterial } from '../hull-material';
+import type { PlayerHull, PlayerHullSpec } from '../player-hull';
+import { powerUniforms } from '../aurora/power-lights';
+import { classShip, magpieStart } from '../../lib/fitting/class-frames';
+import { loadoutOf } from '../../lib/fitting/locker';
+import { displayDesign, registry } from '../../lib/flight/registry';
+import { shipModel } from '../../lib/flight/ship-model';
+import { magpie } from '../../lib/uncharted/ship';
+import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
+import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
+import { makeWren } from './wren';
+import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
+
+// Windfall on the main view: the Magpie class hull, set in the 236-unit keel
+// frame the view flies Aurora in. On it ride what her game says of her: the
+// pods on her racks, her Wrens in the cradles with a lamp to each, the guns on
+// her mounts, what the yards have added, what a fight has left and the shell
+// of a shield once she has one. She carries no flight deck and no drill
+// battery, so those answers are empty.
+
+const PODS = 20;
+const paint = registry.Magpie.paint,
+  teal = parseInt(paint.slice(1), 16);
+const mesh = (pods: number, detail: 'display' | 'symbol') =>
+  shipModel(displayDesign('Magpie', Math.min(pods, PODS) / PODS), paint, detail);
+
+/** Her hull from stern to bow and across, in the units of her own frame. */
+function extent() {
+  const { vertices } = mesh(0, 'display');
+  let aft = Infinity,
+    fore = -Infinity,
+    beam = 0;
+  for (let i = 0; i < vertices.length; i += 3) {
+    aft = Math.min(aft, vertices[i]);
+    fore = Math.max(fore, vertices[i]);
+    // The docking arm meets her amidships, on the pod racks.
+    if (Math.abs(vertices[i]) < 14) beam = Math.max(beam, Math.abs(vertices[i + 1]));
+  }
+  return { aft, fore, beam };
+}
+const size = extent();
+/** Keel units to one unit of her frame: her length is laid on the frame's 236. */
+const fit = 236 / (size.fore - size.aft);
+const metres = (size.fore - size.aft) * magpieMetresPerUnit;
+
+/** The parts on her mounts as one mesh, in the 400-unit frame a fitting screen draws her in. */
+function gunsOf(parts: Readonly<Record<string, string>>) {
+  const ship = classShip('Magpie');
+  return partsGeometry(ship.frame, loadoutOf(ship, { fit: { ...parts } }), { caps: false });
+}
+
+/** A lamp to each cradle she has: green over a craft, a dark lens over an empty frame. Hull units. */
+function cradleLamps(lit: boolean[]) {
+  const b = new HullBuilder();
+  const { level, half, from, berth } = magpieCradleRig;
+  lit.forEach((on, i) => {
+    const [x, y] = windfallCradles[i],
+      side = Math.sign(y),
+      tone = on ? green : navy,
+      glow = on ? 2.2 : 0;
+    // Over her back, on the outboard rail and on the after end of the frame.
+    b.box(x, y, level - 0.72, 1.7, 1.7, 0.56, tone, glow);
+    b.box(x, y + side * (half + 0.8), level, 2.4, 0.4, 1, tone, glow);
+    b.box(x - (berth - from) - 0.2, y, level, 0.4, 2.4, 1, tone, glow);
+  });
+  return b.geometry();
+}
+/** Where the lamp on a cradle's outboard rail is. Hull units. */
+const railLamp = (i: number) => {
+  const [x, y] = windfallCradles[i];
+  return new Vector3(x, y + Math.sign(y) * (magpieCradleRig.half + 1.1), magpieCradleRig.level);
+};
+
+// The shell of a small shield: a thin skin that shows at its edge and hardly at all face on.
+function shieldShell() {
+  const material = new ShaderMaterial({
+    uniforms: { strength: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 N,eye;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        eye=-p.xyz; N=normalMatrix*normal;
+        gl_Position=projectionMatrix*p;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      uniform float strength;
+      varying vec3 N,eye;
+      void main(){
+        #include <logdepthbuf_fragment>
+        float rim=1.-abs(dot(normalize(N),normalize(eye)));
+        gl_FragColor=vec4(vec3(.33,.82,1.)*(.012+.5*pow(rim,5.))*strength,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const shell = new Mesh(new SphereGeometry(1, 64, 32), material);
+  shell.name = 'Shield';
+  // Round the whole of her, radiators and mast and cradles too.
+  shell.scale.set(131, 60, 40);
+  shell.position.set(0, 0, 3);
+  shell.renderOrder = 3;
+  return shell;
+}
+
+// Reaction mass boiling off through a hole: two pale cones from the hole outward.
+function ventPlume() {
+  const cone = new ConeGeometry(1, 1, 14, 8, true).rotateX(Math.PI).translate(0, 0.5, 0);
+  // Gas thins as it spreads: bright at the hole, nothing where the cone ends.
+  const along = cone.attributes.position;
+  const thin = new Float32Array(along.count * 3);
+  for (let i = 0; i < along.count; i++) thin.fill((1 - Math.min(1, along.getY(i))) ** 1.6, 3 * i, 3 * i + 3);
+  cone.setAttribute('color', new BufferAttribute(thin, 3));
+  const gas = new MeshBasicMaterial({
+    color: 0xbfe6ff,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.3,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  const root = new Group();
+  root.name = 'Venting tank';
+  root.position.set(...ventAt);
+  root.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...ventWay));
+  const jets = [
+    [5.5, 30],
+    [2.6, 20],
+  ].map(([wide, long]) => {
+    const jet = new Mesh(cone, gas);
+    jet.scale.set(wide, long, wide);
+    jet.frustumCulled = false;
+    root.add(jet);
+    return { jet, wide, long };
+  });
+  let clock = 0;
+  return {
+    root,
+    /** Let it flutter. */
+    tick(dt: number) {
+      clock += dt;
+      jets.forEach(({ jet, wide, long }, i) => {
+        const breath = 1 + 0.12 * Math.sin(clock * (5.3 + 2.1 * i)) * Math.sin(clock * 1.7 + i);
+        jet.scale.set(wide * breath, long * (2 - breath), wide * breath);
+      });
+      gas.opacity = 0.3 + 0.06 * Math.sin(clock * 7.9);
+    },
+    dispose() {
+      cone.dispose();
+      gas.dispose();
+    },
+  };
+}
+
+function make(dot: Texture): PlayerHull {
+  const material = hullMaterial();
+  // The view lights a power grid on the hull it flies. Hers has no such lamps: the values go nowhere.
+  Object.assign(material.uniforms, powerUniforms());
+  const ship = new Group();
+  // Her own frame inside the keel frame: scaled to it, stern on the drive lamps.
+  const frame = new Group();
+  frame.scale.setScalar(fit);
+  frame.position.x = -118 - size.aft * fit;
+  ship.add(frame);
+
+  const shapes = new Map<string, BufferGeometry>();
+  const shape = (pods: number, detail: 'display' | 'symbol') => {
+    const model = mesh(pods, detail);
+    const key = detail + '/' + model.vertices.length + '/' + Math.round((8 * Math.min(pods, PODS)) / PODS);
+    let made = shapes.get(key);
+    if (!made) shapes.set(key, (made = hullGeometry(model)));
+    return made;
+  };
+  const hull = new Mesh(shape(0, 'display'), material);
+  hull.name = magpie.name + ' · ' + magpie.registry;
+  const symbol = new Mesh(shape(0, 'symbol'), material);
+  symbol.visible = false;
+  frame.add(hull, symbol);
+
+  // What changes with her look rides on the hull mesh, so the chart hides and sizes it with her.
+  // Each is made when it is first wanted and given back when the look moves on.
+  const worn = new Map<string, { key: string; mesh: Mesh }>();
+  function wear(name: string, key: string, build: () => BufferGeometry | undefined, place?: (mesh: Mesh) => void) {
+    const had = worn.get(name);
+    if (had?.key === key) return;
+    if (had) {
+      had.mesh.removeFromParent();
+      had.mesh.geometry.dispose();
+      worn.delete(name);
+    }
+    const geometry = key ? build() : undefined;
+    if (!geometry) return;
+    const part = new Mesh(geometry, material);
+    part.name = name;
+    place?.(part);
+    hull.add(part);
+    worn.set(name, { key, mesh: part });
+  }
+
+  // A Wren to each cradle, in metres about her own middle, and a glow for the lamp on its rail.
+  const boats = new Group();
+  boats.name = 'Cradles';
+  const wrens = windfallCradles.map((at) => {
+    const wren = makeWren(material);
+    wren.root.scale.setScalar(1 / magpieMetresPerUnit);
+    wren.root.position.set(...at);
+    wren.root.visible = false;
+    boats.add(wren.root);
+    return wren;
+  });
+  const lampGlow = new SpriteMaterial({ map: dot, color: green, blending: AdditiveBlending, depthWrite: false });
+  const glows = windfallCradles.map((_, i) => {
+    const glow = new Sprite(lampGlow);
+    glow.position.copy(railLamp(i));
+    glow.scale.setScalar(7);
+    glow.visible = false;
+    boats.add(glow);
+    return glow;
+  });
+  frame.add(boats);
+
+  const shield = shieldShell();
+  const shieldRoot = new Group();
+  shieldRoot.visible = false;
+  shieldRoot.add(shield);
+  frame.add(shieldRoot);
+
+  const vent = ventPlume();
+  vent.root.visible = false;
+  hull.add(vent.root);
+
+  // Shutters across her bells. They stay open until a view says what her drive is doing.
+  const shutters = new Mesh(bellShutters(), material);
+  shutters.name = 'Bell shutters';
+  shutters.visible = false;
+  hull.add(shutters);
+
+  let shown = -1,
+    hurt = 0,
+    shielded = false;
+  // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
+  const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
+  let before: readonly (CradleLook | undefined)[] | undefined;
+  const place = (i: number, way: 'launch' | 'recovery', t: number) => {
+    const { at, heading } = onCradleFlight(i, way, t);
+    wrens[i].root.position.set(...at);
+    wrens[i].root.rotation.set(0, 0, heading);
+  };
+  /** Move every Wren that is under way. True while one still flies. */
+  function fly(dt: number, still: boolean) {
+    let flying = false;
+    flights.forEach((flight, i) => {
+      if (!flight) return;
+      flight.t = still ? 1 : Math.min(1, flight.t + dt / flightSeconds);
+      if (flight.t < 1) {
+        place(i, flight.way, flight.t);
+        flying = true;
+        return;
+      }
+      // Out of sight, or home in her clamps.
+      flights[i] = undefined;
+      place(i, 'launch', 0);
+      wrens[i].root.visible = flight.way === 'recovery';
+    });
+    return flying;
+  }
+  function dressed() {
+    if (shown === windfallLookVersion()) return;
+    shown = windfallLookVersion();
+    const look = windfallLook(),
+      dress = dressOf(look),
+      pods = Math.max(0, Math.round(look.pods)),
+      extra = Math.max(0, pods - PODS);
+    hull.geometry = shape(pods, 'display');
+    symbol.geometry = shape(pods, 'symbol');
+    wear('Yard work', Object.values(dress).join('') + '/' + extra, () => windfallDress(dress, extra, teal));
+
+    const parts = look.fit ?? magpieStart.fit,
+      fitted = Object.keys(parts)
+        .filter((mount) => parts[mount])
+        .sort()
+        .map((mount) => mount + '=' + parts[mount])
+        .join(',');
+    wear(
+      'Fitted parts',
+      fitted,
+      () => gunsOf(parts as Record<string, string>),
+      (guns) => {
+        // A fitting screen draws her 400 units long about her middle.
+        guns.scale.setScalar((size.fore - size.aft) / 400);
+        guns.position.x = (size.fore + size.aft) / 2;
+      },
+    );
+
+    hurt = hurtOf(look.hull);
+    wear('Battle damage', hurt ? String(hurt) : '', () => windfallDamage(hurt as 1 | 2 | 3, mesh(0, 'display').lights, teal));
+    vent.root.visible = hurt >= 3;
+    shielded = !!look.shield;
+
+    const cradles = cradleCount[dress.cradles],
+      states = wrens.map((_, i) => (i < cradles ? look.cradles[i] : undefined)),
+      held = states.map((state) => (state && state !== 'away' ? state : undefined));
+    wrens.forEach((wren, i) => {
+      const load = held[i],
+        was = before?.[i],
+        flown = flights[i];
+      // She leaves her cradle and comes home to it under her own power, carrying what she carried. A turn
+      // on the way starts from where she is. The first look is how she is found: nobody flies then.
+      if (before && was && was !== 'away' && states[i] === 'away') flights[i] = { way: 'launch', t: flown ? 1 - flown.t : 0 };
+      else if (before && was === 'away' && load) flights[i] = { way: 'recovery', t: flown ? 1 - flown.t : 0 };
+      else if (!states[i]) {
+        flights[i] = undefined;
+        place(i, 'launch', 0);
+      }
+      const flight = flights[i];
+      if (flight) place(i, flight.way, flight.t);
+      wren.root.visible = !!load || !!flight;
+      if (load) wren.load(load);
+      glows[i].visible = !!load;
+    });
+    before = states;
+    wear('Cradle lamps', held.slice(0, cradles).map((load) => (load ? 1 : 0)).join(''), () =>
+      cradleLamps(held.slice(0, cradles).map((load) => !!load)),
+    );
+  }
+  dressed();
+
+  const nothing = new Group();
+  nothing.visible = false;
+  return {
+    ship,
+    hull: hull as unknown as { material: ShaderMaterial } as PlayerHull['hull'],
+    engines: mesh(0, 'display').engines.map((y) => y * fit),
+    craft: { root: boats, tracked: [], update: () => {} } as unknown as PlayerHull['craft'],
+    drill: { battery: nothing, update: () => {} },
+    shields: {
+      root: shieldRoot,
+      // No field to play a strike on: the shell is up while a shield is fitted and the view wants it seen.
+      update(charge: number, show: boolean) {
+        dressed();
+        shieldRoot.visible = shielded && show && hull.visible;
+        shieldRoot.scale.copy(hull.scale);
+        shield.material.uniforms.strength.value = 0.55 + 0.45 * Math.min(1, Math.max(0, charge) / 100);
+        return false;
+      },
+    } as unknown as PlayerHull['shields'],
+    damage: {
+      // The scorch stays in her plating. Only the gas is put away.
+      hide() {
+        vent.root.visible = false;
+      },
+      // Her own hurt comes with her look, not with the grid of the ship the view was built for.
+      update(_damage: unknown, dt: number, _viewport: number, still = false) {
+        dressed();
+        const flying = fly(dt, still);
+        vent.root.visible = hurt >= 3;
+        if (hurt < 3 || still || !hull.visible) return flying;
+        vent.tick(dt);
+        return true;
+      },
+    },
+    chart(small: boolean, magnification = 1, keepHull = false): Object3D {
+      dressed();
+      boats.visible = !small;
+      symbol.visible = small && !keepHull;
+      hull.visible = !symbol.visible;
+      hull.scale.setScalar(magnification);
+      boats.scale.setScalar(magnification);
+      return symbol.visible ? symbol : hull;
+    },
+    // The view hands over Aurora's fit. Hers comes with her look.
+    dress: () => dressed(),
+    // Her bells are dark while she is not burning: the shutters close, and the view's drive lamps go out with them.
+    bells(drive: number) {
+      shutters.visible = !(drive > 0.001);
+      return Math.min(1, Math.max(0, drive) / 0.04);
+    },
+    dispose() {
+      for (const made of shapes.values()) made.dispose();
+      for (const { mesh: part } of worn.values()) part.geometry.dispose();
+      worn.clear();
+      for (const wren of wrens) wren.dispose();
+      lampGlow.dispose();
+      shield.geometry.dispose();
+      shield.material.dispose();
+      vent.dispose();
+      shutters.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** Windfall, for the deck to fly in place of Aurora. */
+export const windfallHull: PlayerHullSpec = {
+  metres,
+  halfBeam: size.beam * magpieMetresPerUnit,
+  make,
+};
+export default windfallHull;
