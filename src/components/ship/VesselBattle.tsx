@@ -35,6 +35,8 @@ import type { Shell } from '~/engine/battle-weapons';
 import { battleMission, liveMission } from '~/engine/battle-mission';
 import { castOf, exerciseById, exerciseOf, exercises, listShips, nameShips, type PracticeLocation } from '~/engine/battle-scenarios';
 import { raidStarts, type RaidStart } from '~/engine/raid-start';
+import type { Fits } from '~/engine/battle-loadout';
+import type { ReconKind, Recon } from '~/engine/battle-recon';
 import { passiveRange, silentRange } from '~/lib/flight/ranges';
 import type { TrackLayers, TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction, type OrderQuote, type Pace } from '~/engine/fleet-orders';
@@ -77,7 +79,9 @@ export const sources: Record<TrackSource, string> = {
   Unseen: 'Not found',
 };
 const trackKinds: { key: keyof TrackLayers; name: string; note: string }[] = [
-  { key: 'ranges', name: 'Ranges', note: 'Railgun, point defense (PD) and fighter guns' },
+  { key: 'ranges', name: 'Ranges', note: 'Selected ship’s weapons and point defense' },
+  { key: 'coverage', name: 'Coverage', note: 'Radar or passive reach against a frigate' },
+  { key: 'sources', name: 'Sources', note: 'Which observer holds the track' },
   { key: 'history', name: 'History', note: 'Where each contact has been' },
   { key: 'forecast', name: 'Extrapolated', note: 'Its coast ahead, with time marks' },
   { key: 'possible', name: 'Possible', note: 'Everything its drive can reach' },
@@ -124,10 +128,10 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
   const quotes: Partial<Record<Shell, { seconds: number; chance: number; count: number }>> = {};
   if (target)
     for (const action of shellsOf) {
-      const shooter = crew.find((u) => !game.blocked(u, target, action, false));
-      if (!shooter) continue;
-      const count = Math.min(salvo * crew.length, ammo[action]!);
-      quotes[action] = { ...game.quote(shooter, target, action, count, crew.length), count };
+      const eligible = crew.filter((u) => !game.blocked(u, target, action, false));
+      if (!eligible.length) continue;
+      const count = eligible.reduce((n, ship) => n + Math.min(salvo, (ship.rack ?? game).ammo[action]), 0);
+      quotes[action] = { ...game.quote(eligible[0], target, action, count, eligible.length), count };
     }
   // Distance to where the plot has her, and whether that plot is good enough
   // to make out her hull. A smudge of heat says nothing of either.
@@ -138,6 +142,12 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
   const clearly = (u: Unit) => u.friendly || game.tracks.stage(u, off(u)) === 'Solution';
   const to = focus.friendly || isRound(focus) ? game.get(focus.target) : undefined;
   const track = game.tracks.of(focus);
+  const observedBy = (u: Unit) => {
+    const fix = game.tracks.of(u);
+    if (!fix || fix.source === 'Lost' || fix.source === 'Unseen') return '';
+    const name = typeof fix.by === 'number' ? game.get(fix.by)?.name : fix.by;
+    return fix.source + (name ? ' · ' + name : '');
+  };
   const plot = target && game.tracks.of(target);
   const seconds = game.now;
   const events = game.outlook.events;
@@ -157,7 +167,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     attacking: !!shooters.length && shooters.every((u) => game.commands?.tasks.get(u.id)?.kind === 'Attack'),
     selection: shooters.length,
     source: plot && sources[plot.source],
-    masked: !!fix && game.space.occluded(game.flag.position, fix.position, game.origin),
+    masked: !!fix && crew.every(ship => game.space.occluded(ship.position, fix.position, game.origin)),
     blocked,
     quotes,
     time: seconds,
@@ -175,7 +185,12 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     operating: !!game.deck && game.operating,
     fighting: game.fighting,
     patrolling: game.patrolling,
-    deployed: game.deck?.active.length ?? 0,
+    deployed: (game.deck?.active.length ?? 0) + game.units.filter(u => u.recon).length,
+    recon: game.recon.available,
+    gun: crew.length > 1 ? 'Guns' : game.battery(crew[0]).gun.label,
+    gunner: crew.length > 1 ? crew.length + ' ships' : crew[0].name,
+    gunnerIds: crew.map(u => u.id),
+    reaches: Object.fromEntries(shellsOf.map(key => [key, Math.max(...crew.map(u => game.reach(u, key)))])),
     shuttles: game.deck?.available('petrels').length ?? 0,
     squadrons: game.deck?.squadrons,
     // How the wing is coming home: who is still in the pattern, whether the
@@ -250,6 +265,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
       range: off(u),
       held: game.tracks.holds(u),
       stage: game.tracks.stage(u, off(u)),
+      observer: observedBy(u),
       source: u.friendly ? undefined : sources[game.tracks.of(u)?.source ?? 'Unseen'],
     })),
   };
@@ -279,6 +295,8 @@ export function createBattleControls(
   // her sensors reach, and where each round fired is struck off. Her wing
   // goes the same way: the fighters she has, and each one that is lost.
   magazine?: {
+    fits?: () => Fits;
+    recon?: Recon['rack'];
     kit: () => { Missiles: number; Torpedoes: number; reach: number };
     spend: (round: 'Missiles' | 'Torpedoes') => void;
     wing?: () => number;
@@ -300,7 +318,9 @@ export function createBattleControls(
     game.setHull(hull);
   }
   const [armed, setArmed] = createSignal<'Move' | 'Attack'>();
-  function arm(kind?: 'Move' | 'Attack') {
+  const [reconOrder, setReconOrder] = createSignal<ReconKind | 'Patrol'>();
+  function arm(kind?: 'Move' | 'Attack', recon?: ReconKind | 'Patrol') {
+    setReconOrder(recon);
     setArmed(kind);
     setDraft(undefined);
     wake();
@@ -436,18 +456,28 @@ export function createBattleControls(
     for (const unit of game.commands.members) if (unit.kind === 'Ship') unit.posture = value;
     publish();
   }
+  function plotted(order: Instruction): Instruction {
+    const mode = reconOrder();
+    if (mode === 'Patrol' && order.kind === 'Move') return { ...order, patrol: true };
+    if ((mode === 'Scout' || mode === 'Sensor') && (order.kind === 'Move' || order.kind === 'Attack'))
+      return { ...order, deploy: mode };
+    return order;
+  }
   /** The price of an order before it is given. */
   function quote(order?: Instruction) {
     wake();
     if (!game || !order || game.result) return setDraft(undefined);
-    setDraft({ order, ...game.commands.quote(order) });
+    setDraft({ order, ...game.commands.quote(plotted(order)) });
   }
   /** The same on the line above the chart, for when the panel is shut or the
    * pointer is out on the chart. It says how to go on. */
   function ask(order: Instruction, how: 'Click' | 'Tap again') {
     if (!game || game.result) return;
-    const priced = game.commands.quote(order);
-    const said = priced.blocked || priceOf(priced.rows) + ' · ' + how + ' to ' + order.kind.toLowerCase();
+    const priced = game.commands.quote(plotted(order));
+    const mode = reconOrder();
+    const what = mode === 'Scout' || mode === 'Sensor' ? 'launch ' + mode : mode === 'Patrol' ? 'patrol' :
+      order.kind === 'Attack' && game.commands.members[0]?.recon ? 'shadow' : order.kind.toLowerCase();
+    const said = priced.blocked || priceOf(priced.rows) + ' · ' + how + ' to ' + what;
     setDraft({ order, ...priced, said });
     wake();
   }
@@ -462,7 +492,7 @@ export function createBattleControls(
   function issue(order: Instruction) {
     if (!game?.commands) return;
     setDraft(undefined);
-    const accepted = game.commands.issue(order);
+    const accepted = game.commands.issue(plotted(order));
     if (accepted || !game.commands.members.length) arm(undefined);
     publish();
     return accepted;
@@ -537,6 +567,8 @@ export function createBattleControls(
     arm(undefined);
     const previous = (keepInventory || shared) && !exerciseOf(game?.cast ?? '') ? game?.deck : undefined;
     game = new VesselBattle(wing(), local, shared);
+    game.fits = magazine?.fits?.() ?? {};
+    if (!location) game.recon.rack = magazine?.recon;
     if (!location && previous && game.deck) game.deck.restore(previous);
     const kit = location ? undefined : magazine?.kit();
     if (kit) {
@@ -563,6 +595,11 @@ export function createBattleControls(
       // The story's own raid comes before any exercise somebody picked.
       const told = cast?.();
       const drill = !liveMission(told?.tag ?? '') && castOf(exerciseById(picked)!);
+      // A training rack cannot receive or replace a live picket in flight.
+      if (drill && battle.recon.rack && battle.recon.active) {
+        battle.commands.warning = 'Recall recon drones before starting practice';
+        return;
+      }
       battle.scenario = drill || told;
       // A scenario is only played. She has full racks and a full wing in it,
       // whatever she has left aboard, and nothing comes out of her own store.
@@ -572,6 +609,7 @@ export function createBattleControls(
         battle.flag.hp = battle.flag.maxHp;
         Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
+        battle.recon.rack = undefined;
         battle.deck?.provision(Infinity);
         if (battle.deck) battle.deck.onLoss = undefined;
       } else {
@@ -658,7 +696,7 @@ export function createBattleControls(
     // A practice location lasts until the simulator closes. Its independent
     // flight must never be restored against the voyage clock.
     if (home.game?.orbit && !(home.game.orbit instanceof PracticeOrbit) &&
-      (home.game.fighting || (home.game.result && home.game.deck?.active.length)))
+      (home.game.fighting || home.game.recon.active || (home.game.result && home.game.deck?.active.length)))
       saved.set('home', encode({ game: home.game, selected: home.selected, speed: home.speed }));
     return saved.size ? [...saved] : undefined;
   }
@@ -682,9 +720,11 @@ export function createBattleControls(
       if (!(orbit instanceof AdmiralOrbit)) continue;
       try {
         const restored = new VesselBattle(wing(), orbit, true);
+        restored.fits = magazine?.fits?.() ?? {};
         restored.resume(entry.state);
         if (!exerciseOf(restored.cast)) {
           restored.onFire = magazine?.spend;
+          restored.recon.rack = magazine?.recon;
           restored.deck!.onLoss = magazine?.lose;
         }
         // Her hull is still her own: hits go on landing on the grid.
@@ -745,6 +785,7 @@ export function createBattleControls(
       }
     }
     const previous = saved ?? disk;
+    game.fits = magazine?.fits?.() ?? {};
     selected = previous && game.get(previous.selected) ? previous.selected : game.flag.id;
     setSpeed(previous?.speed ?? 1);
     setLaunch(undefined);
@@ -846,7 +887,8 @@ export function createBattleControls(
   }
   const clearDeck = () =>
     !game?.intercept &&
-    (!game?.deck?.active.length || globalThis.confirm('Restart the exercise and reset all deployed craft?'));
+    !(game?.recon.rack && game.recon.active) &&
+    ((!game?.deck?.active.length && !game?.recon.active) || globalThis.confirm('Restart the exercise and reset all deployed craft?'));
   function restart() {
     if (!raiding() && clearDeck()) again();
   }
@@ -899,7 +941,7 @@ export function createBattleControls(
       let clearShot = false;
       const canFire = watchTarget && (() => {
         clearShot = battle.fighting && battle.lock === watchTarget.id &&
-          shellsOf.some(shell => !battle.blocked(battle.flag, watchTarget, shell));
+          battle.shooters.some(ship => shellsOf.some(shell => !battle.blocked(ship, watchTarget, shell)));
         return clearShot;
       });
       if (advancing()) {
@@ -983,8 +1025,11 @@ export function createBattleControls(
               get armed() {
                 return armed();
               },
+              get reconOrder() {
+                return reconOrder();
+              },
               get draft() {
-                return draft()?.rows.flatMap(({ id, course }) => (course ? [{ id, course }] : []));
+                return draft()?.rows.flatMap(({ id, name, course }) => (course ? [{ id, name, course }] : []));
               },
               select,
               issue,
@@ -1082,9 +1127,14 @@ export function createBattleControls(
     watch,
     watched,
     armed,
-    arm: (value?: 'Move' | 'Attack') => {
-      arm(value);
-      wake();
+    reconOrder,
+    arm,
+    prompt: () => {
+      const mode = reconOrder();
+      if (mode === 'Scout') return 'Scout · Pick a point or ship to shadow';
+      if (mode === 'Sensor') return 'Sensor · Pick a patrol orbit';
+      if (mode === 'Patrol') return 'Pick a patrol orbit';
+      return armed() === 'Move' ? 'Pick a destination' : game?.commands.members[0]?.recon ? 'Pick a ship to shadow' : 'Pick a hostile';
     },
     select,
     formation,
@@ -1136,7 +1186,7 @@ export function createBattleControls(
       if (!game) return true;
       if (game.intercept || (game.fighting && !game.result)) return false;
       if (!game.result) return true;
-      if (game.deck?.active.length) return false;
+      if (game.deck?.active.length || game.recon.active) return false;
       start(true);
       return true;
     },
@@ -1152,7 +1202,7 @@ export function createBattleControls(
       const { now, commands } = watch;
       const { formation, pace } = commands;
       return () => game === watch && watch.patrolling && !playing() && watch.now === now &&
-        !watch.deck?.active.length && !commands.tasks.size && commands.formation === formation && commands.pace === pace;
+        !watch.deck?.active.length && !watch.recon.active && !commands.tasks.size && commands.formation === formation && commands.pace === pace;
     },
     standDown() {
       if (!game?.standDown()) return false;
@@ -1334,6 +1384,7 @@ export function TrackMenu(props: {
       </button>
       <Show when={open() && !props.disabled}>
         <div class="vb-layer-list" role="group" aria-label="Track layers">
+          <div class="vb-legend"><span>Ally</span><span>Hostile</span><span>Unknown</span><span>Lost</span></div>
           <For each={trackKinds}>
             {(kind) => (
               <button
@@ -2012,7 +2063,7 @@ export function VesselBattlePanel(props: {
             <div class="vb-window">
               <span title={shellsOf.map(s => s + ' · ' + hud().blocked[s]).join('\n')}>{obstruction()}</span>
               <button aria-pressed={actions().shotWatch() ? 'true' : 'false'}
-                title="Pause when the flagship can fire on this target. Resume the clock to continue."
+                title="Pause when a selected ship can fire on this target. Resume the clock to continue."
                 onClick={() => actions().toggleShotWatch()}>
                 <Glyph name="focus" size={16} />{actions().shotWatch() ? 'Cancel watch' : 'Pause for shot'}
               </button>
@@ -2025,7 +2076,7 @@ export function VesselBattlePanel(props: {
               const hold = () => hud().blocked[item.action];
               const quote = () => (item.action in hud().quotes ? hud().quotes[item.action as Shell] : undefined);
               // The carrier sends her fighters a squadron at a time, and counts the squadrons left.
-              const name = () => (item.action === 'Wing' && hud().squadrons ? 'Squadron' : item.name);
+              const name = () => item.action === 'Slugs' ? hud().gun : (item.action === 'Wing' && hud().squadrons ? 'Squadron' : item.name);
               return (
                 <Show
                   when={item.action === 'Wing' && mission()}

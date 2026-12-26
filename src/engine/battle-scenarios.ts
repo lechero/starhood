@@ -321,10 +321,10 @@ export const exercises: readonly Exercise[] = [
   {
     id: 'platform',
     name: 'Battle platform',
-    note: 'Ton-Emora, 20 km across, towed into a high orbit. She cannot dodge and hardly has to. You bring the heavy ships.',
+    note: 'Ton-Emora holds a high orbit. Send your heavy ships in together. Her platform guns reach farther than yours.',
     level: 'Hard',
     start: 'High orbit',
-    message: 'Break the platform · Disable Ton-Emora',
+    message: 'Close with Ton-Emora · Coordinate the heavy ships',
     hostiles: [ship('Ton-Emora', 'ton-emora')],
     allies: [ship('White Crown', 'avendahl'), ship('Amundsen', 'intrepid'), ship('White Lance', 'cruiser')],
     pickets: 1,

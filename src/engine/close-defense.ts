@@ -183,7 +183,8 @@ export class CloseDefense {
     sees: (ship: Unit, round: Unit) => boolean,
   ): Interception[] {
     const shots: Interception[] = [];
-    const rounds = units.filter((u) => u.hp && u.kind in stops && stops[u.kind as RoundKind].belt);
+    const rounds = units.filter((u) => u.hp && (u.recon || (u.kind in stops && stops[u.kind as RoundKind].belt)));
+    const oddsFor = (u: Unit) => u.recon ? stops.Drone : stops[u.kind as RoundKind];
     if (!rounds.length) {
       this.busy = [];
       return shots;
@@ -195,7 +196,7 @@ export class CloseDefense {
       const round = get(e.round);
       if (time >= e.until && e.round) {
         if (round) {
-          const hit = roll(e.by * 7 + e.round) < stops[round.kind as RoundKind].belt;
+          const hit = roll(e.by * 7 + e.round) < oddsFor(round).belt;
           shots.push({ by, round, layer: 'belt', hit });
           if (hit) round.hp = 0;
         }
@@ -204,7 +205,7 @@ export class CloseDefense {
       return time < e.free && (!!e.round || time >= e.until);
     });
     for (const ship of units) {
-      if (!ship.hp || ship.kind === 'Shuttle' || ship.kind in stops || ship.deck?.mechanical) continue;
+      if (!ship.hp || ship.recon || ship.kind === 'Shuttle' || ship.kind in stops || ship.deck?.mechanical) continue;
       if (!allowed(ship)) continue;
       const fighter = ship.kind === 'Fighter';
       const reach = 1000 * (fighter ? FIGHTER_RANGE : PD_RANGE);
@@ -217,7 +218,7 @@ export class CloseDefense {
       // A fighter fires at the round she was sent for first.
       const gun = near.find(({ round }) => round.id === ship.target) ?? near[0];
       if (time >= (ship.defenseReady ?? 0) && gun.away < 1000 * (fighter ? FIGHTER_RANGE : GUN_RANGE)) {
-        const odds = stops[gun.round.kind as RoundKind][fighter ? 'fighter' : 'guns'];
+        const odds = oddsFor(gun.round)[fighter ? 'fighter' : 'guns'];
         const hit = roll(ship.id * 13 + gun.round.id * 3) < odds;
         shots.push({ by: ship, round: gun.round, layer: fighter ? 'fighter' : 'guns', hit });
         ship.defenseReady = time + (fighter ? fighterCycle : gunCycle);

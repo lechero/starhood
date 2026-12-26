@@ -4,7 +4,7 @@ import { bearing, scopeRadius } from './battle-bearing';
 import { facing, isRound, plotDistance, type VesselBattle } from './vessel-battle';
 import { markSize, paintMark } from './battle-art';
 import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
-import { fighterRings, weaponRings } from './vessel-battle-overlay';
+import { fighterRings, fittedEnvelopes } from './vessel-battle-overlay';
 
 export const degrees = (angle: number) => String(Math.round(angle) % 360).padStart(3, '0') + '°';
 export type ScopeHit = { x: number; y: number; id: number; radius?: number };
@@ -64,6 +64,7 @@ export function battlePicture(game: VesselBattle, id: number) {
   // An escort that is off on an errand does not set the scale.
   const local = tracks.filter((t) => !t.friendly || t.range <= BATTLE_GRID_KM * 1000);
   return {
+    rings: fittedEnvelopes(game, center),
     center: { id: center.id, name: center.name, model: center.model, kind: center.kind, fighter: center.kind === 'Fighter' },
     tracks,
     radius: scopeRadius(local.map((t) => t.range)),
@@ -160,7 +161,7 @@ export function paintScope(
     line(cx, cy, cx + dx * r, cy + dy * r, '#6dadcf29');
   }
   // The same ranges as on the chart, about the ship in the middle.
-  for (const [metres, name, color] of flight ? fighterRings : weaponRings) {
+  for (const [metres, name, color] of flight ? fighterRings : scene.rings) {
     const r = metres * scale;
     if (r < 38 || r > radius - 14) continue;
     ctx.setLineDash([5, 3]);

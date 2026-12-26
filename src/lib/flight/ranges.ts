@@ -54,6 +54,8 @@ export const SEEKER_RANGE = 15_000;
 // How far small craft and rounds show, in km: with the drive cold and lit.
 // A plume of a few tonnes of thrust is a small thing beside a ship's.
 export const craftHeat = {
+  Scout: { cold: 1400, lit: 38_000 },
+  Sensor: { cold: 2000, lit: 32_000 },
   Fighter: { cold: 6000, lit: 90_000 },
   Shuttle: { cold: 7000, lit: 70_000 },
   Missile: { cold: 4000, lit: 60_000 },
@@ -69,8 +71,8 @@ export const GROUND_ELEVATION = 10;
 
 // ── What a ship can hit ─────────────────────────────────────────────────
 
-// The warships of a battle shoot with rail guns. The MAC belongs to the ship
-// designer's battles and to the catalog of parts.
+// Nominal ranges used by the abstract flight simulation. Tactical shots
+// use the fitted weapon and its effective flight time below.
 export const weaponReach = { missile: 450_000, mac: 48_000, rail: 36_000, torpedo: 190_000, drone: 120_000 };
 export const MISSILE_RANGE = weaponReach.missile;
 export const PD_RANGE = 3500;
@@ -135,6 +137,38 @@ export const partSpeed: Partial<Record<Reach, number>> = {
   plasma: 240,
   pulse: 180,
   massDriver: 90,
+};
+
+// The useful time of flight is shorter than the life of a round. A quarter
+// power models a shot whose damaging area grows with the square root of
+// energy, while the target's displacement grows with time squared.
+export const REACH_TUNING = 1;
+const effective = (km: number) => Math.min(QUIET_RANGE, Number((REACH_TUNING * km).toPrecision(2)));
+export function gunReach({ reach, damage }: { reach: Reach; damage: number }) {
+  const speed = partSpeed[reach];
+  if (!speed || reach === 'massDriver') return partReach[reach];
+  const seconds = reach === 'rail' || reach === 'chainGun' || reach === 'plasma' ? 10.72 : 10.6;
+  return effective(speed * seconds * damage ** 0.25);
+}
+
+// Burn to cruise then coast until the seeker can no longer be expected to
+// acquire. The reserve for terminal corrections stays in the flight model.
+function guidedReach(key: 'missile' | 'torpedo' | 'drone', seekerSeconds: number) {
+  const { g, speed, life } = ENGINES[key];
+  const burn = speed / (g * 0.00980665);
+  return effective(speed * (Math.min(life, seekerSeconds) - burn / 2));
+}
+export const tacticalReach = {
+  missile: guidedReach('missile', 1125),
+  torpedo: guidedReach('torpedo', 1125),
+  drone: guidedReach('drone', 550),
+  rail: gunReach({ reach: 'rail', damage: 14 }),
+};
+
+// Reconnaissance craft carry no warhead. Radar is against a frigate, in km.
+export const reconCraft = {
+  Scout: { g: 8, deltaV: 90, radar: 16_000, passive: 0.45 },
+  Sensor: { g: 4, deltaV: 64, radar: 24_000, passive: 0.8 },
 };
 
 // ── How a ship flies ────────────────────────────────────────────────────

@@ -1,5 +1,4 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import { weaponReach } from '../lib/flight/ranges';
 import { shadowed, windows } from '../lib/flight/sight';
 import type { Course } from './battle-course';
 import { arms, shellOf, type RoundKind } from './battle-weapons';
@@ -106,6 +105,7 @@ export class Outlook {
     const key = [
       game.lock,
       game.units.length,
+      game.shooters[0]?.id,
       game.flag.course?.arrive,
       game.log.length,
       target && game.tracks.of(target)?.source,
@@ -162,11 +162,12 @@ export class Outlook {
   // Everything that follows from the orbits and the courses.
   private standing(target: Unit | undefined) {
     const { game } = this;
-    const { space, flag } = game;
+    const { space } = game;
+    const flag = game.shooters[0] ?? game.flag;
     const now = game.now;
     const events: Upcoming[] = [];
     for (const unit of game.units) {
-      if (!unit.friendly || unit.kind !== 'Ship' || !unit.course) continue;
+      if (!unit.friendly || (unit.kind !== 'Ship' && !unit.recon) || !unit.course) continue;
       for (const burn of unit.course.burns) {
         if (burn.from / 60 > now) events.push({ time: burn.from / 60, kind: 'burn', text: unit.name + ' lights her drive' });
         if (burn.to / 60 > now && burn.to / 60 < unit.course.arrive - 1)
@@ -196,15 +197,16 @@ export class Outlook {
       const [a, b] = [pathAt(ours, t), pathAt(hers, t)];
       return a && b ? size(minus(a, b)) : Infinity;
     };
-    // The nearest she comes, and when she is first inside the railgun's reach.
+    // The nearest she comes, and when she is first inside the selected battery’s reach.
     let nearest = { time: from, km: range(from) };
-    let inside = nearest.km < weaponReach.rail;
+    const gunKm = game.reach(flag, 'Slugs') / 1000;
+    let inside = nearest.km < gunKm;
     for (let t = from + 30; t <= until; t += 30) {
       const d = range(t);
       if (d < nearest.km) nearest = { time: t, km: d };
-      if (d < weaponReach.rail !== inside) {
+      if (d < gunKm !== inside) {
         inside = !inside;
-        events.push({ time: t, kind: 'close', text: target.name + (inside ? ' inside' : ' leaves') + ' railgun reach' });
+        events.push({ time: t, kind: 'close', text: target.name + (inside ? ' inside' : ' leaves') + ' gun reach' });
       }
     }
     if (nearest.time > from + 30 && nearest.time < until - 60)

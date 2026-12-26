@@ -108,7 +108,7 @@ import {
   rangeProbe,
   rangeScale,
 } from './admiral-mark';
-import { overviewReach, battleReach, battleRings, contactBoxes, drawBattleLayer, tellsApart } from './battle-chart';
+import { overviewReach, battleReach, battleRings, battleEscort, fittedRings, contactBoxes, drawBattleLayer, tellsApart } from './battle-chart';
 import { observed as deckOf } from './fleet-observer';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
@@ -1432,6 +1432,7 @@ export function shipView(
         // Battle plot layers. Without them the plot follows `tracks`.
         units?: DistanceUnit;
         trackInk?: TrackLayers;
+        armament?: Readonly<ReturnType<typeof fittedRings>>;
         orbitTrack?: import('./orbit-track').OrbitTrack;
         // The helm in hand: the way ahead of her, its marks and her target, for the orbital charts.
         helm?: import('./helm-chart').HelmInk;
@@ -1502,6 +1503,10 @@ export function shipView(
       // at the actual patrol fix. Keep Aurora's flight and berth untouched.
       const remote = battle ? battle.game.intercept?.observer : undefined;
       if (remote && battle) s = bridge(s, battle.game);
+      else if (admiral && battle) {
+        const escort = battleEscort(battle.game);
+        if (escort) s = { ...s, ...escort };
+      }
       const spectator = freeView && battle ? battle.spectator : undefined;
       if (observed && observed.root.name !== observer?.ship.name) {
         observed.dispose();
@@ -2849,9 +2854,12 @@ export function shipView(
             }
             const ranges = admiral && !local.grid ? rangeInk(ink.tactical, ink.navigation, !!layers.inkChosen) : 0;
             ctx.globalAlpha = localAlpha * ranges;
-            if (ranges > 0) {
+            if (ranges > 0 && trackInk.ranges !== false) {
               const keepOff = battle ? [...blocked, ...contactBoxes(local, battle.game)] : blocked;
-              blocked.push(...orbitalRanges(ctx, local, s, keepOff, battle ? battleRings(battle.game) : undefined, layers.units));
+              const ship = battle && battle.game.shooters[0];
+              const position = battle && ship ? battle.game.space.state(ship, battle.game.origin).position : undefined;
+              blocked.push(...orbitalRanges(ctx, local, s, keepOff,
+                battle ? battleRings(battle.game) : layers.armament, layers.units, position));
             }
             // The Admiral reads open space by its ranges: with the tactical
             // ink, and in any close-up, where little else gives the scale.

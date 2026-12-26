@@ -137,7 +137,8 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   closeContact(battle);
   const viper = battle.create('Viper 1', 'falcon', 'Fighter', false, [...battle.get(battle.lock)!.position], [0, 0, 0], 12);
   battle.tracks.acquire(viper, ratedG);
-  controls.order('Torpedoes');
+  expect(battle.blocked(battle.flag, battle.get(battle.lock), 'Torpedoes')).toBe('No torpedo tubes');
+  controls.order('Missiles');
   controls.directAttack();
   flush();
   controls.tick(500, 0.5, true);
@@ -151,7 +152,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   controls.lock(primary);
   flush();
   expect(battle.commands!.tasks.get(battle.flag.id)).toMatchObject({ kind: 'Attack', target: primary });
-  expect(controls.hud().ammo.Torpedoes).toBe(5);
+  expect(controls.hud().ammo.Missiles).toBe(11);
   controls.leaveCommand();
   flush();
   expect(controls.canResume(order)).toBe(true);
@@ -159,6 +160,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   expect(controls.patrol()).toBe(true);
   expect(controls.speed()).toBe(10);
   expect(local.ammo.Torpedoes).toBe(2);
+  expect(local.ammo.Missiles).toBe(3);
   expect(local.time).toBe(0);
   expect(spend).not.toHaveBeenCalled();
   controls.takeCommand(mission, field);
@@ -166,7 +168,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   expect(controls.running()).toBe(false);
   expect(controls.game()).toBe(battle);
   expect(controls.hud().time).toBeCloseTo(0.5);
-  expect(controls.hud().ammo.Torpedoes).toBe(5);
+  expect(controls.hud().ammo.Missiles).toBe(11);
   controls.directAttack();
   flush();
   expect(controls.hud().attacking).toBe(false);

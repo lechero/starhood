@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
-import { weaponReach } from '../lib/flight/ranges';
+import { ENGINES, tacticalReach } from '../lib/flight/ranges';
 import { shadowed } from '../lib/flight/sight';
 import { castOf, exerciseById } from './battle-scenarios';
 import { noTracks } from './battle-tracks';
@@ -35,13 +35,13 @@ function chart(game: VesselBattle, status: Parameters<typeof localFrame>[0], wid
 }
 
 describe('the rings', () => {
-  it('are the circles of every other chart, with the time a round takes to reach them', () => {
+  it('keeps the common sensor and PD circles and times the fitted weapons', () => {
     const { game } = duel(openSpace(), [4e7, 0, 0]);
     const set = battleRings(game);
-    for (const ring of rings) expect(set.find((r) => r.short === ring.short)).toMatchObject({ km: ring.km });
+    for (const ring of [rings[0], rings[2], rings[4]]) expect(set.find((r) => r.short === ring.short)).toMatchObject({ km: ring.km });
     const railgun = set.find((r) => r.short === 'Railguns')!;
-    expect(railgun.km).toBe(weaponReach.rail);
-    expect(railgun.note).toBe('1:40');
+    expect(railgun.km).toBe(tacticalReach.rail);
+    expect(railgun.note).toBe(clock(7500 / ENGINES.rail.speed));
   });
 
   it('put the dodge line where a slug arrives just as she has moved half her own length', () => {
@@ -49,7 +49,7 @@ describe('the rings', () => {
     const line = battleRings(game).find((r) => r.short === 'No dodge')!;
     const g = ratedG(rook);
     expect(line.km).toBeCloseTo(dodgeRange(rook.length, g), 6);
-    const seconds = line.km / (weaponReach.rail / 100);
+    const seconds = line.km / ENGINES.rail.speed;
     expect((0.5 * g * 9.80665 * seconds ** 2) / (rook.length / 2)).toBeCloseTo(1, 1);
     // A hull that cannot burn cannot dodge at any distance.
     expect(dodgeRange(700, 0)).toBe(Infinity);
@@ -255,7 +255,7 @@ describe('what is drawn', () => {
     const mark = after.frame.project(at);
     expect(Math.hypot(hit.x - mark.x, hit.y - mark.y)).toBeLessThan(1);
     expect(after.text).toContain('Rook');
-    expect(after.text).toContain('HIDDEN BY EARTH');
+    expect(after.text).toContain('FLAGSHIP SHADOW · EARTH');
   });
 
   it('keeps a raid in view beside the ordinary chart while the Battle screen is closed', () => {
@@ -277,7 +277,7 @@ describe('what is drawn', () => {
     const { text, hits } = plot();
     // Who is coming, how far and how fast. Her own ships and what the world
     // hides stay with the Battle screen.
-    for (const line of plateText(game, rook)) expect(text).toContain(line);
+    for (const line of plateText(game, rook, undefined, false)) expect(text).toContain(line);
     expect(new Set(hits)).toEqual(new Set(['battle/' + rook.id]));
     expect(text.join(' ')).not.toMatch(/HIDDEN|Aurora|Vigil/);
   });
