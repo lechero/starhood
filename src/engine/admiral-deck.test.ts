@@ -734,6 +734,62 @@ describe('Admiral squadrons in battle', () => {
   });
 });
 
+describe('A wing of so many fighters', () => {
+  const aboard = (deck: AdmiralDeck) => deck.flights(false).eagles.wing!.aboard.filter(Boolean).length;
+  it('leaves the last seats empty when she is short, and fills them when the bays send more', () => {
+    const { game, deck } = exercise();
+    deck.provision(38);
+    expect(aboard(deck)).toBe(38);
+    expect(deck.squadrons.map((s) => s.ready)).toEqual([12, 12, 12, 2]);
+    expect(deck.squadrons).toEqual(musterRoll('eagle', 38));
+    expect(game.ammo.Wing).toBe(4);
+    deck.provision(36);
+    expect(deck.squadrons[3]).toMatchObject({ stage: 'Lost', ready: 0, lost: 12 });
+    expect(game.ammo.Wing).toBe(3);
+    // Spares stay folded behind the bays.
+    deck.provision(55);
+    expect(aboard(deck)).toBe(48);
+    expect(deck.squadrons).toEqual(musterRoll('eagle', 55));
+  });
+
+  it('reports each fighter that is lost once, and gives her seat to a new one', () => {
+    const { game, deck } = exercise();
+    let strength = 49;
+    deck.onLoss = () => strength--;
+    deck.provision(strength);
+    deck.launch('eagles', false);
+    game.advance(30);
+    const [lost, hurt] = deck.active.map((s) => s.unit!);
+    lost.hp = 0;
+    hurt.hp = 9;
+    deck.prune();
+    deck.prune();
+    expect(strength).toBe(48);
+    expect(deck.squadrons[0].lost).toBe(1);
+    // The spare takes the empty seat. Nobody touches the fighters that are out.
+    deck.provision(strength);
+    expect(deck.squadrons[0]).toMatchObject({ lost: 0, out: 3 });
+    expect(hurt.hp).toBe(9);
+    const slot = deck.slots.find((s) => s.rig.name === lost.name)!;
+    expect(slot).toMatchObject({ hp: 24, fuel: craftDrive.eagles.deltaV });
+    expect(slot.rig.lost).toBe(false);
+  });
+
+  it('counts no shuttle as a fighter', () => {
+    const { game, deck } = exercise();
+    const lose = vi.fn();
+    deck.onLoss = lose;
+    const petrel = deck.launch('petrels', false)!;
+    game.advance(20);
+    petrel.hp = 0;
+    game.advance(1);
+    expect(lose).not.toHaveBeenCalled();
+    deck.provision(0);
+    expect(deck.available('eagles')).toHaveLength(0);
+    expect(deck.slots.filter((s) => !s.seat && s.hp)).toHaveLength(1);
+  });
+});
+
 describe('Admiral squadrons on the bridge', () => {
   it('reads an unlaunched wing the same from the muster roll and from the deck', () => {
     const { deck } = exercise();

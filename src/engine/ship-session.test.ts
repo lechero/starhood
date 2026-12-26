@@ -366,6 +366,9 @@ it('works the bays and flies a scout on the voyage clock, and stands the bays do
   // A round fired in battle comes out of the magazine she saves.
   expect(session.expendRound('missiles')).toBe(true);
   expect(session.industry.magazine.missiles).toBe(107);
+  // And a fighter that does not come home, out of the wing she carries.
+  expect(session.loseFighter()).toBe(true);
+  expect(session.industry.wings).toEqual({ eagle: 47, corinari: 40, takaran: 40 });
   const saved = parseShipSave(
     saveShip(
       session.ship,

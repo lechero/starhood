@@ -247,10 +247,13 @@ export function createBattleControls(
   field: () => OrbitField,
   launchHold?: (craft: Craft) => string | undefined,
   // Aurora's magazines: what her ready racks hold as a fight opens, how far
-  // her sensors reach, and where each round fired is struck off.
+  // her sensors reach, and where each round fired is struck off. Her wing
+  // goes the same way: the fighters she has, and each one that is lost.
   magazine?: {
     kit: () => { Missiles: number; Torpedoes: number; reach: number };
     spend: (round: 'Missiles' | 'Torpedoes') => void;
+    wing?: () => number;
+    lose?: () => void;
   },
   damage?: BattleDamage,
   // Who a fight joined now brings besides the exercise's own: a raid's named
@@ -429,6 +432,12 @@ export function createBattleControls(
     const current = targets.findIndex((u) => u.id === game!.lock);
     lock(targets[(current + 1) % targets.length].id);
   }
+  /** Man the stands from the fighters she has, and strike off those she loses. */
+  function provision() {
+    if (!magazine?.wing || !game?.deck || game.fighting) return;
+    game.deck.provision(magazine.wing());
+    game.deck.onLoss = magazine.lose;
+  }
   function start(keepInventory = false) {
     setFlight(undefined);
     setAdvancing(false);
@@ -445,6 +454,7 @@ export function createBattleControls(
       game.tracks.reach = kit.reach;
       game.onFire = magazine!.spend;
     }
+    provision();
     if (damage) {
       damage.muster?.();
       game.armor = damage.armor;
@@ -464,11 +474,13 @@ export function createBattleControls(
       const told = cast?.();
       const drill = !raiding(told) && castOf(exerciseById(picked)!);
       battle.scenario = drill || told;
-      // A scenario is only played. She has full racks in it, whatever she has
-      // left aboard, and no round comes out of her own store.
+      // A scenario is only played. She has full racks and a full wing in it,
+      // whatever she has left aboard, and nothing comes out of her own store.
       if (drill) {
         Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
+        battle.deck?.provision(Infinity);
+        if (battle.deck) battle.deck.onLoss = undefined;
       }
     }
     battle.engage(battle.scenario?.start ?? way, 1 + Math.floor(Math.random() * 1e6));
@@ -566,7 +578,10 @@ export function createBattleControls(
       try {
         const restored = new VesselBattle(wing(), orbit, true);
         restored.resume(entry.state);
-        if (!exerciseOf(restored.cast)) restored.onFire = magazine?.spend;
+        if (!exerciseOf(restored.cast)) {
+          restored.onFire = magazine?.spend;
+          restored.deck!.onLoss = magazine?.lose;
+        }
         // Her hull is still her own: hits go on landing on the grid.
         if (damage) restored.armor = damage.armor;
         game = restored;
@@ -870,6 +885,12 @@ export function createBattleControls(
     canResume: (order: Intercept) =>
       !order.returnLeg && (links.has(engagementId(order)) || unloaded.has(engagementId(order))),
     deploy,
+    /** The bays have changed the wing. A fight that is on keeps what it opened with. */
+    provision() {
+      if (!game?.deck || game.fighting) return;
+      provision();
+      publish();
+    },
     refuelDeck() {
       if (!game) start(true);
       game?.deck?.refuel();

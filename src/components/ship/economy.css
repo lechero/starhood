@@ -1,0 +1,104 @@
+/* The economy view, on the Industry board and docked in the Admiral's. It
+   borrows that board's frame, and lays itself out by the room it is given. */
+.ec {container:economy/inline-size;--fighter:#1baf7a;--component:#3987e5;--other:#c98500}
+.ib-board .ec p {margin:0}
+.ib-board .ec p.ec-word {display:flex;align-items:center;gap:10px;margin-bottom:18px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:#0a1a2a;font:540 14px/1.4 var(--font-sans);color:#ebf6ff}
+.ec-word svg {flex:none;color:var(--mint)}
+.ec-word[data-tone=short] svg {color:var(--gold)}
+.ec-word[data-tone=stopped] svg {color:var(--warn)}
+.ec-word span {flex:1}
+.sd .ib-board .ec-word button {min-height:28px;padding:3px 10px;font-size:12.5px;white-space:nowrap}
+
+.ec-map {position:relative;display:grid;gap:22px;align-items:start}
+.ec-links {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ec-links path {fill:none;stroke-width:1.5;stroke-opacity:.6}
+.ec-col {display:grid;gap:8px;min-width:0;align-content:start}
+.ib-board .ec h4 {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 2px;font-size:14.5px}
+.ib-board .ec h4>span {margin:0;font-size:11.5px;text-align:right}
+.ib-board .ec-out h4:not(:first-child) {margin-top:8px}
+.ec-node {position:relative;display:block;padding:9px 12px;border:1px solid var(--edge);border-radius:9px;background:#0a1a2a}
+.sd .ib-board button.ec-node {display:block;width:100%;min-height:0;padding:9px 12px;border-radius:9px;background:#0a1a2a;color:inherit;font-weight:500;text-align:left}
+.sd .ib-board button.ec-node:hover {background:#102336}
+.ec-node[data-on],.sd .ib-board button.ec-node[data-on] {border-color:#4f7d97}
+.sd .ib-board button.ec-node[aria-pressed=true] {border-color:var(--cyan);background:#103447}
+.ec-node>span,.ec-node .ib-pair>span {font:11.5px/1.4 var(--font-mono);color:var(--quiet);white-space:nowrap}
+.ec-node>span {display:block;white-space:normal}
+.ec-node strong {min-width:0;font-size:13.5px;color:#ebf6ff}
+.ec-node strong em {padding:1px 6px;border-radius:4px;background:#173f5a;font:500 10px/1.5 var(--font-mono);font-style:normal;color:#bfe9ff}
+.ec-node b {font:550 13px var(--font-mono);color:#ebf6ff;white-space:nowrap}
+.ec-node b[data-none] {color:var(--gold)}
+.ec-node .ib-pair>span b {font-size:11.5px;color:var(--mint)}
+.ec-node .ib-meter {margin:6px 0 2px}
+.ec-out .ec-node .ib-meter {height:3px;margin:4px 0 0}
+.sd .ib-board .ec-out button.ec-node {padding-block:7px}
+.ec-out {gap:6px}
+.sd .ib-board .ec-node .ib-pair button {min-height:26px;padding:2px 9px;font-size:12px;white-space:nowrap}
+.sd .ib-board .ec-link {justify-content:flex-start;min-height:32px;padding:4px 2px;border:none;background:none;color:var(--cyan);font-size:12.5px;text-align:left}
+.sd .ib-board .ec-link:hover {color:#fff}
+.ec-link svg {flex:none}
+
+.ec-foot {display:grid;gap:14px;align-items:start}
+.ec-foot>section {min-width:0;padding:16px 18px;border:1px solid var(--edge);border-radius:12px;background:#0a1a2a}
+.ib-board .ec-foot h4 {font-size:16px;margin-bottom:6px}
+.ec-count {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0}
+.ec-count output {min-width:34px;text-align:center;font:600 17px var(--font-mono);color:#ebf6ff}
+.sd .ib-board .ec-count button {min-height:32px;padding:4px 10px;font-size:12.5px}
+.ec-count button span {font:12px var(--font-mono);color:var(--quiet)}
+.ec-count output+button {margin-right:8px}
+.ec-lines {display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:baseline}
+.sd .ib-board .ec-lines small {letter-spacing:.06em}
+.ec-lines .ib-cost {margin-bottom:10px}
+.ec-lines .ib-cost :is(b,em) {font:inherit;color:var(--quiet)}
+.ec-lines .ib-cost [data-short] em {color:var(--warn)}
+.ec-lines .ib-cost b {color:var(--gold)}
+.ib-board .ec p.ec-lack {margin:0 0 8px;color:var(--gold)}
+.ec-go {display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--edge)}
+.ec-go+.ib-why {margin:-4px 0 12px}
+.ec-go>span {flex:1;font:12px var(--font-mono);color:var(--quiet)}
+
+.ec-key {display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 12px;font-size:12px;color:var(--quiet)}
+.ec-key span {display:flex;align-items:center;gap:6px}
+.ec-key i {width:10px;height:10px;border-radius:3px}
+.ec [data-kind=fighter] {background:var(--fighter)}
+.ec [data-kind=component] {background:var(--component)}
+.ec [data-kind=other] {background:var(--other)}
+.ec-gantt {display:grid;gap:6px}
+.ec-bay {display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center}
+.ec-bay>div {position:relative;height:30px;border-radius:5px;background:#0d2030}
+.ec-bay u {position:absolute;top:0;bottom:0;width:1px;background:#a7d6ff1f}
+.sd .ib-board .ec-bay button {position:absolute;top:3px;bottom:3px;display:block;min-height:0;min-width:3px;padding:0;border:0;border-right:2px solid #0d2030;border-radius:4px;overflow:hidden;color:#03121c;text-align:left}
+.sd .ib-board .ec-bay button[data-kind=fighter] {background:var(--fighter)}
+.sd .ib-board .ec-bay button[data-kind=component] {background:var(--component)}
+.sd .ib-board .ec-bay button[data-kind=other] {background:var(--other)}
+.sd .ib-board .ec-bay button:is(:hover,:focus-visible) {filter:brightness(1.2)}
+.ec-bay button {container-type:inline-size}
+.ec-bay button span {display:block;padding:0 7px;font:600 11.5px/24px var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:44px) {.ec-bay button span {display:none}}
+.ec-hours>div {height:16px;background:none}
+.ec-hours span {position:absolute;top:0;font:10.5px/16px var(--font-mono);color:var(--quiet);white-space:nowrap}
+.ec-hours span:not(:first-child) {translate:-50% 0}
+.ec-hours span:last-child:not(:first-child) {translate:-100% 0}
+.ib-board .ec p.ec-told {margin-top:10px;min-height:20px;font:12px/1.6 var(--font-mono)}
+
+@container economy (min-width:560px) {
+  .ec-map {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 40px}
+  .ec-foot {grid-column:1/-1}
+}
+@container economy (min-width:900px) {
+  /* The order and the bay plan lie under the chain, beside the long list of what it is for. */
+  .ec-map {grid-template:auto 1fr / minmax(0,1fr) minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.25fr);gap:20px 44px}
+  .ec-out {grid-area:1/4/span 2/auto}
+  .ec-foot {grid-column:1/4;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+/* In one column the order comes first, under the line that says what is wanted. */
+@container economy (max-width:559px) {
+  .ec-foot {order:-1}
+  :is(.ec-raw,.ec-parts) {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  :is(.ec-raw,.ec-parts)>h4 {grid-column:1/-1}
+  .ec-lines {grid-template-columns:minmax(0,1fr);gap:4px}
+}
+@media (forced-colors:active) {
+  .ec [data-kind] {forced-color-adjust:none}
+}
+
+.ec-order {scroll-margin-top:12px}
