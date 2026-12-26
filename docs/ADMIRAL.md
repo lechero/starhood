@@ -27,6 +27,23 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 - **Practice** opens [battle scenarios](BATTLE-SCENARIOS.md). Choose **Locations** to face two frigates astern at Ceres, protect a scout over the Moon or intercept a fast strike group over Mars. These three exercises pause the voyage and end on exit or reload. In Falcon screen, protect Haven. The score follows Aurora’s survival. Training uses simulated aircraft, rounds and armor. During a live raid or bounty, fight the assigned contact. Restart and scenario selection are unavailable.
 - Check **Damage control** for repairs. Expand the wing in Operations to see aircraft away, recovering, ready and spare, plus parts on hand. Gather ore and use **Materials & assembly** to order a replacement. Finished fighters can take vacant stands between fights. A ship in the encyclopedia grants no aircraft or authority.
 
+## Run the bridge
+
+Choose **Bridge → Bridge crew** to take the watch. **Battle stations** opens combat. During a battle, **Bridge crew** sits beside the main chart. On a phone, tap the crew heading to open it. **Full fleet orders** still offers individual movement plans, launch schedules and fuel estimates.
+
+When sensors pick up a new hostile track or reacquire a lost one, the clock stops and the chart returns to the flagship, even if you closed the battle controls. Incoming rounds of the same type heading for the same target share one alert while that stream remains on the plot. **Overview** fits held tracks around the flagship. **Fit** and the closer zoom levels take you back to formation work.
+
+| Station | Use it to |
+| --- | --- |
+| Helm | Plot a move, coast, hold orbit, evade or break off. |
+| Navigation | Go to the last measured position of the selected contact. Choose an easy or hard burn. For a moving intercept, use Tactical. |
+| Sensors | Filter ships, fighters and ordnance. Choose a track to inspect it without changing the weapons lock. Switch the flagship between Link, Silent and Radar. |
+| Tactical | Lock the inspected target, order pursuit or fire the selected salvo. |
+| CAC | Launch a flight, choose a pilot, pair or squadron, then intercept, patrol or guard a specific ship. |
+| Comms | Select the ships to receive orders, choose screen or line, and order an attack or a return to the flagship. |
+
+Try **Lunar rescue**. In **CAC**, choose **Pair**, set **Protect** to **Kepler**, leave **Priority** on **Ordnance** and choose **Defend**. Check the two pilots’ assignments. The clock stays held until you press Play or choose **Next event**. Comma and period step the selected battle speed from 0.25× through 600×.
+
 ## Know which clock is running
 
 | Where | What moves | Where progress lives |

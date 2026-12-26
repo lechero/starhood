@@ -350,6 +350,21 @@ describe('what is drawn', () => {
     expect(hits.some((h) => h.id === 'battle/' + rook.id)).toBe(false);
   });
 
+  it('gives fighters and inbound missiles independent selectable tracks', () => {
+    const { game, session } = patrol();
+    game.engage('Inbound', 2);
+    const pilot = game.create('Viper', 'takaran', 'Fighter', false, [0, 0, 0], [0, 0, 0], 24);
+    park(game, pilot, [7e6, 3e6, 0]);
+    const round = game.create('M1', 'Missiles', 'Missile', false, [0, 0, 0], [0, 0, 0], 1);
+    round.target = game.flag.id;
+    park(game, round, [-5e6, 0, 0]);
+    for (const u of [pilot, round]) game.tracks.acquire(u, ratedG);
+    const { text, hits } = chart(game, session.snapshot(true));
+    expect(text).toContain('Viper');
+    expect(text).toContain('→ ' + game.flag.name);
+    for (const u of [pilot, round]) expect(hits.some(h => h.id === 'battle/' + u.id)).toBe(true);
+  });
+
   it('gives a salvo in flight one name and the time to arrival', () => {
     const { game, session } = patrol();
     game.assemble();

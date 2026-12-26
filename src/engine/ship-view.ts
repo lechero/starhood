@@ -1590,7 +1590,7 @@ export function shipView(
       const sidePanels = battle && battle.game.fleet && !layers.compactBattle;
       const overviewKm = battle && admiral && battle.game.fighting ? overviewReach(battle.game) : 0;
       const battleOverview = fitEngagement && fitOverview && overviewKm > 0;
-      fightKm = battleOverview ? overviewKm : battle && orbitalScale ? battleReach(battle.game, orbitalScale.stations, fightKm > 0) : 0;
+      fightKm = battle && orbitalScale ? battleReach(battle.game, orbitalScale.stations, fightKm > 0) : 0;
       const companyShips = alone && s.force ? formationInSight(s.force, s.state.elapsed) : [];
       const engagementKm = fightKm && admiral
         ? fightKm
@@ -1711,23 +1711,25 @@ export function shipView(
         reportZoomHint();
         restoreChart();
       }
+      // Keep the regular close Battle stop available while inspecting Overview.
+      const fitKm = battleOverview ? overviewKm : fightKm;
       // A fitted fight changes from the scene to the chart and back by itself.
       const view =
         fitEngagement && battle && (cameraMode === 'tactical' || cameraMode === 'navigation')
-          ? fightKm
+          ? fitKm
             ? 'navigation'
             : 'tactical'
           : undefined;
       const next = handoffMode ?? view ?? cameraMode;
       if (next !== cameraMode) {
         const chart = next === 'navigation' && view;
-        switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fightKm), following: false } : undefined);
+        switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fitKm), following: false } : undefined);
         changeCamera(next);
         // The switch was the fit's own. It goes on holding the camera.
         if (view && !handoffMode) fitEngagement = true;
       }
       if (view === 'navigation' && next === view && !following) {
-        const distance = chartZoom(orbitalScale, fightKm);
+        const distance = chartZoom(orbitalScale, fitKm);
         if (scaleFits) input.minDistance = Math.min(input.minDistance, scaleFits.chartNear);
         if (Math.abs(distance - input.requestedDistance) > 1e-4) input.zoomTo(distance);
       }

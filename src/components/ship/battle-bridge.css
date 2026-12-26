@@ -48,4 +48,12 @@
 
 .sd .bb-crew svg.vb-hull[data-hostile] {color:#ff9783}
 .bb-split > select {flex:1 1 0}
-.bb-split > select + button {padding-inline:10px}
+.bb-split > select + button {flex:0 0 auto;padding-inline:10px}
+
+@media(max-width:400px) {
+  .sd[data-vessel][data-compact-battle] .vb-event .bc-switch button {padding-inline:4px;font-size:11px}
+  .sd[data-compact-battle] .vb-event .vb-ahead {padding-inline:5px}
+}
+@media(max-width:360px) {
+  .sd[data-compact-battle] .vb-event .vb-ahead time {display:none}
+}

@@ -690,6 +690,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       prepareOverview();
     },
   );
+  // Detection can happen during a frame that still has the voyage layers.
+  // Fit only once those layers and the camera mode have been published.
+  createEffect(() => encounter.enabled() && encounter.alert(), ids => {
+    if (ids) view?.frameContact(true, true);
+  });
   function prepareOverview() {
     setCircular(undefined);
     setBattlePane(undefined);
@@ -3972,6 +3977,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       });
     const key = (event: KeyboardEvent) => {
       if (event.target instanceof Element && event.target.closest('dialog.bc')) return;
+      if (engaged() && (event.code === 'Comma' || event.code === 'Period')) return clockKey(event);
       if (freeView()) {
         if (event.code === 'Space' && engaged() && event.target instanceof HTMLCanvasElement) {
           event.preventDefault();
@@ -4125,7 +4131,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (
         event.code === 'Space' &&
         !event.repeat &&
-        !planning() &&
+        (!planning() || encounter.sharedClock()) &&
         !(event.target instanceof HTMLElement && event.target.closest('button, input, select, a'))
       ) {
         event.preventDefault();

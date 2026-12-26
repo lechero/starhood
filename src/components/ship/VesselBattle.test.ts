@@ -830,8 +830,10 @@ describe('choosing a scenario', () => {
     const game = controls.game()!;
     const [ship] = game.hostiles;
     expect(game.tracks.holds(ship)).toBe(false);
-    park(game, ship, [950_000, 0, 0]);
+    park(game, ship, [9200, 1500, 0]);
+    ship.posture = 'radar';
     ship.mind = undefined;
+    ship.docked = 0;
     controls.hide();
     controls.setSpeed(speed);
     controls.setCareful(false);
@@ -854,8 +856,33 @@ describe('choosing a scenario', () => {
     controls.tick(3100, 0.1 / speed, true);
     flush();
     expect(game.now - at).toBeCloseTo(0.1, 3);
+    expect(controls.alert()?.map(id => game.get(id)?.name)).toBeUndefined();
     expect(controls.running()).toBe(true);
-    expect(controls.alert()).toBeUndefined();
+  });
+
+  it('stops next event on a fighter contact and orders a pair to guard a specific ship', () => {
+    const { controls } = bridge();
+    const game = controls.game()!;
+    const fighter = game.create('Viper', 'takaran', 'Fighter', false, [0, 0, 0], [0, 0, 0], 24);
+    park(game, fighter, [12_000, 1500, 0]);
+    controls.nextEvent();
+    flush();
+    controls.tick(400, 0.4, true);
+    flush();
+    expect(controls.alert()).toContain(fighter.id);
+    expect(controls.running()).toBe(false);
+    expect(controls.advancing()).toBe(false);
+    controls.choose('lunar-rescue');
+    flush();
+    const units = controls.hud().fleet!.roster;
+    const target = units.find(u => u.name === 'Kepler')!.id;
+    const pilots = units.filter(u => u.kind === 'Fighter').map(u => u.id);
+    const order = { kind: 'Defend', priority: 'Ordnance', target } as const;
+    expect(controls.direct(pilots.slice(0, 2), order)).toBeTruthy();
+    const tasks = controls.game()!.commands.tasks;
+    for (const id of pilots.slice(0, 2)) expect(tasks.get(id)).toMatchObject(order);
+    expect(tasks.get(pilots[2])).toBeUndefined();
+    expect(controls.running()).toBe(false);
   });
 
   it('briefs both pursuers and keeps inspection separate from the weapons lock', () => {

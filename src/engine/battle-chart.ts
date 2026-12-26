@@ -64,7 +64,7 @@ export function battleRings(game: VesselBattle) {
 /** Flagship-centred chart. Only measured tracks count, never the distance
  * back to the planet or a contact the sensors have yet to pick up. */
 export function overviewReach(game: VesselBattle) {
-  let km = 2 * ADMIRAL_THEATER;
+  let km = 1.5 * ADMIRAL_THEATER;
   for (const unit of game.contacts) {
     if (!unit.hp || !game.tracks.holds(unit)) continue;
     const fix = unit.friendly ? unit : game.tracks.estimate(unit);
@@ -624,14 +624,15 @@ export function drawBattleLayer(
     const fix = craft.friendly ? craft : game.tracks.estimate(craft);
     const at = about(fix.position);
     const p = project(at);
-    if (!near(p, 0) || (craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6)) continue;
+    if (!near(p, 0)) continue;
     const ink = craft.friendly ? cyan : red;
     const picked = craft === focus || highlight?.includes(craft.id);
     const pixels = markSize(craft.kind, frame.reach, picked);
     const next = project(plus(at, space.thrustOut(fix.velocity)));
-    mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
+    const aboard = craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6;
+    if (!aboard) mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
     const side = Math.max(20, pixels);
-    hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
+    if (!aboard) hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
     const nearby = groups.find(g => craft.friendly === g.craft.friendly && craft.kind === g.craft.kind &&
       Math.hypot(g.p.x - p.x, g.p.y - p.y) < 30);
     if (nearby) {
@@ -641,13 +642,14 @@ export function drawBattleLayer(
   }
   for (const { craft, p, count, ink, side } of groups) {
     const fix = craft.friendly ? craft : game.tracks.estimate(craft);
-    if (tracks.forecast) {
+    if (tracks.forecast && game.tracks.holds(craft)) {
       const drift = minus(fix.velocity, flag.velocity);
       const vector = project(about(plus(fix.position, drift, 30)));
       line([p, vector], ink + 'ba', 1.3, [3, 3]);
     }
     const label = count > 1 ? count + ' ' + craft.kind.toLowerCase() + 's' : craft.name;
-    const box = plate(craft.id, p, [label], ink, side / 2 + 2, [], identity(craft));
+    const gap = Math.hypot(p.x - here.x, p.y - here.y) < frame.size ? frame.size * 0.8 : side / 2 + 2;
+    const box = plate(craft.id, p, [label], ink, gap, [], identity(craft));
     if (box) hits.push({ id: 'battle/' + craft.id, ...box });
   }
   ctx.restore();

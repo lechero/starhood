@@ -63,13 +63,18 @@ export function BattleBridge(props: {
   const escorts = () => friendlies().filter(u => (ships() ?? [flag()]).includes(u.id)).map(u => u.id);
   const protectedShip = () => friendlies().find(u => u.id === (guard() ?? flag()));
   const which = () => flight()?.[group()].map(u => u.id) ?? [];
-  const ready = () => hud().squadrons?.some(s => s.stage === 'Ready');
+  const ready = () => hud().squadrons?.some(s => s.ready > 0);
   const toShip = () => fleet().roster.find(u => u.id === flag());
   const attackable = () => threat()?.held && threatClass(threat()!) !== 'Ordnance';
   const inspect = (id: number) => {
     ops().inspect(id);
     say('');
   };
+  function filter(kind: Priority) {
+    setCategory(kind);
+    const first = contacts().find(u => kind === 'Any' || threatClass(u) === kind);
+    if (first) inspect(first.id);
+  }
   function change(name: Station) {
     setStation(name);
     say('');
@@ -147,11 +152,12 @@ export function BattleBridge(props: {
             </Show>
             <Show when={station() === 'Sensors'}>
               <div class="bb-split">
-                <select aria-label="Filter tracks" value={category()} onChange={e => setCategory(e.currentTarget.value as Priority)}>
+                <select aria-label="Filter tracks" value={category()} onChange={e => filter(e.currentTarget.value as Priority)}>
                   <For each={priorities}>{kind => <option value={kind}>{kind === 'Any' ? 'All tracks' : kind}</option>}</For>
                 </select>
                 <button disabled={!threat()} onClick={() => ops().focus(threat()!.id, false)}>Follow</button>
               </div>
+              <Show when={category() !== 'Any' && !filtered().length}><p>No tracks in this class</p></Show>
               <div class="bb-list">
                 <For each={filtered()} keyed={false}>{u => (
                   <button aria-pressed={threat()?.id === u().id ? 'true' : 'false'} onClick={() => inspect(u().id)}>
@@ -197,7 +203,7 @@ export function BattleBridge(props: {
               <p>{hud().target ? 'Weapons lock · ' + hud().target!.name : 'No weapons lock'}</p>
               <div class="bb-split">
                 <For each={['Missiles', 'Torpedoes'] as const}>{weapon =>
-                  <button title={hud().blocked[weapon]} disabled={!hud().target || !!hud().blocked[weapon]} onClick={() => ops().order(weapon)}>
+                  <button title={hud().blocked[weapon]} disabled={!hud().target || hud().target!.id !== threat()?.id || !!hud().blocked[weapon]} onClick={() => ops().order(weapon)}>
                     {weapon} · {hud().ammo[weapon]}
                   </button>
                 }</For>
