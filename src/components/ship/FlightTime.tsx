@@ -87,6 +87,7 @@ export function FlightTime(props: {
   preview: boolean;
   setRate: (value: number) => void;
   compact?: boolean;
+  owner?: string;
   expanded?: boolean;
   expand?: () => void;
   toggleOrbit: () => void;
@@ -144,8 +145,9 @@ export function FlightTime(props: {
         </button>
       </Show>
       <Show when={props.compact}>
-        <button class="am-clock" aria-label="Flight clock settings" title="Time and speed"
+        <button class="am-clock" aria-label="Flight clock settings" title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale()}
           aria-expanded={props.expanded ? 'true' : 'false'} onClick={() => props.expand?.()}>
+          <b>{props.owner}</b>
           <span>{utc().slice(11, 19)}</span>
           <small>{running() ? scale() : 'Paused'} <Glyph name="down" size={12} /></small>
         </button>
@@ -159,7 +161,7 @@ export function FlightTime(props: {
             {utc().slice(11, 19)}
           </time>
           <div class="sd-rate">
-            <small>{state()}</small>
+            <small>{props.compact && props.owner ? props.owner + ' · ' : ''}{state()}</small>
             <TimeScale
               rates={props.rates}
               preview={props.preview}

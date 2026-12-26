@@ -1,23 +1,23 @@
 # Flying from Admiral
 
-Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open the [flight view](/admiral). Tap Aurora or the ship button at bottom center to open **Helm**, **Tactical**, **CAC** and **Economy**. The green arc shows hull integrity and the blue arc shows fuel. **Bridge** gives the exact percentages and opens the ship’s stations.
+Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open the [flight view](/admiral). Tap Aurora or the ship button at bottom center to open **Helm**, **Fire control**, **Air wing** and **Economy**. The green arc shows hull integrity and the blue arc shows fuel. **Bridge** gives the exact percentages and opens the ship’s stations.
 
-- Tap a ship, world or station for its available actions. Tap empty space to clear the selection.
-- Open **Fleet** on the left for vessels, orders and signals. The radar button at bottom left switches between the formation and the ship. **Tactical** in the ship menu opens fire control.
-- Drag the ruler on the right to zoom. On a phone, tap the current scale below it for presets.
-- Use the play button at bottom right to start or pause time. Tap the time to change speed.
+- Tap a ship, world or station for its available actions. The selected contact stays marked when you switch stations. Use **Frame** to find it again, or the × beside it to clear the mark. A lost track shows no bearing until sensors reacquire it.
+- Open **Fleet** on the left for vessels, orders and signals. The radar button at bottom left switches between the formation and the ship. The smaller button beside it opens **Course** and shows the destination when one is known.
+- Drag the ruler on the right to zoom. On a phone, tap the current scale below it for **Ship**, **Fleet**, **Orbit** and **Sol**. Turn **Grid** on or off at orbital ranges up to 2 million km. The zoom stays put. Ship icons can be enlarged for visibility. Sol compresses distances beyond 1 AU. Range and time readings stay physical.
+- Use the play button at bottom right to start or pause time. The clock identifies the active flight, fleet, remote command, practice or preview. Tap the time to change speed.
 - Open [Operations](/admiral?board=operations) with the grid button at the upper right or press **G**. The top card shows the next decision. The tabs lead to Threats, Contracts, Economy and Story.
 
 ## Try a delivery
 
-1. At Meridian Yard, open **Operations** and inspect the suggested course to the Moon. The optional **Moon express** posting carries dispatches. Select **Accept mission** to take it. Choosing a course alone earns no reward.
-2. Select **Plot course to Moon**. Try **Orbit**, then Back twice. The first step restores the chart and the next step reopens the job. A phone’s Back button and the ruler’s Back control work here. Back never undoes a purchase, job or burn.
-3. Close the job, execute the course and let Aurora reach her berth. A saved flight can finish the crossing while you are away. Open the active mission in Operations and claim **1,200 cr**. Check **Economy → Ledger** for one bonus.
+1. At Meridian Yard, expand **Moon express** on the chart. Compare the payout, fuel cost and flight time. Choose **Accept dispatches** before departure. A plain flight to the Moon earns no reward. If you hid the offer, open **Operations** to find the job again.
+2. Select **Review course**. Try a preview, exit and check that the dispatches are still aboard. Use **Back** to retrace camera and station changes. Going back never undoes a purchase, job or burn.
+3. Execute the course and let Aurora reach her berth. A saved flight can finish the crossing while you are away. Claim **1,200 cr**, check **Economy → Ledger** for one bonus and look at the next offer.
 4. For local work, use **Cargo runs** to assign a shuttle. **Station board** lists courier and freight postings. **See bounties** leads to Contracts.
 
 ## Watch a transfer
 
-Choose **Course → Transit** to fit the transfer on Admiral’s chart. A plotted course starts a preview. An existing preview or live flight keeps its current time. Scroll, pinch or drag the logarithmic zoom ruler between the hull and the outer planets. **Route** on the ruler brings the crossing back into view.
+Choose **Course → Transit** to fit the transfer on Admiral’s chart. A plotted course starts a preview. An existing preview or live flight keeps its current time. Scroll, pinch or drag the logarithmic zoom ruler between the hull and the outer planets. **Fit route** on the ruler brings the crossing back into view while a route is available.
 
 - **Route** shows the departure world, Aurora and the moving destination. The dashed path is behind her. Follow the bright chevrons to the highlighted arrival berth. Choose **View → Arrival** to center it or **View → Slingshot** to compare flybys. Expand the course details for **Station orbits**.
 - **Fleet** fits nearby escorts. Select a hull or its label to highlight it and read the range. Each ship adjusts its spacing and turns at a different time. These visual corrections follow the planned course and share Aurora’s clock and fuel budget.
@@ -30,12 +30,12 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 1. At Meridian Yard, tap the ship button and select **Helm**, or press **H**. Choose **Cast off**. Aurora lets go of the yard and coasts on its orbit.
 2. If the orbit is out of view, select **Chart** on the card. The cyan loop is the way ahead. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
 3. Hold **S** to bring it back down. If the loop turns red and ends on **Impact**, burn prograde again: the clock slows to give you the time.
-4. Click any ship on the chart. The card names her, gives her range and offers **Fly to *name*** with the time and the Δv. Select it, and Aurora flies there and takes station astern of her.
+4. Click any ship on the chart. The card gives her bearing and current range. Open **Details** for the separate rendezvous distance to the safe point astern. Check the flight time and Δv, choose **Review flight**, then confirm **Fly to**. Closing a review leaves your orders alone.
 5. Cast off again, pick **Meridian Yard** under **Target** and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.
 6. Back at the yard, select **1M km** on the card. The chart opens to everything within 1,000,000 km, with the Moon’s ships as one mark, **Moon · 8 in reach**. Pick one under **Around the Moon**, choose **Plot a course to the Moon** and read the dashed course before **Fly the course to the Moon**.
 7. Pick **Intrepid** and select **Edge-on**. The green dashed line is the flight the helm would fly, the violet line is where her orbit crosses yours, and the card reads the angle between the two planes and the nearest the two ships come.
 
-**Space** holds the clock and the drive with it. **X** cuts a latched burn. **Esc** cuts the drive, then drops the target, then closes the helm. The keys, the throttle and the marks on the chart are listed under [Taking the helm](SHIP-ART.md#taking-the-helm-on-admiral).
+**Space** holds the clock and the drive with it. **X** cuts a latched burn. **Esc** cuts the drive first. It steps back through views before clearing the target and closing Helm. The keys, the throttle and the marks on the chart are listed under [Taking the helm](SHIP-ART.md#taking-the-helm-on-admiral).
 
 ## Command a defense
 
@@ -47,7 +47,7 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 
 ## Run the bridge
 
-Open the ship menu and choose **Tactical** for fire control, **CAC** for the air wing or **Bridge → Bridge crew** for the watch. Opening a station leaves the fighters aboard. If you advance time or issue orders, close the panel to keep the formation flying. Once the wing is aboard, **Stand down** returns control to the voyage clock. **Battle stations** opens combat. During a battle, **Bridge crew** sits beside the main chart. On a phone, tap the crew heading to open it. **Full fleet orders** still offers individual movement plans, launch schedules and fuel estimates.
+Open the ship menu and inspect **Fire control** (Tactical) or **Air wing** (CAC) without changing time or launching fighters. **Take command** pauses flight for fleet orders. You can also reach the watch from **Bridge → Ship and bridge details → Bridge crew**. If you advance time or issue orders, close the panel to keep the formation flying. Once the wing is aboard, **Stand down** returns control to the voyage clock. **Battle stations** opens combat. During a battle, **Bridge crew** sits beside the main chart. On a phone, tap the crew heading to open it. **Full fleet orders** still offers individual movement plans, launch schedules and fuel estimates.
 
 When sensors pick up a new hostile track or reacquire a lost one, the clock stops and the chart returns to the flagship, even if you closed the battle controls. Incoming rounds of the same type heading for the same target share one alert while that stream remains on the plot. **Overview** fits held tracks around the flagship. **Fit** and the closer zoom levels take you back to formation work.
 

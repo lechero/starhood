@@ -1,11 +1,14 @@
-/* Space operations use the existing camera. Give it the entire space
-   between the clock and the active controls, including when rotated. */
+/* Keep the same camera and clock while the map controls are open. */
 .sd[data-admiral][data-space-layer] > :not(.sd-space,.sd-window,.am-field-hud,.sd-time,.sd-save-error),
 .sd[data-space-layer] .sd-window > :not(.sd-scope) {display:none!important}
 .sd[data-space-layer] {
   --am-field-top:calc(var(--edge-y) + 56px);
-  --am-field-bottom:calc(var(--foot) + 229px);
+  --am-field-bottom:calc(var(--foot) + 265px);
   --am-field-left:env(safe-area-inset-left,0px);
+}
+@media (max-width:850px) and (min-height:521px), (max-width:499px) {
+  .sd[data-space-layer] {--am-field-bottom:calc(var(--shelf) + 265px)}
+  .sd[data-space-layer] .am-field-panel {bottom:var(--shelf)}
 }
 .sd[data-space-layer] .sd-window {
   inset:var(--am-field-top) env(safe-area-inset-right,0px) var(--am-field-bottom) var(--am-field-left)!important;transition:none!important;
