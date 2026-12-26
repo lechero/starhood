@@ -711,7 +711,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       const fixed = hunts()?.cards.find(card => card.stage === 'fixed');
       return { tag: fixed ? 'hunt:' + fixed.world : 'exercise:standard', allies: cast?.allies };
     },
-    () => {
+    (brief) => {
+      contactPending = true;
+      if (!brief) return;
       setFollowingShip(undefined);
       setEscort(undefined);
       setSurface(false);
@@ -725,7 +727,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setSystemsOpen(undefined);
       setDamageOpen(false);
       letGo();
-      contactPending = true;
       prepareOverview();
     },
   );

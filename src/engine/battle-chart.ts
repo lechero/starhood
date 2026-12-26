@@ -477,23 +477,32 @@ export function drawBattleLayer(
     }
 
   // ── Rounds in the air, a salvo at a time ──
-  const flights = new Map<string, { rounds: Unit[]; prey: Unit; due: number }>();
-  for (const round of contacts) {
-    if (!isRound(round)) continue;
-    const prey = game.get(round.target);
-    if (!prey || !game.tracks.known(prey)) continue;
-    const key = round.kind + round.friendly + prey.id;
-    const due = game.outlook.due(round, prey) ?? Infinity;
-    const held = flights.get(key);
-    if (held) {
-      held.rounds.push(round);
-      held.due = Math.min(held.due, due);
-    } else flights.set(key, { rounds: [round], prey, due });
-  }
-  for (const { rounds, prey, due } of flights.values()) {
-    const ink = rounds[0].friendly ? cyan : '#ffba68';
+  const pointer = (id: string, p: Point, ink: string) => {
+    // Off the chart or behind the controls: which way, and how far.
+    const way = Math.atan2(p.y - here.y, p.x - here.x);
+    const { left, right, top, bottom } = frame.clear;
+    const [dx, dy] = [Math.cos(way), Math.sin(way)];
+    const from = { x: here.x - middle.x, y: here.y - middle.y };
+    const steps = [dx > 0 ? (right - 16 - from.x) / dx : (left + 16 - from.x) / dx, dy > 0 ? (bottom - 16 - from.y) / dy : (top + 16 - from.y) / dy];
+    let reach = Math.min(Math.hypot(p.x - here.x, p.y - here.y), ...steps.filter((n) => n > 0));
+    if (!Number.isFinite(reach)) return;
+    while (reach > 24 && covered({ x: here.x + dx * reach, y: here.y + dy * reach })) reach -= 4;
+    const q = { x: here.x + dx * reach, y: here.y + dy * reach };
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    for (const [r, a] of [[8, 0], [6, 2.4], [6, -2.4]]) ctx.lineTo(q.x + r * Math.cos(way + a), q.y + r * Math.sin(way + a));
+    ctx.fill();
+    hits.push({ id, ...q, w: 30, h: 30 });
+    return q;
+  };
+  // Draw trajectories underneath hulls. Allocate the ships their names
+  // before spending the remaining label space on ammunition.
+  const labels: { round: Unit; at: Point; ink: string; label: string; to: string }[] = [];
+  const flights = game.outlook.salvos(contacts);
+  for (const { rounds, prey, due, lead: round } of flights) {
+    const ink = round.friendly ? cyan : '#ffba68';
     const at = rounds.map((r) => project(about((r.friendly ? r : game.tracks.estimate(r)).position)));
-    const lead = at[0];
+    const lead = at[rounds.indexOf(round)];
     const path = Number.isFinite(due) && prey.kind === 'Ship' ? game.outlook.path(prey) : undefined;
     const end = path?.host === frame.id ? pathAt(path, due) : undefined;
     const goal = end ? project(end) : project(about((prey.friendly ? prey : game.tracks.estimate(prey)).position));
@@ -506,19 +515,26 @@ export function drawBattleLayer(
       ctx.lineTo(goal.x + 4, goal.y + 4 * d);
     }
     ctx.stroke();
+    const drawn: Point[] = [];
     at.forEach((p, i) => {
       const picked = focus === rounds[i] || highlight?.includes(rounds[i].id);
-      const pixels = markSize(rounds[i].kind, frame.reach, picked);
       hits.push({ id: 'battle/' + rounds[i].id, ...p, w: 20, h: 20 });
+      if (!near(p, 0) || covered(p)) return;
+      // At overview scale a tight stream shares a glyph. Zooming in
+      // separates the marks naturally, and every round keeps its hit area.
+      if (!picked && drawn.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 12)) return;
+      drawn.push(p);
+      const pixels = markSize(round.kind, frame.reach, picked);
       mark(p, identity(rounds[i]), ink, pixels, Math.atan2(goal.y - p.y, goal.x - p.x));
     });
-    if (!near(lead, 0)) continue;
-    // Keep individual rounds selectable. Reserve scarce label space for
-    // incoming guided weapons and the stream being followed.
-    if (rounds[0].kind === 'Slug' && flights.size > 3 && !rounds.some(u => u === focus || highlight?.includes(u.id))) continue;
-    const label = salvo(rounds[0].kind, rounds.length) + (Number.isFinite(due) ? ' · ' + clock(due - game.now) : '');
-    const box = plate(100_000 + rounds[0].id, lead, [label, '→ ' + prey.name], ink, 9, [[label]]);
-    if (box) hits.push({ id: 'battle/' + rounds[0].id, ...box });
+    const guided = !round.friendly && round.kind !== 'Slug';
+    const tracked = rounds.some(u => u === focus || highlight?.includes(u.id));
+    if (round.kind === 'Slug' && flights.length > 3 && !tracked) continue;
+    const visible = near(lead, 0) && !covered(lead);
+    const anchor = visible ? lead : guided || tracked ? pointer('battle/' + round.id, lead, ink) : undefined;
+    if (!anchor) continue;
+    const label = salvo(round.kind, rounds.length) + (Number.isFinite(due) ? ' · ' + clock(due - game.now) : '');
+    labels.push({ round, at: anchor, ink, label, to: '→ ' + prey.name });
   }
 
   // ── Who is where ──
@@ -564,21 +580,8 @@ export function drawBattleLayer(
       }
     }
     if (!near(p, 0) || covered(p)) {
-      // Off the chart or behind the controls: which way, and how far.
-      const way = Math.atan2(p.y - here.y, p.x - here.x);
-      const { left, right, top, bottom } = frame.clear;
-      const [dx, dy] = [Math.cos(way), Math.sin(way)];
-      const from = { x: here.x - middle.x, y: here.y - middle.y };
-      const steps = [dx > 0 ? (right - 16 - from.x) / dx : (left + 16 - from.x) / dx, dy > 0 ? (bottom - 16 - from.y) / dy : (top + 16 - from.y) / dy];
-      let reach = Math.min(Math.hypot(p.x - here.x, p.y - here.y), ...steps.filter((n) => n > 0));
-      if (!Number.isFinite(reach)) continue;
-      while (reach > 24 && covered({ x: here.x + dx * reach, y: here.y + dy * reach })) reach -= 4;
-      const q = { x: here.x + dx * reach, y: here.y + dy * reach };
-      ctx.fillStyle = ink;
-      ctx.beginPath();
-      for (const [r, a] of [[8, 0], [6, 2.4], [6, -2.4]]) ctx.lineTo(q.x + r * Math.cos(way + a), q.y + r * Math.sin(way + a));
-      ctx.fill();
-      hits.push({ id, ...q, w: 30, h: 30 });
+      const q = pointer(id, p, ink);
+      if (!q) continue;
       const box = plate(contact.id, q, [contact.name, away], ink, 12, [[contact.name + ' ' + away]], identity(contact));
       if (box) hits.push({ id, ...box });
       continue;
@@ -616,7 +619,7 @@ export function drawBattleLayer(
     const brief = aside && Math.min(width, height) < 520;
     // Between salvos and rings there may be no room for all of that. A raider
     // still gets her name and range.
-    const less = contact.friendly ? [] : [[contact.name, away], [contact.name + ' ' + away]];
+    const less = contact.friendly ? [] : [[contact.name, away], [contact.name + ' ' + away], [contact.name]];
     const text = protectedShip ? [contact.name, 'Protect · ' + Math.ceil(100 * contact.hp / contact.maxHp) + '%']
       : brief ? [contact.name, away] : plateText(game, contact, units);
     // A close escort can be underneath the magnified flagship. Place the
@@ -624,10 +627,14 @@ export function drawBattleLayer(
     const close = Math.hypot(p.x - here.x, p.y - here.y) < frame.size;
     const gap = close ? frame.size * 0.85 : picked ? rim + 4 : side / 2 + 2;
     const box = plate(contact.id, p, text, ink, gap, protectedShip ? [[contact.name]] : less, model);
-    if (box && (close || protectedShip)) {
+    if (box && (close || protectedShip || Math.abs(box.y - p.y) > box.h / 2)) {
       line([p, { x: box.x + Math.sign(p.x - box.x) * box.w / 2, y: box.y }], ink + 'b0', 1, [2, 3]);
     }
     if (box) hits.push({ id, ...box });
+  }
+  for (const { round, at, ink, label, to } of labels.sort((a, b) => Number(a.round.friendly) - Number(b.round.friendly))) {
+    const box = plate(100_000 + round.id, at, [label, to], ink, 10, [[label]]);
+    if (box) hits.push({ id: 'battle/' + round.id, ...box });
   }
   // A flight shares a plate only while its members occupy the same
   // patch of sky. Each pilot keeps an individual hit target.

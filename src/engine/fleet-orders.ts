@@ -442,6 +442,12 @@ export class FleetOrders {
       left: unit.deltaV - plan.dv,
     };
   }
+  /** The pursuit needs a ranged fix from every selected hull. This check
+   * stays cheap enough for the bridge to show while the clock is running. */
+  bearingOnly(unit: Unit, target: Unit, fix: { position: Vec3; spread: number } = this.game.tracks.estimate(target)) {
+    return unit.kind === 'Ship' && target.kind === 'Ship' && fix.spread > 0.2 * Math.max(1, rangeOf(unit, fix))
+      ? 'Only a bearing on ' + target.name : '';
+  }
   private drawAttack(
     base: Drawn,
     target: Unit,
@@ -464,7 +470,8 @@ export class FleetOrders {
       return range > 1000 * SORTIE_RANGE ? { ...base, reason: target.name + ' is beyond a fighter’s reach' } : { ...base, task };
     // A ship does not run after a fighter. She shoots when it comes near.
     if (target.kind !== 'Ship') return this.priced(base, undefined, task);
-    if (fix.spread > 0.2 * range) return { ...base, reason: 'Only a bearing on ' + target.name };
+    const reason = this.bearingOnly(unit, target, fix);
+    if (reason) return { ...base, reason };
     const side = Math.sign(slot[1] || 1) * Math.ceil(index / 2) * 150_000;
     const reach = standOff + target.length;
     const stand = add(game.nav.beside(fix, unit.position, reach), [0, side, 0]);
