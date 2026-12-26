@@ -79,6 +79,8 @@ export interface GameFacts {
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;
+  /** The Julian date on the voyage clock: where the worlds stand decides how long a crossing is. */
+  jd?: number;
 }
 
 export interface DeckProfile {

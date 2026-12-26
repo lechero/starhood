@@ -40,11 +40,11 @@
 
 ## Goods
 
-| Machinery | costs 189 (made here) | pays 242 (the slips) | pays 285 (the yards) | pays 323 (nothing is made here) |
-| Food | costs 84 (grown below) | pays 128 (nothing grows) | costs 74 (the farms of Mars) | pays 247 (every meal came a long way) |
+| Machinery | costs 189 (made here) | pays 228 (the slips) | pays 285 (the yards) | pays 323 (nothing is made here) |
+| Food | costs 84 (grown below) | pays 114 (nothing grows) | costs 74 (the farms of Mars) | pays 219 (every meal came a long way) |
 | Propellant | · | costs 63 (made here) | pays 190 (ships bound out) | · |
 | Water ice | pays 181 (the ring drinks) | · | pays 143 (the farms) | costs 58, pays 52 (cut below) |
-| Metals | pays 204 (the yards) | costs 116 (smelted here) | pays 228 (the slips) | · |
+| Metals | pays 143 (the yards) | costs 116 (smelted here) | pays 228 (the slips) | · |
 | Hydrated ore | · | pays 200 (the fuel works) | · | costs 79, pays 71 (cut below) |
 | Iron-nickel | pays 304 (the yards) | · | pays 266 (the slips) | pays 143 (for the trip in) |
 | Basalt | · | pays 81 (the builders) | · | pays 38 (ballast) |
@@ -95,13 +95,13 @@
 
 ## Fares
 
-| Survey team | 3 to 4 | 190 cr | 22 cr | Room for their instrument cases: 2 free pods when they go ashore | 15% | Highport, Shackleton Port |
-| Company clerk | 1 | 210 cr | 20 cr | To arrive on the day, not a day late | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange |
-| Miners on rotation | 2 to 4 | 90 cr | 9 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange |
-| A family moving out | 3 to 4 | 150 cr | 16 cr | No fight on the way: run or pay, do not shoot | 20% | Highport, Phobos Yard |
-| Navy officer on leave | 1 | 260 cr | 34 cr | No stop on the way | 15% | Phobos Yard, Highport |
-| Somebody who gives no name | 1 | 420 cr | 40 cr | To be ashore before you see the harbour master | 20% | Occator Exchange |
-| Two engineers and their crates | 2 | 300 cr | 26 cr | Their crates beside them: do not sell the hold out from under them | 10% | a first assignment only |
+| Survey team | 3 to 4 | 40 cr | 28 cr | Room for their instrument cases: 2 free pods when they go ashore | 15% | Highport, Shackleton Port |
+| Company clerk | 1 | 45 cr | 26 cr | To arrive on the day, not a day late | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange |
+| Miners on rotation | 2 to 4 | 20 cr | 12 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange |
+| A family moving out | 3 to 4 | 30 cr | 21 cr | No fight on the way: run or pay, do not shoot | 20% | Highport, Phobos Yard |
+| Navy officer on leave | 1 | 55 cr | 42 cr | No stop on the way | 15% | Phobos Yard, Highport |
+| Somebody who gives no name | 1 | 90 cr | 53 cr | To be ashore before you see the harbour master | 20% | Occator Exchange |
+| Two engineers and their crates | 2 | 60 cr | 35 cr | Their crates beside them: do not sell the hold out from under them | 10% | a first assignment only |
 
 ## Claims
 

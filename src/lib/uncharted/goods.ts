@@ -50,7 +50,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     ice: [55, 'cut below'],
     hydrate: [75, 'cut below'],
     machinery: [340, 'nothing is made here'],
-    food: [260, 'every meal came a long way'],
+    food: [230, 'every meal came a long way'],
     'iron-nickel': [150, 'for the trip in'],
     basalt: [40, 'ballast'],
     pgm: [1_100, 'for the trip in'],

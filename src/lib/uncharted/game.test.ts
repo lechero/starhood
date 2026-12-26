@@ -163,7 +163,8 @@ describe('jobs', () => {
     game = tick(game, at(DAY, 'moon'));
     const before = game.purse;
     game = ok(handOver(game, offer.id));
-    expect(game.purse).toBeGreaterThan(before + 1_200);
+    // The posting says 1,000 cr, and Sefa at Operations adds 6% to it.
+    expect(game.purse).toBe(before + 1_060);
     expect(usedPods(game)).toBe(0);
     expect(refusal(handOver(game, offer.id))).toMatch(/No such job/);
     expect(game.purse).toBe(balance(game));

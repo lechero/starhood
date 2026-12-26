@@ -1,5 +1,5 @@
 import { credit, heads, jobBonus, loadingPace, wagesPerDay } from './crew';
-import { fares } from './fares';
+import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
 import { book, note, short } from './money';
 import { sheet } from './upgrades';
@@ -23,11 +23,11 @@ export const WINDOW_DAYS = 3;
 
 /** The first assignments: ordinary jobs that are on the board until taken, so the first hour never depends on luck. */
 export const firstOffers: Offer[] = [
-  { id: 'first-survey', first: true, title: 'Survey team to the Moon', client: 'Selene Combine', from: 'highport', to: 'shackleton', pay: 900, days: 3, pods: 0, party: 'survey', heads: 4 },
-  { id: 'first-machinery', first: true, title: 'Machinery for the slips', client: 'Selene Combine', from: 'highport', to: 'shackleton', pay: 1_200, days: 4, goods: 'machinery', pods: 12, heads: 0 },
-  { id: 'first-propellant', first: true, title: 'Propellant for Phobos', client: 'Mars Commonwealth', from: 'shackleton', to: 'phobos-yard', pay: 3_000, days: 40, goods: 'propellant', pods: 18, heads: 0 },
-  { id: 'first-engineers', first: true, title: 'Two engineers and their crates', client: 'Meridian Lines', from: 'shackleton', to: 'phobos-yard', pay: 2_800, days: 36, goods: 'machinery', pods: 10, party: 'engineers', heads: 2 },
-  { id: 'first-food', first: true, title: 'Food for the belt, and the tomatoes have right of way', client: 'Occator Water Company', from: 'phobos-yard', to: 'occator', pay: 3_600, days: 50, goods: 'food', pods: 20, heads: 0 },
+  { id: 'first-survey', first: true, title: 'Survey team to the Moon', client: 'Selene Combine', from: 'highport', to: 'shackleton', pay: 800, days: 3, pods: 0, party: 'survey', heads: 4 },
+  { id: 'first-machinery', first: true, title: 'Machinery for the slips', client: 'Selene Combine', from: 'highport', to: 'shackleton', pay: 1_000, days: 4, goods: 'machinery', pods: 12, heads: 0 },
+  { id: 'first-propellant', first: true, title: 'Propellant for Phobos', client: 'Mars Commonwealth', from: 'shackleton', to: 'phobos-yard', pay: 2_700, days: 40, goods: 'propellant', pods: 18, heads: 0 },
+  { id: 'first-engineers', first: true, title: 'Two engineers and their crates', client: 'Meridian Lines', from: 'shackleton', to: 'phobos-yard', pay: 2_500, days: 40, goods: 'machinery', pods: 10, party: 'engineers', heads: 2 },
+  { id: 'first-food', first: true, title: 'Food for the belt, and the tomatoes have right of way', client: 'Occator Water Company', from: 'phobos-yard', to: 'occator', pay: 3_400, days: 52, goods: 'food', pods: 20, heads: 0 },
 ];
 
 const clients: Record<TownId, string[]> = {
@@ -36,8 +36,18 @@ const clients: Record<TownId, string[]> = {
   'phobos-yard': ['Mars Commonwealth', 'Occator Water Company', 'Ironvale'],
   occator: ['Occator Water Company', 'Mars Commonwealth', 'a prospectors’ cooperative'],
 };
-/** What a pod pays for a crossing of so many days: a little for the handling, and the rest by the day, because the days are what a crossing costs. */
-export const podRate = (days: number) => 20 + 5.5 * days;
+/**
+ * What a pod pays for a crossing of so many days. A short hop pays by the
+ * day, so a day trip to the Moon is not paid like a month to Mars. A long
+ * crossing pays 95 cr and 2.5 cr a day: about what the extra days cost her,
+ * so a slow month pays its way and no more.
+ */
+export const podRate = (days: number) => Math.min(20 + 5.5 * days, 95 + 2.5 * days);
+/** Days a fare pays in full. After that a head pays a quarter of the daily rate. */
+export const FARE_FULL_DAYS = 30;
+/** What one head of a party pays for a crossing of so many days. */
+export const headRate = (fare: Pick<Fare, 'boarding' | 'perDay'>, days: number) =>
+  fare.boarding + fare.perDay * Math.min(days, FARE_FULL_DAYS) + (fare.perDay / 4) * Math.max(0, days - FARE_FULL_DAYS);
 const allowed = (days: number) => Math.ceil(days * 1.45 + 2.5);
 const round50 = (n: number) => Math.max(50, Math.round(n / 50) * 50);
 
@@ -72,7 +82,7 @@ function fareOffer(game: Game, from: TownId, window: number, n: number): Offer |
     title: fare.name + ' for ' + towns[to].name,
     client: fare.name,
     from, to, pods: 0, party: fare.id, heads: count,
-    pay: round50(count * (fare.boarding + fare.perDay * days)),
+    pay: round50(count * headRate(fare, days)),
     days: allowed(days),
   };
 }

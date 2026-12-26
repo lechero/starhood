@@ -3,6 +3,7 @@ import { ShipDeck } from '~/components/ship/ShipDeck';
 import { unchartedProfile } from '~/lib/uncharted/profile';
 import { Boards, Dock } from './Frame';
 import { createUi } from './play';
+import './deck-fit.css';
 
 // The Uncharted page: the Admiral deck flying another ship, with her own
 // save, her own dock and boards, and a game of trade and claims on top.

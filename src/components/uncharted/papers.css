@@ -45,3 +45,4 @@
 .pp-plan .dp-room[data-state='amber'] .room { fill: var(--pp-warn); fill-opacity: 0.2; }
 .pp-plan .dp-room[data-state='amber'] .name { fill: #ffd591; }
 .pp-plan .room.hit { stroke: var(--pp-warn); fill: var(--pp-warn); fill-opacity: 0.2; }
+.pp .armour { fill: none; stroke: var(--pp-line); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }

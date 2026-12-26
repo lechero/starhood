@@ -2734,6 +2734,7 @@ export function ShipDeck(props: {
             phase: ship.phase,
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
+            jd: ship.epoch + ship.clock.elapsed / 86400,
           })
         : session.extra;
       if (next !== session.extra) {

@@ -12,6 +12,11 @@ import { lines, sheet, tierOf } from './upgrades';
 // list drawn: a side cutaway with the bow to the left and a small view from
 // above, 1200 by 520. Both are plain data worked out from the game, so the
 // plan changes the moment a tier is bought, a plate is holed or a hand signs on.
+//
+// What a yard adds is drawn where the hull wears it (src/engine/uncharted/
+// windfall-dress.ts), station for station: saddle tanks on the top chord,
+// store modules under the keel behind the cabin, a band of cabins round the
+// cabin, a rack row over each of the first two, frames ahead of the cradles.
 
 export type Deck = 'upper' | 'main' | 'lower';
 /** Fitted, or a room a yard can add (drawn dashed), or fitted and hit (drawn amber). */
@@ -41,10 +46,11 @@ export const planKeys = ['seed', 'name', 'upgrades', 'hull', 'crew', 'hold', 'ca
 const deskNames = { helm: 'Helm', tactical: 'Tactical', operations: 'Operations', engineer: 'Engineering' } as const;
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 const many = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more);
+const listed = (words: string[]) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-// Rooms that can be hit, besides the three a worn hull always shows: scorched
-// plates under three quarters, a dead light on the mast under a half, a
-// venting tank under a quarter.
+// The three looks of a worn hull, as she wears them outside: scorched plates
+// under three quarters, a dead light under a half, a venting tank under a
+// quarter. Each brings one more room with it, drawn by the save's seed.
 const sure = ['frame', 'mast', 'tanks'];
 const soft = ['captain', 'bunks', 'galley', 'cabins', 'airlock', 'fabricator', 'bunker', 'racks', 'cradles', 'reactor', 'drive', 'mounts'];
 /** The rooms that show her damage: more of them the lower her hull, and the same ones for the same save. */
@@ -67,15 +73,19 @@ export function rooms(game: PlanGame): Room[] {
   const pilot = mateAt(game, 'pilot');
   const steward = mateAt(game, 'steward');
   const gunner = mateAt(game, 'gunner');
-  const outer = t('hold') >= 2 ? step('hold', 2) - step('hold', 0) : step('hold', 1) - step('hold', 0);
+  const first = step('hold', 0);
+  const upper = step('hold', clamp(t('hold'), 1, 2)) - first;
+  const outboard = step('hold', 3) - step('hold', 2);
   const forward = step('cabins', Math.min(t('cabins'), 1));
-  const ring = t('cabins') >= 3 ? step('cabins', 3) - step('cabins', 1) : step('cabins', 2) - step('cabins', 1);
-  const modules = t('provisions') >= 2 ? step('provisions', 2) - step('provisions', 0) : step('provisions', 1) - step('provisions', 0);
+  const ring = step('cabins', Math.max(2, t('cabins'))) - step('cabins', 1);
+  const modules = step('provisions', clamp(t('provisions'), 1, 2)) - step('provisions', 0);
   const saddle = step('tanks', Math.max(1, t('tanks'))) - step('tanks', 0);
-  const ringNames = ['the deck ring', 'the chin mount', 'a third ring on the cabin', 'a medium ring on the keel', 'a second medium ring on the keel'];
+  const ahead = step('cradles', clamp(t('cradles'), 1, 2)) - step('cradles', 0);
+  const rings = ['the deck tub', 'the chin mount', 'a ring on the foredeck', 'a medium ring under the cabin', 'a medium ring on the after deck'];
   const craftWords = game.craft.length
     ? game.craft.map((c) => c.name + (c.away ? ' is away' : ' is aboard')).join(', ') + '.'
     : 'Both are empty.';
+  const craftAhead = game.craft.slice(magpie.cradles).filter((c) => !c.away).length;
 
   const list: Room[] = [
     // Upper deck
@@ -96,8 +106,13 @@ export function rooms(game: PlanGame): Room[] {
     { id: 'mast', deck: 'upper', state: 'fitted', name: 'Sensor mast', label: 'Sensor mast', line: 'A dish, a yard and a lamp behind the cabin, with a mount for a sensor suite.' },
     {
       id: 'mounts', deck: 'upper', state: 'fitted', name: 'Gun mounts', label: 'Gun mounts',
-      line: many(s.mounts, 'mount') + ': ' + ringNames.slice(0, s.mounts).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. The guns are fitted on the bench.',
+      line: many(s.mounts, 'mount') + ': ' + listed(rings.slice(0, s.mounts)) + '. The guns are fitted on the bench.',
       count: s.mounts, unit: 'mounts', who: gunner?.name,
+    },
+    {
+      id: 'saddle-tanks', deck: 'upper', state: added('tanks', 1), name: 'Saddle tanks', label: 'Saddle tanks',
+      line: (t('tanks') >= 1 ? 'Saddle tanks on the top of the spine: ' : 'A yard adds a pair of saddle tanks on the top of the spine: ') + saddle + ' t more.',
+      count: saddle, unit: 't',
     },
     // Main deck
     {
@@ -111,19 +126,6 @@ export function rooms(game: PlanGame): Room[] {
       count: step('provisions', 0), unit: 'days', who: steward?.name,
     },
     {
-      id: 'store-modules', deck: 'main', state: added('provisions', 1), name: 'Store modules', label: 'Store modules',
-      line:
-        t('provisions') >= 2 ? 'Two store modules behind the cabin: ' + modules + ' days more.'
-        : t('provisions') === 1 ? 'A store module behind the cabin: ' + modules + ' days more. A second fits beside it.'
-        : 'A yard adds a store module behind the cabin: ' + modules + ' days more.',
-      count: modules, unit: 'days',
-    },
-    {
-      id: 'garden', deck: 'main', state: added('provisions', 3), name: 'Garden blister', label: 'Garden',
-      line: (t('provisions') >= 3 ? 'A garden under glass: ' : 'The third tier of Provisions is a garden under glass: ') + (step('provisions', 3) - step('provisions', 2)) + ' days more.',
-      count: step('provisions', 3) - step('provisions', 2), unit: 'days',
-    },
-    {
       id: 'cabins', deck: 'main', state: 'fitted', name: 'Passenger cabins', label: 'Cabins',
       line: many(forward, 'cabin') + ' for fares, ' + Math.min(forward, fares) + ' taken.' + (t('cabins') < 1 ? ' Two more fit beside them.' : ''),
       count: forward, unit: 'cabins', used: Math.min(forward, fares),
@@ -131,13 +133,13 @@ export function rooms(game: PlanGame): Room[] {
     {
       id: 'cabin-ring', deck: 'main', state: added('cabins', 2), name: 'Cabin ring', label: 'Cabin ring',
       line:
-        t('cabins') >= 3 ? 'Two rings of cabins behind the bridge: ' + ring + ' more.'
-        : t('cabins') === 2 ? 'A ring of cabins behind the bridge: ' + ring + ' more. A second ring fits behind it.'
-        : 'A yard adds a ring of cabins behind the bridge: ' + ring + ' more.',
+        t('cabins') >= 3 ? 'Two bands of cabins round the cabin, behind the bridge: ' + ring + ' more.'
+        : t('cabins') === 2 ? 'A band of cabins round the cabin, behind the bridge: ' + ring + ' more. A second band fits behind it.'
+        : 'A yard adds a band of cabins round the cabin, behind the bridge: ' + ring + ' more.',
       count: ring, unit: 'cabins', used: t('cabins') >= 2 ? clamp(fares - forward, 0, ring) : 0,
     },
     {
-      id: 'airlock', deck: 'main', state: 'fitted', name: 'Airlock and docking collar', label: 'Airlock and collar',
+      id: 'airlock', deck: 'main', state: 'fitted', name: 'Airlock and docking collar', label: 'Airlock',
       line: 'On the port side of the cabin. A station arm takes her here, and the shuttle’s passengers come in.',
     },
     {
@@ -148,8 +150,8 @@ export function rooms(game: PlanGame): Room[] {
     {
       id: 'workshop', deck: 'main', state: added('lines', 1), name: 'Workshop blister', label: 'Workshop',
       line:
-        t('lines') >= 1 ? 'A workshop on the stern quarter with ' + many(t('lines'), 'more line') + '.' + (t('lines') < 3 ? ' There is room for ' + (3 - t('lines')) + ' more.' : '')
-        : 'A yard adds a workshop with a second line. A second line builds a harvester.',
+        t('lines') >= 1 ? 'A workshop on the wall of the stern quarter with ' + many(t('lines'), 'more line') + '.' + (t('lines') < 3 ? ' There is room for ' + (3 - t('lines')) + ' more.' : '')
+        : 'A yard adds a workshop on the starboard wall with a second line. A second line builds a harvester.',
       count: Math.max(1, t('lines')), unit: 'lines',
     },
     {
@@ -159,39 +161,17 @@ export function rooms(game: PlanGame): Room[] {
     },
     // Lower deck
     {
-      id: 'racks', deck: 'lower', state: 'fitted', name: 'Pod racks', label: 'Pod racks',
-      line: 'Two rows of ten along the spine: ' + step('hold', 0) + ' pods, ' + Math.min(step('hold', 0), loaded) + ' loaded.',
-      count: step('hold', 0), unit: 'pods', used: Math.min(step('hold', 0), loaded),
-    },
-    {
-      id: 'racks-outer', deck: 'lower', state: added('hold', 1), name: 'Outer rack rows', label: 'Outer rows',
+      id: 'store-modules', deck: 'lower', state: added('provisions', 1), name: 'Store modules', label: 'Store modules',
       line:
-        t('hold') >= 2 ? 'A third and a fourth row of racks: ' + outer + ' pods more.'
-        : t('hold') === 1 ? 'A third row of racks: ' + outer + ' pods more. A fourth fits on the other side.'
-        : 'A yard adds a third row of racks: ' + outer + ' pods more.',
-      count: outer, unit: 'pods', used: t('hold') >= 1 ? clamp(loaded - step('hold', 0), 0, outer) : 0,
+        t('provisions') >= 2 ? 'Two store modules under the keel behind the cabin: ' + modules + ' days more.'
+        : t('provisions') === 1 ? 'A store module under the keel behind the cabin: ' + modules + ' days more. A second fits behind it.'
+        : 'A yard adds a store module under the keel behind the cabin: ' + modules + ' days more.',
+      count: modules, unit: 'days',
     },
     {
-      id: 'racks-deep', deck: 'lower', state: added('hold', 3), name: 'Deep racks', label: 'Deep racks',
-      line: (t('hold') >= 3 ? 'Racks two deep under the keel: ' : 'The third tier of the Hold is racks two deep: ') + (step('hold', 3) - step('hold', 2)) + ' pods more.',
-      count: step('hold', 3) - step('hold', 2), unit: 'pods', used: t('hold') >= 3 ? clamp(loaded - step('hold', 2), 0, step('hold', 3) - step('hold', 2)) : 0,
-    },
-    {
-      id: 'cradles', deck: 'lower', state: 'fitted', name: 'Cradles', label: 'Cradles',
-      line:
-        'Two cradles under the stern quarter for craft up to ' + magpie.cradleMetres + ' m. ' + craftWords +
-        (t('cradles') >= 3 ? ' One frame is long enough for a craft of 45 m.' : ''),
-      count: magpie.cradles, unit: 'cradles', used: Math.min(magpie.cradles, aboard.length), who: pilot?.name,
-    },
-    {
-      id: 'cradle-3', deck: 'lower', state: added('cradles', 1), name: 'Third cradle', label: 'Third cradle',
-      line: t('cradles') >= 1 ? 'One more frame on the port shoulder.' : 'A yard adds a third cradle on the port shoulder.',
-      count: 1, unit: 'cradles', used: t('cradles') >= 1 && game.craft[2] && !game.craft[2].away ? 1 : 0,
-    },
-    {
-      id: 'cradle-4', deck: 'lower', state: added('cradles', 2), name: 'Fourth cradle', label: 'Fourth cradle',
-      line: t('cradles') >= 2 ? 'One more frame on the starboard shoulder.' : 'A yard adds a fourth cradle on the starboard shoulder.',
-      count: 1, unit: 'cradles', used: t('cradles') >= 2 && game.craft[3] && !game.craft[3].away ? 1 : 0,
+      id: 'garden', deck: 'lower', state: added('provisions', 3), name: 'Garden blister', label: 'Garden',
+      line: (t('provisions') >= 3 ? 'A garden under glass, below the store modules: ' : 'The third tier of Provisions is a garden under glass: ') + (step('provisions', 3) - step('provisions', 2)) + ' days more.',
+      count: step('provisions', 3) - step('provisions', 2), unit: 'days',
     },
     {
       id: 'tanks', deck: 'lower', state: 'fitted', name: 'Tanks', label: 'Tanks',
@@ -199,9 +179,37 @@ export function rooms(game: PlanGame): Room[] {
       count: step('tanks', 0), unit: 't',
     },
     {
-      id: 'saddle-tanks', deck: 'lower', state: added('tanks', 1), name: 'Saddle tanks', label: 'Saddle tanks',
-      line: (t('tanks') >= 1 ? 'Saddle tanks on the spine: ' : 'A yard adds a pair of saddle tanks on the spine: ') + saddle + ' t more.',
-      count: saddle, unit: 't',
+      id: 'cradles', deck: 'lower', state: 'fitted', name: 'Cradles', label: 'Cradles',
+      line:
+        'Two cradles under the stern quarter for craft up to ' + magpie.cradleMetres + ' m. ' + craftWords +
+        (t('cradles') >= 3 ? ' The port frames are joined into one long enough for a craft of 45 m.' : ''),
+      count: magpie.cradles, unit: 'cradles', used: Math.min(magpie.cradles, aboard.length), who: pilot?.name,
+    },
+    {
+      id: 'cradles-forward', deck: 'lower', state: added('cradles', 1), name: 'Forward cradles', label: 'Forward cradles',
+      line:
+        t('cradles') >= 2 ? 'Two more frames under the spine, ahead of the first two.'
+        : t('cradles') === 1 ? 'One more frame under the spine to port, ahead of the first two. A fourth fits to starboard.'
+        : 'A yard adds a third cradle under the spine, ahead of the first two.',
+      count: ahead, unit: 'cradles', used: t('cradles') >= 1 ? Math.min(ahead, craftAhead) : 0,
+    },
+    {
+      id: 'racks', deck: 'lower', state: 'fitted', name: 'Pod racks', label: 'Pod racks',
+      line: 'Two rows of ten along the spine: ' + first + ' pods, ' + Math.min(first, loaded) + ' loaded.',
+      count: first, unit: 'pods', used: Math.min(first, loaded),
+    },
+    {
+      id: 'racks-upper', deck: 'lower', state: added('hold', 1), name: 'Upper rack rows', label: 'Upper rows',
+      line:
+        t('hold') >= 2 ? 'A rack row over each of the first two: ' + upper + ' pods more.'
+        : t('hold') === 1 ? 'A third rack row, over the port one: ' + upper + ' pods more. A fourth fits over the starboard one.'
+        : 'A yard adds a third rack row, over the port one: ' + upper + ' pods more.',
+      count: upper, unit: 'pods', used: t('hold') >= 1 ? clamp(loaded - first, 0, upper) : 0,
+    },
+    {
+      id: 'racks-outboard', deck: 'lower', state: added('hold', 3), name: 'Outboard seats', label: 'Outboard seats',
+      line: (t('hold') >= 3 ? 'Seats outboard of the rows at both ends of the spine: ' : 'The third tier of the Hold is seats outboard of the rows: ') + outboard + ' pods more.',
+      count: outboard, unit: 'pods', used: t('hold') >= 3 ? clamp(loaded - step('hold', 2), 0, outboard) : 0,
     },
     {
       id: 'reactor', deck: 'lower', state: 'fitted', name: 'Reactor room', label: 'Reactor',
@@ -236,10 +244,17 @@ export const told = (list: Room[], unit: Unit) =>
 
 export const PLAN_WIDTH = 1200;
 export const PLAN_HEIGHT = 520;
-// The view from above: pixels a hull unit, the bow, and the keel line.
+/** Where a station of her hull is drawn in the side view. */
+const sx = (station: number) => 1156 - station * (1112 / 240);
+// The view from above: pixels a hull unit, the bow, and the keel line. Port is down.
 const K = 2.085;
 const tx = (station: number) => 44 + (240 - station) * K;
 const ty = (abeam: number) => 432 + abeam * K;
+// Her racks: ten bays a side from station 72, 9.2 stations each. Bay 0 is the aftermost and fills first.
+const bayAt = (bay: number) => 72 + bay * 9.2;
+const bays = Array.from({ length: 10 }, (_, bay) => bay);
+// The seats a yard adds outboard, in the order they fill.
+const outboardSeats = [0, 1, 2, 7, 8, 9].flatMap((bay) => [1, -1].map((side) => ({ bay, side })));
 const cell = (x: number, y: number, w: number, h: number, on: boolean, fitted = true) => rect(x, y, w, h, fitted ? (on ? 'cell on' : 'cell') : 'more', 2);
 
 /** The plan as a drawing: one part for each room, and the sheet round them. */
@@ -251,37 +266,43 @@ export function deckPlan(game: PlanGame): Drawing {
   /** The class of a piece a later tier adds: drawn like the room once fitted, faint until then. */
   const at = (id: LineId, from: number, k = 'room') => (t(id) >= from ? k : 'more');
   const marks: Record<string, Mark[]> = {};
+  const craftAt = (i: number) => (game.craft[i] ? (game.craft[i].away ? 'away' : 'aboard') : 'empty');
+  /** A small craft hanging in a frame, from the side and from above. An empty frame draws none. */
+  const craftSide = (x: number, how: string): Mark[] =>
+    how === 'empty' ? [] : [path('M' + Math.round(x) + ' 314q0-17 22-17h42l6 7h64l7 12-7 11h-112q-22 0-22-13Z', how === 'aboard' ? 'cell on' : 'more')];
+  const craftAbove = (x: number, y: number, how: string): Mark[] =>
+    how === 'empty' ? [] : [path('M' + Math.round(x) + ' ' + Math.round(y) + 'q0-5 8-5h28l5 3h22l4 2-4 2h-22l-5 3h-28q-8 0-8-5Z', how === 'aboard' ? 'cell on' : 'more')];
 
   // The hull itself is the frame's part: cabin, spine and stern quarter, in both views.
-  const posts = Array.from({ length: 11 }, (_, i) => 400 + i * 42.6);
+  const posts = Array.from({ length: 11 }, (_, i) => sx(bayAt(10 - i)));
   marks.frame = [
     path('M53 206L100 184L174 151L229 107.5L322 107.5L345 127L345 268L322 280L229 280L174 277L100 265L53 250Q40 228 53 206Z', 'hull'),
     shape([[181, 151.5], [225, 116.5], [229, 121], [185, 156]], 'glass'),
     line(345, 150, 832, 150, 'hull'),
     line(345, 237, 832, 237, 'hull'),
+    line(posts[0], 193, posts[10], 193, 'thin'),
     ...posts.map((x) => line(x, 150, x, 237, 'thin')),
-    ...posts.slice(0, -1).map((x, i) => line(x, 193, posts[i + 1], 150, 'thin')),
     shape([[832, 160], [859, 145], [897, 137.5], [1045, 137.5], [1068, 145], [1068, 253], [1045, 257.5], [897, 257.5], [859, 253], [832, 242.5]], 'hull'),
     // The radiator she was built with, canted up from the shoulder.
-    shape([[934, 134], [1038, 134], [1032, 80], [940, 80]], 'thin'),
-    ...[956, 978, 1000, 1022].map((x) => line(x, 134, x - 2, 80, 'thin')),
-    // Ribs along the spine, doubled plates on the cabin, a belt of plate round the stern.
+    shape([[940, 134], [1034, 134], [1028, 84], [946, 84]], 'thin'),
+    ...[960, 980, 1000, 1020].map((x) => line(x, 134, x - (x - 987) * 0.12, 84, 'thin')),
+    // Ribs along the spine, doubled plates on the brow of the cabin, a belt of plate round the stern.
     ...posts.flatMap((x) => [rect(x - 2.5, 144, 5, 12, at('frame', 1, 'plate'), 1), rect(x - 2.5, 231, 5, 12, at('frame', 1, 'plate'), 1)]),
-    shape([[58, 209.5], [101, 187.5], [175, 154.5], [230, 111], [321, 111], [341.5, 128.5]], at('frame', 2, 'hull'), true),
-    shape([[58, 246.5], [101, 261.5], [174.5, 273.5], [229, 276.5], [321, 276.5], [341.5, 266.5]], at('frame', 2, 'hull'), true),
-    shape([[1045, 133.5], [1072, 142.5], [1072, 174]], at('frame', 3, 'plate'), true),
-    shape([[1072, 226], [1072, 255.5], [1045, 261.5]], at('frame', 3, 'plate'), true),
-    line(470, 257, 470, 240, 'lead'),
-    text(455, 271, 'Frame · hull ' + game.hull + ' of ' + s.hullPoints, 'name'),
+    shape([[sx(231.5), 186.7], [100, 179.5], [sx(213), 148.7]], at('frame', 2, 'armour'), true),
+    line(sx(55.5), 261, sx(24.5), 261, at('frame', 3, 'armour')),
+    line(560, 239, 560, 271, 'lead'),
+    text(440, 285, 'Frame · hull ' + game.hull + ' of ' + s.hullPoints, 'name'),
     // From above.
     path(
       'M48.2 420.7L69 412L102.4 402.8L127.4 398.6L169.1 398.6L179.5 407L179.5 457L169.1 465.4L127.4 465.4L102.4 461.2L69 452L48.2 443.3Q41 432 48.2 420.7Z',
       'hull',
     ),
-    shape([[119, 400], [142, 398.6], [142, 465.4], [119, 464]], 'band'),
+    shape([[110, 401.5], [122, 399.5], [122, 464.5], [110, 462.5]], 'band'),
     line(179.5, 429, 398.5, 429, 'hull'),
     line(179.5, 435, 398.5, 435, 'hull'),
     shape([[398.5, 419.5], [411, 392.4], [427.6, 373.6], [494.4, 373.6], [504.8, 380.9], [504.8, 483.1], [494.4, 490.4], [427.6, 490.4], [411, 471.6], [398.5, 444.5]], 'hull'),
+    rect(tx(50), 354, tx(30) - tx(50), 19.6, 'thin'),
+    rect(tx(50), 490.4, tx(30) - tx(50), 19.6, 'thin'),
   ];
 
   // Upper deck
@@ -310,16 +331,31 @@ export function deckPlan(game: PlanGame): Drawing {
     text(371, 62, by.mast.label, 'name'),
   ];
   marks.mounts = [
-    rect(606, 143, 16, 7, 'room', 2),
-    circle(614, 138, 6, 'room'),
-    line(614, 138, 598, 130, 'hull'),
-    circle(150, 286, 6, 'room'),
-    line(150, 286, 133, 291, 'hull'),
-    circle(336, 112, 6, at('mounts', 1)),
-    circle(520, 248, 8, at('mounts', 2)),
-    circle(700, 248, 8, at('mounts', 3)),
-    line(614, 84, 614, 131, 'lead'),
-    text(614, 79, by.mounts.label + ' · ' + s.mounts, 'name', 'middle'),
+    // The deck tub and the chin mount she was built with.
+    rect(sx(118) - 8, 143, 16, 7, 'room', 2),
+    circle(sx(118), 138, 6, 'room'),
+    line(sx(118), 138, sx(118) - 16, 130, 'hull'),
+    circle(sx(216), 282, 6, 'room'),
+    line(sx(216), 282, sx(216) - 17, 287, 'hull'),
+    // A ring on the foredeck, one under the cabin, one on the after deck.
+    circle(sx(227.2), 176, 6, at('mounts', 1)),
+    circle(sx(204.5), 287.5, 7.5, at('mounts', 2)),
+    circle(sx(29), 130, 7.5, at('mounts', 3)),
+    line(sx(118), 84, sx(118), 131, 'lead'),
+    text(sx(118), 79, by.mounts.label + ' · ' + s.mounts, 'name', 'middle'),
+    circle(tx(118), 432, 4.5, 'room'),
+    circle(tx(227.2), 432, 4, at('mounts', 1)),
+    circle(tx(29), 432, 5, at('mounts', 3)),
+  ];
+  marks['saddle-tanks'] = [
+    rect(sx(166), 108, sx(146) - sx(166), 34, 'room', 16),
+    rect(sx(144), 108, sx(126) - sx(144), 34, at('tanks', 2), 16),
+    rect(sx(85.5), 108, sx(73) - sx(85.5), 34, at('tanks', 3), 16),
+    ...[sx(162.8), sx(149.2)].map((x) => line(x, 142, x, 150, 'thin')),
+    text(480, 98, by['saddle-tanks'].label, 'name', 'middle'),
+    rect(tx(166), 422, tx(146) - tx(166), 20, 'room', 9),
+    rect(tx(144), 422, tx(126) - tx(144), 20, at('tanks', 2), 9),
+    rect(tx(85.5), 422, tx(73) - tx(85.5), 20, at('tanks', 3), 9),
   ];
 
   // Main deck
@@ -330,115 +366,124 @@ export function deckPlan(game: PlanGame): Drawing {
     text(143, 190, by.bunks.label, 'name', 'middle'),
   ];
   marks.galley = [
-    rect(174, 174, 58, 60, 'room'),
+    rect(174, 174, 54, 60, 'room'),
     shape([[112, 242], [341, 242], [341, 265], [320, 276], [229, 276], [174, 273], [112, 263]], 'room'),
-    line(203, 234, 203, 242, 'thin'),
-    text(203, 208, by.galley.label, 'name', 'middle'),
-    text(228, 263, 'Stores · ' + s.provisionsDays + ' days', 'note', 'middle'),
+    line(201, 234, 201, 242, 'thin'),
+    text(201, 208, by.galley.label, 'name', 'middle'),
+    text(228, 263, 'Stores · ' + by.galley.count + ' days', 'note', 'middle'),
   ];
   const fares = usedCabins(game);
   marks.cabins = [
-    rect(236, 174, 62, 60, 'room'),
-    ...Array.from({ length: 6 }, (_, i) => cell(241 + Math.floor(i / 2) * 19, 196 + (i % 2) * 19, 15, 15, i < fares, i < (by.cabins.count ?? 4))),
-    text(267, 190, by.cabins.label, 'name', 'middle'),
+    rect(232, 174, 58, 60, 'room'),
+    ...Array.from({ length: 6 }, (_, i) => cell(237 + Math.floor(i / 2) * 18, 196 + (i % 2) * 19, 14, 15, i < fares, i < (by.cabins.count ?? 4))),
+    text(261, 190, by.cabins.label, 'name', 'middle'),
   ];
   const ringCells = by['cabin-ring'].state === 'dashed' ? 0 : (by['cabin-ring'].count ?? 0);
   const ringFares = by['cabin-ring'].used ?? 0;
   marks['cabin-ring'] = [
-    rect(378, 106, 46, 42, 'room', 6),
-    ...[0, 1].map((i) => cell(384 + i * 19, 120, 15, 15, i < ringFares, i < ringCells)),
-    rect(428, 106, 70, 42, at('cabins', 3), 6),
-    ...[0, 1, 2, 3].map((i) => cell(433 + i * 16, 120, 13, 15, i + 2 < ringFares, i + 2 < ringCells)),
-    text(438, 98, by['cabin-ring'].label, 'name', 'middle'),
+    // A band shows under the keel in a cutaway: the roof stays clear.
+    rect(229, 282, 26, 26, 'room', 3),
+    ...[0, 1].map((i) => cell(232 + i * 11, 289, 9, 12, i < ringFares, i < ringCells)),
+    rect(296, 282, 26, 26, at('cabins', 3), 3),
+    ...[0, 1, 2, 3].map((i) => cell(299 + (i % 2) * 11, 285 + Math.floor(i / 2) * 11, 9, 9, i + 2 < ringFares, i + 2 < ringCells)),
+    text(275.5, 327, by['cabin-ring'].label, 'name', 'middle'),
+    ...[395, 465.4].flatMap((y) => [rect(tx(199.6), y, 10, 3.6, 'room'), rect(tx(185.3), y, 10, 3.6, at('cabins', 3))]),
   ];
-  marks['store-modules'] = [
-    rect(506, 112, 42, 36, 'room', 4),
-    line(506, 124, 548, 124, 'thin'),
-    rect(552, 112, 42, 36, at('provisions', 2), 4),
-    text(550, 98, by['store-modules'].label, 'name', 'middle'),
-  ];
-  marks.garden = [path('M632 148L632 130Q666 98 700 130L700 148Z', 'room'), path('M644 148Q666 118 688 148', 'thin'), text(666, 98, by.garden.label, 'name', 'middle')];
   marks.airlock = [
-    rect(302, 174, 39, 60, 'room'),
-    circle(321.5, 206, 12, 'room'),
-    circle(321.5, 206, 7, 'thin'),
-    line(321.5, 219, 321.5, 289, 'lead'),
-    text(310, 302, by.airlock.label, 'name'),
+    rect(294, 174, 47, 60, 'room'),
+    circle(326, 204, 9, 'room'),
+    circle(326, 204, 5, 'thin'),
+    text(311, 204, by.airlock.label, 'name', 'middle', -90),
     rect(tx(190) - 5, 465.4, 10, 5, 'room', 1),
   ];
   marks.fabricator = [
     shape([[838, 196], [838, 161], [861, 149], [897, 142], [946, 142], [946, 196]], 'room'),
-    ...[0, 1, 2].map((i) => rect(868 + i * 14, 180, 10, 10, s.tooling > i ? 'cell on' : 'more', 2)),
-    text(912, 190, 'tooling ' + s.tooling, 'note'),
-    text(894, 168, by.fabricator.label, 'name', 'middle'),
+    text(894, 164, by.fabricator.label, 'name', 'middle'),
+    rect(860, 169, 14, 10, 'cell on', 2),
+    text(894, 192, 'tooling ' + s.tooling, 'note', 'middle'),
   ];
   const moreLines = by.workshop.state === 'dashed' ? 0 : t('lines');
   marks.workshop = [
-    path('M862 143.5L862 124Q892 100 922 124L922 137.5L897 137.5Z', 'room'),
-    ...[0, 1, 2].map((i) => cell(871 + i * 15, 121, 11, 11, i < moreLines, i < moreLines)),
-    text(892, 98, by.workshop.label, 'name', 'middle'),
+    // The bench lines it adds stand beside the first. The blister itself is on the wall: see it from above.
+    ...[0, 1, 2].map((i) => cell(878 + i * 18, 169, 14, 10, i < moreLines, i < moreLines)),
+    rect(tx(51.6), 365.6, tx(40) - tx(51.6), 8, 'room', 3),
+    rect(tx(40), 365.6, tx(30.2) - tx(40), 8, at('lines', 2), 3),
+    rect(tx(51.6), 490.4, tx(30.2) - tx(51.6), 8, at('lines', 3), 3),
+    line(tx(30.2) + 3, 369.6, 510, 369.6, 'lead'),
+    text(514, 374, by.workshop.label, 'name'),
   ];
   marks.bunker = [
     shape([[950, 142], [1045, 142], [1062, 148], [1062, 196], [950, 196]], 'room'),
-    ...[0, 1, 2].flatMap((tier) => [0, 1, 2].map((i) => rect(956 + tier * 36 + i * 10, 184, 8, 8, at('bunker', tier + 1, 'cell on'), 1.5))),
+    ...[0, 1, 2].flatMap((tier) => [0, 1, 2].map((i) => rect(956 + tier * 36 + i * 10, 185, 8, 7, at('bunker', tier + 1, 'cell on'), 1.5))),
     text(1006, 161, by.bunker.label, 'name', 'middle'),
     text(1006, 178, s.bunkerKg + ' kg', 'note', 'middle'),
   ];
 
   // Lower deck
-  const loaded = usedPods(game);
-  const pitch = (392 - 206) / 10;
-  marks.racks = [
-    ...Array.from({ length: 10 }, (_, i) => cell(404 + i * 42.6, 195, 34.6, 40, 9 - i < loaded)),
-    rect(532, 157, 162, 24, 'blank', 3),
-    text(613, 174, by.racks.label + ' · ' + s.pods + ' pods', 'name', 'middle'),
-    // From above: port row, then starboard, the after bays first.
-    ...Array.from({ length: 10 }, (_, i) => cell(206 + i * pitch, 443.5, 15, 12, 9 - i < loaded)),
-    ...Array.from({ length: 10 }, (_, i) => cell(206 + i * pitch, 408.5, 15, 12, 9 - i < loaded - 10)),
+  marks['store-modules'] = [
+    rect(sx(175.4), 242, sx(165.8) - sx(175.4), 38, 'room', 5),
+    rect(sx(165.4), 242, sx(155.8) - sx(165.4), 38, at('provisions', 2), 5),
+    text(440, 259, by['store-modules'].label, 'name'),
   ];
-  const outerOn = by['racks-outer'].used ?? 0;
-  marks['racks-outer'] = [
-    ...Array.from({ length: 8 }, (_, i) => cell(206 + (i + 2) * pitch, 459, 15, 12, 7 - i < outerOn, t('hold') >= 1)),
-    ...Array.from({ length: 8 }, (_, i) => cell(206 + (i + 2) * pitch, 393, 15, 12, 7 - i < outerOn - 8, t('hold') >= 2)),
-  ];
-  const deepOn = by['racks-deep'].used ?? 0;
-  marks['racks-deep'] = Array.from({ length: 12 }, (_, i) => cell(206 + i * 15.5, 426, 13, 12, 11 - i < deepOn, t('hold') >= 3));
-  const craftAt = (i: number) => (game.craft[i] ? (game.craft[i].away ? 'away' : 'aboard') : 'empty');
-  const shuttle = (x: number, y: number, how: string): Mark[] =>
-    how === 'empty' ? [] : [path('M' + x + ' ' + (y + 5) + 'q0-5 8-5h28l5 3h22l4 2-4 2h-22l-5 3h-28q-8 0-8-5Z', how === 'aboard' ? 'cell on' : 'more')];
-  const frameAbove = (y: number, i: number, fitted = true): Mark[] => [rect(414, y - 8, 90, 16, fitted ? 'room' : 'more', 3), ...(fitted ? shuttle(425, y - 6, craftAt(i)) : [])];
-  marks.cradles = [
-    line(902, 257.5, 902, 272, 'hull'),
-    line(1030, 257.5, 1030, 272, 'hull'),
-    line(890, 272, 1042, 272, 'hull'),
-    ...[906, 946, 986, 1026].map((x) => line(x, 272, x, 279, 'hull')),
-    ...(craftAt(0) === 'empty'
-      ? []
-      : [
-          path('M896 298Q896 281 918 281L960 281L966 288L1030 288L1037 300L1030 311L918 311Q896 311 896 298Z', craftAt(0) === 'aboard' ? 'cell on' : 'more'),
-          line(912, 318, 1022, 318, craftAt(0) === 'aboard' ? 'hull' : 'more'),
-        ]),
-    line(686, 272, 890, 272, at('cradles', 3, 'hull')),
-    ...[700, 780].map((x) => line(x, 262, x, 272, at('cradles', 3, 'hull'))),
-    text(966, 340, by.cradles.label + ' · ' + s.cradles, 'name', 'middle'),
-    ...frameAbove(ty(15), 0),
-    ...frameAbove(ty(-15), 1),
-    rect(tx(62.5) - 70, ty(27) - 7, 70, 14, at('cradles', 3), 3),
-  ];
-  marks['cradle-3'] = [rect(414, ty(27) - 7, 90, 14, 'room', 3), ...(t('cradles') >= 1 ? shuttle(425, ty(27) - 5, craftAt(2)) : [])];
-  marks['cradle-4'] = [rect(414, ty(-27) - 7, 90, 14, 'room', 3), ...(t('cradles') >= 2 ? shuttle(425, ty(-27) - 5, craftAt(3)) : [])];
+  marks.garden = [path('M352 281Q389 319 426 281Z', 'room'), path('M366 281Q389 304 412 281', 'thin'), text(389, 322, by.garden.label, 'name', 'middle')];
   marks.tanks = [
-    ellipse(373, 200, 22, 32, 'room'),
-    line(351, 200, 395, 200, 'thin'),
-    text(352, 262, by.tanks.label + ' · ' + s.tankKg / 1000 + ' t', 'name'),
+    ellipse(373, 200, 26, 33, 'room'),
+    text(373, 198, by.tanks.label, 'name', 'middle'),
+    text(373, 215, by.tanks.count + ' t', 'note', 'middle'),
     circle(tx(169), ty(8.4), 10, 'room'),
     circle(tx(169), ty(-8.4), 10, 'room'),
   ];
-  marks['saddle-tanks'] = [
-    rect(708, 118, 36, 30, 'room', 13),
-    rect(748, 118, 36, 30, at('tanks', 2), 13),
-    rect(788, 118, 36, 30, at('tanks', 3), 13),
-    text(766, 98, by['saddle-tanks'].label, 'name', 'middle'),
+  const loaded = usedPods(game);
+  const extra = loaded - (by.racks.count ?? 20);
+  marks.cradles = [
+    line(890, 257.5, 890, 288, 'hull'),
+    line(1042, 257.5, 1042, 288, 'hull'),
+    line(sx(60), 288, sx(22), 288, 'hull'),
+    ...[906, 946, 986, 1026].map((x) => line(x, 288, x, 295, 'hull')),
+    ...craftSide(896, craftAt(0)),
+    // The long cradle: the two port frames joined into one.
+    line(sx(67), 288, sx(60), 288, at('cradles', 3, 'hull')),
+    line(sx(63.5), 288, sx(63.5), 295, at('cradles', 3, 'hull')),
+    text(966, 353, by.cradles.label + ' · ' + by.cradles.count, 'name', 'middle'),
+    rect(tx(60), ty(15) - 8, tx(22) - tx(60), 16, 'room', 3),
+    rect(tx(60), ty(-15) - 8, tx(22) - tx(60), 16, 'room', 3),
+    ...craftAbove(tx(60) + 6, ty(15), craftAt(0)),
+    ...craftAbove(tx(60) + 6, ty(-15), craftAt(1)),
+    rect(tx(67), ty(15) - 4, tx(60) - tx(67), 8, at('cradles', 3), 1),
+  ];
+  marks['cradles-forward'] = [
+    line(sx(101), 237, sx(101), 288, 'hull'),
+    line(sx(71), 237, sx(71), 288, 'hull'),
+    line(sx(105), 288, sx(67), 288, 'hull'),
+    ...[sx(101) + 9, sx(101) + 49, sx(71) - 49, sx(71) - 9].map((x) => line(x, 288, x, 295, 'hull')),
+    ...(t('cradles') >= 1 ? craftSide(sx(105) + 18, craftAt(2)) : []),
+    text((sx(105) + sx(67)) / 2, 353, by['cradles-forward'].label + ' · ' + by['cradles-forward'].count, 'name', 'middle'),
+    rect(tx(105), ty(15) - 9, tx(67) - tx(105), 18, 'room', 3),
+    rect(tx(105), ty(-15) - 9, tx(67) - tx(105), 18, at('cradles', 2), 3),
+    ...(t('cradles') >= 1 ? craftAbove(tx(105) + 6, ty(15), craftAt(2)) : []),
+    ...(t('cradles') >= 2 ? craftAbove(tx(105) + 6, ty(-15), craftAt(3)) : []),
+  ];
+  marks.racks = [
+    // From the port side: her port row, the after bays first.
+    ...bays.map((bay) => cell(sx(bayAt(bay + 1)) + 4, 195, 34.6, 40, bay < loaded)),
+    text(636, 139, by.racks.label + ' · ' + by.racks.count, 'name'),
+    // From above: port row, then starboard.
+    ...bays.map((bay) => cell(tx(bayAt(bay + 1)) + 2, 443.5, 15.2, 12, bay < loaded)),
+    ...bays.map((bay) => cell(tx(bayAt(bay + 1)) + 2, 408.5, 15.2, 12, bay < loaded - 10)),
+  ];
+  const upperBays = bays.slice(0, 8);
+  marks['racks-upper'] = [
+    // The row over the port one, and behind it the row over the starboard one.
+    ...upperBays.map((bay) => cell(sx(bayAt(bay + 1)) + 4, 153, 34.6, 38, bay < extra, t('hold') >= 1)),
+    ...upperBays.map((bay) => cell(sx(bayAt(bay + 1)) + 10, 159, 22.6, 26, bay < extra - 8, t('hold') >= 2)),
+    text(636, 118, by['racks-upper'].label + ' · ' + by['racks-upper'].count, 'name'),
+    ...upperBays.map((bay) => cell(tx(bayAt(bay + 1)) + 5, 446.5, 9.2, 6, bay < extra, t('hold') >= 1)),
+    ...upperBays.map((bay) => cell(tx(bayAt(bay + 1)) + 5, 411.5, 9.2, 6, bay < extra - 8, t('hold') >= 2)),
+  ];
+  marks['racks-outboard'] = [
+    ...outboardSeats.map(({ bay, side }, n) => cell(tx(bayAt(bay + 1)) + 2, side > 0 ? 458 : 394, 15.2, 12, n < extra - 16, t('hold') >= 3)),
+    line(231, 472, 231, 486, 'lead'),
+    text(200, 500, by['racks-outboard'].label, 'name'),
   ];
   marks.reactor = [
     shape([[838, 200], [940, 200], [940, 253], [861, 253], [838, 240]], 'room'),
@@ -446,6 +491,11 @@ export function deckPlan(game: PlanGame): Drawing {
     ...[1, 2, 3].map((tier) => circle(860, 226, 7 + tier * 4, at('reactor', tier, 'thin'))),
     text(909, 222, by.reactor.label, 'name', 'middle'),
     text(909, 240, s.power + '%', 'note', 'middle'),
+    // A wider housing under the stern between the cradles, a radiator fin straight down from it, then its own radiators.
+    shape([[sx(50), 278], [sx(31), 278], [sx(33.5), 333], [sx(47.5), 333]], at('reactor', 2, 'thin')),
+    rect(sx(55), 264, sx(27) - sx(55), 14, at('reactor', 1), 3),
+    rect(sx(55) - 5, 262, sx(27) - sx(55) + 10, 19, at('reactor', 3), 4),
+    rect(tx(55), 425, tx(27) - tx(55), 14, at('reactor', 1), 3),
   ];
   const bells = [0, 14, 28, 44][t('drive')];
   marks.drive = [
@@ -454,10 +504,11 @@ export function deckPlan(game: PlanGame): Drawing {
     text(1003, 240, s.drives.at(-1) + ' g', 'note', 'middle'),
     shape([[1068, 178], [1084, 178], [1146 + bells, 150 - bells / 4], [1146 + bells, 250 + bells / 4], [1084, 222], [1068, 222]], 'room'),
     ...(t('drive') < 3 ? [shape([[1146 + bells, 150 - bells / 4], [1190, 139], [1190, 261], [1146 + bells, 250 + bells / 4]], 'more')] : []),
-    // The second radiator pair stands above the first.
-    shape([[941, 76], [1031, 76], [1027, 46], [945, 46]], at('drive', 2, 'thin')),
+    // The second radiator pair lies under the first: from above it shows past its edges.
+    rect(tx(50) - 4, 347.6, tx(30) - tx(50) + 8, 26, at('drive', 2, 'thin')),
+    rect(tx(50) - 4, 490.4, tx(30) - tx(50) + 8, 26, at('drive', 2, 'thin')),
     // From above: two bells.
-    ...[-11, 11].flatMap((side) => {
+    ...[-15, 15].flatMap((side) => {
       const y = ty(side);
       const reach = bells * 0.36;
       return [shape([[504.8, y - 6], [540 + reach, y - 12 - reach / 5], [540 + reach, y + 12 + reach / 5], [504.8, y + 6]], 'room')];
@@ -480,14 +531,14 @@ export function deckPlan(game: PlanGame): Drawing {
     id: 'dp-key',
     k: 'dp-key',
     marks: [
-      text(470, 34, game.name + ' · ' + magpie.class + ' class · ' + magpie.registry + ' · ' + magpie.metres + ' m', 'title'),
+      text(44, 34, game.name + ' · ' + magpie.class + ' class · ' + magpie.registry + ' · ' + magpie.metres + ' m', 'title'),
       line(1156 - metres20, 30, 1156, 30, 'hull'),
       line(1156 - metres20, 25, 1156 - metres20, 35, 'hull'),
       line(1156, 25, 1156, 35, 'hull'),
       text(1156 - metres20 / 2, 22, '20 m', 'note', 'middle'),
       text(44, 384, 'From above', 'title'),
-      text(44, 300, 'Bow', 'title'),
-      text(1156, 300, 'Stern', 'title', 'end'),
+      text(44, 318, 'Bow', 'title'),
+      text(1156, 318, 'Stern', 'title', 'end'),
       rect(640, 388, 24, 15, 'room', 2),
       text(672, 400, 'Fitted', 'note'),
       rect(748, 388, 24, 15, 'more', 2),

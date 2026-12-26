@@ -116,15 +116,15 @@ const tin: Keeper<'bar'> = {
   greet: [
     'You have the look of somebody who has just bought a ship.',
     'You have the look of a captain with a question. Sit anywhere that is not the liner crews’ table.',
-    'You have the look of somebody counting rounds. They all cost the same here, first to last.',
+    'You have the look of somebody counting rounds. I count them too, and I stop before you do.',
   ],
   bar: {
     round: ['You have the look of somebody who can use this.'],
     nothing: ['You have the look of somebody who has heard it all. Today that is true. Keep your money.'],
     enough: ['You have the look of somebody who has heard enough for one call. So have I.'],
     hired: ['That one has the look of somebody who stays. Do not make me wrong.'],
-    noBunk: ['Your ship has the look of a full house, Captain.'],
-    letGo: ['That one has the look of somebody who lands on their feet. I will keep a stool free.'],
+    noBunk: ['You have the look of somebody who needs a bigger ship, Captain.'],
+    letGo: ['That one has the look of somebody who will find a ship again. I will keep a stool free.'],
     short: ['You have the look of an empty purse. I know it well. Come back when it has changed.'],
   },
 };
@@ -185,7 +185,7 @@ const babajide: Keeper<'bar'> = {
     hired: ['A good choice. Feed them properly and they will stay.'],
     noBunk: ['You cannot seat more people than you have chairs. A canteen knows that. So does a ship.'],
     letGo: ['I will keep a plate warm for them until somebody else signs them on.'],
-    short: ['No money, no news. I can stretch to a slice of toast, and that is all.'],
+    short: ['No money, no news. A slice of toast I can give you, and that is all.'],
   },
 };
 
@@ -374,7 +374,7 @@ const agent: Keeper<'jobs'> = {
     tipped: ['Read the last line. Somebody was pleased, and the office passes that on untouched.'],
     late: ['Read the date on the posting, then today’s. The office kept the difference.'],
     givenBack: ['Struck off. Read the next one more slowly before you take it.'],
-    dropped: ['The office takes it from here. Read the rule: a job given up on the way pays nothing.'],
+    dropped: ['The office takes it now. Read the rule: a job given up on the way pays nothing.'],
   },
 };
 
@@ -410,14 +410,14 @@ export const officerVoices: Record<OfficerId, Record<OfficerEvent, Lines>> = {
   // Junia Vale, Helm. Second pilot on a liner until a quarrel about a schedule.
   // Habit: she measures everything against the liner she left.
   'junia-vale': {
-    castOff: ['On the liner this took a checklist as long as my arm. Lines are off. She is yours.'],
+    castOff: ['On the liner this took a checklist and a meeting. Lines are off. She is yours.'],
     arrive: ['Berthed. On the liner the passengers clapped when we docked. I do not miss it.'],
     goodDeal: ['On the liner nobody told the pilots what the cargo made. I like knowing.'],
     badDeal: ['On the liner a loss like that was somebody else’s desk. Here I can see the desk from mine.'],
     shadow: ['A liner would call the patrol and wait. There is no patrol out here. Tell me which way to point her.'],
-    repair: ['On the liner a repair began with a week of forms. Here they started before I found a pen.'],
+    repair: ['On the liner a repair began with forms. Here they started before I found a pen.'],
     wanted: ['A better drive. On the liner I flew a schedule. Now I get to fly a ship.'],
-    wagesLate: ['The liner paid late once. Half the pilots left at the next port. I am only saying.'],
+    wagesLate: ['The liner paid late once. Half the pilots left at the next port. I thought you should know.'],
   },
   // Dov Marchetti, Tactical. Gunner on an escort for three contracts.
   // Habit: he counts. The count comes first, and it is the real one.
