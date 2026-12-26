@@ -141,11 +141,11 @@ const halvard: Keeper<'yard', 'bigger'> = {
     repaired: ['Paid, so the torch is lit. She will be square again when she comes off.'],
     sound: ['Nothing to mend, so nothing to pay. I do not light a torch to look busy.'],
     upgraded: ['Paid in full, so my best fitter has her. She will be worth more when she comes off.'],
-    done: ['She has all of that I can fit. I do not take payment for work that is not there.'],
+    done: ['She has as much of that as I can fit. I do not take payment for work that is not there.'],
     drill: ['Paid, so it is bolted on. A drill on a shuttle. It is your money, Captain.'],
     craft: ['Paid, so she is yours. Sign for the cradle before my crane moves.'],
     craftSold: ['Half her price, paid now. That is the rate before you ask, and after.'],
-    cradles: ['Your cradles are full. I do not take payment for a craft you cannot carry away.'],
+    cradles: ['Your cradles are full. I will take payment when you have somewhere to hang her.'],
     short: ['Payment before the torch is lit. That has not changed since you came in.'],
   },
 };
@@ -195,13 +195,13 @@ const iris: Keeper<'yard'> = {
   greet: [
     'I built hulls like yours. Let me look at her seams before you tell me what is wrong.',
     'This yard welds as far as tier {tier} and no further. I will not pretend otherwise.',
-    'A Magpie with her first owner’s welds. Somebody has been kind to her.',
+    'A Magpie still on the welds she was built with. Somebody has been kind to her.',
   ],
   yard: {
     repaired: ['I will run the new seams myself. You will not find them afterwards.'],
     sound: ['Not a seam out of place. I looked twice, because I like looking.'],
     upgraded: ['Good. I know where her frames will take it. I welded frames like them.'],
-    done: ['She has all of that her plates can carry. More would be weight, not work.'],
+    done: ['She has as much of that as her plates can carry. More would be weight, not work.'],
     bigger: ['My welders are good, but my slip is not that long. I will not start what I cannot finish.'],
     drill: ['A cutting head bolted under the nose and one new seam. She will dig, and she will still fly.'],
     craft: ['Built on this slip, every plate of her. Look after her.'],
@@ -235,12 +235,12 @@ const lucan: Keeper<'harbour'> = {
 // Habit: she sorts the world into two kinds, the real kind and the other.
 const rosalind: Keeper<'bar'> = {
   greet: [
-    'Navy leavers on the left, people who say they are on the right.',
+    'Navy leavers on the left. On the right, people who only say they are.',
     'A round buys you one true thing. I do not sell the other kind.',
     'Two kinds of captain go on to Ceres. The ones who listened here, and the other kind.',
   ],
   bar: {
-    round: ['This is the true kind. I do not sell the other.'],
+    round: ['This is the true kind. I heard it twice, from two people who do not like each other.'],
     nothing: ['Today I have only the other kind, and I do not sell that. Keep your money.'],
     enough: ['There is the kind of news you can use and the kind that is only noise. Any more today would be the second.'],
     hired: ['A real one, not the kind who only says so. You chose well.'],
@@ -359,8 +359,8 @@ const zdenka: Keeper<'harbour'> = {
     wages: ['A paid crew holds a line in any wind. Good.'],
     renamed: ['New name in the mooring book. The wind will not learn it, but I have.'],
     full: ['She is full. Load her past that and the wind will find the difference.'],
-    short: ['The purse is light. So is everything else up here, and the wind still moves it.'],
-    unpaid: ['The mooring is not paid. When the wind turns I let go the lines of paid ships first.'],
+    short: ['The purse is too light for that, Captain. Hold on to it: the wind takes light things here.'],
+    unpaid: ['The mooring is not paid. Your lines stay fast until it is, whatever the wind does.'],
   },
 };
 
@@ -379,7 +379,7 @@ const coralie: Keeper<'bar'> = {
     hired: ['If it came to a vote I would say keep that one. Feed them well.'],
     noBunk: ['No bunk free. Even this raft would not vote to sleep in the galley.'],
     letGo: ['Ashore here? They will be put to a vote and a job by morning. We waste nobody.'],
-    short: ['The purse says no. Up here even that goes to a vote, and it loses.'],
+    short: ['The purse says no. I could put credit to a vote, but I have counted that vote before.'],
   },
 };
 
@@ -449,7 +449,7 @@ const philippa: Keeper<'bar'> = {
   ],
   bar: {
     round: ['Second shift brought this in with the slag dust.'],
-    nothing: ['No shift has brought anything new. I do not charge for an empty table.'],
+    nothing: ['No shift has brought anything new. Keep your money for the one that does.'],
     enough: ['That is your three. The next shift is due, and they tip better.'],
     hired: ['Good hands, that one. Worked a full shift and then asked for another.'],
     noBunk: ['Every bunk taken? Then you are running three shifts on a two-shift ship.'],
@@ -474,7 +474,7 @@ const ottoline: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'crad
     renamed: ['A new name. I have stamped it into both books, yours and the company’s.'],
     full: ['She is full. The company does not sell what will not fit.'],
     short: ['The company gives no credit to captains. It hardly gives any to me.'],
-    unpaid: ['The berth is unpaid. The company keeps your lines until it is not.'],
+    unpaid: ['The berth is unpaid. The company keeps your lines until it has its money, and its copy.'],
   },
   yard: {
     repaired: ['Mended in the company’s shed. Two stamps on the job sheet, one weld on the hull.'],
@@ -493,7 +493,7 @@ const dragan: Keeper<'bar'> = {
   greet: [
     'One portion or two? The shift before you left plenty.',
     'Sit. A portion costs what it costs, and the talk comes free with the second one.',
-    'I cook nine hundred portions a day. Yours is the only one that came by ship.',
+    'I cook nine hundred portions a day. Yours is the only one for somebody who came by ship.',
   ],
   bar: {
     round: ['This came in with the last portion I served. The man who told it had no reason to lie.'],
@@ -518,7 +518,7 @@ const leopold: Keeper<'claims'> = {
     paper: ['That is the survey as filed. I have read worse ones aloud.'],
     assay: ['The assay agrees with itself, which is more than some surveys do.'],
     above: ['The assay beats the survey. The seller will hear of it by tomorrow, and not from me.'],
-    assayed: ['It has been assayed. A second one would only survey the first.'],
+    assayed: ['It has been assayed once. Unlike a survey, an assay does not need doing twice.'],
     claim: ['Filed in your name. The survey is yours to keep, and so is whatever it missed.'],
     back: ['Taken back, at what the survey says is left. Halden would pay less.'],
     empty: ['The survey says nothing is left. I charge nothing to file nothing.'],
@@ -539,7 +539,7 @@ const bronagh: Keeper<'harbour'> = {
   harbour: {
     fuel: ['Fuelled. I counted the tonnes, and so should you.'],
     stores: ['Stores aboard. Count the crates here, not a week out.'],
-    berth: ['Paid. One berth, one ship, one receipt. It counts up.'],
+    berth: ['Paid. One berth, one ship, one receipt. That is a count I like.'],
     wages: ['Crew paid. Count them anyway. This is Psyche.'],
     renamed: ['A new name. I have counted her in again under it.'],
     full: ['She is full. I counted, and the gauge agrees with me.'],
@@ -574,7 +574,7 @@ const anatol: Keeper<'bar'> = {
     'Sit by the heater. It is the last one that works.',
   ],
   bar: {
-    round: ['The last crew through said this, and they had no reason to make it up.'],
+    round: ['The last crew through said this. Nobody comes this far out to tell stories.'],
     nothing: ['You have heard the last of what I know. Keep your money.'],
     enough: ['That is the last of it for today. Three is where I stop.'],
     hired: ['The last captain who took that one on came back to say thank you.'],
@@ -604,7 +604,7 @@ const ysolde: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'cradle
   },
   yard: {
     repaired: ['Mended, with plate off a ship whose flag you will not ask about.'],
-    sound: ['Nothing to mend. I do not charge a flagless rate for nothing.'],
+    sound: ['Nothing to mend. The breakers charge for work, flag or no flag, and there is none to do.'],
     upgraded: ['Fitted. It came off something that once flew a flag.'],
     done: ['No more of that to fit, under any flag.'],
     bigger: ['The breakers take ships apart. To build one up, go where a yard has a flag over it.'],
@@ -797,7 +797,7 @@ export const officerVoices: Record<OfficerId, Record<OfficerEvent, Lines>> = {
     badDeal: ['She carried it as carefully as a good cargo. Do not blame her for the price.'],
     shadow: ['She can take a hit or two. She would rather not. I would rather not patch her afterwards.'],
     repair: ['She likes a yard that knows her. I will watch their welds all the same.'],
-    wanted: ['A second line. She has wanted one since the slips, and so have I. Thank you, Captain.'],
+    wanted: ['A second fabricator line. She has wanted one since the slips, and so have I. Thank you, Captain.'],
     wagesLate: ['She runs on fuel. The crew runs on wages. One of those gauges is low, Captain.'],
   },
 };
@@ -843,7 +843,7 @@ export const hireVoices: Record<HireId, Record<HireMoment, Lines>> = {
   // Pavo, shuttle pilot: the scratches he nearly never makes.
   'pavo-lindahl': {
     met: ['Forty runs a shift, and never once a scratch. Nearly never.'],
-    hired: ['Which cradle is mine? I will try to bring it back the same shape.'],
+    hired: ['Which craft is mine? I will try to bring her back the same shape.'],
   },
   // Noor, a young purser: mistakes in the manifest.
   'noor-aldaine': {
@@ -862,7 +862,7 @@ export const hireVoices: Record<HireId, Record<HireMoment, Lines>> = {
   },
   // Amara, who ran a mine crew's canteen: days and heads.
   'amara-dufresne': {
-    met: ['I can make forty days of stores taste like thirty.'],
+    met: ['I can make thirty days of stores last forty. Nobody has complained twice.'],
     hired: ['Tell me how many days and how many heads. The rest is my worry now.'],
   },
   // Occator Exchange. Jorun, who dug ice: the dust.
@@ -899,7 +899,7 @@ export const fareVoices: Record<FareId, Record<FareMood, Lines>> = {
   clerk: {
     aboard: ['The clerk asks when you arrive, writes it down, and asks again at supper.'],
     pleased: ['On the day. The clerk shows you the page where it was written down.'],
-    sour: ['Late. The clerk corrects the page in front of you and pays to the credit.'],
+    sour: ['Late. The clerk corrects the page in front of you and counts out the fare to the last credit.'],
   },
   // Miners never tip and never complain: "not pleased" is only what they do every time.
   miners: {
@@ -908,7 +908,7 @@ export const fareVoices: Record<FareId, Record<FareMood, Lines>> = {
     sour: ['The miners wake up, shoulder their bags and go. Nobody complains. Nobody ever does.'],
   },
   family: {
-    aboard: ['A family comes aboard with everything they own in six bags and one very quiet child.'],
+    aboard: ['A family comes aboard with everything they own in six bags, and one very quiet child.'],
     pleased: [
       'A quiet crossing. The child gives {mate} a drawing of the ship. It has too many engines.',
       'A quiet crossing. The child leaves a drawing of the ship on the bunk. It has too many engines.',
@@ -944,9 +944,9 @@ export const fareVoices: Record<FareId, Record<FareMood, Lines>> = {
 
 export const rumourPatterns: Record<RumourKind, Lines> = {
   price: [
-    '{goods} is short at {to}: {there} a pod there, {here} here.',
+    '{to} is short of {cargo}: {there} a pod there, {here} here.',
     '{to} is paying {there} a pod for {cargo}, on a quiet day.',
-    'Buy {cargo} here at {here} and carry it to {to}. They give {there}.',
+    'Buy {cargo} here at {here} and carry the lot to {to}. They give {there}.',
     'A pod of {cargo} is {here} at this port and {there} at {to}. The rest is fuel and wages.',
     'Somebody will carry {cargo} to {to} this month, for {there} a pod. It may as well be you.',
   ],
@@ -1019,9 +1019,9 @@ export type LogEvent = keyof typeof logPatterns;
 // They are labels, so they carry no full stop.
 export const bookingPatterns = {
   fuel: ['{tonnes} t of fuel at {town}'],
-  stores: ['Stores for {heads} at {town}'],
+  stores: ['Stores for {heads} aboard at {town}'],
   berth: ['Berth at {town}'],
-  wages: ['Wages for {crew} at {rate} a day'],
+  wages: ['Wages for a crew of {crew}, {rate} a day in all'],
   wagesArrival: ['Wages for {days}, paid at {town}'],
   wagesPort: ['Wages for {days} in port'],
   paidOff: ['Paid off {name}'],
@@ -1033,7 +1033,7 @@ export const bookingPatterns = {
   advance: ['Advance on {job}'],
   advanceBack: ['Advance returned: {job}'],
   mail: ['Mail relayed for the liner Calliope'],
-  repair: ['{points} hull points at {town}'],
+  repair: ['Hull points mended at {town}: {points}'],
   tow: ['Tow into {town}'],
   refit: ['{part} to tier {tier} at {town}'],
   craft: ['{craft} at {town}'],

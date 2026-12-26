@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import type { Game, PlaceId, TownId } from './types';
 
 // The story "Uncharted": six chapters, each a card to read and orders that
@@ -38,7 +39,9 @@ export const chapters: Chapter[] = [
     title: 'Papers',
     where: 'Highport',
     card:
-      'The money came from a mine you never saw, sold by an aunt you met twice. It bought the Windfall: a Magpie, a hundred and forty metres of second-hand freighter with a bench in her workshop and a shuttle in her cradle. Four people signed on knowing you have never commanded anything. Sefa says the first thing a captain does is go ashore and sign for the ship. Highport is outside the lock. Start there.',
+      'The money came from a mine you never saw, sold by an aunt you met twice. It bought the ' +
+      magpie.name +
+      ': a Magpie, a hundred and forty metres of second-hand freighter with a bench in her workshop and a shuttle in her cradle. Four people signed on knowing you have never commanded anything. Sefa says the first thing a captain does is go ashore and sign for the ship. Highport is outside the lock. Start there.',
     orders: [
       { id: 'ashore', text: 'Go ashore at Highport', hint: 'The shuttle takes you across. Go ashore is on the Port board.', go: 'town', met: (g) => g.tally.ashore > 0 },
       { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office sells fuel and stores and takes the berth fee.', go: 'harbour', met: (g) => seenPlace(g, 'harbour') },

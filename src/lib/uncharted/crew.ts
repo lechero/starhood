@@ -78,7 +78,7 @@ export const hires: Person[] = [
   { id: 'noor-aldaine', name: 'Noor Aldaine', station: 'operations', skill: 2, wage: 9, town: 'shackleton', was: 'A young purser with one good reference.', says: 'I am cheaper than a mistake in the manifest.' },
   { id: 'greta-okonkwo', name: 'Greta Okonkwo', station: 'gunner', skill: 2, wage: 9, town: 'phobos-yard', was: 'Left the Commonwealth navy with a clean record.', says: 'I would like to shoot less and be paid on time.' },
   { id: 'silas-varga', name: 'Silas Varga', station: 'helm', skill: 3, wage: 12, town: 'phobos-yard', was: 'Helmsman on the farm transports.', says: 'Tomatoes do not like a hard burn. Neither do I.' },
-  { id: 'amara-dufresne', name: 'Amara Dufresne', station: 'steward', skill: 2, wage: 9, town: 'phobos-yard', was: 'Ran a canteen for a mine crew.', says: 'I can make forty days of stores taste like thirty.' },
+  { id: 'amara-dufresne', name: 'Amara Dufresne', station: 'steward', skill: 2, wage: 9, town: 'phobos-yard', was: 'Ran a canteen for a mine crew.', says: 'I can make thirty days of stores last forty. Nobody has complained twice.' },
   { id: 'jorun-keita', name: 'Jorun Keita', station: 'prospector', skill: 2, wage: 9, town: 'occator', was: 'Dug ice on Ceres for a company that folded.', says: 'I can tell good ground by how the dust sits.' },
   { id: 'tamsin-bell', name: 'Tamsin Wetherby', station: 'prospector', skill: 3, wage: 12, town: 'occator', was: 'Surveyed the drift for the registrar.', says: 'I wrote some of those papers. Ask me which ones.' },
   { id: 'ezekiel-moto', name: 'Ezekiel Moto', station: 'pilot', skill: 3, wage: 12, town: 'occator', was: 'A pilot who knows the drift round Ceres.', says: 'The rocks move. I move a little sooner.' },

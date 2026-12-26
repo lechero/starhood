@@ -24,6 +24,14 @@ describe('U13: the story', () => {
       expect(new Set(chapter.orders.map((o) => o.id)).size).toBe(chapter.orders.length);
     }
   });
+  it('keeps every card to 100 words, so it reads aloud in under 40 seconds', () => {
+    // Why 100: a card is read aloud at 150 words a minute, and 40 seconds of that is 100 words.
+    // A card that grows past it is cut, not read faster.
+    const ALOUD_WORDS = 100;
+    for (const chapter of chapters) expect(words(chapter.card), 'chapter ' + chapter.n + ': ' + chapter.title).toBeLessThanOrEqual(ALOUD_WORDS);
+    // The ending is read the same way, so it keeps to the same length.
+    expect(words(ending(lying('occator')).text)).toBeLessThanOrEqual(ALOUD_WORDS);
+  });
   it('names no fixed number of days for a crossing: the days follow the calendar', () => {
     for (const chapter of chapters)
       for (const text of [chapter.card, ...chapter.orders.flatMap((o) => [o.text, o.hint])])

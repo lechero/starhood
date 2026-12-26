@@ -3,6 +3,7 @@ import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { withBridge } from '~/lib/flight/bridge-link';
+import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '../router';
 import { Glyph } from './ui/icons';
 
@@ -90,7 +91,7 @@ export function TopBar() {
             <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Flight deck</em></a>
             <a href={paths.ship()}><Glyph name="ship" />Ship <em>Flight deck</em></a>
             <a href={paths.vessel()}><Glyph name="compass" />Vessel <em>Helm</em></a>
-            <small>Windfall · A ship of your own</small>
+            <small>{magpie.name} · A ship of your own</small>
             <a href={paths.uncharted()}><Glyph name="route" />Uncharted <em>Free captain</em></a>
             <small>Separate saves &amp; exercises</small>
             <a href={paths.living()}><Glyph name="rocket" />Living Sol <em>Career</em></a>

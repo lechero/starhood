@@ -414,7 +414,7 @@ describe('through the rules', () => {
     answered(buyFuel(game, 'highport', 0), 'highport', 'harbour', 'full', /^The tanks are full\.$/);
     answered(buyFuel({ ...game, purse: 0 }, 'highport', 1_000), 'highport', 'harbour', 'short', /short/);
     const stocked = answered(buyProvisions({ ...game, provisions: 0 }, 'highport'), 'highport', 'harbour', 'stores', /^Stores for \d+ days aboard, [\d,]+ cr\.$/)!;
-    expect(stocked.ledger[0].text).toMatch(/^Stores for \d+ at Highport$/);
+    expect(stocked.ledger[0].text).toMatch(/^Stores for \d+ aboard at Highport$/);
     answered(buyProvisions({ ...game, provisions: 9_999 }, 'highport'), 'highport', 'harbour', 'full', /stores are full/);
     const paid = answered(payBerth(game), 'highport', 'harbour', 'berth', /^Berth paid: \d+ cr\.$/)!;
     expect(paid.ledger[0].text).toBe('Berth at Highport');
@@ -439,7 +439,10 @@ describe('through the rules', () => {
     answered(sell(game, 'highport', towns.highport.wants[0], 3), 'highport', 'exchange', 'none', /0 pods of your own/);
     answered(repair(game, 'highport'), 'highport', 'yard', 'sound', /sound/);
     const mended = answered(repair({ ...game, hull: 40 }, 'highport', 5), 'highport', 'yard', 'repaired', /^5 points mended for \d+ cr\./)!;
-    expect(mended.ledger[0].text).toBe('5 hull points at Highport');
+    expect(mended.ledger[0].text).toBe('Hull points mended at Highport: 5');
+    // One point is said without a plural to get wrong.
+    const onePoint = repair({ ...game, hull: 40 }, 'highport', 1);
+    expect('game' in onePoint && onePoint.game.ledger[0].text).toBe('Hull points mended at Highport: 1');
     expect(whoSpoke(mended, 'repair')).toBeDefined();
     answered(upgrade({ ...game, purse: 0 }, 'highport', 'hold'), 'highport', 'yard', 'short', /short/);
     const fitted = answered(upgrade({ ...game, purse: 50_000 }, 'highport', 'hold'), 'highport', 'yard', 'upgraded', /^Hold: 20 to 28 pods for [\d,]+ cr\./)!;

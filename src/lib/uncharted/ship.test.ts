@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { massOf, newGame } from './game';
 import { stow } from './goods';
@@ -35,6 +35,17 @@ describe('H1: the ship is one record', () => {
     expect(wren.metres).toBeLessThanOrEqual(magpie.cradleMetres);
     expect(wren.price).toBe(craftKinds.wren.price);
     for (const craft of Object.values(craftKinds)) expect(craft.metres).toBeLessThanOrEqual(magpie.cradleMetres);
+  });
+  it('has her name in one line: every other file reads it from the sheet', () => {
+    // Why: a change of name is one edit in ship.ts. Code names (showWindfall, windfall.ts) are not her name
+    // on a screen, and comments are not shown, so both are left out.
+    const shown = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const files = (readdirSync('src', { recursive: true }) as string[])
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => /\.(ts|tsx|css)$/.test(f) && !/\.test\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(200);
+    const named = files.filter((f) => new RegExp('\\b' + magpie.name + '\\b').test(shown(readFileSync('src/' + f, 'utf8'))));
+    expect(named).toEqual(['lib/uncharted/ship.ts']);
   });
   it('is the ship the guide describes, number for number', () => {
     for (const row of [...shipRows(), ...craftRows()]) expect(guide, row).toContain(row);

@@ -26,6 +26,7 @@ import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
+import { magpie } from '../../lib/uncharted/ship';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { makeWren } from './wren';
@@ -198,7 +199,7 @@ function make(dot: Texture): PlayerHull {
     return made;
   };
   const hull = new Mesh(shape(0, 'display'), material);
-  hull.name = 'Windfall · MG-0417';
+  hull.name = magpie.name + ' · ' + magpie.registry;
   const symbol = new Mesh(shape(0, 'symbol'), material);
   symbol.visible = false;
   frame.add(hull, symbol);

@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { placeName, towns } from './towns';
 import { townIds, type PlaceId, type TownId } from './types';
 
@@ -26,19 +27,20 @@ const picture = (folder: 'ports' | 'rooms', name: string, alt: string): Picture 
   alt,
 });
 
-/** The station from outside, with Windfall at the arm and the world behind. */
+/** The station from outside, with her at the arm and the world behind. */
+const her = magpie.name;
 const arrivals: Record<TownId, string> = {
-  highport: 'Windfall at the docking arm of a crowded ring station over the day side of Earth, with a liner nose in at the rim',
+  highport: `${her} at the docking arm of a crowded ring station over the day side of Earth, with a liner nose in at the rim`,
   shackleton:
-    'Windfall at the arm of a tank farm with slipways and the glow of welding behind it, tankers standing off, the grey limb of the Moon below and Earth small above',
-  'phobos-yard': 'Windfall at the arm of a yard whose slips and lit warehouses stand on a dark moon, with Mars filling the sky behind',
-  occator: 'Windfall at the arm of a long hall of cargo racks with a row of small ships at its side, and Ceres with its bright spot below',
-  ishtar: 'Windfall moored under a raft of gas cells and tanks that rides in a yellow sky above the clouds of Venus',
+    `${her} at the arm of a tank farm with slipways and the glow of welding behind it, tankers standing off, the grey limb of the Moon below and Earth small above`,
+  'phobos-yard': `${her} at the arm of a yard whose slips and lit warehouses stand on a dark moon, with Mars filling the sky behind`,
+  occator: `${her} at the arm of a long hall of cargo racks with a row of small ships at its side, and Ceres with its bright spot below`,
+  ishtar: `${her} moored under a raft of gas cells and tanks that rides in a yellow sky above the clouds of Venus`,
   terminator:
-    'Windfall at the arm of a repair dock and tank farm with a wall of bright mirrors behind it, over the line between day and night on Mercury',
-  rheasilvia: 'Windfall at the arm of a ring station with ore haulers about it, over the cratered southern basin of Vesta',
-  'psyche-deep': 'Windfall at the arm of a small hall of cargo racks seen from below, with the brown metal world of Psyche overhead',
-  'pallas-freehold': 'Windfall at the arm of an old relay dish with odd hulls tied up around it, over grey Pallas',
+    `${her} at the arm of a repair dock and tank farm with a wall of bright mirrors behind it, over the line between day and night on Mercury`,
+  rheasilvia: `${her} at the arm of a ring station with ore haulers about it, over the cratered southern basin of Vesta`,
+  'psyche-deep': `${her} at the arm of a small hall of cargo racks seen from below, with the brown metal world of Psyche overhead`,
+  'pallas-freehold': `${her} at the arm of an old relay dish with odd hulls tied up around it, over grey Pallas`,
 };
 
 /** What the port has in every room of its own. */
@@ -80,7 +82,7 @@ const counters: Record<TownId, string> = {
 
 /** What stands in the room of each kind, wherever it is. */
 const rooms: Record<PlaceId, (town: TownId) => string> = {
-  harbour: (town) => `a counter, a departure board, a rack of ship papers and a window on the pier where Windfall lies before ${outside[town]}`,
+  harbour: (town) => `a counter, a departure board, a rack of ship papers and a window on the pier where ${her} lies before ${outside[town]}`,
   exchange: (town) => `a counter, a price board, pods stacked by their marks and a weighing frame, with ${outside[town]} in the window`,
   yard: () => 'a counter, a gallery window on a slip with a hull in it, a parts cage and a crane hook',
   bar: (town) => `${counters[town]} and a board of pinned notes, with ${outside[town]} in the window`,
