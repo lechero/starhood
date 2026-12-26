@@ -313,6 +313,12 @@
   background:var(--glass);z-index:5;max-height:calc(100% - var(--shelf) - var(--am-top));
 }
 .sd[data-hud]:has(.sd-nav[data-open]) .sd-console {display:none}
+@media(min-width:951px) and (min-height:601px) {
+  /* Reserve the same clear chart space for the review as for the picker. */
+  .sd[data-hud][data-sheet=course]:not([data-list],[data-focus]) .sd-window {
+    --chart-left:calc(415px + var(--edge-x));
+  }
+}
 .sd[data-hud] .am-heading {
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
   font:560 16px var(--font-sans);padding-left:6px;
@@ -819,7 +825,6 @@
   .sd[data-hud][data-list] {--sheet-size:clamp(280px,44dvh,420px)}
   .sd[data-hud][data-sheet=helm]:has(.vc-review) {--sheet-size:max(252px,39dvh)}
   .sd[data-hud] .vc[data-open] .vc-panel:has(.vc-review) {max-height:calc(var(--sheet-size,39dvh) - 60px)}
-  .sd[data-hud][data-list] > .sd-console {display:none}
   .sd[data-hud] > .sd-console[data-expanded] {gap:8px;padding:10px}
   .sd[data-hud][data-sheet=fleet] > .am-fleet {display:flex;top:24%}
   .sd[data-hud] .vc-board-head b {display:none}
@@ -898,7 +903,7 @@
     --rail-bottom:calc(var(--shelf) + 12px);height:min(48dvh,350px);
     margin-block:0;box-shadow:0 0 0 100vmax #0209155c
   }
-  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom .ad-presets {
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom],[data-route-lens]) .am-zoom .ad-presets {
     right:auto;left:calc(var(--edge-x) * 2 + var(--key) - 100vw)
   }
   .sd[data-hud][data-tray=zoom] .am-zoom .ad-presets {background:#081629}

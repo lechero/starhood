@@ -7896,7 +7896,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </div>
         </Show>
 
-        <Show when={inspecting()}>
+        <Show when={inspecting() && sheet() !== 'course'}>
           <aside class="sd-rendezvous" aria-label="Rendezvous">
             <header>
               <Show when={plotted()} fallback={<Planet id={s().target} />}>
