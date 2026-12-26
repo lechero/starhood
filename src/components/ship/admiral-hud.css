@@ -109,20 +109,35 @@
 .sd[data-hud]:not([data-focus]) > .sd-time {
   inset:var(--edge-y) calc(var(--edge-x) + 56px) auto auto;
   height:44px;display:flex;flex-direction:row;align-items:center;width:auto;margin:0;
-  padding:0;gap:16px;font-size:13px;border:0;background:none;box-shadow:none;
+  padding:0;gap:10px;font-size:13px;border:0;background:none;box-shadow:none;
   text-shadow:0 1px 6px #000;
 }
 .sd[data-hud] .sd-time time {display:block}
 .sd[data-hud] .sd-time small {font-size:9px;color:#9eb4ca;margin-bottom:3px}
-.sd[data-hud] .sd-time button {
-  flex:none;justify-content:center;width:42px;height:42px;padding:0;
-  background:#102a3eda;color:var(--cyan);border:1px solid #72d9ff40;border-radius:50%;
+/* Pause keeps the corner by the screen's edge, the last thing in the row. */
+.sd[data-hud] .sd-time .sd-hold {
+  order:3;min-width:98px;height:42px;min-height:0;border-radius:21px;
+  background:#102a3eda;border-color:#72d9ff66;text-shadow:none;
 }
-.sd[data-hud] .sd-time button span {display:none}
-.sd[data-hud] .sd-rate {display:block;min-width:103px;padding-left:16px}
-.sd[data-hud] .sd-rate span {gap:6px}
-/* The menu lies over the reading alone, never over the play button beside it. */
-.sd[data-hud] .sd-rate select {min-width:0}
+.sd[data-hud] .sd-time[data-held] .sd-hold {background:#ffc079;border-color:transparent}
+.sd[data-hud] .sd-rate {display:block;padding-left:12px}
+.sd[data-hud] .sd-time .ts-step {background:#102a3eda;border:1px solid #72d9ff26}
+.sd[data-hud] .sd-time .sd-auto {background:#081729b8}
+.sd[data-hud] .sd-time .sd-auto[aria-pressed=true] {background:#1d4a63}
+/* Beside the strip of chips there is room for the named button or for Auto's
+   own, not both: Auto stays in the rate's list. Narrower, pause is a disc. */
+@media(max-width:1440px) {
+  .sd[data-hud] .sd-time .sd-auto {display:none}
+  .sd[data-hud] .sd-time time small span {display:none}
+  .sd[data-hud] .sd-time .ts-reading {min-width:80px}
+}
+@media(max-width:1240px) {
+  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px}
+  .sd[data-hud] .sd-rate {padding-left:8px}
+  .sd[data-hud] .sd-time .ts-step {width:28px}
+  .sd[data-hud] .sd-time .sd-hold {width:42px;min-width:42px;padding:0;border-radius:50%}
+  .sd[data-hud] .sd-time .sd-hold span {display:none}
+}
 
 /* Primary controls sit at the thumb edge. The course summary doubles as
    its opener on a wide display. */
@@ -515,11 +530,17 @@
     .sd[data-hud] .vc[data-open] .vc-panel {max-height:clamp(195px,70dvh - 195px,47dvh)}
   }
   .sd[data-hud] .vc-stations button {font-size:10.5px}
-  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px;right:calc(var(--edge-x) + 50px);height:42px;font-size:12px}
-  .sd[data-hud] .sd-rate {min-width:0;padding:0;border:0}
-  .sd[data-hud] .sd-rate select {left:auto;right:0;width:max(100%,44px);height:44px;top:50%;translate:0 -50%}
-  .sd[data-hud] .sd-time time {display:flex}
+  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px;right:calc(var(--edge-x) + 50px);height:42px;font-size:12px;max-width:none}
+  .sd[data-hud] .sd-rate {min-width:0;width:auto;padding:0;border:0}
+  /* A phone on its side has the bar's whole width: the steps stay. */
+  .sd[data-hud] .sd-time .ts-step {display:grid;height:42px}
+  .sd[data-hud] .sd-time .ts-reading {flex:none;height:42px;background:none}
+  .sd[data-hud] .sd-time .ts-reading select {left:auto;right:0;width:max(100%,44px);height:44px;top:50%;translate:0 -50%}
+  .sd[data-hud] .sd-time time {display:flex;order:0;margin:0;overflow:visible}
   .sd[data-hud] .sd-time small {font-size:8px;margin:0}
+  .sd[data-hud] .sd-time time small {display:flex}
+  .sd[data-hud] .sd-time .sd-hold {width:42px;min-width:42px;border-radius:50%}
+  .sd[data-hud] .sd-time .sd-hold span {display:none}
   .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
   .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2);gap:0}
   .sd[data-hud] .am-dock button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
@@ -538,8 +559,9 @@
     font-size:10px;color:#c5d6e5;
   }
   .sd[data-hud] .sd-time[data-running] time {color:#82f6c6}
-  .sd[data-hud] .sd-rate span {font-size:11px;gap:2px}
+  .sd[data-hud] .sd-time .ts-reading {font-size:11px;gap:2px;height:28px;padding:0}
   .sd[data-hud] .sd-rate {min-width:72px;max-width:76px;padding-top:14px}
+  .sd[data-hud] .sd-time :is(.ts-step,.sd-auto) {display:none}
   .sd[data-hud] .vc-pick {max-width:calc(100vw - 266px)}
   .sd[data-hud] .vc-pick[data-long] strong {font-size:16px}
   .sd[data-hud] :is(.vc-where,.vc-word) {max-width:calc(100vw - 95px)}
@@ -555,7 +577,7 @@
   .sd[data-hud] {--edge-x:max(7px,env(safe-area-inset-left),env(safe-area-inset-right))}
   .sd[data-hud] .vc-id .am-registry {font-size:8px}
   .sd[data-hud] .vc-id .am-registry span {display:none}
-  .sd[data-hud] .sd-rate span {font-size:10px}
+  .sd[data-hud] .sd-time .ts-reading {font-size:10px}
   .sd[data-hud]:not([data-focus]) > .sd-time {gap:4px;right:calc(var(--edge-x) + 46px)}
   .sd[data-hud] .vc-id {padding-left:46px}
   .sd[data-hud] .vc-count {padding:0}

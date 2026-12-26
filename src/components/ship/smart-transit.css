@@ -67,7 +67,13 @@
 .st-playback input::-moz-range-progress {background:#75eaff;height:4px}
 .st-playback input::-moz-range-thumb {background:#ffda8b;border:none}
 .st-playback input:disabled {cursor:default}
-.sd .st-playback select {width:106px;min-height:42px;font-size:12px;padding:0 8px}
+/* A held flight shows it on the button that holds it, as the flight clock does. */
+.sd .st-playback[data-held] .st-hold {background:#ffc079;border-color:transparent;color:#231503}
+.st-playback .ts {
+  flex:none;gap:0;padding:0 2px;border:var(--rim);border-radius:13px;background:#091828df;backdrop-filter:blur(16px);
+}
+.sd .st-playback .ts .ts-step {width:38px;min-width:0;height:42px;min-height:0;border:0;border-radius:10px;background:none}
+.st-playback .ts-reading {min-width:76px;height:42px;font:500 12px var(--font-mono)}
 .sd[data-transit]:has(.st-orbits,.sn-assist) {--st-right:calc(328px + var(--edge-x))}
 .sd .st-hud :is(.sn-assist,.st-orbits) {
   inset:calc((100% + var(--st-top) - var(--st-bottom)) / 2) var(--edge-x) auto auto;
@@ -91,7 +97,9 @@
   .st-readings {font-size:12px;gap:6px;align-items:end}
   .st-readings strong {font-size:13px}
   .st-readings small {display:block;font-size:9px;margin:0 0 2px}
-  .sd .st-playback select {width:94px;font-size:11px}
+  .st-playback .ts-reading {min-width:66px;font-size:11px}
+  .sd .st-playback .ts .ts-step {width:34px}
+  .st-playback {gap:8px}
   .sd[data-transit] {--st-bottom:calc(var(--foot) + 96px)}
 }
 @media (max-width:620px) and (min-height:501px), (max-width:530px) {

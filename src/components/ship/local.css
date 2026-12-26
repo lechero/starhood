@@ -138,6 +138,6 @@
   .so-frame label svg:first-child {display:none;}
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd[data-navigation][data-rendezvous]:not([data-focus]) .sd-window {top:calc(var(--strip) + 134px);}
+  .sd[data-navigation][data-rendezvous]:not([data-focus]) .sd-window {top:calc(var(--strip) + 143px);}
   .sd[data-navigation] .so-frame {gap:4px;}
 }

@@ -46,7 +46,7 @@
   .sd-dynamics :is(.fd-motion,.fd-accel) > .fd-more {display:none;}
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd .sd-vectors {left:auto;top:var(--strip);right:var(--right);min-height:35px;font-size:11px;padding:0 8px;}
+  .sd .sd-vectors {left:auto;top:var(--strip);right:var(--right);min-height:44px;font-size:11px;padding:0 8px;}
   .sd[data-dynamics] {--instrument:122px;--dock:calc(var(--tools) + 86px);}
   .sd[data-dynamics][data-cinematic] {--dock:calc(var(--tools) + 46px);}
   .sd[data-dynamics]:not([data-focus],[data-map]) .sd-window {bottom:calc(var(--dock) + var(--instrument));}
@@ -85,12 +85,13 @@
     font-size:10px;width:122px;padding:6px;line-height:1.25;
   }
   .sd[data-dynamics] .sd-time, .sd[data-dynamics][data-plan] .sd-time {
-    top:var(--hud-top);right:calc(var(--right) + 278px);margin-top:0;width:auto;padding:2px;gap:4px;
+    top:auto;bottom:var(--tools);right:calc(var(--right) + 122px);margin-top:0;width:auto;padding:2px;gap:4px;flex-direction:row;
   }
   .sd[data-dynamics] .sd-time time {display:none;}
-  .sd[data-dynamics] .sd-time .sd-rate {min-width:0;}
-  .sd[data-dynamics] .sd-rate select {inset:0;width:100%;height:100%;min-width:0;}
-  .sd[data-dynamics] .sd-time button {min-height:23px;}
+  .sd[data-dynamics] .sd-time .sd-rate {min-width:0;width:auto;}
+  .sd[data-dynamics] .sd-time .sd-hold {min-height:34px;width:44px;padding:0;}
+  .sd[data-dynamics] .sd-time .sd-hold span {display:none;}
+  .sd[data-dynamics] .sd-time .ts-reading {height:34px;padding:0 8px;}
 
   .sd[data-dynamics][data-plan] .sd-dynamics {top:calc(var(--hud-top) + 102px);}
   .sd-dynamics :is(.fd-motion,.fd-accel) > .fd-more,.sd-dynamics .fd-engine,.sd-dynamics .fd-motion > .fd-v,.sd[data-dynamics] .sn-legend {display:none;}
@@ -117,8 +118,4 @@
   .sd-dynamics .fd-drive span {gap:1px;}
   .sd-dynamics .fd-reference label {min-height:24px;}
   .sd-dynamics .fd-reference select {height:29px;top:-2px;}
-}
-@media (max-width:650px) and (max-height:600px) and (min-width:500px){
-  .sd[data-dynamics] .sd-time,.sd[data-dynamics][data-plan] .sd-time {left:var(--left);top:calc(var(--hud-top) + 70px);right:auto;flex-direction:row;}
-  .sd[data-dynamics] .sd-time button {font-size:0;padding:0 3px;gap:0;}
 }

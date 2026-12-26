@@ -190,3 +190,35 @@ it('runs the clock on as it was once the signal that slowed it is answered', () 
   expect(session.storyOrder({ kind: 'answer', to: 1, answer: 'steady' })).toBe(true);
   expect(clock.rate).toBe(10);
 });
+
+it('slows Auto under way for a signal, says so, and runs on in Auto once it is answered', () => {
+  const { store } = setup();
+  const session = store().open(() => {}, 1000);
+  session.beginStory();
+  const { clock } = session.ship;
+  const apply = (session as unknown as { apply(effects: unknown[]): void }).apply.bind(session);
+  // In port Auto is the wall clock, which no signal needs to slow.
+  clock.rate = 0;
+  apply([{ kind: 'slow' }]);
+  expect(clock.rate).toBe(0);
+  expect(session.snapshot(true).slowedFrom).toBeUndefined();
+  // Under way it shows the whole flight in half a minute.
+  expect(session.nav.execute()).toBe(true);
+  session.advance(2);
+  expect(session.ship.phase).not.toBe('arrived');
+  const now = clock.elapsed;
+  const hour = 3600;
+  const op = { n: 1, kind: 'burst' as const, claim: 'ahuna' as const, ships: ['tranquility' as const] };
+  const operations = [{ ...op, began: now, hail: now, until: now + 3 * hour, due: now + 16 * hour }];
+  const away = { id: 'tranquility' as const, hull: 100, mended: now, station: 'van' as const };
+  session.story = { ...session.story!, operations, ships: [{ ...away, duty: { kind: 'away' as const, op: 1 } }] };
+  apply([{ kind: 'slow' }]);
+  expect(clock.rate).toBe(60);
+  expect(session.snapshot(true).slowedFrom).toBe(0);
+  // A second signal while it is slowed keeps the way back to Auto.
+  apply([{ kind: 'slow' }]);
+  expect(session.snapshot(true).slowedFrom).toBe(0);
+  expect(session.storyOrder({ kind: 'answer', to: 1, answer: 'steady' })).toBe(true);
+  expect(clock.rate).toBe(0);
+  expect(session.snapshot(true).slowedFrom).toBeUndefined();
+});

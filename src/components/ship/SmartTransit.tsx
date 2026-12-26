@@ -10,7 +10,7 @@ import { scopeContext } from '~/engine/ship-tactical';
 import { playhead } from '~/lib/flight/playback';
 import { beltSite } from '~/lib/flight/ship-belt';
 import type { CourseOverlay } from './CoursePlot';
-import { duration, RateSelect } from './FlightTime';
+import { duration, TimeScale } from './FlightTime';
 import { SlingshotPanel } from './TransferPanel';
 
 export function SmartTransit(props: {
@@ -250,8 +250,9 @@ export function SmartTransit(props: {
             {duration(course().arrival - props.status.state.elapsed)}
           </span>
         </div>
-        <div class="st-playback">
+        <div class="st-playback" data-held={!props.preview && props.status.paused && !finished()}>
           <button
+            class="st-hold"
             disabled={finished()}
             aria-label={playing() ? 'Pause transit' : progress() >= 1 ? 'Replay transit' : 'Play transit'}
             onClick={() => props.toggle()}
@@ -271,9 +272,10 @@ export function SmartTransit(props: {
             style={{ '--traveled': progress() * 100 + '%' }}
             onInput={(e) => props.seek(e.currentTarget.valueAsNumber)}
           />
-          <RateSelect
+          <TimeScale
             preview={props.preview}
             value={props.preview ? props.status.previewRate : props.status.rate}
+            running={props.status.effectiveRate}
             change={props.setRate}
           />
         </div>
