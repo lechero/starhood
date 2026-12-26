@@ -7,7 +7,7 @@ import { noTracks } from './battle-tracks';
 import { duel, gather, openSpace, park, patrol, patrolAt, practice, stationSpace } from './battle-trials';
 import { outlookSpan } from './battle-outlook';
 import type { Instruction } from './fleet-orders';
-import { battleReach, battleRings, coneAt, contactBoxes, dodgeRange, drawBattleLayer, plateText, shadowOutline, tellsApart } from './battle-chart';
+import { overviewReach, battleReach, battleRings, coneAt, contactBoxes, dodgeRange, drawBattleLayer, plateText, shadowOutline, tellsApart } from './battle-chart';
 import { localFrame, orbitScale } from './ship-local';
 import { chartZoom } from './ship-zoom';
 import { rings } from './ship-tactical';
@@ -57,6 +57,23 @@ describe('the rings', () => {
 });
 
 describe('how much the chart takes in', () => {
+  it('sizes the overview from held tracks around the flagship, including fighters and rounds', () => {
+    const { game } = patrol();
+    game.engage('Inbound', 2);
+    const [rook] = game.hostiles;
+    park(game, rook, [1e9, 0, 0]);
+    expect(overviewReach(game)).toBeLessThan(1500);
+    const pilot = game.create('Viper', 'takaran', 'Fighter', false, [0, 0, 0], [0, 0, 0], 24);
+    park(game, pilot, [4e6, 0, 0]);
+    game.tracks.acquire(pilot, ratedG);
+    expect(overviewReach(game)).toBeGreaterThan(4000);
+    const round = game.create('M1', 'Missiles', 'Missile', false, [0, 0, 0], [0, 0, 0], 1);
+    park(game, round, [9e6, 0, 0]);
+    game.tracks.acquire(round, ratedG);
+    expect(overviewReach(game)).toBeGreaterThan(9000);
+    expect(overviewReach(game)).toBeLessThan(15000);
+  });
+
   it('watches the whole station ring while nothing is found, and then the contact', () => {
     const { game } = patrol();
     game.assemble();

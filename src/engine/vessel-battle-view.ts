@@ -37,6 +37,7 @@ import {
 
 export interface BattleLayer {
   control?: CommandInput;
+  highlight?: number[];
   game: VesselBattle;
   focus: Unit;
   // A spectator can watch a different hull without changing fleet orders.

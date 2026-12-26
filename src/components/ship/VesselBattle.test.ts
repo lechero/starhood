@@ -1,6 +1,6 @@
 import { flush } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gather, openSpace, patrol } from '~/engine/battle-trials';
+import { gather, openSpace, park, patrol } from '~/engine/battle-trials';
 import { PracticeOrbit } from '~/engine/practice-orbit';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { BattleScenario } from '~/engine/vessel-battle';
@@ -823,6 +823,53 @@ describe('choosing a scenario', () => {
     controls.show();
     flush();
     expect(raiders()).toEqual(['Iron Oath']);
+  });
+
+  it.each([1, 600])('stops a hidden Admiral clock at the first contact at %i×', speed => {
+    const { controls } = bridge();
+    const game = controls.game()!;
+    const [ship] = game.hostiles;
+    expect(game.tracks.holds(ship)).toBe(false);
+    park(game, ship, [950_000, 0, 0]);
+    ship.mind = undefined;
+    controls.hide();
+    controls.setSpeed(speed);
+    controls.setCareful(false);
+    controls.toggle();
+    flush();
+    expect(controls.enabled()).toBe(false);
+    controls.tick(2000, 2, false);
+    flush();
+    expect(controls.alert()).toContain(ship.id);
+    expect(controls.running()).toBe(false);
+    expect(controls.enabled()).toBe(true);
+    expect(game.now).toBeCloseTo(game.log.find(e => e.unit === ship.id && e.kind === 'contact')!.time, 6);
+    expect(controls.hud().focus.flagship).toBe(true);
+    expect(controls.speed()).toBe(speed);
+    const at = game.now;
+    controls.tick(3000, 1, true);
+    expect(game.now).toBe(at);
+    controls.toggle();
+    flush();
+    controls.tick(3100, 0.1 / speed, true);
+    flush();
+    expect(game.now - at).toBeCloseTo(0.1, 3);
+    expect(controls.running()).toBe(true);
+    expect(controls.alert()).toBeUndefined();
+  });
+
+  it('briefs both pursuers and keeps inspection separate from the weapons lock', () => {
+    const { controls } = bridge();
+    controls.choose('ceres-pursuit');
+    flush();
+    expect(controls.alert()).toHaveLength(2);
+    const game = controls.game()!;
+    const lock = game.lock;
+    controls.inspect(controls.alert()![1]);
+    controls.overview();
+    flush();
+    expect(game.lock).toBe(lock);
+    expect(controls.tick(100, 0, true)?.highlight).toEqual([controls.inspected()]);
   });
 
   it('keeps location drills off the voyage clock, its deck and its save', () => {

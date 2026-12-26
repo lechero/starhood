@@ -224,6 +224,7 @@ export function VesselCommand(props: {
   section?: CommandSection;
   onSection?: (section?: CommandSection) => void;
   onWatch?: () => void;
+  onCrew?: () => void;
   onIntercept?: (patrol: Patrol) => void;
   // Told how many signals nobody has read, and whether the log holds anything
   // unread at all: a track won or lost is logged without being counted.
@@ -1859,6 +1860,11 @@ export function VesselCommand(props: {
                 {identity()}
                 {briefing()}
               </div>
+              <Show when={props.onCrew}>
+                <button class="vc-order" onClick={() => props.onCrew?.()}>
+                  <Glyph name="compass" size={16} /><span>Bridge crew</span><em>Six stations</em>
+                </button>
+              </Show>
             </Show>
             <Show
               when={open().ready}

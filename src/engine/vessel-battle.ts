@@ -432,6 +432,9 @@ export class VesselBattle {
   private lastShot = 0;
   // Something happened that a clock running ahead should stop for.
   private alarm = false;
+  /** New sensor tracks at the stopping instant, independent of subsequent log messages. */
+  readonly sightings: number[] = [];
+  private watchContacts = false;
 
   private serial: Record<Shell, number> = { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 };
   private nextTube = { Missiles: 0, Torpedoes: 0 };
@@ -979,15 +982,23 @@ export class VesselBattle {
   }
   private watch(seconds: number) {
     this.placeSites();
-    const before = new Map(this.hostiles.map((u) => [u, this.tracks.of(u)?.source ?? 'Unseen']));
+    const watched = this.watchContacts ? this.units.filter((u) => !u.friendly) : this.hostiles;
+    const before = new Map(watched.map((u) => [u, this.tracks.of(u)?.source ?? 'Unseen']));
     // What she is placed well enough for: nothing, missiles, or a slug.
     const grade = (unit: Unit) => (this.tracks.solves(unit, 'mac') ? 2 : this.tracks.solves(unit, 'missile') ? 1 : 0);
     const graded = new Map(this.hostiles.map((u) => [u, grade(u)]));
     this.tracks.observe(this.units, seconds, ratedG);
     for (const [unit, was] of before) {
-      if (unit.kind !== 'Ship') continue;
       const track = this.tracks.of(unit)!;
       const held = track.source !== 'Unseen' && track.source !== 'Lost';
+      if (this.watchContacts && held && (was === 'Unseen' || was === 'Lost')) {
+        // Announce a stream of incoming rounds once per weapon and defended ship.
+        const incoming = isRound(unit) && watched.some((other) =>
+          other.kind === unit.kind && other.target === unit.target &&
+          before.get(other) !== 'Unseen' && before.get(other) !== 'Lost' && this.tracks.holds(other));
+        if (!incoming) this.sightings.push(unit.id);
+      }
+      if (unit.kind !== 'Ship') continue;
       const by = typeof track.by === 'string' ? track.by : this.get(track.by ?? 0)?.name;
       if (held && was === 'Unseen') {
         this.note('contact', unit, unit.name + ' found by ' + (by ?? 'the fleet') + ' · ' + track.source.toLowerCase());
@@ -1893,7 +1904,9 @@ export class VesselBattle {
 
   /** Run the clock on. With `stop` it halts as soon as something happens
    * that the captain should see, and the rest of the time is given back. */
-  advance(seconds: number, stop = false) {
+  advance(seconds: number, stop: boolean | 'contact' = false) {
+    this.sightings.length = 0;
+    this.watchContacts = !!stop;
     const before = this.now;
     this.rewind();
     this.carry += seconds;
@@ -1913,11 +1926,13 @@ export class VesselBattle {
         this.step();
         this.settle(battleStep);
       }
-      if (stop && this.alarm) {
+      if (this.sightings.length || (stop === true && this.alarm)) {
+        this.alarm = true;
         this.carry = 0;
         break;
       }
     }
+    this.watchContacts = false;
     if (this.now !== before) {
       this.space.refresh();
       this.orbit?.publish(this);

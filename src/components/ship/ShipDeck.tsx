@@ -115,6 +115,7 @@ import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
 import { BattleScope, FighterOrders } from './BattleCommand';
+import { BattleBridge } from './BattleBridge';
 import { AdmiralOrders } from './AdmiralOrders';
 import { AdmiralClock } from '~/engine/admiral-clock';
 import {
@@ -600,7 +601,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     );
   const encounter = createBattleControls(
     wake,
-    (wide) => view?.frameContact(wide),
+    (wide, overview) => {
+      if (overview) view?.setPerspective('top');
+      view?.frameContact(wide, overview);
+    },
     () => plant().wing,
     () => aimAtContact(false),
     () => (props.admiral ? new AdmiralOrbit(current, session.ship) : orbitAt(current)),
@@ -669,7 +673,36 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       const fixed = hunts()?.cards.find(card => card.stage === 'fixed');
       return { tag: fixed ? 'hunt:' + fixed.world : 'exercise:standard', allies: cast?.allies };
     },
+    () => {
+      setFollowingShip(undefined);
+      setEscort(undefined);
+      setSurface(false);
+      setFocused(false);
+      setFreeView(false);
+      setOpen(false);
+      setDetailsOpen(false);
+      setPanel(false);
+      setSheet(undefined);
+      setOrdersOpen(false);
+      setSystemsOpen(undefined);
+      setDamageOpen(false);
+      letGo();
+      prepareOverview();
+    },
   );
+  function prepareOverview() {
+    setCircular(undefined);
+    setBattlePane(undefined);
+    setTacticalInk(true);
+    setNavigationInk(false);
+    setDynamics(false);
+    canvas.focus({ preventScroll: true });
+    wake();
+  }
+  function overview() {
+    prepareOverview();
+    encounter.overview();
+  }
   const [smallScreen, setSmallScreen] = createSignal(false);
   // The damage control plot stands beside the view, in or out of a fight.
   const [damageOpen, setDamageOpen] = createSignal(false);
@@ -804,7 +837,19 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </button>
     );
   }
+  const [watchCrew, setWatchCrew] = createSignal(false);
+  function openCrew() {
+    if (encounter.hud()?.fighting) {
+      if (!engaged()) toggleBattle();
+      overview();
+    } else {
+      if (!showOrders()) toggleOrders();
+      setWatchCrew(true);
+    }
+    setBattlePane('orders');
+  }
   function toggleOrders() {
+    setWatchCrew(false);
     if (session.ship.state.impact) return;
     if (showOrders() && panels.last()) return goBack();
     if (!showOrders()) rememberPanel();
@@ -3263,9 +3308,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // A step along the rates the clock in charge offers. The battle keeps its own.
   function stepClock(direction: 1 | -1) {
-    const own = encounter.sharedClock() && !preview();
+    if ((engaged() || encounter.sharedClock()) && !preview()) {
+      const rate = stepRate(admiralRates, encounter.speed(), direction);
+      if (rate !== undefined) setSortieSpeed(rate);
+      return;
+    }
     const rate = preview() ? s().previewRate : s().rate;
-    const next = stepRate(own ? admiralRates : shipRates, rate, direction, s().effectiveRate);
+    const next = stepRate(shipRates, rate, direction, s().effectiveRate);
     if (next !== undefined) setRate(next);
   }
   function toggleOrbit() {
@@ -5024,19 +5073,28 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         />
       </Show>
       <Show when={showOrders() && snapshot()}>
+        <Show when={watchCrew()}>
+          <BattleBridge controls={encounter} overview={fitFleet} standDown={standDown} battle={toggleBattle}
+            expanded={smallScreen() ? battlePane() === 'orders' : undefined}
+            onExpand={(open) => setBattlePane(open ? 'orders' : undefined)} />
+        </Show>
+        <Show when={!watchCrew()}>
         <AdmiralOrders
           controls={encounter}
+          crew={() => setWatchCrew(true)}
           fit={fitFleet}
           local={localFleet() || gridOrders.detail()}
           standDown={standDown}
           expanded={gridOrders.detail() && smallScreen() ? battlePane() === 'orders' : undefined}
           onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}
         />
+        </Show>
       </Show>
       <Show when={engaged() && snapshot()}>
         <VesselBattlePanel
           controls={encounter}
           compact={compactBattle()}
+          overview={overview}
           circular={props.admiral ? () => projection('Circular') : undefined}
           fighters={props.admiral ? () => projection('Fighters') : undefined}
           frameFighter={props.admiral ? frameFighter : undefined}
@@ -5140,10 +5198,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </div>
           </section>
         </Show>
-        <Show when={topMap() || (navigating() && !localGrid()) || gridOrders.detail()}>
+        <Show when={props.admiral && !circular()}>
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
-            <AdmiralOrders
+            <BattleBridge
               controls={encounter}
+              overview={overview}
               expanded={compactBattle() ? battlePane() === 'orders' : undefined}
               onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}
             />
@@ -5770,6 +5829,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             admiral={props.admiral}
             section={commandSection()}
             onSection={hasDock() ? changeSheet : undefined}
+            onCrew={props.admiral && hasDock() && !session.ship.state.impact ? openCrew : undefined}
             onWatch={hasDock() ? () => (canMap(true) ? showMap('threats') : threatReport()) : undefined}
             onIntercept={
               canMap(true)
