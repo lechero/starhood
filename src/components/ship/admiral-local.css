@@ -133,6 +133,24 @@
 @media (max-height:600px) and (min-width:700px) and (orientation:landscape){
   .sd[data-local-grid][data-hud]:not([data-grid-battle]) .am-command {bottom:calc(var(--shelf) + 6px)}
 }
+/* Leave the zoom history button clear of Battle on phones, and clear of
+   formation spacing when the ruler is beside the chart on a laptop. */
+@media (max-width:420px) {
+  .sd[data-hud][data-local-grid] > .am-battle {
+    width:44px;padding:0;flex-direction:column;justify-content:center;gap:1px;font-size:10px;
+  }
+  .sd[data-hud][data-local-grid] > .am-battle small,
+  .sd[data-hud][data-local-grid] > .am-battle[data-ready] span {display:none}
+}
+@media (max-width:365px) {
+  .sd[data-hud][data-local-grid] .am-zoom .ad-presets:has(.ad-back) button {width:34px}
+  .sd[data-hud][data-local-grid] .am-zoom .ad-reading {width:88px;padding-left:6px}
+}
+@media (min-width:951px) and (max-width:1080px) and (min-height:601px) {
+  .sd[data-local-grid]:not([data-grid-battle]):has(.ad-back) .am-command[data-group] {
+    left:min(50%,calc(100% - var(--edge-x) - 500px));
+  }
+}
 /* A single drag selects the group, then the chart returns to rotation. */
 .am-command .am-box {background:#132d40;color:#a6eaff}
 .am-command .am-box[aria-pressed=true] {background:#79edce;color:#051b26}
@@ -179,7 +197,8 @@
   .sd[data-hud][data-local-grid] .am-zoom :is(.ad-presets,.ad-track,button) {pointer-events:auto}
   .sd[data-hud][data-local-grid]:not([data-grid-battle]) .am-zoom > button:last-of-type {margin-top:62px}
   .sd[data-hud][data-local-grid]:not([data-grid-battle]) .am-zoom::before {bottom:calc(var(--key) + 62px)}
-  .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom :is(.ad-track,button:not(:last-of-type)),
+  .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom .ad-track,
+  .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom > button:not(:last-of-type),
   .sd[data-hud][data-local-grid]:has(.am-command:is([data-group],[data-aiming])) .am-zoom::before {visibility:hidden}
 }
 /* Keep the middle of a short tactical chart clear for hits on the grid. */
