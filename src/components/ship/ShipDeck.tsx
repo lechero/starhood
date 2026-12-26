@@ -599,6 +599,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       at.motion.pose,
       session.ship.references,
     );
+  let contactPending = false;
   const encounter = createBattleControls(
     wake,
     (wide, overview) => {
@@ -687,14 +688,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setSystemsOpen(undefined);
       setDamageOpen(false);
       letGo();
+      contactPending = true;
       prepareOverview();
     },
   );
-  // Detection can happen during a frame that still has the voyage layers.
-  // Fit only once those layers and the camera mode have been published.
-  createEffect(() => encounter.enabled() && encounter.alert(), ids => {
-    if (ids) view?.frameContact(true, true);
-  });
   function prepareOverview() {
     setCircular(undefined);
     setBattlePane(undefined);
@@ -3060,6 +3057,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return;
     }
     const resolving = mission && !game.result;
+    // A sighting can arrive halfway through painting a voyage frame. Fit
+    // again on the first frame with the new camera and battle layers.
+    if (contactPending) {
+      contactPending = false;
+      if (encounter.enabled() && encounter.alert()) view?.frameContact(true, true);
+    }
     const engagement = encounter.tick(time, frameSeconds, localFleet() && !panning());
     if (resolving && game.outcome) {
       const finished = openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome, game.lost);

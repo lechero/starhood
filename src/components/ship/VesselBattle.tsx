@@ -433,6 +433,7 @@ export function createBattleControls(
     // The interceptor's quick Attack follows the same lock as its weapons.
     if (!game) return;
     game.selectTarget(id);
+    if (game.lock === id) inspect(id);
     if (!game.intercept || !game.commands || game.lock !== id) return;
     const commands = game.commands;
     const active = commands.members.filter((unit) => commands.tasks.get(unit.id)?.kind === 'Attack');
@@ -446,6 +447,7 @@ export function createBattleControls(
     const unit = game?.get(id);
     if (!unit || !game) return;
     selected = id;
+    if (!unit.friendly) inspect(id);
     briefFighter(id);
     if (game.commands && canCommand(unit)) game.commands.select([id]);
     arm(undefined);
@@ -660,6 +662,7 @@ export function createBattleControls(
   }
   let local: ReturnType<typeof parkLocal> | undefined;
   function takeCommand(mission: InterceptCommand, field: OrbitField) {
+    inspect(undefined);
     setAlert(undefined);
     if (local) return;
     local = parkLocal();
@@ -705,6 +708,7 @@ export function createBattleControls(
   }
   function leaveCommand() {
     if (!local || !game?.intercept) return;
+    inspect(undefined);
     setAlert(undefined);
     if (!game.result) links.set(engagementId(game.intercept.order), { game, selected, speed: speed() });
     else links.delete(engagementId(game.intercept.order));
@@ -728,6 +732,7 @@ export function createBattleControls(
     if (game.commands.members.every((u) => game!.commands!.tasks.get(u.id)?.kind === 'Attack')) issue({ kind: 'Auto' });
     else if (game.get(game.lock)?.hp) {
       issue({ kind: 'Attack', target: game.lock });
+      setAlert(undefined);
       run(true);
     }
   }
@@ -801,7 +806,7 @@ export function createBattleControls(
     start(false, location);
     if (game?.deck) engage(game);
     publish();
-    frame(!!game?.commands, !!game?.deck && game.targets.some(u => game!.tracks.holds(u)));
+    frame(!!game?.commands);
   }
   function order(action: Order) {
     if (action === 'Wing' && game?.deck && held('eagles')) return;
