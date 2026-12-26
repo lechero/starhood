@@ -50,6 +50,8 @@ const answer: Partial<Record<AdmiralSheet, BoardId>> = {
   contracts: 'jobs',
   helm: 'ship',
 };
+/** A count with its noun: 1 patch plate, 2 patch plates. */
+const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUpperCase() + world.slice(1);
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
@@ -644,8 +646,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
               <h3>Bench fabricator · {s().lines} line{s().lines > 1 ? 's' : ''} · tooling {s().tooling}</h3>
               <p class="uc-hint">
-                The simplest there is: one line and hand tools. Bunker {Math.round(stockKg(game()))} of {s().bunkerKg} kg, {Math.round(metalKg(game()))} kg of it metal. Aboard: {game().bench.patches} patch plates,{' '}
-                {game().bench.decoys} decoys, {game().bench.belts} spare belts.
+                The simplest there is: one line and hand tools. Bunker {Math.round(stockKg(game()))} of {s().bunkerKg} kg, {Math.round(metalKg(game()))} kg of it metal. Aboard: {some(game().bench.patches, 'patch plate')},{' '}
+                {some(game().bench.decoys, 'decoy')}, {some(game().bench.belts, 'spare belt')}.
               </p>
               <div class="uc-feed">
                 <For each={[...metals, 'basalt', 'pgm'] as GoodsId[]}>
