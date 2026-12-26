@@ -61,7 +61,7 @@
 .ad-orders .ao-field {justify-content:start;width:100%;color:#96dcff;background:#11263a;font-size:11px}
 .ao-field b {margin-left:auto;font-size:10px}
 .ad-orders .ao-restart {width:100%;font-size:11px;color:#ffcf95}
-.ad-orders .ao-prompt {position:sticky;bottom:0;background:#184854;color:#9ff4ff;border-radius:0;font-size:11px}
+.ad-orders .ao-prompt {white-space:normal;line-height:1.35;position:sticky;bottom:0;background:#184854;color:#9ff4ff;border-radius:0;font-size:11px}
 @media(max-width:1270px),(max-height:610px){
   .sd[data-admiral] .ad-orders {width:207px;top:calc(var(--battle-top) + 77px);max-height:calc(100% - var(--battle-top) - 128px);background:#061321fc}
   .sd[data-admiral]:has(.vb-drawer) .ad-orders {display:none}
@@ -147,3 +147,11 @@
   .sd[data-admiral] .sd-modes button.ad-fleet span {display:none}
   .sd[data-admiral] .sd-modes button.ad-fleet svg {display:block}
 }
+
+.ao-recon {display:grid;gap:5px;border-block:1px solid #28465a;padding:6px 0}
+.ao-recon button {min-height:37px}
+.ao-recon .ao-label,.ao-recon p {margin:0}
+.ao-pickets {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.ao-pickets button {flex-direction:column;gap:2px;color:#92eed4}
+.ao-pickets span + span {color:#b6cadd;font-size:10px}
+@media (pointer:coarse) {.ao-recon button {min-height:44px}}

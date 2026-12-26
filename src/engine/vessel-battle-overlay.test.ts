@@ -273,7 +273,7 @@ it('switches the sensor and weapon layer independently of the tactical grid', ()
   };
   const named = (text: string[], name: string) => text.some((label) => label.startsWith(name + ' '));
   // Each ring where it fits the picture, from the railgun's down to the guns'.
-  expect(named(plot(6e-6, true), 'RAILGUN')).toBe(true);
+  expect(named(plot(3e-5, true), 'RAILGUNS')).toBe(true);
   expect(named(plot(8e-5, true), 'PD')).toBe(true);
   expect(named(plot(5e-4, true), 'PD GUNS')).toBe(true);
   expect(named(plot(8e-5, false), 'PD')).toBe(false);

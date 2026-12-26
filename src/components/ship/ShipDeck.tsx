@@ -144,6 +144,8 @@ import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { arrowFrame, motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
+import { fittedRings } from '~/engine/battle-chart';
+import { batteryFor } from '~/engine/battle-loadout';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
 import {
   FORMATION_FIT,
@@ -386,7 +388,12 @@ export function ShipDeck(props: {
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
   // Battle plot layers beyond the history that `tracks` already switches.
-  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true });
+  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true, sources: true, coverage: true });
+  const fitted = createMemo(() => snapshot()?.industry.locker.fits);
+  // Aurora's own fit. Another ship's deck keeps the plain rings.
+  const armament = createMemo(() =>
+    props.admiral && !profile().ship.hull ? fittedRings(batteryFor('aurora', fitted())) : rings,
+  );
   const trackInk = () => ({ history: tracks(), ...plotLayers() });
   // Start with scale-aware defaults. The first manual change pins the pair
   // so zoom and follow commands can't silently change either switch.
@@ -751,6 +758,8 @@ export function ShipDeck(props: {
     },
     {
       kit: () => battleKit(session.industry),
+      fits: () => session.industry.locker.fits,
+      recon: { count: () => session.industry.drones, change: (recover) => session.reconDrone(recover) },
       spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
       wing: () => session.industry.wings[session.systems.wing],
       lose: () => session.loseFighter(),
@@ -1103,6 +1112,7 @@ export function ShipDeck(props: {
       if (props.admiral && (!fought || (!fought.fighting && !fought.result)) && session.storyOrder({ kind: 'engage' }))
         store.write(session, atMs);
       encounter.show(tracked);
+      if (fought?.patrolling && fought.commands.warning) tell(fought.commands.warning);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
       // Entering on Local keeps its current projection and grid controls.
       if (fitOnEntry && !onGrid) {
@@ -3511,6 +3521,7 @@ export function ShipDeck(props: {
         rendezvous: inspecting(),
         tracks: tracks(),
         units: encounter.units(),
+        armament: props.admiral ? armament() : undefined,
         trackInk: props.admiral ? trackInk() : undefined,
         reference: practice
           ? scene.reference
@@ -4677,9 +4688,9 @@ export function ShipDeck(props: {
           : free()
             ? {
                 name: her(),
-                remaining: availableDeltaV(s().fuel),
+                remaining: availableDeltaV(s().fuel, s().mass),
                 orbit: flightPath()?.orbit,
-                spent: availableDeltaV(s().freeFlight!.startFuel) - availableDeltaV(s().fuel),
+                spent: availableDeltaV(s().freeFlight!.startFuel, s().mass) - availableDeltaV(s().fuel, s().mass),
               }
             : undefined
       }
@@ -5312,7 +5323,7 @@ export function ShipDeck(props: {
           : 'berth';
     const picture = mode === 'hand' ? session.helmPicture() : undefined;
     const fuel = { name: 'Fuel', value: percent(status.fuel) };
-    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel).toFixed(1), unit: 'km/s' };
+    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel, status.mass).toFixed(1), unit: 'km/s' };
     const said = helmSays();
     const to = helmAim();
     const target = to && mode !== 'down' ? session.helmTarget(to) : undefined;
@@ -5478,7 +5489,8 @@ export function ShipDeck(props: {
       };
     const { orbit, path, host, ahead } = picture;
     const burn = flight!.burn;
-    const whatIf = session.helmWhatIf(considered());
+    const look = burn ?? considered();
+    const whatIf = session.helmWhatIf(considered()) ?? (look && { text: burnNotes[look.axis], note: undefined });
     const lit = !!burn && !status.paused && !flight!.turning && status.fuel > 0;
     const ends = path.marks.find((mark) => mark.kind === 'impact' || mark.kind === 'escape');
     const left = ends ? ' in ' + helmTime(ends.elapsed - status.state.elapsed) : '';
@@ -6677,7 +6689,7 @@ export function ShipDeck(props: {
             <button onClick={recenter} aria-label="Show all ranges from above" title="Top down · All ranges">
               <Glyph name="radar" size={15} /> <span>Overview</span>
             </button>
-            <For each={rings}>
+            <For each={armament()}>
               {(ring) => (
                 <button
                   style={{ color: ring.color }}
@@ -8108,7 +8120,7 @@ export function ShipDeck(props: {
                   >
                     <Glyph name="ship" size={14} /> Formation <span>Escorts</span>
                   </button>
-                  <For each={rings}>
+                  <For each={armament()}>
                     {(ring) => (
                       <button
                         onClick={() => {
@@ -8356,7 +8368,7 @@ export function ShipDeck(props: {
                         </Show>
                         <div>
                           <small>Tank Δv</small>
-                          {availableDeltaV(s().fuel).toFixed(3)} km/s
+                          {availableDeltaV(s().fuel, s().mass).toFixed(3)} km/s
                         </div>
                       </div>
                     )}

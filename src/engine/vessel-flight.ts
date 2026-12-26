@@ -12,7 +12,7 @@ export function vesselFlight(s: DeckStatus) {
   const used = leg
     ? burnDeltaV(leg, s.state.elapsed)
     : s.freeFlight
-      ? availableDeltaV(s.freeFlight.startFuel) - availableDeltaV(s.fuel)
+      ? availableDeltaV(s.freeFlight.startFuel, s.mass) - availableDeltaV(s.fuel, s.mass)
       : 0;
   return {
     frame: referenceName(s, frame),
@@ -21,6 +21,6 @@ export function vesselFlight(s: DeckStatus) {
     bearing: track === null ? null : compassDegrees(track),
     used,
     left: leg ? Math.max(0, leg.deltaV - used) : 0,
-    tank: availableDeltaV(s.fuel, leg?.mass),
+    tank: availableDeltaV(s.fuel, leg?.mass ?? s.mass),
   };
 }

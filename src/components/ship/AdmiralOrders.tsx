@@ -11,6 +11,66 @@ type Controls = ReturnType<typeof createBattleControls>;
 type Row = NonNullable<ReturnType<Controls['hud']>['fleet']>['roster'][number];
 type Squadron = NonNullable<ReturnType<Controls['hud']>['squadrons']>[number];
 
+export function ReconOrders(props: { controls: Controls; close: () => void }) {
+  const ops = () => props.controls;
+  const hud = () => ops().hud();
+  const drones = createMemo(() => hud().fleet!.roster.filter(u => u.kind === 'Scout' || u.kind === 'Sensor'));
+  const current = createMemo(() => drones().find(u => u.selected));
+  function point(mode: 'Scout' | 'Sensor' | 'Patrol' | 'Move' | 'Shadow') {
+    ops().arm(mode === 'Shadow' ? 'Attack' : 'Move', mode === 'Move' || mode === 'Shadow' ? undefined : mode);
+    props.close();
+  }
+  return (
+    <Show when={!ops().remote()}>
+      <section class="ao-recon" aria-label="Reconnaissance">
+        <div class="ao-label">Recon <span>{hud().recon} aboard · {drones().length} out</span></div>
+        <div class="ao-split">
+          <button disabled={!hud().recon} onClick={() => point('Scout')} title="Fast scout · Radar on in flight">
+            <Glyph name="compass" size={14} /> Scout
+          </button>
+          <button disabled={!hud().recon} onClick={() => point('Sensor')} title="Longer radar reach · Passive until on station">
+            <Glyph name="radar" size={14} /> Sensor
+          </button>
+        </div>
+        <Show when={!hud().recon && !drones().length}><p>Build recon drones in Industry.</p></Show>
+        <Show when={drones().length}>
+          <div class="ao-pickets">
+            <For each={drones()} keyed={false}>{u =>
+              <button aria-pressed={u().selected ? 'true' : 'false'} onClick={() => ops().select([u().id])}>
+                <span>{u().name}</span><span>{u().linked ? u().action : 'Link lost'}</span>
+              </button>
+            }</For>
+          </div>
+        </Show>
+        <Show when={current()}>{u => (
+          <>
+            <p>{u().name} · {u().posture === 'radar' ? 'Radar' : 'Passive'} · Δv {speed(u().dv)}
+              {u().eta ? ' · ' + clock(u().eta!) : ''}</p>
+            <div class="ao-split">
+              <button onClick={() => point('Move')}>Move</button>
+              <button onClick={() => point('Patrol')}>Patrol</button>
+              <button disabled={!hud().raiders} onClick={() => point('Shadow')}>Shadow</button>
+            </div>
+            <div class="ao-split">
+              <button onClick={() => ops().issue({ kind: 'Hold' })}>Hold</button>
+              <button onClick={() => ops().issue({ kind: 'Form up' })}>Recall</button>
+            </div>
+          </>
+        )}</Show>
+      </section>
+    </Show>
+  );
+}
+
+export function OrderPrompt(props: { controls: Controls }) {
+  return <Show when={props.controls.armed()}>
+    <button class="ao-prompt" aria-label="Cancel order" onClick={() => props.controls.arm()}>
+      {props.controls.draft()?.said && !props.controls.hud().patrolling ? 'Cancel order' :
+        props.controls.draft()?.said ?? props.controls.prompt()} <Glyph name="close" size={14} />
+    </button>
+  </Show>;
+}
+
 function readout(unit: Row) {
   if (unit.drift !== undefined) return unit.drift.toFixed(2) + ' m';
   if (!unit.dv) return '';
@@ -108,7 +168,7 @@ export function AdmiralOrders(props: {
   const field = () => fleet().field;
   const selected = createMemo(() => fleet().roster.filter((unit) => unit.selected));
   // Fighters are listed under their squadron, so forty-eight of them stay four rows.
-  const singles = createMemo(() => fleet().roster.filter((unit) => unit.squadron === undefined));
+  const singles = createMemo(() => fleet().roster.filter((unit) => unit.squadron === undefined && unit.linked === undefined));
   const [opened, setOpened] = createSignal<number>();
   const recovery = () => actions().hud().recovery;
   const landing = () => {
@@ -194,7 +254,7 @@ export function AdmiralOrders(props: {
                     onClick={() =>
                       actions().select(
                         fleet()
-                          .roster.filter((u) => !u.returning && (name === 'All' || u.kind + 's' === name))
+                          .roster.filter((u) => !u.returning && u.linked === undefined && (name === 'All' || u.kind + 's' === name))
                           .map((u) => u.id),
                       )
                     }
@@ -236,6 +296,7 @@ export function AdmiralOrders(props: {
               </Show>
             </div>
           </Show>
+          <ReconOrders controls={actions()} close={() => { if (compact()) expand(false); }} />
           <Show when={actions().hud().squadrons}>
             <div class="ao-label">
               Squadrons <span>Fit to launch</span>
@@ -371,6 +432,7 @@ export function AdmiralOrders(props: {
           <Show when={coasting()}>
             <p>Coast shows the offset from straight flight after 30 s under local gravity.</p>
           </Show>
+          <Show when={!selected().some(u => u.linked !== undefined)}>
           <Show when={!remote() || selected().length > 1}>
             <div class="ao-label">Move formation</div>
             <div class="ao-split">
@@ -505,6 +567,7 @@ export function AdmiralOrders(props: {
               </For>
             </div>
           </Show>
+          </Show>
           <Show when={actions().draft()}>
             {(draft) => (
               <div class="ao-quote" role="status" data-warning={!!draft().blocked}>
@@ -577,12 +640,7 @@ export function AdmiralOrders(props: {
           {fleet().warning}
         </p>
       </Show>
-      <Show when={actions().armed()}>
-        <button class="ao-prompt" aria-label="Cancel order" onClick={() => actions().arm()}>
-          {actions().armed() === 'Move' ? 'Pick a destination' : 'Pick a hostile'}
-          <Glyph name="close" size={14} />
-        </button>
-      </Show>
+      <OrderPrompt controls={actions()} />
     </aside>
   );
 }

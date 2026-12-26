@@ -1,12 +1,13 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { ENGINES, GROUND_ELEVATION, weaponReach } from '../lib/flight/ranges';
+import { ENGINES, GROUND_ELEVATION, QUIET_RANGE, tacticalReach } from '../lib/flight/ranges';
 import { ADMIRAL_THEATER } from './admiral-zoom';
 import { markSize, paintMark, type Mark } from './battle-art';
 import type { Course } from './battle-course';
 import { pathAt, salvo, type Path } from './battle-outlook';
 import type { TrackLayers } from './battle-tracks';
-import { flightSeconds } from './battle-weapons';
+import { batteryFor } from './battle-loadout';
+import { flightSeconds, type Shell } from './battle-weapons';
 import { gravity } from './aurora/flight-physics';
 import { sitesOn } from './ground-sites';
 import { labelSlots } from './label-slots';
@@ -42,22 +43,53 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 
 /** The nearest a slug can be fired from at a ship of this length and thrust
  * before she has time to move half of herself out of the way, in km. */
-export const dodgeRange = (length: number, g: number) =>
-  g > 0 ? (ENGINES.rail.speed * Math.sqrt(length / (g * gravity))) : Infinity;
+export const dodgeRange = (length: number, g: number, speed = ENGINES.rail.speed) =>
+  g > 0 ? (speed * Math.sqrt(length / (g * gravity))) : Infinity;
 
-/** The chart's rings in a fight. The same circles as at any other time, with
- * how long a round takes to get there, and inside them the dodge line. */
-export function battleRings(game: VesselBattle) {
-  const shells = { Missiles: 'Missiles', Railguns: 'Slugs' } as const;
+// The battle picks up Vigil before the voyage has published its first
+// escort fix. Draw her hull, hit target and battery at that same live fix.
+export function battleEscort(game: VesselBattle) {
+  const escort = game.units.find(u => u.friendly && u.model === 'vigil' && u.name === 'Vigil');
+  if (!escort || game.intercept) return;
+  const { space, origin } = game;
+  return {
+    escortFix: space.state(escort, origin),
+    escortHost: space.about(escort.position, origin).host ?? 'sun',
+    escortDeltaV: escort.deltaV,
+  };
+}
+
+export function fittedRings(battery = batteryFor('aurora'), ship?: Unit) {
+  const { gun, tubes } = battery;
+  const set: (Ring & { label: string; shell?: Shell })[] = [rings[0], rings[2]];
+  const loaded = (shell: Shell) => !ship?.rack || ship.rack.ammo[shell] > 0;
+  if (loaded('Missiles')) set.push({ ...rings[1], km: tacticalReach.missile, shell: 'Missiles' });
+  if (tubes && loaded('Torpedoes')) set.push({
+    short: 'Torpedoes', label: 'Torpedoes', km: tacticalReach.torpedo, color: '#ffc890', dash: [8, 4], shell: 'Torpedoes',
+  });
+  if (loaded('Drones')) set.push({
+    short: 'Drones', label: 'Strike drones', km: tacticalReach.drone, color: '#e5acf9', dash: [3, 5], shell: 'Drones',
+  });
+  if (gun.km && ship?.rack?.guns !== 0) set.push({
+    ...rings[3], label: gun.label, short: gun.label, km: gun.km, shell: 'Slugs',
+  });
+  if (ship?.rack?.guns !== 0) set.push(rings[4]);
+  return set;
+}
+
+export function battleRings(game: VesselBattle): Ring[] {
+  const ship = game.shooters[0] ?? game.flag;
+  const battery = game.battery(ship);
   const target = game.get(game.lock);
   const known = target && !target.friendly && game.tracks.known(target) ? target : undefined;
-  const line = dodgeRange(known?.length ?? 700, known ? ratedG(known) : 0.95);
-  const set: Ring[] = rings.map((ring) => {
-    const shell = shells[ring.short as keyof typeof shells];
-    const seconds = shell && flightSeconds(shell, [1000 * ring.km, 0, 0], [0, 0, 0]);
+  const line = dodgeRange(known?.length ?? 700, known ? ratedG(known) : 0.95, battery.gun.speed);
+  const set: Ring[] = fittedRings(battery, ship).map(ring => {
+    const { shell } = ring;
+    const speed = shell === 'Slugs' ? 1000 * battery.gun.speed : undefined;
+    const seconds = shell && flightSeconds(shell, [1000 * ring.km, 0, 0], [0, 0, 0], undefined, speed);
     return { ...ring, note: seconds ? clock(seconds) : undefined };
   });
-  if (line < weaponReach.rail) set.push({ short: 'No dodge', km: line, color: gold, dash: [2, 3] });
+  if (line < game.reach(ship, 'Slugs') / 1000) set.push({ short: 'No dodge', km: line, color: gold, dash: [2, 3] });
   return set;
 }
 
@@ -153,8 +185,12 @@ export function coneAt(radius: number, distance: number) {
 }
 
 /** What is said of a contact beside its mark. */
-export function plateText(game: VesselBattle, contact: Unit, units?: BattleLayer['units']) {
+export function plateText(game: VesselBattle, contact: Unit, units?: BattleLayer['units'], sources = true) {
   const { flag, tracks } = game;
+  if (contact.recon) {
+    const link = tracks.linkedEyes.has(contact.id) ? contact.posture === 'radar' ? 'Radar' : 'Passive' : 'Link lost';
+    return [contact.name, contact.recon.order + ' · ' + link];
+  }
   if (contact.friendly) return [contact.name];
   const fix = tracks.estimate(contact);
   const line = minus(fix.position, flag.position);
@@ -166,7 +202,9 @@ export function plateText(game: VesselBattle, contact: Unit, units?: BattleLayer
   const stage = fix.lost ? 'Lost ' + clock(fix.age) + ' ago' : held;
   // A direction alone says nothing of how fast she is coming.
   const rate = held === 'Bearing' || Math.abs(closing) < 50 ? '' : (closing > 0 ? ' · closing ' : ' · opening ') + (Math.abs(closing) / 1000).toFixed(1) + ' km/s';
-  return [contact.name, plotDistance(range, units) + rate, stage + (track.error > 5000 ? ' · ±' + plotDistance(fix.spread, units) : '')];
+  const by = typeof track.by === 'number' ? game.get(track.by)?.name : track.by;
+  const source = sources && !fix.lost ? ' · ' + track.source + (by ? ' · ' + by : '') : '';
+  return [contact.name, plotDistance(range, units) + rate, stage + source + (track.error > 5000 ? ' · ±' + plotDistance(fix.spread, units) : '')];
 }
 
 /** Where the marks of the ships will be, so that the name of a ring can keep off them. */
@@ -285,6 +323,39 @@ export function drawBattleLayer(
 
   const { host } = space.about(flag.position, origin);
   const local = host === frame.id && !aside;
+  // The range for a frigate, projected in the same plane as the courses.
+  // Clip each observer independently. An escort can see into our shadow.
+  if (tracks.coverage && !aside) {
+    const drawn: { p: Point; km: number }[] = [];
+    for (const eye of game.units) {
+      if (!eye.friendly || !eye.hp || (eye.kind !== 'Ship' && !eye.recon) || !game.tracks.linkedEyes.has(eye.id)) continue;
+      const at = about(eye.position);
+      const p = project(at);
+      const { radar, passive } = game.tracks.coverage(eye);
+      const km = radar || passive * QUIET_RANGE;
+      if (km * perKm < 7 || drawn.some(d => d.km === km && Math.hypot(p.x - d.p.x, p.y - d.p.y) < 3)) continue;
+      drawn.push({ p, km });
+      const color = radar ? '#79f3bd' : '#74dfff';
+      ctx.save();
+      const mask = shadowOutline(at, radius, size(at) + 2.6 * frame.reach + km, project);
+      if (mask.length) {
+        ctx.beginPath();
+        ctx.rect(0, 0, width, height);
+        ctx.moveTo(mask[0].x, mask[0].y);
+        for (const q of mask) ctx.lineTo(q.x, q.y);
+        ctx.closePath();
+        ctx.clip('evenodd');
+      }
+      const edge = Array.from({ length: 97 }, (_, i) =>
+        project([at[0] + km * Math.cos(i * TAU / 96), at[1] + km * Math.sin(i * TAU / 96), at[2]]));
+      line(edge, color + (eye.recon ? 'c0' : '78'), 1.2, [2, 5]);
+      if (eye.recon || radar) {
+        ctx.fillStyle = color + '0a';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
   // ── What the world hides from the flagship ──
   if (local) {
     const outline = shadowOutline(own, radius, 2.6 * frame.reach + size(own), project);
@@ -302,14 +373,14 @@ export function drawBattleLayer(
       ctx.setLineDash([3, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
-      const text = 'HIDDEN BY ' + space.world(frame.id, space.elapsed).body.name.toUpperCase();
+      const text = 'FLAGSHIP SHADOW · ' + space.world(frame.id, space.elapsed).body.name.toUpperCase();
       ctx.font = '600 9px "Geist Mono Variable",ui-monospace,monospace';
       const w = ctx.measureText(text).width + 8;
       // Clear of the limb, however small the world is drawn.
       const out = radius + (w / 2 + 10) / perKm;
       const behind = project(own.map((x) => (-x / size(own)) * out) as Vec3);
       const box = { ...behind, w, h: 14 };
-      if (radius * perKm > 14 && inside(behind, w, 14) && !marks.some((b) => Math.abs(b.x - box.x) < (b.w + w) / 2 && Math.abs(b.y - box.y) < (b.h + 14) / 2)) {
+      if (radius * perKm > 14 && inside(behind, w, 14) && ![...marks, ...fleet, ...names].some((b) => Math.abs(b.x - box.x) < (b.w + w) / 2 && Math.abs(b.y - box.y) < (b.h + 14) / 2)) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffc3ad9e';
@@ -388,7 +459,7 @@ export function drawBattleLayer(
 
   // ── Where everybody goes from here ──
   const contacts = aside ? game.contacts.filter((u) => !u.friendly || isRound(u)) : game.contacts;
-  const ships = contacts.filter((u) => u.kind === 'Ship' && u.hp);
+  const ships = contacts.filter((u) => (u.kind === 'Ship' || u.recon) && u.hp);
   const target = game.get(game.lock);
   const identity = (u: Unit): Mark => u.friendly || game.tracks.solves(u, 'rail') ? u.model : 'unknown';
   const mark = (p: Point, model: Mark, ink: string, pixels: number, angle: number) => {
@@ -430,7 +501,7 @@ export function drawBattleLayer(
   };
   // An order that has only been priced. It goes in place of the course in hand.
   const drafts = new Set<number>();
-  for (const { id, course } of control?.draft ?? []) {
+  for (const { id, name, course } of control?.draft ?? []) {
     const ship = game.get(id);
     if (!ship) continue;
     const path = game.outlook.draft(ship, course);
@@ -438,7 +509,7 @@ export function drawBattleLayer(
     drafts.add(id);
     const ahead = path.points.filter((_, i) => path.times[i] <= course.arrive + 1).map(project);
     line(ahead, gold + 'b0', 1.4, [6, 4]);
-    route(-ship.id, path, course, ahead, path.times, ship.name + ' would arrive');
+    route(-ship.id, path, course, ahead, path.times, (name ?? ship.name) + ' would arrive');
   }
   if (tracks.forecast)
     for (const ship of ships) {
@@ -547,12 +618,21 @@ export function drawBattleLayer(
     const p = project(at);
     const id = 'battle/' + contact.id;
     const away = plotDistance(size(minus((fix ?? contact).position, flag.position)), units);
+    const selected = game.commands.selected.has(contact.id);
+    if (selected) {
+      const r = contact === flag ? Math.max(14, frame.size * 0.62) : 16;
+      for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+        const corner = { x: p.x + r * dx, y: p.y + r * dy };
+        line([{ ...corner, x: corner.x - dx * 7 }, corner, { ...corner, y: corner.y - dy * 7 }], '#8affcb', 1.7);
+      }
+    }
     if (contact === flag) {
       hits.push({ id, ...p, w: 30, h: 30 });
       continue;
     }
     const protectedShip = contact.friendly && contact.name === guard;
-    const ink = protectedShip ? '#ffdb84' : contact.friendly ? cyan : red;
+    const ink = protectedShip ? '#ffdb84' : contact.recon ? '#8affcb' :
+      contact.friendly ? cyan : fix?.lost ? '#92a7bb' : identity(contact) === 'unknown' ? gold : red;
     if (fix) {
       // How far out the plot may be. A direction gives a long thin shape, and
       // a radar gives next to none.
@@ -587,7 +667,7 @@ export function drawBattleLayer(
       continue;
     }
     const alerted = !!highlight?.includes(contact.id);
-    const picked = alerted || contact === target || contact === focus;
+    const picked = selected || alerted || contact === target || contact === focus;
     if (alerted) line([here, p], '#ff9a7db0', 1.4, [6, 5]);
     const model = identity(contact);
     const pixels = markSize(contact.kind, frame.reach, picked);
@@ -614,14 +694,14 @@ export function drawBattleLayer(
     const side = Math.max(18, pixels);
     marks.push({ ...p, w: side, h: side });
     hits.push({ id, ...p, w: Math.max(30, side), h: Math.max(30, side) });
-    if (!protectedShip && contact.friendly && crowd.has(contact.name)) continue;
+    if (!protectedShip && contact.friendly && crowd.has(contact.name) && !(selected && size(minus(at, own)) * perKm < frame.size)) continue;
     // A small chart with its own ink on it has room for who and how far.
-    const brief = aside && Math.min(width, height) < 520;
+    const brief = !picked && !contact.recon && (aside || ships.length > 6) && Math.min(width, height) < 520;
     // Between salvos and rings there may be no room for all of that. A raider
     // still gets her name and range.
     const less = contact.friendly ? [] : [[contact.name, away], [contact.name + ' ' + away], [contact.name]];
     const text = protectedShip ? [contact.name, 'Protect · ' + Math.ceil(100 * contact.hp / contact.maxHp) + '%']
-      : brief ? [contact.name, away] : plateText(game, contact, units);
+      : brief ? [contact.name, away] : plateText(game, contact, units, tracks.sources !== false);
     // A close escort can be underneath the magnified flagship. Place the
     // clickable label beyond her silhouette, with a leader to the true fix.
     const close = Math.hypot(p.x - here.x, p.y - here.y) < frame.size;

@@ -3,6 +3,7 @@ import type { Vec3 } from '../astro/kepler';
 import { G } from './controls';
 import { availableDeltaV, propellant, type MassProfile } from './fuel';
 import { subtract, type Propagator, type State } from './propagator';
+import { atOnce, type Steps } from './steps';
 
 // The helm in the captain's own hand: she casts off, lights the drive along
 // one of six directions of her orbit and lets go again. The burn is flown on
@@ -129,7 +130,12 @@ function stride(g: Propagator, state: State, longest: number) {
  * onto the burn, then burns along it for as long as the tank lasts, and the
  * direction follows the orbit as it changes. The state is moved in place.
  */
-export function flyHand(
+export function flyHand(...flight: Parameters<typeof flyHandSteps>) {
+  return atOnce(flyHandSteps(...flight));
+}
+
+/** The same, a step at a time. The cursor may be moved between two steps. */
+export function* flyHandSteps(
   g: Propagator,
   state: State,
   fuel: number,
@@ -139,7 +145,7 @@ export function flyHand(
   bow: Vec3,
   // Another ship than Aurora burns on her own mass. Hers is the default.
   mass?: MassProfile,
-) {
+): Steps<{ fuel: number; acceleration: Vec3; bow: Vec3; turning: boolean; spent: number }> {
   let acceleration: Vec3 = [0, 0, 0];
   let turning = false;
   let spent = 0;
@@ -151,6 +157,7 @@ export function flyHand(
       turning = false;
       break;
     }
+    yield;
     const { r, v } = about(g, state, sites);
     const direction = burnDirection(burn.axis, r, v);
     const left = until - state.elapsed;
@@ -280,15 +287,16 @@ function turningPoint([a, b, c]: Vec3[], [ta, tb, tc]: number[]) {
  * her. It ends once round if it closes, on the surface, where she passes
  * into the hold of another world, or as far as the look ahead goes. The state
  * is moved in place and left where the leg ends, so the next leg can be flown
- * from it. `sites` are the worlds that can hold her.
+ * from it. `sites` are the worlds that can hold her. It is flown a step at a
+ * time, and the cursor may be moved between two steps.
  */
-export function coastLeg(
+export function* coastLegSteps(
   g: Propagator,
   state: State,
   host: number,
   sites: readonly number[],
   options: LegOptions = {},
-): Prediction {
+): Steps<Prediction> {
   // About the Sun a year and more goes by between two worlds, and a step may
   // be days long. About a world a step is hours long only far out, where her
   // path bends slowly. A world near by shortens either.
@@ -318,6 +326,7 @@ export function coastLeg(
   }
   for (let n = 0; n < steps; n++) {
     if (state.impact) break;
+    yield;
     g.seek(state.elapsed);
     const dt = Math.min(stride(g, state, longest), from + horizon - state.elapsed);
     if (dt <= 0) break;
@@ -376,7 +385,7 @@ export function predictPath(
   sites: readonly number[],
   options: LegOptions = {},
 ): Prediction {
-  return coastLeg(g, structuredClone(start), host, sites, options);
+  return atOnce(coastLegSteps(g, structuredClone(start), host, sites, options));
 }
 
 /** The part of a predicted path that is still ahead of her. */

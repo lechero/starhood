@@ -139,7 +139,7 @@
   color: var(--color-subtle);
 }
 
-.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring']) {
+.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring'], [data-kind='body-ring']) {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
@@ -152,7 +152,9 @@
 .sh-label[data-kind='wind'] { color: var(--color-amber-300); }
 .sh-label[data-kind='cloud'] { color: var(--color-sky-300); }
 .sh-label[data-kind='light-ring'] { color: var(--color-accent); }
-.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring']) i {
+/* Light time from the body in focus, in the colour of the line to its target. */
+.sh-label[data-kind='body-ring'] { color: var(--color-amber-200); }
+.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring'], [data-kind='body-ring']) i {
   display: none;
 }
 
@@ -267,6 +269,59 @@
 .sh-tag[data-kind='selected'] i {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 3px rgb(82 168 255 / 0.18);
+}
+
+/* The body the one in focus is measured to, and the distance halfway along the line between them. */
+.sh-tag[data-kind='aim'] i {
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border-color: rgb(255 207 138 / 0.9);
+  box-shadow: 0 0 0 3px rgb(255 207 138 / 0.14), 0 0 14px 2px rgb(255 207 138 / 0.28);
+}
+.sh-tag[data-kind='aim'] span, .sh-tag[data-kind='aim-note'] i { display: none; }
+.sh-tag[data-kind='aim-note'] span {
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--color-amber-200);
+  border-color: rgb(255 207 138 / 0.4);
+}
+
+/* Shown while the next body picked becomes the target of a measurement. */
+.sh-aiming {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px 7px 13px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--color-amber-200);
+  border-color: rgb(255 207 138 / 0.4);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.sh-aiming button {
+  padding: 3px 9px;
+  font-size: 11px;
+  color: var(--color-muted);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+.sh-aiming button:hover { color: var(--color-fg); border-color: var(--color-line-strong); }
+.sh-aiming i { font-style: normal; }
+/* On a phone the list of bodies fills the top, so the prompt sits above the clock. */
+@media (max-width: 759px) {
+  .sh-aiming { top: auto; bottom: 80px; left: 0; transform: none; }
+  .sh-aiming i { display: none; }
 }
 
 /* One per engine. A new system's view fades in, over the last one's final frame when travelling between stars. */

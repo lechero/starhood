@@ -34,6 +34,10 @@ For a close fight, pick **Fighter scramble**, then **Fighters**. Nightfall start
 
 **Shipyard raid** opens in high orbit. Assign the pickets to defend Pathfinder, your unarmed scout. Use **Next event** to advance to first contact. Find Red Rain, the missile frigate, among the yard crews and silence it before closing with Spindle, the assembly station. Keeping the scout or the base alive is an extra challenge. Both exercises still score Aurora’s survival.
 
+**Battle platform** is a siege. Ton-Emora orbits outside the fleet’s initial gun reach. Her batteries reach 13,000 km. A captain who holds the starting orbit can survive the exercise without disabling her. Coordinate the heavy ships and time the approach around the world’s shadow.
+
+**Recon** gives you four drones for practice. Open Sensors, place a picket on the chart and use the source on the contact plate to check who is watching. Try a silent flagship over Earth and compare the radar link with the firing ship’s line of sight. See [picket orders](ADMIRAL.md#send-a-picket).
+
 A scenario is an exercise. Aurora starts with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
 
 In a named exercise, use **Timeline → Next raid** to change the opening before restarting. **Pursuit** works for other scenarios too. The attackers overtake the flagship along her local flight path.
@@ -67,6 +71,12 @@ Hull strength, magazines, salvo size and the number of heavy guns are in `fits` 
 
 ## How they play out
 
+The [fitted ranges](HARDPOINTS.md#tactical-reach) change which ships can engage across an orbit. A static gunner can miss an entire firing window. The scenario script exercises both passive defense and a gunner who holds the original orbit. Use `node --import tsx scripts/battle-scenarios.ts 1` for one run per captain and scenario. Compare like seeds when tuning the encounters.
+
+A smoke test with seed 1 covered all 18 scenarios with both captains. Gunboat pack sank Aurora in both runs. In Cruiser duel the gunner saved her with 93% hull. Neither captain traded a shot with the platform. Ceres pursuit exposed a crew counting torpedoes it had no tubes to fire. After excluding those rounds, a repeat ended in 2.5 hours with 1% hull under passive defense. The gunner defeated both raiders with 8% hull. A single seed tells little about the odds across different openings.
+
+### Historical baseline before fitted ranges
+
 Every scenario was simulated 20 times with nobody at the guns and 20 times with a gunner who fires, dodges and launches the squadrons but never moves the ship. All 720 battles ran to completion on 2026-12-26, with rail guns that reach 36,000 km at 360 km/s. Replay them with `node --import tsx scripts/battle-scenarios.ts 20`, or add the ids of the ones you want. Each captain faces the same 20 seeds.
 
 | Scenario | Aurora held: nobody | Aurora held: gunner | All beaten: gunner | Her lowest hull: gunner | Own ships lost: gunner |
@@ -90,9 +100,9 @@ Every scenario was simulated 20 times with nobody at the guns and 20 times with 
 | Battle line | 85% | 95% | 70% | 79% | 1.4 |
 | Battle platform | 35% | 35% | 35% | 35% | 3.6 |
 
-The level follows from this. **Easy** is won with hardly a mark, **Even** costs plating or the odd ship, and **Hard** costs a ship nearly every time, or now and then Aurora herself. Battle platform is the hardest: with a gunner who never moves her, she survived seven of 20. In Shipyard raid, Aurora survived all 20 gunner runs but the gunner cleared the yard just four times. Try maneuvering to cut off the retreat.
+The original level ratings used these results. **Easy** is won with hardly a mark, **Even** costs plating or the odd ship, and **Hard** costs a ship nearly every time, or now and then Aurora herself. In this earlier version, Aurora survived seven of 20 gunner runs against the platform. In Shipyard raid, Aurora survived all 20 gunner runs but the gunner cleared the yard just four times. Try maneuvering to cut off the retreat.
 
-A battle also ends when the last raiders have broken off without the fuel to leave, nobody has fired for six hours and none of ours is on the way to finish them.
+A battle also ends when the last raiders have broken off without the fuel to leave, nobody has fired for six hours and none of ours is on the way to finish them. After a day, two forces coasting out of reach can also disengage after six hours without fire.
 
 ## Adding one
 

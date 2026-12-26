@@ -79,14 +79,16 @@ it('restores a battle from another arriving ship, adds reinforcements once and s
   });
   game.tracks.acquire(target, ratedG);
   game.tracks.observe(game.units, 0, ratedG);
-  game.order('Torpedoes');
+  // None of the three escorts has heavy tubes. Their missile racks are independent.
+  expect(game.shooters.every(u => !game.reach(u, 'Torpedoes'))).toBe(true);
+  game.order('Missiles');
   // Timed to arrive together, so not all of them leave at once.
   game.advance(8);
-  const fired = game.log.filter((e) => / fires T/.test(e.text)).map((e) => e.unit);
+  const fired = game.log.filter((e) => / fires M/.test(e.text)).map((e) => e.unit);
   expect(fired.sort()).toEqual(game.shooters.map((u) => u.id));
   const next = new VesselBattle('eagle', all.field, false, all.mission);
   next.resume(JSON.parse(JSON.stringify(game.checkpoint())));
-  expect(next.shooters.map((u) => (u.rack ?? next).ammo.Torpedoes)).toEqual([5, 5, 5]);
+  expect(next.shooters.map((u) => (u.rack ?? next).ammo.Missiles)).toEqual([11, 11, 11]);
   expect(next.commands!.tasks.size).toBe(3);
   expect(next.shooters.map((u) => (u.rack ?? next).ready)).toEqual(game.shooters.map((u) => (u.rack ?? game).ready));
 });

@@ -110,6 +110,7 @@ export class FleetPlot {
   private order(e: MouseEvent, unit: Unit | undefined, rect: DOMRect): Instruction | undefined {
     const armed = this.layer?.control?.armed;
     const hostile = unit && !unit.friendly ? unit : undefined;
+    if (hostile?.kind === 'Ship' && this.layer?.control?.reconOrder === 'Scout') return { kind: 'Attack', target: hostile.id };
     if (armed === 'Attack' || (hostile && !armed)) return hostile && { kind: 'Attack', target: hostile.id };
     const point = this.chart
       ? this.chart(e.clientX, e.clientY)

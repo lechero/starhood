@@ -344,3 +344,10 @@
 .sd .vb-result p.bb-outcome {color:#ffd29b;margin:8px 0}
 .sd .vb-timeline label:has(select) {display:grid;gap:6px}
 .sd .vb-timeline label select {min-width:0;width:100%;font-size:12px;background:#0b2132;color:#c2eeff;padding:7px;border-radius:6px}
+
+.vb-legend {display:flex;grid-column:1/-1;justify-content:space-between;gap:6px;font-size:11px;color:#74eaff;padding:5px}
+.vb-legend span:nth-child(2) {color:#ff897c}
+.vb-legend span:nth-child(3) {color:#ffd282}
+.vb-legend span:last-child {color:#a7bacd}
+.vb-layer-list [data-layer=coverage] i {border:1px dashed #79f3bd;border-radius:50%}
+.vb-layer-list [data-layer=sources] i {background:#74eaff}

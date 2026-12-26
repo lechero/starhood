@@ -102,7 +102,7 @@ it toward the Sagittarius arm; that spur is drawn dashed.
   Arm. The curve runs through Canis Major OB1, Monoceros R2, Orion A, Perseus, Cepheus, the North America
   Nebula and Cygnus X.
 
-## The painted disc (`DiscModel`, `src/engine/galaxy-build.ts`)
+## The disc as a volume (`DiscModel`, `src/engine/galaxy-build.ts`)
 
 The glow and the star points come from one model of where the light is, worked out in a web worker when the
 view first reaches the Galaxy. The arms, rings and landmarks draw straight away; the glow and points fade in a
@@ -118,10 +118,49 @@ second or two later.
 - **Warp.** The outer disc bends up toward l ≈ 90° and down on the other side, following the Cepheids
   (Chen et al. 2019): about 1 kpc at 16 kpc from the centre.
 
-The model is sampled on a grid and used twice: painted as a picture of the whole disc (and a finer one of the
-4 kpc round the Sun), and as the odds for scattering about 250,000 points with heights drawn from a sech²
-profile. In a wide view the picture carries the image and the points add sparkle; close in, the points carry
-it. Half as many points are made on a small screen.
+The model is sampled on a grid and used twice: packed into a map of the whole disc (and a finer one of the
+4 kpc round the Sun) with one channel each for old stars, young stars, nebulae and dust, and as the odds for
+scattering about 250,000 points. In a wide view the map carries the image and the points add sparkle; close in,
+the points carry it. Half as many points are made on a small screen.
+
+The disc is not a flat sheet. It is drawn as a slab 3 kpc deep on either side of the midplane, and each pixel
+adds up the light and dust its line of sight passes through (`VOLUME_FRAGMENT` in `src/engine/galaxy.ts`, 56
+steps a pixel, 32 on a small screen). The map says how much of each kind there is over a spot; how far it
+stands off the midplane is each kind's own (`HEIGHTS` in `src/lib/astro/galaxy.ts`, scales of a sech² profile):
+
+- **Thin and thick discs.** 300 pc and 900 pc, the thick one holding 12% of the stars over any spot (Jurić et
+  al. 2008; Bland-Hawthorn & Gerhard 2016). Both stand half as tall again by 18 kpc, where the outer disc flares.
+- **Young stars, nebulae and dust.** 75, 50 and 60 pc: they keep to the gas they formed in, which is why the
+  arms are a thin bright layer inside a fatter, yellower one.
+- **Bulge and bar.** The bulge has an exponential scale of 180 pc (Wegg & Gerhard 2013) and stands taller in two
+  lobes along the bar, which is what makes it a peanut from the side. The long bar beyond it is as thin as the
+  disc (Wegg, Gerhard & Portail 2015).
+- **Dust in the middle.** Because the dust layer is thinner than the stars, a tilted view sees the near side of
+  the bulge clear and the far side through the lane, and a view along the plane has a dark lane down the
+  length of the disc. The lane follows the warp, so it runs neither dead straight nor dead centre.
+- **Halo.** One point in a hundred, falling off as r⁻³ out to 60 kpc and squashed to 0.65 along the pole.
+  They are there to show that the Galaxy does not end at the disc, not to count its stars.
+
+The star points take their heights from the same scales, so points and glow agree from every side. Each
+point is also dimmed and reddened by the dust between it and the eye (`DISC_STAR_VERTEX`: 8 stretches of its
+line of sight, 5 on a small screen), read from the same map and layer as the glow. Without that the points
+shine through lanes the glow is hidden by. The points read the map of the whole disc only, not the finer one
+round the Sun.
+
+From the side the Galaxy is a thin lens with the bulge swelling out of its middle, a dark lane along it, the
+warp lifting one end and dropping the other, and the halo above and below. Two things are done for that view
+(`EDGE_ON` in `src/engine/galaxy.ts`):
+
+- **Exposure.** A line of sight along the plane passes through some fifty times the stars one from above
+  does. Drawn alike, the disc from the side is a white bar with the lane lost in it. So from 17° above the
+  plane down to the plane itself the light is turned down, to 12% for the glow and 56% for the points. It
+  comes in between views of 8,000 and 30,000 light years: closer in, the camera is inside the disc.
+- **Guides step aside.** The arm lines, the distance rings and the Sun's orbit all lie in the plane, and seen
+  along it they are lines drawn across the lane. They fade out between 7° and 2° above it.
+
+From inside the disc every line of sight runs through it on a slant, which lights the whole view evenly. In
+views narrower than about 7,000 light years that haze is held down to a little over half, so it stays a
+backdrop to the points and the landmarks.
 
 Those points stand in for a few hundred billion stars. Their density follows the model; none of them is a
 star from a catalogue. The catalogued stars of the [neighbourhood map](stellar-shells.md) are still there in a
@@ -159,6 +198,11 @@ map of known planets is a cone and a line of sight, not a sphere.
 - The disc does not turn with the clock. One lap takes 212 million years, and the arms do not move with the
   stars in any case.
 - The Local Bubble is drawn as a sphere and the Sun's orbit as a circle.
+- The lane seen from the side is as dark as the dust that draws the lanes from above makes it, and the
+  exposure for that view is set by eye. Neither is fitted to a picture of an edge-on spiral.
+- The heights are one number for each kind of star. The real thick disc is shorter in radius than the thin
+  one, the bulge's lobes are drawn by eye from the published shape, and the halo has no streams or satellites'
+  debris in it.
 - Landmarks are dots: their sizes are on the card, not drawn to scale. Nebulae and clusters have no pictures.
 - Distances on landmark cards are from the Sun, also when the view started from another system.
 - The view stops at 520,000 light years. Andromeda and the rest of the Local Group are not drawn.

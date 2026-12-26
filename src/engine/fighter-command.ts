@@ -95,7 +95,7 @@ export function selectedFlight(game: VesselBattle) {
 }
 
 export function threatClass(u: Pick<Unit, 'kind'>) {
-  return u.kind === 'Fighter' ? 'Fighters' : u.kind === 'Ship' || u.kind === 'Shuttle' ? 'Ships' : 'Ordnance';
+  return u.kind === 'Fighter' || u.kind === 'Scout' || u.kind === 'Sensor' ? 'Fighters' : u.kind === 'Ship' || u.kind === 'Shuttle' ? 'Ships' : 'Ordnance';
 }
 
 /** What a flight can be sent after or told to protect, and which of it is

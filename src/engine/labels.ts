@@ -52,7 +52,7 @@ export class LabelLayer {
   constructor(
     private readonly host: HTMLElement,
     specs: LabelSpec[],
-    private readonly onPick: (id: string) => void,
+    private readonly onPick: (id: string, event?: MouseEvent) => void,
   ) {
     this.add(specs);
   }
@@ -70,7 +70,7 @@ export class LabelLayer {
       if (spec.interactive) {
         (el as HTMLButtonElement).type = 'button';
         el.title = spec.title ?? `Focus ${spec.text}`;
-        el.addEventListener('click', () => this.onPick(spec.id));
+        el.addEventListener('click', (event) => this.onPick(spec.id, event as MouseEvent));
       }
       const text = this.lightTime ? spec.lightText ?? spec.text : spec.text;
       el.append(document.createElement('i'), text);

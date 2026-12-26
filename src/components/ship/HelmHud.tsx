@@ -54,8 +54,9 @@ export interface HelmView {
   verdict?: { text: string; tone: 'orbit' | 'impact' | 'escape' };
   /** Where she goes after that: a line for each world she comes to. */
   onward: LegLine[];
-  /** How the burn looked at or lit comes out if it is held a while more. */
-  whatIf?: { text: string; note: string };
+  /** How the burn looked at or lit comes out if it is held a while more.
+   * Until that is worked out, what such a burn does, and no note. */
+  whatIf?: { text: string; note?: string };
   readings: HelmReading[];
   /** Why she cannot cast off, at a berth. */
   castOffHold?: string;
@@ -360,7 +361,7 @@ export function HelmHud(props: {
       <Show when={props.view.mode === 'hand' && !props.view.burnHold}>
         <Show when={props.view.whatIf} fallback={<p class="hh-what-if" data-idle>Point at a burn to see where it takes her</p>}>
           {(whatIf) => (
-            <p class="hh-what-if" title={whatIf().text + ' · ' + whatIf().note}>
+            <p class="hh-what-if" title={[whatIf().text, whatIf().note].filter(Boolean).join(' · ')}>
               <b>{whatIf().text}</b>
               <span>{whatIf().note}</span>
             </p>

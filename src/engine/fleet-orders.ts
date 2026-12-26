@@ -20,7 +20,8 @@ import { exitCost } from './raid-command';
 import { FIGHTER_RANGE, flagshipDrive, SORTIE_RANGE } from '../lib/flight/ranges';
 import type { Unit, VesselBattle } from './vessel-battle';
 
-export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
+import type { ReconKind } from './battle-recon';
+export const combatant = (u: Unit) => !!u.recon || u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
 export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
 // Returning craft stay on the plot for inspection, but cannot take a new order.
 export const canJoinOrder = (game: VesselBattle, u: Unit) => canCommand(u) && !game.deck?.returning(u);
@@ -42,19 +43,20 @@ export function profile(unit: Unit) {
 
 export interface CommandInput {
   armed?: 'Move' | 'Attack';
+  reconOrder?: ReconKind | 'Patrol';
   select: (ids: number[], additive?: boolean) => void;
   issue: (order: Instruction) => void;
   /** Courses that have been priced and not given yet, by the ship. */
-  draft?: { id: number; course: Course }[];
+  draft?: { id: number; name?: string; course: Course }[];
   /** Say what an order costs before it is given, and how to give it. */
   ask?: (order: Instruction, how: 'Click' | 'Tap again') => void;
 }
 /** Whether a click came from a finger, which cannot rest on a button to read
  * its price first. Older browsers send plain clicks without saying. */
 export const byTouch = (event: MouseEvent) =>
-  'pointerType' in event && event.pointerType
-    ? event.pointerType === 'touch'
-    : typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+  ('pointerType' in event && event.pointerType === 'touch') ||
+  // WebKit can synthesize a mouse click for a tap on a canvas.
+  (typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches);
 export type Formation = 'Screen' | 'Line';
 /** Quick, whatever it costs, or gently on the Δv. */
 export type Pace = 'Easy' | 'Hard';
@@ -62,8 +64,8 @@ export type Instruction =
   | Guard
   // A place over a world. With `beside` it is one that coasts with the
   // flagship, as the Local grid counts it. A layout spaces the ships itself.
-  | { kind: 'Move'; point: Vec3; beside?: boolean; layout?: GridFormation }
-  | { kind: 'Attack'; target: number }
+  | { kind: 'Move'; point: Vec3; deploy?: ReconKind; patrol?: boolean; beside?: boolean; layout?: GridFormation }
+  | { kind: 'Attack'; target: number; deploy?: ReconKind }
   | { kind: 'Coast' | 'Auto' | 'Hold' | 'Break off' | 'Form up' };
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 // A place in free fall that close work is flown against. It coasts with the
@@ -473,10 +475,11 @@ export class FleetOrders {
     const reason = this.bearingOnly(unit, target, fix);
     if (reason) return { ...base, reason };
     const side = Math.sign(slot[1] || 1) * Math.ceil(index / 2) * 150_000;
-    const reach = standOff + target.length;
+    const guns = game.reach(unit, 'Slugs');
+    const reach = Math.min(standOff, guns ? guns * 0.75 : Infinity) + target.length;
     const stand = add(game.nav.beside(fix, unit.position, reach), [0, side, 0]);
     // Close by and in step already: she only has to shoot.
-    if (range < 2 * reach && Math.hypot(...subtract(fix.velocity, unit.velocity)) < 800)
+    if (range < Math.min(2 * reach, guns || Infinity) && Math.hypot(...subtract(fix.velocity, unit.velocity)) < 800)
       return this.priced(base, undefined, { ...task, offset: stand });
     const course = game.nav.meet(unit, fix, stand, game.thrustOf(unit), 'Attack', {
       budget: this.budget(unit),
@@ -550,7 +553,11 @@ export class FleetOrders {
   /** The price of an order, for the captain to look at before giving it, to
    * the ships that are selected or to others. */
   quote(order: Instruction, ids?: number[]): { rows: OrderQuote[]; blocked: string } {
-    const drawn = this.draw(order, ids ? this.game.units.filter((u) => ids.includes(u.id) && canCommand(u)) : undefined);
+    const members = ids ? this.game.units.filter((u) => ids.includes(u.id) && canCommand(u)) : this.members;
+    const recon = this.game.recon.plan(order, members);
+    if (typeof recon === 'string') return { rows: [], blocked: recon };
+    if (recon) return { rows: [recon.quote], blocked: '' };
+    const drawn = this.draw(order, members);
     if (typeof drawn === 'string') return { rows: [], blocked: drawn };
     const rows = drawn.map(({ unit: _unit, task: _task, ...row }) => row);
     const bad = rows.find((r) => r.reason);
@@ -567,6 +574,12 @@ export class FleetOrders {
       return false;
     };
     if (game.result) return false;
+    const recon = game.recon.plan(order, this.members);
+    if (typeof recon === 'string') return reject(recon);
+    if (recon) {
+      this.warning = '';
+      return game.recon.send(recon) || reject('Recon rack empty');
+    }
     const drawn = this.draw(order);
     if (typeof drawn === 'string') return reject(drawn);
     // Never start only half a formation or commit its braking reserve twice.
@@ -606,7 +619,7 @@ export class FleetOrders {
       if (fix.spread > 0.2 * range) continue;
       const { course } = unit;
       task.planned = game.time;
-      if (!course && range < 3 * standOff) continue;
+      if (!course && range < Math.min(3 * standOff, game.reach(unit, 'Slugs') || Infinity)) continue;
       const arrive = course && course.arrive > game.time + 120 ? course.arrive : undefined;
       const next = game.nav.meet(unit, fix, task.offset, game.thrustOf(unit), 'Attack', {
         arrive,
@@ -760,7 +773,8 @@ export class FleetOrders {
         model: u.model,
         kind: u.kind,
         selected: this.selected.has(u.id),
-        action,
+        action: u.recon?.order ?? action,
+        linked: u.recon && game.tracks.linkedEyes.has(u.id),
         deck: !!u.deck,
         squadron: u.deck?.seat?.squadron,
         returning,

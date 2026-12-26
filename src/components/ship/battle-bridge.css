@@ -111,3 +111,9 @@
 @media(max-width:349px) {
   .sd[data-compact-battle] .bb-body nav button {font-size:9px}
 }
+
+.bb-reach {font:500 11px var(--font-mono);font-variant-numeric:tabular-nums}
+.bb-reach > div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;padding:5px 0;border-bottom:1px solid #274056}
+.bb-reach b {font-weight:500;color:#e3f0ff}
+.bb-reach [data-ready] b {color:#8ce5ce}
+.bb-reach b + span {width:100%;color:#ffcb98}

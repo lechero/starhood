@@ -1,5 +1,5 @@
 import type { Vec3 } from '../astro/kepler';
-import { partReach, partSpeed } from '../flight/ranges';
+import { gunReach, partReach, partSpeed } from '../flight/ranges';
 import { partById, type Ammo, type Effect } from './components';
 import { totals, type Frame, type Loadout } from './hardpoints';
 import { COOLS_IN, HULL_ROOM, type HeatStore } from './heat';
@@ -161,7 +161,7 @@ export function battleOf(
         facing: point.facing,
         up: point.up,
         arc: point.mount === 'turret' ? (point.arc ?? 120) : FIXED_ARC,
-        reach: partReach[e.reach],
+        reach: gunReach(e),
         speed: partSpeed[e.reach],
         damage: e.damage,
         shield: e.shield,
