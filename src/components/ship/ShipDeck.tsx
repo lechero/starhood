@@ -49,6 +49,7 @@ import { placesAt } from '~/engine/places';
 import type { PassageOffer } from '~/lib/flight/passage';
 import { HelmHud, burnKeys, type HelmEye, type HelmView } from './HelmHud';
 import { helmDistance, helmHeight, helmTime, spoken } from '~/engine/helm-chart';
+import { courseLines } from '~/engine/helm-course';
 import { HELM_HORIZON_KM, PLANE_SAME } from '~/lib/flight/nav-plot';
 import { HELM_BURN_RATE, burnAxes, burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { PassageQuote } from '~/engine/ship-session';
@@ -420,6 +421,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const [helmThrottle, setHelmThrottle] = createSignal(1);
   const [helmLatch, setHelmLatch] = createSignal(false);
+  // The burn looked at on the card and not lit: the chart draws where it would take her.
+  const [helmConsiders, setHelmConsiders] = createSignal<BurnAxis>();
+  const considered = () => {
+    const axis = helmConsiders();
+    return axis && { axis, g: helmThrottles[helmThrottle()].g };
+  };
   const [helmSays, setHelmSays] = createSignal<string>();
   const [helmTargets, setHelmTargets] = createSignal<HelmView['targets']>([]);
   const [helmQuote, setHelmQuote] = createSignal<PassageQuote>();
@@ -3399,7 +3406,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         localTools: !practice || gridOrders.detail() ? gridOrders.layer() : undefined,
         orbitTrack: currentOrbit(),
         helm: (helming || helmAim()) && !practice && !preview() && !spaceLayer() && !observer()
-          ? session.helmInk(helmAim(), undefined, helming && !underway() ? helmQuote() : undefined, !!helming)
+          ? session.helmInk(helmAim(), undefined, helming && !underway() ? helmQuote() : undefined, !!helming,
+              helming ? considered() : undefined)
           : undefined,
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
@@ -5087,6 +5095,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setNavigationInk(undefined);
     frameView(orbit);
   }
+  // Look at what a burn would do. The clock may be held, so the chart is asked to draw it.
+  function helmConsider(axis?: BurnAxis) {
+    setHelmConsiders(axis);
+    wake();
+  }
+  // Take the chart out, or in, to one leg of the way ahead.
+  function helmLeg(leg: number) {
+    const km = session.helmReach(leg);
+    if (!km) return;
+    setNavigationInk(true);
+    view?.zoomKm(km);
+  }
   const split = (text: string) => {
     const at = text.indexOf(' ');
     return at < 0 ? { value: text } : { value: text.slice(0, at), unit: text.slice(at + 1) };
@@ -5240,6 +5260,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       reach: HELM_HORIZON_KM.toLocaleString('en-US') + ' km',
       reachMark: HELM_HORIZON_KM / 1e6 + 'M km',
       eye: perspective(),
+      onward: [],
       held: status.paused && mode !== 'berth' && mode !== 'down',
       lit: false,
       // Close in on the hull there is no chart to draw the way ahead on.
@@ -5273,17 +5294,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               ? 'Clock held'
               : 'She answers the helm again when she arrives'),
       };
-    const { orbit, path, host } = picture;
+    const { orbit, path, host, ahead } = picture;
     const burn = flight!.burn;
+    const whatIf = session.helmWhatIf(considered());
     const lit = !!burn && !status.paused && !flight!.turning && status.fuel > 0;
     const ends = path.marks.find((mark) => mark.kind === 'impact' || mark.kind === 'escape');
     const left = ends ? ' in ' + helmTime(ends.elapsed - status.state.elapsed) : '';
     const onward = ends?.into !== undefined ? ship.gravity.layout.nodes[ends.into].body.name : undefined;
+    // A world that goes round this one is met. The greater one is left for.
+    const meets = ends?.into !== undefined && ship.gravity.layout.nodes[ends.into].parent === path.host;
     const verdict: HelmView['verdict'] =
       path.end === 'impact'
         ? { tone: 'impact', text: 'Falls to ' + spoken(host.name) + left }
         : path.end === 'escape'
-          ? { tone: 'escape', text: 'Leaves ' + spoken(host.name) + (onward ? ' for ' + spoken(onward) : '') + left }
+          ? meets
+            ? { tone: 'escape', text: 'Meets ' + spoken(onward!) + left }
+            : { tone: 'escape', text: 'Leaves ' + spoken(host.name) + (onward ? ' for ' + spoken(onward) : '') + left }
           : orbit.kind === 'orbit'
             ? { tone: 'orbit', text: 'Orbit holds · once round in ' + helmTime(orbit.period) }
             : orbit.kind === 'impact'
@@ -5311,7 +5337,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 : path.end === 'impact' && status.rate > status.effectiveRate * 1.05
                   ? 'Clock slowed while she falls. Burn to lift the low point'
                   : navigating() || solar()
-                    ? 'Hold a burn and watch the way ahead change'
+                    ? undefined
                     : 'Hold a burn to change her orbit');
     return {
       ...base,
@@ -5320,6 +5346,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       place: host.name + (orbit.kind === 'orbit' ? ' orbit' : orbit.kind === 'impact' ? ' · falling' : ' · leaving'),
       doing,
       verdict,
+      onward: courseLines(ahead, status.state.elapsed),
+      whatIf: whatIf && { text: whatIf.text, note: whatIf.note },
       readings: [
         { name: 'Altitude', ...split(helmDistance(orbit.altitude)) },
         { name: 'Speed', value: orbit.speed.toFixed(2), unit: 'km/s' },
@@ -6634,6 +6662,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 view={helm()}
                 castOff={helmCastOff}
                 burn={helmBurn}
+                consider={helmConsider}
+                leg={helmLeg}
                 throttle={setThrottle}
                 latch={setHelmLatch}
                 resume={() => {

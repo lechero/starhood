@@ -23,6 +23,27 @@
 .hh .hh-verdict {padding:6px 9px;border-radius:8px;font:600 12.5px var(--font-sans);background:#0d2d3d;color:#8eeeff}
 .hh .hh-verdict[data-tone=impact] {background:#3d1b1d;color:#ffa493}
 .hh .hh-verdict[data-tone=escape] {background:#352b10;color:#ffd98a}
+/* Where she goes after that, a line for each world, in the ink of its leg on the chart. */
+.hh-onward {display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.sd[data-hud] .hh-onward button {
+  --leg:#a9b8ff;
+  display:block;width:100%;min-height:32px;padding:5px 9px;border:0;border-left:3px solid var(--leg);border-radius:0 8px 8px 0;
+  background:#0f2434a6;color:#e4f2fc;font:560 12.5px/1.3 var(--font-sans);text-align:left;
+}
+.sd[data-hud] .hh-onward li:nth-child(2) button {--leg:#ff9ed2}
+.sd[data-hud] .hh-onward li:nth-child(3) button {--leg:#9fe8a8}
+.sd[data-hud] .hh-onward button[data-tone=impact] {--leg:#ff8f7a;color:#ffbfb2}
+.sd[data-hud] .hh-onward button:hover {background:#183a52}
+.sd[data-hud] .hh-onward button small {display:block;margin-top:1px;font:500 11px var(--font-mono);letter-spacing:0;text-transform:none;color:#a9c4d8}
+.sd[data-hud] .hh-onward button[data-tone=gain] small {color:#8ff0b4}
+.sd[data-hud] .hh-onward button[data-tone=loss] small {color:#ffc58f}
+/* What the burn looked at would do: the dotted line on the chart, in words. */
+.hh .hh-what-if {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-left:8px;border-left:2px dotted #fff}
+.hh .hh-what-if b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#fff}
+.hh .hh-what-if[data-idle] {border-left-color:#a7d6ff4d;color:#a9c4d8;font-size:12px}
+/* A finger has no way to look before it presses. */
+@media(hover:none) {.hh .hh-what-if[data-idle] {display:none}}
+.hh .hh-what-if span {font:500 11px var(--font-mono);color:#ffce85;white-space:nowrap}
 .hh dl {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
 .hh dt {font-size:10.5px;color:#93adc2}
 .hh dd {margin:2px 0 0;font:550 13px var(--font-mono);color:#eef7ff;white-space:nowrap}
@@ -127,6 +148,7 @@
   .hh dl {grid-template-columns:repeat(3,1fr);gap:5px 8px}
   .hh dt {font-size:10px}
   .hh dd {font-size:12px;margin-top:1px}
+  .hh[data-mode=hand]:not([data-more]) .hh-onward li:nth-child(n+2) {display:none}
   .hh-pad {grid-template-columns:repeat(3,1fr);grid-auto-flow:column;grid-template-rows:repeat(2,auto)}
   .sd[data-hud] .hh-pad button {padding:0 8px;font-size:12.5px}
   .hh kbd {display:none}

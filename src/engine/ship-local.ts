@@ -1174,14 +1174,23 @@ export function drawLocal(
   // In hand she has the way ahead of her drawn under the pull of everything.
   // It takes the place of the orbit she would keep about this world alone.
   const helm = layers.helm;
+  const worldAt = (world: string): Vec3 | undefined =>
+    world === id
+      ? [0, 0, 0]
+      : world === 'sun'
+        ? (ring.position.map((v) => -v) as Vec3)
+        : planets.find((p) => p.body.id === world)?.offset;
   const helmChart: HelmChart | undefined = helm && {
     project,
-    origin:
-      helm.host === id
-        ? [0, 0, 0]
-        : helm.host === 'sun'
-          ? (ring.position.map((v) => -v) as Vec3)
-          : planets.find((p) => p.body.id === helm.host)?.offset,
+    origin: worldAt(helm.host),
+    about: id,
+    world: worldAt,
+    box: {
+      left: viewport.x - width / 2,
+      right: viewport.x + width / 2,
+      top: viewport.y - height / 2,
+      bottom: viewport.y + height / 2,
+    },
     at: frame.offset,
     fix: ship,
     size,
