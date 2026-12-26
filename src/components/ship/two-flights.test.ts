@@ -13,14 +13,13 @@ import { ShipStore, storeShip } from './ship-store';
 // apart: what a profile says of each, and that neither flight can read,
 // write or reset the other's save or orders.
 
+// A parked ship asks for a course to every world, to compare them. Only the
+// Moon's is solved, the one both ships open with: no save holds the others,
+// and Windfall's took 15 s and more for each flight opened.
 class WorkerStub {
   onmessage!: (event: { data: Result }) => void;
   postMessage(order: Order) {
-    try {
-      this.onmessage({ data: { course: planCourse(sol, order) } });
-    } catch (error) {
-      this.onmessage({ data: { error: String(error) } });
-    }
+    if (order.target === 'moon') this.onmessage({ data: { course: planCourse(sol, order) } });
   }
   terminate() {}
 }
@@ -126,7 +125,7 @@ it('keeps two flights on one storage, and neither changes a byte of the other', 
   expect(again.ship.fuel).toBe(20_000);
   expect(hers.ship.fuel).toBeLessThan(12_000);
   expect(b.said).toEqual([]);
-}, 120_000);
+});
 
 it('begins Windfall again without touching Aurora’s flight, and the other way round', () => {
   const b = browser();
@@ -150,7 +149,7 @@ it('begins Windfall again without touching Aurora’s flight, and the other way 
   expect(admiral.reset(() => {}, 9_000)).toBeTruthy();
   expect(new Set(b.writes)).toEqual(new Set(['starhood:ship']));
   expect(b.kept.get('starhood:uncharted')).toBe(windfallNew);
-}, 120_000);
+});
 
 it('refuses a flight that was saved for the other ship, with a clear word, and repairs nothing', () => {
   const b = browser();
@@ -174,12 +173,14 @@ it('refuses a flight that was saved for the other ship, with a clear word, and r
   // Each page flies a fresh ship of its own kind, and the foreign save stays as it was until a course is flown.
   expect(flownA.hull).toBeUndefined();
   expect(flownW.hull).toBe('magpie');
+  // A course that is only plotted is not flown yet.
+  for (const flown of [flownA, flownW]) expect(flown.nav.course?.target).toBe('moon');
   wrongAurora.write(flownA, 2_000);
   wrongWindfall.write(flownW, 2_000);
   expect(b.writes).toEqual([]);
   expect(b.kept.get('starhood:ship')).toBe(windfallRaw);
   expect(b.kept.get('starhood:uncharted')).toBe(auroraRaw);
-}, 120_000);
+});
 
 it('keeps each ship’s orders in a book of its own', () => {
   const kept = new Map<string, string>();
