@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { fighterGroups, priorities, threatClass, type Priority } from '~/engine/fighter-command';
+import { fighterGroups, priorities, selectedFlight, threatClass, type Priority } from '~/engine/fighter-command';
 import type { Instruction } from '~/engine/fleet-orders';
 import { clock, isRound, metresPerSecond as speed } from '~/engine/vessel-battle';
 import { AdmiralOrders } from './AdmiralOrders';
@@ -19,6 +19,31 @@ const stations = [
 type Controls = ReturnType<typeof createBattleControls>;
 type Station = (typeof stations)[number]['name'];
 type Group = 'solo' | 'pair' | 'squadron';
+
+// A new exercise may reuse every pilot ID. A clock tick or a visit to
+// another station, on the other hand, must leave an unsent order alone.
+export function createFlightDraft(ops: () => Controls) {
+  const assignment = createMemo(
+    () => {
+      const focus = ops().hud().focus.id;
+      const game = ops().game();
+      return { game, flight: game && selectedFlight(game, focus) };
+    },
+    {
+      equals: (a, b) =>
+        a?.game === b.game &&
+        a?.flight?.lead === b.flight?.lead &&
+        a?.flight?.size === b.flight?.size &&
+        a?.flight?.guard === b.flight?.guard,
+    },
+  );
+  const assigned = () => assignment().flight;
+  const [pilot, setPilot] = createSignal(() => assigned()?.lead.id);
+  const [group, setGroup] = createSignal<Group>(() => assigned()?.size ?? 'squadron');
+  const [guard, setGuard] = createSignal(() => assigned()?.guard?.target);
+  const [priority, setPriority] = createSignal<Priority>(() => assigned()?.guard?.priority ?? 'Ordnance');
+  return { pilot, setPilot, group, setGroup, guard, setGuard, priority, setPriority };
+}
 
 // The inspected track is shared across desks. Looking at a new contact
 // never gives a ship new orders or transfers its weapons lock.
@@ -41,10 +66,7 @@ export function BattleBridge(props: {
   const [category, setCategory] = createSignal<Priority>('Any');
   const [receipt, say] = createSignal('');
   const [intercepting, setIntercepting] = createSignal(false);
-  const [priority, setPriority] = createSignal<Priority>('Ordnance');
-  const [guard, setGuard] = createSignal<number>();
-  const [pilot, setPilot] = createSignal<number>();
-  const [group, setGroup] = createSignal<Group>('squadron');
+  const { pilot, setPilot, group, setGroup, guard, setGuard, priority, setPriority } = createFlightDraft(ops);
   const [ships, setShips] = createSignal<number[]>();
   const friendlies = createMemo(() => fleet().roster.filter(u => u.kind === 'Ship'));
   const detail = () => stations.find(s => s.name === station())!;
@@ -122,10 +144,6 @@ export function BattleBridge(props: {
     if (game === previous) return;
     setShips(undefined);
     say('');
-    setGuard(undefined);
-    setPilot(undefined);
-    setGroup('squadron');
-    setPriority('Ordnance');
     setIntercepting(false);
   });
   function send(ids: number[], order: Instruction) {

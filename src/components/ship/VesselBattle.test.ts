@@ -5,6 +5,7 @@ import { PracticeOrbit } from '~/engine/practice-orbit';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { BattleScenario } from '~/engine/vessel-battle';
 import { createBattleControls } from './VesselBattle';
+import { createFlightDraft } from './BattleBridge';
 
 // A fight in open space at arm's length, or at Aurora's own station.
 const station = () => patrol().orbit;
@@ -660,10 +661,54 @@ it('holds a live clock only while briefing a fighter and leaves additive selecti
   battle.select([pilots[1].id]);
   flush();
   expect(battle.flight()?.pair[1]).toBe(pilots[0]);
+  expect([...game.commands.selected]).toEqual(pair);
   battle.dismissFlight();
   flush();
   expect(battle.running()).toBe(false);
+  expect([...game.commands.selected]).toEqual(pair);
   expect(game.commands!.tasks.size).toBe(2);
+});
+
+it('opens Air wing on the accepted pair and starts fresh when a new drill reuses the same seats', () => {
+  const { battle } = startBattle(station);
+  battle.order('Wing');
+  flush();
+  const game = battle.game()!;
+  const [first, second] = game.deck!.squadron(0);
+  const vigil = game.units.find((u) => u.name === 'Vigil')!;
+  const order = { kind: 'Patrol', target: vigil.id, priority: 'Ships' } as const;
+  expect(battle.direct([second.id, first.id], order)).toBe(true);
+  flush();
+  const openAirWing = () => {
+    const draft = createFlightDraft(() => battle);
+    return [draft.pilot(), draft.group(), draft.guard(), draft.priority()];
+  };
+  expect(openAirWing()).toEqual([second.id, 'pair', vigil.id, 'Ships']);
+  vi.stubGlobal('confirm', () => true);
+  battle.restart();
+  battle.order('Wing');
+  flush();
+  expect(battle.game()!.deck!.squadron(0)[1].id).toBe(second.id);
+  expect(openAirWing()).toEqual([undefined, 'squadron', undefined, 'Ordnance']);
+});
+
+it('keeps an exact selected squadron when following a member and starts fresh for another squadron', () => {
+  const { battle } = startBattle(station);
+  battle.order('Wing');
+  flush();
+  const game = battle.game()!;
+  const squad = game.deck!.squadron(0).map((u) => u.id);
+  battle.select(squad);
+  battle.focus(squad[6], false, 'follow');
+  flush();
+  expect(battle.flight()?.solo[0].id).toBe(squad[6]);
+  expect([...game.commands.selected]).toEqual(squad);
+  battle.dismissFlight();
+  const other = game.deck!.launch('eagles', false, 1)!;
+  battle.select([other.id]);
+  flush();
+  expect([...game.commands.selected]).toEqual([other.id]);
+  expect(battle.flight()?.solo[0]).toBe(other);
 });
 
 describe('choosing a scenario', () => {

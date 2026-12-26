@@ -327,7 +327,7 @@ export function AdmiralLocal(props: {
                         Choose a unit
                       </option>
                       <For each={ops().roster()} keyed={false}>
-                        {(u) => <option value={String(u().id)}>{u().name}</option>}
+                        {(u) => <option value={String(u().id)} disabled={u().returning}>{u().name}</option>}
                       </For>
                     </select>
                   </label>

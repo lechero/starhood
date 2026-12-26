@@ -5,7 +5,15 @@ import { AdmiralOrbit } from './admiral-orbit';
 import { bearing, scopeRadius } from './battle-bearing';
 import { battlePicture, fighterReach } from './battle-scope';
 import { arena, gather, park, patrol } from './battle-trials';
-import { fighterGroups, fighterViews, flightTargets, sortieView, stationDistance, type Priority } from './fighter-command';
+import {
+  fighterGroups,
+  fighterViews,
+  flightTargets,
+  selectedFlight,
+  sortieView,
+  stationDistance,
+  type Priority,
+} from './fighter-command';
 import { battleGridFit } from './local-plot';
 import type { Vec3 } from '../lib/astro/kepler';
 import { battleStep, ratedG, VesselBattle, type Unit } from './vessel-battle';
@@ -35,6 +43,32 @@ function stray(game: VesselBattle, name: string, offset: Vec3, target: Unit, vel
   game.tracks.acquire(round, ratedG);
   return round;
 }
+
+it('hands an exact group and common guard mission to air control, including after a raid reload', () => {
+  const game = carrier();
+  game.engage('Close pass');
+  game.order('Wing');
+  const [first, second, third] = game.deck!.squadron(0);
+  const vigil = game.units.find((u) => u.name === 'Vigil')!;
+  const order = { kind: 'Patrol', target: vigil.id, priority: 'Fighters' } as const;
+  const fleet = game.commands;
+  fleet.select([first.id, second.id]);
+  expect(fleet.issue(order)).toBe(true);
+  expect(selectedFlight(game, second.id)).toMatchObject({ lead: { id: second.id }, size: 'pair', guard: order });
+  const restored = carrier();
+  restored.resume(structuredClone(game.checkpoint()));
+  expect(selectedFlight(restored, vigil.id)).toMatchObject({ lead: { id: first.id }, size: 'pair', guard: order });
+  fleet.select([first.id, third.id]);
+  expect(selectedFlight(game)).toBeUndefined();
+  fleet.select([first.id, vigil.id]);
+  expect(selectedFlight(game)).toBeUndefined();
+  fleet.select([first.id]);
+  expect(selectedFlight(game)).toMatchObject({ size: 'solo', guard: order });
+  fleet.select(game.deck!.squadron(0).map((u) => u.id));
+  expect(selectedFlight(game)).toMatchObject({ size: 'squadron', guard: undefined });
+  game.deck!.recall([first]);
+  expect(selectedFlight(game)).toBeUndefined();
+});
 
 it('holds a missile-only screen through launch instead of assigning the nearest fighter', () => {
   const game = carrier();

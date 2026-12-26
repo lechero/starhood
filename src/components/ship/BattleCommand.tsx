@@ -3,6 +3,7 @@ import { Glyph } from '~/components/ui/icons';
 import type { Instruction } from '~/engine/fleet-orders';
 import {
   type fighterGroups,
+  flightSize,
   fighterViews,
   sortieView,
   flightTargets,
@@ -67,14 +68,9 @@ export function FighterOrders(props: {
   const hud = () => c().hud();
   const lead = () => props.flight.solo[0];
   const current = createMemo(() => c().game()!.commands.tasks.get(lead().id));
-  const [size, setSize] = createSignal<keyof Flight>(() => {
-    const selected = c().game()!.commands.selected;
-    for (const key of ['pair', 'squadron'] as const) {
-      const group = props.flight[key];
-      if (group.length > 1 && group.length === selected.size && group.every((u) => selected.has(u.id))) return key;
-    }
-    return 'solo';
-  });
+  const [size, setSize] = createSignal<keyof Flight>(() =>
+    flightSize(props.flight, c().game()!.commands.selected) ?? 'solo',
+  );
   const picture = createMemo(() => battlePicture(c().game()!, lead().id));
   // Most raids are seen long before a fighter can reach them. Until then she
   // has the ship to look after.
