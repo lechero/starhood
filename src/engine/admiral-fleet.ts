@@ -3,7 +3,7 @@ import { admiralRange } from './admiral-zoom';
 import { ramp } from './aurora/flight-physics';
 import { fleetKey, fleetPositions, unitOf } from './capitals';
 import { SHOWN } from './chart-viewport';
-import { MARKED_RING, type localFrame } from './ship-local';
+import { atWorld, MARKED_RING, orbitScale, type localFrame } from './ship-local';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
 import { sailsWith, taskShip } from './task-force';
@@ -17,6 +17,8 @@ type Point = { x: number; y: number };
 // The formation is a metre-scale scene. Command ships beyond its range
 // sit outside the compass, with a tick on their bearing and a true range.
 // Ships in formation with her are in that scene, so they are not on it twice.
+// At a world the whole fleet there is near. In open space only the ships that
+// keep close to her are: the rest lie on one bearing, a world away.
 export function fleetCompass(
   s: DeckStatus,
   host: string,
@@ -35,6 +37,7 @@ export function fleetCompass(
   const own = subtract(s.state.position, ring.position);
   const dial = bearingDial(width, height, angle, polar);
   const project = solarProjection(1, 1, angle, polar);
+  const reach = atWorld(s, host) ? Infinity : orbitScale(s, host).stations;
   const size = Math.max(24, Math.min(42, Math.min(width, height) * 0.079));
   const marks = fleetPositions(s, ring)
     .filter(
@@ -68,6 +71,7 @@ export function fleetCompass(
         bearing: Math.atan2(-direction.y, direction.x),
       };
     })
+    .filter(({ km }) => km <= reach)
     .sort((a, b) => a.km - b.km);
   const fixed = [
     { x: 0, y: 0, r: dial.radius * 0.75 },

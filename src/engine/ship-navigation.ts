@@ -25,8 +25,14 @@ export function bearingDial(w: number, h: number, azimuth: number, polar: number
 
 export function navigationContacts(s: DeckStatus) {
   const open = s.planning && !s.preview;
-  const bodies = s.bodies.map(({ body, position }) => ({ id: body.id, name: body.name, color: body.color, position }));
-  bodies.push({ id: 'sun', name: 'Sun', color: '#ffc76e', position: [0, 0, 0] });
+  const bodies = s.bodies.map(({ body, position }) => ({
+    id: body.id,
+    name: body.name,
+    color: body.color,
+    planet: body.kind === 'planet',
+    position,
+  }));
+  bodies.push({ id: 'sun', name: 'Sun', color: '#ffc76e', planet: false, position: [0, 0, 0] });
   return bodies
     .map((b) => {
       const target = b.id === s.target && !!s.course && (open || (s.preview || s.phase) !== 'arrived');
@@ -64,6 +70,35 @@ export function proximityContacts(s: DeckStatus, includeReference = false) {
   return [...ports, ...worlds];
 }
 
+// Two marks closer than this on the dial would share one place on it.
+const APART = TAU / 45;
+const between = (a: number, b: number) => Math.abs(a - b - TAU * Math.round((a - b) / TAU));
+
+// In open space no fleet is near enough to take a bearing on, so the worlds
+// have the dial: both ends of the voyage, the Sun, any world within missile
+// range, and as many of the nearest planets as there is room for. A planet
+// that would sit on another mark is left out. `flag` is Aurora's own status
+// while another ship is followed. She is marked then, and never on her own dial.
+export function openContacts(s: DeckStatus, planets: number, flag?: DeckStatus) {
+  const all = navigationContacts(s);
+  const { course } = flag ?? s;
+  const ends = [course?.target, course?.origin];
+  const kept = all
+    .filter((b) => b.priority < 3 || ends.includes(b.id) || b.range <= MISSILE_RANGE)
+    .map((b) => ({ ...b, minor: false }));
+  let room = planets;
+  for (const b of all) {
+    if (!room) break;
+    if (!b.planet || kept.some((other) => other.id === b.id || between(b.yaw, other.yaw) < APART)) continue;
+    kept.push({ ...b, minor: true });
+    room--;
+  }
+  if (!flag) return kept;
+  const [x, y, z] = subtract(flag.state.position, s.state.position);
+  const aurora = { id: 'flagship', name: 'Aurora', color: flagGold, target: false, selectable: true, minor: false };
+  return [{ ...aurora, yaw: Math.atan2(y, x), range: Math.hypot(x, y, z) }, ...kept];
+}
+
 export type ProximityMark = {
   id?: string;
   x: number;
@@ -77,11 +112,13 @@ export type ProximityMark = {
 type Point = { x: number; y: number };
 const ice = '#80eaff',
   gold = '#ffc584',
-  mint = '#7affcc';
+  mint = '#7affcc',
+  flagGold = '#ffdb91';
 
 type TrackSlot = [angle: number, extra: number];
 const trackSlots = labelSlots<TrackSlot>();
-const bearingSlots = labelSlots<[number, number]>();
+type BearingSlot = [scale: number, row: number, turn?: number];
+const bearingSlots = labelSlots<BearingSlot>();
 
 function* trackChoices(angle: number, last?: TrackSlot): Generator<TrackSlot> {
   // When a marker moves under a label, first try a small step around it.
@@ -92,9 +129,24 @@ function* trackChoices(angle: number, last?: TrackSlot): Generator<TrackSlot> {
     for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) yield [angle + (step * Math.PI) / 6, extra];
 }
 
-function* bearingChoices(side: number): Generator<[number, number]> {
+// Outside the dial, near its mark or farther out.
+function* bearingChoices(side: number): Generator<BearingSlot> {
   for (const row of [0, 1, -1, 2, -2, 3, -3])
     for (const scale of [1.19, 1.36, 1.52, 1.75, 2]) yield [scale, side * row];
+}
+
+// In open space there are many worlds to name, so the room inside the dial is
+// used too. One that has to be named can go round the dial, clear of whatever
+// covers its mark. A `minor` one goes without a name sooner than on a long leader.
+function* openChoices(side: number, minor: boolean): Generator<BearingSlot> {
+  for (const row of [0, 1, -1]) for (const scale of [1.19, 1.36, 1.52]) yield [scale, side * row];
+  for (const row of [0, 1, -1, 2, -2]) for (const scale of [0.78, 0.62]) yield [scale, side * row];
+  for (const row of [2, -2]) for (const scale of [1.19, 1.36, 1.52]) yield [scale, side * row];
+  if (minor) return;
+  for (let step = 1; step <= 6; step++)
+    for (const turn of [step, -step])
+      for (const row of [0, 1, -1, 2, -2])
+        for (const scale of [1.19, 1.36, 0.78]) yield [scale, side * row, (turn * TAU) / 24];
 }
 
 export function drawProximity(
@@ -106,7 +158,8 @@ export function drawProximity(
   labels: boolean,
   tracks: ProximityMark[],
   vectors: boolean,
-  layers: ScopeInk & { tracks: boolean },
+  // `open` in open space: the ink of the worlds, and Aurora while another ship is followed.
+  layers: ScopeInk & { tracks: boolean; open?: { ink: number; flag?: DeckStatus } },
   hullRadius = 0,
   reserved?: Omit<MapHit, 'id'>[],
 ) {
@@ -198,11 +251,17 @@ export function drawProximity(
     }
   }
   const hits: MapHit[] = [];
-  const contacts = navigation
-    ? proximityContacts(s, !combined)
-    : combined
-      ? proximityContacts(s).filter((c) => !c.target)
-      : [];
+  const { open } = layers;
+  const contactAlpha = open ? opacity * open.ink : bearingAlpha;
+  const contacts = open
+    ? contactAlpha
+      ? openContacts(s, compact ? 2 : 5, open.flag)
+      : []
+    : navigation
+      ? proximityContacts(s, !combined)
+      : combined
+        ? proximityContacts(s).filter((c) => !c.target)
+        : [];
   ctx.globalAlpha = tactical;
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
@@ -301,14 +360,16 @@ export function drawProximity(
     if (!place(distance) && orbital) place('');
   }
   const placeBearing = bearingSlots(ctx);
-  function place(id: string, yaw: number, width: number, height: number) {
+  function place(id: string, yaw: number, width: number, height: number, minor: boolean) {
     // At the horizon the ring collapses into a line. Keep the true
     // anchors on it and use leader lines to separate the text.
     const mark = point(yaw);
     const limit = w / 2 - 9 - width / 2;
-    return placeBearing(id, bearingChoices(mark.y < 0 ? -1 : 1), ([scale, row]) => {
-      const x = Math.max(-limit, Math.min(limit, mark.x * scale));
-      const y = mark.y * scale + row * (height + 8);
+    const side = mark.y < 0 ? -1 : 1;
+    return placeBearing(id, open ? openChoices(side, minor) : bearingChoices(side), ([scale, row, turn = 0]) => {
+      const at = point(yaw + turn);
+      const x = Math.max(-limit, Math.min(limit, at.x * scale));
+      const y = at.y * scale + row * (height + 8);
       const box = { id, x, y, w: width, h: height };
       if (!legal(box)) return;
       busy.push(box);
@@ -317,14 +378,12 @@ export function drawProximity(
   }
   const captions: { label: MapHit; name: string; tint: string; details: boolean; target: boolean; range: number }[] =
     [];
-  ctx.globalAlpha = bearingAlpha;
-  for (const contact of contacts) {
-    const { id, name, color, target, selectable, yaw, range } = contact;
+  ctx.globalAlpha = contactAlpha;
+  // Paint the marks back to front, so the first of two on one bearing is on top.
+  for (const { id, color, target, yaw } of contacts.toReversed()) {
     const mark = point(yaw);
-    const station = id.startsWith('station-');
-    const tint = station ? mint : target ? gold : selectable ? ice : '#b0bdcf';
     dot(mark, target ? 11 : 7, '#061222ec');
-    if (station) {
+    if (id.startsWith('station-')) {
       ctx.fillStyle = mint;
       ctx.fillRect(mark.x - 3, mark.y - 3, 6, 6);
       for (const sign of [-1, 1]) ctx.fillRect(mark.x + sign * 6 - 1.5, mark.y - 2, 3, 4);
@@ -337,10 +396,17 @@ export function drawProximity(
       ctx.stroke();
       line(point(yaw, 0.38 * r), point(yaw, r - 12), gold);
     }
+  }
+  for (const { id, name, color, target, selectable, yaw, range, ...contact } of contacts) {
+    const mark = point(yaw);
+    const station = id.startsWith('station-');
+    const tint = station ? mint : target ? gold : id === 'flagship' ? color : selectable ? ice : '#b0bdcf';
     if (selectable) hits.push({ id, ...mark, w: 18, h: 18 });
     if (!labels) continue;
-    const full = ((target || station) && h > 290) || (!compact && r > 240) ? place(id, yaw, 94, 37) : undefined;
-    const label = full ?? place(id, yaw, Math.max(46, name.length * 7 + 14), 23);
+    const minor = 'minor' in contact && contact.minor === true;
+    const roomy = ((target || station || open) && h > 290) || (!compact && r > 240);
+    const full = roomy ? place(id, yaw, 94, 37, minor) : undefined;
+    const label = full ?? place(id, yaw, Math.max(46, name.length * 7 + 14), 23, minor);
     if (!label) continue;
     line(mark, label, tint + '99');
     captions.push({ label, name, tint, details: !!full, target, range });
@@ -360,7 +426,7 @@ export function drawProximity(
     } else text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
     if (distance) text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
   }
-  ctx.globalAlpha = bearingAlpha;
+  ctx.globalAlpha = contactAlpha;
   for (const { label, name, tint, details, target, range } of captions) {
     ctx.beginPath();
     ctx.roundRect(label.x - label.w / 2, label.y - label.h / 2, label.w, label.h, 6);

@@ -97,6 +97,12 @@ export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
   return { stations, system, limit: Math.max(NAV_MAX, fit * 1.25, 4 * system) };
 }
 
+// She is at a world inside the station fit of its chart, which holds the whole
+// fleet there: the reach the Admiral's ruler offers its Stations stop within.
+// Beyond it she is in open space, whatever world she is still reckoned from.
+export const atWorld = (s: DeckStatus, id: string) =>
+  norm(subtract(s.state.position, s.orbitFor(id).position)) <= orbitScale(s, id).stations;
+
 // Station and satellite geometry is linear, and so is a fight, at a small
 // world as at Earth. Soften the outer scale only past a million km and after
 // the full moon system fits, using the same function for every fix,

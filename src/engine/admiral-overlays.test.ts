@@ -4,7 +4,7 @@ import { formatDistance } from '../lib/astro/format';
 import { PD_RANGE } from '../lib/flight/defense';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
-import { norm } from '../lib/flight/navigation';
+import { norm, planCourse } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
 import { fleetCallout, fleetCompass, fleetMarkers } from './admiral-fleet';
@@ -19,14 +19,14 @@ import {
 } from './admiral-mark';
 import { ADMIRAL_THEATER } from './admiral-zoom';
 import { DETAIL_PX } from './capital-markers';
-import { capitals, fleetFor, fleetKey, type Hull } from './capitals';
+import { capitals, fleetFor, fleetKey, fleetPositions, type Hull } from './capitals';
 import { pickShip } from './admiral-pick';
 import { reserveTraffic } from './chart-layout';
 import { edgeMarks } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { Harbour } from './harbour';
-import { MARKED_RING, drawLocal, localFrame, orbitScale } from './ship-local';
+import { MARKED_RING, atWorld, drawLocal, localFrame, orbitScale } from './ship-local';
 import { drawProximity } from './ship-navigation';
 import { OrbitalPorts } from './ship-ports';
 import { mapHit } from './ship-rendezvous';
@@ -39,6 +39,18 @@ import { beltSite } from '../lib/flight/ship-belt';
 function flagship() {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
   const nav = new Navigation(sim, () => {}, false, undefined, true);
+  return new OrbitalPorts(J2000).snapshot(nav.snapshot());
+}
+
+// Aurora on her way from Earth to the Moon, `part` of the way through the flight.
+function underWay(part: number) {
+  const sim = new FlightSimulation(livingSol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false, undefined, true);
+  const course = planCourse(sim.gravity.layout.system, sim.order('moon', 1));
+  sim.execute(course);
+  sim.clock.elapsed = course.departure + part * (course.arrival - course.departure);
+  sim.clock.paused = true;
+  sim.sync();
   return new OrbitalPorts(J2000).snapshot(nav.snapshot());
 }
 
@@ -563,6 +575,8 @@ it('shrinks a hull away at the edge of the clear chart and keeps every name insi
 });
 
 const earthFleet = capitals.filter((ship) => ship.id === 'earth');
+const earthOffset = (s: ReturnType<typeof flagship>, hull: string) =>
+  fleetPositions(s, s.orbitFor('earth')).find((p) => p.ship.hull === hull)!.offset;
 const overviewSizes = [
   [320, 398],
   [390, 604],
@@ -633,12 +647,58 @@ it.each(overviewSizes)('keeps command ships and their names selectable around Fl
 });
 
 it('keeps the lunar squadron distinct from ships of the same class at Earth', () => {
-  const status = flagship();
+  const status = underWay(1);
   const focus = overviewFocus(390, 604);
   const contacts = fleetCompass(status, 'moon', 390, 604, 0.8, 0.6, new Map(), focus.controls, [], 'defender');
   const ships = contacts.map((p) => fleetCallout(p).id);
   expect(ships).toContain('fleet/shackleton');
   expect(ships).not.toContain('fleet/defender');
+});
+
+it('leaves the ships of a world behind once she is out of its reach, and keeps those still near her', () => {
+  const compass = (s: ReturnType<typeof flagship>, host: string) =>
+    fleetCompass(s, host, 1360, 608, 0.8, 0.6, new Map(), [], []);
+  const docked = flagship();
+  const fleet = compass(docked, 'earth');
+  expect(fleet.length).toBeGreaterThan(3);
+  for (const part of [0.2, 0.5, 0.8])
+    for (const host of ['earth', 'moon']) expect(compass(underWay(part), host)).toEqual([]);
+
+  // Out past the farthest of them, abreast of one: she is near, the far side is not.
+  const { stations } = orbitScale(docked, 'earth');
+  const { position } = docked.orbitFor('earth');
+  const near = fleet[0];
+  const offset = earthOffset(docked, near.key);
+  const out = offset.map((v, i) => position[i] + v * ((stations * 1.2) / norm(offset))) as typeof position;
+  const away = { ...docked, state: { ...docked.state, position: out } };
+  expect(atWorld(away, 'earth')).toBe(false);
+  const kept = compass(away, 'earth');
+  expect(kept.map((p) => p.key)).toContain(near.key);
+  expect(kept.length).toBeLessThan(fleet.length);
+  for (const { km } of kept) expect(km).toBeLessThanOrEqual(stations);
+});
+
+it.each(overviewSizes)('names the worlds around her in open space with no two labels touching at %i × %i', (w, h) => {
+  const { controls } = overviewFocus(w, h);
+  for (const part of [0.2, 0.5, 0.8]) {
+    const status = underWay(part);
+    for (const polar of [0.4, 0.9, 1.3])
+      for (const azimuth of [0, 0.8, 2.4, 4]) {
+        const { ctx, labels, plates } = scope(w, h);
+        const layers = { ...options, tactical: 1, navigation: 0, open: { ink: 1 } };
+        drawProximity(ctx, status, azimuth, polar, controls, true, [], false, layers, 32);
+        checkPlates(plates, []);
+        expect(labels.has('Aurora')).toBe(false);
+        for (const plate of plates)
+          for (const b of controls)
+            expect(
+              Math.abs(plate.x + plate.w / 2 - b.x) >= (plate.w + b.w) / 2 ||
+                Math.abs(plate.y + plate.h / 2 - b.y) >= (plate.h + b.h) / 2,
+            ).toBe(true);
+        // Where she is bound, where she is from and the Sun, wherever their marks fall.
+        for (const name of ['Moon', 'Earth', 'Sun']) expect(labels.has(name)).toBe(true);
+      }
+  }
 });
 
 it('carries each command hull once from its compass bearing to its Orbit slot', () => {

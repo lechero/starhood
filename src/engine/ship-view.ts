@@ -133,7 +133,7 @@ import { fleetKey, unitOf } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
 import type { Capital } from './capital-table';
-import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
+import { atWorld, drawLocal, localFrame, localHost, orbitScale } from './ship-local';
 import { chartFlight, chartRuler, lensRange, lensAt, morphCharts, morphCourse, near, routeBlend } from './chart-glide';
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
@@ -1463,6 +1463,7 @@ export function shipView(
       };
       const trackInk = layers.trackInk ?? { history: layers.tracks, forecast: false, possible: false, heat: false };
       const observer = layers.observer;
+      const flag = observer && s;
       const battle = unified && !observer && layers.battle;
       // The remote hull and its opponent share a metre-scale battle frame
       // at the actual patrol fix. Keep Aurora's flight and berth untouched.
@@ -2624,6 +2625,15 @@ export function shipView(
         locked && !battle && !escort && !film && !following
           ? tacticalWeight * (1 - formation.blend) * closeInk.tactical * compassFade
           : 0;
+      // The compass is about the ship, so it goes by the world she is at or
+      // nearest on her course, whatever world the chart is pinned to. Away from
+      // it the worlds take the fleet's place, in the fleet's ink until the
+      // layers are chosen by hand.
+      const compassHost = localHost(s, '');
+      const open =
+        locked && !battle && !atWorld(s, compassHost)
+          ? { ink: rangeInk(closeInk.navigation, closeInk.tactical, !!layers.inkChosen), flag }
+          : undefined;
       const nearby = compassStrength && !observer ? closeContacts(s, focal) : [];
       const rim = compassStrength ? chartOverlays() : [];
       // The yard fills the screen at Ship. Let the formation settle
@@ -2633,7 +2643,7 @@ export function shipView(
         compassStrength > 0
           ? fleetCompass(
               s,
-              center,
+              compassHost,
               scope.clientWidth,
               scope.clientHeight,
               azimuth,
@@ -2743,7 +2753,7 @@ export function shipView(
               ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked))]
               : tacticalInk && !observer ? closeContacts(s, focal, aircraft?.root.name) : [],
             !!vectors,
-            closeInk,
+            { ...closeInk, open },
             flagship && small ? least * 0.56 : 0,
             compass.length ? reserved : undefined,
           );

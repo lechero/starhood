@@ -199,6 +199,8 @@ Use **Tactical** (**T**) and **Navigation** (**N**) separately or together at an
 
 Near the hull, Tactical shows a compass and local contacts while Navigation shows bearings to worlds, stations and your destination. Farther out, Tactical adds weapon ranges and traffic to the orbital chart.
 
+At a world the compass on `/admiral` carries the fleet there, each ship outside the ring on her bearing with her range. Once Aurora is farther out than **Stations** shows, the ships she left behind drop off and the worlds take their place: her destination in gold, the world she sailed from, the Sun and the nearest planets, five of them on a wide screen and two on a phone. A planet that would share another mark’s place is left out. Ships still close to her keep their marks. Follow one of them and the ring marks Aurora too, in gold. Select her to go back to her. Aurora has no mark on her own ring. `openContacts` in `ship-navigation.ts` picks the worlds, and `atWorld` in `ship-local.ts` says when she is away from one.
+
 On the orbital chart Tactical is a plot to read at a glance:
 
 - **Range rings.** Dotted rings at 1, 2 and 5 of every decade surround the ship the chart is about, each with its figure, in the plane the fleet circles in. They grow with the zoom and new ones fade in near her, so open space reads as a distance at every notch. Any close-up draws them, with or without Tactical.
