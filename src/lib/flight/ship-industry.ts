@@ -30,13 +30,27 @@ import {
   type Place,
 } from '../fitting/recipes';
 import type { Loadout } from '../fitting/hardpoints';
+import type { Wing } from './aurora/grid';
 import { G } from './controls';
+import {
+  componentIds,
+  componentWorks,
+  fighterWorks,
+  isComponent,
+  isFighter,
+  rackSize,
+  wingLimit,
+  wingStands,
+  type Components,
+  type FighterComponent,
+} from './ship-assembly';
 import type { Source } from './ship-freight';
 import { gatherSeconds, siteLeg, siteOf, surveySeconds, type LocalSite } from './ship-sites';
 
 // Aurora's own industry: raw material in her bunkers, scouts that prospect
 // the belt, harvesters that bring home what a scout found, and fabricator
-// bays that turn it into rounds, craft and refits. All of it is game balance
+// bays that turn it into rounds, craft, refits and fighters. A fighter is put
+// together from components the bays make first. All of it is game balance
 // for the independent /ship save, on the voyage clock, in kilograms.
 
 export const materials = {
@@ -192,8 +206,16 @@ export function runSeconds(rangeKm: number, drive: number) {
 export const refits = ['bunkers', 'frames', 'drives', 'tooling', 'sensors', 'racks'] as const;
 export type Refit = (typeof refits)[number];
 export const maxTier = 3;
-type Group = 'Munitions' | 'Craft' | 'Refit' | 'Components';
-type Recipe = { name: string; group: Group; cost: Bill; hours: number; text: string };
+export type RecipeGroup = 'Fighters' | 'Fighter components' | 'Munitions' | 'Craft' | 'Refit' | 'Hardpoint parts';
+type Recipe = {
+  name: string;
+  group: RecipeGroup;
+  cost: Bill;
+  hours: number;
+  text: string;
+  /** Components a bay takes from the racks as it starts the job. */
+  needs?: Partial<Components>;
+};
 const works = {
   missiles: {
     name: 'Missile reload',
@@ -307,6 +329,8 @@ const works = {
     hours: 5,
     text: 'One load of six mines for a mine rail.',
   },
+  ...componentWorks,
+  ...fighterWorks,
 } as const satisfies Record<string, Recipe>;
 export type WorkId = keyof typeof works;
 /** A recipe for a part from the catalog in lib/fitting. */
@@ -318,13 +342,13 @@ export const recipes: Record<RecipeId, Recipe> = {
   ...Object.fromEntries(
     loose.map((part) => [
       partRecipeId(part.id),
-      { name: part.name, group: 'Components' as const, text: part.text, ...partRecipes[part.id] },
+      { name: part.name, group: 'Hardpoint parts' as const, text: part.text, ...partRecipes[part.id] },
     ]),
   ),
 };
 /** Everything but the parts, which have a list of their own. */
 export const recipeIds = Object.keys(works) as WorkId[];
-export const recipeGroups: Group[] = ['Munitions', 'Craft', 'Refit'];
+export const recipeGroups: RecipeGroup[] = ['Fighters', 'Fighter components', 'Munitions', 'Craft', 'Refit'];
 const isRefit = (id: RecipeId): id is Refit => refits.some((r) => r === id);
 /** The part a recipe makes, if it makes one. */
 export const partOf = (id: RecipeId): Component | undefined =>
@@ -347,7 +371,10 @@ const BUNKERS = 2000,
   MAX_DRONES = 6,
   /** With racks of probes in every bay she has. */
   MOST_DRONES = 30,
-  MAX_QUEUE = 8,
+  // A squadron of twelve, with every component it is made of.
+  MAX_QUEUE = 80,
+  // Fighters called off leave their components behind, past the racks' own limit.
+  MAX_COMPONENTS = rackSize + MAX_QUEUE + MAX_BAYS,
   MAX_SORTIES = 6;
 
 // ── State ───────────────────────────────────────────────────────────────
@@ -408,6 +435,10 @@ const local = v.object({
 // does with a hardpoint can be to put something on it.
 const firstLocker = () => openLocker({ 'chain-gun': 1 });
 const noLoads = () => ({ sabot: 0, nuclear: 0, mines: 0 });
+// One Eagle in pieces came aboard with her, so a first fighter needs only putting together.
+const firstComponents = (): Components => ({ airframe: 1, engine: 1, avionics: 1, guns: 1 });
+const component = count(MAX_COMPONENTS);
+const fullWings = (): Record<Wing, number> => ({ ...wingStands });
 const openLocal = (): v.InferOutput<typeof local> => ({ runs: [], taken: {}, proven: [] });
 const state = v.object({
   // The voyage time everything below is settled to.
@@ -447,6 +478,20 @@ const state = v.object({
   drones: v.optional(count(MOST_DRONES), 0),
   built: v.optional(v.record(recipe, count(1_000_000)), {}),
   landed: v.optional(count(1_000_000_000), 0),
+  // Components in the racks, and the fighters of each type she can put in the
+  // air. Flights saved before the bays built fighters have full wings.
+  components: v.optional(
+    v.object({ airframe: component, engine: component, avionics: component, guns: component }),
+    firstComponents,
+  ),
+  wings: v.optional(
+    v.object({
+      eagle: count(wingLimit('eagle')),
+      corinari: count(wingLimit('corinari')),
+      takaran: count(wingLimit('takaran')),
+    }),
+    fullWings,
+  ),
   log: v.pipe(v.array(v.object({ at: seconds, text: v.pipe(v.string(), v.maxLength(120)) })), v.maxLength(16)),
 });
 const mended = v.pipe(
@@ -495,6 +540,8 @@ export const openIndustry = (at = 0): Industry => ({
   drones: 0,
   built: {},
   landed: 0,
+  components: firstComponents(),
+  wings: fullWings(),
   locker: firstLocker(),
   loads: noLoads(),
   yard: null,
@@ -543,12 +590,12 @@ export function fieldStatus(s: Industry, field: Field): FieldStatus {
 }
 
 // Jobs of one kind already paid for: in the queue or in a bay.
-const pending = (s: Industry, id: RecipeId) =>
+export const pending = (s: Industry, id: RecipeId) =>
   s.queue.filter((x) => x === id).length + s.bays.filter((b) => b?.recipe === id).length;
 /** The tier the next order of a refit would build, past its last if none is left. */
 export const nextTier = (s: Industry, id: Refit) => s.tiers[id] + pending(s, id) + 1;
 const scale = (s: Industry, id: RecipeId) => (isRefit(id) ? Math.min(maxTier, nextTier(s, id)) : 1);
-/** What the next order of a recipe costs, and how long it takes a bay. */
+/** What the next job of a recipe costs, and how long it takes a bay. What it needs from the racks is not in it. */
 export function bill(s: Industry, id: RecipeId): { cost: Bill; seconds: number } {
   const by = scale(s, id);
   const cost: Bill = {};
@@ -556,8 +603,62 @@ export function bill(s: Industry, id: RecipeId): { cost: Bill; seconds: number }
     cost[material] = amount * by;
   return { cost, seconds: recipes[id].hours * 3600 * by };
 }
+/** How many of a thing she has, the most she can have, and how many one job adds. */
+export function holding(s: Industry, id: WorkId): { have: number; most: number; adds: number } {
+  if (id === 'missiles' || id === 'torpedoes')
+    return { have: s.magazine[id], most: magazineSize[id], adds: batch[id] };
+  if (id === 'scout' || id === 'harvester') return { have: s.craft[id], most: craftSpecs[id].limit, adds: 1 };
+  if (id === 'fabricator') return { have: s.bays.length, most: MAX_BAYS, adds: 1 };
+  if (id === 'pickets') return { have: s.pickets, most: MAX_PICKETS, adds: 1 };
+  if (id === 'drones') return { have: s.drones, most: droneLimit(s), adds: 1 };
+  if (isFighter(id)) return { have: s.wings[id], most: wingLimit(id), adds: 1 };
+  if (isComponent(id)) return { have: s.components[id], most: rackSize, adds: 1 };
+  if (isLoad(id)) return { have: s.loads[id], most: loadLimit, adds: 1 };
+  return { have: s.tiers[id], most: maxTier, adds: 1 };
+}
 const short = (s: Industry, cost: Bill) =>
   (Object.entries(cost) as [Material, number][]).find(([material, amount]) => s.stores[material] < amount);
+
+// ── Components ──────────────────────────────────────────────────────────
+const needs = (id: RecipeId) => recipes[id].needs ?? {};
+/** Components of one kind that fighters in the queue are waiting to take. */
+export const claimed = (s: Industry, id: FighterComponent) =>
+  s.queue.reduce((sum, job) => sum + (needs(job)[id] ?? 0), 0);
+/** What is left of a component once every fighter on order has its own. Below
+ * nothing when a component they wait for was struck from the queue. */
+export const spare = (s: Industry, id: FighterComponent) => s.components[id] + pending(s, id) - claimed(s, id);
+/** Components a waiting job is still short of in the racks. */
+export const awaiting = (s: Industry, id: RecipeId) =>
+  componentIds.filter((part) => s.components[part] < (needs(id)[part] ?? 0));
+
+const sum = (into: Bill, cost: Bill, times: number) => {
+  for (const [material, amount] of Object.entries(cost) as [Material, number][])
+    into[material] = (into[material] ?? 0) + amount * times;
+};
+/** What an order comes to, with every component that has to be made for it. */
+export type Quote = { cost: Bill; seconds: number; make: Partial<Components>; jobs: number };
+export function quote(s: Industry, id: RecipeId, times = 1): Quote {
+  const cost: Bill = {};
+  const make: Partial<Components> = {};
+  let seconds = 0,
+    jobs = times;
+  // Each tier of a refit is dearer than the last.
+  for (let i = 0; i < times; i++) {
+    const by = isRefit(id) ? Math.min(maxTier, nextTier(s, id) + i) : 1;
+    sum(cost, recipes[id].cost, by);
+    seconds += recipes[id].hours * 3600 * by;
+  }
+  for (const part of componentIds) {
+    const need = (needs(id)[part] ?? 0) * times;
+    const lack = need && Math.max(0, need - spare(s, part));
+    if (!lack) continue;
+    make[part] = lack;
+    jobs += lack;
+    seconds += recipes[part].hours * 3600 * lack;
+    sum(cost, recipes[part].cost, lack);
+  }
+  return { cost, seconds, make, jobs };
+}
 
 // ── The parts store ─────────────────────────────────────────────────────
 export const storeSize = (s: Industry) => STORE + 20 * s.tiers.bunkers;
@@ -569,16 +670,17 @@ export const storeTaken = (s: Industry) =>
     return part ? sum + terms[part.size].slots : sum;
   }, 0);
 
-/** Why a recipe cannot be ordered now. The place is what lies alongside. */
-export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none'): string | undefined {
-  const waiting = pending(s, id);
+/** Why a recipe cannot be ordered now, so many times over. The place is what lies alongside. */
+export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none', times = 1): string | undefined {
+  // On order already, with all but the last of these.
+  const waiting = pending(s, id) + times - 1;
   const part = partOf(id);
   if (id.startsWith('part/')) {
     if (!part || part.bound) return 'Cannot be made';
     if (!s.locker.plans.includes(part.id)) return 'Needs the drawings';
     const issue = makeIssue(part, Math.max(s.tiers.tooling, rooms(s).tooling), place);
     if (issue) return issue;
-    if (storeTaken(s) + terms[part.size].slots > storeSize(s)) return 'No room in the parts store';
+    if (storeTaken(s) + terms[part.size].slots * times > storeSize(s)) return 'No room in the parts store';
   } else if (isLoad(id)) {
     if (s.loads[id] + waiting >= loadLimit) return 'Racks full';
   } else if (id === 'missiles' || id === 'torpedoes') {
@@ -591,10 +693,27 @@ export function orderIssue(s: Industry, id: RecipeId, place: Place = 'none'): st
     if (s.drones + waiting >= droneLimit(s)) return 'Drone rack full';
   } else if (id === 'fabricator') {
     if (s.bays.length + waiting >= MAX_BAYS) return 'No room for another bay';
-  } else if (isRefit(id) && nextTier(s, id) > maxTier) return 'Fully fitted';
-  if (s.queue.length >= MAX_QUEUE) return 'Queue full';
-  const lack = short(s, bill(s, id).cost);
+  } else if (isFighter(id)) {
+    if (s.wings[id] + waiting >= wingLimit(id)) return 'Hangars full';
+  } else if (isComponent(id)) {
+    if (spare(s, id) + times > rackSize) return 'Racks full';
+  } else if (isRefit(id) && nextTier(s, id) + times - 1 > maxTier) return 'Fully fitted';
+  const { cost, jobs } = quote(s, id, times);
+  if (s.queue.length + jobs > MAX_QUEUE) return 'Queue full';
+  const lack = short(s, cost);
   if (lack) return 'Short of ' + materials[lack[0]].name.toLowerCase();
+}
+/** The most of a recipe that can be ordered at once, and what stops the next. */
+export function mostOf(s: Industry, id: RecipeId, place: Place = 'none'): { count: number; issue: string } {
+  let low = 0,
+    high = MAX_QUEUE + 1;
+  // Whatever stops one order stops every larger one.
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (orderIssue(s, id, place, middle)) high = middle;
+    else low = middle;
+  }
+  return { count: low, issue: orderIssue(s, id, place, low + 1)! };
 }
 
 const noCraft = (s: Industry, craft: Craft) =>
@@ -755,12 +874,22 @@ export function shift(s: Industry, material: Material, amount: number): Industry
   return { ...s, stores: { ...s.stores, [material]: s.stores[material] + amount } };
 }
 
-/** Pay for a job and put it in the queue. A free bay takes it at once. */
-export function order(s: Industry, id: RecipeId, place?: Place): Industry {
-  if (orderIssue(s, id, place)) return s;
-  return assign({ ...s, stores: add(s.stores, bill(s, id).cost, -1), queue: [...s.queue, id] });
+/** Pay for a job, or several of a kind, and put it in the queue. A free bay
+ * takes it at once. Components a fighter lacks are ordered and paid for ahead
+ * of her, all or nothing. */
+export function order(s: Industry, id: RecipeId, place?: Place, times = 1): Industry {
+  if (!Number.isInteger(times) || times < 1 || orderIssue(s, id, place, times)) return s;
+  let next: Industry = { ...s, stores: add(s.stores, quote(s, id, times).cost, -1) };
+  // One at a time, so the first fighter is whole before the second is begun.
+  for (let i = 0; i < times; i++) {
+    const { make } = quote(next, id);
+    const parts = componentIds.flatMap((part) => Array.from({ length: make[part] ?? 0 }, () => part));
+    next = { ...next, queue: [...next.queue, ...parts, id] };
+  }
+  return assign(next);
 }
-/** Strike a job no bay has started, and have its material back. */
+/** Strike a job no bay has started, and have its material back. A fighter
+ * leaves the components made for her in the racks. */
 export function cancel(s: Industry, queued: number): Industry {
   const id = s.queue[queued];
   if (!id) return s;
@@ -844,6 +973,11 @@ export function expend(s: Industry, round: Round): Industry {
   return { ...s, magazine: { ...s.magazine, [round]: s.magazine[round] - 1 } };
 }
 
+/** A fighter does not come home. */
+export function loseFighter(s: Industry, wing: Wing): Industry {
+  return s.wings[wing] ? { ...s, wings: { ...s.wings, [wing]: s.wings[wing] - 1 } } : s;
+}
+
 /** A recon drone leaves the rack and does not come back. */
 export function expendDrone(s: Industry): Industry {
   return s.drones ? { ...s, drones: s.drones - 1 } : s;
@@ -854,19 +988,27 @@ export const fits = (s: Industry, amount: number) => Math.max(0, Math.min(amount
 // ── The clock ───────────────────────────────────────────────────────────
 // The time a refit takes depends on the tier it builds, which the bays
 // already working on the same refit decide. Work it out as a bay takes it.
+// A fighter waits for her components, and the jobs behind her go ahead.
 function assign(s: Industry): Industry {
   if (!s.queue.length || !s.bays.includes(null)) return s;
   const bays = [...s.bays];
   const queue = [...s.queue];
+  let racks = s.components;
   for (let i = 0; i < bays.length && queue.length; i++) {
     if (bays[i]) continue;
-    const id = queue.shift()!;
+    const next = queue.findIndex((id) => componentIds.every((part) => racks[part] >= (needs(id)[part] ?? 0)));
+    if (next < 0) break;
+    const [id] = queue.splice(next, 1);
+    if (recipes[id].needs) {
+      racks = { ...racks };
+      for (const part of componentIds) racks[part] -= needs(id)[part] ?? 0;
+    }
     // Only the bays are ahead of it. What still waits in the queue is behind.
     const ahead = bays.filter((b) => b?.recipe === id).length;
     const total = recipes[id].hours * 3600 * (isRefit(id) ? Math.min(maxTier, s.tiers[id] + ahead + 1) : 1);
     bays[i] = { recipe: id, left: total, total };
   }
-  return { ...s, bays, queue };
+  return queue.length === s.queue.length ? s : { ...s, bays, queue, components: racks };
 }
 
 function finish(s: Industry, id: RecipeId, at: number): Industry {
@@ -895,6 +1037,14 @@ function deliver(s: Industry, id: RecipeId, at: number): Industry {
     if (s.bays.length >= MAX_BAYS) return s;
     return { ...s, bays: [...s.bays, null], log: done('Fabricator bay ' + (s.bays.length + 1) + ' online') };
   }
+  if (isComponent(id)) {
+    const components = { ...s.components, [id]: Math.min(MAX_COMPONENTS, s.components[id] + 1) };
+    return { ...s, components, log: done(recipes[id].name + ' in the racks') };
+  }
+  if (isFighter(id)) {
+    const wings = { ...s.wings, [id]: Math.min(wingLimit(id), s.wings[id] + 1) };
+    return { ...s, wings, log: done(recipes[id].name + ' rolled out · ' + wings[id] + ' aboard') };
+  }
   const part = partOf(id);
   if (part) return { ...s, locker: stow(s.locker, part.id), log: done(part.name + ' in store') };
   if (isLoad(id))
@@ -908,32 +1058,64 @@ function deliver(s: Industry, id: RecipeId, at: number): Industry {
   return { ...s, tiers, log: done(recipes[id].name + ' fitted · tier ' + tiers[id]) };
 }
 
+// The longest the bays can go on: every job in the queue and in a bay ends once.
+const MOST_JOBS = 2 * (MAX_QUEUE + MAX_BAYS);
+// Work the bays until a job is done, or for as long as is left. Nothing is
+// put in the bays that come free.
+function shiftWork(s: Industry, from: number, most: number) {
+  const working = s.bays.filter((b) => b);
+  if (!working.length) return;
+  const rate = pace(s);
+  const spent = Math.min(Math.min(...working.map((b) => b!.left)) / rate, most);
+  const freed: number[] = [];
+  const bays = s.bays.map((b, i) => {
+    if (!b) return b;
+    const remaining = b.left - spent * rate;
+    if (remaining > 1e-6) return { ...b, left: remaining };
+    freed.push(i);
+    return null;
+  });
+  let state: Industry = { ...s, bays };
+  for (const i of freed) state = finish(state, s.bays[i]!.recipe, from + spent);
+  return { state, spent, freed };
+}
 // Run the bays for a stretch of powered time, job after job.
 function fabricate(s: Industry, from: number, span: number): Industry {
   let state = assign(s);
   let spent = 0;
-  const speed = () => pace(state);
-  for (let guard = 0; guard < 64; guard++) {
-    const working = state.bays.filter((b) => b);
-    if (!working.length) break;
-    const rate = speed();
-    const next = Math.min(...working.map((b) => b!.left)) / rate;
-    const step = Math.min(next, span - spent);
-    spent += step;
-    const finished: RecipeId[] = [];
-    const bays = state.bays.map((b) => {
-      if (!b) return b;
-      const remaining = b.left - step * rate;
-      if (remaining > 1e-6) return { ...b, left: remaining };
-      finished.push(b.recipe);
-      return null;
-    });
-    state = { ...state, bays };
-    for (const id of finished) state = finish(state, id, from + spent);
-    state = assign(state);
+  for (let guard = 0; guard < MOST_JOBS; guard++) {
+    const work = shiftWork(state, from + spent, span - spent);
+    if (!work) break;
+    spent += work.spent;
+    state = assign(work.state);
     if (spent >= span) break;
   }
   return state;
+}
+
+/** One job as the bays will come to it, in seconds from now. */
+export type Slot = { bay: number; recipe: RecipeId; start: number; end: number };
+/** What the bays will do with everything on order, if their circuit stays
+ * live, and the jobs that wait for a component nobody is making. */
+export function forecast(s: Industry): { slots: Slot[]; stuck: RecipeId[] } {
+  const slots: Slot[] = [];
+  let state = assign(s);
+  let now = 0;
+  const open = state.bays.map((b) => b && { recipe: b.recipe, start: 0 });
+  for (let guard = 0; guard < MOST_JOBS; guard++) {
+    const work = shiftWork(state, 0, Infinity);
+    if (!work) break;
+    now += work.spent;
+    for (const bay of work.freed) {
+      slots.push({ bay, ...open[bay]!, end: now });
+      open[bay] = null;
+    }
+    state = assign(work.state);
+    state.bays.forEach((b, bay) => {
+      if (b && !open[bay]) open[bay] = { recipe: b.recipe, start: now };
+    });
+  }
+  return { slots, stuck: state.queue };
 }
 
 // A run to a local site is over. A standing order sends her straight back.

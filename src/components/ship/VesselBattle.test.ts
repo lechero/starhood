@@ -576,6 +576,59 @@ it('meets the ships a story raid brings, and the exercise when there is none', (
   expect(controls.game()!.cast).toBe('');
 });
 
+it('fights with the fighters she has, strikes off those she loses, and plays a scenario with a full wing', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('confirm', () => true);
+  let strength = 40;
+  const lose = vi.fn(() => strength--);
+  const controls = createBattleControls(
+    () => {},
+    () => {},
+    () => 'eagle',
+    undefined,
+    station,
+    undefined,
+    {
+      kit: () => ({ Missiles: 12, Torpedoes: 6, reach: 1 }),
+      spend: () => {},
+      wing: () => strength,
+      lose,
+    },
+  );
+  const ready = () => controls.game()!.deck!.squadrons.reduce((sum, s) => sum + s.ready, 0);
+  const down = () => {
+    const { deck, commands } = controls.game()!;
+    deck!.launch('eagles', false);
+    const unit = deck!.active[0].unit!;
+    unit.hp = 0;
+    commands?.tasks.delete(unit.id);
+    deck!.prune();
+  };
+  controls.show();
+  flush();
+  expect(ready()).toBe(40);
+  down();
+  expect(lose).toHaveBeenCalledTimes(1);
+  // The bays finish two more. They stand aside until the fight is over.
+  strength += 2;
+  const before = controls.game()!.deck!.squadrons.map((s) => s.lost);
+  controls.provision();
+  expect(controls.game()!.deck!.squadrons.map((s) => s.lost)).toEqual(before);
+  controls.game()!.result = 'Sector clear';
+  controls.game()!.fighting = false;
+  controls.choose('cruiser-duel');
+  flush();
+  expect(controls.game()!.cast).toBe('exercise:cruiser-duel');
+  expect(ready()).toBe(48);
+  down();
+  expect(lose).toHaveBeenCalledTimes(1);
+  controls.game()!.result = 'Sector clear';
+  controls.game()!.fighting = false;
+  controls.choose('standard');
+  flush();
+  expect(ready()).toBe(41);
+});
+
 it('holds a live clock only while briefing a fighter and leaves additive selection alone', () => {
   const { battle } = startBattle(station);
   battle.order('Wing');
