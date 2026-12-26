@@ -647,3 +647,45 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
     font-size: max(16px, 1em);
   }
 }
+
+/* Keep the voyage visible even with the explorer's flight controls up. */
+.sh-header .sh-admiral, .sh-places summary, .sh-places a {
+  display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; font-weight:550;
+}
+.sh-header .sh-admiral {
+  height:38px; padding:0 15px; border-radius:9px; white-space:nowrap; gap:0;
+  background:linear-gradient(115deg,#89f1db,#8cdffc); color:#061929; font-weight:700;
+}
+.sh-admiral svg {margin-right:8px}
+.sh-admiral span {white-space:pre}
+.sh-admiral:hover {filter:brightness(1.09)}
+.sh-places {position:relative;pointer-events:auto}
+.sh-places summary {height:40px;color:#c7d7e8;list-style:none}
+.sh-places summary::-webkit-details-marker {display:none}
+.sh-places[open] summary,.sh-places summary:hover {color:white}
+.sh-places>div {
+  position:absolute;top:calc(100% + 7px);right:0;width:min(298px,calc(100vw - 20px));
+  padding:6px;border-radius:14px;background:#0b1929;border:1px solid #2b435c;
+  box-shadow:0 16px 48px #020711aa;max-height:calc(100dvh - 84px);overflow:auto;
+}
+.sh-places small {display:block;margin:12px 12px 6px;font:550 11px var(--font-mono);color:#92afc9;letter-spacing:1px;text-transform:uppercase}
+.sh-places a {gap:12px;padding:11px 12px;border-radius:8px;color:#eff8ff}
+.sh-places a:is(:hover,:focus-visible) {background:#193149}
+.sh-places a svg {color:#81dffa}
+.sh-places em {font:500 12px var(--font-sans);color:#9fbbce;margin-left:auto}
+@media (max-width:950px) {
+  .sh-places>div {position:fixed;top:58px;right:10px}
+  .sh-header .sh-admiral {font-size:13px;padding:0 11px;height:34px}
+  .sh-header nav .sh-link span,.sh-places summary span,.sh-places summary svg:last-child {display:none}
+  .sh-header .sh-brand {font-size:0;gap:0}
+  .sh-header .sh-link,.sh-places summary {min-width:32px;justify-content:center}
+  .sh-header nav {margin-left:14px;gap:9px}
+}
+@media (max-width:530px) {
+  .sh-header nav .sh-admiral {padding:0 9px}
+  .sh-header nav .sh-admiral svg {display:none}
+}
+@media (max-width:359px) {
+  .sh-header nav a[aria-label=Explorer] {display:none}
+  .sh-header .sh-admiral svg {display:none}
+}

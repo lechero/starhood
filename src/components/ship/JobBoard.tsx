@@ -2,6 +2,9 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { designFor, designs, facilitiesFor, facilityKey } from '~/engine/facilities';
 import { stopName } from '~/engine/outposts/route';
+import { modalBack } from './voyage-history';
+import { jobBrief } from '~/engine/voyage-job';
+import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Port } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import {
@@ -104,6 +107,7 @@ function brief(offer: Offer, issuer: Port, fleet: Fleet) {
 
 export function JobBoard(props: {
   initial: Port;
+  postingKind?: Offer['kind'];
   signal: boolean;
   now: number;
   status: ReturnType<ShipSession['snapshot']>;
@@ -111,7 +115,7 @@ export function JobBoard(props: {
   canLaunch: boolean;
   preview: boolean;
   action: (action: Offer | 'claim' | 'abandon') => boolean;
-  plot: (id: string) => void;
+  plot: (id: string, port: Port, kind: Offer['kind']) => void;
   mine: () => void;
   fly: (id: Petrel, route?: TradeRoute) => void;
   close: () => void;
@@ -126,7 +130,7 @@ export function JobBoard(props: {
   const [confirm, ask] = createSignal(false);
   const [paid, receipt] = createSignal(0);
   const [expired, setExpired] = createSignal(false);
-  const [selected, select] = createSignal<Offer['kind']>(() => (props.signal ? 'distress' : 'supply'));
+  const [selected, select] = createSignal<Offer['kind']>(() => (props.postingKind ?? (props.signal ? 'distress' : 'supply')));
   const exchange = createMemo(() => props.shuttle.fleet.exchange);
   const offers = createMemo(() => {
     const standard = jobKinds.map((kind) => posting(jobs(), port(), kind));
@@ -135,6 +139,7 @@ export function JobBoard(props: {
   });
   const current = () => (tracking() ? active() : undefined);
   const offer = () => current() ?? offers().find((o) => o.kind === selected()) ?? offers()[0];
+  const briefJob = createMemo(() => jobBrief(offer(), current()?.step));
   const issuer = createMemo(() => {
     const { id, slot } = offer().issuer;
     return facilitiesFor(id).find((p) => p.slot === slot) ?? port();
@@ -192,7 +197,7 @@ export function JobBoard(props: {
     const awayId = petrels.find((id) => away(fleet().shuttles[id]));
     if (berth()?.id !== host || step?.kind === 'dock') {
       if (awayId !== undefined) return { text: 'Track ' + callSign(awayId), run: () => props.fly(awayId) };
-      return { text: 'Plot course to ' + world(host), run: () => props.plot(destination()) };
+      return { text: 'Plot course to ' + world(host), run: () => props.plot(destination(), port(), offer().kind) };
     }
     if (!step) return { text: offer().kind === 'distress' ? 'Answer distress call' : 'Accept mission', run: accept };
     if (step.kind === 'mine') return { text: 'Manage mining rig', run: props.mine };
@@ -212,6 +217,7 @@ export function JobBoard(props: {
   });
   onSettled(() => {
     dialog.showModal();
+    return modalBack(dialog, () => dialog.close());
   });
   return (
     <dialog
@@ -308,6 +314,10 @@ export function JobBoard(props: {
             <strong>+{cr(offer().reward)}</strong>
           </div>
           <h3>{jobTitle(offer())}</h3>
+          <div class="jb-route">
+            <b>{issuer().name} → {briefJob().where}</b>
+            <span>{briefJob().load} · Fuel {Math.round(100 * props.status.liveFuel / TANK_CAPACITY)}% · {offer().kind === 'distress' && !current() ? 'Timed offer' : 'No deadline'}</span>
+          </div>
           <p>{brief(offer(), issuer(), fleet())}</p>
           <Show when={offer().kind === 'distress'}>
             <p class="jb-call">

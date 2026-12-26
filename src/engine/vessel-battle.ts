@@ -698,6 +698,10 @@ export class VesselBattle {
     const { commands, cast, allied } = this;
     return {
       version: 2,
+      epoch: this.space.epoch,
+      recovery: this.result && this.deck?.active.length ? {
+        result: this.result, finished: this.finished, fates: this.fates,
+      } : undefined,
       wing: this.wing,
       flag: this.flag.id,
       sequence,
@@ -736,6 +740,7 @@ export class VesselBattle {
     // A fight saved before battles moved to orbit scale has no place here.
     if (s.version !== 2) throw new Error('Saved by an older battle');
     if (
+      (s.epoch !== undefined && (!Number.isFinite(s.epoch) || Math.abs(this.space.epoch - s.epoch) > 1 / 86400)) ||
       !!this.deck !== !!s.deck ||
       !!this.orbit !== !!s.orbit ||
       (this.deck && this.wing !== s.wing) ||
@@ -778,12 +783,20 @@ export class VesselBattle {
         unit.wingNumber ??= Number(unit.name.at(-1));
       ids.add(unit.id);
     }
+    const recovery = s.recovery;
+    if (recovery && (!s.deck || !['Aurora defended','Sector clear','Aurora disabled'].includes(recovery.result)
+      || !Number.isFinite(recovery.finished) || !recovery.fates || !s.deck.slots.some(slot => slot.flight)
+      || s.units.some(u => !u.friendly))) throw new Error('Invalid recovery');
     const flag = s.units.find((u) => u.id === s.flag);
     if (
       !flag?.friendly ||
       flag.kind !== 'Ship' ||
       !!this.intercept !== !!flag.deployment ||
-      !s.units.some((u) => !u.friendly && u.kind === 'Ship')
+      (!this.intercept && flag.model !== 'aurora') ||
+      (this.intercept && !s.units.some(u => u.friendly && this.intercept!.members.some(
+        m => u.deployment === deploymentId(m.order) && u.model === m.ship.hull,
+      ))) ||
+      (!recovery && !s.units.some((u) => !u.friendly && u.kind === 'Ship'))
     )
       throw new Error('Incomplete engagement');
     for (const action of Object.keys(this.ammo) as Order[]) {
@@ -802,7 +815,12 @@ export class VesselBattle {
       throw new Error('Invalid battle frame');
     this.flag = flag;
     this.units = s.units;
-    this.fighting = true;
+    this.fighting = !recovery;
+    if (recovery) {
+      this.result = recovery.result;
+      this.finished = recovery.finished;
+      this.fates = recovery.fates;
+    }
     this.sequence = s.sequence;
     this.ticks = s.ticks;
     this.lastShot = this.time;

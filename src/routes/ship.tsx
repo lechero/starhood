@@ -1,11 +1,11 @@
 import { Title } from '@solidjs/meta';
-import { ShipDeck } from '~/components/ship/ShipDeck';
+import { FlightRoute } from '~/components/ship/FlightRoute';
 
 export default function ShipPage() {
   return (
     <>
       <Title>UES Aurora · Starhood</Title>
-      <ShipDeck />
+      <FlightRoute />
     </>
   );
 }

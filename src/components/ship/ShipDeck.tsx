@@ -1,13 +1,14 @@
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { FreeView } from './FreeView';
-import { For, Show, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
+import { For, Loading, Show, lazy, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
+import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
@@ -30,14 +31,14 @@ import {
 import { account, shieldRate, signContract, type Contract } from '~/lib/flight/ship-economy';
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
-import { IndustryBoard, type IndustryTab } from './IndustryBoard';
+import type { IndustryTab } from './IndustryBoard';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
-import { dispatchIntercept, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
+import { dispatchIntercept, escortRoster, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
 import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
 import { SpaceOperations, type SpaceTab } from './SpaceOperations';
 import { OperationsBoard } from './OperationsBoard';
 import { RiskTrack } from './RiskTrack';
-import { ManageBoard, type ManagePick, type ManageStart } from './ManageBoard';
+import type { ManagePick, ManageStart } from './ManageBoard';
 import { ThreatBoard, ThreatChip } from './ThreatBoard';
 import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
 import { placesAt } from '~/engine/places';
@@ -61,6 +62,7 @@ import { huntPicture, huntWord, type HuntCard, type HuntPicture } from '~/engine
 import type { VesselBattle } from '~/engine/vessel-battle';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import { FACTIONS } from '~/lib/world/factions';
+import { huntWorld } from '~/engine/battle-mission';
 import { exerciseById } from '~/engine/battle-scenarios';
 import { raidReports, worldWork, type WorldWork } from '~/engine/raid-watch';
 import { operationsPicture, operationsWord, whereabouts, type Deed } from '~/engine/operations-picture';
@@ -106,7 +108,8 @@ import {
   type OrbitalContact,
 } from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
-import { assignment, jobTitle, posting, type Offer } from '~/lib/flight/ship-jobs';
+import { voyageJob } from '~/engine/voyage-job';
+import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
@@ -184,7 +187,6 @@ import {
   event,
   initialGrid,
   integrity,
-  teamPost,
   type Grid,
   type Strike,
   type Distribution,
@@ -207,6 +209,7 @@ import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
 import { encounters, watchAt } from '~/lib/vessel/security';
+import { withBridge } from '~/lib/flight/bridge-link';
 import { entryLink } from '~/engine/encyclopedia-links';
 import { authorityFor, type StationKey } from '~/engine/vessel-roster';
 import { duration, FlightTime, RateSelect } from './FlightTime';
@@ -236,6 +239,12 @@ import './free-view.css';
 import './admiral-hud.css';
 import './admiral-battle.css';
 import './smart-transit.css';
+
+// Both forms of Economy share one desk. Defer the yard, ledgers and
+// assembly planner until a captain actually opens them.
+const IndustryBoard = lazy(() => import('./IndustryBoard'), { export: 'IndustryBoard' });
+const ManageBoard = lazy(() => import('./ManageBoard'), { export: 'ManageBoard' });
+const loadingBoard = () => <div class="am-board tb" role="status">Opening the ship’s books…</div>;
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -319,6 +328,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
+  const panels = voyageHistory();
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
   const [vesselTarget, setVesselTarget] = createSignal<CourseTarget>();
@@ -538,6 +548,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
+  function referencePage(id: string) {
+    const params = new URLSearchParams();
+    const ship = followingShip();
+    if (ship) params.set('follow', fleetKey(ship));
+    const zoom = scale()?.admiral?.position;
+    if (zoom !== undefined) params.set('zoom', zoom.toFixed(4));
+    if (sheet() === 'operations') params.set('board', 'operations');
+    return withBridge(entryLink(id), (props.admiral ? '/admiral' : props.unified ? '/vessel' : '/ship') + '?' + params);
+  }
   const earthFleet = fleetFor('earth');
   // The ships a followed hull lies with. The escort keeps the Earth list wherever she goes.
   const squadronOf = (ship: Capital) => {
@@ -637,41 +656,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (integrity(now, 'armor') >= 20) return;
         updatePlant(event({ ...now, health: { ...now.health, armor: 20 } }, 'Emergency plating rigged. Hull at 20%.'));
       },
-      refit() {
-        const now = session.systems;
-        const hurt = Object.values(now.health).some((hp) => hp < 100);
-        if (!hurt && !now.casualties.length && !now.scars.length) return;
-        updatePlant(
-          event(
-            {
-              ...now,
-              health: {},
-              casualties: [],
-              scars: [],
-              shield: 100,
-              oxygen: 100,
-              teams: now.teams.map(() => ({ job: null, x: teamPost })),
-            },
-            'Exercise reset. Battle damage made good.',
-          ),
-        );
-      },
     },
     // A raid on the claims brings its own ships, and the task force fights
     // beside her wherever she is.
     () => {
       if (!props.admiral) return;
       const cast = session.storyBattle;
-      if (!cast) return;
-      const raid = !!session.story?.raid?.engaged;
-      return {
-        tag: cast.tag,
-        hostiles: raid ? cast.hostiles : undefined,
-        allies: cast.allies,
-        pickets: raid ? cast.pickets : 0,
-        message: raid ? cast.message : '',
-        start: raid && cast.ambush ? 'Close pass' : undefined,
+      if (cast && session.story?.raid?.engaged) return {
+        tag: cast.tag, hostiles: cast.hostiles, allies: cast.allies,
+        pickets: cast.pickets, message: cast.message, start: cast.ambush ? 'Close pass' : undefined,
       };
+      const fixed = hunts()?.cards.find(card => card.stage === 'fixed');
+      return { tag: fixed ? 'hunt:' + fixed.world : 'exercise:standard', allies: cast?.allies };
     },
   );
   const [smallScreen, setSmallScreen] = createSignal(false);
@@ -810,6 +806,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function toggleOrders() {
     if (session.ship.state.impact) return;
+    if (showOrders() && panels.last()) return goBack();
+    if (!showOrders()) rememberPanel();
     setSheet(undefined);
     if (showOrders()) {
       encounter.arm();
@@ -874,6 +872,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         setSheet('story');
         sayStory(storyDebrief);
       }
+      else if (props.admiral && encounter.game()?.result) {
+        setSheet(encounter.hud().report.destination);
+      }
       storyDebrief = '';
     } else {
       if (localGrid()) {
@@ -887,6 +888,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       // a system chart. Keep following a craft the user is already watching.
       const fitOnEntry = props.admiral && !tracked;
       // A fight joined at Ceres while a raid is called is that raid.
+      if (props.admiral && encounter.game()?.result && !encounter.fresh()) tell('Recover the remaining craft first');
       const fought = encounter.game();
       if (props.admiral && (!fought || (!fought.fighting && !fought.result)) && session.storyOrder({ kind: 'engage' }))
         store.write(session, atMs);
@@ -908,6 +910,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
+  const job = createMemo(() => voyageJob(s().jobs, s().berth, s().planning ? s().course?.target : undefined));
+  const [postingKind, setPostingKind] = createSignal<Offer['kind']>();
   const jobLabel = () => (!mission() ? 'Jobs' : !mission()!.next ? 'Claim' : 'Mission');
   const assignedCall = () =>
     mission()?.kind === 'distress' && mission()?.issuer.id === hub()?.world ? mission()?.revision : undefined;
@@ -922,7 +926,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (network)
       openTrade(undefined, { port: network.port, source: manifest(network.port, traffic().exchange.shift).source });
   }
-  function showJobs(port?: Port) {
+  function showJobs(port?: Port, kind?: Offer['kind']) {
+    setPostingKind(kind);
     setTrafficTime(Date.now());
     setPanel(false);
     setOpen(false);
@@ -959,8 +964,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setDetailsOpen(false);
     setFocused(false);
   }
-  function jobCourse(id: string) {
+  function jobCourse(id: string, port: Port, kind: Offer['kind']) {
     if (!canLaunch() || !session.berth || id === session.berth.id) return;
+    rememberPanel({port, kind});
     leaveBoard();
     settle();
     camera('navigation');
@@ -1065,7 +1071,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       : (current as Exclude<AdmiralSheet, AdmiralBoard | 'course' | 'view'> | undefined);
   };
   // Every armed party that is no friend of hers, by how soon it could arrive.
-  const [threats, setThreats] = createSignal<ThreatPicture>();
+  const [reported, setThreats] = createSignal<ThreatPicture>();
+  const threats = createMemo(() => {
+    const picture = reported();
+    const raid = snapshot()?.story?.raid;
+    if (!picture || !raid || picture.condition === 'contact') return picture;
+    return { ...picture, condition: raid.engaged ? 'contact' as const : 'warning' as const };
+  });
   let threatsDue = 0;
   let boardsAt: { ground?: string; paused?: boolean; fight?: object } = {};
   // The fight in hand, if there is one. The boards are read again when it
@@ -1230,10 +1242,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function meetRaid() {
     if (engaged()) return;
     const game = encounter.game();
-    if (game?.fighting && !game.result) {
+    if (game?.fighting && !game.result && !game.cast.startsWith('exercise:')) {
       if (game.cast !== session.storyBattle?.tag) sayStory('Finish the fight in hand first.');
       return toggleBattle();
     }
+    if (game?.cast.startsWith('exercise:')) encounter.endExercise();
     if (!encounter.fresh()) return sayStory('Recover the craft still out, then call battle stations again.');
     toggleBattle();
   }
@@ -1362,7 +1375,43 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // One panel turned into another in the same frame, which does not slide in again.
   const [swapped, setSwapped] = createSignal(false);
+  function rememberPanel(job?: { port: Port; kind: Offer['kind'] }) {
+    if (!hasDock() || viewsHeld || !snapshot()) return;
+    const board = sheet();
+    const port = job?.port ?? jobsAt();
+    if (!board && !port) return;
+    const old = keepView();
+    const past = pastViews();
+    const order = storyPage();
+    const manage = managePick() ?? manageStart();
+    const selectedJob = job?.kind ?? postingKind();
+    const inks = [tacticalSetting(), navigationSetting()];
+    const scroll = frame.parentElement?.querySelector<HTMLElement>('.am-board .tb-body, .am-board .mg-body')?.scrollTop ?? 0;
+    const offset = document.querySelector('dialog.jb-board')?.scrollTop ?? 0;
+    const title = port ? 'station job' : board!;
+    panels.keep(title, () => {
+      setPastViews(past);
+      if (old) returnTo(old);
+      setSheet(board);
+      setOrdersOpen(false);
+      setOpen(false);
+      setStoryPage(order);
+      setManageStart(manage);
+      setTacticalInk(inks[0]);
+      setNavigationInk(inks[1]);
+      if (port) showJobs(port, selectedJob);
+      requestAnimationFrame(() => {
+        const panel = frame.parentElement?.querySelector<HTMLElement>('.am-board .tb-body, .am-board .mg-body');
+        if (panel) panel.scrollTop = scroll;
+        const dialog = document.querySelector('dialog.jb-board');
+        if (dialog) dialog.scrollTop = offset;
+      });
+      wake();
+    });
+    holdViews();
+  }
   function changeSheet(next?: AdmiralSheet) {
+    if (next && sheet() !== next) rememberPanel();
     setSwapped(!!deckBoard() || (open() && sheet() === 'course'));
     setOpen(false);
     setPanel(false);
@@ -1604,7 +1653,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     if (game.fighting && !game.result) {
       if (huntFight.world === undefined) {
-        const card = hunts()?.cards.find((item) => item.stage === 'fixed');
+        const card = hunts()?.cards.find((item) => item.stage === 'fixed' && item.world === huntWorld(game.cast));
         huntFight.world = card?.world ?? '';
         // The contacts are the crews of the contract, by name.
         const names = card?.crews.filter((crew) => !crew.by).map((crew) => crew.name) ?? [];
@@ -1987,9 +2036,20 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const left = keepView();
     if (!left) return;
     holdViews();
-    setPastViews((past) => leaveView(past, left));
+    const past = pastViews();
+    const overlays = [tacticalSetting(), navigationSetting()];
+    setPastViews(leaveView(past, left));
+    // Keep a chart visited after a job above that job in the same Back trail.
+    if (panels.last()) panels.keep(left.follow?.name ?? left.name, () => {
+      setPastViews(past);
+      returnTo(left);
+      setTacticalInk(overlays[0]);
+      setNavigationInk(overlays[1]);
+      canvas.focus({ preventScroll: true });
+    });
   }
   function forgetViews() {
+    panels.clear();
     setPastViews([]);
   }
   const previousView = createMemo(() => {
@@ -2001,6 +2061,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return past[lastView(marks, now)];
   });
   const backLabel = () => {
+    if (panels.last()) return 'Back to ' + panels.last();
     const left = previousView();
     const now = viewNow();
     if (!left || !now) return;
@@ -2012,6 +2073,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return ['Back to ' + (whose || left.name), whose && left.name, left.range].filter(Boolean).join(' · ');
   };
   function goBack() {
+    if (panels.back()) return;
     const left = previousView();
     if (!left) return;
     setPastViews((past) => past.slice(0, past.indexOf(left)));
@@ -2032,7 +2094,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFollowingShip(follow);
     setEscort(!follow && out ? left.escort : undefined);
     if (!follow && encounter.enabled()) {
-      const unit = left.unit ?? encounter.game()!.flag.id;
+      const unit = (left.unit && encounter.game()!.get(left.unit)?.hp ? left.unit : encounter.game()!.flag.id);
       if (unit !== encounter.hud().focus.id) encounter.focus(unit, false, 'follow');
     }
     setHost(left.host);
@@ -2934,8 +2996,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const resolving = mission && !game.result;
     const engagement = encounter.tick(time, frameSeconds, localFleet() && !panning());
     if (resolving && game.outcome) {
-      openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome, game.lost);
-      if (game.outcome === 'cleared') broughtIn(mission.order.world, mission.order.target, game.flag.name);
+      const finished = openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome, game.lost);
+      if (finished && game.outcome === 'cleared') broughtIn(mission.order.world, mission.order.target, game.flag.name);
       refresh();
     }
     // A raid on the claims is the story's fight, never a contract's.
@@ -2943,8 +3005,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       settleStoryFight(game);
       holdForOrders();
     }
-    // A raid out of the story is no contract's fight. Any other is, with or without the task force in it.
-    if (props.admiral && game && !mission && !game.cast.startsWith('raid:')) settleHuntFight(game);
+    if (props.admiral && game && !mission && huntWorld(game.cast)) settleHuntFight(game);
     if (props.admiral && !preview()) watchSweeps();
     // Every fight runs on the voyage's clock, wherever it is fought.
     const elapsed = shared || mission ? game!.now - before : 0;
@@ -3509,6 +3570,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (!session.nav.holds(course)) return;
     carrierClock.release(session);
     if (!session.nav.execute()) return;
+    panels.clear();
     if (props.admiral) encounter.reset();
     setOrdersOpen(false);
     setRendezvous(false);
@@ -3616,6 +3678,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     resetDialog.close();
     const now = Date.now();
     const fresh = store.reset(navigationUpdated, now);
+    if (fresh) panels.clear();
     if (!fresh) return;
     session.nav.stopWorker();
     carrierClock = new AdmiralClock();
@@ -3758,10 +3821,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       queueMicrotask(() => {
         if (dead) return;
         encounter.restore(store.battles);
-        if (encounter.wasRetired()) tell('A battle saved before true distances was closed · Your ships are safe');
+        if (encounter.wasRetired()) tell('A saved engagement could not be restored · Your flight is safe');
         // At a berth with no course in hand, begin with what there is to do.
         const { nav, ship } = session;
-        if (!sheet() && !nav.planning && atBerth(ship.phase) && !new URLSearchParams(location.search).has('follow'))
+        const params = new URLSearchParams(location.search);
+        if (hasDock() && params.get('board') === 'operations') changeSheet('operations');
+        else if (!sheet() && !nav.planning && atBerth(ship.phase) && !params.has('follow'))
           startHere();
       });
     }
@@ -3801,9 +3866,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           setPanning,
           props.unified ? aimOnChart : undefined,
         );
-        const follow = new URLSearchParams(location.search).get('follow');
-        const ship = props.unified && earthFleet.find((c) => c.hull === follow);
-        if (ship) followFleet(ship, true);
+        const params = new URLSearchParams(location.search);
+        const follow = params.get('follow');
+        const ship = props.unified && follow && (shipOf(follow) ?? earthFleet.find((c) => c.hull === follow));
+        if (ship && fleetObserver(s(), ship)) followFleet(ship, true);
+        if (props.admiral && params.has('zoom')) {
+          const zoom = Number(params.get('zoom'));
+          requestAnimationFrame(() => {
+            const levels = scale()?.admiral?.levels;
+            if (!dead && levels && zoom >= 0 && zoom <= levels.length - 1) view?.zoomStop(zoom, false);
+          });
+        }
         wake();
       })
       .catch(() => {
@@ -3855,6 +3928,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (hasDock() && event.code === 'Escape' && (open() || sheet() || panel())) {
         if (open()) setOpen(false);
         else if (panel()) setPanel(false);
+        else if (panels.last()) goBack();
         else {
           frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [aria-expanded=true], .sd-details')?.focus();
           changeSheet();
@@ -3898,7 +3972,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
           return;
         }
-        if (event.code === 'Backspace' && previousView()) {
+        if ((event.code === 'Backspace' || (event.code === 'Escape' && panels.last())) && (panels.last() || previousView())) {
           event.preventDefault();
           if (!event.repeat) goBack();
           return;
@@ -4259,7 +4333,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       },
       { name: 'Enter bridge', glyph: 'compass', state: 'A deck', run: () => board({ level: 'bridge' }) },
       { name: 'Walk the decks', glyph: 'layers', state: 'Interior', run: () => board({ level: 'stack' }) },
-      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: entryLink('aurora') },
+      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: referencePage('aurora') },
     ],
     port() {
       const belt = () => beltSite(s().reference) ?? beltSite('vesta')!;
@@ -4374,7 +4448,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   );
   const command: VesselDeck = {
     watch,
-    alarm: () => (threats()?.condition === 'contact' ? conditions.contact.word : undefined),
+    alarm: () => {
+      const level = threats()?.condition;
+      return level === 'warning' || level === 'contact' ? conditions[level].word : undefined;
+    },
     passage: {
       quote(to) {
         const quote = session.quotePassage(to);
@@ -4662,10 +4739,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           ? encounters[watch()?.zone ?? 'core'].title
           : exerciseById(encounter.exercise())!.name,
       muster: !!props.unified && encounter.canMuster(),
-      mission: mission() && {
-        name: jobTitle(mission()!) + (mission()!.next ? '' : ' · ready to claim'),
-        ready: !mission()!.next,
-      },
+      mission: job()?.active ? job() : undefined,
+      practice: encounter.game()?.cast.startsWith('exercise:'),
       refuel: canRefuel() && !preview(),
       holds: {
         course: courseHold(true),
@@ -4691,7 +4766,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       case 'fleet':
         return toggleOrders();
       case 'jobs':
-        return showJobs();
+        return showJobs(undefined, mission()?.kind);
       case 'story':
         if (deed.page) setStoryPage(deed.page);
         return openStory();
@@ -4747,6 +4822,50 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       }
     />
   );
+  function economyBoard(docked: boolean) {
+    const leaveModal = () => {
+      if (docked) return;
+      setManageOpen(undefined);
+      wake();
+    };
+    return (
+      <Loading fallback={loadingBoard()}>
+        <ManageBoard
+          docked={docked}
+          lead={docked ? boardLead() : undefined}
+          charted={docked && economyCharted()}
+          onPick={!docked ? undefined : (pick) => {
+            // The chart is drawn on demand, and this changes what it inks.
+            setManagePick(pick);
+            wake();
+          }}
+          showChart={docked ? chartEconomy : undefined}
+          sites={docked && canMap() && s().here ? () => showMap('resources') : undefined}
+          status={s()}
+          fleet={traffic()}
+          mining={session.mining}
+          start={docked ? manageStart() : manageOpen()}
+          launchHold={check(grid(), ['cargo'])?.reason}
+          shuttleHold={shuttleHold()}
+          collect={collect}
+          keep={(run, on) => industryOrder(() => session.keepCollecting(run, on))}
+          haul={sendCargo}
+          drop={(id) => estateOrder(() => session.dropCargo(id))}
+          trade={(station, points) => estateOrder(() => session.tradeShare(station, points))}
+          build={(station, part) => estateOrder(() => session.buildStation(station, part))}
+          load={(station) => estateOrder(() => session.loadStation(station))}
+          send={(id, route) => sendShuttle(route, id)}
+          rig={() => { leaveModal(); setMineOpen(true); }}
+          jobs={() => { leaveModal(); showJobs(); }}
+          industry={(tab, field) => { leaveModal(); openIndustry(tab, field); }}
+          works={works()}
+          setRate={setRate}
+          toggleClock={toggleOrbit}
+          close={() => { if (docked) changeSheet(); else leaveModal(); }}
+        />
+      </Loading>
+    );
+  }
   const sheetHeader = (title: string) => (
     <header class="am-heading">
       <b>{title}</b>
@@ -4888,6 +5007,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           admiral={props.admiral}
           panning={panning()}
           chart={overhead()}
+          debrief={encounter.hud().result ? storyDebrief || huntDebrief : undefined}
           encounter={raidFight() || encounter.hud().exercise || encounters[watch()?.zone ?? 'core'].title}
           damage={
             encounter.remote()
@@ -5047,73 +5167,37 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </Show>
       <Show when={industryOpen()}>
         {(request) => (
-          <IndustryBoard
-            industry={s().industry}
-            epoch={s().voyage.epoch}
-            elapsed={s().voyage.elapsed}
-            aurora={s().voyage.position}
-            hold={ownOre()}
-            wing={plant().wing}
-            launchHold={check(grid(), ['cargo'])?.reason}
-            bayHold={check(grid(), ['fab'])?.reason}
-            clock={{ held: s().paused, rate: s().rate, moored: s().phase === 'parked' || s().phase === 'arrived' }}
-            start={request()}
-            launch={launchCraft}
-            order={orderJob}
-            yard={{
-              session,
-              fleet: traffic(),
-              estate: estateOrder,
-              busy: engaged() ? 'Nobody works on a ship in action.' : undefined,
-            }}
-            cancel={(queued) => industryOrder(() => session.strike(queued))}
-            repeat={(sortie, on) => industryOrder(() => session.standing(sortie, on))}
-            bunker={(source, pods) => industryOrder(() => session.bunker(source, pods))}
-            setRate={setRate}
-            toggleClock={toggleOrbit}
-            close={() => setIndustryOpen(undefined)}
-          />
+          <Loading fallback={loadingBoard()}>
+            <IndustryBoard
+              industry={s().industry}
+              epoch={s().voyage.epoch}
+              elapsed={s().voyage.elapsed}
+              aurora={s().voyage.position}
+              hold={ownOre()}
+              wing={plant().wing}
+              launchHold={check(grid(), ['cargo'])?.reason}
+              bayHold={check(grid(), ['fab'])?.reason}
+              clock={{ held: s().paused, rate: s().rate, moored: s().phase === 'parked' || s().phase === 'arrived' }}
+              start={request()}
+              launch={launchCraft}
+              order={orderJob}
+              yard={{
+                session,
+                fleet: traffic(),
+                estate: estateOrder,
+                busy: engaged() ? 'Nobody works on a ship in action.' : undefined,
+              }}
+              cancel={(queued) => industryOrder(() => session.strike(queued))}
+              repeat={(sortie, on) => industryOrder(() => session.standing(sortie, on))}
+              bunker={(source, pods) => industryOrder(() => session.bunker(source, pods))}
+              setRate={setRate}
+              toggleClock={toggleOrbit}
+              close={() => setIndustryOpen(undefined)}
+            />
+          </Loading>
         )}
       </Show>
-      <Show when={manageOpen()}>
-        {(request) => (
-          <ManageBoard
-            status={s()}
-            fleet={traffic()}
-            mining={session.mining}
-            start={request()}
-            launchHold={check(grid(), ['cargo'])?.reason}
-            shuttleHold={shuttleHold()}
-            collect={collect}
-            keep={(run, on) => industryOrder(() => session.keepCollecting(run, on))}
-            haul={sendCargo}
-            drop={(id) => estateOrder(() => session.dropCargo(id))}
-            trade={(station, points) => estateOrder(() => session.tradeShare(station, points))}
-            build={(station, part) => estateOrder(() => session.buildStation(station, part))}
-            load={(station) => estateOrder(() => session.loadStation(station))}
-            send={(id, route) => sendShuttle(route, id)}
-            rig={() => {
-              setManageOpen(undefined);
-              setMineOpen(true);
-            }}
-            jobs={() => {
-              setManageOpen(undefined);
-              showJobs();
-            }}
-            industry={(tab, field) => {
-              setManageOpen(undefined);
-              openIndustry(tab, field);
-            }}
-            works={works()}
-            setRate={setRate}
-            toggleClock={toggleOrbit}
-            close={() => {
-              setManageOpen(undefined);
-              wake();
-            }}
-          />
-        )}
-      </Show>
+      <Show when={manageOpen()}>{economyBoard(false)}</Show>
       <Show when={exchangeOpen()}>
         {(request) => (
           <TradeExchange
@@ -5641,6 +5725,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <Show when={props.unified}>
           <VesselCommand
             deck={command}
+            referencePage={referencePage}
             admiral={props.admiral}
             section={commandSection()}
             onSection={hasDock() ? changeSheet : undefined}
@@ -5717,6 +5802,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </button>
             </Show>
             <AdmiralDock
+              next={duties().next.title}
               transit={canTransit() && !docked() ? enterTransit : undefined}
               economy={() => openManage()}
               working={localWork() > 0}
@@ -5815,6 +5901,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={deckBoard() === 'operations' && !focused()}>
             <OperationsBoard
               picture={duties()}
+              escorts={escortRoster(s())}
+              force={story()?.fleet.ships}
+              wing={plant().wing}
+              roll={encounter.game()?.cast.startsWith('exercise:') ? musterRoll(plant().wing, strength()) : squadronRoll()}
+              respond={canMap(true) ? () => showMap('threats') : undefined}
+              job={job()}
+              reviewJob={() => showJobs(undefined, mission()?.kind ?? 'courier')}
               where={whereabouts(s())}
               run={carryOut}
               industry={s().industry}
@@ -5852,11 +5945,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 system={systemWatch}
                 intercepts={canMap(true) ? () => showMap('threats') : undefined}
                 battle={{
-                  title: readyPatrol() ? 'Command ' + readyPatrol()!.ship.name : encounters[watch()?.zone ?? 'core'].title,
-                  join: readyPatrol()?.ship.name,
+                  title: story()?.raid ? duties().next.title :
+                    readyPatrol() ? 'Command ' + readyPatrol()!.ship.name : encounters[watch()?.zone ?? 'core'].title,
+                  join: story()?.raid ? undefined : readyPatrol()?.ship.name,
                   on: encounter.inBattle(),
                   hold: s().state.impact ? 'Aurora is lost.' : undefined,
                   run: () => {
+                    if (story()?.raid) return meetRaid();
                     const patrol = readyPatrol();
                     if (patrol) joinIntercept(patrol);
                     else toggleBattle();
@@ -5906,39 +6001,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             )}
           </Show>
           <Show when={deckBoard() === 'economy' && !focused()}>
-            <ManageBoard
-              docked
-              lead={boardLead()}
-              charted={economyCharted()}
-              onPick={(pick) => {
-                // The chart is drawn on demand, and this changes what it inks.
-                setManagePick(pick);
-                wake();
-              }}
-              showChart={chartEconomy}
-              sites={canMap() && s().here ? () => showMap('resources') : undefined}
-              status={s()}
-              fleet={traffic()}
-              mining={session.mining}
-              start={manageStart()}
-              launchHold={check(grid(), ['cargo'])?.reason}
-              shuttleHold={shuttleHold()}
-              collect={collect}
-              keep={(run, on) => industryOrder(() => session.keepCollecting(run, on))}
-              haul={sendCargo}
-              drop={(id) => estateOrder(() => session.dropCargo(id))}
-              trade={(station, points) => estateOrder(() => session.tradeShare(station, points))}
-              build={(station, part) => estateOrder(() => session.buildStation(station, part))}
-              load={(station) => estateOrder(() => session.loadStation(station))}
-              send={(id, route) => sendShuttle(route, id)}
-              rig={() => setMineOpen(true)}
-              jobs={() => showJobs()}
-              industry={(tab, field) => openIndustry(tab, field)}
-              works={works()}
-              setRate={setRate}
-              toggleClock={toggleOrbit}
-              close={() => changeSheet()}
-            />
+            {economyBoard(true)}
           </Show>
         </Show>
         <Show when={observer()}>
@@ -6400,10 +6463,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </button>
                   <a
                     class="vf-entry"
-                    href={entryLink(contact().ship.hull)}
-                    target="_blank"
-                    rel="noopener"
-                    title="Open encyclopedia in a new tab"
+                    href={referencePage(contact().ship.hull)}
+                    title="Open encyclopedia"
                   >
                     <Glyph name="book" size={15} /> Encyclopedia
                   </a>
@@ -6554,7 +6615,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
                     </button>
-                    <a class="vf-entry" href={entryLink('aurora')} target="_blank" rel="noopener">
+                    <a class="vf-entry" href={referencePage('aurora')}>
                       <Glyph name="book" size={16} /> Encyclopedia <span>3D models</span>
                     </a>
                     <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>
@@ -7334,7 +7395,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           {(port) => (
             <JobBoard
               initial={port()}
-              signal={localHub(port().id)?.slot === port().slot}
+              postingKind={postingKind()}
+              signal={!postingKind() && localHub(port().id)?.slot === port().slot}
               now={trafficTime()}
               status={s()}
               shuttle={shuttle()}

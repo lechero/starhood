@@ -1,5 +1,5 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
+import { FIGHTER_RANGE, FLIGHT_RADIUS, FORMATION_RADIUS, SORTIE_RANGE } from '../lib/flight/ranges';
 import { subtract } from '../lib/flight/propagator';
 import { craftDrive, gravity } from './aurora/flight-physics';
 import type { Unit, VesselBattle } from './vessel-battle';
@@ -13,8 +13,8 @@ const lap = (2 * Math.PI) / 7200;
 // Radius in km. Leave a quarter of the plot outside the gun ring.
 // The sortie overview belongs to the scope, beyond the local 3D scene.
 export const fighterViews = [
-  { name: 'Close', km: 4 },
-  { name: 'Flight', km: 32 },
+  { name: 'Close', km: FORMATION_RADIUS },
+  { name: 'Flight', km: FLIGHT_RADIUS },
   { name: 'Guns', km: (4 * FIGHTER_RANGE) / 3 },
 ] as const;
 export const sortieView = { name: 'Sortie', km: SORTIE_RANGE * 1.25 };

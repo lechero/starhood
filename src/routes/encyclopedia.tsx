@@ -18,6 +18,8 @@ export default function Encyclopedia() {
     navigate = useNavigate();
   const reading = createReading();
   const place = createMemo(() => placeOf(location.search));
+  const back = () => place().bridge ?? '/vessel';
+  const bridgeName = () => back().startsWith('/admiral') ? 'Admiral' : back().startsWith('/ship') ? 'Ship' : 'Vessel';
   // On a phone the index is a sheet over the page, and a step of its own. So
   // going back from a page returns to the list, and going back from the list
   // closes it. The step holds the address that the sheet was opened on.
@@ -100,10 +102,10 @@ export default function Encyclopedia() {
         </Title>
         <main class="en" data-open={sheet() ? '' : undefined} style={{ '--accent': entry()?.color ?? '#83e5ff' }}>
           <header class="en-top">
-            <a href="/vessel" aria-label="Return to Vessel">
-              <Glyph name="left" /> <span>Vessel</span>
+            <a href={back()} aria-label={'Return to ' + bridgeName()}>
+              <Glyph name="left" /> <span>{bridgeName()}</span>
             </a>
-            <a class="en-brand" href="/encyclopedia" aria-label="Encyclopedia, front page">
+            <a class="en-brand" href={addressOf({ bridge: place().bridge })} aria-label="Encyclopedia, front page">
               <Glyph name="book" size={18} /> <span>Encyclopedia</span>
             </a>
             <ReadingMenu />
@@ -136,8 +138,8 @@ export default function Encyclopedia() {
                     </Show>
                   </div>
                   <Show when={e().id === 'aurora' || ('capital' in e().source && e().facts.some((f) => f.label === 'In this game'))}>
-                    <a class="en-follow" href={e().id === 'aurora' ? '/vessel' : '/vessel?follow=' + e().id}>
-                      Follow in Vessel <Glyph name="right" />
+                    <a class="en-follow" href={(bridgeName() === 'Admiral' ? '/admiral' : '/vessel') + (e().id === 'aurora' ? '' : '?follow=' + encodeURIComponent(e().id))}>
+                      Follow in {bridgeName() === 'Admiral' ? 'Admiral' : 'Vessel'} <Glyph name="right" />
                     </a>
                   </Show>
                 </div>

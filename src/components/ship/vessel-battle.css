@@ -318,3 +318,6 @@
   .sd .vb .vb-scenarios button > span > .vb-lineup {gap:2px;padding:0 3px}
   .bc .bc-targets svg.vb-hull {width:19px}
 }
+.sd .vb .vb-result {max-height: min(80dvh, 500px);overflow:auto;pointer-events:auto}
+.vb-result p {font:500 13px/1.45 var(--font-sans);color:#bfdaed;margin:6px 0}
+.vb-result div {flex-wrap:wrap}

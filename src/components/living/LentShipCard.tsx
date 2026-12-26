@@ -10,9 +10,6 @@ import { cannotLaunch, lentArrives, type LentCommand } from '~/lib/world/lent-sh
 import { ownShipWaits } from '~/lib/world/aboard';
 import type { Career } from '~/lib/world/career';
 
-/** The separate flight simulator. */
-export const SHIP_PAGE = '/ship';
-
 const tonnes = (kg: number) => (kg / 1000).toFixed(1);
 /** How far, in words: alongside at one port, thousands of km nearby, millions further out. */
 const howFar = (km: number) =>
@@ -31,6 +28,7 @@ const NEAR_LISTED = 6;
 /** The ship a navy lends its officer, which they sail: where she is, and where to send her. */
 export function LentSection(props: {
   career: Career;
+  onBridge?: () => void;
   loan: ShipLoan;
   jd: number;
   busy: string;
@@ -154,9 +152,12 @@ export function LentSection(props: {
           </For>
         </ul>
       </Show>
-      <a class="lv-button" href={SHIP_PAGE}>
-        Fly {LENT_NAME} on /ship
-      </a>
+      <Show when={props.onBridge}>
+        <p class="lv-note">Admiral uses this career, balance and Sol clock for your commission.</p>
+        <button type="button" class="lv-button" disabled={!!props.busy} onClick={() => props.onBridge!()}>
+          Open {LENT_NAME} in Admiral →
+        </button>
+      </Show>
     </div>
   );
 }

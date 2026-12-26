@@ -1,3 +1,4 @@
+import { FLIGHT_RADIUS, FORMATION_RADIUS } from '../lib/flight/ranges';
 import { AU_KM } from '../lib/astro/constants';
 import { rings } from './ship-tactical';
 import {
@@ -15,8 +16,8 @@ import {
 } from './ship-zoom';
 
 type Zone = 'ship' | 'tactical' | 'navigation' | 'local' | 'solar';
-export const ADMIRAL_FORMATION = 4;
-export const ADMIRAL_SECTOR = 32;
+export const ADMIRAL_FORMATION = FORMATION_RADIUS;
+export const ADMIRAL_SECTOR = FLIGHT_RADIUS;
 // The flight scene keeps true ranges through the theater. Only the
 // selected hull is magnified before the orbital chart takes over.
 export const ADMIRAL_APPROACH = 128;

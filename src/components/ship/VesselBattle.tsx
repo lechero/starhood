@@ -27,6 +27,7 @@ import { engagementId, type Intercept } from '~/lib/vessel/orders';
 import type { InterceptCommand } from '~/engine/fleet-intercepts';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { Shell } from '~/engine/battle-weapons';
+import { battleMission, liveMission } from '~/engine/battle-mission';
 import { castOf, exerciseById, exerciseOf, exercises, listShips, nameShips } from '~/engine/battle-scenarios';
 import { raidStarts, type RaidStart } from '~/engine/raid-start';
 import { passiveRange, silentRange } from '~/lib/flight/ranges';
@@ -135,6 +136,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     orbit: orbitTrack(game.space, focus, game.origin),
     fleet: game.commands?.summary,
     result: game.result,
+    report: battleMission(game),
     flagship: game.flag.name,
     intercept: game.intercept,
     outcome: game.outcome,
@@ -264,7 +266,7 @@ export function createBattleControls(
   // Tell the battle what her circuits allow and how much hull she has left.
   // A deployed ship fights under her own flag, and Aurora's state is not hers.
   function brief() {
-    if (!game || !damage || game.intercept) return;
+    if (!game || !damage || game.intercept || exerciseOf(game.cast)) return;
     const { hull, ...ready } = damage.status();
     Object.assign(game.readiness, ready);
     game.setHull(hull);
@@ -434,7 +436,7 @@ export function createBattleControls(
   }
   /** Man the stands from the fighters she has, and strike off those she loses. */
   function provision() {
-    if (!magazine?.wing || !game?.deck || game.fighting) return;
+    if (!magazine?.wing || !game?.deck || game.fighting || exerciseOf(game.cast)) return;
     game.deck.provision(magazine.wing());
     game.deck.onLoss = magazine.lose;
   }
@@ -444,7 +446,7 @@ export function createBattleControls(
     const local = field();
     const shared = local instanceof AdmiralOrbit;
     arm(undefined);
-    const previous = keepInventory || shared ? game?.deck : undefined;
+    const previous = (keepInventory || shared) && !exerciseOf(game?.cast ?? '') ? game?.deck : undefined;
     game = new VesselBattle(wing(), local, shared);
     if (previous && game.deck) game.deck.restore(previous);
     const kit = magazine?.kit();
@@ -456,7 +458,6 @@ export function createBattleControls(
     }
     provision();
     if (damage) {
-      damage.muster?.();
       game.armor = damage.armor;
       brief();
     }
@@ -472,21 +473,27 @@ export function createBattleControls(
     if (!battle.fighting && !battle.result) {
       // The story's own raid comes before any exercise somebody picked.
       const told = cast?.();
-      const drill = !raiding(told) && castOf(exerciseById(picked)!);
+      const drill = !liveMission(told?.tag ?? '') && castOf(exerciseById(picked)!);
       battle.scenario = drill || told;
       // A scenario is only played. She has full racks and a full wing in it,
       // whatever she has left aboard, and nothing comes out of her own store.
-      if (drill) {
+      if (exerciseOf(battle.scenario?.tag ?? '')) {
+        battle.armor = undefined;
+        battle.flag.hp = battle.flag.maxHp;
         Object.assign(battle.ammo, drillRounds);
         battle.onFire = undefined;
         battle.deck?.provision(Infinity);
         if (battle.deck) battle.deck.onLoss = undefined;
+      } else {
+        damage?.muster?.();
+        brief();
       }
     }
     battle.engage(battle.scenario?.start ?? way, 1 + Math.floor(Math.random() * 1e6));
     heard = undefined;
   }
-  const raiding = (told = cast?.()) => !!told?.tag?.startsWith('raid:');
+  const huntActive = () => game?.cast.startsWith('hunt:') || cast?.()?.tag?.startsWith('hunt:');
+  const raiding = () => liveMission(cast?.()?.tag ?? '') || liveMission(game?.cast ?? '');
   // The signals are for the screen. A fight joined in the same breath as the
   // choice would still read the old one from them.
   let way: RaidStart = 'Inbound';
@@ -553,7 +560,7 @@ export function createBattleControls(
     if (game?.intercept && !game.result && active.has(engagementId(game.intercept.order)))
       saved.set(engagementId(game.intercept.order), encode({ game, selected, speed: speed() }));
     const home = local ?? parkLocal();
-    if (home.game?.orbit && home.game.fighting && !home.game.result)
+    if (home.game?.orbit && (home.game.fighting || (home.game.result && home.game.deck?.active.length)))
       saved.set('home', encode({ game: home.game, selected: home.selected, speed: home.speed }));
     return saved.size ? [...saved] : undefined;
   }
@@ -583,7 +590,7 @@ export function createBattleControls(
           restored.deck!.onLoss = magazine?.lose;
         }
         // Her hull is still her own: hits go on landing on the grid.
-        if (damage) restored.armor = damage.armor;
+        if (damage && !exerciseOf(restored.cast)) restored.armor = damage.armor;
         game = restored;
         // A restart brings the same ships again, and in the same way.
         picked = exerciseOf(restored.cast)?.id ?? 'standard';
@@ -721,10 +728,10 @@ export function createBattleControls(
     !game?.intercept &&
     (!game?.deck?.active.length || globalThis.confirm('Restart the exercise and reset all deployed craft?'));
   function restart() {
-    if (clearDeck()) again();
+    if (!raiding() && clearDeck()) again();
   }
   function again() {
-    damage?.refit?.();
+    if (!raiding()) damage?.refit?.();
     start();
     if (game?.deck) engage(game);
     publish();
@@ -772,7 +779,7 @@ export function createBattleControls(
         if (stopped || left <= wanted || (game.result && !game.operating)) {
           setAdvancing(false);
           run(false);
-          setNotice(stopped ? '' : 'In ' + clock(due!.time - game.now) + ' · ' + due!.text);
+          setNotice(stopped || !due ? '' : 'In ' + clock(due.time - game.now) + ' · ' + due.text);
           publish();
         }
       } else {
@@ -868,7 +875,7 @@ export function createBattleControls(
     exercise,
     choose,
     /** Why no other scenario can be picked now, if it cannot. */
-    noChoice: () => (raiding() ? 'A raid is on. The scenarios wait until it is over.' : ''),
+    noChoice: () => raiding() ? (huntActive() ? 'A contract is in progress.' : 'A raid is on. The scenarios wait until it is over.') : '',
     /** True once, when a saved fight was too old to go on with. */
     wasRetired() {
       const told = retired;
@@ -943,8 +950,15 @@ export function createBattleControls(
       publish();
       return true;
     },
-    // Clear away a fight that is decided, so the next one joined is new.
-    // False while one is still being fought, or her craft are still out.
+    // A real raid can replace a simulation, even with simulated craft out.
+    endExercise() {
+      if (!game || !exerciseOf(game.cast) || game.intercept) return;
+      game = undefined;
+      run(false);
+      dismissFlight();
+      setData(undefined);
+    },
+    // Live operations have to wait for the surviving craft to land.
     fresh() {
       if (!game) return true;
       if (game.intercept || (game.fighting && !game.result)) return false;
@@ -1310,7 +1324,7 @@ export function BattleFollow(props: { controls: Controls }) {
 /** How the next raid is to come in. It takes a restart to see it. */
 export function NextRaid(props: { controls: Controls }) {
   return (
-    <Show when={!props.controls.remote() && props.controls.hud().shared}>
+    <Show when={!props.controls.remote() && props.controls.hud().shared && !props.controls.noChoice()}>
       <label class="vb-start">
         <small>Next raid</small>
         <select
@@ -1398,6 +1412,7 @@ function BattleScenarios(props: { controls: Controls }) {
                   </For>
                 </span>
                 <span>{item.note}</span>
+                <Show when={item.openingTarget}><small>Protect {item.openingTarget} · Optional, unscored</small></Show>
                 <small>
                   <b>Against</b> {listShips(item.hostiles)}
                 </small>
@@ -1416,7 +1431,7 @@ function BattleScenarios(props: { controls: Controls }) {
 /** Opens the list of scenarios, and says which one is on. */
 export function ChooseScenario(props: { controls: Controls; open?: () => void }) {
   return (
-    <Show when={!props.controls.remote() && props.controls.hud().shared}>
+    <Show when={!props.controls.remote() && props.controls.hud().shared && !props.controls.noChoice()}>
       <button
         class="vb-choose"
         aria-label="Choose a scenario"
@@ -1450,6 +1465,7 @@ export function VesselBattlePanel(props: {
   chart?: boolean;
   // What this call to battle stations is, by where it was sounded.
   encounter?: string;
+  debrief?: string;
   // Her fires and open hull, and the plot that fights them.
   damage?: { casualties: number; open: boolean; toggle: () => void };
   close: () => void;
@@ -1457,7 +1473,8 @@ export function VesselBattlePanel(props: {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   const mission = () => hud().intercept;
-  const exitLabel = () => (mission() ? 'Back to threats' : 'Hide battle');
+  const exitLabel = () => mission() ? 'Back to threats' :
+    props.admiral && hud().result ? 'Back to ' + hud().report.destination : 'Hide battle';
   const lastLaunch = () =>
     hud().contacts.find(
       (c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical || props.admiral),
@@ -1538,9 +1555,9 @@ export function VesselBattlePanel(props: {
         </button>
         <Show when={!props.compact}>
           <ChooseScenario controls={actions()} />
-          <NextRaid controls={actions()} />
+          <Show when={!actions().noChoice()}><NextRaid controls={actions()} /></Show>
         </Show>
-        <Show when={!mission()}>
+        <Show when={!mission() && !actions().noChoice()}>
           <button
             class="vb-reset"
             aria-label="Restart battle"
@@ -1572,7 +1589,7 @@ export function VesselBattlePanel(props: {
           </nav>
         </Show>
         <div>
-          <Show when={actions().draft()?.said ?? actions().notice()} fallback={<>{hud().message}</>}>
+          <Show when={actions().draft()?.said ?? actions().notice()} fallback={<>{hud().elapsed < 1 ? hud().report.objective : hud().message}</>}>
             <b>{actions().draft()?.said ?? actions().notice()}</b>
           </Show>
         </div>
@@ -1843,6 +1860,13 @@ export function VesselBattlePanel(props: {
             {hud().exercise ?? 'Battle'} · {clock(hud().elapsed)}
           </small>
           <h2>{hud().result}</h2>
+          <p>{hud().health}% hull · {hud().report.missiles} missiles · {hud().report.torpedoes} torpedoes</p>
+          <Show when={hud().squadrons}>
+            {(rows) => <p>{rows().reduce((n,s) => n+s.lost,0)} vacant stands · {hud().exercise ? 'Training only' : 'Repair at Damage control'}</p>}
+          </Show>
+          <Show when={hud().report.losses.length}><p>Lost · {hud().report.losses.join(', ')}</p></Show>
+          <Show when={hud().report.after}><p>{hud().report.after}</p></Show>
+          <Show when={props.debrief}><p>{props.debrief}</p></Show>
           <Show when={mission()}>
             {(link) => (
               <p>
@@ -1857,9 +1881,9 @@ export function VesselBattlePanel(props: {
           <Show when={hud().deployed}>
             <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
           </Show>
-          <NextRaid controls={actions()} />
+          <Show when={!actions().noChoice()}><NextRaid controls={actions()} /></Show>
           <div>
-            <Show when={!mission()}>
+            <Show when={!mission() && !actions().noChoice()}>
               <button onClick={() => actions().restart()}>Restart battle</button>
               <ChooseScenario controls={actions()} />
             </Show>

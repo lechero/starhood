@@ -21,6 +21,7 @@ const tools = [
 
 export function AdmiralDock(props: {
   sheet?: AdmiralSheet;
+  next: string;
   change: (sheet?: AdmiralSheet) => void;
   observing: boolean;
   orders: boolean;
@@ -59,7 +60,7 @@ export function AdmiralDock(props: {
         {([key, icon, label]) => (
           <button
             data-tool={key}
-            aria-label={key === 'operations' ? label : undefined}
+            aria-label={key === 'operations' ? label + ' · ' + props.next : label}
             data-live={
               (key === 'operations' && (props.orders || props.activity)) ||
               (key === 'course' && props.preview) ||
@@ -69,7 +70,7 @@ export function AdmiralDock(props: {
             hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
             title={
               key === 'operations'
-                ? 'What to do next, what is under way and what can be started (G)'
+                ? props.next + ' · Operations (G)'
                 : key === 'economy'
                 ? 'The ledger, local resources, cargo jobs and stations (E)'
                 : key === 'threats'
@@ -87,9 +88,9 @@ export function AdmiralDock(props: {
             }}
           >
             <Glyph name={icon} size={21} />
-            <span class={key === 'operations' ? 'am-long' : undefined}>{label}</span>
-            <Show when={key === 'operations'}>
-              <span class="am-short" aria-hidden="true">Ops</span>
+            <span class={key === 'operations' || key === 'economy' || key === 'threats' ? 'am-long' : undefined}>{label}</span>
+            <Show when={key === 'operations' || key === 'economy' || key === 'threats'}>
+              <span class="am-short" aria-hidden="true">{key === 'operations' ? 'Ops' : key === 'economy' ? 'Econ' : 'Risk'}</span>
             </Show>
             <Show when={key === 'fleet' && (props.signals || props.logged)}>
               <em data-quiet={!props.signals} title="Signals you have not read">

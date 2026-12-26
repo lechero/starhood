@@ -255,7 +255,7 @@ export function PortCard(props: {
   );
 }
 
-function saveText(where: 'account' | 'browser', state: SaveState) {
+export function saveText(where: 'account' | 'browser', state: SaveState) {
   switch (state.status) {
     case 'saving':
       return 'Saving…';
@@ -271,6 +271,7 @@ function saveText(where: 'account' | 'browser', state: SaveState) {
 }
 
 export function CaptainCard(props: {
+  onBridge: () => void;
   career: Career;
   session: SessionInfo | null;
   where: 'account' | 'browser';
@@ -379,6 +380,7 @@ export function CaptainCard(props: {
         busy={props.busy}
         jd={props.jd}
         nearLent={props.nearLent}
+        onBridge={props.onBridge}
         lentTo={props.lentTo}
         onPickContact={props.onPickContact}
       />
@@ -409,6 +411,7 @@ export function CaptainCard(props: {
 
 /** The two paths away from free trading, and what the captain does when trouble comes. */
 function ServiceSection(props: {
+  onBridge: () => void;
   career: Career;
   onCommand: (command: ContractCommand | LentCommand) => void;
   message: string;
@@ -502,6 +505,7 @@ function ServiceSection(props: {
               <Show when={props.career.loan}>
                 {(loan) => (
                   <LentSection
+                    onBridge={props.onBridge}
                     career={props.career}
                     loan={loan()}
                     jd={props.jd}

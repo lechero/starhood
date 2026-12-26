@@ -29,16 +29,43 @@ export type Patrol = {
   };
 };
 
+function assignment(order: Intercept, now: number) {
+  switch (interceptPhase(order, now)) {
+    case 'outbound': return 'En route to ' + order.name;
+    case 'shadowing': return 'Intercepting ' + order.name;
+    case 'returning': return order.returnLeg?.outcome === 'disabled' ? 'Disabled · recovering' : 'Returning to Earth';
+  }
+}
+
 export function interceptOptions(s: DeckStatus) {
   const book = openFleetBook();
   return responders.map((v) => ({
     ship: v.capital!,
     drive: v.drive!.g,
+    patrol: book.intercept(v.id, s.state.elapsed),
     hold:
       s.passage?.to === fleetKey(v.capital!) || s.plot?.to === fleetKey(v.capital!)
         ? 'Meeting Aurora'
         : book.dispatchHold(v.id, s.state.elapsed),
+  })).map((entry) => ({
+    ...entry,
+    hold: entry.patrol ? assignment(entry.patrol, s.state.elapsed) : entry.hold,
   }));
+}
+
+// Vigil has a real berth beside Aurora. The task force has its own postings
+// under individual unit IDs, even when two ships use the same hull model.
+export function escortRoster(s: DeckStatus) {
+  return [
+    { ship: shipOf('fleet/vigil')!, hold: 'Posted to Aurora', left: undefined },
+    ...interceptOptions(s).map(({ ship, hold, patrol }) => ({
+      ship,
+      hold,
+      left: patrol && (patrol.returnLeg?.home ?? patrol.arrive) > s.state.elapsed
+        ? (patrol.returnLeg?.home ?? patrol.arrive) - s.state.elapsed
+        : undefined,
+    })),
+  ];
 }
 
 // Use the same drive timetable as scheduled traffic. Iterate the destination

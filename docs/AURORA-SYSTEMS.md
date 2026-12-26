@@ -88,7 +88,7 @@ With **Auto** on, the damage control officer sends each idle party to the most u
 - Aurora's hull in a battle is her own hull integrity. Damage outlasts the battle and is repaired like any other. A hull below 20% goes into battle with emergency plating at 20%.
 - The battle bar names where each hit landed and what it started. **Field held** means nothing got through.
 - Missile cells or torpedo tubes that have tripped refuse the order. Point defense that has tripped stops nothing. Thrust follows the mean health of the four drives.
-- Restarting the exercise makes all damage good. Pausing it holds the parties and the fires.
+- Restarting an Admiral exercise resets simulated damage. Use Damage control to repair the live ship. Pausing it holds the parties and the fires.
 - A warhead on another capital ship can cripple her drive, to no less than 40% thrust, or a battery, to no less than half its rate of fire. The bar says which.
 - Other capitals show their wounds where the fire came in. A capital that is lost breaks in two and drifts for nine seconds. The camera stays with a followed ship until she is gone.
 
