@@ -1,3 +1,14 @@
+/* Her styles stand in a scope of the whole page. A scoped rule wins a tie with
+   an unscoped one of the same weight wherever it stands, and that is the
+   point: the dev server reads these sheets after the shared deck's, a direct
+   load of the built page reads them before, and without the scope every tie
+   with the deck went the other way on the live site. Nothing is weighed
+   differently. A new sheet of hers gets the same first and last line
+   (style-scope.test.ts holds it to that), and at-rules that name things for
+   the whole page, such as @keyframes, stay outside.
+   See "Her style sheets" in docs/UNCHARTED.md. */
+@keyframes uc-in {from {opacity:0;scale:1.015}}
+@scope (:root) {
 /* The Uncharted frame on the shared deck. It borrows the deck's glass, rim
    and shade, and adds the town: a screen of its own over the chart. */
 .uc-icon {flex:none}
@@ -142,7 +153,6 @@
   position:absolute;inset:0;z-index:90;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
   background:#050b13f7;color:#e9f4ff;backdrop-filter:blur(14px);animation:uc-in .22s ease-out;
 }
-@keyframes uc-in {from {opacity:0;scale:1.015}}
 @media (prefers-reduced-motion:reduce) {.sd > .uc-town,.uc-card {animation:none}}
 .uc-town-head {position:relative;display:grid;gap:10px;padding-bottom:4px}
 .uc-town-art {position:relative;width:100%;aspect-ratio:16/7;max-height:30dvh;overflow:hidden}
@@ -252,4 +262,5 @@
   .uc-door {min-height:72px}
   .uc-cmds {grid-template-columns:1fr}
   .uc-table {font-size:11.5px}
+}
 }

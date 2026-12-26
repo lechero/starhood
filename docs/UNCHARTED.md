@@ -455,3 +455,37 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
+
+## Her style sheets
+
+Her sheets are `src/components/uncharted/*.css`. Each one stands inside
+`@scope (:root) { … }`, and a new sheet gets the same first and last line.
+
+The reason is the order in which sheets reach the browser, which is not ours to
+choose:
+
+| How the page is reached | Her sheets are read |
+| --- | --- |
+| The dev server | after the shared deck's |
+| A direct load of the built page | before the shared deck's |
+| A move from Admiral's page to hers, built or not | after the shared deck's |
+
+Many of her rules weigh the same as a rule of the deck: `.sd > .uc-town` and
+the deck's `.sd > :not(.sd-space)`, or one of hers on a `small` and one of the
+deck's. Such a tie goes to whichever is read last. So the dev server showed her
+page as it was drawn, while the live site put the town and the story cards
+under the chart's keys and gave the town's small print the deck's size and
+colour.
+
+A scoped rule wins a tie with an unscoped one wherever it stands, and weighs no
+more than it did. With the scope her page looks the same in all three rows.
+
+- Rules go inside the scope. `@keyframes`, `@font-face` and `@property` name
+  things for the whole page and stand above it.
+- A rule inside matches what lies under the root, never `html` itself.
+- `style-scope.test.ts` fails when a sheet has no scope or a rule stands
+  outside it.
+- Browsers that read it: Chrome and Edge 118, Safari 17.4, Firefox 146. An
+  older one shows her page without her styles.
+- To see a tie for yourself, move her `<style>` tags to the top of `<head>` on
+  the dev server: that is the order of a direct load.
