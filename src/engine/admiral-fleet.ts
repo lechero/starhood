@@ -1,5 +1,5 @@
 import { subtract } from '../lib/flight/propagator';
-import { admiralRange } from './admiral-zoom';
+import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { ramp } from './aurora/flight-physics';
 import { fleetKey, fleetPositions, unitOf } from './capitals';
 import { SHOWN } from './chart-viewport';
@@ -112,14 +112,14 @@ export function fleetCompass(
 
 type Contact = ReturnType<typeof fleetCompass>[number];
 
-export function fleetCallout(p: Contact, opacity = 1, picked?: string): ProximityMark {
+export function fleetCallout(p: Contact, opacity = 1, picked?: string, units?: DistanceUnit): ProximityMark {
   return {
     id: fleetKey(p.ship),
     x: p.x,
     y: p.y,
     name: p.ship.name,
     station: false,
-    distance: admiralRange(p.km),
+    distance: admiralRange(p.km, units),
     orbital: {
       opacity,
       picked: picked === fleetKey(p.ship),

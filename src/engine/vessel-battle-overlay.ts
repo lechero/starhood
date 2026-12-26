@@ -3,7 +3,7 @@ import { markSize, paintMark } from './battle-art';
 import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
-import { facing, isRound, km, type Unit } from './vessel-battle';
+import { facing, isRound, plotDistance, type Unit } from './vessel-battle';
 import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, SORTIE_RANGE, weaponReach } from '../lib/flight/ranges';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
@@ -290,6 +290,7 @@ export function drawRanges(
   origin: Vec3 | undefined,
   centre: Vec3,
   strength: number,
+  units?: BattleLayer['units'],
 ) {
   const { project, size } = view;
   const opacity = ctx.globalAlpha;
@@ -358,7 +359,7 @@ export function drawRanges(
       const p = project([centre[0] + r * Math.SQRT1_2, centre[1] + r * Math.SQRT1_2, centre[2]]);
       if (p.visible) {
         ctx.fillStyle = 'rgba(178,226,248,.78)';
-        ctx.fillText(km(r), p.x + 5, p.y - 6);
+        ctx.fillText(plotDistance(r, units), p.x + 5, p.y - 6);
       }
     }
   }
@@ -368,7 +369,7 @@ export function drawRanges(
 
 // These are physical distances in the battle plane. Project every arc
 // through the same camera as the hulls, including oblique and chase views.
-function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game'], focus: Unit) {
+function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game'], focus: Unit, units?: BattleLayer['units']) {
   const { w, h, size, project } = view;
   const safe = view.safe ?? { left: 0, top: 0, right: w, bottom: h };
   const flight = focus.kind === 'Fighter' && focus.friendly;
@@ -408,7 +409,7 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
     if (pixels < 52 || h < 180) continue;
     // Leave the inbound side for the opposing fleet and orders, and keep
     // clear of the panels.
-    const label = name + ' ' + km(radius);
+    const label = name + ' ' + plotDistance(radius, units);
     const width = ctx.measureText(label).width + 10;
     for (const angle of [2.28, 3.92, 3.14, 1.76, 4.52, 1.23, 5.14, 0.5, 5.78]) {
       const q = point(angle);
@@ -457,7 +458,7 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
 
 // Markers, selection, trails, forecasts and picking share the same
 // projection, whether drawn over the hulls or magnified on an orbital chart.
-export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: BattleLayer, view: PlotView): MapHit[] {
+export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus, units }: BattleLayer, view: PlotView): MapHit[] {
   const { w, h, tracks: ink, overview, project, size, compact } = view;
   const opacity = ctx.globalAlpha;
   const hits: BattleHit[] = [];
@@ -494,8 +495,8 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.clip();
   }
   if (overview > 0)
-    drawRanges(ctx, game.fleet ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview);
-  const rangeLabels = !compact && game.fleet && ink.ranges ? drawEnvelopes(ctx, view, game, focus) : [];
+    drawRanges(ctx, game.fleet ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview, units);
+  const rangeLabels = !compact && game.fleet && ink.ranges ? drawEnvelopes(ctx, view, game, focus, units) : [];
   ctx.lineJoin = 'round';
 
   // Everything a drive could do before the horizon, around the coast.
@@ -943,7 +944,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
         ey = cy + dy / reach;
       const color = unit.id === game.lock ? gold : unit.friendly ? cyan : red;
       const away = Math.hypot(...at(unit).position.map((n, i) => n - at(from).position[i]));
-      const text = unit === from ? unit.name : unit.name + ' ' + km(away);
+      const text = unit === from ? unit.name : unit.name + ' ' + plotDistance(away, units);
       const width = Math.ceil(ctx.measureText(text).width) + 10;
       const angle = Math.atan2(dy, dx);
       // Step the name inwards by its own extent, clear of the arrowhead.

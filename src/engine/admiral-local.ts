@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '../lib/astro/admiral-distance';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
@@ -274,7 +275,7 @@ export function drawBlockGrid(ctx: CanvasRenderingContext2D, frame: GridPlane, s
 
 // Draw above the chart's cutouts and labels so even a station sharing a
 // pixel with the planet has a clear mark when it is the chosen center.
-export function drawGridCursor(ctx: CanvasRenderingContext2D, frame: Frame, pointer?: Point) {
+export function drawGridCursor(ctx: CanvasRenderingContext2D, frame: Frame, pointer?: Point, units?: DistanceUnit) {
   const { grid, reach, radius, project, view } = frame;
   if (!grid) return;
   const {
@@ -332,7 +333,7 @@ export function drawGridCursor(ctx: CanvasRenderingContext2D, frame: Frame, poin
         ctx.lineTo(b[i].x, b[i].y);
       }
       ctx.stroke();
-      const text = 'X ' + x + '   Y ' + y + '   Z ' + z + '    ' + admiralRange(Math.hypot(...v));
+      const text = 'X ' + x + '   Y ' + y + '   Z ' + z + '    ' + admiralRange(Math.hypot(...v), units);
       ctx.font = '500 11px ui-monospace,monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

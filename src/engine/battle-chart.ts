@@ -15,7 +15,7 @@ import type { localFrame } from './ship-local';
 import type { MapHit } from './ship-rendezvous';
 import { chartDepth } from './ship-solar';
 import { rings } from './ship-tactical';
-import { clock, facing, isRound, km, ratedG, type Unit, type VesselBattle } from './vessel-battle';
+import { clock, facing, isRound, plotDistance, ratedG, type Unit, type VesselBattle } from './vessel-battle';
 import type { BattleLayer } from './vessel-battle-view';
 
 // A fight on the orbital chart, at the chart's own scale: where everybody is
@@ -153,7 +153,7 @@ export function coneAt(radius: number, distance: number) {
 }
 
 /** What is said of a contact beside its mark. */
-export function plateText(game: VesselBattle, contact: Unit) {
+export function plateText(game: VesselBattle, contact: Unit, units?: BattleLayer['units']) {
   const { flag, tracks } = game;
   if (contact.friendly) return [contact.name];
   const fix = tracks.estimate(contact);
@@ -166,7 +166,7 @@ export function plateText(game: VesselBattle, contact: Unit) {
   const stage = fix.lost ? 'Lost ' + clock(fix.age) + ' ago' : held;
   // A direction alone says nothing of how fast she is coming.
   const rate = held === 'Bearing' || Math.abs(closing) < 50 ? '' : (closing > 0 ? ' · closing ' : ' · opening ') + (Math.abs(closing) / 1000).toFixed(1) + ' km/s';
-  return [contact.name, km(range) + rate, stage + (track.error > 5000 ? ' · ±' + km(fix.spread) : '')];
+  return [contact.name, plotDistance(range, units) + rate, stage + (track.error > 5000 ? ' · ±' + plotDistance(fix.spread, units) : '')];
 }
 
 /** Where the marks of the ships will be, so that the name of a ring can keep off them. */
@@ -185,7 +185,7 @@ export function contactBoxes(frame: Frame, game: VesselBattle): Box[] {
 export function drawBattleLayer(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
-  { game, focus, control, aside, highlight }: BattleLayer,
+  { game, focus, control, aside, highlight, units }: BattleLayer,
   tracks: TrackLayers,
   blocked: Box[] = [],
   /** Names of stations and the like. A contact would rather not cover them. */
@@ -329,7 +329,7 @@ export function drawBattleLayer(
       const closing = -unit(own).reduce((sum, axis, i) => sum + axis * v[i], 0);
       const rate = Math.abs(closing) < 0.01 ? '' :
         (closing > 0 ? ' · inbound ' : ' · outbound ') + Math.abs(closing).toFixed(2) + ' km/s';
-      plate(-2000, center, [world.body.name, km(1000 * size(own)) + rate], cyan, gap, [[world.body.name]]);
+      plate(-2000, center, [world.body.name, plotDistance(1000 * size(own), units) + rate], cyan, gap, [[world.body.name]]);
     }
   }
 
@@ -513,6 +513,9 @@ export function drawBattleLayer(
       mark(p, identity(rounds[i]), ink, pixels, Math.atan2(goal.y - p.y, goal.x - p.x));
     });
     if (!near(lead, 0)) continue;
+    // Keep individual rounds selectable. Reserve scarce label space for
+    // incoming guided weapons and the stream being followed.
+    if (rounds[0].kind === 'Slug' && flights.size > 3 && !rounds.some(u => u === focus || highlight?.includes(u.id))) continue;
     const label = salvo(rounds[0].kind, rounds.length) + (Number.isFinite(due) ? ' · ' + clock(due - game.now) : '');
     const box = plate(100_000 + rounds[0].id, lead, [label, '→ ' + prey.name], ink, 9, [[label]]);
     if (box) hits.push({ id: 'battle/' + rounds[0].id, ...box });
@@ -520,17 +523,20 @@ export function drawBattleLayer(
 
   // ── Who is where ──
   const crowd = new Set(frame.fleet.map((p) => p.ship.name));
-  for (const contact of [...ships].sort((a, b) => Number(b === target) - Number(a === target) || Number(a.friendly) - Number(b.friendly))) {
+  const guard = game.scenario?.openingTarget;
+  const rank = (ship: Unit) => ship === target ? 0 : ship.name === guard ? 1 : ship.friendly ? 3 : 2;
+  for (const contact of [...ships].sort((a, b) => rank(a) - rank(b))) {
     const fix = contact.friendly ? undefined : game.tracks.estimate(contact);
     const at = about((fix ?? contact).position);
     const p = project(at);
     const id = 'battle/' + contact.id;
-    const away = km(size(minus((fix ?? contact).position, flag.position)));
+    const away = plotDistance(size(minus((fix ?? contact).position, flag.position)), units);
     if (contact === flag) {
       hits.push({ id, ...p, w: 30, h: 30 });
       continue;
     }
-    const ink = contact.friendly ? cyan : red;
+    const protectedShip = contact.friendly && contact.name === guard;
+    const ink = protectedShip ? '#ffdb84' : contact.friendly ? cyan : red;
     if (fix) {
       // How far out the plot may be. A direction gives a long thin shape, and
       // a radar gives next to none.
@@ -605,32 +611,37 @@ export function drawBattleLayer(
     const side = Math.max(18, pixels);
     marks.push({ ...p, w: side, h: side });
     hits.push({ id, ...p, w: Math.max(30, side), h: Math.max(30, side) });
-    if (contact.friendly && crowd.has(contact.name)) continue;
+    if (!protectedShip && contact.friendly && crowd.has(contact.name)) continue;
     // A small chart with its own ink on it has room for who and how far.
     const brief = aside && Math.min(width, height) < 520;
     // Between salvos and rings there may be no room for all of that. A raider
     // still gets her name and range.
     const less = contact.friendly ? [] : [[contact.name, away], [contact.name + ' ' + away]];
-    const text = brief ? [contact.name, away] : plateText(game, contact);
-    const box = plate(contact.id, p, text, ink, picked ? rim + 4 : side / 2 + 2, less, model);
+    const text = protectedShip ? [contact.name, 'Protect · ' + Math.ceil(100 * contact.hp / contact.maxHp) + '%']
+      : brief ? [contact.name, away] : plateText(game, contact, units);
+    // A close escort can be underneath the magnified flagship. Place the
+    // clickable label beyond her silhouette, with a leader to the true fix.
+    const close = Math.hypot(p.x - here.x, p.y - here.y) < frame.size;
+    const gap = close ? frame.size * 0.85 : picked ? rim + 4 : side / 2 + 2;
+    const box = plate(contact.id, p, text, ink, gap, protectedShip ? [[contact.name]] : less, model);
+    if (box && (close || protectedShip)) {
+      line([p, { x: box.x + Math.sign(p.x - box.x) * box.w / 2, y: box.y }], ink + 'b0', 1, [2, 3]);
+    }
     if (box) hits.push({ id, ...box });
   }
   // A flight shares a plate only while its members occupy the same
-  // patch of sky. Each pilot keeps an individual mark and hit target.
+  // patch of sky. Each pilot keeps an individual hit target.
   const groups: { craft: Unit; p: Point; count: number; ink: string; side: number }[] = [];
   for (const craft of contacts) {
     if (craft.kind !== 'Fighter' && craft.kind !== 'Shuttle') continue;
     if (craft.deck?.mechanical) continue;
     const fix = craft.friendly ? craft : game.tracks.estimate(craft);
-    const at = about(fix.position);
-    const p = project(at);
+    const p = project(about(fix.position));
     if (!near(p, 0)) continue;
     const ink = craft.friendly ? cyan : red;
     const picked = craft === focus || highlight?.includes(craft.id);
     const pixels = markSize(craft.kind, frame.reach, picked);
-    const next = project(plus(at, space.thrustOut(fix.velocity)));
     const aboard = craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6;
-    if (!aboard) mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
     const side = Math.max(20, pixels);
     if (!aboard) hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
     const nearby = groups.find(g => craft.friendly === g.craft.friendly && craft.kind === g.craft.kind &&
@@ -642,6 +653,10 @@ export function drawBattleLayer(
   }
   for (const { craft, p, count, ink, side } of groups) {
     const fix = craft.friendly ? craft : game.tracks.estimate(craft);
+    if (!craft.friendly || Math.hypot(p.x - here.x, p.y - here.y) >= frame.size * 0.6) {
+      const next = project(plus(about(fix.position), space.thrustOut(fix.velocity)));
+      mark(p, identity(craft), ink, side, Math.atan2(next.y - p.y, next.x - p.x));
+    }
     if (tracks.forecast && game.tracks.holds(craft)) {
       const drift = minus(fix.velocity, flag.velocity);
       const vector = project(about(plus(fix.position, drift, 30)));

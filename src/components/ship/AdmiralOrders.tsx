@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { km, metresPerSecond as speed } from '~/engine/vessel-battle';
+import { metresPerSecond as speed } from '~/engine/vessel-battle';
 import { byTouch, type Instruction } from '~/engine/fleet-orders';
 import { Glyph } from '~/components/ui/icons';
 import { clock } from '~/engine/vessel-battle';
@@ -416,7 +416,7 @@ export function AdmiralOrders(props: {
                   <button
                     disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
                     aria-label={'Attack ' + target().name}
-                    title={'Close on ' + target().name + ' at ' + km(target().range) + ' and match her speed'}
+                    title={'Close on ' + target().name + ' at ' + props.controls.distance(target().range) + ' and match her speed'}
                     onPointerEnter={(e) => look(onTarget(), e)}
                     onFocus={(e) => look(onTarget(), e)}
                     onPointerLeave={(e) => leave(e)}

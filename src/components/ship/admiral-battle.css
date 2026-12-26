@@ -240,6 +240,9 @@
 .sd[data-compact-battle] .ab-tools .ad-ruler .ad-advance {min-height:44px;flex-basis:40px;margin-left:0}
 .sd[data-compact-battle] .ab-tools .ad-track {height:44px}
 .ab-tools .ab-raid:empty {display:none}
+.ab-tools .ab-raid button:only-child {width:100%}
+.sd[data-compact-battle] .ab-tools .ad-units {min-height:44px;margin-left:0}
+.sd[data-compact-battle] .ab-tools .ad-ruler .ad-advance {display:none}
 .ab-tools .vb-tracks {width:100%}
 .ab-tools .vb-tracks b {font:500 11px var(--font-mono);color:var(--cyan)}
 .ab-tools .vb-layer-list {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}

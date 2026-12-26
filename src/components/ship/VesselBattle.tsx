@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '~/lib/astro/admiral-distance';
 import { TimeScale } from './FlightTime';
 import { fighterGroups, fighterViews } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
@@ -13,7 +14,8 @@ import {
   battleSubject,
   clock,
   isRound,
-  km,
+  type ContactPolicy,
+  plotDistance,
   metresPerSecond,
   rangeTo,
   wreckLife,
@@ -56,7 +58,6 @@ const salvos = [1, 2, 4, 8];
 const drillRounds = { Missiles: 12, Torpedoes: 6 };
 // A fight left to itself for longer than this is over one way or the other.
 const longestAway = 6 * 3600;
-export const battleDistance = (m: number) => (m >= 1000 ? km(m) : Math.round(m) + ' m');
 /** Minutes and seconds, with hours once there are any. */
 const health = (unit: Unit) => Math.ceil((100 * unit.hp) / unit.maxHp);
 const callSign = (u: Unit) => (isRound(u) ? u.kind + ' ' + u.name : u.name);
@@ -159,6 +160,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     evading: crew.every((u) => u.jink),
     start: game.start,
     exercise: exerciseOf(game.cast)?.name,
+    protect: exerciseOf(game.cast)?.openingTarget,
     practice: game.orbit instanceof PracticeOrbit,
     elapsed: game.battleTime,
     shared: !!game.deck,
@@ -207,7 +209,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
       friendly: focus.friendly,
       kind: focus.kind,
       hp: isRound(focus) ? undefined : health(focus),
-      to: to && to.name + ' · ' + battleDistance(rangeTo(focus, to)),
+      to: to && { name: to.name, range: rangeTo(focus, to) },
       load: focus.load,
       dv: focus.friendly ? focus.deltaV : undefined,
       speed: Math.hypot(...(focus.friendly ? focus : game.tracks.estimate(focus)).velocity),
@@ -318,7 +320,11 @@ export function createBattleControls(
   const [speed, setSpeed] = createSignal(1);
   // The clock slows by itself for what has to be watched, and says why.
   const [careful, setCareful] = createSignal(true);
-  const [alert, setAlert] = createSignal<number[]>();
+  const [units, setUnits] = createSignal<DistanceUnit>('auto');
+  const [contactPolicy, setContactPolicy] = createSignal<ContactPolicy>('guided');
+  const [warning, setAlert] = createSignal<{ ids: number[]; brief: boolean }>();
+  const alert = () => warning()?.ids;
+  const briefing = () => warning()?.brief ? warning()?.ids : undefined;
   const [inspected, inspect] = createSignal<number>();
   function overview() {
     if (!game) return;
@@ -329,13 +335,21 @@ export function createBattleControls(
     frame(true, true);
   }
   function reportContacts(ids: number[]) {
-    const first = game?.get(ids[0]);
-    if (!first) return;
+    if (!game?.get(ids[0])) return;
     run(false);
     setAdvancing(false);
+    // Warn of a launch without discarding the captain's plot or station.
+    const brief = !enabled() || ids.some(id => {
+      const unit = game?.get(id);
+      return unit && !isRound(unit);
+    });
+    setAlert({ ids: [...ids], brief });
+    if (!brief) {
+      publish();
+      return;
+    }
     arm(undefined);
     inspect(undefined);
-    setAlert([...ids]);
     enable(true);
     overview();
     onContact?.();
@@ -846,7 +860,7 @@ export function createBattleControls(
       if (advancing()) {
         const wanted = Math.min(1, seconds) * longestRate;
         const left = due ? due.time - lead(due) - now : Infinity;
-        const stopped = game.advance(Math.max(0, Math.min(wanted, left)), true);
+        const stopped = game.advance(Math.max(0, Math.min(wanted, left)), true, contactPolicy());
         if (stopped || left <= wanted || (game.result && !game.operating)) {
           setAdvancing(false);
           run(false);
@@ -857,7 +871,7 @@ export function createBattleControls(
         const rate = careful() ? allowed(due, now) : speed();
         const why = rate < speed() ? rate + '× · ' + due!.text : '';
         if (why !== notice() && (why || notice().includes('× · '))) setNotice(why);
-        game.advance(seconds * rate, game.deck || game.intercept ? 'contact' : false);
+        game.advance(seconds * rate, game.deck || game.intercept ? 'contact' : false, contactPolicy());
         // A new contact or a salvo ends a fast run even when nobody asked it to.
         const last = game.log.at(-1);
         const id = last && last.time + last.text;
@@ -906,7 +920,8 @@ export function createBattleControls(
     const watching = spectator();
     return {
       game,
-      highlight: inspected() !== undefined ? [inspected()!] : alert(),
+      units: units(),
+      highlight: inspected() !== undefined ? [inspected()!, ...(briefing() ? [] : alert() ?? [])] : alert(),
       focus: contact,
       spectator: watching === undefined ? undefined : battleSubject(game.units, watching),
       control:
@@ -933,6 +948,12 @@ export function createBattleControls(
     advancing,
     nextEvent,
     alert,
+    briefing,
+    units,
+    setUnits,
+    distance: (metres: number) => plotDistance(metres, units()),
+    contactPolicy,
+    setContactPolicy,
     inspected,
     inspect(id?: number) {
       inspect(id);
@@ -1186,7 +1207,7 @@ export function BattleContacts(props: {
                       </small>
                     </span>
                     <span>
-                      {battleDistance(c().range)}
+                      {actions().distance(c().range)}
                       <small>{!c().hp ? 'In flight' : c().resolved ? c().hp + '% hull' : 'Hull not made out'}</small>
                     </span>
                   </button>
@@ -1273,6 +1294,14 @@ function BattleTimeline(props: { controls: Controls }) {
         />
         Slow down for impacts and new contacts
       </label>
+      <label>Auto-pause
+        <select value={actions().contactPolicy()} onChange={e => actions().setContactPolicy(e.currentTarget.value as ContactPolicy)}>
+          <option value="hulls">Ships and fighters</option>
+          <option value="guided">Ships, fighters and guided weapons</option>
+          <option value="all">All contacts including railgun rounds</option>
+        </select>
+      </label>
+      <Show when={hud().exercise}><NextRaid controls={actions()} /></Show>
       <h3>Ahead</h3>
       <ol aria-label="Ahead">
         <For each={hud().events} keyed={false} fallback={<li>Nothing foreseen in the next 4 hours</li>}>
@@ -1444,7 +1473,7 @@ function BattleScenarios(props: { controls: Controls }) {
           <Glyph name="close" />
         </button>
       </header>
-      <p>{held() || 'Start paused. Location drills leave your voyage untouched and end when you leave battle.'}</p>
+      <p>{held() || 'Choose a drill to start paused. Location drills leave your voyage untouched.'}</p>
       <nav class="vb-buttons" aria-label="Filter scenarios">
         <For each={filters}>
           {(key) => (
@@ -1473,11 +1502,11 @@ function BattleScenarios(props: { controls: Controls }) {
                 <Show when={item.location}>
                   {(place) => (
                     <span class="vb-location" data-world={place().world}>
-                      {place().world} · {place().radius.toLocaleString('en-US')} km from center · {item.start}
+                      {place().world} · {item.start}
                     </span>
                   )}
                 </Show>
-                <span class="vb-lineup" aria-hidden="true">
+                <span class="vb-lineup" aria-hidden="true" title={nameShips(item.allies) + ' · Against ' + listShips(item.hostiles)}>
                   <BattleIcon model="aurora" size={38} />
                   <BattleIcon model="vigil" size={26} />
                   <For each={item.allies}>{(ally) => <BattleIcon model={hull(ally.hull)} size={29} />}</For>
@@ -1500,13 +1529,10 @@ function BattleScenarios(props: { controls: Controls }) {
                 </span>
                 <span>{item.note}</span>
                 <Show when={item.openingTarget}><small>Protect {item.openingTarget} · Optional, unscored</small></Show>
-                <small>
-                  <b>Against</b> {listShips(item.hostiles)}
-                </small>
-                <small data-side="ally">
-                  <b>With you</b> {['Vigil', nameShips(item.allies)].filter(Boolean).join(', ')}
-                  {item.pickets ? ', ' + 2 * item.pickets + ' pickets' : ''}
-                </small>
+                <Show when={actions().exercise() === item.id}>
+                  <small>Against · {listShips(item.hostiles)}</small>
+                  <small data-side="ally">With you · {['Vigil', nameShips(item.allies)].filter(Boolean).join(', ')}</small>
+                </Show>
               </span>
             </button>
           )}
@@ -1564,11 +1590,20 @@ export function VesselBattlePanel(props: {
   const exitLabel = () => mission() ? 'Back to threats' :
     hud().practice ? 'End practice and return to voyage' :
     props.admiral && hud().result ? 'Back to ' + hud().report.destination : 'Hide battle';
+  const losses = () => hud().report.losses.filter(name => name !== hud().protect);
   const alarm = () => {
     const ids = actions().alert();
     if (!ids?.length) return;
+    if (hud().briefing && hud().elapsed < 1) {
+      const guard = hud().protect;
+      const inbound = guard && hud().contacts.filter(u => !u.friendly && u.target === guard && u.held).length;
+      if (inbound) return 'Paused · ' + inbound + ' inbound → ' + guard;
+    }
     const track = hud().contacts.find(u => u.id === ids[0]);
-    if (track) return 'Paused · ' + track.name + (ids.length > 1 ? ' +' + (ids.length - 1) : '') + ' · ' + km(track.range);
+    if (!track) return;
+    const target = track.target ? ' → ' + track.target : '';
+    const extra = ids.length > 1 ? ' +' + (ids.length - 1) : '';
+    return 'Paused · ' + track.name + target + extra + ' · ' + actions().distance(track.range);
   };
   const lastLaunch = () =>
     hud().contacts.find(
@@ -1646,11 +1681,11 @@ export function VesselBattlePanel(props: {
           onClick={() => actions().panel('contacts')}
         >
           <Glyph name={props.compact ? 'radar' : 'panel'} size={16} />
-          <span>Contacts</span> <b>{hud().contacts.length}</b>
+          <span>All tracks</span> <b>{hud().contacts.length}</b>
         </button>
         <Show when={!props.compact}>
           <ChooseScenario controls={actions()} />
-          <Show when={!actions().noChoice()}><NextRaid controls={actions()} /></Show>
+          <Show when={!hud().exercise && !actions().noChoice()}><NextRaid controls={actions()} /></Show>
         </Show>
         <Show when={!mission() && !actions().noChoice()}>
           <button
@@ -1705,8 +1740,8 @@ export function VesselBattlePanel(props: {
           <span>Timeline</span>
         </button>
       </div>
-      <div class="vb-desk">
-        <div class="vb-info" data-home={hud().focus.flagship && !props.panning}>
+      <div class="vb-desk" hidden={!!hud().result && hud().practice}>
+        <div class="vb-info" data-quiet={props.admiral && hud().focus.flagship && !props.panning} data-home={hud().focus.flagship && !props.panning}>
           <button
             class="vb-current"
             data-side={hud().focus.friendly ? 'ally' : 'enemy'}
@@ -1726,10 +1761,10 @@ export function VesselBattlePanel(props: {
               <For each={fighterViews}>
                 {(level) => (
                   <button
-                    title={level.name + ' · ' + level.km + ' km'}
+                    title={level.name + ' · ' + actions().distance(level.km * 1000)}
                     onClick={() => props.frameFighter?.(hud().focus.id, level.km)}
                   >
-                    {level.km} km
+                    {actions().distance(level.km * 1000)}
                   </button>
                 )}
               </For>
@@ -1756,7 +1791,7 @@ export function VesselBattlePanel(props: {
             </span>
             <span
               class="vb-heat"
-              title={hud().focus.source + (hud().focus.seen ? ' · her heat shows out to ' + battleDistance(hud().focus.seen) : '')}
+              title={hud().focus.source + (hud().focus.seen ? ' · her heat shows out to ' + actions().distance(hud().focus.seen) : '')}
             >
               <small>Heat · {hud().focus.source}</small>
               <i>
@@ -1769,7 +1804,7 @@ export function VesselBattlePanel(props: {
           <Show when={hud().focus.to}>
             <span class="vb-pursuit">
               <Glyph name="focus" size={14} />
-              {hud().focus.to}
+              {hud().focus.to!.name} · {actions().distance(hud().focus.to!.range)}
             </span>
           </Show>
           <Show when={hud().focus.deck && !hud().result}>
@@ -1818,8 +1853,8 @@ export function VesselBattlePanel(props: {
             </span>
             <Show when={hud().target}>
               {(target) => (
-                <span title={hud().source + ' · ' + (target().stage ?? 'No track') + ' · placed to ' + battleDistance(target().error)}>
-                  {battleDistance(target().range)}
+                <span title={hud().source + ' · ' + (target().stage ?? 'No track') + ' · placed to ' + actions().distance(target().error)}>
+                  {actions().distance(target().range)}
                   <small>{hud().masked ? 'Behind ' + (hud().fleet?.field.name ?? 'a world') : (target().stage ?? hud().source)}</small>
                 </span>
               )}
@@ -1961,12 +1996,13 @@ export function VesselBattlePanel(props: {
             {hud().exercise ?? 'Battle'} · {clock(hud().elapsed)}
           </small>
           <h2>{hud().result}</h2>
-          <p>{hud().health}% hull · {hud().report.missiles} missiles · {hud().report.torpedoes} torpedoes</p>
-          <Show when={hud().squadrons}>
-            {(rows) => <p>{rows().reduce((n,s) => n+s.lost,0)} vacant stands · {hud().exercise ? 'Training only' : 'Repair at Damage control'}</p>}
+          <Show when={hud().report.after}><p class="bb-outcome">{hud().report.after}</p></Show>
+          <p>{hud().flagship} · {hud().health}% hull</p>
+          <p>Remaining · {hud().report.missiles} missiles · {hud().report.torpedoes} torpedoes</p>
+          <Show when={hud().squadrons?.reduce((n, s) => n + s.lost, 0)}>
+            {lost => <p>Fighters lost · {lost()} · {hud().exercise ? 'Training only' : 'Repair at Damage control'}</p>}
           </Show>
-          <Show when={hud().report.losses.length}><p>Lost · {hud().report.losses.join(', ')}</p></Show>
-          <Show when={hud().report.after}><p>{hud().report.after}</p></Show>
+          <Show when={losses().length}><p>Lost · {losses().join(', ')}</p></Show>
           <Show when={props.debrief}><p>{props.debrief}</p></Show>
           <Show when={mission()}>
             {(link) => (
@@ -1982,7 +2018,7 @@ export function VesselBattlePanel(props: {
           <Show when={!hud().practice && hud().deployed}>
             <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
           </Show>
-          <Show when={!actions().noChoice()}><NextRaid controls={actions()} /></Show>
+          <Show when={!hud().practice && !actions().noChoice()}><NextRaid controls={actions()} /></Show>
           <div>
             <Show when={!mission() && !actions().noChoice()}>
               <button onClick={() => actions().restart()}>Restart battle</button>

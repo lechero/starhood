@@ -1,3 +1,4 @@
+import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { priorities, pursue } from './fighter-command';
 import { AdmiralOrbit } from './admiral-orbit';
 import type { OrbitField } from './orbit-field';
@@ -219,6 +220,7 @@ export interface BattleScenario {
   // How the raid comes in, when that has been settled beforehand.
   start?: RaidStart;
 }
+export type ContactPolicy = 'hulls' | 'guided' | 'all';
 export const isRound = (unit: Pick<Unit, 'kind'>) =>
   unit.kind === 'Missile' || unit.kind === 'Torpedo' || unit.kind === 'Drone' || unit.kind === 'Slug';
 /** What the plot says happened, newest last. */
@@ -434,7 +436,7 @@ export class VesselBattle {
   private alarm = false;
   /** New sensor tracks at the stopping instant, independent of subsequent log messages. */
   readonly sightings: number[] = [];
-  private watchContacts = false;
+  private watchContacts: ContactPolicy | undefined;
 
   private serial: Record<Shell, number> = { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 };
   private nextTube = { Missiles: 0, Torpedoes: 0 };
@@ -982,7 +984,11 @@ export class VesselBattle {
   }
   private watch(seconds: number) {
     this.placeSites();
-    const watched = this.watchContacts ? this.units.filter((u) => !u.friendly) : this.hostiles;
+    // The pause policy only gates notifications. Even a silent ballistic
+    // round must still be observed, rendered and resolved by the simulation.
+    const watched = this.watchContacts && this.watchContacts !== 'hulls'
+      ? this.units.filter(u => !u.friendly && (this.watchContacts === 'all' || u.kind !== 'Slug'))
+      : this.hostiles;
     const before = new Map(watched.map((u) => [u, this.tracks.of(u)?.source ?? 'Unseen']));
     // What she is placed well enough for: nothing, missiles, or a slug.
     const grade = (unit: Unit) => (this.tracks.solves(unit, 'rail') ? 2 : this.tracks.solves(unit, 'missile') ? 1 : 0);
@@ -1904,9 +1910,9 @@ export class VesselBattle {
 
   /** Run the clock on. With `stop` it halts as soon as something happens
    * that the captain should see, and the rest of the time is given back. */
-  advance(seconds: number, stop: boolean | 'contact' = false) {
+  advance(seconds: number, stop: boolean | 'contact' = false, policy: ContactPolicy = 'guided') {
     this.sightings.length = 0;
-    this.watchContacts = !!stop;
+    this.watchContacts = stop ? policy : undefined;
     const before = this.now;
     this.rewind();
     this.carry += seconds;
@@ -1932,7 +1938,7 @@ export class VesselBattle {
         break;
       }
     }
-    this.watchContacts = false;
+    this.watchContacts = undefined;
     if (this.now !== before) {
       this.space.refresh();
       this.orbit?.publish(this);
@@ -2027,6 +2033,8 @@ export const clock = (time: number) => {
   const parts = t >= 3600 ? [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60] : [Math.floor(t / 60), t % 60];
   return parts.map((n, i) => (i ? String(n).padStart(2, '0') : String(n))).join(':');
 };
+export const plotDistance = (metres: number, units: DistanceUnit = 'auto') =>
+  units === 'auto' ? (metres >= 1000 ? km(metres) : Math.round(metres) + ' m') : admiralRange(metres / 1000, units);
 export const km = (metres: number) => {
   const d = metres / 1000;
   return (d >= 10_000 ? Math.round(d / 100) * 100 : d >= 100 ? Math.round(d) : Number(d.toFixed(1))).toLocaleString('en') + ' km';

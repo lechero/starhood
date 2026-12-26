@@ -1,3 +1,4 @@
+import { admiralRange, distanceKey, distanceUnit } from '~/lib/astro/admiral-distance';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { FreeView } from './FreeView';
@@ -2065,7 +2066,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const routeLens = () => navigating() && transfer() && !!vesselTarget();
   const inspecting = () => navigating() && !routeLens() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
-  const targetRange = () => formatDistance((s().destination?.range ?? s().meeting?.range ?? s().range) / AU_KM);
+  const rangeLabel = (km: number) => encounter.units() === 'auto' ? formatDistance(km / AU_KM) : admiralRange(km, encounter.units());
+  const targetRange = () => rangeLabel(s().destination?.range ?? s().meeting?.range ?? s().range);
   const solar = () => mode() === 'solar' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, pinHost] = createSignal('');
@@ -2595,7 +2597,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return (how ? how + ' · ' : '') + drive + ' G';
     }
     if (underway() && meeting)
-      return formatDistance(meeting.range / AU_KM) + ' to ' + (s().legIndex < s().route.length - 1 ? 'the turn' : 'her station');
+      return rangeLabel(meeting.range) + ' to ' + (s().legIndex < s().route.length - 1 ? 'the turn' : 'her station');
     if (!course || !destination) return targetRange() + ' away';
     if (docked()) return 'Docked · ' + Math.round(course.altitude).toLocaleString('en-US') + ' km altitude';
     const then = s().onward ? ', then ' + s().onward!.name : '';
@@ -3284,6 +3286,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         tracks: tracks(),
+        units: encounter.units(),
         trackInk: props.admiral ? trackInk() : undefined,
         reference: practice
           ? scene.reference
@@ -3901,6 +3904,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   );
 
   onSettled(() => {
+    if (props.admiral) {
+      try { encounter.setUnits(distanceUnit(localStorage.getItem(distanceKey))); }
+      catch { /* Storage is optional for private sessions. */ }
+    }
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
     // Ships and stations are plotted from the command decks only.
@@ -5217,6 +5224,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const admiralRuler = () => (
     <AdmiralRuler
       scale={scale()!.admiral!}
+      units={encounter.units()}
+      changeUnits={unit => {
+        encounter.setUnits(unit);
+        try { localStorage.setItem(distanceKey, unit); }
+        catch { /* Keep the in-session choice. */ }
+        wake();
+      }}
       battleRadius={gridOrders.detail() ? gridOrders.range() : undefined}
       vertical={hasDock()}
       canRoute={canFrameRoute()}
@@ -5591,7 +5605,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               {trackMenu()}
             </div>
             <div class="ab-raid">
-              <NextRaid controls={encounter} />
+              <Show when={!encounter.hud().exercise}><NextRaid controls={encounter} /></Show>
               <ChooseScenario controls={encounter} open={() => closeBattleTools(() => encounter.panel('scenarios'))} />
             </div>
             <div class="ab-extras">
@@ -6144,14 +6158,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               {(ring) => (
                 <button
                   style={{ color: ring.color }}
-                  title={ring.label + ' · ' + ring.km.toLocaleString('en-US') + ' km'}
+                  title={ring.label + ' · ' + admiralRange(ring.km, encounter.units())}
                   aria-label={'Fit ' + ring.label + ' range'}
                   aria-pressed={selectedStop() === ring.km ? 'true' : 'false'}
                   onClick={() => view?.fitRange(ring.km)}
                 >
                   <i class={{ dashed: ring.dash.length > 0 }} />
                   {ring.short}
-                  <span>{ring.km.toLocaleString('en-US')} km</span>
+                  <span>{admiralRange(ring.km, encounter.units())}</span>
                 </button>
               )}
             </For>
@@ -7541,7 +7555,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </button>
                   <small>Fit range to view</small>
                   <button onClick={recenter}>
-                    <Glyph name="radar" size={14} /> Overview <span>{TACTICAL_FIT.toLocaleString('en-US')} km</span>
+                    <Glyph name="radar" size={14} /> Overview <span>{admiralRange(TACTICAL_FIT, encounter.units())}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -7561,7 +7575,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       >
                         <i style={{ color: ring.color }} />
                         {ring.label}
-                        <span>{ring.km.toLocaleString('en-US')} km</span>
+                        <span>{admiralRange(ring.km, encounter.units())}</span>
                       </button>
                     )}
                   </For>
@@ -7582,7 +7596,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <b>{plotted() ? undefined : s().destination?.port.name}</b>
                 <span>
                   {plotted()
-                    ? (plotted()!.kind === 'ship' ? 'Ship · ' : 'Station · ') + formatDistance(plotRange() / AU_KM)
+                    ? (plotted()!.kind === 'ship' ? 'Ship · ' : 'Station · ') + rangeLabel(plotRange())
                     : targetRange()}
                 </span>
               </div>

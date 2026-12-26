@@ -15,7 +15,7 @@ import { FIGHTER_RANGE, SORTIE_RANGE } from '~/lib/flight/ranges';
 import { isRound, metresPerSecond } from '~/engine/vessel-battle';
 import { BattleIcon, contactClass } from './BattleIcon';
 import { battlePicture, scopeHit, fighterReach, paintScope, degrees, type ScopeHit } from '~/engine/battle-scope';
-import { BattleClock, battleDistance, NextEvent, orders, sources, type createBattleControls } from './VesselBattle';
+import { BattleClock, NextEvent, orders, sources, type createBattleControls } from './VesselBattle';
 import { modalBack } from './voyage-history';
 import './battle-command.css';
 
@@ -178,10 +178,10 @@ export function FighterOrders(props: {
           </div>
           <p>
             {attack()
-              ? 'Guns within ' + battleDistance(1000 * FIGHTER_RANGE) + ' · Pursuit up to ' + battleDistance(1000 * SORTIE_RANGE) + '.'
+              ? 'Guns within ' + c().distance(1000 * FIGHTER_RANGE) + ' · Pursuit up to ' + c().distance(1000 * SORTIE_RANGE) + '.'
               : mission() === 'Patrol'
-                ? 'Circle ' + battleDistance(stationDistance.Patrol) + ' beyond the hull and pursue nearby threats.'
-                : 'Stay ' + battleDistance(stationDistance.Defend) + ' off the hull and engage threats within gun range.'}
+                ? 'Circle ' + c().distance(stationDistance.Patrol) + ' beyond the hull and pursue nearby threats.'
+                : 'Stay ' + c().distance(stationDistance.Defend) + ' off the hull and engage threats within gun range.'}
           </p>
         </div>
         <div>
@@ -215,7 +215,7 @@ export function FighterOrders(props: {
                   </Show>
                   <span>
                     {t.lost || t.rough ? 'Est. ' : ''}
-                    {degrees(t.azimuth)} · {battleDistance(t.range)}
+                    {degrees(t.azimuth)} · {c().distance(t.range)}
                   </span>
                 </button>
               )}
@@ -227,7 +227,7 @@ export function FighterOrders(props: {
               <select value={camera()} onChange={(e) => setCamera(Number(e.currentTarget.value))}>
                 <option value="0">Keep view</option>
                 <For each={fighterViews}>
-                  {(level) => <option value={level.km}>{level.name} · {level.km} km</option>}
+                  {(level) => <option value={level.km}>{level.name} · {c().distance(1000 * level.km)}</option>}
                 </For>
               </select>
             </label>
@@ -347,9 +347,9 @@ export function BattleScope(props: {
     return () => observer.disconnect();
   });
   createEffect(
-    () => ({ scene: picture(), marked: mark()?.id, size: bounds(), metres: reach(), fighters: props.fighters }),
-    ({ scene, marked, size, metres, fighters }) => {
-      hits = paintScope(canvas, size, scene, marked, metres, fighters);
+    () => ({ scene: picture(), marked: mark()?.id, size: bounds(), metres: reach(), fighters: props.fighters, units: c().units() }),
+    ({ scene, marked, size, metres, fighters, units }) => {
+      hits = paintScope(canvas, size, scene, marked, metres, fighters, units);
     },
   );
   const groupName = () => props.fighters && !selectedFighters()
@@ -483,7 +483,7 @@ export function BattleScope(props: {
             <div class="bc-axis">
               000° +X　090° +Y
               <br />
-              {battleDistance(reach())} radius
+              {c().distance(reach())} radius
             </div>
           </div>
           <Show when={mark()}>
@@ -508,7 +508,7 @@ export function BattleScope(props: {
                 <div>
                   <small>Range</small>
                   {t().lost || t().rough ? 'Est. ' : ''}
-                  {battleDistance(t().range)}
+                  {c().distance(t().range)}
                 </div>
                 <div>
                   <small>Closure</small>
@@ -540,7 +540,7 @@ export function BattleScope(props: {
                   <div>
                     <strong>{t().name}</strong>
                     <small>
-                      {t().lost ? 'Estimated' : t().rough ? 'Bearing only' : t().target ? '→ ' + t().target : contactClass(t())} · {battleDistance(t().range)}
+                      {t().lost ? 'Estimated' : t().rough ? 'Bearing only' : t().target ? '→ ' + t().target : contactClass(t())} · {c().distance(t().range)}
                     </small>
                   </div>
                   <span data-near={props.fighters && fighterReach(t()) === 'Gun range'}>
@@ -593,7 +593,7 @@ export function BattleScope(props: {
                   setPanel(undefined);
                 }}>
                   {level.name}
-                  <small>{battleDistance(1000 * level.km)}</small>
+                  <small>{c().distance(1000 * level.km)}</small>
                 </button>
               )}
             </For>
