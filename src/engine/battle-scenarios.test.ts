@@ -173,7 +173,8 @@ describe('a ship fights as what she is', () => {
     const game = joined('battle-line');
     const [target] = ships(game, false);
     for (const unit of [...ships(game, true), ...ships(game, false)]) unit.mind = undefined;
-    ahead(game, target, 5e6);
+    // Inside both Vigil’s pulse turret and the battleship’s rail battery.
+    ahead(game, target, 2e6);
     game.tracks.acquire(target, ratedG);
     game.tracks.observe(game.units, 0, ratedG);
     const [battleship, vigil] = ['White Shield', 'Vigil'].map((name) => {

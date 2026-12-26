@@ -1,5 +1,5 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import { ENGINES, solutionError, weaponReach } from '../lib/flight/ranges';
+import { ENGINES, solutionError, tacticalReach } from '../lib/flight/ranges';
 import { gravity } from './aurora/flight-physics';
 
 // What each weapon is, and how a round finds its way. All in metres, seconds
@@ -18,7 +18,7 @@ const arm = (kind: RoundKind, engine: Engine, prefix: string, damage: number, re
   // Rounds that leave too far apart to swamp anything. The first ones drift
   // until the last is out, and then all light together.
   waits,
-  reach: 1000 * weaponReach[engine],
+  reach: 1000 * tacticalReach[engine],
   error: 1000 * solutionError[engine],
   g: ENGINES[engine].g,
   speed: 1000 * ENGINES[engine].speed,
@@ -81,9 +81,9 @@ export function meeting(r: Vec3, v: Vec3, pull: Vec3, g: number, speed: number, 
 /** What a round coasts at after its boost, in m/s. */
 export const cruise = (shell: Shell) => arms[shell].speed * (arms[shell].g ? 1 - reserve : 1);
 /** Seconds a round takes to reach a contact, or nothing if it cannot. */
-export function flightSeconds(shell: Shell, r: Vec3, v: Vec3, pull: Vec3 = [0, 0, 0]) {
+export function flightSeconds(shell: Shell, r: Vec3, v: Vec3, pull: Vec3 = [0, 0, 0], speed = cruise(shell)) {
   const { g, life } = arms[shell];
-  return meeting(r, v, pull, g, cruise(shell), life);
+  return meeting(r, v, pull, g, speed, life);
 }
 
 /** The thrust a round asks for, in m/s²: a boost onto a meeting course, a

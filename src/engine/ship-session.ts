@@ -11,6 +11,7 @@ import {
   cancel,
   craftSpecs,
   expend,
+  droneLimit,
   expendDrone,
   fits,
   gather,
@@ -1406,6 +1407,11 @@ export class ShipSession {
 
   standing(sortie: number, repeat: boolean) {
     return this.work((industry) => setRepeat(industry, sortie, repeat));
+  }
+
+  reconDrone(recover: boolean) {
+    return this.work(s => !recover ? expendDrone(s) :
+      s.drones < droneLimit(s) ? { ...s, drones: s.drones + 1 } : s);
   }
 
   expendRound(round: Round) {

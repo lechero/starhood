@@ -4,7 +4,7 @@ import type { Basis, Component } from '../lib/fitting/components';
 import { fits } from '../lib/fitting/hardpoints';
 import type { Ship } from '../lib/fitting/locker';
 import { forSale, partRecipes, priceOf } from '../lib/fitting/recipes';
-import { partReach } from '../lib/flight/ranges';
+import { gunReach, partReach } from '../lib/flight/ranges';
 import { classes, type Class } from '../lib/flight/registry';
 import type { Fact, Link, Tier } from '../data/encyclopedia/page';
 import { credits, entry, sized, type Entry } from './encyclopedia-entry';
@@ -59,7 +59,7 @@ function carriers(): Map<string, string[]> {
 function factsOf(part: Component): Fact[] {
   const { effect } = part;
   const ours = (label: string, value: string | number, unit?: string): Fact => ({ label, value, unit, tier: 'ours' });
-  const reach = 'reach' in effect ? partReach[effect.reach] : undefined;
+  const reach = effect.kind === 'gun' ? gunReach(effect) : 'reach' in effect ? partReach[effect.reach] : undefined;
   const material = partRecipes[part.id]?.cost;
   return [
     ours('Mount', 'Size ' + part.size + ', ' + part.mounts.map((m) => mountNames[m]).join(' or ')),

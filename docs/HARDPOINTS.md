@@ -184,6 +184,21 @@ Fits of equal cost on the same hull, fought against each other with `src/lib/fit
 - No figure in the catalog was changed for this table.
 - The duel does not count sensors, baffles or tactical links, so those parts look worse here than they may be.
 
+## Tactical reach
+
+The Admiral takes the longest reaching gun on the installed frame. A missile rack in the battle manifest carries its light rounds. Heavy rounds need fitted tubes even when the manifest lists torpedoes. Friendly ships use the voyage locker. Opposing hulls use their standard fits.
+
+Gun reach is muzzle speed times the useful flight time, which scales with the fourth root of damage. Guided rounds burn to speed and coast within the seeker window. Tune both with `REACH_TUNING` in [ranges.ts](../src/lib/flight/ranges.ts). Distances are in km.
+
+| Weapon | Effective reach |
+| --- | --- |
+| Missile, torpedo, strike drone | 78,000 / 51,000 / 41,000 |
+| Rail XS through XL | 4,000 / 5,500 / 7,500 / 9,700 / 13,000 |
+| MAC mini through spinal | 6,400 / 11,000 / 17,000 / 25,000 / 28,000 |
+| Plasma XS, M, L | 2,800 / 5,300 / 6,900 |
+| Pulse XS, S | 1,900 / 2,700 |
+| Chain, twin chain, autocannon | 610 / 720 / 140 |
+
 ## Older tables that stay
 
 - `BATTERIES` and `MODULES` in `src/lib/flight/shipyard.ts` belong to the ship designer of the simulated battles. The catalog reads its figures for the MAC, torpedoes and drones from there, so no number is written twice. They go when the battles in orbit range replace that simulation.
