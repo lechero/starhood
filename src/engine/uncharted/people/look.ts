@@ -152,7 +152,19 @@ export type Kit =
   | 'chart-tube';
 
 /** The room behind a portrait. */
-export type Backdrop = 'highport' | 'shackleton' | 'phobos-yard' | 'occator' | 'exchange' | 'shipping' | 'ship';
+export type Backdrop =
+  | 'highport'
+  | 'shackleton'
+  | 'phobos-yard'
+  | 'occator'
+  | 'ishtar'
+  | 'terminator'
+  | 'rheasilvia'
+  | 'psyche-deep'
+  | 'pallas-freehold'
+  | 'exchange'
+  | 'shipping'
+  | 'ship';
 
 export type Look = {
   /** Years. It sets the folds of the face and, where the hair says nothing, how grey it is. */

@@ -1,4 +1,5 @@
 import { For, Show } from 'solid-js';
+import { faces } from '~/lib/uncharted/faces';
 import { roll, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 // Drawn art for the towns: the arrival view of each port, the six rooms and
@@ -192,8 +193,28 @@ export function Room(props: { place: PlaceId; ink: string }) {
 const skins = ['#f1c7a3', '#d9a47a', '#b97a52', '#8a5a3a', '#6a4129', '#e8b792'];
 const hairs = ['#1c1917', '#3b2a1e', '#6b4a2a', '#8f8f93', '#d9d6cf', '#a63d2a', '#2a2f3d'];
 const coats = ['#2b4a6f', '#4a2f5a', '#2f5a4a', '#6a3a2a', '#3a3f4f', '#5a5226', '#27505a'];
-/** A portrait drawn from a name: the same name, the same face. */
+/** A portrait: the picture of somebody who has one in `faces`, and a head drawn from the name otherwise. */
 export function Portrait(props: { id: string; size?: number; label?: string }) {
+  return (
+    <Show when={faces[props.id]} fallback={<Drawn id={props.id} size={props.size} label={props.label} />}>
+      {(face) => (
+        <img
+          class="uc-portrait"
+          src={(props.size ?? 64) > 96 ? face().file : face().round}
+          width={props.size ?? 64}
+          height={props.size ?? 64}
+          alt={face().alt}
+          loading="lazy"
+          decoding="async"
+          style={{ 'object-fit': 'cover', 'object-position': 'top' }}
+        />
+      )}
+    </Show>
+  );
+}
+
+/** A portrait drawn from a name: the same name, the same face. */
+function Drawn(props: { id: string; size?: number; label?: string }) {
   const n = (part: string) => roll(props.id, part);
   const skin = () => skins[Math.floor(n('skin') * skins.length)];
   const hair = () => hairs[Math.floor(n('hair') * hairs.length)];

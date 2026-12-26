@@ -56,7 +56,7 @@ const DARK = 0x23262c,
 export const bandLine = (z: number) => 0.064 + 0.42 * (z - 0.085);
 
 export function kitOf(look: Look, s: Shape, room: KitRoom) {
-  const { frame, bone, jaw, cloth, face } = room,
+  const { frame, bone, jaw, cloth } = room,
     props: Prop[] = [],
     hat: Soft[] = [],
     wear: Soft[] = [],
@@ -406,7 +406,15 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
   }
   /** A cord from the back of the neck down to the chest, and where it ends. */
   const cord = (to: number, r: number, paint: number, finish: PropFinish, spread = 0) => {
-    const side = (x: number): V3[] => [[x * 0.02, -0.158, -0.105 * b.n], [x * 0.05, -0.165, -0.085], topOf(cloth, x * 0.068, -0.03, r), on(x * 0.05, -0.222, r), on(x * (0.024 + spread), (to - 0.222) * 0.6 - 0.222, r), on(x * spread, to, r)];
+    // Many places close together, so that it lies on the cloth all the way down.
+    const side = (x: number): V3[] => {
+      const path: V3[] = [[x * 0.02, -0.158, -0.105 * b.n], [x * 0.05, -0.165, -0.085], topOf(cloth, x * 0.068, -0.03, r + 0.0006)];
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12;
+        path.push(on(x * (0.058 + (spread - 0.058) * u ** 0.8), -0.208 + (to + 0.208) * u, r + 0.0006));
+      }
+      return path;
+    };
     if (spread) for (const x of [1, -1]) body({ kind: 'tube', path: side(x), r, paint, finish });
     else body({ kind: 'tube', path: [...side(1), ...side(-1).reverse().slice(1)], r, paint, finish });
     return on(0, to, 0);

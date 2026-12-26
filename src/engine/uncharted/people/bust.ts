@@ -135,6 +135,8 @@ export function bust(look: Look): Bust {
       }
       if (ax > s.half - 0.004 && Math.abs(y + 0.012) < 0.04) to = mixed(to, flush, 0.35);
       to = mixed(to, shade, 0.25 * step(-0.2, -0.9, n[1]));
+      const grown = hair.under?.(x, y, z) ?? 0;
+      if (grown > 0) to = mixed(to, linear(hair.beardPaint), 0.92 * grown);
       const rough = hair.stubble?.(x, y, z) ?? 0;
       if (rough > 0) to = mixed(to, mixed(beardTone, skinTone, 0.45), 0.5 * rough * (0.7 + 0.3 * noise(x * 420, y * 420, z * 420)));
       return { color: to };

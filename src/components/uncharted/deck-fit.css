@@ -34,3 +34,14 @@
 
 /* Her mark keeps its size beside a board's title. */
 .uc-hullmark {flex:none;color:#91dfff}
+
+/* The flight clock stands in the dock's row at the right edge. Her dock is as
+   wide as a phone, so there the clock stands one row up, clear of it. */
+@media (max-width: 499px), (max-width: 740px) and (min-height: 601px) {
+  .sd[data-hud]:not([data-focus]):has(> .uc-dock) > .sd-time {bottom:calc(var(--shelf) + 2px)}
+  /* The zoom rail ends above the clock, not behind it. */
+  .sd[data-hud]:not([data-focus]):has(> .uc-dock) .am-zoom {
+    --rail-bottom:calc(var(--shelf) + 72px);
+    height:min(clamp(350px,43dvh,405px), 100% - var(--rail-top) - var(--rail-bottom));
+  }
+}

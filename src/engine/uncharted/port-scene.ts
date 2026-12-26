@@ -229,7 +229,7 @@ function stationOf(design: Design, name: string, color: number): Port {
 }
 
 /** A class hull at her true length, her middle at the origin. */
-function classHull(hull: Class, load: number, material: Material) {
+export function classHull(hull: Class, load: number, material: Material) {
   const model = shipModel(displayDesign(hull, load), registry[hull].paint, 'display');
   let aft = Infinity,
     fore = -Infinity;

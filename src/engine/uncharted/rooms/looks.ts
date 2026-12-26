@@ -1,3 +1,4 @@
+import type { Class } from '../../../lib/flight/registry';
 import type { FactionId } from '../../../lib/world/factions';
 import type { TownId } from '../../../lib/uncharted/types';
 
@@ -21,11 +22,15 @@ export interface Look {
   /** The world in the window, and the place on it that faces the room. */
   world: string;
   face: [lat: number, lon: number];
-  /** How far off it is, in its own radii, and where its middle is from the middle of the window, in degrees. */
+  /** How far off it is, in its own radii. */
   away: number;
-  shift: [right: number, up: number];
+  /** Where its edge stands in the window, in degrees above the middle of the glass, and how far right of the glass its own middle is. */
+  limb: number;
+  aside: number;
   /** Where the sun stands for that world, as the camera sees it. */
   sun: [number, number, number];
+  /** The colour of the sky where the port has one: no star is seen through it. */
+  haze?: number;
   /** Whose emblem hangs on the wall. Nobody owns Pallas Freehold: the raider crews call it home. */
   owner: FactionId;
   wall: number;
@@ -38,15 +43,20 @@ export interface Look {
   key: number;
   fill: number;
   level: number;
+  /** What its bar puts on the counter. */
+  serves: 'drinks' | 'breakfast' | 'meals' | 'soup';
+  /** The hull on the slip of its yard. */
+  slip: Class;
   own: Own;
 }
 
 export const looks: Record<TownId, Look> = {
   highport: {
     world: 'earth',
-    face: [22, -38],
+    face: [3, 12],
     away: 2.15,
-    shift: [5, -16],
+    limb: 2,
+    aside: 7,
     sun: [0.5, 0.62, 0.6],
     owner: 'earth-accord',
     wall: 0x6f86a6,
@@ -57,13 +67,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xf2f7ff,
     fill: 0x7fb4ff,
     level: 1.05,
+    serves: 'drinks',
+    slip: 'Courier',
     own: 'carpet',
   },
   shackleton: {
     world: 'moon',
     face: [-64, 12],
     away: 1.8,
-    shift: [3, -19],
+    limb: 1.5,
+    aside: 5,
     sun: [0.66, 0.5, 0.56],
     owner: 'selene',
     wall: 0xb4b9c2,
@@ -74,13 +87,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xffffff,
     fill: 0xc9c2e6,
     level: 1.12,
+    serves: 'breakfast',
+    slip: 'Tanker',
     own: 'sparks',
   },
   'phobos-yard': {
     world: 'mars',
     face: [-10, -70],
     away: 2.77,
-    shift: [2, -5],
+    limb: 4.6,
+    aside: 9,
     sun: [0.45, 0.6, 0.66],
     owner: 'mars-commonwealth',
     wall: 0x9a543c,
@@ -91,13 +107,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xffd9b0,
     fill: 0xff8a5c,
     level: 1,
+    serves: 'drinks',
+    slip: 'Frigate',
     own: 'tomatoes',
   },
   occator: {
     world: 'ceres',
-    face: [-8, 61],
+    face: [-10, 61],
     away: 1.9,
-    shift: [4, -20],
+    limb: 2.5,
+    aside: 4,
     sun: [0.5, 0.66, 0.56],
     owner: 'occator',
     wall: 0x3f6069,
@@ -108,13 +127,17 @@ export const looks: Record<TownId, Look> = {
     key: 0xdff8ff,
     fill: 0x58d6e6,
     level: 0.95,
+    serves: 'soup',
+    slip: 'Prospector',
     own: 'line',
   },
   ishtar: {
     world: 'venus',
     face: [10, 40],
-    away: 1.25,
-    shift: [0, -34],
+    away: 1.07,
+    limb: 1.5,
+    aside: 0,
+    haze: 0xf0d9a0,
     sun: [0.3, 0.8, 0.5],
     owner: 'independents',
     wall: 0xc2a257,
@@ -125,13 +148,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xffe9a8,
     fill: 0xf2c36b,
     level: 1.1,
+    serves: 'meals',
+    slip: 'Courier',
     own: 'gardens',
   },
   terminator: {
     world: 'mercury',
     face: [8, 30],
-    away: 2.15,
-    shift: [6, -15],
+    away: 1.12,
+    limb: 2,
+    aside: 0,
     sun: [0.92, 0.3, 0.24],
     owner: 'earth-accord',
     wall: 0x4a3f3a,
@@ -142,13 +168,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xfff0cc,
     fill: 0xff9a3c,
     level: 0.92,
+    serves: 'meals',
+    slip: 'Hauler',
     own: 'shade',
   },
   rheasilvia: {
     world: 'vesta',
-    face: [-58, 20],
-    away: 2.15,
-    shift: [3, -15],
+    face: [-75, 20],
+    away: 1.25,
+    limb: 2.4,
+    aside: 3,
     sun: [0.5, 0.6, 0.62],
     owner: 'halden',
     wall: 0x7c6d52,
@@ -159,13 +188,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xffe4b4,
     fill: 0xc9a06b,
     level: 1,
+    serves: 'meals',
+    slip: 'Prospector',
     own: 'noise',
   },
   'psyche-deep': {
     world: 'psyche',
     face: [0, 0],
-    away: 2.15,
-    shift: [3, -13],
+    away: 1.3,
+    limb: 2,
+    aside: 3,
     sun: [0.6, 0.5, 0.62],
     owner: 'halden',
     wall: 0x505a69,
@@ -176,13 +208,16 @@ export const looks: Record<TownId, Look> = {
     key: 0xd6e4ff,
     fill: 0x8aa2c8,
     level: 0.9,
+    serves: 'meals',
+    slip: 'Hauler',
     own: 'locks',
   },
   'pallas-freehold': {
     world: 'pallas',
     face: [20, 10],
     away: 2.15,
-    shift: [3, -14],
+    limb: 3,
+    aside: 5,
     sun: [0.5, 0.62, 0.6],
     owner: 'raiders',
     wall: 0x5a4444,
@@ -193,6 +228,8 @@ export const looks: Record<TownId, Look> = {
     key: 0xffc8a6,
     fill: 0xd06a6a,
     level: 0.95,
+    serves: 'drinks',
+    slip: 'Cutter',
     own: 'patches',
   },
 };

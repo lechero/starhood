@@ -5,7 +5,7 @@
 // that page in a browser with a graphics card, and the page sends every picture
 // back here. It listens to this computer only.
 //
-//   --only=highport,occator-bar   only these: a port's arrival view, or one room
+//   --only=highport,occator-bar   only these: a port's arrival view, or one room; `ports` or `rooms` for all of a kind
 //   --ports=highport,occator      everything of these ports
 //   --review=<folder>             also one sheet for each port and each kind of room, to look at
 //   --out=<folder>                where the pictures go, in place of public/uncharted
@@ -53,9 +53,12 @@ const server = createServer(async (request, response) => {
       const parts: Buffer[] = [];
       for await (const part of request) parts.push(part as Buffer);
       const body = Buffer.concat(parts);
-      response.writeHead(204).end();
-      if (url.searchParams.has('said')) return void console.log(body.toString());
+      if (url.searchParams.has('said')) {
+        response.writeHead(204).end();
+        return void console.log(body.toString());
+      }
       if (url.searchParams.has('done')) {
+        response.writeHead(204).end();
         const failed = body.toString();
         let heavy = 0,
           all = 0;
@@ -71,14 +74,15 @@ const server = createServer(async (request, response) => {
         if (failed) console.log('Failed: ' + failed);
         return void finish(failed || heavy ? 1 : 0);
       }
+      // The page is answered when the file is written, so the last one is on disk before the end.
       const name = url.searchParams.get('name') ?? '';
-      if (!/^(ports|rooms|review)\/[\w-]+\.(webp|png)$/.test(name)) return;
       const sheet = name.startsWith('review/');
-      if (sheet && !review) return;
+      if (!/^(ports|rooms|review)\/[\w-]+\.webp$/.test(name) || (sheet && !review)) return void response.writeHead(400).end();
       const file = sheet ? join(review!, name.slice(7)) : join(out, name);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, body);
       if (!sheet) sizes.set(name, body.length);
+      response.writeHead(204).end();
       return void console.log(name, Math.round(body.length / 1024) + ' kB');
     }
     if (url.pathname === '/') return void response.writeHead(200, { 'content-type': 'text/html' }).end(page);

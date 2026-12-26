@@ -78,12 +78,13 @@ export function lowerFace(c: Clay, s: Shape) {
   // The floor of the mouth, from the chin to the throat.
   c.ball([0, -0.084 * L, 0.03], [0.035 * f.jaw, 0.02, 0.04], { k: 0.026 });
   c.ball([0.0465 * f.wide, -0.012, 0.055], [0.019, 0.014 * f.bones, 0.019 * f.bones], { both: true, k: 0.024 });
-  c.ball([0.039 * f.wide, -0.047 * L, 0.049], [0.0225 * f.cheeks, 0.031, 0.0245 * f.cheeks], { both: true, k: 0.03 });
+  const full = 0.45 + 0.55 * f.cheeks;
+  c.ball([0.039 * f.wide, -0.047 * L, 0.049], [0.0225 * full, 0.031, 0.0245 * full], { both: true, k: 0.032 });
   // The round of the teeth under the lips.
-  c.ball([0, -0.0635 * L, 0.062], [0.034, 0.027, 0.03], { k: 0.026 });
+  c.ball([0, -0.0635 * L, 0.062], [0.034, 0.027, 0.03], { k: 0.028 });
   if (old > 0.15 || f.cheeks > 1.15) {
-    const sag = 0.7 + 0.35 * old + 0.5 * Math.max(0, f.cheeks - 1.15);
-    c.ball([0.036 * f.jaw, -0.088 * L, 0.04], [0.016 * sag, 0.014 * sag, 0.02 * sag], { both: true, k: 0.022 });
+    const sag = 0.7 + 0.3 * old + 0.4 * Math.max(0, f.cheeks - 1.15);
+    c.ball([0.036 * f.jaw, -0.088 * L, 0.038], [0.016 * sag, 0.014 * sag, 0.02 * sag], { both: true, k: 0.034 });
   }
 }
 
@@ -101,7 +102,6 @@ function nose(c: Clay, s: Shape) {
   );
   c.ball([0, y, z - 0.006], [0.0098 * w, 0.0085, 0.0095], { k: 0.008 });
   c.ball([0.0118 * w, y - 0.003, z - 0.0165], [0.0078, 0.0066, 0.0085], { both: true, k: 0.007 });
-  c.ball([0.0062 * w, y - 0.0088, z - 0.013], [0.0036, 0.003, 0.005], { both: true, cut: true, k: 0.003 });
 }
 
 function eyes(c: Clay, s: Shape) {
@@ -138,56 +138,27 @@ function eyes(c: Clay, s: Shape) {
 function mouth(c: Clay, s: Shape, lip: number, skin: number) {
   const { f, old, mouthY: y, mouthHalf: w } = s,
     full = f.lips * (1 - 0.3 * old),
-    z = 0.093,
-    up = 0.0045 * f.smile;
+    up = 0.0045 * f.smile,
+    [top, low] = [0.0031 * full, 0.0039 * full];
+  /** The front of the face as it is before the lips, at a place across and up. */
+  const front = (x: number, yy: number) => {
+    let d = 0.13;
+    while (d > 0.04 && c.at(x, yy, d) > 0) d -= 0.0004;
+    return d;
+  };
+  // The lips lie on the face from the middle to the corners, a little proud of it in the middle.
+  const on = (x: number, yy: number, out: number): V3 => [x, yy, front(x, yy) + out];
+  const upper = [on(0, y + 0.0034 * full, 0.3 * top), on(w * 0.5, y + 0.003 * full + up * 0.3, 0.25 * top), on(w * 0.94, y + 0.0004 + up, -0.0004)],
+    lower = [on(0, y - 0.0041 * full, 0.3 * low), on(w * 0.5, y - 0.0036 * full + up * 0.3, 0.2 * low), on(w * 0.9, y - 0.0006 + up, -0.0004)],
+    line = [on(0, y, 0.0017 * full), on(w * 0.6, y + 0.0003 + up * 0.4, 0.0014 * full), on(w * 0.99, y + up, 0.0005)],
+    dip = on(0, y - 0.0165 * f.long, 0.002);
   c.with({ paint: lip });
-  c.limb(
-    [
-      [0, y + 0.0034 * full, z - 0.001],
-      [w * 0.55, y + 0.003 * full + up * 0.3, z - 0.004],
-      [w * 0.94, y + 0.0004 + up, z - 0.0135],
-    ],
-    [0.0031 * full, 0.0029 * full, 0.0016],
-    { both: true, k: 0.006 },
-  );
-  c.limb(
-    [
-      [0, y - 0.0041 * full, z - 0.002],
-      [w * 0.5, y - 0.0036 * full + up * 0.3, z - 0.0055],
-      [w * 0.9, y - 0.0006 + up, z - 0.0135],
-    ],
-    [0.0039 * full, 0.0035 * full, 0.0016],
-    { both: true, k: 0.006 },
-  );
+  c.limb(upper, [top, top * 0.92, 0.0015], { both: true, k: 0.005 });
+  c.limb(lower, [low, low * 0.9, 0.0015], { both: true, k: 0.005 });
   c.with({ paint: skin });
-  // The line between the lips.
-  c.limb(
-    [
-      [0, y, z + 0.004],
-      [w * 0.6, y + 0.0003 + up * 0.4, z - 0.002],
-      [w * 0.97, y + up, z - 0.012],
-    ],
-    [0.0012, 0.0012, 0.0009],
-    { both: true, cut: true, k: 0.0025 },
-  );
-  // The dip under the lower lip.
-  c.ball([0, y - 0.0165 * f.long, z + 0.003], [0.012, 0.0035, 0.004], { cut: true, k: 0.01 });
-  // The fold from the nose past the corner of the mouth: it comes with the years and with a broad smile.
-  const deep = 0.9 * old + 0.3 * Math.max(0, f.smile - 0.5);
-  if (deep < 0.3) return;
-  // A soft groove of one width: only how far it sinks into the face changes.
-  const r = 0.0032,
-    sunk = 0.0003 + 0.0009 * deep,
-    on = (x: number, yy: number): V3 => {
-      let d = 0.14;
-      while (d > 0.04 && c.at(x, yy, d) > 0) d -= 0.0004;
-      return [x, yy, d + r - sunk];
-    };
-  c.limb([on(0.0175 * f.noseWide, s.noseY - 0.003), on(w * 0.98, (s.noseY + y) / 2), on(w * 1.26, y + 0.004), on(w * 1.26, y - 0.007)], [r, r, r, r], {
-    both: true,
-    cut: true,
-    k: 0.004,
-  });
+  // The line between the lips, and the dip under the lower one.
+  c.limb(line, [0.0018, 0.0017, 0.0012], { both: true, cut: true, k: 0.003 });
+  c.ball(dip, [0.012, 0.0035, 0.004], { cut: true, k: 0.01 });
 }
 
 function ears(c: Clay, s: Shape) {

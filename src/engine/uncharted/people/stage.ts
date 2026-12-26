@@ -41,12 +41,18 @@ import type { Backdrop, Look } from './look';
 // the colour of the port. Nothing here is in the game: `scripts/uncharted-people.ts`
 // takes the pictures, and the page shows the files.
 
-type Wall = { high: number; low: number; glow: number; key: number; rim: number; panels?: true };
+type Wall = { high: number; low: number; glow: number; key: number; rim: number; panels?: true; split?: true };
 export const walls: Record<Backdrop, Wall> = {
   highport: { high: 0x1d5391, low: 0x0a1d3a, glow: 0x5fa4e6, key: 0xfff6ea, rim: 0x8cc4ff },
   shackleton: { high: 0x4d5260, low: 0x14161d, glow: 0xa2aabb, key: 0xfbfbff, rim: 0xd9c4ff },
   'phobos-yard': { high: 0x7c3521, low: 0x230e0a, glow: 0xd87644, key: 0xffe9d2, rim: 0xffa56a },
   occator: { high: 0x1f4c52, low: 0x0a181c, glow: 0x52bcb4, key: 0xf2fbff, rim: 0x8be4ff },
+  ishtar: { high: 0xb98a3a, low: 0x5a3a16, glow: 0xffe2a0, key: 0xfff4dc, rim: 0xffe0a0 },
+  // The line between day and night runs through the room.
+  terminator: { high: 0xe0862c, low: 0x0d0b12, glow: 0xffd27a, key: 0xfff0e0, rim: 0xffa24a, split: true },
+  rheasilvia: { high: 0x6e6a42, low: 0x26240f, glow: 0xb8b070, key: 0xfff6e4, rim: 0xe6d49a },
+  'psyche-deep': { high: 0xaab6c8, low: 0x56627a, glow: 0xe8f0ff, key: 0xffffff, rim: 0xd0e0ff },
+  'pallas-freehold': { high: 0x6a2430, low: 0x1c080c, glow: 0xb0484e, key: 0xfff2e8, rim: 0xff9a9a },
   exchange: { high: 0x40405a, low: 0x15151f, glow: 0x8686a8, key: 0xfff8ee, rim: 0xc0c0e0 },
   shipping: { high: 0x1f4b62, low: 0x0c1c26, glow: 0x55a0c0, key: 0xfff8ee, rim: 0x9fd8ff },
   ship: { high: 0x2c313b, low: 0x0c0e12, glow: 0xb98242, key: 0xffe8c8, rim: 0x8be4ff, panels: true },
@@ -65,7 +71,7 @@ const materials: Record<Finish | PropFinish, () => MeshPhysicalMaterial> = {
   hair: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.46, specularIntensity: 0.55 }),
   cloth: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.97, sheen: 0.22, sheenRoughness: 0.85, sheenColor: new Color(0.6, 0.6, 0.6) }),
   knit: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: 0.7, sheenRoughness: 0.9, sheenColor: new Color(0.7, 0.7, 0.7) }),
-  leather: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.7 }),
+  leather: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.64, specularIntensity: 0.45 }),
   plastic: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42 }),
   rubber: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.82 }),
   metal: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.9 }),
@@ -111,11 +117,17 @@ function softboxes(renderer: WebGLRenderer) {
   return around;
 }
 
-const wallShader = `uniform vec3 high,low,glow; uniform float panels,wide; varying vec2 q;
+const wallShader = `uniform vec3 high,low,glow; uniform float panels,split,wide; varying vec2 q;
 void main(){
   vec3 c=mix(low,high,smoothstep(-.05,1.05,q.y));
   vec2 d=(q-vec2(.5,.6))*vec2(wide,1.);
   c=mix(c,glow,.6*exp(-dot(d,d)*5.5));
+  if(split>.5){
+    // Night on one side and day on the other, with a bright edge between them.
+    float s=(q.x-.5)*wide+(q.y-.55)*.3;
+    c=mix(low,high,smoothstep(-.02,.02,s));
+    c=mix(c,glow,.8*exp(-pow(max(s,0.)*9.,2.))*step(0.,s));
+  }
   if(panels>.5){
     // A bulkhead: seams, a lamp along the top and a row of rivets.
     float seam=min(abs(q.y-.81),min(abs(q.x-.16),abs(q.x-.9)));
@@ -284,7 +296,7 @@ export function studio(canvas: HTMLCanvasElement) {
     new ShaderMaterial({
       depthTest: false,
       depthWrite: false,
-      uniforms: { high: { value: new Color() }, low: { value: new Color() }, glow: { value: new Color() }, panels: { value: 0 }, wide: { value: 1 } },
+      uniforms: { high: { value: new Color() }, low: { value: new Color() }, glow: { value: new Color() }, panels: { value: 0 }, split: { value: 0 }, wide: { value: 1 } },
       vertexShader: 'varying vec2 q; void main(){q=uv;gl_Position=vec4(position.xy,1.,1.);}',
       fragmentShader: wallShader,
     }),
@@ -374,6 +386,7 @@ export function studio(canvas: HTMLCanvasElement) {
     u.low.value.set(set.low);
     u.glow.value.set(set.glow);
     u.panels.value = set.panels ? 1 : 0;
+    u.split.value = set.split ? 1 : 0;
     u.wide.value = wide / high;
     key.color.set(set.key);
     rim.color.set(set.rim);

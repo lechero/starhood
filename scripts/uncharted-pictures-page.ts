@@ -1,6 +1,7 @@
 // The half of scripts/uncharted-pictures.ts that runs in the browser.
 import { WebGLRenderer } from 'three';
 import { portScene } from '../src/engine/uncharted/port-scene';
+import { roomScene } from '../src/engine/uncharted/rooms';
 import { placeName, towns } from '../src/lib/uncharted/towns';
 import { townIds, type PlaceId, type TownId } from '../src/lib/uncharted/types';
 
@@ -87,7 +88,7 @@ export async function take(asked: URLSearchParams) {
     }
 
     for (const id of ports) {
-      if (!wanted(id)) continue;
+      if (!wanted(id) && !wanted('ports')) continue;
       say.textContent = id;
       const { wide, high } = kinds.ports;
       renderer.setSize(wide * FINE, high * FINE, false);
@@ -106,6 +107,26 @@ export async function take(asked: URLSearchParams) {
         await tell(`${id}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       }
     }
+
+    // The rooms of each port: one stage each, built, drawn and put away.
+    for (const id of ports)
+      for (const place of towns[id].places) {
+        const name = `${id}-${place}`;
+        if (!wanted(name) && !wanted('rooms')) continue;
+        say.textContent = name;
+        const { wide, high } = kinds.rooms;
+        renderer.setSize(wide * FINE, high * FINE, false);
+        try {
+          const stage = roomScene(id, place, wake);
+          await settled(() => stage.render(renderer));
+          await keep('rooms', name);
+          if (stage.triangles > 60_000) await tell(`${name}: ${Math.round(stage.triangles)} triangles`);
+          stage.dispose();
+        } catch (error) {
+          failed.push(name);
+          await tell(`${name}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+        }
+      }
 
     if (review) {
       // One sheet for each port, and one for each kind of room, to look at side by side.

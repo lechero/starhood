@@ -1,7 +1,7 @@
 import type { Layer, Rgb } from '../../life/body';
 import { linear } from '../../life/bake';
 import { Clay, type Solid, type V3 } from '../../life/clay';
-import { folds, noise } from '../../life/cloth';
+import { folds } from '../../life/cloth';
 import { mixed, step } from '../../life/paint';
 import type { Finish, Frame } from './bust';
 import { along } from './head';

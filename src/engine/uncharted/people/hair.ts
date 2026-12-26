@@ -114,8 +114,16 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
         { cut: true, k: 0.004 },
       );
     } else if (styled === 'quiff') {
-      c.ball([0, 0.096, 0.01], [0.06, 0.024, 0.07], {});
-      c.ball([0.004, 0.103, 0.052], [0.046, 0.03, 0.036], { turn: [-0.5, 0, 0.1], k: 0.014 });
+      const mass = curly(
+        (m) => {
+          m.ball([0, 0.094, 0.006], [0.06, 0.024, 0.07], {});
+          m.ball([0.006, 0.101, 0.05], [0.044, 0.028, 0.034], { turn: [-0.5, 0, 0.1], k: 0.014 });
+        },
+        0.0035,
+        0.013,
+        3,
+      );
+      c.solid(mass, { k: 0.012 });
     } else if (styled === 'mop') {
       const mass = curly(
         (m) => {
@@ -133,13 +141,13 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
       clip(c, 0.012);
     } else if (styled === 'bob' || styled === 'long' || styled === 'wavy') {
       const low = styled === 'bob' ? -0.088 : styled === 'long' ? -0.25 : -0.2,
-        wave = styled === 'wavy' ? 0.007 : 0.0016;
+        wave = styled === 'wavy' ? 0.007 : styled === 'long' ? 0.003 : 0.0016;
       // A curtain that hangs from the widest part of the head, open at the face.
       c.solid(
         (x, y, z) => {
           // Below the jaw it falls back from the face, and it thins toward its ends.
           const down = Math.max(0, -0.07 - y),
-            wider = 1 + (styled === 'bob' ? 0.9 : 0.35) * Math.max(0, -0.04 - y),
+            wider = 1 + (styled === 'bob' ? 0.9 : 0.3) * Math.max(0, -0.04 - y),
             thin = styled === 'bob' ? 0 : 0.03 * step(low + 0.11, low, y),
             ring = (Math.hypot(x / ((s.half + 0.017) * wider), (z + 0.012 + (styled === 'bob' ? 0 : 0.42 * down)) / (0.108 * wider)) - 1) * (s.half + 0.017) + thin,
             ripple = wave * (styled === 'wavy' ? Math.sin(y * 95 + 2.5 * noise(x * 40, y * 12, z * 40)) : lay(x, y, z));
@@ -327,6 +335,8 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
             styled === 'buzz' || styled === 'fade' ? 0.5 * step(-0.012, 0.004, scalp(x, y, z)) * step(0.0, 0.02, y + 0.07) : 0,
           )
       : undefined;
+  /** Where a grown beard covers the skin, 0 to 1, and its colour: the skin under it is painted so. */
+  const under = beard ? (x: number, y: number, z: number) => step(0.001, 0.004, grows(x, y, z)) : undefined;
   const any = t > 0 || !!beard || f.brows > 0 || styled === 'braid';
-  return { layers: any ? [layer] : [], finish: { hair: 'hair' } as Record<string, Finish>, stubble, hat, wrapped, paint };
+  return { layers: any ? [layer] : [], finish: { hair: 'hair' } as Record<string, Finish>, stubble, under, beardPaint, hat, wrapped, paint };
 }

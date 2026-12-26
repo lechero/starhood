@@ -24,7 +24,7 @@ import { Parts } from '../../outposts/parts';
 export const DEPTH = 6;
 export const HEIGHT = 4.4;
 /** Where the camera stands, and what it looks at. */
-export const EYE = { at: [0, -4, 1.7], look: [0, DEPTH, 1.72], fov: 40 } as const;
+export const EYE = { at: [0, -4, 1.7], look: [0, DEPTH, 1.72], fov: 43 } as const;
 
 export const hex = (ink: string) => parseInt(ink.slice(1), 16);
 export const css = (tone: number) => '#' + tone.toString(16).padStart(6, '0');
