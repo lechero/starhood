@@ -128,7 +128,7 @@ export interface VesselDeck {
   // Aurora's own flight to a ship or a station of the world she circles, by
   // its chart key: what it would take now, and the order to fly it. `fly`
   // answers with why not, or with nothing once she is away.
-  passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
+  passage?: { review?: (to: string) => boolean; quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
   // What Aurora should be ready for where she lies: the zone, and who holds the world she circles.
   watch?: () => Watch | undefined;
   // An imminent or active engagement takes precedence over the local zone.
@@ -1230,6 +1230,20 @@ export function VesselCommand(props: {
     book.issue(selected().id, plan, now(), epoch());
     props.deck.refresh();
   }
+  // Reviewing a draft is local to this ship and this order. A chart tap,
+  // edit, switch of ship or leaving Helm always requires a fresh review.
+  const [reviewOrder, setReviewOrder] = createSignal(false);
+  const reviewKey = createMemo(() => {
+    if (station() !== 'helm') return;
+    const vessel = selected();
+    return [vessel.id, draft().kind, draft().altitude, draft().target, standing(vessel)?.depart].join('/');
+  });
+  createEffect(reviewKey, () => { setReviewOrder(false); });
+  function reviewFlight() {
+    if (barred()) return;
+    if (!props.deck.charting()) props.deck.chart();
+    setReviewOrder(true);
+  }
   function withdraw(hull: string) {
     settle();
     if (book.cancel(hull, now())) props.deck.refresh();
@@ -1287,6 +1301,7 @@ export function VesselCommand(props: {
     },
   );
   function send(to: string) {
+    if (props.deck.passage?.review?.(to)) return;
     setBound(to);
     sound(to);
     // Taking her in hand shows her up close. The flight is judged on the
@@ -1641,7 +1656,7 @@ export function VesselCommand(props: {
           <Show when={props.deck.charting() && selected().authority === 'flagship' && props.deck.passage}>
             <p class="vc-board-hint">
               <span class="vc-by-mouse">Right-click a ship or a station on the chart to fly Aurora there.</span>
-              <span class="vc-by-touch">Tap a ship on the chart to fly Aurora to her, or plot a course to a station.</span>
+              <span class="vc-by-touch">Tap a ship or station on the chart to review a flight.</span>
             </p>
           </Show>
         </div>
@@ -1856,15 +1871,18 @@ export function VesselCommand(props: {
               </button>
             </div>
             <Show when={props.onSection && station() === 'helm'}>
-              <div class="am-briefing">
-                {identity()}
-                {briefing()}
-              </div>
-              <Show when={props.onCrew}>
-                <button class="vc-order" onClick={() => props.onCrew?.()}>
-                  <Glyph name="compass" size={16} /><span>Bridge crew</span><em>Six stations</em>
-                </button>
-              </Show>
+              <details class="vc-inset">
+                <summary>Ship and bridge details</summary>
+                <div class="am-briefing">
+                  {identity()}
+                  {briefing()}
+                </div>
+                <Show when={props.onCrew}>
+                  <button class="vc-order" onClick={() => props.onCrew?.()}>
+                    <Glyph name="compass" size={16} /><span>Bridge crew</span><em>Six stations</em>
+                  </button>
+                </Show>
+              </details>
             </Show>
             <Show
               when={open().ready}
@@ -2166,15 +2184,18 @@ export function VesselCommand(props: {
                                 </p>
                               )}
                             </Show>
-                            <OrderPlot
-                              plan={order()}
-                              now={now()}
-                              ring={ring().period}
-                              host={ring().host.radiusKm / ring().radius}
-                              name={selected().name}
-                              height={height}
-                              target={meeting(order().order)}
-                            />
+                            <details class="vc-inset">
+                              <summary>Inspect orbit plot</summary>
+                              <OrderPlot
+                                plan={order()}
+                                now={now()}
+                                ring={ring().period}
+                                host={ring().host.radiusKm / ring().radius}
+                                name={selected().name}
+                                height={height}
+                                target={meeting(order().order)}
+                              />
+                            </details>
                             <i>
                               <b style={{ width: 100 * progress(order()) + '%' }} />
                             </i>
@@ -2231,6 +2252,37 @@ export function VesselCommand(props: {
                       )}
                     </Show>
                     <Show when={phaseOf(selected()) !== 'transfer'}>
+                      <Show when={props.onSection && quote()}>
+                        {(offer) => (
+                          <div class="vc-review">
+                            <Show when={offer().ok && (offer() as Plan)}
+                              fallback={<p class="vc-refused">{(offer() as { reason: string }).reason}</p>}>
+                              {(plan) => (
+                                <>
+                                  <p>
+                                    <strong>{selected().name} → {goal(plan().order)}</strong>
+                                    <span>{span(plan().arrive - now())} · Δv {metres(totalDeltaV(plan()))}</span>
+                                  </p>
+                                  <Show when={reviewOrder() && !barred()} fallback={
+                                    <button class="vc-commit" disabled={!!barred()} onClick={reviewFlight}>
+                                      {barred() ?? 'Review order'}
+                                    </button>
+                                  }>
+                                    <button class="vc-order" onClick={() => setReviewOrder(false)}>Cancel review</button>
+                                    <button class="vc-commit" onClick={event => {
+                                      if (event.detail > 1) return;
+                                      setReviewOrder(false);
+                                      commit();
+                                    }}>
+                                      {phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order'}
+                                    </button>
+                                  </Show>
+                                </>
+                              )}
+                            </Show>
+                          </div>
+                        )}
+                      </Show>
                       <div class="vc-kinds" role="group" aria-label="Order">
                         <button
                           aria-pressed={draft().kind === 'orbit' ? 'true' : 'false'}
@@ -2299,62 +2351,70 @@ export function VesselCommand(props: {
                         {(plan) => (
                           <Show
                             when={plan().ok && (plan() as Plan)}
-                            fallback={<p class="vc-refused">{(plan() as { reason: string }).reason}.</p>}
+                            fallback={<Show when={!props.onSection}><p class="vc-refused">{(plan() as { reason: string }).reason}.</p></Show>}
                           >
                             {(flight) => (
                               <>
                                 <Show when={phaseOf(selected()) !== 'waiting'}>
-                                  <OrderPlot
-                                    plan={flight()}
-                                    now={now()}
-                                    ring={ring().period}
-                                    host={ring().host.radiusKm / ring().radius}
-                                    name={selected().name}
-                                    height={height}
-                                    target={meeting(flight().order)}
-                                  />
+                                  <details class="vc-inset">
+                                    <summary>Inspect orbit plot</summary>
+                                    <OrderPlot
+                                      plan={flight()}
+                                      now={now()}
+                                      ring={ring().period}
+                                      host={ring().host.radiusKm / ring().radius}
+                                      name={selected().name}
+                                      height={height}
+                                      target={meeting(flight().order)}
+                                    />
+                                  </details>
                                 </Show>
-                                <dl class="vc-quote">
-                                  <dt>Burn 1</dt>
-                                  <dd>
-                                    {burn(flight().deltaV[0])}
-                                    <em>
-                                      {flight().depart - now() < 1
-                                        ? 'now'
-                                        : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
-                                    </em>
-                                    <Show when={forecast()[0]}>
-                                      {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
-                                    </Show>
-                                  </dd>
-                                  <dt>Coast</dt>
-                                  <dd>
-                                    {span(flight().arrive - flight().depart)}
-                                    <Show when={lapsOf(flight().legs, ring().period)}>
-                                      {(laps) => <em>{laps() === 1 ? '1 lap' : laps() + ' laps'} to close the gap</em>}
-                                    </Show>
-                                  </dd>
-                                  <dt>Burn 2</dt>
-                                  <dd>
-                                    {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
-                                    <Show when={forecast()[1]}>
-                                      {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
-                                    </Show>
-                                  </dd>
-                                  <dt>Total</dt>
-                                  <dd>
-                                    {metres(totalDeltaV(flight()))} <em>arrives in {span(flight().arrive - now())}</em>
-                                  </dd>
-                                </dl>
+                                <details class="vc-inset">
+                                  <summary>Burn details</summary>
+                                  <dl class="vc-quote">
+                                    <dt>Burn 1</dt>
+                                    <dd>
+                                      {burn(flight().deltaV[0])}
+                                      <em>
+                                        {flight().depart - now() < 1
+                                          ? 'now'
+                                          : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
+                                      </em>
+                                      <Show when={forecast()[0]}>
+                                        {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
+                                      </Show>
+                                    </dd>
+                                    <dt>Coast</dt>
+                                    <dd>
+                                      {span(flight().arrive - flight().depart)}
+                                      <Show when={lapsOf(flight().legs, ring().period)}>
+                                        {(laps) => <em>{laps() === 1 ? '1 lap' : laps() + ' laps'} to close the gap</em>}
+                                      </Show>
+                                    </dd>
+                                    <dt>Burn 2</dt>
+                                    <dd>
+                                      {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
+                                      <Show when={forecast()[1]}>
+                                        {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
+                                      </Show>
+                                    </dd>
+                                    <dt>Total</dt>
+                                    <dd>
+                                      {metres(totalDeltaV(flight()))} <em>arrives in {span(flight().arrive - now())}</em>
+                                    </dd>
+                                  </dl>
+                                </details>
                               </>
                             )}
                           </Show>
                         )}
                       </Show>
-                      <button class="vc-commit" disabled={!quote()?.ok || !!barred()} title={barred()} onClick={commit}>
-                        {barred() ?? (standing(selected()) && phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order')}
-                        <Glyph name="right" size={16} />
-                      </button>
+                      <Show when={!props.onSection}>
+                        <button class="vc-commit" disabled={!quote()?.ok || !!barred()} title={barred()} onClick={commit}>
+                          {barred() ?? (phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order')}
+                          <Glyph name="right" size={16} />
+                        </button>
+                      </Show>
                     </Show>
                   </Show>
                 )}

@@ -29,6 +29,8 @@ export function AdmiralRuler(props: {
   battleRadius?: number;
   vertical?: boolean;
   canRoute: boolean;
+  toggleGrid?: () => void;
+  gridHold?: string;
   route: boolean;
   frame: (view: SmartFit) => void;
   fit: () => void;
@@ -66,16 +68,17 @@ export function AdmiralRuler(props: {
     observer.observe(track);
     return () => observer.disconnect();
   });
-  const stops = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
-  const fits = createMemo(() => stops().flatMap((fit) => fit.name === 'Orbit' ? [fit, scale().localFit] : [fit]));
+  // Grid is an overlay and route length changes in flight. Neither is a distance stop.
+  const fits = createMemo(() => scale().fits.filter(fit => fit.name !== 'Route'));
+  const routeFit = () => props.canRoute && scale().fits.find(fit => fit.name === 'Route');
   const labels = createMemo(() => fitLabels(fits(), height(), scale().levels.at(-1)!.log));
   const index = () => scale().position;
   const level = () => scale().current;
   const active = () => smartBand(scale(), props.route);
   const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
-  const nextView = () => nextSmartFit(stops(), index(), props.route);
+  const nextView = () => nextSmartFit(fits(), index(), false);
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
-  const name = () => (props.vertical ? active() : level().name);
+  const name = () => (props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);
   const selection = () => {
     const fit = props.vertical && fitted();
     if (fit) return fit.name;
@@ -88,6 +91,21 @@ export function AdmiralRuler(props: {
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
+      <Show when={props.vertical}>
+        <div class="ad-layers">
+          <button title={props.gridHold ?? 'Toggle grid at this range'} aria-label="Grid"
+            aria-pressed={active() === 'Local' ? 'true' : 'false'}
+            aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
+            <Glyph name="cube" size={16}/> Grid
+          </button>
+          <Show when={routeFit()}>{fit => (
+            <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
+              <Glyph name="route" size={16}/> Fit route
+            </button>
+          )}</Show>
+          <small>{level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged'}</small>
+        </div>
+      </Show>
       <div class="ad-presets">
         <Show when={props.back}>
           <button
@@ -112,7 +130,7 @@ export function AdmiralRuler(props: {
             value={selection()}
             onChange={(event) => {
               const value = event.currentTarget.value;
-              const fit = fits().find((item) => item.name === value);
+              const fit = value === 'Local' ? scale().localFit : fits().find((item) => item.name === value);
               if (fit) return props.frame(fit);
               props.leave?.();
               if (value.startsWith('km:')) {
@@ -270,7 +288,7 @@ export function AdmiralRuler(props: {
                 <button
                   title={views[fit().name].title + ' · ' + fit().range}
                   aria-label={'Zoom to ' + fit().name}
-                  aria-pressed={(fit().name === 'Local' ? active() : fitted()?.name) === fit().name ? 'true' : 'false'}
+                  aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
                   data-zone={views[fit().name].zone}
                   style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
                   onClick={() => props.frame(fit())}
