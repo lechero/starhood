@@ -181,8 +181,8 @@ Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES
 Drag to orbit and pinch to zoom. On a phone, tap the scale below the zoom ruler for presets. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
 
 - **Fleet** on the left shows the ships you command. Tap the vessel name at the top left to browse the full roster.
-- **Ship controls** at bottom center opens Helm, Tactical, CAC and Economy. Choose **Bridge** for the selected vessel’s stations. The separate radar button at bottom left switches between the formation and Aurora.
-- **Course** at bottom left opens Aurora’s flight plan. Choose a destination, preview the trip or execute the course. The button at bottom right pauses or resumes the flight. Tap the time for speed controls.
+- **Ship controls** at bottom center fans five stations out along one arc: Helm, Fire control, Bridge, Air wing and Economy. **Bridge**, at the crown of the arc, opens the selected vessel’s stations. The rim of the key shows Aurora’s hull up its left side and her fuel up its right, and the open fan gives both in figures. The separate radar button at bottom left switches between the formation and Aurora.
+- **Course** at bottom left opens Aurora’s flight plan. Choose a destination, preview the trip or execute the course. The clock at bottom right is a dial. Its hands show flight time, so you can see how fast time runs, and its rim lights one more notch for each step of speed. Tap the dial to pause or resume the flight. The arrows either side of it step slower and faster. Tap the time to choose any rate, or **Auto**.
 - **Economy** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
 - **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
 - **Operations** says what to do next, what is under way and what can be started: a course, cargo, fabrication, station jobs, fleet orders or battle stations. **Aurora** at its foot has her stores, **Decks** and **Flight deck**.

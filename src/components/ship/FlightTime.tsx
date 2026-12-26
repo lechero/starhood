@@ -79,6 +79,49 @@ export function TimeScale(props: {
   );
 }
 
+// The Admiral's chronometer. Its hands show flight time, so the rate is seen
+// before it is read: at a minute a second the long hand sweeps, at an hour a
+// second it is a blur and the short one sweeps.
+const point = (degrees: number, radius: number) => {
+  const a = (degrees * Math.PI) / 180;
+  return (40 + radius * Math.sin(a)).toFixed(2) + ' ' + (40 - radius * Math.cos(a)).toFixed(2);
+};
+const ticks = (major: boolean) =>
+  Array.from({ length: 12 }, (_, hour) => hour)
+    .filter((hour) => (hour % 3 === 0) === major)
+    .map((hour) => 'M' + point(hour * 30, major ? 30 : 31.6) + 'L' + point(hour * 30, 34.4))
+    .join('');
+const minorTicks = ticks(false);
+const majorTicks = ticks(true);
+/** One notch of the bezel for each fixed rate, over 300° with the gap at the foot. */
+function bezel(count: number) {
+  const gap = 5;
+  const span = (300 - gap * (count - 1)) / count;
+  return Array.from({ length: count }, (_, i) => {
+    const from = -150 + i * (span + gap);
+    return 'M' + point(from, 37.6) + 'A37.6 37.6 0 0 1 ' + point(from + span, 37.6);
+  });
+}
+/** A hand turning faster than this many times a second is drawn as a blur. */
+const LEGIBLE_TURNS = 0.75;
+/** How many of the hands the rate has blurred: the second, the minute, then the hour hand. */
+export const blurred = (rate: number) => [60, 3600, 43200].filter((period) => rate > period * LEGIBLE_TURNS).length;
+
+function ClockFace(props: { ms: number; notches: number; lit: number }) {
+  const turn = (period: number) => 'rotate(' + Math.round(((props.ms % period) / period) * 3600) / 10 + ' 40 40)';
+  const arcs = createMemo(() => bezel(props.notches));
+  return (
+    <svg class="am-face" viewBox="0 0 80 80" aria-hidden="true">
+      <For each={arcs()}>{(d, i) => <path class="am-notch" data-lit={i() < props.lit} d={d} />}</For>
+      <path class="am-ticks" d={minorTicks} />
+      <path class="am-ticks" data-major d={majorTicks} />
+      <line class="am-hand" data-hand="hour" x1="40" y1="20" x2="40" y2="14.5" transform={turn(43200000)} />
+      <line class="am-hand" data-hand="minute" x1="40" y1="20" x2="40" y2="10" transform={turn(3600000)} />
+      <line class="am-hand" data-hand="second" x1="40" y1="20" x2="40" y2="8" transform={turn(60000)} />
+    </svg>
+  );
+}
+
 export function FlightTime(props: {
   status: ReturnType<ShipSession['snapshot']>;
   rates?: readonly number[];
@@ -130,7 +173,119 @@ export function FlightTime(props: {
     if (rate()) return 'Time scale';
     return props.cinematic && !atPort() ? 'Cinematic' : 'Auto';
   };
-  return (
+  const ms = createMemo(() => unixMsFromJd(props.status.jd));
+  const rates = () => props.rates ?? shipRates;
+  const fixed = createMemo(() =>
+    rates()
+      .filter((r) => r > 0)
+      .sort((a, b) => a - b),
+  );
+  // What the clock is making now. On Auto in port that is real time.
+  const speed = () => rate() || (atPort() ? 1 : props.status.effectiveRate) || 0;
+  const lit = () => {
+    const at = running() ? speed() : rate();
+    return at ? Math.max(1, fixed().filter((r) => r <= at * 1.001).length) : 0;
+  };
+  const next = (direction: 1 | -1) => stepRate(rates(), rate(), direction, props.status.effectiveRate);
+  const step = (direction: 1 | -1) => {
+    const to = next(direction);
+    if (to !== undefined) props.setRate(to);
+  };
+  const columns = () => (rates().length <= 5 ? rates().length : rates().length % 3 ? 4 : 3);
+  const autoHint = () =>
+    slowed() && !props.status.slowedFrom
+      ? 'A signal slowed the clock. Auto runs on at once.'
+      : 'Auto shows any flight in half a minute, and runs in real time in port';
+  const chrono = () => (
+    <div
+      class="sd-time"
+      role="group"
+      aria-label="Flight clock"
+      data-chrono
+      data-running={running()}
+      data-held={!running()}
+      data-slowed={slowed()}
+      data-blur={running() ? blurred(speed()) : 0}
+    >
+      <button
+        class="am-clock"
+        aria-label="Flight clock settings"
+        title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale() + ' · ' + utc().slice(0, 10)}
+        aria-expanded={props.expanded ? 'true' : 'false'}
+        onClick={() => props.expand?.()}
+      >
+        <b>{props.owner}</b>
+        <span>{utc().slice(11, 19)}</span>
+        <small>
+          {running() ? scale() : 'Paused'} <Glyph name="down" size={12} />
+        </small>
+      </button>
+      <button
+        class="am-step"
+        aria-label="Slower"
+        title="Slower · ,"
+        disabled={next(-1) === undefined}
+        onClick={() => step(-1)}
+      >
+        <Glyph name="slower" size={17} />
+      </button>
+      <button
+        class="sd-hold am-dial"
+        disabled={!holds()}
+        onClick={toggle}
+        aria-label={holds() ? controlLabel() : 'Clock held'}
+        title={holds() ? hint() + ' · Space' : 'The clock is held while a course is plotted'}
+      >
+        <i class="am-smear" data-hand="minute" />
+        <i class="am-smear" data-hand="hour" />
+        <ClockFace ms={ms()} notches={fixed().length} lit={lit()} />
+        <i class="am-hub">{running() ? <PauseIcon /> : <PlayIcon />}</i>
+      </button>
+      <button
+        class="am-step"
+        aria-label="Faster"
+        title="Faster · ."
+        disabled={next(1) === undefined}
+        onClick={() => step(1)}
+      >
+        <Glyph name="faster" size={17} />
+      </button>
+      <Show when={props.expanded}>
+        <div class="sd-clock-settings">
+          <time datetime={utc()} title="Simulation time in UTC">
+            <small>{utc().slice(0, 10)} · UTC</small>
+            {utc().slice(11, 19)}
+          </time>
+          <p class="am-rate-state">
+            <small>{(props.owner ? props.owner + ' · ' : '') + state()}</small>
+            <b>{scale()}</b>
+          </p>
+          <div
+            class="am-rates"
+            role="radiogroup"
+            aria-label={props.preview ? 'Preview time scale' : 'Time acceleration'}
+            style={{ '--columns': columns() }}
+          >
+            <For each={rates()}>
+              {(value) => (
+                <button
+                  role="radio"
+                  aria-checked={rate() === value ? 'true' : 'false'}
+                  data-auto={!value}
+                  data-rate={value}
+                  title={value ? rateLabel(value) + ' of flight time' : autoHint()}
+                  onClick={() => props.setRate(value)}
+                >
+                  {rateLabel(value)}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+      </Show>
+    </div>
+  );
+  const classic = () => (
     <div
       class="sd-time"
       role="group"
@@ -144,49 +299,40 @@ export function FlightTime(props: {
           {running() ? <PauseIcon /> : <PlayIcon />} <span>{running() ? 'Pause' : 'Resume'}</span>
         </button>
       </Show>
-      <Show when={props.compact}>
-        <button class="am-clock" aria-label="Flight clock settings" title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale()}
-          aria-expanded={props.expanded ? 'true' : 'false'} onClick={() => props.expand?.()}>
-          <b>{props.owner}</b>
-          <span>{utc().slice(11, 19)}</span>
-          <small>{running() ? scale() : 'Paused'} <Glyph name="down" size={12} /></small>
-        </button>
-      </Show>
-      <Show when={!props.compact || props.expanded}>
-        <div class="sd-clock-settings">
-          <time datetime={utc()} title={utc().slice(0, 10) + ' · Simulation time in UTC'}>
-            <small>
-              <span>{utc().slice(0, 10)} · </span>UTC
-            </small>
-            {utc().slice(11, 19)}
-          </time>
-          <div class="sd-rate">
-            <small>{props.compact && props.owner ? props.owner + ' · ' : ''}{state()}</small>
-            <TimeScale
-              rates={props.rates}
-              preview={props.preview}
-              value={rate()}
-              reading={scale()}
-              running={props.status.effectiveRate}
-              change={props.setRate}
-            />
-          </div>
-          <Show when={auto()}>
-            <button
-              class="sd-auto"
-              aria-pressed={rate() ? 'false' : 'true'}
-              title={
-                slowed() && !props.status.slowedFrom
-                  ? 'A signal slowed the clock. Auto runs on at once.'
-                  : 'Auto shows any flight in half a minute, and runs in real time in port'
-              }
-              onClick={() => props.setRate(0)}
-            >
-              Auto
-            </button>
-          </Show>
+      <div class="sd-clock-settings">
+        <time datetime={utc()} title={utc().slice(0, 10) + ' · Simulation time in UTC'}>
+          <small>
+            <span>{utc().slice(0, 10)} · </span>UTC
+          </small>
+          {utc().slice(11, 19)}
+        </time>
+        <div class="sd-rate">
+          <small>{state()}</small>
+          <TimeScale
+            rates={props.rates}
+            preview={props.preview}
+            value={rate()}
+            reading={scale()}
+            running={props.status.effectiveRate}
+            change={props.setRate}
+          />
         </div>
-      </Show>
+        <Show when={auto()}>
+          <button
+            class="sd-auto"
+            aria-pressed={rate() ? 'false' : 'true'}
+            title={autoHint()}
+            onClick={() => props.setRate(0)}
+          >
+            Auto
+          </button>
+        </Show>
+      </div>
     </div>
+  );
+  return (
+    <Show when={props.compact} fallback={classic()}>
+      {chrono()}
+    </Show>
   );
 }

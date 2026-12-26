@@ -255,6 +255,7 @@ import './freight.css';
 import './jobs.css';
 import './free-view.css';
 import './admiral-hud.css';
+import './admiral-console.css';
 import './admiral-battle.css';
 
 // Both forms of Economy share one desk. Defer the yard, ledgers and
