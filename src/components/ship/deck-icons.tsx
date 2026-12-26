@@ -135,10 +135,74 @@ const art = {
       <path d="M12 2.8c3.4 4.3 6.2 7.7 6.2 11.3a6.2 6.2 0 0 1-12.4 0c0-3.6 2.8-7 6.2-11.3Z" />
     </>
   ),
+  /** What she is flown at: a mark with its rings. */
+  aim: () => (
+    <>
+      <circle {...soft} cx="12" cy="12" r="8.8" />
+      <circle cx="12" cy="12" r="8.8" />
+      <circle cx="12" cy="12" r="4.6" stroke-opacity=".7" />
+      <circle {...solid} cx="12" cy="12" r="1.5" />
+    </>
+  ),
+  /** An orbit seen from above: the whole ring. */
+  above: () => (
+    <>
+      <circle {...soft} fill-opacity=".14" cx="12" cy="12" r="8.4" />
+      <circle cx="12" cy="12" r="8.4" />
+      <circle {...solid} cx="12" cy="12" r="1.9" />
+    </>
+  ),
+  /** The same orbit from an angle. */
+  tilted: () => (
+    <>
+      <ellipse {...soft} fill-opacity=".14" cx="12" cy="12" rx="9.2" ry="4.9" />
+      <ellipse cx="12" cy="12" rx="9.2" ry="4.9" />
+      <circle {...solid} cx="12" cy="12" r="1.9" />
+    </>
+  ),
+  /** And along its plane, where it is a line. */
+  edge: () => (
+    <>
+      <path d="M2.8 12h18.4" />
+      <circle {...solid} cx="12" cy="12" r="2.4" />
+    </>
+  ),
+  /** A slingshot: in past a world and out again. */
+  swing: () => (
+    <>
+      <circle {...soft} cx="13" cy="12" r="3.4" />
+      <circle cx="13" cy="12" r="3.4" />
+      <path d="M3 19.5c9 1 16.5-2.5 16.5-7.5S14 4.5 8.5 5.5" />
+      <path d="M10.9 3.1 8.5 5.5l3.1 1.4" />
+    </>
+  ),
+  /** Orders taken in hand: the flag at the staff. */
+  command: () => (
+    <>
+      <path {...soft} fill-opacity=".3" d="M6 4.4c4.2-1.9 6.6 1.9 12 0v8.4c-5.4 1.9-7.8-1.9-12 0Z" />
+      <path d="M6 21V4.4c4.2-1.9 6.6 1.9 12 0v8.4c-5.4 1.9-7.8-1.9-12 0" />
+    </>
+  ),
   close: () => <path d="M6.5 6.5 17.5 17.5m0-11-11 11" stroke-width="2" />,
 } satisfies Record<string, () => JSX.Element>;
 
 export type DeckIconName = keyof typeof art;
+
+/** The mark at the head of a panel: the icon of the key that opened it, in that key's ink. */
+export function PanelMark(props: { ink?: string; label?: string; children: JSX.Element }) {
+  return (
+    <i
+      class="am-mark"
+      style={{ '--ink': props.ink }}
+      role={props.label ? 'img' : undefined}
+      aria-label={props.label}
+      title={props.label}
+      aria-hidden={props.label ? undefined : 'true'}
+    >
+      {props.children}
+    </i>
+  );
+}
 
 export function DeckIcon(props: { name: DeckIconName; size?: number }) {
   return (

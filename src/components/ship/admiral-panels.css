@@ -1,0 +1,128 @@
+/* One head for every panel the deck opens: the mark of the key that opened
+   it, in that key's ink, then its name, one line of what it has to say, and
+   the way out. Where a label named a field, an icon does. */
+.am-mark {
+  display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:var(--ink,#96eaff);
+  border:1px solid color-mix(in srgb,var(--ink,#96eaff) 46%,transparent);
+  background:radial-gradient(circle at 50% 26%,color-mix(in srgb,var(--ink,#96eaff) 25%,#0d1b2b),#06121f 74%);
+  box-shadow:inset 0 1px #ffffff14;transition:color .3s,border-color .3s;
+}
+.am-mark svg {color:inherit}
+/* The way out of a panel is one round key, wherever the panel came from. */
+.sd[data-hud] :is(.hh-close,.tb-close,.am-watch header > button,.am-heading > button,.am-board > header > button[aria-label^=Close],.vc-panel-head > button:last-child,.vc-board-head > button[aria-label^=Close]) {
+  display:grid;place-items:center;flex:none;width:40px;height:40px;min-width:0;min-height:0;margin:0 -4px 0 0;padding:0;
+  border:0;border-radius:50%;background:#ffffff0b;color:#b5cfe3;transition:background-color .16s,color .16s,scale .12s ease-out;
+}
+.sd[data-hud] :is(.hh-close,.tb-close,.am-watch header > button,.am-heading > button,.am-board > header > button[aria-label^=Close],.vc-panel-head > button:last-child,.vc-board-head > button[aria-label^=Close]):hover {background:#1c4560;color:#fff}
+.sd[data-hud] :is(.hh-close,.tb-close,.am-watch header > button,.am-heading > button,.am-board > header > button[aria-label^=Close],.vc-panel-head > button:last-child,.vc-board-head > button[aria-label^=Close]):active {scale:.94}
+
+/* A panel's small keys are round too: the one that unfolds it, the one that
+   frames what is picked, and the slingshot's, which is styled with its card. */
+.sd[data-hud] :is(.hh-more,.hh-frame) {
+  place-items:center;flex:none;width:40px;height:40px;min-height:0;padding:0;
+  border:var(--rim);border-radius:50%;background:#0f2434;color:#96eaff;transition:background-color .16s,color .16s;
+}
+.sd[data-hud] .hh-frame {display:grid}
+.sd[data-hud] :is(.hh-more,.hh-frame):hover {background:#16344a;color:#fff}
+.sd[data-hud] .hh-more[aria-expanded=true] {background:#14506b;color:#effaff}
+.hh-more svg {transition:rotate .22s ease}
+.hh-more[aria-expanded=true] svg {rotate:180deg}
+
+/* The helm. Its mark takes the lamp of what she is doing. */
+.hh .am-mark {--ink:#85e6ff}
+.hh[data-lit] .am-mark {--ink:#ffb84d}
+.hh[data-mode=down] .am-mark {--ink:#ff8f7a}
+.hh header {align-items:center;gap:10px}
+.hh h2 {margin:0 0 2px}
+.hh-aim label > span {display:grid;place-items:center;flex:none;width:36px;color:#85e6ff}
+.sd[data-hud] .hh-eyes button {display:grid;place-items:center;min-height:38px}
+.hh-eyes button .dk {color:#96eaff}
+.hh-eyes button[aria-pressed=true] .dk {color:#fff}
+/* Her readings run on one line, a figure after its sign. */
+.hh dl.hh-reads {display:flex;flex-wrap:wrap;gap:4px 16px}
+.hh .hh-reads > div {display:flex;align-items:baseline;gap:6px;min-width:0}
+.hh .hh-reads dt {display:flex;align-self:center;font:600 10.5px var(--font-sans);color:#93adc2}
+.hh .hh-reads dt .dk {color:#70dfff}
+.hh .hh-reads dd {margin:0}
+
+/* Fire control and the air wing wear the helm's shape. */
+.am-watch header {gap:10px}
+.am-watch header > div {flex:1;min-width:0}
+.am-watch h2 {font-size:18px;line-height:1.15;margin-bottom:2px}
+.am-watch header p {font-size:12.5px;line-height:1.35;color:#c3d6e6}
+.sd[data-hud] .am-watch > div {gap:8px}
+.sd[data-hud] .am-watch > div button {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:4px 12px;
+  border:var(--rim);border-radius:10px;background:#0f2434;color:#d6ebfa;font:620 14px var(--font-sans);
+}
+.sd[data-hud] .am-watch > div button:hover {background:#16344a}
+.sd[data-hud] .am-watch > div button:last-child {flex:1.5}
+.am-watch > div button svg {color:#96eaff;flex:none}
+.am-watch > small {font:500 12px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:#a9c4d8}
+
+/* One bright key says go, on these as on the course sheet and the bridge. A
+   course she plots, a berth she takes and a slingshot keep their own inks. */
+.sd[data-hud] :is(.hh-go:not([data-kind=plot],[data-kind=dock],.hs-go *),.am-watch > div button:last-child) {
+  border-color:transparent;background:var(--cyan);color:#041728;font-weight:640;
+}
+.sd[data-hud] :is(.hh-go:not([data-kind=plot],[data-kind=dock],.hs-go *),.am-watch > div button:last-child):not(:disabled):hover {background:#b6f3ff;color:#041728}
+.sd[data-hud] :is(.hh-go:not([data-kind=plot],[data-kind=dock],.hs-go *),.am-watch > div button:last-child) svg {color:inherit}
+.sd[data-hud] .hh-go:not([data-kind=plot],[data-kind=dock],.hs-go *) small {color:#0d3a52}
+
+/* With something picked, the bright key is the one about it, and casting off steps back. */
+.sd[data-hud] .hh[data-contact] > .hh-go.hh-go {border:var(--rim);background:#0f2434;color:#d6ebfa;font-weight:620}
+.sd[data-hud] .hh[data-contact] > .hh-go.hh-go:not(:disabled):hover {background:#16344a;color:#fff}
+
+/* The view sheet and a station of the bridge. */
+.sd[data-hud] .am-heading {gap:10px}
+.am-heading b {flex:1;min-width:0}
+.vc-panel-head .am-mark {width:32px;height:32px}
+
+/* A board's tab is its icon, in the ink of what it has to say, over the word
+   for it. The open one has its name too. The command board's lists count
+   beside their icons. */
+.sd[data-hud] .bs-tabs button:has(> svg) {
+  grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;row-gap:3px;
+  flex:1 1 0;width:auto;min-width:0;padding:5px;text-align:center;
+}
+.bs-tabs button > svg {color:var(--ink,#96eaff)}
+.sd[data-hud] .bs-tabs button:has(> svg):not([aria-pressed=true]) b {display:none}
+.sd[data-hud] .bs-tabs button:has(> svg)[aria-pressed=true] {
+  grid-template-columns:auto minmax(0,1fr);column-gap:7px;justify-items:start;align-items:center;
+  flex:0 0 auto;padding:5px 10px 5px 8px;text-align:left;
+}
+.bs-tabs button[aria-pressed=true] > svg {grid-row:1 / span 2}
+.sd[data-hud] .am-board .bs-tabs button[aria-pressed=true]:has(> svg) {max-width:56%}
+.am-board .bs-tabs button[aria-pressed=true]:has(> svg) small {width:auto;min-width:0;max-width:100%}
+/* The row and its words read the same on every board, the books included. */
+.sd[data-hud] .am-board .bs .bs-tabs {gap:2px}
+.sd[data-hud] .am-board .bs .bs-tabs small {font:550 9.5px/1.3 var(--font-mono);letter-spacing:0;text-transform:none;text-align:inherit}
+.sd[data-hud] .vc-board-head button {display:flex;align-items:center;gap:5px}
+.vc-board-head button svg {color:var(--cyan);flex:none}
+
+/* A phone keeps the icon of every tab and the name of the one that is open. */
+@media(max-width:950px) and (orientation:portrait),(max-height:600px) {
+  .sd[data-hud] .am-board .bs-tabs button:has(> svg) {display:flex;justify-content:center;gap:6px;flex:1 1 0;width:auto;min-width:0;min-height:40px}
+  .sd[data-hud] .am-board .bs-tabs button:has(> svg)[aria-pressed=true] {flex:2.6 1 0}
+}
+@media(max-width:600px),(max-height:600px) {
+  .sd[data-hud] .vc-stations {display:flex}
+  .sd[data-hud] .vc-stations button {display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px}
+  .sd[data-hud] .vc-stations button[aria-pressed=true] {flex:2.4 1 0}
+  .sd[data-hud] .vc-stations button:not([aria-pressed=true]) span {display:none}
+  .sd[data-hud] .vc-stations button svg {width:19px;height:19px}
+  .sd[data-hud] .vc-board-head button span {display:none}
+  .sd[data-hud] .vc-board-head button {min-width:54px;justify-content:center}
+}
+/* In hand on a phone the helm folds to the burns, and all of them fit under
+   the chart: the mark and the keys fold with it. */
+@media(max-width:699px) {
+  .sd[data-hud] > .hh[data-mode=hand]:not([data-more]) {gap:5px}
+  .hh[data-mode=hand]:not([data-more]) .am-mark {width:28px;height:28px}
+  .hh[data-mode=hand]:not([data-more]) .am-mark svg {width:16px;height:16px}
+  .hh[data-mode=hand]:not([data-more]) h2 {margin:0}
+  .sd[data-hud] .hh[data-mode=hand]:not([data-more]) :is(.hh-more,.hh-close,.hh-swing-open) {width:34px;height:34px}
+  .hh[data-mode=hand]:not([data-more],[data-contact]) .hh-aim {padding-top:0;border-top:0}
+  .sd[data-hud] .hh[data-mode=hand]:not([data-more]) .hh-eyes button {min-height:34px}
+  .sd[data-hud] .hh[data-mode=hand]:not([data-more]) .hh-pad button {min-height:40px}
+}

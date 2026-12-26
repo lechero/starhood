@@ -17,6 +17,7 @@ import { Dynamic, type JSX } from '@solidjs/web';
 import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
 import { AdmiralRuler, viewIcon } from './AdmiralRuler';
+import { DeckIcon, PanelMark } from './deck-icons';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
 import { dispatchLocal, localShip } from '~/engine/local-command';
@@ -256,6 +257,7 @@ import './jobs.css';
 import './free-view.css';
 import './admiral-hud.css';
 import './admiral-console.css';
+import './admiral-panels.css';
 import './admiral-battle.css';
 
 // Both forms of Economy share one desk. Defer the yard, ledgers and
@@ -606,9 +608,9 @@ export function ShipDeck(props: {
   const [linear, setLinear] = createSignal(false);
   const [perspective, setPerspective] = createSignal<ShipPerspective>('free');
   const angles = [
-    { key: 'top', name: 'Top down', icon: 'radar' },
-    { key: 'angled', name: 'Angled', icon: 'layers' },
-    { key: 'side', name: 'Side', icon: 'panel' },
+    { key: 'top', name: 'Top down', icon: 'above' },
+    { key: 'angled', name: 'Angled', icon: 'tilted' },
+    { key: 'side', name: 'Side', icon: 'edge' },
     { key: 'chase', name: 'Chase', icon: 'ship' },
   ] as const;
   function orient(key: ShipPerspective) {
@@ -6007,6 +6009,9 @@ export function ShipDeck(props: {
   }
   const sheetHeader = (title: string) => (
     <header class="am-heading">
+      <PanelMark>
+        <DeckIcon name="layers" size={19} />
+      </PanelMark>
       <b>{title}</b>
       <button aria-label={'Close ' + title} onClick={() => changeSheet()}>
         <Glyph name="close" />
@@ -6211,7 +6216,7 @@ export function ShipDeck(props: {
                       setBattlePane(undefined);
                     }}
                   >
-                    <Glyph name={preset.icon} size={17} />
+                    <DeckIcon name={preset.icon} size={18} />
                     {preset.name}
                   </button>
                 )}
@@ -6937,22 +6942,27 @@ export function ShipDeck(props: {
           <Show when={sheet() === 'air' || sheet() === 'fire'}>
             <section class="am-watch" aria-label={sheet() === 'air' ? 'Air wing' : 'Fire control'}>
               <header>
-                <div><small>{sheet() === 'air' ? 'CAC' : 'Tactical'} · {clockOwner()} {s().paused ? 'paused' : 'live'}</small>
-                  <h2>{sheet() === 'air' ? 'Air wing' : 'Fire control'}</h2></div>
+                <PanelMark ink={sheet() === 'air' ? '#c3abff' : '#ffa48e'}
+                  label={(sheet() === 'air' ? 'Combat air control' : 'Tactical') + ' · ' + clockOwner() + (s().paused ? ' paused' : ' live')}>
+                  <DeckIcon name={sheet() === 'air' ? 'wing' : 'fire'} size={20} />
+                </PanelMark>
+                <div>
+                  <h2>{sheet() === 'air' ? 'Air wing' : 'Fire control'}</h2>
+                  <Show when={sheet() === 'air'} fallback={
+                    <p>Threats · {threats()?.condition ?? 'clear'} · Hull {Math.round(integrity(plant(), 'armor'))}%</p>
+                  }>
+                    <p>{squadronRoll().map(sq => sq.name + ' · ' + squadronNote(sq)).join('  ·  ')}</p>
+                  </Show>
+                </div>
                 <button aria-label="Close station" onClick={() => changeSheet()}><Glyph name="close" size={18} /></button>
               </header>
-              <Show when={sheet() === 'air'} fallback={
-                <p>Threats · {threats()?.condition ?? 'clear'} · Hull {Math.round(integrity(plant(), 'armor'))}%</p>
-              }>
-                <p>{squadronRoll().map(sq => sq.name + ' · ' + squadronNote(sq)).join('  ·  ')}</p>
-              </Show>
               <div>
                 <button onClick={() => {
                   leaving();
                   if (sheet() === 'air') view?.frameFighter(32);
                   else fitFleet();
                 }}><Glyph name="focus" size={16}/>{sheet() === 'air' ? '32 km' : 'Formation'}</button>
-                <button onClick={commandWatch}>{encounter.patrol() || encounter.inBattle() ? 'Open orders' : 'Take command'}</button>
+                <button onClick={commandWatch}><DeckIcon name="command" size={18} />{encounter.patrol() || encounter.inBattle() ? 'Open orders' : 'Take command'}</button>
               </div>
               <Show when={!encounter.patrol() && !encounter.inBattle()}>
                 <small>Taking command pauses flight for fleet orders.</small>
@@ -8058,7 +8068,7 @@ export function ShipDeck(props: {
                 </Show>
                 <Show when={scale()?.admiral}>
                   <label class="ad-angle" title="Camera perspective">
-                    <Glyph name={angles.find((angle) => angle.key === perspective())?.icon ?? 'radar'} size={16} />
+                    <DeckIcon name={angles.find((angle) => angle.key === perspective())?.icon ?? 'above'} size={17} />
                     <Glyph name="down" size={11} />
                     <select
                       aria-label="Camera perspective"
@@ -8090,7 +8100,7 @@ export function ShipDeck(props: {
                         if (hasDock()) changeSheet();
                       }}
                     >
-                      <Glyph name={preset.icon} size={15} />
+                      <DeckIcon name={preset.icon} size={18} />
                       <span>{preset.name}</span>
                     </button>
                   )}

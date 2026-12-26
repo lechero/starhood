@@ -158,12 +158,7 @@
   /* With something picked at a berth, the lines to it take the room of the hint. */
   .hh[data-mode=berth]:has(.hh-lines) .hh-hint:not([data-held]):not(:has(button)) {display:none}
   /* In hand she is flown by the chart: the helm folds to the burns, and the readings wait behind a button. */
-  .sd[data-hud] .hh[data-mode=hand] .hh-more {
-    display:block;min-height:36px;margin:-3px 0 0;padding:0 10px;flex-shrink:0;
-    border:var(--rim);border-radius:8px;background:#0f2434;color:#bcd3e2;font:600 11.5px var(--font-sans);
-  }
-  .sd[data-hud] .hh[data-mode=hand] .hh-more[aria-expanded=true] {background:#14506b;color:#effaff}
-  .sd[data-hud] .hh[data-mode=hand] .hh-close {height:36px;margin:-3px -8px 0 -4px}
+  .sd[data-hud] .hh[data-mode=hand] .hh-more {display:grid}
   .hh[data-mode=hand]:not([data-more]) :is(header small,header p,dl) {display:none}
   .hh[data-mode=hand]:not([data-more]) h2 {margin:7px 0 0}
   .hh[data-mode=hand]:not([data-more]) .hh-hint:not([data-held]) span {visibility:hidden}
@@ -186,15 +181,8 @@
 .hh[data-contact] header p,.hh[data-contact] header small {display:none}
 .hh[data-contact] header {align-items:center}
 .hh[data-contact] h2 {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sd[data-hud] .hh[data-contact] .hh-more {
-  display:block;min-height:36px;padding:0 10px;border:var(--rim);border-radius:8px;
-  background:#0f2434;color:#bcd3e2;font:600 12px var(--font-sans)
-}
-.sd[data-hud] .hh[data-contact] .hh-close {margin:-5px -8px -5px 0}
-.sd[data-hud] .hh .hh-frame {
-  display:flex;align-items:center;gap:4px;border-radius:8px;margin-left:auto;padding:0 7px;
-  color:#90e6ff;background:#102e41;min-height:34px;font:550 12px var(--font-sans)
-}
+.sd[data-hud] .hh[data-contact] .hh-more {display:grid}
+.sd[data-hud] .hh .hh-frame {margin-left:auto}
 .hh .hh-aim-reads {align-items:center;gap:6px;flex-wrap:wrap}
 .hh .hh-aim-reads b {font-size:14px}
 .hh .hh-aim-reads span {font-size:11px}
