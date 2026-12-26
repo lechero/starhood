@@ -13,11 +13,13 @@ import { freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
 import { answers, fight, payToll, run } from '~/lib/uncharted/raiders';
 import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
+import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns, typicalDays } from '~/lib/uncharted/towns';
 import { showWindfall, type CradleLook } from '~/engine/uncharted/windfall-look';
 import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
+import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName } from './icons';
 import { day, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
@@ -259,9 +261,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   );
 
   const aboutDays = (to: TownId) => {
-    return daysOf(Math.round(typicalDays(town() ?? 'highport', to)));
+    return daysOf(Math.round(typicalDays(town() ?? 'highport', to, game())));
   };
-  const far = (to: TownId) => !!town() && typicalDays(town()!, to) > s().provisionsDays;
+  const far = (to: TownId) => !!town() && typicalDays(town()!, to, game()) > s().provisionsDays;
   const where = () => {
     const g = game();
     if (g.call) return 'Berthed at ' + towns[g.call.town].name;
@@ -374,6 +376,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Head icon="hull" title={game().name + ' · Magpie'} sub="MG-0417 · 140 m · what she is and what she could be" onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
               <Show when={told()}><p class="uc-told">{told()}</p></Show>
+              <DeckPlan game={game()} />
               <For each={depts}>
                 {(dept) => (
                   <>
@@ -555,6 +558,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         <b>{mate.name}</b>
                         <small>{stationNames[mate.station]} · {cr(mate.wage)} a day</small>
                         <Pips n={mate.skill} of={5} />
+                        <small class="uc-effect">{desk(game(), mate.station).effect}</small>
                         <p>{people[mate.id]?.was}</p>
                         <Show when={people[mate.id]?.trait}><small>{people[mate.id]!.trait}</small></Show>
                         <Show when={people[mate.id]?.wants}><small>Would like: {lines[people[mate.id]!.wants!].name.toLowerCase()}</small></Show>
@@ -566,6 +570,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   )}
                 </For>
               </div>
+              <For each={desks(game()).filter((d) => d.empty)}>{(d) => <p class="uc-hint">{d.effect}</p>}</For>
               <p class="uc-hint">Two bunks are free for a shuttle pilot, a prospector, a steward or a gunner. People looking for a berth sit in the bar of each port.</p>
             </div>
           </Show>

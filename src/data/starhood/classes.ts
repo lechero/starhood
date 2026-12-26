@@ -219,3 +219,31 @@ export const classArticles: Record<Class, Article> = {
     ],
   },
 };
+
+// The Magpie's own boat. She is no class of the registry, so her page has its
+// numbers from src/lib/uncharted/ship.ts and its words from here.
+export const wrenArticle: Article = {
+  summary:
+    'A shuttle that is mostly frame: two seats, two clamps and four small thrusters. She hangs under a Magpie and does everything the ship is too big to do.',
+  sections: [
+    {
+      title: 'What she is like',
+      text: [
+        'A blunt cabin with two seats, and behind it an open frame with two clamps. The clamps take two pods, or a cabin module for passengers, or a drill pack. Whatever she carries rides outside, so a port can count it before you have said a word.',
+        'She has no drive worth the name. Four small thrusters stand on outriggers, and she has skids to stand on herself. She lets go of her cradle, sinks clear of the ship and goes about her business, and a leg to a station or a rock takes her as long as it takes anyone.',
+      ],
+    },
+    {
+      title: 'Who flies them',
+      text: [
+        'Whoever the captain can spare. A Magpie leaves the yard with one, and a second costs less than most things that keep air in. Yards sell them without questions, because there is nothing about a Wren to ask.',
+      ],
+    },
+    {
+      title: 'Not to be confused with',
+      text: [
+        'The Petrel. A Petrel has a ramp, a roof over its cargo and a hangar to go home to, and is too long for a cradle by a wide margin. A Wren has never been indoors.',
+      ],
+    },
+  ],
+};

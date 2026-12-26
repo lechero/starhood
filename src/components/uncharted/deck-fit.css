@@ -5,3 +5,7 @@
   .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)) .hh-open {bottom:calc(var(--shelf) + 52px)}
   .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)):has(.sd-window .sn-vector) .hh-open {bottom:calc(var(--shelf) + 110px)}
 }
+
+/* What a keeper's answer came to, under the words that said it. And what a desk gives, under its pips. */
+.uc-town .uc-figure {margin-top:4px;color:#cfe6f5;font:500 12.5px/1.4 var(--font-mono);letter-spacing:0}
+.uc-people .uc-effect {display:block;color:#a8f1ff}

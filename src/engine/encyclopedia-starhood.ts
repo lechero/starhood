@@ -1,6 +1,6 @@
 import { classmates, type Fact, type Link } from '~/data/encyclopedia/page';
 import type { Organisation } from '~/data/encyclopedia/organisation';
-import { classArticles } from '~/data/starhood/classes';
+import { classArticles, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
@@ -15,6 +15,7 @@ import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
 import { livingSol } from '../lib/world/system';
+import { wren as wrenSheet } from '../lib/uncharted/ship';
 import { entry, fromArticle, hex, sized, type Entry } from './encyclopedia-entry';
 import { classPage, forcePages, powerPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
@@ -256,6 +257,26 @@ const boats = (Object.keys(workboats) as (keyof typeof workboats)[]).map((id) =>
   });
 });
 
+// The Magpie's own boat. The stage has no model of her yet, so her page is words and her outline.
+const wren = fromArticle(wrenArticle, {
+  id: 'wren',
+  name: wrenSheet.class,
+  category: 'Small craft',
+  type: 'Utility shuttle',
+  origin: registry.Magpie.operator,
+  universe: 'starhood',
+  color: registry.Magpie.paint,
+  ...sized({ label: 'Length', value: wrenSheet.metres, unit: 'm' }),
+  metres: wrenSheet.metres,
+  facts: [
+    { label: 'Length', value: wrenSheet.metres, unit: 'm' },
+    { label: 'Carries', value: `${wrenSheet.pods} pods, or ${wrenSheet.seats} passengers, or a drill pack` },
+    { label: 'A second one', value: wrenSheet.price, unit: 'cr' },
+  ],
+  links: [{ to: classPage('Magpie'), as: 'carried by' }],
+  source: { text: true },
+});
+
 const round = (n: number, digits = 3) => Number(n.toPrecision(digits));
 function worldFacts(body: Body): Fact[] {
   const hours = body.rotationHours && Math.abs(body.rotationHours);
@@ -297,6 +318,7 @@ const worlds = bodies.map((body) =>
 export const starhoodEntries: Entry[] = [
   ...classEntries,
   ...boats,
+  wren,
   ...stations,
   ...outposts,
   ...portEntries,

@@ -11,7 +11,7 @@ import { accept, board, cancel, estimate, freeCabins, handOver, jobHold, load, l
 import { keepers, placeName, towns, typicalBurn, typicalDays, type Town as TownData } from '~/lib/uncharted/towns';
 import { cr, daysOf, goodsIds, townIds, DAY, type Game, type GoodsId, type PlaceId, type RumourKind, type TownId } from '~/lib/uncharted/types';
 import { figure, lines, offerOf, sheet, tierOf } from '~/lib/uncharted/upgrades';
-import { greeting, placeLines } from '~/lib/uncharted/words';
+import { apart, clock, greeting, placeLines, say } from '~/lib/uncharted/words';
 import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { Arrival, Portrait, Room } from './art';
 import { Icon } from './icons';
@@ -78,9 +78,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
     const g = game();
     const bound = g.jobs.find((j) => j.loaded && j.to !== props.town);
     if (bound) {
-      const warn = courseWarning(g, { from: town().world, to: towns[bound.to].world, seconds: typicalDays(props.town, bound.to) * DAY, fuelKg: 0 });
+      const warn = courseWarning(g, { from: town().world, to: towns[bound.to].world, seconds: typicalDays(props.town, bound.to, game()) * DAY, fuelKg: 0 });
       if (warn && /provisions/.test(warn)) return warn;
-      const need = typicalBurn(props.town, bound.to) * s().tankKg;
+      const need = typicalBurn(props.town, bound.to, game()) * s().tankKg;
       if (fuel() < need) return 'You are short about ' + tonnes(need - fuel()) + ' of fuel for ' + towns[bound.to].name + '.';
     }
     return castOffHold(g) ?? 'She is clear to cast off.';
@@ -89,7 +89,12 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
     const status = props.deck.status();
     if (status.phase !== 'arrived' && status.phase !== 'parked') return props.ui.setSaid('A course is laid in. Take on fuel before you lay it, or clear it first.');
     const q = fuelQuote(game(), props.town, fuel(), want);
-    if (!q.kg) return props.ui.setSaid(q.full ? 'The tanks are full.' : 'A tonne is ' + cr(q.perTonne) + ' here, and the purse does not reach.');
+    if (!q.kg)
+      return props.ui.setSaid(
+        (say.keeper(keeper().id, 'harbour', q.full ? 'full' : 'short', { time: clock(now()) }, game().seed) ?? '') +
+          '\n' +
+          (q.full ? 'The tanks are full.' : 'A tonne is ' + cr(q.perTonne) + ' here, and the purse does not reach.'),
+      );
     // The gauge as it stood: the deck's reading lags the tank by a beat.
     const before = fuel();
     if (act((g) => buyFuel(g, port(g), q.kg))) {
@@ -123,9 +128,12 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
             <div>
               <b>{keeper().name}</b>
               <small>{keeper().role}</small>
-              <p>
-                “{props.ui.said() || greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”
-              </p>
+              <Show when={props.ui.said()} fallback={<p>“{greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>}>
+                <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
+                <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
+                  <p class="uc-figure">{apart(props.ui.said()).figure}</p>
+                </Show>
+              </Show>
             </div>
           </div>
         </Show>
@@ -196,6 +204,17 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 off={provisionsQuote(game(), props.town).full ? 'The stores are full' : undefined}
                 onRun={() => act((g) => buyProvisions(g, port(g)))}
               />
+              <Show when={game().jobs.find((j) => j.to !== props.town)}>
+                {(bound) => (
+                  <Cmd
+                    label={'Stores for ' + towns[bound().to].name}
+                    note={'About ' + daysOf(Math.ceil(typicalDays(props.town, bound().to, game()))) + ' out, and three to spare'}
+                    price={cr(provisionsQuote(game(), props.town, Math.ceil(typicalDays(props.town, bound().to, game())) + 3).cost)}
+                    off={daysAboard(game()) >= Math.ceil(typicalDays(props.town, bound().to, game())) + 3 ? 'She carries enough' : undefined}
+                    onRun={() => act((g) => buyProvisions(g, port(g), Math.ceil(typicalDays(props.town, towns[bound().to].id, g)) + 3))}
+                  />
+                )}
+              </Show>
               <Cmd
                 label="Ten days more"
                 price={cr(provisionsQuote(game(), props.town, Math.floor(daysAboard(game())) + 10).cost)}
@@ -231,8 +250,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 {(to) => (
                   <Cmd
                     label={towns[to].name + ' · ' + towns[to].worldName}
-                    note={'About ' + daysOf(Math.round(typicalDays(props.town, to))) + ' · fuel about ' + tonnes(typicalBurn(props.town, to) * s().tankKg)}
-                    off={typicalDays(props.town, to) > s().provisionsDays ? daysOf(Math.round(typicalDays(props.town, to))) + '. She carries provisions for ' + s().provisionsDays : undefined}
+                    note={'About ' + daysOf(Math.round(typicalDays(props.town, to, game()))) + ' · fuel about ' + tonnes(typicalBurn(props.town, to, game()) * s().tankKg)}
+                    off={typicalDays(props.town, to, game()) > s().provisionsDays ? daysOf(Math.round(typicalDays(props.town, to, game()))) + '. She carries provisions for ' + s().provisionsDays : undefined}
                     onRun={() => {
                       aboard();
                       props.deck.course(towns[to].world);
