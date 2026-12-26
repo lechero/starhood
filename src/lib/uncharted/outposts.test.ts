@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MIN_TOLL } from '../world/encounters';
 import { leftIn, sellBack, siteOf, sites, trueReserve } from './claims';
 import { castOffHold, tick } from './game';
-import { freePods, ownCost, ownPods, sell, stow } from './goods';
+import { ownCost, ownPods, sell, stow } from './goods';
 import {
   BIG_BUNKER, BUNKER, GUARD_DAYS, GUARD_FEE, JUMP_CHANCE, JUMP_DAYS, JUMP_NOTICE_DAYS, JUMP_SHARE, OUTPOST_HOURS, OUTPOST_PRICE, OUTPOST_RATE,
   addWork, buildOutpost, bunker, bunkerOf, collect, collectHold, guardHold, hireGuard, hoursToAnswer, outpostHold, outpostPrice, rateOf, riskOf,
@@ -174,6 +174,26 @@ describe('B6: an outpost on a claim', () => {
     const back = sailTo({ ...mars, call: { ...mars.call!, berthPaid: true } }, 'occator', 34);
     expect(deedOf(back, site).outpost!.pods).toBe(BUNKER);
     expect(ownPods(ok(collect(back, site)), 'hydrate')).toBe(20);
+  });
+  it('changes nothing between two tellings of the clock when nothing happened, so no screen is drawn again for it', () => {
+    const full = later(standing(owner('occator', 4, 'dantu-flats'), 'dantu-flats'), 10);
+    const told = { ...full, at: full.at + 900 };
+    expect(settleOutposts(told)).toBe(told);
+    expect(settleOutposts(told).deeds).toBe(full.deeds);
+    // A drill at work changes the deed only when a pod is up.
+    const digging = later(standing(owner('occator', 4, 'dantu-flats'), 'dantu-flats'), 1);
+    expect(settleOutposts({ ...digging, at: digging.at + 900 }).deeds).toBe(digging.deeds);
+  });
+  it('starts the drill again from the hour room is made, not from the day the bunker filled', () => {
+    const site = 'dantu-flats';
+    const full = later(standing(owner('occator', 4, site), site), 30);
+    const emptied = ok(collect(full, site));
+    expect(deedOf(emptied, site).outpost!.pods).toBe(4);
+    expect(deedOf(later(emptied, 0.1), site).outpost!.pods).toBe(4);
+    expect(deedOf(later(emptied, 1), site).outpost!.pods).toBe(10);
+    const bigger = ok(addWork(full, site, 'bunker'));
+    expect(deedOf(later(bigger, 0.1), site).outpost!.pods).toBe(BUNKER);
+    expect(deedOf(later(bigger, 1), site).outpost!.pods).toBe(BUNKER + 6);
   });
   it('goes with the deed when it is handed back, once the bunker has been brought up', () => {
     const site = 'dantu-flats';

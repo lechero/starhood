@@ -36,7 +36,10 @@ export const rateOf = (o: Pick<Outpost, 'works'>) => OUTPOST_RATE * (o.works.inc
 export const bunkerOf = (o: Pick<Outpost, 'works'>) => (o.works.includes('bunker') ? BIG_BUNKER : BUNKER);
 const worldName = (s: Site) => s.near[0].toUpperCase() + s.near.slice(1);
 const deedOf = (game: Game, id: string) => game.deeds.find((d) => d.site === id);
-const put = (game: Game, deed: Deed): Game => ({ ...game, deeds: game.deeds.map((d) => (d.site === deed.site ? deed : d)) });
+/** The game with this deed in place of the one it holds. The same game when nothing changed, so a screen is not drawn again for it. */
+const put = (game: Game, deed: Deed): Game => (game.deeds.includes(deed) ? game : { ...game, deeds: game.deeds.map((d) => (d.site === deed.site ? deed : d)) });
+/** A full bunker stops the drill. When room opens, it starts again from that moment. */
+const reopened = (o: Outpost, t: number): Outpost => (o.pods >= bunkerOf(o) ? { ...o, at: Math.max(o.at, t) } : o);
 /** The claims office she stands in, or none. */
 const office = (game: Game) => (game.call && towns[game.call.town].cabinet ? game.call.town : undefined);
 
@@ -92,7 +95,7 @@ export function addWork(game: Game, id: string, work: OutpostWork): Did {
   if ('no' in paid) return paid;
   const deed = deedOf(paid.game, id)!;
   return did(
-    put(paid.game, { ...deed, outpost: { ...deed.outpost!, works: [...deed.outpost!.works, work] } }),
+    put(paid.game, { ...deed, outpost: { ...(work === 'bunker' ? reopened(deed.outpost!, game.at) : deed.outpost!), works: [...deed.outpost!.works, work] } }),
     works[work].name + ' for ' + s.name + ': ' + cr(works[work].price) + '. ' + works[work].does,
   );
 }
@@ -102,8 +105,8 @@ function digTo(game: Game, deed: Deed, t: number): Deed {
   const o = deed.outpost;
   if (!o || t <= o.at) return deed;
   const cap = Math.min(bunkerOf(o) - o.pods, leftIn(game, deed));
-  // A full bunker or empty ground banks no time.
-  if (cap < 1) return { ...deed, outpost: { ...o, at: t } };
+  // A full bunker or empty ground: the drill is stopped (see `reopened`).
+  if (cap < 1) return deed;
   const rate = rateOf(o);
   const could = Math.floor(((t - o.at) / DAY) * rate + 1e-9);
   const dug = Math.min(could, cap);
@@ -153,7 +156,7 @@ export function collect(game: Game, id: string): Did {
   const pods = Math.min(o.pods, freePods(settled));
   const hours = loadHours(settled, { pods, heads: 0 });
   const next: Game = {
-    ...put(settled, { ...deed, outpost: { ...o, pods: o.pods - pods } }),
+    ...put(settled, { ...deed, outpost: { ...reopened(o, settled.at), pods: o.pods - pods } }),
     hold: stow(settled.hold, s.ore, pods),
     busy: { until: Math.max(settled.busy?.until ?? 0, settled.at) + hours * HOUR, what: 'Bringing ore up from ' + s.name },
     tally: { ...settled.tally, dug: settled.tally.dug + pods },
@@ -234,7 +237,7 @@ function rob(game: Game, jump: Jump, how: string): Game {
   const share = JUMP_SHARE[deed ? riskOf(deed) : 'quiet'] || JUMP_SHARE.watched;
   const lost = o ? Math.min(o.pods, Math.max(o.pods >= 1 ? 1 : 0, Math.floor(o.pods * share))) : 0;
   let next = setJump(game, { ...jump, end: lost ? 'lost' : 'nothing', lost });
-  if (deed && o && lost) next = put(next, { ...deed, outpost: { ...o, pods: o.pods - lost } });
+  if (deed && o && lost) next = put(next, { ...deed, outpost: { ...reopened(o, Math.min(game.at, Math.max(jump.due, o.at))), pods: o.pods - lost } });
   return note(
     next,
     lost

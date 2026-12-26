@@ -1,4 +1,5 @@
 import { createEffect, createSignal, onSettled } from 'solid-js';
+import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { withBridge } from '~/lib/flight/bridge-link';
@@ -71,7 +72,7 @@ export function TopBar() {
           <span>{location.pathname === '/admiral' ? '' : saved() ? 'Continue ' : 'Play '}</span>Admiral
         </a>
         <a class="sh-uncharted" aria-label={chartered() ? 'Continue Uncharted' : 'Play Uncharted'} href={paths.uncharted()} aria-current={location.pathname === '/uncharted' ? 'page' : undefined}>
-          <Glyph name="route" size={16} />
+          <svg width="18" height="18" viewBox={`0 0 ${markBox} ${markBox}`} fill="currentColor" aria-hidden="true"><path d={windfallMark} /></svg>
           <span>{location.pathname === '/uncharted' ? '' : chartered() ? 'Continue ' : 'Play '}</span><b>Uncharted</b>
         </a>
         <a class="sh-link" aria-label="Explorer" href={paths()} aria-current={location.pathname === '/' ? 'page' : undefined}>

@@ -6,6 +6,7 @@ import { mixed, step } from '../../life/paint';
 import type { Finish, Frame } from './bust';
 import { frontOf } from './dress';
 import { along, curls, strands, type Shape } from './head';
+import { bandLine } from './kit';
 import type { Kit, Look } from './look';
 
 // Hair, eyebrows and beards, as sculpted masses and not as strands. A head
@@ -92,8 +93,12 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
 
   const hairClay = (c: Clay) => {
     c.with({ paint, coat: 0, k: 0.012 });
-    if (t > 0) c.over(bone, 0.002, { crease: thick, paint });
-    if (hat) return;
+    // What a style adds comes first, so that a band round the head can cut it and leave the hair under it.
+    if (!hat) masses(c);
+    if (look.kit.includes('bandana')) c.keep((_x, y, z) => bandLine(z) + 0.011 - y, 0.006);
+    if (t > 0) c.over(bone, 0.002, { crease: thick, paint, k: 0.012 });
+  };
+  const masses = (c: Clay) => {
     const clip = (c2: Clay, more = 0) => c2.keep((x, y, z) => -scalp(x, y, z) - more, 0.01);
     if (styled === 'part') {
       c.ball([-0.014, 0.092, 0.012], [0.066, 0.026, 0.074], { turn: [0.1, 0, 0.16] });

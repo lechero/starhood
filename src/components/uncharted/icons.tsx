@@ -1,6 +1,8 @@
 // Icons for the places of a town, the purse and the state of the ship: one
 // path each on a 24 grid, 1.7 stroke, round ends, no fill, so they sit beside
 // the deck's own (src/components/ui/icons.tsx) and read at 16 px.
+import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
+
 const drawn = {
   /** A bollard with a line made fast to it. */
   harbour: 'M5 20h14M9.500 20v-8h5v8M8 12h8M9 12V9.500a3 3 0 0 1 6 0V12m-.5 3.500c3.200.1 5-1.700 6-5.500',
@@ -61,3 +63,12 @@ export function Icon(props: { name: IconName; size?: number }) {
   );
 }
 export const iconNames = Object.keys(iconPaths) as IconName[];
+
+/** Her own mark: her plan from above, bow to the upper right, traced from the hull as built. */
+export function Mark(props: { size?: number }) {
+  return (
+    <svg class="uc-hullmark" width={props.size ?? 24} height={props.size ?? 24} viewBox={`0 0 ${markBox} ${markBox}`} fill="currentColor" aria-hidden="true">
+      <path d={windfallMark} />
+    </svg>
+  );
+}

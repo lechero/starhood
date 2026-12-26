@@ -31,3 +31,6 @@
   .uc-table td:nth-child(2),.uc-table .uc-none {font-size:10.5px}
   .uc-table .uc-deal {padding:4px 5px;font-size:11px}
 }
+
+/* Her mark keeps its size beside a board's title. */
+.uc-hullmark {flex:none;color:#91dfff}

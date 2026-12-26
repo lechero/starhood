@@ -10,7 +10,8 @@ import { answerSignal, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharte
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { daysAboard } from '~/lib/uncharted/harbour';
 import { freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
-import { answers, fight, payToll, run } from '~/lib/uncharted/raiders';
+import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
+import { LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
 import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { desk, desks } from '~/lib/uncharted/desks';
@@ -20,7 +21,7 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { DeckPlan } from './DeckPlan';
-import { Icon, type IconName } from './icons';
+import { Icon, type IconName, Mark } from './icons';
 import { day, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
 import './uncharted.css';
@@ -113,10 +114,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   );
 }
 
-function Head(props: { title: string; sub: string; onClose: () => void; icon: IconName }) {
+function Head(props: { title: string; sub: string; onClose: () => void; icon: IconName; mark?: boolean }) {
   return (
     <header class="uc-head">
-      <Icon name={props.icon} size={22} />
+      <Show when={props.mark} fallback={<Icon name={props.icon} size={22} />}>
+        <Mark size={28} />
+      </Show>
       <div>
         <h2>{props.title}</h2>
         <p>{props.sub}</p>
@@ -373,7 +376,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           </Show>
 
           <Show when={props.ui.board() === 'ship'}>
-            <Head icon="hull" title={game().name + ' · Magpie'} sub="MG-0417 · 140 m · what she is and what she could be" onClose={() => props.ui.setBoard(undefined)} />
+            <Head icon="hull" mark title={game().name + ' · Magpie'} sub="MG-0417 · 140 m · what she is and what she could be" onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
               <Show when={told()}><p class="uc-told">{told()}</p></Show>
               <DeckPlan game={game()} />
@@ -430,6 +433,27 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 </For>
               </ul>
 
+              <Show when={warnings(game()).length}>
+                <h3>Jumpers</h3>
+                <ul class="uc-craft">
+                  <For each={warnings(game())}>
+                    {(jump) => (
+                      <li>
+                        <Icon name="raider" size={22} />
+                        <span>
+                          <b>
+                            {jump.crew} is making for {siteOf(jump.site)?.name}
+                          </b>
+                          <small class="uc-why">
+                            {jump.met ? 'She is at the bunker now.' : 'At the bunker in ' + hoursLeft(jump.due - now()) + '. Be there, post a guard at a claims office, or let them have their share.'}
+                          </small>
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+
               <Show when={game().deeds.length}>
                 <h3>Your claims</h3>
                 <ul class="uc-craft">
@@ -449,7 +473,20 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                             <Show when={idle() >= 0 && digHold(game(), idle(), deed.site)}>
                               <small class="uc-why">{digHold(game(), idle(), deed.site)}</small>
                             </Show>
+                            <Show when={bunker(game(), deed)}>
+                              {(b) => (
+                                <small>
+                                  {b().building ? 'Outpost: the builders need ' + Math.ceil(b().hoursToStand) + ' h more' : 'Outpost: ' + b().pods + ' of ' + b().size + ' pods in the bunker · ' + b().rate + ' a day'}
+                                  {b().guarded ? ' · a cutter stands over it for ' + daysOf(Math.ceil(b().guardDays)) : ''}
+                                </small>
+                              )}
+                            </Show>
                           </span>
+                          <Show when={deed.outpost}>
+                            <button class="uc-deal" disabled={!!collectHold(game(), deed.site)} title={collectHold(game(), deed.site)} onClick={() => say(act((g) => collect(g, deed.site)))}>
+                              Bring up
+                            </button>
+                          </Show>
                           <button class="uc-deal" disabled={idle() < 0 || !!digHold(game(), idle(), deed.site)} onClick={() => say(act((g) => dig(g, idle(), deed.site)))}>
                             Dig
                           </button>
@@ -675,8 +712,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={answers(game(), drop())}>
         {(a) => (
           <div class="uc-veil">
-            <article class="uc-card uc-meeting" role="alertdialog" aria-modal="true" aria-label="A shadow astern">
-              <small><Icon name="raider" size={16} /> A shadow astern</small>
+            <article class="uc-card uc-meeting" role="alertdialog" aria-modal="true" aria-label={a().meeting.site ? 'Jumpers at your claim' : 'A shadow astern'}>
+              <small><Icon name="raider" size={16} /> {a().meeting.site ? 'Jumpers at ' + siteOf(a().meeting.site!)?.name + ': win or pay and the bunker is untouched' : 'A shadow astern'}</small>
               <h2>{a().raider.name}</h2>
               <p>
                 {a().raider.word} Hull {a().raider.hull}, {a().raider.guns} guns, {a().raider.drive} g. Yours: hull {game().hull}, 2 guns, {s().drives.at(-1)} g, {usedPods(game())} pods in the hold.
@@ -696,7 +733,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 <section>
                   <h3>Fight · {Math.round(a().fight * 100)}%</h3>
                   <ul><For each={a().fightParts}>{([what, points]) => <li><span>{what}</span><b>{points > 0 ? '+' : ''}{points}</b></li>}</For></ul>
-                  <small>Won: 4 to 11 hull points, and salvage. Lost: 20 to 33 hull points and half your own pods. Passengers hear the guns.</small>
+                  <small>Won: {WON_HULL[0]} to {WON_HULL[1]} hull points, and salvage. Lost: {LOST_HULL[0]} to {LOST_HULL[1]} hull points and half your own pods. Passengers hear the guns.</small>
                   <button class="uc-go" onClick={() => answerRaider(fight)}>Fight</button>
                 </section>
                 <section>

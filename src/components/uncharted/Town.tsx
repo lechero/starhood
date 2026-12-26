@@ -8,13 +8,17 @@ import { cameAboard, castOffHold, courseWarning, hoursLeft, stoodIn } from '~/li
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, seePrices, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
 import { berthFee, buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
 import { accept, board, cancel, estimate, freeCabins, handOver, jobHold, load, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
+import {
+  GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE,
+  addWork, buildOutpost, bunker, collect, collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
+} from '~/lib/uncharted/outposts';
 import { keepers, placeName, towns, typicalBurn, typicalDays, type Town as TownData } from '~/lib/uncharted/towns';
 import { cr, daysOf, goodsIds, townIds, DAY, type Game, type GoodsId, type PlaceId, type RumourKind, type TownId } from '~/lib/uncharted/types';
 import { figure, lines, offerOf, sheet, tierOf } from '~/lib/uncharted/upgrades';
 import { apart, clock, greeting, placeLines, say } from '~/lib/uncharted/words';
 import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import type { HandedBack } from '~/lib/uncharted/deed-paper';
-import { dayOf, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
+import { dayOf, outpostWorks, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
 import { Arrival, Portrait, Room } from './art';
 import { BeltMap } from './BeltMap';
 import { DeckPlan, ShipPapers } from './DeckPlan';
@@ -574,6 +578,29 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 )}
               </For>
             </div>
+            <Show when={warnings(game()).length}>
+              <h3>Jumpers · a warning comes six days ahead</h3>
+              <div class="uc-jobs">
+                <For each={warnings(game())}>
+                  {(jump) => (
+                    <article>
+                      <header>
+                        <b>
+                          {jump.crew} is making for {siteOf(jump.site)?.name}
+                        </b>
+                        <em>{jump.met ? 'here' : hoursLeft(jump.due - now())}</em>
+                      </header>
+                      <small>Be at the site’s world when they come, post a guard on the deed below, or let them have their share of the bunker. The deed stays yours.</small>
+                      <Show when={!jump.left && !jump.met}>
+                        <div class="uc-cmds">
+                          <Cmd label="Let them have it" note="Marks the warning as read. They still come on the day" onRun={() => act((g) => takeLoss(g, jump.id))} />
+                        </div>
+                      </Show>
+                    </article>
+                  )}
+                </For>
+              </div>
+            </Show>
             <h3>Your deeds · {game().deeds.length} of 8</h3>
             <div class="uc-jobs">
               <For each={game().deeds} fallback={<p class="uc-none">You hold no deed yet.</p>}>
@@ -592,6 +619,41 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                       price={sellBackValue(game(), deed) ? cr(sellBackValue(game(), deed)) : 'Free'}
                       onRun={() => handBack(deed)}
                     />
+                    <Show
+                      when={bunker(game(), deed)}
+                      fallback={
+                        <Cmd
+                          label="Build an outpost"
+                          note={'Digs ' + OUTPOST_RATE + ' pods a day while you are away. Stands in ' + OUTPOST_HOURS + ' h'}
+                          price={cr(outpostPrice(siteOf(deed.site)!))}
+                          off={outpostHold(game(), deed.site)}
+                          onRun={() => act((g) => buildOutpost(g, deed.site))}
+                        />
+                      }
+                    >
+                      {(b) => (
+                        <>
+                          <Cmd
+                            label={b().building ? 'Outpost: stands in ' + Math.ceil(b().hoursToStand) + ' h' : 'Bring up the bunker · ' + b().pods + ' of ' + b().size + ' pods'}
+                            note={b().rate + ' pods a day · ' + riskWords[b().risk]}
+                            off={collectHold(game(), deed.site)}
+                            onRun={() => act((g) => collect(g, deed.site))}
+                          />
+                          <For each={outpostWorks.filter((work) => !deed.outpost?.works.includes(work))}>
+                            {(work) => (
+                              <Cmd label={works[work].name} note={works[work].does} price={cr(works[work].price)} off={workHold(game(), deed.site, work)} onRun={() => act((g) => addWork(g, deed.site, work))} />
+                            )}
+                          </For>
+                          <Cmd
+                            label="Post a guard"
+                            note={b().guarded ? 'A cutter stands over it for ' + daysOf(Math.ceil(b().guardDays)) + ' more. This adds ' + GUARD_DAYS : 'A cutter from Ironvale Security, ' + GUARD_DAYS + ' days at ' + cr(GUARD_FEE) + ' a day'}
+                            price={cr(GUARD_DAYS * GUARD_FEE)}
+                            off={guardHold(game(), deed.site)}
+                            onRun={() => act((g) => hireGuard(g, deed.site))}
+                          />
+                        </>
+                      )}
+                    </Show>
                   </Deed>
                 )}
               </For>

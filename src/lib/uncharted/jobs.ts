@@ -6,7 +6,7 @@ import { magpie } from './ship';
 import { sheet } from './upgrades';
 import {
   daysOf,
-  cr, did, no, roll, pick, dayOf, DAY, HOUR, townIds,
+  cr, did, no, roll, pick, dayOf, DAY, HOUR,
   type Did, type FareId, type Game, type GoodsId, type Job, type Offer, type TownId,
 } from './types';
 import { towns, typicalBurn, typicalDays } from './towns';
