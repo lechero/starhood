@@ -49,6 +49,8 @@ export function createFlightDraft(ops: () => Controls) {
 // never gives a ship new orders or transfers its weapons lock.
 export function BattleBridge(props: {
   controls: Controls;
+  station?: Station;
+  close?: () => void;
   overview: () => void;
   standDown?: () => void;
   battle?: () => void;
@@ -59,7 +61,7 @@ export function BattleBridge(props: {
   const hud = () => ops().hud();
   const fleet = () => hud().fleet!;
   const flag = () => hud().flagId;
-  const [station, setStation] = createSignal<Station>('Sensors');
+  const [station, setStation] = createSignal<Station>(() => props.station ?? 'Sensors');
   const [full, setFull] = createSignal(false);
   const [visible, setVisible] = createSignal(true);
   const expanded = () => props.expanded ?? visible();
@@ -175,6 +177,9 @@ export function BattleBridge(props: {
       <AdmiralOrders controls={ops()} fit={props.overview} standDown={props.standDown} expanded={props.expanded} onExpand={props.onExpand} crew={() => setFull(false)} />
     }>
       <aside class="ad-orders bb-crew" aria-label="Bridge crew" data-open={expanded()} data-contact={!!ops().alert()}>
+        <Show when={props.close}>
+          <button class="bb-close" aria-label="Close bridge crew" onClick={() => props.close?.()}><Glyph name="close" /></button>
+        </Show>
         <button class="ao-title" aria-expanded={expanded() ? 'true' : 'false'} onClick={() => expand(!expanded())}>
           <Glyph name="compass" size={16} /><strong>Bridge crew</strong>
           <Show when={contacts().length}><b title="Hostile tracks">{contacts().length}</b></Show><Glyph name="down" size={14} />

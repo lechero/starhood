@@ -331,6 +331,45 @@ it('opens Orders on a live shuttle without starting battle, changing view or res
   expect(frame).not.toHaveBeenCalled();
 });
 
+it('releases a station visit only while its new formation is untouched', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(() => {}, vi.fn(), () => 'eagle', undefined, station);
+  const idle = controls.visitStation()!;
+  flush();
+  expect(idle()).toBe(true);
+  expect(controls.standDown()).toBe(true);
+  flush();
+  expect(controls.sharedClock()).toBe(false);
+
+  const next = controls.visitStation()!;
+  flush();
+  expect(idle()).toBe(false);
+  expect(next()).toBe(true);
+  expect(controls.visitStation()).toBeUndefined();
+  controls.issue({ kind: 'Coast' });
+  flush();
+  expect(next()).toBe(false);
+  expect(controls.sharedClock()).toBe(true);
+});
+
+it('keeps the watch when the clock has advanced or aircraft have launched', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(() => {}, vi.fn(), () => 'eagle', undefined, station);
+  const idle = controls.visitStation()!;
+  controls.toggle();
+  flush();
+  controls.tick(1000, 1, true);
+  controls.toggle();
+  flush();
+  expect(idle()).toBe(false);
+  expect(controls.standDown()).toBe(true);
+  flush();
+  const next = controls.visitStation()!;
+  controls.deploy('petrels', false);
+  flush();
+  expect(next()).toBe(false);
+});
+
 it('can stand down with the deck secured and release voyage time', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const controls = createBattleControls(

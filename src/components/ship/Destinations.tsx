@@ -263,6 +263,9 @@ export function Destinations(props: {
                 <p class="ds-via">{pick().via}</p>
               </Show>
             </div>
+            <button class="ds-review" onClick={() => props.close()}>
+              Review course <Glyph name="right" size={14} />
+            </button>
             <div class="ds-does">
               <button class="sd-secondary" disabled={!pick().ready} onClick={() => pick().preview()}>
                 Preview

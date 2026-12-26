@@ -1323,7 +1323,7 @@ export function ManageBoard(props: ManageDesk) {
           )}
         </Show>
       </div>
-      <footer>
+      <footer data-notice={!!notice()}>
         <span role="status">
           {notice() || footnote()}
         </span>

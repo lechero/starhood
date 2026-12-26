@@ -29,33 +29,6 @@
 /* The Economy board keeps its own head under the switch. */
 .mg-dock > .bs {padding-bottom:2px}
 
-/* The strip: three chips in one bar. It is centred on the deck and stops
-   short of the clock, which takes 460px with its date, its steps, Auto and
-   the named pause button, 56px in from the edge (admiral-hud.css gives the
-   clock's narrower forms the widths below). What each chip says varies, so
-   the contract's word gives way first. */
-.sd[data-hud] > .am-strip {
-  --clock-room:calc(var(--edge-x) + 56px + 460px + 12px);
-  gap:0;border-radius:12px;box-shadow:0 8px 24px #0006;max-width:calc(100% - 2 * var(--clock-room));
-}
-@media(max-width:1440px) {
-  .sd[data-hud] > .am-strip {--clock-room:calc(var(--edge-x) + 56px + 366px + 12px)}
-}
-@media(max-width:1240px) {
-  .sd[data-hud] > .am-strip {--clock-room:calc(var(--edge-x) + 56px + 300px + 12px)}
-}
-.sd[data-hud] .am-strip .am-chip {flex:none}
-.sd[data-hud] .am-strip .cb-chip {flex:0 1 auto;min-width:0}
-.cb-chip > svg,.cb-chip > .am-chip-more {flex:none}
-.cb-chip > span {min-width:0}
-.cb-chip > span > b {overflow:hidden;text-overflow:ellipsis}
-.sd[data-hud] .am-strip .am-chip {border-radius:0;margin-left:-1px}
-.sd[data-hud] .am-strip .am-chip:first-child {border-radius:12px 0 0 12px;margin-left:0}
-.sd[data-hud] .am-strip .am-chip:last-child {border-radius:0 12px 12px 0}
-.sd[data-hud] .am-strip .am-chip[aria-pressed=true] {position:relative;z-index:1}
-.cb-chip {--ink:#ffd277}
-.cb-chip[data-quiet] {--ink:#8fa5ba}
-
 /* Contracts: the bounty on each world's raiders, and where the hunt stands. */
 .cb {--ink:#ffd277}
 .cb-card {--ink:#8fa5ba}
@@ -127,27 +100,6 @@
 .tb .tb-bounty button small {color:#e2c995}
 .tb-bounty button em {font:550 12px/1.2 var(--font-sans);font-style:normal;color:#fff1d2;white-space:nowrap}
 
-/* Three chips leave no room for their second figures beside the clock on a laptop. */
-@media(max-width:1640px) {
-  .sd[data-hud] .am-strip .am-chip .am-chip-more {display:none}
-}
-/* Nor for the name of the contract's world, which its board gives. */
-@media(max-width:1280px) {
-  .cb-place {display:none}
-}
-@media(max-width:1180px) {
-  .sd[data-hud] .am-strip .am-chip {padding-inline:10px 12px}
-}
-/* A strip centred on a deck this narrow would still reach the clock, so it
-   ends beside the clock instead. */
-@media(max-width:1160px) {
-  .sd[data-hud] > .am-strip {
-    left:auto;right:var(--clock-room);translate:none;max-width:calc(100% - var(--clock-room) - var(--edge-x) - 190px);
-  }
-}
-@media(max-width:1040px) {
-  .sd[data-hud] .am-strip .am-chip {gap:8px;padding-inline:8px 9px}
-}
 @media(max-width:950px),(max-height:600px) {
   .cb .tb-foot {display:none}
   .sd[data-hud] .cb-does button {flex:1 1 auto}
@@ -169,3 +121,32 @@
   font:600 11px/1.5 var(--font-mono);color:#ffd277;background:#2d220fb8;border:1px solid #ffd27759;
 }
 .sd .am-bounty:hover {background:#4f3b18;color:#fff1d2}
+
+/* On a phone, keep actions and notices reachable even when the header,
+   a live bounty and a footer would otherwise fill the entire sheet. */
+@media (max-width:950px) and (orientation:portrait), (max-height:600px) {
+  .sd[data-hud] > .am-board {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .sd[data-hud] .am-board > :is(.tb-body,.ib-content) {min-height:90px}
+  .sd[data-hud] .am-board .bs-tabs {padding:3px;gap:2px;flex-wrap:nowrap}
+  .sd[data-hud] .am-board .bs {padding:6px 6px 0}
+  .sd[data-hud] .am-board .bs-tabs small,
+  .sd[data-hud] .am-board .tb-head dl,
+  .sd[data-hud] .am-board .ib-gauges,
+  .sd[data-hud] .am-board.mg-dock footer:not([data-notice]) {display:none}
+  .sd[data-hud] .am-board .bs-tabs button {min-height:34px;text-align:center;padding:0 3px;align-items:center}
+  .sd[data-hud] .am-board .bs-tabs b {font-size:11px}
+  .sd[data-hud] .am-board > header {align-items:center;flex:none;padding:2px 6px 2px 12px}
+  .sd[data-hud] .am-board > header > div:first-child {display:flex;align-items:center;gap:10px}
+  .sd[data-hud] .am-board > header > div > small {order:1;font-size:9px;letter-spacing:.04em}
+  .sd[data-hud] .am-board > header h2 {margin:0;font-size:17px}
+  .sd[data-hud] .am-board > header > button {margin:0}
+  .sd[data-hud] .am-board :is(.sb-pages,nav[aria-label=Manage]) {padding:0 6px 6px;gap:1px}
+  .sd[data-hud] .am-board :is(.sb-pages,nav[aria-label=Manage]) > button {font-size:11.5px;padding:0 6px}
+  .sd[data-hud] .am-board .ib-content,.sd[data-hud] .op-body {padding:8px;gap:8px}
+  .sd[data-hud] .op-next {padding:10px}
+  .sd[data-hud] .mg-dock footer[data-notice] {position:sticky;bottom:0;background:#0a1a2a}
+}
+
+@media(max-width:370px) {
+  .sd[data-hud] .am-board :is(.sb-pages,nav[aria-label=Manage]) > button {font-size:10.5px;padding:0 4px}
+}

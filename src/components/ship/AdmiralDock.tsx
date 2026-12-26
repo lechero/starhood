@@ -3,115 +3,108 @@ import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { CommandSection } from './VesselCommand';
 
-// The boards are docked in the view beside the chart, and one turns into
-// another by the switch at its head. The other sheets lie over a corner of it.
 export const admiralBoards = ['operations', 'threats', 'contracts', 'economy', 'story'] as const;
 export type AdmiralBoard = (typeof admiralBoards)[number];
 export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view';
+export type AdmiralTray = 'ship' | 'clock' | 'zoom';
 
-const tools = [
-  ['operations', 'apps', 'Operations'],
-  ['fleet', 'fleet', 'Fleet'],
-  ['helm', 'compass', 'Bridge'],
-  ['course', 'route', 'Course'],
-  ['transit', 'orbit', 'Transit'],
-  ['threats', 'shield', 'Threats'],
-  ['economy', 'trends', 'Economy'],
-  ['view', 'cube', 'View'],
+const stations = [
+  ['Helm', 'compass', 'Take the helm', '#85e6ff'],
+  ['Tactical', 'focus', 'Fire control', '#ffa48e'],
+  ['CAC', 'rocket', 'Combat air control', '#c3abff'],
+  ['Economy', 'trends', 'Stations, cargo and ledger', '#7cebc1'],
 ] as const;
+export type AdmiralStation = (typeof stations)[number][0];
 
 export function AdmiralDock(props: {
   sheet?: AdmiralSheet;
-  next: string;
   change: (sheet?: AdmiralSheet) => void;
+  expanded: boolean;
+  toggle: () => void;
+  station: (station: AdmiralStation) => void;
+  helm: boolean;
+  command: boolean;
+  tactical: boolean;
+  look: () => void;
   observing: boolean;
-  orders: boolean;
+  course?: string;
+  next: string;
+  hull: number;
+  fuel: number;
+  alarm: boolean;
   activity: boolean;
-  preview: boolean;
-  transit?: () => void;
-  route: boolean;
-  children?: JSX.Element;
-  // Opens the books: the ledger, and the sites, cargo and stations of the world she circles.
-  economy: () => void;
-  working: boolean;
-  // What the threat board reads, as the colour of its lamp, and whether it calls for attention.
-  threat: { ink: string; alarm: boolean };
-  // Signals nobody has read: how many count, and whether the log holds
-  // anything new at all. A track won or lost is logged without a count.
   signals: number;
   logged: boolean;
+  children?: JSX.Element;
 }) {
-  const selected = () => {
-    switch (props.sheet) {
-      // Contracts are reached from the threats they answer.
-      case 'contracts':
-        return 'threats';
-      case 'listing':
-        return 'fleet';
-      case 'tactical':
-      case 'flight':
-      case 'systems':
-      case 'port':
-        return 'helm';
-      default:
-        return props.sheet;
-    }
-  };
+  const fleet = () => props.sheet === 'fleet' || props.sheet === 'listing';
+  const readings = () => 'Hull ' + Math.round(props.hull) + '% · Fuel ' + Math.round(props.fuel) + '%';
   return (
-    <div class="am-dock">
-      {props.children}
-      <nav aria-label="Admiral controls">
-        <For each={tools}>
-          {([key, icon, label]) => (
-            <button
-              data-tool={key}
-              aria-label={key === 'operations' ? label + ' · ' + props.next : label}
-              data-live={
-                (key === 'operations' && (props.orders || props.activity)) ||
-                (key === 'course' && props.preview) ||
-                (key === 'economy' && props.working)
-              }
-              data-alarm={key === 'threats' && props.threat.alarm}
-              hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
-              title={
-                key === 'transit'
-                  ? 'Fit the transfer on the chart'
-                  : key === 'operations'
-                  ? props.next + ' · Operations (G)'
-                  : key === 'economy'
-                  ? 'The ledger, local resources, cargo jobs and stations (E)'
-                  : key === 'threats'
-                    ? 'Hostile formations, raiders reported and the bounties on them (B, C)'
-                    : undefined
-              }
-              aria-keyshortcuts={
-                key === 'operations' ? 'G' : key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined
-              }
-              aria-current={key === 'transit' && props.route ? 'location' : undefined}
-              aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
-              onClick={() => {
-                if (key === 'transit') props.transit?.();
-                else if (key === 'economy' && selected() !== key) props.economy();
-                else props.change(selected() === key ? undefined : key);
-              }}
-            >
-              <Glyph name={icon} size={21} />
-              <span class={key === 'operations' || key === 'economy' || key === 'threats' ? 'am-long' : undefined}>{label}</span>
-              <Show when={key === 'operations' || key === 'economy' || key === 'threats'}>
-                <span class="am-short" aria-hidden="true">{key === 'operations' ? 'Ops' : key === 'economy' ? 'Econ' : 'Risk'}</span>
-              </Show>
-              <Show when={key === 'fleet' && (props.signals || props.logged)}>
-                <em data-quiet={!props.signals} title="Signals you have not read">
-                  {props.signals || ''}
-                </em>
-              </Show>
-              <Show when={key === 'threats'}>
-                <u style={{ '--ink': props.threat.ink }} />
-              </Show>
-            </button>
-          )}
-        </For>
+    <>
+      <nav class="am-tools" aria-label="Chart tools">
+        <button data-tool="operations" data-live={props.activity} aria-keyshortcuts="G"
+          title={props.next + ' · Operations (G)'} aria-label="Operations"
+          aria-expanded={props.sheet === 'operations' ? 'true' : 'false'}
+          onClick={() => props.change(props.sheet === 'operations' ? undefined : 'operations')}>
+          <Glyph name="apps" size={18} /><span>Operations</span>
+        </button>
+        <button data-tool="view" title="Camera and overlays" aria-label="View"
+          aria-expanded={props.sheet === 'view' ? 'true' : 'false'}
+          onClick={() => props.change(props.sheet === 'view' ? undefined : 'view')}>
+          <Glyph name="layers" size={19} /><span>View</span>
+        </button>
       </nav>
-    </div>
+      <button class="am-fleet" data-tool="fleet" aria-label="Fleet" title="Fleet, orders and signals"
+        aria-expanded={fleet() ? 'true' : 'false'} onClick={() => props.change(fleet() ? undefined : 'fleet')}>
+        <Glyph name="fleet" size={21} />Fleet
+        <Show when={props.logged || props.signals}>
+          <em title="Unread signals">{props.signals || '•'}</em>
+        </Show>
+      </button>
+      <nav class="am-shortcuts" aria-label="Admiral shortcuts">
+        <button data-tool="tactical" data-alarm={props.alarm} aria-label="Tactical view"
+          title={props.tactical ? 'Return to ship' : 'Show formation and tactical tracks'}
+          aria-pressed={props.tactical ? 'true' : 'false'} onClick={() => props.look()}>
+          <Glyph name="radar" size={23} /><span>Tactical</span>
+        </button>
+        <Show when={!props.observing}>
+          <button data-tool="course" aria-label="Course" title={props.course ?? 'Course'}
+            aria-expanded={props.sheet === 'course' ? 'true' : 'false'}
+            onClick={() => props.change(props.sheet === 'course' ? undefined : 'course')}>
+            <Glyph name="route" size={20} />
+            <span>Course<Show when={props.course}><small>{props.course}</small></Show></span>
+          </button>
+        </Show>
+      </nav>
+      <div class="am-dock">
+        {props.children}
+        <button class="am-ship" aria-label="Ship controls" title={'Ship controls · ' + readings()}
+          aria-expanded={props.expanded ? 'true' : 'false'} aria-controls="am-stations" onClick={() => props.toggle()}>
+          <svg class="am-gauges" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="36" />
+            <circle cx="40" cy="40" r="36" pathLength="100" stroke={props.hull < 30 ? '#ff9274' : '#81f0c4'}
+              stroke-dasharray={props.hull * .425 + ' 100'} transform="rotate(103.5 40 40)" />
+            <circle cx="40" cy="40" r="36" pathLength="100" stroke={props.fuel < 15 ? '#ffb061' : '#70dfff'}
+              stroke-dasharray={props.fuel * .425 + ' 100'} transform="rotate(-76.5 40 40)" />
+          </svg>
+          <Glyph name={props.expanded ? 'close' : 'ship'} size={31} />
+          <Glyph name="down" size={15} />
+        </button>
+        <nav id="am-stations" class="am-fan" aria-label="Ship stations" hidden={!props.expanded}>
+          <For each={stations}>
+            {([name, icon, title, ink]) => (
+              <button data-station={name} title={title} aria-keyshortcuts={name === 'Helm' ? 'H' : name === 'Economy' ? 'E' : undefined}
+                style={{ '--ink': ink }} disabled={name === 'Helm' ? !props.helm : name !== 'Economy' && !props.command}
+                onClick={() => props.station(name)}>
+                <Glyph name={icon} size={22} />{name}
+              </button>
+            )}
+          </For>
+          <button class="am-bridge" title="Open bridge stations" onClick={() => props.change('helm')}>
+            Bridge <Glyph name="right" size={14} /><small>{readings()}</small>
+          </button>
+        </nav>
+      </div>
+    </>
   );
 }

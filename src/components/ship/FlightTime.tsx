@@ -86,6 +86,9 @@ export function FlightTime(props: {
   fleet?: boolean;
   preview: boolean;
   setRate: (value: number) => void;
+  compact?: boolean;
+  expanded?: boolean;
+  expand?: () => void;
   toggleOrbit: () => void;
   toggleFlight?: () => void;
 }) {
@@ -140,36 +143,47 @@ export function FlightTime(props: {
           {running() ? <PauseIcon /> : <PlayIcon />} <span>{running() ? 'Pause' : 'Resume'}</span>
         </button>
       </Show>
-      <time datetime={utc()} title={utc().slice(0, 10) + ' · Simulation time in UTC'}>
-        <small>
-          <span>{utc().slice(0, 10)} · </span>UTC
-        </small>
-        {utc().slice(11, 19)}
-      </time>
-      <div class="sd-rate">
-        <small>{state()}</small>
-        <TimeScale
-          rates={props.rates}
-          preview={props.preview}
-          value={rate()}
-          reading={scale()}
-          running={props.status.effectiveRate}
-          change={props.setRate}
-        />
-      </div>
-      <Show when={auto()}>
-        <button
-          class="sd-auto"
-          aria-pressed={rate() ? 'false' : 'true'}
-          title={
-            slowed() && !props.status.slowedFrom
-              ? 'A signal slowed the clock. Auto runs on at once.'
-              : 'Auto shows any flight in half a minute, and runs in real time in port'
-          }
-          onClick={() => props.setRate(0)}
-        >
-          Auto
+      <Show when={props.compact}>
+        <button class="am-clock" aria-label="Flight clock settings" title="Time and speed"
+          aria-expanded={props.expanded ? 'true' : 'false'} onClick={() => props.expand?.()}>
+          <span>{utc().slice(11, 19)}</span>
+          <small>{running() ? scale() : 'Paused'} <Glyph name="down" size={12} /></small>
         </button>
+      </Show>
+      <Show when={!props.compact || props.expanded}>
+        <div class="sd-clock-settings">
+          <time datetime={utc()} title={utc().slice(0, 10) + ' · Simulation time in UTC'}>
+            <small>
+              <span>{utc().slice(0, 10)} · </span>UTC
+            </small>
+            {utc().slice(11, 19)}
+          </time>
+          <div class="sd-rate">
+            <small>{state()}</small>
+            <TimeScale
+              rates={props.rates}
+              preview={props.preview}
+              value={rate()}
+              reading={scale()}
+              running={props.status.effectiveRate}
+              change={props.setRate}
+            />
+          </div>
+          <Show when={auto()}>
+            <button
+              class="sd-auto"
+              aria-pressed={rate() ? 'false' : 'true'}
+              title={
+                slowed() && !props.status.slowedFrom
+                  ? 'A signal slowed the clock. Auto runs on at once.'
+                  : 'Auto shows any flight in half a minute, and runs in real time in port'
+              }
+              onClick={() => props.setRate(0)}
+            >
+              Auto
+            </button>
+          </Show>
+        </div>
       </Show>
     </div>
   );

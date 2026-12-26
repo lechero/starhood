@@ -1269,7 +1269,7 @@ export function LivingSol(props: { commissioned?: boolean }) {
                   <Show when={jobMessage()}><p role="status">{jobMessage()}</p></Show>
                   <button class="lv-button" disabled={!!busy() || save().status === 'conflict'}
                     onClick={() => void switchBridge('/living?captain=1')}>Return to Living Sol</button>
-                  <a class="lv-link" href="/admiral?board=operations">Local Admiral · separate flight and clock</a>
+                  <a class="lv-link" href="/admiral">Local Admiral · separate flight and clock</a>
                 </section>
               </Show>
               <Show when={panel() === 'captain' && !props.commissioned}>

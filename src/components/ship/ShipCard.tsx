@@ -116,3 +116,39 @@ export function ShipCard(props: {
     </section>
   );
 }
+
+export function PlaceCard(props: {
+  name: string;
+  detail: string;
+  orbit: () => void;
+  inspect?: () => void;
+  plot?: () => void;
+  economy?: () => void;
+  close: () => void;
+}) {
+  return (
+    <section class="am-pick" aria-label={'Selected ' + props.name} style={{ '--ship': '#8ee7ff' }}>
+      <header>
+        <div>
+          <small>{props.detail}</small>
+          <h2>{props.name}</h2>
+        </div>
+        <button class="am-pick-close" aria-label={'Close ' + props.name} onClick={() => props.close()}>
+          <Glyph name="close" size={16} />
+        </button>
+      </header>
+      <div class="am-pick-does am-place">
+        <Show when={props.plot}>
+          <button class="am-pick-go" onClick={() => props.plot?.()}><Glyph name="route" /> Plot course</button>
+        </Show>
+        <Show when={props.inspect}>
+          <button onClick={() => props.inspect?.()}><Glyph name="station" /> Inspect</button>
+        </Show>
+        <button onClick={() => props.orbit()}><Glyph name="orbit" /> Orbit</button>
+        <Show when={props.economy}>
+          <button onClick={() => props.economy?.()}><Glyph name="trends" /> Economy</button>
+        </Show>
+      </div>
+    </section>
+  );
+}

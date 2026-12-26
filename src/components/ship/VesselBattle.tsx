@@ -1074,6 +1074,18 @@ export function createBattleControls(
     },
     show: (escort?: string) => join(true, escort),
     command: (escort?: string) => join(false, escort),
+    // A station needs a formation to inspect. Only an untouched formation
+    // created for this visit can be dismissed along with its panel.
+    visitStation(escort?: string) {
+      const active = game?.operating;
+      join(false, escort);
+      const watch = game;
+      if (active || !watch?.patrolling) return;
+      const { now, commands } = watch;
+      const { formation, pace } = commands;
+      return () => game === watch && watch.patrolling && !playing() && watch.now === now &&
+        !watch.deck?.active.length && !commands.tasks.size && commands.formation === formation && commands.pace === pace;
+    },
     standDown() {
       if (!game?.standDown()) return false;
       hide();

@@ -613,18 +613,7 @@ export function StoryTrack(props: {
   return (
     <div class="sb-hud" data-open={props.open}>
       <Show when={!props.open}>
-        <Show
-          when={props.view}
-          fallback={
-            <button class="sb-track sb-invite" title="Story · M to open" onClick={() => props.show()}>
-              <Glyph name="book" size={15} />
-              <span>
-                <small>Story</small>
-                <b>{storyTitle}</b>
-              </span>
-            </button>
-          }
-        >
+        <Show when={props.view}>
           {(view) => (
             <div
               class="sb-track"

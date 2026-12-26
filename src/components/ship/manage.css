@@ -156,7 +156,6 @@
 .mg-charted {display:flex;align-items:center;gap:8px;margin:0!important;padding:8px 11px;border:1px dashed #3a566e;border-radius:8px;font-size:12px!important;color:#b9cfe2!important}
 .mg-charted svg {flex:none;color:var(--cyan)}
 .sd .ib-board .mg-tochart {margin:0;min-height:30px}
-.sd[data-hud] .am-chip.mg-chip {--ink:#77e9c2}
 
 @media (max-width:860px) {
   .mg-view {grid-template-columns:minmax(0,1fr)}

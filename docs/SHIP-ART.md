@@ -174,16 +174,16 @@ The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`, and `order-s
 
 Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. When following another ship or craft, select the gold flag to return to Aurora.
 
-Drag to orbit and pinch to zoom. The bottom controls open one panel at a time. Tap the active button again to close it. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
+Drag to orbit and pinch to zoom. On a phone, tap the scale below the zoom ruler for presets. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
 
-- **Fleet** shows the ships you command. Tap the vessel name at the top left to browse the full roster.
-- **Bridge** opens Helm and the other four stations for the selected vessel.
-- **Course** on a phone opens Aurora’s flight plan. On a wide screen select the route at bottom left. Choose a destination, preview the trip or execute the course. The clock at the top can pause or resume a preview or flight with the plan closed.
-- **Manage** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
+- **Fleet** on the left shows the ships you command. Tap the vessel name at the top left to browse the full roster.
+- **Ship controls** at bottom center opens Helm, Tactical, CAC and Economy. Choose **Bridge** for the selected vessel’s stations. The separate radar button at bottom left switches between the formation and Aurora.
+- **Course** at bottom left opens Aurora’s flight plan. Choose a destination, preview the trip or execute the course. The button at bottom right pauses or resumes the flight. Tap the time for speed controls.
+- **Economy** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
 - **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
 - **Operations** says what to do next, what is under way and what can be started: a course, cargo, fabrication, station jobs, fleet orders or battle stations. **Aurora** at its foot has her stores, **Decks** and **Flight deck**.
 
-Click a ship, airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
+Select a ship and choose **Follow**, or click an airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Select a world or station to see its available actions. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
 
 For fine zoom, pinch, turn the wheel or drag the ruler on the right. Move up to see the hull more closely and down to see the wider system. With the ruler focused, the up and down arrow keys follow the same direction. Short ticks divide the space between named distances. **+** and **−** move one small step at a time. Open the range readout below the ruler to jump to any named level. The arrow beside the readout advances to the next major view. In Battle the ruler runs across the bottom. **Formation** shows the local group at 4 km. **Battle** fits the live contacts around the selected ship. **Sector** pulls back to 32 km, the edge of the 3D battlefield. **Approach** and **Theater** keep the flight scene to scale out to 512 km. If two levels coincide, the ruler shows one tick. Between two named levels the readout keeps the name of the nearer one, so every notch reads as a place and a range: **Sector · 42 km**, **Vicinity · 1,410 km**.
 
@@ -257,7 +257,7 @@ She stands off a named station 3 km astern of it on its own circle. Her status r
 
 ### Taking the helm on `/admiral`
 
-Aurora can be flown by hand. **Helm** at the lower left of the main view opens it, and so do **H** and **Bridge → Take the helm**. It is a card over the view, not a board: the chart stays in the middle and draws what the helm does.
+To fly Aurora by hand, open the ship menu and select **Helm**, press **H** or use **Bridge → Take the helm**. The chart shows the effect of each burn above the helm card on a phone and beside it on a wide screen.
 
 - **Cast off.** At a berth, or in company with a ship, the card has one button. It lets go with a push of 3 m/s, starts the clock and leaves her coasting on the orbit she was on. A course plotted from the berth and not yet flown is put away. The holds are those of any departure: shuttles out, aircraft still to recover, a battle on the clock, a preview running.
 - **Six burns.** **Prograde** and **Retrograde** (**W**, **S**) raise and lower the far side of the orbit. **Radial in** and **Radial out** (**A**, **D**) turn it within its plane. **Normal** and **Anti-normal** (**Q**, **E**) tilt it. A burn lasts as long as its key or button is held. **Latch** keeps it lit until **Cut** (**X**). The bow comes round first, and the card reads **Coming about** until the drive lights.
