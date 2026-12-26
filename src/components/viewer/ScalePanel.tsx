@@ -2,7 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 
 import { Segmented } from '~/components/ui/Segmented';
 import { Toggle } from '~/components/ui/Toggle';
-import type { DistanceMode, Layers, SizeMode } from '~/engine';
+import type { DistanceMode, GalaxyPreset, Layers, SizeMode } from '~/engine';
 import { SOLAR_WIND_KM_S } from '~/lib/astro/constants';
 import { formatJd, formatLightTime } from '~/lib/astro/format';
 import { firstSolarJd, lastSolarJd, solarConditions } from '~/lib/astro/solar-history';
@@ -18,6 +18,8 @@ export interface ViewPreset {
   stars?: boolean;
   /** The shell layer to reveal, including when a close pair shares the view. */
   shell?: 'regions' | 'mapClouds' | 'currentSheet';
+  /** A view of the Galaxy beyond the catalogued stars, framed by the engine. */
+  galaxy?: GalaxyPreset;
 }
 
 const DISTANCE = [

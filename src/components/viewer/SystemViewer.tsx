@@ -11,10 +11,11 @@ import { Show, createEffect, createMemo, createSignal, createStore, onSettled } 
 import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
 import { swipeToClose } from '~/components/ui/sheet';
-import type { DistanceMode, Engine, EngineSnapshot, Layers } from '~/engine';
+import { landmarkById } from '~/data/galaxy-landmarks';
+import type { DistanceMode, Engine, EngineSnapshot, GalaxyPreset, Layers } from '~/engine';
 import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
-import { PC_AU } from '~/lib/astro/constants';
+import { LY_AU, PC_AU } from '~/lib/astro/constants';
 import { formatDistance } from '~/lib/astro/format';
 import { periodDays } from '~/lib/astro/kepler';
 import { TERMINATION_SHOCK_AU } from '~/lib/astro/solar-history';
@@ -26,7 +27,10 @@ import { getSystem } from '~/lib/catalog';
 import { BodyList } from './BodyList';
 import { FLEET_RANGE, SYSTEM_RANGE } from '~/engine/map-scale';
 import { FlightDeck } from './FlightDeck';
+import { GalaxyList } from './GalaxyList';
+import { GalaxyPanel } from './GalaxyPanel';
 import { InfoPanel } from './InfoPanel';
+import { LandmarkCard } from './LandmarkCard';
 import { NeighbourList } from './NeighbourList';
 import { NeighbourhoodPanel } from './NeighbourhoodPanel';
 import {
@@ -128,6 +132,13 @@ function starPresets(field: StarField): ViewPreset[] {
   ];
 }
 
+/** Beyond the catalogued stars: the Sun's surroundings, its arm, and the whole Galaxy. */
+const GALAXY_PRESETS: ViewPreset[] = [
+  { label: 'Local Bubble', au: 1500 * LY_AU, galaxy: 'bubble' },
+  { label: 'Orion Arm', au: 10_000 * LY_AU, galaxy: 'arm' },
+  { label: 'Milky Way', au: 62_000 * LY_AU, galaxy: 'galaxy' },
+];
+
 /** Take a finished view's canvas off the page, at once or after the next view has faded in over it. */
 function retire(canvas: HTMLCanvasElement, handOver: boolean) {
   const release = () => {
@@ -149,7 +160,9 @@ function retire(canvas: HTMLCanvasElement, handOver: boolean) {
  *
  * Zooming out leads to the neighbouring stars, and picking one travels to
  * it: the camera glides over, this view hands its pose to that system's
- * view, and that one comes in from where this one left off.
+ * view, and that one comes in from where this one left off. Zooming out
+ * farther still leads to the Galaxy: the Local Bubble, the Orion Arm and the
+ * whole disc with its landmarks.
  */
 export function SystemViewer(props: {
   system: StarSystem;
@@ -179,6 +192,12 @@ export function SystemViewer(props: {
   const [starId, setStarId] = createSignal<string | null>(null);
   /** Whether the view is inside the system or out among its neighbours. */
   const mapActive = createMemo(() => snapshot()?.mapActive ?? false);
+  /** Whether the view is out beyond the catalogued stars, in the Galaxy at large. */
+  const galaxyActive = createMemo(() => snapshot()?.galaxyActive ?? false);
+  /** The landmark of the Galaxy picked on the map, and the one the view was last centred on. */
+  const [placeId, setPlaceId] = createSignal<string | null>(null);
+  const [centredOn, setCentredOn] = createSignal<string | null>(null);
+  const place = createMemo(() => landmarkById(placeId() ?? '') ?? null);
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
   const [initialRange, setInitialRange] = createSignal<number | null>(null);
@@ -228,6 +247,7 @@ export function SystemViewer(props: {
   const closePanels = () => {
     setPanel(null);
     setStarId(null);
+    setPlaceId(null);
     if (window.innerWidth < 760) setListOpen(null);
   };
   const pickBody = (id: string) => {
@@ -239,6 +259,10 @@ export function SystemViewer(props: {
     closePanels();
     setStarId(id);
   };
+  const pickPlace = (id: string | null) => {
+    closePanels();
+    setPlaceId(id);
+  };
 
   const [rateIndex, setRateIndex] = createSignal(() => suggestedRateIndex(props.system));
 
@@ -246,7 +270,7 @@ export function SystemViewer(props: {
   const presets = createMemo(() => {
     const own = props.presets ?? defaultPresets(props.system);
     const stars = field();
-    return stars ? [...own, ...starPresets(stars)] : own;
+    return stars ? [...own, ...starPresets(stars), ...GALAXY_PRESETS] : own;
   });
   const neighbours = createMemo(() => {
     const stars = field();
@@ -313,6 +337,8 @@ export function SystemViewer(props: {
             },
             onPick: pickBody,
             onPickStar: pickStar,
+            galaxy: true,
+            onPickLandmark: pickPlace,
           });
           instance = created;
           setEngine(created);
@@ -355,6 +381,7 @@ export function SystemViewer(props: {
         setSnapshot(null);
         setField(null);
         setStarId(null);
+        setPlaceId(null);
         setTravelling(false);
       };
     },
@@ -394,6 +421,13 @@ export function SystemViewer(props: {
     () => [engine(), field(), starId()] as const,
     ([e, , id]) => {
       e?.selectStar(id);
+    },
+  );
+
+  createEffect(
+    () => [engine(), placeId()] as const,
+    ([e, id]) => {
+      e?.selectLandmark(id);
     },
   );
 
@@ -451,6 +485,7 @@ export function SystemViewer(props: {
   };
 
   const goHome = () => {
+    setCentredOn(null);
     closePanels();
     setFocusId(primaryId(props.system));
     engine()?.resetView();
@@ -462,9 +497,18 @@ export function SystemViewer(props: {
   };
   const showPreset = (preset: ViewPreset) => {
     closePanels();
+    setCentredOn(null);
     if (preset.shell) setLayer(preset.shell, true);
     setFocusId(primaryId(props.system));
-    engine()?.frameExtent(preset.au, preset.shell ? 1.28 : 1);
+    if (preset.galaxy) engine()?.showGalaxy(preset.galaxy);
+    else engine()?.frameExtent(preset.au, preset.shell ? 1.28 : 1);
+  };
+  const showGalaxy = (view: GalaxyPreset) => showPreset(GALAXY_PRESETS.find((p) => p.galaxy === view)!);
+  /** Select a landmark of the Galaxy and carry the view over to it. */
+  const goToPlace = (id: string) => {
+    pickPlace(id);
+    setCentredOn(id);
+    engine()?.goToLandmark(id);
   };
   const nearby = createMemo(() => presets().find((p) => p.stars));
   const openSystems = () => {
@@ -497,7 +541,7 @@ export function SystemViewer(props: {
         aria-label={
           flight()
             ? 'Fleet navigation. Select a ship and choose a destination. Queue orders or execute them. Space pauses or resumes the fleet.'
-            : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`
+            : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars, and the Milky Way beyond them.`
         }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
         onPointerDown={closePanels}
@@ -547,17 +591,30 @@ export function SystemViewer(props: {
                 }
               >
                 {(stars) => (
-                  <NeighbourList
-                    systemName={props.system.name}
-                    lightTime={settings.layers.lightTime}
-                    stars={neighbours()}
-                    shown={stars().ids.length}
-                    catalogued={stars().catalogued}
-                    bundled={bundled()}
-                    selectedId={starId()}
-                    onSelect={pickStar}
-                    onHome={goHome}
-                  />
+                  <Show
+                    when={galaxyActive()}
+                    fallback={
+                      <NeighbourList
+                        systemName={props.system.name}
+                        lightTime={settings.layers.lightTime}
+                        stars={neighbours()}
+                        shown={stars().ids.length}
+                        catalogued={stars().catalogued}
+                        bundled={bundled()}
+                        selectedId={starId()}
+                        onSelect={pickStar}
+                        onHome={goHome}
+                      />
+                    }
+                  >
+                    <GalaxyList
+                      systemName={props.system.name}
+                      selectedId={placeId()}
+                      onSelect={goToPlace}
+                      onView={showGalaxy}
+                      onHome={goHome}
+                    />
+                  </Show>
                 )}
               </Show>
             </aside>
@@ -630,9 +687,9 @@ export function SystemViewer(props: {
               </button>
             </div>
             <div class="sh-detail" data-sheet>
-              <Show when={panel() || selected()}>
+              <Show when={panel() || selected() || place()}>
                 <div class="sh-sheet-head" ref={swipeToClose(closePanels)}>
-                  <h2>{selected() ? 'Star system' : panel() === 'info' ? 'Details' : 'Layers'}</h2>
+                  <h2>{selected() ? 'Star system' : place() ? 'Landmark' : panel() === 'info' ? 'Details' : 'Layers'}</h2>
                   <button type="button" class="sh-icon" aria-label="Close panel" onClick={closePanels}>
                     <Glyph name="close" />
                   </button>
@@ -652,7 +709,26 @@ export function SystemViewer(props: {
                   />
                 )}
               </Show>
-              <Show when={panel() === 'layers' && mapActive()}>
+              <Show when={place()}>
+                {(landmark) => (
+                  <LandmarkCard
+                    place={landmark()}
+                    anchored={!!snapshot()?.anchored && centredOn() === landmark().id}
+                    onGo={() => goToPlace(landmark().id)}
+                    onClose={closePanels}
+                  />
+                )}
+              </Show>
+              <Show when={panel() === 'layers' && galaxyActive()}>
+                <GalaxyPanel
+                  name={props.system.name}
+                  layers={settings.layers}
+                  onLayer={setLayer}
+                  onView={showGalaxy}
+                  onHome={goHome}
+                />
+              </Show>
+              <Show when={panel() === 'layers' && mapActive() && !galaxyActive()}>
                 <NeighbourhoodPanel
                   id={props.system.id}
                   name={props.system.name}
@@ -704,10 +780,20 @@ export function SystemViewer(props: {
                   type="button"
                   aria-label="View nearby systems"
                   title="View nearby systems"
-                  aria-pressed={mapActive() ? 'true' : 'false'}
+                  aria-pressed={mapActive() && !galaxyActive() ? 'true' : 'false'}
                   onClick={openSystems}
                 >
                   <Glyph name="stars" />
+                </button>
+                <button
+                  class="sh-icon"
+                  type="button"
+                  aria-label="View the Milky Way"
+                  title="View the Milky Way"
+                  aria-pressed={galaxyActive() ? 'true' : 'false'}
+                  onClick={() => showGalaxy('galaxy')}
+                >
+                  <Glyph name="galaxy" />
                 </button>
               </Show>
               <button
@@ -758,7 +844,14 @@ export function SystemViewer(props: {
                 </Show>
               </div>
             </Show>
-            <Show when={mapActive() && (settings.layers.mapClouds || settings.layers.mapWind)}>
+            <Show when={galaxyActive() && settings.layers.galaxyArms}>
+              <div class="sh-shell-key sh-galaxy-key" aria-label="Galaxy key">
+                <span class="flex items-center gap-1.5"><i class="w-5 border-t border-fg/80" /> Measured arm</span>
+                <span class="flex items-center gap-1.5"><i class="w-5 border-t border-dashed border-fg/80" /> Inferred</span>
+                <span class="sh-galaxy-key-note">Star field is a model</span>
+              </div>
+            </Show>
+            <Show when={mapActive() && !galaxyActive() && (settings.layers.mapClouds || settings.layers.mapWind)}>
               <div class="sh-shell-key" aria-label="Stellar shell key">
                 <Show when={settings.layers.mapClouds}><span class="text-sky-300">Oort clouds</span></Show>
                 <Show when={settings.layers.mapWind}>

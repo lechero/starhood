@@ -29,7 +29,13 @@ export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: 
         {(s) => (
           <span class="text-subtle">
             View radius · {formatDistance(s().viewAu, props.lightTime)}
-            {s().neighbourhood >= 1 ? ' · systems' : props.logarithmic && s().scaleBar ? ' · log' : ''}
+            {s().galaxyActive
+              ? ' · galaxy'
+              : s().neighbourhood >= 1
+                ? ' · systems'
+                : props.logarithmic && s().scaleBar
+                  ? ' · log'
+                  : ''}
           </span>
         )}
       </Show>
