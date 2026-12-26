@@ -2,7 +2,9 @@ import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note } from './money';
 import { openGame, readGame } from './save';
+import { siteOf } from './claims';
 import { magpie } from './ship';
+import { townOn } from './towns';
 import { sheet } from './upgrades';
 import type { Game } from './types';
 
@@ -42,8 +44,19 @@ function open(saved: unknown): Game {
   return note(openGame(undefined), 'Her old log could not be read, so she starts afresh.' + (aside ? ' A copy of it is kept.' : ''));
 }
 
+/** A world in the list of destinations: its port town, the claims held there and whether a job is bound for it. */
+function place(game: Game, world: string) {
+  const town = townOn(world);
+  const held = game.deeds.filter((deed) => siteOf(deed.site)?.near === world).map((deed) => siteOf(deed.site)!.name);
+  const wanted = !!town && game.jobs.some((job) => job.to === town.id);
+  if (!town && !held.length) return;
+  const claims = held.length ? (held.length > 2 ? held.length + ' claims of yours' : 'Your claim' + (held.length > 1 ? 's' : '') + ': ' + held.join(', ')) : '';
+  return { note: [town?.name, claims].filter(Boolean).join(' · '), wanted };
+}
+
 export const unchartedGame: DeckGame<Game> = {
   open,
+  place,
   mass: massOf,
   drives: (game) => sheet(game).drives,
   startFuel: START_FUEL_KG,

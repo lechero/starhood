@@ -59,6 +59,8 @@ export interface DeckGame<State = unknown> {
   hold(state: State, course: CourseAsk): string | undefined;
   /** What the captain should hear before a course is flown, though it may be. */
   warn?(state: State, course: CourseAsk): string | undefined;
+  /** What the list of destinations says of a world in this game: a line under its name, and whether something is to be delivered there. */
+  place?(state: State, world: string): { note?: string; wanted?: boolean } | undefined;
   /** What she is called now, when the game lets her be renamed. */
   name?(state: State): string;
   /** Let the game see the clock and where she is. The same state back means nothing changed. */

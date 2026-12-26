@@ -1,17 +1,86 @@
-import { createSignal } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { advanceStory } from '~/lib/uncharted/story';
-import type { Did, Game, PlaceId } from '~/lib/uncharted/types';
+import { placeIds, type Did, type Game, type PlaceId } from '~/lib/uncharted/types';
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
 export type BoardId = 'port' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story';
 
+// A reload in the middle of a call ashore comes back to the same room: the
+// tab remembers where the captain stood. What was bought is in the save.
+const ASHORE_KEY = 'starhood:uncharted:ashore';
+function stood(): { ashore: boolean; place?: PlaceId } {
+  try {
+    const kept = sessionStorage.getItem(ASHORE_KEY);
+    return kept === null ? { ashore: false } : { ashore: true, place: placeIds.find((id) => id === kept) };
+  } catch {
+    return { ashore: false };
+  }
+}
+
 export function createUi() {
+  const first = stood();
   const [board, setBoard] = createSignal<BoardId>();
-  const [ashore, setAshore] = createSignal(false);
-  const [place, setPlace] = createSignal<PlaceId>();
+  const [ashore, showAshore] = createSignal(first.ashore);
+  const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
   const [said, setSaid] = createSignal('');
+  // Reads lag writes, so what is kept is told apart from what is shown.
+  const now = { ...first };
+  const keep = () => {
+    try {
+      if (now.ashore) sessionStorage.setItem(ASHORE_KEY, now.place ?? 'town');
+      else sessionStorage.removeItem(ASHORE_KEY);
+    } catch {
+      // No storage for the tab: a reload goes back aboard, and nothing is lost.
+    }
+  };
+  // The browser's Back button steps out of a room, then out of the town. Each
+  // step ashore is an entry on its trail, laid over whatever the deck keeps there.
+  const want = () => (now.ashore ? (now.place ? 2 : 1) : 0);
+  const stepAt = () => (typeof history === 'undefined' ? 0 : ((history.state?.unchartedStep as number | undefined) ?? 0));
+  let depth = stepAt();
+  let queued = false;
+  function settle() {
+    queued = false;
+    if (typeof history === 'undefined') return;
+    const to = want();
+    for (let step = depth + 1; step <= to; step++) history.pushState({ ...history.state, unchartedStep: step }, '');
+    if (to < depth) history.go(to - depth);
+    depth = to;
+  }
+  // Going ashore and into a room is often two calls in a row: settle once, after both.
+  const later = () => {
+    keep();
+    if (queued) return;
+    queued = true;
+    queueMicrotask(settle);
+  };
+  onSettled(() => {
+    const pop = () => {
+      const at = stepAt();
+      // Our own step back landing, or an entry that is not ours.
+      if (at === depth) return;
+      depth = at;
+      if (at >= want()) return;
+      if (at < 2 && now.place) showPlace((now.place = undefined));
+      if (at < 1 && now.ashore) showAshore((now.ashore = false));
+      keep();
+    };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  });
+  const setAshore = (on: boolean) => {
+    now.ashore = on;
+    if (!on) now.place = undefined;
+    later();
+    showAshore(on);
+  };
+  const setPlace = (next?: PlaceId) => {
+    now.place = next;
+    later();
+    showPlace(next);
+  };
   return {
     board,
     setBoard,
