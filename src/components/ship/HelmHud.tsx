@@ -226,24 +226,27 @@ export function HelmHud(props: {
                 </Show>
                 <Show when={aim().action}>
                   {(action) => (
-                    <Show when={review.active() && action().kind !== 'plot'} fallback={
-                      <button class="hh-go" data-kind={action().kind} onClick={event => {
-                        if (action().kind === 'plot') props.act();
-                        else review.begin(event);
-                      }}>
-                        <Glyph name={action().kind === 'dock' ? 'station' : 'route'} size={16} />
-                        <span>
-                          {action().kind === 'plot' ? action().label : 'Review ' + (action().kind === 'dock' ? 'docking' : 'flight')}
-                          <Show when={action().detail}><small>{action().detail}</small></Show>
-                        </span>
+                    <Show when={action().kind !== 'plot'} fallback={
+                      <button class="hh-go" data-kind="plot" onClick={() => props.act()}>
+                        <Glyph name="route" size={16} />
+                        <span>{action().label}<small>{action().detail}</small></span>
                       </button>
                     }>
-                      <div class="hh-confirm">
-                        <button onClick={review.cancel}>Cancel review</button>
-                        <button class="hh-go" data-kind={action().kind} onClick={review.confirm}>
-                          <span>{action().label}<small>{action().detail}</small></span>
-                        </button>
-                      </div>
+                      <Show when={review.active()} fallback={
+                        <div class="hh-review">
+                          <button class="hh-go" data-kind={action().kind} onClick={review.begin}>
+                            {action().kind === 'dock' ? 'Review docking' : 'Review flight'}
+                          </button>
+                          <span class="hh-quote">{action().label}<small>{action().detail}</small></span>
+                        </div>
+                      }>
+                        <div class="hh-confirm">
+                          <button onClick={review.cancel}>Cancel review</button>
+                          <button class="hh-go" data-kind={action().kind} onClick={review.confirm}>
+                            <span>{action().label}<small>{action().detail}</small></span>
+                          </button>
+                        </div>
+                      </Show>
                     </Show>
                   )}
                 </Show>
