@@ -546,6 +546,10 @@ function integrateCourse(
 
 export class NoCourseError extends Error {}
 
+/** How far the cost of a trip can differ between departure windows, in
+ * circular speeds at both ends. With a margin over the 2.1 ever seen. */
+const WINDOW_SWING = 3;
+
 export function planCourse(system: StarSystem, order: Order): Course {
   const { epoch, state, target, drive, origin, parkingPeriod } = order;
   const destination = system.bodies.find((body) => body.id === target);
@@ -586,6 +590,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const radial = subtract(state.position, gravity.position(offset));
   const radius = Math.hypot(radial[0], radial[1]);
   const startAngle = Math.atan2(radial[1], radial[0]);
+  const circling = norm(subtract(state.velocity, gravity.velocity(offset, state.elapsed)));
   let needed = Infinity;
   const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
   for (let window = 0; window < windows; window++) {
@@ -593,6 +598,10 @@ export function planCourse(system: StarSystem, order: Order): Course {
     if (course) {
       if (course.deltaV <= budget) return course;
       needed = Math.min(needed, course.deltaV);
+      // A later window can at best turn both circles round, the one she leaves
+      // and the one she meets: twice their speeds, and 2.1 times at most in a
+      // sweep of trips. What costs more than that over her budget stays out of reach.
+      if (course.deltaV - WINDOW_SWING * (circling + course.orbitSpeed) > budget) break;
     }
     if (window + 1 === windows) break;
     gravity.seek(start.elapsed);

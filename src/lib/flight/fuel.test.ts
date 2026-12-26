@@ -32,6 +32,31 @@ describe('propellant budget', () => {
     expect(ship.execute({ ...plan, deltaV: availableDeltaV(ship.fuel) + 1 })).toBe(false);
   });
 
+  // Eight departures fit in one parking orbit, and each costs her something
+  // else. What the first one costs is what a tank without a bottom buys.
+  const trip = (from: string, to: string) => {
+    const order = { ...new FlightSimulation(sol, from, 2461401.5).order(to, 1), constantDrive: true };
+    const deep = { dryKg: DRY_MASS, tankKg: 1e6, cargoKg: 0 };
+    return { order, first: planCourse(sol, { ...order, fuel: deep.tankKg, mass: deep }) };
+  };
+
+  it('gives up after one departure on a world no other departure brings in reach', () => {
+    const { order, first } = trip('earth', 'mercury');
+    // A later one is cheaper, 143.9 km/s, but still far more than she has.
+    expect(first.deltaV).toBeGreaterThan(150);
+    expect(() => planCourse(sol, { ...order, fuel: 1000 })).toThrow('Insufficient fuel. Need ' + first.deltaV.toFixed(1) + ' km/s');
+  });
+
+  it('tries the other departures where one of them may still fit', () => {
+    // Jupiter's berths go round at 29 km/s, so when she casts off matters most there.
+    const { order, first } = trip('jupiter', 'mars');
+    expect(first.deltaV).toBeGreaterThan(170);
+    const fuel = DRY_MASS * Math.expm1(110 / EXHAUST_SPEED);
+    const later = planCourse(sol, { ...order, fuel });
+    expect(later.deltaV).toBeLessThan(110);
+    expect(later.departure).toBeGreaterThan(first.departure);
+  });
+
   it('charges only during powered arcs, even when the clock jumps past both burns', () => {
     const a = new FlightSimulation(sol, 'earth', 2461392.517);
     const b = new FlightSimulation(sol, 'earth', 2461392.517);
