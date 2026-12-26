@@ -202,7 +202,7 @@ const specs: Record<TownId, Spec> = {
   'pallas-freehold': {
     // Nobody built it: a relay that was left, and the hulls that have tied up to it since.
     design: 'relay',
-    camera: { at: [330, -300, 180], look: [-230, 400, -40], fov: 50 },
+    camera: { at: [360, -340, 150], look: [-230, 440, 60], fov: 52 },
     worlds: [{ id: 'pallas', right: -13, up: -27, away: 2.1, face: [20, 10] }],
     callers: [
       { hull: 'Cutter', at: [-150, 520, 150], turn: 2.2, pitch: 0.3 },

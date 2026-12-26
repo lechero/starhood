@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 import { faces } from '~/lib/uncharted/faces';
+import { portPictures, roomPicture, townOfInk, type Picture } from '~/lib/uncharted/pictures';
 import { roll, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 // Drawn art for the towns: the arrival view of each port, the six rooms and
@@ -32,8 +33,34 @@ function Sky(props: { seed: string; top: string; bottom: string }) {
   );
 }
 
-/** The view from the shuttle as it comes in to a port. */
+/** A picture taken of a scene. It fills its frame as the drawn art does, and keeps the top, where the signs are. */
+function Taken(props: { picture: Picture; wide: number }) {
+  return (
+    <img
+      class="uc-art"
+      src={props.picture.small}
+      srcset={props.picture.small + ' ' + props.wide + 'w, ' + props.picture.file + ' ' + props.wide * 2 + 'w'}
+      sizes="(min-width: 980px) 40vw, 100vw"
+      width={props.wide}
+      height={(props.wide * 9) / 16}
+      alt={props.picture.alt}
+      decoding="async"
+      style={{ 'object-fit': 'cover', 'object-position': '50% 30%' }}
+    />
+  );
+}
+
+/** The view from the shuttle as it comes in to a port: the picture of it, and the drawing where there is none. */
 export function Arrival(props: { town: TownId }) {
+  return (
+    <Show when={portPictures[props.town]} fallback={<DrawnArrival town={props.town} />}>
+      {(picture) => <Taken picture={picture()} wide={960} />}
+    </Show>
+  );
+}
+
+/** The approach as it is drawn: the four first ports have one. */
+function DrawnArrival(props: { town: TownId }) {
   return (
     <svg class="uc-art" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label={'The approach to ' + props.town}>
       <Show when={props.town === 'highport'}>
@@ -128,8 +155,25 @@ const roomTint: Record<PlaceId, [string, string]> = {
   jobs: ['#10202a', '#234a5a'],
   claims: ['#1c2016', '#44502c'],
 };
-/** The room behind a counter, dressed in the port's colour. */
-export function Room(props: { place: PlaceId; ink: string }) {
+/**
+ * The room behind a counter: the picture of it at this port, and the drawing
+ * in the port's colour where there is none. The port is the one named, or the
+ * one that wears the colour.
+ */
+export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
+  const picture = () => {
+    const town = props.town ?? townOfInk(props.ink);
+    return town && roomPicture(town, props.place);
+  };
+  return (
+    <Show when={picture()} fallback={<DrawnRoom place={props.place} ink={props.ink} />}>
+      {(taken) => <Taken picture={taken()} wide={640} />}
+    </Show>
+  );
+}
+
+/** A room as it is drawn, dressed in the port's colour. */
+function DrawnRoom(props: { place: PlaceId; ink: string }) {
   const tint = () => roomTint[props.place];
   return (
     <svg class="uc-art" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
