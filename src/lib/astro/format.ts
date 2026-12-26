@@ -1,4 +1,5 @@
 import { AU_KM, LY_AU, PC_LY } from './constants';
+import { lightYearsAgo } from './cosmology';
 import { lightUnit } from './light-time';
 import { unixMsFromJd } from './time';
 
@@ -14,8 +15,20 @@ export function formatNumber(x: number, sig = 3): string {
   return String(Number(x.toPrecision(sig)));
 }
 
+/** The same with the millions and billions in words. */
+export function formatBig(x: number, sig = 3): string {
+  const rounded = Number(x.toPrecision(sig));
+  if (Math.abs(rounded) >= 1e9) return `${formatNumber(rounded / 1e9, sig)} billion`;
+  if (Math.abs(rounded) >= 1e6) return `${formatNumber(rounded / 1e6, sig)} million`;
+  return formatNumber(rounded, sig);
+}
+
+/** Beyond a million light years the light's age and the distance today part ways (see cosmology.ts). */
+const FAR_AU = 1e6 * LY_AU;
+
 /** One-way light travel at the true separation, independent of display scale. */
 export function formatLightTime(au: number, sig = 3): string {
+  if (au >= FAR_AU) return formatBig(lightYearsAgo(au / LY_AU), sig) + ' yr by light';
   const unit = lightUnit(au);
   const amount = formatNumber(au / unit.au, sig);
   const plural = unit.name !== 'ly' && unit.name !== 'light-ms' && amount !== '1';
@@ -24,6 +37,7 @@ export function formatLightTime(au: number, sig = 3): string {
 
 /** Short form for a column already labelled "Light time". */
 export function formatLightDuration(au: number): string {
+  if (au >= FAR_AU) return formatBig(lightYearsAgo(au / LY_AU)) + ' yr';
   const unit = lightUnit(au);
   return formatNumber(au / unit.au) + ' ' + unit.duration;
 }
@@ -40,7 +54,7 @@ export function formatDistance(au: number, lightTime = false): string {
   const abs = Math.abs(au);
   if (abs < 0.01) return `${formatNumber(au * AU_KM)} km`;
   if (abs < 20_000) return `${formatNumber(au)} AU`;
-  return `${formatNumber(au / LY_AU)} ly`;
+  return `${formatBig(au / LY_AU)} ly`;
 }
 
 export function formatParsecs(pc: number): string {

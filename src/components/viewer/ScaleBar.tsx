@@ -1,6 +1,7 @@
 import { Show } from 'solid-js';
 
 import type { EngineSnapshot } from '~/engine';
+import { LY_AU } from '~/lib/astro/constants';
 import { formatDistance } from '~/lib/astro/format';
 
 /** The on-screen scale: a measured bar where one applies, a plain statement where it cannot. */
@@ -22,7 +23,8 @@ export function ScaleBar(props: {
       >
         {(bar) => (
           <>
-            <span>{formatDistance(bar().au, props.lightTime)}</span>
+            {/* A length across the far universe is not the time light took to reach us, so it stays a length. */}
+            <span>{formatDistance(bar().au, props.lightTime && bar().au < 1e6 * LY_AU)}</span>
             <span
               class="block h-1.5 border-x border-b border-fg/70"
               style={{ width: `${bar().px.toFixed(1)}px` }}
@@ -34,7 +36,9 @@ export function ScaleBar(props: {
         {(s) => (
           <span class="max-w-72 truncate text-subtle">
             {props.ringOrigin ? 'Rings from ' + props.ringOrigin : 'View radius · ' + formatDistance(s().viewAu, props.lightTime)}
-            {s().galaxyActive
+            {s().universeActive
+              ? ' · universe'
+              : s().galaxyActive
               ? ' · galaxy'
               : s().neighbourhood >= 1
                 ? ' · systems'

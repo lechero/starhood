@@ -204,6 +204,27 @@
   display: none;
 }
 
+/* Beyond the Galaxy (engine/universe.ts). These take over from the Galaxy's own names. */
+.sh-label[data-kind^='cosmic'] {
+  opacity: var(--sh-cosmic, 0);
+  text-shadow: 0 1px 2px #030816, 0 0 3px #030816, 0 0 7px #000;
+}
+.sh-label[data-kind='cosmic-place'] {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--sh-tint, #fff) 45%, #fff);
+}
+.sh-label[data-kind='cosmic-place'] i { display: none; }
+.sh-label[data-kind='cosmic-home'] { font-size: 12px; color: var(--color-accent); pointer-events: none; }
+.sh-label[data-kind='cosmic-guide'] {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: #8ea3c4;
+  pointer-events: none;
+  cursor: default;
+}
+.sh-label[data-kind='cosmic-guide'] i { display: none; }
+
 /* How many planets a neighbour is known to have. */
 .sh-label b {
   margin-left: -2px;
@@ -501,6 +522,40 @@ button:disabled { opacity: 0.5; }
   font-size: 11px;
   white-space: nowrap;
 }
+.sh-dot { width: 7px; height: 7px; border-radius: 50%; }
+.sh-redshift {
+  width: 64px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #80c2ff, #edebff 25%, #ffcc7a 45%, #ff7542 70%, #ff3338);
+}
+/* How old the light at the edge of the view is, and what was going on when it left. */
+.sh-horizon {
+  position: absolute;
+  left: 50%;
+  bottom: 102px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 3px;
+  max-width: min(560px, 100% - 520px);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  color: #e4ecfa;
+  text-shadow: 0 1px 3px #030816, 0 0 9px #000, 0 0 18px #000;
+  pointer-events: none;
+  text-wrap: balance;
+}
+/* A bright cluster can sit right behind the words. */
+.sh-horizon::before {
+  content: '';
+  position: absolute;
+  inset: -16px -56px;
+  z-index: -1;
+  background: radial-gradient(closest-side, #02050dc7, #02050d8a 55%, transparent);
+}
+.sh-horizon strong { color: #ffcf9e; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sh-horizon small { font-size: 12px; color: #b9c8e0; }
 .sh-time {
   position: absolute;
   bottom: 0;
@@ -556,7 +611,16 @@ button:disabled { opacity: 0.5; }
   .sh-date { font-size: 11px; }
   .sh-label { font-size: 11px; }
 }
+@media (max-width: 980px) {
+  .sh-horizon { max-width: calc(100% - 200px); font-size: 13px; }
+  .sh-scale.is-light:has(~ .sh-horizon) { display: none; }
+}
+@media (max-height: 540px) {
+  .sh-horizon small { display: none; }
+}
 @media (max-width: 570px) {
+  .sh-horizon { left: 0; bottom: 124px; transform: none; max-width: calc(100% - 64px); text-align: left; font-size: 12px; }
+  .sh-horizon small { font-size: 11px; }
   .sh-shell-key { left: 0; transform: none; bottom: 94px; gap: 9px; font-size: 10px; }
   .sh-galaxy-key-note { display: none; }
   .sh-scale.is-light { bottom: 94px; }

@@ -16,6 +16,13 @@ export interface MapLayers {
   galaxyPlaces: boolean;
   /** The Sun's orbit, the line to the centre, the Local Bubble and the Radcliffe Wave. */
   galaxyGuides: boolean;
+  /** Beyond the Galaxy: other galaxies, quasars, and the microwave background behind them. */
+  universeGalaxies: boolean;
+  universeQuasars: boolean;
+  universeBackground: boolean;
+  /** Which way galaxies are drifting, worked out from the pull of the rest. */
+  universeFlows: boolean;
+  universePlaces: boolean;
 }
 
 export interface Layers extends MapLayers {
@@ -53,4 +60,9 @@ export const DEFAULT_LAYERS: Layers = {
   galaxyModel: true,
   galaxyPlaces: true,
   galaxyGuides: true,
+  universeGalaxies: true,
+  universeQuasars: true,
+  universeBackground: true,
+  universeFlows: true,
+  universePlaces: true,
 };

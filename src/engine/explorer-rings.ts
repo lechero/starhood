@@ -11,7 +11,7 @@ import {
 import type { Camera } from 'three';
 
 import { TAU } from '../lib/astro/constants';
-import { formatDistance } from '../lib/astro/format';
+import { formatBig, formatDistance } from '../lib/astro/format';
 import { distanceMarks, ringStrength } from './explorer-scale';
 import type { LabelLayer } from './labels';
 
@@ -23,6 +23,8 @@ interface RingView {
   target: number[];
   distance: number;
   tilt: number;
+  /** How far the plane has turned on from the first pole to the second. */
+  turn?: number;
   azimuth: number;
   width: number;
   height: number;
@@ -30,20 +32,25 @@ interface RingView {
   bodyPx: number;
 }
 
-/** One set of circles from the innermost moon to the satellites of the Galaxy. */
+/** One set of circles from the innermost moon to the edge of the observable universe. */
 export class ExplorerRings {
   readonly group = new Group();
   private readonly axis = new Vector3();
   private readonly point = new Vector3();
   private readonly pole: Quaternion;
+  private readonly outerPole: Quaternion;
   private readonly marks;
 
   constructor(
     circle: BufferGeometry,
     normal: number[],
     private readonly labels: Pick<LabelLayer, 'add' | 'place'>,
+    outerNormal = normal,
   ) {
-    this.pole = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...normal));
+    const toward = (axis: number[]) =>
+      new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...axis));
+    this.pole = toward(normal);
+    this.outerPole = toward(outerNormal);
     const n = circle.getAttribute('position').count;
     circle.setAttribute(
       'lineDistance',
@@ -71,9 +78,9 @@ export class ExplorerRings {
       }),
     );
     this.base = labels.add(
-      this.marks.map(({ au, light }) => ({
+      this.marks.map(({ au, light, years }) => ({
         id: 'scale-' + au,
-        text: formatDistance(au, light),
+        text: years ? formatBig(years) + ' years ago' : formatDistance(au, light),
         kind: 'range',
         priority: 3.5,
         interactive: false,
@@ -89,7 +96,7 @@ export class ExplorerRings {
     if (!enabled && !group.visible) return;
     group.visible = enabled;
     // Rotate with the camera's pole so the plane never flips at the catalogue boundary.
-    group.quaternion.identity().slerp(this.pole, tilt);
+    group.quaternion.identity().slerp(this.pole, tilt).slerp(this.outerPole, view.turn ?? 0);
     const a = -azimuth - 2.32;
     this.axis.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(group.quaternion);
     // Along the galactic plane the circles would collapse onto the dust lane.

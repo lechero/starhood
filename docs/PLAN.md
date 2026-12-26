@@ -26,6 +26,8 @@ src/
   engine/starfield.ts  the neighbouring stars: one point set that is both the sky and the map
   engine/galaxy.ts     the Milky Way beyond them: arms, landmarks, the disc as a volume and its star points
   data/galaxy-*.ts     the arm fits and the landmarks, each with its source
+  engine/universe.ts   the other galaxies, quasars and the microwave background, out to the edge
+  data/universe-places.ts, data/light-past.ts   named places out there, and what Earth was like when their light left
   components/     viewer UI (HUD, time bar, scale controls, body and neighbour lists, info panel) + ui/ primitives
   routes/         /  (Sol)   /systems  (catalog)   /systems/[id]  (any system in 3D)   /api/*
   server/db/      Drizzle schema, client (migrates and seeds Sol on first open), upsert store
@@ -124,6 +126,19 @@ Sources, the model and what is only illustrative are in [the Galaxy view](galaxy
 - **Somewhere to go.** A landmark can be picked on the map or in the list; the view glides to it in step with
   the zoom, so both ends stay in sight, and glides back when the user heads home. Only a viewer that asks for
   it (`galaxy: true`) gets any of this.
+
+## Universe (`src/engine/universe.ts`, `src/lib/astro/cosmology.ts`)
+
+Past the satellite galaxies the zoom carries on to the edge of what can be seen: the Local Group, the clusters
+round us, the cosmic web, the quasars and the microwave background. Sources, method and limits are in
+[the Universe view](universe.md).
+
+- **Real catalogues.** Every dot is a galaxy or quasar from a survey, packed by `scripts/universe-data.ts` into
+  1.1 MB of files under `public/universe`, which load only when a view gets that far.
+- **Distance and light time part ways.** The map uses how far off a place is today. Its light has been under way
+  for less time than that, and both are shown. `lightYearsAgo` and `distanceOfLight` turn one into the other.
+- **Still one frame.** The camera's pole turns once more, from the Galaxy's to that of the flat sheet of
+  galaxies we live in.
 
 ## Fleet command
 
@@ -236,6 +251,7 @@ show what is running; `task image:run` runs the production image locally on port
 | 4   | Database, NASA ingest, catalog page, any system in the viewer                                      | done   |
 | 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
 | 5b  | Galaxy: the Local Bubble, the Orion Arm and the Milky Way as the next zoom levels, with landmarks  | started, see [the Galaxy view](galaxy.md) |
+| 5c  | Universe: galaxies, clusters, quasars and the first light, with a light-time scale                 | done, see [the Universe view](universe.md) |
 | 6   | Fidelity: Earth close-up texture, moon orbits and small bodies                                  | Bundled, see [orbit accuracy](sol-orbits.md) |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
 | 8   | Deployment: Docker image on the hardlysimple k3s cluster (`task deploy`); scheduled ingest         | deploy done, scheduled ingest later |
@@ -257,6 +273,8 @@ show what is running; `task image:run` runs the production image locally on port
   temperature.
 - The Galaxy's far side is inferred, its star field is a model, and landmarks are dots without pictures:
   [known gaps](galaxy.md#known-gaps).
+- Beyond it, only surveyed galaxies are drawn, so the map thins out where surveys stop:
+  [known gaps](universe.md#known-gaps).
 - Proper names come from a hand-kept table of 55 well-known neighbours, each checked against the catalogue's
   distance. Everything else is listed by its Gliese–Jahreiss number.
 

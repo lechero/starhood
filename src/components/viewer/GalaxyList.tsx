@@ -15,6 +15,7 @@ const VIEWS: { view: GalaxyPreset; label: string; hint: string }[] = [
   { view: 'bubble', label: 'Local Bubble', hint: '1,500 ly' },
   { view: 'arm', label: 'Orion Arm', hint: '10,000 ly' },
   { view: 'galaxy', label: 'Milky Way', hint: '62,000 ly' },
+  { view: 'group', label: 'Local Group', hint: '2.8 M ly' },
 ];
 
 /** Two significant figures: few of these distances are known better. */

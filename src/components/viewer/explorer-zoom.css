@@ -1,8 +1,8 @@
 /* True distance ticks with a separate column of reachable destinations. */
 .ex-zoom {
   position:absolute; right:0; top:50%; translate:0 -50%;
-  display:grid; grid-template:40px minmax(0,1fr) 40px / 1fr 36px;
-  width:174px; height:min(490px, 100% - 124px); padding:5px;
+  display:grid; grid-template:40px minmax(0,1fr) 40px 36px / 1fr 36px;
+  width:194px; height:min(560px, 100% - 124px); padding:5px;
   background:linear-gradient(110deg, #0c1521d9, #09111ef5);
 }
 .ex-zoom button, .ex-model button { transition:background 150ms, color 150ms; }
@@ -17,7 +17,7 @@
 .ex-track { grid-column:1 / -1; position:relative; margin:4px 0; }
 .ex-axis {
   position:absolute; inset:8px 17px 8px auto; width:2px; border-radius:2px;
-  background:linear-gradient(#ffce89, #7beaff 45%, #93bcff 70%, #d7acff);
+  background:linear-gradient(#ffce89, #7beaff 33%, #93bcff 52%, #d7acff 68%, #ffb0c0 84%, #ff8f6b);
 }
 .ex-axis::before {
   content:""; position:absolute; inset:0 -3px;
@@ -38,14 +38,23 @@
 .ex-stops > svg { position:absolute; right:18px; height:100%; opacity:.65; pointer-events:none; }
 .ex-stops button {
   position:absolute; left:0; right:39px; translate:0 -50%; display:flex; align-items:center;
-  justify-content:flex-end; padding:0 7px; gap:8px; color:#c6d6e8; font-size:12px; border-radius:6px;
+  justify-content:flex-end; padding:0 6px; gap:7px; color:#c6d6e8; font-size:12px; border-radius:6px;
 }
-.ex-stops button svg { color:var(--stop); }
+.ex-stops button svg { color:var(--stop); flex:none; }
+.ex-stops span { white-space:nowrap; letter-spacing:-.01em; }
 .ex-stops button[aria-current] {
   background:color-mix(in srgb,var(--stop) 12%,transparent); color:var(--stop); font-weight:550;
 }
 .ex-stops button:hover { color:white; background:var(--color-hover); }
 .ex-actions { grid-area:3/1; display:flex; align-items:center; justify-content:space-between; padding-right:6px; }
+.ex-actions .sh-icon { width:32px; }
+.ex-actions .sh-icon[aria-pressed=true] { color:var(--color-accent); }
+.ex-voyage {
+  grid-area:4 / 1 / auto / -1; display:flex; align-items:center; justify-content:center; gap:7px; margin-top:4px;
+  font-size:12px; font-weight:550; color:#ffe3d3; border-radius:6px;
+  background:linear-gradient(100deg, #6b8cff2b, #ff8f6b3d);
+}
+.ex-voyage:hover { background:linear-gradient(100deg, #6b8cff55, #ff8f6b70); color:white; }
 .ex-zoom > .sh-icon { align-self:center; color:var(--color-accent); background:#85caff12; }
 .ex-zoom > .sh-icon:hover { background:#85caff26; }
 .ex-model { display:flex; gap:2px; padding:3px; height:40px; }
@@ -65,7 +74,7 @@
 }
 .sh-label[data-kind=range] i { display:none; }
 @media (min-width:1200px) and (min-height:601px) {
-  .sh-detail:has(+ .ex-zoom) { right:186px; }
+  .sh-detail:has(+ .ex-zoom) { right:206px; }
 }
 @media (max-width:1060px) {
   .sh-tools .ex-model { position:absolute; top:50px; right:0; }
@@ -75,7 +84,8 @@
   .sh-detail:has(> .panel) + .ex-zoom { display:none; }
 }
 @media (max-width:950px), (max-height:670px) {
-  .ex-zoom { width:82px; grid-template-columns:1fr 36px; padding:4px; }
+  .ex-zoom { width:82px; grid-template:40px minmax(0,1fr) 40px / 1fr 36px; padding:4px; }
+  .ex-voyage { display:none; }
   .ex-reading span, .ex-stops span, .ex-actions button:not(:first-child) { display:none; }
   .ex-reading { padding:0; }
   .ex-reading strong {
@@ -110,11 +120,11 @@
   .ex-track { grid-row:3; }
   .ex-stops button { display:none; }
   .ex-stops > svg { display:none; }
-  .ex-stops [data-stop=stars], .ex-stops [data-stop=galaxy] {
+  .ex-stops [data-stop=stars], .ex-zoom:not([data-far]) [data-stop=galaxy], .ex-zoom[data-far] [data-stop=edge] {
     display:flex; width:36px; height:36px !important; translate:none;
   }
   .ex-stops [data-stop=stars] { top:-40px !important; }
-  .ex-stops [data-stop=galaxy] { top:calc(100% + 4px) !important; }
+  .ex-stops :is([data-stop=galaxy], [data-stop=edge]) { top:calc(100% + 4px) !important; }
   .ex-out { grid-row:5; }
   .ex-actions { grid-row:6; }
   .sh-hud:has(.ex-zoom) .sh-shell-key { left:0; padding:5px 6px; gap:6px; transform:none; }
@@ -129,7 +139,7 @@
   .ex-track { grid-row:2; }
   .ex-out { grid-row:3; }
   .sh-tools .ex-model { top:44px; right:170px; height:32px; }
-  .ex-stops [data-stop] { display:none; }
+  .ex-zoom .ex-stops button[data-stop] { display:none; }
   .ex-actions { position:absolute; right:48px; bottom:0; background:#09111ee6; border-radius:6px; }
 }
 @media (prefers-reduced-motion: reduce) {

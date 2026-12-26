@@ -89,6 +89,10 @@ export interface GalaxyView {
   dt: number;
   /** Where the view is taken from, with its matrices up to date. */
   camera: Camera;
+  /** 1 until its names and lines give way to those of the galaxies around it (see universe.ts), then 0. */
+  names?: number;
+  /** The same for the disc itself, much farther out, where it is only a speck. */
+  disc?: number;
 }
 
 /** Writes where a point given in ecliptic parsecs from the Sun falls on screen; false if it is behind the camera. */
@@ -862,7 +866,8 @@ export class GalaxyLayer {
     const ly = reachPc * PC_LY;
     const arriving = this.built && this.arrival < 1;
     if (arriving) this.arrival = Math.min(1, this.arrival + view.dt / 0.85);
-    const shown = level * model * ease(this.arrival);
+    const { names = 1, disc = 1 } = view;
+    const shown = level * model * ease(this.arrival) * disc;
     /** 0 in a view of the Sun's surroundings, 1 in a view of the whole disc. */
     const wide = rise(ly, 6000, 60_000);
     const near = 1 - rise(ly, 9000, 30_000);
@@ -893,14 +898,16 @@ export class GalaxyLayer {
       u.uSize.value = size;
       u.uPixelRatio.value = pixelRatio;
     };
-    illuminate(this.stars, sparkle * rise(ly, 500, 3000), pointSize);
+    // Once the disc is a speck its points would all fall on the same few pixels, and burn them white.
+    const afar = 1 - rise(ly, 350_000, 1_600_000);
+    illuminate(this.stars, sparkle * rise(ly, 500, 3000) * afar, pointSize);
     illuminate(this.local, sparkle * near, pointSize);
     illuminate(this.bubbleStars, 1 - rise(ly, 360, 2400), mix(1.8, 0.75, rise(ly, 200, 1900)));
-    this.satellites.uniforms.uAlpha.value = model * level * rise(ly, 16_000, 60_000) * 0.8;
+    this.satellites.uniforms.uAlpha.value = model * level * disc * rise(ly, 16_000, 60_000) * 0.8 * afar;
     this.satellites.uniforms.uSize.value = 1;
     this.satellites.uniforms.uPixelRatio.value = pixelRatio;
 
-    const arms = layers.galaxyArms ? level * rise(ly, 600, 2400) * open : 0;
+    const arms = layers.galaxyArms ? level * names * rise(ly, 600, 2400) * open : 0;
     this.armGroup.visible = arms > 0.004;
     // From inside an arm its band is a fog over everything, so it waits for a view that takes in its width.
     this.ribbons.uniforms.uOpacity.value = model * arms * rise(ly, 1800, 9000) * mix(0.1, 0.03, wide);
@@ -909,7 +916,7 @@ export class GalaxyLayer {
     // Dashes that stay a readable length on screen, in steps so they do not crawl while zooming.
     this.armLines.uniforms.uDash.value = Math.pow(2, Math.round(Math.log2(reachPc / 28)));
 
-    const guides = layers.galaxyGuides ? level * model : 0;
+    const guides = layers.galaxyGuides ? level * model * names : 0;
     this.bubble.opacity = guides * rise(ly, 170, 420) * (1 - rise(ly, 3600, 9000)) * 0.5;
     this.bubbleGroup.visible = this.bubble.opacity > 0.01;
     const wave = guides * rise(ly, 800, 2000) * (1 - rise(ly, 26_000, 60_000));
@@ -920,8 +927,8 @@ export class GalaxyLayer {
     for (const material of this.frameMaterials) material.opacity = frame * 0.6;
 
     const places = this.places.material as ShaderMaterial;
-    this.places.visible = layers.galaxyPlaces;
-    places.uniforms.uOpacity.value = level;
+    this.places.visible = layers.galaxyPlaces && names > 0.004;
+    places.uniforms.uOpacity.value = level * names;
     places.uniforms.uReach.value = ly;
     places.uniforms.uPixelRatio.value = pixelRatio;
     return arriving;
@@ -941,9 +948,10 @@ export class GalaxyLayer {
     const { level, layers } = view;
     const ly = view.reachPc * PC_LY;
     const out = this.scratch;
-    const live = level > 0.5;
+    const { names = 1 } = view;
+    const live = level > 0.5 && names > 0.02;
     this.labels.enabled = live;
-    const fade = level.toFixed(2);
+    const fade = (level * names).toFixed(2);
     if (this.host.style.getPropertyValue('--sh-galaxy') !== fade) this.host.style.setProperty('--sh-galaxy', fade);
 
     const inView = (x: number, y: number, marginX: number, marginY: number) =>
