@@ -13,6 +13,7 @@ import { G, launchable } from './controls';
 import { shipSite } from './ship-belt';
 import { type Course, type Order, norm, sampleCourse, stationAt, stationOrbitAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
+import { CAST_OFF_SPEED, flyHand, type HandBurn } from './hand-helm';
 
 export type Phase = 'parked' | 'waiting' | 'accelerating' | 'coasting' | 'flipping' | 'braking' | 'arrived';
 
@@ -110,7 +111,19 @@ export class FlightSimulation {
   deckReserves?: number[];
   escort?: { state: State; deltaV: number };
   // In free flight, sync advances the last inertial state under gravity.
-  freeFlight?: { acceleration: Vec3; fromSlot?: number | null; startFuel: number; waypoint?: Waypoint };
+  // `burn` is the drive in the captain's own hand, and `turning` says she is
+  // still coming about onto it. Neither is saved: a flight opens with the drive dark.
+  freeFlight?: {
+    acceleration: Vec3;
+    fromSlot?: number | null;
+    startFuel: number;
+    waypoint?: Waypoint;
+    burn?: HandBurn;
+    turning?: boolean;
+  };
+  /** Counts every change of her free flight that was no coast: a push, a burn,
+   * a new order. A path predicted before the last of them is out of date. */
+  maneuvers = 0;
 
   // The carrier owns her own tank and save. Navigation and AdmiralOrbit
   // replace freeFlight when they take the helm, retiring the Local course.
@@ -120,11 +133,44 @@ export class FlightSimulation {
     this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(waypoint.host)].body;
     this.route = [];
     this.freeFlight = { waypoint, startFuel, acceleration: [0, 0, 0] };
+    this.maneuvers++;
     this.sync();
   }
 
   restoreParkedFuel(fuel: number) {
     this.remainingFuel = fuel;
+  }
+
+  /** Let go of a berth, or of the ship she keeps company with, and fly on
+   * from there in her own hand. A push along the bow carries her clear.
+   * `fromSlot` is the berth she leaves: null for the yard. */
+  castOff(fromSlot?: number | null) {
+    if (this.freeFlight || this.state.impact || (this.course && this.phase !== 'arrived')) return false;
+    const bow = this.attitude.forward;
+    const state = structuredClone(this.state);
+    state.velocity[0] += bow.x * CAST_OFF_SPEED;
+    state.velocity[1] += bow.y * CAST_OFF_SPEED;
+    state.velocity[2] += bow.z * CAST_OFF_SPEED;
+    this.setFlight(
+      state,
+      Math.max(0, this.fuel - propellant(this.fuel, CAST_OFF_SPEED)),
+      fromSlot,
+      [0, 0, 0],
+      this.fuel,
+    );
+    return true;
+  }
+
+  /** Light the drive along a direction of her orbit, or let it go dark. */
+  setBurn(burn?: HandBurn) {
+    const flight = this.freeFlight;
+    if (!flight || flight.waypoint) return false;
+    flight.burn = burn && this.fuel > 0 && !this.state.impact ? burn : undefined;
+    if (!flight.burn) {
+      flight.acceleration = [0, 0, 0];
+      flight.turning = false;
+    }
+    return !!flight.burn === !!burn;
   }
   setFlight(
     state: State,
@@ -135,6 +181,8 @@ export class FlightSimulation {
   ) {
     this.route = [];
     this.freeFlight = { acceleration, fromSlot, startFuel };
+    // A state given from outside is a new flight to whoever read the old one.
+    this.maneuvers++;
     this.clock.elapsed = state.elapsed;
     this.state = state;
     this.remainingFuel = fuel;
@@ -241,7 +289,25 @@ export class FlightSimulation {
       this.freeFlight = undefined;
     }
     if (this.freeFlight) {
-      this.setFlight(this.stateAt(elapsed, this.gravity), this.fuel, this.freeFlight.fromSlot);
+      const { burn, fromSlot, turning, acceleration } = this.freeFlight;
+      if (!burn || this.state.impact || elapsed <= this.state.elapsed) {
+        // Coasting on is the same flight.
+        const { maneuvers } = this;
+        this.setFlight(this.stateAt(elapsed, this.gravity), this.fuel, fromSlot);
+        this.maneuvers = maneuvers;
+        // A reading taken while the clock stands still leaves the drive as it was.
+        if (burn && !this.state.impact) Object.assign(this.freeFlight, { burn, turning, acceleration });
+        return;
+      }
+      const state = structuredClone(this.state);
+      const bow = this.attitude.forward.toArray() as Vec3;
+      const flown = flyHand(this.gravity, state, this.fuel, burn, elapsed, this.references, bow);
+      const { maneuvers } = this;
+      this.setFlight(state, flown.fuel, fromSlot, flown.acceleration);
+      this.maneuvers = maneuvers + (flown.spent > 0 ? 1 : 0);
+      // A dry tank or the ground puts the drive out.
+      if (flown.fuel > 0 && !state.impact) Object.assign(this.freeFlight, { burn, turning: flown.turning });
+      this.attitude.align(flown.bow);
       return;
     }
     const last = this.route.at(-1);

@@ -262,6 +262,33 @@ function hop(
 
 export type PassagePlan = { legs: Course[] } | { error: string };
 
+// The lengths of final approach tried, shortest first.
+const APPROACHES = [150, 210, 300, 420, 600, 900];
+
+// The last of the way in, from close by: one short flight from where she is
+// to the place she is bound for, with no wait and no way round. The captain
+// has flown her this near by hand, and the helm only brings her to rest
+// there. `target` is that place now, on its circle.
+export function planDocking(g: Propagator, order: PassageOrder, target: State): PassagePlan {
+  const { start, fuel } = order;
+  if (start.impact || target.elapsed !== start.elapsed || !g.layout.nodes[order.body])
+    return { error: 'Check the departure.' };
+  const circle = circling(g, order.body, target);
+  const budget = availableDeltaV(fuel);
+  let needed = Infinity;
+  for (const seconds of APPROACHES) {
+    const course = passageCourse(g, order, start.elapsed, circle.at(start.elapsed + seconds));
+    if (typeof course === 'string') continue;
+    if (course.deltaV <= budget) return { legs: [course] };
+    needed = Math.min(needed, course.deltaV);
+  }
+  return {
+    error: Number.isFinite(needed)
+      ? 'Insufficient fuel. Need ' + needed.toFixed(2) + ' km/s Δv, have ' + budget.toFixed(2) + '.'
+      : 'No clear approach from here. Close in and slow down.',
+  };
+}
+
 // Plan the flight to a place in orbit of the world she is at. `target` is
 // that place now, on its circle. She takes whichever gets her there first:
 // the run from here, the run after a wait for the world to clear the way, or

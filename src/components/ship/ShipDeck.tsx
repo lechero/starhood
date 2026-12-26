@@ -44,6 +44,10 @@ import { ThreatBoard, ThreatChip } from './ThreatBoard';
 import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
 import { placesAt } from '~/engine/places';
 import type { PassageOffer } from '~/lib/flight/passage';
+import { HelmHud, burnKeys, type HelmView } from './HelmHud';
+import { helmDistance, helmTime, spoken } from '~/engine/helm-chart';
+import { HELM_BURN_RATE, burnAxes, burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
+import type { PassageQuote } from '~/engine/ship-session';
 import { BoardSwitch, type BoardTab } from './BoardSwitch';
 import { ContractBoard } from './ContractBoard';
 import {
@@ -372,6 +376,33 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setPickedShip(undefined);
     wake();
   }
+  // The helm in the captain's own hand, over the main view: whether it is
+  // open, the ship or station she is flown at, and how the drive is set.
+  const [helmOpen, setHelmOpen] = createSignal(false);
+  const [helmAim, setHelmAim] = createSignal<string>();
+  const [helmThrottle, setHelmThrottle] = createSignal(1);
+  const [helmLatch, setHelmLatch] = createSignal(false);
+  const [helmSays, setHelmSays] = createSignal<string>();
+  const [helmTargets, setHelmTargets] = createSignal<HelmView['targets']>([]);
+  const [helmQuote, setHelmQuote] = createSignal<PassageQuote>();
+  // It keeps to the main view. A board, a sheet or another screen puts it by.
+  const helmShown = () =>
+    !!props.admiral &&
+    helmOpen() &&
+    hasDock() &&
+    !focused() &&
+    !sheet() &&
+    !panel() &&
+    !preview() &&
+    !spaceLayer() &&
+    !surface() &&
+    !inside() &&
+    !departure() &&
+    !cinematic() &&
+    !showOrders() &&
+    !observer() &&
+    // A practice theatre is another place: the helm waits for the voyage.
+    !encounter.hud()?.practice;
   function aimAtContact(close: boolean) {
     if (!props.admiral) return camera('ship');
     leaving();
@@ -3149,6 +3180,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
+    // The drive is never left lit behind a board, and what the helm lists is read a few times a second.
+    const helming = helmShown();
+    if (!helming && session.ship.freeFlight?.burn) helmBurn();
+    if (helming && time >= helmDue) {
+      helmDue = time + 1500;
+      readHelm();
+    }
     const chart = !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
@@ -3166,10 +3204,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         raid: raidAside(engagement),
         localTools: !practice || gridOrders.detail() ? gridOrders.layer() : undefined,
         orbitTrack: currentOrbit(),
+        helm: helming && !preview() ? session.helmInk(helmAim()) : undefined,
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
         observer: observer(),
-        picked: gridOrders.key() || (picked() && fleetKey(picked()!.ship)),
+        picked:
+          gridOrders.key() ||
+          (helming && helmAim()?.startsWith('fleet/') ? helmAim() : picked() && fleetKey(picked()!.ship)),
         escort: escort(),
         tacticalInk: tacticalInk(),
         navigationInk: navigationInk(),
@@ -3328,6 +3369,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (dead || !hasDock() || sheet() || panel() || open() || planning() || preview() || observer()) return;
     if (focused() || spaceMap() || inside() || briefing() || showOrders() || cinematic() || encounter.sharedClock())
       return;
+    // With the helm open she is asked nothing: it says where she is, and offers to cast off again.
+    if (helmOpen()) return readHelm();
     startHere();
   }
   // Plot a ship or a station of the world she circles, as a world is plotted.
@@ -3399,6 +3442,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return;
     }
     if (spaceLayer()) return;
+    // With the helm in hand, a ship or a station picked in the view is what
+    // she is flown at. One of another world needs a course, not the helm.
+    if (helmShown() && (id.startsWith('fleet/') || id.startsWith('station/'))) {
+      if (session.helmTarget(id)) return aimHelm(id);
+      if (id.startsWith('fleet/'))
+        return sayHelm((shipOf(id)?.name ?? 'She') + ' circles another world. Plot a course to reach her');
+    }
     if (!id.startsWith('fleet/')) letGo();
     if (!id) return;
     // Keep chart picks available for plotting when a sheet is open.
@@ -3873,6 +3923,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     };
     const visibility = () => {
       last = 0;
+      // A hidden page is caught up in one step when it returns. Not with the drive lit.
+      if (document.hidden) helmBurn();
       if (document.hidden) checkpoint();
       else {
         updateMarkets();
@@ -3991,6 +4043,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         !event.ctrlKey &&
         !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))
       ) {
+        if (event.code === 'KeyH' && hasDock() && !event.shiftKey) {
+          event.preventDefault();
+          if (!event.repeat) toggleHelm();
+          return;
+        }
+        // In hand, the burn keys are hers before they are the chart's or a board's.
+        if (helmShown() && helmKey(event)) return;
         if (localFleet() && !encounter.drawer() && view?.map?.key(event.code, true, event.shiftKey)) {
           event.preventDefault();
           return;
@@ -4053,7 +4112,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         else toggleFocus();
       }
       if (event.key === 'Escape') {
-        if (picked()) letGo();
+        if (helmShown()) {
+          // One thing at a time: the drive, then the target, then the helm itself.
+          if (session.ship.freeFlight?.burn) helmBurn();
+          else if (helmAim()) aimHelm();
+          else closeHelm();
+        } else if (picked()) letGo();
         else if (focused()) toggleFocus();
         else if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
@@ -4094,8 +4158,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       event.preventDefault();
       stepClock(event.code === 'Period' ? 1 : -1);
     };
-    const release = (event: KeyboardEvent) => view?.map?.key(event.code, false);
-    const stopMap = () => view?.map?.stop();
+    const release = (event: KeyboardEvent) => {
+      helmKeyUp(event);
+      view?.map?.key(event.code, false);
+    };
+    // A window that loses the keyboard never hears the key come up.
+    const stopMap = () => {
+      helmBurn();
+      view?.map?.stop();
+    };
     if (props.admiral) {
       window.addEventListener('keyup', release);
       window.addEventListener('blur', stopMap);
@@ -4108,6 +4179,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       dead = true;
       clearTimeout(huntFade);
       clearTimeout(newsFade);
+      clearTimeout(helmFade);
       stopOrders();
       window.clearInterval(watch);
       document.removeEventListener('visibilitychange', visibility);
@@ -4191,6 +4263,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         run: execute,
       };
       return [
+        ...some(props.admiral, {
+          name: 'Take the helm',
+          glyph: 'compass' as const,
+          state: session.ship.freeFlight ? 'In hand' : 'Cast off, burn, dock',
+          on: helmOpen(),
+          leaves: true,
+          run: () => openHelm(),
+        }),
         ...some(
           planning(),
           go,
@@ -4484,20 +4564,19 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
     { equals: (a, b) => a?.title === b?.title && a?.detail === b?.detail && a?.threat === b?.threat },
   );
+  // What the flight to a ship or a station would take, or why she cannot go.
+  function quotePassage(to: string): PassageQuote {
+    const quote = session.quotePassage(to);
+    const hold = passageHold();
+    return hold && quote.ok ? { ok: false, to, name: quote.name, reason: hold } : quote;
+  }
   const command: VesselDeck = {
     watch,
     alarm: () => {
       const level = threats()?.condition;
       return level === 'warning' || level === 'contact' ? conditions[level].word : undefined;
     },
-    passage: {
-      quote(to) {
-        const quote = session.quotePassage(to);
-        const hold = passageHold();
-        return hold && quote.ok ? { ok: false, to, name: quote.name, reason: hold } : quote;
-      },
-      fly: flyTo,
-    },
+    passage: { quote: quotePassage, fly: flyTo },
     onAim: (hear) => (hearAim = hear),
     onCourse: (hear) => (hearCourse = hear),
     armAim: (on) => view?.armAim(on),
@@ -4570,6 +4649,338 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
     refresh: () => refresh(false),
   };
+  // ── The helm in hand ──────────────────────────────────────────────────
+  // The captain casts off, burns along her orbit and docks again from the
+  // main view. The session flies it. The deck keeps the keys, the clock and
+  // the holds every other flight has.
+  let helmDue = 0;
+  let helmFade = 0;
+  let helmKeyHeld: string | undefined;
+  function sayHelm(text?: string) {
+    clearTimeout(helmFade);
+    setHelmSays(text);
+    if (text) helmFade = window.setTimeout(() => setHelmSays(undefined), 6000);
+  }
+  // Why the helm cannot be worked by hand just now, whatever is asked of it.
+  function helmHold(g = helmThrottles[helmThrottle()].g) {
+    if (preview()) return 'Leave the course preview first';
+    if (departure()) return 'Finish the recovery first';
+    if (onRun()) return 'Recover the cargo shuttles first';
+    if (encounter.sharedClock()) return 'Not while the battle clock runs';
+    return preflight(g)?.reason;
+  }
+  // The ships and stations she could be flown at, and what the flight to the one picked would take.
+  function readHelm() {
+    setHelmTargets(session.passageOffers().map(({ to, name, kind }) => ({ to, name, kind })));
+    const to = helmAim();
+    const under = !session.ship.freeFlight && !!session.ship.course && session.ship.phase !== 'arrived';
+    setHelmQuote(to && !under && !session.ship.state.impact ? quotePassage(to) : undefined);
+  }
+  function openHelm(to?: string) {
+    if (!props.admiral) return;
+    if (sheet() || panel() || open()) changeSheet();
+    setPickedShip(undefined);
+    setHelmOpen(true);
+    if (to) setHelmAim(to);
+    sayHelm();
+    readHelm();
+    wake();
+  }
+  function closeHelm() {
+    helmBurn();
+    setHelmOpen(false);
+    setHelmAim(undefined);
+    sayHelm();
+    canvas.focus({ preventScroll: true });
+    wake();
+  }
+  function toggleHelm() {
+    if (helmShown()) closeHelm();
+    else openHelm();
+  }
+  function aimHelm(to?: string) {
+    setHelmAim(to);
+    sayHelm();
+    readHelm();
+    wake();
+  }
+  function helmCastOff() {
+    const hold = helmHold() ?? session.castOffHold();
+    if (hold) return sayHelm(hold);
+    settle();
+    carrierClock.release(session);
+    const refused = session.castOff();
+    if (refused) return sayHelm(refused);
+    encounter.reset();
+    setOrdersOpen(false);
+    setRendezvous(false);
+    setOpen(false);
+    sayHelm();
+    refresh();
+    readHelm();
+  }
+  // Light the drive along a direction of her orbit, or with nothing, cut it.
+  function helmBurn(axis?: BurnAxis) {
+    helmKeyHeld = axis && helmKeyHeld;
+    if (!axis) {
+      if (!session.ship.freeFlight?.burn) return;
+      settle();
+      session.burn();
+      return refresh();
+    }
+    const g = helmThrottles[helmThrottle()].g;
+    const hold = helmHold(g) ?? session.burnHold();
+    if (hold) return sayHelm(hold);
+    settle();
+    const refused = session.burn({ axis, g });
+    sayHelm(refused);
+    refresh(false);
+  }
+  function helmKey(event: KeyboardEvent) {
+    if (event.code === 'KeyX') {
+      event.preventDefault();
+      if (!event.repeat) helmBurn();
+      return true;
+    }
+    const axis = burnAxes.find((item) => burnKeys[item].code === event.code);
+    const flight = session.ship.freeFlight;
+    if (!axis || !flight || flight.waypoint) return false;
+    event.preventDefault();
+    if (event.repeat) return true;
+    if (helmLatch() && flight.burn?.axis === axis) helmBurn();
+    else {
+      helmBurn(axis);
+      helmKeyHeld = event.code;
+    }
+    return true;
+  }
+  function helmKeyUp(event: KeyboardEvent) {
+    if (event.code !== helmKeyHeld) return;
+    helmKeyHeld = undefined;
+    if (!helmLatch()) helmBurn();
+  }
+  function setThrottle(index: number) {
+    setHelmThrottle(index);
+    // A burn in hand takes the new setting at once.
+    const burn = session.ship.freeFlight?.burn;
+    if (burn) {
+      settle();
+      session.burn({ axis: burn.axis, g: helmThrottles[index].g });
+      refresh(false);
+    }
+  }
+  // Bring her in by hand from close by, or have the helm fly her there.
+  function helmAct() {
+    const to = helmAim();
+    const target = to && session.helmTarget(to);
+    if (!to || !target) return;
+    if (!session.ship.freeFlight || !target.docks || target.window !== 'ready') {
+      sayHelm(flyTo(to));
+      return readHelm();
+    }
+    const hold = helmHold();
+    if (hold) return sayHelm(hold);
+    settle();
+    carrierClock.release(session);
+    const quote = session.dock(to);
+    if (!quote.ok) return sayHelm(quote.reason);
+    encounter.reset();
+    setOrdersOpen(false);
+    setRendezvous(false);
+    sayHelm();
+    refresh();
+    readHelm();
+  }
+  // The orbital chart, where the way ahead of her is drawn.
+  function helmChart() {
+    const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
+    if (!orbit) return;
+    setNavigationInk(true);
+    frameView(orbit);
+  }
+  const split = (text: string) => {
+    const at = text.indexOf(' ');
+    return at < 0 ? { value: text } : { value: text.slice(0, at), unit: text.slice(at + 1) };
+  };
+  const pace = (kms: number) =>
+    kms < 1 ? (kms * 1000).toFixed(kms < 0.01 ? 1 : 0) + ' m/s' : kms.toFixed(2) + ' km/s';
+  const helmView = createMemo((): HelmView | undefined => {
+    const status = snapshot();
+    if (!status || !helmShown()) return;
+    const { ship } = session;
+    const flight = ship.freeFlight;
+    const down = ship.state.impact;
+    const mode: HelmView['mode'] = down
+      ? 'down'
+      : flight
+        ? flight.waypoint
+          ? 'bound'
+          : 'hand'
+        : ship.course && ship.phase !== 'arrived'
+          ? 'bound'
+          : 'berth';
+    const picture = mode === 'hand' ? session.helmPicture() : undefined;
+    const fuel = { name: 'Fuel', value: percent(status.fuel) };
+    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel).toFixed(1), unit: 'km/s' };
+    const said = helmSays();
+    const to = helmAim();
+    const target = to && mode !== 'down' ? session.helmTarget(to) : undefined;
+    const quote = helmQuote()?.to === to ? helmQuote() : undefined;
+    let aim: HelmView['aim'];
+    if (target) {
+      const takes = mode === 'hand' && target.docks && target.window === 'ready';
+      const going = status.passage?.to === target.to ? status.passage : undefined;
+      aim = {
+        to: target.to,
+        name: target.name,
+        range: helmDistance(target.range),
+        drift:
+          target.speed < 0.0005
+            ? 'Holding station'
+            : pace(target.speed) + ' relative · ' + (target.closing >= 0 ? 'closing' : 'opening'),
+        action:
+          mode === 'bound'
+            ? undefined
+            : takes
+              ? { kind: 'dock', label: 'Dock at ' + target.name, detail: 'By hand · the last of the way' }
+              : quote?.ok
+                ? {
+                    kind: 'fly',
+                    label: 'Fly to ' + target.name,
+                    detail:
+                      (quote.wait > 60 ? 'Burn in ' + helmTime(quote.wait) + ' · ' : '') +
+                      helmTime(quote.seconds) +
+                      ' · Δv ' +
+                      quote.deltaV.toFixed(2) +
+                      ' km/s',
+                  }
+                : undefined,
+        note:
+          mode === 'bound'
+            ? going
+              ? going.state === 'keeping'
+                ? 'In company'
+                : 'Under way to her'
+              : 'She answers the helm again when she arrives'
+            : takes
+              ? undefined
+              : quote && !quote.ok
+                ? quote.reason
+                : undefined,
+      };
+    }
+    // Under way the helm lists nowhere to go. What she is flown at stays named.
+    const listed = helmTargets();
+    const base = {
+      throttle: helmThrottle(),
+      latch: helmLatch(),
+      aim,
+      targets:
+        target && !listed.some((item) => item.to === target.to)
+          ? [
+              {
+                to: target.to,
+                name: target.name,
+                kind: target.to.startsWith('fleet/') ? ('ship' as const) : ('station' as const),
+              },
+              ...listed,
+            ]
+          : listed,
+      held: status.paused && mode !== 'berth' && mode !== 'down',
+      lit: false,
+      // Close in on the hull there is no chart to draw the way ahead on.
+      chart: mode === 'hand' && !navigating() && !solar(),
+    };
+    if (mode === 'down')
+      return {
+        ...base,
+        mode,
+        place: 'Aurora is lost',
+        doing: 'Down on ' + spoken(down!),
+        readings: [],
+        hint: said ?? 'The flight can be started over from Bridge, Helm',
+      };
+    if (mode !== 'hand' || !picture)
+      return {
+        ...base,
+        mode: mode === 'hand' ? 'bound' : mode,
+        place: command.station(),
+        doing: command.doing(),
+        readings: [deltaV, fuel],
+        castOffHold: mode === 'berth' ? (helmHold() ?? session.castOffHold()) : undefined,
+        hint:
+          said ??
+          (mode === 'berth'
+            ? (helmHold() ??
+              session.castOffHold() ??
+              'Cast off to fly her by hand, or pick a ship or a station to fly to')
+            : status.paused
+              ? 'Clock held'
+              : 'She answers the helm again when she arrives'),
+      };
+    const { orbit, path, host } = picture;
+    const burn = flight!.burn;
+    const lit = !!burn && !status.paused && !flight!.turning && status.fuel > 0;
+    const ends = path.marks.find((mark) => mark.kind === 'impact' || mark.kind === 'escape');
+    const left = ends ? ' in ' + helmTime(ends.elapsed - status.state.elapsed) : '';
+    const onward = ends?.into !== undefined ? ship.gravity.layout.nodes[ends.into].body.name : undefined;
+    const verdict: HelmView['verdict'] =
+      path.end === 'impact'
+        ? { tone: 'impact', text: 'Falls to ' + spoken(host.name) + left }
+        : path.end === 'escape'
+          ? { tone: 'escape', text: 'Leaves ' + spoken(host.name) + (onward ? ' for ' + spoken(onward) : '') + left }
+          : orbit.kind === 'orbit'
+            ? { tone: 'orbit', text: 'Orbit holds · once round in ' + helmTime(orbit.period) }
+            : orbit.kind === 'impact'
+              ? { tone: 'impact', text: 'Falls to ' + spoken(host.name) }
+              : { tone: 'escape', text: 'On her way out of ' + spoken(host.name) + "'s hold" };
+    const doing = burn
+      ? status.paused
+        ? 'Drive set · ' + burnNames[burn.axis] + ' · ' + burn.g + ' g'
+        : flight!.turning
+          ? 'Coming about · ' + burnNames[burn.axis]
+          : 'Under thrust · ' + burnNames[burn.axis] + ' · ' + burn.g + ' g'
+      : 'Coasting · drive dark';
+    const hint =
+      said ??
+      (burn && status.paused
+        ? 'Clock held. The drive lights when it runs'
+        : burn && flight!.turning
+          ? 'Bringing the bow round before the drive lights'
+          : lit && status.rate > HELM_BURN_RATE
+            ? burnNotes[burn!.axis] + ' · clock held to ' + HELM_BURN_RATE + '× while she burns'
+            : lit
+              ? burnNotes[burn!.axis]
+              : status.paused
+                ? 'Clock held'
+                : path.end === 'impact' && status.rate > status.effectiveRate * 1.05
+                  ? 'Clock slowed while she falls. Burn to lift the low point'
+                  : navigating() || solar()
+                    ? 'Hold a burn and watch the way ahead change'
+                    : 'Hold a burn to change her orbit');
+    return {
+      ...base,
+      mode,
+      lit,
+      place: host.name + (orbit.kind === 'orbit' ? ' orbit' : orbit.kind === 'impact' ? ' · falling' : ' · leaving'),
+      doing,
+      verdict,
+      readings: [
+        { name: 'Altitude', ...split(helmDistance(orbit.altitude)) },
+        { name: 'Speed', value: orbit.speed.toFixed(2), unit: 'km/s' },
+        deltaV,
+        { name: 'Low point', ...(orbit.periapsis > 0 ? split(helmDistance(orbit.periapsis)) : { value: 'Surface' }) },
+        {
+          name: 'High point',
+          ...(Number.isFinite(orbit.apoapsis) ? split(helmDistance(orbit.apoapsis)) : { value: 'Open' }),
+        },
+        { name: 'Round', ...(Number.isFinite(orbit.period) ? split(helmTime(orbit.period)) : { value: '—' }) },
+      ],
+      burn: burn?.axis,
+      burnHold: helmHold() ?? session.burnHold(),
+      hint,
+    };
+  });
   const overlaySwitches = () => (
     <>
       <button
@@ -4934,6 +5345,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-observing={!!observer()}
       data-battle={engaged()}
       data-local-grid={!!localGrid()}
+      data-helm={helmShown()}
       data-wide-grid={!!localGrid() && wideGrid()}
       data-grid-battle={gridOrders.detail()}
       data-intercept-battle={!!encounter.remote()}
@@ -5781,7 +6193,53 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             onSignals={(count, any) => setUnreadSignals({ count, any })}
             force={hasDock() ? taskForce() : undefined}
           />
-          <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && picked()}>
+          <Show when={helmView()}>
+            {(helm) => (
+              <HelmHud
+                view={helm()}
+                castOff={helmCastOff}
+                burn={helmBurn}
+                throttle={setThrottle}
+                latch={setHelmLatch}
+                resume={() => {
+                  if (s().paused) pause();
+                }}
+                aim={aimHelm}
+                act={helmAct}
+                chart={helmChart}
+                close={closeHelm}
+              />
+            )}
+          </Show>
+          <Show
+            when={
+              hasDock() &&
+              !helmOpen() &&
+              !focused() &&
+              !sheet() &&
+              !panel() &&
+              !showOrders() &&
+              !preview() &&
+              !spaceLayer() &&
+              !surface() &&
+              !inside() &&
+              !departure() &&
+              !cinematic() &&
+              !observer() &&
+              !encounter.hud()?.practice &&
+              !inactiveCanvas() &&
+              !s().state.impact
+            }
+          >
+            <button class="hh-open" aria-keyshortcuts="H" title="Take the helm · H" onClick={() => openHelm()}>
+              <Glyph name="compass" size={19} />
+              <span>
+                Helm
+                <small>{s().freeFlight ? 'In hand' : 'Cast off, burn, dock'}</small>
+              </span>
+            </button>
+          </Show>
+          <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && !helmShown() && picked()}>
             {(contact) => (
               <ShipCard
                 contact={contact()}
@@ -5793,7 +6251,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   if (target?.ready && target.patrol && joinIntercept(target.patrol)) return;
                   if (target) showMap('threats', target.order, !target.assigned);
                 }}
-                navigate={() => hearCourse?.(fleetKey(contact().ship))}
+                navigate={() => {
+                  // A ship of her own world is flown to from the helm. One of another world is a course to plot.
+                  const to = fleetKey(contact().ship);
+                  if (session.helmTarget(to)) openHelm(to);
+                  else hearCourse?.(to);
+                }}
                 follow={() => followFleet(contact().ship)}
                 move={localGrid() && localShip(fleetKey(contact().ship)) ? () => {
                   const key = fleetKey(contact().ship);
