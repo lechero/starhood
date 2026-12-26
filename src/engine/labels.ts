@@ -15,6 +15,10 @@ export interface LabelSpec {
   badge?: string;
   /** Labels that share a group can be capped together (see `LabelLayer.cap`). */
   group?: string;
+  /** A colour of its own, handed to the stylesheet as `--sh-tint`. */
+  tint?: string;
+  /** Centred on its point rather than starting beside it: for names written across an area. */
+  centred?: boolean;
 }
 
 interface Slot {
@@ -62,6 +66,7 @@ export class LabelLayer {
       el.className = 'sh-label';
       el.dataset.kind = spec.kind;
       el.style.display = 'none';
+      if (spec.tint) el.style.setProperty('--sh-tint', spec.tint);
       if (spec.interactive) {
         (el as HTMLButtonElement).type = 'button';
         el.title = spec.title ?? `Focus ${spec.text}`;
@@ -78,7 +83,8 @@ export class LabelLayer {
       this.slots.push({
         el,
         spec,
-        width: text.length * 6.4 + 16 + (spec.badge ? spec.badge.length * 6 + 8 : 0),
+        // A centred label is set in spaced capitals, which run wider.
+        width: text.length * (spec.centred ? 8.8 : 6.4) + 16 + (spec.badge ? spec.badge.length * 6 + 8 : 0),
         x: 0,
         y: 0,
         r: 0,
@@ -135,8 +141,9 @@ export class LabelLayer {
     s.wanted = wanted;
   }
 
-  commit(viewportWidth: number): void {
-    const taken: number[] = []; // flat [left, top, right, bottom]
+  /** `reserved` is space already spoken for, as flat [left, top, right, bottom] boxes: no label is put there. */
+  commit(viewportWidth: number, reserved: readonly number[] = []): void {
+    const taken: number[] = [...reserved]; // flat [left, top, right, bottom]
     const free = (left: number, right: number, top: number, bottom: number) => {
       if (left < 0 || right > viewportWidth) return false;
       for (let k = 0; k < taken.length; k += 4) {
@@ -159,11 +166,20 @@ export class LabelLayer {
         const left = s.x - offset + 4 - s.width;
         // A label with no dot of its own can sit on either side of what it names. It stays on
         // the side it had last frame if that is still free, so labels do not flutter.
-        const sides = offset === 0 ? [false] : s.flipped ? [true, false] : [false, true];
-        const side = sides.find((flip) => (flip ? free(left, left + s.width, top, bottom) : free(right, right + s.width, top, bottom)));
-        if (side === undefined) show = index === this.focus;
-        else flipped = side;
-        if (show) taken.push(flipped ? left : right, top, (flipped ? left : right) + s.width, bottom);
+        if (s.spec.centred) {
+          const start = s.x - s.width / 2;
+          show = free(start, start + s.width, top, bottom);
+          if (show) taken.push(start, top, start + s.width, bottom);
+        } else {
+          const sides = offset === 0 ? [false] : s.flipped ? [true, false] : [false, true];
+          const side = sides.find((flip) => {
+            const start = flip ? left : right;
+            return free(start, start + s.width, top, bottom);
+          });
+          if (side === undefined) show = index === this.focus;
+          else flipped = side;
+          if (show) taken.push(flipped ? left : right, top, (flipped ? left : right) + s.width, bottom);
+        }
         if (show && group) shownIn.set(group, (shownIn.get(group) ?? 0) + 1);
       }
 
@@ -173,9 +189,11 @@ export class LabelLayer {
       }
       if (!show) continue;
       s.flipped = flipped;
-      const transform = flipped
-        ? `translate(${(s.x - offset).toFixed(1)}px,${s.y.toFixed(1)}px) translate(-100%,-50%)`
-        : `translate(${(s.x + offset).toFixed(1)}px,${s.y.toFixed(1)}px) translateY(-50%)`;
+      const transform = s.spec.centred
+        ? `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-50%)`
+        : flipped
+          ? `translate(${(s.x - offset).toFixed(1)}px,${s.y.toFixed(1)}px) translate(-100%,-50%)`
+          : `translate(${(s.x + offset).toFixed(1)}px,${s.y.toFixed(1)}px) translateY(-50%)`;
       if (transform !== s.transform) {
         s.el.style.transform = transform;
         s.transform = transform;
