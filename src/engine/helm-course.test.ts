@@ -107,6 +107,43 @@ describe('the helm at the Moon', () => {
     expect(session.ship.freeFlight?.burn).toBeUndefined();
   });
 
+  it('plots with a share of each frame while she burns, and all of it once it is cut', () => {
+    const { session, clock } = atMoon();
+    // Every step of a flight ahead takes a twentieth of a ms, and nothing else any.
+    let ms = 0;
+    clock.mockImplementation(() => ms);
+    const step = Propagator.prototype.step;
+    const steps = vi.spyOn(Propagator.prototype, 'step').mockImplementation(function (this: Propagator, ...given) {
+      if (this !== session.ship.gravity) ms += 0.05;
+      return step.apply(this, given);
+    });
+    onTestFinished(() => steps.mockRestore());
+    let frames = 0;
+    const frame = () => {
+      ms = ++frames * (1000 / 60);
+      const from = ms;
+      session.advance(1 / 60);
+      const { whatIf } = session.helmInk()!;
+      return { took: ms - from, path: session.helmPicture()!.path, whatIf };
+    };
+    frame();
+    session.burn({ axis: 'prograde', g: 1 });
+    const first = frame();
+    // It is not known yet where the burn leads, and nothing is said of it.
+    expect(first.whatIf).toBeUndefined();
+    const flown = Array.from({ length: 300 }, frame);
+    expect(Math.max(...flown.map(({ took }) => took))).toBeLessThan(3.6);
+    // Five seconds of it: the path and the outcome are both kept up.
+    expect(new Set(flown.map(({ path }) => path)).size).toBeGreaterThan(10);
+    expect(new Set(flown.map(({ whatIf }) => whatIf)).size).toBeGreaterThan(8);
+    expect(flown.slice(30).every(({ whatIf }) => whatIf)).toBe(true);
+    expect(session.ship.state.elapsed - flown.at(-1)!.path.from).toBeLessThan(1);
+    // Cut in the middle of a plot, what is drawn is where she is.
+    session.burn();
+    const cut = session.ship.state.elapsed;
+    expect(frame().path.from).toBe(cut);
+  });
+
   it('draws the course she is on once the drive is cut, and not one from a moment before', () => {
     const { session, clock } = atMoon();
     session.burn({ axis: 'prograde', g: 1 });
