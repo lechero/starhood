@@ -226,7 +226,11 @@
   .vb-bar .vb-damage span,.vb-bar .vb-list svg {display:none}
   .vb-objective i {width:28px}
 }
-/* The bar is at its narrowest here, and the scenarios keep only their icon. */
+/* Location drills have room for the label where the damage control
+   button would normally sit. Keep the contact count legible on both. */
+@media (max-width:1400px) {
+  .vb-bar:has(.vb-damage) .vb-choose span {display:none}
+}
 @media (max-width:1300px) {
   .vb-bar .vb-choose span {display:none}
 }
