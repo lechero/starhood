@@ -12,7 +12,9 @@ import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
 import { swipeToClose } from '~/components/ui/sheet';
 import { landmarkById } from '~/data/galaxy-landmarks';
+import { universePlaceById } from '~/data/universe-places';
 import type { DistanceMode, Engine, EngineSnapshot, GalaxyPreset, Layers } from '~/engine';
+import { WIDE_VIEWS } from '~/engine/explorer-scale';
 import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { LY_AU, PC_AU } from '~/lib/astro/constants';
@@ -32,6 +34,7 @@ import { GalaxyList } from './GalaxyList';
 import { GalaxyPanel } from './GalaxyPanel';
 import { InfoPanel } from './InfoPanel';
 import { LandmarkCard } from './LandmarkCard';
+import { LightHorizon } from './LightHorizon';
 import { NeighbourList } from './NeighbourList';
 import { NeighbourhoodPanel } from './NeighbourhoodPanel';
 import {
@@ -49,6 +52,9 @@ import { ScaleBar } from './ScaleBar';
 import { ScalePanel, type ViewPreset } from './ScalePanel';
 import { StarCard } from './StarCard';
 import { DEFAULT_RATE_INDEX, RATES, TimeBar } from './TimeBar';
+import { UniverseCard } from './UniverseCard';
+import { UniverseList } from './UniverseList';
+import { UniversePanel } from './UniversePanel';
 
 // What the engine starts with. The settings store starts from the same values.
 const DEFAULTS: ViewSettings & { playing: boolean; reverse: boolean } = {
@@ -136,12 +142,19 @@ function starPresets(field: StarField): ViewPreset[] {
   ];
 }
 
-/** Beyond the catalogued stars: the Sun's surroundings, its arm, and the whole Galaxy. */
-const GALAXY_PRESETS: ViewPreset[] = [
-  { label: 'Local Bubble', au: 1500 * LY_AU, galaxy: 'bubble' },
-  { label: 'Orion Arm', au: 10_000 * LY_AU, galaxy: 'arm' },
-  { label: 'Milky Way', au: 62_000 * LY_AU, galaxy: 'galaxy' },
-];
+/** Beyond the catalogued stars: the Sun's surroundings, its arm, the whole Galaxy, and all that lies past it. */
+const GALAXY_PRESETS: ViewPreset[] = (
+  [
+    ['Local Bubble', 'bubble'],
+    ['Orion Arm', 'arm'],
+    ['Milky Way', 'galaxy'],
+    ['Local Group', 'group'],
+    ['Local Supercluster', 'virgo'],
+    ['Laniakea', 'laniakea'],
+    ['Cosmic web', 'web'],
+    ['Observable universe', 'edge'],
+  ] as [string, GalaxyPreset][]
+).map(([label, galaxy]) => ({ label, au: WIDE_VIEWS[galaxy] * LY_AU, galaxy }));
 
 /** Take a finished view's canvas off the page, at once or after the next view has faded in over it. */
 function retire(canvas: HTMLCanvasElement, handOver: boolean) {
@@ -166,7 +179,8 @@ function retire(canvas: HTMLCanvasElement, handOver: boolean) {
  * it: the camera glides over, this view hands its pose to that system's
  * view, and that one comes in from where this one left off. Zooming out
  * farther still leads to the Galaxy: the Local Bubble, the Orion Arm and the
- * whole disc with its landmarks.
+ * whole disc with its landmarks. Past that come the other galaxies, and at the
+ * end the first light there is.
  */
 export function SystemViewer(props: {
   system: StarSystem;
@@ -202,10 +216,14 @@ export function SystemViewer(props: {
   const mapActive = createMemo(() => snapshot()?.mapActive ?? false);
   /** Whether the view is out beyond the catalogued stars, in the Galaxy at large. */
   const galaxyActive = createMemo(() => snapshot()?.galaxyActive ?? false);
-  /** The landmark of the Galaxy picked on the map, and the one the view was last centred on. */
+  /** Whether it is out among the other galaxies. */
+  const universeActive = createMemo(() => snapshot()?.universeActive ?? false);
+  /** The landmark of the Galaxy, or the place beyond it, picked on the map; and the one the view was last centred on. */
   const [placeId, setPlaceId] = createSignal<string | null>(null);
   const [centredOn, setCentredOn] = createSignal<string | null>(null);
   const place = createMemo(() => landmarkById(placeId() ?? '') ?? null);
+  const farPlace = createMemo(() => universePlaceById(placeId() ?? '') ?? null);
+  const placeName = (id: string | null) => (id ? (landmarkById(id) ?? universePlaceById(id))?.name : undefined);
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
   const [initialRange, setInitialRange] = createSignal<number | null>(null);
@@ -315,11 +333,11 @@ export function SystemViewer(props: {
   });
 
   const ringOrigin = createMemo(() => {
-    const landmark = place();
+    const landmark = place() ?? farPlace();
     const neighbour = selected();
     if (galaxyActive() && landmark) return landmark.name;
     if (mapActive() && neighbour) return neighbour.name;
-    if (snapshot()?.anchored) return landmarkById(centredOn() ?? '')?.name ?? props.system.name;
+    if (snapshot()?.anchored) return placeName(centredOn()) ?? props.system.name;
     return focusId() === primaryId(props.system)
       ? props.system.name
       : props.system.bodies.find((b) => b.id === focusId())?.name ?? props.system.name;
@@ -560,7 +578,13 @@ export function SystemViewer(props: {
     else engine()?.frameExtent(preset.au, preset.shell ? 1.28 : 1);
   };
   const showGalaxy = (view: GalaxyPreset) => showPreset(GALAXY_PRESETS.find((p) => p.galaxy === view)!);
-  /** Select a landmark of the Galaxy and carry the view over to it. */
+  const voyage = (home: boolean) => {
+    closePanels();
+    setCentredOn(null);
+    setFocusId(primaryId(props.system));
+    engine()?.voyage(home);
+  };
+  /** Select a landmark of the Galaxy, or a place beyond it, and carry the view over to it. */
   const goToPlace = (id: string) => {
     pickPlace(id);
     setCentredOn(id);
@@ -597,7 +621,7 @@ export function SystemViewer(props: {
         aria-label={
           flight()
             ? 'Fleet navigation. Select a ship and choose a destination. Queue orders or execute them. Space pauses or resumes the fleet.'
-            : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars, and the Milky Way beyond them.`
+            : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars, the Milky Way, and the edge of the observable universe.`
         }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
         onPointerDown={closePanels}
@@ -663,13 +687,27 @@ export function SystemViewer(props: {
                       />
                     }
                   >
-                    <GalaxyList
-                      systemName={props.system.name}
-                      selectedId={placeId()}
-                      onSelect={goToPlace}
-                      onView={showGalaxy}
-                      onHome={goHome}
-                    />
+                    <Show
+                      when={universeActive()}
+                      fallback={
+                        <GalaxyList
+                          systemName={props.system.name}
+                          selectedId={placeId()}
+                          onSelect={goToPlace}
+                          onView={showGalaxy}
+                          onHome={goHome}
+                        />
+                      }
+                    >
+                      <UniverseList
+                        systemName={props.system.name}
+                        selectedId={placeId()}
+                        lightTime={settings.layers.lightTime}
+                        onSelect={goToPlace}
+                        onView={showGalaxy}
+                        onHome={goHome}
+                      />
+                    </Show>
                   </Show>
                 )}
               </Show>
@@ -755,9 +793,9 @@ export function SystemViewer(props: {
               </button>
             </div>
             <div class="sh-detail" data-sheet>
-              <Show when={panel() || selected() || place()}>
+              <Show when={panel() || selected() || place() || farPlace()}>
                 <div class="sh-sheet-head" ref={swipeToClose(closePanels)}>
-                  <h2>{selected() ? 'Star system' : place() ? 'Landmark' : panel() === 'info' ? 'Details' : 'Layers'}</h2>
+                  <h2>{selected() ? 'Star system' : place() ? 'Landmark' : farPlace() ? 'Place' : panel() === 'info' ? 'Details' : 'Layers'}</h2>
                   <button type="button" class="sh-icon" aria-label="Close panel" onClick={closePanels}>
                     <Glyph name="close" />
                   </button>
@@ -787,7 +825,26 @@ export function SystemViewer(props: {
                   />
                 )}
               </Show>
-              <Show when={panel() === 'layers' && galaxyActive()}>
+              <Show when={farPlace()}>
+                {(far) => (
+                  <UniverseCard
+                    place={far()}
+                    anchored={!!snapshot()?.anchored && centredOn() === far().id}
+                    onGo={() => goToPlace(far().id)}
+                    onClose={closePanels}
+                  />
+                )}
+              </Show>
+              <Show when={panel() === 'layers' && universeActive()}>
+                <UniversePanel
+                  name={props.system.name}
+                  layers={settings.layers}
+                  onLayer={setLayer}
+                  onView={showGalaxy}
+                  onHome={goHome}
+                />
+              </Show>
+              <Show when={panel() === 'layers' && galaxyActive() && !universeActive()}>
                 <GalaxyPanel
                   name={props.system.name}
                   layers={settings.layers}
@@ -851,8 +908,10 @@ export function SystemViewer(props: {
                   light={settings.layers.lightTime}
                   rings={settings.layers.mapRings}
                   origin={ringOrigin()}
-                  onBounds={rect => engine()?.reserveZoom(rect)}
+                  onBounds={(rects) => engine()?.reserve('zoom', rects)}
                   onRings={() => setLayer('mapRings', !settings.layers.mapRings)}
+                  onLight={() => setLayer('lightTime', !settings.layers.lightTime)}
+                  onVoyage={voyage}
                   onHome={goHome}
                   onPreset={showPreset}
                   onZoom={factor => engine()?.zoom(factor)}
@@ -880,7 +939,34 @@ export function SystemViewer(props: {
                 </Show>
               </div>
             </Show>
-            <Show when={galaxyActive()}>
+            <Show when={galaxyActive() && snapshot()}>
+              {(view) => <LightHorizon snapshot={view()} centredOn={centredOn()} onBounds={(rects) => engine()?.reserve('caption', rects)} />}
+            </Show>
+            <Show when={universeActive()}>
+              <div class="sh-shell-key sh-galaxy-key" aria-label="Universe key">
+                <Show
+                  when={(snapshot()?.viewAu ?? 0) < 2.5e9 * LY_AU}
+                  fallback={
+                    <Show when={settings.layers.universeQuasars}>
+                      <span class="flex items-center gap-1.5">
+                        Quasars, near <i class="sh-redshift" /> long ago
+                      </span>
+                      <span class="sh-galaxy-key-note">Wedges are where surveys have looked</span>
+                    </Show>
+                  }
+                >
+                  <Show when={settings.layers.universeGalaxies}>
+                    <span class="flex items-center gap-1.5"><i class="sh-dot" style={{ background: '#ffc685' }} /> Old, smooth</span>
+                    <span class="flex items-center gap-1.5"><i class="sh-dot" style={{ background: '#9bc6ff' }} /> Spiral</span>
+                  </Show>
+                  <Show when={settings.layers.universeFlows && settings.layers.galaxyModel && (snapshot()?.viewAu ?? 0) > 5e7 * LY_AU}>
+                    <span class="flex items-center gap-1.5"><i class="w-5 border-t border-violet-300" /> Drift (model)</span>
+                  </Show>
+                  <span class="sh-galaxy-key-note">Every dot is a real galaxy</span>
+                </Show>
+              </div>
+            </Show>
+            <Show when={galaxyActive() && !universeActive()}>
               <div class="sh-shell-key sh-galaxy-key" aria-label="Galaxy key">
                 <Show when={settings.layers.galaxyArms}>
                   <span class="flex items-center gap-1.5"><i class="w-5 border-t border-fg/80" /> Measured arm</span>

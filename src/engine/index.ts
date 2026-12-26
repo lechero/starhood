@@ -46,6 +46,7 @@ import {
 
 import { MILKY_WAY } from '../data/galaxy-arms';
 import { landmarkById } from '../data/galaxy-landmarks';
+import { universePlaceById } from '../data/universe-places';
 import {
   AU_KM,
   DAYS_PER_YEAR,
@@ -60,6 +61,7 @@ import {
   TAU,
 } from '../lib/astro/constants';
 import { formatDistance, formatLightRange, formatLightTime, formatNumber } from '../lib/astro/format';
+import { MPC_LY } from '../lib/astro/cosmology';
 import { GALACTIC_AXES, fromDisc, galacticToEcliptic } from '../lib/astro/galaxy';
 import type { Vec3 } from '../lib/astro/kepler';
 import { lightRingName, lightRings, lightScaleStep } from '../lib/astro/light-time';
@@ -70,8 +72,11 @@ import { OrbitInput } from './camera';
 import { createCurrentSheet } from './current-sheet';
 import { FlightLayer, type FlightControls, type FlightSnapshot } from './flight';
 import { ExplorerRings } from './explorer-rings';
-import { GALAXY_VIEW_LY, galaxyBlend, zoomProgress, type ZoomBounds } from './explorer-scale';
+import {
+  type GalaxyPreset, UNIVERSE_VIEW_LY, WIDE_VIEWS, galaxyBlend, universeBlend, zoomProgress, type ZoomBounds,
+} from './explorer-scale';
 import { GalaxyLayer } from './galaxy';
+import { SUPERGALACTIC_POLE, UNIVERSE_MPC, UniverseLayer, universePosition } from './universe';
 import type { GalaxyBuild } from './galaxy-build';
 import { LabelLayer, type LabelSpec } from './labels';
 import type { Layers } from './layers';
@@ -95,8 +100,7 @@ export interface CameraView {
   reachAu: number;
 }
 
-/** The wide views beyond the catalogued stars: the Sun's surroundings, its arm, the whole disc. */
-export type GalaxyPreset = 'bubble' | 'arm' | 'galaxy';
+export type { GalaxyPreset };
 
 export interface EngineSnapshot extends ZoomBounds {
   jd: number;
@@ -109,7 +113,9 @@ export interface EngineSnapshot extends ZoomBounds {
   mapActive: boolean;
   /** True once the view is out beyond the catalogued stars, in the Galaxy at large. */
   galaxyActive: boolean;
-  /** True while the view is centred on a place in the Galaxy rather than on the system. */
+  /** True once it is out among the other galaxies. */
+  universeActive: boolean;
+  /** True while the view is centred on a place in the Galaxy or beyond rather than on the system. */
   anchored: boolean;
   /** Model wind age at the heliopause. Null when older wind data are missing. */
   windDays: number | null;
@@ -180,8 +186,8 @@ export interface Engine {
   zoom(factor: number): void;
   /** Scrub the current view without moving its focus. */
   seekRadius(au: number): void;
-  /** Keep names and scales clear of the zoom controls. */
-  reserveZoom(rect: DOMRect | null): void;
+  /** Keep names and scales clear of a control drawn over the view; an empty list gives the room back. */
+  reserve(control: 'zoom' | 'caption', rects: DOMRect[]): void;
   resetView(): void;
   setFocus(id: string, reachAu?: number): void;
   setScale(distance: DistanceMode, size: SizeMode): void;
@@ -201,14 +207,28 @@ export interface Engine {
    * ends in, to hand to that system's own engine, or with null if interrupted.
    */
   travelTo(id: string): Promise<CameraView | null>;
-  /** Pull back to one of the wide views of the Galaxy. */
+  /** Pull back to one of the wide views of the Galaxy, or of what lies beyond it. */
   showGalaxy(view: GalaxyPreset): void;
-  /** Mark a landmark of the Galaxy as selected, or none. */
+  /** One slow, unbroken zoom: out to the edge of the observable universe, or all the way home again. */
+  voyage(home: boolean): void;
+  /** Mark a landmark of the Galaxy or a place beyond it as selected, or none. */
   selectLandmark(id: string | null): void;
-  /** Glide the view over to a landmark of the Galaxy. */
+  /** Glide the view over to one of them. */
   goToLandmark(id: string): void;
   dispose(): void;
 }
+
+/** How each wide view is turned: from the bearing that looks along the line to the Galactic Centre, and down from north. */
+const UNIVERSE_BEARINGS = {
+  group: [2.95, 1],
+  virgo: [0.6, 0.95],
+  laniakea: [0.5, 0.8],
+  web: [0.4, 0.86],
+  edge: [0.7, 1.08],
+} as const;
+const WIDE_BEARINGS: Record<GalaxyPreset, readonly [turn: number, polar: number]> = {
+  bubble: [0, 0.95], arm: [0, 0.8], galaxy: [0, 0.74], ...UNIVERSE_BEARINGS,
+};
 
 const FOV = 45;
 const HALF_FOV_TAN = Math.tan((FOV / 2) * DEG);
@@ -392,9 +412,18 @@ export function createEngine(options: EngineOptions): Engine {
   const galacticPole = new Quaternion();
   const poleNow = new Quaternion();
   let galaxyAzimuth = 0;
+
+  // ── And what lies beyond it (see universe.ts) ───────────────────────────
+  let universe: UniverseLayer | null = null;
+  let universeActive = false;
+  /** 1 while the view is centred on somewhere outside the Galaxy, easing back once it lets go. */
+  let abroad = 0;
+  const supergalacticPole = new Quaternion();
+  const superNorth = galacticToEcliptic(SUPERGALACTIC_POLE);
   {
     const toThree = ([x, y, z]: number[]) => new Vector3(x, z, -y);
     galacticPole.setFromUnitVectors(new Vector3(0, 1, 0), toThree(GALACTIC_AXES[2]));
+    supergalacticPole.setFromUnitVectors(new Vector3(0, 1, 0), toThree(superNorth));
     // The bearing that looks from behind the Sun toward the Galactic Centre.
     const back = toThree(GALACTIC_AXES[0]).negate().applyQuaternion(galacticPole.clone().invert());
     galaxyAzimuth = Math.atan2(back.z, back.x);
@@ -411,6 +440,8 @@ export function createEngine(options: EngineOptions): Engine {
     arrived: true,
     /** The closest view allowed while it holds, AU. */
     minReachAu: 0,
+    /** Whether that place is outside the Galaxy. */
+    outside: false,
   };
 
   /** A timed zoom, for jumps too large to ease through in a blink. */
@@ -762,7 +793,7 @@ export function createEngine(options: EngineOptions): Engine {
     })),
   ];
   const regionLabelBase = layout.count;
-  let zoomBox: number[] = [];
+  const controlBoxes: Record<'zoom' | 'caption', number[]> = { zoom: [], caption: [] };
   const primaryRingLabelBase = regionLabelBase + system.regions.length;
   const aroundLabelBase = primaryRingLabelBase + primaryRings.length;
   /** The body the focus is measured to, or -1; and whether the next pick chooses it. */
@@ -782,7 +813,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (id.startsWith('star:')) return pickStar(id.slice(5));
     pickBody(id, !!event?.shiftKey);
   });
-  const rings = options.galaxy ? track(new ExplorerRings(circle, GALACTIC_AXES[2], labelLayer)) : null;
+  const rings = options.galaxy ? track(new ExplorerRings(circle, GALACTIC_AXES[2], labelLayer, superNorth)) : null;
   if (rings) frame.add(rings.group);
   labelLayer.setFocus(focus);
   labelLayer.setLightTime(layers.lightTime);
@@ -833,16 +864,28 @@ export function createEngine(options: EngineOptions): Engine {
   };
 
   const pickPlace = (id: string | null) => {
-    selectedPlace = id;
-    galaxy?.select(id);
-    wake();
+    markPlace(id);
     options.onPickLandmark?.(id);
   };
-  /** The landmark of the Galaxy drawn nearest a point on screen, or null. */
+  const markPlace = (id: string | null) => {
+    selectedPlace = id;
+    galaxy?.select(id);
+    universe?.select(id);
+    wake();
+  };
+  /** The landmark of the Galaxy, or the place beyond it, drawn nearest a point on screen; or null. */
   const placeAt = (clientX: number, clientY: number, radius: number): string | null => {
-    if (flight || !galaxy || !galaxyActive) return null;
+    if (flight || !galaxyActive) return null;
     const rect = viewport.getBoundingClientRect();
-    return galaxy.landmarkAt(clientX - rect.left, clientY - rect.top, radius);
+    const [x, y] = [clientX - rect.left, clientY - rect.top];
+    return (universeActive ? universe?.placeNear(x, y, radius) : galaxy?.landmarkAt(x, y, radius)) ?? null;
+  };
+  /** Ecliptic parsecs from the Sun to either kind of place. */
+  const placePosition = (id: string): Vec3 | null => universePosition(id) ?? galaxy?.position(id) ?? null;
+  /** Shows which place the pointer is on; true if that changed anything. */
+  const hoverPlace = (id: string | null) => {
+    const inside = galaxy?.hover(universeActive ? null : id);
+    return universe?.hover(universeActive ? id : null) || inside;
   };
 
   const cataloguePickable = () => mapActive && catalogueFade <= 0.6;
@@ -877,7 +920,7 @@ export function createEngine(options: EngineOptions): Engine {
     (e) => {
       const free = e.pointerType === 'mouse' && !input.pressed && e.target === canvas;
       const place = free ? placeAt(e.clientX, e.clientY, 12) : null;
-      if (galaxy?.hover(place)) wake();
+      if (hoverPlace(place)) wake();
       setHover(free && !place ? starAt(e.clientX, e.clientY, 11) : -1);
       viewport.style.cursor = place || hoverStar >= 0 ? 'pointer' : aiming ? 'crosshair' : '';
     },
@@ -886,7 +929,7 @@ export function createEngine(options: EngineOptions): Engine {
   viewport.addEventListener(
     'pointerleave',
     () => {
-      if (galaxy?.hover(null)) wake();
+      if (hoverPlace(null)) wake();
       setHover(-1);
     },
     { signal: pointing.signal },
@@ -1038,14 +1081,14 @@ export function createEngine(options: EngineOptions): Engine {
    * while the distance scale is animating, since it is measured in the scale's
    * own units: a view of the nearest stars is a different distance in each.
    */
-  const dollyTo = (aim: () => number, delaySeconds = 0, maxSeconds = 3.2) => {
+  const dollyTo = (aim: () => number, delaySeconds = 0, maxSeconds = 3.2, pace = 0.32) => {
     bearing = null;
     dolly.aim = aim;
     dolly.from = Math.log(input.distance);
     dolly.to = Math.log(aim());
     const span = Math.abs(dolly.to - dolly.from);
     dolly.seconds = options.galaxy
-      ? Math.min(maxSeconds, 0.55 + span * 0.32)
+      ? Math.min(maxSeconds, 0.55 + span * pace)
       : Math.min(maxSeconds, Math.max(0.45, 0.27 * span));
     dolly.t = -delaySeconds / dolly.seconds;
     dolly.generation = input.zoomGeneration;
@@ -1091,8 +1134,9 @@ export function createEngine(options: EngineOptions): Engine {
    * Carry the camera target to a place in the Galaxy (ecliptic parsecs from
    * the Sun) and zoom until a true radius of `reachAu` around it fills the view.
    */
-  const anchorTo = (at: Vec3, reachAu: number, minReachAu: number) => {
+  const anchorTo = (at: Vec3, reachAu: number, minReachAu: number, outside = false) => {
     cancelTravel();
+    anchor.outside = outside;
     // The anchor has the target from here on; a glide back that had only just begun is dropped.
     fly.t = 1;
     anchor.at = at;
@@ -1101,7 +1145,9 @@ export function createEngine(options: EngineOptions): Engine {
     anchor.minReachAu = minReachAu;
     anchor.distanceFrom = input.distance;
     anchor.distanceTo = distanceForReach(reachAu);
-    dollyTo(() => distanceForReach(reachAu), 0, 5.4);
+    dollyTo(() => distanceForReach(reachAu), 0, outside ? 7 : 5.4);
+    // Between two places seen at the same size there is no zoom to set the time, but still a long way to go.
+    if (outside) dolly.seconds = Math.max(2.4, dolly.seconds);
     anchor.seconds = dolly.seconds;
     anchor.t = 0;
   };
@@ -1134,6 +1180,13 @@ export function createEngine(options: EngineOptions): Engine {
     } catch {
       // Without workers the arms, rings and landmarks still draw.
     }
+  };
+
+  const openUniverse = () => {
+    if (universe || !options.galaxy) return;
+    universe = track(new UniverseLayer(options.labels, pickPlace, wake));
+    universe.select(selectedPlace);
+    frame.add(universe.group);
   };
 
   const adoptStarField = (field: StarField, immediate: boolean) => {
@@ -1354,7 +1407,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (anchor.at) input.minDistance = distanceForReach(anchor.minReachAu);
     input.maxDistance = Math.max(
       layout.display(layout.extentAu) * 4,
-      stars ? distanceForReach(options.galaxy ? GALAXY_VIEW_LY * LY_AU : stars.extentAu * 1.2) : 0,
+      stars ? distanceForReach(options.galaxy ? UNIVERSE_VIEW_LY * LY_AU : stars.extentAu * 1.2) : 0,
     );
     if (flight) input.maxDistance = 150;
     input.update(0);
@@ -1405,6 +1458,24 @@ export function createEngine(options: EngineOptions): Engine {
     galaxyLevel = blendGalaxy?.level ?? 0;
     catalogueFade = blendGalaxy?.catalogueFade ?? 0;
     if (blendGalaxy && (reachAu >= 8 * LY_AU || anchor.at)) openGalaxy();
+    // From one of them straight to the next, the view stays out there.
+    const outside = !!anchor.at && anchor.outside && !flight;
+    if (outside) abroad = Math.max(abroad, ease(anchor.t));
+    else if (abroad > 0) {
+      abroad = Math.max(0, abroad - dt / 0.9);
+      awake = true;
+    }
+    const beyond = blendGalaxy ? universeBlend(reachAu / LY_AU) : null;
+    const turn = beyond?.turn ?? 0;
+    if (beyond) {
+      beyond.level = Math.max(beyond.level, abroad);
+      beyond.names = Math.max(beyond.names, abroad);
+      beyond.disc = Math.max(beyond.disc, abroad);
+      // Fetched while the Galaxy still fills the view, so the others are there as it shrinks.
+      if (reachAu >= 90_000 * LY_AU || outside) openUniverse();
+    }
+    const names = beyond?.names ?? 0;
+    universeActive = names > 0.6 || (universeActive && names >= 0.35);
     if (anchor.at && !flight) galaxyLevel = Math.max(galaxyLevel, ease(anchor.t));
     galaxyActive = wide > 0.6 || (galaxyActive && wide >= 0.35) || (!!anchor.at && galaxyLevel > 0.5);
     galaxyUnits = (displayReach(1e9) / 1e9) * PC_AU;
@@ -1457,7 +1528,7 @@ export function createEngine(options: EngineOptions): Engine {
       const sinP = Math.sin(input.polar);
       camera.position.set(sinP * Math.cos(input.azimuth), Math.cos(input.polar), sinP * Math.sin(input.azimuth));
       if (tilt > 0) {
-        poleNow.identity().slerp(galacticPole, tilt);
+        poleNow.identity().slerp(galacticPole, tilt).slerp(supergalacticPole, turn);
         camera.position.applyQuaternion(poleNow);
         camera.up.applyQuaternion(poleNow);
       }
@@ -1471,6 +1542,12 @@ export function createEngine(options: EngineOptions): Engine {
         ? (Math.hypot(target[0] - sunAt[0], target[1] - sunAt[1], target[2] - sunAt[2]) + 160_000 * galaxyUnits) *
             k *
             1.3 +
+            2
+        : 0,
+      beyond && beyond.level > 0
+        ? (Math.hypot(target[0] - sunAt[0], target[1] - sunAt[1], target[2] - sunAt[2]) + UNIVERSE_MPC * 1e6 * galaxyUnits) *
+            k *
+            1.1 +
             2
         : 0,
     );
@@ -1543,7 +1620,8 @@ export function createEngine(options: EngineOptions): Engine {
       }
 
       const onScreen = v.z < 1 && sx > -40 && sx < width + 40 && sy > -20 && sy < height + 20;
-      let wanted = onScreen && !hidden && (!mapActive || layers.mapNames);
+      // Out among the galaxies the Milky Way's own name marks where we are.
+      let wanted = onScreen && !hidden && !universeActive && (!mapActive || layers.mapNames);
       let moonsVisible = true;
       if (node.depth >= 2) {
         // Moons appear once their system has opened up on screen.
@@ -1900,7 +1978,7 @@ export function createEngine(options: EngineOptions): Engine {
     // at Sol. An explicitly centred landmark survives closing its card.
     if (rings) {
       const centre = rings.group.position;
-      const place = selectedPlace && galaxyActive ? galaxy?.position(selectedPlace) : null;
+      const place = selectedPlace && galaxyActive ? placePosition(selectedPlace) : null;
       if (place) {
         centre.fromArray(place).multiplyScalar(galaxyUnits);
         centre.x += sunAt[0];
@@ -1914,13 +1992,13 @@ export function createEngine(options: EngineOptions): Engine {
       rings.update({
         enabled: !flight && layers.mapRings && !lightGroup.visible, light: layers.lightTime,
         radius: au => focusRadius(au, df) * (1 - neighbourhood) + au * linear * neighbourhood,
-        camera, target, distance: D, tilt, azimuth: input.azimuth, width, height,
+        camera, target, distance: D, tilt, turn, azimuth: input.azimuth, width, height,
         halfView: D * HALF_FOV_TAN * screenFit(width, height),
         bodyPx: mapActive ? 0 : visuals[focus].px,
       });
     }
     labelLayer.enabled = !flight && (mapActive || layers.labels);
-    const reserved = labelLayer.commit(width, zoomBox);
+    const reserved = labelLayer.commit(width, [...controlBoxes.zoom, ...controlBoxes.caption]);
 
     // 6b. The Galaxy around them.
     if (galaxy) {
@@ -1935,6 +2013,8 @@ export function createEngine(options: EngineOptions): Engine {
           layers,
           dt,
           camera,
+          names: 1 - names,
+          disc: 1 - (beyond?.disc ?? 0),
         };
         if (galaxy.setView(view)) awake = true;
         galaxy.placeLabels(
@@ -1955,6 +2035,37 @@ export function createEngine(options: EngineOptions): Engine {
         );
       } else if (galaxy.group.visible) {
         galaxy.hide();
+      }
+    }
+    if (universe) {
+      const units = galaxyUnits * 1e6;
+      if (beyond && beyond.level > 0) {
+        universe.group.scale.setScalar(units);
+        universe.group.position.set(sunAt[0], sunAt[1], sunAt[2]);
+        const view = {
+          level: beyond.level, names, home: beyond.disc, model: ease(model),
+          ly: reachAu / LY_AU, pixelRatio: renderer.getPixelRatio(),
+          pxPerMpc: units * k * pxPerUnitAtOne * renderer.getPixelRatio(), layers, dt,
+        };
+        if (universe.setView(view)) awake = true;
+        universe.placeLabels(
+          (x, y, z, out) => {
+            v.set(
+              (sunAt[0] + x * units - target[0]) * k,
+              (sunAt[2] + z * units - target[2]) * k,
+              -(sunAt[1] + y * units - target[1]) * k,
+            );
+            const depth = v.distanceTo(camera.position);
+            v.project(camera);
+            out[0] = (v.x * 0.5 + 0.5) * width;
+            out[1] = (-v.y * 0.5 + 0.5) * height;
+            out[2] = (units * k * pxPerUnitAtOne) / depth;
+            return v.z > -1 && v.z < 1;
+          },
+          width, height, view, reserved,
+        );
+      } else if (universe.group.visible) {
+        universe.hide();
       }
     }
 
@@ -1983,7 +2094,7 @@ export function createEngine(options: EngineOptions): Engine {
       lastSnapshot = now;
       options.onSnapshot({
         minAu: viewReach(input.minDistance), maxAu: viewReach(input.maxDistance),
-        jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100, galaxyActive, anchored: !!anchor.at,
+        jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100, galaxyActive, universeActive, anchored: !!anchor.at,
         windDays: sheet?.mesh.visible ? sheet.travelDays : null,
         parentAu: layers.lightTime && !mapActive ? layout.parentDistancesAu() : undefined,
         ...measureScale(D),
@@ -2010,6 +2121,30 @@ export function createEngine(options: EngineOptions): Engine {
     const au = layers.lightTime ? lightScaleStep(raw)
       : raw < 0.01 ? niceBelow(raw * AU_KM) / AU_KM : raw >= 20_000 ? niceBelow(raw / LY_AU) * LY_AU : niceBelow(raw);
     return { scaleBar: { px: (au * local) / unitsPerPx, au }, viewAu };
+  };
+
+  /** Centre on the primary and zoom until a true radius of `au` fills the view. */
+  const pullBack = (au: number, padding: number, maxSeconds: number, pace?: number) => {
+    cancelTravel();
+    if (focus !== 0) api.setFocus(layout.nodes[0].body.id);
+    // Inside the system, leave room for what is drawn large near the edge; out among the stars, fit the reach itself.
+    const to = () => padding !== 1 || au > layout.extentAu * 1.5
+      ? distanceForReach(au) * padding
+      : frameDistance(au);
+    if (options.galaxy) {
+      // Preserve the current target glide, but give each new preset a
+      // fresh zoom from the current frame, even when retargeted mid-trip.
+      fly.aim = null;
+      fly.zoomGeneration = -1;
+      dollyTo(to, 0, maxSeconds, pace);
+    } else if (fly.t < 1) {
+      fly.aim = to;
+      fly.logTo = Math.log(to());
+      fly.bump = 0;
+    } else {
+      dollyTo(to);
+    }
+    wake();
   };
 
   // ── Public API ──────────────────────────────────────────────────────────
@@ -2175,11 +2310,11 @@ export function createEngine(options: EngineOptions): Engine {
       input.zoomGeneration++;
       input.zoomTo(focusRadius(au, anchorDistance(focus)) / (HALF_FOV_TAN * screenFit(width, height)));
     },
-    reserveZoom(rect) {
+    reserve(control, rects) {
       const { left, top } = viewport.getBoundingClientRect();
-      zoomBox = rect?.width
-        ? [rect.left - left - 6, rect.top - top - 6, rect.right - left + 6, rect.bottom - top + 6]
-        : [];
+      controlBoxes[control] = rects.flatMap((rect) =>
+        rect.width ? [rect.left - left - 6, rect.top - top - 6, rect.right - left + 6, rect.bottom - top + 6] : [],
+      );
       wake();
     },
     resetView() {
@@ -2302,26 +2437,7 @@ export function createEngine(options: EngineOptions): Engine {
       wake();
     },
     frameExtent(au, padding = 1) {
-      cancelTravel();
-      if (focus !== 0) api.setFocus(layout.nodes[0].body.id);
-      // Inside the system, leave room for what is drawn large near the edge; out among the stars, fit the reach itself.
-      const to = () => padding !== 1 || au > layout.extentAu * 1.5
-        ? distanceForReach(au) * padding
-        : frameDistance(au);
-      if (options.galaxy) {
-        // Preserve the current target glide, but give each new preset a
-        // fresh zoom from the current frame, even when retargeted mid-trip.
-        fly.aim = null;
-        fly.zoomGeneration = -1;
-        dollyTo(to, 0, 5.4);
-      } else if (fly.t < 1) {
-        fly.aim = to;
-        fly.logTo = Math.log(to());
-        fly.bump = 0;
-      } else {
-        dollyTo(to);
-      }
-      wake();
+      pullBack(au, padding, 5.4);
     },
     setStarField(field) {
       adoptStarField(field, false);
@@ -2355,17 +2471,34 @@ export function createEngine(options: EngineOptions): Engine {
     showGalaxy(view) {
       if (!options.galaxy || !stars) return;
       openGalaxy();
-      api.frameExtent((view === 'galaxy' ? 62_000 : view === 'arm' ? 10_000 : 1500) * LY_AU);
-      turnWithZoom(galaxyAzimuth, view === 'galaxy' ? 0.74 : view === 'arm' ? 0.8 : 0.95);
+      const [turnBy, polar] = WIDE_BEARINGS[view];
+      if (view in UNIVERSE_BEARINGS) openUniverse();
+      pullBack(WIDE_VIEWS[view] * LY_AU, 1, view in UNIVERSE_BEARINGS ? 9 : 5.4);
+      turnWithZoom(galaxyAzimuth + turnBy, polar);
     },
-    selectLandmark(id) {
-      selectedPlace = id;
-      galaxy?.select(id);
-      wake();
+    voyage(home) {
+      if (!options.galaxy || !stars || flight) return;
+      openGalaxy();
+      openUniverse();
+      const [turnBy, polar] = WIDE_BEARINGS.edge;
+      if (home) {
+        pullBack(options.frameAu ?? layout.planetExtentAu, 1, 60, 1.15);
+        turnWithZoom(isSol ? 0.86 : -0.9, width < 600 ? 0.64 : 0.98);
+      } else {
+        pullBack(WIDE_VIEWS.edge * LY_AU, 1, 75, 1.45);
+        turnWithZoom(galaxyAzimuth + turnBy, polar);
+      }
     },
+    selectLandmark: markPlace,
     goToLandmark(id) {
       if (!options.galaxy || !stars) return;
       openGalaxy();
+      const far = universePlaceById(id);
+      if (far) {
+        openUniverse();
+        const across = (far.sizeMpc ?? 1) * MPC_LY;
+        return anchorTo(universePosition(id)!, far.viewLy * LY_AU, Math.min(far.viewLy * 0.5, across * 0.35) * LY_AU, true);
+      }
       const landmark = landmarkById(id);
       const at = galaxy?.position(id);
       if (!landmark || !at) return;

@@ -2,10 +2,11 @@
 
 Zoom out of any system and keep going. The planets give way to the neighbouring stars, and the stars to the
 Milky Way: first the Local Bubble, then the Orion Arm, then the whole disc with its bar, its arms and its
-satellite galaxies. It is one continuous view, so nothing is swapped on the way out.
+satellite galaxies. It is one continuous view, so nothing is swapped on the way out. It does not end there
+either: past the satellites come [the other galaxies](universe.md), out to the edge of what can be seen.
 
 - **Getting there.** Scroll, pinch or drag the ruler on the right. The ruler runs from close-up at the top
-  to the satellite galaxies at the bottom. Choose a named stop for a guided move, or open the view radius
+  to the observable universe at the bottom. Choose a named stop for a guided move, or open the view radius
   for the full list of presets. A wheel or pinch takes over mid-zoom. Dragging the sky takes over the turn.
 - **Known** shows catalogued stars, landmarks and the measured stretches of the arms. **Known + model**
   adds the illustrative sky, neighbouring stellar shells, inferred arms, galactic guides and modelled light.
@@ -218,4 +219,3 @@ map of known planets is a cone and a line of sight, not a sphere.
   debris in it.
 - Landmarks are dots: their sizes are on the card, not drawn to scale. Nebulae and clusters have no pictures.
 - Distances on landmark cards are from the Sun, also when the view started from another system.
-- The view stops at 520,000 light years. Andromeda and the rest of the Local Group are not drawn.

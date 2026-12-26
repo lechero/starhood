@@ -1,0 +1,26 @@
+Starhood · Map of the universe
+
+Nearby galaxies (near.bin)
+Updated Nearby Galaxy Catalog, Karachentsev, Makarov and Kaisina 2013,
+Astronomical Journal 145, 101. Table NEARGALCAT, HEASARC, NASA/GSFC.
+
+Surveyed galaxies (galaxies.bin)
+2MASS Redshift Survey, Huchra et al. 2012, Astrophysical Journal Supplement
+199, 26. Table TWOMASSRSC, HEASARC, NASA/GSFC. This publication makes use of
+data products from the Two Micron All Sky Survey, a joint project of the
+University of Massachusetts and the Infrared Processing and Analysis
+Center/California Institute of Technology, funded by NASA and the NSF.
+
+Quasars (quasars.bin)
+Million Quasars Catalog, Flesch 2023, Open Journal of Astrophysics 6, 49.
+Table MILLIQUAS, HEASARC, NASA/GSFC. One in twenty of those with a spectrum,
+and every one beyond redshift 5.
+
+Microwave background (background.webp)
+WMAP nine-year Internal Linear Combination map, Bennett et al. 2013.
+NASA/WMAP Science Team, via LAMBDA, NASA/GSFC. Resampled, in grey.
+
+Drift lines (flows.bin)
+Worked out by Starhood from the two galaxy catalogues. A model.
+
+How each file was made: docs/universe.md

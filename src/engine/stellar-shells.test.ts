@@ -12,6 +12,7 @@ const layers: MapLayers = {
   mapNames: true, mapStalks: true, mapSolLine: true, mapRings: true,
   mapClouds: true, mapWind: true, mapWindEnlarged: true,
   galaxyModel: true, galaxyArms: true, galaxyPlaces: true, galaxyGuides: true,
+        universeGalaxies: true, universeQuasars: true, universeBackground: true, universeFlows: true, universePlaces: true,
 };
 
 describe('Stellar shells', () => {
