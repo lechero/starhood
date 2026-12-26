@@ -208,7 +208,7 @@
   .st-readings strong {font-size:12px}
   .st-readings small {display:block;font-size:9px;margin:0}
   .st-readings span:not(:last-child) {display:none}
-  .st-playback {flex:1;gap:6px;margin:0}
+  .st-playback {flex:1;gap:6px;margin:0;min-width:0}
   .st-playback input,.st-playback button {min-height:35px;height:35px}
   .st-playback button {min-width:35px}
   .sd .st-playback .ts .ts-step {width:32px;height:34px}
@@ -227,12 +227,23 @@
   .st-heading h2 {max-width:108px;text-overflow:ellipsis}
   .st-heading .st-shots button {padding:0 5px}
   .st-readings span,.st-direction {display:none}
-  .st-playback {flex-basis:135px}
-  .st-events {flex-basis:192px}
-  .st-readings strong {max-width:65px}
+  .st-playback {flex:1;gap:4px}
+  .st-events {flex:0 0 39%}
+  .sd .st-playback .ts .ts-step {width:29px}
+  .st-playback .ts-reading {min-width:57px;padding:0 2px}
+  .st-flight {gap:6px}
+  .st-readings {min-width:0;flex:0 0 57px}
+  .st-readings strong {font-size:11px}
   .st-heading > div:first-of-type {min-width:0;max-width:calc((100vw - 245px) / 2 - 60px)}
   .st-heading nav button {font-size:0;gap:0;min-width:36px}
   .sd[data-transit]:has(.st-orbits,.sn-assist) {--st-right:min(328px,54vw)}
   .sd .st-hud :is(.sn-assist,.st-orbits) {width:calc(var(--st-right) - var(--edge-x))}
   .st-formation {max-width:44%}
+}
+
+@media(max-height:500px) and (max-width:535px) {
+  .st-readings {display:none}
+  .st-events {flex:0 0 auto}
+  .st-heading .st-shots {left:auto;right:80px;translate:none}
+  .st-heading > div:first-of-type {display:none}
 }
