@@ -11,13 +11,13 @@ Choose **Play Admiral** on Home. If a flight is saved, the button reads **Contin
 
 ## Watch a transfer
 
-Choose **Transit** in the dock after plotting a transfer or while under way. It uses Admiral’s main view. Drag to orbit, scroll or pinch to zoom, and use **Reset camera** to reacquire the selected view. Back returns to the chart and panel you left.
+Choose **Transit** to fit the transfer on Admiral’s chart. A plotted course starts a preview. An existing preview or live flight keeps its current time. Scroll, pinch or drag the logarithmic zoom ruler between the hull and the outer planets. **Route** on the ruler brings the crossing back into view.
 
-- **Route** frames the departure world, the moving destination and Aurora. The dashed path is behind her. The bright path and chevrons lead to the rendezvous. **Arrival** focuses the receiving station. Use **Orbits** for the two berths or **Slingshot** to compare flybys.
-- **Aurora** shows the ship up close. Compare **Track** with **Bow**. Both bearings use the frame named on screen, Earth for a lunar transfer and the Sun for an interplanetary flight. At the flip the ship turns to point the drive into her direction of travel. She keeps moving forward as she brakes.
-- **Fleet** appears when task force ships are close enough. Select a hull or its name to highlight it and read its distance from Aurora. The ships open their spacing and turn at different times. Their maneuvers illustrate station keeping along the same planned course. They share the flight clock and do not spend extra fuel for these visual corrections.
+- **Route** shows the departure world, Aurora and the moving destination. The dashed path is behind her. Follow the bright chevrons to the highlighted arrival berth. Choose **View → Arrival** to center it or **View → Slingshot** to compare flybys. Expand the course details for **Station orbits**.
+- **Fleet** fits nearby escorts. Select a hull or its label to highlight it and read the range. Each ship adjusts its spacing and turns at a different time. These visual corrections follow the planned course and share Aurora’s clock and fuel budget.
+- At **Ship** or **Fleet** range, choose **View → Flight** to watch the turn against a steady direction of travel. Drag to take over the camera. Compare **Track** with **Bow** as Aurora flips to brake. She continues forward while her nose turns around.
 
-In a **Preview**, scrub or select **Depart**, **Coast**, **Flip**, **Brake** or **Dock**. A preview started here ends when you leave Transit. An existing preview continues from its current point. In a **Live** flight the phase buttons only change the camera. Space plays or pauses when the main view has focus. Use **Slower** and **Faster** or the comma and period keys to step the clock.
+In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **Brake** or **Dock** to jump in time at the current zoom. Choose **Exit** to return to the plan. During a live flight the same buttons aim the camera and leave time alone. Space plays or pauses when the chart has focus. Comma and period step the flight clock down and up.
 
 ## Command a defense
 

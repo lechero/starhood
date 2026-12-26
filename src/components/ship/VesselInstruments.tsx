@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { vesselFlight } from '~/engine/vessel-flight';
-import { speedReading, velocityAngles } from '~/engine/ship-speed';
+import { compassDegrees, speedReading, velocityAngles } from '~/engine/ship-speed';
 
 export function VesselInstruments(props: {
   status: DeckStatus;
@@ -29,7 +29,7 @@ export function VesselInstruments(props: {
     const { track } = velocityAngles(contact.track.velocity);
     return {
       ...contact.track,
-      bearing: track === null ? null : (Math.round((track * 180) / Math.PI) + 360) % 360,
+      bearing: track === null ? null : compassDegrees(track),
       tank: (contact.dv ?? 0) / 1000,
       used: 0,
       left: 0,
@@ -50,7 +50,7 @@ export function VesselInstruments(props: {
       </button>
       <button
         onClick={() => props.velocity()}
-        title={'Track relative to ' + flight().frame + ' · Angle from ecliptic +X'}
+        title={'Track relative to ' + flight().frame + ' · Bearing clockwise from ecliptic +Y'}
       >
         <small>{flight().frame} track</small>
         <span>

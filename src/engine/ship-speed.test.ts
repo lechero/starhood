@@ -11,6 +11,7 @@ import { OrbitalPorts } from './ship-ports';
 import {
   arrowFrame,
   comparisonIds,
+  compassDegrees,
   motionAt,
   referenceFrame,
   relativeMotion,
@@ -225,4 +226,11 @@ describe.each(['moon', 'mars'])('2D speed profile to %s', (target) => {
     expect(all).toBeGreaterThanOrEqual(Math.max(...chart.series[target].map((p) => p.speed)));
     expect(speedScale(chart, [target])).toBeLessThanOrEqual(all);
   });
+});
+
+it('uses the same clockwise compass for the chart, bow and track readouts', () => {
+  for (const [x, y, expected] of [[0, 1, 0], [1, 0, 90], [0, -1, 180], [-1, 0, 270], [-1, 1, 315]]) {
+    const { track } = velocityAngles([x, y, 0]);
+    expect(compassDegrees(track!)).toBe(expected);
+  }
 });

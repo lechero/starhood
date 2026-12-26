@@ -142,21 +142,22 @@
 /* Primary controls sit at the thumb edge. The course summary doubles as
    its opener on a wide display. */
 .sd[data-hud] .am-dock {
-  bottom:var(--foot);left:50%;translate:-50% 0;display:flex;padding:5px;gap:3px;
+  bottom:var(--foot);left:50%;translate:-50% 0;display:flex;flex-direction:column;padding:5px;
   background:linear-gradient(155deg,#102336dd,#081423e6);
   border:var(--rim);border-radius:19px;box-shadow:var(--shade);backdrop-filter:blur(20px);
 }
-.am-dock button {
+.am-dock nav {display:flex;gap:3px}
+.am-dock nav button {
   display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;
   position:relative;height:calc(var(--dock) - 12px);min-width:78px;
   font:530 12px/1.15 var(--font-sans);letter-spacing:.01em;color:#d4e4f2;border-radius:13px;
 }
-.am-dock button[hidden],.am-dock button[data-tool=course] {display:none}
+.am-dock nav button[hidden],.am-dock nav button[data-tool=course] {display:none}
 .am-dock svg {color:#91dfff}
 /* Where to begin: the tool that says what to do next. */
-.am-dock button[data-tool=operations]:not([aria-expanded=true]) {color:#f2faff;box-shadow:inset 0 0 0 1px #74dfff2e}
-.am-dock [aria-expanded=true] {background:#153853;color:white;box-shadow:inset 0 0 0 1px #74dfff38}
-.am-dock [aria-expanded=true] svg {color:#a7f4ff;filter:drop-shadow(0 0 6px #50daff80)}
+.am-dock nav button[data-tool=operations]:not([aria-expanded=true]) {color:#f2faff;box-shadow:inset 0 0 0 1px #74dfff2e}
+.am-dock :is([aria-expanded=true],[aria-current=location]) {background:#153853;color:white;box-shadow:inset 0 0 0 1px #74dfff38}
+.am-dock :is([aria-expanded=true],[aria-current=location]) svg {color:#a7f4ff;filter:drop-shadow(0 0 6px #50daff80)}
 /* Signals nobody has read: a count, or a dot when all that is new is a track won or lost. */
 .am-dock em {
   position:absolute;top:2px;left:calc(50% + 9px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;
@@ -456,10 +457,10 @@
 }
 .am-battle small {display:block;color:#dbbfbf;font:500 10px/1.25 var(--font-mono)}
 .sd[data-hud] .am-battle[data-active] {border-color:#ff97757a;background:#3a232df7}
-@media (max-width:375px), (min-width:500px) and (max-width:605px) and (max-height:600px) {
+@media (max-width:480px), (min-width:500px) and (max-height:600px) {
   .sd[data-hud] .am-dock .am-long {display:none}
   .sd[data-hud] .am-dock .am-short {display:inline}
-  .sd[data-hud] .am-dock button[data-tool=operations]:not([hidden]) {flex:1}
+  .sd[data-hud] .am-dock nav button[data-tool=operations]:not([hidden]) {flex:1}
 }
 
 /* Narrow displays keep all tools within reach. Move instrument sheets
@@ -542,9 +543,10 @@
   .sd[data-hud] .sd-time .sd-hold {width:42px;min-width:42px;border-radius:50%}
   .sd[data-hud] .sd-time .sd-hold span {display:none}
   .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
-  .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2);gap:0}
-  .sd[data-hud] .am-dock button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
-  .sd[data-hud] .am-dock button[data-tool=operations] {flex:1.26}
+  .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2)}
+  .am-dock nav {gap:0}
+  .sd[data-hud] .am-dock nav button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
+  .sd[data-hud] .am-dock nav button[data-tool=operations] {flex:1.26}
   .sd[data-hud][data-sheet] :is(.am-zoom,.sn-contact),.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
   .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {left:50%;translate:-50% 0}
   .sd[data-hud] > .sd-console[data-expanded] {padding:12px}
@@ -566,7 +568,7 @@
   .sd[data-hud] .vc-pick[data-long] strong {font-size:16px}
   .sd[data-hud] :is(.vc-where,.vc-word) {max-width:calc(100vw - 95px)}
   .sd[data-hud] .vc-id .am-registry {font-size:8.5px;letter-spacing:.06em}
-  .sd[data-hud] .am-dock button {gap:4px}
+  .sd[data-hud] .am-dock nav button {gap:4px}
   .sd[data-hud] .sn-legend .sn-lines {display:none}
   .sd[data-hud] .vc-panel .vc-order,.sd[data-hud] .sd-ranges button {min-height:44px}
   .sd[data-hud] .vc-panel-head button {min-width:40px;min-height:40px}
@@ -582,7 +584,7 @@
   .sd[data-hud] .vc-id {padding-left:46px}
   .sd[data-hud] .vc-count {padding:0}
   .sd[data-hud] .vc-pick {max-width:calc(100vw - 224px);gap:0}
-  .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
+  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px}
   .sd[data-hud] .vc-pick strong {font-size:18px}
   .sd[data-hud] .sn-legend {display:none}
   .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:10px}
@@ -605,7 +607,7 @@
   .sd[data-hud][data-orders] .ad-sector {top:calc(var(--edge-y) + 58px);right:calc(var(--edge-x) + 56px)}
 }
 @media(min-width:500px) and (max-width:555px) and (max-height:600px) {
-  .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
+  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px}
 }
 
 /* In landscape a centred sheet would cover the ship. Keep a clear
@@ -678,4 +680,69 @@
   .sd[data-hud] > .am-pick {top:calc(var(--am-top) + 4px)}
   .sd[data-hud] > .am-pick:has(.am-pick-intercept) {width:min(252px,46vw);padding-inline:10px}
   .sd[data-hud]:has(.am-pick-intercept) .vc-watch {display:none}
+}
+
+/* A transfer uses the same dock and clock at every range. The phase
+   marks belong to the dock, so they also reserve space on the chart. */
+.am-leg {
+  display:flex;align-items:center;gap:10px;height:44px;padding:0 6px;
+  border-bottom:var(--rim);margin-bottom:4px;
+}
+.am-leg .am-stages {display:flex;align-items:stretch;flex:1;min-width:0;height:100%}
+.sd[data-hud] .am-leg button {
+  flex:1;min-width:0;position:relative;font-size:12px;line-height:1.2;color:#a6bbd1;
+  background:transparent;padding:0 3px;border-radius:6px;min-height:0;
+}
+.sd[data-hud] .am-leg button:hover {color:#fff;background:#1f4058}
+.sd[data-hud] .am-leg button[aria-current] {color:#85f3ff;font-weight:650}
+.am-leg .am-stages button::after {
+  content:"";position:absolute;inset:auto 2px 3px;height:2px;border-radius:3px;background:#2c475e;
+}
+.am-leg .am-stages [data-past]::after {background:#387d94}
+.am-leg .am-stages [aria-current]::after {background:#84eaff;box-shadow:0 0 8px #61e9ff99}
+.am-leg .am-bearings {display:grid;gap:2px;color:#a0eaff;font:500 10px/1.2 var(--font-mono);white-space:nowrap}
+.am-leg .am-bearings b {font-weight:500;color:#ffca81}
+.am-leg time {font:500 11px/1.2 var(--font-mono);color:#ccdae9}
+.sd[data-hud] .am-leg .am-exit {flex:0 0 auto;color:#ffcd8e;min-height:34px}
+.am-leg input {width:112px;min-width:0;height:30px;accent-color:#80edff;cursor:pointer}
+.am-orbits {font:500 12px/1.45 var(--font-sans);color:#bbd1e4}
+.am-orbits summary {cursor:pointer;padding:7px 0;color:var(--cyan)}
+.am-orbits p {margin:5px 0}
+.am-orbits strong {display:block;color:white}
+@media (max-width:950px),(max-height:600px) {
+  .sd[data-hud]:has(.am-leg) {--shelf:calc(var(--foot) + var(--dock) + 52px)}
+  .am-leg {gap:5px;height:36px;margin-bottom:3px;padding:0 2px}
+  .am-leg .am-bearings {display:none}
+  .sd[data-hud] .am-leg button,.am-leg time {font-size:11px}
+  .am-leg input {width:18%}
+}
+@media(max-height:600px) and (min-width:500px) {
+  .sd[data-hud]:has(.ad-back) .am-dock {width:min(345px,100% - 2 * var(--edge-x) - 248px)}
+  .sd[data-hud] .am-dock:has(.am-leg) {width:min(430px,100% - 2 * var(--edge-x) - 248px)}
+  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:10px;letter-spacing:0;padding:0}
+}
+@media(max-width:365px),(max-height:600px) and (max-width:590px) {
+  .sd[data-hud] .am-leg button {font-size:10px;padding:0}
+  .am-leg time {display:none}
+}
+
+@media(max-width:380px),(max-height:600px) {
+  .sd[data-hud]:has(.am-leg) .am-battle {justify-content:center;width:42px}
+  .sd[data-hud]:has(.am-leg) .am-battle span {display:none}
+}
+@media(min-width:500px) and (max-width:555px) and (max-height:600px) {
+  .sd[data-hud] .am-zoom .ad-presets:has(.ad-back) .ad-advance {display:none}
+  .sd[data-hud] .am-dock nav button:not([hidden]) {font-size:9px}
+  .am-dock nav button[data-tool=threats] > u {left:calc(50% + 8px);width:6px;height:6px}
+  .sd[data-hud] .am-dock:has(.am-leg),.sd[data-hud]:has(.ad-back) .am-dock {
+    width:calc(100% - 2 * var(--edge-x) - 205px);
+  }
+}
+
+@media(min-width:951px) and (max-width:1140px) and (min-height:601px) {
+  .sd[data-hud]:has(.am-leg) .am-dock nav button {min-width:66px;flex:1}
+  .sd[data-hud]:has(.am-leg) .sd-console:not([data-expanded]) {max-width:calc(50vw - 280px)}
+}
+@media(min-width:500px) and (max-height:600px) {
+  .sd[data-hud]:has(.am-leg) .am-battle {bottom:auto;top:var(--edge-y);left:calc(46% + 28px)}
 }
