@@ -4,7 +4,7 @@ import { sol } from '../../data/sol';
 import { AU_KM, J2000, LIGHT_SECOND_AU, LY_AU } from './constants';
 import { formatDistance, formatLightDuration, formatLightRange, formatLightTime } from './format';
 import { SystemLayout } from './layout';
-import { lightRings, lightScaleStep } from './light-time';
+import { LIGHT_MONTH_AU, lightRingName, lightRings, lightScaleStep } from './light-time';
 
 describe('Light travel distance', () => {
   it('switches units at physical light distances', () => {
@@ -31,6 +31,17 @@ describe('Light travel distance', () => {
       expect(lightScaleStep(au)).toBeLessThanOrEqual(au);
       expect(lightScaleStep(au)).toBeGreaterThan(au / 3);
     }
+  });
+
+  it('steps from seconds to a year, with a month in place of a hundred days', () => {
+    const rings = lightRings(LY_AU).filter((au) => au >= LIGHT_SECOND_AU);
+    expect(rings.map(lightRingName)).toEqual([
+      '1 light-second', '10 light-seconds', '1 light-minute', '10 light-minutes', '1 light-hour', '10 light-hours',
+      '1 light-day', '10 light-days', '1 light-month', '1 light-year',
+    ]);
+    expect(rings).toEqual([...rings].sort((a, b) => a - b));
+    expect(LIGHT_MONTH_AU * 12).toBeCloseTo(LY_AU);
+    expect(lightRingName(10 * LY_AU)).toBe('10 light-years');
   });
 
   it('uses the moving parent, even for an enlarged moon in a compressed system', () => {

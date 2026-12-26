@@ -7,6 +7,8 @@ import { planetMap } from '~/lib/astro/planet-map';
 import { elementsAt, periodDays } from '~/lib/astro/kepler';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
+import { TargetFacts } from './TargetFacts';
+
 const KIND: Record<Body['kind'], string> = {
   star: 'Star',
   planet: 'Planet',
@@ -16,7 +18,19 @@ const KIND: Record<Body['kind'], string> = {
 };
 
 /** Facts about the body in focus, with a plain statement of what is measured and what is not. */
-export function InfoPanel(props: { system: StarSystem; focusId: string; lightTime: boolean; jd?: number; parentAu?: number }) {
+export function InfoPanel(props: {
+  system: StarSystem;
+  focusId: string;
+  lightTime: boolean;
+  jd?: number;
+  parentAu?: number;
+  /** The body this one is measured to, and whether the next pick chooses it. */
+  aimId: string | null;
+  aiming: boolean;
+  onAiming: (on: boolean) => void;
+  onClearAim: () => void;
+  onSwapAim: () => void;
+}) {
   const body = createMemo(() => props.system.bodies.find((b) => b.id === props.focusId));
   const parent = createMemo(() => props.system.bodies.find((b) => b.id === body()?.parentId));
 
@@ -98,6 +112,18 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
               )}
             </For>
           </dl>
+
+          <TargetFacts
+            system={props.system}
+            from={b()}
+            aimId={props.aimId}
+            aiming={props.aiming}
+            jd={props.jd}
+            lightTime={props.lightTime}
+            onAiming={props.onAiming}
+            onClear={props.onClearAim}
+            onSwap={props.onSwapAim}
+          />
 
           <Show when={b().note}>
             <p class="mt-2.5 text-[11px] leading-snug text-muted">{b().note}</p>

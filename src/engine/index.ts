@@ -23,6 +23,7 @@ import {
   Group,
   Line,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineLoop,
   Matrix4,
   Mesh,
@@ -50,6 +51,7 @@ import {
   DAYS_PER_YEAR,
   DEG,
   J2000,
+  LIGHT_SECOND_AU,
   LY_AU,
   PC_AU,
   PC_LY,
@@ -60,7 +62,7 @@ import {
 import { formatDistance, formatLightRange, formatLightTime, formatNumber } from '../lib/astro/format';
 import { GALACTIC_AXES, fromDisc, galacticToEcliptic } from '../lib/astro/galaxy';
 import type { Vec3 } from '../lib/astro/kepler';
-import { lightRings, lightScaleStep } from '../lib/astro/light-time';
+import { lightRingName, lightRings, lightScaleStep } from '../lib/astro/light-time';
 import { SystemLayout } from '../lib/astro/layout';
 import { displayDistance, localScale, niceBelow, trueDistance } from '../lib/astro/scale';
 import type { StarField, StarSystem } from '../lib/astro/types';
@@ -140,6 +142,8 @@ export interface EngineOptions {
   onCloseZoom?(bodyId: string): void;
   /** The user picked a body in the scene. */
   onPick(id: string): void;
+  /** A body was picked as the one to measure to: with Shift held, or while {@link Engine.setAiming} is on. */
+  onAim?(id: string): void;
   /** The user picked a neighbouring star, or clicked away from one. */
   onPickStar(id: string | null): void;
   /** Let the view pull back past the catalogued stars to the Galaxy (see galaxy.ts). */
@@ -179,6 +183,10 @@ export interface Engine {
   setFocus(id: string, reachAu?: number): void;
   setScale(distance: DistanceMode, size: SizeMode): void;
   setLayers(layers: Layers): void;
+  /** Draw the line from the body in focus to another, with the distance between them; null takes it away. */
+  setAim(id: string | null): void;
+  /** While on, the next body picked is reported to `onAim` and the focus stays where it is. */
+  setAiming(on: boolean): void;
   /** Centre on the primary and zoom so a true radius of `au` fills the view. */
   frameExtent(au: number, padding?: number): void;
   /** Upgrade the bundled nearby stars when the catalog arrives. */
@@ -201,6 +209,34 @@ export interface Engine {
 
 const FOV = 45;
 const HALF_FOV_TAN = Math.tan((FOV / 2) * DEG);
+
+/** The part of a segment inside a rectangle, as the two fractions along it where it enters and leaves; null if none. */
+function clipSegment(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): [number, number] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const edges = [
+    [ax - bx, ax - left],
+    [bx - ax, right - ax],
+    [ay - by, ay - top],
+    [by - ay, bottom - ay],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+  }
+  return t0 < t1 ? [t0, t1] : null;
+}
 const ORBIT_SEGMENTS = 256;
 const ECCENTRIC_SEGMENTS = 512;
 const MOON_SEGMENTS = 128;
@@ -547,6 +583,36 @@ export function createEngine(options: EngineOptions): Engine {
     }
     circle.setAttribute('position', new BufferAttribute(pts, 3));
   }
+  // The same circle closed on itself and measured round by angle, for rings drawn in dots.
+  const DOT_SEGMENTS = 256;
+  const dotted = track(new BufferGeometry());
+  {
+    const pts = new Float32Array((DOT_SEGMENTS + 1) * 3);
+    const along = new Float32Array(DOT_SEGMENTS + 1);
+    for (let k = 0; k <= DOT_SEGMENTS; k++) {
+      along[k] = (k / DOT_SEGMENTS) * TAU;
+      pts[k * 3] = Math.cos(along[k]);
+      pts[k * 3 + 1] = Math.sin(along[k]);
+    }
+    dotted.setAttribute('position', new BufferAttribute(pts, 3));
+    dotted.setAttribute('lineDistance', new BufferAttribute(along, 1));
+  }
+  const dots = (color: string, dash = 0.36) =>
+    track(
+      new LineDashedMaterial({
+        color,
+        transparent: true,
+        opacity: 0,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        dashSize: dash,
+        gapSize: 1 - dash,
+      }),
+    );
+  /** Space the dots of a line `px` long on screen `every` pixels apart, in steps so they do not crawl as it grows. */
+  const spaceDots = (material: LineDashedMaterial, px: number, measured: number, every = 7) => {
+    material.scale = Math.pow(2, Math.round(Math.log2(Math.max(8, px / every)))) / measured;
+  };
   const regionGroup = new Group();
   frame.add(regionGroup);
   let sheet: ReturnType<typeof createCurrentSheet> | undefined;
@@ -622,7 +688,10 @@ export function createEngine(options: EngineOptions): Engine {
   // ── The grid follows round intervals in the active distance units. ──────
   const gridGroup = new Group();
   frame.add(gridGroup);
-  const gridRings: { line: LineLoop; au: number; light: boolean }[] = [];
+  // Light-time rings are drawn in dots, and show with the light-time scale whether or not the grid does.
+  const lightGroup = new Group();
+  frame.add(lightGroup);
+  const gridRings: { line: Line; au: number; light: boolean }[] = [];
   {
     const first = Math.floor(Math.log10(Math.max(layout.d0 * 4, 1e-4)));
     const last = Math.ceil(Math.log10(layout.extentAu));
@@ -632,9 +701,32 @@ export function createEngine(options: EngineOptions): Engine {
     // Include the cloud views of systems whose catalogued orbits are very compact.
     for (const au of lightRings(Math.max(layout.extentAu, LY_AU))) {
       if (au < layout.nodes[0].body.radiusKm / AU_KM) continue;
-      gridRings.push({ ...makeRing(au, '#7ce0ff', 0.28, 0, gridGroup), light: true });
+      const line = new Line(dotted, dots('#8fe6ff', 0.42));
+      line.frustumCulled = false;
+      lightGroup.add(line);
+      gridRings.push({ line, au, light: true });
     }
   }
+
+  // The same steps round whichever body is in focus. A ring within its moons is a circle at their
+  // scale; a wider one is traced through the map of the system (see SystemLayout.surroundings).
+  const aroundGroup = new Group();
+  frame.add(aroundGroup);
+  const aroundRings = lightRings(LY_AU)
+    .filter((au) => au >= LIGHT_SECOND_AU)
+    .map((au) => {
+      const material = dots('#ffd9a0', 0.42);
+      const geometry = track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array((DOT_SEGMENTS + 1) * 3), 3));
+      geometry.setAttribute('lineDistance', dotted.getAttribute('lineDistance'));
+      const lines = { circle: new Line(dotted, material), curve: new Line(geometry, material) };
+      for (const line of [lines.circle, lines.curve]) {
+        line.frustumCulled = false;
+        line.visible = false;
+        aroundGroup.add(line);
+      }
+      return { au, material, ...lines };
+    });
 
   // ── Labels ──────────────────────────────────────────────────────────────
   const specs: LabelSpec[] = [
@@ -659,19 +751,38 @@ export function createEngine(options: EngineOptions): Engine {
     })),
     ...gridRings.map((ring) => ({
       id: `grid-${ring.au}`,
-      text: formatDistance(ring.au, ring.light),
+      text: ring.light ? lightRingName(ring.au) : formatDistance(ring.au),
       kind: ring.light ? 'light-ring' : 'region',
       priority: KIND_PRIORITY.region + 1,
+      interactive: false,
+    })),
+    ...aroundRings.map((ring) => ({
+      id: `around-${ring.au}`,
+      text: lightRingName(ring.au),
+      kind: 'body-ring',
+      priority: KIND_PRIORITY.region,
       interactive: false,
     })),
   ];
   const regionLabelBase = layout.count;
   const gridLabelBase = regionLabelBase + system.regions.length;
-  const labelLayer = new LabelLayer(options.labels, specs, (id) => {
-    if (flight) return;
-    if (id.startsWith('star:')) return pickStar(id.slice(5));
+  const aroundLabelBase = gridLabelBase + gridRings.length;
+  /** The body the focus is measured to, or -1; and whether the next pick chooses it. */
+  let aim = -1;
+  let aiming = false;
+  /** Take a picked body as the focus, or as the one to measure to. */
+  const pickBody = (id: string, measure: boolean) => {
+    if (aiming || measure) {
+      if (layout.indexOf(id) !== focus) options.onAim?.(id);
+      return;
+    }
     api.setFocus(id);
     options.onPick(id);
+  };
+  const labelLayer = new LabelLayer(options.labels, specs, (id, event) => {
+    if (flight) return;
+    if (id.startsWith('star:')) return pickStar(id.slice(5));
+    pickBody(id, !!event?.shiftKey);
   });
   labelLayer.setFocus(focus);
   labelLayer.setLightTime(layers.lightTime);
@@ -688,6 +799,19 @@ export function createEngine(options: EngineOptions): Engine {
   };
   const selectedTag = makeTag('selected');
   const hoverTag = makeTag('hover');
+
+  // The line from the body in focus to the one it is measured to, a ring on that one, and the distance halfway.
+  const aimLine = new Line(track(new BufferGeometry()), dots('#ffe2b0', 0.55));
+  aimLine.geometry.setAttribute('position', new BufferAttribute(new Float32Array(6), 3));
+  aimLine.geometry.setAttribute('lineDistance', new BufferAttribute(new Float32Array([0, 1]), 1));
+  aimLine.frustumCulled = false;
+  aimLine.visible = false;
+  frame.add(aimLine);
+  const aimTag = makeTag('aim');
+  const aimNote = makeTag('aim-note');
+  let aimNoteAt = -Infinity;
+  /** Half the size of the note's box, pixels, so it can stand clear of the line. */
+  const aimNoteHalf = [150, 12];
   const placeTag = (el: HTMLElement, star: number) => {
     const x = star >= 0 ? starScreen[star * 2] : Number.NaN;
     if (!stars || !mapActive || Number.isNaN(x)) {
@@ -743,7 +867,7 @@ export function createEngine(options: EngineOptions): Engine {
   const setHover = (next: number) => {
     if (next === hoverStar) return;
     hoverStar = next;
-    viewport.style.cursor = next >= 0 ? 'pointer' : '';
+    viewport.style.cursor = next >= 0 ? 'pointer' : aiming ? 'crosshair' : '';
     wake();
   };
   const pointing = new AbortController();
@@ -754,7 +878,7 @@ export function createEngine(options: EngineOptions): Engine {
       const place = free ? placeAt(e.clientX, e.clientY, 12) : null;
       if (galaxy?.hover(place)) wake();
       setHover(free && !place ? starAt(e.clientX, e.clientY, 11) : -1);
-      viewport.style.cursor = place || hoverStar >= 0 ? 'pointer' : '';
+      viewport.style.cursor = place || hoverStar >= 0 ? 'pointer' : aiming ? 'crosshair' : '';
     },
     { signal: pointing.signal },
   );
@@ -789,9 +913,7 @@ export function createEngine(options: EngineOptions): Engine {
         }
       }
       if (index >= 0) {
-        const id = layout.nodes[index].body.id;
-        api.setFocus(id);
-        options.onPick(id);
+        pickBody(layout.nodes[index].body.id, e.shiftKey);
         return;
       }
       const reach = (e as PointerEvent).pointerType === 'touch' ? 24 : 14;
@@ -1057,6 +1179,7 @@ export function createEngine(options: EngineOptions): Engine {
   const target = [0, 0, 0];
   const cameraSys = [0, 0, 0];
   const v = new Vector3();
+  const screenAt = [0, 0];
   const q = new Quaternion();
   let last = performance.now();
   let lastSnapshot = 0;
@@ -1475,6 +1598,10 @@ export function createEngine(options: EngineOptions): Engine {
     }
     regionGroup.visible = !flight && !mapActive && layers.regions;
     gridGroup.visible = !flight && !mapActive && layers.grid;
+    lightGroup.visible = !flight && !mapActive && layers.lightTime;
+    /** Pixels a display unit spans at the distance of the camera's target. */
+    const pxPerUnit = k * pxPerUnitAtOne;
+    const aroundOn = lightGroup.visible && focus !== 0;
     const placeRingLabel = (slot: number, r: number, azimuthDeg: number, enabled: boolean) => {
       const a = azimuthDeg * DEG;
       const x = r * Math.cos(a);
@@ -1503,11 +1630,145 @@ export function createEngine(options: EngineOptions): Engine {
     }
     const lightExtent = Math.min(systemEdge(), Math.max(layout.extentAu, stars?.shells.focus.outerAu ?? 0));
     gridRings.forEach((ring, n) => {
-      ring.line.visible = ring.light === layers.lightTime && (!ring.light || ring.au <= lightExtent);
+      ring.line.visible = ring.light ? ring.au <= lightExtent : !layers.lightTime;
+      if (ring.light) {
+        const material = ring.line.material as LineDashedMaterial;
+        const px = ring.line.scale.x * pxPerUnit;
+        // The Sun's rings step back while another body's are being read.
+        material.opacity = (aroundOn ? 0.5 : 0.95) * smoothstep(8, 26, px);
+        spaceDots(material, TAU * px, TAU);
+      }
       // Start on the left on phones so a spelled-out light unit fits beside the ring.
       const azimuth = ring.light && width < 600 ? 202 : 22;
-      placeRingLabel(gridLabelBase + n, ring.line.scale.x, azimuth, gridGroup.visible && ring.line.visible);
+      const shown = (ring.light ? lightGroup : gridGroup).visible && ring.line.visible;
+      placeRingLabel(gridLabelBase + n, ring.line.scale.x, azimuth, shown);
     });
+
+    // 5b. Light-time rings round the body in focus.
+    aroundGroup.visible = aroundOn;
+    const onScreen = (x: number, y: number, z: number) => {
+      v.set((x - target[0]) * k, (z - target[2]) * k, -(y - target[1]) * k).project(camera);
+      screenAt[0] = (v.x * 0.5 + 0.5) * width;
+      screenAt[1] = (-v.y * 0.5 + 0.5) * height;
+      return v.z < 1;
+    };
+    if (aroundOn) {
+      const f3 = focus * 3;
+      const edge = systemEdge();
+      const around = layout.surroundings(focus, edge);
+      // Names run outward from the body like a ruler, on the side away from the primary.
+      const turn = Math.atan2(layout.abs[f3 + 1], layout.abs[f3]) + (width < 600 ? 2.2 : 0.5);
+      aroundRings.forEach((ring, n) => {
+        const near = ring.au <= around.reachAu;
+        let radius = Infinity;
+        const out = (ring.curve.geometry.getAttribute('position') as BufferAttribute).array as Float32Array;
+        if (near) {
+          radius = around.near(ring.au);
+          ring.circle.position.set(pos[f3], pos[f3 + 1], pos[f3 + 2]);
+          ring.circle.scale.setScalar(radius);
+        } else {
+          const attr = ring.curve.geometry.getAttribute('position') as BufferAttribute;
+          for (let step = 0; step <= DOT_SEGMENTS; step++) {
+            const a = turn + (step / DOT_SEGMENTS) * TAU;
+            around.far(ring.au * Math.cos(a), ring.au * Math.sin(a), 0, out, step * 3);
+            radius = Math.min(radius, Math.hypot(out[step * 3], out[step * 3 + 1], out[step * 3 + 2]));
+          }
+          attr.needsUpdate = true;
+          ring.curve.position.set(pos[f3], pos[f3 + 1], pos[f3 + 2]);
+        }
+        const px = radius * pxPerUnit;
+        const fade = smoothstep(9, 28, px);
+        // A wide ring that the enlarged moons would swallow says nothing true, so it is left out.
+        const shown = ring.au <= edge && fade > 0 && (near || radius > 1.15 * around.extent);
+        ring.circle.visible = shown && near;
+        ring.curve.visible = shown && !near;
+        ring.material.opacity = fade;
+        spaceDots(ring.material, TAU * px, TAU);
+        // The name goes where the ruler crosses the ring, or failing that at the nearest eighth of a
+        // turn that leaves it room on screen.
+        let room = false;
+        for (let tried = 0; tried < 8 && shown && px > 34 && !room; tried++) {
+          const eighth = ((tried % 2 ? -1 : 1) * Math.ceil(tried / 2) + 8) % 8;
+          const o = ((eighth * DOT_SEGMENTS) / 8) * 3;
+          const a = turn + (eighth / 8) * TAU;
+          const front = near
+            ? onScreen(pos[f3] + radius * Math.cos(a), pos[f3 + 1] + radius * Math.sin(a), pos[f3 + 2])
+            : onScreen(pos[f3] + out[o], pos[f3 + 1] + out[o + 1], pos[f3 + 2] + out[o + 2]);
+          const [sx, sy] = screenAt;
+          room = front && sx > 8 && sx < width - 118 && sy > 72 && sy < height - 104;
+        }
+        labelLayer.place(aroundLabelBase + n, screenAt[0] + 6, screenAt[1], 0, room);
+      });
+    } else {
+      for (let n = 0; n < aroundRings.length; n++) labelLayer.place(aroundLabelBase + n, 0, 0, 0, false);
+    }
+
+    // 5c. The line to the body the focus is measured to.
+    const aimOn = !flight && !mapActive && aim >= 0 && aim !== focus;
+    aimLine.visible = aimOn;
+    let noteShown = false;
+    let tagShown = false;
+    if (aimOn) {
+      const [a3, b3] = [focus * 3, aim * 3];
+      aimLine.position.set(pos[a3], pos[a3 + 1], pos[a3 + 2]);
+      const attr = aimLine.geometry.getAttribute('position') as BufferAttribute;
+      attr.setXYZ(1, pos[b3] - pos[a3], pos[b3 + 1] - pos[a3 + 1], pos[b3 + 2] - pos[a3 + 2]);
+      attr.needsUpdate = true;
+      const fromFront = onScreen(pos[a3], pos[a3 + 1], pos[a3 + 2]);
+      const [ax, ay] = screenAt;
+      const toFront = onScreen(pos[b3], pos[b3 + 1], pos[b3 + 2]);
+      const [bx, by] = screenAt;
+      const material = aimLine.material as LineDashedMaterial;
+      material.opacity = 0.9;
+      const span = fromFront && toFront ? Math.hypot(bx - ax, by - ay) : 4096;
+      spaceDots(material, span, 1, 11);
+      // From far enough out the two are one point, and there is no line to mark or to label.
+      if (toFront && span > 14 && bx > -20 && bx < width + 20 && by > -20 && by < height + 20) {
+        tagShown = true;
+        aimTag.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px)`;
+      }
+      // The distance sits halfway along as much of the line as is on screen.
+      const part = fromFront && toFront ? clipSegment(ax, ay, bx, by, 56, 64, width - 56, height - 96) : null;
+      if (part && span > 44) {
+        noteShown = true;
+        const t = (part[0] + part[1]) / 2;
+        // Beside the line rather than on it, on the side that faces the middle of the view: the edges
+        // are where the panels sit.
+        let noteX = ax + (bx - ax) * t;
+        let noteY = ay + (by - ay) * t;
+        const [dx, dy] = [Math.abs(bx - ax), Math.abs(by - ay)];
+        const shown = (part[1] - part[0]) / 2;
+        if (dx >= dy) {
+          const clear = (dy / (dx || 1)) * Math.min(aimNoteHalf[0], dx * shown) + aimNoteHalf[1] + 8;
+          noteY += noteY > height / 2 ? -clear : clear;
+        } else {
+          const clear = (dx / dy) * Math.min(aimNoteHalf[1], dy * shown) + aimNoteHalf[0] + 10;
+          noteX += noteX > width / 2 ? -clear : clear;
+        }
+        // All of it stays on screen, whatever that does to its place by the line.
+        noteX = Math.min(Math.max(noteX, aimNoteHalf[0] + 8), Math.max(width - aimNoteHalf[0] - 8, aimNoteHalf[0] + 8));
+        aimNote.style.transform = `translate(${noteX.toFixed(1)}px,${noteY.toFixed(1)}px)`;
+        if (now - aimNoteAt > 240) {
+          aimNoteAt = now;
+          const au = Math.hypot(
+            layout.abs[b3] - layout.abs[a3],
+            layout.abs[b3 + 1] - layout.abs[a3 + 1],
+            layout.abs[b3 + 2] - layout.abs[a3 + 2],
+          );
+          // A phone has no room for the names, and the card and the marker give them anyway.
+          const names = width < 600 ? '' : `${nodes[focus].body.name} → ${nodes[aim].body.name} · `;
+          const text = `${names}${formatDistance(au, layers.lightTime)} · ${formatDistance(au, !layers.lightTime)}`;
+          const box = aimNote.lastElementChild as HTMLElement;
+          if (box.textContent !== text) {
+            box.textContent = text;
+            aimNoteHalf[0] = box.offsetWidth / 2 || aimNoteHalf[0];
+            aimNoteHalf[1] = box.offsetHeight / 2 || aimNoteHalf[1];
+          }
+        }
+      }
+    }
+    aimTag.style.display = tagShown ? '' : 'none';
+    aimNote.style.display = noteShown ? '' : 'none';
 
     // 6. Neighbouring stars: where each is on screen, and which are named.
     if (stars && flight) {
@@ -1943,8 +2204,20 @@ export function createEngine(options: EngineOptions): Engine {
       }
       wake();
     },
+    setAim(id) {
+      const next = id === null ? -1 : layout.indexOf(id);
+      if (next === aim) return;
+      aim = next;
+      aimNoteAt = -Infinity;
+      wake();
+    },
+    setAiming(on) {
+      aiming = on;
+      viewport.style.cursor = on ? 'crosshair' : '';
+    },
     setLayers(next) {
       if (next.lightTime !== layers.lightTime) {
+        aimNoteAt = -Infinity;
         labelLayer.setLightTime(next.lightTime);
         delete selectedTag.dataset.star;
         delete hoverTag.dataset.star;
