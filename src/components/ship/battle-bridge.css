@@ -29,18 +29,7 @@
 .bb-body .bb-track select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .bb-track:has(select):is(:hover,:focus-within) {outline:1px solid #ffab8b}
 .bb-track > div {flex:1}
-.sd .vb-desk[hidden],.sd .vb-info[data-quiet]:not(:has(.vb-watch)),.sd .vb-info[data-quiet] > :not(.vb-watch) {display:none}
 .sd .bb-crew .bb-track small,.sd .bb-crew .bb-list small {text-transform:none;letter-spacing:0;font-size:11px}
-.sd .vb .vb-scenarios button > span > .vb-location {display:inline-flex;margin:2px 6px}
-.sd .vb .vb-scenarios .vb-rows button {border-radius:8px;margin-bottom:5px;border:1px solid #26435b;background:#0b1c2d;padding:10px 12px}
-.sd .vb .vb-scenarios .vb-rows button:is(:hover,:focus-visible,[aria-pressed=true]) {border-color:#5ac7eb;background:#10293e}
-.sd .vb .vb-scenarios .vb-lineup svg {height:29px}
-.sd .vb .vb-scenarios .vb-rows small {display:block}
-
-.sd .vb-result p.bb-outcome {color:#ffd29b;margin:8px 0}
-.sd .vb-timeline label:has(select) {display:grid;gap:6px}
-.sd .vb-timeline label select {min-width:0;width:100%;font-size:12px;background:#0b2132;color:#c2eeff;padding:7px;border-radius:6px}
-
 .bb-body header strong {color:#edf7fd;font-weight:600;font-size:13px}
 .bb-body p {font:500 11px/1.5 var(--font-mono);color:#abbed0;margin:0;padding:2px}
 .bb-body [role=status] {color:#91f5d2}
