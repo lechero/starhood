@@ -24,7 +24,8 @@ const shelf = (e: Entry) =>
       : e.origin;
 
 // Everything there is, on the left: a search box, three filters and the list.
-export function Catalog(props: { current?: string; onPick: () => void }) {
+// On a phone it is a sheet, which is `open` or not.
+export function Catalog(props: { current?: string; open: boolean }) {
   const reading = useContext(ReadingContext),
     browse = useContext(BrowseContext);
   const place = browse.place;
@@ -83,11 +84,18 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
     browse.set({ q: '', kind: undefined, universe: undefined, origin: undefined, order: 'kind' });
     field.focus();
   };
-  // Keep the open page in sight when the reader comes to it some other way.
+  // Keep the open page in sight when the reader comes to it some other way. A
+  // reader who comes back to the sheet finds it where it was left.
+  const left = new Map<string | undefined, number>();
   createEffect(
-    () => [props.current, here()] as const,
-    () => {
-      queueMicrotask(() => list?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' }));
+    () => ({ current: props.current, open: props.open }),
+    ({ current, open }, before) => {
+      if (before && before.current === current) return;
+      const top = open ? left.get(current) : undefined;
+      queueMicrotask(() => {
+        if (top !== undefined) list?.scrollTo({ top });
+        else list?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' });
+      });
     },
   );
   onSettled(() => {
@@ -95,8 +103,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
       const typing = event.target instanceof HTMLElement && event.target.closest('input, select, textarea');
       if (event.key !== '/' || typing || event.metaKey || event.ctrlKey || event.altKey) return;
       event.preventDefault();
-      window.dispatchEvent(new CustomEvent('encyclopedia:browse'));
-      field.focus();
+      browse.list({}, true);
       field.select();
     };
     window.addEventListener('keydown', keys);
@@ -105,12 +112,17 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
       window.removeEventListener('keydown', keys);
     };
   });
+  // The list has answered already. On a phone the keyboard still lies over it.
+  function submit(event: Event) {
+    event.preventDefault();
+    if (matchMedia('(pointer: coarse)').matches) field.blur();
+  }
   const Row = (row: { found: Found; kind?: boolean }) => (
     <a
       class="en-row"
       href={browse.to(row.found.entry.id, row.found.named?.name)}
       aria-current={row.found.entry.id === props.current ? 'page' : undefined}
-      onClick={() => props.onPick()}
+      onClick={() => left.set(props.current, list.scrollTop)}
     >
       <EntryIcon entry={row.found.entry} />
       <span>
@@ -130,7 +142,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
   );
   return (
     <aside class="en-catalog" aria-label="Index">
-      <form class="en-search" role="search" onSubmit={(e) => e.preventDefault()}>
+      <form class="en-search" role="search" onSubmit={submit}>
         <label>
           <SearchIcon />
           <input
@@ -139,6 +151,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
             aria-label="Search the encyclopedia"
             placeholder="Search ships, people, places"
             autocomplete="off"
+            enterkeyhint="search"
             value={query()}
             onInput={(e) => write(e.currentTarget.value)}
             onKeyDown={(e) => {

@@ -100,8 +100,8 @@
 .en-scene > svg .en-pin text { fill: #77e9c2; }
 .en-scene .en-floor { stroke: var(--edge); stroke-width: 1.5; }
 
-@media (max-width: 830px) {
-  :is(.en-scene, .en-idea, .en-battle, .en-people, .en-houses) button { min-height: 44px; }
+@media (max-width: 830px), (max-height: 520px) {
+  .en :is(.en-scene, .en-idea, .en-battle, .en-people, .en-houses) button { min-height: 44px; }
 }
 @media (max-width: 480px) {
   .en-houses { grid-template-columns: minmax(0, 1fr); }
