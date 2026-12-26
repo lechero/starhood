@@ -4,21 +4,28 @@
  * Run in a worker (see galaxy.worker.ts); it has no dependencies but the model.
  */
 import { ARMS, DISC_SCALE_KPC, MILKY_WAY, WARP } from '../data/galaxy-arms';
-import { DiscModel, type StarCloud, paintDisc, rasterise, scatterStars } from '../lib/astro/galaxy';
+import {
+  type DiscGrid,
+  type DiscMap,
+  DiscModel,
+  type StarCloud,
+  packDisc,
+  rasterise,
+  scatterStars,
+} from '../lib/astro/galaxy';
 
-export interface DiscPicture {
-  /** Side of the square picture, pixels. */
+/** A square map of the disc's light and dust, for drawing it as a volume. */
+export interface DiscPicture extends DiscMap {
+  /** Side of the square map, cells. */
   size: number;
   /** Half the side of the square it covers, kpc. */
   halfKpc: number;
   /** Its centre in the galactocentric plane, kpc: +x toward the Sun. */
   centre: [number, number];
-  /** sRGB bytes, RGBA. */
-  image: Uint8Array;
 }
 
 export interface GalaxyBuild {
-  /** The whole disc seen from above. */
+  /** The whole disc. */
   disc: DiscPicture;
   /** The few kiloparsecs around the Sun again, finer. */
   near: DiscPicture;
@@ -40,6 +47,8 @@ export function buildGalaxy(detail: number): GalaxyBuild {
     old: Math.round(120_000 * scale),
     young: Math.round(78_000 * scale),
     nebulae: Math.round(2_600 * scale),
+    // One star in a hundred belongs to the halo.
+    halo: Math.round(2_000 * scale),
     seed: 20261226,
     warp: WARP,
   });
@@ -54,16 +63,20 @@ export function buildGalaxy(detail: number): GalaxyBuild {
     withinKpc: LOCAL_KPC,
   });
   return {
-    disc: { size: grid.size, halfKpc: grid.halfKpc, centre: [0, 0], image: paintDisc(grid) },
-    near: { size: nearGrid.size, halfKpc: nearGrid.halfKpc, centre, image: paintDisc(nearGrid) },
+    disc: picture(grid),
+    near: picture(nearGrid),
     stars,
     local,
   };
 }
 
+function picture(grid: DiscGrid): DiscPicture {
+  return { size: grid.size, halfKpc: grid.halfKpc, centre: grid.centre, ...packDisc(grid) };
+}
+
 /** The buffers of a build, to hand across threads without copying. */
 export function buildBuffers(build: GalaxyBuild): ArrayBuffer[] {
-  const arrays: ArrayBufferView[] = [build.disc.image, build.near.image];
+  const arrays: ArrayBufferView[] = [build.disc.data, build.near.data];
   for (const cloud of [build.stars, build.local]) arrays.push(cloud.positions, cloud.colors, cloud.sizes);
   return arrays.map((array) => array.buffer as ArrayBuffer);
 }
