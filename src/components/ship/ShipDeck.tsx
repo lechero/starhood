@@ -5296,7 +5296,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       };
     const { orbit, path, host, ahead } = picture;
     const burn = flight!.burn;
-    const whatIf = session.helmWhatIf(considered());
+    const look = burn ?? considered();
+    const whatIf = session.helmWhatIf(considered()) ?? (look && { text: burnNotes[look.axis], note: undefined });
     const lit = !!burn && !status.paused && !flight!.turning && status.fuel > 0;
     const ends = path.marks.find((mark) => mark.kind === 'impact' || mark.kind === 'escape');
     const left = ends ? ' in ' + helmTime(ends.elapsed - status.state.elapsed) : '';
