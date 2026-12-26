@@ -63,7 +63,9 @@ export function ScalePanel(props: {
         <Toggle label="Light travel time" checked={props.layers.lightTime} onChange={(on) => props.onLayer('lightTime', on)} />
         <Hint>
           {props.layers.lightTime
-            ? 'One-way light time adapts to zoom. 1 AU = ' + formatLightTime(1) + '.'
+            ? 'Dotted rings mark one-way light time from the star, and from any body you pick. 1 AU = ' +
+              formatLightTime(1) +
+              '.'
             : props.distance === 'log'
             ? 'Distances compress within a system. Nearby stars keep their relative spacing.'
             : 'To scale. The outer system is vast, so zoom out to find it.'}

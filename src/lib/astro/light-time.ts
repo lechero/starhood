@@ -21,13 +21,30 @@ export function lightScaleStep(au: number) {
   return niceBelow(au / unit.au) * unit.au;
 }
 
-/** Round light-time rings. Space them more widely than a linear ruler in the compressed view. */
+/** A twelfth of a light year: how far light goes in a month. */
+export const LIGHT_MONTH_AU = LY_AU / 12;
+
+/**
+ * Round light-time rings: a second, ten seconds, a minute and so on up to ten days, then a month
+ * and a year. Space them more widely than a linear ruler in the compressed view.
+ */
 export function lightRings(outerAu: number) {
   const rings: number[] = [];
   for (let i = LIGHT_UNITS.length - 1; i >= 0; i--) {
     const unit = LIGHT_UNITS[i];
     const next = LIGHT_UNITS[i - 1]?.au ?? Infinity;
-    for (let au = unit.au; au < next && au <= outerAu; au *= 10) rings.push(au);
+    // A hundred days says less than a month does, so the days stop at ten.
+    const last = unit.name === 'light-day' ? LIGHT_MONTH_AU : next;
+    for (let au = unit.au; au < last && au <= outerAu; au *= 10) rings.push(au);
+    if (unit.name === 'light-day' && LIGHT_MONTH_AU <= outerAu) rings.push(LIGHT_MONTH_AU);
   }
   return rings;
+}
+
+/** The name of a ring from {@link lightRings}. Only there is a month a unit: elsewhere it reads as days. */
+export function lightRingName(au: number): string {
+  if (au === LIGHT_MONTH_AU) return '1 light-month';
+  const unit = lightUnit(au);
+  const amount = Math.round(au / unit.au);
+  return `${amount} ${unit.name === 'ly' ? 'light-year' : unit.name}${amount === 1 ? '' : 's'}`;
 }

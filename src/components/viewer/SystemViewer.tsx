@@ -64,6 +64,9 @@ const HANDOVER_MS = 700;
 const primaryId = (system: StarSystem) =>
   (system.bodies.find((b) => b.parentId === null) ?? system.bodies[0])?.id ?? '';
 
+/** A system just arrived at has nothing measured in it yet. */
+const noTarget = (_system: StarSystem): string | null => null;
+
 /** Apoapsis of the outermost planet, AU. Zero when the system has none. */
 function planetReach(system: StarSystem): number {
   let reach = 0;
@@ -183,6 +186,10 @@ export function SystemViewer(props: {
   });
 
   const [focusId, setFocusId] = createSignal(() => primaryId(props.system));
+  /** The body the one in focus is measured to: none in a system just arrived at. */
+  const [aimId, setAimId] = createSignal<string | null>(() => noTarget(props.system));
+  /** True while the next body picked becomes that target and the focus stays put. */
+  const [aiming, setAiming] = createSignal(false);
   const [engine, setEngine] = createSignal<Engine | null>(null);
   const [snapshot, setSnapshot] = createSignal<EngineSnapshot | null>(null);
   const [failure, setFailure] = createSignal('');
@@ -250,10 +257,33 @@ export function SystemViewer(props: {
     setPlaceId(null);
     if (window.innerWidth < 760) setListOpen(null);
   };
+  /** Measure from the body in focus to another. Picking the target again, or the focus itself, lets go of it. */
+  const pickAim = (id: string | null) => {
+    setAiming(false);
+    setAimId(id === focusId() || id === aimId() ? null : id);
+    if (window.innerWidth < 760) setListOpen(null);
+    setPanel('info');
+  };
+  /** On a phone the card would cover the bodies there are to pick from, so the list takes its place. */
+  const aimFrom = (on: boolean) => {
+    setAiming(on);
+    if (window.innerWidth >= 760) return;
+    setPanel(on ? null : 'info');
+    setListOpen(on ? true : null);
+  };
   const pickBody = (id: string) => {
+    if (aiming()) return pickAim(id);
     closePanels();
+    if (id === aimId()) setAimId(null);
     setFocusId(id);
     if (window.innerWidth >= 760) setPanel('info');
+  };
+  const focusName = createMemo(() => props.system.bodies.find((b) => b.id === focusId())?.name ?? '');
+  const swapAim = () => {
+    const [from, to] = [focusId(), aimId()];
+    if (!to) return;
+    setFocusId(to);
+    setAimId(from);
   };
   const pickStar = (id: string | null) => {
     closePanels();
@@ -336,6 +366,7 @@ export function SystemViewer(props: {
                 launch(FLEET_RANGE);
             },
             onPick: pickBody,
+            onAim: pickAim,
             onPickStar: pickStar,
             galaxy: true,
             onPickLandmark: pickPlace,
@@ -418,6 +449,18 @@ export function SystemViewer(props: {
     },
   );
   createEffect(
+    () => [engine(), aimId()] as const,
+    ([e, id]) => {
+      e?.setAim(id);
+    },
+  );
+  createEffect(
+    () => [engine(), aiming()] as const,
+    ([e, on]) => {
+      e?.setAiming(on);
+    },
+  );
+  createEffect(
     () => [engine(), field(), starId()] as const,
     ([e, , id]) => {
       e?.selectStar(id);
@@ -456,7 +499,8 @@ export function SystemViewer(props: {
         s.playing = !s.playing;
       });
     } else if (event.key === 'Escape') {
-      closePanels();
+      if (aiming()) aimFrom(false);
+      else closePanels();
     }
   };
 
@@ -770,7 +814,9 @@ export function SystemViewer(props: {
               </Show>
               <Show when={panel() === 'info'}>
                 <InfoPanel system={props.system} focusId={focusId()} lightTime={settings.layers.lightTime}
-                  jd={snapshot()?.jd} parentAu={snapshot()?.parentAu?.[focusId()]} />
+                  jd={snapshot()?.jd} parentAu={snapshot()?.parentAu?.[focusId()]}
+                  aimId={aimId()} aiming={aiming()} onAiming={aimFrom}
+                  onClearAim={() => pickAim(null)} onSwapAim={swapAim} />
               </Show>
             </div>
             <div class="sh-camera panel">
@@ -834,6 +880,12 @@ export function SystemViewer(props: {
             <div class={['sh-scale', { 'is-light': settings.layers.lightTime }]}>
               <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} lightTime={settings.layers.lightTime} />
             </div>
+            <Show when={aiming()}>
+              <div class="sh-aiming panel" role="status">
+                <span>Pick a body to measure to<i> from {focusName()}</i></span>
+                <button type="button" onClick={() => aimFrom(false)}>Cancel</button>
+              </div>
+            </Show>
             <Show when={props.system.id === 'sol' && settings.layers.currentSheet && !mapActive() &&
               (snapshot()?.viewAu ?? 0) >= 70 && (snapshot()?.viewAu ?? 0) < 2000}>
               <div class="sh-shell-key sh-wind-key" aria-label="Modelled solar wind">

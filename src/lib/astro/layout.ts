@@ -27,6 +27,18 @@ export interface LayoutNode {
   rho: number;
 }
 
+/** How to draw rings round a body: see {@link SystemLayout.surroundings}. */
+export interface Surroundings {
+  /** True radius out to which a ring is drawn at the scale of the body's moons, AU. Zero when it has none. */
+  reachAu: number;
+  /** Display radius, about the body, of the space that scale takes up. */
+  extent: number;
+  /** Display radius of a ring of true radius `r`, for rings within `reachAu`. */
+  near(r: number): number;
+  /** Where the point at a true offset from the body is on the system's map, relative to where the body is drawn. */
+  far(x: number, y: number, z: number, out: { [k: number]: number }, o?: number): void;
+}
+
 export interface ScaleBlend {
   /** 0 = linear distances, 1 = logarithmic. */
   distance: number;
@@ -233,6 +245,65 @@ export class SystemLayout {
         pos[o + 2] = pos[p + 2] + rel[o + 2] * scale;
       }
     }
+  }
+
+  /**
+   * How to draw rings of true radius round a body. Call after `update`.
+   *
+   * No one map serves every ring. A ring no wider than the body's own moon
+   * system is drawn at the scale its moons are drawn at, so a ring at a
+   * moon's distance passes through that moon, enlarged or not: `near` gives
+   * its display radius, a circle about the body. A wider ring is traced
+   * through the map of the whole system with `far`, so it passes through
+   * whatever else lies that far away; on a logarithmic map it is no longer a
+   * circle. With sizes enlarged the two disagree about the space just outside
+   * the moons, so a wide ring that would fall inside `extent` should be left out.
+   *
+   * `edgeAu` is where the system's own map hands over to a linear one.
+   */
+  surroundings(index: number, edgeAu = Infinity): Surroundings {
+    const { nodes, abs, pos, rel, d0 } = this;
+    const { distance, size } = this.blend;
+    const node = nodes[index];
+    const i3 = index * 3;
+    const far: Surroundings['far'] = (x, y, z, out, o = 0) => {
+      const [px, py, pz] = [abs[i3] + x, abs[i3 + 1] + y, abs[i3 + 2] + z];
+      const d = Math.hypot(px, py, pz);
+      const f = d > 0 ? displayDistance(d, d0, distance, edgeAu) / d : 1;
+      out[o] = px * f - pos[i3];
+      out[o + 1] = py * f - pos[i3 + 1];
+      out[o + 2] = pz * f - pos[i3 + 2];
+    };
+    /** How far the moons of a body reach from it, AU. */
+    const moons = (of: LayoutNode) => {
+      let reach = 0;
+      for (const c of of.children) {
+        const o = nodes[c].body.orbit;
+        if (o) reach = Math.max(reach, o.a * (1 + o.e));
+      }
+      return reach;
+    };
+    const drawn = 1.3 * this.radius[index];
+
+    if (node.depth >= 2) {
+      // A moon's close surroundings are its planet's moon system, at the scale its own orbit is drawn at.
+      const scale = this.orbitScale[index];
+      const reachAu = 1.2 * (Math.hypot(rel[i3], rel[i3 + 1], rel[i3 + 2]) + moons(nodes[node.parent]));
+      return { reachAu, extent: Math.max(drawn, reachAu * scale), near: (r) => r * scale, far };
+    }
+
+    const local =
+      node.depth === 0 ? 1 : localScale(Math.hypot(abs[i3], abs[i3 + 1], abs[i3 + 2]), d0, distance);
+    const radiusKm = node.body.radiusKm;
+    const enlarged = Math.max((radiusKm / AU_KM) * local, node.rho * this.enlargement);
+    // Display units per AU at a true distance from the body, the way its moons' orbits are scaled.
+    const near = (r: number) =>
+      r *
+      (size > 0
+        ? geoLerp(local, Math.max(local, (enlarged * enlargedMoonOrbit(r * AU_KM, radiusKm)) / r), size)
+        : local);
+    const reachAu = node.depth === 0 ? 0 : 1.2 * moons(node);
+    return { reachAu, extent: Math.max(drawn, reachAu > 0 ? near(reachAu) : 0), near, far };
   }
 
   /**

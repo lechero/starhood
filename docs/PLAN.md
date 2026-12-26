@@ -58,6 +58,28 @@ so scale is an explicit, switchable model rather than a fixed fudge factor.
 - Rendering uses a focus-relative, camera-normalised scene with a logarithmic depth buffer, which keeps precision
   from a moon's surface out to the Oort cloud.
 
+## Light time and measuring (`src/lib/astro/light-time.ts`, `src/lib/astro/relation.ts`)
+
+With "Light travel time" on, distances read as the time light takes, and the view carries the ruler for it.
+
+- **Rings round the star.** Dotted rings mark one-way light time from the star: 1 and 10 light-seconds, minutes
+  and hours, 1 and 10 light-days, a light-month, then light-years. They follow the distance mode, so on the
+  logarithmic map they crowd outward as the decade rings do.
+- **Rings round the body in focus.** The same steps are drawn round whichever body is picked, and the star's own
+  rings dim while they are read. No single map serves every ring (`SystemLayout.surroundings`): a ring no wider
+  than the body's moon system is a circle at the scale its moons are drawn at, so the Moon sits just outside the
+  Earth's 1 light-second ring in every mode; a wider ring is traced through the system map, so it passes through
+  whatever really lies that far away and, on the logarithmic map, is not a circle. A wide ring that would fall
+  inside an enlarged moon system is left out rather than drawn where it would mislead.
+- **Measuring from one body to another.** "Measure to another body" in a body's card, or Shift-click on another
+  body, keeps the focus and aims at the second one: a dotted line, a marker on the target and the distance beside
+  the line, in light time and in length. The card lists what `createMeasure` works out from the same orbits the
+  view is drawn from: distance, one-way and return light time, how fast the gap is closing or opening, the next
+  closest and farthest approach, how often the pair comes round (one revolution for a moon and its planet, the
+  synodic period otherwise), the angle between the two orbit planes, the angle from the star in the sky, how far
+  the target stands off the origin's orbit plane, and how much of its lit side shows. Orbit planes are only
+  compared in Sol, where every orbit is given in one frame.
+
 ## Neighbourhood (`src/engine/starfield.ts`, `src/lib/astro/stars.ts`)
 
 Zooming out of a system does not end at its edge: the same view carries on to the stars around it.
