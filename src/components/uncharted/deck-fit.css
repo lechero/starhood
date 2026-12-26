@@ -1,3 +1,5 @@
+/* In a scope of the whole page: see "Her style sheets" in docs/UNCHARTED.md. */
+@scope (:root) {
 /* What a keeper's answer came to, under the words that said it. And what a desk gives, under its pips. */
 .uc-town .uc-figure {margin-top:4px;color:#cfe6f5;font:500 12.5px/1.4 var(--font-mono);letter-spacing:0}
 .uc-people .uc-effect {display:block;color:#a8f1ff}
@@ -34,4 +36,5 @@
 }
 @media (min-width: 700px) and (max-width: 950px) and (min-height: 601px) and (orientation: landscape) {
   .sd[data-hud][data-board] > .sb-hud:has(> .uc-track) {display:grid}
+}
 }
