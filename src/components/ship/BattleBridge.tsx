@@ -25,9 +25,9 @@ type Group = 'solo' | 'pair' | 'squadron';
 export function createFlightDraft(ops: () => Controls) {
   const assignment = createMemo(
     () => {
-      const focus = ops().hud().focus.id;
+      ops().hud();
       const game = ops().game();
-      return { game, flight: game && selectedFlight(game, focus) };
+      return { game, flight: game && selectedFlight(game) };
     },
     {
       equals: (a, b) =>

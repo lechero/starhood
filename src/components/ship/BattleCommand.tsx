@@ -8,6 +8,7 @@ import {
   sortieView,
   flightTargets,
   priorities,
+  selectedFlight,
   stationDistance,
   threatClass,
   type Priority,
@@ -265,6 +266,8 @@ export function BattleScope(props: {
   const center = createMemo(() => {
     const pinned = roster().find((u) => u.id === pin());
     if (pinned) return pinned.id;
+    const flight = ready() && selectedFlight(c().game()!);
+    if (flight) return flight.lead.id;
     const followed = selected().find((u) => u.id === hud().focus.id) ?? selected()[0];
     if (props.fighters && followed?.kind !== 'Fighter') return c().game()!.flag.id;
     return followed?.id ?? hud().focus.id;
