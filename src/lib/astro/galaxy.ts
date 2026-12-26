@@ -18,7 +18,7 @@
  * up, the far side of the disc, and every particle of the star field are a
  * model. See docs/galaxy.md.
  */
-import { DEG } from './constants';
+import { DEG, TAU } from './constants';
 import { equatorialToEcliptic } from './frames';
 import type { Vec3 } from './kepler';
 
@@ -354,6 +354,69 @@ export interface DiscLight {
 
 const ARM_STEP = 0.5;
 
+/**
+ * The bar and the bulge seen from above, as light per unit of the plane.
+ * `long`, `wide` and `fall` are kiloparsecs along and across the bar.
+ * Painted by eye; the shader that draws the disc as a volume reads the same numbers.
+ */
+export const CORE = {
+  bar: { light: 0.62, long: 2.9, wide: 0.62, endFrom: 0.78, endTo: 1.04 },
+  bulge: { light: 2.4, long: 1.25, wide: 0.82, fall: 0.5 },
+} as const;
+
+/** Light of the bar and bulge at a place given along (`u`) and across (`v`) the bar, kpc. */
+export function coreLight(u: number, v: number, barHalfLengthKpc: number): number {
+  const { bar, bulge } = CORE;
+  const au = Math.abs(u);
+  const end = 1 - smoothstep(barHalfLengthKpc * bar.endFrom, barHalfLengthKpc * bar.endTo, au);
+  return (
+    bar.light * Math.exp(-((au / bar.long) ** 2) - (v / bar.wide) ** 2) * end +
+    bulge.light * Math.exp(-Math.hypot(u / bulge.long, v / bulge.wide) / bulge.fall)
+  );
+}
+
+/**
+ * How far each part of the Galaxy stands off its midplane: the scale `h` of
+ * a sech²(z / h) profile, kpc. Far from the plane that falls off as
+ * exp(−2z / h), so `h` is twice the exponential scale height.
+ *
+ * Thin and thick discs: 300 pc and 900 pc, the thick one holding 12% of the
+ * stars over any spot (Jurić et al. 2008; Bland-Hawthorn & Gerhard 2016).
+ * The bulge: an exponential scale of 180 pc (Wegg & Gerhard 2013), standing
+ * taller in two lobes along the bar, which is what makes it a peanut from
+ * the side. The long bar beyond it is as thin as the disc (Wegg et al. 2015).
+ * Young stars and dust keep to the gas they formed in.
+ */
+export const HEIGHTS = {
+  thin: 0.3,
+  thick: 0.9,
+  thickShare: 0.12,
+  young: 0.075,
+  nebulae: 0.05,
+  dust: 0.06,
+  /** Outer discs flare: scales grow by this fraction between the two radii, kpc. */
+  flare: { by: 0.5, from: 9, to: 18 },
+  /** The bulge at its centre, in its lobes, and the bar beyond them; with the distances along the bar where each takes over. */
+  core: { centre: 0.3, lobe: 0.52, bar: 0.2, lobeFrom: 0.15, lobeTo: 1.1, barFrom: 1.6, barTo: 3 },
+} as const;
+
+/** Vertical scale of the bar and bulge at a distance along the bar, kpc. */
+export function coreHeight(alongKpc: number): number {
+  const c = HEIGHTS.core;
+  const au = Math.abs(alongKpc);
+  const lobes = c.centre + (c.lobe - c.centre) * smoothstep(c.lobeFrom, c.lobeTo, au);
+  return lobes + (c.bar - lobes) * smoothstep(c.barFrom, c.barTo, au);
+}
+
+/** The stellar halo: density falling as r⁻³ between two radii, kpc, and squashed along the pole. */
+export const HALO = { fromKpc: 0.8, toKpc: 60, flattening: 0.65 } as const;
+
+/** How much taller the disc stands at a radius than at the Sun's: 1 inside the flare. */
+export function flareAt(rKpc: number): number {
+  const f = HEIGHTS.flare;
+  return 1 + f.by * smoothstep(f.from, f.to, rKpc);
+}
+
 interface ArmTable {
   arm: SpiralArm;
   lo: number;
@@ -440,9 +503,7 @@ export class DiscModel {
     const u = x * this.barCos + y * this.barSin;
     const v = -x * this.barSin + y * this.barCos;
     const au = Math.abs(u);
-    const barEnd = 1 - smoothstep(barHalfLengthKpc * 0.78, barHalfLengthKpc * 1.04, au);
-    const bar = 0.62 * Math.exp(-((au / 2.9) ** 2) - (v / 0.62) ** 2) * barEnd;
-    const bulge = 2.4 * Math.exp(-Math.hypot(u / 1.25, v / 0.82) / 0.5);
+    const core = coreLight(u, v, barHalfLengthKpc);
 
     const edge = 1 - smoothstep(13.5, 19, R);
     // Inside the bar's reach the disc thins out: the bar swept it up.
@@ -455,8 +516,8 @@ export class DiscModel {
     const sparks = fbm(x * 2.6 + 11, y * 2.6 - 7, 9173, 3);
     out.young = young * gas * 0.55;
     out.nebulae = out.young * Math.max(0, sparks - 0.52) ** 2 * 30;
-    out.old = disc + bar + bulge;
-    out.core = (bar + bulge) / (out.old + 1e-9);
+    out.old = disc + core;
+    out.core = core / (out.old + 1e-9);
 
     const wisps = fbm(x * 1.4 - 3, y * 1.4 + 8, 2203, 4);
     // Two dark lanes run down the bar's leading edges, toward the centre.
@@ -517,39 +578,47 @@ export function rasterise(
 }
 
 /** Linear-light colours of the populations. */
-const TINT = {
+export const TINT = {
   core: [1.0, 0.72, 0.42],
   old: [1.0, 0.86, 0.68],
   young: [0.36, 0.56, 1.0],
   nebulae: [1.0, 0.22, 0.4],
-};
+} as const;
+/** How brightly each population is drawn. */
+export const GAIN = { old: 1.5, young: 2.4, nebulae: 2 } as const;
 /** Dust takes more of the blue light than of the red. */
-const REDDENING = [0.85, 1.05, 1.4];
+export const REDDENING = [0.85, 1.05, 1.4] as const;
+
+export interface DiscMap {
+  /**
+   * Four bytes a cell: old stars of the disc, young stars, nebulae and dust.
+   * Each is the square root of its share of `scale`, which keeps faint light apart in eight bits.
+   */
+  data: Uint8Array;
+  /** What a full byte stands for in each of the four. */
+  scale: [number, number, number, number];
+}
 
 /**
- * The grid as a picture seen from above: starlight dimmed and reddened by
- * the dust in front of it, as sRGB bytes (RGBA, opaque).
+ * The grid as a map for drawing the disc as a volume. The bar and bulge are
+ * left out of it: they are smooth, so whoever draws them works them out from
+ * {@link coreLight}, and they keep a sharp centre at any size of map.
  */
-export function paintDisc(grid: DiscGrid, exposure = 1): Uint8Array {
+export function packDisc(grid: DiscGrid): DiscMap {
   const n = grid.size * grid.size;
-  const out = new Uint8Array(n * 4);
-  for (let k = 0; k < n; k++) {
-    const core = grid.core[k];
-    const old = grid.old[k] * 1.5;
-    const young = grid.young[k] * 2.4;
-    const nebulae = grid.nebulae[k] * 2;
-    const dust = grid.dust[k];
-    for (let c = 0; c < 3; c++) {
-      const light =
-        old * (TINT.old[c] + (TINT.core[c] - TINT.old[c]) * core) + young * TINT.young[c] + nebulae * TINT.nebulae[c];
-      // Half the light lies in front of the dust layer and is not dimmed by it.
-      const seen = light * (0.32 + 0.68 * Math.exp(-dust * REDDENING[c] * 1.5));
-      const mapped = 1 - Math.exp(-seen * exposure);
-      out[k * 4 + c] = Math.round(255 * Math.pow(mapped, 1 / 2.2));
-    }
-    out[k * 4 + 3] = 255;
+  const channels = [grid.old, grid.young, grid.nebulae, grid.dust];
+  const value = (c: number, k: number) => (c === 0 ? grid.old[k] * (1 - grid.core[k]) : channels[c][k]);
+  const scale: DiscMap['scale'] = [0, 0, 0, 0];
+  for (let c = 0; c < 4; c++) {
+    let top = 1e-9;
+    for (let k = 0; k < n; k++) top = Math.max(top, value(c, k));
+    scale[c] = top;
   }
-  return out;
+  const data = new Uint8Array(n * 4);
+  for (let k = 0; k < n; k++) {
+    for (let c = 0; c < 4; c++) data[k * 4 + c] = Math.round(255 * Math.sqrt(Math.max(0, value(c, k)) / scale[c]));
+  }
+  return { data, scale };
 }
 
 export interface StarCloud {
@@ -566,6 +635,8 @@ export interface ScatterOptions {
   old: number;
   young: number;
   nebulae: number;
+  /** Stars of the halo, which the grid knows nothing of: a round, thin swarm far above and below the disc. */
+  halo?: number;
   seed: number;
   warp?: Warp;
   /** Keep only stars within this distance of the Sun in the plane, kpc, thinning out over the last third. */
@@ -584,7 +655,8 @@ export function scatterStars(grid: DiscGrid, frame: GalaxyFrame, options: Scatte
   const { size, halfKpc, centre } = grid;
   const n = size * size;
   const cell = (2 * halfKpc) / size;
-  const total = options.old + options.young + options.nebulae;
+  const halo = options.halo ?? 0;
+  const total = options.old + options.young + options.nebulae + halo;
   const cloud: StarCloud = {
     count: 0,
     positions: new Float32Array(total * 3),
@@ -634,15 +706,17 @@ export function scatterStars(grid: DiscGrid, frame: GalaxyFrame, options: Scatte
     cloud.sizes[k] = px;
   };
 
-  // Old stars: a thin disc that flares outward, one in eight from the thick disc, and a bulge that stands up from the plane.
+  // Old stars: a thin disc that flares outward, a thick one, and a bulge that stands up from the plane.
+  const barCos = Math.cos(frame.barAngleDeg * DEG);
+  const barSin = Math.sin(frame.barAngleDeg * DEG);
   draw(
     (k) => grid.old[k] * Math.exp(-0.7 * grid.dust[k]),
     options.old,
     (x, y, k) => {
-      const R = Math.hypot(x, y);
       const core = grid.core[k];
-      const thick = rand() < 0.12;
-      const scale = (thick ? 0.9 : 0.3) * (1 + 0.5 * smoothstep(9, 18, R)) * (1 - core) + 0.42 * core;
+      const inCore = rand() < core;
+      const disc = (rand() < HEIGHTS.thickShare ? HEIGHTS.thick : HEIGHTS.thin) * flareAt(Math.hypot(x, y));
+      const scale = inCore ? coreHeight(x * barCos + y * barSin) : disc;
       const giant = rand() < 0.06;
       const warm = 0.25 + 0.75 * core + (rand() - 0.5) * 0.3;
       const bright = 0.28 + 0.9 * rand() ** 3;
@@ -657,14 +731,42 @@ export function scatterStars(grid: DiscGrid, frame: GalaxyFrame, options: Scatte
     (x, y) => {
       const hot = rand();
       const bright = 0.34 + 1.1 * rand() ** 3;
-      put(x, y, height(0.075), 0.56 + 0.3 * hot, 0.72 + 0.2 * hot, 1, bright, 1.2 + 1.5 * rand() ** 2);
+      put(x, y, height(HEIGHTS.young), 0.56 + 0.3 * hot, 0.72 + 0.2 * hot, 1, bright, 1.2 + 1.5 * rand() ** 2);
     },
   );
   draw(
     (k) => grid.nebulae[k],
     options.nebulae,
     (x, y) =>
-      put(x, y, height(0.05), 1, 0.3 + 0.16 * rand(), 0.46 + 0.14 * rand(), 0.5 + 0.5 * rand(), 3 + 3.5 * rand()),
+      put(
+        x,
+        y,
+        height(HEIGHTS.nebulae),
+        1,
+        0.3 + 0.16 * rand(),
+        0.46 + 0.14 * rand(),
+        0.5 + 0.5 * rand(),
+        3 + 3.5 * rand(),
+      ),
   );
+  // The halo: old stars on tilted, stretched orbits, thinning as the cube of the distance from the centre
+  // and flattened to about two thirds (Jurić et al. 2008). They hold about one star in a hundred.
+  for (let s = 0; s < halo; s++) {
+    const r = HALO.fromKpc * Math.pow(HALO.toKpc / HALO.fromKpc, rand());
+    const cosPolar = 2 * rand() - 1;
+    const sinPolar = Math.sqrt(1 - cosPolar * cosPolar);
+    const turn = TAU * rand();
+    const x = r * sinPolar * Math.cos(turn);
+    const y = r * sinPolar * Math.sin(turn);
+    const z = r * cosPolar * HALO.flattening;
+    if (Number.isFinite(within) && Math.hypot(x - frame.r0Kpc, y) > within) continue;
+    const k = cloud.count++;
+    cloud.positions.set(fromDisc(frame, Math.hypot(x, y), Math.atan2(y, x) / DEG, z * 1000), k * 3);
+    const bright = 0.3 + 0.8 * rand() ** 3;
+    cloud.colors[k * 3] = bright;
+    cloud.colors[k * 3 + 1] = 0.9 * bright;
+    cloud.colors[k * 3 + 2] = 0.8 * bright;
+    cloud.sizes[k] = 1.1 + rand();
+  }
   return cloud;
 }

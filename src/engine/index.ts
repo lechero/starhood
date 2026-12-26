@@ -963,7 +963,7 @@ export function createEngine(options: EngineOptions): Engine {
   /** Make the Galaxy's layer, and start working out its stars. */
   const openGalaxy = () => {
     if (galaxy || !options.galaxy) return;
-    const layer = track(new GalaxyLayer(options.labels, pickPlace, renderer.capabilities.getMaxAnisotropy()));
+    const layer = track(new GalaxyLayer(options.labels, pickPlace));
     galaxy = layer;
     layer.select(selectedPlace);
     frame.add(layer.group);
@@ -975,14 +975,16 @@ export function createEngine(options: EngineOptions): Engine {
         worker.terminate();
         if (galaxyWorker === worker) galaxyWorker = null;
       };
+      // A phone gets half the stars, and fewer steps through the disc for each pixel.
+      const small = Math.min(width, height) < 600;
       worker.onmessage = ({ data }: MessageEvent<GalaxyBuild>) => {
         done();
         if (galaxy !== layer) return;
-        layer.adopt(data);
+        layer.adopt(data, small ? 32 : 56);
         wake();
       };
       worker.onerror = done;
-      worker.postMessage({ detail: Math.min(width, height) < 600 ? 0.5 : 1 });
+      worker.postMessage({ detail: small ? 0.5 : 1 });
     } catch {
       // Without workers the arms, rings and landmarks still draw.
     }
@@ -1611,7 +1613,14 @@ export function createEngine(options: EngineOptions): Engine {
       if (galaxyLevel > 0 && !flight) {
         galaxy.group.scale.setScalar(galaxyUnits);
         galaxy.group.position.set(sunAt[0], sunAt[1], sunAt[2]);
-        const view = { level: galaxyLevel, reachPc: reachAu / PC_AU, pixelRatio: renderer.getPixelRatio(), layers, dt };
+        const view = {
+          level: galaxyLevel,
+          reachPc: reachAu / PC_AU,
+          pixelRatio: renderer.getPixelRatio(),
+          layers,
+          dt,
+          camera,
+        };
         if (galaxy.setView(view)) awake = true;
         galaxy.placeLabels(
           (x, y, z, out) => {

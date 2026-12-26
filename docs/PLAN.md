@@ -24,7 +24,7 @@ src/
   data/sol.ts     curated Sol system (JPL elements), bundled so the home view needs no request
   engine/         three.js scene; loaded with a dynamic import, never on the server
   engine/starfield.ts  the neighbouring stars: one point set that is both the sky and the map
-  engine/galaxy.ts     the Milky Way beyond them: arms, landmarks, a painted disc and its star points
+  engine/galaxy.ts     the Milky Way beyond them: arms, landmarks, the disc as a volume and its star points
   data/galaxy-*.ts     the arm fits and the landmarks, each with its source
   components/     viewer UI (HUD, time bar, scale controls, body and neighbour lists, info panel) + ui/ primitives
   routes/         /  (Sol)   /systems  (catalog)   /systems/[id]  (any system in 3D)   /api/*

@@ -15,7 +15,13 @@ import {
   fromDisc,
   galacticLonLat,
   galacticToEcliptic,
-  paintDisc,
+  CORE,
+  HALO,
+  HEIGHTS,
+  coreHeight,
+  coreLight,
+  flareAt,
+  packDisc,
   rasterise,
   scatterStars,
   toDisc,
@@ -231,13 +237,31 @@ describe('disc model', () => {
 
   const grid = rasterise(model, 96, 20);
 
-  it('paints an opaque picture, brightest at the centre', () => {
-    const image = paintDisc(grid);
-    expect(image.length).toBe(96 * 96 * 4);
-    const pixel = (i: number, j: number) => image[(j * 96 + i) * 4] + image[(j * 96 + i) * 4 + 1];
-    expect(pixel(48, 48)).toBeGreaterThan(pixel(80, 48) * 2);
-    expect(pixel(1, 1)).toBe(0);
-    expect(image[3]).toBe(255);
+  it('packs the disc into four channels, leaving the bar and bulge to be worked out', () => {
+    const map = packDisc(grid);
+    expect(map.data.length).toBe(96 * 96 * 4);
+    const cell = (i: number, j: number, c: number) => (map.data[(j * 96 + i) * 4 + c] / 255) ** 2 * map.scale[c];
+    // The corner lies beyond the disc's edge.
+    expect(cell(1, 1, 0)).toBe(0);
+    // Old disc stars thin out with distance from the centre, and nothing here is brighter than the scale says.
+    expect(cell(54, 48, 0)).toBeGreaterThan(cell(84, 48, 0) * 2);
+    expect(Math.max(...map.data)).toBe(255);
+    // At the very centre nearly all the old light is the bulge's, which the map leaves out.
+    const centre = (48 * 96 + 48) * 4;
+    expect(grid.core[48 * 96 + 48]).toBeGreaterThan(0.8);
+    expect(cell(48, 48, 0)).toBeLessThan(grid.old[centre / 4] * 0.2);
+  });
+
+  it('stands the bulge up in two lobes along the bar, and keeps the bar beyond them thin', () => {
+    expect(coreHeight(0)).toBeCloseTo(HEIGHTS.core.centre);
+    expect(coreHeight(1.3)).toBeCloseTo(HEIGHTS.core.lobe);
+    expect(coreHeight(-1.3)).toBe(coreHeight(1.3));
+    expect(coreHeight(4)).toBeCloseTo(HEIGHTS.core.bar);
+    // Seen from above, the bar ends where the frame says it does.
+    expect(coreLight(MILKY_WAY.barHalfLengthKpc * 1.1, 0, MILKY_WAY.barHalfLengthKpc)).toBeLessThan(1e-3);
+    expect(coreLight(0, 0, MILKY_WAY.barHalfLengthKpc)).toBeCloseTo(CORE.bar.light + CORE.bulge.light);
+    expect(flareAt(MILKY_WAY.r0Kpc)).toBe(1);
+    expect(flareAt(20)).toBeCloseTo(1.5);
   });
 
   it('scatters the same stars every time, inside the disc', () => {
@@ -257,6 +281,43 @@ describe('disc model', () => {
     expect(far).toBeLessThan(21);
     // A disc, not a ball: hardly anything stands three kiloparsecs out of the plane.
     expect(high).toBeLessThan(a.count * 0.01);
+  });
+
+  it('gives the Galaxy its thickness: a bulge above the disc, a thick disc, and a halo round both', () => {
+    const disc = scatterStars(grid, MILKY_WAY, { old: 20_000, young: 0, nebulae: 0, seed: 5 });
+    const rms = (from: number, to: number) => {
+      let sum = 0;
+      let count = 0;
+      for (let k = 0; k < disc.count; k++) {
+        const place = toDisc(MILKY_WAY, disc.positions.subarray(k * 3, k * 3 + 3));
+        if (place.r < from || place.r >= to) continue;
+        sum += place.z * place.z;
+        count++;
+      }
+      return Math.sqrt(sum / count);
+    };
+    // sech² with a scale of 300 pc spreads to 272 pc; one star in eight from the thick disc makes it about 390.
+    expect(rms(6, 10)).toBeGreaterThan(330);
+    expect(rms(6, 10)).toBeLessThan(450);
+    // The bulge's lobes stand taller than the disc beside them.
+    expect(rms(0.8, 1.8)).toBeGreaterThan(rms(6, 10));
+
+    const halo = scatterStars(grid, MILKY_WAY, { old: 0, young: 0, nebulae: 0, halo: 3000, seed: 5 });
+    expect(halo.count).toBe(3000);
+    let high = 0;
+    let far = 0;
+    let squash = 0;
+    for (let k = 0; k < halo.count; k++) {
+      const place = toDisc(MILKY_WAY, halo.positions.subarray(k * 3, k * 3 + 3));
+      if (Math.abs(place.z) > 3000) high++;
+      far = Math.max(far, Math.hypot(place.r * 1000, place.z / HALO.flattening));
+      squash += Math.abs(place.z) / 1000 / Math.hypot(place.r, place.z / 1000);
+    }
+    // A swarm, not a disc: a good third of it stands more than three kiloparsecs off the plane.
+    expect(high).toBeGreaterThan(halo.count * 0.3);
+    expect(far).toBeLessThan(HALO.toKpc * 1000 * 1.001);
+    // A round swarm would average 0.5 here; this one is flattened toward the plane.
+    expect(squash / halo.count).toBeLessThan(0.45);
   });
 
   it('can keep to the Sun’s neighbourhood', () => {
