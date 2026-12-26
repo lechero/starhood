@@ -98,26 +98,35 @@ describe('a slingshot from the helm', () => {
   });
 
   it('comes down to the burn, counts it out, and brings her to the pass', () => {
-    const { session, frame, until, card } = deck();
+    const { session, frame, until, skip, card } = deck();
     const { ship } = session;
     session.planSwing({ altitude: 10_000 });
     const { plan } = until(settled).picture;
     session.flySwing(true);
     expect(frame().picture!.phase).toBe('wait');
     expect(card().flight).toMatchObject({ tone: 'wait', head: expect.stringMatching(/^1:\d\d:\d\d$/), what: 'Prograde · Full · 3 min 35 s' });
-    // At a thousand times the clock slows of itself, so the burn is not flown by.
+    // At a thousand times the clock slows of itself, so the burn is not flown by:
+    // however far off it is, six seconds of it are left.
+    const far = frame().picture!;
+    expect(session.effectiveRate).toBeLessThan(ship.clock.rate);
+    expect(session.effectiveRate).toBeCloseTo(far.toStart / 6, -1);
+    skip(plan!.start - 60, 40);
     const near = until((it) => it.toStart <= 30);
     expect(near.picture.toStart).toBeGreaterThan(25);
     expect(session.effectiveRate).toBeCloseTo(HELM_BURN_RATE, 0);
     until((it) => it.toStart <= 0.2);
     expect(session.burn(plan!.burn)).toBeUndefined();
-    const lit = until((it) => it.lit && it.left < 100);
+    until((it) => it.lit);
+    expect(session.effectiveRate).toBeCloseTo(HELM_BURN_RATE, 0);
+    skip(plan!.start + plan!.seconds - 100, 1);
+    const lit = until((it) => it.lit && it.left < 90);
     expect(lit.picture.phase).toBe('burn');
     // Held to the cut the dotted line is the course of the plan.
     expect(lit.ink!.whatIf!.note).toMatch(/^held to the cut · /);
     expect(Math.abs(lit.picture.off!)).toBeLessThan(2500);
     expect(card().flight).toMatchObject({ head: expect.stringMatching(/^Cut in \d+ s$/), offTone: expect.any(String) });
     // The last of it goes by slowly enough for a hand.
+    skip(ship.clock.elapsed + lit.picture.left - 6, 1);
     const last = until((it) => it.left < 2);
     expect(session.effectiveRate).toBeLessThan(1.6);
     expect(last.picture.done).toBeGreaterThan(0.98);
@@ -143,12 +152,15 @@ describe('a slingshot from the helm', () => {
     expect(set.real!.gain).toBeGreaterThan(0.3);
     expect(card().flight).toMatchObject({ tone: 'good', offTone: 'good' });
     ship.clock.rate = 20_000;
-    const past = until((it) => it.phase === 'past', 20_000);
+    const { elapsed } = set.real!;
+    skip(elapsed - 1200, 300);
+    const past = until((it) => it.phase === 'past');
     expect(past.picture.real!.gain).toBeGreaterThan(0.3);
     expect(card().flight!.head).toBe('Swung past the Moon');
     // The clock came down to the pass, and picks up again behind it.
     expect(session.effectiveRate).toBeLessThan(700);
-    for (let n = 0; n < 1800; n++) frame();
+    skip(elapsed + 80_000, 300);
+    frame();
     expect(session.effectiveRate).toBeGreaterThan(5000);
   });
 
