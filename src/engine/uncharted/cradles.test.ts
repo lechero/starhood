@@ -17,6 +17,8 @@ import {
   longCradleMetres,
   onCradlePath,
   windfallCradles,
+  onCradleFlight,
+  runOut,
 } from './cradles';
 import { windfallDress } from './windfall-dress';
 import { dressLines, type Dress } from './windfall-look';
@@ -100,6 +102,28 @@ describe('the way out of a cradle and back', () => {
       }
     }
     expect(() => onCradlePath(4, 'launch', 0)).toThrow();
+  });
+
+  it('shows a whole flight: the path at the cradle, then a run out abeam, and home is the same read backwards', () => {
+    for (const [i, path] of cradlePaths.entries()) {
+      expect(onCradleFlight(i, 'launch', 0)).toEqual(path.berth);
+      expect(onCradleFlight(i, 'recovery', 1)).toEqual(path.berth);
+      const far = onCradleFlight(i, 'launch', 1),
+        side = Math.sign(path.away.heading);
+      // Out on her own side, at the height she dropped to, bow outboard.
+      expect((far.at[1] - path.away.at[1]) * side * magpieMetresPerUnit).toBeCloseTo(runOut, 6);
+      expect([far.at[0], far.at[2], far.heading]).toEqual([path.away.at[0], path.away.at[2], path.away.heading]);
+      expect(onCradleFlight(i, 'recovery', 0)).toEqual(far);
+      // She never jumps: no step of a hundredth of the flight is longer than a twentieth of the whole way.
+      let last = path.berth.at;
+      for (let k = 1; k <= 100; k++) {
+        const { at } = onCradleFlight(i, 'launch', k / 100);
+        expect(Math.hypot(at[0] - last[0], at[1] - last[1], at[2] - last[2]) * magpieMetresPerUnit).toBeLessThan((runOut + 80) / 20);
+        const home = onCradleFlight(i, 'recovery', 1 - k / 100);
+        for (const axis of [0, 1, 2]) expect(home.at[axis]).toBeCloseTo(at[axis], 9);
+        last = at;
+      }
+    }
   });
 
   it('keeps the craft clear of the ship all the way, whatever the yards have added', () => {

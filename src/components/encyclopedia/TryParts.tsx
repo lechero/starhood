@@ -3,7 +3,9 @@ import { FittingBench, type BenchDesk } from '~/components/fitting/FittingBench'
 import { Glyph } from '~/components/ui/icons';
 import { roles } from '~/engine/black-ship/roles';
 import { refittable, shipFor, shipToTry } from '~/engine/part-pages';
+import { startChanges } from '~/lib/fitting/class-frames';
 import { partById } from '~/lib/fitting/components';
+import { loadoutOf } from '~/lib/fitting/locker';
 
 const ships = refittable.map((ship) => ({ id: ship.id, name: ship.frame.name }));
 
@@ -19,7 +21,9 @@ export default function TryParts(props: { ship?: string; part?: string; close: (
   });
   const desk = createMemo((): BenchDesk => {
     const ship = shipToTry(id())!,
-      { standard } = ship,
+      first = startChanges(ship.hull),
+      // She opens as a captain first takes her: a yard leaves some rings empty, and her first owner did not.
+      standard = first ? loadoutOf(ship, first) : ship.standard,
       on = trial();
     const now = on?.ship.id === id() ? { ...standard, fit: { ...standard.fit, [on.mount]: props.part! } } : standard;
     return { ships, ship, choose, now, say, kept: roles };

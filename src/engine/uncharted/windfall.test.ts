@@ -7,7 +7,7 @@ import { classHull } from '../classes/index';
 import { ease } from '../classes/kit';
 import { magpieBells, magpieBodies, magpieMetresPerUnit } from '../classes/magpie';
 import { magpieGuns } from '../gun-points';
-import { windfallCradles } from './cradles';
+import { flightSeconds, runOut, windfallCradles } from './cradles';
 import windfallHull from './windfall';
 import { bellShutter, dressLine, extraSeats, gunRings, seatBox, windfallDamage, windfallDress } from './windfall-dress';
 import {
@@ -284,6 +284,61 @@ describe('Windfall on the main view', () => {
       expect(boat.position.toArray()).toEqual(windfallCradles[i]);
       expect(boat.scale.x).toBeCloseTo(1 / magpieMetresPerUnit, 12);
     }
+    showWindfall(start);
+    she.dispose();
+  });
+
+  it('flies a Wren out of her cradle and home again, and nobody flies at the first look', () => {
+    showWindfall({ pods: 0, cradles: ['away', 'drill'] });
+    const she = windfallHull.make(new Texture());
+    const damage = she.damage as unknown as { update(d: unknown, dt: number, v: number, still?: boolean): boolean };
+    const boats = named(she.ship, 'Cradles')!.children.filter((child) => child.type === 'Group');
+    const [first, second] = boats;
+    // As she is found: one away, one in her clamps, and nothing under way.
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect([first.visible, second.visible]).toEqual([false, true]);
+
+    // The second lets go: down off the clamps first, bow still with the ship, and the load she had.
+    showWindfall({ pods: 0, cradles: ['away', 'away'] });
+    expect(damage.update(undefined, 0.5, 800)).toBe(true);
+    expect(second.visible).toBe(true);
+    expect(second.position.z).toBeLessThan(windfallCradles[1][2]);
+    expect(second.position.y).toBeCloseTo(windfallCradles[1][1], 9);
+    // Then she turns outboard and runs out to where she is lost to sight.
+    for (let s = 0.5; s < flightSeconds - 1; s += 0.5) expect(damage.update(undefined, 0.5, 800)).toBe(true);
+    const out = Math.abs(second.position.y - windfallCradles[1][1]) * magpieMetresPerUnit;
+    expect(out).toBeGreaterThan(runOut / 2);
+    expect(Math.abs(second.rotation.z)).toBeCloseTo(Math.PI / 2, 9);
+    expect(damage.update(undefined, 2, 800)).toBe(false);
+    expect(second.visible).toBe(false);
+
+    // Home again: she comes in from out there and ends in her clamps, to the unit.
+    showWindfall({ pods: 0, cradles: ['empty', 'away'] });
+    expect(damage.update(undefined, 0.016, 800)).toBe(true);
+    expect(first.visible).toBe(true);
+    expect(Math.abs(first.position.y - windfallCradles[0][1]) * magpieMetresPerUnit).toBeGreaterThan(runOut * 0.9);
+    for (let s = 0; s < flightSeconds + 1; s += 0.5) damage.update(undefined, 0.5, 800);
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(first.visible).toBe(true);
+    expect(first.position.toArray()).toEqual(windfallCradles[0]);
+    expect(first.rotation.z).toBe(0);
+
+    // Called back on the way out, she turns where she is and not from the cradle.
+    showWindfall({ pods: 0, cradles: ['away', 'away'] });
+    damage.update(undefined, flightSeconds / 3, 800);
+    const turned = first.position.toArray();
+    showWindfall({ pods: 0, cradles: ['empty', 'away'] });
+    damage.update(undefined, 0, 800);
+    expect(first.position.toArray()).toEqual(turned);
+
+    // Who asks for less motion sees her gone, and sees her home, with no flight between.
+    showWindfall({ pods: 0, cradles: ['away', 'away'] });
+    expect(damage.update(undefined, 0.016, 800, true)).toBe(false);
+    expect(first.visible).toBe(false);
+    showWindfall({ pods: 0, cradles: ['cabin', 'away'] });
+    expect(damage.update(undefined, 0.016, 800, true)).toBe(false);
+    expect(first.visible).toBe(true);
+    expect(first.position.toArray()).toEqual(windfallCradles[0]);
     showWindfall(start);
     she.dispose();
   });

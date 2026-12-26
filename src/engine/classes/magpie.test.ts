@@ -1,6 +1,6 @@
 import { Mesh, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { classMetres, classShip, magpieStart } from '../../lib/fitting/class-frames';
+import { classMetres, classShip, magpieStart, startChanges } from '../../lib/fitting/class-frames';
 import { partById } from '../../lib/fitting/components';
 import { STANDARD_USE, faults, totals } from '../../lib/fitting/hardpoints';
 import { loadoutOf } from '../../lib/fitting/locker';
@@ -49,6 +49,9 @@ describe('the Magpie', () => {
       ['spare', 'S', 'internal'],
     ]);
     const first = loadoutOf(ship, magpieStart);
+    // A fitting bench opens on that, for her and for no other class.
+    expect(startChanges('Magpie')).toBe(magpieStart);
+    expect(['Courier', 'Cutter', 'aurora', ''].map(startChanges)).toEqual([undefined, undefined, undefined, undefined]);
     expect(first.fit).toEqual({ ring: 'pdl', chin: 'chain-gun', reactor: 'reactor-s', spare: 'decoys-xs' });
     expect(faults(ship.frame, first, partById)).toEqual([]);
     // A small reserve: the guns run, and there is power and cooling left for more.

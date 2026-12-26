@@ -85,3 +85,23 @@ export function onCradlePath(cradle: number, way: 'launch' | 'recovery', progres
     heading: a.heading + (b.heading - a.heading) * u,
   };
 }
+
+/** Metres she runs out from the ship's side after the turn, before she is too small to follow. */
+export const runOut = 260;
+/** Seconds a whole flight takes on the screen, out or home. */
+export const flightSeconds = 9;
+// The share of a whole flight spent on the path at the cradle. The rest is the run out, or the run in.
+const atCradle = 0.6;
+/**
+ * A whole flight as the page shows it, for a progress from 0 to 1: off the
+ * clamps and out to where she is lost to sight (`launch`), or in from there
+ * and into the clamps (`recovery`).
+ */
+export function onCradleFlight(cradle: number, way: 'launch' | 'recovery', progress: number): Fix {
+  const out = Math.min(1, Math.max(0, way === 'launch' ? progress : 1 - progress)),
+    fix = onCradlePath(cradle, 'launch', out / atCradle);
+  if (out <= atCradle) return fix;
+  const run = (out - atCradle) / (1 - atCradle),
+    side = Math.sign(cradlePaths[cradle].away.heading) || 1;
+  return { at: [fix.at[0], fix.at[1] + side * metres(runOut) * run * run, fix.at[2]], heading: fix.heading };
+}

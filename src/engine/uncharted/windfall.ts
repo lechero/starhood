@@ -26,10 +26,10 @@ import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
-import { cradleCount, windfallCradles } from './cradles';
+import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { makeWren } from './wren';
-import { dressOf, hurtOf, windfallLook, windfallLookVersion } from './windfall-look';
+import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
 // frame the view flies Aurora in. On it ride what her game says of her: the
@@ -264,6 +264,32 @@ function make(dot: Texture): PlayerHull {
   let shown = -1,
     hurt = 0,
     shielded = false;
+  // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
+  const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
+  let before: readonly (CradleLook | undefined)[] | undefined;
+  const place = (i: number, way: 'launch' | 'recovery', t: number) => {
+    const { at, heading } = onCradleFlight(i, way, t);
+    wrens[i].root.position.set(...at);
+    wrens[i].root.rotation.set(0, 0, heading);
+  };
+  /** Move every Wren that is under way. True while one still flies. */
+  function fly(dt: number, still: boolean) {
+    let flying = false;
+    flights.forEach((flight, i) => {
+      if (!flight) return;
+      flight.t = still ? 1 : Math.min(1, flight.t + dt / flightSeconds);
+      if (flight.t < 1) {
+        place(i, flight.way, flight.t);
+        flying = true;
+        return;
+      }
+      // Out of sight, or home in her clamps.
+      flights[i] = undefined;
+      place(i, 'launch', 0);
+      wrens[i].root.visible = flight.way === 'recovery';
+    });
+    return flying;
+  }
   function dressed() {
     if (shown === windfallLookVersion()) return;
     shown = windfallLookVersion();
@@ -298,16 +324,27 @@ function make(dot: Texture): PlayerHull {
     shielded = !!look.shield;
 
     const cradles = cradleCount[dress.cradles],
-      held = wrens.map((_, i) => {
-        const state = i < cradles ? look.cradles[i] : undefined;
-        return state && state !== 'away' ? state : undefined;
-      });
+      states = wrens.map((_, i) => (i < cradles ? look.cradles[i] : undefined)),
+      held = states.map((state) => (state && state !== 'away' ? state : undefined));
     wrens.forEach((wren, i) => {
-      const load = held[i];
-      wren.root.visible = !!load;
+      const load = held[i],
+        was = before?.[i],
+        flown = flights[i];
+      // She leaves her cradle and comes home to it under her own power, carrying what she carried. A turn
+      // on the way starts from where she is. The first look is how she is found: nobody flies then.
+      if (before && was && was !== 'away' && states[i] === 'away') flights[i] = { way: 'launch', t: flown ? 1 - flown.t : 0 };
+      else if (before && was === 'away' && load) flights[i] = { way: 'recovery', t: flown ? 1 - flown.t : 0 };
+      else if (!states[i]) {
+        flights[i] = undefined;
+        place(i, 'launch', 0);
+      }
+      const flight = flights[i];
+      if (flight) place(i, flight.way, flight.t);
+      wren.root.visible = !!load || !!flight;
       if (load) wren.load(load);
       glows[i].visible = !!load;
     });
+    before = states;
     wear('Cradle lamps', held.slice(0, cradles).map((load) => (load ? 1 : 0)).join(''), () =>
       cradleLamps(held.slice(0, cradles).map((load) => !!load)),
     );
@@ -341,8 +378,9 @@ function make(dot: Texture): PlayerHull {
       // Her own hurt comes with her look, not with the grid of the ship the view was built for.
       update(_damage: unknown, dt: number, _viewport: number, still = false) {
         dressed();
+        const flying = fly(dt, still);
         vent.root.visible = hurt >= 3;
-        if (hurt < 3 || still || !hull.visible) return false;
+        if (hurt < 3 || still || !hull.visible) return flying;
         vent.tick(dt);
         return true;
       },

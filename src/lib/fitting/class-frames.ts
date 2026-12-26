@@ -185,3 +185,5 @@ export function classShip(hull: Class, id: string = hull, name: string = hull): 
 export const fittableClasses = classes.filter((hull) => !isWarship(hull));
 /** What a Magpie carries on her two rings when a captain first takes her: changes to her standard loadout. */
 export const magpieStart: Changes = { fit: { ring: 'pdl', chin: 'chain-gun' } };
+/** What a ship of this hull carries when a captain first takes her, where that is more than the yard's standard. A fitting bench opens on it. */
+export const startChanges = (hull: string): Changes | undefined => (hull === 'Magpie' ? magpieStart : undefined);
