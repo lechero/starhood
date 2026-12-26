@@ -136,11 +136,17 @@ stands off the midplane is each kind's own (`HEIGHTS` in `src/lib/astro/galaxy.t
   lobes along the bar, which is what makes it a peanut from the side. The long bar beyond it is as thin as the
   disc (Wegg, Gerhard & Portail 2015).
 - **Dust in the middle.** Because the dust layer is thinner than the stars, a tilted view sees the near side of
-  the bulge clear and the far side through the lane, and an edge-on view has a dark lane down the middle.
+  the bulge clear and the far side through the lane.
 - **Halo.** One point in a hundred, falling off as r⁻³ out to 60 kpc and squashed to 0.65 along the pole.
   They are there to show that the Galaxy does not end at the disc, not to count its stars.
 
-The star points take their heights from the same scales, so points and glow agree from every side.
+The star points take their heights from the same scales, so points and glow agree from every side. From the
+side the Galaxy is a thin lens with the bulge swelling out of its middle, the warp lifting one end and
+dropping the other, and the halo above and below.
+
+From inside the disc every line of sight runs through it on a slant, which lights the whole view evenly. In
+views narrower than about 7,000 light years that haze is held down to a little over half, so it stays a
+backdrop to the points and the landmarks.
 
 Those points stand in for a few hundred billion stars. Their density follows the model; none of them is a
 star from a catalogue. The catalogued stars of the [neighbourhood map](stellar-shells.md) are still there in a
@@ -178,6 +184,8 @@ map of known planets is a cone and a line of sight, not a sphere.
 - The disc does not turn with the clock. One lap takes 212 million years, and the arms do not move with the
   stars in any case.
 - The Local Bubble is drawn as a sphere and the Sun's orbit as a circle.
+- Seen edge-on, the star points are not dimmed by the dust in front of them, so the dark lane that edge-on
+  spirals show is lost in their glare.
 - The heights are one number for each kind of star. The real thick disc is shorter in radius than the thin
   one, the bulge's lobes are drawn by eye from the published shape, and the halo has no streams or satellites'
   debris in it.

@@ -161,7 +161,7 @@ void main() {
 // The disc is a slab of light and dust, not a sheet: each pixel adds up what its line of sight
 // passes through. Stars of each kind stand off the midplane by their own scale, the bar and bulge
 // swell out of it, and the dust in the middle hides what lies behind it. So the same model gives
-// the face-on spiral, a bulge that rises from it in a tilted view, and a dark lane from the side.
+// the face-on spiral, a bulge that rises from it in a tilted view, and a thin lens from the side.
 // Coordinates here are the disc's own, kpc: x toward the Sun, y the way it turns, z to its north.
 const VOLUME_FRAGMENT = /* glsl */ `
 uniform sampler2D uMap;
@@ -752,7 +752,10 @@ export class GalaxyLayer {
     const sparkle = mix(1, 0.11, crowd);
     const pointSize = mix(1.25, 0.7, crowd);
     if (this.volume) {
-      this.volume.uniforms.uOpacity.value = shown * mix(0.3, 1, rise(ly, 4000, 40_000));
+      // From inside the disc every line of sight runs through it on a slant, which lights the whole
+      // view evenly. Close in that haze is held down, or it would wash out the stars it stands behind.
+      const haze = mix(0.55, 1, rise(ly, 1800, 7000));
+      this.volume.uniforms.uOpacity.value = shown * haze * mix(0.3, 1, rise(ly, 4000, 40_000));
       this.volume.uniforms.uNear.value = near;
     }
     if (this.stars) {
