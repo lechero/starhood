@@ -7,11 +7,11 @@ import type { ShipSession } from '~/engine/ship-session';
 import type { OperationsLayer, SpaceMode } from '~/engine/space-operations';
 import { duration } from '~/lib/astro/format';
 import {
-  bill,
   materialIds,
   materials,
   orderIssue,
   pace,
+  quote,
   recipeIds,
   recipes,
   type GatherOrder,
@@ -171,7 +171,7 @@ export function SpaceOperations(props: {
     timeout = setTimeout(() => setNotice(''), 3000);
   }
   onSettled(() => () => clearTimeout(timeout));
-  const price = createMemo(() => bill(industry(), recipe()));
+  const price = createMemo(() => quote(industry(), recipe()));
   const buildIssue = () => props.bayHold ?? orderIssue(industry(), recipe());
   const working = () => industry().bays.filter(Boolean).length;
   const nextJob = createMemo(

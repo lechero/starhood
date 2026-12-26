@@ -16,6 +16,7 @@ import {
   gather,
   holdOre,
   launch,
+  loseFighter,
   magazineSize,
   maxTier,
   openIndustry,
@@ -651,8 +652,8 @@ export class ShipSession {
     return this.hunt((fleet) => loseFix(fleet, world));
   }
 
-  fabricate(recipe: RecipeId) {
-    return this.work((industry) => order(industry, recipe, placeAt(this.berth)));
+  fabricate(recipe: RecipeId, times = 1) {
+    return this.work((industry) => order(industry, recipe, placeAt(this.berth), times));
   }
 
   private get lying(): Lying {
@@ -706,6 +707,11 @@ export class ShipSession {
 
   expendRound(round: Round) {
     return this.work((industry) => expend(industry, round));
+  }
+
+  /** One of the wing Aurora carries does not come home. */
+  loseFighter() {
+    return this.work((industry) => loseFighter(industry, this.systems.wing));
   }
 
   /** Strike her own rigs' ore down from the cargo hold into the bunkers. */

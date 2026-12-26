@@ -1,7 +1,7 @@
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { FreeView } from './FreeView';
-import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
@@ -68,6 +68,7 @@ import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-p
 import type { EconomyInk } from '~/engine/economy-chart';
 import { conditions, type ThreatGroup } from '~/lib/vessel/threat';
 import { incomeOf } from '~/lib/flight/ship-holdings';
+import { wingStands } from '~/lib/flight/ship-assembly';
 import {
   battleKit,
   fieldOf,
@@ -91,7 +92,6 @@ import { facilityKey, facilitiesFor, stationOf } from '~/engine/facilities';
 import { localHost, pinLapsed } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
 import { harbour } from '~/engine/harbour';
-import { parking } from '~/engine/aurora/airframes';
 import { inferredLength } from '~/engine/canon-fleet';
 import {
   fighters,
@@ -595,6 +595,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     {
       kit: () => battleKit(session.industry),
       spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
+      wing: () => session.industry.wings[session.systems.wing],
+      lose: () => session.loseFighter(),
     },
     {
       // A battle step can land two hits before the signals settle, so the
@@ -1712,9 +1714,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (shuttleHold() && order.crew.some((id) => id.startsWith('petrel/'))) return false;
     return estateOrder((now) => session.sendCargo(order, now));
   }
-  function orderJob(id: RecipeId) {
+  function orderJob(id: RecipeId, times?: number) {
     if (check(grid(), ['fab'])) return false;
-    return industryOrder(() => session.fabricate(id));
+    return industryOrder(() => session.fabricate(id, times));
   }
   // Her own rigs' ore in the hold that no shuttle has booked.
   const ownOre = createMemo(() =>
@@ -1722,6 +1724,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       .filter((lot) => lot.own && holdOre[lot.source] && lot.available > 0)
       .map((lot) => ({ source: lot.source, pods: lot.available })),
   );
+  // What the Admiral's economy board needs of her bays.
+  const works = () => ({
+    wing: plant().wing,
+    hold: ownOre(),
+    bayHold: check(grid(), ['fab'])?.reason,
+    order: orderJob,
+    bunker: (source: TradeRoute['source'], pods: number) => industryOrder(() => session.bunker(source, pods)),
+  });
   function tradeAction(action: (fleet: Fleet) => Fleet) {
     settle();
     session.syncMarkets(Date.now());
@@ -1832,8 +1842,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
     { equals: (a, b) => a.lifts === b.lifts && a.locks === b.locks },
   );
+  // The fighters she has for the wing she carries, spares and all, and how
+  // many of them stand in the bays. New ones take their stands between fights.
+  const strength = createMemo(() => snapshot()?.industry.wings[plant().wing] ?? wingStands[plant().wing]);
+  const manned = () => Math.min(strength(), wingStands[plant().wing]);
+  const muster = createMemo(() => strength() + (encounter.hud()?.fighting ? ' in action' : ' aboard'));
+  createEffect(muster, () => encounter.provision());
   // Each squadron as Flight ops lists it, before and after the first launch.
-  const squadronRoll = () => flights().eagles.wing?.squadrons ?? musterRoll(plant().wing);
+  const squadronRoll = () => flights().eagles.wing?.squadrons ?? musterRoll(plant().wing, strength());
   type SquadronRow = ReturnType<typeof squadronRoll>[number];
   const squadronOrder = (sq: SquadronRow) =>
     (sq.out > sq.returning ? 'Recall ' : sq.out ? 'Recovering ' : 'Launch ') + sq.name;
@@ -2672,7 +2688,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const flight = flights()[craft];
     if (flight.live && flight.shared) return flight.live.members.length + ' out';
     const fighters = craft === 'eagles';
-    const count = flight.ready ?? (fighters ? (props.admiral ? parking(plant().wing).stands.length : 4) : 2);
+    const count = flight.ready ?? (fighters ? (props.admiral ? manned() : 4) : 2);
     if (!count) return flight.lost?.length ? flight.lost.length + ' lost' : 'Refuel required';
     return (
       count +
@@ -5056,6 +5072,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             elapsed={s().voyage.elapsed}
             aurora={s().voyage.position}
             hold={ownOre()}
+            wing={plant().wing}
             launchHold={check(grid(), ['cargo'])?.reason}
             bayHold={check(grid(), ['fab'])?.reason}
             clock={{ held: s().paused, rate: s().rate, moored: s().phase === 'parked' || s().phase === 'arrived' }}
@@ -5106,6 +5123,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               setManageOpen(undefined);
               openIndustry(tab, field);
             }}
+            works={works()}
             setRate={setRate}
             toggleClock={toggleOrbit}
             close={() => {
@@ -5935,6 +5953,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               rig={() => setMineOpen(true)}
               jobs={() => showJobs()}
               industry={(tab, field) => openIndustry(tab, field)}
+              works={works()}
               setRate={setRate}
               toggleClock={toggleOrbit}
               close={() => changeSheet()}
@@ -6446,7 +6465,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                           {inYard()
                             ? 'Move to Arm A or Arm B to launch.'
                             : 'Launch locked · ' +
-                              parking(plant().wing).stands.length +
+                              manned() +
                               ' fighters and 2 Petrels secured for transit'}
                         </p>
                       }
@@ -6600,7 +6619,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       Torpedo tubes · 4 forward · 2 aft
                       <br />3 missile banks · 2 bow plasma turrets
                       <br />
-                      {parking(plant().wing).stands.length} fighters · 2 Petrels
+                      {manned()} fighters · 2 Petrels
                     </p>
                   </div>
                 </Show>

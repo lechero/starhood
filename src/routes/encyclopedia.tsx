@@ -1,6 +1,6 @@
 import { Title } from '@solidjs/meta';
 import { useLocation, useNavigate } from '@solidjs/router';
-import { Match, Show, Switch, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { Match, Show, Switch, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Article, CoveredPage, Mark, MissingPage } from '~/components/encyclopedia/Article';
 import { Catalog } from '~/components/encyclopedia/Catalog';
 import { ChartPage, flat } from '~/components/encyclopedia/Charts';
@@ -14,17 +14,48 @@ import { entryOf } from '~/engine/encyclopedia';
 import '~/components/encyclopedia/encyclopedia.css';
 
 export default function Encyclopedia() {
-  const location = useLocation(),
+  const location = useLocation<{ list: string }>(),
     navigate = useNavigate();
   const reading = createReading();
   const place = createMemo(() => placeOf(location.search));
+  // On a phone the index is a sheet over the page, and a step of its own. So
+  // going back from a page returns to the list, and going back from the list
+  // closes it. The step holds the address that the sheet was opened on.
+  const sheet = createMemo(() => location.state?.list);
+  let page!: HTMLDivElement, browseButton!: HTMLButtonElement;
   const browse: Browse = {
     place,
     to: (object, at) => addressOf({ ...place(), object, at }),
     go: (object) => navigate(addressOf({ ...place(), object, at: undefined }), { scroll: false }),
     // A filter is not a step to go back over, so it takes the place of the last.
-    set: (change) => navigate(addressOf({ ...place(), ...change }), { replace: true, scroll: false }),
+    set: (change) => {
+      const list = sheet();
+      navigate(addressOf({ ...place(), ...change }), { replace: true, scroll: false, state: list ? { list } : undefined });
+    },
+    list(change = {}, typing = false) {
+      // The button is only there where the index is a sheet.
+      if (!sheet() && browseButton.offsetWidth) {
+        const list = addressOf(place());
+        navigate(addressOf({ ...place(), ...change }), { scroll: false, state: { list } });
+        // A phone brings up its keyboard only for a box that takes the focus within the tap.
+        flush();
+        browseButton.focus();
+      } else if (Object.keys(change).length) browse.set(change);
+      const field = typing && document.querySelector<HTMLInputElement>('.en-search input');
+      if (!field) return;
+      // An iPhone scrolls to where the box is now, so the sheet must not be on its way.
+      field.closest('.en-catalog')!.getAnimations().forEach((slide) => slide.finish());
+      field.focus({ preventScroll: true });
+    },
   };
+  // A list that was searched or filtered meanwhile keeps that when it closes.
+  function closeSheet() {
+    const opened = sheet(),
+      now = addressOf(place());
+    if (!opened) return;
+    if (opened === now) navigate(-1);
+    else navigate(now, { replace: true, scroll: false });
+  }
   const asked = createMemo(() => (place().object ? entryOf(place().object!) : undefined));
   // Pages the reader uncovered one at a time, for this visit.
   const [peeked, peek] = createSignal<string[]>([]);
@@ -38,8 +69,6 @@ export default function Encyclopedia() {
     return e && flat(e) ? e : undefined;
   });
   const model = createMemo(() => (drawing() ? undefined : entry()));
-  const [drawer, setDrawer] = createSignal(false);
-  let page!: HTMLDivElement;
   // Another page starts at its top. A new filter leaves the reader where they are.
   createEffect(place, (now, before) => {
     if (!before || now.object === before.object) return;
@@ -57,15 +86,10 @@ export default function Encyclopedia() {
   onSettled(() => {
     fetchOutlines();
     const keys = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawer(false);
+      if (event.key === 'Escape') closeSheet();
     };
-    const browseNow = () => setDrawer(true);
     window.addEventListener('keydown', keys);
-    window.addEventListener('encyclopedia:browse', browseNow);
-    return () => {
-      window.removeEventListener('keydown', keys);
-      window.removeEventListener('encyclopedia:browse', browseNow);
-    };
+    return () => window.removeEventListener('keydown', keys);
   });
   return (
     <ReadingContext value={reading}>
@@ -74,7 +98,7 @@ export default function Encyclopedia() {
           {(entry()?.name ?? (covered() ? 'Covered page' : place().object ? 'No such page' : 'Front page')) +
             ' · Encyclopedia · Starhood'}
         </Title>
-        <main class="en" data-open={drawer() ? '' : undefined} style={{ '--accent': entry()?.color ?? '#83e5ff' }}>
+        <main class="en" data-open={sheet() ? '' : undefined} style={{ '--accent': entry()?.color ?? '#83e5ff' }}>
           <header class="en-top">
             <a href="/vessel" aria-label="Return to Vessel">
               <Glyph name="left" /> <span>Vessel</span>
@@ -86,13 +110,14 @@ export default function Encyclopedia() {
             <button
               type="button"
               class="en-browse"
-              aria-expanded={drawer() ? 'true' : 'false'}
-              onClick={() => setDrawer(!drawer())}
+              ref={browseButton}
+              aria-expanded={sheet() ? 'true' : 'false'}
+              onClick={() => (sheet() ? closeSheet() : browse.list())}
             >
-              <Glyph name={drawer() ? 'close' : 'layers'} /> {drawer() ? 'Close' : 'Browse'}
+              <Glyph name={sheet() ? 'close' : 'layers'} /> {sheet() ? 'Close' : 'Browse'}
             </button>
           </header>
-          <Catalog current={place().object} onPick={() => setDrawer(false)} />
+          <Catalog current={place().object} open={Boolean(sheet())} />
           <div class="en-page" ref={page} data-kind={model() ? 'model' : 'wide'}>
             <Show when={model()}>
               {(e) => (

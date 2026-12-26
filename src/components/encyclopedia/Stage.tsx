@@ -206,7 +206,7 @@ export function Stage(props: { entry: Entry }) {
       <canvas
         tabindex={0}
         ref={canvas}
-        aria-label={props.entry.name + ' · Drag to orbit and scroll to zoom'}
+        aria-label={props.entry.name + ' · Drag to orbit, and scroll or pinch to zoom'}
         onPointerDown={() => patch({ spin: false })}
       />
       <Show when={offer().status !== 'ready'}>

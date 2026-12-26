@@ -133,6 +133,10 @@
 .ib-cost {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .ib-cost span {display:flex;align-items:center;gap:6px;font:12px var(--font-mono);color:#cfe3f6;border:1px solid var(--edge);border-radius:999px;padding:2px 9px}
 .ib-cost span[data-short] {color:var(--warn);border-color:#6b3a36}
+.ib-cost span[data-make] {color:var(--gold)}
+.ib-lots {display:flex;flex:none;gap:6px}
+.ib-queue>span b {font:550 12px var(--font-mono);color:var(--mint)}
+.ib-queue>span em {font:11.5px var(--font-mono);font-style:normal;color:var(--gold)}
 
 .ib-stores {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .ib-stores section {border:1px solid var(--edge);border-radius:12px;background:#0a1a2a;padding:16px 18px}

@@ -176,7 +176,7 @@ export function readiness(vessel: Vessel): Readiness[] {
           : [false, theirs + ' holds her helm'],
     // Every hull in orbit has a picture of what is around her, armed or not.
     tactical: flag ? [true, 'Battle stations and weapons'] : [true, vessel.battery ?? 'Unarmed. Contacts only'],
-    flight: flag ? [true, vessel.bays!] : vessel.bays ? [true, 'Inspect her bays'] : [false, 'No flight deck'],
+    flight: flag ? [true, 'Fighter squadrons and shuttles'] : vessel.bays ? [true, 'Inspect her bays'] : [false, 'No flight deck'],
     systems: flag
       ? [true, 'Power, shields and damage control']
       : [true, vessel.drive ? 'Class, drive and reserves' : 'What the fleet knows of her'],

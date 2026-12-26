@@ -73,7 +73,7 @@ body:has(.en) .sh-header { display: none; }
 .en-filters summary svg { margin-left: auto; transition: rotate 0.2s; }
 .en-filters[open] summary svg { rotate: 180deg; }
 .en-filters > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding-bottom: 8px; }
-.en-filters label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.en-filters label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; color: var(--muted); font-size: 12px; }
 .en-search p { display: flex; justify-content: space-between; align-items: center; min-height: 28px; color: var(--muted); font-size: 13px; }
 .en-search p button, .en-none button, .en-more { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ice); font-size: 13px; font-weight: 550; }
 .en-search p button:hover, .en-none button:hover, .en-more:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -231,6 +231,9 @@ label.en-play { padding-left: 14px; }
 .en-front { display: grid; gap: 18px; max-width: 1240px; padding: clamp(22px, 4vw, 56px) clamp(18px, 4vw, 60px) 80px; }
 .en-front h1 { max-width: 15em; font-size: clamp(31px, 4.4vw, 60px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.04; text-wrap: balance; }
 .en-front header p { max-width: 62ch; margin-top: 16px; color: #cbdaea; font-size: 17px; text-wrap: pretty; }
+/* Only where the index is a sheet, and its search box out of sight. */
+.en .en-find { display: none; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--edge-strong); border-radius: 10px; background: #030a14; color: var(--muted); font-size: 16px; text-align: left; }
+.en-find svg { flex: none; }
 .en-front h2 { margin-top: 26px; font-size: 22px; font-weight: 600; letter-spacing: -0.025em; }
 .en-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 14px; overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--edge); }
 .en-tiles button { display: grid; align-content: start; justify-items: start; gap: 7px; padding: 18px; border: 0; background: var(--panel); text-align: left; }
@@ -346,60 +349,106 @@ label.en-play { padding-left: 14px; }
   .en-page[data-kind='model'] .en-article { border-left: 0; border-top: 1px solid var(--edge); }
 }
 
-/* ---- Phones: one thing at a time. The page scrolls past the model, and the
-   index is a sheet over it, which keeps its place while it is closed. */
-@media (max-width: 830px) {
+/* ---- Phones, upright or on their side: one thing at a time. The page scrolls
+   past the model, and the index is a sheet over it, which keeps its place while
+   it is closed. */
+@media (max-width: 830px), (max-height: 520px) {
   .en { grid-template: calc(52px + env(safe-area-inset-top)) minmax(0, 1fr) / minmax(0, 1fr); }
   .en-top { gap: 10px; padding-top: env(safe-area-inset-top); }
   .en-top > a span { display: none; }
   .en-top a { justify-content: center; min-width: 44px; min-height: 44px; }
   .en-read button { min-height: 44px; }
   .en-read button span { display: none; }
-  #en-reading { top: calc(60px + env(safe-area-inset-top)); }
+  #en-reading { top: calc(60px + env(safe-area-inset-top)); max-height: calc(100dvh - 72px - env(safe-area-inset-top)); overflow-y: auto; }
   .en .en-browse { display: inline-flex; min-height: 44px; }
+  .en-catalog, .en-page { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .en-catalog { position: fixed; inset: calc(52px + env(safe-area-inset-top)) 0 0; z-index: 5; border: 0; translate: 0 100%; visibility: hidden; transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.28s; }
   .en[data-open] .en-catalog { translate: 0; visibility: visible; transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .en-search input, .en select { font-size: 16px; }
+  /* Nobody can tab or swipe to what lies under the sheet. */
+  .en[data-open] .en-page { visibility: hidden; transition: visibility 0s 0.28s; }
+  /* Under 16 pixels, an iPhone zooms in on the box that is typed in. */
+  .en .en-search input, .en select { font-size: 16px; }
+  .en select { min-height: 44px; }
+  .en input[type='range'] { height: 44px; }
   .en-search kbd { display: none; }
-  .en-filters summary, .en-filters select, .en-list h2 button { min-height: 44px; }
+  .en-filters summary, .en-list h2 button { min-height: 44px; }
   .en-row { min-height: 54px; }
-  .en-show { height: min(50dvh, 460px); }
-  .en-stage canvas { touch-action: pan-y; }
+  .en .en-find { display: flex; }
+
+  /* The model alone in its picture, and everything that works it in rows under
+     it. A row that is too long goes on to the next line, so nothing is out of sight. */
+  .en-show { --view: min(44dvh, 420px); display: flow-root; height: auto; background: var(--panel); }
+  .en-stage { position: relative; inset: auto; background: none; }
+  .en-stage canvas { position: relative; height: var(--view); touch-action: pan-y; }
+  .en-stage::after, .en-wait { inset: 0 0 auto; height: var(--view); }
+  .en-wait { background: #020711; }
   .en-title { inset: 14px 16px auto; }
   .en-title small { font-size: 13px; }
-  .en-follow { top: auto; right: 10px; bottom: 74px; min-height: 44px; }
-  .en-bar { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px; scrollbar-width: none; }
-  .en-bar > * { flex: none; }
-  .en-bar button { min-height: 44px; }
+  .en-bar { position: static; padding: 10px 12px; }
+  .en-bar:not(:has(> :not(.en-camera, .en-views:empty))) { padding: 0; }
+  .en-bar button { flex: 1 0 auto; min-height: 44px; }
+  .en-bar > .en-views { flex: 1 1 auto; max-width: 100%; }
+  /* One button fills what is left of the row of looks. */
+  .en-bar > [aria-label='Parts'] { order: 1; }
+  .en-bar > p { order: 2; line-height: 1.5; }
+  .en-camera { position: absolute; top: calc(var(--view) - 58px); right: 10px; z-index: 2; background: #061424b0; }
   .en-camera button { min-width: 44px; }
   .en-camera span { display: none; }
-  .en-views { flex-wrap: nowrap; }
-  .en-bar > p { order: 9; max-width: 260px; }
-  .en-play { width: 270px; }
+  .en-play { flex: 1 1 100%; min-width: 0; }
+  .en-play button { flex: none; }
+  .en-play select { flex: 1; min-width: 0; }
+  .en-follow { position: static; display: flex; justify-content: center; margin: 0 12px 12px; min-height: 44px; }
+
   .en-article { gap: 24px; padding-top: 20px; }
   .en-lead { font-size: 17px; }
   .en-home { padding-block: 12px; margin-block: -12px; }
+  .en-kin > a { line-height: 44px; }
+  .en-cover { min-height: 44px; align-items: center; }
   .en-sources a { display: inline-block; padding-block: 9px; }
   .en-sources li { padding: 0; }
   .en-more, .en-search p button { min-height: 44px; }
   .en-ties > div { grid-template-columns: minmax(0, 1fr); }
-  .en-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .en-tiles button { padding: 14px; }
   .en-fleet .en-views button { min-height: 44px; }
   .en-series label, .en-series select { width: 100%; }
-  .en-series select { min-height: 44px; }
   .en-try { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
   .en-try > div { padding: 10px; }
+
+  .en-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .en-tiles button { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 9px; padding: 13px 14px; }
+  .en-tiles svg { width: 18px; }
+  .en-tiles b { font-size: 15px; }
+  .en-tiles span { grid-column: 1 / -1; line-height: 1.4; }
 }
 @media (max-width: 480px) {
+  /* The picture beside the words, so that a screen shows six and not two. */
+  .en-picks { gap: 10px; }
+  .en-picks a { grid-template: auto / 112px minmax(0, 1fr); }
+  .en-picks a > :is(.en-silhouette, .en-icon) { grid-column: 1; }
+  .en-picks a > span:not(.en-icon) { display: -webkit-box; overflow: hidden; grid-row: 1; margin-block: 12px; padding: 0 14px; border: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+  .en-picks b { font-size: 16px; }
+  .en-picks small { margin-bottom: 3px; }
   .en-article .en-fleet li a { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   /* What a shot did is told here, so a phone has it on a line of its own. */
   .en-try > header { flex-wrap: wrap; gap: 4px 16px; }
   .en-try > header p { order: 1; width: 100%; font-size: 13px; line-height: 1.4; }
   .en-try > header h2 { margin-right: auto; }
 }
-@media (max-height: 520px) and (min-width: 831px) {
+@media (max-width: 360px) {
+  .en-top { gap: 4px; padding-inline: 10px; }
+  .en-read button, .en .en-browse { padding-inline: 9px; }
+}
+/* On its side a phone has room for the model beside the words. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .en-page[data-kind='model'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .en-page[data-kind='model'] .en-article { border-top: 0; border-left: 1px solid var(--edge); }
+  /* The first row of buttons shows under the picture. The rest scrolls up. */
+  .en-show { --view: calc(100dvh - 118px); position: sticky; height: calc(100dvh - 52px); overflow-y: auto; scrollbar-width: none; }
+  /* In a part that scrolls, Safari paints a canvas over whatever has no layer of its own. */
+  .en-title, .en-camera, .en-wait, .en-stage::after { will-change: transform; }
   .en-title h1 { font-size: 24px; }
+  .en-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 18px; padding-block: 6px; }
+  .en-filters[open] { grid-area: 2 / 1 / auto / -1; }
+  .en-search p { gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .en *, .en *::before, .en *::after { animation: none !important; transition: none !important; }

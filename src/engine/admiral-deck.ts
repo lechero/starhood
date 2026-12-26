@@ -68,6 +68,8 @@ export class AdmiralDeck {
   // one cleared to the gate above it, who starts down once the lift is below.
   private lifts = new Map<number, Unit>();
   private following = new Map<number, Unit>();
+  /** Told of every fighter that will not come home, for whoever keeps the wing. */
+  onLoss?: () => void;
   /** More than a flight is coming home: the lock doors are down until the last is below. */
   combat = false;
   private tubes = new Map<string, number>();
@@ -162,6 +164,28 @@ export class AdmiralDeck {
     }
     this.power = { ...previous.power };
     this.freight = [...previous.freight];
+    this.count();
+  }
+  /** Fill the stands from a wing of so many fighters, out or aboard. New ones
+   * come fuelled and whole. The seats furthest from the tubes stay empty. */
+  provision(strength: number) {
+    const seated = this.slots.filter((slot) => slot.seat);
+    let living = seated.filter((slot) => (slot.unit?.hp ?? slot.hp) > 0).length;
+    for (const slot of seated) {
+      if (living >= strength) break;
+      if (slot.unit || slot.hp) continue;
+      slot.hp = fighterHp;
+      slot.fuel = craftDrive.eagles.deltaV;
+      slot.rig.lost = false;
+      living++;
+    }
+    for (const slot of seated.reverse()) {
+      if (living <= strength) break;
+      if (slot.unit || !slot.hp) continue;
+      slot.hp = 0;
+      slot.rig.lost = true;
+      living--;
+    }
     this.count();
   }
   private count() {
@@ -551,6 +575,7 @@ export class AdmiralDeck {
       slot.hp = u.hp;
       slot.fuel = u.deltaV;
       slot.rig.lost = !u.hp;
+      if (slot.seat && !u.hp) this.onLoss?.();
       slot.unit = undefined;
       slot.returning = false;
       slot.held = undefined;

@@ -66,13 +66,14 @@ import {
 import { assignment, jobRoute, jobTitle } from '~/lib/flight/ship-jobs';
 import type { Mining } from '~/lib/flight/ship-mining';
 import { localSites, siteOf, type LocalSite } from '~/lib/flight/ship-sites';
+import { EconomyView, type EconomyDesk } from './EconomyView';
 import { RateSelect } from './FlightTime';
 import { countdown, cr } from './FreightPanel';
 import { Meter, statusNames, stretch, Swatch, type IndustryTab } from './IndustryBoard';
 import { ManagePlot } from './ManagePlot';
 import './manage.css';
 
-export const manageTabs = ['Ledger', 'Resources', 'Cargo jobs', 'Stations'] as const;
+export const manageTabs = ['Ledger', 'Production', 'Resources', 'Cargo jobs', 'Stations'] as const;
 export type ManageTab = (typeof manageTabs)[number];
 export type ManageStart = { tab?: ManageTab; station?: string; site?: string };
 // What the board has in hand, for the chart that draws it: the view it is
@@ -109,6 +110,8 @@ export type ManageDesk = {
   rig: () => void;
   jobs: () => void;
   industry: (tab: IndustryTab, field?: number) => void;
+  // Her bays and what they work with. The flight's own clock comes with the status.
+  works: Omit<EconomyDesk, 'industry' | 'epoch' | 'elapsed'>;
   setRate: (rate: number) => void;
   toggleClock: () => void;
   close: () => void;
@@ -951,7 +954,7 @@ function Ledger(props: { desk: ManageDesk; now: number; turn: (tab: ManageTab, s
     { name: 'Collection runs', count: industry().local.runs.length, tab: 'Resources' as const },
     { name: 'Cargo jobs', count: props.desk.fleet.haulage.runs.length, tab: 'Cargo jobs' as const },
     { name: 'Belt sorties', count: industry().sorties.length },
-    { name: 'Bays working', count: industry().bays.filter(Boolean).length },
+    { name: 'Bays working', count: industry().bays.filter(Boolean).length, tab: 'Production' as const },
   ]);
   return (
     <>
@@ -1117,6 +1120,12 @@ export function ManageBoard(props: ManageDesk) {
   // has the stations. The sites are on no chart, so their view keeps the plot.
   const plotted = () => !props.docked || (tab() !== 'Ledger' && (tab() === 'Resources' || !props.charted));
   const jobsOut = () => props.fleet.haulage.runs.length;
+  const works = (): EconomyDesk => ({
+    ...props.works,
+    industry: industry(),
+    epoch: props.status.voyage.epoch,
+    elapsed: props.status.voyage.elapsed,
+  });
   const clock = () => ({
     held: props.status.paused,
     moored: props.status.phase === 'parked' || props.status.phase === 'arrived',
@@ -1150,6 +1159,27 @@ export function ManageBoard(props: ManageDesk) {
     if (key) pick(key);
     turn(next);
   }
+  // What the board says while no order has just been answered.
+  const footnote = () => {
+    switch (tab()) {
+      case 'Ledger':
+        return 'Dividends are paid every shift, wherever Aurora is. Everything else is earned from an orbit.';
+      case 'Production':
+        return clock().held && industry().bays.some(Boolean)
+          ? 'Clock held. The bays wait until it runs.'
+          : 'The bays keep the voyage clock, and work for as long as their circuit is live.';
+      case 'Resources':
+        return clock().held && industry().local.runs.length
+          ? 'Clock held. Craft wait until it runs.'
+          : 'Collection keeps the voyage clock. Run it fast and craft come home sooner.';
+      case 'Cargo jobs':
+        return 'Cargo jobs keep the market clock. Give each its own craft and run several at once.';
+      default:
+        return (
+          CONTROL + '% gives you control and the yard gangs. The last level of an upgrade needs sole ownership.'
+        );
+    }
+  };
   const body = () => (
     <>
       <header>
@@ -1198,32 +1228,37 @@ export function ManageBoard(props: ManageDesk) {
         </div>
       </nav>
       <div class="ib-content" ref={(el) => (content = el)}>
+        <Show when={tab() === 'Production'}>
+          <EconomyView desk={works()} say={say} open={(tab) => props.industry(tab)} />
+        </Show>
         <Show
-          when={here()}
+          when={tab() !== 'Production' && here()}
           fallback={
-            <div class="ib-side mg-away">
-              <section>
-                <h3>No world in reach</h3>
-                <p>
-                  Sites, cargo jobs and stations are worked from an orbit. Arrive somewhere and they open here. What you
-                  own goes on paying while you fly.
-                </p>
-              </section>
-              <Show when={tab() === 'Ledger'}>
-                <Ledger desk={props} now={now()} turn={openStation} />
-              </Show>
-              <Show when={tab() === 'Resources'}>
-                <CraftAway desk={props} />
-                <BeltFields desk={props} />
-                <Bunkers desk={props} />
-              </Show>
-              <Show when={tab() === 'Cargo jobs'}>
-                <FarHauls desk={props} runs={props.fleet.haulage.runs} now={now()} say={say} />
-              </Show>
-              <Show when={tab() === 'Stations'}>
-                <Estate desk={props} />
-              </Show>
-            </div>
+            <Show when={tab() !== 'Production'}>
+              <div class="ib-side mg-away">
+                <section>
+                  <h3>No world in reach</h3>
+                  <p>
+                    Sites, cargo jobs and stations are worked from an orbit. Arrive somewhere and they open here. What
+                    you own goes on paying while you fly.
+                  </p>
+                </section>
+                <Show when={tab() === 'Ledger'}>
+                  <Ledger desk={props} now={now()} turn={openStation} />
+                </Show>
+                <Show when={tab() === 'Resources'}>
+                  <CraftAway desk={props} />
+                  <BeltFields desk={props} />
+                  <Bunkers desk={props} />
+                </Show>
+                <Show when={tab() === 'Cargo jobs'}>
+                  <FarHauls desk={props} runs={props.fleet.haulage.runs} now={now()} say={say} />
+                </Show>
+                <Show when={tab() === 'Stations'}>
+                  <Estate desk={props} />
+                </Show>
+              </div>
+            </Show>
           }
         >
           {(world) => (
@@ -1290,17 +1325,7 @@ export function ManageBoard(props: ManageDesk) {
       </div>
       <footer>
         <span role="status">
-          {notice() ||
-            (tab() === 'Ledger'
-              ? 'Dividends are paid every shift, wherever Aurora is. Everything else is earned from an orbit.'
-              : tab() === 'Resources'
-                ? clock().held && industry().local.runs.length
-                  ? 'Clock held. Craft wait until it runs.'
-                  : 'Collection keeps the voyage clock. Run it fast and craft come home sooner.'
-                : tab() === 'Cargo jobs'
-                  ? 'Cargo jobs keep the market clock. Give each its own craft and run several at once.'
-                  : CONTROL +
-                    '% gives you control and the yard gangs. The last level of an upgrade needs sole ownership.')}
+          {notice() || footnote()}
         </span>
       </footer>
     </>

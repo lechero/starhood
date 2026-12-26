@@ -15,7 +15,8 @@ Every universe has one page about itself, at `about/<universe>`. All of them hav
 - **Try parts**, on a ship with free mounts, opens the fitting screen. **Try it on a ship**, on the page of a part, puts it on the smallest ship that can take it.
 - **Wake it** opens up a ship that sleeps. The slider beside it goes through the change by hand.
 - **The marks beside facts** say how sure each one is, and where in the story it is said. Tap a mark to read what it means. The size under a name has the same mark.
-- On a phone, **Browse** opens the list over the page and keeps its place when you close it.
+- On a phone, **Browse**, the search box and the kinds on the front page open the list over the page. The list is a step of its own: going back from a page returns to the place in the list where you left it, and going back once more closes it.
+- On a phone, everything that works the model is in rows under it. Drag sideways to turn it, pinch to zoom, and swipe up to go on to the words. With the phone on its side, the model stands beside the words.
 
 Three charts are under **Overviews**: who serves whom, how tall everyone is, and ships to scale. The last two show every universe or the one you pick. The page of a people has the line-up of its own series, and the page of a power or a people with two ships or more lists its fleet on one scale.
 
@@ -55,6 +56,8 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 - **A universe can wait.** With `waiting: true` in its row, it shows only while we work on it. A visitor to the live site sees none of it, and none of it is in the scripts the site sends. [How that works](#a-universe-can-wait) is below.
 - **Write in your own words.** Link to pictures and never copy them.
 - **To link from a screen of the game**, use `<EntryLink id={powerPage(id)} about={name}>`. It opens in a new tab, so the flight goes on.
+
+- **Nothing out of sight on a phone.** The rows under a model wrap, and no page is wider than the screen. Give a new control a place in the bar of `Stage.tsx`, not over the picture, and look at it at 320 and 375 pixels wide and with the phone on its side. Try it in Safari too: it scrolls to a box that takes the focus, and paints a canvas over its neighbors, where Chrome does neither.
 
 ## Adding a page
 

@@ -4,10 +4,9 @@ import { AU_KM, SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import { orbitPosition, type Vec3 } from '~/lib/astro/kepler';
 import { podKg, suppliers, type Source } from '~/lib/flight/ship-freight';
 import {
+  awaiting,
   battleKit,
-  droneLimit,
   beltFields,
-  bill,
   capacity,
   craftKinds,
   craftSpecs,
@@ -19,7 +18,6 @@ import {
   holdOre,
   inbound,
   launchIssue,
-  loadLimit,
   left,
   lift,
   magazineSize,
@@ -28,6 +26,7 @@ import {
   maxTier,
   orderIssue,
   pace,
+  quote,
   quoteRun,
   ready,
   recipeGroups,
@@ -41,17 +40,19 @@ import {
   type Industry,
   type LaunchOrder,
   type Material,
-  type Load,
+  type RecipeGroup,
   type RecipeId,
-  type Refit,
   type WorkId,
 } from '~/lib/flight/ship-industry';
+import type { Wing } from '~/lib/flight/aurora/grid';
+import { componentIds } from '~/lib/flight/ship-assembly';
 import { livingSol } from '~/lib/world/system';
+import { EconomyView, standing } from './EconomyView';
 import { RateSelect } from './FlightTime';
 import { PartRecipes, PartStore, VoyageBench, type YardDesk } from './PartsWorks';
 import './industry.css';
 
-export const industryTabs = ['Prospecting', 'Fabrication', 'Stores', 'Fitting'] as const;
+export const industryTabs = ['Economy', 'Prospecting', 'Fabrication', 'Stores', 'Fitting'] as const;
 export type IndustryTab = (typeof industryTabs)[number];
 export type IndustryDesk = {
   industry: Industry;
@@ -59,6 +60,8 @@ export type IndustryDesk = {
   // The voyage clock, and where Aurora lies on it, heliocentric km.
   elapsed: number;
   aurora: Vec3;
+  // The fighters she carries.
+  wing: Wing;
   // Her own rigs' ore in the cargo hold, free to strike below.
   hold: { source: Source; pods: number }[];
   // Why no craft can launch, and why the bays stand idle, from the power grid.
@@ -70,7 +73,7 @@ export type IndustryDesk = {
   // Parts for hardpoints, and the yard that fits them.
   yard: YardDesk;
   launch: (order: LaunchOrder) => boolean;
-  order: (id: RecipeId) => boolean;
+  order: (id: RecipeId, times?: number) => boolean;
   cancel: (queued: number) => boolean;
   repeat: (sortie: number, on: boolean) => boolean;
   bunker: (source: Source, pods: number) => boolean;
@@ -443,18 +446,100 @@ function Prospecting(props: {
   );
 }
 
+const groupNames: Record<RecipeGroup, string> = {
+  Fighters: 'Fighters',
+  'Fighter components': 'Components',
+  Munitions: 'Munitions',
+  Craft: 'Craft',
+  Refit: 'Refits',
+  'Hardpoint parts': 'Hardpoint parts',
+};
+const shelves: RecipeGroup[] = [...recipeGroups, 'Hardpoint parts'];
+// Built a few at a time, so a card offers more than one.
+const lots: Partial<Record<RecipeGroup, number[]>> = { Fighters: [4, 12], 'Fighter components': [4] };
+
+function RecipeCard(props: { desk: IndustryDesk; id: WorkId; say: (text: string) => void }) {
+  const state = () => props.desk.industry;
+  const recipe = () => recipes[props.id];
+  const price = createMemo(() => quote(state(), props.id));
+  const rule = createMemo(() => orderIssue(state(), props.id));
+  const issue = () => props.desk.bayHold ?? rule();
+  const cost = () => Object.entries(price().cost) as [Material, number][];
+  const needs = () => componentIds.filter((part) => recipe().needs?.[part]);
+  const more = () => (lots[recipe().group] ?? []).filter((n) => !orderIssue(state(), props.id, 'none', n));
+  const build = (n: number) => {
+    const why = issue();
+    props.say(
+      props.desk.order(props.id, n)
+        ? recipe().name + (n > 1 ? ' ×' + n : '') + ' ordered.'
+        : ['Unable to order.', why].filter(Boolean).join(' '),
+    );
+  };
+  return (
+    <article class="ib-recipe" data-done={rule() === 'Fully fitted'}>
+      <div class="ib-pair">
+        <strong>{recipe().name}</strong>
+        <span>{standing(state(), props.id)}</span>
+      </div>
+      <p>{recipe().text}</p>
+      <div class="ib-cost">
+        <For each={needs()} keyed={false}>
+          {(part) => (
+            <span data-make={!!price().make[part()]}>
+              {recipes[part()].name}
+              {recipe().needs![part()]! > 1 ? ' ×' + recipe().needs![part()] : ''}
+              {price().make[part()] ? ' · to make' : ' · in hand'}
+            </span>
+          )}
+        </For>
+        <For each={cost()} keyed={false}>
+          {(line) => (
+            <span data-short={state().stores[line()[0]] < line()[1]}>
+              <Swatch material={line()[0]} /> {line()[1]} kg {lower(line()[0])}
+            </span>
+          )}
+        </For>
+      </div>
+      <div class="ib-pair">
+        <span>
+          {stretch(price().seconds / pace(state()))} {price().jobs > 1 ? 'in all' : 'in a bay'}
+        </span>
+        <div class="ib-lots">
+          <Show when={!props.desk.bayHold}>
+            <For each={more()} keyed={false}>
+              {(n) => (
+                <button aria-label={'Build ' + n() + ' of ' + recipe().name} onClick={() => build(n())}>
+                  ×{n()}
+                </button>
+              )}
+            </For>
+          </Show>
+          <button class="ib-primary" disabled={!!issue()} onClick={() => build(1)}>
+            <Glyph name="plus" size={14} /> Build
+          </button>
+        </div>
+      </div>
+      <Show when={issue()}>
+        <em class="ib-why">{issue()}</em>
+      </Show>
+    </article>
+  );
+}
+
 function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void }) {
   const state = () => props.desk.industry;
-  const standing = (id: WorkId) => {
-    const s = state();
-    if (id === 'missiles' || id === 'torpedoes') return s.magazine[id] + ' / ' + magazineSize[id];
-    if (id === 'scout' || id === 'harvester') return s.craft[id] + ' of ' + craftSpecs[id].limit;
-    if (id === 'fabricator') return s.bays.length + ' of 4 bays';
-    if (id === 'pickets') return s.pickets + ' of 3 flights';
-    if (id === 'drones') return s.drones + ' of ' + droneLimit(s) + ' aboard';
-    if (id in s.loads) return s.loads[id as Load] + ' of ' + loadLimit;
-    return 'Tier ' + s.tiers[id as Refit] + ' of ' + maxTier;
-  };
+  const [shelf, setShelf] = createSignal<RecipeGroup>();
+  const shown = (group: RecipeGroup) => !shelf() || shelf() === group;
+  // A squadron is sixty jobs. The queue lists each kind once, in the order it comes up.
+  const queue = createMemo(() => {
+    const kinds = new Map<RecipeId, { id: RecipeId; count: number; last: number }>();
+    state().queue.forEach((id, index) => {
+      kinds.set(id, { id, count: (kinds.get(id)?.count ?? 0) + 1, last: index });
+    });
+    return [...kinds.values()];
+  });
+  // Why a queued job is not in a free bay: it waits for components.
+  const waits = (id: RecipeId) => awaiting(state(), id).map((part) => recipes[part].name.toLowerCase());
   return (
     <div class="ib-works">
       <Show when={props.desk.bayHold}>
@@ -474,19 +559,35 @@ function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void })
           )}
         </For>
       </div>
-      <Show when={state().queue.length}>
+      <Show when={queue().length}>
         <div class="ib-queue">
           <small>Queue</small>
-          <For each={state().queue} keyed={false}>
-            {(id, index) => (
+          <For each={queue()} keyed={false}>
+            {(kind) => (
               <span>
-                {index + 1}. {recipes[id()].name}
+                {recipes[kind().id].name}
+                <Show when={kind().count > 1}>
+                  <b>×{kind().count}</b>
+                </Show>
+                <Show when={waits(kind().id).length}>
+                  <em>waits for {waits(kind().id).join(', ')}</em>
+                </Show>
                 <button
-                  aria-label={'Strike ' + recipes[id()].name + ' from the queue'}
-                  title="Strike this job and have its material back"
+                  aria-label={'Strike one ' + recipes[kind().id].name + ' from the queue'}
+                  title={
+                    recipes[kind().id].needs
+                      ? 'Strike one. The components made for it stay in the racks'
+                      : 'Strike one and have its material back'
+                  }
                   onClick={() => {
-                    const name = recipes[id()].name;
-                    if (props.desk.cancel(index)) props.say(name + ' struck. Material returned to the bunkers.');
+                    const { id, last } = kind();
+                    if (props.desk.cancel(last))
+                      props.say(
+                        recipes[id].name +
+                          (recipes[id].needs
+                            ? ' struck. Its components stay on order.'
+                            : ' struck. Material returned to the bunkers.'),
+                      );
                   }}
                 >
                   <Glyph name="close" size={12} />
@@ -496,60 +597,35 @@ function Fabrication(props: { desk: IndustryDesk; say: (text: string) => void })
           </For>
         </div>
       </Show>
+      <div class="ib-kinds" role="group" aria-label="What to build">
+        <button aria-pressed={shelf() ? 'false' : 'true'} onClick={() => setShelf(undefined)}>
+          Everything
+        </button>
+        <For each={shelves}>
+          {(group) => (
+            <button aria-pressed={shelf() === group ? 'true' : 'false'} onClick={() => setShelf(group)}>
+              {groupNames[group]}
+            </button>
+          )}
+        </For>
+      </div>
       <For each={recipeGroups}>
         {(group) => (
-          <section>
-            <h4>{group === 'Refit' ? 'Refits' : group}</h4>
-            <div class="ib-recipes">
-              <For each={recipeIds.filter((id) => recipes[id].group === group)}>
-                {(id) => {
-                  const issue = () => props.desk.bayHold ?? orderIssue(state(), id);
-                  const cost = () => Object.entries(bill(state(), id).cost) as [Material, number][];
-                  return (
-                    <article class="ib-recipe" data-done={orderIssue(state(), id) === 'Fully fitted'}>
-                      <div class="ib-pair">
-                        <strong>{recipes[id].name}</strong>
-                        <span>{standing(id)}</span>
-                      </div>
-                      <p>{recipes[id].text}</p>
-                      <div class="ib-cost">
-                        <For each={cost()} keyed={false}>
-                          {(line) => (
-                            <span data-short={state().stores[line()[0]] < line()[1]}>
-                              <Swatch material={line()[0]} /> {line()[1]} kg {lower(line()[0])}
-                            </span>
-                          )}
-                        </For>
-                      </div>
-                      <div class="ib-pair">
-                        <span>{stretch(bill(state(), id).seconds / pace(state()))} in a bay</span>
-                        <button
-                          class="ib-primary"
-                          disabled={!!issue()}
-                          onClick={() => {
-                            const ok = props.desk.order(id);
-                            props.say(
-                              ok
-                                ? recipes[id].name + ' ordered.'
-                                : ['Unable to order.', issue()].filter(Boolean).join(' '),
-                            );
-                          }}
-                        >
-                          <Glyph name="plus" size={14} /> Build
-                        </button>
-                      </div>
-                      <Show when={issue()}>
-                        <em class="ib-why">{issue()}</em>
-                      </Show>
-                    </article>
-                  );
-                }}
-              </For>
-            </div>
-          </section>
+          <Show when={shown(group)}>
+            <section>
+              <h4>{groupNames[group]}</h4>
+              <div class="ib-recipes">
+                <For each={recipeIds.filter((id) => recipes[id].group === group)}>
+                  {(id) => <RecipeCard desk={props.desk} id={id} say={props.say} />}
+                </For>
+              </div>
+            </section>
+          </Show>
         )}
       </For>
-      <PartRecipes works={props.desk} say={props.say} />
+      <Show when={shown('Hardpoint parts')}>
+        <PartRecipes works={props.desk} say={props.say} />
+      </Show>
     </div>
   );
 }
@@ -688,7 +764,7 @@ function Stores(props: { desk: IndustryDesk; say: (text: string) => void }) {
 export function IndustryBoard(props: IndustryDesk) {
   let dialog!: HTMLDialogElement;
   let content!: HTMLDivElement;
-  const [tab, go] = createSignal<IndustryTab>(() => props.start?.tab ?? 'Prospecting');
+  const [tab, go] = createSignal<IndustryTab>(() => props.start?.tab ?? (props.start?.field === undefined ? 'Economy' : 'Prospecting'));
   const [picked, pick] = createSignal(() => props.start?.field ?? -1);
   // What the last order answered. It holds the line for a few seconds, then
   // gives it back to the log, which an order of her own has often just written to.
@@ -699,6 +775,11 @@ export function IndustryBoard(props: IndustryDesk) {
     clearTimeout(fade);
     setNotice(text);
     if (text) fade = setTimeout(() => setNotice(''), 8000);
+  };
+  const turn = (name: IndustryTab) => {
+    go(name);
+    say('');
+    content.scrollTop = 0;
   };
   onSettled(() => () => clearTimeout(fade));
   const busy = () => state().sorties.length > 0 || state().bays.some(Boolean);
@@ -740,14 +821,7 @@ export function IndustryBoard(props: IndustryDesk) {
       <nav aria-label="Industry">
         <For each={industryTabs}>
           {(name) => (
-            <button
-              aria-pressed={tab() === name ? 'true' : 'false'}
-              onClick={() => {
-                go(name);
-                say('');
-                content.scrollTop = 0;
-              }}
-            >
+            <button aria-pressed={tab() === name ? 'true' : 'false'} onClick={() => turn(name)}>
               {name}
               <Show when={name === 'Prospecting' && state().sorties.length > 0}> · {state().sorties.length}</Show>
               <Show when={name === 'Fabrication' && state().queue.length + state().bays.filter(Boolean).length > 0}>
@@ -766,6 +840,9 @@ export function IndustryBoard(props: IndustryDesk) {
         </div>
       </nav>
       <div class="ib-content" ref={(el) => (content = el)}>
+        <Show when={tab() === 'Economy'}>
+          <EconomyView desk={props} say={say} open={turn} />
+        </Show>
         <Show when={tab() === 'Prospecting' && picked() >= 0}>
           <Prospecting desk={props} picked={picked()} pick={pick} say={say} />
         </Show>

@@ -83,19 +83,25 @@ export function wingPlan(wing: Wing) {
   return made;
 }
 
-/** Every squadron aboard and fit to fly, as the bridge reads a wing that has not launched. */
-export function musterRoll(wing: Wing): WingState['squadrons'] {
-  return wingPlan(wing).squadrons.map(({ index, name, call, seats }) => ({
-    index,
-    name,
-    call,
-    total: seats.length,
-    ready: seats.length,
-    out: 0,
-    returning: 0,
-    lost: 0,
-    stage: 'Ready',
-  }));
+/** Every squadron aboard, as the bridge reads a wing that has not launched.
+ * A wing short of fighters leaves the last seats empty. */
+export function musterRoll(wing: Wing, strength = Infinity): WingState['squadrons'] {
+  let left = strength;
+  return wingPlan(wing).squadrons.map(({ index, name, call, seats }) => {
+    const ready = Math.min(seats.length, left);
+    left -= ready;
+    return {
+      index,
+      name,
+      call,
+      total: seats.length,
+      ready,
+      out: 0,
+      returning: 0,
+      lost: seats.length - ready,
+      stage: ready ? 'Ready' : 'Lost',
+    };
+  });
 }
 const laneNames = ['port', 'centre', 'starboard'];
 /** A touchdown spot as flight control calls it. */
