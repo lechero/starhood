@@ -24,6 +24,7 @@ import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
+import './deck-own.css';
 import './uncharted.css';
 
 // The frame of the Uncharted page on the shared deck: a dock of the
@@ -57,7 +58,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   return (
     <>
-      <div class="am-dock uc-dock">
+      <div class="uc-dock">
         {props.deck.leg()}
         <nav aria-label="Captain’s controls">
           <For each={tools}>
@@ -90,19 +91,28 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           </For>
         </nav>
       </div>
-      <div class="am-strip uc-strip" role="group" aria-label="The ship’s books">
-        <button class="am-chip" aria-pressed={props.ui.board() === 'ledger' ? 'true' : 'false'} title="The purse and the ledger" onClick={() => props.ui.toggle('ledger')}>
+      <Show when={!props.ui.board() && !props.ui.ashore() && !props.deck.sheet() && props.deck.helm.ready() && !props.deck.helm.shown()}>
+        <button class="uc-helm" aria-keyshortcuts="H" title="Take the helm · H" onClick={() => props.deck.helm.take()}>
+          <Glyph name="compass" size={19} />
+          <span>
+            Helm
+            <small>{props.deck.helm.inHand() ? 'In hand' : 'Cast off, burn, dock'}</small>
+          </span>
+        </button>
+      </Show>
+      <div class="uc-strip" role="group" aria-label="The ship’s books">
+        <button class="uc-chip" aria-pressed={props.ui.board() === 'ledger' ? 'true' : 'false'} title="The purse and the ledger" onClick={() => props.ui.toggle('ledger')}>
           <Icon name="purse" size={18} />
           <span>
             <small>Purse</small>
             <b>{cr(game().purse)}</b>
           </span>
-          <span class="am-chip-more">
+          <span class="uc-chip-more">
             <small>Wages a day</small>
             <b>{cr(wagesPerDay(game()))}</b>
           </span>
         </button>
-        <button class="am-chip" aria-pressed={props.ui.board() === 'port' ? 'true' : 'false'} data-quiet={!game().call} title="Where she lies and what to do next" onClick={() => props.ui.toggle('port')}>
+        <button class="uc-chip" aria-pressed={props.ui.board() === 'port' ? 'true' : 'false'} data-quiet={!game().call} title="Where she lies and what to do next" onClick={() => props.ui.toggle('port')}>
           <Icon name="harbour" size={18} />
           <span>
             <small>{game().call ? 'In port' : 'Stores'}</small>

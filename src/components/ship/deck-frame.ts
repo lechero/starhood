@@ -7,6 +7,8 @@ type DeckStatus = ReturnType<ShipSession['snapshot']>;
 // What the deck hands the dock and boards of another ship than Aurora. The
 // deck flies her and draws her. The frame is her own game on top of it.
 export interface DeckFrame {
+  /** The helm, for a frame that draws its own dock: whether she can be taken in hand now, whether the helm is up, and taking it. */
+  helm: { ready(): boolean; shown(): boolean; inHand(): boolean; take(): void };
   status: () => DeckStatus;
   session: () => ShipSession;
   /** What her game keeps, as of the deck's last reading. */

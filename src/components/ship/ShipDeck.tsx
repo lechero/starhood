@@ -4183,6 +4183,14 @@ export function ShipDeck(props: {
     </Show>
   );
   const deckFrame: DeckFrame = {
+    helm: {
+      ready: () =>
+        !!(!focused() && !panel() && !preview() && !spaceLayer() && !surface() && !inside() && !departure() && !cinematic() &&
+        !observer() && !encounter.hud()?.practice && !inactiveCanvas() && !s().state.impact),
+      shown: () => !!helmShown(),
+      inHand: () => !!s().freeFlight,
+      take: () => openHelm(),
+    },
     status: s,
     session: () => session,
     played,

@@ -2,8 +2,8 @@
    On a small screen Aurora's Helm button stands above her Battle button, clear of
    the scale bar. Windfall has no Battle button, so Helm keeps that upper row. */
 @media (max-width: 950px), (max-height: 600px) {
-  .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)) .hh-open {bottom:calc(var(--shelf) + 52px)}
-  .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)):has(.sd-window .sn-vector) .hh-open {bottom:calc(var(--shelf) + 110px)}
+  .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)) .uc-helm {bottom:calc(var(--shelf) + 52px)}
+  .sd[data-hud]:has(.uc-dock):not(:has(> .am-battle)):has(.sd-window .sn-vector) .uc-helm {bottom:calc(var(--shelf) + 110px)}
 }
 
 /* What a keeper's answer came to, under the words that said it. And what a desk gives, under its pips. */
