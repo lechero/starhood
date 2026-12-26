@@ -4,6 +4,7 @@ import { byTouch, type Instruction } from '~/engine/fleet-orders';
 import { Glyph } from '~/components/ui/icons';
 import { clock } from '~/engine/vessel-battle';
 import type { createBattleControls } from './VesselBattle';
+import { BattleIcon } from './BattleIcon';
 import './admiral-orders.css';
 
 type Controls = ReturnType<typeof createBattleControls>;
@@ -61,10 +62,7 @@ function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; follow
         }
         onClick={(event) => props.controls.select([props.unit.id], props.patrol || props.unit.kind !== 'Fighter' || event.shiftKey)}
       >
-        <Glyph
-          name={props.unit.kind === 'Fighter' ? 'rocket' : props.unit.name === 'Aurora' ? 'flag' : 'ship'}
-          size={15}
-        />
+        <BattleIcon model={props.unit.model} size={24} />
         <span>
           {props.unit.name}
           <b data-warning={!!props.unit.exit && props.unit.dv < props.unit.exit}>{speed(props.unit.dv)}</b>

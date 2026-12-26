@@ -2,6 +2,7 @@ import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { ENGINES, GROUND_ELEVATION, weaponReach } from '../lib/flight/ranges';
 import { ADMIRAL_THEATER } from './admiral-zoom';
+import { markSize, paintMark, type Mark } from './battle-art';
 import type { Course } from './battle-course';
 import { pathAt, salvo, type Path } from './battle-outlook';
 import type { TrackLayers } from './battle-tracks';
@@ -14,7 +15,7 @@ import type { localFrame } from './ship-local';
 import type { MapHit } from './ship-rendezvous';
 import { chartDepth } from './ship-solar';
 import { rings } from './ship-tactical';
-import { clock, isRound, km, ratedG, type Unit, type VesselBattle } from './vessel-battle';
+import { clock, facing, isRound, km, ratedG, type Unit, type VesselBattle } from './vessel-battle';
 import type { BattleLayer } from './vessel-battle-view';
 
 // A fight on the orbital chart, at the chart's own scale: where everybody is
@@ -218,9 +219,10 @@ export function drawBattleLayer(
     ctx.stroke();
     ctx.setLineDash([]);
   };
-  const write = (id: number, at: Point, text: string[], ink: string, gap: number, taken: Box[]) => {
+  const write = (id: number, at: Point, text: string[], ink: string, gap: number, taken: Box[], icon?: Mark) => {
     ctx.font = '600 11px "Geist Mono Variable",ui-monospace,monospace';
-    const w = Math.max(...text.map((t, i) => ctx.measureText(t).width * (i ? 0.9 : 1))) + 14;
+    const inset = icon ? 24 : 0;
+    const w = Math.max(...text.map((t, i) => ctx.measureText(t).width * (i ? 0.9 : 1) + (i ? 0 : inset))) + 14;
     const h = 6 + 13 * text.length;
     return place(id, [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6], (slot) => {
       const side = slot > 0 ? 1 : -1;
@@ -236,20 +238,29 @@ export function drawBattleLayer(
       ctx.fill();
       ctx.textAlign = side > 0 ? 'left' : 'right';
       ctx.textBaseline = 'middle';
+      // The ships of a formation can share one pixel at orbital scale.
+      // Keep each silhouette on its own clickable plate as well.
+      if (icon) {
+        ctx.save();
+        ctx.translate(p.x - side * (w / 2 - 16), p.y - h / 2 + 9.5);
+        ctx.scale(side, 1);
+        paintMark(ctx, icon, ink, 19);
+        ctx.restore();
+      }
       text.forEach((t, i) => {
         ctx.font = (i ? '500 10px' : '600 11px') + ' "Geist Mono Variable",ui-monospace,monospace';
         ctx.fillStyle = i ? '#c5d8e8' : ink;
-        ctx.fillText(t, p.x - side * (w / 2 - 7), p.y - h / 2 + 9.5 + 13 * i);
+        ctx.fillText(t, p.x - side * (w / 2 - 7 - (i ? 0 : inset)), p.y - h / 2 + 9.5 + 13 * i);
       });
       return box;
     });
   };
   // A label says less before it covers anything: first a ship not yet marked
   // or the globe, then a name on the chart below.
-  const plate = (id: number, at: Point, text: string[], ink: string, gap = 10, less: string[][] = []) => {
+  const plate = (id: number, at: Point, text: string[], ink: string, gap = 10, less: string[][] = [], icon?: Mark) => {
     for (const taken of [[...names, ...fleet], names, []])
       for (const t of [text, ...less]) {
-        const box = write(id, at, t, ink, gap, [...marks, ...taken]);
+        const box = write(id, at, t, ink, gap, [...marks, ...taken], icon);
         if (box) return box;
       }
   };
@@ -350,6 +361,14 @@ export function drawBattleLayer(
   const contacts = aside ? game.contacts.filter((u) => !u.friendly || isRound(u)) : game.contacts;
   const ships = contacts.filter((u) => u.kind === 'Ship' && u.hp);
   const target = game.get(game.lock);
+  const identity = (u: Unit): Mark => u.friendly || game.tracks.solves(u, 'mac') ? u.model : 'unknown';
+  const mark = (p: Point, model: Mark, ink: string, pixels: number, angle: number) => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+    paintMark(ctx, model, ink, pixels);
+    ctx.restore();
+  };
   if (tracks.history)
     for (const ship of ships) {
       const log = game.tracks.of(ship)?.log ?? [];
@@ -458,12 +477,10 @@ export function drawBattleLayer(
       ctx.lineTo(goal.x + 4, goal.y + 4 * d);
     }
     ctx.stroke();
-    ctx.fillStyle = ink;
-    for (const p of at) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.4, 0, TAU);
-      ctx.fill();
-    }
+    at.forEach((p, i) => {
+      const pixels = markSize(rounds[i].kind, frame.reach);
+      mark(p, identity(rounds[i]), ink, pixels, Math.atan2(goal.y - p.y, goal.x - p.x));
+    });
     if (!near(lead, 0) || !Number.isFinite(due)) continue;
     plate(100_000 + rounds[0].id, lead, [salvo(rounds[0].kind, rounds.length) + ' · ' + clock(due - game.now)], ink, 8);
   }
@@ -523,36 +540,36 @@ export function drawBattleLayer(
       for (const [r, a] of [[8, 0], [6, 2.4], [6, -2.4]]) ctx.lineTo(q.x + r * Math.cos(way + a), q.y + r * Math.sin(way + a));
       ctx.fill();
       hits.push({ id, ...q, w: 30, h: 30 });
-      plate(contact.id, q, [contact.name, away], ink, 12, [[contact.name + ' ' + away]]);
+      const box = plate(contact.id, q, [contact.name, away], ink, 12, [[contact.name + ' ' + away]], identity(contact));
+      if (box) hits.push({ id, ...box });
       continue;
     }
     const picked = contact === target || contact === focus;
+    const model = identity(contact);
+    const pixels = markSize(contact.kind, frame.reach, picked);
+    const rim = Math.max(13, pixels / 2 + 4);
     ctx.lineWidth = picked ? 2 : 1.5;
     ctx.strokeStyle = ink;
-    ctx.fillStyle = fix?.lost ? '#04112000' : ink;
-    if (contact.friendly) {
-      // Her hull may be on the chart already. A ring says she is in this fight.
+    if (contact.friendly && crowd.has(contact.name)) {
+      // Her 3D hull is on the chart already. A ring says she is in this fight.
       ctx.beginPath();
-      ctx.arc(p.x, p.y, crowd.has(contact.name) ? 9 : 4.5, 0, TAU);
-      if (!crowd.has(contact.name)) ctx.fill();
+      ctx.arc(p.x, p.y, 9, 0, TAU);
       ctx.stroke();
     } else {
-      ctx.beginPath();
-      for (const [x, y] of [[0, -7], [6, 0], [0, 7], [-6, 0]]) ctx.lineTo(p.x + x, p.y + y);
-      ctx.closePath();
-      if (!fix?.lost) ctx.fill();
-      ctx.stroke();
+      const bow = model === 'unknown' ? p : project(plus(at, space.thrustOut(facing(contact)), 1000));
+      mark(p, model, fix?.lost ? '#92a7bb' : ink, pixels, Math.atan2(bow.y - p.y, bow.x - p.x));
     }
     if (picked) {
       ctx.lineWidth = 1.4;
       for (let i = 0; i < 4; i++) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 13, i * (TAU / 4) + 0.35, i * (TAU / 4) + 1.22);
+        ctx.arc(p.x, p.y, rim, i * (TAU / 4) + 0.35, i * (TAU / 4) + 1.22);
         ctx.stroke();
       }
     }
-    marks.push({ ...p, w: 18, h: 18 });
-    hits.push({ id, ...p, w: 30, h: 30 });
+    const side = Math.max(18, pixels);
+    marks.push({ ...p, w: side, h: side });
+    hits.push({ id, ...p, w: Math.max(30, side), h: Math.max(30, side) });
     if (contact.friendly && crowd.has(contact.name)) continue;
     // A small chart with its own ink on it has room for who and how far.
     const brief = aside && Math.min(width, height) < 520;
@@ -560,19 +577,24 @@ export function drawBattleLayer(
     // still gets her name and range.
     const less = contact.friendly ? [] : [[contact.name, away], [contact.name + ' ' + away]];
     const text = brief ? [contact.name, away] : plateText(game, contact);
-    const box = plate(contact.id, p, text, ink, picked ? 17 : 11, less);
+    const box = plate(contact.id, p, text, ink, picked ? rim + 4 : side / 2 + 2, less, model);
     if (box) hits.push({ id, ...box });
   }
-  // Craft are points out here. Only the one that is followed has a name.
+  // Only the craft being followed gets a name at orbital scale.
   for (const craft of contacts) {
     if (craft.kind !== 'Fighter' && craft.kind !== 'Shuttle') continue;
     if (craft.deck?.mechanical) continue;
-    const p = project(about((craft.friendly ? craft : game.tracks.estimate(craft)).position));
+    const fix = craft.friendly ? craft : game.tracks.estimate(craft);
+    const at = about(fix.position);
+    const p = project(at);
     if (!near(p, 0) || (craft.friendly && Math.hypot(p.x - here.x, p.y - here.y) < frame.size * 0.6)) continue;
-    ctx.fillStyle = craft.friendly ? cyan : red;
-    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
-    hits.push({ id: 'battle/' + craft.id, ...p, w: 14, h: 14 });
-    if (craft === focus) plate(craft.id, p, [craft.name], craft.friendly ? cyan : red, 8);
+    const ink = craft.friendly ? cyan : red;
+    const pixels = markSize(craft.kind, frame.reach, craft === focus);
+    const next = project(plus(at, space.thrustOut(fix.velocity)));
+    mark(p, identity(craft), ink, pixels, Math.atan2(next.y - p.y, next.x - p.x));
+    const side = Math.max(14, pixels);
+    hits.push({ id: 'battle/' + craft.id, ...p, w: side, h: side });
+    if (craft === focus) plate(craft.id, p, [craft.name], ink, side / 2 + 2);
   }
   ctx.restore();
   return hits;

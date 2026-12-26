@@ -1280,6 +1280,15 @@ export function shipView(
       };
       wake();
     },
+    frameFighter(km: number) {
+      if (!scaleFits) return;
+      map?.follow();
+      setPerspective('top');
+      seekVessel(scaleFits.at({ km }));
+      // Even if a preset happens to coincide with the current Battle
+      // stop, keep this physical distance as the other ships move.
+      fitEngagement = false;
+    },
     frameContact(wide: boolean) {
       map?.follow();
       const next = wide ? 'tactical' : 'ship';

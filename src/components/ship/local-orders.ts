@@ -196,7 +196,8 @@ export function createLocalOrders(
     setRange(undefined);
     clear();
   }
-  function center(id: number) {
+  function center(id: number, km?: number) {
+    if (km !== undefined) setRange(km);
     setFocus(id || undefined);
     clear();
   }

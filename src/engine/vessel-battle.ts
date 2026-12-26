@@ -114,6 +114,7 @@ export interface Unit {
   mind?: Mind;
   /** Fighters still aboard. */
   docked?: number;
+  wingModel?: 'jung-bomber';
   /** Which place in the formation is hers. */
   post?: number;
   /** A place of her own from the flagship, in metres, in a formation somebody chose. */
@@ -197,6 +198,7 @@ export interface BattleShip {
   guns?: number;
   /** Fighters she launches once there is something in reach of them. */
   fighters?: number;
+  wingModel?: Unit['wingModel'];
   /** How a hostile crew fights, if not the way of its navy. */
   crew?: Habit;
 }
@@ -210,6 +212,9 @@ export interface BattleScenario {
   hostiles?: readonly BattleShip[];
   allies?: readonly BattleShip[];
   pickets?: number;
+  picketModel?: 'falcon';
+  /** The ally aimed at by the first volley of a scramble. */
+  openingTarget?: string;
   message?: string;
   // How the raid comes in, when that has been settled beforehand.
   start?: RaidStart;
@@ -297,7 +302,7 @@ const classThrust: Record<string, number | undefined> = {
 const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const fraction = (n: number) => n - Math.floor(n);
 // Whether a ship's battery can still feed her point defense.
-const armed = (ship: Unit) => (ship.battery ?? 1) > 0.55;
+const armed = (ship: Unit) => ship.rack?.guns !== 0 && (ship.battery ?? 1) > 0.55;
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const rangeTo = (a: Unit, b: Unit) => Math.hypot(...subtract(a.position, b.position));
@@ -342,7 +347,9 @@ const closeSlots: Vec3[] = [
 ];
 // What a hostile hull launches: the Jung fly their own, everybody else Vipers.
 const jungFighter = fighters.find((craft) => craft.hull === 'jung')!;
-const fightersOf = (parent: Unit) => (parent.model.startsWith('jung') ? jungFighter.name : 'Viper');
+const bomber = fighters.find((craft) => craft.hull === 'jung-bomber')!;
+const fightersOf = (parent: Unit) =>
+  parent.wingModel === 'jung-bomber' ? bomber.name : parent.model.startsWith('jung') ? jungFighter.name : 'Viper';
 // Where the pickets fly beside her, in metres.
 const picketSlots: Vec3[] = [
   [-5200, 2500, 260],
@@ -629,7 +636,7 @@ export class VesselBattle {
     this.muster();
     picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((slot, i) => {
       const picket = this.fighter(true, i + 1, add(this.flag.position, slot));
-      picket.name = 'Picket ' + (i + 1);
+      picket.name = (cast?.picketModel === 'falcon' ? 'Falcon ' : 'Picket ') + (i + 1);
     });
     for (const unit of this.units) if (unit.friendly && unit.mind) unit.mind.think = this.time;
     const { space, origin } = this;
@@ -641,7 +648,7 @@ export class VesselBattle {
       raiderSlots.length,
     );
     const lead = raidState(space, ship, start, seed, raiders[0].crew ?? habitOf(raiders[0].hull));
-    const near = start === 'Close pass';
+    const near = start === 'Close pass' || start === 'Scramble';
     raiders.forEach((ship, i) => {
       const { name, hull, hp, health = 1 } = ship;
       const raider = this.create(name, hullOf(hull), 'Ship', false, [0, 0, 0], [0, 0, 0], hp);
@@ -652,6 +659,7 @@ export class VesselBattle {
       this.supply(raider, ship);
       this.arm(raider, ship.crew ?? habitOf(hull));
       raider.docked = ship.fighters ?? (this.deck ? this.escortFlight : 1);
+      raider.wingModel = ship.wingModel;
     });
     if (!this.deck) {
       this.fighter(true, 1, add(this.flag.position, [230, 670, 155]));
@@ -662,6 +670,16 @@ export class VesselBattle {
       (near ? 'Raiders on a close pass · Hold them off' : 'Raid warning · Nothing on the sensors yet');
     this.log.push({ time: this.time, kind: 'order', text: this.message });
     this.watch(0);
+    if (start === 'Scramble') {
+      // Start on the first volley. Use the actual magazines and sensor
+      // fixes, so the first paused frame is already a playable intercept.
+      const target = this.units.find((u) => u.friendly && u.name === cast?.openingTarget) ?? this.flag;
+      for (const ship of this.hostiles) {
+        if (ship.docked) this.release(ship, true);
+        this.fire('Missiles', target, ship);
+      }
+      this.watch(0);
+    }
   }
 
   // Only dynamics and instrument history travel with the save. Recreate
@@ -1030,7 +1048,7 @@ export class VesselBattle {
         (u) =>
           u.friendly === target.friendly &&
           u.kind === 'Ship' &&
-          (u.friendly || (this.tracks.known(u) && armed(u))) &&
+          (u.friendly ? u.rack?.guns !== 0 : this.tracks.known(u) && armed(u)) &&
           (u === target || rangeTo(u, target) < 1000 * PD_RANGE),
       )
       .map((u) => {
@@ -1105,7 +1123,8 @@ export class VesselBattle {
       deltaV: kind === 'Ship' ? shipDrive(hull).deltaV * 1000 : craftDrive.eagles.deltaV,
     };
     const thrust = kind === 'Ship' && hull !== 'aurora' ? classThrust[hull] : undefined;
-    if (thrust) unit.driveG = thrust;
+    if (thrust !== undefined) unit.driveG = thrust;
+    if (thrust === 0) unit.deltaV = 0;
     if (model === 'vigil' && friendly && this.orbit) {
       this.orbit.restoreEscort(unit, this.origin);
       // A detached escort should not spend its reserve trying to rejoin a
@@ -1117,7 +1136,7 @@ export class VesselBattle {
   }
   private fighter(friendly: boolean, index: number, position: Vec3, parent = this.flag) {
     const jung = !friendly && parent.model.startsWith('jung');
-    const model = friendly ? this.wing : jung ? jungFighter : 'takaran';
+    const model = friendly ? (this.scenario?.picketModel ?? this.wing) : parent.wingModel ? bomber : jung ? jungFighter : 'takaran';
     const name = (friendly ? wingName[this.wing] : fightersOf(parent)) + ' ' + index;
     const unit = this.create(name, model, 'Fighter', friendly, position, [...parent.velocity], 24);
     if (friendly) unit.wingNumber = index;
@@ -1331,12 +1350,17 @@ export class VesselBattle {
     return this.fire(shell, target, unit, this.hold(shell, count - 1, unit));
   }
   // Vipers stay aboard until there is something in reach of them.
-  private release(unit: Unit) {
+  private release(unit: Unit, deployed = false) {
     const prey = this.picture(unit).find((c) => !c.lost && Math.hypot(...subtract(c.position, unit.position)) < 1000 * SORTIE_RANGE);
     if (!prey) return;
     const names = this.units.filter((u) => !u.friendly && u.kind === 'Fighter').length;
-    for (let i = 0; i < unit.docked!; i++)
-      this.fighter(false, names + i + 1, add(unit.position, [-900 - 200 * i, 700 * (i % 2 ? 1 : -1), 180]), unit);
+    for (let i = 0; i < unit.docked!; i++) {
+      const angle = (i * Math.PI * 2) / unit.docked!;
+      const offset: Vec3 = deployed
+        ? [45_000 * Math.cos(angle), 45_000 * Math.sin(angle), 2000 * (i % 2 ? 1 : -1)]
+        : [-900 - 200 * i, 700 * (i % 2 ? 1 : -1), 180];
+      this.fighter(false, names + i + 1, add(unit.position, offset), unit);
+    }
     this.note('launch', unit, unit.name + ' launches ' + unit.docked + ' ' + fightersOf(unit) + 's');
     unit.docked = 0;
   }

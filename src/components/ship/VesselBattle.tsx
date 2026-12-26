@@ -1,7 +1,9 @@
-import { fighterGroups } from '~/engine/fighter-command';
+import { fighterGroups, fighterViews } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
+import { BattleIcon, contactClass } from './BattleIcon';
+import { capitals } from '~/engine/capital-table';
 import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
@@ -54,8 +56,6 @@ const longestAway = 6 * 3600;
 export const battleDistance = (m: number) => (m >= 1000 ? km(m) : Math.round(m) + ' m');
 /** Minutes and seconds, with hours once there are any. */
 const health = (unit: Unit) => Math.ceil((100 * unit.hp) / unit.maxHp);
-const glyph = (u: Unit): 'rocket' | 'station' | 'ship' =>
-  isRound(u) ? 'rocket' : u.kind === 'Ship' ? 'station' : 'ship';
 const callSign = (u: Unit) => (isRound(u) ? u.kind + ' ' + u.name : u.name);
 // How each track is held, in the words of the plot.
 export const sources: Record<TrackSource, string> = {
@@ -214,7 +214,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
       id: u.id,
       name: callSign(u),
       friendly: u.friendly,
-      icon: glyph(u),
+      model: clearly(u) ? u.model : ('unknown' as const),
       kind: u.kind,
       squadron: u.deck?.seat?.squadron,
       hp: isRound(u) ? undefined : health(u),
@@ -290,7 +290,7 @@ export function createBattleControls(
     wake();
   }
   const sharedClock = () => !!data()?.operating;
-  const [flight, setFlight] = createSignal<ReturnType<typeof fighterGroups>>();
+  const [flight, setFlight] = createSignal<ReturnType<typeof fighterGroups> & { inspected?: number }>();
   const running = () => (enabled() || sharedClock()) && playing() && !flight();
   const status = () => {
     const { result, time, health } = hud();
@@ -322,20 +322,20 @@ export function createBattleControls(
     if (game) setData(read(game));
     wake();
   }
-  function briefFighter(id: number) {
+  function briefFighter(id: number, inspected?: number) {
     if (!enabled() || !game?.commands || !game.fighting || game.result) return;
     const group = fighterGroups(game, id);
     if (group) {
       open(undefined);
-      setFlight(group);
+      setFlight({ ...group, inspected });
     }
   }
   function dismissFlight() {
     setFlight(undefined);
     wake();
   }
-  function select(ids: number[], additive = false) {
-    if (!additive && ids.length === 1) briefFighter(ids[0]);
+  function select(ids: number[], additive = false, inspected?: number) {
+    if (!additive && ids.length === 1) briefFighter(ids[0], inspected);
     game?.commands?.select(ids, additive);
     arm(undefined);
     publish();
@@ -723,6 +723,7 @@ export function createBattleControls(
     if (!unit) return publish();
     if (unit !== game?.flag) setLaunch(unit.id);
     publish();
+    return unit;
   }
   function panel(mode: 'contacts' | 'target' | 'events' | 'scenarios') {
     setFilter('All');
@@ -898,16 +899,28 @@ export function createBattleControls(
     formation,
     issue,
     flight,
+    briefFighter,
     dismissFlight,
+    followFlight(id: number) {
+      if (!game?.commands.selected.has(id) || game.get(id)?.kind !== 'Fighter') return false;
+      selected = id;
+      publish();
+      return true;
+    },
     /** Why a flight cannot take an order, if it cannot. */
     refusal: (ids: number[], order: Instruction) => game?.commands.quote(order, ids).blocked ?? '',
-    assignFlight(ids: number[], order?: Instruction) {
-      if (!game?.commands || !ids.length) return;
+    assignFlight(ids: number[], order?: Instruction, follow = false) {
+      const lead = flight()?.solo[0];
+      if (!game || !lead || !ids.includes(lead.id)) return false;
       game.commands.select(ids);
       arm(undefined);
-      if (order && !issue(order)) return;
+      if (order && !issue(order)) return false;
+      // Following the clicked pilot must not re-select just that one fighter
+      // or open a second dialog. The lead may be the last seat in a wing.
+      if (follow) selected = lead.id;
       dismissFlight();
       publish();
+      return true;
     },
     // Clear away a fight that is decided, so the next one joined is new.
     // False while one is still being fought, or her craft are still out.
@@ -1041,7 +1054,7 @@ export function BattleContacts(props: {
                         );
                     }}
                   >
-                    <Glyph name={c().icon} size={16} />
+                    <BattleIcon model={c().model} hostile={!c().friendly} size={28} />
                     <span>
                       {wingOf(c().squadron)?.name ?? c().name}
                       <small>
@@ -1050,7 +1063,7 @@ export function BattleContacts(props: {
                           ? wingOf(c().squadron)!.stage + ' · ' + wingOf(c().squadron)!.out + ' out'
                           : c().target
                             ? '→ ' + c().target
-                            : c().kind}
+                            : contactClass(c())}
                         {c().source ? ' · ' + c().source : ''}
                       </small>
                     </span>
@@ -1296,6 +1309,12 @@ export function NextRaid(props: { controls: Controls }) {
 function BattleScenarios(props: { controls: Controls }) {
   const actions = () => props.controls;
   const held = () => actions().noChoice();
+  const filters = ['All', 'Dogfights', 'Easy', 'Even', 'Hard'] as const;
+  const [filter, setFilter] = createSignal<(typeof filters)[number]>('All');
+  const choices = () => exercises.filter((item) =>
+    filter() === 'All' || (filter() === 'Dogfights' ? item.start === 'Scramble' : item.level === filter()),
+  );
+  const hull = (id: string) => capitals.find((ship) => ship.hull === id)?.hull ?? 'unknown';
   let rows!: HTMLDivElement;
   // The list opens at the scenario that is on.
   onSettled(() => {
@@ -1305,14 +1324,29 @@ function BattleScenarios(props: { controls: Controls }) {
   return (
     <aside class="vb-drawer vb-scenarios" aria-label="Battle scenarios">
       <header>
-        <strong>Scenarios</strong>
+        <strong>Battle scenarios · {choices().length}</strong>
         <button aria-label="Close scenarios" onClick={() => actions().open(undefined)}>
           <Glyph name="close" />
         </button>
       </header>
       <p>{held() || 'Pick one to start it. The clock waits for you.'}</p>
+      <nav class="vb-buttons" aria-label="Filter scenarios">
+        <For each={filters}>
+          {(key) => (
+            <button
+              aria-pressed={key === filter() ? 'true' : 'false'}
+              onClick={() => {
+                setFilter(key);
+                rows.scrollTop = 0;
+              }}
+            >
+              {key}
+            </button>
+          )}
+        </For>
+      </nav>
       <div class="vb-rows" ref={rows}>
-        <For each={exercises}>
+        <For each={choices()}>
           {(item) => (
             <button
               aria-pressed={actions().exercise() === item.id ? 'true' : 'false'}
@@ -1321,6 +1355,27 @@ function BattleScenarios(props: { controls: Controls }) {
             >
               <span>
                 <strong>{item.name}</strong> <em data-level={item.level}>{item.level}</em>
+                <span class="vb-lineup" aria-hidden="true">
+                  <BattleIcon model="aurora" size={38} />
+                  <BattleIcon model="vigil" size={26} />
+                  <For each={item.allies}>{(ally) => <BattleIcon model={hull(ally.hull)} size={29} />}</For>
+                  <Show when={item.pickets}>
+                    <BattleIcon model={item.picketModel ?? actions().game()!.wing} size={22} />
+                  </Show>
+                  <i>VS</i>
+                  <Show when={item.hostiles.find((ship) => ship.fighters !== 0)}>
+                    {(carrier) => (
+                      <BattleIcon
+                        model={carrier().wingModel ?? (carrier().hull.startsWith('jung') ? 'jung' : 'takaran')}
+                        hostile
+                        size={24}
+                      />
+                    )}
+                  </Show>
+                  <For each={item.hostiles}>
+                    {(enemy) => <BattleIcon model={hull(enemy.hull)} hostile size={30} />}
+                  </For>
+                </span>
                 <span>{item.note}</span>
                 <small>
                   <b>Against</b> {listShips(item.hostiles)}
@@ -1364,6 +1419,8 @@ export function VesselBattlePanel(props: {
   tools?: boolean;
   toggleTools?: () => void;
   circular?: () => void;
+  fighters?: () => void;
+  frameFighter?: (id: number, km: number) => void;
   switchGrid?: () => void;
   onGrid?: boolean;
   fit?: () => void;
@@ -1480,6 +1537,11 @@ export function VesselBattlePanel(props: {
       <div class="vb-event" role="status">
         <Show when={props.circular && !hud().result}>
           <nav class="bc-switch" aria-label="Battle projection">
+            <Show when={props.fighters && hud().shared}>
+              <button class="bc-pilots" onClick={() => props.fighters?.()} aria-label="Fighter control">
+                <Glyph name="ship" size={15} /> Fighters
+              </button>
+            </Show>
             <button onClick={() => props.circular?.()} aria-label="Circular battle view">
               <Glyph name="radar" size={15} /> <span>Circular</span>
             </button>
@@ -1520,6 +1582,20 @@ export function VesselBattlePanel(props: {
               {hud().focus.name} <Glyph name="focus" size={15} />
             </strong>
           </button>
+          <Show when={props.frameFighter && hud().focus.friendly && hud().focus.kind === 'Fighter' && !hud().result}>
+            <nav class="bc-lenses" aria-label="Fighter zoom">
+              <For each={fighterViews}>
+                {(level) => (
+                  <button
+                    title={level.name + ' · ' + level.km + ' km'}
+                    onClick={() => props.frameFighter?.(hud().focus.id, level.km)}
+                  >
+                    {level.km} km
+                  </button>
+                )}
+              </For>
+            </nav>
+          </Show>
           <div class="vb-readout">
             <span>
               <small>{hud().focus.track?.frame ?? 'Speed'}</small>

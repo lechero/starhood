@@ -1,10 +1,27 @@
 import { BATTLE_GRID_KM } from './admiral-zoom';
 import { bearing, scopeRadius } from './battle-bearing';
-import { isRound, km, type VesselBattle } from './vessel-battle';
-import { weaponRings } from './vessel-battle-overlay';
+import { facing, isRound, km, type VesselBattle } from './vessel-battle';
+import { markSize, paintMark } from './battle-art';
+import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
+import { fighterRings, weaponRings } from './vessel-battle-overlay';
 
 export const degrees = (angle: number) => String(Math.round(angle) % 360).padStart(3, '0') + '°';
-export type ScopeHit = { x: number; y: number; id: number };
+export type ScopeHit = { x: number; y: number; id: number; radius?: number };
+
+// Pick the closest plotted centre where magnified hulls touch. Later
+// marks win exact ties, in the same order as the paint.
+export function scopeHit(hits: ScopeHit[], x: number, y: number) {
+  let best: ScopeHit | undefined;
+  let distance = Infinity;
+  for (const hit of hits) {
+    const d = Math.hypot(x - hit.x, y - hit.y);
+    if (d <= (hit.radius ?? 14) && d <= distance) {
+      best = hit;
+      distance = d;
+    }
+  }
+  return best;
+}
 
 /** Everything on the plot as one of our ships sees it. A contact nobody has
  * found is not on it, and one that is only a smudge of heat keeps its hull to
@@ -18,8 +35,11 @@ export function battlePicture(game: VesselBattle, id: number) {
       const fix = game.tracks.estimate(u);
       const seen = bearing(center, fix);
       const stage = u.friendly ? 'Solution' : game.tracks.stage(u, seen.range);
+      const direction = u.kind === 'Ship' && stage === 'Solution' ? facing(u) : fix.velocity;
       return {
         id: u.id,
+        model: stage === 'Solution' ? u.model : ('unknown' as const),
+        heading: Math.atan2(direction[1], direction[0]) - Math.PI / 2,
         name: isRound(u) ? u.kind + ' ' + u.name : u.name,
         selected: game.commands?.selected.has(u.id),
         hull: isRound(u) || stage !== 'Solution' ? undefined : Math.ceil((u.hp * 100) / u.maxHp),
@@ -28,6 +48,13 @@ export function battlePicture(game: VesselBattle, id: number) {
         lost: fix.lost,
         // Only the direction is known, and the range is a guess.
         rough: stage === 'Bearing',
+        masked:
+          center.kind === 'Fighter' &&
+          !u.friendly &&
+          !fix.lost &&
+          stage !== 'Bearing' &&
+          seen.range < FIGHTER_RANGE * 1000 &&
+          game.space.occluded(center.position, fix.position, game.origin),
         target: u.friendly || (isRound(u) && !fix.lost) ? game.get(u.target)?.name : undefined,
         source: u.friendly ? 'Link' : (game.tracks.of(u)?.source ?? 'Unseen'),
         ...seen,
@@ -35,7 +62,23 @@ export function battlePicture(game: VesselBattle, id: number) {
     });
   // An escort that is off on an errand does not set the scale.
   const local = tracks.filter((t) => !t.friendly || t.range <= BATTLE_GRID_KM * 1000);
-  return { center: { id: center.id, name: center.name }, tracks, radius: scopeRadius(local.map((t) => t.range)) };
+  return {
+    center: { id: center.id, name: center.name, model: center.model, kind: center.kind, fighter: center.kind === 'Fighter' },
+    tracks,
+    radius: scopeRadius(local.map((t) => t.range)),
+  };
+}
+
+type Contact = ReturnType<typeof battlePicture>['tracks'][number];
+
+// Never use the true position of a lost track to show that it moved into range.
+export function fighterReach(t: Contact) {
+  if (t.kind === 'Slug') return 'Ballistic';
+  if (t.lost || t.rough) return 'Estimate';
+  if (t.masked) return 'Masked';
+  if (t.range < FIGHTER_RANGE * 1000) return 'Gun range';
+  if (isRound(t)) return 'Crossing';
+  return t.range <= SORTIE_RANGE * 1000 ? 'In reach' : 'Distant';
 }
 
 // The marks and the hit targets share the same projection. Keep every
@@ -45,7 +88,8 @@ export function paintScope(
   size: number[],
   scene: ReturnType<typeof battlePicture>,
   marked: number | undefined,
-  zoom: number,
+  reach: number,
+  fighters = false,
 ) {
   const ctx = canvas.getContext('2d')!;
   const [w, h] = size;
@@ -61,7 +105,8 @@ export function paintScope(
   const cx = w / 2,
     cy = h / 2;
   const radius = Math.max(20, Math.min(cx, cy) - 29);
-  const scale = (radius * zoom) / scene.radius;
+  const scale = radius / reach;
+  const flight = fighters || scene.center.fighter;
   const circle = (r: number, color: string, x = cx, y = cy) => {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -79,7 +124,18 @@ export function paintScope(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const compact = radius < 145 || w < 500;
-  const labels = [{ x: cx - 48, y: cy - 13, w: 96, h: 48 }];
+  const markWidth = (kind: typeof scene.center.kind, highlight: boolean) =>
+    markSize(kind, reach / 1000, highlight) * (compact ? 0.82 : 1);
+  const narrowest = Math.min(...scene.tracks.map((t) => t.range * scale).filter((d) => d >= 24));
+  const leadSize = Math.min(markWidth(scene.center.kind, true) + 6, narrowest - 8);
+  const leadRadius = leadSize / 2 + 4;
+  const labels = [{ x: cx - 52, y: cy - leadRadius, w: 104, h: 2 * leadRadius + 24 }];
+  if (flight) {
+    ctx.fillStyle = '#42dcbc0c';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.min(radius, FIGHTER_RANGE * 1000 * scale), 0, 2 * Math.PI);
+    ctx.fill();
+  }
   for (let i = 1; i <= 4; i++) {
     const r = (radius * i) / 4;
     circle(r, i === 4 ? '#64cced99' : '#63abda52');
@@ -102,7 +158,7 @@ export function paintScope(
     line(cx, cy, cx + dx * r, cy + dy * r, '#6dadcf29');
   }
   // The same ranges as on the chart, about the ship in the middle.
-  for (const [metres, name, color] of weaponRings) {
+  for (const [metres, name, color] of flight ? fighterRings : weaponRings) {
     const r = metres * scale;
     if (r < 38 || r > radius - 14) continue;
     ctx.setLineDash([5, 3]);
@@ -126,7 +182,12 @@ export function paintScope(
           : hot
             ? '#ffad94'
             : '#ff7169';
-    return { ...t, x: cx + Math.sin(t.angle) * distance, y: cy - Math.cos(t.angle) * distance, color, hot };
+    const natural = markWidth(t.kind, hot || !!t.selected);
+    const width = t.range > reach ? 12 : Math.min(natural, Math.max(16, 2 * (distance - leadRadius - 4)));
+    // At gun range a wingman can be less than one pixel from the lead.
+    // Put the miniature on the nameplate and keep the fix at true range.
+    const grouped = distance < leadRadius + width / 2 + 3;
+    return { ...t, x: cx + Math.sin(t.angle) * distance, y: cy - Math.cos(t.angle) * distance, color, hot, width, grouped };
   });
   const primary = points.find((p) => p.hot);
   if (primary) {
@@ -139,7 +200,7 @@ export function paintScope(
     ctx.stroke();
   }
   for (const p of points) {
-    if (p.friendly) continue;
+    if (p.friendly || (flight && !p.hot && p.range > reach)) continue;
     if (p.lost) ctx.setLineDash([4, 5]);
     ctx.lineWidth = p.hot ? 2 : 1;
     line(cx, cy, p.x, p.y, p.color + (p.hot ? 'ff' : '73'));
@@ -149,67 +210,86 @@ export function paintScope(
   const sorted = points.sort(
     (a, b) =>
       Number(b.hot) - Number(a.hot) ||
+      Number(!!b.selected) - Number(!!a.selected) ||
       Number(a.friendly) - Number(b.friendly) ||
       Number(b.kind === 'Ship') - Number(a.kind === 'Ship'),
   );
   for (const p of sorted) {
-    if (p.friendly && !p.selected && p.kind !== 'Ship') continue;
-    if (compact && !p.hot) continue;
+    if (p.friendly && !p.selected && p.kind !== 'Ship' && !(p.grouped && p.range < 1000)) continue;
+    if (compact && !p.hot && !p.selected) continue;
     const beyond = p.range * scale > radius;
+    if (flight && beyond && !p.hot) continue;
     const label =
       (p.lost || p.rough ? '~' : '') +
       p.name +
       (p.friendly ? '' : '  ' + degrees(p.azimuth)) +
-      (beyond ? ' · ' + km(p.range) : '');
-    const width = ctx.measureText(label).width + 14;
-    const dir = p.x + width + 28 < w ? 1 : -1;
-    const x = Math.max(2, Math.min(w - width - 2, p.x + (dir > 0 ? 14 : -width - 14)));
+      (beyond || (p.grouped && !compact) ? ' · ' + km(p.range) : '');
+    const inset = p.grouped ? 24 : 0;
+    const width = ctx.measureText(label).width + 14 + inset;
+    const gap = p.grouped ? 58 : Math.max(14, p.width / 2 + 7);
+    const anchor = p.grouped ? cx : p.x;
+    const dir = p.grouped ? (p.x < cx ? -1 : 1) : p.x + width + gap < w ? 1 : -1;
+    const x = Math.max(2, Math.min(w - width - 2, anchor + (dir > 0 ? gap : -width - gap)));
     for (let i = 0; i < 16; i++) {
       const y = p.y - 22 + Math.ceil(i / 2) * 23 * (i % 2 ? -1 : 1);
       if (y < 6 || y > h - 24 || labels.some((b) => x < b.x + b.w && x + width > b.x && y < b.y + b.h && y + 22 > b.y))
         continue;
-      if (points.some((q) => q.x > x - 6 && q.x < x + width + 6 && q.y > y - 5 && q.y < y + 25)) continue;
+      if (points.some((q) => Math.abs(q.x - x - width / 2) < (width + q.width) / 2 && Math.abs(q.y - y - 10) < 10 + q.width / 2)) continue;
       labels.push({ x, y, w: width, h: 21 });
       line(p.x, p.y, dir > 0 ? x : x + width, y + 10, p.color + '80');
-      ctx.fillStyle = '#081829ed';
+      ctx.fillStyle = p.grouped ? '#143047' : '#081829ed';
       ctx.fillRect(x, y, width, 20);
+      if (p.grouped) {
+        ctx.save();
+        ctx.translate(x + 15, y + 10);
+        paintMark(ctx, p.model, p.color, 19);
+        ctx.restore();
+      }
       ctx.fillStyle = p.color;
-      ctx.fillText(label, x + width / 2, y + 10);
+      ctx.fillText(label, x + (width + inset) / 2, y + 10);
       for (let dx = 7; dx < width; dx += 12) hits.push({ id: p.id, x: x + dx, y: y + 10 });
       break;
     }
   }
   for (const p of sorted.reverse()) {
     const { x, y, color } = p;
+    if (p.grouped) {
+      if (p.range * scale > leadRadius) {
+        circle(3, color, x, y);
+        hits.push({ x, y, id: p.id });
+      }
+      continue;
+    }
     // Where she was up to ten minutes ago.
     const tail = Math.min(600, 35 / (Math.hypot(p.vx, p.vy) * scale || 1));
     line(x, y, x - p.vy * scale * tail, y + p.vx * scale * tail, color + 'b8');
-    if (p.hot || p.selected) circle(11, color, x, y);
-    ctx.fillStyle = color;
-    ctx.beginPath();
+    if (p.hot || p.selected) circle(p.width / 2 + 4, color, x, y);
     if (p.range * scale > radius) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
       for (const a of [0, -2.35, 2.35]) ctx.lineTo(x + 7 * Math.sin(p.angle + a), y - 7 * Math.cos(p.angle + a));
-    } else if (isRound(p)) ctx.arc(x, y, 3, 0, Math.PI * 2);
-    else if (p.kind === 'Ship') {
-      ctx.moveTo(x, y - 7);
-      ctx.lineTo(x + 6, y);
-      ctx.lineTo(x, y + 7);
-      ctx.lineTo(x - 6, y);
+      ctx.fill();
     } else {
-      const k = p.friendly ? 1 : -1;
-      ctx.moveTo(x, y - 5 * k);
-      ctx.lineTo(x + 5, y + 4 * k);
-      ctx.lineTo(x, y + 2 * k);
-      ctx.lineTo(x - 5, y + 4 * k);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.heading);
+      paintMark(ctx, p.model, color, p.width);
+      ctx.restore();
     }
-    ctx.closePath();
-    ctx.fill();
-    hits.push({ x, y, id: p.id });
+    hits.push({ x, y, id: p.id, radius: Math.max(14, p.width / 2 + 2) });
   }
-  circle(12, '#8effd7');
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath();
+  ctx.arc(0, 0, leadRadius, 0, 2 * Math.PI);
+  ctx.fillStyle = '#061422ed';
+  ctx.fill();
+  ctx.rotate(-Math.PI / 2);
+  paintMark(ctx, scene.center.model, '#8effd7', leadSize);
+  ctx.restore();
+  circle(leadRadius, '#8effd7');
   ctx.fillStyle = '#8effd7';
-  ctx.fillRect(cx - 4, cy - 4, 8, 8);
-  ctx.fillText(scene.center.name, cx, cy + 24);
-  hits.push({ x: cx, y: cy, id: scene.center.id });
+  ctx.fillText(scene.center.name, cx, cy + leadRadius + 12);
+  hits.push({ x: cx, y: cy, id: scene.center.id, radius: leadRadius });
   return hits;
 }

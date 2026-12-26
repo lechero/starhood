@@ -687,16 +687,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     else showDamage();
   }
   const [battlePane, setBattlePane] = createSignal<'view' | 'orders'>();
-  const [circular, setCircular] = createSignal(false);
-  function projection(mode: 'Circular' | 'Grid' | 'Fleet') {
+  const [circular, setCircular] = createSignal<'Circular' | 'Fighters'>();
+  function frameFighter(id: number, km: number) {
+    setBattlePane(undefined);
+    if (gridOrders.detail()) gridOrders.center(id, km);
+    else view?.frameFighter(km);
+    wake();
+  }
+  function projection(mode: 'Fighters' | 'Circular' | 'Grid' | 'Fleet', pilot?: { id: number; km: number }) {
     setBattlePane(undefined);
     encounter.open(undefined);
-    setCircular(mode === 'Circular');
-    if (mode === 'Fleet') fitFleet();
+    setCircular(mode === 'Circular' || mode === 'Fighters' ? mode : undefined);
+    const follow = pilot && encounter.followFlight(pilot.id);
+    if (mode === 'Fleet') {
+      if (follow) view?.frameFighter(pilot.km);
+      else fitFleet();
+    }
     if (mode === 'Grid') {
       const fit = scale()?.admiral?.localFit;
       gridOrders.fit();
       if (fit) frameView(fit);
+      if (follow) gridOrders.center(pilot.id, pilot.km);
     }
     wake();
   }
@@ -833,7 +844,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function changeBattle(onGrid: boolean) {
     forgetViews();
-    setCircular(false);
+    setCircular(undefined);
     if (encounter.remote()) return leaveIntercept();
     if (session.ship.state.impact) return;
     setBattlePane(undefined);
@@ -4849,6 +4860,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           controls={encounter}
           compact={compactBattle()}
           circular={props.admiral ? () => projection('Circular') : undefined}
+          fighters={props.admiral ? () => projection('Fighters') : undefined}
+          frameFighter={props.admiral ? frameFighter : undefined}
           switchGrid={props.admiral && !encounter.remote() ? () => projection(gridOrders.detail() ? 'Fleet' : 'Grid') : undefined}
           onGrid={gridOrders.detail()}
           tools={showBattleTools()}
@@ -4868,7 +4881,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           close={toggleBattle}
         />
         <Show when={circular() && !encounter.hud().result}>
-          <BattleScope controls={encounter} projection={projection} close={() => setCircular(false)} />
+          <BattleScope
+            controls={encounter}
+            fighters={circular() === 'Fighters'}
+            projection={projection}
+            close={() => setCircular(undefined)}
+          />
         </Show>
         <Show when={showBattleTools()}>
           <section class="ab-tools" aria-label="Battle view controls">
@@ -4954,7 +4972,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
       </Show>
       <Show when={encounter.flight()}>
-        {(flight) => <FighterOrders controls={encounter} flight={flight()} />}
+        {(flight) => (
+          <FighterOrders
+            controls={encounter}
+            flight={flight()}
+            frame={props.admiral && !circular() ? frameFighter : undefined}
+          />
+        )}
       </Show>
       <Show when={showInset() && snapshot()}>
         <aside

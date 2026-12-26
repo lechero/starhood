@@ -1,9 +1,10 @@
 import { Vector3, type PerspectiveCamera, type Object3D } from 'three';
+import { markSize, paintMark } from './battle-art';
 import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
 import { facing, isRound, km, type Unit } from './vessel-battle';
-import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, weaponReach } from '../lib/flight/ranges';
+import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, SORTIE_RANGE, weaponReach } from '../lib/flight/ranges';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
 import { callSigns } from './aurora/squadrons';
@@ -268,11 +269,15 @@ export function drawSpectator(
 }
 
 /** What reaches how far, in metres, by the names every chart uses. */
+export const fighterRings = [
+  [1000 * FIGHTER_RANGE, 'FIGHTER GUNS', '#ffe29b'],
+  [1000 * SORTIE_RANGE, 'SORTIE', '#84fadb'],
+] as const;
 export const weaponRings = [
   [1000 * weaponReach.mac, 'RAILGUN', '#ffad70'],
   [1000 * PD_RANGE, 'PD', '#84fadb'],
   [1000 * GUN_RANGE, 'PD GUNS', '#66dfff'],
-  [1000 * FIGHTER_RANGE, 'FIGHTER GUNS', '#ffe29b'],
+  fighterRings[0],
 ] as const;
 
 // A square grid in the keel plane and labelled range rings around the
@@ -363,10 +368,11 @@ export function drawRanges(
 
 // These are physical distances in the battle plane. Project every arc
 // through the same camera as the hulls, including oblique and chase views.
-function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game']) {
+function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game'], focus: Unit) {
   const { w, h, size, project } = view;
   const safe = view.safe ?? { left: 0, top: 0, right: w, bottom: h };
-  const ship = game.shooters[0] ?? game.flag;
+  const flight = focus.kind === 'Fighter' && focus.friendly;
+  const ship = flight ? focus : game.shooters[0] ?? game.flag;
   const p = ship.position;
   const center = project(p);
   const primary = game.space.primaryFor(p, game.origin);
@@ -382,7 +388,7 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
   const hulls = game.contacts
     .filter((u) => u.kind === 'Ship')
     .map((u) => project((u.friendly ? u : game.tracks.estimate(u)).position));
-  for (const [radius, name, color] of weaponRings) {
+  for (const [radius, name, color] of flight ? fighterRings : weaponRings) {
     const pixels = size(p, radius);
     if (pixels < 9 || pixels > 3 * Math.hypot(w, h)) continue;
     const point = (angle: number) => project([p[0] + radius * Math.cos(angle), p[1] + radius * Math.sin(angle), p[2]]);
@@ -489,7 +495,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   }
   if (overview > 0)
     drawRanges(ctx, game.fleet ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview);
-  const rangeLabels = !compact && game.fleet && ink.ranges ? drawEnvelopes(ctx, view, game) : [];
+  const rangeLabels = !compact && game.fleet && ink.ranges ? drawEnvelopes(ctx, view, game, focus) : [];
   ctx.lineJoin = 'round';
 
   // Everything a drive could do before the horizon, around the coast.
@@ -777,10 +783,12 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     if (!view.symbols && active && pixels > 95 && overview < 0.52) continue;
     const color = locked ? gold : unit.friendly ? cyan : red;
     const id = unit.id;
-    const shot = isRound(unit);
     const source = game.tracks.of(unit)?.source;
-    const r = (shot ? 5 : unit.kind === 'Fighter' ? 6 : 10) * (compact ? 0.74 : 1);
-    const hitRadius = compact ? r + 2 : Math.max(14, Math.min(pixels / 2, 45));
+    const resolved = unit.friendly || game.tracks.solves(unit, 'mac');
+    const width = markSize(unit.kind, viewMetres / 2000, locked || active, compact);
+    const symbol = view.symbols || compact || (!unit.deployment && pixels < 24);
+    const r = symbol ? width / 2 : 10;
+    const hitRadius = compact ? r + 2 : Math.max(14, r, Math.min(pixels / 2, 45));
     hits.push({ id, x: x - hitRadius, y: y - hitRadius, w: 2 * hitRadius, h: 2 * hitRadius });
     // Labels must clear the displayed flagship, even when her true size
     // is subpixel. Keep hit testing tied to the hull, not the label gap.
@@ -793,7 +801,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
-    if (view.symbols || compact || (!unit.deployment && pixels < 24)) {
+    if (symbol) {
       if (state.lost && (!game.fleet || locked || active)) {
         // Somewhere inside this ring, if its drive has been lit unseen.
         const spread = Math.max(r + 5, Math.min(0.4 * Math.min(w, h), state.spread * size(state.position, 1)));
@@ -812,29 +820,11 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
         ctx.stroke();
         ctx.restore();
       }
-      const next = project(state.position.map((n, i) => n + state.velocity[i] * 0.1) as Vec3);
+      const nose = resolved && unit.kind === 'Ship' ? facing(unit) : state.velocity;
+      const next = project(state.position.map((n, i) => n + nose[i]) as Vec3);
       ctx.rotate(Math.atan2(next.y - y, next.x - x));
-      ctx.fillStyle = state.lost ? '#06132270' : '#061322f0';
-      ctx.beginPath();
-      if (shot) {
-        ctx.moveTo(r * 1.6, 0);
-        ctx.lineTo(-r, r * 0.7);
-        ctx.lineTo(-r, -r * 0.7);
-      } else if (unit.friendly) {
-        ctx.moveTo(r, 0);
-        ctx.lineTo(-r, r * 0.82);
-        ctx.lineTo(-r * 0.5, 0);
-        ctx.lineTo(-r, -r * 0.82);
-      } else {
-        ctx.moveTo(r, 0);
-        ctx.lineTo(0, r * 0.86);
-        ctx.lineTo(-r, 0);
-        ctx.lineTo(0, -r * 0.86);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
       ctx.setLineDash([]);
+      paintMark(ctx, resolved ? unit.model : 'unknown', state.lost ? '#96aabd' : color, width);
     }
     ctx.restore();
     if (locked || active) {

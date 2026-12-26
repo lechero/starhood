@@ -192,3 +192,89 @@ dialog.bc {
   .bc-flight .bc-choice small {font-size:9px}
   .bc-flight .bc-targets {margin-top:5px;max-height:calc(98dvh - 211px)}
 }
+
+/* The launcher's clock and the plot stay visible while the pilot flies. */
+.sd[data-vessel] .vb-event .bc-pilots {color:#88f5cf;border-color:#76f6bf65;background:#0e343a}
+.bc-lenses {display:flex;gap:3px;pointer-events:auto}
+.sd[data-vessel] .vb-info .bc-lenses button {
+  min-height:34px;padding:5px 10px;color:#99f2db;background:#11343df0;
+  border:1px solid #78e2ce54;font:550 12px var(--font-mono);white-space:nowrap
+}
+.sd[data-vessel] .vb-info .bc-lenses button:hover {background:#235465}
+.sd .vb-info:has(.bc-lenses) :is(.vb-readout,.orbit-plot) {display:none}
+.sd .vb-info:has(.bc-lenses) .vb-pursuit {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sd[data-admiral]:not([data-compact-battle]) .vb-order[data-action=Wing][data-reloading] {grid-template-columns:1fr}
+.sd[data-admiral]:not([data-compact-battle]) .vb-order[data-action=Wing][data-reloading] svg {display:none}
+.bc-flight h2 {display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.bc-flight h2 span {font:500 13px var(--font-sans);color:var(--mint)}
+.bc-flight .bc-choice:first-of-type button {flex-direction:column;flex-wrap:nowrap;gap:5px}
+.bc-flight .bc-choice:first-of-type svg {color:#81a2b9}
+.bc-flight .bc-choice:first-of-type [aria-pressed=true] {border-color:#68edc69c;background:#10363e}
+.bc-flight .bc-choice:first-of-type [aria-pressed=true] svg,.bc [data-near] {color:var(--mint)}
+.bc-flight .bc-targets em {font:500 11px var(--font-mono);white-space:nowrap}
+.bc-flight .bc-targets strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-flight .bc-camera {display:flex;align-items:center;gap:9px;color:#a6e2fc;font-size:13px;margin-top:12px}
+.bc-flight .bc-camera select {margin-left:auto}
+.bc-scope .bc-flight-bar {gap:12px;justify-content:space-between}
+.bc-scope .bc-flight-bar nav {gap:5px}
+.bc-scope .bc-flight-bar nav button {flex-direction:column;gap:3px;min-width:100px;border:var(--line)}
+.bc-scope .bc-flight-bar nav [aria-pressed=true] {border-color:#8ae5ff88;color:#8ce8ff}
+.bc-scope .bc-flight-bar nav [aria-pressed=true] small {color:#a1edf8}
+.bc-scope .bc-flight-bar .bc-brief {background:#123a40;color:var(--mint);text-align:left}
+.bc-scope .bc-flight-bar .bc-launch {color:#d5c8ff;background:#262746}
+.bc-scope[data-fighters] .bc-attack:disabled {color:#b4cadf;background:#101e31;opacity:1;border:var(--line);font-size:12px}
+.bc-scope[data-fighters] .bc-list button[aria-pressed=true] {box-shadow:inset 3px 0 0 currentColor}
+@media (max-width:1000px) {
+  .bc-scope .bc-flight-bar nav button {min-width:72px}
+  .bc-scope .bc-flight-bar {gap:6px}
+}
+@media (max-width:760px) {
+  .bc-scope .bc-flight-bar {display:grid;grid-template-columns:1fr 1fr}
+  .bc-scope .bc-flight-bar nav {grid-row:1;grid-column:1/-1}
+  .bc-scope .bc-flight-bar nav button {min-width:0;padding:4px}
+  .bc-scope .bc-flight-bar :is(.bc-brief,.bc-launch) {flex-direction:row;padding:4px;min-height:37px;text-align:center}
+  .bc-scope .bc-flight-bar .bc-brief small {display:inline;margin-right:6px;font-size:10px}
+  .bc-scope .bc-flight-bar nav small {font-size:10px}
+  .sd[data-vessel] .vb-info .bc-lenses button {padding:2px 6px;font-size:11px;min-height:40px}
+}
+@media (max-width:530px) {
+  .sd[data-compact-battle]:has(.bc-pilots) {--ab-head:calc(var(--battle-top) + 128px)}
+  .sd[data-compact-battle] .vb-info:has(.bc-lenses) .vb-current {padding-inline:6px;white-space:normal}
+  .sd[data-compact-battle] .vb-info:has(.bc-lenses) .vb-current strong {font-size:12px;line-height:1.15}
+  .sd[data-compact-battle] .vb-info:has(.bc-lenses) .vb-current :is(svg,small) {display:none}
+  .sd[data-compact-battle] .vb-event:has(.bc-pilots) {gap:4px}
+  .sd[data-compact-battle] .vb-event:has(.bc-pilots)>div {
+    display:block;position:absolute;top:calc(100% + 3px);left:4px;right:4px;white-space:nowrap;text-overflow:ellipsis
+  }
+  .sd[data-compact-battle] .vb-event:has(.bc-pilots) .bc-switch {margin-right:auto}
+  .sd .bc-scope>header .vb-ahead {padding-inline:6px}
+  .sd .bc-scope>header .vb-ahead :is(time,span) {display:none}
+  .sd .bc-scope>header :is(select,button) {padding-inline:6px}
+  .sd .bc-scope>header .vb-clock select {width:57px}
+  .bc-flight .bc-targets {max-height:24dvh}
+  .bc-flight .bc-targets span,.bc-flight .bc-targets em {font-size:10px}
+  .bc-flight .bc-targets svg {flex:none}
+  .bc-flight .bc-choice button {font-size:12px;padding-inline:1px}
+  .sd .bc-flight .bc-choice small {font-size:9px}
+}
+@media (max-width:360px) {
+  .bc-scope[open] {grid-template-columns:minmax(0,1fr)}
+  .sd .bc-scope>header {padding-inline:4px;gap:2px}
+  .sd .bc-scope>header :is(select,button) {padding-inline:4px}
+  .sd .bc-scope>header .vb-clock button {width:36px}
+  .bc-scope .bc-heading {gap:4px}
+  .bc-scope .bc-heading button {padding-inline:5px}
+  .bc-scope .bc-heading button:not(.bc-mobile) {min-width:0;overflow-wrap:anywhere}
+  .bc-scope .bc-detail {font-size:10px;padding-inline:4px}
+  .bc-flight .bc-targets button {padding-inline:3px}
+  .sd[data-vessel][data-compact-battle] .vb-event .bc-switch button {padding-inline:5px}
+}
+@media (max-height:530px) and (min-width:580px) {
+  .bc-scope .bc-flight-bar {display:flex;flex-wrap:nowrap;gap:4px}
+  .bc-scope .bc-flight-bar nav button {min-width:66px}
+  .bc-scope .bc-flight-bar button {min-width:0}
+  .bc-scope .bc-flight-bar nav small {font-size:9px}
+  .bc-flight .bc-camera {margin-top:5px}
+  .bc-flight .bc-camera select {min-height:28px;padding-block:2px}
+  .bc-flight:has(.bc-camera) .bc-targets {max-height:calc(98dvh - 242px)}
+}
