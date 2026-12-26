@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createSignal, onSettled } from 'solid-js';
-import type { AdmiralSheet } from '~/components/ship/AdmiralDock';
+import { ShipKey, StationFan, type AdmiralSheet, type FanStation } from '~/components/ship/AdmiralDock';
+import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
@@ -30,16 +31,17 @@ import './uncharted.css';
 // The frame of the Uncharted page on the shared deck. It stands where
 // Admiral's dock stands and in the same shape: the chart's tools at the top,
 // a tab on the left edge, the ashore and course keys in the corner, and the
-// ship's key with its fan of stations in the middle. Her boards stand beside
-// the chart, the town is a screen of its own, and cards ask for an answer.
+// ship's key with its fan of stations in the middle. The key and the fan are
+// the deck's own parts. Her boards stand beside the chart, the town is a
+// screen of its own, and cards ask for an answer.
 
-type GlyphName = Parameters<typeof Glyph>[0]['name'];
-/** The stations of the fan, left to right. The fifth, above them, is the ship herself. */
-const stations: [BoardId | 'helm', GlyphName, string, string, string][] = [
-  ['helm', 'compass', 'Helm', 'Take the helm · H', '#85e6ff'],
-  ['crew', 'people', 'Crew', 'Officers, hands and wages', '#c3abff'],
-  ['ledger', 'trends', 'Ledger', 'The purse and the books · E', '#7cebc1'],
-  ['story', 'book', 'Story', 'The story so far · M', '#ffd28a'],
+/** The stations of the fan, left to right along its arc. The ship herself is its crown. */
+const stations: FanStation<BoardId | 'helm'>[] = [
+  { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#85e6ff', icon: 'helm', shortcut: 'H' },
+  { key: 'crew', label: 'Crew', title: 'Officers, hands and wages', ink: '#c3abff', icon: () => <Icon name="crew" size={24} /> },
+  { key: 'ship', label: 'Ship', title: 'Her decks, her yard work, her craft and the bench', ink: '#dcefff', icon: () => <Icon name="wren" size={24} /> },
+  { key: 'ledger', label: 'Ledger', title: 'The purse and the books', ink: '#7cebc1', icon: 'trade', shortcut: 'E' },
+  { key: 'story', label: 'Story', title: 'The story so far', ink: '#ffd28a', icon: () => <Icon name="story" size={24} />, shortcut: 'M' },
 ];
 /** Aurora's boards, asked for by a key or a link, and the board of hers that answers. */
 const answer: Partial<Record<AdmiralSheet, BoardId>> = {
@@ -105,7 +107,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
-  const readings = () => 'Hull ' + Math.round(hull()) + '% · Fuel ' + Math.round(tank()) + '%';
   /** One of her boards, with whatever sheet or fan the deck had up put away. */
   const board = (key: BoardId, toggle = true) => {
     props.deck.change();
@@ -133,7 +134,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           aria-expanded={props.ui.board() === 'port' ? 'true' : 'false'}
           onClick={() => board('port')}
         >
-          <Glyph name="apps" size={18} />
+          <DeckIcon name="boards" size={19} />
           <span>Port</span>
         </button>
         <button
@@ -143,7 +144,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           aria-expanded={props.deck.sheet() === 'view' ? 'true' : 'false'}
           onClick={() => sheetOf('view')}
         >
-          <Glyph name="layers" size={19} />
+          <DeckIcon name="layers" size={20} />
           <span>View</span>
         </button>
       </nav>
@@ -156,7 +157,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         onClick={() => board('jobs')}
       >
         <Glyph name="jobs" size={21} />
-        Jobs
+        <span>Jobs</span>
         <Show when={game().jobs.length}>
           <em title="Jobs in hand">{game().jobs.length}</em>
         </Show>
@@ -178,7 +179,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           aria-expanded={props.deck.sheet() === 'course' ? 'true' : 'false'}
           onClick={() => sheetOf('course')}
         >
-          {props.deck.mark()?.icon ?? <Glyph name="route" size={19} />}
+          {props.deck.mark()?.icon ?? <DeckIcon name="course" size={21} />}
           <span>{props.deck.mark()?.name ?? 'Course'}</span>
         </button>
       </nav>
@@ -208,47 +209,20 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </div>
       <div class="am-dock">
         {props.deck.leg()}
-        <button
-          class="am-ship"
-          aria-label="Ship controls"
-          title={'Ship controls · ' + readings()}
-          aria-expanded={props.deck.fan.open() ? 'true' : 'false'}
-          aria-controls="uc-stations"
-          onClick={() => props.deck.fan.toggle()}
-        >
-          <svg class="am-gauges" viewBox="0 0 80 80" aria-hidden="true">
-            <circle cx="40" cy="40" r="36" />
-            <circle cx="40" cy="40" r="36" pathLength="100" stroke={hull() < 30 ? '#ff9274' : '#81f0c4'} stroke-dasharray={hull() * 0.425 + ' 100'} transform="rotate(103.5 40 40)" />
-            <circle cx="40" cy="40" r="36" pathLength="100" stroke={tank() < 15 ? '#ffb061' : '#70dfff'} stroke-dasharray={tank() * 0.425 + ' 100'} transform="rotate(-76.5 40 40)" />
-          </svg>
-          <Glyph name={props.deck.fan.open() ? 'close' : 'ship'} size={31} />
-          <Glyph name="down" size={15} />
-        </button>
-        <nav id="uc-stations" class="am-fan" aria-label="Ship stations" hidden={!props.deck.fan.open()}>
-          <For each={stations}>
-            {([key, icon, name, title, ink]) => (
-              <button
-                data-station={name}
-                title={title}
-                aria-keyshortcuts={key === 'helm' ? 'H' : key === 'ledger' ? 'E' : key === 'story' ? 'M' : undefined}
-                style={{ '--ink': ink }}
-                disabled={key === 'helm' && !props.deck.helm.ready()}
-                onClick={() => {
-                  if (key !== 'helm') return board(key, false);
-                  props.ui.setBoard(undefined);
-                  props.deck.helm.take();
-                }}
-              >
-                <Glyph name={icon} size={21} />
-                {name}
-              </button>
-            )}
-          </For>
-          <button class="am-bridge" title="Her decks, her yard work, her craft and the bench" onClick={() => board('ship', false)}>
-            Ship <Glyph name="right" size={14} />
-            <small>{readings()}</small>
-          </button>
-        </nav>
+        <ShipKey open={props.deck.fan.open()} toggle={props.deck.fan.toggle} controls="uc-stations" hull={hull()} fuel={tank()} />
+        <StationFan
+          id="uc-stations"
+          open={props.deck.fan.open()}
+          stations={stations}
+          disabled={(key) => key === 'helm' && !props.deck.helm.ready()}
+          hull={hull()}
+          fuel={tank()}
+          pick={(key) => {
+            if (key !== 'helm') return board(key, false);
+            props.ui.setBoard(undefined);
+            props.deck.helm.take();
+          }}
+        />
       </div>
     </Show>
   );

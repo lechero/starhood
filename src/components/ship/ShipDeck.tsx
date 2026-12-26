@@ -16,7 +16,7 @@ import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
-import { AdmiralRuler } from './AdmiralRuler';
+import { AdmiralRuler, viewIcon } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
 import { dispatchLocal, localShip } from '~/engine/local-command';
@@ -255,6 +255,7 @@ import './freight.css';
 import './jobs.css';
 import './free-view.css';
 import './admiral-hud.css';
+import './admiral-console.css';
 import './admiral-battle.css';
 
 // Both forms of Economy share one desk. Defer the yard, ledgers and
@@ -7539,8 +7540,8 @@ export function ShipDeck(props: {
                 <button class="am-scale" aria-label="Zoom presets" aria-expanded={tray() === 'zoom' ? 'true' : 'false'}
                   onClick={() => toggleTray('zoom')}>
                   <Show when={tray() !== 'zoom'} fallback={<Glyph name="close" size={17} />}>
-                    {localGrid() ? 'Grid' : smartBand(scale()!.admiral!, routeLens())}
-                    <Glyph name="down" size={12} />
+                    <i><Glyph name={viewIcon(localGrid() ? 'Local' : smartBand(scale()!.admiral!, routeLens()))} size={19} /></i>
+                    <span>{localGrid() ? 'Grid' : smartBand(scale()!.admiral!, routeLens())} <Glyph name="down" size={12} /></span>
                   </Show>
                 </button>
               </Show>

@@ -5,7 +5,7 @@ Choose **Play Admiral** on Home. If a flight is saved, the button reads **Contin
 - Tap a ship, world or station for its available actions. The selected contact stays marked when you switch stations. Use **Frame** to find it again, or the × beside it to clear the mark. A lost track shows no bearing until sensors reacquire it.
 - Open **Fleet** on the left for vessels, orders and signals. The radar button at bottom left switches between the formation and the ship. The smaller button beside it opens **Course** and shows the destination when one is known.
 - Drag the ruler on the right to zoom. On a phone, tap the current scale below it for **Ship**, **Fleet**, **Orbit** and **Sol**. Turn **Grid** on or off at orbital ranges up to 2 million km. The zoom stays put. Ship icons can be enlarged for visibility. Sol compresses distances beyond 1 AU. Range and time readings stay physical.
-- Use the play button at bottom right to start or pause time. The clock identifies the active flight, fleet, remote command, practice or preview. Tap the time to change speed.
+- Tap the clock dial at bottom right to start or pause time. Its hands show flight time and its rim lights one notch for each step of speed. The label names the active flight, fleet, remote command, practice or preview. Step the speed with the arrows beside the dial, or tap the time and choose a rate. On a phone the clock is the dial alone: the small gauge key beside it shows the speed as a needle and opens the rates, with the time and date.
 - Open [Operations](/admiral?board=operations) with the grid button at the upper right or press **G**. The top card shows the next decision. The tabs lead to Threats, Contracts, Economy and Story.
 
 ## Try a delivery

@@ -21,6 +21,8 @@ const views = {
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
+/** The icon the rail draws beside a view, for a key that has no room for its name. */
+export const viewIcon = (view: keyof typeof views) => views[view].icon;
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;

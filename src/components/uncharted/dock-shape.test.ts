@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 // Her dock is drawn in the shape of Admiral's and styled by the deck's own
-// sheets: it carries the deck's class names and no copy of their rules. When
-// main renames or drops one of them, her page loses its look without a word.
-// These tests say the word: the next merge of main fails here, and her frame
-// is brought in line with the new dock before anybody sees it broken.
+// sheets: it carries the deck's class names and no copy of their rules. The
+// ship's key and the fan of stations are the deck's own parts, so those two
+// change with Admiral's. The rest she draws herself: when main renames or
+// drops one of those names, her page loses its look without a word. These
+// tests say the word: the next merge of main fails here, and her frame is
+// brought in line with the new dock before anybody sees it broken.
 
 const ship = join(__dirname, '../ship');
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -28,15 +30,21 @@ const borrowed = (source: string) =>
 it('carries only class names the deck still styles', () => {
   const names = borrowed(frame);
   expect(names).toEqual(
-    expect.arrayContaining(['am-tools', 'am-fleet', 'am-shortcuts', 'am-dock', 'am-ship', 'am-gauges', 'am-fan', 'am-bridge', 'sb-hud', 'sb-track', 'bs-tabs']),
+    expect.arrayContaining(['am-tools', 'am-fleet', 'am-shortcuts', 'am-dock', 'sb-hud', 'sb-track', 'bs-tabs']),
   );
   const gone = names.filter((name) => !deckStyles.includes('.' + name));
   expect(gone, 'the deck no longer styles these: bring her frame in line with AdmiralDock').toEqual([]);
 });
 
 it('stands in every place where Admiral’s dock stands', () => {
-  const places = borrowed(dock);
-  expect(places.length).toBeGreaterThan(5);
+  // The key and the fan are taken whole. Every other place she draws under the deck's name for it.
+  const shared = ['ShipKey', 'StationFan'].map((part) => dock.slice(dock.indexOf('export function ' + part), dock.indexOf('\n}\n', dock.indexOf('export function ' + part))));
+  for (const part of shared) expect(part.length).toBeGreaterThan(200);
+  expect(borrowed(shared.join('\n'))).toEqual(expect.arrayContaining(['am-ship', 'am-gauges', 'am-fan']));
+  expect(frame).toMatch(/<ShipKey\b/);
+  expect(frame).toMatch(/<StationFan\b/);
+  const places = borrowed(dock).filter((name) => !borrowed(shared.join('\n')).includes(name));
+  expect(places.length).toBeGreaterThan(3);
   const missing = places.filter((name) => !frame.includes(name));
   expect(missing, 'Admiral’s dock has a part hers has not').toEqual([]);
 });
@@ -46,10 +54,14 @@ it('keeps no copy of the deck’s dock rules', () => {
   expect(frame).not.toMatch(/uc-dock|uc-strip|uc-chip|uc-helm/);
 });
 
-it('has four stations and the ship in the fan, as the deck lays five out', () => {
-  // The deck places the first four keys of the fan by their order, and the fifth above them.
-  const stations = frame.slice(frame.indexOf('const stations'), frame.indexOf('];', frame.indexOf('const stations')));
-  expect(stations.match(/^\s+\['/gm)?.length).toBe(4);
-  expect(deckStyles).toMatch(/\.am-fan button:nth-child\(4\)/);
-  expect(deckStyles).not.toMatch(/\.am-fan button:nth-child\(5\)/);
+it('has five stations in the fan, the ship at its crown, as the deck lays five out', () => {
+  // The deck places each key of the fan along one arc by its number, so the third of five is the crown.
+  const keys = (source: string) =>
+    [...source.slice(source.indexOf('const stations'), source.indexOf('];', source.indexOf('const stations'))).matchAll(/^\s+\{ key: '([^']+)'/gm)].map((found) => found[1]);
+  expect(keys(frame)).toHaveLength(5);
+  expect(keys(frame)[2]).toBe('ship');
+  expect(keys(dock)).toHaveLength(5);
+  expect(keys(dock)[2]).toBe('Bridge');
+  expect(deckStyles).toMatch(/\.am-fan button \{[^}]*--turn:calc\(\(var\(--i\)/);
+  expect(deckStyles).not.toMatch(/\.am-fan button:nth-child/);
 });
