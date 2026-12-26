@@ -369,6 +369,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
             <h3>Her plan · a dashed room is one a yard can add</h3>
             <DeckPlan game={game()} />
             <h3>Upgrades</h3>
+            <Show when={town().yard > 0} fallback={<p class="uc-hint">A dock mends a hull and fits a drill pack. A new tier or a new craft is a job for a yard.</p>}>
             <div class="uc-cmds">
               <For each={Object.values(lines)}>
                 {(line) => {
@@ -385,6 +386,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 }}
               </For>
             </div>
+            </Show>
             <h3>Small craft · {game().craft.length} of {s().cradles} cradles taken</h3>
             <div class="uc-cmds">
               <For each={craftOn(props.town, game())}>
