@@ -88,3 +88,29 @@
   .pp-deed-card { break-inside: avoid; page-break-inside: avoid; }
 }
 .pp-acts > .uc-cmd { flex: 1 1 240px; }
+
+/* The table map of the claims office. */
+.pp-map .world { opacity: 0.92; }
+.pp-map .edge { fill: none; stroke: var(--pp-room); stroke-opacity: 0.6; stroke-width: 1.2; }
+.pp-map .grid { fill: none; stroke: var(--pp-room); stroke-opacity: 0.28; stroke-width: 1; }
+.pp-map .orbit { fill: none; stroke: var(--pp-room); stroke-opacity: 0.45; stroke-width: 1.1; }
+.pp-map .body { fill: #c9d6e2; stroke: #07121e; stroke-width: 1; }
+.pp-map .sun { fill: var(--pp-gold); }
+.pp-map .here { fill: none; stroke: var(--pp-on); stroke-width: 2; }
+.pp-map .place { font-size: 14px; font-weight: 550; fill: var(--pp-on); paint-order: stroke; stroke: #07121e; stroke-width: 3.5px; stroke-linejoin: round; }
+.pp-map .name { paint-order: stroke; stroke: #07121e; stroke-width: 3.5px; stroke-linejoin: round; }
+.pp-map .hit { fill: #fff; fill-opacity: 0; stroke: none; }
+.pp-map .pin { fill: #07121e; fill-opacity: 0.55; stroke: var(--pp-gold); stroke-width: 2.6; }
+.pp-map .pin.held { fill: var(--pp-gold); fill-opacity: 1; stroke: #07121e; stroke-width: 1.5; }
+.pp-map .pin.spent { stroke: var(--pp-dim); }
+.pp-map .cross { fill: none; stroke: #d5e1ec; stroke-width: 2; stroke-linecap: round; }
+.pp-map .dot { fill: var(--pp-dim); stroke: #07121e; stroke-width: 1; }
+.pp-map .bm-pin[data-state='quiet'] .name { fill: #a9bccd; font-weight: 500; }
+.pp-map .bm-pin[role='button']:hover .hit, .pp-map .bm-pin[role='button']:focus-visible .hit, .pp-map .bm-pin[aria-pressed='true'] .hit { fill-opacity: 0.12; stroke: #fff; stroke-width: 1.5; }
+.pp-box > .pp-map { min-width: 960px; }
+
+/* Her sheet in figures, as the harbour office keeps it. */
+.pp-sheet { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 5px; }
+.pp-sheet div { display: grid; gap: 1px; padding: 7px 10px; border-radius: 10px; background: #0c1d2e; }
+.pp-sheet dt { font: 600 10.5px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #93adc4; }
+.pp-sheet dd { margin: 0; font: 620 13px/1.3 var(--font-sans); color: #f0f8ff; }

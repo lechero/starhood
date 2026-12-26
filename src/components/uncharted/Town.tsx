@@ -16,6 +16,8 @@ import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, D
 import type { HandedBack } from '~/lib/uncharted/deed-paper';
 import { dayOf, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
 import { Arrival, Portrait, Room } from './art';
+import { BeltMap } from './BeltMap';
+import { DeckPlan, ShipPapers } from './DeckPlan';
 import { Deed } from './Deed';
 import { Icon } from './icons';
 import { tonnes, usePlay, type Ui } from './play';
@@ -257,6 +259,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 <em>{game().renamed ? cr(RENAME_FEE) : 'Free once'}</em>
               </button>
             </form>
+            <h3>Ship’s papers</h3>
+            <ShipPapers game={game()} />
             <h3>Plot a course</h3>
             <div class="uc-cmds">
               <For each={townIds.filter((t) => t !== props.town)}>
@@ -358,6 +362,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                 onRun={() => act((g) => repair(g, port(g)))}
               />
             </div>
+            <h3>Her plan · a dashed room is one a yard can add</h3>
+            <DeckPlan game={game()} />
             <h3>Upgrades</h3>
             <div class="uc-cmds">
               <For each={Object.values(lines)}>
@@ -542,6 +548,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
 
         <Show when={place() === 'claims'}>
           <div class="uc-room">
+            <h3>The table map</h3>
+            <BeltMap game={game()} />
             <h3>Sites for sale · the cabinet changes every six days</h3>
             <div class="uc-jobs">
               <For each={listing(game())}>

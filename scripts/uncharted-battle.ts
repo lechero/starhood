@@ -65,7 +65,8 @@ interface Fit {
   /** Mounts in use, for the odds of the card. */
   mounts: number;
 }
-const shield = (partById as Record<string, { effect?: { strength?: number } } | undefined>)['shield-s']?.effect?.strength ?? 12;
+const light = partById('shield-s')?.effect;
+const shield = light?.kind === 'shield' ? light.strength : 12;
 const fits: Fit[] = [
   { name: 'Windfall, starting fit', hull: magpie.hullPoints, g: lines.drive.steps[0], guns: 1, missiles: 0, shield: 0, mounts: 2 },
   { name: 'Windfall, well fitted', hull: lines.frame.steps[2], g: lines.drive.steps[1], guns: 1, missiles: 4, shield, mounts: 3 },
@@ -229,7 +230,7 @@ function table(title: string, rules: Rules) {
     ]);
     return { fit, fights, rate: won.length / FIGHTS };
   });
-  cells(['  ended by', ...ends]);
+  cells(['  ended by', 'sunk', 'driven off', 'gave up', 'beaten', 'open']);
   for (const { fit, fights } of results) cells(['  ' + fit.name.replace('Windfall, ', ''), ...ends.map((end) => fights.filter((f) => f.end === end).length)]);
   return results;
 }
@@ -238,7 +239,7 @@ console.log(`Shadow astern: ${raider.name} (${raider.hull} hull points, ${raider
 const results = table(`1. Her gunner fires inside 1,000 km, ${BELT} rounds a belt`, usual);
 
 console.log('\nHull points lost in a fight');
-cells(['Fit', 'won: least', 'mean', 'most', 'lost: least', 'mean', 'most']);
+cells(['Fit', 'won: least', 'mean', 'most', 'lost: min', 'mean', 'most']);
 for (const { fit, fights } of results) {
   const cost = (list: Fight[]) => list.map((f) => fit.hull - f.hull);
   const row = (list: number[]) => (list.length ? [Math.min(...list), mean(list).toFixed(0), Math.max(...list)] : ['-', '-', '-']);
@@ -248,7 +249,7 @@ for (const { fit, fights } of results) {
 // The odds the meeting card shows for the same two ships (src/lib/uncharted/raiders.ts, `answers`):
 // her hull and guns against theirs, less 12, and then the crew's points.
 console.log('\nThe card against the fight');
-cells(['Fit', 'us', 'them', 'card bare', 'no Tactical', 'Tactical 3', 'fight', 'bare off by']);
+cells(['Fit', 'us', 'them', 'card bare', 'no Tact.', 'Tact. 3', 'fight', 'off by']);
 for (const { fit, rate } of results) {
   const us = fit.hull + 25 * 2 + (fit.mounts - 2) * 18,
     them = raider.hull + raider.guns * 30,
@@ -261,7 +262,7 @@ table('2. The pirate crew of the battle page left alone: she never finds a round
 
 // What makes it a risk: how much she can throw before her belts are empty.
 console.log('\n3. Win rate by the rounds in each of her belts');
-cells(['Rounds a belt', ...fits.map((fit) => fit.name.replace('Windfall, ', ''))]);
+cells(['Rounds a belt', 'starting', 'well']);
 for (const belt of [30, 45, 60, 90, 120])
   cells([
     belt,
