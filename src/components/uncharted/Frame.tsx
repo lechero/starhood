@@ -16,7 +16,8 @@ import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/li
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns, typicalDays } from '~/lib/uncharted/towns';
-import { showWindfall, type CradleLook } from '~/engine/uncharted/windfall-look';
+import { showWindfall } from '~/engine/uncharted/windfall-look';
+import { cradleLooks } from './cradle-look';
 import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
@@ -358,14 +359,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   createEffect(
     () => ({
       pods: usedPods(game()),
-      cradles: Array.from({ length: sheet(game()).cradles }, (_, i): CradleLook | undefined => {
-        const craft = game().craft[i];
-        if (!craft) return undefined;
-        if (craft.away) return 'away';
-        if (craft.pack === 'drill') return 'drill';
-        // The shuttle is at the port's lock while the captain is ashore.
-        return i === 0 && props.ui.ashore() ? 'away' : i === 0 && game().cabins.length ? 'cabin' : 'empty';
-      }),
+      cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       upgrades: game().upgrades,
       hull: game().hull / sheet(game()).hullPoints,
     }),
