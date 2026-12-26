@@ -28,7 +28,8 @@ const real: Fly = (game, from, to, fuelKg, drive) => {
 };
 const fly = process.argv.includes('--legs') ? byLegs : real;
 const route: TownId[] = ['shackleton', 'phobos-yard', 'occator'];
-const MONTH = 30;
+// Days worked at the claims: a month, or `--stay=days` to see further.
+const MONTH = Number(flag('stay') ?? 30);
 
 interface Played {
   seed: number;
@@ -114,4 +115,15 @@ for (const captain of Object.values(captains)) {
     '          tiers 1, 2 and 3 within reach of the purse · day 30: ' + reach(col((p) => on(p, 30)) ?? 0) +
       ' · day 90: ' + reach(col((p) => on(p, 90)) ?? 0) + ' · the richest save on day 90: ' + reach(Math.max(...runs.map((p) => on(p, 90)))),
   );
+  // The day the purse first covers the cheapest tier 3, and the dearest, while she works her claims.
+  const first = (price: number) => {
+    const days = runs.map((p) => {
+      const day = p.month.findIndex((purse) => purse >= price);
+      return day < 0 || p.days[2] === undefined ? undefined : p.days[2] + day + 1;
+    });
+    const reached = days.filter((d): d is number => d !== undefined);
+    return reached.length ? 'day ' + middle(reached) + ' (' + reached.length + ' of ' + runs.length + ')' : 'not in ' + MONTH + ' days at the claims';
+  };
+  const dear = tiers.map((line) => line.price[2]);
+  console.log('          the cheapest tier 3 (' + Math.min(...dear) + ' cr) within reach: ' + first(Math.min(...dear)) + ' · the dearest (' + Math.max(...dear) + ' cr): ' + first(Math.max(...dear)));
 }

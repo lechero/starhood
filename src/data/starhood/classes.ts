@@ -4,6 +4,8 @@
 import type { Class } from '../../lib/flight/registry';
 import type { Article } from '../encyclopedia/page';
 
+/** The classes whose length is stated. Such a page has its place in the order by size and a scale view. The registry states none: hers is on her ship sheet. */
+export const classLengths: Partial<Record<Class, number>> = { Magpie: 140 };
 export const classArticles: Record<Class, Article> = {
   Hauler: {
     summary: 'The ship that everybody has flown and nobody has a picture of. If it came in a box, a hauler brought it.',

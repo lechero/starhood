@@ -1,6 +1,6 @@
 import { classmates, type Fact, type Link } from '~/data/encyclopedia/page';
 import type { Organisation } from '~/data/encyclopedia/organisation';
-import { classArticles, wrenArticle } from '~/data/starhood/classes';
+import { classArticles, classLengths, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
@@ -144,6 +144,7 @@ const classEntries = classes.map((c): Entry => {
       ...others.map((to): Link => ({ to, as: 'operated by' })),
     ],
     source: { sol: c },
+    metres: classLengths[c],
   });
 });
 
