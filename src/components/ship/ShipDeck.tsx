@@ -54,6 +54,7 @@ import type { PassageOffer } from '~/lib/flight/passage';
 import { HelmHud, burnKeys, type HelmEye, type HelmView } from './HelmHud';
 import { helmDistance, helmHeight, helmTime, spoken } from '~/engine/helm-chart';
 import { courseLines } from '~/engine/helm-course';
+import { swingCard, type SwingAsk, type SwingPicture } from '~/engine/helm-swing';
 import { HELM_HORIZON_KM, PLANE_SAME } from '~/lib/flight/nav-plot';
 import { HELM_BURN_RATE, burnAxes, burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { PassageQuote } from '~/engine/ship-session';
@@ -474,6 +475,8 @@ export function ShipDeck(props: {
     return axis && { axis, g: helmThrottles[helmThrottle()].g };
   };
   const [helmSays, setHelmSays] = createSignal<string>();
+  // The slingshot she plans or flies, as it stood when the last frame was drawn.
+  const [swinging, setSwinging] = createSignal<SwingPicture>();
   const [helmTargets, setHelmTargets] = createSignal<HelmView['targets']>([]);
   const [helmQuote, setHelmQuote] = createSignal<PassageQuote>();
   // It keeps to the main view. A board, a sheet or another screen puts it by.
@@ -3554,6 +3557,7 @@ export function ShipDeck(props: {
     // After the frame is drawn, so the camera this asks for is the one the
     // next frame is given.
     showCompany(current);
+    const swing = readSwing();
     if (
       (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
@@ -3566,6 +3570,8 @@ export function ShipDeck(props: {
       // A cargo run inked on the chart moves on the market's clock.
       (economyInk() && traffic().haulage.runs.length > 0) ||
       current.previewPlaying ||
+      // It is worked out a little on every frame, with the clock held too.
+      swing?.seeking ||
       (!mission && !current.paused)
     )
       wake();
@@ -4572,6 +4578,7 @@ export function ShipDeck(props: {
           if (session.ship.freeFlight?.burn) helmBurn();
           else if (backLabel()) goBack();
           else if (helmAim()) aimHelm();
+          else if (swinging()) putSwingBy();
           else closeHelm();
         } else if (picked()) letGo();
         else if (hasDock() && !focused() && !preview() && backLabel()) goBack();
@@ -5163,6 +5170,7 @@ export function ShipDeck(props: {
   }
   function closeHelm() {
     helmBurn();
+    putSwingBy();
     setHelmOpen(false);
     sayHelm();
     canvas.focus({ preventScroll: true });
@@ -5299,6 +5307,75 @@ export function ShipDeck(props: {
     if (!km) return;
     setNavigationInk(true);
     view?.zoomKm(km);
+  }
+  // ── A slingshot from the helm ─────────────────────────────────────────
+  // The session works it out, counts it down and keeps her to it. The deck
+  // sets the throttle it is planned for and shows the chart it is drawn on.
+  const slowedFor: Record<SwingPicture['phase'], string> = {
+    seek: 'while the burn is worked out',
+    none: 'while you plan',
+    plan: 'while you plan',
+    wait: 'for the burn',
+    burn: 'for the burn',
+    touch: 'for the touch-up',
+    set: 'for the pass',
+    past: 'for the pass',
+  };
+  let swingShown = false;
+  let swingPlan: SwingPicture['plan'];
+  function planSwing(ask: Partial<SwingAsk> & { best?: boolean }) {
+    let most = 0;
+    for (const step of helmThrottles) if (!preflight(step.g)) most = step.g;
+    if (!swinging()) {
+      // One thing at a time: she is flown at a pass, and not at a ship.
+      if (helmAim()) pinContact();
+      swingShown = false;
+    }
+    session.planSwing(ask, most);
+    setSwinging(session.swing());
+    wake();
+  }
+  function flySwing(on: boolean) {
+    session.flySwing(on);
+    if (on && swinging()?.plan?.kind === 'depart') showSwing('orbit');
+    setSwinging(session.swing());
+    wake();
+  }
+  function putSwingBy() {
+    session.dropSwing();
+    setSwinging(undefined);
+    swingPlan = undefined;
+    wake();
+  }
+  function readSwing() {
+    const picture = session.swing();
+    if (!picture && !swinging()) return;
+    // However the helm was closed, its plan goes with it.
+    if (!helmOpen()) return void putSwingBy();
+    setSwinging(picture);
+    const plan = picture?.plan;
+    if (!plan) return picture;
+    // The first plan is shown whole: out of her orbit, past that world and on.
+    if (picture.phase === 'plan' && !picture.seeking && !swingShown) {
+      swingShown = true;
+      if (helmShown()) showSwing('course');
+    }
+    // Each burn it asks for has a throttle of its own. The captain may still set another.
+    if (plan !== swingPlan && (picture.phase === 'wait' || picture.phase === 'touch') && !session.ship.freeFlight?.burn) {
+      swingPlan = plan;
+      setHelmThrottle(helmThrottles.findIndex((step) => step.g === plan.burn.g));
+    }
+    return picture;
+  }
+  function showSwing(what: 'course' | 'orbit') {
+    leaving();
+    setHost('');
+    if (what === 'orbit') return helmChart();
+    const km = session.swingReach();
+    if (!km) return;
+    setNavigationInk(true);
+    view?.zoomKm(km);
+    wake();
   }
   const split = (text: string) => {
     const at = text.indexOf(' ');
@@ -5509,6 +5586,8 @@ export function ShipDeck(props: {
             : orbit.kind === 'impact'
               ? { tone: 'impact', text: 'Falls to ' + spoken(host.name) }
               : { tone: 'escape', text: 'On her way out of ' + spoken(host.name) + "'s hold" };
+    const swing = swinging();
+    const asked = swing?.plan && (swing.phase === 'wait' || swing.phase === 'touch' || (swing.phase === 'burn' && swing.left > 0));
     const doing = burn
       ? status.paused
         ? 'Drive set · ' + burnNames[burn.axis] + ' · ' + burn.g + ' g'
@@ -5523,16 +5602,21 @@ export function ShipDeck(props: {
         : burn && flight!.turning
           ? 'Bringing the bow round before the drive lights'
           : lit && status.rate > HELM_BURN_RATE
-            ? burnNotes[burn!.axis] + ' · clock held to ' + HELM_BURN_RATE + '× while she burns'
+            ? burnNotes[burn!.axis] +
+              (swing?.phase === 'burn' && status.effectiveRate < 0.9 * HELM_BURN_RATE
+                ? ' · clock slowed for the cut'
+                : ' · clock held to ' + HELM_BURN_RATE + '× while she burns')
             : lit
               ? burnNotes[burn!.axis]
               : status.paused
                 ? 'Clock held'
                 : path.end === 'impact' && status.rate > status.effectiveRate * 1.05
                   ? 'Clock slowed while she falls. Burn to lift the low point'
-                  : navigating() || solar()
-                    ? undefined
-                    : 'Hold a burn to change her orbit');
+                  : swing && status.rate > status.effectiveRate * 1.05
+                    ? 'Clock slowed ' + slowedFor[swing.phase]
+                    : navigating() || solar() || swing
+                      ? undefined
+                      : 'Hold a burn to change her orbit');
     return {
       ...base,
       mode,
@@ -5556,6 +5640,9 @@ export function ShipDeck(props: {
       burn: burn?.axis,
       burnHold: helmHold() ?? session.burnHold(),
       hint,
+      swing: swing && swingCard(swing, status.state.elapsed),
+      cue: asked ? swing!.plan!.burn.axis : undefined,
+      canSwing: session.swingable(),
     };
   });
   const overlaySwitches = () => (
@@ -6889,6 +6976,10 @@ export function ShipDeck(props: {
                 frame={framePin}
                 chart={helmChart}
                 look={helmLook}
+                swing={planSwing}
+                fly={flySwing}
+                dropSwing={putSwingBy}
+                show={showSwing}
                 close={closeHelm}
               />
             )}

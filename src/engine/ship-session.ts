@@ -98,9 +98,11 @@ import {
   type Prediction,
 } from '../lib/flight/hand-helm';
 import { burnAheadSteps, predictCourseSteps, type BurnAhead, type Course as WayAhead } from '../lib/flight/course-ahead';
+import { swingWorlds } from '../lib/flight/slingshot';
 import { atOnce, FrameShare, type Steps } from '../lib/flight/steps';
 import { helmDistance, spoken, type HelmInk, type NavInk } from './helm-chart';
 import { burnOutcome, courseInk, type CourseInk } from './helm-course';
+import { HelmSwing, type SwingAsk } from './helm-swing';
 import {
   HELM_HORIZON_KM,
   circleAt,
@@ -942,6 +944,8 @@ export class ShipSession {
       };
     }
     const leaves = picture.path.marks.find((mark) => mark.kind === 'escape');
+    const whatIf = this.helmWhatIf(considered, nowMs) && this.whatIf?.ink;
+    const swing = this.swing(nowMs);
     return {
       host: picture.host.id,
       path: picture.path,
@@ -954,7 +958,8 @@ export class ShipSession {
       onward: leaves?.into !== undefined ? live.layout.nodes[leaves.into].body.name : undefined,
       meets: leaves?.into !== undefined && live.layout.nodes[leaves.into].parent === picture.path.host,
       ahead: picture.ahead,
-      whatIf: this.helmWhatIf(considered, nowMs) && this.whatIf?.ink,
+      whatIf,
+      plan: swing && this.swinging.ink(swing),
     };
   }
 
@@ -1014,14 +1019,57 @@ export class ShipSession {
     const falls = this.helmPicture()?.course.legs.at(-1)!.marks.find((mark) => mark.kind === 'impact');
     if (falls)
       cap = Math.min(cap, Math.max(HELM_BURN_RATE, (falls.elapsed - ship.state.elapsed) / HELM_IMPACT_WARNING));
-    return cap;
+    // A planned burn is lit and let go of by hand, so the clock comes down to it.
+    return Math.min(cap, this.swinging.rate());
+  }
+
+  // Plotting the way ahead takes longer than a frame has, and so do the outcome
+  // of a burn and the search for a slingshot. While the deck moves they are
+  // worked out with a share of each frame.
+  private readonly plots = new FrameShare();
+  // The slingshot she plans or flies.
+  private readonly swinging = new HelmSwing({
+    ship: () => this.ship,
+    look: () => this.looking(),
+    course: () => this.path?.course,
+    plots: this.plots,
+  });
+  /** Ask for a pass of a world, or change what was asked. `most` is the hardest she can burn just now, in g. */
+  planSwing(ask: Partial<SwingAsk> & { best?: boolean }, most = Infinity) {
+    this.swinging.most = most;
+    this.swinging.set(ask);
+  }
+  /** The world a slingshot could be planned of from here, as it is spoken of. */
+  swingable() {
+    const picture = this.helmPicture();
+    if (!picture) return;
+    const { gravity, references } = this.ship;
+    const [world] = swingWorlds(gravity, picture.path.host, references, picture.course);
+    return world === undefined ? undefined : spoken(gravity.layout.nodes[world].body.name);
+  }
+  /** Take the plan up and count down to it, or go back to the planning. */
+  flySwing(on: boolean) {
+    if (on) this.swinging.fly();
+    else this.swinging.adjust();
+  }
+  dropSwing() {
+    this.swinging.drop();
+  }
+  /** Where the slingshot stands, or nothing where none is planned. */
+  swing(nowMs = performance.now()) {
+    if (!this.swinging.open) return;
+    // It waits while a course is looked ahead on.
+    if (this.nav.forecasting) return;
+    const picture = this.helmPicture(nowMs);
+    // Docked, or flown by the helm, she is out of the captain's hand and so is the plan.
+    if (!picture) return void this.swinging.drop();
+    const burn = this.ship.freeFlight?.burn;
+    const held = burn && this.whatIf?.cut ? this.whatIf.result?.ahead.course : undefined;
+    return this.swinging.read(picture.course, held);
   }
 
   // The way ahead, as it was last taken, and the real time it was taken at.
   private path?: { course: WayAhead; ahead: CourseInk; atMs: number; state: State; maneuvers: number };
-  // Plotting it takes longer than a frame has, and so does the outcome of a
-  // burn. While the deck moves both are plotted with a share of each frame.
-  private readonly plots = new FrameShare();
 
   /** Her orbit about the world that holds her and the way ahead of her with
    * the drive dark, while she is flown by hand. The path is costly, so it is
@@ -1082,13 +1130,22 @@ export class ShipSession {
   /** How far out a chart about her world has to reach to hold a leg of the
    * way ahead, in km from her. A pass is framed with the world she meets. */
   helmReach(leg: number): number | undefined {
-    const picture = this.helmPicture();
-    const item = picture?.ahead.legs.find((it) => it.leg === leg);
-    if (!picture || !item) return;
+    const item = this.helmPicture()?.ahead.legs.find((it) => it.leg === leg);
+    return item && this.reachOf(item.carried ?? item.own);
+  }
+  /** The same for a planned slingshot: out to the pass and all the way there. */
+  swingReach(): number | undefined {
+    const swing = this.swing();
+    const ink = swing && this.swinging.ink(swing);
+    if (!ink) return;
+    const pass = ink.ahead.legs[0];
+    const track = pass?.carried ?? pass?.own;
+    return Math.max(this.reachOf(ink), track ? this.reachOf(track) : 0);
+  }
+  private reachOf(track: { host: string; points: readonly Vec3[] }) {
     const live = this.ship.gravity;
     const { state } = this.ship;
     live.seek(state.elapsed);
-    const track = item.carried ?? item.own;
     const from = subtract(live.position(3 * live.layout.indexOf(track.host)), state.position);
     return 1.08 * Math.max(...track.points.map((p) => norm([p[0] + from[0], p[1] + from[1], p[2] + from[2]])));
   }
@@ -1103,6 +1160,8 @@ export class ShipSession {
     state?: State;
     maneuvers?: number;
     atMs: number;
+    /** It is held to the end of the burn that is planned, and not for a minute. */
+    cut?: boolean;
     result?: HelmWhatIf;
     ink?: HelmInk['whatIf'];
   };
@@ -1138,14 +1197,16 @@ export class ShipSession {
     const { ship } = this;
     const { state, maneuvers, fuel, references, mass } = ship;
     const bow = ship.attitude.forward.toArray() as Vec3;
-    const ahead = yield* burnAheadSteps(this.looking(), state, fuel, burn, HELM_WHAT_IF, references, bow, undefined, mass);
-    this.whatIf = { burn, state, maneuvers, atMs };
+    const cut = ship.freeFlight?.burn && this.swinging.toCut(burn);
+    const seconds = cut ?? HELM_WHAT_IF;
+    const ahead = yield* burnAheadSteps(this.looking(), state, fuel, burn, seconds, references, bow, undefined, mass);
+    this.whatIf = { burn, state, maneuvers, atMs, cut: cut !== undefined };
     if (!ahead) return;
     const { layout } = ship.gravity;
     const [path] = ahead.course.legs;
     const outcome = burnOutcome(ahead, layout);
     const change = ahead.deltaV * 1000;
-    const note = 'held 1 min · ' + (change < 10 ? change.toFixed(1) : change.toFixed(0)) + ' m/s';
+    const note = (cut === undefined ? 'held 1 min · ' : 'held to the cut · ') + (change < 10 ? change.toFixed(1) : change.toFixed(0)) + ' m/s';
     this.whatIf.result = { ahead, text: outcome.text, note };
     this.whatIf.ink = {
       host: layout.nodes[path.host].body.id,

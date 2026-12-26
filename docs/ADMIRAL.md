@@ -34,8 +34,9 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 5. Cast off again, pick **Meridian Yard** under **Target** and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.
 6. Back at the yard, select **1M km** on the card. The chart opens to everything within 1,000,000 km, with the Moon’s ships as one mark, **Moon · 8 in reach**. Pick one under **Around the Moon**, choose **Plot a course to the Moon** and read the dashed course before **Fly the course to the Moon**.
 7. Pick **Intrepid** and select **Edge-on**. The green dashed line is the flight the helm would fly, the violet line is where her orbit crosses yours, and the card reads the angle between the two planes and the nearest the two ships come.
+8. Cast off once more and select **Plan a slingshot**. The green dashed line leaves her orbit, swings past the Moon and goes on. Move **Pass at** and watch the turn change. Choose **Fly this slingshot**, speed up the clock, and at **Burn now** hold the button with the green rim until the card reads **Cut the drive**. If it then reads **Touch it up**, give the short burn it names.
 
-**Space** holds the clock and the drive with it. **X** cuts a latched burn. **Esc** cuts the drive first. It steps back through views before clearing the target and closing Helm. The keys, the throttle and the marks on the chart are listed under [Taking the helm](SHIP-ART.md#taking-the-helm-on-admiral).
+**Space** holds the clock and the drive with it. **X** cuts a latched burn. **Esc** cuts the drive first. It steps back through views before clearing the target or the slingshot and closing Helm. The keys, the throttle and the marks on the chart are listed under [Taking the helm](SHIP-ART.md#taking-the-helm-on-admiral).
 
 ## Command a defense
 

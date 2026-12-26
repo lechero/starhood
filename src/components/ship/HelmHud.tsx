@@ -2,6 +2,8 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { LegLine } from '~/engine/helm-course';
+import type { SwingAsk, SwingCard } from '~/engine/helm-swing';
+import { SwingPlanner } from './SwingPlanner';
 import { createOrderReview } from './order-review';
 import './helm-hud.css';
 
@@ -81,6 +83,10 @@ export interface HelmView {
   /** The same, short enough for a button. */
   reachMark: string;
   eye?: string;
+  /** The slingshot she plans or flies, the burn it asks for next, and the world one can be planned of. */
+  swing?: SwingCard;
+  cue?: BurnAxis;
+  canSwing?: string;
 }
 
 // The helm in the captain's hand, over the main view: where she is, the orbit
@@ -103,8 +109,16 @@ export function HelmHud(props: {
   chart: () => void;
   /** Look at the chart another way, or take it out to the whole of the helm's reach. */
   look: (eye: HelmEye | 'reach') => void;
+  /** Plan a slingshot or change what is asked of it, take it up or go back to planning, and put it by. */
+  swing: (ask: Partial<SwingAsk> & { best?: boolean }) => void;
+  fly: (on: boolean) => void;
+  dropSwing: () => void;
+  /** The chart out to the whole of the planned course, or back to her orbit. */
+  show: (what: 'course' | 'orbit') => void;
   close: () => void;
 }) {
+  // While a pass is being planned the card is the planner's. The burns come back with the flight of it.
+  const planning = () => !!props.view.swing && ['plan', 'seek', 'none'].includes(props.view.swing.phase) && !props.view.swing.flight && !props.view.burn;
   const groups = () => [...new Set(props.view.targets.map((target) => target.group))];
   // A burn is held for as long as the button is, unless it is latched.
   const press = (axis: BurnAxis, event: PointerEvent & { currentTarget: HTMLButtonElement }) => {
@@ -126,7 +140,7 @@ export function HelmHud(props: {
   let panel!: HTMLElement;
   createEffect(target, () => { panel.scrollTop = 0; });
   return (
-    <section ref={el => (panel = el)} class="hh" data-contact={!!props.view.aim} aria-label="Helm" data-mode={props.view.mode} data-lit={props.view.lit} data-more={more()}>
+    <section ref={el => (panel = el)} class="hh" data-contact={!!props.view.aim} aria-label="Helm" data-swing={props.view.swing?.phase} data-mode={props.view.mode} data-lit={props.view.lit} data-more={more()}>
       <header>
         <div>
           <small>
@@ -144,6 +158,15 @@ export function HelmHud(props: {
           </h2>
           <p>{props.view.doing}</p>
         </div>
+        <Show when={props.view.canSwing && !props.view.swing}>
+          <button
+            class="hh-swing-open"
+            title={'Work out the burn that swings her past ' + props.view.canSwing + ', for speed or a turn'}
+            onClick={() => props.swing({})}
+          >
+            Plan a slingshot
+          </button>
+        </Show>
         <button
           class="hh-more"
           aria-expanded={more() ? 'true' : 'false'}
@@ -156,7 +179,19 @@ export function HelmHud(props: {
           <Glyph name="close" size={15} />
         </button>
       </header>
-      <Show when={props.view.mode !== 'down'}>
+      <Show when={props.view.swing}>
+        {(swing) => (
+          <SwingPlanner
+            card={swing()}
+            planning={planning()}
+            set={props.swing}
+            fly={props.fly}
+            drop={props.dropSwing}
+            show={props.show}
+          />
+        )}
+      </Show>
+      <Show when={props.view.mode !== 'down' && !props.view.swing}>
         <div class="hh-aim">
           <label>
             <span>Target</span>
@@ -259,14 +294,14 @@ export function HelmHud(props: {
           </Show>
         </div>
       </Show>
-      <Show when={props.view.verdict}>
+      <Show when={!props.view.swing && props.view.verdict}>
         {(verdict) => (
           <p class="hh-verdict" data-tone={verdict().tone}>
             {verdict().text}
           </p>
         )}
       </Show>
-      <Show when={props.view.readings.length}>
+      <Show when={!props.view.swing && props.view.readings.length}>
         <dl>
           <For each={props.view.readings} keyed={false}>
             {(reading) => (
@@ -290,12 +325,13 @@ export function HelmHud(props: {
           <Glyph name="rocket" size={16} /> Cast off
         </button>
       </Show>
-      <Show when={props.view.mode === 'hand'}>
+      <Show when={props.view.mode === 'hand' && !planning()}>
         <div class="hh-pad" role="group" aria-label="Burns">
           <For each={pad}>
             {(axis) => (
               <button
                 data-axis={axis}
+                data-cue={props.view.cue === axis}
                 aria-pressed={props.view.burn === axis ? 'true' : 'false'}
                 aria-keyshortcuts={burnKeys[axis].cap}
                 disabled={!!props.view.burnHold}
@@ -358,7 +394,7 @@ export function HelmHud(props: {
           </button>
         </div>
       </Show>
-      <Show when={props.view.mode === 'hand' && !props.view.burnHold}>
+      <Show when={props.view.mode === 'hand' && !props.view.burnHold && !props.view.swing}>
         <Show when={props.view.whatIf} fallback={<p class="hh-what-if" data-idle>Point at a burn to see where it takes her</p>}>
           {(whatIf) => (
             <p class="hh-what-if" title={[whatIf().text, whatIf().note].filter(Boolean).join(' · ')}>
@@ -386,7 +422,7 @@ export function HelmHud(props: {
         </Show>
       </p>
       {/* Under the pad: a leg that comes or goes while she burns must not move the burns. */}
-      <Show when={props.view.onward.length}>
+      <Show when={props.view.onward.length && !props.view.swing}>
         <ol class="hh-onward" aria-label="The way ahead after that">
           <For each={props.view.onward} keyed={false}>
             {(line) => (
