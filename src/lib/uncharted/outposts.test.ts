@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MIN_TOLL } from '../world/encounters';
 import { leftIn, sellBack, siteOf, sites, trueReserve } from './claims';
 import { castOffHold, tick } from './game';
-import { ownCost, ownPods, sell, stow } from './goods';
+import { ownCost, ownPods, quoteSell, sell, stow } from './goods';
 import {
   BIG_BUNKER, BUNKER, GUARD_DAYS, GUARD_FEE, JUMP_CHANCE, JUMP_DAYS, JUMP_NOTICE_DAYS, JUMP_SHARE, OUTPOST_HOURS, OUTPOST_PRICE, OUTPOST_RATE,
   addWork, buildOutpost, bunker, bunkerOf, collect, collectHold, guardHold, hireGuard, hoursToAnswer, outpostHold, outpostPrice, rateOf, riskOf,
@@ -204,6 +204,16 @@ describe('B6: an outpost on a claim', () => {
     const back = ok(sellBack(emptied, site));
     expect(back.deeds).toEqual([]);
   });
+  it('is paid for by the first hold from the bunker on a grade D site, and by two holds wherever the ore is not ballast', () => {
+    const port: Record<string, TownId> = { ceres: 'occator', vesta: 'rheasilvia', psyche: 'psyche-deep', pallas: 'pallas-freehold' };
+    for (const s of sites) {
+      const town = port[s.near];
+      const hold = quoteSell({ ...lying(town, 1), hold: stow([], s.ore, 20) }, town, s.ore, 20)!;
+      if (s.grade === 'D') expect(hold, s.id).toBeGreaterThan(outpostPrice(s));
+      // Basalt is sold where the builders are, not beside Vesta.
+      if (s.ore !== 'basalt') expect(2 * hold, s.id).toBeGreaterThan(outpostPrice(s));
+    }
+  });
   it('rides in the save beside its deed, and a save from before there were outposts still loads', () => {
     const site = 'tin-kettle';
     const game = ok(hireGuard(ok(addWork(standing(owner('occator', 4, site), site), site, 'beacon')), site));
@@ -364,6 +374,10 @@ describe('B7: claim jumpers', () => {
     // Nothing is taken while the card is open.
     expect(deedOf(settleOutposts({ ...there, at: there.at + 900 }), 'tin-kettle').outpost!.pods).toBe(BUNKER);
     expect(warnings(there)[0].met).toBe(true);
+    // The open card rides in the save with the site it is about.
+    const stored = JSON.parse(JSON.stringify(there));
+    expect(readGame(stored)).toEqual(stored);
+    expect(readGame(stored)!.meeting!.site).toBe('tin-kettle');
   });
   it('keeps the bunker whole when she pays the toll or wins the fight, and loses the share when she runs or is beaten', () => {
     const { game, jump } = warned('tin-kettle');
@@ -458,6 +472,23 @@ describe('B7: claim jumpers', () => {
       expect(game.jumps!.length).toBeLessThanOrEqual(12);
       expect(lost).toBeGreaterThan(0);
     }
+  });
+  it('makes the guard a real choice: worth its fee at a raided site, about even at a watched seam of metal, and dear for watched ice', () => {
+    const port: Record<string, TownId> = { ceres: 'occator', vesta: 'rheasilvia', psyche: 'psyche-deep', pallas: 'pallas-freehold' };
+    /** What jumpers cost a day on average, with the bunker full when they come and the ore sold at the port beside the site. */
+    const lossADay = (id: string) => {
+      const s = siteOf(id)!;
+      const town = port[s.near];
+      const aPod = quoteSell({ ...lying(town, 1), hold: stow([], s.ore, 20) }, town, s.ore, 20)! / 20;
+      return (aPod * BUNKER * JUMP_SHARE[s.risk] * JUMP_CHANCE[s.risk]) / JUMP_DAYS;
+    };
+    for (const s of sites.filter((x) => x.risk === 'raided')) expect(lossADay(s.id), s.id).toBeGreaterThan(2 * GUARD_FEE);
+    expect(lossADay('the-sisters')).toBeGreaterThan(GUARD_FEE * 0.6);
+    expect(lossADay('the-sisters')).toBeLessThan(GUARD_FEE);
+    expect(lossADay('yalode-deep')).toBeLessThan(GUARD_FEE / 3);
+    // A beacon at a raided site is paid for by what it saves within two months.
+    const saved = lossADay('tin-kettle') * (1 - (JUMP_SHARE.watched * JUMP_CHANCE.watched) / (JUMP_SHARE.raided * JUMP_CHANCE.raided));
+    expect(works.beacon.price / saved).toBeLessThan(60);
   });
   it('has its numbers in the guide', () => {
     for (const text of ['one window of twelve days in four', 'one in two', 'six days', '30 cr a day', 'a third of the bunker', 'half of it'])

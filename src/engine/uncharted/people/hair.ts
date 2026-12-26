@@ -41,7 +41,8 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
     grey = h.grey ?? 0.9 * step(36, 68, look.age),
     paint = blend(h.paint, SILVER, grey),
     browPaint = blend(blend(h.paint, 0x1a1512, 0.35), SILVER, grey * 0.6),
-    beardPaint = blend(h.paint, SILVER, Math.min(1, grey * 1.25 + 0.05 * old)),
+    beardGrey = Math.min(1, grey * 1.2 + 0.05 * old),
+    beardPaint = blend(h.paint, SILVER, beardGrey),
     back = h.back ?? 0,
     styled = wrapped ? 'bald' : h.style;
   const round = (x: number, z: number) => Math.atan2(Math.abs(x), z);
@@ -130,15 +131,18 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
       c.box([0, 0.103, -0.008], [0.058, 0.02, 0.07], 0.016, { k: 0.01 });
       clip(c, 0.012);
     } else if (styled === 'bob' || styled === 'long' || styled === 'wavy') {
-      const low = styled === 'bob' ? -0.088 : styled === 'long' ? -0.225 : -0.185,
+      const low = styled === 'bob' ? -0.088 : styled === 'long' ? -0.25 : -0.2,
         wave = styled === 'wavy' ? 0.007 : 0.0016;
       // A curtain that hangs from the widest part of the head, open at the face.
       c.solid(
         (x, y, z) => {
-          const wider = 1 + 0.9 * Math.max(0, -0.04 - y),
-            ring = (Math.hypot(x / ((s.half + 0.017) * wider), (z + 0.012) / (0.108 * wider)) - 1) * (s.half + 0.017),
+          // Below the jaw it falls back from the face, and it thins toward its ends.
+          const down = Math.max(0, -0.07 - y),
+            wider = 1 + (styled === 'bob' ? 0.9 : 0.35) * Math.max(0, -0.04 - y),
+            thin = styled === 'bob' ? 0 : 0.03 * step(low + 0.11, low, y),
+            ring = (Math.hypot(x / ((s.half + 0.017) * wider), (z + 0.012 + (styled === 'bob' ? 0 : 0.42 * down)) / (0.108 * wider)) - 1) * (s.half + 0.017) + thin,
             ripple = wave * (styled === 'wavy' ? Math.sin(y * 95 + 2.5 * noise(x * 40, y * 12, z * 40)) : lay(x, y, z));
-          return Math.max(ring - ripple, y - 0.045, low - y, (1.16 - round(x, z)) * 0.05) * 0.8;
+          return Math.max(ring - ripple, y - 0.045, low - y, (1.16 + (styled === 'bob' ? 0 : 3.2 * down) - round(x, z)) * 0.05) * 0.8;
         },
         { k: 0.014 },
       );
@@ -212,7 +216,7 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
         const u = n / 3,
           p = path[i].map((v, a) => v + (path[i + 1][a] - v) * u) as unknown as V3,
           side = (i * 3 + n) % 2 ? 0.0045 : -0.0045;
-        braid.ball([p[0] + side, p[1], p[2]], [0.0135, 0.0125, 0.0125], { k: 0.004 });
+        braid.ball([p[0] + side, p[1], p[2]], [0.0145, 0.0165, 0.0135], { k: 0.0045, turn: [0, 0, side > 0 ? 0.6 : -0.6] });
       }
     braid.ball(at(0.076, -0.392), [0.008, 0.016, 0.008], { k: 0.004 });
   }
@@ -239,9 +243,9 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
   };
   const beard = look.beard && look.beard !== 'stubble' ? look.beard : undefined,
     beardLong = beard === 'long' ? 0.0125 : beard === 'full' ? 0.0105 : beard === 'chops' ? 0.008 : beard === 'moustache' ? 0.0062 : 0.0052,
-    fur = curls(0.007, 9);
+    fur = curls(0.005, 9);
   const beardThick = (x: number, y: number, z: number) =>
-    -0.0045 + (beardLong + 0.0045 + 0.0022 * fur(x, y, z)) * step(0, 0.007, grows(x, y, z)) - 0.002;
+    -0.0045 + (beardLong + 0.0045 + 0.001 * fur(x, y, z)) * step(0, 0.007, grows(x, y, z)) - 0.002;
 
   const at = (x: number, y: number, sink: number): V3 => frontOf(face, x, y, -sink);
   const layer: Layer = {
@@ -266,11 +270,11 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
                     [0, -0.165, 0.066],
                     [0, -0.205, 0.064],
                   ],
-                  [0.036, 0.034, 0.02],
+                  [0.04, 0.034, 0.016],
                   {},
                 ),
-              0.006,
-              0.011,
+              0.0028,
+              0.017,
               11,
             ),
             { paint: beardPaint, k: 0.012 },
@@ -289,7 +293,7 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
       if (f.brows > 0) {
         // Eyebrows, sunk half into the ridge they lie on.
         const [ex, ey] = s.eye,
-          r = 0.0019 + 0.0015 * f.brows,
+          r = 0.0016 + 0.0011 * f.brows,
           drop = Math.tan(f.stern) * 0.016,
           points: V3[] = [
             at(ex - 0.0142, ey + 0.0185 - drop, 0.55 * r),
@@ -304,8 +308,11 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
       // Lighter and darker strands, and grey that starts at the temples.
       const streak = 0.72 + 0.5 * noise(x * 150 + 3 * noise(x * 20, y * 20, z * 20), y * 26, z * 150);
       let to: Rgb = [color[0] * streak, color[1] * streak, color[2] * streak];
+      // A beard that is going grey is dark and light hair by hair.
+      if (beard && beardGrey > 0.12 && beardGrey < 0.85 && y < -0.02 && z > -0.02)
+        to = mixed(to, linear(SILVER), 0.45 * step(0.35, 0.75, noise(x * 110, y * 45, z * 110))) as Rgb;
       if (grey > 0.08 && grey < 0.75 && y > -0.03)
-        to = mixed(to, linear(SILVER), 0.55 * step(0.045, 0.075, Math.abs(x)) * step(0.075, 0.02, y) * step(-0.05, 0.03, z));
+        to = mixed(to, linear(SILVER), Math.min(0.6, 1.5 * grey) * step(0.04, 0.078, Math.abs(x)) * step(0.085, 0.01, y) * step(-0.06, 0.03, z));
       if (styled === 'buzz' && y > -0.03) to = mixed(to, linear(look.skin), 0.42);
       return { color: to };
     },

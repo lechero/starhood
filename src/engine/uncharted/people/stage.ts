@@ -8,6 +8,7 @@ import {
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   Matrix4,
   Mesh,
@@ -19,7 +20,6 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   Quaternion,
-  RingGeometry,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -32,7 +32,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Baked } from '../../life/bake';
 import type { V3 } from '../../life/clay';
-import type { Bust, Finish } from './bust';
+import { SUNK, type Bust, type Finish } from './bust';
 import type { Prop, PropFinish } from './kit';
 import type { Backdrop, Look } from './look';
 
@@ -55,15 +55,15 @@ export const walls: Record<Backdrop, Wall> = {
 export type View = { aim: V3; tall: number; from?: number; above?: number };
 export const views = {
   /** The large picture: from the middle of the chest to over the hair. */
-  bust: { aim: [0, -0.108, 0], tall: 0.56 },
+  bust: { aim: [0, -0.118, 0], tall: 0.52 },
   /** The small round one: the head and the collar. */
-  face: { aim: [0, -0.022, 0], tall: 0.335 },
+  face: { aim: [0, -0.04, 0], tall: 0.325 },
 } satisfies Record<string, View>;
 
 const materials: Record<Finish | PropFinish, () => MeshPhysicalMaterial> = {
   skin: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, specularIntensity: 0.4, sheen: 0.3, sheenRoughness: 0.55, sheenColor: new Color(0.9, 0.55, 0.45) }),
   hair: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.46, specularIntensity: 0.55 }),
-  cloth: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.93, sheen: 0.5, sheenRoughness: 0.8, sheenColor: new Color(0.6, 0.6, 0.6) }),
+  cloth: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.97, sheen: 0.22, sheenRoughness: 0.85, sheenColor: new Color(0.6, 0.6, 0.6) }),
   knit: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 1, sheen: 0.7, sheenRoughness: 0.9, sheenColor: new Color(0.7, 0.7, 0.7) }),
   leather: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.7 }),
   plastic: () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42 }),
@@ -137,7 +137,7 @@ function meshOf(baked: Baked, finish: Finish) {
     color = new Float32Array(count * 3);
   // The shade the body throws on itself is baked into its colour.
   for (let i = 0; i < count; i++) {
-    const open = 0.38 + 0.62 * baked.feel[i * 3];
+    const open = (finish === 'skin' ? 0.52 : 0.4) + (finish === 'skin' ? 0.48 : 0.6) * baked.feel[i * 3];
     for (let a = 0; a < 3; a++) color[i * 3 + a] = baked.color[i * 3 + a] * open;
   }
   g.setAttribute('position', new BufferAttribute(baked.position, 3));
@@ -194,9 +194,23 @@ function propOf(p: Prop) {
     mesh.scale.set(1, p.squash ?? 1, 1);
     material.side = DoubleSide;
   } else {
-    // A shade over the eyes: a part of a flat ring, tilted down at the front.
-    g = new RingGeometry(p.r0, p.r1, 40, 1, Math.PI / 2 - p.arc / 2, p.arc);
-    g.rotateX(Math.PI / 2 + p.tilt);
+    // A shade over the eyes: a band of a cone round the front of the head, lower at its outer edge.
+    const n = 40,
+      at: number[] = [],
+      index: number[] = [],
+      drop = (p.r1 - p.r0) * Math.tan(p.tilt);
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n - 0.5) * p.arc,
+        [sin, cos] = [Math.sin(a), Math.cos(a)],
+        // It is deepest at the front and runs out to nothing at its ends.
+        far = p.r0 + (p.r1 - p.r0) * Math.cos((a / p.arc) * Math.PI) ** 0.6;
+      at.push(p.wide * p.r0 * sin, 0, p.r0 * cos, p.wide * far * sin, (-drop * (far - p.r0)) / (p.r1 - p.r0), far * cos);
+      if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(at, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
     mesh.position.copy(v3(p.at));
     material.side = DoubleSide;
   }
@@ -249,7 +263,7 @@ export function studio(canvas: HTMLCanvasElement) {
   scene.environment = around.texture;
   scene.environmentIntensity = 0.62;
   const key = new DirectionalLight(0xffffff, 3.3),
-    rim = new DirectionalLight(0xffffff, 2.8),
+    rim = new DirectionalLight(0xffffff, 3.8),
     kick = new DirectionalLight(0xffffff, 0.8);
   key.position.set(-1.5, 2.1, 2.7);
   key.target.position.set(0, -0.1, 0);
@@ -290,7 +304,7 @@ export function studio(canvas: HTMLCanvasElement) {
     top.matrixAutoUpdate = false;
     top.matrix.set(
       m[0], m[1], m[2], px - (m[0] * px + m[1] * py + m[2] * pz),
-      m[3], m[4], m[5], py - (m[3] * px + m[4] * py + m[5] * pz),
+      m[3], m[4], m[5], py - SUNK - (m[3] * px + m[4] * py + m[5] * pz),
       m[6], m[7], m[8], pz - (m[6] * px + m[7] * py + m[8] * pz),
       0, 0, 0, 1,
     );
@@ -309,7 +323,7 @@ export function studio(canvas: HTMLCanvasElement) {
         const [x, y, z] = s.lidEdge(t, 0.0002);
         path.push([side * x, y - 0.0004, z]);
       }
-      top.add(propOf({ on: 'head', kind: 'tube', path, r: 0.00085, paint: 0x1c1512, finish: 'rubber' }));
+      top.add(propOf({ on: 'head', kind: 'tube', path, r: 0.00062, paint: 0x241a15, finish: 'rubber' }));
     }
     return {
       root,
@@ -320,15 +334,20 @@ export function studio(canvas: HTMLCanvasElement) {
           eye.geometry.dispose();
           (eye.material as Material).dispose();
         }
-        const seen = from.clone().applyMatrix4(new Matrix4().copy(top.matrixWorld).invert());
+        const toHead = new Matrix4().copy(top.matrixWorld).invert(),
+          seen = from.clone().applyMatrix4(toHead),
+          lamp = key.position.clone().normalize().transformDirection(toHead);
         for (const side of [1, -1]) {
           const at: V3 = [side * s.eye[0], s.eye[1], s.eye[2]],
             gaze = seen.clone().sub(v3(at)).normalize();
           // Eyes do not turn further than this in a head.
           if (gaze.angleTo(OUT) > 0.5) gaze.copy(OUT).lerp(gaze, 0.5 / gaze.angleTo(OUT)).normalize();
           const eye = eyeOf(at, s.ball, look.eyes, gaze);
-          eyes.push(eye);
-          top.add(eye);
+          // A spark in each eye, on the side of the key lamp.
+          const spark = new Mesh(new SphereGeometry(0.00085, 10, 8), new MeshBasicMaterial({ color: 0xffffff }));
+          spark.position.copy(gaze.clone().multiplyScalar(0.93).add(lamp.clone().multiplyScalar(0.33)).normalize().multiplyScalar(s.ball)).add(v3(at));
+          eyes.push(eye, spark);
+          top.add(eye, spark);
         }
         root.updateMatrixWorld(true);
       },

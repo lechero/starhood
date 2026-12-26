@@ -571,7 +571,13 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                     </p>
                     <div class="uc-cmds">
                       <Cmd label="Read the paper" note="What the registrar has on file" onRun={() => act((g) => look(g, site.id))} />
-                      <Cmd label="Buy an assay" note="Six hours. Narrows the range to a tenth either side" price={cr(assayFee(site))} onRun={() => act((g) => assay(g, site.id))} />
+                      <Cmd
+                        label="Buy an assay"
+                        note="Six hours. Narrows the range to a tenth either side"
+                        price={cr(assayFee(site))}
+                        off={town().cabinet?.unchecked ? 'Nobody at this table checks a paper. A registrar sells assays' : undefined}
+                        onRun={() => act((g) => assay(g, site.id))}
+                      />
                       <Cmd strong label="Buy the claim" price={cr(priceOf(game(), site))} onRun={() => act((g) => buyClaim(g, site.id))} />
                     </div>
                   </article>

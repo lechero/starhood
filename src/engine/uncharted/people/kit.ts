@@ -29,7 +29,7 @@ export type Prop = Base &
     | { kind: 'box'; at: V3; half: V3; turn?: V3; round?: number }
     | { kind: 'ring'; at: V3; axis: V3; R: number; r: number; squash?: number }
     | { kind: 'disc'; at: V3; axis: V3; r: number; squash?: number }
-    | { kind: 'visor'; at: V3; r0: number; r1: number; arc: number; tilt: number }
+    | { kind: 'visor'; at: V3; r0: number; r1: number; arc: number; tilt: number; wide: number }
   );
 
 export type KitRoom = {
@@ -116,7 +116,7 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     }
     head({ kind: 'tube', path, r: 0.0042, paint: DARK, finish: 'plastic' });
     for (const side of [1, -1]) head({ kind: 'ball', at: [side * (R - 0.003), -0.012, -0.014], radii: [0.0115, 0.026, 0.023], paint: DARK, finish: 'plastic' });
-    head({ kind: 'ball', at: [near * (R + 0.007), -0.012, -0.014], radii: [0.004, 0.015, 0.013], paint: own ?? GOLD, finish: 'metal' });
+    head({ kind: 'ball', at: [near * (R + 0.007), -0.012, -0.014], radii: [0.004, 0.015, 0.013], paint: GOLD, finish: 'metal' });
     head({
       kind: 'tube',
       path: [
@@ -151,10 +151,10 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
       finish: 'metal',
     });
   };
-  if (has('glasses')) specs(0.0195, 0.76, 0.001, 0, own ?? 0x2a2a30, 0xd6ecff, 0.84);
-  if (has('round-glasses')) specs(0.0188, 1, 0.0015, 0, own ?? 0x9c7a3c, 0xd6ecff, 0.84);
+  if (has('glasses')) specs(0.0195, 0.76, 0.001, 0, 0x2a2a30, 0xd6ecff, 0.84);
+  if (has('round-glasses')) specs(0.0188, 1, 0.0015, 0, 0x9c7a3c, 0xd6ecff, 0.84);
   if (has('half-glasses')) {
-    specs(0.0158, 0.6, 0.0125, 0.007, own ?? GOLD, 0xd6ecff, 0.8);
+    specs(0.0158, 0.6, 0.0125, 0.007, GOLD, 0xd6ecff, 0.8);
     // A cord from the ends of the temples, round the back of the neck.
     for (const side of [1, -1])
       head({
@@ -170,19 +170,21 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
       });
   }
   if (has('shades-up')) {
-    const y = 0.096,
-      z = 0.047,
-      axis: V3 = [0, 0.72, 0.69];
+    // Pushed up: they lie on the hair over the forehead.
+    const axis: V3 = [0, 0.64, 0.77],
+      lie = meet(skull, [0.031, 0.64 * 0.3 + 0.01, 0.77 * 0.3], [0, -0.64, -0.77]),
+      y = lie[1] + 0.64 * 0.0165,
+      z = lie[2] + 0.77 * 0.0165;
     for (const side of [1, -1]) {
-      head({ kind: 'ring', at: [side * 0.031, y, z], axis, R: 0.019, r: 0.0016, squash: 0.8, paint: DARK, finish: 'plastic' });
-      head({ kind: 'disc', at: [side * 0.031, y, z], axis, r: 0.019, squash: 0.8, paint: 0x2b2118, finish: 'glass', clear: 0.22 });
-      head({ kind: 'rod', from: [side * 0.05, y - 0.002, z - 0.004], to: [side * (half + 0.004), 0.03, -0.028], r: 0.0013, paint: DARK, finish: 'plastic' });
+      head({ kind: 'ring', at: [side * 0.031, y, z], axis, R: 0.02, r: 0.0019, squash: 0.8, paint: DARK, finish: 'plastic' });
+      head({ kind: 'disc', at: [side * 0.031, y, z], axis, r: 0.02, squash: 0.8, paint: 0x2b2118, finish: 'glass', clear: 0.12 });
+      head({ kind: 'rod', from: [side * 0.051, y - 0.002, z - 0.004], to: [side * (half + 0.004), 0.03, -0.028], r: 0.0015, paint: DARK, finish: 'plastic' });
     }
-    head({ kind: 'rod', from: [-0.013, y + 0.002, z + 0.002], to: [0.013, y + 0.002, z + 0.002], r: 0.0015, paint: DARK, finish: 'plastic' });
+    head({ kind: 'rod', from: [-0.013, y + 0.002, z + 0.002], to: [0.013, y + 0.002, z + 0.002], r: 0.0017, paint: DARK, finish: 'plastic' });
   }
   if (has('eyeshade')) {
     head({ kind: 'tube', path: girth((z) => 0.05 + 0.12 * (z - 0.085), 0.0115), r: 0.0042, closed: true, paint: DARK, finish: 'plastic' });
-    head({ kind: 'visor', at: [0, 0.047, 0.012], r0: 0.079, r1: 0.128, arc: 2.2, tilt: 0.26, paint: own ?? 0x2f9a62, finish: 'glass', clear: 0.38 });
+    head({ kind: 'visor', at: [0, 0.047, -0.008], r0: 0.1, r1: 0.142, arc: 2.1, tilt: 0.5, wide: (half + 0.011) / 0.1, paint: 0x2f9a62, finish: 'glass', clear: 0.3 });
   }
   if (has('goggles-up')) {
     const z = frontOf(skull, 0.031, 0.068)[2] + 0.009;
@@ -239,7 +241,7 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     hat.push({ clay: shell(0.013, edge, paint, undefined, (x, y, z) => edge(x, y, z) + 0.02), paint, on: 'head', k: 0.003 });
   }
   if (has('flight-cap')) {
-    const paint = own ?? 0x6b4a30,
+    const paint = 0x6b4a30,
       line = along([
         [0, 0.058],
         [0.7, 0.05],
@@ -317,16 +319,19 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
   if (has('headscarf')) {
     const paint = own ?? 0xbfe3df,
       c = new Clay({ paint, coat: 0 });
-    c.over(bone, 0.0115, {});
-    c.over(jaw, 0.0085, { k: 0.012 });
-    c.ball([0, -0.118, 0.012], [0.052, 0.034, 0.056], { k: 0.02 });
+    c.over(bone, 0.0145, {});
+    c.over(jaw, 0.0095, { k: 0.014 });
+    c.ball([0, -0.118, 0.012], [0.054, 0.036, 0.058], { k: 0.02 });
+    c.ball([0, 0.07, -0.05], [half + 0.006, 0.066, 0.075], { k: 0.03 });
     // Open at the face: an oval from the brow to under the chin.
     c.keep((x, y, z) => Math.min((1 - Math.hypot(x / (0.066 * s.f.wide), (y + 0.027) / 0.094)) * 0.066, z - 0.018), 0.006);
     wear.push({ clay: c, paint, on: 'head', k: 0.008 });
     // It lies on the shoulders and is tucked into the collar at the front.
     const drape = new Clay({ paint, coat: 0 });
     drape.over(room.torso, 0.0135, {});
-    drape.keep((x, y, z) => Math.max(-0.262 + 0.2 * Math.abs(x) + 0.03 * step(0, 0.08, z) - y, Math.hypot(x, z + 0.04) - 0.165 + 0.3 * (y + 0.2)), 0.008);
+    drape.keep((x, y, z) => Math.max(-0.245 + 0.25 * Math.abs(x) + 0.02 * step(0, 0.08, z) - y, Math.hypot(x, z + 0.04) - 0.118 + 0.3 * (y + 0.2)), 0.008);
+    // The end that was wound last lies across the throat to the far shoulder.
+    drape.limb([[shoulder * 0.062, -0.14, 0.03], [0, -0.196, 0.062], [-shoulder * 0.07, -0.215, 0.03], [-shoulder * 0.085, -0.2, -0.03]], [0.014, 0.017, 0.016, 0.012], { k: 0.01 });
     wear.push({ clay: drape, paint, on: 'body', k: 0.012 });
   }
 
@@ -339,9 +344,9 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     for (let a = 0.85; a <= 2 * Math.PI - 0.84; a += 0.2) path.push(at(a));
     body({ kind: 'tube', path, r: 0.0055, paint: DARK, finish: 'plastic' });
     for (const side of [1, -1]) {
-      const p = on(side * 0.062, -0.222, 0.012);
-      body({ kind: 'ball', at: p, radii: [0.021, 0.037, 0.026], turn: [0.2, side * 0.5, side * -0.2], paint, finish: 'plastic' });
-      body({ kind: 'ball', at: [p[0] - side * 0.006, p[1], p[2] - 0.008], radii: [0.023, 0.039, 0.022], turn: [0.2, side * 0.5, side * -0.2], paint: DARK, finish: 'rubber' });
+      const p = on(side * 0.074, -0.228, 0.014);
+      body({ kind: 'ball', at: p, radii: [0.024, 0.041, 0.03], turn: [0.25, side * 0.7, side * -0.25], paint, finish: 'plastic' });
+      body({ kind: 'ball', at: [p[0] - side * 0.011, p[1], p[2] - 0.006], radii: [0.022, 0.044, 0.033], turn: [0.25, side * 0.7, side * -0.25], paint: DARK, finish: 'rubber' });
     }
   }
   if (has('respirator')) {
@@ -350,7 +355,8 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     body({ kind: 'ball', at: p, radii: [0.04, 0.034, 0.027], paint: 0x3a3d44, finish: 'rubber' });
     body({ kind: 'ball', at: [p[0], p[1] - 0.004, p[2] + 0.02], radii: [0.016, 0.014, 0.01], paint: DARK, finish: 'plastic' });
     for (const side of [1, -1]) {
-      body({ kind: 'rod', from: [side * 0.03, p[1] - 0.002, p[2] + 0.006], to: [side * 0.062, p[1] - 0.006, p[2] + 0.012], r: 0.0215, paint, finish: 'plastic' });
+      body({ kind: 'rod', from: [side * 0.036, p[1] - 0.004, p[2] + 0.002], to: [side * 0.05, p[1] - 0.006, p[2] + 0.02], r: 0.0225, paint, finish: 'plastic' });
+      body({ kind: 'disc', at: [side * 0.0504, p[1] - 0.006, p[2] + 0.0206], axis: [side * 0.6, -0.08, 0.8], r: 0.015, paint: 0x8a8f98, finish: 'plastic' });
       body({
         kind: 'tube',
         path: [[side * 0.028, p[1] + 0.022, p[2] + 0.004], on(side * 0.047, -0.214, 0.003), topOf(cloth, side * 0.066, -0.036, 0.003), [side * 0.05, -0.168, -0.094], [0, -0.16, -0.108 * b.n]],
@@ -362,7 +368,7 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
   }
   if (has('neck-ring')) {
     const axis: V3 = [0, 1, 0.34];
-    body({ kind: 'ring', at: [0, -0.186, -0.037], axis, R: 0.071 * b.n + 0.008, r: 0.0118, paint: own ?? STEEL, finish: 'metal' });
+    body({ kind: 'ring', at: [0, -0.186, -0.037], axis, R: 0.071 * b.n + 0.008, r: 0.0118, paint: STEEL, finish: 'metal' });
     body({ kind: 'ring', at: [0, -0.172, -0.038], axis, R: 0.064 * b.n + 0.004, r: 0.0085, paint: DARK, finish: 'rubber' });
     for (const side of [1, -1]) body({ kind: 'box', at: [side * 0.05, -0.207, 0.022], half: [0.008, 0.006, 0.007], turn: [0.3, side * 0.6, 0], paint: 0xd0782a, finish: 'plastic' });
   }
@@ -371,7 +377,8 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
       c = new Clay({ paint, coat: 0 });
     c.ring([0, -0.172, -0.038], [0, 1, 0.3], 0.06 * b.n + 0.014, 0.0195, { squash: 1.25 });
     c.ring([0, -0.142, -0.034], [0, 1, 0.24], 0.056 * b.n + 0.01, 0.0165, { squash: 1.2, k: 0.01 });
-    c.limb([[shoulder * 0.028, -0.19, 0.036], on(shoulder * 0.046, -0.28, 0.008), on(shoulder * 0.052, -0.375, 0.006)], [0.022, 0.021, 0.017], { k: 0.012 });
+    c.ball([shoulder * 0.02, -0.203, 0.034], [0.027, 0.02, 0.02], { k: 0.012 });
+    c.box(on(shoulder * 0.034, -0.262, 0.004), [0.027, 0.04, 0.008], 0.007, { k: 0.01, turn: [0.12, 0, shoulder * 0.16] });
     wear.push({ clay: c, paint, on: 'body' });
   }
   if (has('neckerchief')) {
@@ -379,8 +386,8 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
       c = new Clay({ paint, coat: 0 }),
       knot = on(0, -0.207, 0.006);
     c.ring([0, -0.176, -0.038], [0, 1, 0.32], 0.058 * b.n + 0.007, 0.0105, { squash: 1.5 });
-    c.ball(knot, [0.012, 0.011, 0.01], { k: 0.006 });
-    for (const side of [1, -1]) c.limb([knot, on(side * 0.024, -0.252, 0.003)], [0.009, 0.0035], { k: 0.005 });
+    c.ball(knot, [0.012, 0.01, 0.009], { k: 0.006 });
+    c.box(on(0, -0.229, 0.004), [0.012, 0.015, 0.005], 0.004, { k: 0.006 });
     wear.push({ clay: c, paint, on: 'body' });
   }
   if (has('towel')) {
@@ -414,9 +421,9 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
   if (has('key')) {
     const end = cord(-0.3, 0.0018, 0x2a2420, 'rubber'),
       z = on(0, -0.325, 0.003)[2];
-    body({ kind: 'ring', at: [0, end[1] - 0.009, z], axis: [0, 0, 1], R: 0.0085, r: 0.002, paint: own ?? GOLD, finish: 'metal' });
-    body({ kind: 'box', at: [0, end[1] - 0.034, z], half: [0.0024, 0.017, 0.0016], paint: own ?? GOLD, finish: 'metal' });
-    body({ kind: 'box', at: [0.0045, end[1] - 0.044, z], half: [0.0035, 0.0045, 0.0014], round: 0.0005, paint: own ?? GOLD, finish: 'metal' });
+    body({ kind: 'ring', at: [0, end[1] - 0.009, z], axis: [0, 0, 1], R: 0.0085, r: 0.002, paint: GOLD, finish: 'metal' });
+    body({ kind: 'box', at: [0, end[1] - 0.034, z], half: [0.0024, 0.017, 0.0016], paint: GOLD, finish: 'metal' });
+    body({ kind: 'box', at: [0.0045, end[1] - 0.044, z], half: [0.0035, 0.0045, 0.0014], round: 0.0005, paint: GOLD, finish: 'metal' });
   }
   if (has('counter')) {
     const end = cord(-0.305, 0.0018, 0x2a2420, 'rubber'),
@@ -435,10 +442,10 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     body({ kind: 'ring', at: [0, end[1] - 0.002, z + 0.004], axis: [0, 0, 1], R: 0.0042, r: 0.0012, paint: GOLD, finish: 'metal' });
   }
   if (has('seal')) {
-    const end = cord(-0.315, 0.0036, own ?? 0x9c2230, 'cloth'),
+    const end = cord(-0.315, 0.0036, 0x9c2230, 'cloth'),
       z = on(0, -0.338, 0.002)[2];
     body({ kind: 'rod', from: [0, end[1] - 0.02, z], to: [0, end[1] - 0.02, z + 0.011], r: 0.0165, paint: GOLD, finish: 'metal' });
-    body({ kind: 'disc', at: [0, end[1] - 0.02, z + 0.0114], axis: [0, 0, 1], r: 0.0115, paint: own ?? 0x9c2230, finish: 'plastic' });
+    body({ kind: 'disc', at: [0, end[1] - 0.02, z + 0.0114], axis: [0, 0, 1], r: 0.0115, paint: 0x9c2230, finish: 'plastic' });
   }
   if (has('tags')) {
     const end = cord(-0.3, 0.0012, STEEL, 'metal'),
@@ -463,7 +470,7 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
     const from: V3 = [near * (half + 0.0068), 0.014, -0.04],
       to: V3 = [near * (half * 0.965 + 0.0058), 0.035, 0.05],
       tip: V3 = [near * (half * 0.955 + 0.005), 0.0372, 0.059];
-    head({ kind: 'rod', from, to, r: 0.003, paint: has('pencil') ? (own ?? 0xe9b72c) : 0xdfe3e8, finish: has('pencil') ? 'plastic' : 'metal' });
+    head({ kind: 'rod', from, to, r: 0.003, paint: has('pencil') ? 0xe9b72c : 0xdfe3e8, finish: has('pencil') ? 'plastic' : 'metal' });
     head({ kind: 'rod', from: to, to: tip, r: 0.003, r2: 0.0006, paint: has('pencil') ? 0xd9b98a : DARK, finish: 'plastic' });
   }
   if (has('pens'))
@@ -479,8 +486,7 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
   if (has('ladle')) {
     const top = on(0.094, -0.226, 0.016);
     body({ kind: 'rod', from: on(0.07, -0.292, -0.003), to: top, r: 0.0034, paint: STEEL, finish: 'metal' });
-    body({ kind: 'ball', at: [top[0] + 0.008, top[1] + 0.018, top[2] + 0.004], radii: [0.026, 0.021, 0.02], paint: STEEL, finish: 'metal' });
-    body({ kind: 'ball', at: [top[0] + 0.008, top[1] + 0.02, top[2] + 0.012], radii: [0.021, 0.016, 0.014], paint: 0x6d7178, finish: 'metal' });
+    body({ kind: 'ball', at: [top[0] + 0.006, top[1] + 0.016, top[2] + 0.002], radii: [0.023, 0.019, 0.012], paint: STEEL, finish: 'metal' });
   }
   if (has('wrench')) {
     const x = 0.084,
@@ -500,14 +506,14 @@ export function kitOf(look: Look, s: Shape, room: KitRoom) {
       const x = -0.104 + i * 0.0122;
       body({ kind: 'box', at: on(x, -0.312, 0.0016), half: [0.0057, 0.0062, 0.0015], round: 0.0005, turn: flat(x, -0.312), paint, finish: 'plastic' });
     }
-  if (has('pin')) body({ kind: 'ball', at: on(-0.064, -0.262, 0.002), radii: [0.0072, 0.0072, 0.003], turn: flat(-0.064, -0.262), paint: own ?? GOLD, finish: 'metal' });
+  if (has('pin')) body({ kind: 'ball', at: on(-0.064, -0.262, 0.002), radii: [0.0072, 0.0072, 0.003], turn: flat(-0.064, -0.262), paint: GOLD, finish: 'metal' });
   if (has('earrings'))
     for (const side of [1, -1])
-      head({ kind: 'ring', at: [side * (half + 0.0035), -0.012 - 0.03 * s.f.ears - 0.015, -0.008], axis: [1, 0, 0.25 * side], R: 0.0105, r: 0.0013, paint: own ?? GOLD, finish: 'metal' });
+      head({ kind: 'ring', at: [side * (half + 0.0035), -0.012 - 0.03 * s.f.ears - 0.015, -0.008], axis: [1, 0, 0.25 * side], R: 0.0105, r: 0.0013, paint: GOLD, finish: 'metal' });
   if (has('chart-tube')) {
     const from: V3 = [-shoulder * 0.21, -0.47, -0.105],
       to: V3 = [-shoulder * 0.04, -0.075, -0.135],
-      paint = own ?? 0x8a6a3a;
+      paint = 0x8a6a3a;
     body({ kind: 'rod', from, to, r: 0.0265, paint, finish: 'plastic' });
     body({ kind: 'rod', from: to, to: [to[0] + shoulder * 0.0075, to[1] + 0.0175, to[2] - 0.0014], r: 0.0285, paint: DARK, finish: 'plastic' });
   }

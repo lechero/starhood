@@ -9,6 +9,7 @@ import { portRows, priceRows } from './guide';
 import { buyFuel, buyProvisions, payBerth } from './harbour';
 import { accept, board, handOver, jobHold, load } from './jobs';
 import { charted } from './legs';
+import { readGame } from './save';
 import { DEC_2026, balance, lying, ok, refusal, sailTo } from './test-kit';
 import { towns, typicalBurn, typicalDays } from './towns';
 import { DAY, firstTownIds, furtherTownIds, goodsIds, townIds, type Game, type TownId } from './types';
@@ -266,6 +267,11 @@ describe('T12: three claims offices', () => {
       expect(owned.assays[s.id]).toBeUndefined();
     }
     expect(LOOSE_OFF).toBe(0.25);
+    // The mark rides in the save, and a deed from before there was a table has none.
+    const owned = ok(buyClaim({ ...lying('pallas-freehold', 3), purse: 99_000 }, listing(lying('pallas-freehold', 3))[0].id));
+    const stored = JSON.parse(JSON.stringify(owned));
+    expect(readGame(stored)).toEqual(stored);
+    expect(readGame(stored)!.deeds[0].loose).toBe(true);
   });
   it('writes no such mark on a deed bought from a registrar', () => {
     for (const town of ['occator', 'rheasilvia'] as const) {

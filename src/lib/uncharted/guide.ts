@@ -5,7 +5,8 @@ import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
 import { craftKinds, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
-import { fareIds, firstTownIds, goodsIds, lineIds, townIds, type TownId } from './types';
+import { OUTPOST_PRICE, works } from './outposts';
+import { fareIds, firstTownIds, goodsIds, lineIds, outpostWorks, townIds, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -101,3 +102,7 @@ export const siteRows = () =>
 
 export const craftRows = () =>
   Object.values(craftKinds).map((c) => row(c.name, c.metres + ' m', n(c.price) + ' cr', 'tier ' + c.yard, c.word));
+
+/** What an outpost costs, by the grade of the ground, and the three works. */
+export const outpostRows = () => (['D', 'C', 'B', 'A'] as const).map((grade) => row(grade, n(OUTPOST_PRICE[grade]) + ' cr'));
+export const workRows = () => outpostWorks.map((work) => row(works[work].name, n(works[work].price) + ' cr', works[work].does));

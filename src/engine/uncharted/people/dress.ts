@@ -70,12 +70,12 @@ function torso(c: Clay, b: Build, look: Look) {
       [S * 0.6, -0.214, -0.044],
       [S, -0.23, -0.03],
     ],
-    [0.033, 0.037 * B, 0.041 * B],
-    { both: true, k: 0.035 },
+    [0.03, 0.033 * B, 0.036 * B],
+    { both: true, k: 0.03 },
   );
-  c.ball([S, -0.242, -0.026], [0.051 * B, 0.052 * B, 0.055 * B], { both: true, k: 0.03 });
-  c.ball([0, -0.41, -0.025], [S * 0.95, 0.175, 0.094 * B], { k: 0.04 });
-  c.ball([0, -0.345, 0.026], [S * 0.78, 0.095, 0.06 * B + 0.012 * full], { k: 0.04 });
+  c.ball([S, -0.244, -0.026], [0.046 * B, 0.048 * B, 0.05 * B], { both: true, k: 0.022 });
+  c.ball([0, -0.42, -0.025], [S * 0.93, 0.18, 0.088 * B], { k: 0.035 });
+  c.ball([0, -0.345, 0.022], [S * 0.76, 0.09, 0.056 * B + 0.012 * full], { k: 0.04 });
   if (full > 0)
     c.ball([S * 0.42, -0.375, 0.062 + 0.01 * B], [0.062 * full + 0.02, 0.06 * full + 0.02, 0.05 * full + 0.012], {
       both: true,
@@ -87,8 +87,8 @@ function torso(c: Clay, b: Build, look: Look) {
       [S + 0.004, -0.25, -0.026],
       [S + 0.026, -0.56, -0.03],
     ],
-    [0.049 * B, 0.045 * B],
-    { both: true, k: 0.03 },
+    [0.045 * B, 0.042 * B],
+    { both: true, k: 0.012 },
   );
   c.keep((_x, y) => -0.64 - y, 0.01);
 }
@@ -123,7 +123,7 @@ function garment(o: Outfit, b: Build, body: Clay, look: Look, shirt: boolean) {
     open ? Math.min((y - open.to) * open.slope - Math.abs(x) + 0.004, z + 0.01) : -1;
   const crease =
     o.cloth === 'knit'
-      ? (x: number, y: number, z: number) => 0.0012 * (1 - Math.abs(2 * ((Math.atan2(x, z + 0.03) * 60 + noise(x * 30, y * 30, z * 30)) % 1) - 1))
+      ? (x: number, _y: number, z: number) => 0.0011 * Math.sin(Math.atan2(x, z + 0.03) * 44)
       : o.cloth === 'padded'
         ? (_x: number, y: number) => -0.004 * step(0.006, 0, Math.abs(((y * 22 + 100) % 1) - 0.5) / 22)
         : folds(
@@ -191,6 +191,7 @@ function garment(o: Outfit, b: Build, body: Clay, look: Look, shirt: boolean) {
     const c = band(-0.004, 0.024, thick + 0.001, o.collar === 'open' ? 0.014 : 0.003, trim, o.collar === 'open' ? 0.5 : 0);
     const leaves = new Clay({ paint: trim, coat: 0 });
     leaf(leaves, [0.014, -0.186, 0.024], o.collar === 'open' ? [0.062, -0.238, 0] : [0.05, -0.243, 0], 0.0125);
+    leaves.keep((x, y, z) => surface(x, y, z) - 0.0052, 0.002);
     parts.push({ clay: leaves, paint: trim, k: 0.004 });
     void c;
   } else if (o.collar === 'lapel') {
@@ -198,7 +199,8 @@ function garment(o: Outfit, b: Build, body: Clay, look: Look, shirt: boolean) {
     // The collar lies round the back of the neck, and the lapels run down the edge of the opening.
     leaf(c, [0.05, -0.178, -0.01], [0.074, -0.262, 0], 0.016);
     const edge = (y: number): V3 => frontOf(surface, Math.max(0.01, (y - (open?.to ?? -0.39)) * 0.3 + 0.022), y, 0.003);
-    c.limb([edge(-0.25), edge(-0.3), edge(-0.36)], [0.017, 0.013, 0.006], { both: true, k: 0.006 });
+    c.limb([edge(-0.25), edge(-0.3), edge(-0.36)], [0.019, 0.015, 0.007], { both: true, k: 0.006 });
+    c.keep((x, y, z) => surface(x, y, z) - 0.0052, 0.002);
     parts.push({ clay: c, paint: trim, k: 0.004 });
     const back = new Clay({ paint: trim, coat: 0 });
     back.over(throat, thick + 0.004, {});
@@ -295,7 +297,7 @@ export function dress(look: Look, frame: Frame) {
         const ax = Math.abs(x),
           // A line from the corner of the bib to the side of the neck, and on round the back.
           t = Math.min(1, Math.max(0, (y + 0.275) / 0.105)),
-          lane = z > -0.04 ? Math.abs(ax - (0.092 - 0.035 * t)) - 0.0125 : Math.abs(Math.hypot(x, z + 0.04) - 0.064 * b.n) - 0.014;
+          lane = z > -0.04 ? Math.abs(ax - (0.092 - 0.035 * t)) - 0.0085 : Math.abs(Math.hypot(x, z + 0.04) - 0.064 * b.n) - 0.01;
         return Math.max(lane, -0.275 - y);
       }, 0.003);
       parts.push({ clay: strap, paint: over.strap ?? over.paint, k: 0.003 });
@@ -311,10 +313,11 @@ export function dress(look: Look, frame: Frame) {
       }, 0.006);
       if (over.trim !== undefined) {
         // An edge of another colour round the opening.
-        const edge = new Clay({ paint: over.trim, coat: 0 }),
-          at = (y: number): V3 => frontOf((x, yy, z) => c.at(x, yy, z), Math.max(0.006, (y + 0.4) * 0.34 + 0.012), y, -0.002);
-        edge.limb([at(-0.2), at(-0.26), at(-0.32), at(-0.38)], [0.006, 0.006, 0.006, 0.005], { both: true, k: 0.003 });
-        parts.push({ clay: edge, paint: over.trim, k: 0.003 });
+        for (const side of [1, -1]) {
+          const path: V3[] = [];
+          for (let y = -0.215; y > -0.41; y -= 0.03) path.push(frontOf((x, yy, z) => c.at(x, yy, z), side * Math.max(0.006, (y + 0.4) * 0.34 + 0.008), y, 0.0008));
+          props.push({ on: 'body', kind: 'tube', path, r: 0.0026, paint: over.trim, finish: 'cloth' });
+        }
       }
     } else {
       // A strap from the left shoulder down across the chest.

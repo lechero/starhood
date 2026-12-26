@@ -16,16 +16,16 @@ export function shapeOf(look: Look) {
     /** 0 at forty and 1 at seventy. */
     old = step(40, 72, look.age);
   const half = 0.0765 * f.wide,
-    ball = 0.0124,
+    ball = 0.0128,
     eye: V3 = [0.0315 * f.apart * (0.45 + 0.55 * f.wide), 0.004, 0.0738],
     mouthY = -0.0665 * f.long,
-    mouthHalf = 0.0232 * f.mouth,
+    mouthHalf = 0.0255 * f.mouth,
     noseY = -0.031 - 0.012 * (f.nose - 1) - 0.002 * old,
     noseZ = 0.1105 + 0.012 * (f.noseOut - 1) + 0.0015 * old;
   // The gap between the lids: two arcs that meet at the corners.
-  const wide = 0.0142 * f.eyes,
-    above = 0.0047 * f.lids * f.eyes * (1 - 0.18 * old),
-    below = 0.0036 * f.lids * f.eyes,
+  const wide = 0.0152 * f.eyes,
+    above = 0.0056 * f.lids * f.eyes * (1 - 0.18 * old),
+    below = 0.0039 * f.lids * f.eyes,
     arc = (rise: number) => (wide * wide + rise * rise) / (2 * rise),
     [up, down] = [arc(above), arc(below)],
     [sin, cos] = [Math.sin(f.tilt), Math.cos(f.tilt)];
@@ -62,27 +62,27 @@ export function skull(c: Clay, s: Shape) {
 export function lowerFace(c: Clay, s: Shape) {
   const { f, old } = s,
     L = f.long;
-  c.ball([0, -0.03, 0.03], [0.0575 * f.wide * (0.6 + 0.4 * f.jaw), 0.068 * L, 0.06], { k: 0.03 });
+  c.ball([0, -0.03, 0.03], [0.063 * f.wide * (0.6 + 0.4 * f.jaw), 0.069 * L, 0.0635], { k: 0.03 });
   // The jaw: from under the ear, round the corner and forward to the chin.
   c.limb(
     [
-      [s.half * 0.8, -0.028, -0.012],
-      [0.044 * f.jaw * f.wide, -0.074 * L, 0.002],
-      [0.027 * f.jaw, -0.099 * L, 0.048],
-      [0.012, -0.106 * L, 0.066],
+      [s.half * 0.8, -0.026, -0.014],
+      [0.043 * f.jaw * f.wide, -0.072 * L, 0],
+      [0.025 * f.jaw, -0.098 * L, 0.046],
+      [0.01, -0.106 * L, 0.066],
     ],
-    [0.011, 0.012, 0.0125, 0.0135],
+    [0.011, 0.012, 0.012, 0.0125],
     { both: true, k: 0.028 },
   );
-  c.ball([0, -0.099 * L, 0.0705], [0.0205 * f.chin, 0.0165, 0.0165 * Math.sqrt(f.chin)], { k: 0.02 });
+  c.ball([0, -0.099 * L, 0.073], [0.0205 * f.chin, 0.0165, 0.0165 * Math.sqrt(f.chin)], { k: 0.02 });
   // The floor of the mouth, from the chin to the throat.
   c.ball([0, -0.084 * L, 0.03], [0.035 * f.jaw, 0.02, 0.04], { k: 0.026 });
   c.ball([0.0465 * f.wide, -0.012, 0.055], [0.019, 0.014 * f.bones, 0.019 * f.bones], { both: true, k: 0.024 });
-  c.ball([0.038 * f.wide, -0.046 * L, 0.053], [0.0195 * f.cheeks, 0.026, 0.0205 * f.cheeks], { both: true, k: 0.026 });
+  c.ball([0.039 * f.wide, -0.047 * L, 0.049], [0.0225 * f.cheeks, 0.031, 0.0245 * f.cheeks], { both: true, k: 0.03 });
   // The round of the teeth under the lips.
-  c.ball([0, -0.0635 * L, 0.0675], [0.03, 0.027, 0.03], { k: 0.022 });
+  c.ball([0, -0.0635 * L, 0.062], [0.034, 0.027, 0.03], { k: 0.026 });
   if (old > 0.15 || f.cheeks > 1.15) {
-    const sag = 0.75 + 0.45 * old + 0.5 * Math.max(0, f.cheeks - 1.15);
+    const sag = 0.7 + 0.35 * old + 0.5 * Math.max(0, f.cheeks - 1.15);
     c.ball([0.036 * f.jaw, -0.088 * L, 0.04], [0.016 * sag, 0.014 * sag, 0.02 * sag], { both: true, k: 0.022 });
   }
 }
@@ -138,51 +138,56 @@ function eyes(c: Clay, s: Shape) {
 function mouth(c: Clay, s: Shape, lip: number, skin: number) {
   const { f, old, mouthY: y, mouthHalf: w } = s,
     full = f.lips * (1 - 0.3 * old),
-    z = 0.0975,
+    z = 0.093,
     up = 0.0045 * f.smile;
   c.with({ paint: lip });
   c.limb(
     [
-      [0, y + 0.0048 * full, z - 0.001],
-      [w * 0.55, y + 0.0042 * full + up * 0.3, z - 0.0035],
-      [w * 0.96, y + 0.0005 + up, z - 0.0125],
+      [0, y + 0.0034 * full, z - 0.001],
+      [w * 0.55, y + 0.003 * full + up * 0.3, z - 0.004],
+      [w * 0.94, y + 0.0004 + up, z - 0.0135],
     ],
-    [0.0046 * full, 0.0042 * full, 0.0022],
-    { both: true, k: 0.005 },
+    [0.0031 * full, 0.0029 * full, 0.0016],
+    { both: true, k: 0.006 },
   );
   c.limb(
     [
-      [0, y - 0.0058 * full, z - 0.002],
-      [w * 0.5, y - 0.005 * full + up * 0.3, z - 0.005],
-      [w * 0.92, y - 0.0008 + up, z - 0.0125],
+      [0, y - 0.0041 * full, z - 0.002],
+      [w * 0.5, y - 0.0036 * full + up * 0.3, z - 0.0055],
+      [w * 0.9, y - 0.0006 + up, z - 0.0135],
     ],
-    [0.0056 * full, 0.005 * full, 0.0022],
-    { both: true, k: 0.005 },
+    [0.0039 * full, 0.0035 * full, 0.0016],
+    { both: true, k: 0.006 },
   );
   c.with({ paint: skin });
   // The line between the lips.
   c.limb(
     [
       [0, y, z + 0.004],
-      [w * 0.6, y + 0.0003 + up * 0.4, z - 0.001],
-      [w * 1.04, y + up, z - 0.011],
+      [w * 0.6, y + 0.0003 + up * 0.4, z - 0.002],
+      [w * 0.97, y + up, z - 0.012],
     ],
-    [0.0013, 0.0013, 0.0016],
+    [0.0012, 0.0012, 0.0009],
     { both: true, cut: true, k: 0.0025 },
   );
   // The dip under the lower lip.
-  c.ball([0, y - 0.0165 * f.long, z - 0.002], [0.012, 0.005, 0.006], { cut: true, k: 0.008 });
-  // The fold from the nose past the corner of the mouth: deeper with the years and with a smile.
-  const deep = 0.25 + old + 0.35 * Math.max(0, f.smile);
-  c.limb(
-    [
-      [0.0165 * f.noseWide, s.noseY - 0.002, 0.092],
-      [w * 1.27, y + 0.005, 0.083],
-      [w * 1.22, y - 0.011, 0.078],
-    ],
-    [0.0012 * deep, 0.0017 * deep, 0.0008 * deep],
-    { both: true, cut: true, k: 0.006 },
-  );
+  c.ball([0, y - 0.0165 * f.long, z + 0.003], [0.012, 0.0035, 0.004], { cut: true, k: 0.01 });
+  // The fold from the nose past the corner of the mouth: it comes with the years and with a broad smile.
+  const deep = 0.9 * old + 0.3 * Math.max(0, f.smile - 0.5);
+  if (deep < 0.3) return;
+  // A soft groove of one width: only how far it sinks into the face changes.
+  const r = 0.0032,
+    sunk = 0.0005 + 0.0011 * deep,
+    on = (x: number, yy: number): V3 => {
+      let d = 0.14;
+      while (d > 0.04 && c.at(x, yy, d) > 0) d -= 0.0004;
+      return [x, yy, d + r - sunk];
+    };
+  c.limb([on(0.0175 * f.noseWide, s.noseY - 0.003), on(w * 0.98, (s.noseY + y) / 2), on(w * 1.26, y + 0.004), on(w * 1.26, y - 0.007)], [r, r, r, r], {
+    both: true,
+    cut: true,
+    k: 0.004,
+  });
 }
 
 function ears(c: Clay, s: Shape) {

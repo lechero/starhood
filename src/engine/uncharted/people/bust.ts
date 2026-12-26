@@ -29,6 +29,8 @@ export type Bust = {
 
 /** Where the head turns on the neck. */
 const PIVOT: V3 = [0, -0.07, -0.03];
+/** How far the head sits down into the body that `dress.ts` makes, in meters. */
+export const SUNK = 0.02;
 
 /** Turns about y, then x, then z, as three rows. */
 function turnOf([yaw, pitch, roll]: readonly [number, number, number]) {
@@ -51,9 +53,9 @@ function lipOf(skin: number): number {
   const [r, g, b] = [(skin >> 16) & 255, (skin >> 8) & 255, skin & 255];
   const dark = (r + g + b) / 3 < 110;
   return (
-    (Math.round(r * (dark ? 0.8 : 0.78) + (dark ? 18 : 22)) << 16) |
-    (Math.round(g * (dark ? 0.62 : 0.52)) << 8) |
-    Math.round(b * (dark ? 0.66 : 0.55))
+    (Math.round(r * (dark ? 0.84 : 0.82) + (dark ? 16 : 18)) << 16) |
+    (Math.round(g * (dark ? 0.68 : 0.62)) << 8) |
+    Math.round(b * (dark ? 0.7 : 0.64))
   );
 }
 
@@ -73,13 +75,13 @@ export function bust(look: Look): Bust {
     const a = x - px,
       b = y - py,
       c = z - pz;
-    return [px + m[0] * a + m[1] * b + m[2] * c, py + m[3] * a + m[4] * b + m[5] * c, pz + m[6] * a + m[7] * b + m[8] * c];
+    return [px + m[0] * a + m[1] * b + m[2] * c, py - SUNK + m[3] * a + m[4] * b + m[5] * c, pz + m[6] * a + m[7] * b + m[8] * c];
   };
   const frame: Frame = {
     toBody,
     toHead([x, y, z]) {
       const a = x - px,
-        b = y - py,
+        b = y + SUNK - py,
         c = z - pz;
       return [
         px + m[0] * a + m[3] * b + m[6] * c,
@@ -91,7 +93,7 @@ export function bust(look: Look): Bust {
       const a = x - px,
         b = y - py,
         c = z - pz;
-      return clay.at(px + m[0] * a + m[1] * b + m[2] * c, py + m[3] * a + m[4] * b + m[5] * c, pz + m[6] * a + m[7] * b + m[8] * c);
+      return clay.at(px + m[0] * a + m[1] * b + m[2] * c, py - SUNK + m[3] * a + m[4] * b + m[5] * c, pz + m[6] * a + m[7] * b + m[8] * c);
     },
   };
 
@@ -129,7 +131,7 @@ export function bust(look: Look): Bust {
         const cheek = step(0.03, 0, Math.hypot(ax - 0.04, y + 0.03, (z - 0.075) * 0.6)),
           tip = step(0.022, 0, Math.hypot(ax, y - s.noseY, z - s.noseZ));
         to = mixed(to, flush, 0.55 * cheek + 0.4 * tip);
-        to = mixed(to, shade, 0.42 * step(0.02, 0.006, Math.hypot(ax - s.eye[0], (y - s.eye[1] - 0.002) * 1.25)) * step(0.06, 0.07, z));
+        to = mixed(to, shade, 0.2 * step(0.02, 0.006, Math.hypot(ax - s.eye[0], (y - s.eye[1] - 0.002) * 1.25)) * step(0.06, 0.07, z));
       }
       if (ax > s.half - 0.004 && Math.abs(y + 0.012) < 0.04) to = mixed(to, flush, 0.35);
       to = mixed(to, shade, 0.25 * step(-0.2, -0.9, n[1]));
