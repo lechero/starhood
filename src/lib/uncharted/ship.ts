@@ -17,7 +17,7 @@ export const magpie = {
   cabins: 4,
   bunks: 6,
   drive: [1, 1.5],
-  provisionsDays: 40,
+  provisionsDays: 120,
   cradles: 2,
   cradleMetres: 25,
   craft: ['wren'],

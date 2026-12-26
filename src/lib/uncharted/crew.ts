@@ -2,6 +2,7 @@ import { pay, note } from './money';
 import { magpie } from './ship';
 import { did, no, roll, dayOf, cr, stations, type Did, type Game, type LineId, type Mate, type Station, type TownId } from './types';
 import { towns } from './towns';
+import { answer, hireSay, say } from './words';
 
 // Four officers who know more than their captain, twelve people looking for
 // a berth, and one small rule for each desk. A skill is felt and is never
@@ -79,7 +80,7 @@ export const hires: Person[] = [
   { id: 'silas-varga', name: 'Silas Varga', station: 'helm', skill: 3, wage: 12, town: 'phobos-yard', was: 'Helmsman on the farm transports.', says: 'Tomatoes do not like a hard burn. Neither do I.' },
   { id: 'amara-dufresne', name: 'Amara Dufresne', station: 'steward', skill: 2, wage: 9, town: 'phobos-yard', was: 'Ran a canteen for a mine crew.', says: 'I can make forty days of stores taste like thirty.' },
   { id: 'jorun-keita', name: 'Jorun Keita', station: 'prospector', skill: 2, wage: 9, town: 'occator', was: 'Dug ice on Ceres for a company that folded.', says: 'I can tell good ground by how the dust sits.' },
-  { id: 'tamsin-bell', name: 'Tamsin Bell', station: 'prospector', skill: 3, wage: 12, town: 'occator', was: 'Surveyed the drift for the registrar.', says: 'I wrote some of those papers. Ask me which ones.' },
+  { id: 'tamsin-bell', name: 'Tamsin Wetherby', station: 'prospector', skill: 3, wage: 12, town: 'occator', was: 'Surveyed the drift for the registrar.', says: 'I wrote some of those papers. Ask me which ones.' },
   { id: 'ezekiel-moto', name: 'Ezekiel Moto', station: 'pilot', skill: 3, wage: 12, town: 'occator', was: 'A pilot who knows the drift round Ceres.', says: 'The rocks move. I move a little sooner.' },
 ];
 export const people: Record<string, Person> = Object.fromEntries([...officers, ...hires].map((p) => [p.id, p]));
@@ -174,7 +175,7 @@ export function credit(game: Game, station: Station, amount: number): Game {
     crew: game.crew.map((m) => (m.id === mate.id ? { ...m, work, skill: skillNow } : m)),
   };
   return skillNow > mate.skill
-    ? note(next, mate.name + ' is better at the work: ' + stationNames[station] + ' ' + skillNow + '.', mate.name)
+    ? note(next, say.log('grown', { name: mate.name, desk: stationNames[station], skill: skillNow }), mate.name)
     : next;
 }
 
@@ -185,7 +186,9 @@ export function looking(game: Game, town: TownId): Person[] {
   const window = Math.floor(dayOf(game.at) / 4);
   const local = hires.filter((p) => p.town === town && !has(game, p.id));
   const back = (game.ashore[town] ?? []).map((id) => people[id]).filter((p) => p && !has(game, p.id));
-  const shown = local.filter((p, i) => local.length <= 2 || roll(game.seed, 'bar', town, window, p.id) > 0.25 || i === window % local.length);
+  // Somebody a bar has named stays to be found for as long as that rumour runs.
+  const named = (id: string) => game.rumours.some((r) => r.kind === 'crew' && r.until > game.at && r.id.includes(':' + id + '@'));
+  const shown = local.filter((p, i) => local.length <= 2 || named(p.id) || roll(game.seed, 'bar', town, window, p.id) > 0.25 || i === window % local.length);
   return [...new Set([...back, ...shown])].slice(0, 3);
 }
 
@@ -194,7 +197,7 @@ export function hire(game: Game, town: TownId, id: string): Did {
   if (!person) return no('Nobody of that name is looking for a berth here.');
   const replaces = stations.includes(person.station as (typeof stations)[number]) ? mateAt(game, person.station) : undefined;
   if (!replaces && game.crew.length >= magpie.bunks)
-    return no('All ' + magpie.bunks + ' bunks are taken. Let somebody go first.');
+    return no(answer(game, town, 'bar', 'noBunk', 'All ' + magpie.bunks + ' bunks are taken. Let somebody go first.'));
   let next: Game = { ...game, ashore: { ...game.ashore, [town]: (game.ashore[town] ?? []).filter((x) => x !== id) } };
   if (replaces) next = letGo(next, town, replaces.id);
   next = {
@@ -202,9 +205,9 @@ export function hire(game: Game, town: TownId, id: string): Did {
     crew: [...next.crew, { id: person.id, name: person.name, station: person.station, skill: person.skill, wage: person.wage, work: 0 }],
   };
   return did(
-    note(next, person.says, person.name),
-    person.name + ' signs on as ' + stationNames[person.station] + ' for ' + cr(person.wage) + ' a day' +
-      (replaces ? ', and ' + replaces.name + ' goes ashore.' : '.'),
+    note(next, hireSay(person.id, 'hired', person.says), person.name),
+    answer(game, town, 'bar', 'hired', person.name + ' signs on as ' + stationNames[person.station] + ' for ' + cr(person.wage) + ' a day' +
+      (replaces ? ', and ' + replaces.name + ' goes ashore.' : '.')),
   );
 }
 function letGo(game: Game, town: TownId, id: string): Game {
@@ -219,10 +222,10 @@ export function dismiss(game: Game, town: TownId, id: string): Did {
   const mate = game.crew.find((m) => m.id === id);
   if (!mate) return no('They are not aboard.');
   const share = game.crew.length ? Math.round((game.owed * mate.wage) / wagesPerDay(game)) : 0;
-  const paid = share ? pay(game, 'Wages', 'Paid off ' + mate.name, share) : did(game);
-  if ('no' in paid) return no('Pay ' + mate.name + ' the ' + cr(share) + ' owed first. ' + paid.no);
+  const paid = share ? pay(game, 'Wages', say.booking('paidOff', { name: mate.name }), share) : did(game);
+  if ('no' in paid) return no(answer(game, town, 'bar', 'short', 'Pay ' + mate.name + ' the ' + cr(share) + ' owed first. ' + paid.no));
   return did(
     letGo({ ...paid.game, owed: Math.max(0, game.owed - share) }, town, id),
-    mate.name + ' goes ashore at ' + towns[town].name + '. The ' + stationNames[mate.station] + ' desk is empty.',
+    answer(game, town, 'bar', 'letGo', mate.name + ' goes ashore at ' + towns[town].name + '. The ' + stationNames[mate.station] + ' desk is empty.'),
   );
 }

@@ -35,15 +35,15 @@ export const lines: Record<LineId, Line> = {
     seen: ['longer drive bells', 'a second radiator pair', 'bells as long as her cabin'],
   },
   tanks: {
-    id: 'tanks', dept: 'Helm', name: 'Tanks', unit: 't', steps: [12, 15, 18, 20], mass: [300, 600, 900],
+    id: 'tanks', dept: 'Helm', name: 'Tanks', unit: 't', steps: [12, 15, 18, 22], mass: [300, 600, 900],
     price: [1_500, 4_600, 15_000],
     word: 'Saddle tanks on the spine. More reach, and more to pay for at every harbour office.',
     seen: ['one pair of saddle tanks', 'two pairs of saddle tanks', 'tanks the length of the spine'],
   },
   provisions: {
-    id: 'provisions', dept: 'Helm', name: 'Provisions', unit: 'days', steps: [40, 60, 90, 150], mass: [100, 200, 350],
+    id: 'provisions', dept: 'Helm', name: 'Provisions', unit: 'days', steps: [120, 160, 200, 260], mass: [100, 200, 350],
     price: [1_300, 4_200, 14_000],
-    word: 'A bigger store, then a garden. This is what lets her leave Ceres for the deep belt.',
+    word: 'A bigger store, then a garden. The deep belt has no port, so she carries the way back: this is what lets her.',
     seen: ['a store module behind the cabin', 'a second store module', 'a garden blister'],
   },
   frame: {

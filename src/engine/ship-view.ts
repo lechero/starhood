@@ -1408,6 +1408,8 @@ export function shipView(
         fits?: Record<string, Changes>;
         // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
         security?: boolean;
+        // The worlds where the player holds a place of their own, flagged on the charts.
+        flags?: import('./chart-flags').ChartFlags;
         // The Manage board's books, inked over the stations of the orbital chart.
         economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
@@ -2009,6 +2011,7 @@ export function shipView(
               tracks: flightTracks,
               route: admiral,
               assist: layers.assist,
+              flags: layers.flags,
               overlays: admiral ? [...chartOverlays(), flagshipBadge(map.ship, map.ship.r)] : [],
             })
           : [];
@@ -2919,6 +2922,7 @@ export function shipView(
                 layers.prospects,
                 layers.security,
                 layers.units,
+                { name: s.shipName, flags: layers.flags },
               ),
             )
             // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.

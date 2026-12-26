@@ -61,6 +61,8 @@ export interface DeckGame<State = unknown> {
   warn?(state: State, course: CourseAsk): string | undefined;
   /** What the list of destinations says of a world in this game: a line under its name, and whether something is to be delivered there. */
   place?(state: State, world: string): { note?: string; wanted?: boolean } | undefined;
+  /** The worlds where the player holds a place of their own, and what the charts write under each. */
+  flags?(state: State): Readonly<Record<string, string>> | undefined;
   /** What she is called now, when the game lets her be renamed. */
   name?(state: State): string;
   /** Let the game see the clock and where she is. The same state back means nothing changed. */
@@ -96,6 +98,8 @@ export interface DeckProfile {
   rank?: string;
   /** What beginning again loses, for the dialog that asks. */
   resetNote?: string;
+  /** The page the deck is on, where that is none of Aurora's three: an article opened from it leads back here. */
+  page?: string;
   game?: DeckGame;
 }
 

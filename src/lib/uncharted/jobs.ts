@@ -9,12 +9,15 @@ import {
   type Did, type FareId, type Game, type GoodsId, type Job, type Offer, type TownId,
 } from './types';
 import { towns, typicalBurn, typicalDays } from './towns';
+import { answer, fareSay, say } from './words';
 
 // Jobs you carry yourself: accept, load your own hold, fly your own ship,
 // hand over at the right port, and be paid once. Each step changes the save
 // and removes what it used, so nothing can be done twice.
 
 export const MAX_JOBS = 3;
+/** At this many hull points a yard holds her at the berth: the same number the raiders leave her with. */
+const HULL_HELD = 10;
 /** The board is drawn afresh every three days, the same for the same save. */
 export const WINDOW_DAYS = 3;
 
@@ -33,7 +36,8 @@ const clients: Record<TownId, string[]> = {
   'phobos-yard': ['Mars Commonwealth', 'Occator Water Company', 'Ironvale'],
   occator: ['Occator Water Company', 'Mars Commonwealth', 'a prospectors’ cooperative'],
 };
-const podRate = (days: number) => 97 + 2.5 * days;
+/** What a pod pays for a crossing of so many days: a little for the handling, and the rest by the day, because the days are what a crossing costs. */
+export const podRate = (days: number) => 20 + 5.5 * days;
 const allowed = (days: number) => Math.ceil(days * 1.45 + 2.5);
 const round50 = (n: number) => Math.max(50, Math.round(n / 50) * 50);
 
@@ -44,7 +48,7 @@ function cargoOffer(game: Game, from: TownId, window: number, n: number): Offer 
   if (!pairs.length) return undefined;
   const seed = [game.seed, 'cargo', from, window, n] as const;
   const [goods, to] = pick(pairs, ...seed, 'pair');
-  const days = typicalDays(from, to);
+  const days = typicalDays(from, to, game, window * WINDOW_DAYS * DAY);
   const pods = 6 + Math.floor(roll(...seed, 'pods') * (Math.min(sheet(game).pods, 30) - 5));
   return {
     id: ['cargo', from, window, n].join('-'),
@@ -61,7 +65,7 @@ function fareOffer(game: Game, from: TownId, window: number, n: number): Offer |
   const seed = [game.seed, 'fare', from, window, n] as const;
   const fare = fares[pick(kinds, ...seed, 'kind')];
   const to = pick(townIds.filter((t) => t !== from), ...seed, 'to');
-  const days = typicalDays(from, to);
+  const days = typicalDays(from, to, game, window * WINDOW_DAYS * DAY);
   const count = fare.heads[0] + Math.floor(roll(...seed, 'heads') * (fare.heads[1] - fare.heads[0] + 1));
   return {
     id: ['fare', from, window, n].join('-'),
@@ -75,17 +79,26 @@ function fareOffer(game: Game, from: TownId, window: number, n: number): Offer |
 
 /** What it takes in fuel, stores and berth to reach the nearest port from here. */
 function fareHome(game: Game, town: TownId) {
-  const to = townIds.filter((t) => t !== town).sort((a, b) => typicalDays(town, a) - typicalDays(town, b))[0];
-  const days = typicalDays(town, to);
-  const fuel = (typicalBurn(town, to) * sheet(game).tankKg * towns[town].fuelPerTonne) / 1000;
-  const stores = heads(game) * days * towns[town].provisionsPerHeadDay;
-  return { to, days, cost: Math.ceil((fuel + stores + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
+  const to = townIds.filter((t) => t !== town).sort((a, b) => typicalDays(town, a, game) - typicalDays(town, b, game))[0];
+  const days = typicalDays(town, to, game);
+  const fuel = (typicalBurn(town, to, game) * sheet(game).tankKg * towns[town].fuelPerTonne) / 1000;
+  const stores = heads(game) * (days + 1) * towns[town].provisionsPerHeadDay;
+  // A hull the yard will not let go is mended out of the advance too.
+  const mend = game.hull <= HULL_HELD ? (HULL_HELD + 5 - game.hull) * 9 : 0;
+  return { to, days, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
+}
+/** A first assignment as the board shows it on this date: the same job, with the days and the pay the crossing asks for now. */
+function dated(game: Game, offer: Offer, at: number): Offer {
+  const usual = typicalDays(offer.from, offer.to);
+  const days = typicalDays(offer.from, offer.to, game, at);
+  if (days <= usual * 1.05) return offer;
+  return { ...offer, pay: round50((offer.pay * podRate(days)) / podRate(usual)), days: Math.max(offer.days, allowed(days)) };
 }
 
 /** The board at a port today. A reload does not change it. */
-export function board(game: Game, town: TownId, fuelKg = Infinity): Offer[] {
+export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity): Offer[] {
   const window = Math.floor(dayOf(game.at) / WINDOW_DAYS);
-  const offers: Offer[] = firstOffers.filter((o) => o.from === town);
+  const offers: Offer[] = firstOffers.filter((o) => o.from === town).map((o) => dated(game, o, window * WINDOW_DAYS * DAY));
   const cargo = 2 + Math.floor(roll(game.seed, 'board', town, window, 'c') * 2);
   for (let n = 0; n < cargo; n++) {
     const offer = cargoOffer(game, town, window, n);
@@ -98,7 +111,7 @@ export function board(game: Game, town: TownId, fuelKg = Infinity): Offer[] {
   }
   // Never stranded: an empty purse and empty tanks always find one job paid in advance.
   const home = fareHome(game, town);
-  if (game.purse < home.cost && fuelKg < typicalBurn(town, home.to) * sheet(game).tankKg * 1.1) {
+  if (game.purse < home.cost && fuelKg < typicalBurn(town, home.to, game) * sheet(game).tankKg * 1.1) {
     const goods = towns[town].sells[0];
     offers.unshift({
       id: ['advance', town, window].join('-'),
@@ -125,15 +138,15 @@ export function jobHold(game: Game, offer: Offer) {
     return 'Hold too small: it needs ' + offer.pods + ' free pods and you have ' + Math.max(0, freePods(game) - waits.pods) + '.';
   if (offer.heads > freeCabins(game) - waits.heads)
     return 'No cabin free: it needs ' + offer.heads + ' and you have ' + Math.max(0, freeCabins(game) - waits.heads) + '.';
-  const days = typicalDays(offer.from, offer.to);
+  const days = typicalDays(offer.from, offer.to, game);
   if (days > sheet(game).provisionsDays)
     return 'Too far for her provisions: about ' + daysOf(Math.round(days)) + ', and she carries ' + sheet(game).provisionsDays + '.';
 }
 
 /** What a job costs to carry and what it leaves, so nobody needs a calculator. */
 export function estimate(game: Game, offer: Offer) {
-  const days = typicalDays(offer.from, offer.to);
-  const fuel = Math.round((typicalBurn(offer.from, offer.to) * sheet(game).tankKg * towns[offer.from].fuelPerTonne) / 1000);
+  const days = typicalDays(offer.from, offer.to, game);
+  const fuel = Math.round((typicalBurn(offer.from, offer.to, game) * sheet(game).tankKg * towns[offer.from].fuelPerTonne) / 1000);
   const wages = Math.round(wagesPerDay(game) * days);
   const provisions = Math.round((heads(game) + offer.heads) * days * towns[offer.from].provisionsPerHeadDay);
   const pay = payOf(game, offer);
@@ -151,8 +164,8 @@ export function accept(game: Game, offer: Offer): Did {
     jobs: [...game.jobs, { ...offer, taken: game.at, loaded: false }],
     taken: [...game.taken.filter((id) => id.startsWith('first-') || id.includes('-' + Math.floor(dayOf(game.at) / WINDOW_DAYS) + '-')), offer.id],
   };
-  if (offer.advance) next = book(next, 'Freight', 'Advance on ' + offer.title, offer.advance);
-  return did(next, 'Taken: ' + offer.title + '. Load it here before you cast off.');
+  if (offer.advance) next = book(next, 'Freight', say.booking('advance', { job: offer.title }), offer.advance);
+  return did(next, answer(game, game.call?.town, 'jobs', 'taken', 'Taken: ' + offer.title + '. Load it here before you cast off.'));
 }
 
 /** Hours it takes to bring a job aboard. */
@@ -177,8 +190,8 @@ export function load(game: Game, id: string): Did {
     cabins: job.party && job.heads ? [...game.cabins, { job: id, kind: job.party, heads: job.heads }] : game.cabins,
     busy: { until, what: 'Loading ' + job.title },
   };
-  if (job.party) next = note(next, fares[job.party].aboard);
-  return did(next, 'Loading takes ' + hours + ' h. ' + (job.pods ? job.pods + ' pods' : '') + (job.pods && job.heads ? ' and ' : '') + (job.heads ? job.heads + ' passengers' : '') + ' aboard.');
+  if (job.party) next = note(next, fareSay(next, job.party, 'aboard', id));
+  return did(next, answer(game, game.call?.town, 'jobs', 'loaded', 'Loading takes ' + hours + ' h. ' + (job.pods ? job.pods + ' pods' : '') + (job.pods && job.heads ? ' and ' : '') + (job.heads ? job.heads + ' passengers' : '') + ' aboard.'));
 }
 
 /** What is left of the pay after the days it is late: 2% a day, never under half. */
@@ -220,21 +233,21 @@ export function handOver(game: Game, id: string): Did {
   if (game.call?.town !== job.to) return no('It is for ' + towns[job.to].name + '.');
   const sum = settlement(game, job);
   const fare = job.party ? fares[job.party] : undefined;
-  let next = book(game, job.party && !job.pods ? 'Fare' : 'Freight', job.title + (sum.late ? ', ' + daysOf(sum.late) + ' late' : ''), sum.total);
+  let next = book(game, job.party && !job.pods ? 'Fare' : 'Freight', sum.late ? say.booking('deliveredLate', { job: job.title, late: daysOf(sum.late) }) : say.booking('delivered', { job: job.title }), sum.total);
   next = {
     ...next,
     jobs: next.jobs.filter((j) => j.id !== id),
     hold: next.hold.filter((lot) => lot.job !== id),
     cabins: next.cabins.filter((p) => p.job !== id),
   };
-  if (fare) next = note(next, sum.tip ? fare.pleased : fare.sour);
+  if (fare) next = note(next, fareSay(next, job.party!, sum.tip ? 'pleased' : 'sour', id));
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
   return did(
     next,
-    'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
+    answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
       (sum.late ? '. ' + daysOf(sum.late) + ' late: ' + Math.round(sum.share * 100) + '% of the pay' : '') +
-      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.',
+      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.'),
   );
 }
 
@@ -252,8 +265,8 @@ export function cancel(game: Game, id: string): Did {
     cabins: game.cabins.filter((p) => p.job !== id),
     taken: job.first && game.call.town === job.from ? game.taken.filter((x) => x !== id) : game.taken,
   };
-  if (job.advance) next = book(next, 'Freight', 'Advance returned: ' + job.title, -job.advance);
-  return did(next, game.call.town === job.from ? 'Given back. Nothing is owed either way.' : 'The agent takes it off your hands. It pays nothing.');
+  if (job.advance) next = book(next, 'Freight', say.booking('advanceBack', { job: job.title }), -job.advance);
+  return did(next, answer(game, game.call.town, 'jobs', game.call.town === job.from ? 'givenBack' : 'dropped', game.call.town === job.from ? 'Given back. Nothing is owed either way.' : 'The agent takes it off your hands. It pays nothing.'));
 }
 
 /** The next step of each job in hand, for the board aboard. */

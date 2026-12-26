@@ -24,7 +24,7 @@ export interface Recipe {
   mounts?: number;
 }
 export const recipes: Record<ItemId, Recipe> = {
-  patch: { id: 'patch', name: 'Patch plate', does: 'Mends 5 hull points under way', metal: 30, hours: 2 },
+  patch: { id: 'patch', name: 'Patch plate', does: 'Mends 5 hull points under way, or puts a breakdown right on the spot', metal: 30, hours: 2 },
   decoy: { id: 'decoy', name: 'Decoys', does: '6 points better at getting clear, once', metal: 20, hours: 1.5 },
   belt: { id: 'belt', name: 'Chain gun belts', does: '5 points better in a fight, once', metal: 25, hours: 1 },
   missiles: { id: 'missiles', name: 'Four missiles', does: '10 points better in a fight, once', metal: 80, basalt: 20, hours: 3, mounts: 4 },

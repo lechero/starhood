@@ -35,7 +35,7 @@ describe('the opening', () => {
     expect(wagesPerDay(game)).toBe(34);
     expect(game.craft).toEqual([{ kind: 'wren', name: 'Wren One' }]);
     expect(chapterOf(game)?.title).toBe('Papers');
-    expect(sheet(game)).toMatchObject({ pods: 20, cabins: 4, tankKg: 12_000, drives: [1, 1.5], provisionsDays: 40, cradles: 2, hullPoints: 60 });
+    expect(sheet(game)).toMatchObject({ pods: 20, cabins: 4, tankKg: 12_000, drives: [1, 1.5], provisionsDays: 120, cradles: 2, hullPoints: 60 });
   });
   it('weighs her frame, her load and the heads aboard', () => {
     const game = newGame(1);
@@ -80,8 +80,8 @@ describe('the harbour office', () => {
     const game = lying();
     expect(daysAboard(game)).toBe(2);
     const full = ok(buyProvisions(game, 'highport'));
-    expect(daysAboard(full)).toBe(40);
-    expect(game.purse - full.purse).toBe(38 * 5 * 2);
+    expect(daysAboard(full)).toBe(120);
+    expect(game.purse - full.purse).toBe(118 * 5 * 2);
     expect(refusal(buyProvisions(full, 'highport'))).toMatch(/stores are full/);
     const six = { ...game, cabins: [{ job: 'x', kind: 'clerk' as const, heads: 1 }] };
     expect(ok(buyProvisions(six, 'highport', 10)).provisions).toBe(60);
@@ -176,7 +176,8 @@ describe('jobs', () => {
     expect(jobHold(cabins, firstOffers[0])).toMatch(/No cabin free/);
     const three = { ...game, jobs: [1, 2, 3].map((n) => ({ ...firstOffers[1], id: 'j' + n, pods: 1, taken: 0, loaded: true })) };
     expect(jobHold(three, firstOffers[0])).toMatch(/Three jobs/);
-    expect(jobHold(game, { ...firstOffers[4], from: 'highport', pods: 5 })).toMatch(/Too far for her provisions/);
+    // Her store room holds 120 days: no crossing between the four ports is past it on any date.
+    expect(jobHold(game, { ...firstOffers[4], from: 'highport', pods: 5 })).toBeUndefined();
   });
   it('takes 2% a day off a late job and never more than half', () => {
     const game = { ...lying('moon'), at: 0 };
@@ -269,9 +270,13 @@ describe('the clock', () => {
     const slip = ok(upgrade({ ...paid, purse: 9_000 }, 'highport', 'hold'));
     expect(castOffHold(slip)).toMatch(/On the slip: .*6 h more/);
     expect(castOffHold(tick(slip, at(6 * HOUR + 1, 'earth', 'parked')))).toBeUndefined();
-    const ask = { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: 9_000 };
-    expect(courseHold(paid, ask)).toBe('77 days. She carries provisions for 40.');
-    expect(courseHold(paid, { ...ask, seconds: 26 * DAY })).toBeUndefined();
+    const ask = { from: 'mars', to: 'ceres', seconds: 121 * DAY, fuelKg: 9_000 };
+    expect(courseHold(paid, ask)).toBe('121 days. She carries provisions for 120.');
+    expect(courseHold(paid, { ...ask, seconds: 116 * DAY })).toBeUndefined();
+    // A world with no port: she must carry the way back.
+    expect(courseHold(paid, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: 9_000 })).toBe(
+      'No port at Vesta: she carries stores for the way back too. 154 days, and she carries provisions for 120.',
+    );
     expect(courseWarning(paid, { ...ask, to: 'mars', seconds: 26 * DAY })).toMatch(/short 24 days of provisions for Phobos Yard/);
   });
 });
@@ -298,7 +303,7 @@ describe('the yard and the bench', () => {
     const game = { ...lying(), hull: 40 };
     const mended = ok(repair(game, 'highport'));
     expect(mended.hull).toBe(60);
-    expect(game.purse - mended.purse).toBe(180);
+    expect(game.purse - mended.purse).toBe(160);
     expect(refusal(repair(mended, 'highport'))).toMatch(/sound/);
   });
   it('sells a second craft where there is a cradle, and a drill pack for the Wren', () => {

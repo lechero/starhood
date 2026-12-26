@@ -215,11 +215,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       }
     },
   );
-  // Her racks and cradles show what she carries.
+  // Her racks and cradles show what she carries, and her hull what the yards and the fights have done to her.
   createEffect(
     () => ({
       pods: usedPods(game()),
-      cradles: [0, 1].map((i): CradleLook | undefined => {
+      cradles: Array.from({ length: sheet(game()).cradles }, (_, i): CradleLook | undefined => {
         const craft = game().craft[i];
         if (!craft) return undefined;
         if (craft.away) return 'away';
@@ -227,6 +227,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         // The shuttle is at the port's lock while the captain is ashore.
         return i === 0 && props.ui.ashore() ? 'away' : i === 0 && game().cabins.length ? 'cabin' : 'empty';
       }),
+      upgrades: game().upgrades,
+      hull: game().hull / sheet(game()).hullPoints,
     }),
     (look) => {
       showWindfall(look);

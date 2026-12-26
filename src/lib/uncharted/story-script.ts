@@ -72,7 +72,7 @@ export const chapters: Chapter[] = [
     title: 'Red freight',
     where: 'The Moon to Mars',
     card:
-      'Mars is twenty-six days out, and the Moon sells the one thing Mars is always short of. This is the first run that costs real money before it pays any: tanks, stores, a month of wages. Sefa wants a full hold. Mirela wants the shuttle flown before anybody needs it in a hurry. Out past the Moon the patrols thin, but they are still there. Load for Phobos Yard and go.',
+      'Mars is weeks out. How many depends on where the two worlds stand this month, and the board says it before you sign. The Moon sells the one thing Mars is always short of. This is the first run that costs real money before it pays any: tanks, stores, weeks of wages. Sefa wants a full hold. Mirela wants the shuttle flown before anybody needs it in a hurry. Load for Phobos Yard and go.',
     orders: [
       {
         id: 'mars-cargo', text: 'Take a cargo for Mars', hint: 'A job for Phobos Yard, or propellant of your own from the exchange.', go: 'jobs', at: 'shackleton',
@@ -88,7 +88,7 @@ export const chapters: Chapter[] = [
     title: 'The long leg',
     where: 'Mars to Ceres',
     card:
-      'Ceres is thirty-four days from Mars, near the end of what her stores allow, and the patrols stop at 1.9 AU. Past that line a ship with a full hold is worth following. Dov has counted the rounds twice. Mirela says to spend money on her before the trip rather than after it. The belt eats, so food pays. If a shadow comes up astern you have three answers, and none of them is wrong.',
+      'Ceres is the longest leg she flies: five weeks from Mars in a good month, sixteen in a bad one. Count the days against her stores. The patrols stop at 1.9 AU, and past that line a ship with a full hold is worth following. Dov has counted the rounds twice. Mirela says to spend money on her before the trip rather than after it. The belt eats, so food pays. If a shadow comes up astern you have three answers, and none of them is wrong.',
     orders: [
       { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0 },
       {
@@ -97,7 +97,7 @@ export const chapters: Chapter[] = [
         moot: (g) => been(g, 'occator'),
       },
       { id: 'shadow', text: 'Answer the shadow astern', hint: 'Run, fight or pay. The card shows the odds of each before you choose.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
-      { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Full stores: it is the edge of her reach.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },
+      { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Buy stores for every day of it.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },
     ],
   },
   {
@@ -118,11 +118,11 @@ export const chapters: Chapter[] = [
     title: 'Your own account',
     where: 'Anywhere',
     card:
-      'No more orders. Three things worth wanting, in any order: three claims under your name, a drive that halves the long legs, and Vesta, which is past what her stores allow today. The yards sell the answer to that. The crew will tell you what they think. They have opinions now, and you have earned the right to ignore them. The belt is work. It is yours.',
+      'No more orders. Three things worth wanting, in any order: three claims under your name, a drive that shortens the long legs, and Vesta, which has no port: she must carry the way back, and cannot today. The yards sell the answer to that. The crew will tell you what they think. They have opinions now, and you have earned the right to ignore them. The belt is work. It is yours.',
     orders: [
       { id: 'three', text: 'Own three claims', hint: 'The office changes its list every six days.', go: 'claims', at: 'occator', met: (g) => g.deeds.length >= 3 },
       { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
-      { id: 'vesta', text: 'Reach Vesta', hint: 'About 77 days from Ceres. A larger store room comes first.', go: 'course', to: 'vesta', met: (g) => g.tally.far.includes('vesta') },
+      { id: 'vesta', text: 'Reach Vesta', hint: 'No port at Vesta: she carries stores and fuel for the way back. Saddle tanks and a larger store room come first.', go: 'course', to: 'vesta', met: (g) => g.tally.far.includes('vesta') },
     ],
   },
 ];

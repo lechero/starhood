@@ -1,6 +1,8 @@
-import { Group, Mesh, type BufferGeometry, type Material } from 'three';
+import { Group, Mesh, type BufferGeometry, type Material, type Object3D } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { registry } from '../../lib/flight/registry';
+import { legSeconds } from '../../lib/flight/ship-freight';
+import { wren as sheet } from '../../lib/uncharted/ship';
 import { HullBuilder } from '../aurora/mesh';
 import { block, body, spin } from '../aurora/surfaces';
 import {
@@ -19,8 +21,9 @@ import {
   steel,
   white,
 } from '../classes/kit';
-import { magpieGrip, magpiePodMetres } from '../classes/magpie';
+import { magpieGrip, magpieMetresPerUnit, magpiePodMetres } from '../classes/magpie';
 import { hullMaterial } from '../hull-material';
+import { onCradlePath } from './cradles';
 
 // The Wren, the Magpie's utility shuttle: 19 m of blunt two-seat cabin and
 // open frame. Two clamps in the frame take a freight pod each, or one
@@ -32,6 +35,32 @@ import { hullMaterial } from '../hull-material';
 export type WrenLoad = 'empty' | 'one' | 'two' | 'cabin' | 'drill';
 export const wrenLoads: readonly WrenLoad[] = ['empty', 'one', 'two', 'cabin', 'drill'];
 export const wrenMetres = 19;
+
+/** What her card says: what she is, what she carries in each state, how long a leg takes and what a second one costs. */
+export const wrenCard = {
+  name: sheet.class,
+  role: 'Utility shuttle',
+  metres: wrenMetres,
+  crew: 2,
+  /** What her two clamps hold, by the state that shows it. */
+  carries: {
+    empty: 'Nothing on the clamps',
+    one: '1 pod',
+    two: `${sheet.pods} pods`,
+    cabin: `${sheet.seats} passengers in a cabin module`,
+    drill: 'A drill pack',
+  } satisfies Record<WrenLoad, string>,
+  pods: sheet.pods,
+  seats: sheet.seats,
+  /** Seconds for one leg between the ship and a station or a site, the same as a Petrel takes. */
+  legSeconds,
+  /** Hours for one run out and back as the game counts it. */
+  runHours: sheet.runHours,
+  /** What a yard asks for a second one, in credits. */
+  price: sheet.price,
+  /** The jobs of the dispatch board she can do. */
+  jobs: ['fly', 'load', 'sell', 'stow', 'withdraw'],
+} as const;
 
 const glass = 0x1b5f80,
   teal = parseInt(registry.Magpie.paint.slice(1), 16);
@@ -287,6 +316,19 @@ function drill() {
   b.box(x, 0, 0.22, 3.3, 3.3, 0.18, steel);
   for (const side of sides) b.box(x, side * 1.2, 0.85, 0.5, 0.12, 0.5, lamp, 1.4);
   return b.geometry();
+}
+
+/**
+ * Put a Wren where she is on the way out of a cradle or back into it: 0 is the
+ * start of the way and 1 its end. She must be drawn in the Magpie's own frame,
+ * as the cradles hold her: metres to hull units, about the cradle's middle.
+ */
+export function wrenOnPath(root: Object3D, cradle: number, way: 'launch' | 'recovery', progress: number) {
+  const { at, heading } = onCradlePath(cradle, way, progress);
+  root.scale.setScalar(1 / magpieMetresPerUnit);
+  root.position.set(...at);
+  root.rotation.set(0, 0, heading);
+  return { at, heading };
 }
 
 /**

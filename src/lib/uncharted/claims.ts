@@ -2,6 +2,7 @@ import { credit, mateAt, skill } from './crew';
 import { freePods, goodsNames, listPrice, stow } from './goods';
 import { book, note, pay } from './money';
 import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId } from './types';
+import { answer, say } from './words';
 
 // Sixteen places in the belt that can be bought, in three rings. The paper
 // gives a range. The true reserve is drawn once for a save and lies inside
@@ -112,24 +113,24 @@ export const assayFee = (s: Site) => Math.round(s.price * ASSAY_SHARE);
 export function look(game: Game, id: string): Did {
   const s = siteOf(id);
   if (!s) return no('No such site.');
-  if (!mateAt(game, 'prospector')) return did(game, s.paper);
-  if (game.assays[id]) return did(game, s.paper);
+  if (!mateAt(game, 'prospector')) return did(game, answer(game, game.call?.town, 'claims', 'paper', s.paper));
+  if (game.assays[id]) return did(game, answer(game, game.call?.town, 'claims', 'paper', s.paper));
   const real = trueReserve(game, s);
   const assay: Assay = { day: dayOf(game.at), low: Math.round(real * 0.75), high: Math.round(real * 1.25) };
   return did(
     { ...game, assays: { ...game.assays, [id]: assay } },
-    s.paper + ' ' + mateAt(game, 'prospector')!.name + ' reads the samples: ' + assay.low + ' to ' + assay.high + ' pods.',
+    answer(game, game.call?.town, 'claims', 'paper', s.paper + ' ' + mateAt(game, 'prospector')!.name + ' reads the samples: ' + assay.low + ' to ' + assay.high + ' pods.'),
   );
 }
 export function assay(game: Game, id: string): Did {
   const s = siteOf(id);
-  if (!s || !listing(game).some((x) => x.id === id)) return no('That site is not on offer today.');
+  if (!s || !listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
   const known = game.assays[id];
   const real = trueReserve(game, s);
-  if (known && known.high - known.low <= real * 0.21) return no('It has been assayed: ' + known.low + ' to ' + known.high + ' pods.');
+  if (known && known.high - known.low <= real * 0.21) return no(answer(game, game.call?.town, 'claims', 'assayed', 'It has been assayed: ' + known.low + ' to ' + known.high + ' pods.'));
   const fee = assayFee(s);
-  const paid = pay(game, 'Claim', 'Assay of ' + s.name, fee);
-  if ('no' in paid) return paid;
+  const paid = pay(game, 'Claim', say.booking('assay', { site: s.name }), fee);
+  if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   const above = real > s.reserve[1];
   const result: Assay = {
     day: dayOf(game.at),
@@ -143,22 +144,22 @@ export function assay(game: Game, id: string): Did {
       assays: { ...game.assays, [id]: result },
       busy: { until: Math.max(game.busy?.until ?? 0, game.at) + ASSAY_HOURS * HOUR, what: 'Waiting for the assay of ' + s.name },
     },
-    'The assay says ' + result.low + ' to ' + result.high + ' pods' +
-      (above ? '. That is above the paper, and the seller reads it too: buy by tomorrow or the price goes up by a third.' : '.'),
+    answer(game, game.call?.town, 'claims', above ? 'above' : 'assay', 'The assay says ' + result.low + ' to ' + result.high + ' pods' +
+      (above ? '. That is above the paper, and the seller reads it too: buy by tomorrow or the price goes up by a third.' : '.')),
   );
 }
 export function buyClaim(game: Game, id: string): Did {
   const s = siteOf(id);
   if (!s) return no('No such site.');
   if (game.deeds.some((d) => d.site === id)) return no('The deed is yours already.');
-  if (!listing(game).some((x) => x.id === id)) return no('That site is not on offer today.');
-  if (game.deeds.length >= MAX_DEEDS) return no('Eight deeds is the limit. Hand one back first.');
+  if (!listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
+  if (game.deeds.length >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
   const price = priceOf(game, s);
-  const paid = pay(game, 'Claim', 'Deed of ' + s.name, price);
-  if ('no' in paid) return paid;
+  const paid = pay(game, 'Claim', say.booking('deed', { site: s.name }), price);
+  if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   return did(
     { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price, taken: 0, state: 'held' }] },
-    s.name + ' is yours for ' + cr(price) + '. The deed puts it on your chart.',
+    answer(game, game.call?.town, 'claims', 'claim', s.name + ' is yours for ' + cr(price) + '. The deed puts it on your chart.'),
   );
 }
 /** What a deed fetches when handed back: 60% of a fair price for what is left in the ground. */
@@ -173,10 +174,10 @@ export function sellBack(game: Game, id: string): Did {
   if (game.craft.some((c) => c.away?.site === id)) return no('A craft is working it. Recall it first.');
   const gain = sellBackValue(game, deed);
   const s = siteOf(id)!;
-  const next = gain ? book(game, 'Claim', 'Deed of ' + s.name + ' handed back', gain) : game;
+  const next = gain ? book(game, 'Claim', say.booking('deedBack', { site: s.name }), gain) : game;
   return did(
     { ...next, deeds: next.deeds.filter((d) => d.site !== id) },
-    gain ? 'The office takes ' + s.name + ' back for ' + cr(gain) + '.' : s.name + ' is empty. Handing the deed back is free.',
+    answer(game, game.call?.town, 'claims', gain ? 'back' : 'empty', gain ? 'The office takes ' + s.name + ' back for ' + cr(gain) + '.' : s.name + ' is empty. Handing the deed back is free.'),
   );
 }
 
@@ -257,7 +258,7 @@ export function settleDigs(game: Game): Game {
           j === i ? { ...c, away: stop ? undefined : { ...away, since: away.until, until: away.until + t.hours * HOUR, pods: carried - Math.floor(carried) } } : c,
         ),
       };
-      if (stop) next = note(next, craft.name + ' is back in the cradle: ' + (left <= 0 ? s.name + ' is empty.' : 'the hold is full.'));
+      if (stop) next = note(next, left <= 0 ? say.log('craftBackEmpty', { craft: craft.name, site: s.name }) : say.log('craftBackFull', { craft: craft.name }));
     }
   }
   return next;

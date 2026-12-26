@@ -38,6 +38,7 @@ export const gameSchema = v.object({
   name: v.pipe(v.string(), v.minLength(2), v.maxLength(24)),
   renamed: count,
   at: n,
+  epoch: v.optional(n),
   purse: count,
   owed: count,
   ledger: v.array(v.object({ at: n, kind: v.picklist(ledgerKinds), text, amount: n })),
@@ -73,7 +74,9 @@ export const gameSchema = v.object({
   deeds: v.array(v.object({ site: id, day: n, price: count, taken: count, state: v.picklist(['held', 'empty']) })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(v.object({ id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count) })),
-  raids: v.object({ day: n, met: n }),
+  towed: v.optional(v.boolean()),
+  mend: v.optional(count),
+  raids: v.object({ day: n, met: n, au: v.optional(n) }),
   story: v.nullable(
     v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
   ),
@@ -110,4 +113,4 @@ export function readGame(saved: unknown): Game | undefined {
   return read.success ? (read.output as Game) : undefined;
 }
 /** Open the game from what the save kept, or afresh from nothing. */
-export const openGame = (saved: unknown): Game => readGame(saved) ?? newGame();
+export const openGame = (saved: unknown, epoch?: number): Game => readGame(saved) ?? newGame(undefined, epoch);

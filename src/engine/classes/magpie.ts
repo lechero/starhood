@@ -117,6 +117,19 @@ const under = (knots: number[][], s: number, y: number) => {
     out = (Math.abs(y) - half * flat) / (half * (1 - flat));
   return bottom + Math.max(0, out) * (top - bottom) * bilge;
 };
+/**
+ * Her two plated bodies, for what a yard lays on them later: the knots each is
+ * swept through (station, half beam, crown, keel, corner radius) and the
+ * section at a knot, `k` points to a rounded corner.
+ */
+export const magpieBodies = { cabin, stern, section };
+/**
+ * A cradle as the stern quarter carries it, in hull units: the station a craft
+ * hangs about and how far out, the stations its rails run between and how far
+ * they stand apart, the height of the frame and of the clamp jaws, and how far
+ * fore and aft of the middle the clamps close.
+ */
+export const magpieCradleRig = { berth, abeam, from: 22, to: 60, half: 10, level: grip + 2, grip, reach, jaws };
 // The bridge windows: one band over the brow of the cabin, from wall to wall.
 const glazed = (s: number, f: number) => s > 200 && s < 212 && f > 0.6;
 
@@ -132,6 +145,8 @@ const bays = 10,
   pitch = 9.2,
   rackY = 8.4,
   podZ = -1;
+/** Her pod racks, in hull units: so many bays a side from this station at this pitch, and where a pod sits abeam and above. */
+export const magpieRacks = { bays, firstBay, pitch, y: rackY, z: podZ };
 const [podLong, podWide, podHigh] = magpiePodMetres.map((m) => m / magpieMetresPerUnit);
 const drive = 15;
 // The gun tub on the beam with the level of its floor, and the ring under
@@ -532,8 +547,9 @@ export function magpie(c: Ctx): Built {
           b.box(at(s), jaw, grip + 0.25, 2.2, 1.5, 0.5, amber);
         }
       }
+      // The lamp is dark while the cradle is empty. A ship with a craft in it lights hers.
       b.box(at(berth), y, level, 2.4, 2.4, 1, slate);
-      b.box(at(berth), y, level - 0.7, 1.5, 1.5, 0.5, lamp, 1.6);
+      b.box(at(berth), y, level - 0.7, 1.5, 1.5, 0.5, navy);
       if (c.fine) {
         // The winch between the clamps, and the line to each.
         slab(c, berth - 2.4, berth + 2.4, y, 3.4, level + 0.5, level + 2.2, steel, { round: 0.6, bevel: 0.5 });

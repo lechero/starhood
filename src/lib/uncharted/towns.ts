@@ -1,4 +1,6 @@
-import type { GoodsId, PlaceId, TownId } from './types';
+import { burnOf, leg } from './legs';
+import { HEAD_KG, POD_KG, magpie } from './ship';
+import { DAY, type Game, type GoodsId, type PlaceId, type TownId } from './types';
 
 // The four ports of the first release. A fifth is one more row.
 //
@@ -167,27 +169,44 @@ export const townOn = (world: string | undefined): Town | undefined =>
   Object.values(towns).find((town) => town.world === world);
 export const placeName = (town: Town, place: PlaceId) => town.names[place] ?? placeNames[place];
 
-/** Days a careful crossing takes, for the figures a posting shows before the planner is asked. */
+/** The Julian date of the game's clock, once the flight has told it. */
+export const dateOf = (game: Pick<Game, 'epoch' | 'at'> | undefined, at = game?.at ?? 0) =>
+  game?.epoch === undefined ? undefined : game.epoch + at / DAY;
+
+/** Days a crossing takes near the end of 2026, when the date is not known. */
 const legs: Record<string, number> = {
-  'highport>shackleton': 1.2,
-  'highport>phobos-yard': 27,
+  'highport>shackleton': 1.1,
+  'highport>phobos-yard': 26,
   'shackleton>phobos-yard': 26,
   'phobos-yard>occator': 34,
-  'highport>occator': 62,
-  'shackleton>occator': 61,
+  'highport>occator': 45,
+  'shackleton>occator': 45,
 };
-export function typicalDays(from: TownId, to: TownId) {
-  return from === to ? 0 : (legs[from + '>' + to] ?? legs[to + '>' + from] ?? 40);
+/**
+ * Days a careful crossing takes at 1 g, for the figures a posting shows
+ * before the planner is asked. With the game it is the crossing on the
+ * game's date, which the planner will agree with. Without, a usual one.
+ */
+export function typicalDays(from: TownId, to: TownId, game?: Pick<Game, 'epoch' | 'at'>, at?: number) {
+  if (from === to) return 0;
+  const jd = dateOf(game, at);
+  if (jd !== undefined) return leg(towns[from].world, towns[to].world, jd).days;
+  return legs[from + '>' + to] ?? legs[to + '>' + from] ?? 40;
 }
 /** The share of a full tank such a crossing burns, loaded, at 1 g. */
 const burns: Record<string, number> = {
-  'highport>shackleton': 0.06,
-  'highport>phobos-yard': 0.66,
-  'shackleton>phobos-yard': 0.65,
+  'highport>shackleton': 0.08,
+  'highport>phobos-yard': 0.62,
+  'shackleton>phobos-yard': 0.62,
   'phobos-yard>occator': 0.72,
-  'highport>occator': 0.95,
-  'shackleton>occator': 0.95,
+  'highport>occator': 0.68,
+  'shackleton>occator': 0.68,
 };
-export function typicalBurn(from: TownId, to: TownId) {
-  return from === to ? 0 : (burns[from + '>' + to] ?? burns[to + '>' + from] ?? 0.7);
+/** Her class as she left the builder, with a full hold and her four officers: the ship a posting reckons with. */
+const laden = { dryKg: magpie.dryKg, tankKg: magpie.tankKg, cargoKg: magpie.pods * POD_KG + 5 * HEAD_KG };
+export function typicalBurn(from: TownId, to: TownId, game?: Pick<Game, 'epoch' | 'at'>, at?: number) {
+  if (from === to) return 0;
+  const jd = dateOf(game, at);
+  if (jd !== undefined) return burnOf(leg(towns[from].world, towns[to].world, jd).deltaV, laden) / laden.tankKg;
+  return burns[from + '>' + to] ?? burns[to + '>' + from] ?? 0.7;
 }

@@ -1,0 +1,47 @@
+/* The drawn papers of the Uncharted page: her deck plan, a deed of claim and
+   the table map of the claims office. Each is one SVG made of plain marks
+   (src/lib/uncharted/drawing.ts), and the classes below are all they wear. */
+.pp {
+  --pp-bg: #07121e;
+  --pp-line: #cfe6ff;
+  --pp-room: #8fd4ff;
+  --pp-fill: #12304a;
+  --pp-text: #f0f8ff;
+  --pp-soft: #a9c0d6;
+  --pp-dim: #7f9bb5;
+  --pp-on: #8be4ff;
+  --pp-warn: #f5a524;
+  --pp-gold: #ffe08a;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pp text { font-family: var(--font-sans, system-ui, sans-serif); fill: var(--pp-text); }
+.pp .hull { fill: none; stroke: var(--pp-line); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.pp .thin { fill: none; stroke: var(--pp-room); stroke-opacity: 0.38; stroke-width: 1; stroke-linecap: round; }
+.pp .lead { fill: none; stroke: var(--pp-soft); stroke-opacity: 0.7; stroke-width: 1; }
+.pp .room { fill: var(--pp-fill); fill-opacity: 0.6; stroke: var(--pp-room); stroke-width: 1.3; stroke-linejoin: round; }
+.pp .cell { fill: var(--pp-bg); fill-opacity: 0.5; stroke: var(--pp-room); stroke-opacity: 0.85; stroke-width: 1; }
+.pp .cell.on { fill: var(--pp-on); fill-opacity: 0.55; stroke-opacity: 1; }
+.pp .more { fill: none; stroke: var(--pp-dim); stroke-width: 1; stroke-dasharray: 4 3; }
+.pp .plate { fill: var(--pp-line); stroke: none; }
+.pp .glass { fill: var(--pp-on); fill-opacity: 0.4; stroke: var(--pp-on); stroke-width: 1; }
+.pp .band { fill: #2fbfa8; fill-opacity: 0.4; stroke: none; }
+.pp .blank { fill: var(--pp-bg); stroke: none; }
+.pp .name { font-size: 15px; font-weight: 600; }
+.pp .note { font-size: 14px; font-weight: 500; fill: var(--pp-soft); }
+.pp .who { font-size: 14px; font-weight: 550; fill: var(--pp-gold); }
+.pp .title { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 600; letter-spacing: 0.1em; fill: #93adc4; }
+
+/* A part that can be picked. */
+.pp-part[role='button'] { cursor: pointer; outline: none; }
+.pp-part[role='button']:is(:hover, :focus-visible, [aria-pressed='true']) :is(.room, .cell) { stroke: #fff; stroke-opacity: 1; stroke-width: 2; }
+.pp-part[role='button']:is(:focus-visible, [aria-pressed='true']) .name { fill: #fff; text-decoration: underline; }
+
+/* The deck plan: a room a yard can add is dashed, a room that is hit is amber. */
+.pp-plan .dp-room[data-state='dashed'] :is(.room, .cell) { fill: none; stroke: var(--pp-dim); stroke-dasharray: 5 4; }
+.pp-plan .dp-room[data-state='dashed'] .name { fill: #9db3c7; font-weight: 500; }
+.pp-plan .dp-room[data-state='amber'] :is(.room, .hull) { stroke: var(--pp-warn); }
+.pp-plan .dp-room[data-state='amber'] .room { fill: var(--pp-warn); fill-opacity: 0.2; }
+.pp-plan .dp-room[data-state='amber'] .name { fill: #ffd591; }
+.pp-plan .room.hit { stroke: var(--pp-warn); fill: var(--pp-warn); fill-opacity: 0.2; }

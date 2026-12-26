@@ -3,6 +3,7 @@ import { book, short } from './money';
 import { sheet } from './upgrades';
 import { cr, did, no, dayOf, DAY, type Did, type Game, type GoodsId, type Lot, type TownId } from './types';
 import { towns } from './towns';
+import { afterDeal, answer, say } from './words';
 
 // Buy low at one port and sell high at another, by the pod. One scale for the
 // whole page: a pod is 50 kg, a price is credits for a pod.
@@ -25,15 +26,15 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     machinery: [180, 'made here'],
     food: [80, 'grown below'],
     ice: [190, 'the ring drinks'],
-    metals: [215, 'the yards'],
+    metals: [150, 'the yards'],
     'iron-nickel': [320, 'the yards'],
     pgm: [2_400, 'the electronics works'],
   },
   shackleton: {
     propellant: [60, 'made here'],
     metals: [110, 'smelted here'],
-    machinery: [255, 'the slips'],
-    food: [135, 'nothing grows'],
+    machinery: [240, 'the slips'],
+    food: [120, 'nothing grows'],
     hydrate: [210, 'the fuel works'],
     basalt: [85, 'the builders'],
   },
@@ -125,13 +126,13 @@ export function buy(game: Game, town: TownId, goods: GoodsId, pods: number): Did
   if (pods < 1) return no('Say how many pods.');
   const cost = quoteBuy(game, town, goods, pods);
   if (cost === undefined) return no(towns[town].name + ' does not sell ' + goodsNames[goods].toLowerCase() + '.');
-  if (pods > freePods(game)) return no('The hold has room for ' + freePods(game) + ' more pods.');
+  if (pods > freePods(game)) return no(answer(game, town, 'exchange', 'full', 'The hold has room for ' + freePods(game) + ' more pods.'));
   const missing = short(game, cost);
-  if (missing) return no('You are ' + cr(missing) + ' short for ' + pods + ' pods.');
-  let next = book(game, 'Trade', 'Bought ' + pods + ' pods of ' + goodsNames[goods].toLowerCase() + ' at ' + towns[town].name, -cost);
+  if (missing) return no(answer(game, town, 'exchange', 'short', 'You are ' + cr(missing) + ' short for ' + pods + ' pods.'));
+  let next = book(game, 'Trade', say.booking('bought', { pods, cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), -cost);
   next = { ...next, hold: stow(next.hold, goods, pods, cost), glut: push(game, town, goods, -pods) };
   next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1 } };
-  return did(credit(next, 'operations', cost), pods + ' pods aboard for ' + cr(cost) + '.');
+  return did(credit(next, 'operations', cost), answer(game, town, 'exchange', 'bought', pods + ' pods aboard for ' + cr(cost) + '.'));
 }
 
 export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm'];
@@ -139,15 +140,15 @@ export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Di
   if (pods < 1) return no('Say how many pods.');
   const gain = quoteSell(game, town, goods, pods);
   if (gain === undefined) return no(towns[town].name + ' does not buy ' + goodsNames[goods].toLowerCase() + '.');
-  if (pods > ownPods(game, goods)) return no('You have ' + ownPods(game, goods) + ' pods of your own to sell.');
+  if (pods > ownPods(game, goods)) return no(answer(game, town, 'exchange', 'none', 'You have ' + ownPods(game, goods) + ' pods of your own to sell.'));
   const cost = Math.round((ownCost(game, goods) * pods) / ownPods(game, goods));
   const ore = ores.includes(goods) && cost === 0;
-  let next = book(game, ore ? 'Ore' : 'Trade', 'Sold ' + pods + ' pods of ' + goodsNames[goods].toLowerCase() + ' at ' + towns[town].name, gain);
+  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods, cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), gain);
   next = { ...next, hold: unstow(next.hold, goods, pods), glut: push(game, town, goods, pods) };
   next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1, oreSold: next.tally.oreSold + (ore ? pods : 0) } };
   return did(
-    credit(next, 'operations', gain),
-    'Sold for ' + cr(gain) + (cost ? ', ' + cr(gain - cost) + (gain >= cost ? ' over' : ' under') + ' what they cost.' : '.'),
+    afterDeal(credit(next, 'operations', gain), gain, cost),
+    answer(game, town, 'exchange', 'sold', 'Sold for ' + cr(gain) + (cost ? ', ' + cr(gain - cost) + (gain >= cost ? ' over' : ' under') + ' what they cost.' : '.')),
   );
 }
 

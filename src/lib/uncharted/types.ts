@@ -201,6 +201,8 @@ export interface Game {
   renamed: number;
   /** The voyage clock the running costs are settled to, in seconds. */
   at: number;
+  /** The Julian date when that clock read nothing: what turns the clock into a date on the chart. */
+  epoch?: number;
   purse: number;
   /** Wages earned and not yet paid. */
   owed: number;
@@ -230,8 +232,12 @@ export interface Game {
   deeds: Deed[];
   assays: Record<string, Assay>;
   meeting?: Meeting;
+  /** She was brought to 10 hull points on this crossing: a tug brings her in, and the fee is booked at the berth. */
+  towed?: boolean;
+  /** Hours of mending owed at the next berth for what broke under way. */
+  mend?: number;
   /** The last day a meeting was drawn for, and how many there have been. */
-  raids: { day: number; met: number };
+  raids: { day: number; met: number; au?: number };
   story: StoryState | null;
   rumours: Rumour[];
   log: Note[];

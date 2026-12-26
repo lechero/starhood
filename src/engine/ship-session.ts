@@ -276,8 +276,8 @@ export class ShipSession {
   fighting = false;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
-  /** Her name, as the session speaks of her. */
-  readonly name: string;
+  /** Her name, as the session and the charts speak of her. A game that lets her be renamed says so here. */
+  name: string;
   readonly hull?: string;
   private readonly navy: boolean;
   /** What a game that rides on this flight keeps in her save. The session
@@ -1519,6 +1519,8 @@ export class ShipSession {
     const escortFix = admiral && !this.nav.forecasting ? this.ship.escort?.state : undefined;
     const host = escortFix && this.ship.gravity.orbitalHost(escortFix.position, this.ship.references);
     const status = {
+      // What the charts write beside her.
+      shipName: this.name,
       jobs: this.jobs,
       industry: this.industry,
       // The live clock and where she is on it, whatever a preview shows.

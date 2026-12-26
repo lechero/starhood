@@ -3,6 +3,7 @@ import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
 import { towns } from './towns';
+import { answer, say } from './words';
 
 // The harbour office: fuel, provisions, the berth and the ship's papers.
 // Fuel is not free here. Every number shown is the number that is booked.
@@ -17,9 +18,10 @@ export function fuelQuote(game: Game, town: TownId, fuelKg: number, wantKg = Inf
 }
 /** Book fuel that has come aboard. The deck puts the kilograms in the tank. */
 export function buyFuel(game: Game, town: TownId, kg: number): Did {
-  if (kg <= 0) return no('The tanks are full.');
+  if (kg <= 0) return no(answer(game, town, 'harbour', 'full', 'The tanks are full.'));
   const cost = Math.round((kg * towns[town].fuelPerTonne) / 1000);
-  return pay(game, 'Fuel', (kg / 1000).toFixed(1) + ' t of fuel at ' + towns[town].name, cost, (kg / 1000).toFixed(1) + ' t aboard for ' + cr(cost) + '.');
+  const paid = pay(game, 'Fuel', say.booking('fuel', { tonnes: (kg / 1000).toFixed(1), town: towns[town].name }), cost, answer(game, town, 'harbour', 'fuel', (kg / 1000).toFixed(1) + ' t aboard for ' + cr(cost) + '.'));
+  return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : paid;
 }
 
 export const daysAboard = (game: Game) => game.provisions / heads(game);
@@ -34,12 +36,12 @@ export function provisionsQuote(game: Game, town: TownId, days = sheet(game).pro
 }
 export function buyProvisions(game: Game, town: TownId, days?: number): Did {
   const q = provisionsQuote(game, town, days);
-  if (q.full) return no('The stores are full: ' + daysOf(Math.floor(daysAboard(game))) + ' for ' + q.heads + ' aboard.');
-  if (!q.units) return no('You are ' + cr(short(game, towns[town].provisionsPerHeadDay)) + ' short for a day of stores.');
-  const next = book(game, 'Provisions', 'Stores for ' + q.heads + ' at ' + towns[town].name, -q.cost);
+  if (q.full) return no(answer(game, town, 'harbour', 'full', 'The stores are full: ' + daysOf(Math.floor(daysAboard(game))) + ' for ' + q.heads + ' aboard.'));
+  if (!q.units) return no(answer(game, town, 'harbour', 'short', 'You are ' + cr(short(game, towns[town].provisionsPerHeadDay)) + ' short for a day of stores.'));
+  const next = book(game, 'Provisions', say.booking('stores', { heads: q.heads, town: towns[town].name }), -q.cost);
   return did(
     { ...next, provisions: next.provisions + q.units, short: false },
-    'Stores for ' + daysOf(Math.floor(q.days)) + ' aboard, ' + cr(q.cost) + '.',
+    answer(game, town, 'harbour', 'stores', 'Stores for ' + daysOf(Math.floor(q.days)) + ' aboard, ' + cr(q.cost) + '.'),
   );
 }
 
@@ -53,8 +55,8 @@ export function payBerth(game: Game): Did {
   if (!call) return no('She is not at a berth.');
   if (call.berthPaid) return no('The berth is paid for this call.');
   const fee = berthFee(game, call.town);
-  const paid = pay(game, 'Berth', 'Berth at ' + towns[call.town].name, fee, 'Berth paid: ' + cr(fee) + '.');
-  if ('no' in paid) return paid;
+  const paid = pay(game, 'Berth', say.booking('berth', { town: towns[call.town].name }), fee, answer(game, call.town, 'harbour', 'berth', 'Berth paid: ' + cr(fee) + '.'));
+  if ('no' in paid) return no(answer(game, call.town, 'harbour', 'short', paid.no));
   return did({ ...paid.game, call: { ...call, berthPaid: true } }, paid.say);
 }
 
@@ -62,10 +64,10 @@ export function payBerth(game: Game): Did {
 export function payCrew(game: Game): Did {
   if (game.owed < 1) return no('Nobody is owed anything.');
   const amount = Math.min(Math.round(game.owed), game.purse);
-  if (!amount) return no('The purse is empty. The crew will wait, and will not cast off.');
-  const next = book(game, 'Wages', 'Wages for ' + game.crew.length + ' at ' + cr(wagesPerDay(game)) + ' a day', -amount);
+  if (!amount) return no(answer(game, game.call?.town, 'harbour', 'short', 'The purse is empty. The crew will wait, and will not cast off.'));
+  const next = book(game, 'Wages', say.booking('wages', { crew: game.crew.length, rate: cr(wagesPerDay(game)) }), -amount);
   const left = Math.round(game.owed) - amount;
-  return did({ ...next, owed: left }, left ? cr(amount) + ' paid. ' + cr(left) + ' is still owed.' : 'The crew is paid: ' + cr(amount) + '.');
+  return did({ ...next, owed: left }, left ? cr(amount) + ' paid. ' + cr(left) + ' is still owed.' : answer(game, game.call?.town, 'harbour', 'wages', 'The crew is paid: ' + cr(amount) + '.'));
 }
 
 export const RENAME_FEE = 50;
@@ -82,10 +84,10 @@ export function rename(game: Game, raw: string): Did {
   if ('no' in checked) return no(checked.no!);
   if (checked.name === game.name) return no('That is her name already.');
   const fee = game.renamed ? RENAME_FEE : 0;
-  const paid = fee ? pay(game, 'Papers', 'Renamed her ' + checked.name, fee) : did(game);
-  if ('no' in paid) return paid;
+  const paid = fee ? pay(game, 'Papers', say.booking('renamed', { name: checked.name }), fee) : did(game);
+  if ('no' in paid) return no(answer(game, game.call?.town, 'harbour', 'short', paid.no));
   return did(
     { ...paid.game, name: checked.name!, renamed: game.renamed + 1 },
-    'She is ' + checked.name + ' from today' + (fee ? ', for ' + cr(fee) + '.' : '. The first change is free.'),
+    answer(game, game.call?.town, 'harbour', 'renamed', 'She is ' + checked.name + ' from today' + (fee ? ', for ' + cr(fee) + '.' : '. The first change is free.')),
   );
 }

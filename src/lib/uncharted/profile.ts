@@ -1,6 +1,7 @@
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note } from './money';
+import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { siteOf } from './claims';
 import { magpie } from './ship';
@@ -33,7 +34,8 @@ export const UNCHARTED_UNREAD_KEY = 'starhood:uncharted:unread';
 /** Open the game the save kept. One that cannot be read is kept aside, and the new log says so. */
 function open(saved: unknown): Game {
   const read = readGame(saved);
-  if (read || saved === undefined || saved === null) return read ?? openGame(saved);
+  // A new flight begins on today's date, as the deck's own clock does: the game keeps it to reckon crossings by.
+  if (read || saved === undefined || saved === null) return read ?? openGame(saved, jdFromUnixMs(Date.now()));
   let aside = false;
   try {
     localStorage.setItem(UNCHARTED_UNREAD_KEY, JSON.stringify(saved));
@@ -54,9 +56,22 @@ function place(game: Game, world: string) {
   return { note: [town?.name, claims].filter(Boolean).join(' · '), wanted };
 }
 
+/** What the charts write under a world where the captain holds a claim. */
+function flags(game: Game) {
+  const held: Record<string, string[]> = {};
+  for (const deed of game.deeds) {
+    const site = siteOf(deed.site);
+    if (site) (held[site.near] ??= []).push(site.name);
+  }
+  const worlds = Object.entries(held);
+  if (!worlds.length) return;
+  return Object.fromEntries(worlds.map(([world, names]) => [world, names.length > 1 ? names.length + ' claims of yours' : 'Your claim · ' + names[0]]));
+}
+
 export const unchartedGame: DeckGame<Game> = {
   open,
   place,
+  flags,
   mass: massOf,
   drives: (game) => sheet(game).drives,
   startFuel: START_FUEL_KG,
@@ -76,6 +91,7 @@ export const unchartedProfile: DeckProfile = {
   story: null,
   freeFuel: false,
   rank: 'Captain',
+  page: '/uncharted',
   resetNote: 'Her purse, her crew, her upgrades and every deed go with the flight. Aurora’s flight on the Admiral page is not touched.',
   game: unchartedGame as DeckGame,
 };

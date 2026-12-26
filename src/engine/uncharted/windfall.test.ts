@@ -1,0 +1,312 @@
+import { Mesh, Texture, type BufferGeometry, type Object3D } from 'three';
+import { afterAll, describe, expect, it } from 'vitest';
+import { classShip, magpieStart } from '../../lib/fitting/class-frames';
+import { displayDesign, registry } from '../../lib/flight/registry';
+import { lines } from '../../lib/uncharted/upgrades';
+import { classHull } from '../classes/index';
+import { ease } from '../classes/kit';
+import { magpieBodies, magpieMetresPerUnit } from '../classes/magpie';
+import { magpieGuns } from '../gun-points';
+import { windfallCradles } from './cradles';
+import windfallHull from './windfall';
+import { dressLine, extraSeats, gunRings, seatBox, windfallDamage, windfallDress } from './windfall-dress';
+import {
+  dressLines,
+  dressOf,
+  hurtOf,
+  lookKey,
+  showWindfall,
+  windfallLook,
+  windfallLookVersion,
+  type Dress,
+  type WindfallLook,
+} from './windfall-look';
+
+const paint = parseInt(registry.Magpie.paint.slice(1), 16);
+const bare = Object.fromEntries(dressLines.map((line) => [line, 0])) as Dress;
+const all = (tier: number) => Object.fromEntries(dressLines.map((line) => [line, tier])) as Dress;
+const model = classHull(displayDesign('Magpie', registry.Magpie.hold), paint, 'display', 8);
+const hull: number[][] = [];
+for (let i = 0; i < model.vertices.length; i += 3) hull.push([...model.vertices.subarray(i, i + 3)]);
+const points = (geometry: BufferGeometry) => {
+  const at = geometry.attributes.position;
+  return Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i)]);
+};
+const triangles = (geometry: BufferGeometry | undefined) => (geometry ? geometry.index!.count / 3 : 0);
+const station = (x: number) => x + 120;
+// Her own corners by the two-unit cell they lie in: a point touches her when one is in its cell or the next.
+const cell = (v: number) => Math.floor(v / 2);
+const cells = new Set(hull.map(([x, y, z]) => `${cell(x)},${cell(y)},${cell(z)}`));
+const touches = ([x, y, z]: number[]) => {
+  for (const dx of [-1, 0, 1])
+    for (const dy of [-1, 0, 1])
+      for (const dz of [-1, 0, 1]) if (cells.has(`${cell(x) + dx},${cell(y) + dy},${cell(z) + dz}`)) return true;
+  return false;
+};
+const start: WindfallLook = { pods: 0, cradles: ['empty', undefined] };
+afterAll(() => showWindfall(start));
+
+describe('what Windfall wears', () => {
+  it('has a place on her for every line a yard sells but the tooling', () => {
+    expect([...dressLines, 'tooling'].sort()).toEqual(Object.keys(lines).sort());
+    expect(lines.tooling.seen.every((seen) => seen.startsWith('nothing outside'))).toBe(true);
+    expect(windfallDress(bare, 0, paint)).toBeUndefined();
+    expect(dressOf({ ...start, upgrades: { drive: 2, tooling: 3 } })).toEqual({ ...bare, drive: 2 });
+  });
+
+  it('shows more at every tier of every line, and stays inside her box', () => {
+    for (const line of dressLines) {
+      let last = 0;
+      for (const tier of [1, 2, 3]) {
+        const drawn = dressLine(line, tier, paint),
+          count = triangles(drawn);
+        expect(count, `${line} ${tier}`).toBeGreaterThan(last);
+        last = count;
+        for (const [x, y, z] of points(drawn)) {
+          expect(Math.abs(x), `${line} ${tier} fore and aft`).toBeLessThanOrEqual(121);
+          expect(Math.abs(y), `${line} ${tier} abeam`).toBeLessThanOrEqual(56);
+          expect(Math.abs(z), `${line} ${tier} high and low`).toBeLessThanOrEqual(34);
+        }
+        // It is built onto her: some of it lies on her plating or her frames.
+        expect(points(drawn).some(touches), `${line} ${tier} stands off`).toBe(true);
+        drawn.dispose();
+      }
+    }
+  });
+
+  it('keeps every tier of every line clear of her glass, her gun rings and her cradles', () => {
+    for (const tier of [1, 2, 3]) {
+      const drawn = windfallDress(all(tier), 0, paint)!;
+      for (const [x, y, z] of points(drawn)) {
+        const s = station(x);
+        // The bridge glazing, from the paint band up and over the roof.
+        expect(s > 200.4 && s < 212.6 && z > 3.2, `tier ${tier} on the glass at ${s.toFixed(1)}`).toBe(false);
+        // Her two guns turn on the deck ring and the chin ring.
+        for (const [gx, gy, gz] of magpieGuns)
+          expect(Math.hypot(x - gx, y - gy) < 6 && Math.abs(z - gz) < 5 && Math.sign(z - gz) === Math.sign(gz), `tier ${tier} by a gun`).toBe(false);
+        // A craft hangs under each cradle she has: nothing is built where it hangs.
+        for (const [cx, cy, cz] of windfallCradles)
+          expect(Math.abs(x - cx) < 16 && Math.abs(y - cy) < 7.6 && z < cz + 3.5 && z > cz - 3.5, `tier ${tier} in a cradle`).toBe(false);
+        // A station's arm meets her amidships: she is no wider there than she was built.
+        if (Math.abs(x) < 14) expect(Math.abs(y), `tier ${tier} amidships`).toBeLessThan(13.3);
+      }
+      drawn.dispose();
+    }
+  });
+
+  it('seats 8, 16 and 28 pods beyond her first twenty, each in a place of its own', () => {
+    expect([0, 1, 2, 3].map((tier) => extraSeats(tier).length)).toEqual(lines.hold.steps.map((pods) => pods - 20));
+    const seats = extraSeats(3).map(seatBox);
+    for (const [i, [lo, hi]] of seats.entries()) {
+      for (const [other, hers] of seats.slice(i + 1)) {
+        const apart = [0, 1, 2].some((k) => lo[k] >= hers[k] - 1e-9 || hi[k] <= other[k] + 1e-9);
+        expect(apart, `seat ${i}`).toBe(true);
+      }
+      // No seat stands in a pod of her first racks, in her frames or in her plating.
+      const [cx, cy, cz] = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
+      for (const [x, y, z] of hull)
+        expect(Math.abs(x - cx) < 1.5 && Math.abs(y - cy) < 2 && Math.abs(z - cz) < 2, `seat ${i} is taken`).toBe(false);
+    }
+    // The pods fill them in order, and each one shows.
+    const none = triangles(windfallDress({ ...bare, hold: 3 }, 0, paint)),
+      one = triangles(windfallDress({ ...bare, hold: 3 }, 1, paint)),
+      full = triangles(windfallDress({ ...bare, hold: 3 }, 28, paint));
+    expect(one).toBeGreaterThan(none);
+    expect(full - none).toBe(28 * (one - none));
+    expect(triangles(windfallDress({ ...bare, hold: 3 }, 99, paint))).toBe(full);
+  });
+
+  it('stands her new gun rings on the foredeck, under the cabin and on the after deck', () => {
+    expect(gunRings).toHaveLength(lines.mounts.steps[3] - lines.mounts.steps[0]);
+    const xs = hull.map((p) => p[0]),
+      [aft, fore] = [Math.min(...xs), Math.max(...xs)];
+    for (const [i, ring] of gunRings.entries()) {
+      // Each stands on her plating: on the crown of the deck it is on, or on the keel.
+      const [, , crown, keel] = ease(ring.s < 100 ? magpieBodies.stern : magpieBodies.cabin, ring.s);
+      expect(Math.abs(ring.z - (ring.up > 0 ? crown : keel)), `ring ${i}`).toBeLessThan(1.2);
+      // None is where a part already stands on her frame's mounts.
+      for (const mount of classShip('Magpie').frame.hardpoints) {
+        if (mount.mount === 'internal') continue;
+        // A fitting screen draws her 400 units long, about her middle.
+        const x = (mount.at[0] * (fore - aft)) / 400 + (fore + aft) / 2,
+          z = (mount.at[2] * (fore - aft)) / 400;
+        expect(Math.hypot(x - (ring.s - 120), z - ring.z), `ring ${i} on ${mount.id}`).toBeGreaterThan(ring.r + 4);
+      }
+    }
+  });
+
+  it('keeps the full dress within what a flight hull may cost', () => {
+    const dress = windfallDress(all(3), 28, paint)!;
+    expect(triangles(dress)).toBeLessThan(13_000);
+    expect(triangles(dress)).toBeGreaterThan(8_000);
+    dress.dispose();
+  });
+});
+
+describe('what a fight leaves on her', () => {
+  it('has three looks by how much hull is left, and none when she is whole', () => {
+    expect([1, 0.76, 0.75, 0.74, 0.5, 0.49, 0.25, 0.24, 0].map((hull) => hurtOf(hull))).toEqual([0, 0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(hurtOf()).toBe(0);
+    expect(windfallDamage(0, model.lights, paint)).toBeUndefined();
+    const counts = ([1, 2, 3] as const).map((hurt) => triangles(windfallDamage(hurt, model.lights, paint)));
+    expect(counts[1]).toBeGreaterThan(counts[0]);
+    expect(counts[2]).toBeGreaterThan(counts[1]);
+  });
+
+  it('puts out the starboard running light when she is half gone', () => {
+    const light = model.lights.find((at) => at[1] < 0)!;
+    const covers = (hurt: 1 | 2 | 3) => {
+      const cap = points(windfallDamage(hurt, model.lights, paint)!).filter((p) => Math.hypot(p[0] - light[0], p[1] - light[1], p[2] - light[2]) < 1.6);
+      return cap.length;
+    };
+    expect(covers(1)).toBe(0);
+    expect(covers(2)).toBeGreaterThanOrEqual(8);
+    expect(covers(3)).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('the look the page hands over', () => {
+  it('changes only when something she shows has changed', () => {
+    showWindfall(start);
+    const before = windfallLookVersion();
+    showWindfall({ pods: 0, cradles: ['empty', undefined], upgrades: {}, hull: 1, shield: false });
+    showWindfall({ ...start, hull: 0.8, upgrades: { tooling: 2 } });
+    expect(windfallLookVersion()).toBe(before);
+    showWindfall({ ...start, hull: 0.7 });
+    expect(windfallLookVersion()).toBe(before + 1);
+    showWindfall({ ...start, hull: 0.7, shield: true });
+    showWindfall({ ...start, hull: 0.7, shield: true, upgrades: { drive: 1 } });
+    showWindfall({ ...start, hull: 0.7, shield: true, upgrades: { drive: 1 }, fit: { ring: 'pdl' } });
+    expect(windfallLookVersion()).toBe(before + 4);
+    expect(windfallLook().fit).toEqual({ ring: 'pdl' });
+    expect(lookKey({ ...start, fit: { a: 'x', b: 'y' } })).toBe(lookKey({ ...start, fit: { b: 'y', a: 'x' } }));
+    showWindfall(start);
+  });
+});
+
+describe('Windfall on the main view', () => {
+  const named = (root: Object3D, name: string) => {
+    let found: Mesh | undefined;
+    root.traverse((part) => {
+      if (part.name === name) found = part as Mesh;
+    });
+    return found;
+  };
+  const lit = (geometry: BufferGeometry) => {
+    const glow = geometry.attributes.glow;
+    let count = 0;
+    for (let i = 0; i < glow.count; i++) if (glow.getX(i) > 1) count++;
+    return count;
+  };
+
+  it('is 140 m in the view’s frame, with her stern on the drive lamps', () => {
+    // Her mesh is 238 units of the 240 her class is drawn on.
+    expect(windfallHull.metres).toBeGreaterThan(138);
+    expect(windfallHull.metres).toBeLessThanOrEqual(140);
+    showWindfall(start);
+    const she = windfallHull.make(new Texture());
+    she.chart(false);
+    she.ship.updateMatrixWorld(true);
+    const hullMesh = named(she.ship, 'Windfall · MG-0417')!;
+    hullMesh.geometry.computeBoundingBox();
+    const box = hullMesh.geometry.boundingBox!.clone().applyMatrix4(hullMesh.matrixWorld);
+    expect(box.min.x).toBeCloseTo(-118, 3);
+    expect(box.max.x).toBeCloseTo(118, 3);
+    expect(she.engines).toHaveLength(2);
+    she.dispose();
+  });
+
+  it('wears her starting guns, and changes what she wears without a new hull', () => {
+    showWindfall(start);
+    const she = windfallHull.make(new Texture());
+    const guns = named(she.ship, 'Fitted parts')!;
+    expect(guns).toBeDefined();
+    expect(Object.keys(magpieStart.fit)).toEqual(['ring', 'chin']);
+    // The guns stand where her rings are: one above the spine, one under the chin.
+    guns.geometry.computeBoundingBox();
+    she.ship.updateMatrixWorld(true);
+    const reach = guns.geometry.boundingBox!.clone().applyMatrix4(guns.matrix);
+    expect(reach.max.z).toBeGreaterThan(magpieGuns[0][2]);
+    expect(reach.min.z).toBeLessThan(magpieGuns[1][2]);
+    expect(named(she.ship, 'Yard work')).toBeUndefined();
+    expect(named(she.ship, 'Battle damage')).toBeUndefined();
+
+    // A yard and a fight later: the new work is on her, and what it replaced is given back.
+    const gone: string[] = [];
+    const watch = (name: string) => named(she.ship, name)?.geometry.addEventListener('dispose', () => gone.push(name));
+    watch('Fitted parts');
+    watch('Cradle lamps');
+    showWindfall({ pods: 30, cradles: ['two', 'drill', 'cabin'], upgrades: { hold: 2, cradles: 1, drive: 3 }, hull: 0.4, fit: { ring: 'pdl' } });
+    she.dress(undefined);
+    expect(gone.sort()).toEqual(['Cradle lamps', 'Fitted parts']);
+    expect(triangles(named(she.ship, 'Yard work')!.geometry)).toBeGreaterThan(1000);
+    expect(named(she.ship, 'Battle damage')).toBeDefined();
+    watch('Yard work');
+    watch('Battle damage');
+    showWindfall({ pods: 30, cradles: ['two', 'drill', 'cabin'], upgrades: { hold: 2, cradles: 1, drive: 3 }, hull: 1, fit: { ring: 'pdl' } });
+    she.chart(false);
+    // Repaired: the damage is gone and nothing else was rebuilt.
+    expect(gone.sort()).toEqual(['Battle damage', 'Cradle lamps', 'Fitted parts']);
+    expect(named(she.ship, 'Battle damage')).toBeUndefined();
+    showWindfall(start);
+    she.chart(false);
+    expect(gone).toContain('Yard work');
+    expect(named(she.ship, 'Yard work')).toBeUndefined();
+    she.dispose();
+  });
+
+  it('lights a lamp over a craft in a cradle and none over an empty one', () => {
+    showWindfall({ pods: 0, cradles: ['empty', undefined] });
+    const she = windfallHull.make(new Texture());
+    const lamps = () => lit(named(she.ship, 'Cradle lamps')!.geometry);
+    const one = lamps();
+    expect(one).toBeGreaterThan(0);
+    showWindfall({ pods: 0, cradles: ['empty', 'drill'] });
+    she.chart(false);
+    expect(lamps()).toBe(2 * one);
+    showWindfall({ pods: 0, cradles: ['away', undefined] });
+    she.chart(false);
+    expect(lamps()).toBe(0);
+    // She has two cradles until a yard hangs more: a craft named for a third is not shown.
+    showWindfall({ pods: 0, cradles: ['empty', 'empty', 'empty', 'empty'] });
+    she.chart(false);
+    expect(lamps()).toBe(2 * one);
+    showWindfall({ pods: 0, cradles: ['empty', 'empty', 'empty', 'empty'], upgrades: { cradles: 2 } });
+    she.chart(false);
+    expect(lamps()).toBe(4 * one);
+    const boats = named(she.ship, 'Cradles')!;
+    const shown = boats.children.filter((child) => child.visible && child.type === 'Group');
+    expect(shown).toHaveLength(4);
+    for (const [i, boat] of shown.entries()) {
+      expect(boat.position.toArray()).toEqual(windfallCradles[i]);
+      expect(boat.scale.x).toBeCloseTo(1 / magpieMetresPerUnit, 12);
+    }
+    showWindfall(start);
+    she.dispose();
+  });
+
+  it('raises a shell only once a shield is fitted, and vents a tank only when she is nearly lost', () => {
+    showWindfall(start);
+    const she = windfallHull.make(new Texture());
+    she.chart(false);
+    const shields = she.shields as unknown as { root: Object3D; update(charge: number, show: boolean, play: boolean, dt: number, reduced: boolean): boolean };
+    const damage = she.damage as unknown as { hide(): void; update(grid: unknown, dt: number, viewport: number, still?: boolean): boolean };
+    expect(shields.update(100, true, false, 0.016, false)).toBe(false);
+    expect(shields.root.visible).toBe(false);
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    showWindfall({ ...start, shield: true, hull: 0.2 });
+    shields.update(100, true, false, 0.016, false);
+    expect(shields.root.visible).toBe(true);
+    shields.update(100, false, false, 0.016, false);
+    expect(shields.root.visible).toBe(false);
+    // The gas moves, so the view must draw again. Not for a viewer who asked for stillness.
+    expect(damage.update(undefined, 0.016, 800)).toBe(true);
+    expect(damage.update(undefined, 0.016, 800, true)).toBe(false);
+    expect(named(she.ship, 'Venting tank')!.visible).toBe(true);
+    showWindfall({ ...start, shield: true, hull: 0.6 });
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(named(she.ship, 'Venting tank')!.visible).toBe(false);
+    showWindfall(start);
+    she.dispose();
+  });
+});

@@ -202,7 +202,7 @@ export function localFrame(
       ring,
       reach,
       blocks.pin,
-      follow?.name ?? 'Aurora',
+      follow?.name ?? s.shipName ?? 'Aurora',
       [...ships, ...sailing.filter((p) => unitOf(p.ship) !== followed)],
       facilities,
     );
@@ -1446,7 +1446,7 @@ export function drawLocal(
     if (follow) clearShip();
     if (frame.overview) {
       const id = berth && s.local?.range === 0 ? facilityKey(s.local.port) : 'aurora';
-      nameFollowed(follow?.name ?? 'Aurora', 'followed', size * 0.68 + 5, [0, 12, 26], id);
+      nameFollowed(follow?.name ?? s.shipName ?? 'Aurora', 'followed', size * 0.68 + 5, [0, 12, 26], id);
     }
     markFleet();
     markDraft();

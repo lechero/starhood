@@ -1,17 +1,19 @@
 import type { CourseAsk, GameFacts } from '../flight/deck-profile';
+import { thereAndBack } from './legs';
 import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
-import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay } from './crew';
+import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { seePrices, usedPods } from './goods';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
-import { LIMP_HULL, PATROLLED_AU, clearLane, drawMeeting, payToll } from './raiders';
+import { LIMP_HULL, PATROLLED_AU, TOW_FEE, clearLane, drawMeeting, payToll } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { advanceStory } from './story';
 import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type TownId } from './types';
 import { townOn, towns } from './towns';
+import { crewSay, say } from './words';
 
 // The game on the voyage clock. The deck tells it the time and where she
 // is. It settles what the time cost, and notices when she comes in or casts
@@ -27,7 +29,7 @@ const STEP = 900;
 /** A meeting nobody answers is settled for them after this long. */
 const MEETING_WAIT = 6 * HOUR;
 
-export function newGame(seed = Math.floor(Math.random() * 2 ** 31)): Game {
+export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: number): Game {
   const crew = startingCrew();
   return {
     v: 1,
@@ -35,6 +37,7 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31)): Game {
     name: magpie.name,
     renamed: 0,
     at: 0,
+    ...(epoch === undefined ? {} : { epoch }),
     purse: OPENING_PURSE,
     owed: 0,
     ledger: [],
@@ -106,6 +109,26 @@ export function courseHold(game: Game, ask: CourseAsk): string | undefined {
   const days = ask.seconds / DAY;
   const limit = sheet(game).provisionsDays;
   if (days > limit) return daysOf(Math.ceil(days)) + '. She carries provisions for ' + limit + '.';
+  return farHold(game, ask);
+}
+/**
+ * A world with no port sells nothing, so she must carry the way back: stores
+ * for both crossings and fuel to come home on with a full hold. Without this
+ * a captain could fly her somewhere she could never leave.
+ */
+export function farHold(game: Game, ask: CourseAsk): string | undefined {
+  if (townOn(ask.to) || ask.to === ask.from) return;
+  const name = worldName(ask.to);
+  const days = ask.seconds / DAY;
+  const limit = sheet(game).provisionsDays;
+  if (days * 2 > limit)
+    return 'No port at ' + name + ': she carries stores for the way back too. ' + daysOf(Math.ceil(days * 2)) + ', and she carries provisions for ' + limit + '.';
+  if (game.fuel === undefined || ask.fuelKg <= 0) return;
+  const mass = massOf(game);
+  const home = { ...mass, cargoKg: sheet(game).pods * POD_KG + heads(game) * HEAD_KG + stockKg(game) };
+  const { short } = thereAndBack(ask.fuelKg, game.fuel, mass, home);
+  if (short > 0)
+    return 'No port at ' + name + ': she carries fuel for the way back too, and is ' + (Math.ceil(short / 100) / 10).toFixed(1) + ' t short of it.';
 }
 /** What the captain should know before a course is flown, though it may be. */
 export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
@@ -132,7 +155,7 @@ function settleWages(game: Game, why: string): Game {
 function comeIn(game: Game, town: TownId | undefined, world: string, sailed: boolean): Game {
   let next: Game = { ...clearLane(game), short: false, meeting: undefined };
   if (!town) {
-    return next.tally.far.includes(world) ? next : note({ ...next, tally: { ...next.tally, far: [...next.tally.far, world] } }, 'She lies at ' + worldName(world) + '. No port here.');
+    return next.tally.far.includes(world) ? next : note({ ...next, tally: { ...next.tally, far: [...next.tally.far, world] } }, say.log('noPort', { world: worldName(world) }));
   }
   const first = !next.tally.visited.includes(town);
   next = {
@@ -143,12 +166,24 @@ function comeIn(game: Game, town: TownId | undefined, world: string, sailed: boo
     tally: { ...next.tally, crossings: next.tally.crossings + (sailed ? 1 : 0), visited: first ? [...next.tally.visited, town] : next.tally.visited },
   };
   if (sailed) next = credit(next, 'helm', 1);
+  if (next.towed) {
+    // A tug brought her the last of the way. The fee is booked once, and only what the purse holds.
+    const fee = Math.min(TOW_FEE, next.purse);
+    next = { ...next, towed: undefined };
+    next = note(fee ? book(next, 'Repair', say.booking('tow', { town: towns[town].name }), -fee) : next, say.log('towed', { hull: LIMP_HULL, fee: cr(fee) }));
+  }
+  if (next.mend) {
+    // What broke on the way is put right at the berth before she may cast off.
+    next = { ...next, busy: { until: next.at + next.mend * HOUR, what: 'Mending what broke on the way' }, mend: undefined };
+  }
   const days = Math.max(1, Math.round(next.owed / Math.max(1, wagesPerDay(next))));
-  next = settleWages(next, 'Wages for ' + daysOf(days) + ', paid at ' + towns[town].name);
-  next = note(next, 'Berthed at ' + towns[town].name + '.' + (Math.round(next.owed) >= 1 ? ' The crew is still owed ' + cr(next.owed) + '.' : ''));
+  next = settleWages(next, say.booking('wagesArrival', { days: daysOf(days), town: towns[town].name }));
+  const owing = Math.round(next.owed) >= 1;
+  next = note(next, owing ? say.log('berthedOwing', { town: towns[town].name, owed: cr(next.owed) }) : say.log('berthed', { town: towns[town].name }));
+  if (sailed) next = crewSay(next, owing ? 'wagesLate' : 'arrive');
   if (next.favours.includes('calliope') && town === 'phobos-yard') {
     next = { ...next, call: { town, since: next.at, berthPaid: true, rounds: 0 }, favours: next.favours.filter((f) => f !== 'calliope') };
-    next = note(next, 'The agent of the Calliope has paid your berth. The favour is returned.');
+    next = note(next, say.log('favourReturned'));
   }
   return next;
 }
@@ -157,8 +192,8 @@ function castOff(game: Game): Game {
   const call = next.call;
   if (call) {
     const days = Math.max(1, Math.round(next.owed / Math.max(1, wagesPerDay(next))));
-    next = settleWages(next, 'Wages for ' + daysOf(days) + ' in port');
-    next = note(next, 'Cast off from ' + towns[call.town].name + '.');
+    next = settleWages(next, say.booking('wagesPort', { days: daysOf(days) }));
+    next = crewSay(note(next, say.log('castOff', { town: towns[call.town].name })), 'castOff');
   }
   return {
     ...next,
@@ -169,28 +204,46 @@ function castOff(game: Game): Game {
   };
 }
 
+/** What a breakdown costs at most, in hours of work at the next berth. */
+export const MEND_HOURS_MOST = 12;
+/**
+ * Something small fails under way. A patch plate from the locker puts it
+ * right on the spot. Without one it is lashed up, and costs hours at the
+ * next berth. It never costs the hull, so it can never cost the ship.
+ */
+export function breakdown(game: Game, day = dayOf(game.at)): Game {
+  if (game.bench.patches > 0) {
+    const patches = game.bench.patches - 1;
+    return note({ ...game, bench: { ...game.bench, patches } }, say.log('patched', { patches }));
+  }
+  const hours = Math.min(MEND_HOURS_MOST - (game.mend ?? 0), Math.max(1, Math.round((4 + Math.floor(roll(game.seed, 'wear-hours', day) * 5)) * workPace(game))));
+  if (hours <= 0) return game;
+  return note({ ...game, mend: (game.mend ?? 0) + hours }, say.log('lashed', { hours }));
+}
+
 /** One day under way: what may break, who may be astern, what the liner asks. */
 function underWay(game: Game, au: number): Game {
   const day = dayOf(game.at);
   let next = game;
   if (next.raids.day < day && !next.meeting) {
-    if (roll(next.seed, 'wear', day) < breakdownChance(next) && next.hull > LIMP_HULL + 4) {
-      const points = 2 + Math.floor(roll(next.seed, 'wear-points', day) * 3);
-      next = note({ ...next, hull: next.hull - points }, 'A coolant pump let go. It is patched, and cost ' + points + ' hull points.');
-    }
+    if (roll(next.seed, 'wear', day) < breakdownChance(next)) next = breakdown(next, day);
     // The story sends one shadow on the Ceres run. After that the lane is as it is.
     const forced = next.story?.chapter === 4 && next.tally.meetings === 0 && au > PATROLLED_AU + 0.15;
     const before = next.raids;
     next = drawMeeting(next, au, forced);
     if (next.raids === before) next = { ...next, raids: { ...next.raids, day } };
     if (next.story?.chapter === 3 && !next.signal && !next.favours.includes('calliope') && !next.taken.includes('signal-mail') && au > 1.15 && au < 1.45)
-      next = note({ ...next, signal: { id: 'mail', at: next.at } }, 'A signal: the liner Calliope asks you to relay her mail to Mars.');
+      next = note({ ...next, signal: { id: 'mail', at: next.at } }, say.log('signal'));
   }
   return next;
 }
 
 /** Let the game see the clock and where she is. The same object back means nothing changed. */
-export function tick(game: Game, facts: GameFacts): Game {
+export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
+  const facts = told;
+  // The deck may say the date. The game keeps the date its clock began on, and every crossing is reckoned from it.
+  const epoch = told.jd === undefined ? game.epoch : told.jd - told.elapsed / DAY;
+  if (epoch !== undefined && (game.epoch === undefined || Math.abs(epoch - game.epoch) > 1e-4)) game = { ...game, epoch };
   const inPort = berthed(facts.phase);
   const town = inPort ? townOn(facts.world)?.id : undefined;
   const dt = facts.elapsed - game.at;
@@ -201,7 +254,9 @@ export function tick(game: Game, facts: GameFacts): Game {
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT);
-  if (!came && !left && !due && dt < STEP && game.inPort !== undefined) return game;
+  // Fuel bought at the berth is seen at once: the far rule reckons with what is in her tank.
+  const fuelled = inPort && Math.round(facts.fuel) !== game.fuel;
+  if (!came && !left && !due && !fuelled && dt < STEP && game.inPort !== undefined) return game;
   if (dt < 0) return { ...game, at: facts.elapsed };
 
   let next: Game = { ...game, at: facts.elapsed, world: facts.world, inPort, fuel: Math.round(facts.fuel) };
@@ -211,7 +266,7 @@ export function tick(game: Game, facts: GameFacts): Game {
     if (!game.inPort) {
       const provisions = Math.max(0, next.provisions - (heads(next) * dt) / DAY);
       const short = next.short || (provisions <= 0 && !inPort);
-      if (short && !next.short) next = note(next, 'The stores are empty. Short rations until the next port: every skill counts one lower.');
+      if (short && !next.short) next = note(next, say.log('shortRations'));
       next = { ...next, provisions, short };
     }
   }
@@ -223,7 +278,7 @@ export function tick(game: Game, facts: GameFacts): Game {
   if (!inPort) next = underWay(next, facts.au);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);
-    if ('game' in paid) next = note(paid.game, 'Nobody answered. ' + (paid.say ?? ''));
+    if ('game' in paid) next = note(paid.game, say.log('unanswered', { what: paid.say }));
   }
   return advanceStory(next);
 }
@@ -233,8 +288,8 @@ export function answerSignal(game: Game, answer: 'fee' | 'favour'): Game {
   if (!game.signal) return game;
   const next: Game = { ...game, signal: undefined, taken: [...game.taken, 'signal-mail'] };
   return answer === 'fee'
-    ? note(book(next, 'Fare', 'Mail relayed for the liner Calliope', 150), 'The Calliope pays 150 cr for the relay, and thanks you by name.')
-    : note({ ...next, favours: [...next.favours, 'calliope'] }, 'The Calliope owes you one. Her agent at Phobos Yard will know your name.');
+    ? note(book(next, 'Fare', say.booking('mail'), 150), say.log('mailFee', { fee: cr(150) }))
+    : note({ ...next, favours: [...next.favours, 'calliope'] }, say.log('mailFavour'));
 }
 
 /** Mark that the captain went ashore, came back aboard, or stood in a place. */

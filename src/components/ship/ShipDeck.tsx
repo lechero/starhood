@@ -330,6 +330,11 @@ export function ShipDeck(props: {
   // The fleets, the story and the threat boards are Aurora's. A ship on her own has none of them.
   const navy = () => !!props.admiral && profile().fleet === 'navy';
   const her = () => (played(), (session && profile().game?.name?.(session.extra)) || profile().ship.name);
+  // A game may rename her. The session and the charts are told, so every caption follows.
+  const christen = () => {
+    const rides = profile().game;
+    if (rides && session) session.name = rides.name?.(session.extra) || profile().ship.name;
+  };
   // Aurora's rigs are hers: another ship's list of places has no Mining tab.
   const otherKinds = ['All', 'Stations', 'Ships'] as const;
   // The deck's own word for the player's ship is a key in its code. On screen it is her name.
@@ -361,6 +366,11 @@ export function ShipDeck(props: {
   const store = new ShipStore(setSaveError, undefined, kept);
   // What her game keeps, as the deck last read it.
   const [played, setPlayed] = createSignal<unknown>();
+  // The worlds the game flags on the charts: where the player holds a place of their own.
+  const chartFlags = createMemo(() => {
+    const state = played();
+    return state === undefined ? undefined : profile().game?.flags?.(state);
+  });
   const [frameDocked, setFrameDocked] = createSignal<string>();
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
@@ -618,7 +628,7 @@ export function ShipDeck(props: {
     const zoom = scale()?.admiral?.position;
     if (zoom !== undefined) params.set('zoom', zoom.toFixed(4));
     if (sheet() === 'operations') params.set('board', 'operations');
-    return withBridge(entryLink(id), (props.admiral ? '/admiral' : props.unified ? '/vessel' : '/ship') + '?' + params);
+    return withBridge(entryLink(id), (profile().page ?? (props.admiral ? '/admiral' : props.unified ? '/vessel' : '/ship')) + '?' + params);
   }
   const earthFleet = fleetFor('earth');
   // The ships a followed hull lies with. The escort keeps the Earth list wherever she goes.
@@ -960,6 +970,8 @@ export function ShipDeck(props: {
     changeBattle(false);
   }
   function changeBattle(onGrid: boolean) {
+    // The exercise is fought with Aurora and her fleet. Another ship has none to call, by button or by key.
+    if (profile().ship.hull) return;
     forgetViews();
     setCircular(undefined);
     if (encounter.remote()) return leaveIntercept();
@@ -2726,6 +2738,7 @@ export function ShipDeck(props: {
         : session.extra;
       if (next !== session.extra) {
         session.extra = next;
+        christen();
         if (!preview()) store.write(session, atMs);
       }
       setPlayed(session.extra);
@@ -3371,6 +3384,7 @@ export function ShipDeck(props: {
           current.voyage.position,
         ),
         security: !practice,
+        flags: chartFlags(),
         economy: practice ? undefined : economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the
@@ -3986,6 +4000,7 @@ export function ShipDeck(props: {
       const rides = profile().game;
       const before = rides?.mass(session.extra);
       session.extra = move(session.extra);
+      christen();
       // What she carries changed what she weighs: a course laid for the old load is solved again.
       const after = rides?.mass(session.extra);
       if (before && after && (before.dryKg !== after.dryKg || before.tankKg !== after.tankKg || before.cargoKg !== after.cargoKg || before.trim !== after.trim))
@@ -4163,6 +4178,7 @@ export function ShipDeck(props: {
         const follow = params.get('follow');
         const ship = props.unified && follow && (shipOf(follow) ?? earthFleet.find((c) => c.hull === follow));
         if (ship && fleetObserver(s(), ship)) followFleet(ship, true);
+        // The address may carry the range she was read at: back from an article, the chart is as it was left.
         if (props.admiral && params.has('zoom')) {
           const zoom = Number(params.get('zoom'));
           requestAnimationFrame(() => {
@@ -6605,6 +6621,8 @@ export function ShipDeck(props: {
           <Show when={hasDock() && !focused()}>
             <Show
               when={
+                // The exercise is fought with Aurora and her fleet. Another ship has none to call.
+                !profile().ship.hull &&
                 (readyPatrol() || ((smallScreen() || localGrid()) && !observer())) &&
                 !sheet() && !panel() && !showOrders() && !preview() &&
                 !spaceLayer() && !surface() && !inside() && !departure() && !cinematic() &&
