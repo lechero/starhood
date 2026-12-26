@@ -3,6 +3,7 @@ import { J2000 } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TANK_CAPACITY, availableDeltaV } from '../lib/flight/fuel';
 import { DOCK_RANGE_KM, HELM_BURN_RATE, HELM_IMPACT_WARNING } from '../lib/flight/hand-helm';
+import { HELM_HORIZON_KM } from '../lib/flight/nav-plot';
 import { norm, stationAt } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { parseShipSave, saveShip } from '../lib/flight/ship-save';
@@ -334,8 +335,13 @@ describe('what the helm is flown at', () => {
     // At a berth the chart marks only the target: there is no way ahead to draw.
     const ink = session.helmInk('fleet/intrepid')!;
     expect(ink.path).toBeUndefined();
-    expect(ink.target).toMatchObject({ name: 'Intrepid', ready: true });
-    expect(session.helmInk()).toBeUndefined();
+    expect(ink.target).toMatchObject({ to: 'fleet/intrepid', name: 'Intrepid', ready: true });
+    // With nothing picked there is still everything in reach to mark.
+    const bare = session.helmInk()!;
+    expect(bare).toMatchObject({ host: 'earth', kind: 'orbit' });
+    expect(bare.path).toBeUndefined();
+    expect(bare.target).toBeUndefined();
+    expect(bare.nav!.contacts.length).toBeGreaterThan(15);
   });
 
   it('knows nothing of a ship of another world, or of no ship at all', () => {
@@ -391,5 +397,96 @@ describe('the ink of the helm on the chart', () => {
     expect(ink.kind).toBe('escape');
     expect(ink.onward).toBe('Sun');
     expect(ink.path!.marks.at(-1)).toMatchObject({ kind: 'escape', into: 0 });
+  });
+});
+
+describe('everything within the horizon of the helm', () => {
+  it('lists the ships and stations of her world and of the Moon, nearest first', () => {
+    const session = atYard();
+    const contacts = session.navContacts();
+    expect(contacts.length).toBeGreaterThan(15);
+    for (let i = 1; i < contacts.length; i++) expect(contacts[i].range).toBeGreaterThanOrEqual(contacts[i - 1].range);
+    expect(contacts.every((c) => c.range <= HELM_HORIZON_KM)).toBe(true);
+    expect(new Set(contacts.map((c) => c.world))).toEqual(new Set(['earth', 'moon']));
+    // Where she lies is nowhere to go.
+    expect(contacts.some((c) => c.to === 'station/earth/yard')).toBe(false);
+    const near = contacts.find((c) => c.to === 'fleet/intrepid')!;
+    expect(near).toMatchObject({ name: 'Intrepid', kind: 'ship', near: true, worldName: 'Earth' });
+    expect(near.color).toMatch(/^#[0-9a-f]{6}$/);
+    const far = contacts.find((c) => c.world === 'moon' && c.kind === 'station')!;
+    expect(far).toMatchObject({ near: false, worldName: 'Moon' });
+    expect(far.range).toBeGreaterThan(300_000);
+    // Placed from Earth, where the chart is.
+    expect(norm(far.at)).toBeGreaterThan(300_000);
+  });
+
+  it('reads one of the Moon as far: a course to plot, not a flight of the helm', () => {
+    const session = atYard();
+    const far = session.navContacts().find((c) => c.world === 'moon')!;
+    const target = session.helmTarget(far.to)!;
+    expect(target).toMatchObject({ host: 'moon', hostName: 'Moon', far: true, docks: false });
+    expect(target.hold).toContain('circles the Moon');
+    expect(target.range).toBeCloseTo(far.range, 3);
+    // Its mark is placed about Earth, the world the ink is about.
+    const ink = session.helmInk(far.to)!;
+    expect(ink.host).toBe('earth');
+    expect(norm(ink.target!.at)).toBeGreaterThan(300_000);
+    expect(ink.target!.ready).toBe(false);
+    // The two do not circle one world, so there are no planes to compare.
+    const lines = session.navLines(far.to)!;
+    expect(lines.inclination).toBeUndefined();
+    expect(lines.ink.circle).toBeUndefined();
+    expect(Math.abs(lines.elevation!)).toBeLessThan(45);
+  });
+
+  it('reads how a ship of her world lies to her', () => {
+    const session = atYard();
+    const target = session.helmTarget('fleet/intrepid')!;
+    expect(target.far).toBe(false);
+    const lines = session.navLines('fleet/intrepid')!;
+    expect(lines.inclination).toBeGreaterThan(1);
+    expect(lines.inclination).toBeLessThan(90);
+    // The line where the two planes cross runs through Earth.
+    const { up, down } = lines.ink.nodes!;
+    expect(norm(up.map((x, i) => x + down[i]) as Vec3)).toBeLessThan(1e-6);
+    expect(lines.ink.circle!.length).toBeGreaterThan(30);
+    expect(Math.abs(lines.height!)).toBeGreaterThan(1);
+    expect(lines.ink.drop!.height).toBe(lines.height);
+    // Left alone the two come nearer than they are now, later on.
+    expect(lines.approach!.range).toBeLessThan(target.range);
+    expect(lines.approach!.seconds).toBeGreaterThan(30);
+    // The same reading is kept until she or the clock moves.
+    expect(session.navLines('fleet/intrepid')).toBe(lines);
+  });
+
+  it('draws the course the helm would fly before it is taken', () => {
+    const session = atYard();
+    const { ship } = session;
+    const quote = session.quotePassage('fleet/intrepid');
+    if (!quote.ok) throw new Error(quote.reason);
+    const { course } = session.helmInk('fleet/intrepid', undefined, quote)!.nav!;
+    expect(course!.points.length).toBeGreaterThan(10);
+    expect(course!.seconds).toBe(quote.seconds);
+    // It starts where she is, about Earth.
+    const g = ship.gravity;
+    g.seek(ship.state.elapsed);
+    const here = subtract(ship.state.position, g.position(3 * g.layout.indexOf('earth')));
+    expect(norm(subtract(course!.points[0], here))).toBeLessThan(50);
+    // Without a flight quoted there is no course to draw, and nothing was taken.
+    expect(session.helmInk('fleet/intrepid')!.nav!.course).toBeUndefined();
+    expect(session.snapshot().berth?.name).toBe('Meridian Yard');
+  });
+
+  it('keeps listing what is in reach while she is flown by hand', () => {
+    const session = adrift();
+    run(session, 2);
+    const contacts = session.navContacts();
+    // The yard she left is the nearest thing there is.
+    expect(contacts[0]).toMatchObject({ to: 'station/earth/yard', near: true });
+    expect(contacts[0].range).toBeLessThan(1);
+    expect(contacts.some((c) => c.world === 'moon')).toBe(true);
+    const ink = session.helmInk()!;
+    expect(ink.path).toBeDefined();
+    expect(ink.nav!.horizon).toBe(HELM_HORIZON_KM);
   });
 });

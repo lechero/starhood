@@ -1286,6 +1286,11 @@ export function shipView(
       rulerDistance = 0;
       wake();
     },
+    /** Take the view out or in to a range in km, as the ruler would. */
+    zoomKm(km: number) {
+      if (!scaleFits) return;
+      seekVessel(scaleFits.at({ km }), true);
+    },
     localRange(limit: 'near' | 'far') {
       if (!blockView || !scaleFits || !gridReading) return;
       seekVessel(limit === 'near' ? scaleFits.localNear(gridReading.radius) : scaleFits.localFar, true);

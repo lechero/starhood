@@ -45,7 +45,7 @@ import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart'
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { gridOrigin, localPrimary, type GridPin } from './admiral-local';
 import { LOCAL_LIMIT_KM, nearOrbitKm } from './admiral-zoom';
-import { drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
+import { drawHelmContacts, drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
 
 type Point = { x: number; y: number };
 const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
@@ -1178,6 +1178,8 @@ export function drawLocal(
     size,
     step: reach * 0.01,
     inView,
+    marked: (to) => hits.some((hit) => hit.id === to),
+    hit: (to, p, side) => void hits.push({ id: to, x: p.x, y: p.y, w: side, h: side }),
     label(p, text, color, gap, key, tag) {
       const before = labels.length;
       label(p, text, color, gap, key, tag, true);
@@ -1619,5 +1621,7 @@ export function drawLocal(
     nameFollowed(follow?.name ?? tag, follow?.name ?? 'aurora', size * 0.68 + 2, [0], id);
   }
   ctx.restore();
+  // What is in reach of the helm and has no marker of the chart's own.
+  if (helm && helmChart) drawHelmContacts(ctx, helm, helmChart);
   return hits;
 }

@@ -45,8 +45,9 @@ import { ThreatBoard, ThreatChip } from './ThreatBoard';
 import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
 import { placesAt } from '~/engine/places';
 import type { PassageOffer } from '~/lib/flight/passage';
-import { HelmHud, burnKeys, type HelmView } from './HelmHud';
-import { helmDistance, helmTime, spoken } from '~/engine/helm-chart';
+import { HelmHud, burnKeys, type HelmEye, type HelmView } from './HelmHud';
+import { helmDistance, helmHeight, helmTime, spoken } from '~/engine/helm-chart';
+import { HELM_HORIZON_KM, PLANE_SAME } from '~/lib/flight/nav-plot';
 import { HELM_BURN_RATE, burnAxes, burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { PassageQuote } from '~/engine/ship-session';
 import { BoardSwitch, type BoardTab } from './BoardSwitch';
@@ -3259,7 +3260,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         raid: raidAside(engagement),
         localTools: !practice || gridOrders.detail() ? gridOrders.layer() : undefined,
         orbitTrack: currentOrbit(),
-        helm: helming && !preview() ? session.helmInk(helmAim()) : undefined,
+        helm: helming && !preview() ? session.helmInk(helmAim(), undefined, helmQuote()) : undefined,
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
         observer: observer(),
@@ -4736,10 +4737,23 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // The ships and stations she could be flown at, and what the flight to the one picked would take.
   function readHelm() {
-    setHelmTargets(session.passageOffers().map(({ to, name, kind }) => ({ to, name, kind })));
-    const to = helmAim();
     const under = !session.ship.freeFlight && !!session.ship.course && session.ship.phase !== 'arrived';
-    setHelmQuote(to && !under && !session.ship.state.impact ? quotePassage(to) : undefined);
+    // Everything within the helm's horizon, nearest first: her own world's, then the worlds beyond.
+    setHelmTargets(
+      under
+        ? []
+        : session.navContacts().map(({ to, name, kind, near, worldName, range }) => ({
+            to,
+            name,
+            kind,
+            range: helmDistance(range),
+            group: near ? (kind === 'ship' ? 'Ships' : 'Stations') : 'Around ' + spoken(worldName),
+          })),
+    );
+    const to = helmAim();
+    // One of another world is a course to plot. The helm has no flight to quote for it.
+    const near = to && !session.helmTarget(to)?.far;
+    setHelmQuote(to && near && !under && !session.ship.state.impact ? quotePassage(to) : undefined);
   }
   function openHelm(to?: string) {
     if (!props.admiral) return;
@@ -4839,6 +4853,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const to = helmAim();
     const target = to && session.helmTarget(to);
     if (!to || !target) return;
+    if (target.far) {
+      // One of another world: a course to that world is plotted, with her as the
+      // last of the way. Plotted, the same button flies it.
+      const status = s();
+      if (status.planning && status.target === target.host && status.call === to && status.course) return execute();
+      plan(target.host, undefined, undefined, to);
+      helmLook('reach');
+      return readHelm();
+    }
     if (!session.ship.freeFlight || !target.docks || target.window !== 'ready') {
       sayHelm(flyTo(to));
       return readHelm();
@@ -4855,6 +4878,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     sayHelm();
     refresh();
     readHelm();
+  }
+  // Look at the chart another way, or take it out to the whole of the helm's reach.
+  function helmLook(eye: HelmEye | 'reach') {
+    if (eye !== 'reach') return orient(eye);
+    setNavigationInk(true);
+    view?.zoomKm(HELM_HORIZON_KM * 1.08);
   }
   // The orbital chart, where the way ahead of her is drawn.
   function helmChart() {
@@ -4895,10 +4924,36 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (target) {
       const takes = mode === 'hand' && target.docks && target.window === 'ready';
       const going = status.passage?.to === target.to ? status.passage : undefined;
+      const read = session.navLines(target.to);
+      // A course to its world, plotted with it as the last of the way and not yet flown.
+      const plotted =
+        target.far && status.planning && status.target === target.host && status.call === target.to
+          ? { course: status.course }
+          : undefined;
+      const lines: HelmView['readings'] = [];
+      if (target.far) lines.push({ name: 'Circles', value: spoken(target.hostName) });
+      if (read?.inclination !== undefined)
+        lines.push({
+          name: 'Planes',
+          value: read.inclination < PLANE_SAME ? 'Same plane' : read.inclination.toFixed(1) + '° apart',
+        });
+      if (target.far && read?.elevation !== undefined)
+        lines.push({
+          name: 'Lies',
+          value: Math.abs(read.elevation).toFixed(1) + '° ' + (read.elevation >= 0 ? 'above' : 'below') + ' her plane',
+        });
+      else if (read?.height !== undefined && Math.abs(read.height) >= 1)
+        lines.push({ name: 'Off her plane', value: helmHeight(read.height) });
+      if (read?.approach)
+        lines.push({
+          name: 'Nearest',
+          value: helmDistance(read.approach.range) + ' in ' + helmTime(read.approach.seconds),
+        });
       aim = {
         to: target.to,
         name: target.name,
         range: helmDistance(target.range),
+        lines,
         drift:
           target.speed < 0.0005
             ? 'Holding station'
@@ -4906,9 +4961,28 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         action:
           mode === 'bound'
             ? undefined
-            : takes
-              ? { kind: 'dock', label: 'Dock at ' + target.name, detail: 'By hand · the last of the way' }
-              : quote?.ok
+            : target.far
+              ? plotted
+                ? plotted.course
+                  ? {
+                      kind: 'fly',
+                      label: 'Fly the course to ' + spoken(target.hostName),
+                      detail:
+                        helmTime(plotted.course.arrival - status.state.elapsed) +
+                        ' · Δv ' +
+                        plotted.course.deltaV.toFixed(2) +
+                        ' km/s · then on to ' +
+                        target.name,
+                    }
+                  : undefined
+                : {
+                    kind: 'plot',
+                    label: 'Plot a course to ' + spoken(target.hostName),
+                    detail: 'Then on to ' + target.name,
+                  }
+              : takes
+                ? { kind: 'dock', label: 'Dock at ' + target.name, detail: 'By hand · the last of the way' }
+                : quote?.ok
                 ? {
                     kind: 'fly',
                     label: 'Fly to ' + target.name,
@@ -4927,11 +5001,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 ? 'In company'
                 : 'Under way to her'
               : 'She answers the helm again when she arrives'
-            : takes
-              ? undefined
-              : quote && !quote.ok
-                ? quote.reason
-                : undefined,
+            : target.far
+              ? plotted
+                ? plotted.course
+                  ? 'Plotted. The chart shows the way'
+                  : 'Plotting the course'
+                : undefined
+              : takes
+                ? undefined
+                : quote && !quote.ok
+                  ? quote.reason
+                  : undefined,
       };
     }
     // Under way the helm lists nowhere to go. What she is flown at stays named.
@@ -4947,14 +5027,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 to: target.to,
                 name: target.name,
                 kind: target.to.startsWith('fleet/') ? ('ship' as const) : ('station' as const),
+                range: helmDistance(target.range),
+                group: target.far
+                  ? 'Around ' + spoken(target.hostName)
+                  : target.to.startsWith('fleet/')
+                    ? 'Ships'
+                    : 'Stations',
               },
               ...listed,
             ]
           : listed,
+      reach: HELM_HORIZON_KM.toLocaleString('en-US') + ' km',
+      reachMark: HELM_HORIZON_KM / 1e6 + 'M km',
+      eye: perspective(),
       held: status.paused && mode !== 'berth' && mode !== 'down',
       lit: false,
       // Close in on the hull there is no chart to draw the way ahead on.
-      chart: mode === 'hand' && !navigating() && !solar(),
+      // The chart draws the way ahead, and the course and the lines to what she is flown at.
+      chart: (mode === 'hand' || !!aim) && !navigating() && !solar(),
     };
     if (mode === 'down')
       return {
@@ -6290,6 +6380,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 aim={aimHelm}
                 act={helmAct}
                 chart={helmChart}
+                look={helmLook}
                 close={closeHelm}
               />
             )}

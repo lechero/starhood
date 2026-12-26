@@ -26,6 +26,8 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 3. Hold **S** to bring it back down. If the loop turns red and ends on **Impact**, burn prograde again: the clock slows to give you the time.
 4. Click any ship on the chart. The card names her, gives her range and offers **Fly to *name*** with the time and the Δv. Select it, and Aurora flies there and takes station astern of her.
 5. Cast off again, pick **Meridian Yard** under **Target** and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.
+6. Back at the yard, select **1M km** on the card. The chart opens to everything within 1,000,000 km, with the Moon’s ships as one mark, **Moon · 8 in reach**. Pick one under **Around the Moon**, choose **Plot a course to the Moon** and read the dashed course before **Fly the course to the Moon**.
+7. Pick **Intrepid** and select **Edge-on**. The green dashed line is the flight the helm would fly, the violet line is where her orbit crosses yours, and the card reads the angle between the two planes and the nearest the two ships come.
 
 **Space** holds the clock and the drive with it. **X** cuts a latched burn. **Esc** cuts the drive, then drops the target, then closes the helm. The keys, the throttle and the marks on the chart are listed under [Taking the helm](SHIP-ART.md#taking-the-helm-on-admiral).
 
