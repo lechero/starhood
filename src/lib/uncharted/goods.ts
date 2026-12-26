@@ -169,6 +169,9 @@ function push(game: Game, town: TownId, goods: GoodsId, pods: number): Game['glu
   return { ...game.glut, [town]: { ...game.glut[town], [goods]: { pods: glut(game, town, goods) + pods, at: game.at } } };
 }
 
+/** One pod is a pod: the ledger counts as people do. */
+const podsOf = (pods: number) => (pods === 1 ? '1 pod' : pods + ' pods');
+
 export function buy(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
   if (pods < 1) return no('Say how many pods.');
   const cost = quoteBuy(game, town, goods, pods);
@@ -176,7 +179,7 @@ export function buy(game: Game, town: TownId, goods: GoodsId, pods: number): Did
   if (pods > freePods(game)) return no(answer(game, town, 'exchange', 'full', 'The hold has room for ' + freePods(game) + ' more pods.'));
   const missing = short(game, cost);
   if (missing) return no(answer(game, town, 'exchange', 'short', 'You are ' + cr(missing) + ' short for ' + pods + ' pods.'));
-  let next = book(game, 'Trade', say.booking('bought', { pods, cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), -cost);
+  let next = book(game, 'Trade', say.booking('bought', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), -cost);
   next = { ...next, hold: stow(next.hold, goods, pods, cost), glut: push(game, town, goods, -pods) };
   next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1 } };
   return did(credit(next, 'operations', cost), answer(game, town, 'exchange', 'bought', pods + ' pods aboard for ' + cr(cost) + '.'));
@@ -190,7 +193,7 @@ export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Di
   if (pods > ownPods(game, goods)) return no(answer(game, town, 'exchange', 'none', 'You have ' + ownPods(game, goods) + ' pods of your own to sell.'));
   const cost = Math.round((ownCost(game, goods) * pods) / ownPods(game, goods));
   const ore = ores.includes(goods) && cost === 0;
-  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods, cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), gain);
+  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), gain);
   next = { ...next, hold: unstow(next.hold, goods, pods), glut: push(game, town, goods, pods) };
   next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1, oreSold: next.tally.oreSold + (ore ? pods : 0) } };
   return did(

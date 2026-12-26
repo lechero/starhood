@@ -1122,6 +1122,8 @@ export function ShipDeck(props: {
   const mission = createMemo(() => ledger() && assignment(ledger()!));
   // A deck with a game of its own riding on the flight carries that game's jobs, not the station's courier runs.
   const job = createMemo(() => (profile().game ? undefined : voyageJob(s().jobs, s().berth, s().planning ? s().course?.target : undefined)));
+  // A deck with its own game works its own ground: Aurora's rig is not hers to run.
+  const rig = () => (profile().game ? undefined : s().mine);
   const [postingKind, setPostingKind] = createSignal<Offer['kind']>();
   const jobLabel = () => (!mission() ? 'Jobs' : !mission()!.next ? 'Claim' : 'Mission');
   const assignedCall = () =>
@@ -4936,10 +4938,10 @@ export function ShipDeck(props: {
           state: mission() ? 'Active' : undefined,
           run: () => showJobs(),
         },
-        ...some(docked() && s().mine, {
+        ...some(docked() && rig(), {
           name: 'Mining rig',
           glyph: 'industry',
-          state: s().mine?.active ? 'Running' : 'Idle',
+          state: rig()?.active ? 'Running' : 'Idle',
           run: () => setMineOpen(true),
         }),
         { name: 'Bases & ports', glyph: 'radar', state: sites.length + ' sites', run: () => visit(sites[0]) },
@@ -5061,7 +5063,7 @@ export function ShipDeck(props: {
         return 'Waiting for a clear run to ' + passage.name + ' · burn in ' + duration(passage.departure! - s().state.elapsed);
       if (passage)
         return phaseLabel() + ' to ' + passage.name + ' · ' + duration(passage.arrival! - s().state.elapsed) + ' left';
-      if (docked()) return s().mine?.active ? 'Docked. Mining rig running' : 'Docked. Awaiting orders';
+      if (docked()) return rig()?.active ? 'Docked. Mining rig running' : 'Docked. Awaiting orders';
       if (parked()) return 'Holding orbit. Awaiting orders';
       const left = s().course ? ' · ' + duration(s().course!.arrival - s().state.elapsed) + ' left' : '';
       return phaseLabel() + to + left;
@@ -6447,7 +6449,7 @@ export function ShipDeck(props: {
             if (!liveDeck() && !secured(flights(), 'eagles')) setRefit(hangar);
             dispatch('eagles');
           }}
-          mine={s().mine}
+          mine={rig()}
           mining={session.mining}
           workboat={workboat()}
           manageMine={() => {
@@ -8512,10 +8514,10 @@ export function ShipDeck(props: {
               </button>
             </Show>
             <Show when={docked()}>
-              <Show when={s().mine}>
+              <Show when={rig()}>
                 <button
                   class="sd-secondary sd-mine"
-                  data-running={s().mine?.active && !s().paused}
+                  data-running={rig()?.active && !s().paused}
                   aria-haspopup="dialog"
                   onClick={() => setMineOpen(true)}
                 >
@@ -8528,7 +8530,7 @@ export function ShipDeck(props: {
                 </button>
               </Show>
               <button class="sd-primary" aria-label="Plot next course" onClick={plot}>
-                {s().mine ? 'Plot' : 'Plot next course'} <Glyph name="right" />
+                {rig() ? 'Plot' : 'Plot next course'} <Glyph name="right" />
               </button>
             </Show>
           </div>
@@ -8563,11 +8565,11 @@ export function ShipDeck(props: {
             />
           )}
         </Show>
-        <Show when={mineOpen() && s().mine}>
+        <Show when={mineOpen() && rig()}>
           <MiningPanel
-            mine={s().mine!}
+            mine={rig()!}
             inspect={() => {
-              const site = s().mine!.site;
+              const site = rig()!.site;
               setMineOpen(false);
               inspect(orbitalPort(site.id, site.slot));
             }}
@@ -8575,7 +8577,7 @@ export function ShipDeck(props: {
             rate={s().rate}
             setRate={setRate}
             operate={operateRig}
-            upgrade={() => openTrade(s().mine!.site.id)}
+            upgrade={() => openTrade(rig()!.site.id)}
             close={() => setMineOpen(false)}
           />
         </Show>

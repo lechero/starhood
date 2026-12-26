@@ -431,6 +431,9 @@ describe('through the rules', () => {
     const goods = towns.highport.sells[0];
     const bought = answered(buy(game, 'highport', goods, 2), 'highport', 'exchange', 'bought', /^2 pods aboard for [\d,]+ cr\.$/)!;
     expect(bought.ledger[0].text).toMatch(/^Bought 2 pods of [a-z -]+ at Highport$/);
+    // One pod is a pod in the ledger.
+    const one = buy(game, 'highport', goods, 1);
+    expect('game' in one && one.game.ledger[0].text).toMatch(/^Bought 1 pod of [a-z -]+ at Highport$/);
     answered(buy(game, 'highport', goods, 99), 'highport', 'exchange', 'full', /room for \d+ more pods/);
     answered(buy({ ...game, purse: 1 }, 'highport', goods, 2), 'highport', 'exchange', 'short', /short for 2 pods/);
     answered(sell(game, 'highport', towns.highport.wants[0], 3), 'highport', 'exchange', 'none', /0 pods of your own/);
