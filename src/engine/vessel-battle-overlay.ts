@@ -4,7 +4,7 @@ import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
 import { facing, isRound, plotDistance, type Unit } from './vessel-battle';
-import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, SORTIE_RANGE, weaponReach } from '../lib/flight/ranges';
+import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
 import { callSigns } from './aurora/squadrons';
@@ -273,12 +273,23 @@ export const fighterRings = [
   [1000 * FIGHTER_RANGE, 'FIGHTER GUNS', '#ffe29b'],
   [1000 * SORTIE_RANGE, 'SORTIE', '#84fadb'],
 ] as const;
-export const weaponRings = [
-  [1000 * weaponReach.rail, 'RAILGUN', '#ffad70'],
+const defenseRings = [
   [1000 * PD_RANGE, 'PD', '#84fadb'],
   [1000 * GUN_RANGE, 'PD GUNS', '#66dfff'],
   fighterRings[0],
 ] as const;
+
+export function fittedEnvelopes(game: BattleLayer['game'], ship: Unit) {
+  if (ship.kind !== 'Ship') return [];
+  const gun = game.battery(ship).gun;
+  const rows: (readonly [number, string, string])[] = ship.rack?.guns === 0 ? [] : [...defenseRings];
+  if (gun.km && ship.rack?.guns !== 0) rows.unshift([gun.km * 1000, gun.label.toUpperCase(), '#ffad70']);
+  for (const shell of ['Missiles', 'Torpedoes', 'Drones'] as const) {
+    const metres = game.reach(ship, shell);
+    if (metres && (ship.rack ?? game).ammo[shell]) rows.push([metres, shell.toUpperCase(), '#ffc890']);
+  }
+  return rows;
+}
 
 // A square grid in the keel plane and labelled range rings around the
 // flagship. Both pick a round spacing for the current scale, from a hull
@@ -389,7 +400,7 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
   const hulls = game.contacts
     .filter((u) => u.kind === 'Ship')
     .map((u) => project((u.friendly ? u : game.tracks.estimate(u)).position));
-  for (const [radius, name, color] of flight ? fighterRings : weaponRings) {
+  for (const [radius, name, color] of flight ? fighterRings : fittedEnvelopes(game, ship)) {
     const pixels = size(p, radius);
     if (pixels < 9 || pixels > 3 * Math.hypot(w, h)) continue;
     const point = (angle: number) => project([p[0] + radius * Math.cos(angle), p[1] + radius * Math.sin(angle), p[2]]);

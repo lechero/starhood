@@ -3,7 +3,7 @@ import { Glyph } from '~/components/ui/icons';
 import { fighterGroups, priorities, selectedFlight, threatClass, type Priority } from '~/engine/fighter-command';
 import type { Instruction } from '~/engine/fleet-orders';
 import { clock, isRound, metresPerSecond as speed } from '~/engine/vessel-battle';
-import { AdmiralOrders } from './AdmiralOrders';
+import { AdmiralOrders, ReconOrders, OrderPrompt } from './AdmiralOrders';
 import { BattleIcon, contactClass } from './BattleIcon';
 import type { createBattleControls } from './VesselBattle';
 import './battle-bridge.css';
@@ -144,7 +144,7 @@ export function BattleBridge(props: {
     if (!expanded() || !track?.held || full()) return '';
     switch (station()) {
       case 'CAC': return intercepting() ? ops().attackBlock(which(), track.id) : '';
-      case 'Tactical': return ops().attackBlock([flag()], track.id);
+      case 'Tactical': return ops().attackBlock(hud().gunnerIds, track.id);
       case 'Comms': return ops().attackBlock(escorts(), track.id);
       default: return '';
     }
@@ -159,7 +159,7 @@ export function BattleBridge(props: {
     const key = weapons[0];
     if (!key) return;
     const quote = quotes[key]!;
-    return { name: key === 'Slugs' ? 'Railgun' : key, hits: Math.round(quote.chance * quote.count), time: clock(quote.seconds) };
+    return { name: key === 'Slugs' ? hud().gun : key, hits: Math.round(quote.chance * quote.count), time: clock(quote.seconds) };
   });
   const inspect = (id: number) => {
     ops().inspect(id);
@@ -268,6 +268,8 @@ export function BattleBridge(props: {
               </Show>
             </Show>
             <Show when={station() === 'Sensors'}>
+              <Show when={threat()?.observer}><p>{threat()?.stage} · {threat()?.observer}</p></Show>
+              <ReconOrders controls={ops()} close={() => expand(false)} />
               <div class="bb-split">
                 <select aria-label="Filter tracks" value={category()} onChange={e => filter(e.currentTarget.value as Priority)}>
                   <For each={priorities}>{kind => <option value={kind}>{kind === 'Any' ? 'All tracks' : kind}</option>}</For>
@@ -314,9 +316,26 @@ export function BattleBridge(props: {
               <button onClick={() => props.overview()}>Flagship overview</button>
               <Show when={hud().events[0]}>{event => <p>{event().text} · {clock(event().time - hud().time)}</p>}</Show>
             </Show>
+            <Show when={station() === 'Tactical'}>
+              <div class="bb-reach">
+                <div class="ao-label">{hud().gunner} <span>{hud().selection > 1 ? 'Longest reach' : 'Weapon reach'}</span></div>
+                <For each={['Slugs', 'Missiles', 'Torpedoes', 'Drones'] as const}>{key => (
+                  <div data-ready={!!hud().quotes[key] && hud().ready[key] <= hud().time}>
+                    <span>{key === 'Slugs' ? hud().gun : key === 'Drones' ? 'Strike drones' : key}</span>
+                    <b>{hud().reaches[key] ? distance(hud().reaches[key]) : '—'}</b>
+                    <Show when={hud().blocked[key] && hud().blocked[key] !== 'No target'}>
+                      <span>{hud().blocked[key]}</span>
+                    </Show>
+                    <Show when={hud().quotes[key] && hud().ready[key] > hud().time}>
+                      <span>Ready in {clock(hud().ready[key] - hud().time)}</span>
+                    </Show>
+                  </div>
+                )}</For>
+              </div>
+            </Show>
             <Show when={station() === 'Tactical' && attackable()}>
-              <button onClick={() => { ops().select([flag()]); ops().lock(threat()!.id); }}>Lock for {hud().flagship}</button>
-              <button disabled={!!attackBlock()} onClick={() => intercept([flag()])}>Pursue and attack</button>
+              <button onClick={() => { ops().select(hud().gunnerIds); ops().lock(threat()!.id); }}>Lock for {hud().gunner}</button>
+              <button disabled={!!attackBlock()} onClick={() => intercept(hud().gunnerIds)}>Pursue and attack</button>
               <p>{hud().target ? 'Lock · ' + hud().target!.name + ' · ' + hud().target!.stage : 'No weapons lock'}</p>
               <Show when={solution()}>{best => (
                 <p class="bb-solution">{best().hits ? best().name + ' · ~' + best().hits + ' through in ' + best().time : 'Low odds · Hold fire or increase salvo'}</p>
@@ -410,6 +429,7 @@ export function BattleBridge(props: {
             <button class="bb-orders" onClick={() => setFull(true)}>Full fleet orders <Glyph name="right" size={13} /></button>
           </div>
         </Show>
+        <OrderPrompt controls={ops()} />
       </aside>
     </Show>
   );

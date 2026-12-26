@@ -140,6 +140,8 @@ import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { arrowFrame, motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
+import { fittedRings } from '~/engine/battle-chart';
+import { batteryFor } from '~/engine/battle-loadout';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
 import {
   FORMATION_FIT,
@@ -347,7 +349,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
   // Battle plot layers beyond the history that `tracks` already switches.
-  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true });
+  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true, sources: true, coverage: true });
+  const fitted = createMemo(() => snapshot()?.industry.locker.fits);
+  const armament = createMemo(() => props.admiral ? fittedRings(batteryFor('aurora', fitted())) : rings);
   const trackInk = () => ({ history: tracks(), ...plotLayers() });
   // Start with scale-aware defaults. The first manual change pins the pair
   // so zoom and follow commands can't silently change either switch.
@@ -712,6 +716,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
     {
       kit: () => battleKit(session.industry),
+      fits: () => session.industry.locker.fits,
+      recon: { count: () => session.industry.drones, change: (recover) => session.reconDrone(recover) },
       spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
       wing: () => session.industry.wings[session.systems.wing],
       lose: () => session.loseFighter(),
@@ -1062,6 +1068,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (props.admiral && (!fought || (!fought.fighting && !fought.result)) && session.storyOrder({ kind: 'engage' }))
         store.write(session, atMs);
       encounter.show(tracked);
+      if (fought?.patrolling && fought.commands.warning) tell(fought.commands.warning);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
       // Entering on Local keeps its current projection and grid controls.
       if (fitOnEntry && !onGrid) {
@@ -3437,6 +3444,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         rendezvous: inspecting(),
         tracks: tracks(),
         units: encounter.units(),
+        armament: props.admiral ? armament() : undefined,
         trackInk: props.admiral ? trackInk() : undefined,
         reference: practice
           ? scene.reference
@@ -6495,7 +6503,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <button onClick={recenter} aria-label="Show all ranges from above" title="Top down · All ranges">
               <Glyph name="radar" size={15} /> <span>Overview</span>
             </button>
-            <For each={rings}>
+            <For each={armament()}>
               {(ring) => (
                 <button
                   style={{ color: ring.color }}
@@ -7906,7 +7914,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   >
                     <Glyph name="ship" size={14} /> Formation <span>Escorts</span>
                   </button>
-                  <For each={rings}>
+                  <For each={armament()}>
                     {(ring) => (
                       <button
                         onClick={() => {

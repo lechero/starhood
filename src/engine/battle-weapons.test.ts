@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
-import { ENGINES, PD_RANGE, partReach, partSpeed, solutionError, weaponReach } from '../lib/flight/ranges';
+import { ENGINES, PD_RANGE, gunReach, partSpeed, solutionError, tacticalReach } from '../lib/flight/ranges';
 import { arms, closest, cruise, dodged, slugHit, slugOdds, type Shell } from './battle-weapons';
 import { duel, openSpace, park, stationSpace } from './battle-trials';
 import { channelsOf, leak } from './close-defense';
 import { gravity } from './aurora/flight-physics';
 import { rangeTo, ratedG, tickWithin, type Unit, type VesselBattle } from './vessel-battle';
-import { weaponRings } from './vessel-battle-overlay';
+import { fittedEnvelopes } from './vessel-battle-overlay';
 
 const size = (v: Vec3) => Math.hypot(...v);
 /** Fly until the round is done, and say how near it came and when. */
@@ -72,9 +72,10 @@ describe('slugs', () => {
   });
 
   it('is the rail gun of the catalog, as far and as fast', () => {
-    expect(arms.Slugs.reach).toBe(1000 * partReach.rail);
+    expect(arms.Slugs.reach).toBe(1000 * gunReach({ reach: 'rail', damage: 14 }));
     expect(arms.Slugs.speed).toBe(1000 * partSpeed.rail!);
-    expect(weaponRings.find(([, name]) => name === 'RAILGUN')![0]).toBe(arms.Slugs.reach);
+    const { game } = duel(openSpace(), [30e6, 0, 0]);
+    expect(fittedEnvelopes(game, game.flag).find(([, name]) => name === 'RAILGUNS')![0]).toBe(arms.Slugs.reach);
   });
 
   it('asks more of a track than anything that steers', () => {
@@ -115,11 +116,11 @@ describe('rounds that steer', () => {
   it('reaches as far as the table says and no farther', () => {
     const { game, rook } = duel(openSpace(), [1e6, 0, 0]);
     const track = () => (game.tracks.acquire(rook, ratedG), game.blocked(game.flag, rook, 'Drones'));
-    park(game, rook, [119e6, 0, 0]);
+    park(game, rook, [40e6, 0, 0]);
     expect(track()).toBe('');
-    park(game, rook, [121e6, 0, 0]);
-    expect(track()).toBe('Past 120,000 km');
-    expect(weaponReach.drone).toBe(120_000);
+    park(game, rook, [42e6, 0, 0]);
+    expect(track()).toBe('Past 41,000 km');
+    expect(tacticalReach.drone).toBe(41_000);
     // Nothing with 54 km/s in it ever catches one that leaves at 70.
     park(game, rook, [30e6, 0, 0], [70_000, 0, 0]);
     game.tracks.acquire(rook, ratedG);

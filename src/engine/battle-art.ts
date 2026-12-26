@@ -153,7 +153,7 @@ export function markSize(kind: BattleKind, radiusKm: number, selected = false, i
   const level = inset ? 0 : radiusKm <= 8 ? 4 : radiusKm <= 64 ? 3 :
     radiusKm <= 2 * FIGHTER_RANGE ? 2 : radiusKm <= 2 * SORTIE_RANGE ? 1 : 0;
   const ship = kind === 'Ship';
-  const craft = kind === 'Fighter' || kind === 'Shuttle';
+  const craft = kind === 'Fighter' || kind === 'Shuttle' || kind === 'Scout' || kind === 'Sensor';
   const base = ship ? [14, 19, 26, 36, 48] : craft ? [10, 13, 17, 22, 30] : [7, 9, 11, 14, 17];
   return base[level] + (selected && !inset ? 5 : 0);
 }

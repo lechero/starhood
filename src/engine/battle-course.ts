@@ -164,6 +164,29 @@ export class Navigator {
     return this.go(unit, goal, g, 'Move', { arrive, budget, most, patience });
   }
 
+  /** Put a picket ahead or astern on the contact's orbit. Rotate both
+   * position and velocity, or the inside of a turn can intersect the world. */
+  alongside(unit: Mover, contact: Motion, shift: Vec3, g: number) {
+    const { space, origin } = this;
+    const { host, at } = space.about(contact.position, origin);
+    if (!host) return this.meet(unit, contact, shift, g, 'Move');
+    const world = space.world(host, space.elapsed);
+    const from = space.state(contact, origin);
+    const normal = cross(at, minus(from.velocity, world.velocity));
+    if (size(normal) < 1e-8) return this.meet(unit, contact, shift, g, 'Move');
+    const axis = scaled(normal, 1 / size(normal));
+    const side = Math.sign(dot(cross(axis, at), space.thrustOut(shift))) || 1;
+    const angle = side * 2 * Math.asin(Math.min(1, size(shift) / (2000 * size(at))));
+    const rotate = (v: Vec3) => add(add(scaled(v, Math.cos(angle)), cross(axis, v), Math.sin(angle)), axis, dot(axis, v) * (1 - Math.cos(angle)));
+    const goal: Goal = (t) => {
+      const centre = space.world(host, t);
+      const next = space.planner.fly(from, [], t, 900);
+      const turn = (p: Vec3, c: Vec3) => add(c, rotate(minus(p, c)));
+      return { position: turn(next.position, centre.position), velocity: turn(next.velocity, centre.velocity) };
+    };
+    return this.go(unit, goal, g, 'Move', {});
+  }
+
   /** A place to stand off a contact, on this side of her. Where that is too
    * near the world, it is ahead or astern of her on her own orbit. */
   beside(contact: Motion, from: Vec3, reach: number): Vec3 {

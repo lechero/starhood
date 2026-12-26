@@ -1,5 +1,7 @@
 import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { priorities, pursue } from './fighter-command';
+import { Recon, type Mission, type ReconKind } from './battle-recon';
+import { batteryFor, type Fits } from './battle-loadout';
 import { AdmiralOrbit } from './admiral-orbit';
 import type { OrbitField } from './orbit-field';
 import { AdmiralDeck } from './admiral-deck';
@@ -89,7 +91,7 @@ const rack = (Missiles = 12, Torpedoes = 6, Slugs = 30, Drones = 4): Rack => ({
   ready: { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0, Wing: 0, Evade: 0 },
 });
 export type BattleModel = 'aurora' | 'petrel' | Hull | Shell;
-export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | RoundKind;
+export type BattleKind = ReconKind | 'Ship' | 'Fighter' | 'Shuttle' | RoundKind;
 export type Order = Shell | 'Wing' | 'Evade';
 export interface Unit {
   id: number;
@@ -101,6 +103,7 @@ export interface Unit {
   driveG?: number;
   deployment?: string;
   rack?: Rack;
+  recon?: Mission;
   defenseReady?: number;
   posture?: Posture;
   /** The burns she has been given, if any. */
@@ -397,7 +400,7 @@ export class VesselBattle {
   }
   private finished?: number;
   get operating() {
-    return !this.orbit?.impact && (this.mustered || this.fighting || !!this.deck?.active.length);
+    return !this.orbit?.impact && (this.mustered || this.fighting || !!this.deck?.active.length || this.recon.active);
   }
   result = '';
   outcome?: InterceptOutcome;
@@ -465,6 +468,7 @@ export class VesselBattle {
   readonly nav: Navigator;
   // The sensor picture: heat, track sources and history for every contact.
   readonly tracks = new BattleTracks();
+  readonly recon = new Recon(this);
   readonly forecasts: Forecasts;
   constructor(
     readonly wing: Wing = 'eagle',
@@ -618,7 +622,7 @@ export class VesselBattle {
     return unit ? Math.max(0, unit.hp / unit.maxHp) : 0;
   }
   standDown() {
-    if (!this.patrolling || this.deck?.active.length) return false;
+    if (!this.patrolling || this.deck?.active.length || this.recon.active) return false;
     this.mustered = false;
     this.allied = [];
     this.units = [this.flag];
@@ -706,7 +710,8 @@ export class VesselBattle {
     return {
       version: 2,
       epoch: this.space.epoch,
-      recovery: this.result && this.deck?.active.length ? {
+      recon: { stock: this.recon.available, serial: this.recon.serial, patrol: this.patrolling },
+      recovery: this.result && (this.deck?.active.length || this.recon.active) ? {
         result: this.result, finished: this.finished, fates: this.fates,
       } : undefined,
       wing: this.wing,
@@ -772,6 +777,9 @@ export class VesselBattle {
     for (const unit of s.units) {
       if (
         !known.has(unit.model) ||
+        ((unit.kind === 'Scout' || unit.kind === 'Sensor') !== !!unit.recon) ||
+        (unit.recon && (!unit.friendly || !Number.isFinite(unit.recon.check) ||
+          !['Move', 'Patrol', 'Hold', 'Shadow', 'Recall'].includes(unit.recon.order))) ||
         !vector(unit.position) ||
         !vector(unit.velocity) ||
         !Number.isFinite(unit.hp) ||
@@ -791,8 +799,11 @@ export class VesselBattle {
       ids.add(unit.id);
     }
     const recovery = s.recovery;
+    const patrol = s.recon?.patrol === true;
+    if (patrol && (!s.mustered || !s.deck || recovery || s.units.some(u => !u.friendly)))
+      throw new Error('Invalid patrol');
     if (recovery && (!s.deck || !['Aurora defended','Sector clear','Aurora disabled'].includes(recovery.result)
-      || !Number.isFinite(recovery.finished) || !recovery.fates || !s.deck.slots.some(slot => slot.flight)
+      || !Number.isFinite(recovery.finished) || !recovery.fates || (!s.deck.slots.some(slot => slot.flight) && !s.units.some(u => u.recon))
       || s.units.some(u => !u.friendly))) throw new Error('Invalid recovery');
     const flag = s.units.find((u) => u.id === s.flag);
     if (
@@ -803,7 +814,7 @@ export class VesselBattle {
       (this.intercept && !s.units.some(u => u.friendly && this.intercept!.members.some(
         m => u.deployment === deploymentId(m.order) && u.model === m.ship.hull,
       ))) ||
-      (!recovery && !s.units.some((u) => !u.friendly && u.kind === 'Ship'))
+      (!recovery && !patrol && !s.units.some((u) => !u.friendly && u.kind === 'Ship'))
     )
       throw new Error('Incomplete engagement');
     for (const action of Object.keys(this.ammo) as Order[]) {
@@ -822,11 +833,18 @@ export class VesselBattle {
       throw new Error('Invalid battle frame');
     this.flag = flag;
     this.units = s.units;
-    this.fighting = !recovery;
+    this.fighting = !recovery && !patrol;
     if (recovery) {
       this.result = recovery.result;
       this.finished = recovery.finished;
       this.fates = recovery.fates;
+    }
+    if (s.recon) {
+      const { stock, serial } = s.recon;
+      if (![stock, serial.Scout, serial.Sensor].every(n => Number.isSafeInteger(n) && n >= 0))
+        throw new Error('Invalid drone rack');
+      this.recon.stock = stock;
+      this.recon.serial = { ...serial };
     }
     this.sequence = s.sequence;
     this.ticks = s.ticks;
@@ -873,6 +891,7 @@ export class VesselBattle {
     if (s.deck) this.deck!.resume(s.deck);
     if (s.orbit) this.orbit!.resume(s.orbit, (s.lead ?? 0) * battleStep);
     else if (s.space) this.space.load(s.space);
+    this.tracks.refreshLinks(this.units);
     this.look(s.lead ?? 0);
     if (this.intercept) this.reinforce(this.intercept);
   }
@@ -1031,13 +1050,35 @@ export class VesselBattle {
   // ── Weapons ───────────────────────────────────────────────────────────
 
   get shooters() {
-    return this.intercept ? this.commands.members.filter((u) => !!u.deployment) : [this.flag];
+    const ships = this.commands.members.filter(u => u.kind === 'Ship' && (u === this.flag || u.rack));
+    if (this.intercept) return ships.filter(u => !!u.deployment);
+    return ships.length ? ships : [this.flag];
   }
+  fits: Fits = {};
+  private batteriesByHull = new Map<string, ReturnType<typeof batteryFor>>();
+  battery(unit: Unit) {
+    const key = (unit.friendly ? '+' : '-') + unit.model;
+    let battery = this.batteriesByHull.get(key);
+    if (!battery) {
+      battery = batteryFor(unit.model, unit.friendly ? this.fits : undefined);
+      this.batteriesByHull.set(key, battery);
+    }
+    return battery;
+  }
+  /** Effective reach from this ship, in metres. */
+  reach(unit: Unit, shell: Shell) {
+    if (shell === 'Slugs') return unit.rack?.guns === 0 ? 0 : this.battery(unit).gun.km * 1000;
+    if (shell === 'Torpedoes' && !this.battery(unit).tubes) return 0;
+    return arms[shell].reach;
+  }
+
   /** Why a ship cannot fire on a contact, or nothing if she can. */
   blocked(unit: Unit, target: Unit | undefined, shell: Shell, wait = true): string {
     const arm = arms[shell];
     if (!unit.hp) return 'Ship disabled';
     const { ammo, ready } = unit.rack ?? this;
+    const reach = this.reach(unit, shell);
+    if (!reach) return shell === 'Torpedoes' ? 'No torpedo tubes' : 'No gun mounted';
     if (!ammo[shell]) return 'Magazine empty';
     if (unit === this.flag) {
       if ((shell === 'Missiles' || shell === 'Drones') && !this.readiness.missiles) return 'Cells offline';
@@ -1053,7 +1094,7 @@ export class VesselBattle {
     const fix = this.fixOn(unit, target)!;
     const line = subtract(fix.position, unit.position);
     const range = Math.hypot(...line) - (target.length > 8000 ? target.length / 2 : 0);
-    if (range > arm.reach) return 'Past ' + km(arm.reach);
+    if (range > reach) return 'Past ' + km(reach);
     if (this.space.occluded(unit.position, fix.position, this.origin)) return 'Behind ' + this.worldName();
     const seconds = this.flight(unit, fix, shell);
     if (seconds === undefined) return 'Cannot catch her';
@@ -1075,6 +1116,7 @@ export class VesselBattle {
       subtract(fix.position, unit.position),
       subtract(fix.velocity, unit.velocity),
       this.pull(unit, fix.position),
+      shell === 'Slugs' ? this.battery(unit).gun.speed * 1000 : undefined,
     );
   }
   // Every ship near the target shoots at what is coming in. The log says when
@@ -1224,7 +1266,8 @@ export class VesselBattle {
   private lay(shot: Unit, parent: Unit, target: Unit) {
     const { space, origin } = this;
     const fix = this.fixOn(parent, target) ?? target;
-    const { speed, life } = arms.Slugs;
+    const { life } = arms.Slugs;
+    const speed = this.battery(parent).gun.speed * 1000;
     const from = space.state(shot, origin);
     const way = space.planner.aim(from, space.state(fix, origin), speed / 1000, life);
     if (way) space.place(shot, origin, { position: from.position, velocity: way.velocity });
@@ -1520,6 +1563,8 @@ export class VesselBattle {
     const target =
       (called?.hp && !called.friendly ? called : undefined) ??
       this.nearest(u, 'Fighter', reach) ??
+      this.nearest(u, 'Scout', reach) ??
+      this.nearest(u, 'Sensor', reach) ??
       this.nearest(u, 'Ship', reach);
     if (!target) return [u.velocity, 0];
     u.target = target.id;
@@ -1729,6 +1774,9 @@ export class VesselBattle {
     const calm =
       this.time - this.lastShot > calmAfter &&
       !ours.some((u) => u.course || this.commands.tasks.get(u.id)?.kind === 'Attack');
+    // Two coasting forces can stay just outside each other's fitted guns
+    // forever. After a day, six quiet hours also settle a stand-off.
+    if (quit && calm && !ships.some(foe => foe.course)) return true;
     return ships.every((foe) => {
       if (calm && foe.mind?.stance === 'Break off') return true;
       let range = Infinity;
@@ -2012,7 +2060,7 @@ export class VesselBattle {
       if (!this.flag.hp) this.mustered = false;
       this.units = [
         this.flag,
-        ...this.units.filter((u) => u.deck || (this.mustered && u.friendly && u.kind === 'Ship' && u !== this.flag)),
+        ...this.units.filter((u) => u.recon || u.deck || (this.mustered && u.friendly && u.kind === 'Ship' && u !== this.flag)),
       ];
       // Pruning drops attack orders along with the hostiles. A surviving
       // patrol keeps its ship manoeuvres, even during automatic recovery.
@@ -2020,6 +2068,7 @@ export class VesselBattle {
       for (const unit of this.units) unit.jink = false;
       this.deck.recall(this.units);
     }
+    if (this.recon.active) this.recon.tend();
     this.deck?.prune();
     this.commands.prune();
   }

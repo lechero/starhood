@@ -12,7 +12,7 @@ interface Ways {
   salvo: number;
   gap: number;
   flight: number;
-  /** Metres inside which slugs are worth the noise, and slugs are dodged. */
+  /** Fraction of the battery’s reach worth a shot, and metres at which to dodge. */
   slugs: number;
   dodge: number;
   /** Share of her hull at which she leaves. */
@@ -26,15 +26,15 @@ interface Ways {
 }
 export const habits: Record<Habit, Ways> = {
   // Out for easy money. She hides, empties her cells at once and leaves early.
-  pirate: { salvo: 8, gap: 420, flight: 900, slugs: 9e6, dodge: 14e6, run: 0.65, stay: false, sly: true, press: false },
+  pirate: { salvo: 8, gap: 420, flight: 900, slugs: 0.65, dodge: 14e6, run: 0.65, stay: false, sly: true, press: false },
   // Trained crews who press an attack.
-  jung: { salvo: 8, gap: 200, flight: 1500, slugs: 14e6, dodge: 9e6, run: 0.25, stay: true, sly: false, press: true },
+  jung: { salvo: 8, gap: 200, flight: 1500, slugs: 0.85, dodge: 9e6, run: 0.25, stay: true, sly: false, press: true },
   // Ships of the line. They hide from nobody and open fire as far out as ours.
-  line: { salvo: 8, gap: 150, flight: 1500, slugs: 24e6, dodge: 14e6, run: 0.2, stay: true, sly: false, press: true },
+  line: { salvo: 8, gap: 150, flight: 1500, slugs: 1, dodge: 14e6, run: 0.2, stay: true, sly: false, press: true },
   // The exercise squadron follows its plan: two waves on the clock.
-  exercise: { salvo: 4, gap: 300, flight: 1200, slugs: 8e6, dodge: 8e6, run: 0.4, stay: false, sly: false, press: false },
+  exercise: { salvo: 4, gap: 300, flight: 1200, slugs: 0.6, dodge: 8e6, run: 0.4, stay: false, sly: false, press: false },
   // Ships of the fleet that are free to act stay with the flag and answer fire.
-  fleet: { salvo: 8, gap: 150, flight: 1200, slugs: 24e6, dodge: 14e6, run: 0.3, stay: false, sly: false, press: false },
+  fleet: { salvo: 8, gap: 150, flight: 1200, slugs: 1, dodge: 14e6, run: 0.3, stay: false, sly: false, press: false },
 };
 export interface Mind {
   habit: Habit;
@@ -85,8 +85,16 @@ export function command(game: VesselBattle, unit: Unit, led = false) {
   if (!mind || !unit.hp || game.time < mind.think) return;
   mind.think = game.time + thinkEvery;
   const ways = habits[mind.habit];
-  const known = game
-    .picture(unit)
+  const picture = game.picture(unit);
+  // A noisy picket is worth one missile, never a full anti-ship salvo.
+  if (!led && !unit.friendly && game.time >= mind.next) {
+    const picket = picture.find(({ unit: u, lost }) => u.recon && !lost && !game.blocked(unit, u, 'Missiles'));
+    if (picket) {
+      game.salvo(unit, picket.unit, 'Missiles', 1);
+      mind.next = game.time + ways.gap;
+    }
+  }
+  const known = picture
     .filter((c) => c.unit.kind === 'Ship')
     .map((c) => ({ ...c, range: size(minus(c.position, unit.position)) }))
     .sort((a, b) => a.range - b.range);
@@ -102,7 +110,9 @@ export function command(game: VesselBattle, unit: Unit, led = false) {
     return;
   }
   const hurt = unit.hp / unit.maxHp <= ways.run;
-  const dry = !unit.rack || (!unit.rack.ammo.Missiles && !unit.rack.ammo.Torpedoes && unit.rack.ammo.Slugs < 4);
+  const ammo = unit.rack?.ammo;
+  const dry = !ammo || (!ammo.Missiles && !ammo.Drones && !(ammo.Torpedoes && game.reach(unit, 'Torpedoes')) &&
+    !(ammo.Slugs >= 4 && game.reach(unit, 'Slugs')));
   if (mind.habit !== 'fleet' && mind.stance !== 'Break off' && (hurt || dry || (spare <= 0 && !ways.press))) {
     leave(game, unit, mind, known, exit);
     return;
@@ -188,7 +198,7 @@ function shoot(game: VesselBattle, unit: Unit, mind: Mind, ways: Ways, known: Kn
 /** Fire on the first contact worth it. Gives the seconds to the next time. */
 export function openFire(game: VesselBattle, unit: Unit, ways: Ways, targets: { unit: Unit; range: number }[]) {
   for (const { unit: target, range } of targets) {
-    if (range < ways.slugs && !game.blocked(unit, target, 'Slugs') && game.quote(unit, target, 'Slugs').chance > 0.08) {
+    if (range < ways.slugs * game.reach(unit, 'Slugs') && !game.blocked(unit, target, 'Slugs') && game.quote(unit, target, 'Slugs').chance > 0.08) {
       game.salvo(unit, target, 'Slugs', 3 * (unit.rack?.guns ?? 1));
       return 45;
     }

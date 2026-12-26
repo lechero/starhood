@@ -198,10 +198,11 @@ export function orbitalRanges(
   blocked: Box[] = [],
   set: readonly Ring[] = rings,
   units?: DistanceUnit,
+  position = status.state.position,
 ) {
   const taken: Box[] = [];
-  if (frame.ship.outside) return taken;
-  const [x, y, z] = subtract(status.state.position, frame.ring.position);
+  const [x, y, z] = subtract(position, frame.ring.position);
+  const origin = frame.project([x, y, z]);
   const around = (km: number, a: number) => frame.project([x + km * Math.cos(a), y + km * Math.sin(a), z]);
   const near = frame.size * 0.66 + 12;
   // A ring close about her passes her name. The name finds its own way round.
@@ -223,7 +224,7 @@ export function orbitalRanges(
     p.y - centre.y < frame.clear.bottom;
   for (const ring of set) {
     const round = Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
-    const d = Math.max(...round.map((p) => Math.hypot(p.x - frame.ship.x, p.y - frame.ship.y)));
+    const d = Math.max(...round.map((p) => Math.hypot(p.x - origin.x, p.y - origin.y)));
     if (d < 9 || !round.some(onView)) continue;
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = opacity * 0.73;

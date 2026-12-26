@@ -2,6 +2,8 @@ import type { Vec3 } from '../lib/astro/kepler';
 import {
   BEARING_ERROR,
   craftHeat,
+  frigateMetres,
+  reconCraft,
   GROUND_ELEVATION,
   GROUND_RADAR,
   LINK_RANGE,
@@ -20,7 +22,7 @@ import type { BattleField } from './battle-field';
 // `lib/flight/ranges.ts` and `lib/vessel/signature.ts`: heat gives a
 // direction, watching it move or a second ship gives a range, and radar gives
 // both at once. What is lost coasts on along its orbit until it is found.
-export type TrackKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo' | 'Drone' | 'Slug';
+export type TrackKind = keyof typeof reconCraft | 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo' | 'Drone' | 'Slug';
 export type TrackSource = 'Link' | 'Radar' | 'Signals' | 'Heat' | 'Lost' | 'Unseen';
 export type Side = 'ours' | 'theirs';
 export type Shot = keyof typeof solutionError;
@@ -51,9 +53,11 @@ export interface TrackLayers {
   possible: boolean;
   heat: boolean;
   ranges?: boolean;
+  coverage?: boolean;
+  sources?: boolean;
 }
-export const allTracks: TrackLayers = { history: true, forecast: true, possible: true, heat: true, ranges: true };
-export const noTracks: TrackLayers = { history: false, forecast: false, possible: false, heat: false, ranges: false };
+export const allTracks: TrackLayers = { history: true, forecast: true, possible: true, heat: true, ranges: true, coverage: true, sources: true };
+export const noTracks: TrackLayers = { history: false, forecast: false, possible: false, heat: false, ranges: false, coverage: false, sources: false };
 
 type Motion = { position: Vec3; velocity: Vec3 };
 type Fix = Motion & { time: number; deltaV: number };
@@ -103,6 +107,8 @@ const isRound = (kind: TrackKind) => kind === 'Missile' || kind === 'Torpedo' ||
 // Seconds to light and to cool, for the glow a camera sees up close.
 const thermal: Record<TrackKind, { rise: number; fall: number }> = {
   Ship: { rise: 1.6, fall: 16 },
+  Scout: { rise: 0.3, fall: 4 },
+  Sensor: { rise: 0.4, fall: 5 },
   Fighter: { rise: 0.45, fall: 5 },
   Shuttle: { rise: 0.6, fall: 6 },
   Missile: { rise: 0.2, fall: 2.6 },
@@ -191,6 +197,16 @@ export interface Sight {
 }
 
 export class BattleTracks {
+  // The plot uses the very same gain and line of sight as acquisition.
+  readonly linkedEyes = new Set<number>();
+  coverage(eye: Pick<Emitter, 'kind' | 'friendly' | 'posture'>, length = frigateMetres) {
+    const { kind } = eye;
+    const gain = kind === 'Ship' ? (eye.friendly ? this.reach : 1) : 0.3;
+    const sensor = kind === 'Scout' || kind === 'Sensor' ? reconCraft[kind] : undefined;
+    const active = eye.posture === 'radar' || kind === 'Fighter';
+    const radar = sensor ? sensor.radar * Math.sqrt(length / frigateMetres) : radarReach(length) * gain;
+    return { radar: active ? radar : 0, passive: sensor?.passive ?? gain };
+  }
   private readonly book = new Map<number, ContactTrack>();
   private readonly theirs = new Map<number, Held>();
   private looked = -Infinity;
@@ -314,10 +330,19 @@ export class BattleTracks {
     };
   }
 
+  // Launch and resume can happen while the clock is stopped.
+  refreshLinks(units: Emitter[]) {
+    const watching = units.filter(u => !isRound(u.kind) && (u.hp ?? 1) > 0);
+    const ours = this.linked(watching, true);
+    this.linkedEyes.clear();
+    for (const eye of ours) this.linkedEyes.add(eye.id);
+    return { watching, ours };
+  }
+
   // Every contact against every observer of the other side.
   private look(units: Emitter[], dt: number) {
-    const watching = units.filter((u) => !isRound(u.kind) && (u.hp ?? 1) > 0);
-    const eyes = { ours: this.linked(watching, true), theirs: this.linked(watching, false) };
+    const { watching, ours } = this.refreshLinks(units);
+    const eyes = { ours, theirs: this.linked(watching, false) };
     for (const unit of units) {
       const track = this.book.get(unit.id)!;
       const friendly = unit.friendly ? eyes.theirs : eyes.ours;
@@ -341,9 +366,11 @@ export class BattleTracks {
     const side = watching.filter((u) => u.friendly === friendly);
     const { sight } = this;
     const lead = side.find((u) => u.kind === 'Ship');
-    if (!lead || !sight || this.ground.some((site) => site.friendly === friendly)) return side;
-    const heard: U[] = [lead];
-    let rest = side.filter((u) => u !== lead);
+    if (!lead || !sight) return side;
+    const relay = this.ground.some((site) => site.friendly === friendly);
+    if (relay && !side.some((u) => u.kind === 'Scout' || u.kind === 'Sensor')) return side;
+    const heard = relay ? side.filter((u) => u.kind !== 'Scout' && u.kind !== 'Sensor') : [lead];
+    let rest = side.filter((u) => !heard.includes(u));
     for (let i = 0; i < heard.length && rest.length; i++) {
       if (heard[i].kind !== 'Ship') continue;
       const deaf: U[] = [];
@@ -367,15 +394,13 @@ export class BattleTracks {
       by = who;
     };
     const plume = shows(unit, warmth);
-    const signals = unit.kind === 'Ship' ? heard(unit.posture) : 0;
-    const echo = 1000 * radarReach(unit.length);
+    const signals = unit.kind === 'Ship' || unit.kind === 'Scout' || unit.kind === 'Sensor' ? heard(unit.posture) : 0;
     for (const eye of eyes) {
       const line = difference(unit.position, eye.position);
       const range = Math.hypot(...line);
-      const gain = eye.kind === 'Ship' && eye.friendly ? this.reach : 1;
-      // A fighter's own nose radar is a small one.
-      const radar = eye.posture === 'radar' || eye.kind === 'Fighter' ? echo * gain * (eye.kind === 'Ship' ? 1 : 0.3) : 0;
-      const passive = eye.kind === 'Ship' ? plume * gain : plume * 0.3;
+      const coverage = this.coverage(eye, unit.length);
+      const radar = 1000 * coverage.radar;
+      const passive = plume * coverage.passive;
       if (range > Math.max(radar, passive, signals)) continue;
       if (this.sight?.masked(eye.position, unit.position)) continue;
       const glare = this.sight?.light?.(eye.position, unit.position) ?? 1;

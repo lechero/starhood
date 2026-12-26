@@ -258,7 +258,11 @@ const rows: Record<Exclude<Hull, 'karuzara'>, MountRow[]> = {
     ]),
     [ring('waist', 'Waist ring', 'M', [70, 0, 11.3]), ring('keel', 'Keel ring', 'M', [10, 0, -26.5], DOWN)],
   ),
-  'jung-striker': jung('M', own('shoulder', 'Shoulder turret', 'rail-m', both([[92, 24.3, 9.8]])), [
+  'jung-striker': jung('M', [
+    ...own('shoulder', 'Shoulder turret', 'rail-m', both([[92, 24.3, 9.8]])),
+    // The two rows of four doors on the bow, in hull coordinates.
+    ...own('tubes', 'Bow tube', 'tubes-l', both([[196, 10.2, 3.6], [196, 3.4, 3.6], [196, 10.2, -3.6], [196, 3.4, -3.6]])),
+  ], [
     ring('deck', 'Deck ring', 'M', [-20, 0, 22.5]),
     ring('keel', 'Keel ring', 'M', [30, 3, -18.6], DOWN),
   ]),

@@ -4,7 +4,6 @@ import { subtract } from '../lib/flight/propagator';
 import { gravity } from './aurora/flight-physics';
 import { railState } from './aurora/catapult';
 import { arena, park, patrol, stationSpace } from './battle-trials';
-import { standOff } from './battle-course';
 import { canCommand, escortOffset, plannedPosition, planMove, profile, type Task } from './fleet-orders';
 import { battleStep, rangeTo, ratedG, VesselBattle } from './vessel-battle';
 
@@ -125,9 +124,10 @@ describe('Admiral orders at close quarters', () => {
   it('directs a squadron independently of the flag lock and disengages when the target is destroyed', () => {
     const { game, fleet, eagle, vigil, flag } = drill();
     const [rook, talon] = game.targets;
+    const round = game.order('Missiles')!;
+    expect(round.launcher).toBe(flag.id);
     fleet.select([eagle.id, vigil.id]);
     expect(fleet.issue({ kind: 'Attack', target: flag.id })).toBe(false);
-    const round = game.order('Missiles')!;
     expect(fleet.issue({ kind: 'Attack', target: round.id })).toBe(false);
     expect(fleet.issue({ kind: 'Attack', target: talon.id })).toBe(true);
     expect(game.lock).toBe(rook.id);
@@ -198,7 +198,9 @@ describe('Orders in orbit', () => {
       const before = vigil.deltaV;
       game.advance(seconds!);
       // Within the plot's own error of the place, and in step with her.
-      expect(Math.abs(rangeTo(vigil, rook) - standOff)).toBeLessThan(5000);
+      const guns = game.reach(vigil, 'Slugs');
+      expect(rangeTo(vigil, rook)).toBeLessThan(guns);
+      expect(Math.abs(rangeTo(vigil, rook) - 0.75 * guns)).toBeLessThan(5000);
       expect(size(subtract(vigil.velocity, rook.velocity))).toBeLessThan(5);
       expect(before - vigil.deltaV).toBeCloseTo(dv!, -1);
     },
