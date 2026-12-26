@@ -40,10 +40,12 @@ interface Played {
   deed?: { site: string; price: number; pack: number; paidBackOnDay?: number; withPackOnDay?: number };
   stuck: string[];
   refit?: string;
+  /** The purse she began with. */
+  start: number;
 }
 function play(captain: Captain, seed: number): Played {
   let ship: Ship = begin(seed, START);
-  const out: Played = { seed, ports: [], days: [], met: [], month: [], stuck: [] };
+  const out: Played = { seed, ports: [], days: [], met: [], month: [], stuck: [], start: ship.game.purse };
   for (const to of route) {
     // The story's order at Phobos Yard: one upgrade before the long leg. The careful captain buys a row of racks.
     if (captain.name === 'Careful' && ship.game.call?.town === 'phobos-yard' && ship.game.purse >= lines.hold.price[0] + 2_500) {
@@ -99,4 +101,17 @@ for (const captain of Object.values(captains)) {
   const end = runs.map((p) => p.month.at(-1)).filter((v): v is number => v !== undefined);
   console.log('          at Ceres ' + cr(Math.min(...ceres)).trim() + ' to ' + cr(Math.max(...ceres)).trim() + ' cr · after the month ' + (end.length ? cr(Math.min(...end)).trim() + ' to ' + cr(Math.max(...end)).trim() + ' cr' : '·') +
     (runs[0].deed ? ' · first deed ' + runs[0].deed.site + ', ' + runs[0].deed.price + ' cr and ' + runs[0].deed.pack + ' cr for the drill pack' + (withPack.length ? ', both paid back on day ' + middle(withPack) + ' (' + withPack.length + ' of ' + runs.length + ')' : '') : '') + (runs.some((p) => p.refit) ? ' · ' + runs.find((p) => p.refit)!.refit : ''));
+  // What the purse buys at a yard: of the twelve lines, how many have their tier 1, 2 and 3 within reach.
+  const tiers = Object.values(lines);
+  const reach = (purse: number) => [0, 1, 2].map((t) => tiers.filter((line) => line.price[t] <= purse).length + ' of ' + tiers.length).join(', ');
+  const on = (p: Played, day: number) => {
+    const ceres = p.days[2];
+    if (ceres !== undefined && day > ceres && p.month.length) return p.month[Math.min(p.month.length, day - ceres) - 1];
+    const calls = p.days.filter((d) => d <= day).length;
+    return calls ? p.ports[calls - 1] : p.start;
+  };
+  console.log(
+    '          tiers 1, 2 and 3 within reach of the purse · day 30: ' + reach(col((p) => on(p, 30)) ?? 0) +
+      ' · day 90: ' + reach(col((p) => on(p, 90)) ?? 0) + ' · the richest save on day 90: ' + reach(Math.max(...runs.map((p) => on(p, 90)))),
+  );
 }
