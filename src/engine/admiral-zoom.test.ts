@@ -8,6 +8,9 @@ import { OrbitalPorts } from './ship-ports';
 import { chartZoom, orbitReach, orbitZoom, SHIP_MAX, SOLAR_MIN } from './ship-zoom';
 import {
   ADMIRAL_APPROACH,
+  ADMIRAL_FORMATION,
+  ADMIRAL_SECTOR,
+  formationRange,
   ADMIRAL_THEATER,
   LOCAL_LIMIT_KM,
   CHART_CLOSEUPS,
@@ -554,4 +557,27 @@ it('gives a fight wider than the flight scene a stop among the charts', () => {
   expect(ring).not.toContain('Battle');
   // Inside the theater the stop is in the flight scene, as it always was.
   expect(admiralZoom(earth, altitude, 0, 300).levels.find((l) => l.name === 'Battle')!.zone).toBe('tactical');
+});
+
+it('frames moving escorts on the regular log ruler without moving its formation tick', () => {
+  const close = admiralZoom(earth, altitude, 400000);
+  const ships = [
+    { post: [3200, 0, 0], ship: { span: 300 } },
+    { post: [0, -6000, 800], ship: { span: 2200 } },
+  ];
+  const km = formationRange(ships);
+  expect(km).toBeGreaterThan(8.3);
+  expect(formationRange([])).toBe(ADMIRAL_FORMATION);
+  expect(formationRange([{ ...ships[0], post: [60000, 0, 0] }])).toBe(ADMIRAL_SECTOR);
+  expect(close.needsUpdate(altitude, 0, 0, km)).toBe(true);
+  const zoom = admiralZoom(earth, altitude, 400000, 0, 1, 400000, 0, km);
+  expect(zoom.needsUpdate(altitude, 0, 0, km)).toBe(false);
+  expect(zoom.levels).toEqual(close.levels);
+  const fleet = zoom.read('ship', 1).fits.find((fit) => fit.name === 'Fleet')!;
+  expect(zoom.lens(fleet.position).mode).toBe('tactical');
+  expect(zoom.lens(fleet.position).distance).toBeCloseTo(km);
+  expect(admiralPosition(zoom.levels, fleet.log, 'log')).toBeCloseTo(fleet.position);
+  const battle = admiralZoom(earth, altitude, 400000, 16, 1, 400000, 0, km);
+  const fight = battle.read('ship', 1).fits.find((fit) => fit.name === 'Fleet')!;
+  expect(battle.lens(fight.position).distance).toBeCloseTo(16);
 });

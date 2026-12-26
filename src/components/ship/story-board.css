@@ -455,3 +455,18 @@
   .sd[data-hud] .sb-track-go {padding:0 11px}
   .sb-steps li {font-size:10px}
 }
+
+
+/* Route has no station picker. Leave its arrival marker clear of the
+   story notice, even when the phone is held sideways. */
+@media(max-width:950px) and (min-height:601px) {
+  .sd[data-hud][data-route-lens] > .sb-hud {top:var(--am-top)}
+}
+@media(max-height:600px) {
+  .sd[data-hud]:has(.am-leg):not([data-sheet],[data-submenu],:has(.vc[data-open])) {
+    & > .sb-hud {top:var(--edge-y);left:46%;translate:-50% 0}
+    & .sb-track-go {display:none}
+    & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
+    & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  }
+}

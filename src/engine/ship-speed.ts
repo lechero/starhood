@@ -82,6 +82,10 @@ export function thrustEffect(velocity: Vec3, acceleration: Vec3) {
   );
 }
 
+// Compass bearings run clockwise from ecliptic +Y. The simulation's
+// yaw and velocity angles run counterclockwise from +X.
+export const compassDegrees = (yaw: number) => (Math.round(90 - (yaw * 360) / TAU) + 360) % 360;
+
 // In a translating frame the axes remain ecliptic. A stationary vessel
 // has no direction of travel, even when the hull is pointed somewhere.
 export function velocityAngles([x, y, z]: Vec3) {

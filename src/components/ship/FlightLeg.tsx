@@ -1,0 +1,86 @@
+import { For, Show, createMemo } from 'solid-js';
+import { bearing } from '~/engine/ship-navigation';
+import type { ShipSession } from '~/engine/ship-session';
+import { flightVector } from '~/engine/ship-transfer';
+import { dockingCue } from '~/engine/ship-transit';
+import { earthFrame } from '~/lib/flight/navigation';
+import { playhead } from '~/lib/flight/playback';
+import { duration } from './FlightTime';
+
+type Status = ReturnType<ShipSession['snapshot']>;
+
+// Live phase buttons aim the main camera. A preview seeks on the same
+// clock as Course, without changing the zoom or the ship being watched.
+export function FlightLeg(props: {
+  status: Status;
+  preview: boolean;
+  seek: (value: number) => void;
+  exit: () => void;
+  frame: (target: 'Route' | 'Ship' | 'Arrival') => void;
+}) {
+  const course = createMemo(() => props.status.course!);
+  const reference = () => earthFrame(course()) ? 'earth' : 'sun';
+  const track = createMemo(() => flightVector(props.status, reference()).track);
+  const progress = () => playhead(course(), props.status.state.elapsed);
+  const cues = createMemo(() => {
+    const c = course();
+    return [
+      { label: 'Depart', at: playhead(c, c.departure), target: 'Ship' },
+      { label: 'Coast', at: playhead(c, c.cutoff), target: 'Route' },
+      { label: 'Flip', at: playhead(c, c.flip), target: 'Ship' },
+      { label: 'Brake', at: playhead(c, c.brake), target: 'Ship' },
+      { label: 'Dock', at: dockingCue(c), target: 'Arrival' },
+    ] as const;
+  });
+  const active = createMemo(() => {
+    const at = progress();
+    return cues().findLastIndex((stage) => stage.at <= at + 1e-8);
+  });
+  return (
+    <div class="am-leg" role="group" aria-label="Flight phases">
+      <div class="am-bearings" title={reference() === 'earth' ? 'Earth frame' : 'Solar frame'}>
+        Track {track() === null ? '—' : bearing(track()!)}
+        <b>Bow {bearing(props.status.motion.heading)}</b>
+      </div>
+      <div class="am-stages">
+        <For each={cues()}>
+          {(stage, i) => (
+            <button
+              aria-current={i() === active() ? 'step' : undefined}
+              data-past={i() < active()}
+              title={props.preview ? 'Preview ' + stage.label : 'Focus ' + stage.target}
+              onClick={() => props.preview ? props.seek(stage.at) : props.frame(stage.target)}
+            >
+              {stage.label}
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={props.preview} fallback={<time>{duration(Math.max(0, course().arrival - props.status.state.elapsed))} left</time>}>
+        <input type="range" min="0" max="1" step="0.001" aria-label="Preview position"
+          value={progress()} onInput={(event) => props.seek(event.currentTarget.valueAsNumber)} />
+        <button class="am-exit" aria-label="Exit preview" onClick={() => props.exit()}>Exit</button>
+      </Show>
+    </div>
+  );
+}
+
+export function StationOrbits(props: { status: Status }) {
+  return (
+    <details class="am-orbits">
+      <summary>Station orbits</summary>
+      <For each={['origin', 'target'] as const}>
+        {(end) => {
+          const orbit = createMemo(() => props.status.orbitFor(props.status.course![end]));
+          return (
+            <p>
+              <strong>{end === 'origin' ? props.status.departure?.port.name ?? 'Open space' : props.status.destination?.port.name}</strong>
+              {Math.round(orbit().radius - orbit().host.radiusKm).toLocaleString('en-US')} km altitude
+              {' · '}{duration(orbit().period)} period · {orbit().speed.toFixed(2)} km/s
+            </p>
+          );
+        }}
+      </For>
+    </details>
+  );
+}

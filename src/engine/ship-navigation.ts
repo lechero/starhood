@@ -7,10 +7,10 @@ import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { nearestStations, type ScopeInk } from './ship-tactical';
-import { motionAt } from './ship-speed';
+import { compassDegrees, motionAt } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
-export const bearing = (yaw: number) => String((Math.round(90 - (yaw * 360) / TAU) + 360) % 360).padStart(3, '0') + '°';
+export const bearing = (yaw: number) => String(compassDegrees(yaw)).padStart(3, '0') + '°';
 
 // The dial axes are the XY ecliptic as seen
 // from the free orbit camera. Only the labels fan out when bearings coincide.
@@ -106,7 +106,7 @@ export function drawProximity(
   labels: boolean,
   tracks: ProximityMark[],
   vectors: boolean,
-  layers: ScopeInk & { tracks: boolean; formationOnly?: boolean },
+  layers: ScopeInk & { tracks: boolean },
   hullRadius = 0,
   reserved?: Omit<MapHit, 'id'>[],
 ) {
@@ -144,7 +144,7 @@ export function drawProximity(
   // The unlayered flight decks retain the original combined instrument.
   const combined = !layers.independent;
   const bearingAlpha = combined ? opacity : navigation;
-  if (tactical && !layers.formationOnly) {
+  if (tactical) {
     // Split front and rear arcs so depth remains legible even near edge-on.
     for (const [offset, color, weight] of [
       [-7, '#6adaff42', 1],
@@ -373,7 +373,7 @@ export function drawProximity(
     if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#ccdeea', 10);
   }
   if (reserved) reserved.push(...busy);
-  if (!tactical || layers.formationOnly) {
+  if (!tactical) {
     ctx.restore();
     return hits;
   }

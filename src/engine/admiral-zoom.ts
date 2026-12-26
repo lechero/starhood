@@ -114,6 +114,15 @@ function subdivisions(start: number, end: number, closeup = false, seam = false)
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
+// The Fleet shortcut belongs on the same log ruler as manual zoom. Keep
+// the standard 4 km formation tick available even with wider escorts.
+export function formationRange(ships: readonly { post: readonly number[]; ship: { span: number } }[]) {
+  let km = ADMIRAL_FORMATION;
+  for (const { post, ship } of ships)
+    km = Math.max(km, Math.ceil(1.35 * (Math.hypot(...post) + ship.span) / 1000));
+  return Math.min(ADMIRAL_SECTOR, km);
+}
+
 export function admiralZoom(
   orbit: OrbitScale,
   hostDistance: number,
@@ -122,6 +131,7 @@ export function admiralZoom(
   nearKm = 1,
   courseKm = routeKm,
   waypointKm = 0,
+  fleetKm = ADMIRAL_FORMATION,
 ) {
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
@@ -196,7 +206,7 @@ export function admiralZoom(
     const range = name === 'Ship' ? levels[1].range : admiralRange(km);
     return { name, position, log, range };
   }
-  fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || ADMIRAL_FORMATION), fit('Orbit', orbitKm));
+  fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || fleetKm), fit('Orbit', orbitKm));
   if (courseKm > 0) fits.push(fit('Route', Math.max(orbit.stations, courseKm)));
   fits.push(fit('Sol', SOLAR_MAX));
   // Local is an explicit alternate projection, never a stop in the existing
@@ -275,8 +285,8 @@ export function admiralZoom(
     return { mode: 'tactical', distance: span, following: false } as const;
   }
   const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
-  function needsUpdate(distance: number, battleKm: number, localKm = 0) {
-    return waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
+  function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION) {
+    return fleetKm !== companyKm || waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
   return {
     levels,

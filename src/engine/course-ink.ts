@@ -54,12 +54,11 @@ export function drawCourse(
   options: {
     tracks?: boolean;
     overlays?: Omit<MapHit, 'id'>[];
-    transit?: boolean;
     route?: boolean;
     assist?: AssistSettings;
   } = {},
 ) {
-  const { tracks = true, overlays = [], transit, assist } = options;
+  const { tracks = true, overlays = [], assist } = options;
   const { path, place, ship, station, width: w, height: h } = f;
   const { course } = path;
   const hits: MapHit[] = [];
@@ -189,7 +188,7 @@ export function drawCourse(
     // position. Keep the start of the flown track marked at the original fix.
     const start = route[0];
     if (
-      (transit || options.route) &&
+      options.route &&
       s.state.elapsed > course.departure &&
       f.visible(start) &&
       modelsOnMap.every((m) => Math.hypot(m.x - start.x, m.y - start.y) > m.r + 18)
@@ -273,7 +272,7 @@ export function drawCourse(
   leader(f.end, station, amber);
   for (const p of f.planets) {
     leader(p.site.point, p, '#81a8c6');
-    reserve(p, transit || canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
+    reserve(p, assist || canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
   }
   if (f.sun) {
     reserve(f.sun);
@@ -359,9 +358,19 @@ export function drawCourse(
     ctx.stroke();
   }
   if (h > 240 && w > 235) {
-    const x = -xLimit + 12,
-      y = yLimit - 12;
+    let x = -xLimit + 12;
     const length = Math.min(92, w * 0.2);
+    // Keep the distance reference above the dock and the zoom readout.
+    let y = yLimit - 12;
+    for (const box of overlays) {
+      if (box.y > h / 4 && box.x - box.w / 2 < x + length + 8)
+        y = Math.min(y, box.y - box.h / 2 - 8);
+    }
+    // A foreshortened route can put the departure world in that corner.
+    for (const globe of f.planets) {
+      if (globe.primary && Math.abs(globe.y - y + 8) < globe.r + 10 && Math.abs(globe.x - x - length / 2) < globe.r + length / 2)
+        x = Math.min(0, globe.x + globe.r + 12);
+    }
     ctx.textAlign = 'left';
     ctx.font = '11px ui-monospace, monospace';
     ctx.fillStyle = '#bad0e8';
@@ -400,7 +409,7 @@ export function drawCourse(
   caption(ship, 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
-    caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', transit || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
   }
   if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);
