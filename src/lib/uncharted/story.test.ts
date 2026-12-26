@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { cameAboard, stoodIn, tick, wentAshore } from './game';
+import { stow } from './goods';
+import { payBerth, payCrew } from './harbour';
+import { readGame } from './save';
+import { advanceStory, chapterOf, ending, leaveStory, nextOrder, orders, readCard, unread } from './story';
+import { chapters } from './story-script';
+import { facts, lying, ok, sailTo } from './test-kit';
+import { DAY, type Game } from './types';
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+describe('U13: the story', () => {
+  it('has six chapters with a card of 60 to 90 words and orders that each say what to do', () => {
+    expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const chapter of chapters) {
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(60);
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(90);
+      expect(chapter.orders.length).toBeGreaterThan(0);
+      for (const order of chapter.orders) {
+        expect(order.text.length).toBeGreaterThan(5);
+        expect(order.hint.length).toBeGreaterThan(10);
+      }
+      expect(new Set(chapter.orders.map((o) => o.id)).size).toBe(chapter.orders.length);
+    }
+  });
+  it('names no fixed number of days for a crossing: the days follow the calendar', () => {
+    for (const chapter of chapters)
+      for (const text of [chapter.card, ...chapter.orders.flatMap((o) => [o.text, o.hint])])
+        expect(text, 'chapter ' + chapter.n).not.toMatch(/(twenty|thirty|forty|\b\d\d) days (out|from)|About \d+ days/);
+  });
+  it('ticks an order off when the game shows it done, once, and a reload keeps it', () => {
+    const game = lying('highport');
+    expect(chapterOf(game)?.n).toBe(1);
+    expect(advanceStory(game)).toEqual(game);
+    const moved = advanceStory(advanceStory(wentAshore(game)));
+    expect(readGame(JSON.parse(JSON.stringify(moved)))!.story).toEqual(moved.story);
+    expect(new Set(moved.story!.done).size).toBe(moved.story!.done.length);
+  });
+  it('turns the page when a chapter is through, and shows its card until it is read', () => {
+    const at2: Game = { ...lying('highport'), story: { chapter: 2, done: [], began: 0, read: 1, purse: 2_500 } };
+    expect(unread(at2)).toMatchObject({ kind: 'chapter', chapter: { n: 2 } });
+    expect(unread(readCard(at2))).toBeUndefined();
+    expect(nextOrder(at2)?.id).toBe('reach-moon');
+    // Reach the Moon, hand over a job, pay the crew: chapter 3.
+    let game = sailTo(ok(payBerth(at2)), 'shackleton', 1.1);
+    expect(orders(game).find((o) => o.id === 'reach-moon')?.done).toBe(true);
+    game = tick({ ...game, ledger: [{ at: game.at, kind: 'Freight', text: 'a job', amount: 500 }, ...game.ledger], owed: 40 }, facts(game.at + 1_000, 'moon', 'parked'));
+    game = advanceStory(ok(payCrew(game)));
+    expect(chapterOf(game)?.n).toBe(3);
+    expect(unread(game)).toMatchObject({ kind: 'chapter', chapter: { n: 3 } });
+  });
+  it('marks an order moot when the captain went another way, so nobody is stuck on it', () => {
+    const at3: Game = { ...lying('phobos-yard'), story: { chapter: 3, done: [], began: 0, read: 3, purse: 2_500 }, tally: { ...lying('phobos-yard').tally, visited: ['phobos-yard'] } };
+    expect(orders(at3).find((o) => o.id === 'mars-cargo')).toMatchObject({ done: false, skipped: true });
+    const flown = advanceStory(cameAboard(wentAshore(at3)));
+    expect(chapterOf(flown)?.n).toBe(4);
+  });
+  it('ends after the first ore is sold with a card of what it cost and what she earned, and goes on with no orders owed', () => {
+    const done: Game = {
+      ...lying('occator'), at: 80 * DAY,
+      story: { chapter: 5, done: [], began: 0, read: 5, purse: 2_500 },
+      deeds: [{ site: 'haulani-rim', day: 70, price: 1_800, taken: 4, state: 'held' }],
+      hold: stow([], 'ice', 4, 0),
+    };
+    let game = stoodIn(done, 'claims');
+    game = advanceStory({ ...game, tally: { ...game.tally, dug: 4, oreSold: 4 } });
+    expect(chapterOf(game)?.n).toBe(6);
+    const card = unread(game);
+    expect(card?.kind).toBe('ending');
+    expect(ending(game).text).toMatch(/It took 80 days\./);
+    expect(ending(game).purse).toBe(game.purse);
+    const read = readCard(game);
+    expect(unread(read)).toMatchObject({ kind: 'chapter', chapter: { n: 6 } });
+    expect(unread(readCard(read))).toBeUndefined();
+    expect(orders(read).map((o) => o.id)).toEqual(['three', 'drive', 'vesta']);
+    // The last chapter has no end, and the story can be left at any time.
+    expect(advanceStory({ ...read, upgrades: { drive: 2 } }).story?.chapter).toBe(6);
+    expect(leaveStory(read).story).toBeNull();
+    expect(orders(leaveStory(read))).toEqual([]);
+    expect(advanceStory(leaveStory(read)).story).toBeNull();
+  });
+});

@@ -37,7 +37,7 @@ interface Played {
   days: number[];
   met: string[];
   month: number[];
-  deed?: { site: string; price: number; paidBackOnDay?: number };
+  deed?: { site: string; price: number; pack: number; paidBackOnDay?: number; withPackOnDay?: number };
   stuck: string[];
   refit?: string;
 }
@@ -87,6 +87,7 @@ for (const captain of Object.values(captains)) {
   const cells = [0, 1, 2].map((i) => cr(col((p) => p.ports[i])));
   const month = [4, 9, 14, 19, 24, 29].map((d) => cr(col((p) => p.month[d])));
   const back = runs.map((p) => p.deed?.paidBackOnDay).filter((v): v is number => v !== undefined);
+  const withPack = runs.map((p) => p.deed?.withPackOnDay).filter((v): v is number => v !== undefined);
   const stuck = runs.filter((p) => p.stuck.length);
   console.log(
     captain.name.padEnd(9) + cr(2500) + cells.join(' ') + month.join(' ') +
@@ -97,5 +98,5 @@ for (const captain of Object.values(captains)) {
   const ceres = runs.map((p) => p.ports[2]).filter((v) => v !== undefined);
   const end = runs.map((p) => p.month.at(-1)).filter((v): v is number => v !== undefined);
   console.log('          at Ceres ' + cr(Math.min(...ceres)).trim() + ' to ' + cr(Math.max(...ceres)).trim() + ' cr · after the month ' + (end.length ? cr(Math.min(...end)).trim() + ' to ' + cr(Math.max(...end)).trim() + ' cr' : '·') +
-    (runs[0].deed ? ' · first deed ' + runs[0].deed.site + ', ' + runs[0].deed.price + ' cr with the drill pack' : '') + (runs.some((p) => p.refit) ? ' · ' + runs.find((p) => p.refit)!.refit : ''));
+    (runs[0].deed ? ' · first deed ' + runs[0].deed.site + ', ' + runs[0].deed.price + ' cr and ' + runs[0].deed.pack + ' cr for the drill pack' + (withPack.length ? ', both paid back on day ' + middle(withPack) + ' (' + withPack.length + ' of ' + runs.length + ')' : '') : '') + (runs.some((p) => p.refit) ? ' · ' + runs.find((p) => p.refit)!.refit : ''));
 }

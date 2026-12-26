@@ -43,7 +43,7 @@
 | Machinery | costs 189 (made here) | pays 228 (the slips) | pays 285 (the yards) | pays 323 (nothing is made here) |
 | Food | costs 84 (grown below) | pays 114 (nothing grows) | costs 74 (the farms of Mars) | pays 219 (every meal came a long way) |
 | Propellant | · | costs 63 (made here) | pays 190 (ships bound out) | · |
-| Water ice | pays 181 (the ring drinks) | · | pays 143 (the farms) | costs 58, pays 52 (cut below) |
+| Water ice | pays 181 (the ring drinks) | · | pays 143 (the farms) | costs 63, pays 57 (cut below) |
 | Metals | pays 143 (the yards) | costs 116 (smelted here) | pays 228 (the slips) | · |
 | Hydrated ore | · | pays 200 (the fuel works) | · | costs 79, pays 71 (cut below) |
 | Iron-nickel | pays 304 (the yards) | · | pays 266 (the slips) | pays 143 (for the trip in) |

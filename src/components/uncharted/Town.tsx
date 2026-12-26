@@ -13,7 +13,10 @@ import { cr, daysOf, goodsIds, townIds, DAY, type Game, type GoodsId, type Place
 import { figure, lines, offerOf, sheet, tierOf } from '~/lib/uncharted/upgrades';
 import { apart, clock, greeting, placeLines, say } from '~/lib/uncharted/words';
 import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import type { HandedBack } from '~/lib/uncharted/deed-paper';
+import { dayOf, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
 import { Arrival, Portrait, Room } from './art';
+import { Deed } from './Deed';
 import { Icon } from './icons';
 import { tonnes, usePlay, type Ui } from './play';
 
@@ -50,6 +53,13 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
   const [amount, setAmount] = createSignal(5);
   const [name, setName] = createSignal('');
   const [kind, setKind] = createSignal<RumourKind>('price');
+  // Deeds handed back on this visit: the save drops them, the counter keeps the cancelled paper until she leaves.
+  const [handed, setHanded] = createSignal<HandedBack[]>([]);
+  function handBack(deed: DeedOfClaim) {
+    const g = game();
+    if (!refused(sellBack(g, deed.site))) setHanded((list) => [...list, { deed, paid: sellBackValue(g, deed), day: dayOf(g.at) }]);
+    act((now) => sellBack(now, deed.site));
+  }
   const s = () => sheet(game());
 
   function open(next?: PlaceId) {
@@ -211,7 +221,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
                     note={'About ' + daysOf(Math.ceil(typicalDays(props.town, bound().to, game()))) + ' out, and three to spare'}
                     price={cr(provisionsQuote(game(), props.town, Math.ceil(typicalDays(props.town, bound().to, game())) + 3).cost)}
                     off={daysAboard(game()) >= Math.ceil(typicalDays(props.town, bound().to, game())) + 3 ? 'She carries enough' : undefined}
-                    onRun={() => act((g) => buyProvisions(g, port(g), Math.ceil(typicalDays(props.town, towns[bound().to].id, g)) + 3))}
+                    onRun={() => {
+                      const days = Math.ceil(typicalDays(props.town, bound().to, game())) + 3;
+                      act((g) => buyProvisions(g, port(g), days));
+                    }}
                   />
                 )}
               </Show>
@@ -557,18 +570,24 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
             <div class="uc-jobs">
               <For each={game().deeds} fallback={<p class="uc-none">You hold no deed yet.</p>}>
                 {(deed) => (
-                  <article class="uc-deed" data-grade={siteOf(deed.site)?.grade}>
-                    <header>
-                      <b>{siteOf(deed.site)?.name}</b>
-                      <em>{deed.state === 'empty' ? 'Empty' : deed.taken + ' pods out'}</em>
-                    </header>
-                    <small>
-                      {goodsNames[siteOf(deed.site)!.ore]} · bought for {cr(deed.price)} · {leftIn(game(), deed) > 0 ? 'still being worked' : 'worked out'}
-                    </small>
-                    <Cmd label="Hand the deed back" price={sellBackValue(game(), deed) ? cr(sellBackValue(game(), deed)) : 'Free'} onRun={() => act((g) => sellBack(g, deed.site))} />
-                  </article>
+                  <Deed
+                    game={game()}
+                    deed={deed}
+                    onChart={() => {
+                      aboard();
+                      props.deck.course(siteOf(deed.site)!.near);
+                    }}
+                  >
+                    <Cmd
+                      label="Hand the deed back"
+                      note={leftIn(game(), deed) > 0 ? 'Still being worked' : 'Worked out'}
+                      price={sellBackValue(game(), deed) ? cr(sellBackValue(game(), deed)) : 'Free'}
+                      onRun={() => handBack(deed)}
+                    />
+                  </Deed>
                 )}
               </For>
+              <For each={handed()}>{(back) => <Deed game={game()} deed={back.deed} back={back} />}</For>
             </div>
           </div>
         </Show>

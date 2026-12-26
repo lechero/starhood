@@ -47,7 +47,7 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     'iron-nickel': [280, 'the slips'],
   },
   occator: {
-    ice: [55, 'cut below'],
+    ice: [60, 'cut below'],
     hydrate: [75, 'cut below'],
     machinery: [340, 'nothing is made here'],
     food: [230, 'every meal came a long way'],

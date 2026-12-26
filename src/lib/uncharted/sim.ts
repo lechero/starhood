@@ -120,13 +120,11 @@ export function provision(ship: Ship, captain: Captain, to: TownId, fly: Fly): {
   const tank = sheet(next.game).tankKg;
   let want = tank;
   if (captain.tanks === 'need') {
-    want = next.fuel;
-    for (let i = 0; i < 8; i++) {
-      const flown = fly(next.game, towns[town].world, towns[to].world, want, drive);
-      if (typeof flown === 'string') return { ship: next, no: flown };
-      if (want >= flown.fuelKg * 1.1 || want >= tank) break;
-      want = Math.min(tank, flown.fuelKg * 1.1 + 20);
-    }
+    // The planner refuses a tank too empty to fly on, so ask it with a full one first: that says what the crossing burns.
+    const full = fly(next.game, towns[town].world, towns[to].world, tank, drive);
+    if (typeof full === 'string') return { ship: next, no: full };
+    want = Math.max(next.fuel, Math.min(tank, full.fuelKg * 1.1 + 20));
+    if (typeof fly(next.game, towns[town].world, towns[to].world, want, drive) === 'string') want = tank;
   }
   const quote = fuelQuote(next.game, town, next.fuel, Math.max(0, want - next.fuel));
   if (quote.kg > 0) {
@@ -217,8 +215,8 @@ export function voyage(ship: Ship, captain: Captain, to: TownId, fly: Fly): Cros
 
 export interface Dig {
   ship: Ship;
-  /** The first deed: what it cost with the drill pack, and the day of digging on which the ore had paid for it. */
-  deed?: { site: string; price: number; paidBackOnDay?: number };
+  /** The first deed: its price, the drill pack bought with it, and the day of digging on which the ore had paid for the deed, and for the deed and the pack. */
+  deed?: { site: string; price: number; pack: number; paidBackOnDay?: number; withPackOnDay?: number };
   /** The purse at the end of each day. */
   purse: number[];
 }
@@ -240,7 +238,7 @@ export function workClaims(ship: Ship, days: number): Dig {
         next = done(next, buyClaim(next.game, cheapest.id), 'Deed');
         if (pack) next = done(next, fitDrill(next.game, 'occator', 0), 'Drill');
         if (!deed) {
-          deed = { site: cheapest.id, price: cheapest.price + pack };
+          deed = { site: cheapest.id, price: cheapest.price, pack };
           began = day;
         }
       }
@@ -256,6 +254,7 @@ export function workClaims(ship: Ship, days: number): Dig {
     }
     earned += next.game.purse - sold;
     if (deed && deed.paidBackOnDay === undefined && earned >= deed.price) deed.paidBackOnDay = day - began + 1;
+    if (deed && deed.withPackOnDay === undefined && earned >= deed.price + deed.pack) deed.withPackOnDay = day - began + 1;
     if (next.game.owed >= 34 && next.game.purse > 0) next = done(next, payCrew(next.game), 'Wages');
     purse.push(next.game.purse);
   }

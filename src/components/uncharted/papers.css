@@ -54,3 +54,37 @@
 .pp-box > .pp-plan { min-width: 960px; }
 .pp-caption { margin: 0; min-height: 2.9em; font: 500 12.5px/1.45 var(--font-sans); color: #b9cbdc; }
 .pp-caption b { color: #f0f8ff; font-weight: 650; }
+
+/* The deed: ink on paper, so it reads the same on the screen and on a printed page. */
+.pp-deed { --pp-ink: #1b2630; --pp-faint: #55626e; --pp-red: #b3261e; }
+.pp-deed text { fill: var(--pp-ink); }
+.pp-deed .sheet { fill: #f1e9d4; fill-rule: evenodd; stroke: #b7a777; stroke-width: 1.5; }
+.pp-deed .rule { fill: none; stroke: var(--pp-ink); stroke-width: 2; }
+.pp-deed .rule.thin { stroke-width: 1; stroke-opacity: 0.55; }
+.pp-deed .head { font-size: 30px; font-weight: 750; letter-spacing: 0.14em; }
+.pp-deed .office { font-size: 20px; font-weight: 500; fill: var(--pp-faint); }
+.pp-deed .site { font-size: 36px; font-weight: 750; }
+.pp-deed .label { font-size: 20px; font-weight: 550; fill: var(--pp-faint); }
+.pp-deed .value { font-size: 25px; font-weight: 650; }
+.pp-deed .foot { font-size: 20px; font-weight: 550; }
+.pp-deed .seal { fill: none; stroke: var(--pp-ink); stroke-width: 2.5; }
+.pp-deed .seal.thin { stroke-width: 1; stroke-dasharray: 2 3; }
+.pp-deed .grade { font-size: 44px; font-weight: 800; }
+.pp-deed .stamp { fill: #f1e9d4; fill-opacity: 0.82; stroke: var(--pp-red); stroke-width: 5; stroke-linejoin: round; }
+.pp-deed .stamp.thin { fill: none; stroke-width: 1.5; }
+.pp-deed .stamped { fill: var(--pp-red); font-size: 32px; font-weight: 800; letter-spacing: 0.08em; }
+.pp-deed .cut { fill: none; stroke: var(--pp-red); stroke-width: 2; stroke-dasharray: 7 5; }
+.pp-deed [data-state='back'] text { fill-opacity: 0.72; }
+
+/* A deed on the page, with what can be done with it under it. */
+.pp-deed-card { margin: 0; display: grid; gap: 8px; break-inside: avoid; }
+.pp-deed-card > .pp { border-radius: 10px; max-width: 640px; }
+.pp-deed-card .pp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-act { min-height: 44px; padding: 8px 14px; border-radius: 11px; background: #12304a; color: #e9f4ff; font: 600 12.5px/1.2 var(--font-sans); box-shadow: inset 0 0 0 1px #74dfff38; }
+.pp-act:hover { background: #18405f; }
+.pp-act:focus-visible { outline: 2px solid var(--color-accent, #8be4ff); outline-offset: 2px; }
+@media print {
+  .pp-acts { display: none; }
+  .pp-deed-card { break-inside: avoid; page-break-inside: avoid; }
+}
+.pp-acts > .uc-cmd { flex: 1 1 240px; }
