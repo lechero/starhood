@@ -457,6 +457,44 @@
 }
 
 
+/* Fleet has its ship picker at the head of the chart too. It takes the right end
+   of the orders' line, and they and their notices stop short of it. A short
+   screen lying down already has it there, beside the zoom rail. */
+@media(min-height:601px), (max-width:499px) {
+  .sd[data-hud][data-tactical]:not([data-navigation]):has(.so-frame .vf-picker) {
+    --picker:120px;--picker-top:calc(var(--am-top) + 13px);--picker-end:var(--edge-x);
+    & .sd-window .so-frame {left:auto;right:var(--picker-end);top:calc(var(--picker-top) - var(--chart-inset))}
+    & > .sb-hud {max-width:min(520px,100% - 2 * var(--edge-x) - 2 * var(--picker))}
+    /* The way back to Aurora has that corner while another ship is followed. */
+    &:has(.ad-home) {--picker-top:calc(var(--edge-y) + 102px)}
+    @media (min-width:951px) {
+      &:is([data-board],[data-sheet=course]) > .sb-hud {
+        max-width:min(400px,100% - var(--board-width) - 3 * var(--edge-x) - 2 * var(--picker));
+      }
+    }
+    @media (min-width:700px) and (max-width:950px) and (orientation:landscape) {
+      &:is([data-board],[data-sheet=course]) > .sb-hud {
+        max-width:calc(100% - var(--side-width) - 3 * var(--edge-x) - 2 * var(--picker));
+      }
+    }
+    /* A phone has no room to spare on the left, so they share what is left of the line. */
+    @media (max-width:499px) {
+      &:has(.ad-home) {--picker-top:calc(var(--am-top) + 1px);--picker-end:calc(var(--edge-x) + 50px)}
+      &:not(:has(.am-leg)) > .sb-hud {
+        left:var(--edge-x);right:calc(var(--picker-end) + 78px);translate:none;width:auto;max-width:none;
+      }
+      &:has(.ad-home) .sb-track-go:disabled {display:none}
+    }
+    /* Under way a short one lying down has the mark in its header instead. */
+    @media (max-width:499px) and (orientation:portrait) {
+      &:has(.am-leg) > .sb-hud {
+        top:calc(var(--am-top) + 8px);left:var(--edge-x);right:calc(var(--picker-end) + 78px);
+        translate:none;width:auto;max-width:none;
+      }
+    }
+  }
+}
+
 /* Route has no station picker. Leave its arrival marker clear of the
    story notice, even when the phone is held sideways. */
 @media(max-width:950px) and (min-height:601px) {
