@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { weaponReach } from '../lib/flight/ranges';
 import { shadowed } from '../lib/flight/sight';
+import { castOf, exerciseById } from './battle-scenarios';
 import { noTracks } from './battle-tracks';
-import { duel, gather, openSpace, park, patrol, patrolAt, stationSpace } from './battle-trials';
+import { duel, gather, openSpace, park, patrol, patrolAt, practice, stationSpace } from './battle-trials';
 import { outlookSpan } from './battle-outlook';
 import type { Instruction } from './fleet-orders';
 import { battleReach, battleRings, coneAt, contactBoxes, dodgeRange, drawBattleLayer, plateText, shadowOutline, tellsApart } from './battle-chart';
@@ -104,6 +105,24 @@ describe('a fight at a small world', () => {
     expect(host).toBe('ceres');
     expect(Math.hypot(...at)).toBeGreaterThan(80_000);
     expect(orbit.track(game.flag, game.origin).speed).toBeCloseTo(Math.sqrt(62.63 / 1010), 2);
+  });
+
+  it('frames Ceres ahead of the ship and both plotted frigates astern', () => {
+    const exercise = exerciseById('ceres-pursuit')!;
+    const { game, session } = practice(exercise.location);
+    game.scenario = castOf(exercise);
+    game.engage(exercise.start, 4);
+    const status = session.snapshot();
+    const scale = orbitScale(status, 'ceres');
+    const reach = battleReach(game, scale.stations);
+    expect(reach).toBeGreaterThan(6000);
+    expect(reach).toBeLessThan(9000);
+    const frame = localFrame(status, 1200, 700, chartZoom(scale, reach), 0, 'ceres', 0, scale, { admiral: true });
+    const { ctx, text } = ink();
+    const hits = drawBattleLayer(ctx, frame, { game, focus: game.flag }, all);
+    expect(text).toContain('Ceres');
+    expect(text).toContain('6,000 km · inbound 1.40 km/s');
+    for (const ship of game.hostiles) expect(hits.some((h) => h.id === 'battle/' + ship.id)).toBe(true);
   });
 
   it('takes in the station ring and then the raider, never the way to the Sun', () => {

@@ -81,6 +81,9 @@ export function battleReach(game: VesselBattle, stations: number, wide = false) 
   if (foes && near <= ADMIRAL_THEATER * (wide ? 0.8 : 1)) return 0;
   // Until something has been found, the whole orbit is what there is to watch.
   if (!foes) return Math.max(stations, stepped(1.05 * out));
+  // During a stern chase the camera follows the flagship between the
+  // world and the pursuers. Leave both ends of that line in the frame.
+  if (game.start === 'Pursuit') return stepped(Math.max(1.13 * size(here), 1.4 * near));
   if (near > stations / 3) return Math.max(stations, stepped(Math.max(1.1 * out, 1.32 * near)));
   return stepped(Math.max(2 * ADMIRAL_THEATER, 1.3 * near));
 }
@@ -301,6 +304,20 @@ export function drawBattleLayer(
         ctx.fillText(text, behind.x, behind.y);
         marks.push(box);
       }
+    }
+  }
+
+  if (local && game.start === 'Pursuit') {
+    const world = space.world(host, space.elapsed);
+    const center = project([0, 0, 0]);
+    const gap = radius * perKm + 7;
+    if (inside(center, gap, gap)) {
+      marks.push({ ...center, w: globe, h: globe });
+      const v = minus(space.state(flag, origin).velocity, world.velocity);
+      const closing = -unit(own).reduce((sum, axis, i) => sum + axis * v[i], 0);
+      const rate = Math.abs(closing) < 0.01 ? '' :
+        (closing > 0 ? ' · inbound ' : ' · outbound ') + Math.abs(closing).toFixed(2) + ' km/s';
+      plate(-2000, center, [world.body.name, km(1000 * size(own)) + rate], cyan, gap, [[world.body.name]]);
     }
   }
 

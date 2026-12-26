@@ -647,14 +647,16 @@ export class VesselBattle {
       0,
       raiderSlots.length,
     );
-    const lead = raidState(space, ship, start, seed, raiders[0].crew ?? habitOf(raiders[0].hull));
+    const entry = (i: number) => raidState(space, ship, start, seed, raiders[i].crew ?? habitOf(raiders[i].hull), i);
+    const lead = entry(0);
     const near = start === 'Close pass' || start === 'Scramble';
     raiders.forEach((ship, i) => {
       const { name, hull, hp, health = 1 } = ship;
       const raider = this.create(name, hullOf(hull), 'Ship', false, [0, 0, 0], [0, 0, 0], hp);
       raider.hp = hp * health;
       const slot = (near ? closeSlots : raiderSlots)[i];
-      space.place(raider, origin, { position: add(lead.position, slot), velocity: lead.velocity });
+      const motion = start === 'Pursuit' && i ? entry(i) : { position: add(lead.position, slot), velocity: lead.velocity };
+      space.place(raider, origin, motion);
       this.settleIn(raider);
       this.supply(raider, ship);
       this.arm(raider, ship.crew ?? habitOf(hull));

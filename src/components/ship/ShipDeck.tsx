@@ -4,6 +4,7 @@ import { FreeView } from './FreeView';
 import { For, Loading, Show, lazy, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { PracticeOrbit } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
@@ -63,7 +64,7 @@ import type { VesselBattle } from '~/engine/vessel-battle';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import { FACTIONS } from '~/lib/world/factions';
 import { huntWorld } from '~/engine/battle-mission';
-import { exerciseById } from '~/engine/battle-scenarios';
+import { exerciseById, exercises } from '~/engine/battle-scenarios';
 import { raidReports, worldWork, type WorldWork } from '~/engine/raid-watch';
 import { operationsPicture, operationsWord, whereabouts, type Deed } from '~/engine/operations-picture';
 import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
@@ -430,7 +431,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setSurface(false);
     if (encounter.enabled() && encounter.hud().health) encounter.home(close);
     else {
-      if (encounter.enabled()) encounter.hide();
+      if (encounter.enabled()) hideBattle();
       aimAtContact(close);
     }
     canvas.focus({ preventScroll: true });
@@ -838,6 +839,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     carrierClock.release(session);
     refresh();
   }
+  function hideBattle() {
+    const practice = encounter.game()?.orbit instanceof PracticeOrbit;
+    encounter.hide();
+    if (practice) {
+      carrierClock.release(session);
+      refresh();
+    }
+  }
   function toggleBattle() {
     changeBattle(false);
   }
@@ -851,7 +860,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setOrdersOpen(false);
     const tracked = escort();
     const focus = encounter.enabled() ? encounter.hud().focus : undefined;
-    setEscort(engaged() && focus?.deck ? focus.name : undefined);
+    const practice = encounter.game()?.orbit instanceof PracticeOrbit;
+    setEscort(engaged() && !practice && focus?.deck ? focus.name : undefined);
     setFollowingShip(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -859,8 +869,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (engaged()) {
       view?.cancelZoom();
       if (props.admiral && encounter.running()) encounter.toggle();
-      encounter.hide();
-      if (props.admiral) store.write(session, atMs);
+      hideBattle();
+      if (!practice && props.admiral) store.write(session, atMs);
       // A hunt that ended in this fight is told on its own board.
       if (props.admiral && huntDebrief) {
         setSheet('contracts');
@@ -2961,6 +2971,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     () => !sheet() && !panel() && !focused() && !battlePane() && !encounter.drawer() && !preview() && !pickedShip(),
     () => onRun() ? 'Recover cargo shuttles first' : undefined,
     (keys, cell, layout) => {
+      if (encounter.hud()?.practice) return 'Return to the voyage to move the local fleet.';
       const error = dispatchLocal(s(), keys, cell, layout, session.ship);
       if (error) return error;
       if (keys.includes('aurora') || keys.includes('fleet/vigil')) {
@@ -2981,9 +2992,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     last = time;
     // A camera drag needs a new frame but no new ephemeris or HUD snapshot.
     const game = encounter.game();
+    const simulator = game?.orbit instanceof PracticeOrbit ? game.orbit : undefined;
+    const practice = simulator?.session;
     const shared = !!game?.deck && game.operating;
     const before = game?.now ?? 0;
-    if (game?.deck) {
+    if (game?.deck && !practice) {
       // The deck recovers on what the grid can power, and keeps fighters
       // off a Petrel stand the freight desk is using.
       game.deck.power = recoveryPower();
@@ -3005,13 +3018,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     // A raid on the claims is the story's fight, never a contract's.
     if (props.admiral && !mission) {
-      settleStoryFight(game);
+      settleStoryFight(practice ? undefined : game);
       holdForOrders();
     }
     if (props.admiral && game && !mission && huntWorld(game.cast)) settleHuntFight(game);
-    if (props.admiral && !preview()) watchSweeps();
-    // Every fight runs on the voyage's clock, wherever it is fought.
-    const elapsed = shared || mission ? game!.now - before : 0;
+    if (props.admiral && !preview() && !practice) watchSweeps();
+    // Location drills own a separate clock. Hold the voyage at its original fix.
+    const elapsed = !practice && (shared || mission) ? game!.now - before : 0;
     const run = patrolRun();
     if (run) {
       const layer = spaceLayer();
@@ -3028,7 +3041,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         else endPatrolRun();
       } else endPatrolRun();
     }
-    if (mission) {
+    if (practice) {
+      carrierClock.step(session, 0);
+      atMs = Date.now();
+      if (updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
+    } else if (mission) {
       // Aurora and the rest of the fleet live through a distant fight too.
       if (elapsed && !preview()) {
         carrierClock.step(session, elapsed);
@@ -3088,8 +3105,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return f.live.advance(frameSeconds * flightRate());
     };
     const deck = game?.deck?.flights(!encounter.running() || !game.operating);
-    const eagles = mission ? old.eagles : deck?.eagles ?? advance(old.eagles, 'eagles', delta);
-    const petrels = mission ? old.petrels : deck?.petrels ?? advance(old.petrels, 'petrels', delta);
+    const eagles = mission || practice ? old.eagles : deck?.eagles ?? advance(old.eagles, 'eagles', delta);
+    const petrels = mission || practice ? old.petrels : deck?.petrels ?? advance(old.petrels, 'petrels', delta);
     const flying = eagles !== old.eagles || petrels !== old.petrels;
     const fleet = flying ? { eagles, petrels } : old;
     // The autopilot takes her back on the fuel reserve, and a recall replaces the sortie.
@@ -3112,7 +3129,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       } else if (craft && secured(fleet, craft)) setWatching(craft === 'eagles' ? 'petrels' : 'eagles');
     }
     // Both craft keep flying while the bridge, decks or sister ship are in view.
-    const runningShuttle = !mission && session.fleet.shuttles.some((f) => f.job && !f.job.paused) && !shuttleHold();
+    const runningShuttle = !mission && !practice && session.fleet.shuttles.some((f) => f.job && !f.job.paused) && !shuttleHold();
     if (runningShuttle) {
       let checkpoint = false;
       for (const id of shuttleIds) {
@@ -3132,21 +3149,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    const chart = !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
+    const scene = simulator?.chart ?? current;
     const moving =
       active !== 'speed' &&
       !battleMap() &&
-      view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+      view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         // Signals settle after this frame. Paint the same instant as the
         // live clock, even when it advances days in a single frame.
-        operations: current === snapshot() ? spaceLayer() : layerFor(current),
+        operations: practice ? undefined : current === snapshot() ? spaceLayer() : layerFor(current),
         course: chart?.frame,
         battle: engagement,
         raid: raidAside(engagement),
-        localTools: gridOrders.layer(),
+        localTools: !practice || gridOrders.detail() ? gridOrders.layer() : undefined,
         orbitTrack: currentOrbit(),
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
@@ -3157,7 +3175,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
-        host: sailingFrom() ?? host(),
+        host: practice ? scene.reference : sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
         orbits: chartLayers && orbits(),
@@ -3165,7 +3183,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         belt: chartLayers && belt(),
         distantPorts: distantPorts(),
         traffic:
-          !observer() && showTraffic() && !preview() && tactical()
+          !practice && !observer() && showTraffic() && !preview() && tactical()
             ? { exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }
             : undefined,
         grid: layers[closeMode()].grid,
@@ -3173,30 +3191,32 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         rendezvous: inspecting(),
         tracks: tracks(),
         trackInk: props.admiral ? trackInk() : undefined,
-        reference: sailingFrom() ?? followingShip()?.id ?? arrowFrame(current, reference(), localHost(current, host())),
+        reference: practice
+          ? scene.reference
+          : sailingFrom() ?? followingShip()?.id ?? arrowFrame(current, reference(), localHost(current, host())),
         vectors: vectors(),
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
-        systems: grid(),
-        damage: session.systems,
+        systems: practice ? distribute(practice.systems) : grid(),
+        damage: practice ? practice.systems : session.systems,
         shield: layers[closeMode()].shield,
         strike: defense && tracker ? { play: defense, input: tracker } : undefined,
-        flights: onStands(
+        flights: practice && deck ? deck : onStands(
           defense || play || preview() || (!shared && !atBerth(current.phase)) ? securedFlights : withCargo(fleet),
         ),
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
-        fits: current.industry.locker.fits,
+        fits: scene.industry.locker.fits,
         // The belt's fields and her craft working them, for the solar chart.
-        prospects: prospectPicture(
+        prospects: practice ? undefined : prospectPicture(
           current.industry,
           current.voyage.epoch,
           current.voyage.elapsed,
           current.voyage.position,
         ),
-        security: true,
-        economy: economyPicture(),
+        security: !practice,
+        economy: practice ? undefined : economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the
     // next frame is given.
@@ -4754,7 +4774,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       fight: encounter.inBattle() ? encounter.hud().result || encounter.status() : undefined,
       drill:
         encounter.exercise() === 'standard'
-          ? encounters[watch()?.zone ?? 'core'].title
+          ? exercises.length + ' scenarios · Ceres, Moon and Mars'
           : exerciseById(encounter.exercise())!.name,
       muster: !!props.unified && encounter.canMuster(),
       mission: job()?.active ? job() : undefined,
@@ -4771,8 +4791,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   );
   function carryOut(deed: Deed) {
     switch (deed.to) {
-      case 'battle':
-        return toggleBattle();
+      case 'battle': {
+        // Practice opens the catalogue. An active fight goes straight back
+        // to the plot and a live mission always gets its assigned ships.
+        const choose = !encounter.inBattle() && !encounter.noChoice();
+        toggleBattle();
+        if (choose && encounter.game()?.cast.startsWith('exercise:')) encounter.open('scenarios');
+        return;
+      }
       case 'execute':
         return execute();
       case 'destinations':
@@ -5027,7 +5053,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           debrief={encounter.hud().result ? storyDebrief || huntDebrief : undefined}
           encounter={raidFight() || encounter.hud().exercise || encounters[watch()?.zone ?? 'core'].title}
           damage={
-            encounter.remote()
+            encounter.remote() || encounter.hud().practice
               ? undefined
               : { casualties: plant().casualties.length, open: damageOpen(), toggle: toggleDamage }
           }
@@ -5239,7 +5265,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         )}
       </Show>
       {/* The contacts drawer takes the same side of the view while it is open. */}
-      <Show when={damageOpen() && !systemsOpen() && !encounter.drawer() && !encounter.remote() && snapshot()}>
+      <Show when={damageOpen() && !systemsOpen() && !encounter.drawer() && !encounter.remote() && !encounter.hud()?.practice && snapshot()}>
         <DamageControl
           state={plant()}
           grid={grid()}

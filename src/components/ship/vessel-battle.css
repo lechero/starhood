@@ -152,7 +152,7 @@
 .vb-command .vb-order {
   display:grid;grid-template-columns:auto auto auto;align-content:center;justify-content:center;gap:1px 7px;padding:4px 3px;overflow:hidden;
 }
-.vb-command .vb-order:is([data-action=Wing],[data-action=Evade]) {flex:.8 1 0}
+.vb-command .vb-order[data-action=Evade] {flex:.8 1 0}
 .vb-order b {color:var(--cyan)}
 .sd .vb-command .vb-order small {
   /* Wider than the name above it, and never a reason to widen the button. */
@@ -199,6 +199,16 @@
 .sd .vb .vb-scenarios .vb-rows button > span {display:block;margin:0;font:450 13px/1.4 var(--font-sans);text-align:left}
 .vb-scenarios strong {font-size:15px;font-weight:600}
 .vb-scenarios button > span > span {display:block;margin:2px 0 5px;color:#c4d6e6;font:inherit;text-align:left}
+.sd .vb .vb-scenarios button > span > .vb-location {
+  display:flex;align-items:center;gap:7px;margin:6px 0;color:#a9cee7;
+  font:500 11px/1.35 var(--font-mono);text-transform:uppercase;letter-spacing:.02em;
+}
+.vb-location::before {
+  content:"";width:13px;height:13px;flex:none;border-radius:50%;
+  background:radial-gradient(circle at 30% 28%,var(--world,#e9e7da),#697384 57%,#15202b 78%);
+}
+.vb-location[data-world=ceres] {--world:#b1d5e7}
+.vb-location[data-world=mars]::before {background:radial-gradient(circle at 30% 28%,#ffd1a5,#ac5039 57%,#381f28 78%)}
 .vb-scenarios em {margin-left:6px;padding:1px 6px;border-radius:5px;font:550 11px var(--font-mono);background:#193247;color:#a9d8f0}
 .vb-scenarios em[data-level=Easy] {background:#123a33;color:#8df0c4}
 .vb-scenarios em[data-level=Hard] {background:#41242a;color:#ffb3a4}
@@ -216,8 +226,12 @@
   .vb-bar .vb-damage span,.vb-bar .vb-list svg {display:none}
   .vb-objective i {width:28px}
 }
-/* The bar is at its narrowest here, and the scenarios keep only their icon. */
+/* Location drills have room for the label where the damage control
+   button would normally sit. Keep the contact count legible on both. */
 @media (max-width:1400px) {
+  .vb-bar:has(.vb-damage) .vb-choose span {display:none}
+}
+@media (max-width:1300px) {
   .vb-bar .vb-choose span {display:none}
 }
 @media (max-width:850px) {

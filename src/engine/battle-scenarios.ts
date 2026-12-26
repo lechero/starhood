@@ -3,7 +3,7 @@ import type { RaidStart } from './raid-start';
 import { exerciseRaiders, type BattleScenario, type BattleShip } from './vessel-battle';
 
 // Fights to pick from on the Admiral's bridge, each with other ships in it.
-// They are exercises: Aurora fights them wherever she is, nothing is won or
+// She fights here or at a practice location. Nothing is won or
 // lost for the story, she fires nothing out of her own store, and a restart
 // makes all damage good.
 //
@@ -60,7 +60,15 @@ const ship = (name: string, hull: FitHull, over: Partial<BattleShip> = {}): Batt
 // is won with hardly a mark, Even costs plating or the odd ship, and Hard
 // costs a ship nearly every time, or now and then Aurora herself.
 export const levels = ['Easy', 'Even', 'Hard'] as const;
+/** Kilometres from the centre of the world. Without an approach velocity
+ * in km/s the ship starts in a circular orbit. */
+export interface PracticeLocation {
+  world: 'ceres' | 'moon' | 'mars';
+  radius: number;
+  approach?: [radial: number, transverse: number];
+}
 export interface Exercise {
+  location?: PracticeLocation;
   id: string;
   name: string;
   /** What makes this one different, in a line. */
@@ -92,6 +100,47 @@ const standard: Exercise = {
 };
 export const exercises: readonly Exercise[] = [
   standard,
+  {
+    id: 'ceres-pursuit',
+    name: 'Ceres pursuit',
+    location: { world: 'ceres', radius: 6000, approach: [-1.4, 0.6] },
+    note: 'Aurora is inbound to Ceres. Two frigates are overtaking you on opposite quarters. Turn to engage or cover your stern with fighters.',
+    level: 'Hard',
+    start: 'Pursuit',
+    message: 'Ceres ahead · Two frigates closing astern',
+    hostiles: [ship('Barb', 'jung-frigate'), ship('Briar', 'jung-frigate')],
+    allies: [],
+    pickets: 0,
+  },
+  {
+    id: 'lunar-rescue',
+    name: 'Lunar rescue',
+    location: { world: 'moon', radius: 2700 },
+    note: 'A damaged survey ship is under fire above the Moon. Use your Falcons to intercept the missiles, then go after the bombers.',
+    level: 'Easy',
+    start: 'Scramble',
+    message: 'Cover Kepler · Missiles inbound over the Moon',
+    hostiles: [
+      ship('Cloudbreak', 'jung-carrier', { fighters: 4, wingModel: 'jung-bomber' }),
+      ship('Needle', 'jung-corvette'),
+    ],
+    allies: [ship('Kepler', 'scout', { health: 0.65, post: [-18_000, 32_000, 6000] })],
+    openingTarget: 'Kepler',
+    pickets: 2,
+    picketModel: 'falcon',
+  },
+  {
+    id: 'mars-crossing',
+    name: 'Mars crossing',
+    location: { world: 'mars', radius: 5100 },
+    note: 'Two strike destroyers and a missile frigate make a fast pass over Mars. Use your cruiser and pickets to intercept before the salvo.',
+    level: 'Even',
+    start: 'Flyby',
+    message: 'Mars flyby · Intercept the missile frigate',
+    hostiles: [ship('Crossfire', 'jung-launcher'), ship('Spur', 'jung-striker'), ship('Fang', 'jung-striker')],
+    allies: [ship('Ardent', 'cruiser')],
+    pickets: 1,
+  },
   {
     id: 'scramble',
     name: 'Fighter scramble',

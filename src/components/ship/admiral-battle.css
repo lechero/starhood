@@ -195,6 +195,14 @@
 .sd[data-compact-battle] :is(.ab-tools,.vb-drawer) header button {width:44px;background:transparent}
 .sd[data-compact-battle] .vb-drawer .vb-buttons {margin:0;gap:2px;display:grid;grid-template-columns:repeat(5,auto)}
 .sd[data-compact-battle] .vb-drawer .vb-buttons button {padding:2px;min-width:44px;font-size:12px}
+.sd[data-compact-battle] .vb-scenarios .vb-buttons {grid-template-columns:repeat(6,auto)}
+.sd[data-compact-battle] .vb-scenarios .vb-buttons button {min-width:0}
+@media(orientation:portrait) {
+  .sd[data-compact-battle]:has(.vb-scenarios) {--ab-sheet:min(68dvh,100dvh - var(--ab-head) - 72px)}
+}
+@media(max-width:350px) {
+  .sd[data-compact-battle] .vb-scenarios .vb-buttons {grid-template-columns:repeat(3,1fr)}
+}
 .sd[data-compact-battle] .vb-rows {min-height:0;overflow:auto}
 .sd[data-compact-battle] .vb-rows button {gap:8px;min-height:54px;padding-inline:8px}
 .sd[data-compact-battle] .vb-rows button span:first-of-type {text-overflow:ellipsis;overflow:hidden}
