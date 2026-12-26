@@ -105,7 +105,7 @@ export function HelmHud(props: {
   const lift = (axis: BurnAxis) => {
     if (!props.view.latch && props.view.burn === axis) props.burn();
   };
-  // A phone keeps the chart above the helm: the readings wait behind More.
+  // A phone keeps the chart above the helm: the readings wait behind Details.
   const [more, setMore] = createSignal(false);
   const [review, setReview] = createSignal<string>();
   const reviewing = () => review() === props.view.aim?.to && !!review();

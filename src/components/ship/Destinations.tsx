@@ -41,6 +41,7 @@ export interface CoursePick {
   fuel?: string;
   error?: string;
   ready: boolean;
+  review: () => void;
   preview: () => void;
   execute: () => void;
   word: string;
@@ -263,7 +264,7 @@ export function Destinations(props: {
                 <p class="ds-via">{pick().via}</p>
               </Show>
             </div>
-            <button class="ds-review" onClick={() => props.close()}>
+            <button class="ds-review" onClick={() => pick().review()}>
               Review course <Glyph name="right" size={14} />
             </button>
             <div class="ds-does">

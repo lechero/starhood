@@ -817,6 +817,8 @@
   }
   .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(39dvh - 60px)}
   .sd[data-hud][data-list] {--sheet-size:clamp(280px,44dvh,420px)}
+  .sd[data-hud][data-sheet=helm]:has(.vc-review) {--sheet-size:max(252px,39dvh)}
+  .sd[data-hud] .vc[data-open] .vc-panel:has(.vc-review) {max-height:calc(var(--sheet-size,39dvh) - 60px)}
   .sd[data-hud][data-list] > .sd-console {display:none}
   .sd[data-hud] > .sd-console[data-expanded] {gap:8px;padding:10px}
   .sd[data-hud][data-sheet=fleet] > .am-fleet {display:flex;top:24%}

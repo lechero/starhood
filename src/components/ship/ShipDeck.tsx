@@ -1654,10 +1654,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [hiddenJob, setHiddenJob] = createSignal('');
   const courseMark = createMemo(() => {
     const status = snapshot();
-    if (!status?.course) return;
-    const stop = status.plot?.to || status.call || status.course.passage?.to;
+    if (!status || (!status.course && !status.planning)) return;
+    const stop = status.plot?.to || status.call || status.onward?.to || status.course?.passage?.to;
     const label = stop && (shipOf(stop)?.name ?? stationOf(stop)?.name);
-    return { stop, name: label || status.plot?.name || name(status.target), world: status.target };
+    const world = status.course?.target ?? status.target;
+    if (!stop && !name(world)) return;
+    return { stop, name: label || status.plot?.name || name(world), world };
   });
   const destinationPort = () => {
     const target = s().destination?.port;
@@ -2675,6 +2677,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       error: course ? undefined : s().error,
       ready: !!course,
       word: onRun() ? 'Recover Petrel' : 'Execute course',
+      review: reviewCourse,
       preview: pause,
       execute,
       refuel:
@@ -3148,6 +3151,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFocused(!focused());
     wake();
   }
+  function reviewCourse() {
+    // Open the trajectory from a close-up only on an explicit review. Browsing
+    // destinations or closing the picker must leave manual framing intact.
+    if (!hasDock()) return navigation(false);
+    if (!navigating() && !solar() && (canFrameRoute() || s().course?.passage)) {
+      leaving();
+      camera('course');
+    }
+    changeSheet('course');
+  }
   function navigation(show: boolean) {
     if (hasDock()) {
       if (show) changeSheet('course');
@@ -3361,7 +3374,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    // The drive is never left lit behind a board, and what the helm lists is read a few times a second.
+    // The drive is never left lit behind a board. Refresh the list less often than the selected fix.
     const helming = helmShown();
     if (!helming && session.ship.freeFlight?.burn) helmBurn();
     if (helming && !practice && !preview() && time >= helmDue) {
@@ -5221,7 +5234,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               },
               ...listed,
             ]
-          : listed.map(item => aim?.to === item.to ? { ...item, range: aim.range } : item),
+          : listed.filter(item => item.to !== to || !!aim)
+            .map(item => aim?.to === item.to ? { ...item, range: aim.range } : item),
       lost: !target && to ? pin()?.name + ' · Track lost, outside sensor coverage' : undefined,
       reach: HELM_HORIZON_KM.toLocaleString('en-US') + ' km',
       reachMark: HELM_HORIZON_KM / 1e6 + 'M km',
@@ -6730,7 +6744,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 preview={preview()}
                 board={() => showJobs(undefined, 'courier')}
                 plot={world => { settle(); plan(world); }}
-                review={() => changeSheet('course')}
+                review={reviewCourse}
                 exit={cancel}
                 act={jobAction}
               />
