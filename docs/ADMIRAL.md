@@ -1,17 +1,23 @@
 # Flying from Admiral
 
-Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open [Operations](/admiral?board=operations) on the current flight. Use **G** to bring it back. The top card shows the next decision. Opening the desk leaves the voyage clock alone.
+Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open the [flight view](/admiral). Tap Aurora or the ship button at bottom center to open **Helm**, **Tactical**, **CAC** and **Economy**. The green arc shows hull integrity and the blue arc shows fuel. **Bridge** gives the exact percentages and opens the ship’s stations.
+
+- Tap a ship, world or station for its available actions. Tap empty space to clear the selection.
+- Open **Fleet** on the left for vessels, orders and signals. The radar button at bottom left switches between the formation and the ship. **Tactical** in the ship menu opens fire control.
+- Drag the ruler on the right to zoom. On a phone, tap the current scale below it for presets.
+- Use the play button at bottom right to start or pause time. Tap the time to change speed.
+- Open [Operations](/admiral?board=operations) with the grid button at the upper right or press **G**. The top card shows the next decision. The tabs lead to Threats, Contracts, Economy and Story.
 
 ## Try a delivery
 
-1. At Meridian Yard, inspect the suggested course to the Moon. The optional **Moon express** posting carries dispatches. Select **Accept mission** to take it. Choosing a course alone earns no reward.
+1. At Meridian Yard, open **Operations** and inspect the suggested course to the Moon. The optional **Moon express** posting carries dispatches. Select **Accept mission** to take it. Choosing a course alone earns no reward.
 2. Select **Plot course to Moon**. Try **Orbit**, then Back twice. The first step restores the chart and the next step reopens the job. A phone’s Back button and the ruler’s Back control work here. Back never undoes a purchase, job or burn.
 3. Close the job, execute the course and let Aurora reach her berth. A saved flight can finish the crossing while you are away. Open the active mission in Operations and claim **1,200 cr**. Check **Economy → Ledger** for one bonus.
 4. For local work, use **Cargo runs** to assign a shuttle. **Station board** lists courier and freight postings. **See bounties** leads to Contracts.
 
 ## Watch a transfer
 
-Choose **Transit** to fit the transfer on Admiral’s chart. A plotted course starts a preview. An existing preview or live flight keeps its current time. Scroll, pinch or drag the logarithmic zoom ruler between the hull and the outer planets. **Route** on the ruler brings the crossing back into view.
+Choose **Course → Transit** to fit the transfer on Admiral’s chart. A plotted course starts a preview. An existing preview or live flight keeps its current time. Scroll, pinch or drag the logarithmic zoom ruler between the hull and the outer planets. **Route** on the ruler brings the crossing back into view.
 
 - **Route** shows the departure world, Aurora and the moving destination. The dashed path is behind her. Follow the bright chevrons to the highlighted arrival berth. Choose **View → Arrival** to center it or **View → Slingshot** to compare flybys. Expand the course details for **Station orbits**.
 - **Fleet** fits nearby escorts. Select a hull or its label to highlight it and read the range. Each ship adjusts its spacing and turns at a different time. These visual corrections follow the planned course and share Aurora’s clock and fuel budget.
@@ -21,8 +27,8 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 
 ## Take the helm
 
-1. At Meridian Yard press **H**, or select **Helm** at the lower left of the view. Choose **Cast off**. Aurora lets go of the yard and coasts on its orbit.
-2. Select **Chart** on the card. The cyan loop is the way ahead. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
+1. At Meridian Yard, tap the ship button and select **Helm**, or press **H**. Choose **Cast off**. Aurora lets go of the yard and coasts on its orbit.
+2. If the orbit is out of view, select **Chart** on the card. The cyan loop is the way ahead. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
 3. Hold **S** to bring it back down. If the loop turns red and ends on **Impact**, burn prograde again: the clock slows to give you the time.
 4. Click any ship on the chart. The card names her, gives her range and offers **Fly to *name*** with the time and the Δv. Select it, and Aurora flies there and takes station astern of her.
 5. Cast off again, pick **Meridian Yard** under **Target** and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.
@@ -41,7 +47,7 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 
 ## Run the bridge
 
-Choose **Bridge → Bridge crew** to take the watch. **Battle stations** opens combat. During a battle, **Bridge crew** sits beside the main chart. On a phone, tap the crew heading to open it. **Full fleet orders** still offers individual movement plans, launch schedules and fuel estimates.
+Open the ship menu and choose **Tactical** for fire control, **CAC** for the air wing or **Bridge → Bridge crew** for the watch. Opening a station leaves the fighters aboard. If you advance time or issue orders, close the panel to keep the formation flying. Once the wing is aboard, **Stand down** returns control to the voyage clock. **Battle stations** opens combat. During a battle, **Bridge crew** sits beside the main chart. On a phone, tap the crew heading to open it. **Full fleet orders** still offers individual movement plans, launch schedules and fuel estimates.
 
 When sensors pick up a new hostile track or reacquire a lost one, the clock stops and the chart returns to the flagship, even if you closed the battle controls. Incoming rounds of the same type heading for the same target share one alert while that stream remains on the plot. **Overview** fits held tracks around the flagship. **Fit** and the closer zoom levels take you back to formation work.
 

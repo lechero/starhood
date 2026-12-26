@@ -12,12 +12,13 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
 import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
-import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
+import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
 import { dispatchLocal, localShip } from '~/engine/local-command';
-import { ShipCard } from './ShipCard';
+import { ShipCard, PlaceCard } from './ShipCard';
+import { canPlotContact } from '~/engine/ship-rendezvous';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
 import { haulFix, worldOf, type HaulOrder } from '~/lib/flight/ship-hauls';
 import {
@@ -41,7 +42,7 @@ import { SpaceOperations, type SpaceTab } from './SpaceOperations';
 import { OperationsBoard } from './OperationsBoard';
 import { RiskTrack } from './RiskTrack';
 import type { ManagePick, ManageStart } from './ManageBoard';
-import { ThreatBoard, ThreatChip } from './ThreatBoard';
+import { ThreatBoard } from './ThreatBoard';
 import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
 import { placesAt } from '~/engine/places';
 import type { PassageOffer } from '~/lib/flight/passage';
@@ -76,7 +77,6 @@ import { operationsPicture, operationsWord, whereabouts, type Deed } from '~/eng
 import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
 import type { EconomyInk } from '~/engine/economy-chart';
 import { conditions, type ThreatGroup } from '~/lib/vessel/threat';
-import { incomeOf } from '~/lib/flight/ship-holdings';
 import { wingStands } from '~/lib/flight/ship-assembly';
 import {
   battleKit,
@@ -352,7 +352,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [tacticalSetting, setTacticalInk] = createSignal<boolean>();
   const [navigationSetting, setNavigationInk] = createSignal<boolean>();
   const tacticalInk = () => tacticalSetting() ?? (!props.admiral || tactical() || encounter.enabled());
-  const navigationInk = () => navigationSetting() ?? (!props.admiral || navigating() || solar());
+  const navigationInk = () =>
+    navigationSetting() ?? (!props.admiral || ((navigating() || solar()) && !(showOrders() && watchCrew() && crewStation())));
   function toggleOverlay(layer: 'tactical' | 'navigation') {
     setTacticalInk(layer === 'tactical' ? !tacticalInk() : tacticalInk());
     setNavigationInk(layer === 'navigation' ? !navigationInk() : navigationInk());
@@ -375,7 +376,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // The ship picked on the Admiral's chart. Picking her leaves the chart where
   // it is; her card offers to fly to her or to follow her.
   const [pickedShip, setPickedShip] = createSignal<Capital>();
+  const [pickedPlace, setPickedPlace] = createSignal<string>();
+  const [tray, setTray] = createSignal<AdmiralTray>();
   function letGo() {
+    setPickedPlace(undefined);
     setPickedShip(undefined);
     wake();
   }
@@ -873,26 +877,37 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     );
   }
   const [watchCrew, setWatchCrew] = createSignal(false);
-  function openCrew() {
+  const [crewStation, setCrewStation] = createSignal<'CAC' | 'Tactical'>();
+  let idleWatch: (() => boolean) | undefined;
+  function dismissOrders() {
+    const release = idleWatch?.();
+    idleWatch = undefined;
+    if (release) standDown();
+    else {
+      encounter.arm();
+      setOrdersOpen(false);
+    }
+  }
+  function openCrew(station?: 'CAC' | 'Tactical') {
+    setCrewStation(station);
     if (encounter.hud()?.fighting) {
       if (!engaged()) toggleBattle();
       overview();
     } else {
-      if (!showOrders()) toggleOrders();
+      if (!showOrders()) toggleOrders(!!station);
       setWatchCrew(true);
     }
     setBattlePane('orders');
   }
-  function toggleOrders() {
+  function toggleOrders(visit = false) {
     setWatchCrew(false);
+    if (!visit) setCrewStation(undefined);
     if (session.ship.state.impact) return;
     if (showOrders() && panels.last()) return goBack();
     if (!showOrders()) rememberPanel();
     setSheet(undefined);
-    if (showOrders()) {
-      encounter.arm();
-      setOrdersOpen(false);
-    } else {
+    if (showOrders()) dismissOrders();
+    else {
       if (preview()) cancel();
       setFollowingShip(undefined);
       setPanel(false);
@@ -900,7 +915,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setDetailsOpen(false);
       setDynamics(false);
       navigation(false);
-      encounter.command(escort());
+      if (visit) idleWatch = encounter.visitStation(escort());
+      else {
+        idleWatch = undefined;
+        encounter.command(escort());
+      }
       setEscort(undefined);
       setOrdersOpen(true);
     }
@@ -915,6 +934,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function standDown() {
     if (!encounter.standDown()) return;
+    idleWatch = undefined;
     setOrdersOpen(false);
     carrierClock.release(session);
     refresh();
@@ -1500,24 +1520,59 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     holdViews();
   }
   function changeSheet(next?: AdmiralSheet) {
+    setTray(undefined);
+    if (next) letGo();
     if (next && sheet() !== next) rememberPanel();
     setSwapped(!!deckBoard() || (open() && sheet() === 'course'));
     setOpen(false);
     setPanel(false);
     if (next) {
       setDynamics(false);
-      if (showOrders()) {
-        encounter.arm();
-        setOrdersOpen(false);
-      }
+      if (showOrders()) dismissOrders();
     }
     setSheet(next);
     wake();
   }
-  // Beside a wide chart the Operations board is where a flight begins. A
-  // narrow one is left clear, with the board a press away on the dock.
+  // Bring the next task back after a briefing or arrival on a wide display.
   function startHere() {
     if (hasDock() && window.matchMedia('(min-width:951px) and (min-height:601px)').matches) changeSheet('operations');
+  }
+  function toggleTray(next: AdmiralTray) {
+    if (tray() === next) return setTray(undefined);
+    if (next === 'ship') clearInstruments();
+    setTray(next);
+    wake();
+  }
+  function clearInstruments() {
+    changeSheet();
+    letGo();
+    if (helmOpen()) closeHelm();
+    if (showOrders()) dismissOrders();
+  }
+  function toggleTacticalView() {
+    clearInstruments();
+    const back = tactical() && tacticalInk();
+    const fit = scale()?.admiral?.fits.find(item => item.name === (back ? 'Ship' : 'Fleet'));
+    if (fit) frameView(fit);
+    setTacticalInk(undefined);
+    setNavigationInk(undefined);
+    orient(back ? 'angled' : 'top');
+  }
+  function takeStation(station: AdmiralStation) {
+    setTray(undefined);
+    // Let the chart change marks with distance again when leaving a station.
+    setTacticalInk(undefined);
+    setNavigationInk(undefined);
+    if (station === 'Economy') return openManage();
+    if (station === 'Helm') {
+      openHelm();
+      helmChart();
+      return;
+    }
+    // Assemble the crew without starting an exercise or launching aircraft.
+    openCrew(station);
+    if (station === 'CAC') view?.frameFighter(32);
+    else fitFleet();
   }
   const expandedCourse = () => (hasDock() ? sheet() === 'course' : detailsOpen());
   const [menuOpen, setMenuOpen] = createSignal(false);
@@ -1598,7 +1653,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function chartEconomy() {
     if (!s().here || economyCharted()) return;
     setHost('');
-    setNavigationInk(true);
+    setNavigationInk(undefined);
     const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
     if (orbit) frameView(orbit);
     else showOrbits();
@@ -3266,6 +3321,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         observer: observer(),
         picked:
           gridOrders.key() ||
+          pickedPlace() ||
           (helming && helmAim()?.startsWith('fleet/') ? helmAim() : picked() && fleetKey(picked()!.ship)),
         escort: escort(),
         tacticalInk: tacticalInk(),
@@ -3511,6 +3567,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         return sayHelm((shipOf(id)?.name ?? 'She') + ' circles another world. Plot a course to reach her');
     }
     if (!id.startsWith('fleet/')) letGo();
+    else setPickedPlace(undefined);
     if (!id) return;
     // Keep chart picks available for plotting when a sheet is open.
     const grid = localGrid();
@@ -3531,6 +3588,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (deckBoard() === 'economy' && id.startsWith('station/') && stationOf(id)?.id === s().here) {
       setManageStart({ tab: 'Stations', station: id });
       return wake();
+    }
+    // Ordinary taps inspect first. A helm, course, grid or orders tool
+    // already has a specific use for the same pick.
+    if (hasDock() && !close && !focused() && !sheet() && !panel() && !showOrders() &&
+        !helmShown() && !grid && !preview() && !surface() && !encounter.armed()) {
+      if (id === 'flagship' || id === 'aurora') return toggleTray('ship');
+      const place = id.startsWith('host/') ? id.slice(5) : id;
+      if ((place.startsWith('station/') && stationOf(place)) || name(place)) {
+        setPickedPlace(place);
+        return wake();
+      }
     }
     const field = fieldOf(id);
     if (field !== undefined) return openIndustry('Prospecting', field);
@@ -3622,6 +3690,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setRendezvous(true);
       camera('navigation');
     }
+  }
+  // World and yard actions use the same camera and pilot as the course sheet.
+  function lookAtWorld(id: string) {
+    letGo();
+    if (observer() || escort()) flagship(false);
+    setHost(id);
+    showOrbits();
+  }
+  function chartPassage(id: string) {
+    letGo();
+    if (observer() || escort()) flagship(false);
+    if (id.startsWith('station/')) plotTo(id);
+    else {
+      settle();
+      plan(id);
+    }
+    changeSheet('course');
+    if (!navigating()) camera('navigation');
+    setRendezvous(true);
+    fitCourse();
   }
   function select(id: string) {
     if ((tactical() || navigating() || solar() || courseView()) && (parked() || docked()) && id !== s().reference) {
@@ -3973,12 +4061,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (dead) return;
         encounter.restore(store.battles);
         if (encounter.wasRetired()) tell('A saved engagement could not be restored · Your flight is safe');
-        // At a berth with no course in hand, begin with what there is to do.
-        const { nav, ship } = session;
-        const params = new URLSearchParams(location.search);
-        if (hasDock() && params.get('board') === 'operations') changeSheet('operations');
-        else if (!sheet() && !nav.planning && atBerth(ship.phase) && !params.has('follow'))
-          startHere();
+        // A direct visit opens on the ship. Keep explicit Operations links.
+        if (hasDock() && new URLSearchParams(location.search).get('board') === 'operations')
+          changeSheet('operations');
       });
     }
     wake();
@@ -4067,6 +4152,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         strike()
       )
         return;
+      if (event.code === 'Escape' && tray()) {
+        const opener = tray() === 'ship' ? '.am-ship' : tray() === 'clock' ? '.am-clock' : '.am-scale';
+        setTray(undefined);
+        frame.parentElement?.querySelector<HTMLButtonElement>(opener)?.focus();
+        return;
+      }
+      if (event.code === 'Escape' && (pickedPlace() || picked())) return letGo();
       if (spaceLayer()) {
         if (event.code === 'Escape') closeMap();
         return;
@@ -4076,7 +4168,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         else if (panel()) setPanel(false);
         else if (panels.last()) goBack();
         else {
-          frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [aria-expanded=true], .sd-details')?.focus();
+          frame.parentElement?.querySelector<HTMLButtonElement>('.sd > [data-tool][aria-expanded=true], .am-tools [aria-expanded=true], .am-shortcuts [aria-expanded=true], .am-ship')?.focus();
           changeSheet();
         }
         wake();
@@ -4596,6 +4688,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (preview()) return 'Leave the course preview first';
     if (departure()) return 'Finish the recovery first';
     if (onRun()) return 'Recover the cargo shuttles first';
+    if (encounter.patrol()) return 'Stand down in CAC before taking the helm';
     if (encounter.sharedClock()) return 'Not while the battle clock runs';
     return preflight(s().drive)?.reason;
   }
@@ -4732,6 +4825,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (preview()) return 'Leave the course preview first';
     if (departure()) return 'Finish the recovery first';
     if (onRun()) return 'Recover the cargo shuttles first';
+    if (encounter.patrol()) return 'Stand down in CAC before taking the helm';
     if (encounter.sharedClock()) return 'Not while the battle clock runs';
     return preflight(g)?.reason;
   }
@@ -4757,8 +4851,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function openHelm(to?: string) {
     if (!props.admiral) return;
-    if (sheet() || panel() || open()) changeSheet();
-    setPickedShip(undefined);
+    if (showOrders()) dismissOrders();
+    if (sheet() || panel() || open() || tray()) changeSheet();
+    letGo();
     setHelmOpen(true);
     if (to) setHelmAim(to);
     sayHelm();
@@ -4775,7 +4870,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function toggleHelm() {
     if (helmShown()) closeHelm();
-    else openHelm();
+    else takeStation('Helm');
   }
   function aimHelm(to?: string) {
     setHelmAim(to);
@@ -4889,7 +4984,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function helmChart() {
     const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
     if (!orbit) return;
-    setNavigationInk(true);
+    setNavigationInk(undefined);
     frameView(orbit);
   }
   const split = (text: string) => {
@@ -5220,7 +5315,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             disabled={!!s().state.impact}
             aria-pressed={showOrders() ? 'true' : 'false'}
             title="Command the local fleet"
-            onClick={toggleOrders}
+            onClick={() => toggleOrders()}
           >
             <Glyph name="layers" size={16} /> <span>Orders</span>
           </button>
@@ -5325,7 +5420,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       vertical={hasDock()}
       canRoute={canFrameRoute()}
       route={routeLens()}
-      frame={frameView}
+      frame={(fit) => {
+        setTray(undefined);
+        frameView(fit);
+      }}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
       back={backLabel()}
@@ -5497,6 +5595,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
       data-hud={hasDock()}
+      data-tray={hasDock() ? tray() : undefined}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
       data-board={deckBoard()}
@@ -5516,6 +5615,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-route-lens={routeLens()}
       aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        if (tray() && !event.target.closest(tray() === 'ship' ? '.am-ship,.am-fan' : tray() === 'clock' ? '.sd-time' : '.am-zoom'))
+          setTray(undefined);
         if (battlePane() && !event.target.closest('.ab-tools,.vb-view,.ad-orders')) setBattlePane(undefined);
         if (props.admiral && event.target.closest('.ink-switch')) return;
         // Keep the chart stationary when aiming or giving an order from the bridge.
@@ -5599,7 +5700,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </Show>
       <Show when={showOrders() && snapshot()}>
         <Show when={watchCrew()}>
-          <BattleBridge controls={encounter} overview={fitFleet} standDown={standDown} battle={toggleBattle}
+          <BattleBridge
+            controls={encounter}
+            station={crewStation()}
+            close={clearInstruments}
+            overview={fitFleet}
+            standDown={standDown}
+            battle={toggleBattle}
             expanded={smallScreen() ? battlePane() === 'orders' : undefined}
             onExpand={(open) => setBattlePane(open ? 'orders' : undefined)} />
         </Show>
@@ -5727,6 +5834,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
             <BattleBridge
               controls={encounter}
+              station={crewStation()}
               overview={overview}
               expanded={compactBattle() ? battlePane() === 'orders' : undefined}
               onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}
@@ -6103,7 +6211,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 : topMap()
                   ? '. Shift-click to toggle a unit. Right-click to move or attack'
                   : '') +
-              '. Click a contact to follow. Double-click for close-up.'
+              '. Select a ship or world for options. Double-click a ship for close-up.'
             : escort()
               ? 'Following ' + escort() + ' in formation. Drag to orbit, scroll to zoom.'
               : followingShip()
@@ -6385,33 +6493,23 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               />
             )}
           </Show>
-          <Show
-            when={
-              hasDock() &&
-              !helmOpen() &&
-              !focused() &&
-              !sheet() &&
-              !panel() &&
-              !showOrders() &&
-              !preview() &&
-              !spaceLayer() &&
-              !surface() &&
-              !inside() &&
-              !departure() &&
-              !cinematic() &&
-              !observer() &&
-              !encounter.hud()?.practice &&
-              !inactiveCanvas() &&
-              !s().state.impact
-            }
-          >
-            <button class="hh-open" aria-keyshortcuts="H" title="Take the helm · H" onClick={() => openHelm()}>
-              <Glyph name="compass" size={19} />
-              <span>
-                Helm
-                <small>{s().freeFlight ? 'In hand' : 'Cast off, burn, dock'}</small>
-              </span>
-            </button>
+          <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && !helmShown() && pickedPlace()}>
+            {(place) => {
+              const yard = () => place().startsWith('station/') ? stationOf(place()) : undefined;
+              const world = () => yard()?.id ?? place();
+              return (
+                <PlaceCard
+                  name={yard()?.name ?? name(world())!}
+                  detail={yard() ? name(world()) + ' orbit' : 'Orbital fleet · ' + orbitalFleet(world(), s()).length}
+                  orbit={() => lookAtWorld(world())}
+                  inspect={yard() ? () => { letGo(); inspect(yard()); } : undefined}
+                  plot={(yard() ? s().offers.some(o => o.to === place()) : canPlotContact(s(), world()))
+                    ? () => chartPassage(place()) : undefined}
+                  economy={world() === s().here ? () => openManage({ tab: 'Stations', station: yard() && place() }) : undefined}
+                  close={letGo}
+                />
+              );
+            }}
           </Show>
           <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && !helmShown() && picked()}>
             {(contact) => (
@@ -6444,7 +6542,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && !focused()}>
             <Show
               when={
-                (readyPatrol() || ((smallScreen() || localGrid()) && !observer())) &&
+                (readyPatrol() || ((tactical() || encounter.inBattle()) && !observer())) &&
+                !tray() && !picked() && !pickedPlace() &&
                 !sheet() && !panel() && !showOrders() && !preview() &&
                 !spaceLayer() && !surface() && !inside() && !departure() && !cinematic() &&
                 !inactiveCanvas() && !s().state.impact
@@ -6481,22 +6580,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </Show>
             <AdmiralDock
               next={duties().next.title}
-              route={routeLens()}
-              transit={canFrameRoute() ? showTransfer : undefined}
-              economy={() => openManage()}
-              working={localWork() > 0}
-              threat={{
-                ink: conditions[threats()?.condition ?? 'clear'].ink,
-                alarm: (threats()?.condition ?? 'clear') !== 'clear',
-              }}
+              alarm={(threats()?.condition ?? 'clear') !== 'clear'}
               sheet={sheet()}
               change={changeSheet}
+              expanded={tray() === 'ship'}
+              toggle={() => toggleTray('ship')}
+              station={takeStation}
+              command={!s().state.impact && !departure() && !preview()}
+              helm={!observer() && !preview() && !surface() && !departure() && !cinematic() &&
+                !encounter.hud()?.practice && !inactiveCanvas() && !s().state.impact}
+              tactical={tactical() && tacticalInk()}
+              look={toggleTacticalView}
+              course={s().course ? (s().plot?.name ?? name(s().target)) : undefined}
               observing={!!observer()}
-              orders={encounter.patrol()}
-              activity={
-                !!mission() || encounter.inBattle() || s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)
-              }
-              preview={preview()}
+              hull={integrity(plant(), 'armor')}
+              fuel={100 * s().fuel / TANK_CAPACITY}
+              activity={!!mission() || encounter.inBattle() || localWork() > 0}
               signals={unreadSignals().count}
               logged={unreadSignals().any}
             >
@@ -6511,74 +6610,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 />
               </Show>
             </AdmiralDock>
-            <Show when={threats()}>
-              {(picture) => (
-                <div class="am-strip" role="group" aria-label="Boards">
-                  <ThreatChip
-                    board={picture()}
-                    open={deckBoard() === 'threats'}
-                    toggle={() => toggleBoard('threats')}
-                  />
-                  <Show when={hunts()}>
-                    {(bounties) => (
-                      <button
-                        class="am-chip cb-chip"
-                        data-quiet={!bounties().inHand && !bounties().onOffer}
-                        aria-pressed={deckBoard() === 'contracts' ? 'true' : 'false'}
-                        aria-keyshortcuts="C"
-                        title="Contracts · the bounties local forces post on the raiders they report · C to toggle"
-                        onClick={() => toggleBoard('contracts')}
-                      >
-                        <Glyph name="flag" size={18} />
-                        <span>
-                          <small>Contracts</small>
-                          <b>
-                            <Show
-                              when={bounties().lead}
-                              fallback={bounties().onOffer ? bounties().onOffer + ' on offer' : 'Lanes quiet'}
-                            >
-                              {(lead) => (
-                                <>
-                                  <span class="cb-place">{lead().name + ' · '}</span>
-                                  {huntWord(lead())}
-                                </>
-                              )}
-                            </Show>
-                          </b>
-                        </span>
-                        <Show when={bounties().lead ?? bounties().cards.find((card) => card.state === 'offer')}>
-                          {(card) => (
-                            <span class="am-chip-more">
-                              <small>{card().state === 'hand' ? 'Bounty' : card().name}</small>
-                              <b>{cr(card().bounty)}</b>
-                            </span>
-                          )}
-                        </Show>
-                      </button>
-                    )}
-                  </Show>
-                  <button
-                    class="am-chip mg-chip"
-                    aria-pressed={deckBoard() === 'economy' ? 'true' : 'false'}
-                    aria-keyshortcuts="E"
-                    title="Economy · the ledger, sites, cargo jobs and stations · E to toggle"
-                    onClick={() => toggleBoard('economy')}
-                  >
-                    <Glyph name="trends" size={18} />
-                    <span>
-                      <small>Economy</small>
-                      <b>{cr(account(traffic(), session.mining).balance)}</b>
-                    </span>
-                    <span class="am-chip-more">
-                      <small>A shift</small>
-                      <b>+{cr(incomeOf(traffic().exchange.holdings))}</b>
-                    </span>
-                  </button>
-                </div>
-              )}
-            </Show>
           </Show>
-          <Show when={hasDock() && !focused() && !inside() && !spaceMap()}>
+          <Show when={hasDock() && !focused() && !inside() && !spaceMap() && (story() || storyNotes().length)}>
             <StoryTrack
               view={story()}
               notices={storyNotes()}
@@ -6973,6 +7006,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
         <Show when={!engaged() && !consoleClock()}>
           <FlightTime
+            compact={hasDock()}
+            expanded={tray() === 'clock'}
+            expand={() => toggleTray('clock')}
             fleet={encounter.patrol() && !preview()}
             rates={encounter.sharedClock() && !preview() ? admiralRates : undefined}
             status={patrolRun() ? { ...s(), paused: false, rate: patrolRun()!.rate } : s()}
@@ -6989,6 +7025,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <Show when={!fallback() && !courseView() && !speedView()}>
           <Show when={hasDock() && !focused()}>
             <div class="am-zoom" role="group" aria-label="Zoom and center">
+              <Show when={scale()?.admiral}>
+                <button class="am-scale" aria-label="Zoom presets" aria-expanded={tray() === 'zoom' ? 'true' : 'false'}
+                  onClick={() => toggleTray('zoom')}>
+                  <Show when={tray() !== 'zoom'} fallback={<Glyph name="close" size={17} />}>
+                    {smartBand(scale()!.admiral!, routeLens())}
+                    <Glyph name="down" size={12} />
+                  </Show>
+                </button>
+              </Show>
               {zoomControls()}
             </div>
           </Show>
@@ -7751,7 +7796,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <Glyph name="radar" /> <b class="sd-open-label">Destinations</b>{' '}
             <span>{targets().length + (fleetList()?.reachable.length ?? 0)}</span>
           </button>
-          <Show when={open() && !(hasDock() && !smallScreen())}>
+          <Show when={open() && !hasDock()}>
             <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
           </Show>
           <Destinations
@@ -7981,9 +8026,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </Show>
             )}
           </Show>
-          <Show when={canFrameRoute() && expandedCourse()}>
-            <StationOrbits status={s()} />
-          </Show>
           <Show when={hasDock() && planning() && expandedCourse()}>
             <button class="am-destinations" onClick={() => navigation(true)}>
               <Glyph name="radar" /> Choose destination
@@ -8081,6 +8123,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </button>
             </Show>
           </div>
+          <Show when={canFrameRoute() && expandedCourse()}>
+            <button class="am-destinations" onClick={showTransfer}>
+              <Glyph name="orbit" /> Transit <span>{planning() ? 'Preview transfer' : 'Fit route'}</span>
+              <Glyph name="right" size={16} />
+            </button>
+            <StationOrbits status={s()} />
+          </Show>
           <Show when={!hasDock()}>{resetButton()}</Show>
         </section>
         <Show when={jobsAt()}>
