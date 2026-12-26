@@ -114,8 +114,8 @@ function about(g: Propagator, state: State, sites: readonly number[]) {
   return { host, r, v };
 }
 
-// The longest step that still follows the pull of every world near her.
-function stride(g: Propagator, state: State, longest: number) {
+/** The longest step that still follows the pull of every world near her. */
+export function stride(g: Propagator, state: State, longest: number) {
   let dt = longest;
   for (let i = 0; i < g.mu.length; i++) {
     if (!g.mu[i]) continue;

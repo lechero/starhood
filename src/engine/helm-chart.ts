@@ -2,6 +2,7 @@ import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { pathAhead, type OrbitKind, type PathMark, type Prediction } from '../lib/flight/hand-helm';
 import { flybyWords, type CourseInk, type LegInk, type LegMark, type Track } from './helm-course';
+import type { PlanInk } from './helm-swing';
 import { helmDistance, helmTime, spoken } from './helm-words';
 
 export { helmDistance, helmTime, spoken };
@@ -37,6 +38,8 @@ export interface HelmInk {
   ahead?: CourseInk;
   /** Where a burn leaves her if it is held a while more, chosen or lit. */
   whatIf?: WhatIfInk;
+  /** The slingshot that is planned, and where the burn for it is. */
+  plan?: PlanInk;
   /** Everything in reach of the helm, and how what she is flown at lies to her. */
   nav?: NavInk;
 }
@@ -276,6 +279,7 @@ export function drawHelmPath(ctx: CanvasRenderingContext2D, ink: HelmInk, chart:
   ctx.shadowBlur = 0;
   arrows(ctx, chart, points, color);
   if (ink.ahead) drawAhead(ctx, ink.ahead, elapsed, chart, points);
+  if (ink.plan) drawPlan(ctx, ink.plan, elapsed, chart);
   if (ink.whatIf) drawWhatIf(ctx, ink.whatIf, chart);
   ctx.restore();
 }
@@ -331,7 +335,8 @@ function drawAhead(
   elapsed: number,
   chart: HelmChart,
   firstLeg: readonly Point[],
-  faint?: string,
+  // Not flown yet: in the one ink of what it is drawn for.
+  only?: { ink: string; width: number; dash: number[]; ghosts?: boolean },
 ) {
   const { trace } = ahead;
   const from = trace && chart.world?.(trace.host);
@@ -341,7 +346,7 @@ function drawAhead(
     const next = trace.times.findIndex((t) => t > elapsed);
     const left = next < 0 ? [] : trace.points.slice(next);
     const points = [chart.fix, ...left.map((v) => chart.project(add(v, from)))];
-    strokeLine(ctx, chart, points, 1.3, faint ? faint + '60' : inks.escape + '90', [2, 5]);
+    strokeLine(ctx, chart, points, 1.3, only ? only.ink.slice(0, 7) + '60' : inks.escape + '90', [2, 5]);
   }
   // Drawn about the world she passes, that world is there itself.
   const there = new Set<number>();
@@ -349,8 +354,8 @@ function drawAhead(
     const line = framed(leg, chart);
     if (line?.near) there.add(leg.leg);
     if (!line || across(line.points) < 18) continue;
-    if (faint) {
-      strokeLine(ctx, chart, line.points, 1.6, faint + 'b8', [1.5, 5]);
+    if (only) {
+      strokeLine(ctx, chart, line.points, only.width, only.ink, only.dash);
       continue;
     }
     const color = legInk(leg);
@@ -361,7 +366,7 @@ function drawAhead(
     ctx.shadowBlur = 0;
     arrows(ctx, chart, line.points, color, 60, 150);
   }
-  if (faint) return;
+  if (only && !only.ghosts) return;
   for (const ghost of ahead.ghosts) {
     const origin = chart.world?.(ghost.host);
     if (!origin || (ghost.why === 'pass' && there.has(ghost.leg))) continue;
@@ -394,7 +399,70 @@ function drawWhatIf(ctx: CanvasRenderingContext2D, whatIf: WhatIfInk, chart: Hel
   const color = whatIfInk(whatIf);
   strokeLine(ctx, chart, points, 1.8, color + 'd8', [1.5, 5]);
   arrows(ctx, chart, points, color, 90, 170);
-  drawAhead(ctx, whatIf.ahead, 0, chart, points, color);
+  drawAhead(ctx, whatIf.ahead, 0, chart, points, { ink: color + 'b8', width: 1.6, dash: [1.5, 5] });
+}
+
+// The planned slingshot: dashed green, as any flight is that the helm offers
+// and she has not flown. Once the burn is done it stays under the course she
+// is really on, so the one can be read against the other.
+function drawPlan(ctx: CanvasRenderingContext2D, plan: PlanInk, elapsed: number, chart: HelmChart) {
+  const origin = chart.world?.(plan.host);
+  if (!origin) return;
+  const points = plan.points.map((v) => chart.project(add(v, origin)));
+  const ink = navInks.course + (plan.flown ? '70' : 'e6');
+  if (!plan.flown) {
+    strokeLine(ctx, chart, points, 7, navInks.course + '2e');
+    ctx.shadowColor = navInks.course;
+    ctx.shadowBlur = 6;
+  }
+  strokeLine(ctx, chart, points, plan.flown ? 1.4 : 1.9, ink, [10, 6]);
+  drawAhead(ctx, plan.ahead, elapsed, chart, points, { ink, width: plan.flown ? 1.4 : 1.9, dash: [10, 6], ghosts: !plan.flown });
+  ctx.shadowBlur = 0;
+  if (!plan.flown) arrows(ctx, chart, points, navInks.course, 80, 170);
+}
+
+// Where to light the drive for it, and what the pass it leads to gives.
+function drawPlanMarks(ctx: CanvasRenderingContext2D, plan: PlanInk, elapsed: number, chart: HelmChart) {
+  const origin = chart.world?.(plan.host);
+  if (!origin || plan.flown) return;
+  const color = navInks.course;
+  ctx.strokeStyle = color;
+  if (plan.burn) {
+    const p = chart.project(add(plan.burn.at, origin));
+    if (chart.inView(p)) {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const turn of [1, -1]) {
+        ctx.moveTo(p.x - 5, p.y - 5 * turn);
+        ctx.lineTo(p.x + 5, p.y + 5 * turn);
+      }
+      ctx.moveTo(p.x + 10, p.y);
+      ctx.arc(p.x, p.y, 10, 0, TAU);
+      ctx.stroke();
+      name(chart, p, plan.burn.text, color, 14, 'helm/plan/burn', { text: plan.burn.note, color: '#cfe6f5' }, [0, 16, 34, 56]);
+    }
+  }
+  for (const leg of plan.ahead.legs) {
+    const { flyby } = leg;
+    const mark = flyby && leg.marks.find((it) => it.elapsed === flyby.elapsed);
+    const line = mark && framed(leg, chart);
+    const p = line?.at(mark!);
+    if (!p || !chart.inView(p)) continue;
+    ctx.lineWidth = 1.6;
+    ctx.fillStyle = '#04111fd9';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 6);
+    ctx.lineTo(p.x + 6, p.y);
+    ctx.lineTo(p.x, p.y + 6);
+    ctx.lineTo(p.x - 6, p.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    name(
+      chart, p, 'Plan · past ' + spoken(leg.name) + ' ' + helmDistance(flyby!.altitude), color, 13, 'helm/plan/pass',
+      { text: 'in ' + helmTime(flyby!.elapsed - elapsed) + ' · ' + flybyWords(flyby!), color: '#cfe6f5' }, [0, 16, 34, 56, 84],
+    );
+  }
 }
 
 const navInks = { course: '#8dffd0', plane: '#c9b6ff', pass: '#ffe08a', ring: '#5fb8d8' };
@@ -787,6 +855,7 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
       name(chart, p, text, color, 9, 'helm/what-if', { text: note, color: '#ffce85' }, [0, 16, 34, 56]);
     }
   }
+  if (ink.plan) drawPlanMarks(ctx, ink.plan, ink.elapsed, chart);
   if (ink.ahead) drawAheadMarks(ctx, ink.ahead, ink.elapsed, chart);
   if (ink.nav && origin) drawNavMarks(ctx, ink.nav, chart, origin);
   const { target } = ink;
