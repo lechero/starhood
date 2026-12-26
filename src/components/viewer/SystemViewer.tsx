@@ -26,6 +26,7 @@ import { launchable } from '~/lib/flight/controls';
 import { getSystem } from '~/lib/catalog';
 import { BodyList } from './BodyList';
 import { FLEET_RANGE, SYSTEM_RANGE } from '~/engine/map-scale';
+import { ExplorerZoom } from './ExplorerZoom';
 import { FlightDeck } from './FlightDeck';
 import { GalaxyList } from './GalaxyList';
 import { GalaxyPanel } from './GalaxyPanel';
@@ -311,6 +312,17 @@ export function SystemViewer(props: {
     const id = starId();
     const index = stars && id ? stars.ids.indexOf(id) : -1;
     return stars && index >= 0 ? neighbourAt(stars, index) : null;
+  });
+
+  const ringOrigin = createMemo(() => {
+    const landmark = place();
+    const neighbour = selected();
+    if (galaxyActive() && landmark) return landmark.name;
+    if (mapActive() && neighbour) return neighbour.name;
+    if (snapshot()?.anchored) return landmarkById(centredOn() ?? '')?.name ?? props.system.name;
+    return focusId() === primaryId(props.system)
+      ? props.system.name
+      : props.system.bodies.find((b) => b.id === focusId())?.name ?? props.system.name;
   });
 
   // The engine and three.js arrive as their own chunk, only in the browser,
@@ -674,6 +686,18 @@ export function SystemViewer(props: {
               <Glyph name="panel" /> <span class="hidden sm:inline">Objects</span>
             </button>
             <div class="sh-tools">
+              <div class="ex-model panel" role="group" aria-label="Star map coverage">
+                <button type="button" aria-pressed={!settings.layers.galaxyModel ? 'true' : 'false'}
+                  title="Catalogued stars, landmarks and measured arm segments"
+                  onClick={() => setLayer('galaxyModel', false)}>
+                  <i /> Known
+                </button>
+                <button type="button" aria-pressed={settings.layers.galaxyModel ? 'true' : 'false'}
+                  title="Also show the illustrative sky, stellar shells, inferred arms and modelled galaxy"
+                  onClick={() => setLayer('galaxyModel', true)}>
+                  <i /> Known + model
+                </button>
+              </div>
               <Show when={props.system.id === 'sol'}>
                 <button
                   class="sh-tool panel sh-traffic"
@@ -819,66 +843,26 @@ export function SystemViewer(props: {
                   onClearAim={() => pickAim(null)} onSwapAim={swapAim} />
               </Show>
             </div>
-            <div class="sh-camera panel">
-              <Show when={nearby()}>
-                <button
-                  class="sh-icon"
-                  type="button"
-                  aria-label="View nearby systems"
-                  title="View nearby systems"
-                  aria-pressed={mapActive() && !galaxyActive() ? 'true' : 'false'}
-                  onClick={openSystems}
-                >
-                  <Glyph name="stars" />
-                </button>
-                <button
-                  class="sh-icon"
-                  type="button"
-                  aria-label="View the Milky Way"
-                  title="View the Milky Way"
-                  aria-pressed={galaxyActive() ? 'true' : 'false'}
-                  onClick={() => showGalaxy('galaxy')}
-                >
-                  <Glyph name="galaxy" />
-                </button>
-              </Show>
-              <button
-                class="sh-icon"
-                type="button"
-                title="Zoom in"
-                aria-label="Zoom in"
-                onClick={() => engine()?.zoom(0.65)}
-              >
-                <Glyph name="plus" />
-              </button>
-              <button
-                class="sh-icon"
-                type="button"
-                title="Zoom out"
-                aria-label="Zoom out"
-                onClick={() => engine()?.zoom(1 / 0.65)}
-              >
-                <Glyph name="minus" />
-              </button>
-              <button class="sh-icon" type="button" title="Reset view" aria-label="Reset view" onClick={goHome}>
-                <Glyph name="focus" />
-              </button>
-              <button
-                class="sh-icon"
-                type="button"
-                title="Toggle fullscreen"
-                aria-label="Toggle fullscreen"
-                onClick={() =>
-                  void (document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen?.())
-                }
-              >
-                <Glyph name="expand" />
-              </button>
-            </div>
+            <Show when={snapshot()}>
+              {(view) => (
+                <ExplorerZoom
+                  snapshot={view()}
+                  presets={presets()}
+                  light={settings.layers.lightTime}
+                  rings={settings.layers.mapRings}
+                  origin={ringOrigin()}
+                  onBounds={rect => engine()?.reserveZoom(rect)}
+                  onRings={() => setLayer('mapRings', !settings.layers.mapRings)}
+                  onHome={goHome}
+                  onPreset={showPreset}
+                  onZoom={factor => engine()?.zoom(factor)}
+                  onSeek={au => engine()?.seekRadius(au)}
+                />
+              )}
+            </Show>
             <div class={['sh-scale', { 'is-light': settings.layers.lightTime }]}>
-              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} lightTime={settings.layers.lightTime} />
+              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} lightTime={settings.layers.lightTime}
+                ringOrigin={settings.layers.mapRings ? ringOrigin() : undefined} />
             </div>
             <Show when={aiming()}>
               <div class="sh-aiming panel" role="status">
@@ -896,14 +880,18 @@ export function SystemViewer(props: {
                 </Show>
               </div>
             </Show>
-            <Show when={galaxyActive() && settings.layers.galaxyArms}>
+            <Show when={galaxyActive()}>
               <div class="sh-shell-key sh-galaxy-key" aria-label="Galaxy key">
-                <span class="flex items-center gap-1.5"><i class="w-5 border-t border-fg/80" /> Measured arm</span>
-                <span class="flex items-center gap-1.5"><i class="w-5 border-t border-dashed border-fg/80" /> Inferred</span>
-                <span class="sh-galaxy-key-note">Star field is a model</span>
+                <Show when={settings.layers.galaxyArms}>
+                  <span class="flex items-center gap-1.5"><i class="w-5 border-t border-fg/80" /> Measured arm</span>
+                  <Show when={settings.layers.galaxyModel}>
+                    <span class="flex items-center gap-1.5"><i class="w-5 border-t border-dashed border-fg/80" /> Inferred</span>
+                  </Show>
+                </Show>
+                <span class="sh-galaxy-key-note">{settings.layers.galaxyModel ? 'Modelled star field' : 'Known only'}</span>
               </div>
             </Show>
-            <Show when={mapActive() && !galaxyActive() && (settings.layers.mapClouds || settings.layers.mapWind)}>
+            <Show when={mapActive() && !galaxyActive() && settings.layers.galaxyModel && (settings.layers.mapClouds || settings.layers.mapWind)}>
               <div class="sh-shell-key" aria-label="Stellar shell key">
                 <Show when={settings.layers.mapClouds}><span class="text-sky-300">Oort clouds</span></Show>
                 <Show when={settings.layers.mapWind}>

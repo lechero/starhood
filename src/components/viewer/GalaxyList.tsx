@@ -94,8 +94,8 @@ export function GalaxyList(props: {
         </For>
       </div>
       <p class="border-t border-line px-3 py-2 text-[10px] leading-snug text-subtle">
-        Distances are from the Sun. The landmarks and the arm lines are measured; the stars filling the disc are a
-        model, since no survey can count them.
+        List distances are from Sol. Rings measure from your selection. Solid lines trace measured arms.
+        Known + model adds dashed extensions, stars and dust.
       </p>
     </nav>
   );

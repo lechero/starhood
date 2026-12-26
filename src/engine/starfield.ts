@@ -15,7 +15,6 @@ import {
   Group,
   Line,
   LineBasicMaterial,
-  LineLoop,
   LineSegments,
   MathUtils,
   Points,
@@ -23,7 +22,7 @@ import {
   Vector3,
 } from 'three';
 
-import { LY_AU, PC_AU } from '../lib/astro/constants';
+import { PC_AU } from '../lib/astro/constants';
 import { apparentMag } from '../lib/astro/stars';
 import type { StarField } from '../lib/astro/types';
 import type { MapLayers } from './layers';
@@ -41,15 +40,16 @@ export interface StarView {
   pixelsPerUnit: number;
   layers: MapLayers;
   selected: number;
-  /** 0 to 1 as the view pulls back into the Galaxy, where the rings and stalks of this map bow out. */
+  /** 0 to 1 as the view pulls back into the Galaxy, where the stalks of this map bow out. */
   galaxy?: number;
+  /** Fade the modelled shells with the rest of the illustrative layers. */
+  model?: number;
 }
 
 /** Stars that can carry a label. The rest are named on hover. */
 const MAX_LABELS = 420;
 /** Nearest stars that get a stalk down to the reference plane. */
 const MAX_STALKS = 140;
-const RING_LY = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000];
 /** Brightness assumed where a catalogue has no photometry: in practice a brown dwarf. */
 const UNKNOWN_ABS_MAG = 17;
 
@@ -63,7 +63,6 @@ const isProperName = (name: string) =>
 
 const VERTEX = /* glsl */ `
 uniform float uMix;
-uniform float uOpacity;
 uniform float uPixelRatio;
 uniform vec3 uTarget;
 uniform float uReach;
@@ -81,7 +80,7 @@ void main() {
   float size = mix(aSky, aMap * uShrink, uMix);
   // Below the smallest dot that can be drawn, a star gets dimmer rather than smaller.
   float drawn = max(size, 1.7);
-  vAlpha = uOpacity * min(1.0, (size * size) / (drawn * drawn) + 0.05);
+  vAlpha = min(1.0, (size * size) / (drawn * drawn) + 0.05);
   // On the map, faint stars step back, and so does everything well outside
   // the stretch of space being looked at: a perspective view would otherwise
   // pile the whole catalogue, near and far, onto the same patch of screen.
@@ -95,6 +94,7 @@ void main() {
 `;
 
 const FRAGMENT = /* glsl */ `
+uniform float uOpacity;
 varying vec3 vColor;
 varying float vAlpha;
 #include <common>
@@ -107,6 +107,7 @@ void main() {
   float halo = pow(1.0 - r, 2.4) * 0.38;
   gl_FragColor = vec4(vColor * (core + halo) * vAlpha, 1.0);
   #include <colorspace_fragment>
+  gl_FragColor.rgb *= uOpacity;
 }
 `;
 
@@ -140,9 +141,6 @@ export class StarFieldLayer {
   readonly extentAu: number;
   /** Stars that carry a label, most notable first. */
   readonly labels: StarLabel[];
-  /** Range rings around the viewed system: true radius in AU and what to call it. */
-  readonly rings: { line: LineLoop; au: number; text: string }[] = [];
-
   private readonly dir: Float32Array;
   private readonly material: ShaderMaterial;
   private readonly points: Points;
@@ -157,8 +155,7 @@ export class StarFieldLayer {
   private readonly solLine: Line | null = null;
   private readonly disposables: { dispose(): void }[] = [];
 
-  /** `circle` is a unit circle in the reference plane, shared with the engine's other rings. */
-  constructor(field: StarField, circle: BufferGeometry) {
+  constructor(field: StarField) {
     const n = field.ids.length;
     this.count = n;
     this.ids = field.ids;
@@ -253,27 +250,6 @@ export class StarFieldLayer {
     this.stalks.frustumCulled = false;
     this.group.add(this.stalks);
 
-    // ── Range rings, in light years ───────────────────────────────────────
-    for (const ly of RING_LY) {
-      const au = ly * LY_AU;
-      if (au < this.nearestAu * 0.3 || au > this.extentAu * 1.02) continue;
-      const line = new LineLoop(
-        circle,
-        this.track(
-          new LineBasicMaterial({
-            color: '#8fa3bf',
-            transparent: true,
-            opacity: 0,
-            blending: AdditiveBlending,
-            depthWrite: false,
-          }),
-        ),
-      );
-      line.frustumCulled = false;
-      this.group.add(line);
-      this.rings.push({ line, au, text: `${ly.toLocaleString('en-US')} ly` });
-    }
-
     // ── The way home ──────────────────────────────────────────────────────
     if (this.solIndex >= 0) {
       const lineGeometry = this.track(new BufferGeometry());
@@ -326,8 +302,6 @@ export class StarFieldLayer {
     }
     stalk.needsUpdate = true;
 
-    for (const ring of this.rings) ring.line.scale.setScalar(ring.au * this.unitsPerAu);
-
     if (this.solLine) {
       const attr = this.solLine.geometry.getAttribute('position') as BufferAttribute;
       const s = this.solIndex * 3;
@@ -340,7 +314,6 @@ export class StarFieldLayer {
     const { map, mapActive, opacity, pixelRatio, target, reach, layers } = view;
     const u = this.material.uniforms;
     u.uMix.value = map;
-    u.uOpacity.value = opacity;
     u.uPixelRatio.value = pixelRatio;
     (u.uTarget.value as Vector3).set(target[0], target[1], target[2]);
     u.uReach.value = reach;
@@ -348,14 +321,19 @@ export class StarFieldLayer {
     // stars share the screen: each is drawn smaller, and the stalks, which only read
     // when they are spread out, bow out.
     const close = this.closeReach / reach;
-    u.uShrink.value = Math.min(1, Math.max(0.6, Math.pow(close, 0.3)));
+    // Reduce the point area as well as the brightness. Otherwise thousands of
+    // overlapping star halos form a white knot next to the Local Bubble.
+    const wide = view.galaxy ?? 0;
+    u.uOpacity.value = opacity * (1 - 0.6 * wide);
+    u.uShrink.value = Math.min(1, Math.max(0.55, Math.pow(close, 0.3))) * (1 - 0.68 * wide);
     const spread = Math.min(1, Math.max(0, (close - 0.3) / 0.4));
-    const aid = mapActive ? MathUtils.smoothstep(map, 0.35, 1) * opacity * (1 - (view.galaxy ?? 0)) : 0;
+    const aid = mapActive ? MathUtils.smoothstep(map, 0.6, 1) * opacity * (1 - wide) : 0;
     // At wide zoom, keep shells in the same neighbourhood as the height lines.
     // Picking a more distant star always brings its outline back.
     if (mapActive) {
       const shellReach = Math.min(reach, this.closeReach * 1.1);
-      this.shells.showMap(this.pos, this.unitsPerAu, view, shellReach, aid);
+      const model = view.model ?? Number(layers.galaxyModel);
+      this.shells.showMap(this.pos, this.unitsPerAu, view, shellReach, aid * model);
     }
     this.stalks.visible = layers.mapStalks && aid * spread > 0.01;
     (this.stalks.material as LineBasicMaterial).opacity = aid * 0.55 * spread * spread * (3 - 2 * spread);
@@ -371,10 +349,6 @@ export class StarFieldLayer {
         for (let c = 0; c < 6; c++) out[i * 6 + c] = stalkBase[i * 6 + c] * keep;
       }
       attr.needsUpdate = true;
-    }
-    for (const ring of this.rings) {
-      ring.line.visible = layers.mapRings && aid > 0.01;
-      (ring.line.material as LineBasicMaterial).opacity = aid * 0.26;
     }
     if (this.solLine) {
       this.solLine.visible = layers.mapSolLine && aid > 0.01;

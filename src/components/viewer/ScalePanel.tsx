@@ -38,7 +38,7 @@ const LAYERS: { key: Exclude<keyof Layers, 'sheetTiltDeg'>; label: string }[] = 
   { key: 'regions', label: 'Belts and clouds' },
   { key: 'currentSheet', label: 'Heliospheric current sheet' },
   { key: 'minor', label: 'Dwarfs and comets' },
-  { key: 'grid', label: 'Distance rings' },
+  { key: 'mapRings', label: 'Distance rings' },
   { key: 'stars', label: 'Neighbouring stars' },
 ];
 

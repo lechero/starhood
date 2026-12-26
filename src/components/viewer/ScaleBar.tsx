@@ -4,7 +4,12 @@ import type { EngineSnapshot } from '~/engine';
 import { formatDistance } from '~/lib/astro/format';
 
 /** The on-screen scale: a measured bar where one applies, a plain statement where it cannot. */
-export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: boolean; lightTime?: boolean }) {
+export function ScaleBar(props: {
+  snapshot: EngineSnapshot | null;
+  logarithmic: boolean;
+  lightTime?: boolean;
+  ringOrigin?: string;
+}) {
   return (
     <div class="tabular pointer-events-none flex flex-col items-start gap-1 text-[11px] text-muted">
       <Show
@@ -27,8 +32,8 @@ export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: 
       </Show>
       <Show when={props.snapshot}>
         {(s) => (
-          <span class="text-subtle">
-            View radius · {formatDistance(s().viewAu, props.lightTime)}
+          <span class="max-w-72 truncate text-subtle">
+            {props.ringOrigin ? 'Rings from ' + props.ringOrigin : 'View radius · ' + formatDistance(s().viewAu, props.lightTime)}
             {s().galaxyActive
               ? ' · galaxy'
               : s().neighbourhood >= 1

@@ -139,7 +139,7 @@
   color: var(--color-subtle);
 }
 
-.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring'], [data-kind='body-ring']) {
+.sh-label:is([data-kind='region'], [data-kind='wind'], [data-kind='cloud'], [data-kind='light-ring'], [data-kind='body-ring'], [data-kind='galaxy-guide']) {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
@@ -180,6 +180,7 @@
 /* The Galaxy (engine/galaxy.ts). The engine fades these in as the view leaves the catalogued stars. */
 .sh-label[data-kind^='galaxy'] {
   opacity: var(--sh-galaxy, 0);
+  text-shadow: 0 1px 2px #030816, 0 0 3px #030816, 0 0 7px #000;
 }
 
 .sh-label[data-kind='galaxy-place'] {
@@ -198,18 +199,8 @@
   cursor: default;
 }
 
-.sh-label:is([data-kind='galaxy-ring'], [data-kind='galaxy-guide']) {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-subtle);
-  pointer-events: none;
-  cursor: default;
-}
-
 .sh-label[data-kind='galaxy-guide'] { color: #a9c7ee; }
-.sh-label:is([data-kind='galaxy-arm'], [data-kind='galaxy-ring'], [data-kind='galaxy-guide']) i {
+.sh-label:is([data-kind='galaxy-arm'], [data-kind='galaxy-guide']) i {
   display: none;
 }
 

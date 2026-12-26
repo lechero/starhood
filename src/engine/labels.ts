@@ -142,7 +142,7 @@ export class LabelLayer {
   }
 
   /** `reserved` is space already spoken for, as flat [left, top, right, bottom] boxes: no label is put there. */
-  commit(viewportWidth: number, reserved: readonly number[] = []): void {
+  commit(viewportWidth: number, reserved: readonly number[] = []): number[] {
     const taken: number[] = [...reserved]; // flat [left, top, right, bottom]
     const free = (left: number, right: number, top: number, bottom: number) => {
       if (left < 0 || right > viewportWidth) return false;
@@ -205,6 +205,7 @@ export class LabelLayer {
         s.dotHidden = dotHidden;
       }
     }
+    return taken;
   }
 
   dispose(): void {
