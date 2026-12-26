@@ -199,17 +199,18 @@ export function parkedWing(material: Material) {
     size = new Vector3();
   let wing: Wing | undefined;
   let muster: readonly boolean[] | undefined;
-  // A replay keeps the eight duty stands for the fighters that fly. A deck
-  // that flies squadrons says, stand by stand, which fighters are aboard.
-  function equip(type: Wing, aboard?: readonly boolean[]) {
-    if (wing === type && muster === aboard) return;
+  let replay: boolean | undefined;
+  // Stand by stand, which fighters are aboard. A replay keeps the eight duty
+  // stands for the flight deck, which draws the fighters that fly.
+  function equip(type: Wing, aboard?: readonly boolean[], duty = true) {
+    if (wing === type && muster === aboard && replay === duty) return;
     if (wing && parking(wing) !== parking(type)) {
       marks.geometry.dispose();
       marks.geometry = standMarkings(type);
     }
-    const { stands, parked } = parking(type);
-    const berths = aboard ? stands.filter((_, i) => aboard[i]) : parked;
+    const berths = parking(type).stands.filter((s, i) => (aboard?.[i] ?? true) && !(duty && s.flying));
     muster = aboard;
+    replay = duty;
     wing = type;
     body.geometry = parts.bodies[type];
     for (const mesh of wings) mesh.visible = type === 'eagle';

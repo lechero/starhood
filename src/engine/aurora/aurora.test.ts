@@ -506,7 +506,14 @@ it('staggered departures and landings give the deck plan the actual occupied sta
   expect(deckLoad(flights)).toMatchObject({ eagles: 4, petrels: 2 });
   flights.eagles = { time: 9, outbound: false, paused: false };
   flights.petrels = { time: 2, outbound: true, paused: false };
-  expect(deckLoad(flights)).toEqual({ eagles: 6, leadEagle: true, secondEagle: false, petrels: 1, leadPetrel: false });
+  expect(deckLoad(flights)).toEqual({
+    eagles: 6,
+    out: 2,
+    leadEagle: true,
+    secondEagle: false,
+    petrels: 1,
+    leadPetrel: false,
+  });
   flights.eagles = { time: 3, outbound: true, paused: false };
   flights.petrels = { time: 10, outbound: false, paused: false };
   expect(deckLoad(flights)).toMatchObject({

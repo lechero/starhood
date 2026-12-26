@@ -1,8 +1,11 @@
-import { Box3, InstancedMesh, ShaderMaterial } from 'three';
+import { Box3, InstancedMesh, ShaderMaterial, Texture } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { J2000 } from '../../../lib/astro/constants';
+import { wingTypes } from '../../../lib/flight/aurora/grid';
 import { ShipSession } from '../../ship-session';
-import { deckLoad, initialFlights } from '../sortie';
+import { deckLoad, initialFlights, securedFlights, type Flights } from '../sortie';
+import { makeFlightDeck } from '../flight-deck';
+import { mannedStands } from '../squadrons';
 import { apron, bay, deckScale, fighterDeck, fighterPadZ, parking } from '../airframes';
 import { drawn, fixtures, spec, units } from '../canon';
 import { cells, missileBanks } from '../launchers';
@@ -180,6 +183,35 @@ it('swaps parked aircraft with their stands when the wing changes', () => {
     for (const mesh of meshes) expect(mesh.count).toBe(parking(type).parked.length);
   }
   wing.dispose();
+  material.dispose();
+});
+
+it.each(wingTypes)('draws and counts only the %s fighters she has, with no deck to ask', (type) => {
+  const material = new ShaderMaterial();
+  const parked = parkedWing(material);
+  const deck = makeFlightDeck(material, new Texture());
+  const full = parking(type).stands.length;
+  const shown = (flights: Flights) => {
+    parked.equip(type, flights.stands, true);
+    deck.update(flights, 0, type);
+    const body = parked.root.children.find((m): m is InstancedMesh => m instanceof InstancedMesh)!;
+    const duty = deck.fighters.flatMap((f) => [f.escort.root, f.spare.root]).filter((root) => root.visible);
+    // The bay boards add the eight duty stands to the rest of the wing.
+    expect(parking(type).parked.length + deckLoad(flights).eagles).toBe(body.count + duty.length);
+    return body.count + duty.length;
+  };
+  // Four are out on the replay's patrol. Then all of them stand in the bays.
+  for (const strength of [full, full - 1, full - 5, full - 11]) {
+    const stands = mannedStands(type, strength);
+    expect(shown({ ...initialFlights(), stands })).toBe(strength - 4);
+    expect(shown({ ...securedFlights, stands })).toBe(strength);
+  }
+  // Down to the duty fighters' own stands, and back to a full wing.
+  for (const strength of [9, 1, 0, full])
+    expect(shown({ ...securedFlights, stands: mannedStands(type, strength) })).toBe(strength);
+  expect(shown(securedFlights)).toBe(full);
+  parked.dispose();
+  deck.dispose();
   material.dispose();
 });
 

@@ -86,7 +86,11 @@ export function InteriorExplorer(props: InteriorProps) {
   });
   const load = createMemo(() => deckLoad(props.flights), {
     equals: (a, b) =>
-      a.eagles === b.eagles && a.petrels === b.petrels && a.leadEagle === b.leadEagle && a.leadPetrel === b.leadPetrel,
+      a.eagles === b.eagles &&
+      a.out === b.out &&
+      a.petrels === b.petrels &&
+      a.leadEagle === b.leadEagle &&
+      a.leadPetrel === b.leadPetrel,
   });
   const circuit = () => circuitAt(f());
   const feed = () => props.grid.rows[circuit()];

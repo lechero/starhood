@@ -172,7 +172,7 @@ import {
   type Flight,
 } from '~/engine/aurora/sortie';
 import { Sortie } from '~/engine/aurora/live-sortie';
-import { musterRoll } from '~/engine/aurora/squadrons';
+import { mannedStands, musterRoll } from '~/engine/aurora/squadrons';
 import { pilotReserve, type Stick } from '~/engine/aurora/helm';
 import { LiveDeck } from './LiveDeck';
 import { craftDrive, reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
@@ -1897,6 +1897,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const manned = () => Math.min(strength(), wingStands[plant().wing]);
   const muster = createMemo(() => strength() + (encounter.hud()?.fighting ? ' in action' : ' aboard'));
   createEffect(muster, () => encounter.provision());
+  // The hangar draws her wing by stand. There is no deck to ask before the
+  // first launch or fight, nor for a preview, so every flight takes the list along.
+  const stands = createMemo(() => mannedStands(plant().wing, manned()), {
+    equals: (a, b) => a.length === b.length && a.every((has, i) => has === b[i]),
+  });
+  const onStands = (fleet: ReturnType<typeof initialFlights>) => ({ ...fleet, stands: stands() });
   // Each squadron as Flight ops lists it, before and after the first launch.
   const squadronRoll = () => flights().eagles.wing?.squadrons ?? musterRoll(plant().wing, strength());
   type SquadronRow = ReturnType<typeof squadronRoll>[number];
@@ -3179,8 +3185,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         damage: session.systems,
         shield: layers[closeMode()].shield,
         strike: defense && tracker ? { play: defense, input: tracker } : undefined,
-        flights:
+        flights: onStands(
           defense || play || preview() || (!shared && !atBerth(current.phase)) ? securedFlights : withCargo(fleet),
+        ),
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
@@ -5323,7 +5330,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             refit={!!refit()}
             craft={craft()}
             shot={shot()}
-            flights={flights()}
+            flights={onStands(flights())}
             departing={recoveryTarget()}
             changingDock={!!departure() && 'dock' in departure()!}
             dockNow={() => {
@@ -5433,7 +5440,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           dispatchOpen={dispatchOpen()}
           setDispatchOpen={setDispatchOpen}
           status={s()}
-          flights={canFly() ? withCargo(flights()) : securedFlights}
+          flights={onStands(canFly() ? withCargo(flights()) : securedFlights)}
           launchable={canFly()}
           grid={grid()}
           showSystems={showSystems}

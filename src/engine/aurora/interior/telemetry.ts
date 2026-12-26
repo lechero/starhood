@@ -18,9 +18,7 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
   const heading = (((((s.heading * 180) / Math.PI) % 360) + 360) % 360).toFixed(1) + '°';
   const phase = s.preview || s.phase;
   const utc = formatJd(s.jd);
-  const { stands, parked } = parking(grid?.wing ?? 'eagle');
-  const reserve = parked.length,
-    flying = stands.length - reserve;
+  const reserve = parking(grid?.wing ?? 'eagle').parked.length;
   const fighter = grid?.wing && grid.wing !== 'eagle' ? ' ' + wingName[grid.wing] : ' Eagles';
   const metrics: Record<Action, [string, string][]> = {
     navigation: [
@@ -62,7 +60,7 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
       ['Fighters in bays', String(reserve + load.eagles)],
     ],
     wing: [
-      ['Away', flying - load.eagles + fighter],
+      ['Away', load.out + fighter],
       ['Berthed', reserve + load.eagles + fighter],
       ['Launch pairs', '2'],
     ],
