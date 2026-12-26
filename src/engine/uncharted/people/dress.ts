@@ -127,8 +127,8 @@ function garment(o: Outfit, b: Build, body: Clay, look: Look, shirt: boolean) {
       : o.cloth === 'padded'
         ? (_x: number, y: number) => -0.004 * step(0.006, 0, Math.abs(((y * 22 + 100) % 1) - 0.5) / 22)
         : folds(
-            o.cloth === 'leather' ? 0.0025 : 0.0042,
-            0.034,
+            o.cloth === 'leather' ? 0.0016 : 0.0022,
+            0.044,
             [
               { at: [S - 0.015, -0.34, 0.045], reach: 0.13, run: [1, -0.5, 0.2] },
               { at: [S * 0.55, -0.24, 0.02], reach: 0.1, run: [0.6, 1, 0], deep: 0.6 },

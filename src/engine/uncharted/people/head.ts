@@ -177,7 +177,7 @@ function mouth(c: Clay, s: Shape, lip: number, skin: number) {
   if (deep < 0.3) return;
   // A soft groove of one width: only how far it sinks into the face changes.
   const r = 0.0032,
-    sunk = 0.0005 + 0.0011 * deep,
+    sunk = 0.0003 + 0.0009 * deep,
     on = (x: number, yy: number): V3 => {
       let d = 0.14;
       while (d > 0.04 && c.at(x, yy, d) > 0) d -= 0.0004;

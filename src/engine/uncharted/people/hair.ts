@@ -46,7 +46,8 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
     back = h.back ?? 0,
     styled = wrapped ? 'bald' : h.style;
   const round = (x: number, z: number) => Math.atan2(Math.abs(x), z);
-  const top = 0.064 + 0.03 * back;
+  // A fringe is the hair itself, grown down to the brows.
+  const top = h.bangs ? 0.037 : 0.064 + 0.03 * back;
   const line = along([
     [0, top],
     [0.55, top + 0.004 + 0.012 * back],
@@ -146,7 +147,6 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
         },
         { k: 0.014 },
       );
-      if (h.bangs) c.ball([0, 0.052, 0.079], [0.06, 0.022, 0.014], { k: 0.01, turn: [0.25, 0, 0] });
     } else if (styled === 'bun') c.ball([0, 0.118, -0.046], [0.033, 0.03, 0.033], { k: 0.01 });
     else if (styled === 'updo') {
       c.ball([0, 0.094, -0.03], [0.062, 0.034, 0.066], { k: 0.016 });
@@ -245,7 +245,7 @@ export function hairOf(look: Look, s: Shape, bone: Clay, jaw: Clay, face: Solid,
     beardLong = beard === 'long' ? 0.0125 : beard === 'full' ? 0.0105 : beard === 'chops' ? 0.008 : beard === 'moustache' ? 0.0062 : 0.0052,
     fur = curls(0.005, 9);
   const beardThick = (x: number, y: number, z: number) =>
-    -0.0045 + (beardLong + 0.0045 + 0.001 * fur(x, y, z)) * step(0, 0.007, grows(x, y, z)) - 0.002;
+    -0.0045 + (beardLong + 0.0045 + 0.001 * fur(x, y, z)) * step(0, 0.0035, grows(x, y, z)) - 0.002;
 
   const at = (x: number, y: number, sink: number): V3 => frontOf(face, x, y, -sink);
   const layer: Layer = {

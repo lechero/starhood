@@ -273,8 +273,8 @@ export function studio(canvas: HTMLCanvasElement) {
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 5;
-  key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.004;
+  key.shadow.bias = -0.001;
+  key.shadow.normalBias = 0.007;
   Object.assign(key.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 2.4, far: 5 });
   key.shadow.camera.updateProjectionMatrix();
   scene.add(key, key.target, rim, rim.target, kick);
