@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { State } from '../lib/flight/propagator';
+import { FIGHTER_RANGE } from '../lib/flight/ranges';
 import { shadowed } from '../lib/flight/sight';
 import { covers, dayOf, siteFix, sitesOn } from './ground-sites';
 import type { Habit } from './raid-command';
@@ -7,13 +8,14 @@ import type { OrbitField } from './orbit-field';
 
 // Where a raid comes from. Every start is a real orbit or pass about the
 // world the fight is at, and no ship already there is moved to make room.
-export type RaidStart = 'Inbound' | 'Flyby' | 'High orbit' | 'Low orbit' | 'Far side' | 'Close pass';
+export type RaidStart = 'Inbound' | 'Flyby' | 'High orbit' | 'Low orbit' | 'Far side' | 'Close pass' | 'Scramble';
 export const raidStarts: { start: RaidStart; note: string }[] = [
   { start: 'Inbound', note: 'From 95,000 km out on a pass close by' },
   { start: 'Flyby', note: 'Fast past the world, one chance to shoot' },
   { start: 'High orbit', note: 'Above you, with the slower orbit' },
   { start: 'Low orbit', note: 'Below you, gaining on every turn' },
   { start: 'Far side', note: 'On your own orbit, behind the world' },
+  { start: 'Scramble', note: 'Already inside fighter gun range, escorts deployed' },
 ];
 export const raidFrom = 95_000;
 const closePass = 6000;
@@ -92,6 +94,16 @@ export function raidEntry(space: OrbitField, ship: State, start: RaidStart, seed
       Math.sin(lift),
     );
   const angle = (n: number) => 2 * Math.PI * chance(seed, n);
+  if (start === 'Scramble') {
+    // The lead crosses our bow from above the local horizon. Share the
+    // orbital velocity so the fighters have time to fight on this pass.
+    const side = unit(add(y, normal, Math.sin(angle(1))));
+    const out = add(x, side, chance(seed, 1) < 0.5 ? -2 : 2);
+    return {
+      from: add(ship.position, unit(out), 0.8 * FIGHTER_RANGE),
+      velocity: add(ship.velocity, x, -0.65),
+    };
+  }
   if (world && (start === 'High orbit' || start === 'Low orbit' || start === 'Far side')) {
     const radius =
       start === 'Far side' ? size(r) : start === 'High orbit' ? 2.4 * size(r) : Math.max(world.radius + 700, 0.6 * size(r));

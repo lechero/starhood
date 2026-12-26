@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { FIGHTER_RANGE } from '../lib/flight/ranges';
+import { FIGHTER_RANGE, SORTIE_RANGE } from '../lib/flight/ranges';
 import { AdmiralClock } from './admiral-clock';
 import { AdmiralOrbit } from './admiral-orbit';
 import { bearing, scopeRadius } from './battle-bearing';
-import { battlePicture } from './battle-scope';
+import { battlePicture, fighterReach } from './battle-scope';
 import { arena, gather, park, patrol } from './battle-trials';
-import { fighterGroups, flightTargets, stationDistance, type Priority } from './fighter-command';
+import { fighterGroups, fighterViews, flightTargets, sortieView, stationDistance, type Priority } from './fighter-command';
 import { battleGridFit } from './local-plot';
 import type { Vec3 } from '../lib/astro/kepler';
 import { battleStep, ratedG, VesselBattle, type Unit } from './vessel-battle';
@@ -364,6 +364,40 @@ it('offers a flight the hostiles of one class, and the locked one first', () => 
   expect(aims('Ordnance', rook.id).marked?.id).toBe(round.id);
   round.hp = 0;
   expect(aims('Ordnance', rook.id).marked).toBeUndefined();
+});
+
+it('shows gun, pursuit and distant contacts from the pilot without revealing a lost track', () => {
+  const { game, pilot } = quiet();
+  const [enemy] = game.hostiles;
+  const picture = () => battlePicture(game, pilot.id);
+  const target = () => picture().tracks.find((t) => t.id === enemy.id)!;
+  const at = (distance: number) => {
+    park(game, enemy, [1000 + distance * km, 0, 0]);
+    game.tracks.acquire(enemy, ratedG);
+    return fighterReach(target());
+  };
+  expect(picture().center).toMatchObject({ id: pilot.id, fighter: true });
+  expect(at(FIGHTER_RANGE - 1)).toBe('Gun range');
+  expect(at(FIGHTER_RANGE)).toBe('In reach');
+  expect(at(SORTIE_RANGE + 1)).toBe('Distant');
+  expect(fighterReach({ ...target(), rough: true })).toBe('Estimate');
+  expect(fighterReach({ ...target(), lost: true, range: 1 })).toBe('Estimate');
+  game.space.occluded = () => true;
+  expect(at(FIGHTER_RANGE - 1)).toBe('Masked');
+  expect(fighterViews[2].km).toBeGreaterThan(FIGHTER_RANGE);
+  expect(sortieView.km).toBeGreaterThan(SORTIE_RANGE);
+});
+
+it('keeps ballistic slugs visible but excludes them from fighter orders', () => {
+  const { game, pilot } = quiet();
+  const round = stray(game, 'M01', [100 * km, 0, 0], game.flag);
+  const slug = game.launch(game.hostiles[0], game.flag, 'Slugs');
+  game.tracks.acquire(slug, ratedG);
+  const { tracks } = battlePicture(game, pilot.id);
+  expect(fighterReach(tracks.find((t) => t.id === slug.id)!)).toBe('Ballistic');
+  const orders = flightTargets(tracks, [pilot.id], 'Attack', 'Ordnance', slug.id, slug.id);
+  expect(orders.options.map((t) => t.id)).toEqual([round.id]);
+  expect(orders.marked?.id).toBe(round.id);
 });
 
 it('reports clockwise bearings, true range and signed relative speeds from a moving centre', () => {

@@ -29,7 +29,7 @@ export const fleetProfiles = {
   fighter: { g: craftDrive.eagles.g, speed: 380, standOff: 850 },
 };
 export function profile(unit: Unit) {
-  if (unit.driveG) return { ...fleetProfiles.frigate, g: unit.driveG };
+  if (unit.driveG !== undefined) return { ...fleetProfiles.frigate, g: unit.driveG };
   if (unit.kind === 'Shuttle') return fleetProfiles.shuttle;
   return unit.kind === 'Fighter'
     ? fleetProfiles.fighter
@@ -748,6 +748,7 @@ export class FleetOrders {
       return {
         id: u.id,
         name: u.name,
+        model: u.model,
         kind: u.kind,
         selected: this.selected.has(u.id),
         action,

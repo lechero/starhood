@@ -10,6 +10,14 @@ export const stationDistance = { Patrol: 100_000, Defend: 850 };
 // Once round in two hours. Thrust pays for every turn in free fall, and a
 // quicker lap would use up a fighter's Δv.
 const lap = (2 * Math.PI) / 7200;
+// Radius in km. Leave a quarter of the plot outside the gun ring.
+// The sortie overview belongs to the scope, beyond the local 3D scene.
+export const fighterViews = [
+  { name: 'Close', km: 4 },
+  { name: 'Flight', km: 32 },
+  { name: 'Guns', km: (4 * FIGHTER_RANGE) / 3 },
+] as const;
+export const sortieView = { name: 'Sortie', km: SORTIE_RANGE * 1.25 };
 export const priorities = ['Any', 'Fighters', 'Ordnance', 'Ships'] as const;
 export type Priority = (typeof priorities)[number];
 export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority };
@@ -74,7 +82,7 @@ export function flightTargets<T extends Pick<Unit, 'id' | 'kind' | 'friendly'>>(
   const attack = mission === 'Attack';
   const options = tracks.filter((t) =>
     attack
-      ? !t.friendly && (priority === 'Any' || threatClass(t) === priority)
+      ? !t.friendly && t.kind !== 'Slug' && (priority === 'Any' || threatClass(t) === priority)
       : t.friendly && threatClass(t) !== 'Ordnance' && !members.includes(t.id),
   );
   const find = (id?: number) => options.find((t) => t.id === id);

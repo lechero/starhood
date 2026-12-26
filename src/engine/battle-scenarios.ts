@@ -29,6 +29,12 @@ export const fits = {
   'jung-gunboat': { hp: 40, rounds: [4, 0, 60, 0], salvo: 4, guns: 2, fighters: 0 },
   'jung-troopship': { hp: 140, rounds: [8, 0, 30, 0], salvo: 4, fighters: 2 },
   'jung-tanker': { hp: 110, rounds: [4, 0, 16, 0], salvo: 4, fighters: 0 },
+  'jung-station': { hp: 165, rounds: [0, 0, 0, 0], guns: 0, fighters: 0 },
+  'jung-engineer': { hp: 95, rounds: [0, 0, 48, 0], guns: 2, fighters: 0 },
+  'jung-miner': { hp: 80, rounds: [0, 0, 36, 0], guns: 1, fighters: 0 },
+  'jung-tug': { hp: 36, rounds: [0, 0, 0, 0], guns: 0, fighters: 0 },
+  scout: { hp: 28, rounds: [0, 0, 0, 0], guns: 0, fighters: 0 },
+  karuzara: { hp: 540, rounds: [0, 0, 0, 0], guns: 0, fighters: 0 },
   'ton-emora': { hp: 480, rounds: [72, 16, 300, 8], salvo: 18, guns: 6, fighters: 4, crew: 'line' },
   vigil: { hp: 70, rounds: [12, 4, 24, 0], salvo: 12, fighters: 1 },
   wayfarer: { hp: 80, rounds: [12, 4, 24, 0], salvo: 12, fighters: 2 },
@@ -68,6 +74,8 @@ export interface Exercise {
   allies: readonly BattleShip[];
   /** Picket flights already on station, two fighters each. */
   pickets: number;
+  picketModel?: BattleScenario['picketModel'];
+  openingTarget?: string;
 }
 
 // The two raiders a battle has when nobody asks for another one.
@@ -84,6 +92,52 @@ const standard: Exercise = {
 };
 export const exercises: readonly Exercise[] = [
   standard,
+  {
+    id: 'scramble',
+    name: 'Fighter scramble',
+    note: 'Four pickets against four Jung fighters. Break their attack and cover Aurora against the carrier’s missiles.',
+    level: 'Even',
+    start: 'Scramble',
+    message: 'Scramble · Command a picket or launch a squadron',
+    hostiles: [ship('Nightfall', 'jung-carrier', { fighters: 4 })],
+    allies: [],
+    pickets: 2,
+  },
+  {
+    id: 'falcon-screen',
+    name: 'Falcon screen',
+    note: 'Four Falcons guard Haven, a 60 km asteroid base. Intercept the missiles headed for its docks, then hunt the Jung bombers.',
+    level: 'Even',
+    start: 'Scramble',
+    message: 'Cover Haven · Intercept the opening volley',
+    hostiles: [
+      ship('Black Kite', 'jung-carrier', { fighters: 6, wingModel: 'jung-bomber' }),
+      ship('Rainmaker', 'jung-launcher'),
+      ship('Cutlass', 'jung-corvette'),
+    ],
+    allies: [ship('Haven', 'karuzara', { post: [-72_000, 62_000, 14_000] })],
+    openingTarget: 'Haven',
+    pickets: 2,
+    picketModel: 'falcon',
+  },
+  {
+    id: 'yard-raid',
+    name: 'Shipyard raid',
+    note: 'Keep your scout alive on the approach. Pick out the missile frigate among the yard crews before closing on the assembly station.',
+    level: 'Hard',
+    start: 'High orbit',
+    message: 'Cover Pathfinder · Silence the missile frigate',
+    hostiles: [
+      ship('Spindle', 'jung-station'),
+      ship('Anvil', 'jung-engineer'),
+      ship('Quarry', 'jung-miner'),
+      ship('Grapple', 'jung-tug'),
+      ship('Red Rain', 'jung-launcher'),
+      ship('Needle', 'jung-gunboat'),
+    ],
+    allies: [ship('Pathfinder', 'scout'), ship('Resolute', 'defender')],
+    pickets: 1,
+  },
   {
     id: 'lone-frigate',
     name: 'Lone frigate',
@@ -245,8 +299,8 @@ export const exerciseById = (id: string) => exercises.find((exercise) => exercis
 export const exerciseOf = (cast: string) => (cast.startsWith(tag) ? exerciseById(cast.slice(tag.length)) : undefined);
 export function castOf(exercise: Exercise): BattleScenario | undefined {
   if (exercise === standard) return;
-  const { id, hostiles, allies, pickets, message } = exercise;
-  return { tag: tag + id, hostiles, allies, pickets, message };
+  const { id, hostiles, allies, pickets, picketModel, openingTarget, message } = exercise;
+  return { tag: tag + id, hostiles, allies, pickets, picketModel, openingTarget, message };
 }
 const className = (hull: string) => capitals.find((c) => c.hull === hull)?.name ?? hull;
 /** The ships of one side by class, such as "2 Jung corvettes, Jung cruiser". */

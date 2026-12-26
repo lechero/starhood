@@ -258,11 +258,14 @@ describe('what is drawn', () => {
     const plot = (controls: { x: number; y: number; w: number; h: number }[]) => {
       const { ctx, text } = ink(390, 700);
       const hits = drawBattleLayer(ctx, frame, { game, focus: game.flag, aside: true }, all, [], [], controls);
-      return { text, hit: hits.find((h) => h.id === 'battle/' + rook.id)! };
+      const [hit, plate] = hits.filter((h) => h.id === 'battle/' + rook.id);
+      return { text, hit, plate };
     };
     const open = plot([]);
     const ruler = { ...open.hit, w: 40, h: 50 };
     const hidden = plot([ruler]);
+    // Both the arrow and its silhouette plate can select the ship.
+    expect(hidden.plate.w).toBeGreaterThan(hidden.hit.w);
     // Her mark comes out from behind the ruler, on the way to where she is.
     expect(Math.abs(hidden.hit.x - ruler.x) >= 20 || Math.abs(hidden.hit.y - ruler.y) >= 25).toBe(true);
     const range = Math.hypot(...game.tracks.estimate(rook).position.map((x, i) => x - game.flag.position[i]));

@@ -638,6 +638,71 @@ describe('choosing a scenario', () => {
     status: () => ({ hull: 100, missiles: true, tubes: true, pointDefense: true, thrust: 1 }),
   };
 
+  it('briefs a newly launched wing on an inspected contact without retargeting the ship', () => {
+    const { controls } = bridge();
+    controls.choose('scramble');
+    flush();
+    const game = controls.game()!;
+    const lock = game.lock;
+    const threat = game.contacts.find((u) => !u.friendly && u.kind === 'Fighter')!;
+    const lead = controls.order('Wing')!;
+    controls.select([lead.id], false, threat.id);
+    flush();
+    const flight = controls.flight()!;
+    expect(flight.inspected).toBe(threat.id);
+    expect(flight.solo).toEqual([lead]);
+    expect(flight.pair).toHaveLength(2);
+    expect(flight.squadron).toHaveLength(12);
+    expect(controls.assignFlight([game.flag.id])).toBe(false);
+    const pair = flight.pair.map((u) => u.id);
+    expect(controls.assignFlight(pair, { kind: 'Attack', target: threat.id })).toBe(true);
+    flush();
+    expect(game.lock).toBe(lock);
+    expect(controls.hud().focus.id).toBe(game.flag.id);
+    expect([...game.commands.selected]).toEqual(pair);
+    for (const id of pair) expect(game.commands.tasks.get(id)).toMatchObject({ kind: 'Attack', target: threat.id });
+  });
+
+  it('opens the scramble at gun range and keeps the selected lead, squadron and lock through a save', () => {
+    const { controls } = bridge();
+    controls.choose('scramble');
+    flush();
+    const game = controls.game()!;
+    const pilots = game.contacts.filter((u) => u.friendly && u.kind === 'Fighter');
+    const foes = controls.hud().contacts.filter((u) => !u.friendly && u.kind === 'Fighter');
+    const missile = game.contacts.find((u) => !u.friendly && u.kind === 'Missile')!;
+    const lock = game.lock;
+    expect(controls.running()).toBe(false);
+    expect(pilots).toHaveLength(4);
+    expect(foes).toHaveLength(4);
+    expect(foes.every((t) => game.gunSolution(pilots[3], game.get(t.id)!))).toBe(true);
+    expect(missile.target).toBe(game.flag.id);
+    expect(game.get(lock)!.rack!.ammo.Missiles).toBe(23);
+    const lead = pilots[3].id;
+    const ids = pilots.map((u) => u.id);
+    controls.select([lead]);
+    flush();
+    const attack = { kind: 'Attack', target: missile.id } as const;
+    expect(controls.assignFlight(ids, attack, true)).toBe(true);
+    flush();
+    expect(controls.flight()).toBeUndefined();
+    expect(controls.hud().focus.id).toBe(lead);
+    expect(controls.followFlight(game.flag.id)).toBe(false);
+    expect(controls.followFlight(pilots[1].id)).toBe(true);
+    flush();
+    expect(controls.hud().focus.id).toBe(pilots[1].id);
+    expect(controls.flight()).toBeUndefined();
+    expect([...game.commands.selected]).toEqual(ids);
+    expect(game.lock).toBe(lock);
+    const resumed = bridge().controls;
+    resumed.restore(structuredClone(controls.checkpoint([])));
+    flush();
+    expect(resumed.exercise()).toBe('scramble');
+    expect(resumed.hud().focus.id).toBe(pilots[1].id);
+    expect(resumed.game()!.commands.tasks).toEqual(game.commands.tasks);
+    expect(resumed.game()!.lock).toBe(lock);
+  });
+
   it('starts over with her ships, paused, and brings them again on a restart', () => {
     const { controls, refit, raiders } = bridge();
     expect(raiders()).toEqual(['Rook', 'Talon']);

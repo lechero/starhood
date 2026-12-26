@@ -3,6 +3,7 @@ import { hostileThrust, hullDrives } from '../lib/flight/ranges';
 import { castOf, exerciseById, exerciseOf, exercises, listShips } from './battle-scenarios';
 import { park, patrol, patrolAt } from './battle-trials';
 import { capitals } from './capital-table';
+import { fighterGroups } from './fighter-command';
 import { posts } from './fleet-orders';
 import { mindOf } from './raid-command';
 import { raidStarts } from './raid-start';
@@ -43,7 +44,9 @@ describe('the scenarios', () => {
   it('put different ships against her, and different ships beside her', () => {
     const sides = exercises.map((e) => listShips(e.hostiles) + ' / ' + listShips(e.allies));
     expect(new Set(sides).size).toBe(exercises.length);
-    expect(new Set(exercises.flatMap((e) => [...e.hostiles, ...e.allies].map((s) => s.hull))).size).toBeGreaterThan(18);
+    expect(new Set(exercises.flatMap((e) => [...e.hostiles, ...e.allies].map((s) => s.hull)))).toEqual(
+      new Set(capitals.map((c) => c.hull)),
+    );
     expect(listShips(exerciseById('torpedo-run')!.hostiles)).toBe('2 Jung strike destroyers, 2 Jung corvettes');
   });
 
@@ -51,7 +54,7 @@ describe('the scenarios', () => {
     const game = joined(exercise.id);
     expect(ships(game, false).map((u) => u.name)).toEqual(exercise.hostiles.map((s) => s.name));
     expect(ships(game, true).map((u) => u.name)).toEqual(['Aurora', 'Vigil', ...exercise.allies.map((s) => s.name)]);
-    expect(game.units.filter((u) => u.name.startsWith('Picket'))).toHaveLength(2 * exercise.pickets);
+    expect(game.units.filter((u) => u.friendly && u.wingNumber)).toHaveLength(2 * exercise.pickets);
     expect(exerciseOf(game.cast)?.id).toBe(exercise.id === 'standard' ? undefined : exercise.id);
     // Nobody starts inside anybody else.
     const all = [...ships(game, true), ...ships(game, false)];
@@ -73,6 +76,38 @@ describe('the scenarios', () => {
 });
 
 describe('a ship fights as what she is', () => {
+  it('starts Falcon screen with a bomber wing, paired Falcons and real missiles inbound on Haven', () => {
+    const game = joined('falcon-screen');
+    const haven = game.units.find((u) => u.model === 'karuzara')!;
+    const falcons = game.units.filter((u) => u.model === 'falcon');
+    expect(haven.length).toBe(60_000);
+    expect(falcons).toHaveLength(4);
+    expect(fighterGroups(game, falcons[3].id)?.pair).toEqual([falcons[3], falcons[2]]);
+    expect(game.targets.filter((u) => u.model === 'jung-bomber')).toHaveLength(6);
+    const missiles = game.units.filter((u) => u.kind === 'Missile');
+    expect(missiles.map((u) => u.target)).toEqual([haven.id, haven.id, haven.id]);
+    expect(game.ammo.Missiles).toBe(12);
+    expect(game.order('Wing')?.model).toBe('eagle');
+    const again = patrol().game;
+    again.resume(JSON.parse(JSON.stringify(game.checkpoint())));
+    expect(again.units.map((u) => u.model)).toEqual(game.units.map((u) => u.model));
+    expect(again.start).toBe('Scramble');
+  });
+
+  it('keeps the yard in free fall and gives the unarmed hulls no weapons', () => {
+    const game = joined('yard-raid');
+    const station = game.units.find((u) => u.model === 'jung-station')!;
+    expect(ratedG(station)).toBe(0);
+    expect(station.deltaV).toBe(0);
+    for (const model of ['jung-station', 'jung-tug', 'scout']) {
+      const unit = game.units.find((u) => u.model === model)!;
+      expect(unit.rack?.guns).toBe(0);
+      expect(unit.rack?.ammo).toMatchObject({ Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 });
+    }
+    game.advance(10);
+    expect(station.course).toBeUndefined();
+  });
+
   it('flies on the engines of her class', () => {
     const [battleship] = ships(joined('battle-line'), false);
     const [gunboat] = ships(joined('gunboat-pack'), false);

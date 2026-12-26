@@ -299,3 +299,22 @@
   .vb-current strong {font-size:17px}
   .vb-desk .vb-watch {position:static}
 }
+
+/* The roster and exercise cards use the same recognition drawings as the plot. */
+.sd :is(.vb,.bc,.ad-orders) svg.vb-hull {
+  color:#83f0d7;flex:none;stroke:none;filter:drop-shadow(0 1px 3px #010817a8)
+}
+.sd :is(.vb,.bc) svg.vb-hull[data-hostile] {color:#ff9783}
+.sd :is(.vb,.bc) svg.vb-hull[data-model=unknown] {color:#9baec3}
+.sd .vb .vb-scenarios button > span > .vb-lineup {
+  display:flex;align-items:center;gap:4px;padding:3px 7px;margin:6px 0;
+  background:linear-gradient(100deg,#12383e80,#101e30 50%,#46293788);
+  border-radius:6px;border:1px solid #7790ae22;
+}
+.vb-lineup i {font:600 10px var(--font-mono);color:#89a7bd;letter-spacing:.07em;margin:0 auto;padding-inline:5px}
+.sd .vb .vb-lineup svg.vb-hull {flex:0 1 auto;min-width:0}
+.sd .vb .vb-scenarios nav button[aria-pressed=true] {background:#16425b;color:#9be9ff}
+@media (max-width:530px) {
+  .sd .vb .vb-scenarios button > span > .vb-lineup {gap:2px;padding:0 3px}
+  .bc .bc-targets svg.vb-hull {width:19px}
+}

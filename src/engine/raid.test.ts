@@ -34,7 +34,8 @@ describe('where a raid comes from', () => {
       expect(unit.position).toEqual(position);
       expect(unit.velocity).toEqual(velocity);
     }
-    expect(game.hostiles).toHaveLength(2);
+    expect(game.hostiles.filter((u) => u.kind === 'Ship')).toHaveLength(2);
+    expect(game.hostiles.filter((u) => u.kind === 'Fighter')).toHaveLength(start === 'Scramble' ? 4 : 0);
     for (const raider of game.hostiles) expect(orbit(game, raider).radius).toBeGreaterThan(6371 + 600);
   });
 
