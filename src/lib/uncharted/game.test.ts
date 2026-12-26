@@ -275,8 +275,8 @@ describe('the clock', () => {
     expect(courseHold(paid, ask)).toBe('121 days. She carries provisions for 120.');
     expect(courseHold(paid, { ...ask, seconds: 116 * DAY })).toBeUndefined();
     // A world with no port: she must carry the way back.
-    expect(courseHold(paid, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: 9_000 })).toBe(
-      'No port at Vesta: she carries stores for the way back too. 154 days, and she carries provisions for 120.',
+    expect(courseHold(paid, { from: 'ceres', to: 'jupiter', seconds: 77 * DAY, fuelKg: 9_000 })).toBe(
+      'No port at Jupiter: she carries stores for the way back too. 154 days, and she carries provisions for 120.',
     );
     expect(courseWarning(paid, { ...ask, to: 'mars', seconds: 26 * DAY })).toMatch(/short 24 days of provisions for Phobos Yard/);
   });

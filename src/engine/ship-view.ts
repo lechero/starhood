@@ -976,7 +976,7 @@ export function shipView(
     drill.update(undefined, false, undefined);
     craft.update(flights, 0, systems.wing);
     jets.fire(s.motion, 1, 42 + 36 * s.burn, reduced.matches);
-    for (const lamp of lamps) lamp.scale.setScalar(9 + 22 * s.motion.drive);
+    for (const lamp of lamps) lamp.scale.setScalar((9 + 22 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
 
     station.mesh.visible = map.visible(map.station, map.station.r);
     if (station.mesh.visible) {
@@ -2106,7 +2106,7 @@ export function shipView(
       const burning = aurora.damage.update(layers.damage, dt, canvas.height, reduced.matches);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
-      for (const lamp of lamps) lamp.scale.setScalar(13 + 36 * s.motion.drive);
+      for (const lamp of lamps) lamp.scale.setScalar((13 + 36 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
       origin.fromArray(s.state.position);
       first = false;
       shipOrbit(azimuth, polar, camera.quaternion);

@@ -15,7 +15,7 @@ import { readGame } from './save';
 import { magpie } from './ship';
 import { begin, byLegs, captains, cross, provision } from './sim';
 import { DEC_2026, facts, lying, ok, refusal } from './test-kit';
-import { DAY, berths, stations, townIds, type Game, type Mate, type Station } from './types';
+import { DAY, berths, firstTownIds, furtherTownIds, stations, type Game, type Mate, type Station } from './types';
 import { repairQuote } from './yard';
 
 const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
@@ -32,7 +32,9 @@ describe('C1 and C2: four officers and twelve hires', () => {
   });
   it('has twelve hires, three at each port, and each of the four new berths among them', () => {
     expect(hires).toHaveLength(12);
-    for (const town of townIds) expect(hires.filter((p) => p.town === town), town).toHaveLength(3);
+    // Crew sign on at the first four ports. The further five have nobody looking.
+    for (const town of firstTownIds) expect(hires.filter((p) => p.town === town), town).toHaveLength(3);
+    for (const town of furtherTownIds) expect(looking(lying(town, 21), town), town).toEqual([]);
     for (const berth of berths) expect(hires.some((p) => p.station === berth), berth).toBe(true);
     for (const p of hires) expect(p.wage).toBe(wageFor(p.skill));
     expect(new Set([...officers, ...hires].map((p) => p.id)).size).toBe(16);
@@ -41,7 +43,7 @@ describe('C1 and C2: four officers and twelve hires', () => {
     expect(hires.filter((p) => p.station === 'prospector').map((p) => p.town)).toEqual(['occator', 'occator']);
   });
   it('draws who is in the bar from the save and the day: the same after a reload, two or three, only people of that port', () => {
-    for (const town of townIds)
+    for (const town of firstTownIds)
       for (const day of [0, 3, 9, 40]) {
         const game = { ...lying(town, 21), at: day * DAY };
         const there = looking(game, town);

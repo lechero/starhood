@@ -1,18 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { newGame } from './game';
+import { castOffHold, newGame } from './game';
+import { LIMP_HULL } from './raiders';
+import { payBerth } from './harbour';
 import { portRows } from './guide';
 import { charted } from './legs';
 import { MIN_TOLL } from '../world/encounters';
+import { PORTS } from '../world/ports';
 import { lying, ok, refusal } from './test-kit';
 import { keepers, placeName, townOn, towns } from './towns';
-import { lineIds, placeIds, townIds, type TownId } from './types';
+import { furtherTownIds, lineIds, placeIds, townIds, type TownId } from './types';
 import { lines, offerOf } from './upgrades';
-import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, REPAIR_OUTFITTER, REPAIR_YARD } from './yard';
+import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, REPAIR_OUTFITTER, REPAIR_YARD } from './yard';
 
 const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
 
-describe('T1: four port towns', () => {
+describe('T1 and T12: nine port towns', () => {
   it('has every port under its id, on a world the chart knows', () => {
     expect(Object.keys(towns)).toEqual([...townIds]);
     for (const id of townIds) {
@@ -20,7 +23,9 @@ describe('T1: four port towns', () => {
       expect(charted(towns[id].world), id).toBe(true);
       expect(townOn(towns[id].world)?.id).toBe(id);
     }
-    expect(townOn('vesta')).toBeUndefined();
+    expect(townOn('jupiter')).toBeUndefined();
+    // Every id is one of the world's own ports, on the same body.
+    for (const id of townIds) expect(PORTS[id].bodyId, id).toBe(towns[id].world);
   });
   it('has only places from the list of six, each with a name and a keeper', () => {
     for (const id of townIds) {
@@ -34,8 +39,11 @@ describe('T1: four port towns', () => {
       }
       expect(new Set(town.places).size).toBe(town.places.length);
     }
-    // Only Occator has a claims office.
-    expect(townIds.filter((id) => towns[id].places.includes('claims'))).toEqual(['occator']);
+    // Three claims offices: the registrar at Occator, his colleague for the deep belt, and a table that checks no paper.
+    expect(townIds.filter((id) => towns[id].places.includes('claims'))).toEqual(['occator', 'rheasilvia', 'pallas-freehold']);
+    for (const id of townIds) expect(!!towns[id].cabinet, id).toBe(towns[id].places.includes('claims'));
+    expect(towns.rheasilvia.cabinet).toEqual({ rings: ['deep'] });
+    expect(towns['pallas-freehold'].cabinet).toEqual({ unchecked: true });
   });
   it('is the table in the guide', () => {
     for (const row of portRows()) expect(guide, row).toContain(row);
@@ -94,6 +102,28 @@ describe('T9: what each yard offers, and nothing else', () => {
     expect(two.purse - drilled.purse).toBe(600);
     expect(ok(sellCraft(drilled, 'highport', 1)).purse - drilled.purse).toBe(1_000);
   });
+  it('T12: a repair dock mends a hull and fits a drill pack, fits no tier and sells no craft. Two ports have no dock at all', () => {
+    const docks = furtherTownIds.filter((id) => towns[id].places.includes('yard'));
+    expect(docks).toEqual(['terminator', 'rheasilvia', 'pallas-freehold']);
+    for (const id of furtherTownIds) {
+      expect(towns[id].yard, id).toBe(0);
+      expect(offered(id), id).toEqual([]);
+      expect(craftOn(id, newGame(1))).toEqual([]);
+      const game = { ...lying(id), purse: 9_000 };
+      expect(refusal(upgrade(game, id, 'hold'))).toContain('A dock mends a hull and fits a drill pack. That is a job for a yard.');
+      expect(refusal(buyCraft(game, id, 'wren'))).toBe(towns[id].name + ' does not sell one.');
+      expect(refusal(sellCraft(game, id, 0))).toBe('Nobody at ' + towns[id].name + ' deals in craft.');
+      if (docks.includes(id)) expect(ok(fitDrill(game, id, 0)).craft[0].pack).toBe('drill');
+      else expect(refusal(fitDrill(game, id, 0))).toBe('Nobody at ' + towns[id].name + ' fits one.');
+    }
+  });
+  it('T12: holds a hull at 10 points only where somebody can mend it, so she is never stuck at a port with no dock', () => {
+    for (const id of townIds) {
+      const game = { ...ok(payBerth(lying(id))), hull: LIMP_HULL };
+      if (towns[id].places.includes('yard')) expect(castOffHold(game), id).toMatch(/A yard must see her/);
+      else expect(castOffHold(game), id).toBeUndefined();
+    }
+  });
   it('mends a hull for less than a raider asks: 20 points under the smallest toll at every port', () => {
     expect(20 * REPAIR_YARD).toBeLessThan(MIN_TOLL);
     expect(20 * REPAIR_OUTFITTER).toBeLessThan(MIN_TOLL);
@@ -102,7 +132,13 @@ describe('T9: what each yard offers, and nothing else', () => {
       const q = repairQuote(game, id, 20);
       expect(q.points).toBe(20);
       expect(q.cost, id).toBeLessThan(MIN_TOLL);
-      expect(q.rate).toBe(id === 'occator' ? REPAIR_OUTFITTER : REPAIR_YARD);
+      // Two ports have nobody who mends a hull: the Aerostat and Psyche Deep.
+      if (!towns[id].places.includes('yard')) {
+        expect(['ishtar', 'psyche-deep']).toContain(id);
+        expect(refusal(repair(game, id, 20))).toBe('Nobody at ' + towns[id].name + ' mends a hull.');
+        continue;
+      }
+      expect(q.rate).toBe(towns[id].yard >= 2 ? REPAIR_YARD : REPAIR_OUTFITTER);
       const mended = ok(repair(game, id, 20));
       expect(mended.hull).toBe(50);
       expect(game.purse - mended.purse).toBe(q.cost);

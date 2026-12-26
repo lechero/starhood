@@ -9,7 +9,7 @@ import { answer, crewSay, say, wantedSay } from './words';
 // The shipyard and the outfitter: where she is mended and improved. Work
 // costs money and hours on the clock, and she cannot cast off from the slip.
 
-/** Credits for a point of hull. Twenty points cost less than the smallest toll, at a yard and at the outfitter. */
+/** Credits for a point of hull. Twenty points cost less than the smallest toll, at a yard and at the outfitter. A repair dock asks what the outfitter does. */
 export const REPAIR_YARD = 8;
 export const REPAIR_OUTFITTER = 9;
 const HOURS_A_POINT = 0.5;
@@ -19,12 +19,13 @@ const busyUntil = (game: Game, hours: number) => Math.max(game.busy?.until ?? 0,
 
 export function repairQuote(game: Game, town: TownId, points = Infinity) {
   const max = sheet(game).hullPoints;
-  const rate = towns[town].yard === 1 ? REPAIR_OUTFITTER : REPAIR_YARD;
+  const rate = towns[town].yard >= 2 ? REPAIR_YARD : REPAIR_OUTFITTER;
   const worn = Math.max(0, max - game.hull);
   const mend = Math.max(0, Math.min(worn, points, Math.floor(game.purse / rate)));
   return { points: mend, worn, cost: mend * rate, rate, hours: Math.round(mend * HOURS_A_POINT * workPace(game, true) * 10) / 10, max };
 }
 export function repair(game: Game, town: TownId, points?: number): Did {
+  if (!towns[town].places.includes('yard')) return no('Nobody at ' + towns[town].name + ' mends a hull.');
   const q = repairQuote(game, town, points);
   if (!q.worn) return no(answer(game, town, 'yard', 'sound', 'Her hull is sound: ' + game.hull + ' of ' + q.max + ' points.'));
   if (!q.points) return no(answer(game, town, 'yard', 'short', 'A point of hull costs ' + cr(q.rate) + ' here.'));
@@ -78,7 +79,7 @@ export function sellCraft(game: Game, town: TownId, index: number): Did {
   const craft = game.craft[index];
   if (!craft) return no('That cradle is empty.');
   if (craft.away) return no(craft.name + ' is away. Recall it first.');
-  if (towns[town].yard < 2) return no('The outfitter does not deal in craft.');
+  if (towns[town].yard < 2) return no(towns[town].yard === 1 ? 'The outfitter does not deal in craft.' : 'Nobody at ' + towns[town].name + ' deals in craft.');
   const gain = Math.round((craftKinds[craft.kind].price + (craft.pack ? DRILL_PACK : 0)) / 2);
   const next = book(game, 'Craft', say.booking('craftSold', { craft: craft.name, town: towns[town].name }), gain);
   return did({ ...next, craft: next.craft.filter((_, i) => i !== index) }, answer(game, town, 'yard', 'craftSold', craft.name + ' sold back for ' + cr(gain) + ', half her price.'));
@@ -89,6 +90,7 @@ export function fitDrill(game: Game, town: TownId, index: number): Did {
   if (!craft || craft.kind !== 'wren') return no('A drill pack goes on a Wren.');
   if (craft.pack) return no(craft.name + ' carries one already.');
   if (craft.away) return no(craft.name + ' is away.');
+  if (!towns[town].places.includes('yard')) return no('Nobody at ' + towns[town].name + ' fits one.');
   const paid = pay(game, 'Craft', say.booking('drill', { craft: craft.name, town: towns[town].name }), DRILL_PACK);
   if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
   return did(

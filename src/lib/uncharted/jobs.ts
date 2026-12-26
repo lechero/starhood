@@ -2,6 +2,7 @@ import { credit, heads, jobBonus, loadingPace, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
 import { book, note, short } from './money';
+import { magpie } from './ship';
 import { sheet } from './upgrades';
 import {
   daysOf,
@@ -35,6 +36,11 @@ const clients: Record<TownId, string[]> = {
   shackleton: ['Selene Combine', 'Mars Commonwealth', 'Meridian Lines'],
   'phobos-yard': ['Mars Commonwealth', 'Occator Water Company', 'Ironvale'],
   occator: ['Occator Water Company', 'Mars Commonwealth', 'a prospectors’ cooperative'],
+  ishtar: ['The Ishtar co-operative', 'Meridian Lines', 'Earth Accord'],
+  terminator: ['Earth Accord', 'Meridian Lines', 'Selene Combine'],
+  rheasilvia: ['Halden Ore', 'Occator Water Company', 'Ironvale Security'],
+  'psyche-deep': ['Halden Ore', 'Ironvale Security', 'a prospectors’ cooperative'],
+  'pallas-freehold': ['a captain who gives no name', 'a breakers’ crew', 'a prospectors’ cooperative'],
 };
 /**
  * What a pod pays for a crossing of so many days. A short hop pays by the
@@ -51,10 +57,11 @@ export const headRate = (fare: Pick<Fare, 'boarding' | 'perDay'>, days: number) 
 const allowed = (days: number) => Math.ceil(days * 1.45 + 2.5);
 const round50 = (n: number) => Math.max(50, Math.round(n / 50) * 50);
 
-function cargoOffer(game: Game, from: TownId, window: number, n: number): Offer | undefined {
+/** A cargo for one of the ports this board posts for: its own lanes, or the ports named. */
+function cargoOffer(game: Game, from: TownId, window: number, n: number | string, ports: TownId[] = towns[from].lanes): Offer | undefined {
   const pairs: [GoodsId, TownId][] = [];
   for (const goods of towns[from].sells)
-    for (const to of townIds) if (to !== from && towns[to].wants.includes(goods)) pairs.push([goods, to]);
+    for (const to of ports) if (to !== from && towns[to].wants.includes(goods)) pairs.push([goods, to]);
   if (!pairs.length) return undefined;
   const seed = [game.seed, 'cargo', from, window, n] as const;
   const [goods, to] = pick(pairs, ...seed, 'pair');
@@ -69,12 +76,12 @@ function cargoOffer(game: Game, from: TownId, window: number, n: number): Offer 
     days: allowed(days),
   };
 }
-function fareOffer(game: Game, from: TownId, window: number, n: number): Offer | undefined {
+function fareOffer(game: Game, from: TownId, window: number, n: number | string, ports: TownId[] = towns[from].lanes): Offer | undefined {
   const kinds = (Object.keys(fares) as FareId[]).filter((id) => fares[id].found.includes(from));
-  if (!kinds.length) return undefined;
+  if (!kinds.length || !ports.length) return undefined;
   const seed = [game.seed, 'fare', from, window, n] as const;
   const fare = fares[pick(kinds, ...seed, 'kind')];
-  const to = pick(townIds.filter((t) => t !== from), ...seed, 'to');
+  const to = pick(ports, ...seed, 'to');
   const days = typicalDays(from, to, game, window * WINDOW_DAYS * DAY);
   const count = fare.heads[0] + Math.floor(roll(...seed, 'heads') * (fare.heads[1] - fare.heads[0] + 1));
   return {
@@ -89,12 +96,12 @@ function fareOffer(game: Game, from: TownId, window: number, n: number): Offer |
 
 /** What it takes in fuel, stores and berth to reach the nearest port from here. */
 function fareHome(game: Game, town: TownId) {
-  const to = townIds.filter((t) => t !== town).sort((a, b) => typicalDays(town, a, game) - typicalDays(town, b, game))[0];
+  const to = [...towns[town].lanes].sort((a, b) => typicalDays(town, a, game) - typicalDays(town, b, game))[0];
   const days = typicalDays(town, to, game);
   const fuel = (typicalBurn(town, to, game) * sheet(game).tankKg * towns[town].fuelPerTonne) / 1000;
   const stores = heads(game) * (days + 1) * towns[town].provisionsPerHeadDay;
-  // A hull the yard will not let go is mended out of the advance too.
-  const mend = game.hull <= HULL_HELD ? (HULL_HELD + 5 - game.hull) * 9 : 0;
+  // A hull the yard will not let go is mended out of the advance too, where somebody can mend it.
+  const mend = game.hull <= HULL_HELD && towns[town].places.includes('yard') ? (HULL_HELD + 5 - game.hull) * 9 : 0;
   return { to, days, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
 }
 /** A first assignment as the board shows it on this date: the same job, with the days and the pay the crossing asks for now. */
@@ -117,6 +124,12 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
   const passengers = 1 + Math.floor(roll(game.seed, 'board', town, window, 'f') * 2);
   for (let n = 0; n < passengers; n++) {
     const offer = fareOffer(game, town, window, n);
+    if (offer) offers.push(offer);
+  }
+  // One more posting for a port further out, where this port has a lane to one.
+  const far = towns[town].far;
+  if (far?.length) {
+    const offer = cargoOffer(game, town, window, 'far', far) ?? fareOffer(game, town, window, 'far', far);
     if (offer) offers.push(offer);
   }
   // Never stranded: an empty purse and empty tanks always find one job paid in advance.
@@ -151,6 +164,10 @@ export function jobHold(game: Game, offer: Offer) {
   const days = typicalDays(offer.from, offer.to, game);
   if (days > sheet(game).provisionsDays)
     return 'Too far for her provisions: about ' + daysOf(Math.round(days)) + ', and she carries ' + sheet(game).provisionsDays + '.';
+  // The posting reckons with her class as built. A crossing that burns more than her tank holds waits for another month.
+  const burn = typicalBurn(offer.from, offer.to, game) * magpie.tankKg;
+  if (burn > sheet(game).tankKg)
+    return 'Too far for her tanks this month: about ' + (burn / 1000).toFixed(1) + ' t of fuel, and she carries ' + sheet(game).tankKg / 1000 + ' t.';
 }
 
 /** What a job costs to carry and what it leaves, so nobody needs a calculator. */

@@ -6,7 +6,7 @@ import { dismiss, hire, hires, looking, officers } from './crew';
 import { newGame, tick } from './game';
 import { buy, sell } from './goods';
 import { buyFuel, buyProvisions, payBerth, payCrew, rename } from './harbour';
-import { accept, board, cancel, handOver, load } from './jobs';
+import { accept, board, cancel, handOver, jobHold, load } from './jobs';
 import { drawMeeting, fight, payToll, run } from './raiders';
 import { fareIds, placeIds, townIds, DAY, HOUR, type Did, type Game, type PlaceId, type TownId } from './types';
 import { keepers, towns, type KeeperId } from './towns';
@@ -122,7 +122,7 @@ describe('every line', () => {
   it('is counted: about three hundred of them', () => {
     expect(lines.length).toBeGreaterThanOrEqual(290);
     const count = (group: string) => lines.filter((l) => l.group === group).length;
-    expect(count('greetings')).toBe(14 * 3);
+    expect(count('greetings')).toBe((14 + 16) * 3);
     expect(count('officers')).toBe(4 * 8);
     expect(count('hires')).toBe(12 * 2);
     expect(count('rumours')).toBe(5 * 5);
@@ -177,6 +177,23 @@ describe('one habit of speech each', () => {
     all(said('yusra-halloran'), /\bline/);
     all(said('old-benedikt'), /\?$/);
     all(said('anselm-rao'), /paper|deed/);
+    // The five further ports.
+    all(said('zdenka-aurelio'), /wind/i);
+    all(said('coralie-nwosu'), /\bvote/);
+    all(said('tavish-oduya'), /members/);
+    all(said('ragna-whitlow'), /night|dark|shade|shadow/);
+    all(said('cormac-adeyemi'), /\bheat|\bhot\b/);
+    all(said('philippa-renko'), /shift/i);
+    all(said('ottoline-greaves'), /company/i);
+    all(said('dragan-moyo'), /portion/);
+    all(said('leopold-asante'), /survey/);
+    all(said('bronagh-idowu'), /count/i);
+    all(said('hesper-vallance'), /scale/);
+    all(said('little-anatol'), /\blast\b/i);
+    all(said('ysolde-ferreira'), /flag/);
+    all(said('quillon-mbatha'), /\bask/i);
+    all(said('nan-kettleby'), /table/);
+    all(said('ephraim-dunmore'), /seal/i);
     all(said('broker'), /board/);
     all(said('agent'), /\bread\b/i);
   });
@@ -235,7 +252,7 @@ describe('the picker', () => {
     }
     for (const kind of rumourKinds) twice((seed, last) => say.rumour(kind, long, seed, last));
     twice((seed, last) => say.fare('family', 'pleased', long, seed, last));
-    expect(sets).toBe(14 * 2 + 5 + 1);
+    expect(sets).toBe((14 + 16) * 2 + 5 + 1);
     // The same pattern with another fact in it is still the same line said again.
     for (const seed of seeds) {
       const first = say.rumour('crew', long, seed);
@@ -461,7 +478,8 @@ describe('through the rules', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8])
       for (const town of townIds) {
         const game = lying(town, seed);
-        for (const offer of board(game, town).filter((o) => o.party && !o.pods && o.heads <= 4)) {
+        // A posting further than her stores reach is refused in a figure, not in a line of the agent's.
+        for (const offer of board(game, town).filter((o) => o.party && !o.pods && o.heads <= 4 && !jobHold(game, o))) {
           const taken = answered(accept(game, offer), town, 'jobs', 'taken', /^Taken: /)!;
           answered(cancel(taken, offer.id), town, 'jobs', 'givenBack', /^Given back\./);
           const aboard = answered(load(taken, offer.id), town, 'jobs', 'loaded', /^Loading takes /)!;

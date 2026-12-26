@@ -7,7 +7,12 @@ import type { CraftKind } from './ship';
 export const DAY = 86_400;
 export const HOUR = 3_600;
 
-export const townIds = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
+/** The four ports of the first release: where the story plays, and where crew are hired. */
+export const firstTownIds = ['highport', 'shackleton', 'phobos-yard', 'occator'] as const;
+/** Every port she can call at. The ids are those of the world's own list (`src/lib/world/ports.ts`). */
+export const townIds = [...firstTownIds, 'ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const;
+/** The five that came after: none has a shipyard. */
+export const furtherTownIds = ['ishtar', 'terminator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const satisfies readonly (typeof townIds)[number][];
 export type TownId = (typeof townIds)[number];
 
 export const goodsIds = [
@@ -138,6 +143,38 @@ export interface Call {
   berthPaid: boolean;
   rounds: number;
 }
+/** What can be added to an outpost: a second drill, a bigger bunker, a beacon. */
+export const outpostWorks = ['drill', 'bunker', 'beacon'] as const;
+export type OutpostWork = (typeof outpostWorks)[number];
+/** A drill and a bunker left on a claim. It digs while she is away, in pods. */
+export interface Outpost {
+  /** The second it stands and begins to dig. */
+  ready: number;
+  /** Whole pods in the bunker, and the second they are reckoned to. */
+  pods: number;
+  at: number;
+  works: OutpostWork[];
+  /** A cutter is posted over it until this second. */
+  guardUntil?: number;
+  /** The last window jumpers were drawn for. */
+  seen: number;
+}
+/** Jumpers bound for a claim: the warning, and the second they arrive. */
+export interface Jump {
+  id: string;
+  site: string;
+  /** The raider crew that comes. */
+  crew: string;
+  warned: number;
+  due: number;
+  /** She lay there when they came, and the meeting was opened. */
+  met?: boolean;
+  /** The captain has said to let them have it. */
+  left?: boolean;
+  /** How it ended, and the pods they took. */
+  end?: 'guarded' | 'driven' | 'paid' | 'lost' | 'nothing';
+  lost?: number;
+}
 export interface Deed {
   site: string;
   day: number;
@@ -145,6 +182,9 @@ export interface Deed {
   /** Pods taken out so far. */
   taken: number;
   state: 'held' | 'empty';
+  /** Bought where nobody checks a paper: no registrar has a record of it. */
+  loose?: boolean;
+  outpost?: Outpost;
 }
 export interface Assay {
   day: number;
@@ -161,6 +201,8 @@ export interface Meeting {
   /** Their hull points, guns and drive, as the card reads them. */
   hull: number;
   dropped?: number;
+  /** They have come for the bunker of this claim, and she lies beside it. */
+  site?: string;
 }
 export interface Work {
   item: string;
@@ -231,6 +273,8 @@ export interface Game {
   bench: { queue: Work[]; stock: Partial<Record<GoodsId, number>>; patches: number; decoys: number; belts: number };
   deeds: Deed[];
   assays: Record<string, Assay>;
+  /** Jumpers warned of, and how each ended. The last dozen are kept. */
+  jumps?: Jump[];
   meeting?: Meeting;
   /** She was brought to 10 hull points on this crossing: a tug brings her in, and the fee is booked at the berth. */
   towed?: boolean;

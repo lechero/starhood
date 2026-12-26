@@ -3,7 +3,9 @@ import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
 import { book, note } from './money';
 import { sheet } from './upgrades';
-import { cr, did, no, roll, pick, dayOf, type Did, type Game, type GoodsId, type Meeting } from './types';
+import { settleOutposts } from './outposts';
+import { RAIDER_DAYS, abroad, raiders } from './raider-crews';
+import { cr, did, no, roll, dayOf, type Did, type Game, type GoodsId, type Meeting } from './types';
 import { crewSay, say } from './words';
 
 // Raiders on the lane: run, fight or pay. A meeting can only happen outside
@@ -12,16 +14,7 @@ import { crewSay, say } from './words';
 
 /** No raider works inside this distance from the Sun, in AU. */
 export const PATROLLED_AU = 1.9;
-/** The raiders of this page: names of its own. A raider is a courier's hull with guns on it, at 1.2 g. */
-export const raiders = [
-  { name: 'Cold Tithe', hull: 70, guns: 2, drive: 1.2, word: 'She has been on the Ceres lane since the convoys thinned.' },
-  { name: 'Lean Margin', hull: 70, guns: 2, drive: 1.2, word: 'Down from Jupiter, and a long way from her haven.' },
-  { name: 'Salt Marten', hull: 80, guns: 2, drive: 1.2, word: 'Slow to start a fight and slower to leave one.' },
-] as const;
-/** Days one raider works the lane before another takes her place. */
-export const RAIDER_DAYS = 8;
-/** The raider working the lane on a day: the one the bars name, and the one who comes up astern. */
-export const abroad = (game: Pick<Game, 'seed'>, day: number) => pick(raiders, game.seed, 'seen', Math.floor(day / RAIDER_DAYS));
+export { RAIDER_DAYS, abroad, raiders };
 /** A hull that may not be risked further: she limps in and a yard must see her. */
 export const LIMP_HULL = 10;
 /** What the tug asks for bringing in a ship on 10 hull points. Less than the smallest toll. */
@@ -119,8 +112,15 @@ function plunder(game: Game, share: number): { game: Game; lost: number } {
   }
   return { game: next, lost };
 }
-function close(game: Game, fought: boolean): Game {
-  const met = game.raids.met < 0 ? game.raids.met : -(game.raids.met + 1);
+/**
+ * The meeting is over. `held` says she kept them off: a fight won or a toll
+ * paid. For jumpers at a claim that decides the bunker: held, it is
+ * untouched. Otherwise they take their share of it (`outposts.ts`).
+ */
+function close(game: Game, fought: boolean, held = false): Game {
+  const site = game.meeting?.site;
+  // Jumpers are met at the berth: the lane's count of one meeting a crossing is left as it was.
+  const met = site ? game.raids.met : game.raids.met < 0 ? game.raids.met : -(game.raids.met + 1);
   let next: Game = {
     ...game,
     meeting: undefined,
@@ -129,7 +129,15 @@ function close(game: Game, fought: boolean): Game {
     tally: { ...game.tally, meetings: game.tally.meetings + 1 },
   };
   next = credit(credit(next, 'tactical', 1), 'gunner', 1);
-  return next;
+  if (!site) return next;
+  if (held) next = { ...next, jumps: next.jumps?.map((j) => (j.id === game.meeting!.id ? { ...j, end: fought ? ('driven' as const) : ('paid' as const) } : j)) };
+  return settleOutposts(next);
+}
+/** What became of the bunker, when they had come for a claim. */
+function bunkerWord(before: Game, after: Game) {
+  const jump = before.meeting?.site ? after.jumps?.find((j) => j.id === before.meeting!.id) : undefined;
+  if (!jump) return '';
+  return jump.end === 'lost' ? ' They take ' + jump.lost + ' pods from the bunker.' : ' The bunker is untouched.';
 }
 
 export function run(game: Game, drop = 0): Did {
@@ -146,13 +154,14 @@ export function run(game: Game, drop = 0): Did {
   }
   if (game.bench.decoys) next = { ...next, bench: { ...next.bench, decoys: next.bench.decoys - 1 } };
   const clear = roll(game.seed, a.meeting.id, 'run', drop) < a.run;
-  if (clear) return did(note(close(next, false), say.log('clear', { raider: a.raider.name })), 'She gets clear. ' + a.raider.name + ' falls astern and gives it up.' + (drop ? ' ' + drop + ' pods are gone.' : ''));
+  if (clear) {
+    const away = note(close(next, false), say.log('clear', { raider: a.raider.name }));
+    return did(away, 'She gets clear. ' + a.raider.name + ' falls astern and gives it up.' + (drop ? ' ' + drop + ' pods are gone.' : '') + bunkerWord(game, away));
+  }
   const points = 12 + Math.floor(roll(game.seed, a.meeting.id, 'hit') * 10);
   const taken = plunder(hurt(next, points), 1 / 3);
-  return did(
-    note(close(taken.game, false), say.log('caught', { raider: a.raider.name })),
-    'They catch her. ' + points + ' hull points and ' + taken.lost + ' pods are lost before they let her go.',
-  );
+  const caught = note(close(taken.game, false), say.log('caught', { raider: a.raider.name }));
+  return did(caught, 'They catch her. ' + points + ' hull points and ' + taken.lost + ' pods are lost before they let her go.' + bunkerWord(game, caught));
 }
 /** Hull points a fight costs, least and most: won (18 in the middle, as the fights flown) and lost. */
 export const WON_HULL: [number, number] = [8, 28];
@@ -167,25 +176,23 @@ export function fight(game: Game): Did {
     const points = WON_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'scratch') * (WON_HULL[1] - WON_HULL[0] + 1));
     const salvage = 150 + Math.round(roll(game.seed, a.meeting.id, 'salvage') * 5) * 50;
     next = book(hurt(next, points), 'Toll', say.booking('salvage', { raider: a.raider.name }), salvage);
-    return did(note(close(next, true), say.log('drivenOff', { raider: a.raider.name })), a.raider.name + ' breaks off. It cost ' + points + ' hull points, and what she left behind sold for ' + cr(salvage) + '.');
+    const held = note(close(next, true, true), say.log('drivenOff', { raider: a.raider.name }));
+    return did(held, a.raider.name + ' breaks off. It cost ' + points + ' hull points, and what she left behind sold for ' + cr(salvage) + '.' + bunkerWord(game, held));
   }
   const points = LOST_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'hit') * (LOST_HULL[1] - LOST_HULL[0] + 1));
   const taken = plunder(hurt(next, points), 0.5);
-  return did(
-    note(close(taken.game, true), say.log('beaten', { raider: a.raider.name })),
-    'They have the better of it. ' + points + ' hull points and ' + taken.lost + ' pods are lost.',
-  );
+  const beaten = note(close(taken.game, true), say.log('beaten', { raider: a.raider.name }));
+  return did(beaten, 'They have the better of it. ' + points + ' hull points and ' + taken.lost + ' pods are lost.' + bunkerWord(game, beaten));
 }
 export function payToll(game: Game): Did {
   const a = answers(game);
   if (!a) return no('Nobody is astern.');
   if (a.canPay) {
     const next = book(game, 'Toll', say.booking('toll', { raider: a.raider.name }), -a.toll);
-    return did(note(close(next, false), say.log('tollPaid', { raider: a.raider.name })), 'Paid ' + cr(a.toll) + '. They leave.');
+    const paid = note(close(next, false, true), say.log('tollPaid', { raider: a.raider.name }));
+    return did(paid, 'Paid ' + cr(a.toll) + '. They leave.' + bunkerWord(game, paid));
   }
   const taken = plunder(book(game, 'Toll', say.booking('toll', { raider: a.raider.name }), -game.purse), 0.5);
-  return did(
-    note(close(taken.game, false), say.log('stripped', { raider: a.raider.name })),
-    'The purse does not cover it. They take the ' + cr(game.purse) + ' there is and ' + taken.lost + ' pods.',
-  );
+  const stripped = note(close(taken.game, false), say.log('stripped', { raider: a.raider.name }));
+  return did(stripped, 'The purse does not cover it. They take the ' + cr(game.purse) + ' there is and ' + taken.lost + ' pods.' + bunkerWord(game, stripped));
 }

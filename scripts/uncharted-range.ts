@@ -8,6 +8,10 @@
 // shortest and the longest crossing, the share of dates inside her
 // provisions, and what a full tank has left.
 //
+// `--further` sweeps the lanes of the five further ports instead (Venus,
+// Mercury, Vesta, Psyche, Pallas): every crossing a job board posts to or
+// from one of them.
+//
 // `--json` prints the rows as data. `--save=file.json` prints the table and
 // keeps the rows in a file as well.
 import { writeFileSync } from 'node:fs';
@@ -19,10 +23,13 @@ import { lay } from '../src/lib/uncharted/planner';
 import { stow } from '../src/lib/uncharted/goods';
 import { lines } from '../src/lib/uncharted/upgrades';
 import { magpie } from '../src/lib/uncharted/ship';
+import { towns } from '../src/lib/uncharted/towns';
+import { furtherTownIds, townIds, type TownId } from '../src/lib/uncharted/types';
 import type { Game } from '../src/lib/uncharted/types';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const json = process.argv.includes('--json');
+const further = process.argv.includes('--further');
 const save = process.argv.find((a) => a.startsWith('--save='))?.slice(7);
 const STEP_DAYS = Number(args[0] ?? 15);
 const YEARS = Number(args[1] ?? 3);
@@ -68,6 +75,14 @@ const worlds = ['earth', 'moon', 'mars', 'ceres'];
 const pairs: [string, string][] = [];
 for (const a of worlds) for (const b of worlds) if (a !== b) pairs.push([a, b]);
 pairs.push(['ceres', 'vesta'], ['mars', 'vesta'], ['earth', 'jupiter'], ['ceres', 'jupiter']);
+if (further) {
+  // Every lane a board posts for that begins or ends at one of the five further ports.
+  pairs.length = 0;
+  const isFurther = (id: TownId) => (furtherTownIds as readonly TownId[]).includes(id);
+  for (const from of townIds)
+    for (const to of [...towns[from].lanes, ...(towns[from].far ?? [])])
+      if (isFurther(from) || isFurther(to)) pairs.push([towns[from].world, towns[to].world]);
+}
 
 const known = (list: (number | undefined)[]) => list.filter((x): x is number => x !== undefined);
 const share = (list: (number | undefined)[], limit: number) => known(list).filter((d) => d <= limit).length / Math.max(1, list.length);

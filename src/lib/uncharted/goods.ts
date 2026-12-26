@@ -55,10 +55,57 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     basalt: [40, 'ballast'],
     pgm: [1_100, 'for the trip in'],
   },
+  ishtar: {
+    propellant: [70, 'distilled from the air'],
+    machinery: [260, 'nothing is built on a raft'],
+    food: [130, 'no ground to grow on'],
+    ice: [200, 'water is weight'],
+    metals: [190, 'the raft grows'],
+  },
+  terminator: {
+    metals: [95, 'smelted on the spot'],
+    'iron-nickel': [340, 'the furnaces never stop'],
+    hydrate: [220, 'water for the works'],
+    basalt: [100, 'furnace lining'],
+    pgm: [2_500, 'refined here'],
+    food: [150, 'far from any farm'],
+    ice: [210, 'nothing stays frozen'],
+    machinery: [270, 'the heat eats it'],
+  },
+  rheasilvia: {
+    metals: [120, 'refined below'],
+    basalt: [30, 'spoil from the shafts'],
+    food: [240, 'three shifts eat'],
+    machinery: [350, 'the works wear it out'],
+    ice: [110, 'no ice on Vesta'],
+    propellant: [230, 'ore ships bound in'],
+    'iron-nickel': [170, 'the refinery'],
+    pgm: [1_200, 'for the trip in'],
+  },
+  'psyche-deep': {
+    'iron-nickel': [120, 'the whole world is ore'],
+    food: [270, 'the end of every lane'],
+    machinery: [380, 'the shafts break it'],
+    ice: [140, 'a world of metal'],
+    propellant: [260, 'nobody makes it here'],
+    pgm: [1_150, 'for the trip in'],
+  },
+  // The black market: no papers, so dearer to buy and better to sell.
+  'pallas-freehold': {
+    machinery: [320, 'no papers'],
+    food: [190, 'no papers'],
+    propellant: [160, 'no papers'],
+    ice: [120, 'no questions'],
+    hydrate: [150, 'no questions'],
+    'iron-nickel': [230, 'no questions'],
+    basalt: [70, 'no questions'],
+    pgm: [1_500, 'no questions'],
+    metals: [230, 'no questions'],
+  },
 };
 
-/** How many pods, bought or sold, move a price by a third. */
-const DEPTH = 48;
+/** How many pods, bought or sold, move a price by a third. A port's row may say more: a steady buyer. */
+export const DEPTH = 48;
 const SWING = 1 / 3;
 const SPREAD = 0.05;
 /** A port forgets what you sold it in about ten days. */
@@ -73,7 +120,7 @@ export function glut(game: Game, town: TownId, goods: GoodsId) {
 const mid = (town: TownId, goods: GoodsId, pushed: number) => {
   const base = prices[town][goods]?.[0];
   if (base === undefined) return undefined;
-  return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / DEPTH)));
+  return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / (towns[town].depth ?? DEPTH))));
 };
 export const sellsHere = (town: TownId, goods: GoodsId) => towns[town].sells.includes(goods);
 export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.includes(goods);

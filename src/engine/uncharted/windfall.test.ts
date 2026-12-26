@@ -5,11 +5,11 @@ import { displayDesign, registry } from '../../lib/flight/registry';
 import { lines } from '../../lib/uncharted/upgrades';
 import { classHull } from '../classes/index';
 import { ease } from '../classes/kit';
-import { magpieBodies, magpieMetresPerUnit } from '../classes/magpie';
+import { magpieBells, magpieBodies, magpieMetresPerUnit } from '../classes/magpie';
 import { magpieGuns } from '../gun-points';
 import { windfallCradles } from './cradles';
 import windfallHull from './windfall';
-import { dressLine, extraSeats, gunRings, seatBox, windfallDamage, windfallDress } from './windfall-dress';
+import { bellShutter, dressLine, extraSeats, gunRings, seatBox, windfallDamage, windfallDress } from './windfall-dress';
 import {
   dressLines,
   dressOf,
@@ -116,7 +116,7 @@ describe('what Windfall wears', () => {
     expect(triangles(windfallDress({ ...bare, hold: 3 }, 99, paint))).toBe(full);
   });
 
-  it('stands her new gun rings on the foredeck, under the cabin and on the after deck', () => {
+  it('stands her new gun rings on the foredeck, under the cabin and at the fore end of the after deck', () => {
     expect(gunRings).toHaveLength(lines.mounts.steps[3] - lines.mounts.steps[0]);
     const xs = hull.map((p) => p[0]),
       [aft, fore] = [Math.min(...xs), Math.max(...xs)];
@@ -132,6 +132,9 @@ describe('what Windfall wears', () => {
           z = (mount.at[2] * (fore - aft)) / 400;
         expect(Math.hypot(x - (ring.s - 120), z - ring.z), `ring ${i} on ${mount.id}`).toBeGreaterThan(ring.r + 4);
       }
+      // Nor where the longest part a yard fits on her defense mount would lie: a sensor suite, 18 m, about station 40.
+      const half = 9 / magpieMetresPerUnit;
+      if (ring.up > 0 && ring.s < 100) expect(Math.abs(ring.s - 40), `ring ${i} by the defense mount`).toBeGreaterThan(ring.r + half);
     }
   });
 
@@ -282,6 +285,38 @@ describe('Windfall on the main view', () => {
       expect(boat.scale.x).toBeCloseTo(1 / magpieMetresPerUnit, 12);
     }
     showWindfall(start);
+    she.dispose();
+  });
+
+  it('keeps her bells dark until she burns, once a view tells her the drive', () => {
+    showWindfall(start);
+    const she = windfallHull.make(new Texture());
+    const shutters = named(she.ship, 'Bell shutters') as Mesh;
+    // A view that never says leaves them open: her beds show as the class draws them.
+    expect(shutters.visible).toBe(false);
+    expect(she.bells!(0)).toBe(0);
+    expect(shutters.visible).toBe(true);
+    expect(she.bells!(0.02)).toBeCloseTo(0.5);
+    expect(shutters.visible).toBe(false);
+    expect(she.bells!(1)).toBe(1);
+    expect(shutters.visible).toBe(false);
+    expect(she.bells!(0)).toBe(0);
+    expect(shutters.visible).toBe(true);
+
+    // Each shutter fills the throat astern of everything lit in its bell.
+    const lit: number[][] = [];
+    const glow = model.glow;
+    for (const [i, p] of hull.entries()) if (glow[i] > 1 && p[0] < bellShutter.s - 120 + 4 && Math.abs(p[2]) < magpieBells.r) lit.push(p);
+    expect(lit.length).toBeGreaterThan(20);
+    for (const [x, y, z] of lit) {
+      expect(x).toBeGreaterThan(bellShutter.s - 120);
+      expect(Math.min(...magpieBells.y.map((axis) => Math.hypot(y - axis, z)))).toBeLessThan(bellShutter.r);
+    }
+    for (const [x, y, z] of points(shutters.geometry)) {
+      expect(x).toBeLessThanOrEqual(bellShutter.s - 120 + 1e-6);
+      expect(x).toBeGreaterThan(bellShutter.s - 121);
+      expect(Math.min(...magpieBells.y.map((axis) => Math.hypot(y - axis, z)))).toBeLessThan(bellShutter.r + 1e-6);
+    }
     she.dispose();
   });
 

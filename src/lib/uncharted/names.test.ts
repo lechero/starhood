@@ -5,6 +5,7 @@ import { hires, officers } from './crew';
 import { raiders } from './raiders';
 import { magpie } from './ship';
 import { keepers, towns } from './towns';
+import { PORTS } from '../world/ports';
 import { townIds } from './types';
 
 // Every name this page brings must be new to the game: nobody here is
@@ -34,18 +35,20 @@ describe('C8: nothing borrowed', () => {
   });
   it('gives every officer, hire and keeper a name nobody else in the game has', () => {
     expect(people).toHaveLength(16);
-    expect(keeperNames).toHaveLength(12);
+    // Twelve keepers at the first four ports and sixteen at the five further ones.
+    expect(keeperNames).toHaveLength(12 + 16);
     for (const name of [...people, ...keeperNames]) {
       expect(usedIn(name), name).toEqual([]);
       // The family name alone must be new too: a bridge officer is known by it.
       const family = name.split(' ').at(-1)!;
       expect(usedIn(family), family).toEqual([]);
     }
-    expect(new Set([...people, ...keeperNames]).size).toBe(28);
+    expect(new Set([...people, ...keeperNames]).size).toBe(28 + 16);
   });
   it('gives every site and raider a name of its own', () => {
-    // The four port towns are not new: they are the ports the game's world already has, under the names it gives them.
+    // The port towns are not new: they are the ports the game's world already has, under its ids and the names it gives them.
     expect(townIds.map((id) => towns[id].name)).toContain('Highport');
+    for (const id of townIds) expect(PORTS[id].name, id).toBe(towns[id].name);
     const names = [...sites.map((s) => s.name), ...raiders.map((r) => r.name)];
     expect(names).toHaveLength(16 + 3);
     expect(new Set(names).size).toBe(names.length);

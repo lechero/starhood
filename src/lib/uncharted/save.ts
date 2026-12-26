@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { newGame } from './game';
 import { craftKinds } from './ship';
-import { fareIds, goodsIds, ledgerKinds, lineIds, placeIds, stations, berths, townIds, type Game } from './types';
+import { fareIds, goodsIds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -71,9 +71,35 @@ export const gameSchema = v.object({
     decoys: count,
     belts: count,
   }),
-  deeds: v.array(v.object({ site: id, day: n, price: count, taken: count, state: v.picklist(['held', 'empty']) })),
+  deeds: v.array(
+    v.object({
+      site: id,
+      day: n,
+      price: count,
+      taken: count,
+      state: v.picklist(['held', 'empty']),
+      loose: v.optional(v.boolean()),
+      // An outpost rides beside its deed. A save from before there were any has none.
+      outpost: v.optional(v.object({ ready: n, pods: count, at: n, works: v.array(v.picklist(outpostWorks)), guardUntil: v.optional(n), seen: n })),
+    }),
+  ),
+  jumps: v.optional(
+    v.array(
+      v.object({
+        id,
+        site: id,
+        crew: text,
+        warned: n,
+        due: n,
+        met: v.optional(v.boolean()),
+        left: v.optional(v.boolean()),
+        end: v.optional(v.picklist(['guarded', 'driven', 'paid', 'lost', 'nothing'])),
+        lost: v.optional(count),
+      }),
+    ),
+  ),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
-  meeting: v.optional(v.object({ id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count) })),
+  meeting: v.optional(v.object({ id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id) })),
   towed: v.optional(v.boolean()),
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),

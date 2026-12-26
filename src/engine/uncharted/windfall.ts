@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  BufferAttribute,
   ConeGeometry,
   DoubleSide,
   Group,
@@ -26,7 +27,7 @@ import { loadoutOf } from '../../lib/fitting/locker';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
 import { cradleCount, windfallCradles } from './cradles';
-import { ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
+import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { makeWren } from './wren';
 import { dressOf, hurtOf, windfallLook, windfallLookVersion } from './windfall-look';
 
@@ -114,14 +115,14 @@ function shieldShell() {
       void main(){
         #include <logdepthbuf_fragment>
         float rim=1.-abs(dot(normalize(N),normalize(eye)));
-        gl_FragColor=vec4(vec3(.33,.82,1.)*(.035+.6*pow(rim,3.2))*strength,1.);
+        gl_FragColor=vec4(vec3(.33,.82,1.)*(.012+.5*pow(rim,5.))*strength,1.);
         #include <colorspace_fragment>
       }`,
   });
-  const shell = new Mesh(new SphereGeometry(1, 40, 20), material);
+  const shell = new Mesh(new SphereGeometry(1, 64, 32), material);
   shell.name = 'Shield';
   // Round the whole of her, radiators and mast and cradles too.
-  shell.scale.set(131, 54, 40);
+  shell.scale.set(131, 60, 40);
   shell.position.set(0, 0, 3);
   shell.renderOrder = 3;
   return shell;
@@ -129,11 +130,17 @@ function shieldShell() {
 
 // Reaction mass boiling off through a hole: two pale cones from the hole outward.
 function ventPlume() {
-  const cone = new ConeGeometry(1, 1, 14, 1, true).rotateX(Math.PI).translate(0, 0.5, 0);
+  const cone = new ConeGeometry(1, 1, 14, 8, true).rotateX(Math.PI).translate(0, 0.5, 0);
+  // Gas thins as it spreads: bright at the hole, nothing where the cone ends.
+  const along = cone.attributes.position;
+  const thin = new Float32Array(along.count * 3);
+  for (let i = 0; i < along.count; i++) thin.fill((1 - Math.min(1, along.getY(i))) ** 1.6, 3 * i, 3 * i + 3);
+  cone.setAttribute('color', new BufferAttribute(thin, 3));
   const gas = new MeshBasicMaterial({
     color: 0xbfe6ff,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.3,
     blending: AdditiveBlending,
     depthWrite: false,
     side: DoubleSide,
@@ -162,7 +169,7 @@ function ventPlume() {
         const breath = 1 + 0.12 * Math.sin(clock * (5.3 + 2.1 * i)) * Math.sin(clock * 1.7 + i);
         jet.scale.set(wide * breath, long * (2 - breath), wide * breath);
       });
-      gas.opacity = 0.2 + 0.05 * Math.sin(clock * 7.9);
+      gas.opacity = 0.3 + 0.06 * Math.sin(clock * 7.9);
     },
     dispose() {
       cone.dispose();
@@ -247,6 +254,12 @@ function make(dot: Texture): PlayerHull {
   const vent = ventPlume();
   vent.root.visible = false;
   hull.add(vent.root);
+
+  // Shutters across her bells. They stay open until a view says what her drive is doing.
+  const shutters = new Mesh(bellShutters(), material);
+  shutters.name = 'Bell shutters';
+  shutters.visible = false;
+  hull.add(shutters);
 
   let shown = -1,
     hurt = 0,
@@ -345,6 +358,11 @@ function make(dot: Texture): PlayerHull {
     },
     // The view hands over Aurora's fit. Hers comes with her look.
     dress: () => dressed(),
+    // Her bells are dark while she is not burning: the shutters close, and the view's drive lamps go out with them.
+    bells(drive: number) {
+      shutters.visible = !(drive > 0.001);
+      return Math.min(1, Math.max(0, drive) / 0.04);
+    },
     dispose() {
       for (const made of shapes.values()) made.dispose();
       for (const { mesh: part } of worn.values()) part.geometry.dispose();
@@ -354,6 +372,7 @@ function make(dot: Texture): PlayerHull {
       shield.geometry.dispose();
       shield.material.dispose();
       vent.dispose();
+      shutters.geometry.dispose();
       material.dispose();
     },
   };

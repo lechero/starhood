@@ -16,6 +16,13 @@ export interface PlayerHull {
   damage: Pick<Aurora['damage'], 'hide' | 'update'>;
   chart: (...at: Parameters<Aurora['chart']>) => Object3D;
   dress: Aurora['dress'];
+  /**
+   * Only for a hull whose bells go dark when she is not burning. The view
+   * tells her the drive every frame, from 0 to 1, and she answers how bright
+   * her drive lamps are, from 0 to 1. A hull without it, as Aurora is, keeps
+   * her lamps idling lit.
+   */
+  bells?: (drive: number) => number;
   dispose: () => void;
 }
 export interface PlayerHullSpec {

@@ -274,7 +274,7 @@ const wren = fromArticle(wrenArticle, {
     { label: 'A second one', value: wrenSheet.price, unit: 'cr' },
   ],
   links: [{ to: classPage('Magpie'), as: 'carried by' }],
-  source: { text: true },
+  source: { model: 'wren' },
 });
 
 const round = (n: number, digits = 3) => Number(n.toPrecision(digits));

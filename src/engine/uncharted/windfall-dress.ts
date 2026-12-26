@@ -11,6 +11,7 @@ import {
   green,
   ice,
   lamp,
+  outlet,
   pearl,
   pit,
   plate,
@@ -28,7 +29,7 @@ import {
   white,
   type Ctx,
 } from '../classes/kit';
-import { magpieBodies, magpieCradleRig, magpieMetresPerUnit, magpiePodMetres, magpieRacks } from '../classes/magpie';
+import { magpieBells, magpieBodies, magpieCradleRig, magpieMetresPerUnit, magpiePodMetres, magpieRacks } from '../classes/magpie';
 import { forwardCradle } from './cradles';
 import type { Dress, Hurt } from './windfall-look';
 
@@ -41,7 +42,7 @@ import type { Dress, Hurt } from './windfall-look';
 //   tanks       saddle tanks on the top chord, forward of the gun tub and then aft
 //   provisions  store modules under the keel behind the cabin, then a garden under them
 //   frame       ribs along the spine, doubled plates on the brow, a belt round the stern
-//   gun mounts  a ring on the foredeck, one under the cabin, one on the after deck
+//   gun mounts  a ring on the foredeck, one under the cabin, one at the fore end of the after deck
 //   reactor     a housing under the stern between the cradles, then its radiators
 //   hold        a rack row over each of the first two, then seats outboard at both ends
 //   cabins      two more windows, then a band of cabins round the cabin, then a second
@@ -287,16 +288,21 @@ function frame(c: Ctx, tier: number, foredeckRing: boolean) {
   }
 }
 
-/** Where the gun rings of the line stand, in hull units: on the foredeck, under the cabin and on the after deck. */
-export const gunRings: { s: number; z: number; r: number; up: 1 | -1 }[] = [
-  { s: 227.2, z: roof(227.2 - 3.5) + 0.2, r: 3.5, up: 1 },
+const afterDeck = (s: number) => ease(stern, s)[2];
+/**
+ * Where the gun rings of the line stand, in hull units: on the foredeck, under
+ * the cabin, and at the fore end of the after deck. The third is clear of what
+ * a yard fits on her defense mount, which has the middle of that deck.
+ */
+export const gunRings: { s: number; z: number; r: number; up: 1 | -1; falls?: number }[] = [
+  { s: 227.2, z: roof(227.2 - 3.5) + 0.2, r: 3.5, up: 1, falls: roof(227.2 + 3.5) },
   { s: 204.5, z: keel(204.5), r: 4.6, up: -1 },
-  { s: 29, z: 9, r: 4.9, up: 1 },
+  { s: 61.2, z: afterDeck(61.2 - 4.4) + 0.2, r: 4.4, up: 1, falls: afterDeck(61.2 + 4.4) },
 ];
 function mounts(c: Ctx, tier: number) {
-  gunRings.slice(0, tier).forEach(({ s, z, r, up }, i) => {
-    // The foredeck falls away forward, so its ring stands on a skirt.
-    const deep = i === 0 ? z - roof(s + r) + 0.5 : 0.5;
+  gunRings.slice(0, tier).forEach(({ s, z, r, up, falls }) => {
+    // Where the deck falls away forward, the ring stands on a skirt.
+    const deep = falls === undefined ? 0.5 : z - falls + 0.5;
     spin(
       c,
       s,
@@ -497,6 +503,49 @@ function bunker(c: Ctx, tier: number) {
 // The liveries pods come in, as on her first racks.
 const liveries = (paint: number) => [white, paint, silver, white, shade(amber, -0.2), pearl, paint, steel];
 const context = (paint: number): Ctx => ({ ...quality('flight'), b: new HullBuilder(), paint, racks: 0 });
+
+/**
+ * A shutter across the throat of each bell, astern of the lit bed: closed
+ * while she is not burning, so her bells are dark in the flip. Hull units.
+ */
+export const bellShutter = (() => {
+  // As kit's `bell` draws it: the throat narrows from the lip to the bed, which lies 0.4 to 0.46 of the way in.
+  const inward = 0.35,
+    wall = magpieBells.r * (0.8 + ((0.58 - 0.8) * (inward - 0.22)) / (0.46 - 0.22));
+  return { s: outlet + inward * (magpieBells.root - outlet), r: wall + 0.08 };
+})();
+export function bellShutters(): BufferGeometry {
+  const c = context(0);
+  const { s, r } = bellShutter;
+  for (const y of magpieBells.y) {
+    turn(
+      c,
+      y,
+      0,
+      [
+        [s, r],
+        [s - 0.12, r * 0.24],
+        [s - 0.3, 0],
+      ],
+      pit,
+      { seg: 18, coat: (_, i) => (i % 3 ? pit : shade(slate, -0.5)) },
+    );
+    // The hub the blades close on.
+    turn(
+      c,
+      y,
+      0,
+      [
+        [s - 0.1, r * 0.24],
+        [s - 0.45, r * 0.18],
+        [s - 0.5, 0],
+      ],
+      shade(slate, -0.35),
+      { seg: 12 },
+    );
+  }
+  return c.b.geometry();
+}
 
 /** One line of the dress alone at a tier, for a test or a picture. */
 export function dressLine(line: keyof Dress, tier: number, paint: number): BufferGeometry {

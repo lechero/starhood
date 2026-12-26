@@ -1,7 +1,8 @@
 import { credit, mateAt, skill } from './crew';
 import { freePods, goodsNames, listPrice, stow } from './goods';
 import { book, note, pay } from './money';
-import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId } from './types';
+import { towns } from './towns';
+import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId, type TownId } from './types';
 import { answer, say } from './words';
 
 // Sixteen places in the belt that can be bought, in three rings. The paper
@@ -60,6 +61,12 @@ export const ASSAY_SHARE = 0.05;
 export const ASSAY_HOURS = 6;
 /** Days between one site leaving the list and another coming. */
 export const LISTING_DAYS = 6;
+/** What a deed costs less where nobody checks its paper, and the share of a fair price that table pays to take one back. */
+export const LOOSE_OFF = 0.25;
+export const LOOSE_BACK = 0.4;
+
+/** The claims office she stands in: this port's own, or the registrar at Occator when she is anywhere else. */
+export const officeOf = (game: Pick<Game, 'call'>): TownId => (game.call && towns[game.call.town].cabinet ? game.call.town : 'occator');
 
 /** The true reserve of a site in this save, in pods. An assay never moves it. */
 export function trueReserve(game: Pick<Game, 'seed'>, s: Site) {
@@ -83,15 +90,23 @@ function gone(game: Pick<Game, 'seed'>, window: number) {
   }
   return lost;
 }
-/** What the office has on offer today: three or four sites, one of them always small enough to start with. */
-export function listing(game: Game): Site[] {
+/**
+ * What an office has on offer today: three or four sites, one of them always
+ * small enough to start with. The registrar at Occator holds every ring. An
+ * office with a ring of its own shows three from it, and a table where nobody
+ * checks the paper turns the cabinet over from another end.
+ */
+export function listing(game: Game, town: TownId = officeOf(game)): Site[] {
   const window = Math.floor(dayOf(game.at) / LISTING_DAYS);
   const held = new Set(game.deeds.map((d) => d.site));
   const lost = gone(game, window);
-  const free = order(game).filter((s) => !held.has(s.id) && !lost.has(s.id));
+  const { rings, unchecked } = towns[town].cabinet ?? {};
+  const free = order(game).filter((s) => !held.has(s.id) && !lost.has(s.id) && (!rings || rings.includes(s.ring)));
   if (!free.length) return [];
   const shown: Site[] = [];
-  for (let i = 0; i < free.length && shown.length < 4; i++) shown.push(free[(window + i) % free.length]);
+  const most = rings ? 3 : 4;
+  const from = window + (unchecked ? 7 : 0);
+  for (let i = 0; i < free.length && shown.length < most; i++) shown.push(free[(from + i) % free.length]);
   const small = free.find((s) => s.grade === 'D');
   if (small && !shown.some((s) => s.grade === 'D')) shown[shown.length - 1] = small;
   return shown;
@@ -103,9 +118,11 @@ export const knownRange = (game: Game, s: Site): [number, number] => {
   return assay ? [assay.low, assay.high] : s.reserve;
 };
 /** The price today. Good news from an assay raises it by a third after a day's grace. */
-export function priceOf(game: Game, s: Site) {
+export function priceOf(game: Game, s: Site, town: TownId = officeOf(game)) {
   const assay = game.assays[s.id];
-  return assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  const price = assay?.graceUntil !== undefined && dayOf(game.at) > assay.graceUntil ? Math.round((s.price * 4) / 3 / 50) * 50 : s.price;
+  // A table that checks no paper asks a quarter less for it.
+  return towns[town].cabinet?.unchecked ? Math.round((price * (1 - LOOSE_OFF)) / 50) * 50 : price;
 }
 export const assayFee = (s: Site) => Math.round(s.price * ASSAY_SHARE);
 
@@ -124,6 +141,7 @@ export function look(game: Game, id: string): Did {
 }
 export function assay(game: Game, id: string): Did {
   const s = siteOf(id);
+  if (towns[officeOf(game)].cabinet?.unchecked) return no('Nobody at this table checks a paper. An assay is bought at a registrar’s office: Occator Exchange or Rheasilvia Works.');
   if (!s || !listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
   const known = game.assays[id];
   const real = trueReserve(game, s);
@@ -155,23 +173,27 @@ export function buyClaim(game: Game, id: string): Did {
   if (!listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
   if (game.deeds.length >= MAX_DEEDS) return no(answer(game, game.call?.town, 'claims', 'limit', 'Eight deeds is the limit. Hand one back first.'));
   const price = priceOf(game, s);
+  const loose = !!towns[officeOf(game)].cabinet?.unchecked;
   const paid = pay(game, 'Claim', say.booking('deed', { site: s.name }), price);
   if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   return did(
-    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price, taken: 0, state: 'held' }] },
-    answer(game, game.call?.town, 'claims', 'claim', s.name + ' is yours for ' + cr(price) + '. The deed puts it on your chart.'),
+    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price, taken: 0, state: 'held', ...(loose ? { loose } : {}) }] },
+    answer(game, game.call?.town, 'claims', 'claim', s.name + ' is yours for ' + cr(price) + '. The deed puts it on your chart.' + (loose ? ' No registrar has a record of it.' : '')),
   );
 }
-/** What a deed fetches when handed back: 60% of a fair price for what is left in the ground. */
-export function sellBackValue(game: Game, deed: Deed) {
+/** What a deed fetches when handed back: 60% of a fair price for what is left in the ground, and 40% at a table that checks no paper. */
+export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(game)) {
   const s = siteOf(deed.site)!;
   const worth = leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
-  return Math.round((worth * 0.6) / 50) * 50;
+  return Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
 }
 export function sellBack(game: Game, id: string): Did {
   const deed = game.deeds.find((d) => d.site === id);
   if (!deed) return no('You hold no deed of that site.');
   if (game.craft.some((c) => c.away?.site === id)) return no('A craft is working it. Recall it first.');
+  if (deed.loose && !towns[officeOf(game)].cabinet?.unchecked) return no('The registrar has no record of that deed. Only a table that checks no paper takes it back.');
+  // The outpost goes with the deed. What it dug is hers and is brought up first.
+  if (deed.outpost && deed.outpost.pods >= 1) return no('The bunker at ' + siteOf(id)!.name + ' holds ' + deed.outpost.pods + ' pods. Bring them up first.');
   const gain = sellBackValue(game, deed);
   const s = siteOf(id)!;
   const next = gain ? book(game, 'Claim', say.booking('deedBack', { site: s.name }), gain) : game;

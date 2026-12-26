@@ -7,6 +7,7 @@ import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPa
 import { seePrices, usedPods } from './goods';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
+import { settleOutposts } from './outposts';
 import { LIMP_HULL, PATROLLED_AU, TOW_FEE, clearLane, drawMeeting, payToll } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { advanceStory } from './story';
@@ -87,7 +88,7 @@ const worldName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Why she cannot cast off now, whatever the course. */
 export function castOffHold(game: Game): string | undefined {
-  if (game.meeting) return game.meeting.raider + ' is astern. Answer her first.';
+  if (game.meeting) return game.meeting.raider + (game.meeting.site ? ' is at your claim. Answer her first.' : ' is astern. Answer her first.');
   if (game.busy && game.busy.until > game.at)
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
   const call = game.call;
@@ -95,7 +96,9 @@ export function castOffHold(game: Game): string | undefined {
     return 'The berth at ' + towns[call.town].name + ' is not paid: ' + cr(berthFee(game, call.town)) + ' at the harbour office.';
   if (game.inPort && Math.round(game.owed) > game.purse)
     return 'The crew is owed ' + cr(game.owed) + ' and will not cast off until they are paid.';
-  if (call && game.hull <= LIMP_HULL) return 'Her hull is at ' + game.hull + ' points. A yard must see her before she casts off.';
+  // Where nobody can mend her she may limp on: the next port with a dock will hold her.
+  if (call && game.hull <= LIMP_HULL && towns[call.town].places.includes('yard'))
+    return 'Her hull is at ' + game.hull + ' points. A yard must see her before she casts off.';
   if (game.craft.some((c) => c.away)) return game.craft.find((c) => c.away)!.name + ' is out at a claim. Recall it first.';
 }
 export const hoursLeft = (seconds: number) => {
@@ -275,6 +278,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   if (left) next = castOff(next);
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = settleDigs(next);
+  // Outposts dig while she is away, and jumpers come for what they dug.
+  if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort) next = underWay(next, facts.au);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);

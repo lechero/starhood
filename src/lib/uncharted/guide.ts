@@ -5,7 +5,7 @@ import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
 import { craftKinds, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
-import { fareIds, goodsIds, lineIds, townIds } from './types';
+import { fareIds, firstTownIds, goodsIds, lineIds, townIds, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -41,17 +41,18 @@ export const portRows = () =>
   townIds.map((id) => {
     const t = towns[id];
     return row(
-      t.name, t.worldName, t.owner, t.yard === 1 ? 'outfitter' : 'yard, tier ' + t.yard, n(t.fuelPerTonne) + ' cr', t.berthFee + ' cr', t.provisionsPerHeadDay + ' cr',
-      t.sells.map((g) => goodsNames[g].toLowerCase()).join(', '), t.places.includes('claims') ? 'yes' : 'no',
+      t.name, t.worldName, t.owner, t.yard >= 2 ? 'yard, tier ' + t.yard : t.yard === 1 ? 'outfitter' : t.places.includes('yard') ? 'repair dock' : 'none', n(t.fuelPerTonne) + ' cr', t.berthFee + ' cr', t.provisionsPerHeadDay + ' cr',
+      t.sells.map((g) => goodsNames[g].toLowerCase()).join(', '),
+      !t.cabinet ? 'no' : t.cabinet.unchecked ? 'a table, no paper checked' : t.cabinet.rings ? 'the deep belt' : 'yes',
     );
   });
 
 /** One row for each kind of goods: at each port what a pod costs, what it fetches, and why. */
-export const priceRows = () =>
+export const priceRows = (ids: readonly TownId[] = firstTownIds) =>
   goodsIds.map((goods) =>
     row(
       goodsNames[goods],
-      ...townIds.map((id) => {
+      ...ids.map((id) => {
         const entry = prices[id][goods];
         if (!entry) return '·';
         const parts = [sellsHere(id, goods) ? 'costs ' + n(cost(entry[0])) : '', wantsHere(id, goods) ? 'pays ' + n(bid(entry[0])) : ''].filter(Boolean);

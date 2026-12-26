@@ -50,13 +50,14 @@ describe('U4: a crossing on a date, before the planner is asked', () => {
     const mass = massOf(game);
     const out = burnOf(126, mass, 12_000);
     expect(thereAndBack(out, 12_000, mass).short).toBeGreaterThan(0);
-    expect(farHold(game, { from: 'ceres', to: 'vesta', seconds: 30 * DAY, fuelKg: out })).toMatch(/No port at Vesta: she carries fuel for the way back too, and is \d+\.\d t short of it\./);
-    expect(farHold(game, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: out })).toMatch(/stores for the way back too\. 154 days/);
-    // A port sells fuel and stores: nothing is asked for the way back.
+    expect(farHold(game, { from: 'ceres', to: 'jupiter', seconds: 30 * DAY, fuelKg: out })).toMatch(/No port at Jupiter: she carries fuel for the way back too, and is \d+\.\d t short of it\./);
+    expect(farHold(game, { from: 'ceres', to: 'jupiter', seconds: 77 * DAY, fuelKg: out })).toMatch(/stores for the way back too\. 154 days/);
+    // A port sells fuel and stores: nothing is asked for the way back. Vesta has one now.
+    expect(farHold(game, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: out })).toBeUndefined();
     expect(farHold(game, { from: 'mars', to: 'ceres', seconds: 77 * DAY, fuelKg: out })).toBeUndefined();
-    // Tier 3 tanks and a second store module carry her to Vesta and home.
+    // Tier 3 tanks and a second store module carry her to a world with no port and home.
     const fitted = { ...game, upgrades: { tanks: 3 as const, provisions: 2 as const }, fuel: 22_000 };
     const far = burnOf(126, massOf(fitted), 22_000);
-    expect(farHold(fitted, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: far })).toBeUndefined();
+    expect(farHold(fitted, { from: 'ceres', to: 'jupiter', seconds: 77 * DAY, fuelKg: far })).toBeUndefined();
   });
 });

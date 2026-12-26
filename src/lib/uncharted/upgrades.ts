@@ -161,7 +161,9 @@ export function offerOf(game: Pick<Game, 'upgrades'>, town: TownId, id: LineId) 
         ? next === 1
           ? 'The outfitter fits Operations and Engineering only. That is a job for a yard.'
           : 'That is a job for a yard, not an outfitter.'
-        : 'That is a job for Highport or Phobos Yard.'
+        : yard === 0
+          ? 'A dock mends a hull and fits a drill pack. That is a job for a yard.'
+          : 'That is a job for Highport or Phobos Yard.'
       : undefined;
   return {
     line,

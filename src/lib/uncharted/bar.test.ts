@@ -90,7 +90,7 @@ describe('T10: the bar tells only what is true', () => {
       let game = call('highport', seed);
       const heard: string[] = [];
       for (let visit = 0; visit < 12; visit++) {
-        game = { ...game, at: visit * 2 * DAY, call: { town: townIds[visit % 4], since: visit * 2 * DAY, berthPaid: true, rounds: 0 }, purse: 5_000 };
+        game = { ...game, at: visit * 2 * DAY, call: { town: townIds[visit % townIds.length], since: visit * 2 * DAY, berthPaid: true, rounds: 0 }, purse: 5_000 };
         for (let n = 0; n < ROUNDS_A_CALL; n++) {
           const told = round(game);
           if ('no' in told) break;

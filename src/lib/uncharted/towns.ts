@@ -2,7 +2,8 @@ import { burnOf, leg } from './legs';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { DAY, type Game, type GoodsId, type PlaceId, type TownId } from './types';
 
-// The four ports of the first release. A fifth is one more row.
+// The four ports of the first release, and five more from Mercury to Psyche.
+// Each is one row: what it has, what it charges, who keeps its counters.
 //
 // Two names for one place, decided: the flight side calls its stations round
 // Earth Meridian 01 to 08, and the world calls its port there Highport. On
@@ -22,6 +23,22 @@ export type KeeperId =
   | 'yusra-halloran'
   | 'old-benedikt'
   | 'anselm-rao'
+  | 'zdenka-aurelio'
+  | 'coralie-nwosu'
+  | 'tavish-oduya'
+  | 'ragna-whitlow'
+  | 'cormac-adeyemi'
+  | 'philippa-renko'
+  | 'ottoline-greaves'
+  | 'dragan-moyo'
+  | 'leopold-asante'
+  | 'bronagh-idowu'
+  | 'hesper-vallance'
+  | 'little-anatol'
+  | 'ysolde-ferreira'
+  | 'quillon-mbatha'
+  | 'nan-kettleby'
+  | 'ephraim-dunmore'
   | 'broker'
   | 'agent';
 
@@ -45,6 +62,22 @@ export const keepers: Record<KeeperId, Keeper> = {
   'yusra-halloran': { id: 'yusra-halloran', name: 'Yusra Halloran', role: 'Harbour master', about: 'Keeps the long hall in order and the yellow line painted.' },
   'old-benedikt': { id: 'old-benedikt', name: 'Old Benedikt', role: 'Soup counter', about: 'Answers every question with another one, and a bowl.' },
   'anselm-rao': { id: 'anselm-rao', name: 'Anselm Rao', role: 'Registrar of claims', about: 'Never says a site is good. He says what the paper says.' },
+  'zdenka-aurelio': { id: 'zdenka-aurelio', name: 'Zdenka Aurelio', role: 'Mooring master', about: 'Reads the wind before she reads your papers, and trusts the wind more.' },
+  'coralie-nwosu': { id: 'coralie-nwosu', name: 'Coralie Nwosu', role: 'Galley cook', about: 'Feeds the whole raft from one stove and hears every vote before it is cast.' },
+  'tavish-oduya': { id: 'tavish-oduya', name: 'Tavish Oduya', role: 'Market steward', about: 'Keeps the co-op’s prices. Every one was voted on, and he will say by whom.' },
+  'ragna-whitlow': { id: 'ragna-whitlow', name: 'Ragna Whitlow', role: 'Harbour master', about: 'Keeps to the night side and has not stood in sunlight for six years, by choice.' },
+  'cormac-adeyemi': { id: 'cormac-adeyemi', name: 'Cormac Adeyemi', role: 'Dock foreman', about: 'Mends hulls between furnace shifts and measures everything in heats.' },
+  'philippa-renko': { id: 'philippa-renko', name: 'Philippa Renko', role: 'Canteen keeper', about: 'Runs the canteen for three shifts and knows which of them is behind.' },
+  'ottoline-greaves': { id: 'ottoline-greaves', name: 'Ottoline Greaves', role: 'Harbour clerk', about: 'Halden’s clerk at the works. Stamps everything twice, once for the company.' },
+  'dragan-moyo': { id: 'dragan-moyo', name: 'Dragan Moyo', role: 'Canteen cook', about: 'Cooks nine hundred portions a day and will not say which shift is his favourite.' },
+  'leopold-asante': { id: 'leopold-asante', name: 'Leopold Asante', role: 'Registrar of the deep belt', about: 'A Halden man who files against Halden whenever the survey says so.' },
+  'bronagh-idowu': { id: 'bronagh-idowu', name: 'Bronagh Idowu', role: 'Harbour master', about: 'Counts ships in at the shaft head, and counts again when one is late.' },
+  'hesper-vallance': { id: 'hesper-vallance', name: 'Hesper Vallance', role: 'Weighmaster', about: 'Trusts the scale and nothing else on Psyche.' },
+  'little-anatol': { id: 'little-anatol', name: 'Little Anatol', role: 'Canteen keeper', about: 'Two metres tall. Serves the last hot meal on the lane.' },
+  'ysolde-ferreira': { id: 'ysolde-ferreira', name: 'Ysolde Ferreira', role: 'Berth keeper', about: 'Keeps the berth book of a port with no flag. Paid up is the only paper she reads.' },
+  'quillon-mbatha': { id: 'quillon-mbatha', name: 'Quillon Mbatha', role: 'Floor dealer', about: 'Has never asked where a pod came from and will not start with yours.' },
+  'nan-kettleby': { id: 'nan-kettleby', name: 'Nan Kettleby', role: 'Barkeeper', about: 'Pours for raider crews and freighter crews at one counter, a table apart.' },
+  'ephraim-dunmore': { id: 'ephraim-dunmore', name: 'Ephraim Dunmore', role: 'Deed seller', about: 'Sells deeds from a folding table. The seal is real. He does not say whose it was.' },
   broker: { id: 'broker', name: 'The broker', role: 'Broker', about: 'A clerk in the grey of the exchange.' },
   agent: { id: 'agent', name: 'The shipping agent', role: 'Shipping agent', about: 'A clerk in the blue of the shipping office.' },
 };
@@ -73,6 +106,14 @@ export interface Town {
   wants: GoodsId[];
   /** How far from the Sun, for the patrol line: no raider inside 1.9 AU. */
   au: number;
+  /** The ports its job board posts for. */
+  lanes: TownId[];
+  /** Ports further out: the board has one more posting, for one of them. */
+  far?: TownId[];
+  /** Pods that move a price here by a third. A steady buyer takes more. Left out: 48. */
+  depth?: number;
+  /** Its claims office: the rings its cabinet holds (left out: all three), and whether anybody checks the paper. */
+  cabinet?: { rings?: ('ground' | 'drift' | 'deep')[]; unchecked?: boolean };
 }
 
 const base = ['harbour', 'exchange', 'yard', 'bar', 'jobs'] as const satisfies readonly PlaceId[];
@@ -104,6 +145,8 @@ export const towns: Record<TownId, Town> = {
     sells: ['machinery', 'food'],
     wants: ['ice', 'metals', 'iron-nickel', 'pgm'],
     au: 1,
+    lanes: ['shackleton', 'phobos-yard', 'occator'],
+    far: ['ishtar', 'terminator'],
   },
   shackleton: {
     id: 'shackleton',
@@ -123,6 +166,8 @@ export const towns: Record<TownId, Town> = {
     sells: ['propellant', 'metals'],
     wants: ['machinery', 'food', 'hydrate', 'basalt'],
     au: 1,
+    lanes: ['highport', 'phobos-yard', 'occator'],
+    far: ['ishtar', 'terminator'],
   },
   'phobos-yard': {
     id: 'phobos-yard',
@@ -142,6 +187,8 @@ export const towns: Record<TownId, Town> = {
     sells: ['food'],
     wants: ['machinery', 'propellant', 'ice', 'metals', 'iron-nickel'],
     au: 1.52,
+    lanes: ['highport', 'shackleton', 'occator'],
+    far: ['ishtar', 'rheasilvia'],
   },
   occator: {
     id: 'occator',
@@ -162,6 +209,115 @@ export const towns: Record<TownId, Town> = {
     sells: ['ice', 'hydrate'],
     wants: ['machinery', 'food', 'ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm'],
     au: 2.77,
+    lanes: ['highport', 'shackleton', 'phobos-yard'],
+    far: ['rheasilvia', 'psyche-deep', 'pallas-freehold'],
+    cabinet: {},
+  },
+  // ── Five more, from Mercury to Psyche. None has a shipyard: three can mend a hull. ──
+  ishtar: {
+    id: 'ishtar',
+    name: 'Ishtar Aerostat',
+    world: 'venus',
+    worldName: 'Venus',
+    owner: 'Independents',
+    line: 'A raft of gas cells riding above the clouds of Venus. The co-op sells what it distils and flies nobody’s flag.',
+    ink: '#f2c36b',
+    yard: 0,
+    places: ['harbour', 'exchange', 'bar', 'jobs'],
+    names: { harbour: 'Mooring office', exchange: 'Co-op market', bar: 'Galley' },
+    keepers: { harbour: 'zdenka-aurelio', exchange: 'tavish-oduya', yard: undefined, bar: 'coralie-nwosu', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 85,
+    berthFee: 20,
+    provisionsPerHeadDay: 3,
+    sells: ['propellant'],
+    wants: ['machinery', 'food', 'ice', 'metals'],
+    au: 0.72,
+    lanes: ['highport', 'shackleton', 'phobos-yard', 'terminator'],
+  },
+  terminator: {
+    id: 'terminator',
+    name: 'Terminator Foundry',
+    world: 'mercury',
+    worldName: 'Mercury',
+    owner: 'Earth Accord',
+    line: 'A smelter that walks the line between day and night on Mercury. It buys ore by the pod and has never had enough.',
+    ink: '#ffb347',
+    yard: 0,
+    places: ['harbour', 'exchange', 'yard', 'bar', 'jobs'],
+    names: { exchange: 'Ore desk', yard: 'Repair dock', bar: 'Shift canteen' },
+    keepers: { harbour: 'ragna-whitlow', exchange: 'broker', yard: 'cormac-adeyemi', bar: 'philippa-renko', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 130,
+    berthFee: 45,
+    provisionsPerHeadDay: 4,
+    sells: ['metals'],
+    wants: ['iron-nickel', 'hydrate', 'basalt', 'pgm', 'food', 'ice', 'machinery'],
+    au: 0.39,
+    lanes: ['highport', 'shackleton', 'ishtar'],
+    depth: 144,
+  },
+  rheasilvia: {
+    id: 'rheasilvia',
+    name: 'Rheasilvia Works',
+    world: 'vesta',
+    worldName: 'Vesta',
+    owner: 'Halden Ore',
+    line: 'Halden’s mines and refinery in the great southern basin of Vesta. Three shifts, one canteen, and the registrar of the deep belt.',
+    ink: '#c9a06b',
+    yard: 0,
+    places: ['harbour', 'exchange', 'yard', 'bar', 'jobs', 'claims'],
+    names: { exchange: 'Company store', yard: 'Repair shed', bar: 'Canteen' },
+    // The shed is the company's, and so is she.
+    keepers: { harbour: 'ottoline-greaves', exchange: 'broker', yard: 'ottoline-greaves', bar: 'dragan-moyo', jobs: 'agent', claims: 'leopold-asante' },
+    fuelPerTonne: 100,
+    berthFee: 40,
+    provisionsPerHeadDay: 4,
+    sells: ['metals', 'basalt'],
+    wants: ['food', 'machinery', 'ice', 'propellant', 'iron-nickel', 'basalt', 'pgm'],
+    au: 2.36,
+    lanes: ['occator', 'phobos-yard', 'psyche-deep', 'pallas-freehold'],
+    cabinet: { rings: ['deep'] },
+  },
+  'psyche-deep': {
+    id: 'psyche-deep',
+    name: 'Psyche Deep',
+    world: 'psyche',
+    worldName: 'Psyche',
+    owner: 'Halden Ore',
+    line: 'A Halden shaft town on a world of metal. Fuel, a market, and more raiders on the lane than anywhere in Sol.',
+    ink: '#b8c4d6',
+    yard: 0,
+    places: ['harbour', 'exchange', 'bar', 'jobs'],
+    names: { exchange: 'Weigh house', bar: 'Shaft-head canteen', jobs: 'Notice wall' },
+    keepers: { harbour: 'bronagh-idowu', exchange: 'hesper-vallance', yard: undefined, bar: 'little-anatol', jobs: 'agent', claims: undefined },
+    fuelPerTonne: 140,
+    berthFee: 35,
+    provisionsPerHeadDay: 5,
+    sells: ['iron-nickel'],
+    wants: ['food', 'machinery', 'ice', 'propellant', 'iron-nickel', 'pgm'],
+    au: 2.92,
+    lanes: ['occator', 'phobos-yard', 'rheasilvia', 'pallas-freehold'],
+  },
+  'pallas-freehold': {
+    id: 'pallas-freehold',
+    name: 'Pallas Freehold',
+    world: 'pallas',
+    worldName: 'Pallas',
+    owner: 'Nobody',
+    line: 'Nobody’s port. The raider crews call it home, and nobody on its market floor asks for papers.',
+    ink: '#d06a6a',
+    yard: 0,
+    places: ['harbour', 'exchange', 'yard', 'bar', 'jobs', 'claims'],
+    names: { exchange: 'The floor', yard: 'Breakers’ dock', jobs: 'The wall', claims: 'Deed table' },
+    keepers: { harbour: 'ysolde-ferreira', exchange: 'quillon-mbatha', yard: 'ysolde-ferreira', bar: 'nan-kettleby', jobs: 'agent', claims: 'ephraim-dunmore' },
+    fuelPerTonne: 125,
+    berthFee: 25,
+    provisionsPerHeadDay: 5,
+    // The black market: dearer to buy, better to sell, and no paper asked for.
+    sells: ['machinery', 'food', 'propellant'],
+    wants: ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'metals'],
+    au: 2.77,
+    lanes: ['occator', 'rheasilvia', 'psyche-deep'],
+    cabinet: { unchecked: true },
   },
 };
 
@@ -173,6 +329,8 @@ export const placeName = (town: Town, place: PlaceId) => town.names[place] ?? pl
 export const dateOf = (game: Pick<Game, 'epoch' | 'at'> | undefined, at = game?.at ?? 0) =>
   game?.epoch === undefined ? undefined : game.epoch + at / DAY;
 
+/** 26 December 2026: the date the tables below were read on, and the one a crossing is reckoned for when the game's date is not known. */
+export const USUAL_JD = 2_461_400.5;
 /** Days a crossing takes near the end of 2026, when the date is not known. */
 const legs: Record<string, number> = {
   'highport>shackleton': 1.1,
@@ -191,7 +349,7 @@ export function typicalDays(from: TownId, to: TownId, game?: Pick<Game, 'epoch' 
   if (from === to) return 0;
   const jd = dateOf(game, at);
   if (jd !== undefined) return leg(towns[from].world, towns[to].world, jd).days;
-  return legs[from + '>' + to] ?? legs[to + '>' + from] ?? 40;
+  return legs[from + '>' + to] ?? legs[to + '>' + from] ?? leg(towns[from].world, towns[to].world, USUAL_JD).days;
 }
 /** The share of a full tank such a crossing burns, loaded, at 1 g. */
 const burns: Record<string, number> = {
@@ -208,5 +366,5 @@ export function typicalBurn(from: TownId, to: TownId, game?: Pick<Game, 'epoch' 
   if (from === to) return 0;
   const jd = dateOf(game, at);
   if (jd !== undefined) return burnOf(leg(towns[from].world, towns[to].world, jd).deltaV, laden) / laden.tankKg;
-  return burns[from + '>' + to] ?? burns[to + '>' + from] ?? 0.7;
+  return burns[from + '>' + to] ?? burns[to + '>' + from] ?? burnOf(leg(towns[from].world, towns[to].world, USUAL_JD).deltaV, laden) / laden.tankKg;
 }

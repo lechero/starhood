@@ -342,6 +342,335 @@ const anselm: Keeper<'claims'> = {
   },
 };
 
+// ── The keepers of the five further ports ──────────────────────────────
+
+// Zdenka Aurelio, mooring master of Ishtar Aerostat.
+// Habit: the wind. Whatever happens, the wind has a part in it.
+const zdenka: Keeper<'harbour'> = {
+  greet: [
+    'The wind is from the east today, Captain. Moor on the lee side and mind the lines.',
+    'You came down through the wind without scraping a cell. Most first callers do not.',
+    'Wind first, papers after. The wind can kill us and the papers cannot.',
+  ],
+  harbour: {
+    fuel: ['Fuelled, and the wind held steady for it. That is rarer here than the fuel.'],
+    stores: ['Stores are aboard. Lash them: the wind does not care what they cost.'],
+    berth: ['The mooring is paid. Now it is the wind’s business whether you stay on it.'],
+    wages: ['A paid crew holds a line in any wind. Good.'],
+    renamed: ['New name in the mooring book. The wind will not learn it, but I have.'],
+    full: ['She is full. Load her past that and the wind will find the difference.'],
+    short: ['The purse is light. So is everything else up here, and the wind still moves it.'],
+    unpaid: ['The mooring is not paid. When the wind turns I let go the lines of paid ships first.'],
+  },
+};
+
+// Coralie Nwosu, cook of the galley on Ishtar Aerostat.
+// Habit: the vote. The raft votes on everything, and she counts.
+const coralie: Keeper<'bar'> = {
+  greet: [
+    'Sit. The raft voted for stew tonight, and I counted the votes myself.',
+    'We vote on everything here. Nobody has ever voted against a second helping.',
+    'News is like supper on this raft: you get what was voted for. Ask anyway.',
+  ],
+  bar: {
+    round: ['This came up at the last vote, between the stew and the fuel price.'],
+    nothing: ['Nothing new since the last vote. I do not charge for an empty pot.'],
+    enough: ['That is three. The galley has voted, and the vote is that you have heard enough.'],
+    hired: ['If it came to a vote I would say keep that one. Feed them well.'],
+    noBunk: ['No bunk free. Even this raft would not vote to sleep in the galley.'],
+    letGo: ['Ashore here? They will be put to a vote and a job by morning. We waste nobody.'],
+    short: ['The purse says no. Up here even that goes to a vote, and it loses.'],
+  },
+};
+
+// Tavish Oduya, market steward of the co-op on Ishtar Aerostat.
+// Habit: the members. He decides nothing. The members did.
+const tavish: Keeper<'exchange'> = {
+  greet: [
+    'Every price on that slate was set by the members. Argue with them, not with me.',
+    'The members sell what the raft distils and buy what it cannot make. That is most things.',
+    'You are not a member, Captain. You pay the same as one. The members insisted.',
+  ],
+  exchange: {
+    bought: ['Sold to you at the members’ price. They will raise it a little now. They always notice.'],
+    sold: ['Bought for the members. The slate drops a touch: they will not pay twice for one hunger.'],
+    full: ['The members would sell you more. Your hold has the deciding voice.'],
+    short: ['The members give no credit. They tried it once, before my time.'],
+    none: ['Those pods are promised to a job. The members do not buy somebody else’s cargo.'],
+  },
+};
+
+// Ragna Whitlow, harbour master of Terminator Foundry.
+// Habit: the night side. She keeps to the dark and wants you there too.
+const ragna: Keeper<'harbour'> = {
+  greet: [
+    'Stay on the night side of the pier, Captain. The day side will take the paint off her.',
+    'Welcome to the dark half. Everything that matters here happens in the shade.',
+    'You berthed in shadow. Good. The last captain who berthed in the light is still repainting.',
+  ],
+  harbour: {
+    fuel: ['Fuelled in the shade. Fuel that sits in the light here does not stay fuel.'],
+    stores: ['Stores aboard, loaded on the dark side. Keep them there.'],
+    berth: ['Paid. Your berth moves with the night, and so does my office.'],
+    wages: ['Paid, all of them. A crew that is owed gets careless, and the dark is no place for that.'],
+    renamed: ['New name on the board. I paint it on the shadow side, where it lasts.'],
+    full: ['She is full. Do not stand in the dark arguing with a gauge.'],
+    short: ['Not enough in the purse. I keep to the shade, Captain, and I keep no credit.'],
+    unpaid: ['The berth is unpaid. Until it is paid she stays where the night puts her.'],
+  },
+};
+
+// Cormac Adeyemi, foreman of the repair dock at Terminator Foundry. A dock mends: it fits nothing bigger and sells no craft.
+// Habit: he measures everything in heats of the furnace.
+const cormac: Keeper<'yard', 'craft' | 'craftSold' | 'cradles'> = {
+  greet: [
+    'One heat for the furnaces, one for you. Tell me what is cracked.',
+    'I can mend her between two heats. I cannot improve her: this is a dock, not a yard.',
+    'Hull work only, Captain, and done hot. The foundry lends me the heat and wants it back.',
+  ],
+  yard: {
+    repaired: ['Mended in one heat. Let it cool before you lean on it.'],
+    sound: ['Nothing to mend. I will not waste a heat on a sound hull.'],
+    upgraded: ['Fitted, between two heats. Do not tell the foundry I had the time.'],
+    done: ['There is no more of that to fit, in this heat or the next.'],
+    bigger: ['That wants a slip and a week. I have a dock and one heat. Try a yard.'],
+    drill: ['One drill pack, fitted while the heat lasted. The cutting head is still warm.'],
+    short: ['No money, no heat. The foundry charges me for every one.'],
+  },
+};
+
+// Philippa Renko, keeper of the shift canteen at Terminator Foundry.
+// Habit: the shifts. Everybody and everything belongs to one of three.
+const philippa: Keeper<'bar'> = {
+  greet: [
+    'First shift eats at six, second at two, third whenever it wakes. Which are you?',
+    'You are between shifts, Captain. That is the only quiet hour this canteen has.',
+    'Third shift is behind again. Sit down and I will tell you why, for the price of a round.',
+  ],
+  bar: {
+    round: ['Second shift brought this in with the slag dust.'],
+    nothing: ['No shift has brought anything new. I do not charge for an empty table.'],
+    enough: ['That is your three. The next shift is due, and they tip better.'],
+    hired: ['Good hands, that one. Worked a full shift and then asked for another.'],
+    noBunk: ['Every bunk taken? Then you are running three shifts on a two-shift ship.'],
+    letGo: ['Put ashore here? The foundry will have them on a shift by tonight.'],
+    short: ['An empty purse. Come back at the end of a paying shift.'],
+  },
+};
+
+// Ottoline Greaves, Halden’s harbour clerk at Rheasilvia Works. She keeps the repair shed too.
+// Habit: the company. Nothing is hers to decide, and everything is stamped twice.
+const ottoline: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'cradles'> = {
+  greet: [
+    'Company berth, company rates. Sign here, and here for the company’s copy.',
+    'Everything at the works is stamped twice. Once for you and once for the company.',
+    'The company welcomes independent captains. It says so on the form you are about to sign.',
+  ],
+  harbour: {
+    fuel: ['Fuelled. One receipt for you and one for the company.'],
+    stores: ['Stores aboard, from the company’s own canteen. Do not ask which shift they were meant for.'],
+    berth: ['The berth is paid. The company thanks you, in writing, twice.'],
+    wages: ['Your crew is paid. The company approves of that more than it will admit.'],
+    renamed: ['A new name. I have stamped it into both books, yours and the company’s.'],
+    full: ['She is full. The company does not sell what will not fit.'],
+    short: ['The company gives no credit to captains. It hardly gives any to me.'],
+    unpaid: ['The berth is unpaid. The company keeps your lines until it is not.'],
+  },
+  yard: {
+    repaired: ['Mended in the company’s shed. Two stamps on the job sheet, one weld on the hull.'],
+    sound: ['Nothing to mend. The company will not bill you for looking.'],
+    upgraded: ['Fitted. The company has a form for that, and you have just signed it.'],
+    done: ['No more of that to fit. The company has no form for more.'],
+    bigger: ['The shed mends hulls. For more than that the company sends its own ships to Phobos Yard.'],
+    drill: ['One drill pack from the company’s stores. It has cut more of Vesta than you ever will.'],
+    short: ['The shed works for money. That is the company’s rule, and also mine.'],
+  },
+};
+
+// Dragan Moyo, cook of the canteen at Rheasilvia Works.
+// Habit: portions. He counts the world in them.
+const dragan: Keeper<'bar'> = {
+  greet: [
+    'One portion or two? The shift before you left plenty.',
+    'Sit. A portion costs what it costs, and the talk comes free with the second one.',
+    'I cook nine hundred portions a day. Yours is the only one that came by ship.',
+  ],
+  bar: {
+    round: ['This came in with the last portion I served. The man who told it had no reason to lie.'],
+    nothing: ['Nothing new. I will not sell you a second portion of what you have had.'],
+    enough: ['Three portions of news is a full plate. Come back hungry.'],
+    hired: ['That one never left a portion unfinished. Take it as a reference.'],
+    noBunk: ['No bunk? I can find a portion for anybody. A bed is your business.'],
+    letGo: ['Ashore at the works? There is a portion here for them, and a place in the pit by morning.'],
+    short: ['The purse is empty. The first portion is on the house. News is not.'],
+  },
+};
+
+// Leopold Asante, registrar of the deep belt at Rheasilvia Works.
+// Habit: the survey. Halden pays him, and he goes by the survey all the same.
+const leopold: Keeper<'claims'> = {
+  greet: [
+    'I go by the survey, Captain. Halden pays me, and the survey does not care.',
+    'The deep belt’s papers are in this cabinet. Every one has a survey behind it, some better than others.',
+    'Ask me what the survey found. Do not ask me what I think.',
+  ],
+  claims: {
+    paper: ['That is the survey as filed. I have read worse ones aloud.'],
+    assay: ['The assay agrees with itself, which is more than some surveys do.'],
+    above: ['The assay beats the survey. The seller will hear of it by tomorrow, and not from me.'],
+    assayed: ['It has been assayed. A second one would only survey the first.'],
+    claim: ['Filed in your name. The survey is yours to keep, and so is whatever it missed.'],
+    back: ['Taken back, at what the survey says is left. Halden would pay less.'],
+    empty: ['The survey says nothing is left. I charge nothing to file nothing.'],
+    gone: ['That paper has left the cabinet. I cannot survey an empty drawer.'],
+    limit: ['Eight deeds to a name. The rule is older than the survey office.'],
+    short: ['Your purse is short of the price. I cannot mark a survey down.'],
+  },
+};
+
+// Bronagh Idowu, harbour master at the shaft head of Psyche Deep.
+// Habit: she counts. Ships, crews, crates, tonnes, and then again.
+const bronagh: Keeper<'harbour'> = {
+  greet: [
+    'I count every ship in, Captain, and I count again at midnight. Be here for both.',
+    'Count your crew before you go below, and count them again when you come up.',
+    'I counted you in at {time}. I will count you out, too. I like the two numbers to match.',
+  ],
+  harbour: {
+    fuel: ['Fuelled. I counted the tonnes, and so should you.'],
+    stores: ['Stores aboard. Count the crates here, not a week out.'],
+    berth: ['Paid. One berth, one ship, one receipt. It counts up.'],
+    wages: ['Crew paid. Count them anyway. This is Psyche.'],
+    renamed: ['A new name. I have counted her in again under it.'],
+    full: ['She is full. I counted, and the gauge agrees with me.'],
+    short: ['I have counted what is in that purse. It is not enough.'],
+    unpaid: ['The berth is unpaid. I count paid ships out, and only those.'],
+  },
+};
+
+// Hesper Vallance, weighmaster of the weigh house at Psyche Deep.
+// Habit: the scale. It is the only thing on Psyche she trusts.
+const hesper: Keeper<'exchange'> = {
+  greet: [
+    'Put it on the scale. The scale has no friends on Psyche, and that is why I trust it.',
+    'Metal is cheap here and everything else is not. The scale will show you both.',
+    'I weigh, I write, I pay. The scale does the thinking.',
+  ],
+  exchange: {
+    bought: ['Weighed and yours. The scale read true, and the price moves up with what you took.'],
+    sold: ['Weighed and paid. The scale says the house has more of that now, so it pays a little less.'],
+    full: ['The scale would weigh out more. Your hold would not take it.'],
+    short: ['The scale reads your purse too, Captain. It is light.'],
+    none: ['Those pods are on somebody else’s manifest. I do not put them on my scale.'],
+  },
+};
+
+// Little Anatol, two metres tall, keeper of the shaft-head canteen at Psyche Deep.
+// Habit: the last. His is the last counter on the lane, and he says so.
+const anatol: Keeper<'bar'> = {
+  greet: [
+    'Last hot meal on the lane, Captain. After this it is your own cooking.',
+    'You are the last ship in today. The last one in hears what the others said.',
+    'Sit by the heater. It is the last one that works.',
+  ],
+  bar: {
+    round: ['The last crew through said this, and they had no reason to make it up.'],
+    nothing: ['You have heard the last of what I know. Keep your money.'],
+    enough: ['That is the last of it for today. Three is where I stop.'],
+    hired: ['The last captain who took that one on came back to say thank you.'],
+    noBunk: ['No bunk left? Then the last one aboard sleeps standing. I would not.'],
+    letGo: ['Ashore on Psyche. The last one left here was working the shaft by the weekend.'],
+    short: ['That is the last coin in the purse, and it does not cover a round.'],
+  },
+};
+
+// Ysolde Ferreira, berth keeper of Pallas Freehold. The breakers’ dock answers to her.
+// Habit: flags. The Freehold has none, and she measures everything against that.
+const ysolde: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'cradles'> = {
+  greet: [
+    'No flag here, Captain. Take yours down or leave it up, nobody will salute it.',
+    'Paid up is the only flag I look at. Fly that one and we are friends.',
+    'Half the ships at these berths fly no flag at all. Do not stare at them.',
+  ],
+  harbour: {
+    fuel: ['Fuelled. Nobody’s flag was on that fuel when it came in, and now it is yours.'],
+    stores: ['Stores aboard. Do not read the flag on the crates.'],
+    berth: ['Paid. That is the one flag this port respects.'],
+    wages: ['You pay your crew. Under any flag that is the rare thing.'],
+    renamed: ['A new name, and no questions. Ships change name and flag here every week.'],
+    full: ['She is full. No flag in Sol makes a tank bigger.'],
+    short: ['No money, no service. That is our law, and we have no flag to hang it under.'],
+    unpaid: ['The berth is unpaid. A ship that owes me flies my flag until she pays.'],
+  },
+  yard: {
+    repaired: ['Mended, with plate off a ship whose flag you will not ask about.'],
+    sound: ['Nothing to mend. I do not charge a flagless rate for nothing.'],
+    upgraded: ['Fitted. It came off something that once flew a flag.'],
+    done: ['No more of that to fit, under any flag.'],
+    bigger: ['The breakers take ships apart. To build one up, go where a yard has a flag over it.'],
+    drill: ['One drill pack. It dug under some company’s flag before it dug for you.'],
+    short: ['The breakers do not work on promises. No flag backs yours here.'],
+  },
+};
+
+// Quillon Mbatha, dealer on the floor of Pallas Freehold.
+// Habit: asking. He does not, and he would rather you did not either.
+const quillon: Keeper<'exchange'> = {
+  greet: [
+    'I do not ask where it came from. You do not ask where it goes. Shall we?',
+    'No papers on this floor, Captain. Ask me the price and nothing else.',
+    'Everything here costs more and fetches more. Do not ask why. You know why.',
+  ],
+  exchange: {
+    bought: ['Yours. You did not ask whose it was, and that is why the price was what it was.'],
+    sold: ['Mine now. I did not ask, and I will not ask about the next lot either. It will pay a little less.'],
+    full: ['I would sell you more and ask nothing. Your hold is the one saying no.'],
+    short: ['I ask one question on this floor, Captain: can you pay? Today, no.'],
+    none: ['Those belong to a job. Even I ask before I buy another captain’s cargo.'],
+  },
+};
+
+// Nan Kettleby, barkeeper of Pallas Freehold.
+// Habit: the two tables. Raider crews at one, freighter crews at the other, and her between.
+const nan: Keeper<'bar'> = {
+  greet: [
+    'Raiders at that table, freighters at this one. Pick a table and stay at it.',
+    'One counter, two kinds of crew, and me between the tables. Sit down slowly.',
+    'What is said at one table reaches the other by closing time. That is what you pay me for.',
+  ],
+  bar: {
+    round: ['This came across from the other table. They did not know I was listening.'],
+    nothing: ['Both tables are quiet today. I do not charge for quiet.'],
+    enough: ['Three is enough. The far table has started counting what you ask.'],
+    hired: ['That one has sat at both tables and is welcome at neither. They will work hard for you.'],
+    noBunk: ['No bunk? Then leave them at their table until you have one.'],
+    letGo: ['Put ashore at the Freehold. They will find a table. I cannot say which.'],
+    short: ['An empty purse buys nothing at either table.'],
+  },
+};
+
+// Ephraim Dunmore, who sells deeds from a folding table at Pallas Freehold.
+// Habit: the seal. Each paper has one, and it is all he vouches for.
+const ephraim: Keeper<'claims'> = {
+  greet: [
+    'Deeds, Captain. The seal on each is real. I do not say whose it was.',
+    'A quarter off the office price, and the seal is as good as theirs. Nobody here checks it.',
+    'Every paper on this table has a seal and a story. You are buying the seal.',
+  ],
+  claims: {
+    paper: ['That is what it says under the seal. I only sell it.'],
+    assay: ['An assay, with a seal on it. That is more checking than this table has seen all year.'],
+    above: ['Better than the paper? Then somebody’s seal was worth more than they knew.'],
+    assayed: ['It has an assay and a seal already. A second of either adds nothing.'],
+    claim: ['Yours. The seal says so. No office will back it, and no office will ask about it.'],
+    back: ['I will take it back, seal and all, for less than an office would pay.'],
+    empty: ['Dug out. A seal on empty ground is worth the wax. Leave it on the table.'],
+    gone: ['That one has left the table. Seals travel.'],
+    limit: ['Eight deeds, even here. Past that, people start to check seals.'],
+    short: ['The seal is real and so is the price. Your purse is the part I doubt.'],
+  },
+};
+
 // The broker: a clerk in the grey of the exchange, the same at every port.
 // Habit: the board. It is never the broker who decides, it is the board.
 const broker: Keeper<'exchange'> = {
@@ -391,6 +720,22 @@ export const keeperVoices = {
   'yusra-halloran': yusra,
   'old-benedikt': benedikt,
   'anselm-rao': anselm,
+  'zdenka-aurelio': zdenka,
+  'coralie-nwosu': coralie,
+  'tavish-oduya': tavish,
+  'ragna-whitlow': ragna,
+  'cormac-adeyemi': cormac,
+  'philippa-renko': philippa,
+  'ottoline-greaves': ottoline,
+  'dragan-moyo': dragan,
+  'leopold-asante': leopold,
+  'bronagh-idowu': bronagh,
+  'hesper-vallance': hesper,
+  'little-anatol': anatol,
+  'ysolde-ferreira': ysolde,
+  'quillon-mbatha': quillon,
+  'nan-kettleby': nan,
+  'ephraim-dunmore': ephraim,
   broker,
   agent,
 } satisfies Record<KeeperId, { greet: Greetings }>;

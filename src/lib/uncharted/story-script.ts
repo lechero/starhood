@@ -107,7 +107,7 @@ export const chapters: Chapter[] = [
     card:
       'Occator Exchange: a water town on a dwarf world, and in its claims office a cabinet of paper for ground nobody is working. This is what the money was for. A deed costs what the paper says. What is in the ground is another matter: an assay tells you more, for a fee. Buy one claim. Fit the Wren with a drill, bring ore aboard, and sell it. Then you are no longer carrying other people’s profit.',
     orders: [
-      { id: 'office', text: 'Visit the claims office', hint: 'Only Occator Exchange has one.', go: 'claims', at: 'occator', met: (g) => seenPlace(g, 'claims') },
+      { id: 'office', text: 'Visit the claims office', hint: 'Occator Exchange has the registrar’s office.', go: 'claims', at: 'occator', met: (g) => seenPlace(g, 'claims') },
       { id: 'deed', text: 'Buy a claim', hint: 'The cheapest paper in the cabinet is ground on Ceres itself.', go: 'claims', at: 'occator', met: (g) => g.deeds.length > 0 || g.tally.dug > 0 },
       { id: 'ore', text: 'Bring the first ore aboard', hint: 'The outfitter fits a drill pack to the Wren. Send her out from the Ship board.', go: 'ship', met: (g) => g.tally.dug > 0 },
       { id: 'sold', text: 'Sell it', hint: 'The exchange hall buys ice and ore. Mars and Earth pay more.', go: 'exchange', met: (g) => g.tally.oreSold > 0 },

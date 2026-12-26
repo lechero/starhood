@@ -174,9 +174,12 @@ function pod(c: Ctx, s0: number, side: number, tone: number) {
   c.b.box(mid, y + side * (podWide / 2 + 0.06), podZ + 1.3, 1.1, 0.2, 0.6, green, 1.2);
 }
 
+/** Her two drive bells: how far off the keel line each is, the radius of its lip and the station of its root. */
+export const magpieBells = { y: [-drive, drive], r: 9.4, root: 21.5 };
+
 export function magpie(c: Ctx): Built {
   const { b, paint } = c;
-  const engines = [-drive, drive];
+  const engines = magpieBells.y;
   const k = c.fine ? 4 : c.mid ? 2 : 1,
     shape = section(k),
     round = c.fine ? 20 : c.mid ? 12 : 8;
@@ -199,7 +202,7 @@ export function magpie(c: Ctx): Built {
   );
   cap(c, quarter[0], carbon);
   cap(c, quarter.at(-1)!, steel);
-  for (const y of engines) bell(c, y, 9.4, { root: 21.5 });
+  for (const y of engines) bell(c, y, magpieBells.r, { root: magpieBells.root });
   if (c.fine) {
     // The service hatch between the bells.
     b.box(at(18.9), 0, 1, 0.5, 5, 7, slate);
