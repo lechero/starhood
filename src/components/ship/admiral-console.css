@@ -6,6 +6,8 @@
 }
 .sd[data-hud] :is([data-tool],.am-ship,.am-dial,.am-step,.sd-expand):not(:disabled):active {scale:.94}
 .sd[data-hud] [data-tool] .dk {color:#96eaff;flex:none}
+/* A second tap on a key is a second press, never a zoom of the page. */
+.sd[data-hud] :is([data-tool],.am-ship,.am-dial,.am-step,.am-clock,.am-scale,.am-fan button,.am-rates button) {touch-action:manipulation}
 
 /* The ship's key. Her hull climbs the left of its rim and her fuel the right. */
 .sd[data-hud] .am-ship {
@@ -90,6 +92,10 @@
 }
 .am-fan[data-open] .am-vitals {opacity:1;transition:opacity .3s .22s}
 .am-vitals span {display:grid;justify-items:center;gap:2px}
+.am-vitals i {font-style:normal}
+.am-vitals .dk {display:none;color:#81f0c4}
+.am-vitals span + span .dk {color:#70dfff}
+.am-vitals span[data-low] .dk {color:#ff9c7c}
 .am-vitals b {color:#81f0c4;font:600 12px/1 var(--font-mono);letter-spacing:0}
 .am-vitals span + span b {color:#70dfff}
 .am-vitals span[data-low] b {color:#ff9c7c}
@@ -116,8 +122,13 @@
   display:flex;gap:3px;margin:0;align-items:center;color:var(--lamp);font:540 11px/1.15 var(--font-sans);
   letter-spacing:0;text-transform:none;white-space:nowrap;
 }
-.am-clock svg {transition:rotate .2s}
-.am-clock[aria-expanded=false] svg {rotate:180deg}
+.am-clock small svg {transition:rotate .2s}
+.am-clock[aria-expanded=false] small svg {rotate:180deg}
+/* The rate as a needle, for the crown a phone shows in place of the words. */
+.am-gauge {display:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.am-gauge-marks {stroke-opacity:.5;stroke-width:1.3}
+.am-gauge line {stroke:var(--lamp);stroke-width:1.9;transform-origin:12px 13px;transition:rotate .5s cubic-bezier(.3,1.4,.5,1),stroke .3s}
+.am-gauge circle {fill:var(--lamp);stroke:none;transition:fill .3s}
 .sd[data-hud] .sd-time .am-step {
   display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border-radius:50%;
   color:#a9e9ff;background:#ffffff0b;
@@ -202,25 +213,67 @@
   .am-fan {transition-delay:0s}
 }
 
-/* A phone has no room beside the dial: the steps are a tap away, in the tray. */
+/* A narrow deck has no room beside the dial: the steps are a tap away, in the tray. */
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] .sd-time .am-step {display:none}
   .sd[data-hud]:not([data-focus]) > .sd-time {padding-right:4px;gap:0}
   .sd[data-hud] .sd-time .am-dial {width:calc(var(--clock) - 8px);height:calc(var(--clock) - 8px)}
   .sd[data-hud] .sd-time .am-clock {font-size:13px;padding:0 8px 0 14px}
 }
-@media(max-width:490px) {
-  .sd[data-hud] .sd-time .am-clock {font-size:12px;padding:0 6px 0 11px;gap:1px}
-  .am-clock b {font-size:8px}
-}
-@media(max-width:370px) {
-  .sd[data-hud]:not([data-focus]) > .sd-time {--clock:54px}
-  .sd[data-hud] .sd-time .am-clock {font-size:10.5px;padding:0 4px 0 9px}
-  .sd[data-hud] .am-clock small {font-size:9.5px;gap:2px}
-  .sd[data-hud] .sd-time .am-clock svg {width:10px}
-  .sd[data-hud] .am-fan button {font-size:10px;gap:3px}
-  .sd[data-hud] .am-fan button svg {width:21px;height:21px}
-}
 @media(max-height:600px) and (min-width:500px) {
   .am-fan {--reach:104px}
+}
+
+/* A phone reads a picture faster than a word and has room for few of either,
+   so every key that can say it with an icon does. Her clock is the dial
+   alone, as round as the ship's key across from it. The crown beside it opens
+   the rates, and its needle is the rate. What the words said is in the tray. */
+@media(max-width:600px),(max-height:600px) {
+  .sd[data-hud]:not([data-focus]) > .sd-time {
+    --clock:min(64px,var(--dock) - 4px);gap:6px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+  }
+  .sd[data-hud] .sd-time .am-dial {
+    width:var(--clock);height:var(--clock);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--lamp) 54%,transparent),0 0 28px color-mix(in srgb,var(--lamp) 16%,transparent),0 6px 20px #0009;
+    transition:background-color .16s,color .16s,box-shadow .3s,scale .12s ease-out;
+  }
+  .sd[data-hud] .sd-time .am-dial:not(:disabled):hover {
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--lamp) 76%,transparent),0 0 30px color-mix(in srgb,var(--lamp) 32%,transparent),0 6px 20px #0009;
+  }
+  .sd[data-hud] .sd-time .am-clock {
+    display:grid;place-items:center;flex:none;align-self:center;width:44px;height:44px;min-height:0;padding:0;
+    border:var(--key-rim);border-radius:50%;color:#a9e9ff;background:var(--key-glass);box-shadow:0 6px 24px #0003;
+  }
+  .sd[data-hud] .sd-time .am-clock[aria-expanded=true] {background:#113c53;border-color:#76dbfc;color:#fff}
+  .sd[data-hud] .sd-time .am-clock:active {scale:.94}
+  .sd[data-hud] .sd-time .am-clock > :not(.am-gauge) {display:none}
+  .sd[data-hud] .sd-time .am-clock .am-gauge {display:block}
+
+  .am-fan {--size:58px}
+  .sd[data-hud] .am-fan button span {display:none}
+  .sd[data-hud] .am-fan button svg {width:27px;height:27px}
+  .am-vitals {gap:14px}
+  .am-vitals span {display:flex;align-items:center;gap:4px}
+  .am-vitals i {display:none}
+  .am-vitals .dk {display:block}
+
+  .sd[data-hud] [data-tool=course] {width:var(--control);min-width:0;padding:0;border-radius:50%}
+  .sd[data-hud] [data-tool=course] span {display:none}
+  .sd[data-hud] [data-tool=course] svg {width:23px;height:23px}
+  .sd[data-hud] [data-tool=course] .sd-planet {width:24px;font-size:14px}
+  .sd[data-hud] .am-fleet {height:50px;padding:0 9px 0 max(7px,env(safe-area-inset-left))}
+  .sd[data-hud] .am-fleet span {display:none}
+  .sd[data-hud] .am-zoom > .am-scale {width:var(--key);padding:0}
+  .sd[data-hud] .am-scale i {display:grid}
+  .sd[data-hud] .am-scale span {display:none}
+  .sd[data-hud] .am-zoom > .am-scale i svg {width:19px;height:19px;color:#96eaff}
+  .sd[data-hud]:not([data-tray=zoom]) .ad-presets {right:calc(100% + 56px)}
+}
+@media(max-width:370px) {
+  .sd[data-hud]:not([data-focus]) > .sd-time {gap:4px}
+  .sd[data-hud] .sd-time .am-clock {width:40px;height:40px}
+  .am-fan {--size:54px}
+  .sd[data-hud] .am-fan button svg {width:25px;height:25px}
+  .am-vitals {gap:9px}
+  .am-vitals b {font-size:11px}
 }

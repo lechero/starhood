@@ -122,6 +122,18 @@ function ClockFace(props: { ms: number; notches: number; lit: number }) {
   );
 }
 
+/** The rate as a needle on a gauge, for the crown of the dial where a phone has no room for the words. */
+function RateGauge(props: { level: number }) {
+  return (
+    <svg class="am-gauge" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <path d="M5.28 17.7A8.2 8.2 0 1 1 18.72 17.7" />
+      <path class="am-gauge-marks" d="M12 7.1V8.3M6.9 10.05 7.94 10.65M17.1 10.05 16.06 10.65" />
+      <line x1="12" y1="13" x2="12" y2="7.4" style={{ rotate: Math.round(-112 + 224 * props.level) + 'deg' }} />
+      <circle cx="12" cy="13" r="1.7" />
+    </svg>
+  );
+}
+
 export function FlightTime(props: {
   status: ReturnType<ShipSession['snapshot']>;
   rates?: readonly number[];
@@ -214,6 +226,7 @@ export function FlightTime(props: {
         aria-expanded={props.expanded ? 'true' : 'false'}
         onClick={() => props.expand?.()}
       >
+        <RateGauge level={fixed().length ? lit() / fixed().length : 0} />
         <b>{props.owner}</b>
         <span>{utc().slice(11, 19)}</span>
         <small>

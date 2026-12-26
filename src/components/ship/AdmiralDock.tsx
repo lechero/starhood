@@ -73,13 +73,13 @@ export function StationFan<Key extends string>(props: {
     <nav id={props.id} class="am-fan" aria-label="Ship stations" data-open={props.open} inert={!props.open}
       style={{ '--count': props.stations.length }}>
       <p class="am-vitals">
-        <span data-low={props.hull < 30}>Hull <b>{percent(props.hull)}</b></span>
-        <span data-low={props.fuel < 15}>Fuel <b>{percent(props.fuel)}</b></span>
+        <span data-low={props.hull < 30}><DeckIcon name="hull" size={14} /><i>Hull</i> <b>{percent(props.hull)}</b></span>
+        <span data-low={props.fuel < 15}><DeckIcon name="fuel" size={14} /><i>Fuel</i> <b>{percent(props.fuel)}</b></span>
       </p>
       <For each={props.stations}>
         {(station, i) => (
           <button data-station={station.key} title={station.title + (station.shortcut ? ' · ' + station.shortcut : '')}
-            aria-keyshortcuts={station.shortcut} style={{ '--i': i(), '--ink': station.ink }}
+            aria-label={station.label} aria-keyshortcuts={station.shortcut} style={{ '--i': i(), '--ink': station.ink }}
             disabled={props.disabled?.(station.key)} onClick={() => props.pick(station.key)}>
             {typeof station.icon === 'string' ? <DeckIcon name={station.icon} size={24} /> : station.icon()}
             <span>{station.label}</span>
@@ -132,7 +132,7 @@ export function AdmiralDock(props: {
       </nav>
       <button class="am-fleet" data-tool="fleet" aria-label="Fleet" title="Fleet, orders and signals"
         aria-expanded={fleet() ? 'true' : 'false'} onClick={() => props.change(fleet() ? undefined : 'fleet')}>
-        <DeckIcon name="fleet" size={23} />Fleet
+        <DeckIcon name="fleet" size={23} /><span>Fleet</span>
         <Show when={props.logged || props.signals}>
           <em title="Unread signals">{props.signals || '•'}</em>
         </Show>

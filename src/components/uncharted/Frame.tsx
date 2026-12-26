@@ -157,7 +157,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         onClick={() => board('jobs')}
       >
         <Glyph name="jobs" size={21} />
-        Jobs
+        <span>Jobs</span>
         <Show when={game().jobs.length}>
           <em title="Jobs in hand">{game().jobs.length}</em>
         </Show>
