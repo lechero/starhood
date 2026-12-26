@@ -102,7 +102,7 @@
   .st-playback {gap:8px}
   .sd[data-transit] {--st-bottom:calc(var(--shelf) + 139px)}
 }
-@media (max-width:620px) and (min-height:501px) {
+@media (max-width:620px) and (min-height:601px), (max-width:499px) and (min-height:501px) {
   .sd[data-transit]:has(.st-orbits,.sn-assist) {
     --st-right:0px;--st-panel:min(42dvh,410px);--st-bottom:calc(var(--shelf) + 76px + var(--st-panel));
   }
@@ -193,15 +193,15 @@
   .st-heading nav button {padding:0 5px;font-size:10px}
   .st-readings strong {max-width:72px}
 }
-@media(max-height:500px) {
+@media(max-height:500px), (min-width:500px) and (max-height:600px) {
   .sd[data-transit] {--st-top:calc(var(--edge-y) + 55px);--st-bottom:calc(var(--shelf) + 53px)}
-  .sd[data-transit] .am-dock {width:min(400px,100% - 24px);left:50%;translate:-50% 0}
+  .sd[data-transit] .am-dock {width:min(470px,100% - 24px);left:50%;translate:-50% 0}
   .st-heading {gap:6px}
   .st-heading h2 {font-size:15px}
   .st-heading nav button {padding:0 5px;font-size:10px;gap:1px;flex-direction:column}
   .st-heading .st-shots button {min-width:0;font-size:11px;padding:0 9px;min-height:33px}
   .st-shots svg,.st-shots b,.st-direction span {display:none}
-  .st-heading .st-shots {width:max-content}
+  .st-heading .st-shots {top:auto;width:max-content}
   .st-direction {font-size:10px;top:calc(var(--st-top) - 5px)}
   .st-flight {display:flex;align-items:center;gap:9px;width:calc(100% - var(--edge-x) * 2);padding:3px 8px}
   .st-readings {gap:10px;margin:0;font-size:11px}
@@ -218,12 +218,12 @@
   .st-events button {font-size:10px;padding:0 4px;min-height:32px}
   .sd[data-transit]:has(.st-orbits,.sn-assist) {--st-camera:0px}
   .sd[data-transit]:has(.st-orbits,.sn-assist) .st-camera {display:none}
-  .st-formation {max-width:46%;font-size:11px;bottom:calc(var(--foot) + 2px);left:var(--edge-x);translate:none}
+  .st-formation {max-width:41%;font-size:11px;bottom:calc(var(--foot) + 2px);left:var(--edge-x);translate:none}
   .st-formation button {min-height:32px;padding:0 8px}
   .sd[data-transit]:has(.st-formation) .sd-window {bottom:var(--st-bottom)!important}
-  .sd[data-transit]:has(.st-formation) .am-dock {right:var(--edge-x);left:auto;translate:none;width:47%}
+  .sd[data-transit]:has(.st-formation) .am-dock {right:var(--edge-x);left:auto;translate:none;width:min(470px,54%)}
 }
-@media(max-height:500px) and (max-width:710px) {
+@media(max-height:500px) and (max-width:710px), (min-width:500px) and (max-width:710px) and (max-height:600px) {
   .st-heading h2 {max-width:108px;text-overflow:ellipsis}
   .st-heading .st-shots button {padding:0 5px}
   .st-readings span,.st-direction {display:none}
@@ -238,10 +238,12 @@
   .st-heading nav button {font-size:0;gap:0;min-width:36px}
   .sd[data-transit]:has(.st-orbits,.sn-assist) {--st-right:min(328px,54vw)}
   .sd .st-hud :is(.sn-assist,.st-orbits) {width:calc(var(--st-right) - var(--edge-x))}
-  .st-formation {max-width:44%}
+  .st-formation {max-width:38%}
+  .sd[data-transit] .am-dock .am-long {display:none}
+  .sd[data-transit] .am-dock .am-short {display:inline}
 }
 
-@media(max-height:500px) and (max-width:535px) {
+@media(max-height:500px) and (max-width:535px), (min-width:500px) and (max-width:535px) and (max-height:600px) {
   .st-readings {display:none}
   .st-events {flex:0 0 auto}
   .st-heading .st-shots {left:auto;right:80px;translate:none}
