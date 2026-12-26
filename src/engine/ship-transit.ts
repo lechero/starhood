@@ -282,6 +282,21 @@ export class CameraHandoff {
   }
 }
 
+// The coast velocity is independent of the attitude during the flip.
+// Keep it on the long axis of the screen and leave the rotation visible.
+// At cruise the camera eases from an aft quarter into a broadside view.
+export function transitAngle(c: Course, t: number, aspect: number, fleet: boolean, reduced: boolean) {
+  const { entry } = courseTurn(c);
+  const yaw = Math.atan2(entry.y, entry.x);
+  const coast = reduced || fleet ? 1 : smooth(unit((t - c.cutoff) / Math.max(1, c.flip - c.cutoff)));
+  const portrait = smooth(unit((1.45 - aspect) / 0.9));
+  const offset = fleet ? 0.37 : 0.31 + (1 - coast) * 0.51;
+  return {
+    azimuth: yaw - offset - portrait * (1.23 - offset),
+    polar: fleet ? 0.52 : 1.06 - coast * 0.35,
+  };
+}
+
 export class TransitCamera {
   readonly orientation = new Quaternion();
   private readonly offset = new Quaternion();

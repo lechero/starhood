@@ -1,11 +1,12 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { norm } from '../lib/flight/navigation';
+import { norm, type Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { formations, type FormationId, type Station } from '../lib/story/formations';
 import { claimIds } from '../lib/story/script';
 import type { Place, Story } from '../lib/story/state';
 import { runShare } from '../lib/vessel/traffic';
+import { formationFlight } from './transit-formation';
 import { squadrons, type Capital } from './capital-table';
 
 // Where the ships of the story's task force are. A ship that has joined
@@ -25,6 +26,7 @@ export interface TaskForce {
   world: string;
   flag: { position: Vec3; velocity: Vec3 };
   ships: TaskShip[];
+  flight?: ReturnType<typeof formationFlight>;
 }
 type Ring = {
   host: { id: string };
@@ -38,11 +40,13 @@ const POSTED = 'ceres';
 export function taskForce(
   story: Pick<Story, 'formation' | 'ships'> | null | undefined,
   world: string,
-  flag: TaskForce['flag'],
+  flag: TaskForce['flag'] & { elapsed?: number },
+  course?: Course | null,
 ): TaskForce | undefined {
   if (!story?.ships.length) return;
   return {
     formation: story.formation,
+    flight: course && flag.elapsed !== undefined ? formationFlight(course, flag.elapsed) : undefined,
     world,
     flag: { position: flag.position, velocity: flag.velocity },
     ships: story.ships.map(({ id, station, duty, leg }) => ({ unit: id, station, duty, leg })),
@@ -139,7 +143,8 @@ export function forceFix(force: TaskForce | undefined, ship: Capital, ring: Ring
   const at = subtract(force.flag.position, ring.position);
   const [fore, port, up] = axes(way);
   const [x, y, z] = formations[force.formation].posts[task.station];
-  const berth = add(at, add(add(scale(fore, x / 1000), scale(port, y / 1000)), scale(up, z / 1000)));
+  const flight = force.flight?.(task.station, [x, y, z]);
+  const berth = add(at, scale(flight?.offset ?? add(add(scale(fore, x), scale(port, y)), scale(up, z)), 0.001));
   const turn = (period: number) => (TAU * (elapsed % period)) / period;
   const spot = (place: Place): Vec3 | undefined => {
     if (place.kind === 'form') return force.world === world ? berth : undefined;
@@ -158,6 +163,7 @@ export function forceFix(force: TaskForce | undefined, ship: Capital, ring: Ring
   return {
     offset: from && share < 1 ? swing(ring, from, to, share) : to,
     tangent: scale(way, ring.period / TAU),
+    attitude: duty.kind === 'form' && !leg ? flight?.pose : undefined,
     period: ring.period,
     live: true,
     orbit: undefined,
@@ -177,6 +183,7 @@ export function formationInSight(force: TaskForce | undefined, elapsed: number) 
     // The last of the run is flown up from astern, however she came round.
     const astern = left * ASTERN_KM;
     if (astern > IN_SIGHT_KM) return [];
-    return [{ ship, station, post: [post[0] - astern * 1000, post[1], post[2]] as Vec3 }];
+    const local: Vec3 = [post[0] - astern * 1000, post[1], post[2]];
+    return [{ ship, station, post: local, flight: force.flight?.(station, local) }];
   });
 }

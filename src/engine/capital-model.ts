@@ -1,4 +1,5 @@
-import { AdditiveBlending, Box3, Group, Mesh, Sprite, SpriteMaterial, type Texture, type Material } from 'three';
+import { AdditiveBlending, Box3, Group, Mesh, PlaneGeometry, Sprite, SpriteMaterial, type Texture, type Material } from 'three';
+import { plumeMaterial } from './ship-effects';
 import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
 import { explorerGeometry } from './aurora/fittings';
@@ -148,6 +149,9 @@ export function makeCapital(
     blending: AdditiveBlending,
     depthWrite: false,
   });
+  // A transfer can light the drives at the actual nozzle lips of each
+  // class. Chart markers and ships in the registry never allocate plumes.
+  let exhaust: { group: Group; shader: ReturnType<typeof plumeMaterial> } | undefined;
   function light(parent: Mesh, x: number, y: number, z: number, r: number) {
     const sprite = new Sprite(glow);
     sprite.position.set(x, y, z);
@@ -183,6 +187,32 @@ export function makeCapital(
     root,
     metresPerModelUnit,
     duty: base?.duty,
+    thrust(power: number, phase: number) {
+      if (!body) return;
+      if (power > 0 && !exhaust) {
+        const ports = body.children.filter((lamp) => lamp instanceof Sprite && lamp.material === glow);
+        if (!ports.length) return;
+        const group = new Group();
+        const shader = plumeMaterial(true);
+        const plume = new PlaneGeometry(1, 1, 1, 22);
+        for (const lamp of ports) {
+          const jet = new Mesh(plume, shader);
+          jet.position.copy(lamp.position);
+          jet.rotation.z = Math.PI / 2;
+          jet.scale.setScalar(Math.min(1.6, lamp.scale.x / 25));
+          jet.frustumCulled = false;
+          group.add(jet);
+        }
+        body.add(group);
+        exhaust = { group, shader };
+      }
+      if (!exhaust) return;
+      exhaust.group.visible = power > 0;
+      const { uniforms } = exhaust.shader;
+      uniforms.power.value = power;
+      uniforms.phase.value = phase;
+      uniforms.reach.value = 94;
+    },
     /** Show what a yard has fitted. A sister of the class keeps her standard fit. */
     dress(changes: Changes | undefined) {
       if (!worn && changes && body && !ship.unit) {

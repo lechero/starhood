@@ -273,7 +273,7 @@ export function drawCourse(
   leader(f.end, station, amber);
   for (const p of f.planets) {
     leader(p.site.point, p, '#81a8c6');
-    reserve(p, canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
+    reserve(p, transit || canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
   }
   if (f.sun) {
     reserve(f.sun);
@@ -400,7 +400,7 @@ export function drawCourse(
   caption(ship, 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
-    caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', transit || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
   }
   if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);

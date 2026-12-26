@@ -141,7 +141,7 @@ import {
 } from '~/engine/ship-zoom';
 import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
-import type { CourseTarget } from '~/engine/ship-course';
+import type { CourseTarget, TransitFocus, TransitShot } from '~/engine/ship-course';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -521,7 +521,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [freeView, setFreeView] = createSignal(false);
   const inactiveCanvas = () =>
     freeView() ||
-    (!!snapshot() && (courseView() || inTransit())) ||
+    (!!snapshot() && courseView()) ||
     strike() ||
     exercise() ||
     outpost() ||
@@ -1970,11 +1970,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const course = snapshot()?.course;
     return !!course && !course.passage;
   };
-  const [transit, setTransit] = createSignal<'rehearsal' | 'existing'>();
+  const [transit, setTransit] = createSignal<TransitShot>();
+  const [transitDetail, setTransitDetail] = createSignal<'orbits' | 'assist'>();
   const canTransit = () =>
     hasDock() && transfer() && !!snapshot()?.destination && !observer() && !escort() &&
     !departure() && !encounter.sharedClock();
-  const inTransit = () => !!transit() && canTransit();
+  const inTransit = () => !!transit() && !!canTransit();
   // Admiral opens close up without navigation tracks, and her open space
   // plots no worlds. Under way she still shows the port she is bound for.
   const boundForPort = () => !!props.admiral && !planning() && !!snapshot()?.destination;
@@ -2039,7 +2040,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return recall && { ...now, host: host(), follow: followingShip(), escort: escort(), recall };
   }
   function leaving() {
-    if (viewsHeld || beforeMap) return;
+    if (viewsHeld || beforeMap || transit()) return;
     const left = keepView();
     if (!left) return;
     holdViews();
@@ -3136,7 +3137,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const chart = !battleMap() && !interiorFrame && (courseView() || inTransit()) ? courseOverlay?.(current, dt) : undefined;
+    const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
@@ -3157,15 +3158,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         observer: observer(),
         picked: gridOrders.key() || (picked() && fleetKey(picked()!.ship)),
         escort: escort(),
-        tacticalInk: tacticalInk(),
-        navigationInk: navigationInk(),
+        transit: inTransit() ? transit() : undefined,
+        tacticalInk: inTransit() ? false : tacticalInk(),
+        navigationInk: inTransit() ? routeLens() : navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
         orbits: chartLayers && orbits(),
-        labels: tactical() ? layers.tactical.destination : chartLayers && labels(),
+        labels: inTransit() || (tactical() ? layers.tactical.destination : chartLayers && labels()),
         belt: chartLayers && belt(),
         distantPorts: distantPorts(),
         traffic:
@@ -3175,11 +3177,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
-        tracks: tracks(),
+        tracks: inTransit() || tracks(),
         trackInk: props.admiral ? trackInk() : undefined,
         reference: sailingFrom() ?? followingShip()?.id ?? arrowFrame(current, reference(), localHost(current, host())),
         vectors: vectors(),
-        assist: panel() === 'assist' ? assist() : undefined,
+        assist: panel() === 'assist' || (inTransit() && transitDetail() === 'assist') ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
         damage: session.systems,
@@ -3301,6 +3303,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (props.admiral && (!hasDock() || briefing())) return;
     const next = session.takeOnward();
     if (!next) return;
+    // The next leg may be local. Release the transfer's history entry
+    // before plotting it or Transit could reappear on a later leg.
+    if (inTransit()) exitTransit();
     if (next.hold) return tell('Docked · No last leg to ' + next.name + ': ' + next.hold);
     plotTo(next.to);
     // Operations has it at its head already.
@@ -3309,7 +3314,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // Come in with nothing else on the deck: what there is to do here.
   function askNext() {
-    if (dead || !hasDock() || sheet() || panel() || open() || planning() || preview() || observer()) return;
+    if (dead || !hasDock() || inTransit() || sheet() || panel() || open() || planning() || preview() || observer()) return;
     if (focused() || spaceMap() || inside() || briefing() || showOrders() || cinematic() || encounter.sharedClock())
       return;
     startHere();
@@ -3378,6 +3383,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function pickContact(id: string, close = !props.admiral) {
+    if (inTransit()) {
+      const body = s().bodies.find((item) => item.body.id === id);
+      if (body && transitDetail() === 'assist' && !beltSite(id)) adjustTransit({ body: id });
+      else if (id === 'flagship' || id === 'aurora') transitCamera('Aurora');
+      else if (id.startsWith('station/') || id === s().course?.target) transitCamera('Arrival');
+      else if (id.startsWith('fleet/')) transitCamera('Fleet', id);
+      else if (id === s().course?.origin) showTransitDetail('orbits');
+      return;
+    }
     if (id.startsWith('ops/')) {
       if (spaceLayer()) selectPin(id.slice(4));
       return;
@@ -3611,28 +3625,79 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     refresh(!s().planning);
   }
+  function transitCamera(focus: TransitFocus, selected?: string) {
+    // All four shots use the deck's input and WebGL scene. The route and
+    // arrival borrow its orbital lens, the other two use physical ranges.
+    const chart = focus === 'Route' || focus === 'Arrival';
+    if (!chart) setTransitDetail(undefined);
+    setTransit({ focus, selected });
+    setVesselTarget(chart ? focus : undefined);
+    setMode(chart ? 'navigation' : focus === 'Fleet' ? 'tactical' : 'ship');
+    setHost(s().course!.origin);
+    setSurface(false);
+    setRendezvous(false);
+    view?.cancelZoom();
+    wake();
+  }
+  function adjustTransit(change: Partial<AssistSettings>) {
+    setAssist((settings) => ({ ...settings, ...change }));
+    wake();
+  }
   function enterTransit() {
     if (!canTransit()) return;
+    const old = keepView();
+    const sheetBefore = sheet();
+    const wasOpen = open();
+    const ownPreview = planning();
+    const previousAssist = assist();
+    const previousTracks = tracks();
+    const previousRate = session.previewRate;
+    function restoreTransit() {
+      if (ownPreview && preview()) {
+        session.previewRate = previousRate;
+        cancel();
+      }
+      setTransit(undefined);
+      setTransitDetail(undefined);
+      setAssist(previousAssist);
+      if (old) returnTo(old);
+      else setVesselTarget(undefined);
+      setTracks(previousTracks);
+      setSheet(sheetBefore);
+      setOpen(wasOpen);
+      requestAnimationFrame(() => {
+        const button = frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [data-tool=transit]');
+        (button && !button.hidden ? button : canvas).focus({ preventScroll: true });
+      });
+      wake();
+    }
+    panels.keep('Transit', restoreTransit);
+    letGo();
     changeSheet();
     setOrdersOpen(false);
     setDynamics(false);
-    // Only own a rehearsal if this view started it. Keep an existing
-    // preview's playhead, or the live flight's clock, across camera changes.
-    if (planning()) {
-      setTransit('rehearsal');
+    if (ownPreview) {
       session.previewRate = 0;
       setPreview(true);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) session.nav.togglePreview();
       refresh(false);
-    } else setTransit('existing');
-    wake();
+    }
+    const course = s().course!;
+    const body = beltSite(course.origin) ? course.target : course.origin;
+    if (!beltSite(body)) adjustTransit({ body });
+    transitCamera('Route');
+    canvas.focus({ preventScroll: true });
   }
   function exitTransit() {
-    if (transit() === 'rehearsal' && preview()) cancel();
-    setTransit(undefined);
-    requestAnimationFrame(() => {
-      frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [data-tool=transit]')?.focus({ preventScroll: true });
-    });
+    if (transit()) panels.back();
+  }
+  function changeFromDock(next?: AdmiralSheet) {
+    exitTransit();
+    changeSheet(next);
+  }
+  function showTransitDetail(detail?: 'orbits' | 'assist') {
+    if (detail && transit()?.focus !== 'Route') transitCamera('Route');
+    setTransitDetail(detail);
     wake();
   }
   function rehearse(cue: (course: Course) => number) {
@@ -3903,8 +3968,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const key = (event: KeyboardEvent) => {
       if (event.target instanceof Element && event.target.closest('dialog.bc')) return;
       if (inTransit()) {
-        if (event.code === 'Escape') exitTransit();
-        if (event.code === 'Space' && event.target === scope && !docked()) {
+        if (event.code === 'Escape') {
+          if (transitDetail()) showTransitDetail();
+          else exitTransit();
+        }
+        if (event.code === 'Space' && event.target === canvas && !docked()) {
           event.preventDefault();
           if (!event.repeat) pause();
         }
@@ -5483,7 +5551,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         tabindex={inactiveCanvas() ? -1 : 0}
         aria-hidden={inactiveCanvas() ? 'true' : undefined}
         aria-label={
-          spaceLayer()
+          inTransit()
+            ? 'Transit view. Drag to orbit, pinch or scroll to zoom. Space toggles playback. Escape exits.'
+            : spaceLayer()
             ? 'Drag to rotate. Select a marker or use the space operations controls.'
             : gridOrders.detail()
             ? 'Local battle grid. Select a friendly unit and a block to move, or select a hostile to lock. Drag to rotate. Shift-drag to select ships.'
@@ -5533,11 +5603,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <canvas
           class="sd-scope"
           ref={(el) => (scope = el)}
-          tabindex={snapshot() && (courseView() || inTransit()) ? 0 : -1}
-          aria-hidden={snapshot() && (courseView() || inTransit()) ? undefined : 'true'}
-          aria-label={inTransit()
-            ? 'Transit view. Drag to orbit, pinch or scroll to zoom. Space toggles playback. Escape exits.'
-            : 'Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship.'}
+          tabindex={snapshot() && courseView() ? 0 : -1}
+          aria-hidden={snapshot() && courseView() ? undefined : 'true'}
+          aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
         />
         <Show when={props.unified && !props.admiral && chartBattle() && !engaged()}>
           <button
@@ -5829,15 +5897,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </Show>
             <AdmiralDock
               next={duties().next.title}
-              transit={canTransit() && !docked() ? enterTransit : undefined}
-              economy={() => openManage()}
+              transiting={inTransit()}
+              transit={inTransit() ? exitTransit : canTransit() && !docked() ? enterTransit : undefined}
+              economy={() => { exitTransit(); openManage(); }}
               working={localWork() > 0}
               threat={{
                 ink: conditions[threats()?.condition ?? 'clear'].ink,
                 alarm: (threats()?.condition ?? 'clear') !== 'clear',
               }}
               sheet={sheet()}
-              change={changeSheet}
+              change={changeFromDock}
               observing={!!observer()}
               orders={encounter.patrol()}
               activity={
@@ -6321,9 +6390,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
         <Show when={inTransit()}>
           <SmartTransit
-            scope={() => scope}
-            mount={mountCourse}
-            wake={wake}
+            shot={transit()!}
+            camera={transitCamera}
+            zoom={(direction) => view?.zoom(direction)}
+            detail={transitDetail()}
+            showDetail={showTransitDetail}
+            assist={assist()}
+            adjust={adjustTransit}
+            orbits={orbits()}
+            setOrbits={(value) => { setOrbits(value); wake(); }}
             status={s()}
             range={targetRange()}
             phase={phaseLabel()}

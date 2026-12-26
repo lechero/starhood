@@ -761,7 +761,7 @@ export class ShipSession {
 
   /** The ships of the story that sail with her, as the charts place them. */
   private get force() {
-    return taskForce(this.story, this.ship.reference.id, this.ship.state);
+    return taskForce(this.story, this.ship.reference.id, this.ship.state, this.ship.course);
   }
 
   // How far each ship of the lunar squadron is from her, while she is there to
@@ -946,7 +946,7 @@ export class ShipSession {
       storyMoved: moved,
     };
     // A look ahead takes the force along: it is placed from the state on the chart.
-    const force = admiral ? taskForce(this.story, status.reference, status.state) : undefined;
+    const force = admiral ? taskForce(this.story, status.reference, status.state, status.course) : undefined;
     return { ...status, force, patrols: patrolPicture({ ...status, force }, intercepts) };
   }
 
