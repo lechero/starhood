@@ -26,3 +26,12 @@
 
 /* Her mark keeps its size beside a board's title. */
 .uc-hullmark {flex:none;color:#91dfff}
+
+/* In a small window the deck keeps the track in the middle, and an open board lies over half of it.
+   Hers steps aside until the board closes. Lying down with room to spare the deck puts it beside the board. */
+@media (max-width: 950px), (max-height: 600px) {
+  .sd[data-hud][data-board] > .sb-hud:has(> .uc-track) {display:none}
+}
+@media (min-width: 700px) and (max-width: 950px) and (min-height: 601px) and (orientation: landscape) {
+  .sd[data-hud][data-board] > .sb-hud:has(> .uc-track) {display:grid}
+}

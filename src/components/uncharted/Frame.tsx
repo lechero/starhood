@@ -81,7 +81,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? 'Plot ' + worldName(order.to) : 'Course';
     if (order.go === 'ship') return 'Ship';
     const here = town();
-    if (!order.go) return 'How';
+    if (!order.go) return 'Hint';
     if (!here || (order.at && order.at !== here)) return 'Where';
     return order.go !== 'town' && towns[here].places.includes(order.go) ? placeName(towns[here], order.go) : 'Go ashore';
   }
@@ -299,12 +299,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (!props.ui.ashore()) return;
-      event.stopPropagation();
+      if (!props.ui.ashore() || document.querySelector('.uc-veil')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         if (props.ui.place()) props.ui.setPlace(undefined);
         else {
           props.ui.setAshore(false);
@@ -314,12 +314,22 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         const door = towns[here].places[Number(event.key) - 1];
         if (door) {
           event.preventDefault();
+          event.stopPropagation();
           ashore(door);
         }
       }
     };
+    // A town or a card in front holds the keyboard: the deck's own keys wait. It stops them on the way
+    // out and not on the way in, so a key still reaches what has the focus, a room on her plan for one.
+    const hold = (event: KeyboardEvent) => {
+      if (props.ui.ashore() || document.querySelector('.uc-veil')) event.stopPropagation();
+    };
     window.addEventListener('keydown', keys, true);
-    return () => window.removeEventListener('keydown', keys, true);
+    document.addEventListener('keydown', hold);
+    return () => {
+      window.removeEventListener('keydown', keys, true);
+      document.removeEventListener('keydown', hold);
+    };
   });
   // A docked board asks the chart for room.
   createEffect(
