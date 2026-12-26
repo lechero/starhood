@@ -58,6 +58,29 @@ it('selects by projected position and routes right-click, shift and armed taps i
   expect(plot.click(event(500, 350), undefined, rect, true)).toBe(false);
 });
 
+it('can order the rest of a boxed squadron while one pilot is returning', () => {
+  const { game } = patrol();
+  game.engage('Close pass');
+  game.order('Wing');
+  const [returning, ...active] = game.deck!.squadron(0);
+  const fleet = game.commands;
+  const plot = new FleetPlot(new AdmiralMap(vi.fn(), vi.fn()), vi.fn());
+  plot.bind({ game, control: { select: fleet.select.bind(fleet), issue: fleet.issue.bind(fleet) }, focus: game.flag });
+  const pilots = new Set([returning, ...active].map((u) => u.position));
+  fleet.select([]);
+  plot.draw(
+    { save: vi.fn(), restore: vi.fn(), translate: vi.fn() } as unknown as CanvasRenderingContext2D,
+    (position) => ({ x: pilots.has(position) ? 50 : 200, y: 50, visible: true }),
+    { left: 0, top: 0, width: 800, height: 600 } as DOMRect,
+    () => 12,
+  );
+  game.deck!.recall([returning]);
+  plot.drag({ x: 0, y: 0 }, { clientX: 100, clientY: 100 } as PointerEvent, 'end');
+  expect([...fleet.selected]).toEqual(active.map((u) => u.id));
+  expect(fleet.issue({ kind: 'Defend', target: game.flag.id, priority: 'Ordnance' })).toBe(true);
+  expect(fleet.tasks.has(returning.id)).toBe(false);
+});
+
 it('sends an attack to the hull under a round, unless the selection can shoot that round', () => {
   const plot = new FleetPlot(new AdmiralMap(vi.fn(), vi.fn()), vi.fn());
   const game = arena();

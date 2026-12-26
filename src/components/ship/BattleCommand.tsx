@@ -3,10 +3,12 @@ import { Glyph } from '~/components/ui/icons';
 import type { Instruction } from '~/engine/fleet-orders';
 import {
   type fighterGroups,
+  flightSize,
   fighterViews,
   sortieView,
   flightTargets,
   priorities,
+  selectedFlight,
   stationDistance,
   threatClass,
   type Priority,
@@ -67,14 +69,9 @@ export function FighterOrders(props: {
   const hud = () => c().hud();
   const lead = () => props.flight.solo[0];
   const current = createMemo(() => c().game()!.commands.tasks.get(lead().id));
-  const [size, setSize] = createSignal<keyof Flight>(() => {
-    const selected = c().game()!.commands.selected;
-    for (const key of ['pair', 'squadron'] as const) {
-      const group = props.flight[key];
-      if (group.length > 1 && group.length === selected.size && group.every((u) => selected.has(u.id))) return key;
-    }
-    return 'solo';
-  });
+  const [size, setSize] = createSignal<keyof Flight>(() =>
+    flightSize(props.flight, c().game()!.commands.selected) ?? 'solo',
+  );
   const picture = createMemo(() => battlePicture(c().game()!, lead().id));
   // Most raids are seen long before a fighter can reach them. Until then she
   // has the ship to look after.
@@ -269,6 +266,8 @@ export function BattleScope(props: {
   const center = createMemo(() => {
     const pinned = roster().find((u) => u.id === pin());
     if (pinned) return pinned.id;
+    const flight = ready() && selectedFlight(c().game()!);
+    if (flight) return flight.lead.id;
     const followed = selected().find((u) => u.id === hud().focus.id) ?? selected()[0];
     if (props.fighters && followed?.kind !== 'Fighter') return c().game()!.flag.id;
     return followed?.id ?? hud().focus.id;

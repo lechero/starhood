@@ -58,10 +58,40 @@ export function fighterGroups(game: VesselBattle, id: number) {
   const pilot = game.get(id);
   const ready = (u: Unit) => u.friendly && u.kind === 'Fighter' && u.hp > 0 && !game.deck?.returning(u);
   if (!pilot || !ready(pilot)) return;
-  const squadron = game.units.filter((u) => ready(u) && u.deck?.seat?.squadron === pilot.deck?.seat?.squadron);
+  // Selection order survives a checkpoint. Put the chosen lead first for
+  // every group size without renumbering seats or changing the roster.
+  const others = game.units.filter(
+    (u) => u !== pilot && ready(u) && u.deck?.seat?.squadron === pilot.deck?.seat?.squadron,
+  );
   const pair = (u: Unit) => Math.floor(((u.deck?.seat?.number ?? u.wingNumber ?? 0) - 1) / 2);
-  const mate = squadron.find((u) => u !== pilot && pair(u) === pair(pilot) && pair(u) >= 0);
-  return { solo: [pilot], pair: mate ? [pilot, mate] : [], squadron };
+  const mate = others.find((u) => pair(u) === pair(pilot) && pair(u) >= 0);
+  return { solo: [pilot], pair: mate ? [pilot, mate] : [], squadron: [pilot, ...others] };
+}
+
+// Size alone is ambiguous. A box can span two unrelated seats or include
+// a returning craft. Never turn either selection into an entire squadron.
+export function flightSize(group: NonNullable<ReturnType<typeof fighterGroups>>, selected: ReadonlySet<number>) {
+  return (['solo', 'pair', 'squadron'] as const).find((key) => {
+    const members = group[key];
+    return members.length > 0 && members.length === selected.size && members.every((u) => selected.has(u.id));
+  });
+}
+
+/** The flight and shared guard order that the bridge can pick up from the plot. */
+export function selectedFlight(game: VesselBattle) {
+  const { selected, tasks } = game.commands;
+  const id = selected.values().next().value;
+  if (id === undefined) return;
+  const group = fighterGroups(game, id);
+  if (!group) return;
+  const size = flightSize(group, selected);
+  if (!size) return;
+  const task = tasks.get(id);
+  const shared = task && 'priority' in task && group[size].every((u) => {
+    const other = tasks.get(u.id);
+    return other?.kind === task.kind && other.target === task.target && other.priority === task.priority;
+  });
+  return { lead: group.solo[0], size, guard: shared ? task : undefined };
 }
 
 export function threatClass(u: Pick<Unit, 'kind'>) {

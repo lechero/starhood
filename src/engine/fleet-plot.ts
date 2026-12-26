@@ -1,6 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { AdmiralMap } from './admiral-map';
-import { byTouch, canCommand, combatant, plannedPosition, type Instruction } from './fleet-orders';
+import { byTouch, canCommand, canJoinOrder, combatant, plannedPosition, type Instruction } from './fleet-orders';
 import { mapHit, type MapHit } from './ship-rendezvous';
 import type { Unit } from './vessel-battle';
 import type { BattleLayer } from './vessel-battle-view';
@@ -81,10 +81,11 @@ export class FleetPlot {
     };
     this.box = phase === 'drag' ? box : undefined;
     if (phase === 'end' && this.layer) {
-      const ids = this.layer.game.units
+      const { game } = this.layer;
+      const ids = game.units
         .filter((u) => {
           const p = this.points.get(u.id);
-          return canCommand(u) && p && insideBox(box, p);
+          return p && insideBox(box, p) && canJoinOrder(game, u);
         })
         .map((u) => u.id);
       this.layer.control?.select(ids, e.shiftKey);
@@ -232,7 +233,7 @@ export class FleetPlot {
         ctx.arc(last.x, last.y, task.kind === 'Attack' ? 16 : 6, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (!selected && !(this.box && insideBox(this.box, screen))) continue;
+      if (!selected && !(this.box && insideBox(this.box, screen) && canJoinOrder(game, unit))) continue;
       const r = Math.max(14, Math.min(62, size(unit.position, unit.length) * 0.55));
       ctx.strokeStyle = '#7dffca';
       ctx.beginPath();

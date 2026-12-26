@@ -1,6 +1,6 @@
 import type { Waypoint } from '../lib/vessel/waypoint';
 import type { BoxTarget } from './local-box';
-import { canCommand, combatant, type FleetOrders } from './fleet-orders';
+import { canJoinOrder, combatant, type FleetOrders } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { openFleetBook } from '../lib/vessel/fleet-book';
@@ -255,7 +255,7 @@ export function drawBattleGrid(
   preview(ctx, tools, plane, 'battle', game.commands?.members.map((u) => kilometres(u.position)) ?? [], probe);
   ctx.restore();
   const targets = game.units
-    .filter(canCommand)
+    .filter((u) => canJoinOrder(game, u))
     .map((u) => ({ key: String(u.id), ...plane.project(kilometres(u.position)) }));
   return { hits, plane, targets };
 }

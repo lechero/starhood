@@ -1,6 +1,6 @@
 import type { DistanceUnit } from '~/lib/astro/admiral-distance';
 import { TimeScale } from './FlightTime';
-import { fighterGroups, fighterViews } from '~/engine/fighter-command';
+import { fighterGroups, fighterViews, flightSize } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
@@ -382,6 +382,7 @@ export function createBattleControls(
     if (group) {
       open(undefined);
       setFlight({ ...group, inspected });
+      return flightSize(group, game.commands.selected);
     }
   }
   function dismissFlight() {
@@ -389,8 +390,8 @@ export function createBattleControls(
     wake();
   }
   function select(ids: number[], additive = false, inspected?: number) {
-    if (!additive && ids.length === 1) briefFighter(ids[0], inspected);
-    game?.commands?.select(ids, additive);
+    const keep = !additive && ids.length === 1 && briefFighter(ids[0], inspected);
+    if (!keep) game?.commands?.select(ids, additive);
     arm(undefined);
     publish();
   }
@@ -462,8 +463,8 @@ export function createBattleControls(
     if (!unit || !game) return;
     selected = id;
     if (!unit.friendly) inspect(id);
-    briefFighter(id);
-    if (game.commands && canCommand(unit)) game.commands.select([id]);
+    const keep = briefFighter(id);
+    if (!keep && game.commands && canCommand(unit)) game.commands.select([id]);
     arm(undefined);
     if (target && !unit.friendly && !isRound(unit)) setLock(id);
     if (action !== 'browse') open(undefined);

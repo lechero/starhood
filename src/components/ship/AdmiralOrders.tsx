@@ -194,7 +194,7 @@ export function AdmiralOrders(props: {
                     onClick={() =>
                       actions().select(
                         fleet()
-                          .roster.filter((u) => name === 'All' || u.kind + 's' === name)
+                          .roster.filter((u) => !u.returning && (name === 'All' || u.kind + 's' === name))
                           .map((u) => u.id),
                       )
                     }
@@ -243,6 +243,15 @@ export function AdmiralOrders(props: {
             <For each={actions().hud().squadrons} keyed={false}>
               {(sq) => {
                 const members = () => fleet().roster.filter((unit) => unit.squadron === sq().index);
+                const available = () => members().filter((u) => !u.returning);
+                const allSelected = () => available().length > 0 && available().every((u) => u.selected);
+                function toggleSquadron() {
+                  // Add the missing seats to a partial selection. Toggle the whole
+                  // squadron off only when all available pilots were selected.
+                  const clear = allSelected();
+                  const changes = members().filter((u) => (u.returning || clear ? u.selected : !u.selected));
+                  actions().select(changes.map((u) => u.id), true);
+                }
                 const lead = () => members()[0];
                 return (
                   <div class="ao-squadron">
@@ -250,15 +259,10 @@ export function AdmiralOrders(props: {
                       <button
                         class="ao-unit"
                         aria-label={'Select ' + sq().name}
-                        aria-pressed={members().length && members().every((u) => u.selected) ? 'true' : 'false'}
-                        disabled={!members().length}
+                        aria-pressed={allSelected() ? 'true' : 'false'}
+                        disabled={!available().length}
                         title={sq().name + ' · ' + muster(sq())}
-                        onClick={() =>
-                          actions().select(
-                            members().map((u) => u.id),
-                            true,
-                          )
-                        }
+                        onClick={toggleSquadron}
                       >
                         <Glyph name="rocket" size={15} />
                         <span>
@@ -344,7 +348,7 @@ export function AdmiralOrders(props: {
           </Show>
           <Show when={remote() && singles().length > 1}>
             <div class="ao-split ao-fleet">
-              <button onClick={() => actions().select(singles().map((unit) => unit.id))}>Select all</button>
+              <button onClick={() => actions().select(singles().filter((u) => !u.returning).map((u) => u.id))}>Select all</button>
               <button onClick={() => actions().select([])}>Clear</button>
             </div>
           </Show>

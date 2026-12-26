@@ -22,6 +22,8 @@ import type { Unit, VesselBattle } from './vessel-battle';
 
 export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
 export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
+// Returning craft stay on the plot for inspection, but cannot take a new order.
+export const canJoinOrder = (game: VesselBattle, u: Unit) => canCommand(u) && !game.deck?.returning(u);
 export const fleetProfiles = {
   shuttle: { g: craftDrive.petrels.g, speed: 120, standOff: 0 },
   flagship: { g: flagshipDrive.g, speed: 210, standOff: 6500 },

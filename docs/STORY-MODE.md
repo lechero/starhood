@@ -146,6 +146,8 @@ Select Aurora or another ally to center Circular. Bearings run clockwise from th
 
 Select a deployed fighter to hold the clock and open **Flight control**. Choose the fighter, its wingman pair, or the available squadron. Opposite seats in the same launch lane of a flight form a pair. Returning craft are unavailable. Story pickets have their own roster. **Select only** keeps the group ready for movement controls. Shift-click still edits a group. In Fleet and Grid, choose a **Follow lead** distance or **Keep view** before sending. In Fighters, **Orders** reopens the lead's current mission for the selected group.
 
+Reopen orders on either wingman or any member of a selected squadron to keep the whole group. Choose **Fighter only** to split off one pilot. **Air wing** picks up the group and any shared Patrol or Defend target and priority. Box and roster selections skip returning craft. If you have part of a squadron selected, select its row to add the remaining available pilots. Select it again to clear them.
+
 - **Attack** pursues a specific contact up to 3,500 km away. Fighters can intercept missiles and torpedoes with their guns, which reach 300 km. A round is far too fast to follow, so they get in line with where it will pass. The order is refused when that is out of reach.
 - **Patrol** circles an ally 100 km beyond its hull, once round in two hours, and flies out to meet ships and fighters within 3,500 km.
 - **Defend** holds a close screen 850 m off an ally's hull and fires at what its guns reach. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
