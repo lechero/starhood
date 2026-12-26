@@ -271,8 +271,17 @@ The helm flies on the voyage clock. **Space** holds it and a held clock burns no
 
 - A whole **cyan** loop is an orbit that holds. Diamonds mark its **Low point** and **High point** with the altitude and the time until she is there. An orbit as good as round has neither.
 - A dashed **red** path falls to the world and ends on a cross, **Impact**, with the time left.
-- A dashed **amber** path leaves the world’s hold. A double ring marks where, and names the world she passes on to.
+- A dashed **amber** path leaves the world’s hold. A double ring marks where, and names the world she passes on to: **Leaves for Earth**, or **Meets the Moon** for one that goes round the world she is leaving.
 - An arrow at her marker shows where the drive pushes: amber while it burns, grey and dashed while she comes about or the clock is held.
+
+**Look before you burn.** Point at one of the six burns, or move to it with **Tab**, and the chart draws a dotted white line: the course she is left on if that burn is held for one minute under thrust at the throttle set. The card says the same in words, such as **High point 4,085 km · held 1 min · 118 m/s**. The line is red where the burn brings her down. It works with the clock held, and while a burn is lit it runs a minute ahead of her. A finger has nothing to point with, so on a phone the line shows once a burn is pressed.
+
+**Past this world.** Where the way ahead leaves the hold of one world it goes on about the next, up to four worlds along, each leg in an ink of its own. The card lists them under the burns, and a tap on one takes the chart out to it.
+
+- **Round Earth** gives the low and the high point of the orbit she comes to. **Falls to Earth in 2.1 d** is a leg that ends on the ground.
+- **Past the Moon at 17,725 km in 2.8 d** is a flyby: in past a world and out again. Under it stands what the pass does to her, as in **turns 24° · gains 0.35 km/s**. The gain is her change of speed about the greater world, read at the passed world’s distance from it. Pass behind the Moon and she gains, ahead of it and she loses. That is a slingshot.
+- A dashed disc is a world where it will be when she gets there. **Moon by then** marks where the Moon is as she leaves it.
+- To set one up from the yard’s orbit, burn prograde until the high point is near the Moon’s distance, about 2.1 km/s in all. The Moon has to be there when she arrives: if the card does not read **Meets the Moon**, start the burn from another part of the orbit. Once it does, short burns at **Trim** move the pass, and the line on the card says how near it is and what it gives.
 
 Gravity is not a drawing. She coasts and burns under the same many-body pull that plans her transfers (`Propagator`), so a prograde burn at the low point raises the high point, a retrograde one drops it into the air, and enough of either lets go of Earth.
 
@@ -308,6 +317,8 @@ On a phone the helm is a sheet above the dock with the burns in two rows. **Read
 `src/lib/flight/nav-plot.ts` holds the geometry: `planeGap`, `heightAbove`, `closestApproach` and the horizon. `ShipSession.navContacts` lists what is in reach, `helmTarget` reads one of them, `navLines` takes the lines to it, and `helmInk` hands the chart all of it as `NavInk` (`src/engine/helm-chart.ts`).
 
 `src/lib/flight/hand-helm.ts` holds the helm’s rules: the burn frame, `flyHand`, which burns and coasts in one step, `orbitOf` for the readings and `predictPath` for the way ahead and its marks. `FlightSimulation.castOff` and `setBurn` in `simulation.ts` are the two orders, and `sync` flies them. `ShipSession` adds the holds, `helmPicture` (the path, taken again as she burns and kept while she coasts), `helmTarget`, `dock` and the clock’s two limits in `helmRate`. `src/engine/helm-chart.ts` draws the path, the marks, the target and the thrust arrow on the frame `drawLocal` hands it. The card is `src/components/ship/HelmHud.tsx`. `hand-helm.test.ts` and `ship-helm.test.ts` fly every case on the deck’s own clock.
+
+`src/lib/flight/course-ahead.ts` takes the way ahead past the world that holds her. `predictCourse` chains the legs `coastLeg` flies, each about its own world with `carry`, where that world is about the greater one, so either can be the frame it is drawn in. `Course.flybys` reads every pass: the low point, the turn, and the speed about the greater world before and after. `burnAhead` flies a burn on from a copy of her state and gives the course it leaves. A planner of slingshots can be built on these three: they take any state, touch nothing of the flight, and one call takes some tens of milliseconds at most. `src/engine/helm-course.ts` turns a course into ink and into the lines of the card, and `ShipSession.helmWhatIf` keeps the burn looked at. `course-ahead.test.ts` flies a pass of the Moon on the voyage clock and finds it where it was drawn.
 
 ### Fleet orders on `/admiral`
 

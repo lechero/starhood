@@ -28,7 +28,7 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 ## Take the helm
 
 1. At Meridian Yard, tap the ship button and select **Helm**, or press **H**. Choose **Cast off**. Aurora lets go of the yard and coasts on its orbit.
-2. If the orbit is out of view, select **Chart** on the card. The cyan loop is the way ahead. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
+2. If the orbit is out of view, select **Chart** on the card. The cyan loop is the way ahead. Point at a burn and a dotted line shows where a minute of it would take her. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
 3. Hold **S** to bring it back down. If the loop turns red and ends on **Impact**, burn prograde again: the clock slows to give you the time.
 4. Click any ship on the chart. The card names her, gives her range and offers **Fly to *name*** with the time and the Δv. Select it, and Aurora flies there and takes station astern of her.
 5. Cast off again, pick **Meridian Yard** under **Target** and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.

@@ -1,6 +1,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
+import type { LegLine } from '~/engine/helm-course';
 import './helm-hud.css';
 
 /** The keys of the six burns, as the deck binds them while she is in hand. */
@@ -49,6 +50,10 @@ export interface HelmView {
   doing: string;
   /** How the way ahead ends. */
   verdict?: { text: string; tone: 'orbit' | 'impact' | 'escape' };
+  /** Where she goes after that: a line for each world she comes to. */
+  onward: LegLine[];
+  /** How the burn looked at or lit comes out if it is held a while more. */
+  whatIf?: { text: string; note: string };
   readings: HelmReading[];
   /** Why she cannot cast off, at a berth. */
   castOffHold?: string;
@@ -81,6 +86,10 @@ export function HelmHud(props: {
   view: HelmView;
   castOff: () => void;
   burn: (axis?: BurnAxis) => void;
+  /** Look at what a burn would do without lighting it. */
+  consider: (axis?: BurnAxis) => void;
+  /** Take the chart to a leg of the way ahead. */
+  leg: (leg: number) => void;
   throttle: (index: number) => void;
   latch: (on: boolean) => void;
   resume: () => void;
@@ -174,6 +183,13 @@ export function HelmHud(props: {
                 aria-keyshortcuts={burnKeys[axis].cap}
                 disabled={!!props.view.burnHold}
                 title={burnNotes[axis] + ' · hold ' + burnKeys[axis].cap}
+                onPointerEnter={(event) => {
+                  // A finger has no way to look first: it lights the drive.
+                  if (event.pointerType === 'mouse') props.consider(axis);
+                }}
+                onPointerLeave={() => props.consider()}
+                onFocus={() => props.consider(axis)}
+                onBlur={() => props.consider()}
                 onPointerDown={(event) => press(axis, event)}
                 onPointerUp={() => lift(axis)}
                 onPointerCancel={() => lift(axis)}
@@ -225,6 +241,16 @@ export function HelmHud(props: {
           </button>
         </div>
       </Show>
+      <Show when={props.view.mode === 'hand' && !props.view.burnHold}>
+        <Show when={props.view.whatIf} fallback={<p class="hh-what-if" data-idle>Point at a burn to see where it takes her</p>}>
+          {(whatIf) => (
+            <p class="hh-what-if" title={whatIf().text + ' · ' + whatIf().note}>
+              <b>{whatIf().text}</b>
+              <span>{whatIf().note}</span>
+            </p>
+          )}
+        </Show>
+      </Show>
       <p class="hh-hint" role="status" data-held={props.view.held}>
         <Show when={props.view.held && props.view.mode !== 'berth'}>
           <button onClick={() => props.resume()}>
@@ -242,6 +268,23 @@ export function HelmHud(props: {
           </button>
         </Show>
       </p>
+      {/* Under the pad: a leg that comes or goes while she burns must not move the burns. */}
+      <Show when={props.view.onward.length}>
+        <ol class="hh-onward" aria-label="The way ahead after that">
+          <For each={props.view.onward} keyed={false}>
+            {(line) => (
+              <li>
+                <button data-tone={line().tone} title="Show it on the chart" onClick={() => props.leg(line().leg)}>
+                  {line().text}
+                  <Show when={line().detail}>
+                    <small>{line().detail}</small>
+                  </Show>
+                </button>
+              </li>
+            )}
+          </For>
+        </ol>
+      </Show>
       <Show when={props.view.mode !== 'down'}>
         <div class="hh-aim">
           <label>

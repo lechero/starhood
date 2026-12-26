@@ -88,13 +88,14 @@ import {
   burnDirection,
   dockingWindow,
   orbitOf,
-  predictPath,
   type DockWindow,
   type HandBurn,
   type HelmOrbit,
   type Prediction,
 } from '../lib/flight/hand-helm';
+import { burnAhead, predictCourse, type BurnAhead, type Course as WayAhead } from '../lib/flight/course-ahead';
 import { helmDistance, spoken, type HelmInk, type NavInk } from './helm-chart';
+import { burnOutcome, courseInk, type CourseInk } from './helm-course';
 import {
   HELM_HORIZON_KM,
   circleAt,
@@ -235,7 +236,22 @@ export interface HelmPicture {
   host: { id: string; name: string; radiusKm: number };
   orbit: HelmOrbit;
   path: Prediction;
+  /** The same way past that world: the path is the first of its legs, and
+   * the ink is the rest of them as a chart draws them. */
+  course: WayAhead;
+  ahead: CourseInk;
 }
+// A burn chosen or lit, and where it leaves her if it is held a while more.
+export interface HelmWhatIf {
+  ahead: BurnAhead;
+  /** How it comes out, in a few words, and the burn it takes. */
+  text: string;
+  note: string;
+}
+/** How much longer a burn is taken to be held when its outcome is looked at, in seconds under thrust. */
+export const HELM_WHAT_IF = 60;
+// It is taken again this often while she moves, in ms.
+const WHAT_IF_EVERY_MS = 260;
 // The way ahead is taken again this often while the drive changes it, in ms.
 const PATH_EVERY_MS = 110;
 
@@ -761,8 +777,14 @@ export class ShipSession {
   /** What the helm in hand inks on the chart: the way ahead of her, the push
    * of the drive, everything in reach, and the ship or station she is flown
    * at with the course there and how it lies to her. `quote` is the flight
-   * the helm would fly to it, where one was asked for. */
-  helmInk(to?: string, nowMs = performance.now(), quote?: PassageQuote): HelmInk | undefined {
+   * the helm would fly to it, where one was asked for, and `considered` a
+   * burn looked at and not lit. */
+  helmInk(
+    to?: string,
+    nowMs = performance.now(),
+    quote?: PassageQuote,
+    considered?: HandBurn,
+  ): HelmInk | undefined {
     const { ship } = this;
     const { state } = ship;
     const picture = this.helmPicture(nowMs);
@@ -836,6 +858,9 @@ export class ShipSession {
       target,
       nav,
       onward: leaves?.into !== undefined ? live.layout.nodes[leaves.into].body.name : undefined,
+      meets: leaves?.into !== undefined && live.layout.nodes[leaves.into].parent === picture.path.host,
+      ahead: picture.ahead,
+      whatIf: this.helmWhatIf(considered, nowMs) && this.whatIf?.ink,
     };
   }
 
@@ -891,7 +916,8 @@ export class ShipSession {
     const flight = ship.freeFlight;
     if (!flight || flight.waypoint || ship.state.impact || ship.clock.paused) return Infinity;
     let cap = flight.burn ? HELM_BURN_RATE : Infinity;
-    const falls = this.helmPicture()?.path.marks.find((mark) => mark.kind === 'impact');
+    // Also where she comes down on a world past this one.
+    const falls = this.helmPicture()?.course.legs.at(-1)!.marks.find((mark) => mark.kind === 'impact');
     if (falls)
       cap = Math.min(cap, Math.max(HELM_BURN_RATE, (falls.elapsed - ship.state.elapsed) / HELM_IMPACT_WARNING));
     return cap;
@@ -917,20 +943,86 @@ export class ShipSession {
     const host = { id: body.id, name: body.name, radiusKm: body.radiusKm };
     const kept = this.path;
     if (kept && kept.picture.path.host === index) {
-      const { path } = kept.picture;
+      const { path, course, ahead } = kept.picture;
       const flown = state.elapsed - path.from;
       const fresh =
         kept.state === state ||
         (kept.maneuvers !== ship.maneuvers
-          ? // The drive is changing it. Take it again a few times a second.
-            nowMs - kept.atMs < PATH_EVERY_MS
+          ? // The drive is changing it. Take it again a few times a second, and
+            // at once when it goes dark or the clock is held: what is drawn
+            // then stays, and near escape a tenth of a second of thrust is days.
+            !!ship.freeFlight.burn && !ship.clock.paused && nowMs - kept.atMs < PATH_EVERY_MS
           : // The same coast still, with most of it ahead of her.
             flown >= 0 && flown <= (path.times.at(-1)! - path.from) * 0.3);
-      if (fresh) return { host, orbit, path };
+      if (fresh) return { host, orbit, path, course, ahead };
     }
-    const path = predictPath((this.lookahead ??= new Propagator(livingSol, ship.epoch)), state, index, ship.references);
-    this.path = { picture: { host, orbit, path }, atMs: nowMs, state, maneuvers: ship.maneuvers };
-    return this.path.picture;
+    const course = predictCourse(this.looking(), state, index, ship.references);
+    const picture = { host, orbit, path: course.legs[0], course, ahead: courseInk(live.layout, course) };
+    this.path = { picture, atMs: nowMs, state, maneuvers: ship.maneuvers };
+    return picture;
+  }
+  /** How far out a chart about her world has to reach to hold a leg of the
+   * way ahead, in km from her. A pass is framed with the world she meets. */
+  helmReach(leg: number): number | undefined {
+    const picture = this.helmPicture();
+    const item = picture?.ahead.legs.find((it) => it.leg === leg);
+    if (!picture || !item) return;
+    const live = this.ship.gravity;
+    const { state } = this.ship;
+    live.seek(state.elapsed);
+    const track = item.carried ?? item.own;
+    const from = subtract(live.position(3 * live.layout.indexOf(track.host)), state.position);
+    return 1.08 * Math.max(...track.points.map((p) => norm([p[0] + from[0], p[1] + from[1], p[2] + from[2]])));
+  }
+  private looking() {
+    return (this.lookahead ??= new Propagator(livingSol, this.ship.epoch));
+  }
+
+  // The last burn looked at, how it comes out, and the real time it was taken at.
+  private whatIf?: {
+    burn: HandBurn;
+    state: State;
+    maneuvers: number;
+    atMs: number;
+    result?: HelmWhatIf;
+    ink?: HelmInk['whatIf'];
+  };
+
+  /** Where a burn leaves her if it is held a minute more from here: the one
+   * in hand, or while the drive is dark the one `considered`. */
+  helmWhatIf(considered?: HandBurn, nowMs = performance.now()): HelmWhatIf | undefined {
+    const { ship } = this;
+    const flight = ship.freeFlight;
+    const burn = flight?.burn ?? considered;
+    if (!burn || !flight || flight.waypoint || ship.state.impact || this.nav.forecasting) return void (this.whatIf = undefined);
+    const kept = this.whatIf;
+    if (
+      kept?.burn.axis === burn.axis &&
+      kept.burn.g === burn.g &&
+      ((kept.state.elapsed === ship.state.elapsed && kept.maneuvers === ship.maneuvers) ||
+        (!ship.clock.paused && nowMs - kept.atMs < WHAT_IF_EVERY_MS))
+    )
+      return kept.result;
+    const bow = ship.attitude.forward.toArray() as Vec3;
+    const ahead = burnAhead(this.looking(), ship.state, ship.fuel, burn, HELM_WHAT_IF, ship.references, bow);
+    this.whatIf = { burn, state: ship.state, maneuvers: ship.maneuvers, atMs: nowMs };
+    if (!ahead) return;
+    const { layout } = ship.gravity;
+    const [path] = ahead.course.legs;
+    const outcome = burnOutcome(ahead, layout);
+    const change = ahead.deltaV * 1000;
+    const note = 'held 1 min · ' + (change < 10 ? change.toFixed(1) : change.toFixed(0)) + ' m/s';
+    this.whatIf.result = { ahead, text: outcome.text, note };
+    this.whatIf.ink = {
+      host: layout.nodes[path.host].body.id,
+      points: path.points,
+      end: path.end,
+      ahead: courseInk(layout, ahead.course),
+      mark: outcome.mark?.at,
+      text: outcome.text,
+      note,
+    };
+    return this.whatIf.result;
   }
 
   // Her flight to a ship or a station, or the ship she keeps company with.
