@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { PanelMark } from './deck-icons';
 import { riskNames } from '~/engine/admiral-operations';
 import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
 import type { Patrol } from '~/engine/fleet-intercepts';
@@ -1520,6 +1521,7 @@ export function VesselCommand(props: {
         <For each={stations()} keyed={false}>
           {(item, index) => (
             <button
+              aria-label={item().name}
               aria-pressed={station() === item().key ? 'true' : 'false'}
               aria-keyshortcuts={String(index + 1)}
               data-ready={item().ready}
@@ -1572,17 +1574,20 @@ export function VesselCommand(props: {
           <div class="vc-board-head">
             <b>Your command</b>
             <Show when={props.onSection}>
-              <button onClick={() => list('vessels')}>Vessels <em>{roster.length}</em></button>
+              <button aria-label={'Vessels, ' + roster.length} title="Vessels" onClick={() => list('vessels')}>
+                <Glyph name="fleet" size={16} /><span>Vessels</span> <em>{roster.length}</em>
+              </button>
             </Show>
-            <button aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
-              Orders <em>{orderCount()}</em>
+            <button aria-label={'Orders, ' + orderCount()} aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
+              <Glyph name="jobs" size={16} /><span>Orders</span> <em>{orderCount()}</em>
             </button>
             <button
               data-unread={unread() > 0}
+              aria-label={'Signals, ' + (unread() || signals().length)}
               title="What the fleet reported this flight"
               onClick={() => list('signals')}
             >
-              Signals <em>{unread() || signals().length}</em>
+              <Glyph name="signal" size={16} /><span>Signals</span> <em>{unread() || signals().length}</em>
             </button>
             <Show when={props.onSection}>
               <button aria-label="Close fleet" onClick={close}><Glyph name="close" /></button>
@@ -1863,6 +1868,11 @@ export function VesselCommand(props: {
         {(open) => (
           <div class="vc-sheet vc-panel" role="group" aria-label={open().name + ' orders'}>
             <div class="vc-panel-head">
+              <Show when={props.admiral}>
+                <PanelMark>
+                  <Glyph name={glyphs[open().key]} size={18} />
+                </PanelMark>
+              </Show>
               <b>{open().name}</b>
               <span>{open().note}</span>
               <button aria-label={'Close ' + open().name} onClick={close}>

@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { DeckIcon, PanelMark } from './deck-icons';
 import { burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { LegLine } from '~/engine/helm-course';
 import type { SwingAsk, SwingCard } from '~/engine/helm-swing';
@@ -18,9 +19,9 @@ export const burnKeys: Record<BurnAxis, { code: string; cap: string }> = {
 };
 // How the chart is looked at while she is flown: the perspectives of the main view.
 const eyes = [
-  { key: 'top', name: 'Above', title: 'Look straight down on her orbit' },
-  { key: 'angled', name: 'Tilted', title: 'Look at her orbit from an angle' },
-  { key: 'side', name: 'Edge-on', title: 'Look along the plane, where the tilt between two orbits shows' },
+  { key: 'top', name: 'Top down', icon: 'above', title: 'Look straight down on her orbit' },
+  { key: 'angled', name: 'Angled', icon: 'tilted', title: 'Look at her orbit from an angle' },
+  { key: 'side', name: 'Side', icon: 'edge', title: 'Look along the plane, where the tilt between two orbits shows' },
 ] as const;
 export type HelmEye = (typeof eyes)[number]['key'];
 // The pad reads in pairs: along the orbit, across it in its plane, and out of the plane.
@@ -142,17 +143,21 @@ export function HelmHud(props: {
   return (
     <section ref={el => (panel = el)} class="hh" data-contact={!!props.view.aim} aria-label="Helm" data-swing={props.view.swing?.phase} data-mode={props.view.mode} data-lit={props.view.lit} data-more={more()}>
       <header>
-        <div>
-          <small>
-            Helm <b>/</b>{' '}
-            {props.view.mode === 'hand'
+        <PanelMark
+          label={
+            'Helm · ' +
+            (props.view.mode === 'hand'
               ? 'In hand'
               : props.view.mode === 'bound'
                 ? 'On course'
                 : props.view.mode === 'down'
                   ? 'Lost'
-                  : 'Standing by'}
-          </small>
+                  : 'Standing by')
+          }
+        >
+          <DeckIcon name="helm" size={20} />
+        </PanelMark>
+        <div>
           <h2>{props.view.aim?.name ?? props.view.place}
             <Show when={props.view.aim?.bearing}><em title="Ecliptic bearing">{props.view.aim?.bearing}</em></Show>
           </h2>
@@ -161,19 +166,21 @@ export function HelmHud(props: {
         <Show when={props.view.canSwing && !props.view.swing}>
           <button
             class="hh-swing-open"
-            title={'Work out the burn that swings her past ' + props.view.canSwing + ', for speed or a turn'}
+            aria-label="Plan a slingshot"
+            title={'Plan a slingshot · the burn that swings her past ' + props.view.canSwing + ', for speed or a turn'}
             onClick={() => props.swing({})}
           >
-            Plan a slingshot
+            <DeckIcon name="swing" size={20} />
           </button>
         </Show>
         <button
           class="hh-more"
+          aria-label="Details"
           aria-expanded={more() ? 'true' : 'false'}
           title="Her readings: altitude, speed, the low and the high point"
           onClick={() => setMore(!more())}
         >
-          {more() ? 'Less' : 'Details'}
+          <Glyph name="down" size={17} />
         </button>
         <button class="hh-close" aria-label="Close the helm" title="Close the helm (H)" onClick={() => props.close()}>
           <Glyph name="close" size={15} />
@@ -194,7 +201,9 @@ export function HelmHud(props: {
       <Show when={props.view.mode !== 'down' && !props.view.swing}>
         <div class="hh-aim">
           <label>
-            <span>Target</span>
+            <span title="Target">
+              <DeckIcon name="aim" size={19} />
+            </span>
             <select aria-label="Target" value={props.view.aim?.to ?? ''} onChange={(event) => props.aim(event.currentTarget.value || undefined)}>
               <option value="">
                 {props.view.targets.length
@@ -218,15 +227,15 @@ export function HelmHud(props: {
           </label>
           <Show when={props.view.lost}><p class="hh-aim-note">{props.view.lost}</p></Show>
           <div class="hh-eyes" role="group" aria-label="Chart view">
-            <span>View</span>
             <For each={eyes}>
               {(eye) => (
                 <button
+                  aria-label={eye.name}
                   aria-pressed={props.view.eye === eye.key ? 'true' : 'false'}
-                  title={eye.title}
+                  title={eye.name + ' · ' + eye.title}
                   onClick={() => props.look(eye.key)}
                 >
-                  {eye.name}
+                  <DeckIcon name={eye.icon} size={21} />
                 </button>
               )}
             </For>
@@ -245,7 +254,7 @@ export function HelmHud(props: {
                   <b>{aim().range}</b>
                   <span>{aim().drift}</span>
                   <button class="hh-frame" aria-label="Frame selected contact" title="Frame selected contact" onClick={() => props.frame()}>
-                    <Glyph name="focus" size={16}/> Frame
+                    <Glyph name="focus" size={18} />
                   </button>
                 </p>
                 <Show when={aim().lines.length}>
@@ -302,11 +311,19 @@ export function HelmHud(props: {
         )}
       </Show>
       <Show when={!props.view.swing && props.view.readings.length}>
-        <dl>
+        <dl class="hh-reads">
           <For each={props.view.readings} keyed={false}>
             {(reading) => (
               <div>
-                <dt>{reading().name}</dt>
+                <dt title={reading().name} aria-label={reading().name}>
+                  {reading().name === 'Fuel' ? (
+                    <DeckIcon name="fuel" size={14} />
+                  ) : reading().name === 'Δv left' ? (
+                    'Δv'
+                  ) : (
+                    reading().name
+                  )}
+                </dt>
                 <dd>
                   {reading().value} <em>{reading().unit}</em>
                 </dd>

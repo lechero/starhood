@@ -185,6 +185,7 @@ Drag to orbit and pinch to zoom. On a phone, tap the scale below the zoom ruler 
 - **Course** at bottom left opens Aurora’s flight plan. Choose a destination, preview the trip or execute the course. The clock at bottom right is a dial. Its hands show flight time, so you can see how fast time runs, and its rim lights one more notch for each step of speed. Tap the dial to pause or resume the flight. The arrows either side of it step slower and faster. Tap the time to choose any rate, or **Auto**. On a phone the keys carry icons without names, and the clock is the dial alone, with a small gauge key beside it whose needle is the speed. That key opens the rates, with the time and date.
 - **Economy** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
 - **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
+- Every panel these keys open has one head: the icon of its key, its name, a line of status and a round × that closes it. One bright button acts, and the quiet ones beside it look around. The boards share a row of tabs, an icon over a word for what each has to say, with the name on the open one. On a phone the bridge’s stations and the fleet’s lists are icons too.
 - **Operations** says what to do next, what is under way and what can be started: a course, cargo, fabrication, station jobs, fleet orders or battle stations. **Aurora** at its foot has her stores, **Decks** and **Flight deck**.
 
 Select a ship and choose **Follow**, or click an airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Select a world or station to see its available actions. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
@@ -285,9 +286,9 @@ The helm flies on the voyage clock. **Space** holds it and a held clock burns no
 - **Round Earth** gives the low and the high point of the orbit she comes to. **Falls to Earth in 2.1 d** is a leg that ends on the ground.
 - **Past the Moon at 17,725 km in 2.8 d** is a flyby: in past a world and out again. Under it stands what the pass does to her, as in **turns 24° · gains 0.35 km/s**. The gain is her change of speed about the greater world, read at the passed world’s distance from it. Pass behind the Moon and she gains, ahead of it and she loses. That is a slingshot.
 - A dashed disc is a world where it will be when she gets there. **Moon by then** marks where the Moon is as she leaves it.
-- To set one up from the yard’s orbit, burn prograde until the high point is near the Moon’s distance, about 2.1 km/s in all. The Moon has to be there when she arrives: if the card does not read **Meets the Moon**, start the burn from another part of the orbit. Once it does, short burns at **Trim** move the pass, and the line on the card says how near it is and what it gives. **Plan a slingshot** works all of this out.
+- To set one up from the yard’s orbit, burn prograde until the high point is near the Moon’s distance, about 2.1 km/s in all. The Moon has to be there when she arrives: if the card does not read **Meets the Moon**, start the burn from another part of the orbit. Once it does, short burns at **Trim** move the pass, and the line on the card says how near it is and what it gives. The slingshot key on the card works all of this out.
 
-**A slingshot, planned.** **Plan a slingshot** on the card finds the burn for a pass and counts you down to it. You still fly the burn. It is there wherever a world can be swung past: the Moon from an orbit about Earth, and about the Sun the world her course already meets.
+**A slingshot, planned.** The green slingshot key at the head of the card finds the burn for a pass and counts you down to it. You still fly the burn. It is there wherever a world can be swung past: the Moon from an orbit about Earth, and about the Sun the world her course already meets.
 
 - **Behind** or **Ahead of the Moon** is the side she passes on. Behind it she gains speed, ahead of it she loses some.
 - **Pass at** is how near she goes by, from 250 to 60,000 km. A near pass bends her most. No plan goes lower than 100 km.
@@ -307,7 +308,7 @@ The helm flies on the voyage clock. **Space** holds it and a held clock burns no
 
 Gravity is not a drawing. She coasts and burns under the same many-body pull that plans her transfers (`Propagator`), so a prograde burn at the low point raises the high point, a retrograde one drops it into the air, and enough of either lets go of Earth.
 
-**A target.** Click any ship or station in the view, or choose it under **Target**. The chart brackets it and draws a line to it, and the card gives the range and how fast it closes or opens.
+**A target.** Click any ship or station in the view, or choose it from the target list, beside the ringed mark. The chart brackets it and draws a line to it, and the card gives the range and how fast it closes or opens.
 
 - **Fly to *name*** hands her to the flight computer: the powered flight of the section above, with its time and Δv quoted on the button. It is offered from a berth and from free flight alike.
 - **Dock at *name*** takes its place for a station she has been flown close to: inside 40 km and slower than 80 m/s past it. She flies the last of the way herself and takes the berth. The yard she has just left is in reach at once.
@@ -315,7 +316,7 @@ Gravity is not a drawing. She coasts and burns under the same many-body pull tha
 
 **Everything within a million km.** The helm looks 1,000,000 km round her (`HELM_HORIZON_KM` in `src/lib/flight/nav-plot.ts`), whichever world a ship circles. From Earth orbit that takes in the Moon and everything about it.
 
-- **Target** lists all of it, nearest first, each with its range: **Ships** and **Stations** of her own world, then a heading for each world beyond, such as **Around the Moon**. The first line counts what is in reach.
+- The target list holds all of it, nearest first, each with its range: **Ships** and **Stations** of her own world, then a heading for each world beyond, such as **Around the Moon**. The first line counts what is in reach.
 - **1M km** on the card takes the chart out to the whole of that reach. A dashed ring, **Helm horizon**, is its edge.
 - At that width a world’s ships fall on one point. They share one mark, a ring about a dot, named **Moon · 8 in reach**. Click it to pick the nearest, or pick from the list. A ship or station the chart has no marker of its own for gets a small diamond or square in its own colour.
 
@@ -330,7 +331,7 @@ Gravity is not a drawing. She coasts and burns under the same many-body pull tha
 
 The lines are drawn where the chart is close enough to tell them apart. Farther out only the bracket, the line of sight and the range stay.
 
-**Perspectives.** **View** on the card turns the main view without leaving the helm: **Above** looks straight down on the orbits, **Tilted** is the usual angle, and **Edge-on** looks along the plane, where a tilt between two orbits shows as an open angle.
+**Perspectives.** Three keys on the card turn the main view without leaving the helm, with the icons and names **View** gives them: **Top down**, a ring, looks straight down on the orbits. **Angled**, the ring tilted, is the usual angle. **Side**, a flat line, looks along the plane, where a tilt between two orbits shows as an open angle.
 
 Under way to a target the card reads **On course** and only reports. She answers the helm again when she arrives, and the card stays up to cast off again.
 
