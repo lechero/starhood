@@ -1,4 +1,4 @@
-import { Quaternion } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import { hullPose } from '../lib/flight/steering';
@@ -21,7 +21,14 @@ export function fleetObserver(s: DeckStatus, ship: Capital) {
   const contact = fleetPositions(s, ring).find((p) => fleetKey(p.ship) === fleetKey(ship));
   if (!contact) return;
   const { offset, tangent, period } = contact;
-  return observed(s, ship, offset, tangent.map((v) => (v * TAU) / period) as Vec3);
+  const view = observed(s, ship, offset, tangent.map((v) => (v * TAU) / period) as Vec3);
+  if ('attitude' in contact && contact.attitude) {
+    const { x, y, z } = new Vector3(1, 0, 0).applyQuaternion(contact.attitude);
+    const heading = Math.atan2(y, x);
+    view.status.heading = heading;
+    view.status.motion = { ...view.status.motion, heading, pitch: Math.atan2(z, Math.hypot(x, y)), pose: contact.attitude };
+  }
+  return view;
 }
 
 // A ship on a run of her own is where the traffic's timetable has her. She is

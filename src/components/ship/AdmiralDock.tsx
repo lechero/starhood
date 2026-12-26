@@ -28,6 +28,7 @@ export function AdmiralDock(props: {
   activity: boolean;
   preview: boolean;
   transit?: () => void;
+  transiting: boolean;
   // Opens the books: the ledger, and the sites, cargo and stations of the world she circles.
   economy: () => void;
   working: boolean;
@@ -80,7 +81,7 @@ export function AdmiralDock(props: {
             aria-keyshortcuts={
               key === 'operations' ? 'G' : key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined
             }
-            aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
+            aria-expanded={(key === 'transit' ? props.transiting : selected() === key) ? 'true' : 'false'}
             onClick={() => {
               if (key === 'transit') props.transit?.();
               else if (key === 'economy' && selected() !== key) props.economy();

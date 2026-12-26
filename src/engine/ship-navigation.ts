@@ -106,7 +106,7 @@ export function drawProximity(
   labels: boolean,
   tracks: ProximityMark[],
   vectors: boolean,
-  layers: ScopeInk & { tracks: boolean },
+  layers: ScopeInk & { tracks: boolean; formationOnly?: boolean },
   hullRadius = 0,
   reserved?: Omit<MapHit, 'id'>[],
 ) {
@@ -144,7 +144,7 @@ export function drawProximity(
   // The unlayered flight decks retain the original combined instrument.
   const combined = !layers.independent;
   const bearingAlpha = combined ? opacity : navigation;
-  if (tactical) {
+  if (tactical && !layers.formationOnly) {
     // Split front and rear arcs so depth remains legible even near edge-on.
     for (const [offset, color, weight] of [
       [-7, '#6adaff42', 1],
@@ -373,7 +373,7 @@ export function drawProximity(
     if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#ccdeea', 10);
   }
   if (reserved) reserved.push(...busy);
-  if (!tactical) {
+  if (!tactical || layers.formationOnly) {
     ctx.restore();
     return hits;
   }

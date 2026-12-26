@@ -9,6 +9,16 @@ Choose **Play Admiral** on Home. If a flight is saved, the button reads **Contin
 3. Close the job, execute the course and let Aurora reach her berth. A saved flight can finish the crossing while you are away. Open the active mission in Operations and claim **1,200 cr**. Check **Economy → Ledger** for one bonus.
 4. For local work, use **Cargo runs** to assign a shuttle. **Station board** lists courier and freight postings. **See bounties** leads to Contracts.
 
+## Watch a transfer
+
+Choose **Transit** in the dock after plotting a transfer or while under way. It uses Admiral’s main view. Drag to orbit, scroll or pinch to zoom, and use **Reset camera** to reacquire the selected view. Back returns to the chart and panel you left.
+
+- **Route** frames the departure world, the moving destination and Aurora. The dashed path is behind her. The bright path and chevrons lead to the rendezvous. **Arrival** focuses the receiving station. Use **Orbits** for the two berths or **Slingshot** to compare flybys.
+- **Aurora** shows the ship up close. Compare **Track** with **Bow**. Both bearings use the frame named on screen, Earth for a lunar transfer and the Sun for an interplanetary flight. At the flip the ship turns to point the drive into her direction of travel. She keeps moving forward as she brakes.
+- **Fleet** appears when task force ships are close enough. Select a hull or its name to highlight it and read its distance from Aurora. The ships open their spacing and turn at different times. Their maneuvers illustrate station keeping along the same planned course. They share the flight clock and do not spend extra fuel for these visual corrections.
+
+In a **Preview**, scrub or select **Depart**, **Coast**, **Flip**, **Brake** or **Dock**. A preview started here ends when you leave Transit. An existing preview continues from its current point. In a **Live** flight the phase buttons only change the camera. Space plays or pauses when the main view has focus. Use **Slower** and **Faster** or the comma and period keys to step the clock.
+
 ## Command a defense
 
 - **First Command** opens the [story briefing](STORY-MODE.md). At the Moon, load fleet stores and signal three ships. Review their postings under **Task force**. A raid at Ceres takes priority over routine work.
@@ -37,4 +47,4 @@ Run `pnpm typecheck`, `pnpm lint`, `pnpm exec vitest run --maxWorkers=4` and `pn
 - `VesselBattle.test.ts` covers a pair with one loss, reload during recovery, a wrong epoch or flagship and training inventory. `fleet-intercepts.test.ts` covers two escorts and a tow home.
 - `career-sync.test.ts` simulates account conflicts and offline guest saves. `lent-ship.test.ts` exercises commissioning, the crossing and return of the loan.
 
-The integrated flight builds on [Operations and task forces](https://github.com/lechero/starhood/pull/208), [chart history](https://github.com/lechero/starhood/pull/209) [fighter command](https://github.com/lechero/starhood/pull/210), the [phone index](https://github.com/lechero/starhood/pull/211) and [fighter assembly and economy](https://github.com/lechero/starhood/pull/212).
+The integrated flight builds on [Operations and task forces](https://github.com/lechero/starhood/pull/208), [chart history](https://github.com/lechero/starhood/pull/209), [fighter command](https://github.com/lechero/starhood/pull/210), the [phone index](https://github.com/lechero/starhood/pull/211) and [fighter assembly and economy](https://github.com/lechero/starhood/pull/212).

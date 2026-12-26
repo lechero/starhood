@@ -4,6 +4,8 @@ import { subtract } from '../lib/flight/propagator';
 import { solarProjection } from './ship-solar';
 import type { DeckStatus } from './ship-ports';
 
+export type TransitFocus = 'Route' | 'Aurora' | 'Fleet' | 'Arrival';
+export type TransitShot = { focus: TransitFocus; selected?: string };
 export type CourseTarget = 'Route' | 'Aurora' | 'Arrival';
 export type CoursePoint = { x: number; y: number };
 export type CourseOrbit = { azimuth: number; polar: number; distance: number };
