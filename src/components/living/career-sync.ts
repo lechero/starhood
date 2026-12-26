@@ -70,6 +70,12 @@ export class CareerStore {
   private again = false;
   private leaving = false;
   private stopped = false;
+  private guestSnapshot: string | null = null;
+  private failed = false;
+
+  get canLeave() {
+    return !this.failed && !this.stopped;
+  }
 
   constructor(
     readonly where: 'account' | 'browser',
@@ -86,6 +92,11 @@ export class CareerStore {
   ): Promise<{ store: CareerStore; career: Career; adopted: boolean }> {
     if (!session.user) {
       const store = new CareerStore('browser', latest, report);
+      try {
+        store.guestSnapshot = localStorage.getItem(GUEST_KEY);
+      } catch {
+        // The visit can continue. A save will report unavailable storage.
+      }
       return { store, career: readGuest() ?? newCareer(nowMs), adopted: false };
     }
     const store = new CareerStore('account', latest, report);
@@ -135,13 +146,24 @@ export class CareerStore {
     const career = this.latest();
     if (!career) return;
     if (this.where === 'browser') {
-      this.report(
-        writeGuest(career)
-          ? { status: 'saved', at: Date.now() }
-          : { status: 'error', message: 'This browser would not store the save.' },
-      );
+      try {
+        if (localStorage.getItem(GUEST_KEY) !== this.guestSnapshot) {
+          this.stopped = true;
+          this.report({ status: 'conflict' });
+          return;
+        }
+        const raw = JSON.stringify(career);
+        localStorage.setItem(GUEST_KEY, raw);
+        this.guestSnapshot = raw;
+        this.failed = false;
+        this.report({ status: 'saved', at: Date.now() });
+      } catch {
+        this.failed = true;
+        this.report({ status: 'error', message: 'This browser would not store the save.' });
+      }
       return;
     }
+    this.failed = true;
     if (!leaving) this.report({ status: 'saving' });
     try {
       const response = await fetch('/api/career', {
@@ -157,6 +179,7 @@ export class CareerStore {
       } else if (!response.ok || typeof body.revision !== 'number') {
         this.report({ status: 'error', message: body.error ?? `Saving failed (${response.status}).` });
       } else {
+        this.failed = false;
         this.revision = body.revision;
         this.report({ status: 'saved', at: body.savedAt ?? Date.now() });
       }

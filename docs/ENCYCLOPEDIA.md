@@ -6,6 +6,8 @@ Every universe has one page about itself, at `about/<universe>`. All of them hav
 
 ## Using it
 
+When you open a reference from [Admiral](ADMIRAL.md), the return link keeps the ship and range you were following through searches and comparisons. A direct link still returns to Vessel. Trying parts here leaves the flight and hangar inventory unchanged.
+
 - **Search** looks at names first, then other names, then the text. Small typing mistakes are fine. A ship without a page of her own is found on the page of her class: search `Big Mac` and the Ruhar assault carrier opens at her name. Press `/` to go to the search box.
 - **Filter and sort** narrows the list by kind, universe and maker, and sorts it by kind, name or size.
 - **The address holds everything**: the page, the search and the filters. Copy it to share what you see. Old links such as `/encyclopedia?object=avendahl` still work, and so do those to a page that has moved.

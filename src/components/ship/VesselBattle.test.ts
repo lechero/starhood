@@ -806,13 +806,20 @@ describe('choosing a scenario', () => {
     controls.choose('gunboat-pack');
     flush();
     expect(raiders()).toEqual(['Iron Oath']);
-    controls.restart();
+    controls.endExercise();
+    controls.show();
     flush();
     expect(raiders()).toEqual(['Hollow Crown']);
+    const live = controls.game();
+    controls.restart();
+    expect(controls.game()).toBe(live);
     expect(controls.game()!.cast).toBe('raid:1');
     // With the raid settled, the scenario is there again. Her task force alone does not stop it.
     told = { tag: 'force', allies: [{ name: 'Shackleton', hull: 'defender', hp: 110 }] };
-    controls.restart();
+    controls.game()!.result = 'Sector clear';
+    controls.game()!.fighting = false;
+    expect(controls.fresh()).toBe(true);
+    controls.show();
     flush();
     expect(raiders()).toEqual(['Iron Oath']);
   });
@@ -876,4 +883,67 @@ describe('choosing a scenario', () => {
     expect(later.controls.game()!.start).toBe(start);
     expect(later.raiders()).toEqual(['Heavy Tread', 'Long March', 'Deep Well', 'Iron Oath']);
   });
+});
+
+it('restores a finished defense only for recovery, on the same flight, with one loss', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const lose = vi.fn();
+  const {orbit, session} = patrol();
+  const open = () => createBattleControls(vi.fn(),vi.fn(),() => 'eagle', undefined, () => orbit, undefined, {
+    kit: () => ({ Missiles:12, Torpedoes:6, reach:1 }), spend:vi.fn(), wing: () => 2-lose.mock.calls.length, lose,
+  }, undefined, () => ({tag:'hunt:ceres'}));
+  const controls = open();
+  controls.show();
+  flush();
+  const game = controls.game()!;
+  game.deck!.launch('eagles',false);
+  expect(game.deck!.active).toHaveLength(2);
+  game.advance(10);
+  game.commit();
+  game.deck!.active[0].unit!.hp = 0;
+  for (const foe of game.hostiles) foe.hp = 0;
+  game.advance(12);
+  game.commit();
+  expect(game.result).toBe('Sector clear');
+  expect(game.deck!.active).toHaveLength(1);
+  const saved = JSON.parse(JSON.stringify(controls.checkpoint([])));
+  session.ship.clock.elapsed = game.space.elapsed;
+  const restored = open();
+  restored.restore(structuredClone(saved));
+  flush();
+  expect(restored.game()?.result).toBe('Sector clear');
+  expect(restored.game()?.fighting).toBe(false);
+  expect(restored.game()?.deck?.active).toHaveLength(1);
+  restored.game()!.advance(300);
+  expect(restored.game()?.deck?.active).toHaveLength(0);
+  expect(lose).toHaveBeenCalledOnce();
+  expect(restored.checkpoint([])).toBeUndefined();
+  for (const part of ['epoch','flag']) {
+    const bad = structuredClone(saved);
+    bad[0][1].state[part] += 1000;
+    const other = open();
+    other.restore(bad);
+    expect(other.wasRetired()).toBe(true);
+    expect(other.game()).toBeUndefined();
+  }
+});
+
+it('isolates the Admiral default drill from real damage and ammunition, even after restart', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const spend = vi.fn(), lose = vi.fn(), muster = vi.fn();
+  const controls = createBattleControls(vi.fn(),vi.fn(),() => 'eagle', undefined, station, undefined, {
+    kit: () => ({Missiles:2,Torpedoes:1,reach:1}), spend, wing: () => 35, lose,
+  }, {muster, armor:{strike:() => ({hull:17,note:''})},status:() => ({
+    hull:17,missiles:true,tubes:true,pointDefense:true,thrust:1,
+  })}, () => ({tag:'exercise:standard'}));
+  controls.show();
+  controls.restart();
+  flush();
+  const game = controls.game()!;
+  expect(game.armor).toBeUndefined();
+  expect(game.deck?.onLoss).toBeUndefined();
+  expect(game.onFire).toBeUndefined();
+  expect(game.ammo.Missiles).toBe(12);
+  expect(game.flag.hp).toBe(game.flag.maxHp);
+  expect(muster).not.toHaveBeenCalled();
 });

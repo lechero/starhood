@@ -8,7 +8,7 @@ For a close fight, pick **Fighter scramble**, then **Fighters**. Nightfall start
 
 **Shipyard raid** opens in high orbit. Assign the pickets to defend Pathfinder, your unarmed scout. Use **Next event** to advance to first contact. Find Red Rain, the missile frigate, among the yard crews and silence it before closing with Spindle, the assembly station. Keeping the scout or the base alive is an extra challenge. Both exercises still score Aurora’s survival.
 
-A scenario is an exercise. Aurora fights it wherever she is, with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. Damage she takes stays until a restart makes it good, as in the usual exercise. A raid of the story comes first: while one is on, no scenario can be picked.
+A scenario is an exercise. Aurora fights it wherever she is, with full racks (12 missiles, 6 torpedoes) that cost her own store nothing. Nothing in it counts for the story. The default drill also uses training stores. Restart clears simulated damage and preserves any pre-existing damage aboard the live carrier. Story raids, active bounty fights and remote intercepts disable scenario choice and restart. [Operations](ADMIRAL.md) shows returning aircraft and replacements.
 
 **Next raid** still says how they come in. A scenario sets it to its own way, and you can choose another before you restart. The battle and its scenario are saved with the voyage.
 

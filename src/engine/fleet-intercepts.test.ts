@@ -3,7 +3,7 @@ import { J2000 } from '../lib/astro/constants';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import { OrderBook } from '../lib/vessel/orders';
 import { fleetKey, fleetPositions, orbitalFleet } from './capitals';
-import { dispatchIntercept, interceptOptions, interceptTime } from './fleet-intercepts';
+import { dispatchIntercept, escortRoster, interceptOptions, interceptTime } from './fleet-intercepts';
 import { fleetObserver } from './fleet-observer';
 import { ShipSession } from './ship-session';
 import { operationsLayer, threatWorlds } from './space-operations';
@@ -21,6 +21,24 @@ function launch(world = 'jupiter') {
 afterEach(() => fleetBook.clear());
 
 describe('Admiral intercepts', () => {
+  it('keeps the posted escort home and shows each member of a returning pair once', () => {
+    const { session, order, target, s } = launch();
+    expect(dispatchIntercept(s, 'jupiter', target.id, ['defender', 'vigil'])).toBe(false);
+    expect(dispatchIntercept(s, 'jupiter', target.id, 'defender')).toBe(true);
+    const roster = () => escortRoster(session.snapshot(true));
+    expect(roster().map(v => v.ship.hull)).toEqual(['vigil','wayfarer','defender','intrepid']);
+    expect(roster()[0].hold).toBe('Posted to Aurora');
+    expect(roster()[2].hold).toContain('En route');
+    session.toggleOrbit();
+    const partner = fleetBook.intercept('defender', 0)!;
+    session.advance(partner.arrive + 1);
+    expect(roster()[1].hold).toContain('Intercepting');
+    expect(fleetBook.finishIntercept(order, partner.arrive + 1, 'cleared', ['defender:0'])).toBe(true);
+    fleetBook.restore(fleetBook.save());
+    expect(roster().slice(1,3).map(v => v.hold)).toEqual(['Returning to Earth', 'Disabled · recovering']);
+    session.advance(partner.arrive + 2);
+    expect(roster().filter(v => !v.hold)).toHaveLength(3);
+  });
   it('uses the selected ship’s drive, rejects stale contacts and permits reinforcements from free ships', () => {
     const { session, order, other, target, s } = launch();
     const options = interceptOptions(s);

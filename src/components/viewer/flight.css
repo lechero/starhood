@@ -14,7 +14,7 @@
   font-weight: 600;
   pointer-events: auto;
 }
-.sh-mode { position: fixed; top: 14px; right: 24px; }
+.sh-mode { position: fixed; top: 14px; right: 24px; color: #b6e8fe; background: #0a1c2ed9; border: 1px solid #78c8e855; }
 .sh-flight-marker {
   --marker: #b0f3ff;
   position: absolute; inset: 0 auto auto 0;
@@ -25,7 +25,8 @@
 .sh-flight-marker i { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid currentColor; box-shadow: 0 0 10px #88dbff40; }
 .sh-flight-marker[data-edge] i { width: 11px; height: 11px; top: -5px; left: -5px; border-radius: 1px; border-width: 2px 2px 0 0; transform: rotate(calc(var(--bearing) + 45deg)); }
 
-.sh-mode:hover, .nav-primary:hover { background: #c2f2ff; }
+.sh-mode:hover { background: #16344a; }
+.nav-primary:hover { background: #c2f2ff; }
 body:has(.sh-flight) .sh-header { display: none; }
 /* WebKit can scroll an overflow-hidden viewer to focus a changing HUD
    button. Only the individual panels should be scroll containers. */

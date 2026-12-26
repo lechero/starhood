@@ -132,3 +132,6 @@
   .jb-list button em {font-size:10px;margin:2px 0 0;}
   .jb-list button small {font-size:8px;}
 }
+
+.jb-route {display:grid;gap:4px;padding:9px 12px;background:#10273b;border-left:2px solid #7ae6fd;border-radius:3px 8px 8px 3px;color:#dcf4ff;font-size:13px}
+.jb-route span {color:#acc8da;font-size:12px}

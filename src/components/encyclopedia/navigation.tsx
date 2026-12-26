@@ -1,3 +1,4 @@
+import { bridgeLink } from '~/lib/flight/bridge-link';
 import { createContext } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { categories, type Category } from '~/engine/encyclopedia';
@@ -11,6 +12,7 @@ export const orders = { kind: 'By kind', name: 'By name', size: 'Largest first' 
 export type Order = keyof typeof orders;
 export type Place = {
   object?: string;
+  bridge?: string;
   // A name on the page to scroll to: a ship on the page of her class.
   at?: string;
   q: string;
@@ -27,6 +29,7 @@ export function placeOf(search: string): Place {
   const universe = universeIds.find((u) => u === p.get('universe'));
   const order = p.get('order');
   return {
+    bridge: bridgeLink(p.get('bridge') ?? undefined),
     object: movedTo(p.get('object') ?? '') || undefined,
     at: p.get('at') || undefined,
     q: p.get('q') ?? '',
@@ -39,7 +42,7 @@ export function placeOf(search: string): Place {
 
 export function addressOf(place: Partial<Place>) {
   const p = new URLSearchParams();
-  for (const key of ['object', 'at', 'q', 'kind', 'universe', 'origin'] as const) if (place[key]) p.set(key, place[key]);
+  for (const key of ['object', 'at', 'q', 'kind', 'universe', 'origin', 'bridge'] as const) if (place[key]) p.set(key, place[key]);
   if (place.order && place.order !== 'kind') p.set('order', place.order);
   // A slash is plain to read in an id such as org/halden.
   const text = p.toString().replaceAll('%2F', '/');

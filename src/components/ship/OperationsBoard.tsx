@@ -1,3 +1,7 @@
+import type { escortRoster } from '~/engine/fleet-intercepts';
+import type { FleetView } from '~/lib/story/fleet';
+import { wingReport } from '~/engine/wing-report';
+import type { voyageJob } from '~/engine/voyage-job';
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
@@ -86,6 +90,13 @@ function OfferRow(props: { offer: Offer; run: (deed: Deed) => void }) {
 
 export function OperationsBoard(props: {
   picture: OperationsPicture;
+  escorts: ReturnType<typeof escortRoster>;
+  force?: FleetView['ships'];
+  wing: Parameters<typeof wingReport>[0];
+  roll: Parameters<typeof wingReport>[2];
+  respond?: () => void;
+  job?: ReturnType<typeof voyageJob>;
+  reviewJob: () => void;
   // Where Aurora lies, or what she is doing.
   where: string;
   run: (deed: Deed) => void;
@@ -99,6 +110,7 @@ export function OperationsBoard(props: {
   lead?: JSX.Element;
   close: () => void;
 }) {
+  const hangar = createMemo(() => wingReport(props.wing, props.industry, props.roll));
   const stock = createMemo(() => resourceReport(props.industry, props.leg));
   const kit = createMemo(() => battleKit(props.industry));
   const next = () => props.picture.next;
@@ -137,6 +149,18 @@ export function OperationsBoard(props: {
             <Show when={next().other}>{(call) => <CallButton call={call()} run={props.run} />}</Show>
           </div>
         </section>
+        <Show when={props.job && next().call.deed.to !== 'jobs' && props.job}>
+          {(job) => (
+            <button class="op-job" onClick={() => props.reviewJob()}>
+              <Glyph name="jobs" size={18} />
+              <span>
+                <small>{job().active ? 'Active station job' : 'Optional courier job'}</small>
+                <strong>{job().name}</strong> · {job().load}
+              </span>
+              <b>+{job().pay} →</b>
+            </button>
+          )}
+        </Show>
         <Show when={props.picture.running.length}>
           <section>
             <h3>Under way</h3>
@@ -188,6 +212,29 @@ export function OperationsBoard(props: {
             </ul>
           </section>
         </Show>
+        <details class="op-watch">
+          <summary>Fleet · {props.escorts.filter(v => !v.hold).length} free for intercept</summary>
+          <For each={props.escorts} keyed={false}>
+            {(v) => <p><b>{v().ship.name}</b><span>{v().hold ?? 'Ready'}{v().left ? ' · ' + span(v().left!) : ''}</span></p>}
+          </For>
+          <Show when={props.respond}><button onClick={() => props.respond!()}>Threat map →</button></Show>
+          <Show when={props.force?.length}>
+            <h3>First Command</h3>
+            <For each={props.force} keyed={false}>
+              {(v) => <p><b>{v().name}</b><span>{v().where}{v().left ? ' · ' + span(v().left!) : ''}{v().hull < 100 ? ' · Hull ' + v().hull + '%' : ''}</span></p>}
+            </For>
+            <button onClick={() => props.run({to:'story', page:'Task force'})}>Review postings →</button>
+          </Show>
+        </details>
+        <details class="op-watch">
+          <summary>{hangar().name} wing · {hangar().ready} ready · {hangar().away} away</summary>
+          <p><b>{hangar().returning} recovering · {hangar().lost} vacant</b><span>{hangar().spares} spare · {hangar().building} building</span></p>
+          <h3>Parts for one {hangar().name}</h3>
+          <For each={hangar().parts} keyed={false}>
+            {(p) => <p><b>{p().name}</b><span>{p().have} / {p().need}{p().building ? ' · ' + p().building + ' ordered' : ''}</span></p>}
+          </For>
+          <button onClick={() => props.run({to:'industry', tab:'Fabrication'})}>Materials &amp; assembly →</button>
+        </details>
         <section class="op-ship">
           <h3>Aurora</h3>
           <dl>

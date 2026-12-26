@@ -104,3 +104,18 @@ describe('what can be started', () => {
     expect(operationsWord(operationsPicture(desk()))).toBeTruthy();
   });
 });
+
+it('opens the payment review once instead of suggesting another departure', () => {
+  const d = desk({ mission: { name: 'Moon express', ready: true, pay: '1,200 cr' } });
+  const result = operationsPicture(d);
+  expect(result.next.call.deed).toEqual({ to: 'jobs' });
+  expect(result.next.head).toContain('1,200 cr');
+  expect(ids(result.open)).not.toContain('jobs');
+});
+
+it('separates local shuttles, station work, bounties and practice', () => {
+  const { open } = operationsPicture(desk());
+  const actions = open.filter((item) => ['haul', 'jobs', 'hunt', 'battle'].includes(item.id));
+  expect(new Set(actions.map((a) => a.word)).size).toBe(actions.length);
+  expect(open.find((o) => o.id === 'battle')?.word).toBe('Practice');
+});
