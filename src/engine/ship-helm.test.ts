@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { J2000 } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TANK_CAPACITY, availableDeltaV } from '../lib/flight/fuel';
@@ -142,27 +142,34 @@ describe('burning by hand', () => {
   });
 
   it('keeps the path while she coasts and takes it again as she burns', () => {
+    // The deck reads the path on every frame too, by the real clock. Give it
+    // and the readings below the same one, or a slow machine tells them apart.
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    onTestFinished(() => clock.mockRestore());
+    const pathAt = (ms: number) => {
+      clock.mockReturnValue(ms);
+      return session.helmPicture()!.path;
+    };
     const session = adrift();
-    const first = session.helmPicture(0)!;
+    const first = pathAt(0);
     run(session, 2);
     // Coasting on: the same path, though the reading of the orbit is new.
-    const coasting = session.helmPicture(10_000)!;
-    expect(coasting.path).toBe(first.path);
+    expect(pathAt(10_000)).toBe(first);
     // Under thrust it is taken again, a few times a second and no more.
     session.burn({ axis: 'prograde', g: 1 });
     run(session, 1);
-    const burning = session.helmPicture(10_050)!;
-    expect(burning.path).not.toBe(first.path);
+    const burning = pathAt(10_050);
+    expect(burning).not.toBe(first);
     run(session, 0.1);
-    expect(session.helmPicture(10_100)!.path).toBe(burning.path);
-    expect(session.helmPicture(10_200)!.path).not.toBe(burning.path);
+    expect(pathAt(10_100)).toBe(burning);
+    expect(pathAt(10_200)).not.toBe(burning);
     session.burn();
     run(session, 1);
     // With the drive dark it is kept again.
-    const settled = session.helmPicture(10_400)!;
-    expect(settled.path).not.toBe(burning.path);
+    const settled = pathAt(10_400);
+    expect(settled).not.toBe(burning);
     run(session, 1);
-    expect(session.helmPicture(20_000)!.path).toBe(settled.path);
+    expect(pathAt(20_000)).toBe(settled);
   });
 
   it('is saved as a free flight with the drive dark', () => {
