@@ -426,7 +426,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   )}
                 </For>
                 <For each={Array.from({ length: Math.max(0, s().cradles - game().craft.length) }, (_, i) => i)}>
-                  {() => <li class="uc-empty"><Icon name="wren" size={22} /><span><b>Empty cradle</b><small>Room for a craft of 25 m. Shackleton and the yards sell them.</small></span></li>}
+                  {() => <li class="uc-empty"><Icon name="cradle" size={22} /><span><b>Empty cradle</b><small>Room for a craft of 25 m. Shackleton and the yards sell them.</small></span></li>}
                 </For>
               </ul>
 

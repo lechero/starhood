@@ -1,4 +1,4 @@
-import { escapeOdds, fightOdds, tollFor } from '../world/encounters';
+import { escapeOdds, tollFor } from '../world/encounters';
 import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
 import { book, note } from './money';
@@ -65,6 +65,13 @@ export const clearLane = (game: Game): Game =>
   game.raids.met < 0 || game.raids.au !== undefined ? { ...game, raids: { day: game.raids.day, met: Math.abs(game.raids.met) } } : game;
 
 const percent = (p: number) => Math.round(p * 100);
+/**
+ * Her side against theirs, in points on the card, before the crew is counted.
+ * It follows the fight as it is flown without a screen (`scripts/uncharted-battle.ts`,
+ * 40 fights a fit against Cold Tithe): 65% with her starting fit and an officer
+ * of skill 2 at Tactical, and every fight with 100 hull points and a third mount.
+ */
+export const fightBase = (us: number, them: number) => Math.round((67 * us) / them) - 2;
 const clamp = (p: number) => Math.max(0.05, Math.min(0.95, p));
 
 /** The three answers as the card shows them: the odds, and what makes them. */
@@ -86,7 +93,7 @@ export function answers(game: Game, drop = 0) {
   const us = game.hull + 25 * 2 + (s.mounts - 2) * 18;
   const them = raider.hull + raider.guns * 30;
   const fightParts: [string, number][] = [
-    ['Her hull and guns against theirs', percent(fightOdds(us, them)) - 12],
+    ['Her hull and guns against theirs', fightBase(us, them)],
     ...fightPoints(game, s.hullPoints),
   ];
   if (game.bench.belts) fightParts.push(['Spare belts', 5]);
@@ -147,6 +154,9 @@ export function run(game: Game, drop = 0): Did {
     'They catch her. ' + points + ' hull points and ' + taken.lost + ' pods are lost before they let her go.',
   );
 }
+/** Hull points a fight costs, least and most: won (18 in the middle, as the fights flown) and lost. */
+export const WON_HULL: [number, number] = [8, 28];
+export const LOST_HULL: [number, number] = [40, 54];
 export function fight(game: Game): Did {
   const a = answers(game);
   if (!a) return no('Nobody is astern.');
@@ -154,12 +164,12 @@ export function fight(game: Game): Did {
   if (game.bench.belts) next = { ...next, bench: { ...next.bench, belts: next.bench.belts - 1 } };
   const won = roll(game.seed, a.meeting.id, 'fight') < a.fight;
   if (won) {
-    const points = 4 + Math.floor(roll(game.seed, a.meeting.id, 'scratch') * 8);
+    const points = WON_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'scratch') * (WON_HULL[1] - WON_HULL[0] + 1));
     const salvage = 150 + Math.round(roll(game.seed, a.meeting.id, 'salvage') * 5) * 50;
     next = book(hurt(next, points), 'Toll', say.booking('salvage', { raider: a.raider.name }), salvage);
     return did(note(close(next, true), say.log('drivenOff', { raider: a.raider.name })), a.raider.name + ' breaks off. It cost ' + points + ' hull points, and what she left behind sold for ' + cr(salvage) + '.');
   }
-  const points = 20 + Math.floor(roll(game.seed, a.meeting.id, 'hit') * 14);
+  const points = LOST_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'hit') * (LOST_HULL[1] - LOST_HULL[0] + 1));
   const taken = plunder(hurt(next, points), 0.5);
   return did(
     note(close(taken.game, true), say.log('beaten', { raider: a.raider.name })),

@@ -4,7 +4,7 @@ import { castOffHold, tick } from './game';
 import { stow, usedPods } from './goods';
 import { payBerth } from './harbour';
 import { accept, board, load } from './jobs';
-import { LIMP_HULL, PATROLLED_AU, RAIDER_DAYS, TOW_FEE, abroad, answers, drawMeeting, fight, holdWorth, meetingChance, payToll, raiders, run } from './raiders';
+import { LIMP_HULL, LOST_HULL, PATROLLED_AU, RAIDER_DAYS, TOW_FEE, WON_HULL, abroad, answers, drawMeeting, fight, holdWorth, meetingChance, payToll, raiders, run } from './raiders';
 import { readGame } from './save';
 import { begin, byLegs, captains, cross, provision, type Ship } from './sim';
 import { DEC_2026, facts, lying, ok, refusal } from './test-kit';
@@ -68,6 +68,26 @@ describe('U12: raiders on the lane', () => {
     expect(a.runParts.map(([what]) => what).join(' | ')).toMatch(/Her drive, 1.5 g against 1.2 g \| Helm \| Load, 20 pods/);
     expect(answers(lane())).toBeUndefined();
     expect(refusal(run(lane()))).toMatch(/Nobody is astern/);
+  });
+  it('H12: the card is within 10 points of the fight as flown, for the starting fit and for a good one', () => {
+    // `scripts/uncharted-battle.ts`, 40 fights a fit against Cold Tithe: 65% and 100%.
+    const astern = (game: Game): Game => ({ ...game, meeting: { id: 'raid-9', raider: 'Cold Tithe', at: game.at, toll: 200, hull: 70 } });
+    const start = answers(astern(lane()))!;
+    expect(start.fightParts[0]).toEqual(['Her hull and guns against theirs', 55]);
+    expect(Math.abs(start.fight * 100 - 65)).toBeLessThanOrEqual(10);
+    const fitted = answers(astern({ ...lane(), hull: 100, upgrades: { frame: 2, mounts: 1, drive: 1 } }))!;
+    expect(fitted.fight).toBeGreaterThanOrEqual(0.9);
+    // Nobody at Tactical, and it is a poor bet. A hull half gone, and it is no better than even.
+    expect(answers(astern({ ...lane(), crew: [] }))!.fight).toBeLessThan(0.45);
+    expect(answers(astern({ ...lane(), hull: 30 }))!.fight).toBeLessThanOrEqual(0.5);
+    expect([WON_HULL, LOST_HULL]).toEqual([[8, 28], [40, 54]]);
+    for (let seed = 1; seed <= 40; seed++) {
+      const met = astern(lane(seed));
+      const after = ok(fight(met));
+      const lost = met.hull - after.hull;
+      if (after.purse > met.purse) expect(lost >= 8 && lost <= 28, 'won, lost ' + lost).toBe(true);
+      else expect(lost >= 40, 'beaten, lost ' + lost).toBe(true);
+    }
   });
   it('ends every answer in a clear state: nobody astern, one meeting counted, none again before a port', () => {
     const met = { ...drawMeeting(lane(), 2.4, true), hold: [...stow([], 'food', 10, 0, 'job-1'), ...stow([], 'machinery', 10, 1_800)] };

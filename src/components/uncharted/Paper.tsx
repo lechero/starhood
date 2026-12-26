@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js';
+import { For } from 'solid-js';
 import { spoken, type Drawing, type Mark, type Part } from '~/lib/uncharted/drawing';
 import './papers.css';
 
@@ -58,9 +58,8 @@ export function Paper(props: { drawing: Drawing; picked?: string; onPick?: (id: 
               pick(part);
             }}
           >
-            <Show when={part.name}>
-              <title>{part.name}</title>
-            </Show>
+            {/* The title stands in the group's own markup, so it is an SVG title and not a page's. */}
+            <title>{part.name ?? ''}</title>
             <For each={part.marks}>{draw}</For>
           </g>
         )}

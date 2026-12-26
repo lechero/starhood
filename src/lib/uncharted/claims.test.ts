@@ -5,7 +5,7 @@ import {
   sellBack, sellBackValue, settleDigs, siteOf, sites, trip, trueReserve, type Site,
 } from './claims';
 import { castOffHold, tick } from './game';
-import { listPrice, stow, usedPods } from './goods';
+import { listPrice, sell, stow, usedPods } from './goods';
 import { siteRows } from './guide';
 import { payBerth } from './harbour';
 import { readGame } from './save';
@@ -209,6 +209,39 @@ describe('B5: digging', () => {
     const both = ok(dig({ ...one, crew: [...one.crew, pilot] }, 1, 'haulani-rim'));
     expect(both.craft.filter((c) => c.away)).toHaveLength(2);
     expect(usedPods(later(both, 6.5 * HOUR))).toBeGreaterThanOrEqual(12);
+  });
+  it('is the worked example of the guide, number for number', () => {
+    // Save 1: Haulani Rim is on the first list. Assay, buy, drill, dig and sell at Occator until it is empty.
+    let game: Game = ok(payBerth({ ...lying('occator', 1, DEC_2026), purse: 5_000, story: null }));
+    expect(listing(game).some((s) => s.id === 'haulani-rim')).toBe(true);
+    const rim = site('haulani-rim');
+    const start = game.purse;
+    game = ok(assay(game, rim.id));
+    const [low, high] = knownRange(game, rim);
+    expect(guide).toContain('The assay costs ' + assayFee(rim) + ' cr and takes six hours. It reads ' + low + ' to ' + high + ' pods');
+    game = later(game, ASSAY_HOURS * HOUR);
+    expect(priceOf(game, rim)).toBe(1_800);
+    game = drilled(ok(buyClaim(game, rim.id)));
+    const days: number[] = [];
+    let pods = 0;
+    while (leftIn(game, game.deeds[0]) > 0) {
+      if (!game.craft[0].away) game = ok(dig(game, 0, rim.id));
+      game = later(game, DAY);
+      const aboard = usedPods(game);
+      const before = game.purse;
+      game = ok(sell(game, 'occator', 'ice', aboard));
+      pods += aboard;
+      days.push(game.purse - before);
+    }
+    expect(pods).toBe(trueReserve(game, rim));
+    expect(guide).toContain('day 1 pays ' + days[0] + ' cr, day 2 pays ' + days[1] + ' cr and day 3 pays ' + days[2] + ' cr');
+    expect(guide).toContain('the last ' + (pods - 48) + ' pods come up and sell for ' + days[3] + ' cr. There were ' + pods + ' pods.');
+    const brought = days.reduce((n, d) => n + d, 0);
+    const spent = 1_800 + 600 + assayFee(rim);
+    expect(guide).toContain('The site brought ' + brought.toLocaleString('en-US') + ' cr against ' + spent.toLocaleString('en-US') + ' cr');
+    expect(days[0] + days[1] + days[2]).toBeGreaterThanOrEqual(2_400);
+    game = ok(sellBack(game, rim.id));
+    expect(game.purse - start).toBe(brought - spent);
   });
   it('pays for the first claim in two to four days of digging at Occator prices', () => {
     for (let seed = 1; seed <= 60; seed++) {

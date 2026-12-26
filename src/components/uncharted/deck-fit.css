@@ -9,3 +9,25 @@
 /* What a keeper's answer came to, under the words that said it. And what a desk gives, under its pips. */
 .uc-town .uc-figure {margin-top:4px;color:#cfe6f5;font:500 12.5px/1.4 var(--font-mono);letter-spacing:0}
 .uc-people .uc-effect {display:block;color:#a8f1ff}
+
+/* A thumb's width on a phone or a touch screen: a board's Close, a deal, the pods-a-deal picker. */
+@media (max-width: 640px), (pointer: coarse) {
+  .uc-head > button {width:44px;height:44px}
+  .uc-deal {min-height:44px}
+  .uc-amount button {min-width:44px;height:44px}
+}
+/* The price table on a narrow screen: a deal's words may take two lines, so five columns fit the room. */
+@media (max-width: 480px) {
+  .uc-table .uc-deal {padding:4px 8px;white-space:normal;line-height:1.2;text-align:center}
+  .uc-table :is(td,th) {padding-right:6px}
+  .uc-table :is(td,th):last-child {padding-right:0}
+  .uc-amount {flex-wrap:wrap}
+}
+/* The narrowest phones: the same table in smaller letters, so nothing runs past the edge. */
+@media (max-width: 360px) {
+  .uc-room > * {min-width:0}
+  .uc-table {font-size:11px}
+  .uc-table :is(td,th) {padding-right:4px}
+  .uc-table td:nth-child(2),.uc-table .uc-none {font-size:10.5px}
+  .uc-table .uc-deal {padding:4px 5px;font-size:11px}
+}
