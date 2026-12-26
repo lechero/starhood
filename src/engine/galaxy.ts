@@ -21,6 +21,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  type Camera,
   Color,
   DataTexture,
   Group,
@@ -83,6 +84,8 @@ export interface GalaxyView {
   layers: MapLayers;
   /** Seconds since the last frame, for what fades in. */
   dt: number;
+  /** Where the view is taken from, with its matrices up to date. */
+  camera: Camera;
 }
 
 /** Writes where a point given in ecliptic parsecs from the Sun falls on screen; false if it is behind the camera. */
@@ -106,6 +109,16 @@ function discHeight(p: ArrayLike<number>): number {
 /** A point of the disc, warp included: heliocentric galactic parsecs. */
 function discPoint(rKpc: number, betaDeg: number): Vec3 {
   return fromDisc(MILKY_WAY, rKpc, betaDeg, warpHeight(WARP, rKpc, betaDeg) * 1000);
+}
+
+/** From the disc's own kiloparsecs, centre at the origin and the plane level, to parsecs measured from the Sun. */
+function fromDiscKpc(): Matrix4 {
+  const at = (x: number, y: number, z: number) =>
+    new Vector3(...fromDisc(MILKY_WAY, Math.hypot(x, y), Math.atan2(y, x) / DEG, z * 1000));
+  const origin = at(0, 0, 0);
+  return new Matrix4()
+    .makeBasis(at(1, 0, 0).sub(origin), at(0, 1, 0).sub(origin), at(0, 0, 1).sub(origin))
+    .setPosition(origin);
 }
 
 /** The view radius, light years, between which a landmark is drawn and named. */
@@ -149,6 +162,42 @@ const vec3 = (v: readonly number[]) => `vec3(${v.map(f).join(', ')})`;
 
 /** Half the height of the slab the disc is drawn in, kpc: room for the bulge, the thick disc and the warp. */
 const SLAB_KPC = 3;
+/** Half the height of the slab that holds all the dust there is, kpc: its thin layer, flared and warped. */
+const VEIL_KPC = 1;
+/** How strongly the dust of the map dims what lies behind it. */
+const DUST_OPACITY = 3;
+/**
+ * A view along the plane looks through some fifty times the stars a view from above does, and drawn
+ * at the same exposure the disc is one white bar with its dust lane lost in it. So the light is turned
+ * down as the view flattens: from a steepness of `below`, the sine of 17°, to `exposure` along the plane.
+ * The star points take `points` of that, which keeps the few of the halo in sight.
+ */
+const EDGE_ON = { exposure: 0.12, below: 0.3, points: 0.5 } as const;
+
+// Where the layers of the disc lie, for the two shaders that need to know: the glow and the star
+// points in front of and behind the dust. Places are in the disc's own kiloparsecs.
+const LAYERS_GLSL = /* glsl */ `
+const float SPREAD = 3.0;
+const float SINH_SPREAD = 10.017875;
+const float DUST_OPACITY = ${f(DUST_OPACITY)};
+
+float sech2(float x) {
+  float e = exp(-2.0 * abs(x));
+  float d = 1.0 + e;
+  return 4.0 * e / (d * d);
+}
+
+// How far the warp lifts the midplane at a place in it, R from the centre.
+float warpLift(vec2 at, float R) {
+  return ${f(WARP.amplitude)} * pow(max(R - ${f(WARP.onsetKpc)}, 0.0), ${f(WARP.power)})
+    * (at.y * ${f(Math.cos(WARP.nodeDeg * DEG))} - at.x * ${f(Math.sin(WARP.nodeDeg * DEG))}) / max(R, 1e-3);
+}
+
+// How much taller the outer disc stands than the disc at the Sun.
+float flareAt(float R) {
+  return 1.0 + ${f(HEIGHTS.flare.by)} * smoothstep(${f(HEIGHTS.flare.from)}, ${f(HEIGHTS.flare.to)}, R);
+}
+`;
 
 const VOLUME_VERTEX = /* glsl */ `
 varying vec3 vAt;
@@ -161,7 +210,7 @@ void main() {
 // The disc is a slab of light and dust, not a sheet: each pixel adds up what its line of sight
 // passes through. Stars of each kind stand off the midplane by their own scale, the bar and bulge
 // swell out of it, and the dust in the middle hides what lies behind it. So the same model gives
-// the face-on spiral, a bulge that rises from it in a tilted view, and a thin lens from the side.
+// the face-on spiral, a bulge that rises from it in a tilted view, and a thin lens with a dark lane from the side.
 // Coordinates here are the disc's own, kpc: x toward the Sun, y the way it turns, z to its north.
 const VOLUME_FRAGMENT = /* glsl */ `
 uniform sampler2D uMap;
@@ -174,20 +223,12 @@ uniform vec2 uTexel;
 uniform float uNear;
 uniform float uNearRadius;
 uniform float uOpacity;
+uniform float uExposure;
 uniform float uPixel;
 uniform vec3 uEye;
 varying vec3 vAt;
 
-const float SPREAD = 3.0;
-const float SINH_SPREAD = 10.017875;
-const float DUST_OPACITY = 3.0;
-
-float sech2(float x) {
-  float e = exp(-2.0 * abs(x));
-  float d = 1.0 + e;
-  return 4.0 * e / (d * d);
-}
-
+${LAYERS_GLSL}
 void main() {
   vec3 ray = normalize(vAt - uEye);
   vec3 safe = mix(ray, vec3(1e-6), lessThan(abs(ray), vec3(1e-6)));
@@ -239,10 +280,8 @@ void main() {
       c = mix(c, n * n * uNearScale, inside);
     }
 
-    float lift = ${f(WARP.amplitude)} * pow(max(R - ${f(WARP.onsetKpc)}, 0.0), ${f(WARP.power)})
-      * (p.y * ${f(Math.cos(WARP.nodeDeg * DEG))} - p.x * ${f(Math.sin(WARP.nodeDeg * DEG))}) / max(R, 1e-3);
-    float z = p.z - lift;
-    float flare = 1.0 + ${f(HEIGHTS.flare.by)} * smoothstep(${f(HEIGHTS.flare.from)}, ${f(HEIGHTS.flare.to)}, R);
+    float z = p.z - warpLift(p.xy, R);
+    float flare = flareAt(R);
     float thin = sech2(z / (${f(HEIGHTS.thin)} * flare)) / (${f(2 * HEIGHTS.thin)} * flare);
     float thick = sech2(z / (${f(HEIGHTS.thick)} * flare)) / (${f(2 * HEIGHTS.thick)} * flare);
     float young = sech2(z / (${f(HEIGHTS.young)} * flare)) / (${f(2 * HEIGHTS.young)} * flare);
@@ -264,8 +303,94 @@ void main() {
     light += shine * exp(-depth - 0.5 * veil) * dt;
     depth += veil;
   }
-  gl_FragColor = vec4((1.0 - exp(-light)) * uOpacity, 1.0);
+  gl_FragColor = vec4((1.0 - exp(-light * uExposure)) * uOpacity, 1.0);
   #include <colorspace_fragment>
+}
+`;
+
+// A star of the disc is seen through whatever dust lies between it and the eye. The dust is a thin
+// layer, so the sight line is cut into stretches that crowd toward the midplane; across each one the
+// layer's profile is summed exactly, and the map says how much dust there is at its middle. Without
+// this the points shine through the lanes the glow is hidden by, and an edge-on Galaxy has no dark lane.
+const DISC_STAR_VERTEX = /* glsl */ `
+uniform float uPixelRatio;
+uniform float uSize;
+uniform float uAlpha;
+uniform sampler2D uMap;
+uniform float uDust;
+uniform float uTexel;
+uniform float uExposure;
+uniform vec3 uLayer;
+uniform vec3 uEye;
+uniform mat4 uToDisc;
+attribute vec3 aColor;
+attribute float aSize;
+varying vec3 vColor;
+
+${LAYERS_GLSL}
+vec3 throughDust(vec3 star) {
+  vec3 ray = star - uEye;
+  float far = length(ray);
+  if (far < 1e-5) return vec3(1.0);
+  ray /= far;
+  vec3 safe = mix(ray, vec3(1e-6), lessThan(abs(ray), vec3(1e-6)));
+  vec3 a = (-uLayer - uEye) / safe;
+  vec3 b = (uLayer - uEye) / safe;
+  vec3 lo = min(a, b);
+  vec3 hi = max(a, b);
+  float t0 = max(max(lo.x, lo.y), max(lo.z, 0.0));
+  float t1 = min(min(min(hi.x, hi.y), hi.z), far);
+  if (t1 <= t0) return vec3(1.0);
+
+  float span = t1 - t0;
+  float z0 = uEye.z + ray.z * t0;
+  float z1 = uEye.z + ray.z * t1;
+  float fall = z1 - z0;
+  bool level = abs(fall) < 0.002;
+  float u0 = asinh(z0 * SINH_SPREAD / uLayer.z) / SPREAD;
+  float u1 = asinh(z1 * SINH_SPREAD / uLayer.z) / SPREAD;
+
+  float depth = 0.0;
+  float tp = t0;
+  vec3 p = uEye + ray * t0;
+  float zp = p.z - warpLift(p.xy, length(p.xy));
+  for (int i = 1; i <= VEIL_STEPS; i++) {
+    float along = float(i) / float(VEIL_STEPS);
+    float t = level
+      ? t0 + along * span
+      : t0 + ((uLayer.z * sinh(SPREAD * mix(u0, u1, along)) / SINH_SPREAD - z0) / fall) * span;
+    vec3 q = uEye + ray * t;
+    float zq = q.z - warpLift(q.xy, length(q.xy));
+    vec3 mid = 0.5 * (p + q);
+    float R = length(mid.xy);
+    float h = ${f(HEIGHTS.dust)} * flareAt(R);
+    float dz = zq - zp;
+    // The layer's profile summed from one end of the stretch to the other, for each unit of its length.
+    float across = abs(dz) > 1e-4
+      ? abs(tanh(zq / h) - tanh(zp / h)) / (2.0 * abs(dz))
+      : sech2(0.5 * (zp + zq) / h) / (2.0 * h);
+    float dt = t - tp;
+    if (R < uLayer.x) {
+      float lod = log2(max(dt * length(ray.xy) / uTexel, 1.0));
+      float w = textureLod(uMap, (mid.xy + uLayer.xy) / (2.0 * uLayer.xy), lod).a;
+      depth += w * w * across * dt;
+    }
+    p = q;
+    zp = zq;
+    tp = t;
+  }
+  return exp(-${vec3(REDDENING)} * (DUST_OPACITY * uDust * depth));
+}
+
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  float size = aSize * uSize;
+  // Below the smallest dot that can be drawn, a star gets dimmer rather than smaller.
+  float drawn = max(size, 1.5);
+  vec3 seen = throughDust((uToDisc * vec4(position, 1.0)).xyz);
+  float exposure = mix(1.0, uExposure, ${f(EDGE_ON.points)});
+  vColor = aColor * seen * (uAlpha * exposure) * (size * size) / (drawn * drawn);
+  gl_PointSize = drawn * uPixelRatio;
 }
 `;
 
@@ -382,6 +507,10 @@ export class GalaxyLayer {
 
   /** The disc drawn as a volume: its light and dust added up along each line of sight. */
   private volume: ShaderMaterial | null = null;
+  /** From parsecs measured from the Sun to the disc's own kiloparsecs. */
+  private readonly toDisc = fromDiscKpc().invert();
+  private readonly fromView = new Matrix4();
+  private readonly ahead = new Vector3();
   private stars: ShaderMaterial | null = null;
   private local: { points: Points; material: ShaderMaterial } | null = null;
   private readonly satellites: ShaderMaterial;
@@ -725,9 +854,11 @@ export class GalaxyLayer {
     if (this.built) return;
     this.built = true;
     this.volume = this.makeVolume(build.disc, build.near, steps);
-    this.stars = this.starMaterial();
+    // Fewer stretches where the glow takes fewer steps: on a phone.
+    const veil = steps > 40 ? 8 : 5;
+    this.stars = this.discStarMaterial(this.volume, build.disc, veil);
     this.add(this.starPoints(build.stars, this.stars), 2);
-    const material = this.starMaterial();
+    const material = this.discStarMaterial(this.volume, build.disc, veil);
     const points = this.starPoints(build.local, material);
     this.local = { points, material };
     this.add(points, 2);
@@ -745,6 +876,9 @@ export class GalaxyLayer {
     /** 0 in a view of the Sun's surroundings, 1 in a view of the whole disc. */
     const wide = rise(ly, 6000, 60_000);
     const near = 1 - rise(ly, 9000, 30_000);
+    const steep = this.steepness(view.camera);
+    /** 0 in a view along the plane of the disc, where whatever is drawn in that plane is a line across the lane. */
+    const open = ease(clamp01((steep - 0.03) / 0.09));
 
     // The picture carries a view of the whole disc, where a quarter of a million points would
     // run together into white; close in it is only a glow behind them, and the points carry the view.
@@ -755,6 +889,9 @@ export class GalaxyLayer {
       // From inside the disc every line of sight runs through it on a slant, which lights the whole
       // view evenly. Close in that haze is held down, or it would wash out the stars it stands behind.
       const haze = mix(0.55, 1, rise(ly, 1800, 7000));
+      // Only for a view from outside the disc: closer in the camera is among the stars it would be exposing for.
+      const exposure = mix(EDGE_ON.exposure, 1, ease(clamp01(steep / EDGE_ON.below)));
+      this.volume.uniforms.uExposure.value = mix(1, exposure, rise(ly, 8000, 30_000));
       this.volume.uniforms.uOpacity.value = shown * haze * mix(0.3, 1, rise(ly, 4000, 40_000));
       this.volume.uniforms.uNear.value = near;
     }
@@ -773,7 +910,7 @@ export class GalaxyLayer {
     this.satellites.uniforms.uSize.value = 1;
     this.satellites.uniforms.uPixelRatio.value = pixelRatio;
 
-    const arms = layers.galaxyArms ? level * rise(ly, 600, 2400) : 0;
+    const arms = layers.galaxyArms ? level * rise(ly, 600, 2400) * open : 0;
     this.armGroup.visible = arms > 0.004;
     // From inside an arm its band is a fog over everything, so it waits for a view that takes in its width.
     this.ribbons.uniforms.uOpacity.value = arms * rise(ly, 1800, 9000) * mix(0.1, 0.03, wide);
@@ -783,7 +920,7 @@ export class GalaxyLayer {
 
     for (const ring of this.rings) {
       const ratio = ring.ly / ly;
-      const opacity = layers.mapRings ? level * rise(ratio, 0.07, 0.13) * (1 - rise(ratio, 1.7, 2.6)) : 0;
+      const opacity = layers.mapRings ? level * rise(ratio, 0.07, 0.13) * (1 - rise(ratio, 1.7, 2.6)) * open : 0;
       ring.line.visible = opacity > 0.01;
       (ring.line.material as LineBasicMaterial).opacity = opacity * 0.3;
     }
@@ -794,7 +931,7 @@ export class GalaxyLayer {
     const wave = guides * rise(ly, 800, 2000) * (1 - rise(ly, 26_000, 60_000));
     this.wave.visible = wave > 0.01;
     (this.wave.material as LineBasicMaterial).opacity = wave * 0.95;
-    const frame = guides * rise(ly, 4500, 14_000);
+    const frame = guides * rise(ly, 4500, 14_000) * open;
     this.frameGroup.visible = frame > 0.01;
     for (const material of this.frameMaterials) material.opacity = frame * 0.6;
 
@@ -971,6 +1108,13 @@ export class GalaxyLayer {
     el.style.transform = `translate(${x.toFixed(1)}px,${this.placeScreen[index * 2 + 1].toFixed(1)}px)`;
   }
 
+  /** How steeply a camera looks down on the disc: 1 from straight above or below, 0 along its plane. */
+  private steepness(camera: Camera): number {
+    this.group.updateWorldMatrix(true, false);
+    this.fromView.copy(this.group.matrixWorld).invert().premultiply(this.toDisc);
+    return Math.abs(camera.getWorldDirection(this.ahead).transformDirection(this.fromView).z);
+  }
+
   private track<T extends { dispose(): void }>(x: T): T {
     this.disposables.push(x);
     return x;
@@ -994,6 +1138,31 @@ export class GalaxyLayer {
         vertexShader: STAR_VERTEX,
         fragmentShader: STAR_FRAGMENT,
         uniforms: { uPixelRatio: { value: 1 }, uSize: { value: 1 }, uAlpha: { value: 0 } },
+        ...additive,
+      }),
+    );
+  }
+
+  /** For the stars of the disc and its halo, which the disc's dust can stand in front of. */
+  private discStarMaterial(volume: ShaderMaterial, disc: DiscPicture, steps: number): ShaderMaterial {
+    return this.track(
+      new ShaderMaterial({
+        vertexShader: DISC_STAR_VERTEX,
+        fragmentShader: STAR_FRAGMENT,
+        defines: { VEIL_STEPS: steps },
+        uniforms: {
+          uPixelRatio: { value: 1 },
+          uSize: { value: 1 },
+          uAlpha: { value: 0 },
+          // The glow's own map and eye, so points and glow are hidden by the same dust.
+          uMap: volume.uniforms.uMap,
+          uEye: volume.uniforms.uEye,
+          uDust: { value: disc.scale[3] },
+          uExposure: volume.uniforms.uExposure,
+          uTexel: { value: (2 * disc.halfKpc) / disc.size },
+          uLayer: { value: new Vector3(disc.halfKpc, disc.halfKpc, VEIL_KPC) },
+          uToDisc: { value: this.toDisc },
+        },
         ...additive,
       }),
     );
@@ -1042,6 +1211,7 @@ export class GalaxyLayer {
           uNear: { value: 0 },
           uNearRadius: { value: LOCAL_KPC },
           uOpacity: { value: 0 },
+          uExposure: { value: 1 },
           uPixel: { value: 0.001 },
           uEye: { value: new Vector3() },
         },
@@ -1052,13 +1222,8 @@ export class GalaxyLayer {
     );
     const mesh = new Mesh(this.track(new BoxGeometry(2 * disc.halfKpc, 2 * disc.halfKpc, 2 * SLAB_KPC)), material);
     // The box is in the disc's own kiloparsecs; this puts it among the parsecs measured from the Sun.
-    const at = (x: number, y: number, z: number) =>
-      new Vector3(...fromDisc(MILKY_WAY, Math.hypot(x, y), Math.atan2(y, x) / DEG, z * 1000));
-    const origin = at(0, 0, 0);
     mesh.matrixAutoUpdate = false;
-    mesh.matrix
-      .makeBasis(at(1, 0, 0).sub(origin), at(0, 1, 0).sub(origin), at(0, 0, 1).sub(origin))
-      .setPosition(origin);
+    mesh.matrix.copy(fromDiscKpc());
     const inverse = new Matrix4();
     const size = new Vector2();
     mesh.onBeforeRender = (renderer, _scene, camera) => {

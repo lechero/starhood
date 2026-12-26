@@ -136,13 +136,27 @@ stands off the midplane is each kind's own (`HEIGHTS` in `src/lib/astro/galaxy.t
   lobes along the bar, which is what makes it a peanut from the side. The long bar beyond it is as thin as the
   disc (Wegg, Gerhard & Portail 2015).
 - **Dust in the middle.** Because the dust layer is thinner than the stars, a tilted view sees the near side of
-  the bulge clear and the far side through the lane.
+  the bulge clear and the far side through the lane, and a view along the plane has a dark lane down the
+  length of the disc. The lane follows the warp, so it runs neither dead straight nor dead centre.
 - **Halo.** One point in a hundred, falling off as r⁻³ out to 60 kpc and squashed to 0.65 along the pole.
   They are there to show that the Galaxy does not end at the disc, not to count its stars.
 
-The star points take their heights from the same scales, so points and glow agree from every side. From the
-side the Galaxy is a thin lens with the bulge swelling out of its middle, the warp lifting one end and
-dropping the other, and the halo above and below.
+The star points take their heights from the same scales, so points and glow agree from every side. Each
+point is also dimmed and reddened by the dust between it and the eye (`DISC_STAR_VERTEX`: 8 stretches of its
+line of sight, 5 on a small screen), read from the same map and layer as the glow. Without that the points
+shine through lanes the glow is hidden by. The points read the map of the whole disc only, not the finer one
+round the Sun.
+
+From the side the Galaxy is a thin lens with the bulge swelling out of its middle, a dark lane along it, the
+warp lifting one end and dropping the other, and the halo above and below. Two things are done for that view
+(`EDGE_ON` in `src/engine/galaxy.ts`):
+
+- **Exposure.** A line of sight along the plane passes through some fifty times the stars one from above
+  does. Drawn alike, the disc from the side is a white bar with the lane lost in it. So from 17° above the
+  plane down to the plane itself the light is turned down, to 12% for the glow and 56% for the points. It
+  comes in between views of 8,000 and 30,000 light years: closer in, the camera is inside the disc.
+- **Guides step aside.** The arm lines, the distance rings and the Sun's orbit all lie in the plane, and seen
+  along it they are lines drawn across the lane. They fade out between 7° and 2° above it.
 
 From inside the disc every line of sight runs through it on a slant, which lights the whole view evenly. In
 views narrower than about 7,000 light years that haze is held down to a little over half, so it stays a
@@ -184,8 +198,8 @@ map of known planets is a cone and a line of sight, not a sphere.
 - The disc does not turn with the clock. One lap takes 212 million years, and the arms do not move with the
   stars in any case.
 - The Local Bubble is drawn as a sphere and the Sun's orbit as a circle.
-- Seen edge-on, the star points are not dimmed by the dust in front of them, so the dark lane that edge-on
-  spirals show is lost in their glare.
+- The lane seen from the side is as dark as the dust that draws the lanes from above makes it, and the
+  exposure for that view is set by eye. Neither is fitted to a picture of an edge-on spiral.
 - The heights are one number for each kind of star. The real thick disc is shorter in radius than the thin
   one, the bulge's lobes are drawn by eye from the published shape, and the halo has no streams or satellites'
   debris in it.

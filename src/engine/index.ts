@@ -1613,7 +1613,14 @@ export function createEngine(options: EngineOptions): Engine {
       if (galaxyLevel > 0 && !flight) {
         galaxy.group.scale.setScalar(galaxyUnits);
         galaxy.group.position.set(sunAt[0], sunAt[1], sunAt[2]);
-        const view = { level: galaxyLevel, reachPc: reachAu / PC_AU, pixelRatio: renderer.getPixelRatio(), layers, dt };
+        const view = {
+          level: galaxyLevel,
+          reachPc: reachAu / PC_AU,
+          pixelRatio: renderer.getPixelRatio(),
+          layers,
+          dt,
+          camera,
+        };
         if (galaxy.setView(view)) awake = true;
         galaxy.placeLabels(
           (x, y, z, out) => {
