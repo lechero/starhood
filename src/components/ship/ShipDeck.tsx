@@ -1120,7 +1120,8 @@ export function ShipDeck(props: {
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
-  const job = createMemo(() => voyageJob(s().jobs, s().berth, s().planning ? s().course?.target : undefined));
+  // A deck with a game of its own riding on the flight carries that game's jobs, not the station's courier runs.
+  const job = createMemo(() => (profile().game ? undefined : voyageJob(s().jobs, s().berth, s().planning ? s().course?.target : undefined)));
   const [postingKind, setPostingKind] = createSignal<Offer['kind']>();
   const jobLabel = () => (!mission() ? 'Jobs' : !mission()!.next ? 'Claim' : 'Mission');
   const assignedCall = () =>

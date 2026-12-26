@@ -20,8 +20,9 @@ const tell = (text: string) => post('said=1', text);
 /** Drawn twice as fine as it is kept, so that a truss or a wire comes out smooth. */
 const FINE = 2;
 const kinds = {
-  ports: { wide: 1920, high: 1080, limit: 250_000, small: 960 },
-  rooms: { wide: 1280, high: 720, limit: 180_000, small: 640 },
+  ports: { wide: 1920, high: 1080, limit: 250_000, small: 960, best: 0.9 },
+  // Forty-six rooms in two sizes are to stay under 4 MB together.
+  rooms: { wide: 1280, high: 720, limit: 180_000, small: 640, best: 0.82 },
 } as const;
 
 function sized(from: HTMLCanvasElement, wide: number) {
@@ -40,9 +41,9 @@ function sized(from: HTMLCanvasElement, wide: number) {
   return last;
 }
 /** As a WebP no heavier than the limit: as good as fits. */
-async function webp(canvas: HTMLCanvasElement, limit: number) {
+async function webp(canvas: HTMLCanvasElement, limit: number, best: number) {
   let blob: Blob | null = null;
-  for (let quality = 0.9; quality >= 0.42; quality -= 0.04) {
+  for (let quality = best; quality >= 0.42; quality -= 0.04) {
     blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', quality));
     if (blob && blob.size <= limit * 0.97) break;
   }
@@ -79,12 +80,12 @@ export async function take(asked: URLSearchParams) {
     }
     const smalls = new Map<string, HTMLCanvasElement>();
     async function keep(kind: keyof typeof kinds, name: string) {
-      const { wide, limit, small } = kinds[kind];
+      const { wide, limit, small, best } = kinds[kind];
       const large = sized(canvas, wide),
         little = sized(large, small);
       smalls.set(kind + '/' + name, little);
-      await post(`name=${kind}/${name}.webp`, await webp(large, limit));
-      await post(`name=${kind}/${name}-small.webp`, await webp(little, limit / 3));
+      await post(`name=${kind}/${name}.webp`, await webp(large, limit, best));
+      await post(`name=${kind}/${name}-small.webp`, await webp(little, limit / 3, best));
     }
 
     for (const id of ports) {

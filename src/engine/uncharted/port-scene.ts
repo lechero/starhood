@@ -1,8 +1,10 @@
 import {
   AdditiveBlending,
   BufferGeometry,
+  CircleGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   Euler,
   Float32BufferAttribute,
   Group,
@@ -66,6 +68,8 @@ export interface Globe {
   /** The place on it that faces the camera: latitude and east longitude, and north turned by this much. */
   face: [lat: number, lon: number];
   roll?: number;
+  /** Where the sun stands for it, as the camera sees it. Left out: where the hulls take their light from. */
+  sun?: XYZ;
 }
 interface Spec {
   /** The hull kit of the station, as the flight side names it. */
@@ -81,6 +85,10 @@ interface Spec {
   /** Pods on her racks, of twenty. */
   pods?: number;
   stars?: number;
+  /** The colour of the sky, where the port rides in one. */
+  sky?: number;
+  /** A raft of gas cells over the station, or a row of mirrors beside it. */
+  extra?: 'cells' | 'mirrors';
 }
 
 const specs: Record<TownId, Spec> = {
@@ -100,7 +108,7 @@ const specs: Record<TownId, Spec> = {
   shackleton: {
     design: 'foundry',
     twin: true,
-    camera: { at: [700, -450, -300], look: [-420, 900, 190], fov: 48 },
+    camera: { at: [600, -500, 450], look: [-800, 1800, -50], fov: 50 },
     worlds: [
       { id: 'moon', right: -17, up: -29, away: 1.9, face: [-62, 20] },
       { id: 'earth', right: -27, up: 12, away: 60, face: [10, 40], roll: 0.4 },
@@ -136,7 +144,8 @@ const specs: Record<TownId, Spec> = {
     design: 'terminal',
     twin: true,
     camera: { at: [330, -300, 180], look: [-230, 400, -40], fov: 50 },
-    worlds: [{ id: 'ceres', right: -12, up: -33, away: 1.9, face: [-26, 61] }],
+    // The bright spot of Occator crater is at 20° north: turned to stand in the left of the disc, clear of her.
+    worlds: [{ id: 'ceres', right: -12, up: -33, away: 1.9, face: [-1.5, 72] }],
     callers: [
       // Small ships in a row under the hall, bows up to it.
       { hull: 'Courier', at: [200, 560, -330], pitch: -Math.PI / 2 },
@@ -149,29 +158,60 @@ const specs: Record<TownId, Spec> = {
     pods: 10,
   },
   ishtar: {
-    design: 'logistics',
-    camera: { at: [-330, -520, 170], look: [230, 420, -30], fov: 40 },
-    worlds: [{ id: 'venus', right: -14, up: -24, away: 2.15, face: [0, 0] }],
+    // The co-op's stills and tanks hang under a raft of gas cells, over the clouds.
+    design: 'depot',
+    camera: { at: [540, -540, 400], look: [-190, 580, 230], fov: 51 },
+    worlds: [{ id: 'venus', right: -5, up: -73, away: 1.07, face: [20, 30] }],
+    callers: [{ hull: 'Tanker', at: [-520, 1500, -260], turn: 0.4, load: 1 }],
+    sky: 0xe9cf96,
+    extra: 'cells',
+    pods: 8,
   },
   terminator: {
-    design: 'foundry',
-    camera: { at: [-330, -520, 170], look: [230, 420, -30], fov: 40 },
-    worlds: [{ id: 'mercury', right: -14, up: -24, away: 2.15, face: [0, 0] }],
+    // A repair cradle and a tank farm in the shade of its mirrors, over the line between day and night.
+    design: 'drydock',
+    camera: { at: [520, -560, 300], look: [-200, 600, 60], fov: 50 },
+    worlds: [{ id: 'mercury', right: -13, up: -24, away: 1.9, face: [8, 30], sun: [0.92, 0.3, -0.24] }],
+    callers: [{ hull: 'Hauler', at: [420, 1250, 420], turn: Math.PI / 2, load: 1 }],
+    extra: 'mirrors',
+    pods: 16,
   },
   rheasilvia: {
     design: 'mining',
-    camera: { at: [-330, -520, 170], look: [230, 420, -30], fov: 40 },
-    worlds: [{ id: 'vesta', right: -14, up: -24, away: 2.15, face: [-60, 0] }],
+    twin: true,
+    camera: { at: [300, -270, -50], look: [-135, 300, 175], fov: 49 },
+    worlds: [{ id: 'vesta', right: -15, up: -20, away: 2, face: [-62, 30] }],
+    callers: [
+      { hull: 'Hauler', at: [636, 956, 636], pitch: (3 * Math.PI) / 4, load: 1 },
+      { hull: 'Hauler', at: [-330, 700, -90], turn: 0.5, load: 1 },
+      { hull: 'Prospector', at: [-636, 956, 636], pitch: Math.PI / 4 },
+    ],
+    pods: 20,
   },
   'psyche-deep': {
-    design: 'depot',
-    camera: { at: [-330, -520, 170], look: [230, 420, -30], fov: 40 },
-    worlds: [{ id: 'psyche', right: -14, up: -24, away: 2.15, face: [0, 0] }],
+    design: 'logistics',
+    // Seen from under the hall, with the metal world overhead.
+    camera: { at: [300, -330, -220], look: [-200, 400, 80], fov: 50 },
+    worlds: [{ id: 'psyche', right: -17, up: 21, away: 2.7, face: [0, 0] }],
+    callers: [
+      { hull: 'Cutter', at: [-380, 760, 260], turn: 0.6 },
+      { hull: 'Hauler', at: [200, 900, -340], pitch: -Math.PI / 2, load: 1 },
+    ],
+    pods: 5,
   },
   'pallas-freehold': {
-    design: 'mining',
-    camera: { at: [-330, -520, 170], look: [230, 420, -30], fov: 40 },
-    worlds: [{ id: 'pallas', right: -14, up: -24, away: 2.15, face: [0, 0] }],
+    // Nobody built it: a relay that was left, and the hulls that have tied up to it since.
+    design: 'relay',
+    camera: { at: [330, -300, 180], look: [-230, 400, -40], fov: 50 },
+    worlds: [{ id: 'pallas', right: -13, up: -27, away: 2.1, face: [20, 10] }],
+    callers: [
+      { hull: 'Cutter', at: [-150, 520, 150], turn: 2.2, pitch: 0.3 },
+      { hull: 'Prospector', at: [260, 700, -160], turn: -0.8, pitch: -0.4 },
+      { hull: 'Courier', at: [-260, 900, -40], turn: 1.2 },
+      { hull: 'Cutter', at: [120, 1100, 240], turn: 0.3, pitch: 0.8 },
+      { hull: 'Hauler', at: [-480, 1300, 300], turn: -0.5, pitch: 0.2 },
+    ],
+    pods: 3,
   },
 };
 
@@ -206,6 +246,29 @@ export function skyGlobe(globe: Globe, view: PerspectiveCamera, wake: () => void
   const twist = Math.atan2(new Vector3().crossVectors(north, top).dot(back), north.dot(top)) + (globe.roll ?? 0);
   const turned = new Quaternion().setFromAxisAngle(back, twist).multiply(facing);
   world.pole.quaternion.copy(turned);
+  // Ceres has its bright spot: the salt on the floor of Occator crater, at 20° north. The map is too coarse to show it.
+  const marks: Mesh[] = [];
+  if (globe.id === 'ceres') {
+    const at = 19.8 * rad,
+      east = 61 * rad,
+      out = new Vector3(Math.cos(at) * Math.cos(east), Math.sin(at), -Math.cos(at) * Math.sin(east));
+    for (const [size, strength, lift, aside] of [
+      [0.085, 0.22, 1.012, 0.012],
+      [0.034, 0.95, 1.013, 0],
+      [0.016, 0.8, 1.013, 0.07],
+    ]) {
+      const mark = new Mesh(
+        new CircleGeometry(size, 28),
+        new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: strength, depthWrite: false, side: DoubleSide }),
+      );
+      const spot = out.clone().applyAxisAngle(new Vector3(0, 1, 0), -aside);
+      mark.position.copy(spot).multiplyScalar(lift);
+      mark.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), spot);
+      mark.renderOrder = 5;
+      world.pole.add(mark);
+      marks.push(mark);
+    }
+  }
   const from = new Vector3();
   return {
     pole: world.pole,
@@ -217,7 +280,14 @@ export function skyGlobe(globe: Globe, view: PerspectiveCamera, wake: () => void
       world.pole.children[0].rotation.y = 0;
       world.pole.quaternion.copy(turned);
     },
-    dispose: () => world.dispose(),
+    dispose() {
+      for (const mark of marks) {
+        mark.removeFromParent();
+        mark.geometry.dispose();
+        (mark.material as Material).dispose();
+      }
+      world.dispose();
+    },
   };
 }
 
@@ -377,6 +447,54 @@ function yardTown(ground: (x: number, y: number) => number) {
   return p.build('Yard town');
 }
 
+/** A raft of gas cells in their nets, and the lines that hold the station under it. */
+function gasCells() {
+  const p = new Parts();
+  const skin = [0xe9dcb4, 0xdccb9a, 0xf2e7c4];
+  let n = 0;
+  for (let row = -1; row <= 1; row++)
+    for (let col = -1; col <= 1; col++) {
+      if (Math.abs(row) + Math.abs(col) === 2 && row < 0) continue;
+      const x = col * 330 + (row ? 165 : 0),
+        y = 1200 + row * 300,
+        z = 590 + 40 * ((n * 7) % 3);
+      p.sphere(x, y, z, 175, 175, 135, skin[n++ % 3]);
+      for (const high of [-50, 0, 50]) p.ring(x, y, z + high, Math.sqrt(1 - (high / 135) ** 2) * 176, 2.2, 0x8a7a52);
+      p.sphere(x, y, z - 140, 9, 9, 9, 0xffb347, true);
+      // Lines down to the frame.
+      for (const side of [-1, 1]) p.beam([x + side * 120, y, z - 95], [x * 0.3, 1200 + row * 90, 170], 2, 0x6f6444);
+    }
+  // The frame the cells are lashed to.
+  p.box(0, 1200, 170, 760, 26, 20, 0x8794a6);
+  p.box(0, 1200, 170, 26, 760, 20, 0x8794a6);
+  for (const [x, y] of [
+    [-380, 1200],
+    [380, 1200],
+    [0, 820],
+    [0, 1580],
+  ])
+    p.sphere(x, y, 184, 7, 7, 7, 0xffe9c8, true);
+  return p.build('Gas cells');
+}
+
+/** A row of mirrors beyond the works, turned to throw the sun on the furnaces: the yard lies in their shade. */
+function mirrors() {
+  const p = new Parts();
+  for (let i = 0; i < 6; i++) {
+    const x = -760 + i * 310,
+      y = 2100 + (i % 2) * 40,
+      z = 330 + (i % 3) * 26;
+    p.box(x, y, z, 290, 14, 520, 0x39424f);
+    p.box(x, y - 8, z, 276, 3, 506, 0xffe2a0, 0, true);
+    for (const across of [-92, 0, 92]) p.box(x + across, y - 9.6, z, 2.4, 1, 506, 0xc9983c, 0, true);
+    for (const up of [-170, 0, 170]) p.box(x, y - 9.6, z + up, 276, 1, 2.4, 0xc9983c, 0, true);
+    p.beam([x, y + 8, z - 180], [x * 0.3, 1300, 60], 6, 0x6f7c8e);
+    p.sphere(x, y - 10, z + 268, 6, 6, 6, 0xff9a5c, true);
+  }
+  p.beam([-230, 1300, 60], [240, 1300, 60], 10, 0x8794a6);
+  return p.build('Mirrors');
+}
+
 export function portScene(town: TownId, name: string, ink: string, wake: () => void, stand?: Spec['camera']) {
   const spec = stand ? { ...specs[town], camera: stand } : specs[town];
   const far = new Scene(),
@@ -396,12 +514,16 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
 
   const dot = makeGlowTexture(0.05),
     sky = createSky(dot, 1);
-  sky.setOpacity(spec.stars ?? 0.7);
+  sky.setOpacity(spec.sky === undefined ? (spec.stars ?? 0.7) : 0);
   sky.group.scale.setScalar(20_000);
-  far.add(sky.group);
+  if (spec.sky === undefined) far.add(sky.group);
 
-  const globes = spec.worlds.map((globe) => skyGlobe(globe, view, wake));
+  const globes = spec.worlds.map((globe) => ({
+    ...skyGlobe(globe, view, wake),
+    sun: globe.sun ? new Vector3(...globe.sun).normalize().applyQuaternion(view.quaternion) : sunward,
+  }));
   for (const globe of globes) far.add(globe.pole);
+  if (spec.sky !== undefined) far.background = new Color(spec.sky);
 
   const station = makeStation({ twinArms: !!spec.twin });
   station.show(stationOf(spec.design, name, parseInt(ink.slice(1), 16)));
@@ -445,12 +567,22 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
         at[1] + (random() - 0.5) * reach,
         at[2] + (random() - 0.5) * reach - reach * 0.4,
       );
-      spark.scale.setScalar(i ? 10 + 22 * random() : 150);
+      spark.scale.setScalar(i ? 12 + 26 * random() : 210);
       near.add(spark);
     }
   }
 
-  let rock: Mesh | undefined, town3d: Group | undefined;
+  let rock: Mesh | undefined, town3d: Group | undefined, extra: Group | undefined;
+  if (spec.extra) {
+    extra = spec.extra === 'cells' ? gasCells() : mirrors();
+    near.add(extra);
+  }
+  if (spec.extra && !spec.moon) {
+    near.add(new HemisphereLight(0xfff3d6, 0x4a3a22, 1.5));
+    const day = new DirectionalLight(0xfff0dc, 3);
+    day.position.copy(sunward);
+    near.add(day);
+  }
   if (spec.moon) {
     // The ground comes up to the place named, and the yard's sheds stand on it.
     const { at, radius } = spec.moon;
@@ -467,7 +599,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
 
   return {
     render(renderer: WebGLRenderer) {
-      for (const globe of globes) globe.light(distant, sunward);
+      for (const globe of globes) globe.light(distant, globe.sun);
       if (rock) (rock.material as ShaderMaterial).uniforms.sun.value.copy(KEY);
       renderer.autoClear = false;
       renderer.clear();
@@ -490,6 +622,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
         (rock.material as Material).dispose();
       }
       if (town3d) disposeModel(town3d);
+      if (extra) disposeModel(extra);
     },
   };
 }

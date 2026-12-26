@@ -199,20 +199,21 @@ export function roomScene(id: TownId, place: PlaceId, wake: () => void) {
   room.add(new HemisphereLight(new Color(look.key).lerp(new Color(look.fill), 0.3), new Color(look.fill).lerp(new Color(0xffffff), 0.25).multiplyScalar(0.45), 3.4));
   const lamps: SpotLight[] = [];
   for (const [x, y, tx, ty, power, shadow] of [
-    [3.2, 1.6, 3.4, 4.9, 130, 1],
-    [-2.4, 0.2, -2.2, 3.6, 105, 1],
-    [0.4, 3.2, 0.4, 5.6, 60, 0],
+    [3.2, 1, 3.4, 4.9, 300, 1],
+    [-2.4, -0.4, -2.2, 3.6, 250, 1],
+    [0.4, 2.8, 0.4, 5.6, 140, 0],
   ]) {
-    const lamp = new SpotLight(look.key, power, 0, 1.05, 0.9, 2);
-    lamp.position.set(x, y, 4.25);
+    const lamp = new SpotLight(look.key, power, 0, 0.8, 0.9, 2);
+    // They stand above the ceiling, and their shadows begin under it.
+    lamp.position.set(x, y, 6.6);
     lamp.target.position.set(tx, ty, 0.6);
     if (shadow) {
       lamp.castShadow = true;
       lamp.shadow.mapSize.set(2048, 2048);
       lamp.shadow.bias = -0.0004;
       lamp.shadow.normalBias = 0.02;
-      lamp.shadow.camera.near = 0.4;
-      lamp.shadow.camera.far = 14;
+      lamp.shadow.camera.near = 2.5;
+      lamp.shadow.camera.far = 18;
     }
     room.add(lamp, lamp.target);
     lamps.push(lamp);
