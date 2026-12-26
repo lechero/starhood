@@ -5,7 +5,7 @@ import { advanceCourse } from './playback';
 import { holdAt } from './intercept';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, reserve, type Leg } from './route';
-import { TANK_CAPACITY, availableDeltaV, fuelAt, propellant } from './fuel';
+import { TANK_CAPACITY, availableDeltaV, fuelAt, propellant, type MassProfile } from './fuel';
 import { waypointState, type Waypoint } from '../vessel/waypoint';
 import { thrustAt } from './terminal';
 import { coursePose } from './steering';
@@ -108,6 +108,21 @@ export class FlightSimulation {
     return this.route[legIndexAt(this.route, elapsed)]?.course ?? null;
   }
   private remainingFuel = TANK_CAPACITY;
+  /** What another ship than Aurora weighs: her frame, her tank and what she
+   * carries just now. Aurora has none, and flies on the numbers of fuel.ts. */
+  private weighs?: () => MassProfile;
+  get mass() {
+    return this.weighs?.();
+  }
+  /** How much her tank holds, in kg. */
+  get tank() {
+    return this.mass?.tankKg ?? TANK_CAPACITY;
+  }
+  /** Fly as a ship of this mass from now on. A fresh flight starts with her tank full. */
+  weigh(mass: () => MassProfile, fill = false) {
+    this.weighs = mass;
+    if (fill) this.remainingFuel = mass().tankKg;
+  }
   deckReserves?: number[];
   escort?: { state: State; deltaV: number };
   // In free flight, sync advances the last inertial state under gravity.
@@ -129,7 +144,7 @@ export class FlightSimulation {
   // replace freeFlight when they take the helm, retiring the Local course.
   flyLocal(waypoint: Waypoint, restoredFuel?: number) {
     const startFuel = this.freeFlight?.startFuel ?? this.fuel;
-    this.remainingFuel = restoredFuel ?? Math.max(0, this.fuel - propellant(this.fuel, waypoint.burn));
+    this.remainingFuel = restoredFuel ?? Math.max(0, this.fuel - propellant(this.fuel, waypoint.burn, this.mass));
     this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(waypoint.host)].body;
     this.route = [];
     this.freeFlight = { waypoint, startFuel, acceleration: [0, 0, 0] };
@@ -153,7 +168,7 @@ export class FlightSimulation {
     state.velocity[2] += bow.z * CAST_OFF_SPEED;
     this.setFlight(
       state,
-      Math.max(0, this.fuel - propellant(this.fuel, CAST_OFF_SPEED)),
+      Math.max(0, this.fuel - propellant(this.fuel, CAST_OFF_SPEED, this.mass)),
       fromSlot,
       [0, 0, 0],
       this.fuel,
@@ -301,7 +316,7 @@ export class FlightSimulation {
       }
       const state = structuredClone(this.state);
       const bow = this.attitude.forward.toArray() as Vec3;
-      const flown = flyHand(this.gravity, state, this.fuel, burn, elapsed, this.references, bow);
+      const flown = flyHand(this.gravity, state, this.fuel, burn, elapsed, this.references, bow, this.mass);
       const { maneuvers } = this;
       this.setFlight(state, flown.fuel, fromSlot, flown.acceleration);
       this.maneuvers = maneuvers + (flown.spent > 0 ? 1 : 0);
@@ -354,6 +369,7 @@ export class FlightSimulation {
       this.clock,
       this.initialHeading,
     );
+    copy.weighs = this.weighs;
     copy.route = this.route.slice();
     if (this.freeFlight) {
       copy.setFlight(
@@ -373,9 +389,17 @@ export class FlightSimulation {
     return copy;
   }
 
+  /** Take on so many kilograms at a berth, up to the tank. Says what came aboard. */
+  bunker(kg: number) {
+    if (this.phase !== 'arrived' && this.phase !== 'parked') return 0;
+    const taken = Math.max(0, Math.min(kg, this.tank - this.remainingFuel));
+    this.remainingFuel += taken;
+    return taken;
+  }
+
   refuel() {
-    if (this.phase !== 'arrived' || this.remainingFuel >= TANK_CAPACITY) return false;
-    this.remainingFuel = TANK_CAPACITY;
+    if (this.phase !== 'arrived' || this.remainingFuel >= this.tank) return false;
+    this.remainingFuel = this.tank;
     return true;
   }
 
@@ -408,6 +432,7 @@ export class FlightSimulation {
       drive,
       longCoast,
       fuel: this.fuel,
+      ...(this.mass ? { mass: this.mass } : {}),
       parkingPeriod: this.route.length || this.freeFlight ? undefined : this.period,
       stationSlot: this.phase === 'arrived' ? this.course?.slot : undefined,
     };
@@ -438,7 +463,7 @@ export class FlightSimulation {
         course.target !== this.reference.id ||
         start.elapsed !== from.elapsed ||
         course.startFuel !== fuel ||
-        course.deltaV > availableDeltaV(fuel) ||
+        course.deltaV > availableDeltaV(fuel, this.mass) ||
         !start.position.every((value, i) => value === from.position[i] && start.velocity[i] === from.velocity[i])
       )
         return false;

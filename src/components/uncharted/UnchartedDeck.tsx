@@ -1,0 +1,16 @@
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import { ShipDeck } from '~/components/ship/ShipDeck';
+import { unchartedProfile } from '~/lib/uncharted/profile';
+import { Boards, Dock } from './Frame';
+import { createUi } from './play';
+
+// The Uncharted page: the Admiral deck flying another ship, with her own
+// save, her own dock and boards, and a game of trade and claims on top.
+export function UnchartedDeck() {
+  const ui = createUi();
+  const frame = (props: { deck: DeckFrame }) => <Dock deck={props.deck} ui={ui} />;
+  const boards = (props: { deck: DeckFrame }) => <Boards deck={props.deck} ui={ui} />;
+  // Her own hull, loaded with the view that draws it.
+  const hull = () => import('~/engine/uncharted/windfall').then((model) => model.windfallHull);
+  return <ShipDeck unified admiral profile={unchartedProfile} frame={frame} boards={boards} hull={hull} />;
+}

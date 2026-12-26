@@ -1,3 +1,4 @@
+import { Title } from '@solidjs/meta';
 import { admiralRange, distanceKey, distanceUnit } from '~/lib/astro/admiral-distance';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
@@ -12,6 +13,7 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
 import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
+import { Dynamic, type JSX } from '@solidjs/web';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
@@ -34,7 +36,9 @@ import { account, shieldRate, signContract, type Contract } from '~/lib/flight/s
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
 import type { IndustryTab } from './IndustryBoard';
-import { openFleetBook } from '~/lib/vessel/fleet-book';
+import { openFleetBook, useFleetBook } from '~/lib/vessel/fleet-book';
+import { profileFor, type DeckProfile } from '~/lib/flight/deck-profile';
+import type { PlayerHullSpec } from '~/engine/player-hull';
 import { dispatchIntercept, escortRoster, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
 import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
 import { SpaceOperations, type SpaceTab } from './SpaceOperations';
@@ -153,7 +157,6 @@ import type { CourseTarget } from '~/engine/ship-course';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
-import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
@@ -227,7 +230,8 @@ import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
-import { ShipStore } from './ship-store';
+import { ShipStore, storeShip } from './ship-store';
+import type { DeckFrame } from './deck-frame';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
@@ -277,7 +281,6 @@ const initialLayers = () => ({
   cinematic: { shield: true, grid: false, destination: false, stars: true },
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
-const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
 function nextEvent(course: Course, phase: Phase, now: number, last = true) {
   if (phase === 'arrived') return 'Velocity matched';
   const event = {
@@ -312,7 +315,21 @@ function Mark(props: { to: string; color?: number }) {
 const beside = (passage: { to: string; name: string }) =>
   (passage.to.startsWith('station/') ? 'Off ' : 'Astern of ') + passage.name;
 
-export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
+export function ShipDeck(props: {
+  unified?: boolean;
+  admiral?: boolean;
+  // Another ship than Aurora, with her own save. Without one the deck is Aurora's, as it always was.
+  profile?: DeckProfile;
+  // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
+  frame?: (props: { deck: DeckFrame }) => JSX.Element;
+  boards?: (props: { deck: DeckFrame }) => JSX.Element;
+  // Her own hull for the main view.
+  hull?: () => Promise<PlayerHullSpec>;
+}) {
+  const profile = () => props.profile ?? profileFor(props.unified, props.admiral);
+  // The fleets, the story and the threat boards are Aurora's. A ship on her own has none of them.
+  const navy = () => !!props.admiral && profile().fleet === 'navy';
+  const her = () => (played(), (session && profile().game?.name?.(session.extra)) || profile().ship.name);
   let canvas!: HTMLCanvasElement;
   let scope!: HTMLCanvasElement;
   let readout!: HTMLSpanElement;
@@ -335,7 +352,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
-  const store = new ShipStore(setSaveError);
+  // The ship the store keeps: Aurora's own, unless the deck was given another.
+  const kept = () => storeShip(props.profile);
+  const store = new ShipStore(setSaveError, undefined, kept);
+  // What her game keeps, as the deck last read it.
+  const [played, setPlayed] = createSignal<unknown>();
+  const [frameDocked, setFrameDocked] = createSignal<string>();
+  const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
+  const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
+  const drives = () => (played(), profile().game?.drives(session.extra) ?? profile().ship.drives);
   const panels = voyageHistory();
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
@@ -1499,7 +1524,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     });
     holdViews();
   }
+  // Her own frame answers for the boards that are Aurora's.
+  let frameBoard: ((asked: AdmiralSheet, toggle: boolean) => void) | undefined;
   function changeSheet(next?: AdmiralSheet) {
+    if (next && frameBoard && next !== 'course' && next !== 'view') return frameBoard(next, false);
     if (next && sheet() !== next) rememberPanel();
     setSwapped(!!deckBoard() || (open() && sheet() === 'course'));
     setOpen(false);
@@ -1620,6 +1648,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function toggleBoard(next: AdmiralBoard) {
+    if (frameBoard) return frameBoard(next, true);
     if (deckBoard() === next) return changeSheet();
     if (next === 'economy') return openManage();
     if (next === 'contracts') return openContracts();
@@ -2605,7 +2634,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return destination.port.name + then + ' · ' + (courseView() ? targetRange() : drive + ' G');
   };
   const phase = () => (preview() && s().course ? phaseAt(s().course!, s().state.elapsed) : s().phase);
-  const canRefuel = () => s().phase === 'arrived' && s().liveFuel < TANK_CAPACITY;
+  const canRefuel = () => profile().freeFuel && s().phase === 'arrived' && s().liveFuel < tank();
 
   let request = 0,
     last = 0,
@@ -2674,7 +2703,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // The deck's grid carries the loads of the moment. Its reading of the
     // fabrication circuit is the one the bays work by.
     session.baysLive = grid().rows.fab.online;
-    current = session.snapshot(props.admiral);
+    current = session.snapshot(navy());
+    const rides = profile().game;
+    if (rides) {
+      const { ship } = session;
+      const next = rides.tick && !preview()
+        ? rides.tick(session.extra, {
+            elapsed: ship.clock.elapsed,
+            world: ship.reference.id,
+            phase: ship.phase,
+            fuel: ship.fuel,
+            au: Math.hypot(...ship.state.position) / AU_KM,
+          })
+        : session.extra;
+      if (next !== session.extra) {
+        session.extra = next;
+        if (!preview()) store.write(session, atMs);
+      }
+      setPlayed(session.extra);
+    }
     if (carrierClock.active && !preview()) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
@@ -2692,7 +2739,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const ground = session.huntGround;
     const game = fight();
     const moved = ground !== boardsAt.ground || current.paused !== boardsAt.paused || game !== boardsAt.fight;
-    if (props.admiral && (moved || Date.now() >= threatsDue)) {
+    if (navy() && (moved || Date.now() >= threatsDue)) {
       boardsAt = { ground, paused: current.paused, fight: game };
       threatsDue = Date.now() + 400;
       const zone = encounters[watchAt(Math.hypot(...current.state.position) / AU_KM).zone];
@@ -3647,10 +3694,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setRendezvous(false);
     wake();
   }
+  // What the game that rides on her flight says of a course, or of casting off at all.
+  function gameAsk(course?: Course | null) {
+    const here = session.ship.reference.id;
+    return course
+      ? { from: course.origin, to: course.target, seconds: course.arrival - course.departure, fuelKg: course.fuelUsed }
+      : { from: here, to: here, seconds: 0, fuelKg: 0 };
+  }
+  const gameHold = (course?: Course | null) => profile().game?.hold(session.extra, gameAsk(course));
+  const gameWarning = () => (played(), s().course ? profile().game?.warn?.(session.extra, gameAsk(s().course)) : undefined);
   function execute() {
     if (onRun()) return openShuttle();
     const course = s().course;
     if (departure() || !course || !session.nav.holds(course)) return;
+    const refusal = gameHold(course);
+    if (refusal) return tell(refusal);
     if (blocked(preflight(course.drive))) return;
     if (
       readyToDepart(flights()) ||
@@ -3898,6 +3956,75 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (restedLive !== undefined && kept && kept.to !== restedLive) view?.frameCompany(kept.range ?? 0);
     restedLive = kept?.to ?? null;
   }
+  const flightLeg = () => (
+    <Show when={canFrameRoute() && !planning() && !sheet() && !panel() && !open() &&
+      !spaceLayer() && !localGrid() && !surface() && !cinematic() && !showOrders()}>
+      <FlightLeg
+        status={s()}
+        preview={preview()}
+        seek={seekPreview}
+        exit={cancel}
+        frame={framePhase}
+      />
+    </Show>
+  );
+  const deckFrame: DeckFrame = {
+    status: s,
+    session: () => session,
+    played,
+    play(move) {
+      const rides = profile().game;
+      const before = rides?.mass(session.extra);
+      session.extra = move(session.extra);
+      // What she carries changed what she weighs: a course laid for the old load is solved again.
+      const after = rides?.mass(session.extra);
+      if (before && after && (before.dryKg !== after.dryKg || before.tankKg !== after.tankKg || before.cargoKg !== after.cargoKg || before.trim !== after.trim))
+        session.nav.replan();
+      refresh();
+    },
+    bunker(kg) {
+      settle();
+      const taken = session.ship.bunker(kg);
+      if (taken) session.nav.replan();
+      return taken;
+    },
+    hold: () => (played(), gameHold(s().planning ? s().course : undefined)),
+    warning: gameWarning,
+    pause(on) {
+      if (session.ship.clock.paused === on || s().planning) return;
+      settle();
+      session.ship.clock.paused = on;
+      refresh();
+    },
+    wait(seconds) {
+      const { clock, course } = session.ship;
+      if (seconds <= 0 || preview() || (course && clock.elapsed < course.arrival)) return;
+      settle();
+      clock.elapsed += seconds;
+      session.ship.sync();
+      // A course laid but not begun leaves later now.
+      session.nav.replan();
+      refresh();
+    },
+    sheet,
+    change: changeSheet,
+    dock: setFrameDocked,
+    boards(answer) {
+      frameBoard = answer;
+    },
+    course(to) {
+      // The picker's filter may hide worlds: a course asked for by name shows them all.
+      setKinds('All');
+      chooseWorld(to);
+      navigation(true);
+    },
+    transit: () => (canFrameRoute() ? showTransfer : undefined),
+    onRoute: routeLens,
+    preview,
+    leg: flightLeg,
+    tell,
+    reset: () => resetDialog.showModal(),
+  };
   const resetButton = () => (
     <button class="sd-reset" aria-haspopup="dialog" onClick={() => resetDialog.showModal()}>
       <Glyph name="reset" size={14} /> Reset flight
@@ -3910,6 +4037,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       catch { /* Storage is optional for private sessions. */ }
     }
     atMs = Date.now();
+    // Each ship keeps her own orders book. Aurora's is the one there always was.
+    useFleetBook(profile().ordersKey);
     session = store.open(navigationUpdated, atMs);
     // Ships and stations are plotted from the command decks only.
     if (!props.unified) session.nav.offers = undefined;
@@ -3996,8 +4125,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         wake();
       }
     };
-    import('~/engine/ship-view')
-      .then(({ shipView }) => {
+    Promise.all([import('~/engine/ship-view'), props.hull?.()])
+      .then(([{ shipView }, hull]) => {
         if (dead) return;
         view = shipView(
           canvas,
@@ -4018,6 +4147,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           props.admiral,
           setPanning,
           props.unified ? aimOnChart : undefined,
+          hull,
         );
         const params = new URLSearchParams(location.search);
         const follow = params.get('follow');
@@ -4364,7 +4494,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           state: s().paused ? 'Paused' : phaseLabel(),
           run: pause,
         }),
-        ...some(docked(), {
+        ...some(docked() && profile().freeFuel, {
           name: 'Refuel',
           glyph: 'industry',
           state: percent(s().fuel),
@@ -4597,7 +4727,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (departure()) return 'Finish the recovery first';
     if (onRun()) return 'Recover the cargo shuttles first';
     if (encounter.sharedClock()) return 'Not while the battle clock runs';
-    return preflight(s().drive)?.reason;
+    return gameHold() ?? preflight(s().drive)?.reason;
   }
   function flyTo(to: string) {
     const hold = passageHold();
@@ -4733,7 +4863,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (departure()) return 'Finish the recovery first';
     if (onRun()) return 'Recover the cargo shuttles first';
     if (encounter.sharedClock()) return 'Not while the battle clock runs';
-    return preflight(g)?.reason;
+    return gameHold() ?? preflight(g)?.reason;
   }
   // The ships and stations she could be flown at, and what the flight to the one picked would take.
   function readHelm() {
@@ -5499,7 +5629,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-hud={hasDock()}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
-      data-board={deckBoard()}
+      data-board={deckBoard() ?? frameDocked()}
       data-swapped={swapped()}
       data-list={hasDock() && !!snapshot() && planning() && open()}
       data-economy={economyInk()}
@@ -6348,6 +6478,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </span>
       <Show when={snapshot()}>
         <Show when={props.unified}>
+          <Show when={profile().ship.hull}>
+            {/* Another ship than Aurora commands no fleet: her card names her, and that is all. */}
+            <Title>{profile().id.charAt(0).toUpperCase() + profile().id.slice(1) + ' · ' + her() + ' · Starhood'}</Title>
+            <section class="vc" aria-label="Ship">
+              <header class="vc-id">
+                <h1 class="vc-heading">{her()}</h1>
+                <div class="vc-pick" data-long={her().length > 9}>
+                  <span class="am-registry">
+                    {profile().rank ?? 'Captain'}
+                    <span> <b>/</b> {profile().ship.registry}</span>
+                  </span>
+                  <strong>{her()}</strong>
+                </div>
+                <p class="vc-where">
+                  <span class="vc-berth">{profile().ship.class} · {phaseLabel()}</span>
+                </p>
+              </header>
+            </section>
+          </Show>
+          <Show when={!profile().ship.hull}>
           <VesselCommand
             deck={command}
             referencePage={referencePage}
@@ -6366,6 +6516,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             onSignals={(count, any) => setUnreadSignals({ count, any })}
             force={hasDock() ? taskForce() : undefined}
           />
+          </Show>
           <Show when={helmView()}>
             {(helm) => (
               <HelmHud
@@ -6479,6 +6630,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 </span>
               </button>
             </Show>
+            <Show when={!props.frame} fallback={<Dynamic component={props.frame} deck={deckFrame} />}>
             <AdmiralDock
               next={duties().next.title}
               route={routeLens()}
@@ -6500,17 +6652,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               signals={unreadSignals().count}
               logged={unreadSignals().any}
             >
-              <Show when={canFrameRoute() && !planning() && !sheet() && !panel() && !open() &&
-                !spaceLayer() && !localGrid() && !surface() && !cinematic() && !showOrders()}>
-                <FlightLeg
-                  status={s()}
-                  preview={preview()}
-                  seek={seekPreview}
-                  exit={cancel}
-                  frame={framePhase}
-                />
-              </Show>
+              {flightLeg()}
             </AdmiralDock>
+            </Show>
             <Show when={threats()}>
               {(picture) => (
                 <div class="am-strip" role="group" aria-label="Boards">
@@ -6578,7 +6722,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               )}
             </Show>
           </Show>
-          <Show when={hasDock() && !focused() && !inside() && !spaceMap()}>
+          <Show when={hasDock() && navy() && !focused() && !inside() && !spaceMap()}>
             <StoryTrack
               view={story()}
               notices={storyNotes()}
@@ -6587,6 +6731,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               show={openStory}
               dismiss={dropNote}
             />
+          </Show>
+          <Show when={props.boards && snapshot()}>
+            <Dynamic component={props.boards} deck={deckFrame} />
           </Show>
           <Show when={deckBoard() === 'operations' && !focused()}>
             <OperationsBoard
@@ -6723,13 +6870,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
         <header class="sd-id" hidden={!!observer()}>
           <div class="sd-kicker">
-            <span class="sd-mark" /> {followingAuxiliary() ? 'Aurora' : 'CV-01'} <b>/</b>
-            {followingAuxiliary() ? 'Following' : props.admiral ? 'Admiral' : props.unified ? 'Vessel' : 'Explorer'}
+            <span class="sd-mark" /> {followingAuxiliary() ? her() : profile().ship.registry} <b>/</b>
+            {followingAuxiliary() ? 'Following' : profile().rank ?? (props.admiral ? 'Admiral' : props.unified ? 'Vessel' : 'Explorer')}
             {resetButton()}
           </div>
           <div class="sd-name">
             <h1>
-              <Show when={followingAuxiliary()} fallback="Aurora">
+              <Show when={followingAuxiliary()} fallback={her()}>
                 {contactHeading()}
               </Show>
             </h1>
@@ -6766,12 +6913,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 title={'Velocity relative to ' + frameName() + ' · Compare frames and Δv'}
               >
                 <small>
-                  <span>{escort() ? 'Aurora' : 'Speed'}</span> vs {frameName()} <Glyph name="trends" size={12} />
+                  <span>{escort() ? her() : 'Speed'}</span> vs {frameName()} <Glyph name="trends" size={12} />
                 </small>
                 {speed().value} <em>{speed().unit}</em>
               </button>
             </div>
-            <div class="sd-fuel" title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
+            <div class="sd-fuel" title={fuel(s().fuel) + ' of ' + fuel(tank())}>
               <small>Fuel</small>
               <span class="sd-tank">
                 <i style={{ width: percent(s().fuel) }} />
@@ -6780,6 +6927,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </div>
             <button
               class="sd-systems"
+              hidden={!!profile().ship.hull}
               aria-label="Ship systems"
               data-alert={!!grid().faults.length || !grid().air}
               onClick={() => showSystems(grid().faults[0] ?? 'r1')}
@@ -7775,7 +7923,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <div>
                   <label for="sd-drive">Drive thrust</label>
                   <select id="sd-drive" value={s().drive} onChange={(e) => redrive(Number(e.currentTarget.value))}>
-                    <For each={DRIVE_SETTINGS}>{(g) => <option value={g}>{g} G</option>}</For>
+                    <For each={drives()}>{(g) => <option value={g}>{g} G</option>}</For>
                   </select>
                 </div>
                 <label>
@@ -8073,9 +8221,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   Mine
                 </button>
               </Show>
-              <button class="sd-secondary" disabled={!canRefuel()} onClick={refuel}>
-                {canRefuel() ? 'Refuel' : 'Tank full'}
-              </button>
+              <Show when={profile().freeFuel}>
+                <button class="sd-secondary" disabled={!canRefuel()} onClick={refuel}>
+                  {canRefuel() ? 'Refuel' : 'Tank full'}
+                </button>
+              </Show>
               <button class="sd-primary" aria-label="Plot next course" onClick={plot}>
                 {s().mine ? 'Plot' : 'Plot next course'} <Glyph name="right" />
               </button>
@@ -8127,12 +8277,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           aria-labelledby="sd-reset-title"
           aria-describedby="sd-reset-description"
         >
-          <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
+          <h2 id="sd-reset-title">Reset {her()}’s flight?</h2>
           <p id="sd-reset-description">
+            <Show when={profile().resetNote} fallback={<>
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
             contracts, upgrades, bunkers, fabricator work, surveys, stations, cargo jobs and fleet orders in this
             browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t
-            be undone.
+            be undone.</>}>
+              {profile().resetNote}
+            </Show>
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

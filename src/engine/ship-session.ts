@@ -116,6 +116,7 @@ import { assignedDock, canReserve, dockingOptions } from './docking';
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { distribute, initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
+import type { MassProfile } from '../lib/flight/fuel';
 import { AU_KM } from '../lib/astro/constants';
 import { signalsOf } from '../lib/story/operations';
 import { ALARM_RATE, forceIds, zones, type ZoneId } from '../lib/story/script';
@@ -134,6 +135,23 @@ import {
 } from '../lib/story/story';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
+
+/** A flight of another ship than Aurora. Every field left out is hers. */
+export interface FlightOptions {
+  /** The hull the flight is for. A save made for another hull is refused. */
+  hull?: string;
+  /** Her name, in what the session says of her. */
+  name?: string;
+  /** Opens what a game keeps in her save, or begins it from nothing. */
+  open?: (saved: unknown) => unknown;
+  /** What she weighs now, with all she carries, read from what the game keeps. */
+  mass?: (extra: unknown) => MassProfile;
+  /** Fuel in the tank when a flight begins, in kg. Unsaid, she begins full. */
+  fuel?: number;
+  /** False for a ship with no fleet: nobody sails with her or reports to her. */
+  navy?: boolean;
+}
+export const OTHER_HULL = 'This flight was saved for another ship.';
 
 // How far astern of a ship Aurora arrives to keep company with her, in km,
 // and in the ship's own lengths where she is a big one.
@@ -258,9 +276,31 @@ export class ShipSession {
   fighting = false;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
+  /** Her name, as the session speaks of her. */
+  readonly name: string;
+  readonly hull?: string;
+  private readonly navy: boolean;
+  /** What a game that rides on this flight keeps in her save. The session
+   * carries it and never reads it. */
+  extra: unknown;
 
-  constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
-    this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
+  constructor(
+    wake: () => void,
+    start: number | ShipSave = jdFromUnixMs(Date.now()),
+    nowMs = Date.now(),
+    options: FlightOptions = {},
+  ) {
+    this.name = options.name ?? 'Aurora';
+    this.hull = options.hull;
+    this.navy = options.navy ?? true;
+    if (typeof start !== 'number' && start.hull !== options.hull) throw new Error(OTHER_HULL);
+    const saved = typeof start === 'number' ? undefined : start.extra;
+    this.extra = options.open ? options.open(saved) : saved;
+    const weighs = options.mass && (() => options.mass!(this.extra));
+    this.ship =
+      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs);
+    if (typeof start === 'number' && weighs) this.ship.weigh(weighs, true);
+    if (typeof start === 'number' && options.fuel !== undefined) this.ship.restoreParkedFuel(options.fuel);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
     this.fleet =
       typeof start === 'number' ? emptyFleet() : alignHauls(structuredClone(start.fleet ?? emptyFleet(start.freight)));
@@ -333,17 +373,17 @@ export class ShipSession {
   private passageTo(to: string): { order: PassageOrder; target: State; gravity: Propagator } | string {
     const { ship } = this;
     const host = ship.reference.id;
-    if (ship.course && ship.phase !== 'arrived') return 'Aurora is under way. Wait for her to arrive';
+    if (ship.course && ship.phase !== 'arrived') return this.name + ' is under way. Wait for her to arrive';
     if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
     const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
     const body = gravity.layout.indexOf(host);
     const start = ship.state;
-    const order = { to, body, start, drive: this.nav.drive, fuel: ship.fuel };
+    const order = { to, body, start, drive: this.nav.drive, fuel: ship.fuel, ...(ship.mass ? { mass: ship.mass } : {}) };
     const [kind, world, slot] = to.split('/');
     if (kind === 'station' && world === host && /^[0-7]$/.test(slot ?? '')) {
       const berth = Number(slot);
       const name = orbitalPort(host, berth).name;
-      if (ship.phase === 'arrived' && ship.course?.slot === berth) return 'Aurora is docked at ' + name;
+      if (ship.phase === 'arrived' && ship.course?.slot === berth) return this.name + ' is docked at ' + name;
       return {
         gravity,
         order: { ...order, name, slot: berth },
@@ -352,13 +392,13 @@ export class ShipSession {
     }
     const ring = this.ports.ringAt(host, start.elapsed, start.position);
     const contact = this.contact(to, ring, start);
-    if (!contact) return 'Aurora can fly to a ship or a station of ' + ship.reference.name;
+    if (!contact) return this.name + ' can fly to a ship or a station of ' + ship.reference.name;
     const { name, span } = contact;
     const yard = atYard(to);
-    if (yard && ship.phase === 'parked' && !this.company) return 'Aurora is at ' + name;
+    if (yard && ship.phase === 'parked' && !this.company) return this.name + ' is at ' + name;
     if ('live' in contact && contact.live) return name + ' is between burns. Fly to her once she has settled';
     if (this.company?.to === to && this.rangeTo(to) < COMPANY_LOST_KM)
-      return 'Aurora already ' + (kind === 'station' ? 'stands off ' : 'keeps company with ') + name;
+      return this.name + ' already ' + (kind === 'station' ? 'stands off ' : 'keeps company with ') + name;
     // The place astern of her on her own circle, as it is now.
     const { offset, tangent, period } = contact;
     const rate = TAU / period;
@@ -480,10 +520,10 @@ export class ShipSession {
   /** Why she cannot cast off just now, or nothing. */
   castOffHold() {
     const { ship, nav } = this;
-    if (ship.state.impact) return 'Aurora is down on ' + ship.state.impact;
-    if (ship.freeFlight) return 'Aurora is already under way';
+    if (ship.state.impact) return this.name + ' is down on ' + ship.state.impact;
+    if (ship.freeFlight) return this.name + ' is already under way';
     if (nav.forecasting) return 'Leave the course preview first';
-    if (ship.course && ship.phase !== 'arrived') return 'Aurora is under way. Wait for her to arrive';
+    if (ship.course && ship.phase !== 'arrived') return this.name + ' is under way. Wait for her to arrive';
     if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
   }
 
@@ -503,7 +543,7 @@ export class ShipSession {
   /** Why the drive cannot be lit by hand just now, or nothing. */
   burnHold() {
     const { ship, nav } = this;
-    if (ship.state.impact) return 'Aurora is down on ' + ship.state.impact;
+    if (ship.state.impact) return this.name + ' is down on ' + ship.state.impact;
     if (!ship.freeFlight) return 'Cast off first';
     if (ship.freeFlight.waypoint) return 'She is flying a local order';
     if (nav.forecasting) return 'Leave the course preview first';

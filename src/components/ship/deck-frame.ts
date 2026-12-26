@@ -1,0 +1,45 @@
+import type { JSX } from '@solidjs/web';
+import type { ShipSession } from '~/engine/ship-session';
+import type { AdmiralSheet } from './AdmiralDock';
+
+type DeckStatus = ReturnType<ShipSession['snapshot']>;
+
+// What the deck hands the dock and boards of another ship than Aurora. The
+// deck flies her and draws her. The frame is her own game on top of it.
+export interface DeckFrame {
+  status: () => DeckStatus;
+  session: () => ShipSession;
+  /** What her game keeps, as of the deck's last reading. */
+  played: () => unknown;
+  /** Change what her game keeps. The deck saves it and reads the flight again. */
+  play: (move: (state: unknown) => unknown) => void;
+  /** Take so many kilograms of fuel aboard at a berth. Says what came aboard. */
+  bunker: (kg: number) => number;
+  /** Why she cannot fly the course in hand, or cast off at all. */
+  hold: () => string | undefined;
+  /** What the game says of the course in hand, though it may be flown. */
+  warning: () => string | undefined;
+  /** Stop or start the voyage clock. */
+  pause: (on: boolean) => void;
+  /** Let this many seconds go by at once. Only while she lies at a berth. */
+  wait: (seconds: number) => void;
+  /** The deck's own sheet that is open: the course, or the view. */
+  sheet: () => AdmiralSheet | undefined;
+  change: (sheet?: AdmiralSheet) => void;
+  /** Say that a board of the frame is docked beside the chart, so the chart makes room. */
+  dock: (board?: string) => void;
+  /** Say who answers when the deck is asked for a board that is Aurora's.
+   * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
+  boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
+  /** Lay a course to a world and open the course sheet on it. */
+  course: (to: string) => void;
+  /** Fit the transfer on the chart, while there is one to fit. */
+  transit: () => (() => void) | undefined;
+  onRoute: () => boolean;
+  preview: () => boolean;
+  /** The strip that reads the leg she is flying. */
+  leg: () => JSX.Element;
+  tell: (text: string) => void;
+  /** Ask whether to begin again. */
+  reset: () => void;
+}

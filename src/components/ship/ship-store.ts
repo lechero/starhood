@@ -1,9 +1,29 @@
-import { ShipSession } from '~/engine/ship-session';
+import { OTHER_HULL, ShipSession, type FlightOptions } from '~/engine/ship-session';
 import { jdFromUnixMs } from '~/lib/astro/time';
 import { parseShipSave, saveShip } from '~/lib/flight/ship-save';
+import { SHIP_KEY, type DeckProfile } from '~/lib/flight/deck-profile';
 
-const key = 'starhood:ship';
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
+/** Another ship than Aurora: her own key, and what her flight is told of her. */
+export interface StoreShip {
+  key: string;
+  flight: FlightOptions;
+}
+/** What the store is told of a profile's ship. Aurora's profiles tell it nothing. */
+export const storeShip = (profile?: DeckProfile): StoreShip | undefined =>
+  profile?.ship.hull
+    ? {
+        key: profile.saveKey,
+        flight: {
+          hull: profile.ship.hull,
+          name: profile.ship.name,
+          navy: profile.fleet === 'navy',
+          open: profile.game?.open,
+          mass: profile.game?.mass,
+          fuel: profile.game?.startFuel,
+        },
+      }
+    : undefined;
 
 /** One local flight, separate from both the explorer and Living Sol career.
  * A stale tab must not overwrite an order issued in a newer one. */
@@ -17,25 +37,35 @@ export class ShipStore {
   constructor(
     private readonly report: (message: string) => void,
     private readonly storage: () => StoragePort = () => window.localStorage,
+    private readonly other: () => StoreShip | undefined = () => undefined,
   ) {}
+
+  private get key() {
+    return this.other()?.key ?? SHIP_KEY;
+  }
+  private flight() {
+    return this.other()?.flight;
+  }
 
   open(wake: () => void, nowMs: number) {
     try {
-      this.last = this.storage().getItem(key);
+      this.last = this.storage().getItem(this.key);
       if (this.last !== null) {
         const save = parseShipSave(this.last);
         this.battles = save.battles;
-        return new ShipSession(wake, save, nowMs);
+        return new ShipSession(wake, save, nowMs, this.flight());
       }
-    } catch {
+    } catch (error) {
       this.unreadable = this.last !== null;
       this.report(
         this.unreadable
-          ? 'Could not restore this flight. Reset flight or launch a new course to replace the save.'
+          ? error instanceof Error && error.message === OTHER_HULL
+            ? OTHER_HULL + ' Reset flight to start a new one here.'
+            : 'Could not restore this flight. Reset flight or launch a new course to replace the save.'
           : 'Storage unavailable. This flight will not be saved.',
       );
     }
-    return new ShipSession(wake, jdFromUnixMs(nowMs), nowMs);
+    return new ShipSession(wake, jdFromUnixMs(nowMs), nowMs, this.flight());
   }
 
   write(session: ShipSession, atMs: number) {
@@ -46,7 +76,7 @@ export class ShipStore {
   // Replace only this flight, in one write. Keep the current session alive
   // until the fresh Earth departure is safely stored.
   reset(wake: () => void, atMs: number) {
-    const fresh = new ShipSession(wake, jdFromUnixMs(atMs), atMs);
+    const fresh = new ShipSession(wake, jdFromUnixMs(atMs), atMs, this.flight());
     if (this.commit(fresh, atMs, true)) {
       this.battles = undefined;
       return fresh;
@@ -58,7 +88,7 @@ export class ShipStore {
     if (this.stopped) return false;
     try {
       const storage = this.storage();
-      if (storage.getItem(key) !== this.last) {
+      if (storage.getItem(this.key) !== this.last) {
         this.stopped = true;
         this.report('Flight changed in another tab. Reload to continue from its save.');
         return false;
@@ -76,8 +106,9 @@ export class ShipStore {
         session.industry,
         reset ? undefined : this.checkpointBattles ? this.checkpointBattles() : this.battles,
         session.story,
+        session.hull || session.extra !== undefined ? { hull: session.hull, extra: session.extra } : undefined,
       );
-      storage.setItem(key, raw);
+      storage.setItem(this.key, raw);
       this.last = raw;
       this.unreadable = false;
       this.report('');

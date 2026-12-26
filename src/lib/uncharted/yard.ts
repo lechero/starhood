@@ -1,0 +1,97 @@
+import { credit, people, workPace } from './crew';
+import { book, note, pay } from './money';
+import { craftKinds, type CraftKind } from './ship';
+import { figure, lines, offerOf, sheet } from './upgrades';
+import { cr, did, no, HOUR, type Did, type Game, type LineId, type TownId } from './types';
+import { towns } from './towns';
+
+// The shipyard and the outfitter: where she is mended and improved. Work
+// costs money and hours on the clock, and she cannot cast off from the slip.
+
+const REPAIR_YARD = 9;
+const REPAIR_OUTFITTER = 11;
+const HOURS_A_POINT = 0.5;
+export const DRILL_PACK = 600;
+
+const busyUntil = (game: Game, hours: number) => Math.max(game.busy?.until ?? 0, game.at) + hours * HOUR;
+
+export function repairQuote(game: Game, town: TownId, points = Infinity) {
+  const max = sheet(game).hullPoints;
+  const rate = towns[town].yard === 1 ? REPAIR_OUTFITTER : REPAIR_YARD;
+  const worn = Math.max(0, max - game.hull);
+  const mend = Math.max(0, Math.min(worn, points, Math.floor(game.purse / rate)));
+  return { points: mend, worn, cost: mend * rate, rate, hours: Math.round(mend * HOURS_A_POINT * workPace(game, true) * 10) / 10, max };
+}
+export function repair(game: Game, town: TownId, points?: number): Did {
+  const q = repairQuote(game, town, points);
+  if (!q.worn) return no('Her hull is sound: ' + game.hull + ' of ' + q.max + ' points.');
+  if (!q.points) return no('A point of hull costs ' + cr(q.rate) + ' here.');
+  let next = book(game, 'Repair', q.points + ' hull points at ' + towns[town].name, -q.cost);
+  next = { ...next, hull: next.hull + q.points, busy: { until: busyUntil(game, q.hours), what: 'On the slip for repairs' } };
+  next = { ...next, tally: { ...next.tally, mended: next.tally.mended + q.points } };
+  return did(credit(next, 'engineer', q.points), q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + q.hours + ' h.');
+}
+
+export function upgrade(game: Game, town: TownId, id: LineId): Did {
+  const offer = offerOf(game, town, id);
+  if (offer.hold || !offer.next) return no(offer.hold ?? 'Fitted as far as it goes.');
+  const paid = pay(game, 'Refit', offer.line.name + ' to tier ' + offer.next + ' at ' + towns[town].name, offer.price!);
+  if ('no' in paid) return paid;
+  let next: Game = {
+    ...paid.game,
+    upgrades: { ...game.upgrades, [id]: offer.next },
+    busy: { until: busyUntil(game, offer.hours!), what: 'On the slip: ' + offer.line.name.toLowerCase() },
+    tally: { ...paid.game.tally, refits: paid.game.tally.refits + 1 },
+  };
+  // A stronger frame is a sounder hull from the day it is fitted.
+  if (id === 'frame') next = { ...next, hull: next.hull + (offer.to! - offer.from!) };
+  const pleased = game.crew.find((m) => people[m.id]?.wants === id);
+  if (pleased && !game.upgrades[id]) next = note(next, 'That is the one I wanted. Thank you, Captain.', pleased.name);
+  return did(
+    next,
+    offer.line.name + ': ' + offer.from + ' to ' + figure(offer.line, offer.to!) + ' for ' + cr(offer.price!) +
+      '. She is on the slip for ' + offer.hours + ' h' + (offer.addsKg ? ' and ' + offer.addsKg + ' kg heavier.' : '.'),
+  );
+}
+
+/** The small craft this yard sells, with its price here. Shackleton gives a first captain a tenth off. */
+export function craftOn(town: TownId, game: Game) {
+  const { yard } = towns[town];
+  return (Object.keys(craftKinds) as CraftKind[])
+    .filter((kind) => yard >= 2 && craftKinds[kind].yard <= yard && (kind !== 'fighter' || (town === 'phobos-yard' && game.tally.meetings >= 3)))
+    .map((kind) => ({ kind, ...craftKinds[kind], price: Math.round(craftKinds[kind].price * (town === 'shackleton' ? 0.9 : 1)) }));
+}
+const names = ['One', 'Two', 'Three', 'Four'];
+export function buyCraft(game: Game, town: TownId, kind: CraftKind): Did {
+  const offer = craftOn(town, game).find((c) => c.kind === kind);
+  if (!offer) return no(towns[town].name + ' does not sell one.');
+  if (game.craft.length >= sheet(game).cradles) return no('Both cradles are taken. A cradle upgrade adds one.');
+  const paid = pay(game, 'Craft', offer.name + ' at ' + towns[town].name, offer.price);
+  if ('no' in paid) return paid;
+  const count = game.craft.filter((c) => c.kind === kind).length;
+  const name = (kind === 'wren' ? 'Wren ' : kind === 'harvester' ? 'Harvester ' : 'Fighter ') + names[count];
+  return did({ ...paid.game, craft: [...game.craft, { kind, name }] }, name + ' is in the cradle for ' + cr(offer.price) + '.');
+}
+export function sellCraft(game: Game, town: TownId, index: number): Did {
+  const craft = game.craft[index];
+  if (!craft) return no('That cradle is empty.');
+  if (craft.away) return no(craft.name + ' is away. Recall it first.');
+  if (towns[town].yard < 2) return no('The outfitter does not deal in craft.');
+  const gain = Math.round((craftKinds[craft.kind].price + (craft.pack ? DRILL_PACK : 0)) / 2);
+  const next = book(game, 'Craft', 'Sold ' + craft.name + ' at ' + towns[town].name, gain);
+  return did({ ...next, craft: next.craft.filter((_, i) => i !== index) }, craft.name + ' sold back for ' + cr(gain) + ', half her price.');
+}
+/** A drill pack turns a Wren into a digger. Any yard fits one, and the outfitter. */
+export function fitDrill(game: Game, town: TownId, index: number): Did {
+  const craft = game.craft[index];
+  if (!craft || craft.kind !== 'wren') return no('A drill pack goes on a Wren.');
+  if (craft.pack) return no(craft.name + ' carries one already.');
+  if (craft.away) return no(craft.name + ' is away.');
+  const paid = pay(game, 'Craft', 'Drill pack for ' + craft.name + ' at ' + towns[town].name, DRILL_PACK);
+  if ('no' in paid) return paid;
+  return did(
+    { ...paid.game, craft: game.craft.map((c, i) => (i === index ? { ...c, pack: 'drill' as const } : c)) },
+    craft.name + ' carries a drill pack: a cutting head, an arm and a hopper. ' + cr(DRILL_PACK) + '.',
+  );
+}
+export { lines };

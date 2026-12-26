@@ -3,13 +3,15 @@ import { classes, isWarship, type Class } from '../flight/registry';
 import { HULLS, type Hull } from '../flight/shipyard';
 import { partById } from './components';
 import { frameOf, type MountRow } from './hardpoints';
-import type { Ship } from './locker';
+import type { Changes, Ship } from './locker';
 
-// The eleven classes that work Sol's lanes, with their mounts. The places
-// were found with scripts/mount-probe.ts on the class hulls in engine/classes.
+// The eleven classes that work Sol's lanes and the captain's own Magpie, with
+// their mounts. The places were found with scripts/mount-probe.ts on the class
+// hulls in engine/classes.
 
 /** Bow to stern, in metres. Ours: the registry gives masses and no lengths. */
 export const classMetres: Record<Class, number> = {
+  Magpie: 140,
   Courier: 180,
   Cutter: 170,
   Prospector: 240,
@@ -127,6 +129,19 @@ const rows: Record<Class, MountRow[]> = {
     mast: [50, 11.4, 40.8],
     bay: [100, 0, -29.6],
   }),
+  // A yard leaves a gun ring empty, so her two guns are in `magpieStart` and
+  // not here. The deck ring stands in the tub on her beam, and the chin mount
+  // under the cabin.
+  Magpie: [
+    { id: 'ring', name: 'Deck ring', size: 'S', mount: 'turret', at: [-5, 0, 16.8], arc: 150 },
+    { id: 'chin', name: 'Chin mount', size: 'S', mount: 'turret', at: [159.7, 0, -15.7], up: DOWN, arc: 90 },
+    { id: 'defense', name: 'Defense mount', size: 'M', mount: 'external', at: [-136.1, 0, 15.3] },
+    { id: 'belt', name: 'Armor belt', size: 'M', mount: 'external', at: [-1.7, 0, -8.4], up: DOWN },
+    { id: 'mast', name: 'Sensor mount', size: 'M', mount: 'external', at: [114.3, 0, 21.9] },
+    { id: 'bay', name: 'Weapon bay', size: 'M', mount: 'bay', at: [109.2, 0, -16.8], facing: DOWN, up: DOWN },
+    { id: 'reactor', name: 'Reactor room', size: 'M', mount: 'internal', at: [-120, 0, 0], part: 'reactor-s' },
+    { id: 'spare', name: 'Machine room', size: 'S', mount: 'internal', at: [-90, 0, 0], part: 'decoys-xs' },
+  ],
   Cutter: yardMounts({
     ring: [60, 0, 36.8],
     crown: [-80, 0, 28.2],
@@ -168,3 +183,5 @@ export function classShip(hull: Class, id: string = hull, name: string = hull): 
   return { id, hull, frame: { ...made.frame, name }, standard: made.standard };
 }
 export const fittableClasses = classes.filter((hull) => !isWarship(hull));
+/** What a Magpie carries on her two rings when a captain first takes her: changes to her standard loadout. */
+export const magpieStart: Changes = { fit: { ring: 'pdl', chin: 'chain-gun' } };

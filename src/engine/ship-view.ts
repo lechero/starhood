@@ -75,7 +75,7 @@ import {
   engagementRange,
   formationBlend,
   theaterBlend,
-  sceneUnitsPerMetre,
+  sceneUnitsPerMetre as auroraUnitsPerMetre,
   vesselFraming,
   type LocalLens,
 } from './vessel-framing';
@@ -163,7 +163,8 @@ import { makeAurora } from './aurora';
 import { lengthM, apron, liftTop, slot, lift, launchTubes } from './aurora/airframes';
 import { flightTracks } from './aurora/flight-tracks';
 import { callSigns } from './aurora/squadrons';
-import { metresPerUnit } from './aurora/shell';
+import { metresPerUnit as auroraMetresPerUnit } from './aurora/shell';
+import type { PlayerHull, PlayerHullSpec } from './player-hull';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import {
@@ -224,7 +225,13 @@ export function shipView(
   reportPan?: (free: boolean) => void,
   // A contact or a point of the fleet chart chosen for an order. True when taken.
   aimChart?: (aim: { id?: string; radius?: number }) => boolean,
+  // Another hull than Aurora to fly. She is drawn in the same keel frame, and
+  // the stations and ships about her to her own scale.
+  other?: PlayerHullSpec,
 ) {
+  const metresPerUnit = other ? other.metres / 236 : auroraMetresPerUnit;
+  const sceneUnitsPerMetre = other ? 1 / (360 * metresPerUnit) : auroraUnitsPerMetre;
+  const halfBeam = other?.halfBeam;
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
   renderer.setPixelRatio(pixelRatio);
@@ -719,7 +726,7 @@ export function shipView(
   const sky = createSky(dot, pixelRatio);
   sky.setOpacity(1);
   scene.add(sky.group);
-  const aurora = makeAurora(dot);
+  const aurora: PlayerHull = other ? other.make(dot) : makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
   // The deck adds a squadron's fighters to this list as it first draws them.
   const escorts = craft.tracked;
@@ -985,7 +992,7 @@ export function shipView(
       const yaw = tangent ? Math.atan2(tangent[1], tangent[0]) : map.path.bearing;
       const pitch = tangent ? Math.atan2(tangent[2], Math.hypot(tangent[0], tangent[1])) : 0;
       hullPose(yaw, pitch, station.mesh.quaternion);
-      if (dockPose(port, berth).angle) station.mesh.rotateZ(Math.PI);
+      if (dockPose(port, berth, halfBeam).angle) station.mesh.rotateZ(Math.PI);
       place(map.station, 12, station.mesh.position).addScaledVector(
         to.copy(bounds.center).applyQuaternion(station.mesh.quaternion),
         -scale,
@@ -1535,7 +1542,7 @@ export function shipView(
       }
       const berth = s.local;
       const dock = berth?.dock ?? 'arm-a';
-      const mooring = berth && dockPose(berth.port, dock);
+      const mooring = berth && dockPose(berth.port, dock, halfBeam);
       // What lies close by is there to be seen: the ship she keeps company
       // with, and a station she stands off or passes with no berth at it.
       const alone = unified && !battle && !observer && !watch && !layers.exercise && !layers.strike;

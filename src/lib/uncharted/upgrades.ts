@@ -1,0 +1,184 @@
+import { magpie } from './ship';
+import type { Game, LineId, Tier, TownId } from './types';
+import { towns } from './towns';
+
+// Twelve lines in four departments, three tiers each. A line grows at a yard
+// and nowhere else, so nothing can be bought twice. Parts on mounts (guns,
+// shield, plating, sensors) are not here: they are fitted on the bench.
+
+export type Dept = 'Helm' | 'Tactical' | 'Operations' | 'Engineering';
+export interface Line {
+  id: LineId;
+  dept: Dept;
+  name: string;
+  unit: string;
+  /** The unit for a count of one, where it differs. */
+  one?: string;
+  /** Her number at the start, then at each tier. */
+  steps: [number, number, number, number];
+  /** Kilograms each tier adds to her dry mass. */
+  mass: [number, number, number];
+  price: [number, number, number];
+  /** What the yard master says of it. */
+  word: string;
+  /** What changes on the hull, tier by tier. */
+  seen: [string, string, string];
+}
+
+export const hoursOnSlip: [number, number, number] = [6, 24, 72];
+
+export const lines: Record<LineId, Line> = {
+  drive: {
+    id: 'drive', dept: 'Helm', name: 'Drive', unit: 'g', steps: [1.5, 2, 2.5, 3], mass: [150, 300, 500],
+    price: [1_900, 5_800, 19_000],
+    word: 'Longer bells and a harder push. She gets there sooner and drinks more doing it.',
+    seen: ['longer drive bells', 'a second radiator pair', 'bells as long as her cabin'],
+  },
+  tanks: {
+    id: 'tanks', dept: 'Helm', name: 'Tanks', unit: 't', steps: [12, 15, 18, 20], mass: [300, 600, 900],
+    price: [1_500, 4_600, 15_000],
+    word: 'Saddle tanks on the spine. More reach, and more to pay for at every harbour office.',
+    seen: ['one pair of saddle tanks', 'two pairs of saddle tanks', 'tanks the length of the spine'],
+  },
+  provisions: {
+    id: 'provisions', dept: 'Helm', name: 'Provisions', unit: 'days', steps: [40, 60, 90, 150], mass: [100, 200, 350],
+    price: [1_300, 4_200, 14_000],
+    word: 'A bigger store, then a garden. This is what lets her leave Ceres for the deep belt.',
+    seen: ['a store module behind the cabin', 'a second store module', 'a garden blister'],
+  },
+  frame: {
+    id: 'frame', dept: 'Tactical', name: 'Frame', unit: 'hull points', steps: [60, 80, 100, 130], mass: [400, 800, 1_400],
+    price: [1_700, 5_200, 17_000],
+    word: 'Ribs and doubled plates. She takes a hit she could not take before, and stops a little slower.',
+    seen: ['ribs along the spine', 'doubled plates on the cabin', 'a belt of plate round the stern'],
+  },
+  mounts: {
+    id: 'mounts', dept: 'Tactical', name: 'Gun mounts', unit: 'mounts', one: 'mount', steps: [2, 3, 4, 5], mass: [120, 300, 480],
+    price: [1_600, 5_500, 16_000],
+    word: 'A new ring for a gun. The gun is extra: you fit it on the bench.',
+    seen: ['a third ring on the cabin', 'a medium ring on the keel', 'a second medium ring'],
+  },
+  reactor: {
+    id: 'reactor', dept: 'Tactical', name: 'Reactor', unit: '% power', steps: [100, 125, 150, 200], mass: [150, 350, 600],
+    price: [2_000, 6_000, 20_000],
+    word: 'A wider housing and more radiator. A shield and plating together need this first.',
+    seen: ['a wider reactor housing', 'a third radiator', 'a reactor housing with its own radiators'],
+  },
+  hold: {
+    id: 'hold', dept: 'Operations', name: 'Hold', unit: 'pods', steps: [20, 28, 36, 48], mass: [250, 500, 900],
+    price: [1_400, 4_500, 15_000],
+    word: 'Another row of racks. More to carry, more to lose, and she is heavier empty.',
+    seen: ['a third rack row', 'a fourth rack row', 'racks two deep'],
+  },
+  cabins: {
+    id: 'cabins', dept: 'Operations', name: 'Cabins', unit: 'cabins', steps: [4, 6, 8, 12], mass: [200, 400, 800],
+    price: [1_200, 4_000, 13_000],
+    word: 'A cabin ring behind the bridge. Fares pay well and eat your provisions.',
+    seen: ['two more cabin windows', 'a cabin ring behind the bridge', 'a second cabin ring'],
+  },
+  cradles: {
+    id: 'cradles', dept: 'Operations', name: 'Cradles', unit: 'cradles', steps: [2, 3, 4, 4], mass: [200, 400, 700],
+    price: [1_800, 5_400, 18_000],
+    word: 'One more frame under the stern. At the third tier one of them is long enough for a 45 m craft.',
+    seen: ['a third cradle', 'a fourth cradle', 'one long cradle'],
+  },
+  lines: {
+    id: 'lines', dept: 'Engineering', name: 'Fabricator lines', unit: 'lines', one: 'line', steps: [1, 2, 3, 4], mass: [180, 360, 540],
+    price: [1_800, 5_600, 18_000],
+    word: 'A second line builds a harvester. More lines build more at once.',
+    seen: ['a workshop blister', 'a longer workshop blister', 'a workshop on both sides'],
+  },
+  tooling: {
+    id: 'tooling', dept: 'Engineering', name: 'Tooling', unit: 'tooling', one: 'tooling', steps: [0, 1, 2, 3], mass: [60, 120, 180],
+    price: [1_300, 4_800, 16_000],
+    word: 'Better tools work faster. At the second level the bench makes medium parts.',
+    seen: ['nothing outside: see the deck plan', 'nothing outside: see the deck plan', 'nothing outside: see the deck plan'],
+  },
+  bunker: {
+    id: 'bunker', dept: 'Engineering', name: 'Bunker', unit: 'kg', steps: [600, 1_000, 1_500, 2_000], mass: [50, 100, 150],
+    price: [1_200, 3_900, 12_000],
+    word: 'Bins beside the bench. More material aboard means longer between exchanges.',
+    seen: ['bins beside the bench', 'a second row of bins', 'bins on both sides'],
+  },
+};
+export const depts: Dept[] = ['Helm', 'Tactical', 'Operations', 'Engineering'];
+
+export const tierOf = (game: Pick<Game, 'upgrades'>, line: LineId): Tier => game.upgrades[line] ?? 0;
+export const valueOf = (game: Pick<Game, 'upgrades'>, line: LineId) => lines[line].steps[tierOf(game, line)];
+
+/** Her numbers as she is now, with every tier fitted. */
+export interface Sheet {
+  dryKg: number;
+  tankKg: number;
+  pods: number;
+  cabins: number;
+  bunks: number;
+  drives: number[];
+  provisionsDays: number;
+  cradles: number;
+  hullPoints: number;
+  mounts: number;
+  power: number;
+  lines: number;
+  tooling: number;
+  bunkerKg: number;
+}
+export function sheet(game: Pick<Game, 'upgrades'>): Sheet {
+  const top = valueOf(game, 'drive');
+  const drives: number[] = [];
+  for (let g = 1; g <= top + 1e-9; g += 0.5) drives.push(g);
+  let dryKg: number = magpie.dryKg;
+  for (const line of Object.values(lines)) for (let t = 0; t < tierOf(game, line.id); t++) dryKg += line.mass[t];
+  return {
+    dryKg,
+    tankKg: valueOf(game, 'tanks') * 1000,
+    pods: valueOf(game, 'hold'),
+    cabins: valueOf(game, 'cabins'),
+    bunks: magpie.bunks,
+    drives,
+    provisionsDays: valueOf(game, 'provisions'),
+    cradles: valueOf(game, 'cradles'),
+    hullPoints: valueOf(game, 'frame'),
+    mounts: valueOf(game, 'mounts'),
+    power: valueOf(game, 'reactor'),
+    lines: valueOf(game, 'lines'),
+    tooling: valueOf(game, 'tooling'),
+    bunkerKg: valueOf(game, 'bunker'),
+  };
+}
+
+/** What a yard of this port will fit of a line next, or why it will not. */
+export function offerOf(game: Pick<Game, 'upgrades'>, town: TownId, id: LineId) {
+  const line = lines[id];
+  const tier = tierOf(game, id);
+  if (tier >= 3) return { line, tier, hold: 'Fitted as far as it goes.' };
+  const next = (tier + 1) as 1 | 2 | 3;
+  const { yard, name } = towns[town];
+  const small = line.dept === 'Operations' || line.dept === 'Engineering';
+  const hold =
+    yard < next || (yard === 1 && !small)
+      ? yard === 1
+        ? next === 1
+          ? 'The outfitter fits Operations and Engineering only. That is a job for a yard.'
+          : 'That is a job for a yard, not an outfitter.'
+        : 'That is a job for Highport or Phobos Yard.'
+      : undefined;
+  return {
+    line,
+    tier,
+    next,
+    price: line.price[next - 1],
+    hours: hoursOnSlip[next - 1],
+    from: line.steps[tier],
+    to: line.steps[next],
+    addsKg: line.mass[next - 1],
+    hold,
+    at: name,
+  };
+}
+
+/** A figure of a line with its unit: 1 line, 2 lines, tooling 0. */
+export function figure(line: Line, value: number) {
+  if (line.id === 'tooling') return 'level ' + value;
+  return value + ' ' + (value === 1 && line.one ? line.one : line.unit);
+}

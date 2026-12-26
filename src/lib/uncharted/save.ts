@@ -1,0 +1,113 @@
+import * as v from 'valibot';
+import { newGame } from './game';
+import { craftKinds } from './ship';
+import { fareIds, goodsIds, ledgerKinds, lineIds, placeIds, stations, berths, townIds, type Game } from './types';
+
+// What the game keeps rides in the flight's save as one slice. It is read
+// back through this schema: a slice that does not fit is not played, so a
+// damaged save can never pay or charge anything.
+
+const n = v.pipe(v.number(), v.finite());
+const count = v.pipe(n, v.minValue(0));
+const text = v.pipe(v.string(), v.maxLength(400));
+const id = v.pipe(v.string(), v.maxLength(80));
+const town = v.picklist(townIds);
+const goods = v.picklist(goodsIds);
+const partial = <K extends string, S extends v.GenericSchema>(keys: readonly K[], schema: S) =>
+  v.object(Object.fromEntries(keys.map((k) => [k, v.optional(schema)])) as Record<K, v.OptionalSchema<S, undefined>>);
+
+const offer = {
+  id,
+  title: text,
+  client: text,
+  from: town,
+  to: town,
+  pay: count,
+  days: count,
+  goods: v.optional(goods),
+  pods: count,
+  party: v.optional(v.picklist(fareIds)),
+  heads: count,
+  advance: v.optional(count),
+  first: v.optional(v.boolean()),
+};
+/** The shape of the slice. */
+export const gameSchema = v.object({
+  v: v.literal(1),
+  seed: n,
+  name: v.pipe(v.string(), v.minLength(2), v.maxLength(24)),
+  renamed: count,
+  at: n,
+  purse: count,
+  owed: count,
+  ledger: v.array(v.object({ at: n, kind: v.picklist(ledgerKinds), text, amount: n })),
+  provisions: count,
+  short: v.boolean(),
+  hull: count,
+  hold: v.array(v.object({ goods, pods: count, job: v.optional(id), cost: v.optional(count) })),
+  cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
+  jobs: v.array(v.object({ ...offer, taken: n, loaded: v.boolean(), fought: v.optional(v.boolean()), called: v.optional(v.boolean()) })),
+  taken: v.array(id),
+  call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count })),
+  busy: v.optional(v.object({ until: n, what: text })),
+  seen: partial(townIds, v.object({ day: n, prices: partial(goodsIds, n) })),
+  glut: partial(townIds, partial(goodsIds, v.object({ pods: n, at: n }))),
+  crew: v.array(v.object({ id, name: text, station: v.picklist([...stations, ...berths]), skill: count, wage: count, work: count })),
+  ashore: partial(townIds, v.array(id)),
+  upgrades: partial(lineIds, v.picklist([0, 1, 2, 3])),
+  craft: v.array(
+    v.object({
+      kind: v.picklist(Object.keys(craftKinds) as (keyof typeof craftKinds)[]),
+      name: text,
+      pack: v.optional(v.literal('drill')),
+      away: v.optional(v.object({ site: id, since: n, until: n, pods: count, goods })),
+    }),
+  ),
+  bench: v.object({
+    queue: v.array(v.object({ item: id, count, until: n })),
+    stock: partial(goodsIds, count),
+    patches: count,
+    decoys: count,
+    belts: count,
+  }),
+  deeds: v.array(v.object({ site: id, day: n, price: count, taken: count, state: v.picklist(['held', 'empty']) })),
+  assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
+  meeting: v.optional(v.object({ id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count) })),
+  raids: v.object({ day: n, met: n }),
+  story: v.nullable(
+    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
+  ),
+  rumours: v.array(
+    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), text, town, heard: n, until: n }),
+  ),
+  log: v.array(v.object({ at: n, who: v.optional(text), text })),
+  signal: v.optional(v.object({ id, at: n })),
+  favours: v.optional(v.array(id), []),
+  tally: v.object({
+    crossings: count,
+    deals: count,
+    meetings: count,
+    mended: count,
+    made: count,
+    dug: count,
+    oreSold: count,
+    shuttleRuns: count,
+    refits: count,
+    visited: v.array(town),
+    ashore: count,
+    places: v.array(v.picklist(placeIds)),
+    casts: v.optional(count, 0),
+    far: v.optional(v.array(id), []),
+  }),
+  world: v.optional(id),
+  inPort: v.optional(v.boolean()),
+  fuel: v.optional(count),
+});
+
+/** Read a saved slice. Nothing back means it is not a game this page can play. */
+export function readGame(saved: unknown): Game | undefined {
+  const read = v.safeParse(gameSchema, saved);
+  return read.success ? (read.output as Game) : undefined;
+}
+/** Open the game from what the save kept, or afresh from nothing. */
+export const openGame = (saved: unknown): Game => readGame(saved) ?? newGame();

@@ -107,6 +107,32 @@ export const classArticles: Record<Class, Article> = {
       },
     ],
   },
+  Magpie: {
+    summary:
+      'A small trader with two guns, twenty pods and nowhere to hide either. Every Magpie has had an owner before you, and it shows.',
+    sections: [
+      {
+        title: 'What she is like',
+        text: [
+          'A cabin, a beam and two drives. The load rides outside on racks, where the cold is free and every port can count it. Two small craft hang in cradles under the stern, because she is too small to keep them indoors. She makes one g all day and one and a half when it matters, and at one and a half something in the galley always comes loose.',
+          'There are four cabins for passengers and six bunks for the crew, and after a week nobody is sure which is which. Every one of her kind has been mended by someone in a hurry. Somewhere on her is a plate from another ship, and it is usually the best plate she has.',
+        ],
+      },
+      {
+        title: 'Who flies them',
+        text: [
+          'Free captains who could not afford a courier, or who had one and wanted to carry more than a box. A Magpie takes the jobs between the jobs: twenty pods to a rock that no line calls at, four passengers who ask no questions and answer none, a drill and its crew to a place that has no name yet.',
+          'She carries two small guns. One shoots at missiles and the other at whoever sent them. Neither will win a fight, but both are better than a strongly worded letter.',
+        ],
+      },
+      {
+        title: 'Not to be confused with',
+        text: [
+          'The courier. A courier is fast, sealed and proud, and carries one dear thing in a vault. A Magpie is none of those, and carries anything. From far off they are easy to tell apart: the courier is the one that has already gone.',
+        ],
+      },
+    ],
+  },
   Cutter: {
     summary: 'The small, busy boat that wants to see your papers. Every police force and port guard in Sol flies the same one.',
     sections: [
