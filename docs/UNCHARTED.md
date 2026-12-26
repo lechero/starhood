@@ -455,6 +455,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
+| The look of the port towns, and the sizes, lots and files of their pictures | `port-kit.ts`, and [UNCHARTED-ART.md](UNCHARTED-ART.md) for the rules. No picture of the kit is painted yet, so the town is still a list of doors |
 
 ## Her style sheets
 
