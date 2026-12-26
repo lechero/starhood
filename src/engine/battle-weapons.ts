@@ -6,7 +6,7 @@ import { gravity } from './aurora/flight-physics';
 // and m/s. The figures of reach and drive come from `lib/flight/ranges.ts`.
 export type Shell = 'Missiles' | 'Torpedoes' | 'Slugs' | 'Drones';
 export type RoundKind = 'Missile' | 'Torpedo' | 'Slug' | 'Drone';
-type Engine = keyof typeof ENGINES;
+type Engine = keyof typeof solutionError;
 const arm = (kind: RoundKind, engine: Engine, prefix: string, damage: number, reload: number, waits = false) => ({
   kind,
   engine,
@@ -27,7 +27,7 @@ const arm = (kind: RoundKind, engine: Engine, prefix: string, damage: number, re
 export const arms: Record<Shell, ReturnType<typeof arm>> = {
   Missiles: arm('Missile', 'missile', 'M', 18, 0.8),
   Torpedoes: arm('Torpedo', 'torpedo', 'T', 32, 2.5, true),
-  Slugs: arm('Slug', 'mac', 'S', 9, 6),
+  Slugs: arm('Slug', 'rail', 'S', 9, 6),
   Drones: arm('Drone', 'drone', 'D', 12, 1.5),
 };
 export const shells = Object.keys(arms) as Shell[];

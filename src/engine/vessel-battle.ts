@@ -985,7 +985,7 @@ export class VesselBattle {
     const watched = this.watchContacts ? this.units.filter((u) => !u.friendly) : this.hostiles;
     const before = new Map(watched.map((u) => [u, this.tracks.of(u)?.source ?? 'Unseen']));
     // What she is placed well enough for: nothing, missiles, or a slug.
-    const grade = (unit: Unit) => (this.tracks.solves(unit, 'mac') ? 2 : this.tracks.solves(unit, 'missile') ? 1 : 0);
+    const grade = (unit: Unit) => (this.tracks.solves(unit, 'rail') ? 2 : this.tracks.solves(unit, 'missile') ? 1 : 0);
     const graded = new Map(this.hostiles.map((u) => [u, grade(u)]));
     this.tracks.observe(this.units, seconds, ratedG);
     for (const [unit, was] of before) {

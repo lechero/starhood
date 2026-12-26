@@ -547,7 +547,7 @@ export class BattleTracks {
   stage(unit: Emitter, range: number): 'Bearing' | 'Track' | 'Solution' | undefined {
     const track = this.book.get(unit.id);
     if (!track || track.source === 'Unseen' || track.source === 'Lost') return;
-    if (!this.hidden || track.error <= 1000 * solutionError.mac) return 'Solution';
+    if (!this.hidden || track.error <= 1000 * solutionError.rail) return 'Solution';
     return track.error > 0.15 * range ? 'Bearing' : 'Track';
   }
 

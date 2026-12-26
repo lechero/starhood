@@ -18,8 +18,8 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
+import { weaponReach } from '../lib/flight/ranges';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { BATTERIES } from '../lib/flight/shipyard';
 import { canPlotContact, rendezvousPath, type MapHit } from './ship-rendezvous';
 import { orbitalPort, type DeckStatus } from './ship-ports';
 import { berthTrail, flightLegs } from './ship-tracks';
@@ -32,7 +32,7 @@ export const rings = [
   { label: 'Sensor pulse', short: 'Pulse', km: PULSE_RANGE, color: '#b8a6ff', dash: [6, 4] },
   { label: 'Missiles', short: 'Missiles', km: MISSILE_RANGE, color: '#ffb46f', dash: [] },
   { label: 'Passive sensors', short: 'Passive', km: QUIET_RANGE, color: '#64ddff', dash: [] },
-  { label: 'Quad railguns', short: 'Railguns', km: BATTERIES.mac.range, color: '#ff8287', dash: [4, 4] },
+  { label: 'Quad railguns', short: 'Railguns', km: weaponReach.rail, color: '#ff8287', dash: [4, 4] },
   { label: 'Point defense', short: 'PD', km: PD_RANGE, color: '#74f6c6', dash: [] },
 ] as const;
 

@@ -48,7 +48,7 @@ export const BEARING_ERROR = 2e-5;
 export const RADAR_ERROR = 1;
 // How well a contact must be placed, in km, before a weapon is worth firing.
 // A slug cannot steer, so it needs the best track of all.
-export const solutionError = { missile: 1500, torpedo: 800, drone: 1500, mac: 5 };
+export const solutionError = { missile: 1500, torpedo: 800, drone: 1500, rail: 5 };
 // Inside this a round's own seeker takes over from the fleet's track.
 export const SEEKER_RANGE = 15_000;
 // How far small craft and rounds show, in km: with the drive cold and lit.
@@ -69,7 +69,9 @@ export const GROUND_ELEVATION = 10;
 
 // ── What a ship can hit ─────────────────────────────────────────────────
 
-export const weaponReach = { missile: 450_000, mac: 48_000, torpedo: 190_000, drone: 120_000 };
+// The warships of a battle shoot with rail guns. The MAC belongs to the ship
+// designer's battles and to the catalog of parts.
+export const weaponReach = { missile: 450_000, mac: 48_000, rail: 36_000, torpedo: 190_000, drone: 120_000 };
 export const MISSILE_RANGE = weaponReach.missile;
 export const PD_RANGE = 3500;
 // Guns and lasers of the point defense, and what a fighter shoots with.
@@ -86,13 +88,15 @@ export const EVADE_RANGE = 12_000;
 export const ENGINES = {
   missile: { g: 32, speed: 78, life: 7200, fuel: 200 },
   mac: { g: 0, speed: 420, life: 130, fuel: 0 },
+  rail: { g: 0, speed: 360, life: 115, fuel: 0 },
   torpedo: { g: 15, speed: 54, life: 4600, fuel: 160 },
   drone: { g: 46, speed: 92, life: 1800, fuel: 240 },
 };
 
 // Parts that go on a hardpoint, in km: guns, point defense, and how far a
 // mine wakes or a disruptor holds. `lib/fitting/components` names a row here
-// for each. A MAC and a torpedo tube reach as far as the batteries above.
+// for each. A MAC, a rail gun and a torpedo tube reach as far as the
+// batteries above.
 export const partReach = {
   ...weaponReach,
   autocannon: 300,
@@ -101,7 +105,6 @@ export const partReach = {
   macMini: 24_000,
   macHeavy: 72_000,
   macMega: 96_000,
-  rail: 36_000,
   plasma: 18_000,
   pulse: 6000,
   mine: 500,
@@ -128,7 +131,7 @@ export const partSpeed: Partial<Record<Reach, number>> = {
   mac: ENGINES.mac.speed,
   macHeavy: 480,
   macMega: 520,
-  rail: 360,
+  rail: ENGINES.rail.speed,
   plasma: 240,
   pulse: 180,
   massDriver: 90,

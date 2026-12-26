@@ -26,21 +26,21 @@ describe('who sees whom, and when', () => {
       const range = rangeTo(game.flag, rook) / 1000;
       if (seen(game, rook)) found ??= range;
       if (found !== undefined && !game.blocked(game.flag, rook, 'Slugs')) solved ??= range;
-      if (range < weaponReach.mac) railgun ??= game.now;
+      if (range < weaponReach.rail) railgun ??= game.now;
       if (load || range < 5000) break;
     }
     return { game, rook, found, solved, railgun };
   }
 
-  it('holds a cold raider under way at 80,000 km, three quarters of an hour before railguns reach her', () => {
+  it('holds a cold raider under way at 80,000 km, an hour before railguns reach her', () => {
     const { found, railgun, solved } = approach('link');
     expect(found!).toBeGreaterThan(QUIET_RANGE - 1000);
     expect(found!).toBeLessThan(QUIET_RANGE + 1000);
     const warning = railgun! - (120_000 - found!) / 12;
-    expect(warning / 60).toBeGreaterThan(42);
-    expect(warning / 60).toBeLessThan(47);
+    expect(warning / 60).toBeGreaterThan(59);
+    expect(warning / 60).toBeLessThan(64);
     // A direction is not a solution: a railgun still has to wait for one.
-    expect(solved ?? 0).toBeLessThan(weaponReach.mac);
+    expect(solved ?? 0).toBeLessThan(weaponReach.rail);
   });
 
   it('finds one that burns much farther off, and one that runs silent much later', () => {

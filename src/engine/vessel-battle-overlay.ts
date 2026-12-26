@@ -274,7 +274,7 @@ export const fighterRings = [
   [1000 * SORTIE_RANGE, 'SORTIE', '#84fadb'],
 ] as const;
 export const weaponRings = [
-  [1000 * weaponReach.mac, 'RAILGUN', '#ffad70'],
+  [1000 * weaponReach.rail, 'RAILGUN', '#ffad70'],
   [1000 * PD_RANGE, 'PD', '#84fadb'],
   [1000 * GUN_RANGE, 'PD GUNS', '#66dfff'],
   fighterRings[0],
@@ -784,7 +784,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     const color = locked ? gold : unit.friendly ? cyan : red;
     const id = unit.id;
     const source = game.tracks.of(unit)?.source;
-    const resolved = unit.friendly || game.tracks.solves(unit, 'mac');
+    const resolved = unit.friendly || game.tracks.solves(unit, 'rail');
     const width = markSize(unit.kind, viewMetres / 2000, locked || active, compact);
     const symbol = view.symbols || compact || (!unit.deployment && pixels < 24);
     const r = symbol ? width / 2 : 10;

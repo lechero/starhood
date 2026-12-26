@@ -126,7 +126,7 @@ export function command(game: VesselBattle, unit: Unit, led = false) {
   shoot(game, unit, mind, ways, known);
   if (mind.habit === 'fleet') return;
   // Radar gives a railgun its solution, and gives the ship away.
-  const loose = !game.tracks.solves(near.unit, 'mac');
+  const loose = !game.tracks.solves(near.unit, 'rail');
   unit.posture = near.range < 30e6 && loose && (!ways.sly || unit.rack!.fired) ? 'radar' : unit.rack!.fired || !ways.sly ? 'link' : 'silent';
   // Gone by, and too far to shoot again: she is on her way home.
   const away = minus(near.position, unit.position);

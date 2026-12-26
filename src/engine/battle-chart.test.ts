@@ -40,8 +40,8 @@ describe('the rings', () => {
     const set = battleRings(game);
     for (const ring of rings) expect(set.find((r) => r.short === ring.short)).toMatchObject({ km: ring.km });
     const railgun = set.find((r) => r.short === 'Railguns')!;
-    expect(railgun.km).toBe(weaponReach.mac);
-    expect(railgun.note).toBe('1:54');
+    expect(railgun.km).toBe(weaponReach.rail);
+    expect(railgun.note).toBe('1:40');
   });
 
   it('put the dodge line where a slug arrives just as she has moved half her own length', () => {
@@ -49,7 +49,7 @@ describe('the rings', () => {
     const line = battleRings(game).find((r) => r.short === 'No dodge')!;
     const g = ratedG(rook);
     expect(line.km).toBeCloseTo(dodgeRange(rook.length, g), 6);
-    const seconds = line.km / (weaponReach.mac / 114.2857);
+    const seconds = line.km / (weaponReach.rail / 100);
     expect((0.5 * g * 9.80665 * seconds ** 2) / (rook.length / 2)).toBeCloseTo(1, 1);
     // A hull that cannot burn cannot dodge at any distance.
     expect(dodgeRange(700, 0)).toBe(Infinity);
