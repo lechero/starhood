@@ -208,7 +208,7 @@ node --import tsx scripts/uncharted-kit.ts --from=/path/to/masters --review=/tmp
 
 - With just `--review=/tmp/port-review`, inspect the checked-in pictures without rewriting them. Each port has a wide and a tall assembly. Highport also has a bare and a swapped version of each. Compare the white and navy sheets, the one-row 120 px keeper strip, the 96 px post silhouettes and the centre squares of the rooms.
 - With `--only=grounds/ishtar-wide,posts/frontier-bar`, replace just those pictures. An unqualified name such as `core-bar` selects both the post and the room.
-- With `--out=/tmp/second-export`, write a second copy for byte comparison. The exporter uses the pinned Sharp encoder with a fixed sequence of quality levels. It refuses missing or undersized masters, the wrong aspect ratio, bad transparency, out-of-bounds buildings and files that cannot meet their weight.
+- With `--out=/tmp/second-export`, write a second copy for byte comparison. The exporter uses the pinned Sharp encoder with a fixed sequence of quality levels. It refuses missing or undersized masters, the wrong aspect ratio, bad transparency, out-of-bounds buildings, a post that floats above its ground line, a keeper off centre or with the boots at the wrong height, and files that cannot meet their weight.
 - Run `pnpm exec vitest run src/lib/uncharted` after an export. The tests check the art against its table and include dressing in the byte totals. A street falls back to the list of doors if a picture fails in the browser.
 
 ## Where to edit

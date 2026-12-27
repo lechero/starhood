@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { figureCanvas, paintings, postCanvas, type KitFile } from '../src/lib/uncharted/port-kit';
+import { misplaced } from '../src/lib/uncharted/port-kit-check';
 import { sheets } from '../src/lib/uncharted/port-kit-sheets';
 import { review } from './uncharted-review';
 
@@ -51,6 +52,8 @@ async function checkMaster(source: string, one: KitFile) {
   if ([0, width - 1, pixels.length - width, pixels.length - 1].some((i) => pixels[i] !== 0))
     throw new Error('expected four clear corners');
   if (!pixels.some((a) => a >= 128)) throw new Error('empty silhouette');
+  const wrong = misplaced(one, pixels, width);
+  if (wrong) throw new Error(wrong);
   if (one.kind !== 'post' && !one.file.endsWith('-filler.webp')) return;
   const [left, top, right, bottom] = postCanvas.solid;
   const scale = height / postCanvas.side;
