@@ -4,6 +4,9 @@
 import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 
 const drawn = {
+  decks: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  street: 'M4 10v11h16V10M2 10l2-7h16l2 7a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   /** A bollard with a line made fast to it. */
   harbour: 'M5 20h14M9.500 20v-8h5v8M8 12h8M9 12V9.500a3 3 0 0 1 6 0V12m-.5 3.500c3.200.1 5-1.700 6-5.500',
   /** A pair of scales. */

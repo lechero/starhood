@@ -1,7 +1,10 @@
 import { For, Show, createSignal } from 'solid-js';
 import { faces } from '~/lib/uncharted/faces';
 import { portPictures, roomPicture, townOfInk, type Picture } from '~/lib/uncharted/pictures';
+import type { Conversation } from '~/lib/uncharted/stations';
+import { keepers, placeName, towns } from '~/lib/uncharted/towns';
 import { roll, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { Icon } from './icons';
 
 // Drawn art for the towns: the arrival view of each port, the six rooms and
 // a portrait for everybody behind a counter. All of it is our own drawing,
@@ -172,6 +175,48 @@ export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
     <Show when={picture()} fallback={<DrawnRoom place={props.place} ink={props.ink} />}>
       {(taken) => <Taken picture={taken()} wide={640} />}
     </Show>
+  );
+}
+
+/** The counter and its speaker are separate. A failed layer can drop back
+ * to the shared room or the portrait without covering the controls. */
+export function CounterArt(props: { contact: Conversation; town: TownId; place: PlaceId }) {
+  const [large, setLarge] = createSignal(false);
+  const [failedRoom, failRoom] = createSignal<string>();
+  const [failedHost, failHost] = createSignal<string>();
+  const fallback = () => roomPicture(props.town, props.place)!;
+  const interior = () => props.contact.background !== failedRoom() && props.contact.background;
+  const name = () => keepers[props.contact.speaker].name;
+  const room = () => placeName(towns[props.town], props.place);
+  let detail!: HTMLDialogElement;
+  const speaker = () => (
+    <Show when={props.contact.portrait !== failedHost()}>
+      <img class="uc-host" data-standing={props.contact.standing || undefined} src={props.contact.portrait}
+        alt={name()} draggable="false" onError={() => failHost(props.contact.portrait)} />
+    </Show>
+  );
+  return (
+    <>
+      <Show when={interior()} fallback={<Room place={props.place} ink={towns[props.town].ink} town={props.town} />}>
+        {(file) => <img class="uc-art" src={file()} alt={room()} onError={() => failRoom(file())} />}
+      </Show>
+      {speaker()}
+      <button class="uc-enlarge" aria-label={'Enlarge ' + room()} onClick={() => {
+        setLarge(true);
+        detail.showModal();
+      }}><Icon name="expand" size={20} /></button>
+      <dialog class="uc-portrait-view uc-counter-view" ref={detail} aria-label={name() + ' · ' + room()} onClose={() => setLarge(false)}>
+        <button aria-label="Close room view" onClick={() => detail.close()}>
+          <Show when={large()}>
+            <span class="uc-composite">
+              <img src={interior() || fallback().file} alt={room()} />
+              {speaker()}
+            </span>
+          </Show>
+          <span>{name()} · {room()} · Close</span>
+        </button>
+      </dialog>
+    </>
   );
 }
 

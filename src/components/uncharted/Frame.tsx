@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { ShipKey, StationFan, type AdmiralSheet, type FanStation } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
@@ -15,6 +15,7 @@ import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
 import { LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
 import { groundOf } from '~/lib/uncharted/port-kit';
+import { stationAt } from '~/lib/uncharted/stations';
 import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { desk, desks } from '~/lib/uncharted/desks';
@@ -273,6 +274,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, change, now, fuel, ui, last } = usePlay(() => props.deck, () => props.ui);
   const s = () => sheet(game());
   const town = () => game().call?.town;
+  const station = createMemo(() => {
+    const here = town();
+    return here && stationAt(here, props.deck.status());
+  });
   const [drop, setDrop] = createSignal(0);
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
@@ -444,7 +449,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   <article class="uc-portcard" style={{ '--ink': towns[here()].ink }}>
                     <Arrival town={here()} />
                     <div>
-                      <small>{towns[here()].owner} · {towns[here()].worldName}</small>
+                      <small>{station()?.name ?? towns[here()].owner} · {towns[here()].worldName}</small>
                       <b>{towns[here()].name}</b>
                     </div>
                     <button class="uc-go" onClick={() => ashore()}>
@@ -841,7 +846,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
 
       <Show when={props.ui.ashore() && town()}>
-        {(here) => <Town deck={props.deck} ui={props.ui} town={here()} />}
+        {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
 
       <Show when={!props.ui.ashore() && !game().meeting && unread(game())}>

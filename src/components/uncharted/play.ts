@@ -17,10 +17,15 @@ export type BoardId = 'port' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story' | '
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
 const ASHORE_KEY = 'starhood:uncharted:ashore';
-function stood(): { ashore: boolean; place?: PlaceId } {
+interface DeckView { key: string; floor: number }
+function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView } {
   try {
     const kept = sessionStorage.getItem(ASHORE_KEY);
-    return kept === null ? { ashore: false } : { ashore: true, place: placeIds.find((id) => id === kept) };
+    if (kept === null) return { ashore: false };
+    // Older tabs remember only the room. Keep that first and append the
+    // station and lift selection only while using its deck plan.
+    const [room, key, floor] = kept.split('|');
+    return { ashore: true, place: placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined };
   } catch {
     return { ashore: false };
   }
@@ -31,13 +36,15 @@ export function createUi() {
   const [board, setBoard] = createSignal<BoardId>();
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
+  const [decks, showDecks] = createSignal(first.decks);
   const [said, setSaid] = createSignal('');
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
   const keep = () => {
     try {
-      if (now.ashore) sessionStorage.setItem(ASHORE_KEY, now.place ?? 'town');
-      else sessionStorage.removeItem(ASHORE_KEY);
+      if (!now.ashore) return sessionStorage.removeItem(ASHORE_KEY);
+      const where = now.decks ? '|' + now.decks.key + '|' + now.decks.floor : '';
+      sessionStorage.setItem(ASHORE_KEY, (now.place ?? 'town') + where);
     } catch {
       // No storage for the tab: a reload goes back aboard, and nothing is lost.
     }
@@ -71,7 +78,10 @@ export function createUi() {
       depth = at;
       if (at >= want()) return;
       if (at < 2 && now.place) showPlace((now.place = undefined));
-      if (at < 1 && now.ashore) showAshore((now.ashore = false));
+      if (at < 1 && now.ashore) {
+        showAshore((now.ashore = false));
+        showDecks((now.decks = undefined));
+      }
       keep();
     };
     window.addEventListener('popstate', pop);
@@ -79,7 +89,10 @@ export function createUi() {
   });
   const setAshore = (on: boolean) => {
     now.ashore = on;
-    if (!on) now.place = undefined;
+    if (!on) {
+      showPlace((now.place = undefined));
+      showDecks((now.decks = undefined));
+    }
     later();
     showAshore(on);
   };
@@ -96,6 +109,11 @@ export function createUi() {
     setAshore,
     place,
     setPlace,
+    decks,
+    setDecks: (next?: DeckView) => {
+      showDecks((now.decks = next));
+      keep();
+    },
     said,
     setSaid,
   };
