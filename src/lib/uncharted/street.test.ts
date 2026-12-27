@@ -1,0 +1,88 @@
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { faces } from './faces';
+import { buy, sell, stow } from './goods';
+import { portPictures } from './pictures';
+import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
+import { decorations, marketCargo, serviceDetail } from './street';
+import { lying, ok } from './test-kit';
+import { towns } from './towns';
+import { townIds, type Job } from './types';
+
+it('names exactly the WebPs that ship, including arrival views and portraits', () => {
+  const expected = [
+    ...paintings().flatMap((one) => [one.file, one.small]),
+    ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
+    ...Object.values(faces).flatMap((one) => [one.file, one.round]),
+  ];
+  const actual = readdirSync('public/uncharted', { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.webp'))
+    .map((name) => '/uncharted/' + name.replaceAll('\\', '/'));
+  expect(actual.sort()).toEqual(expected.sort());
+});
+
+it('keeps moved thresholds and names clear, and puts something on every spare lot', () => {
+  for (const id of townIds) for (const framing of framings) {
+    const frame = frames[framing];
+    const lots = standing(id, framing);
+    const [left, top, right, bottom] = frame.safe;
+    for (const lot of lots) {
+      const [x, y, end] = solidOn(frame, lot);
+      const base = plateOn(frame, lot)[3];
+      expect(x >= left && y >= top && end <= right && base <= bottom, id + ' ' + lot.id).toBe(true);
+      for (const other of lots) {
+        if (other === lot) continue;
+        const [l, t, r] = solidOn(frame, other);
+        expect(end <= l || r <= x || base <= t || plateOn(frame, other)[3] <= y, id + ' ' + lot.id + other.id).toBe(true);
+      }
+    }
+    const items = decorations(id, framing, lying(id), 'pier');
+    for (const lot of openLots(id, framing)) expect(items.some((item) => item.x === lot.x && item.y === lot.y), id).toBe(true);
+  }
+});
+
+it('fits even the heaviest combination of dressing and local freight in each frame', () => {
+  for (const size of ['small', 'file'] as const) {
+    const bytes = (file: string) => statSync(join('public', file)).size;
+    const largest = Math.max(...paintings().filter((p) => p.kind === 'freight').map((p) => bytes(p[size])));
+    const urgent = Math.max(...paintings().filter((p) => p.kind === 'detail').map((p) => bytes(p[size])));
+    for (const id of townIds) for (const framing of framings) {
+      const game = lying(id);
+      const shifts = new Set<string>();
+      for (let n = 0; n < 60 && shifts.size < 3; n++) {
+        const dressing = decorations(id, framing, game, 'pier-' + n);
+        const props = dressing.filter((item) => item.asset.kind === 'prop');
+        shifts.add(props.map((d) => d.asset.file).join(','));
+        const files = new Set([...streetOf(id, framing), ...props.map((p) => p.asset)].map((one) => one[size]));
+        const total = [...files].reduce((sum, file) => sum + bytes(file), largest + 2 * urgent);
+        expect(total, id + ' ' + framing).toBeLessThan(size === 'small' ? 500_000 : 1_400_000);
+      }
+      expect(shifts.size, id).toBe(3);
+    }
+  }
+});
+
+it('keeps the shift stable on reload and follows purchases, local demand, sales and passengers', () => {
+  const start = lying('highport');
+  const cargo = (game: typeof start) => marketCargo('highport', game, 'arm');
+  const original = decorations('highport', 'wide', start, 'arm');
+  expect(decorations('highport', 'wide', structuredClone(start), 'arm')).toEqual(original);
+  expect(towns.highport.sells).toContain(cargo(start));
+  const bought = ok(buy(start, 'highport', cargo(start) as 'machinery' | 'food', 1));
+  expect(cargo(bought)).not.toBe(cargo(start));
+  const loaded = { ...bought, hold: stow(bought.hold, 'ice', 2) };
+  expect(cargo(loaded)).toBe('ice');
+  const sold = ok(sell(loaded, 'highport', 'ice', 2));
+  expect(cargo(sold)).toBe('ice');
+  const job: Job = {
+    from: 'shackleton', to: 'highport', party: 'clerk', heads: 1, pods: 0, id: 'fare', title: 'Fare',
+    pay: 20, days: 3, client: 'Clerk', taken: 0, loaded: true,
+  };
+  expect(serviceDetail(start, 'highport')).toBeUndefined();
+  expect(serviceDetail({ ...start, hull: 1 }, 'highport')).toBe('repairs');
+  expect(serviceDetail({ ...start, provisions: 0 }, 'highport')).toBe('rations');
+  expect(serviceDetail({ ...sold, jobs: [job] }, 'highport')).toBe('mail');
+  expect(cargo({ ...sold, jobs: [job] })).toBe('luggage');
+  expect(cargo({ ...sold, jobs: [{ ...job, party: undefined, goods: 'metals', pods: 2, heads: 0 }] })).toBe('metals');
+});

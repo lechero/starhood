@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { portPictures, roomPicture, roomPictures, townOfInk, type Picture } from './pictures';
+import { dressOf } from './port-kit';
 import { placeName, towns } from './towns';
 import { townIds } from './types';
 
@@ -25,9 +26,11 @@ describe('the pictures of the towns', () => {
       expect(picture.file).toBe(`/uncharted/ports/${id}.webp`);
       expect(picture.small).toBe(`/uncharted/ports/${id}-small.webp`);
     }
-    for (const [id, picture] of Object.entries(roomPictures)) {
-      expect(picture.file).toBe(`/uncharted/rooms/${id}.webp`);
-      expect(picture.small).toBe(`/uncharted/rooms/${id}-small.webp`);
+    expect(new Set(Object.values(roomPictures).map((picture) => picture!.file)).size).toBe(17);
+    for (const id of townIds) for (const place of towns[id].places) {
+      const room = roomPicture(id, place)!;
+      expect(room.file).toBe(`/uncharted/rooms/${dressOf[id]}-${place}.webp`);
+      expect(room.small).toBe(`/uncharted/rooms/${dressOf[id]}-${place}-small.webp`);
     }
     for (const [id, picture] of every()) {
       const limit = picture.file.includes('/ports/') ? 250_000 : 180_000;

@@ -1,7 +1,14 @@
 import { createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { stoodIn } from '~/lib/uncharted/game';
+import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
 import { placeIds, type Did, type Game, type PlaceId } from '~/lib/uncharted/types';
+
+/** Number keys, story orders and street buttons must all record the same visit. */
+export function stepInside(game: Game, door: PlaceId) {
+  return stoodIn(door === 'exchange' && game.call ? seePrices(game, game.call.town) : game, door);
+}
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.

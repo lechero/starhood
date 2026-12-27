@@ -7,7 +7,7 @@ import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stock
 import { dig, digHold, knownRange, leftIn, recall, siteOf, trip } from '~/lib/uncharted/claims';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { fares } from '~/lib/uncharted/fares';
-import { answerSignal, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
+import { answerSignal, cameAboard, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { daysAboard } from '~/lib/uncharted/harbour';
 import { freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
@@ -24,7 +24,7 @@ import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/up
 import { Arrival, Portrait } from './art';
 import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
-import { day, tonnes, usePlay, type BoardId, type Ui } from './play';
+import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
 import './uncharted.css';
 
@@ -65,8 +65,13 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const here = town();
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().setSaid('');
-    ui().setPlace(place && towns[here].places.includes(place) ? place : undefined);
-    if (!ui().ashore()) change(wentAshore);
+    const door = place && towns[here].places.includes(place) ? place : undefined;
+    ui().setPlace(door);
+    const landing = !ui().ashore();
+    if (landing || door) change((game) => {
+      const g = landing ? wentAshore(game) : game;
+      return door ? stepInside(g, door) : g;
+    });
     ui().setAshore(true);
   }
   function go(order: Order) {
@@ -276,7 +281,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (!props.ui.ashore() || document.querySelector('.uc-veil')) return;
+      if (!props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {
@@ -285,7 +290,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         if (props.ui.place()) props.ui.setPlace(undefined);
         else {
           props.ui.setAshore(false);
-          change((g) => ({ ...g, tally: { ...g.tally, shuttleRuns: g.tally.shuttleRuns + 1 } }));
+          change(cameAboard);
         }
       } else if (here && /^[1-6]$/.test(event.key)) {
         const door = towns[here].places[Number(event.key) - 1];
@@ -299,7 +304,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     // A town or a card in front holds the keyboard: the deck's own keys wait. It stops them on the way
     // out and not on the way in, so a key still reaches what has the focus, a room on her plan for one.
     const hold = (event: KeyboardEvent) => {
-      if (props.ui.ashore() || document.querySelector('.uc-veil')) event.stopPropagation();
+      if (props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) event.stopPropagation();
     };
     window.addEventListener('keydown', keys, true);
     document.addEventListener('keydown', hold);
