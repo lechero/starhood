@@ -75,6 +75,27 @@ const LEG_WORTH_SECONDS = 900;
 // The solver is the costly part. A plan may ask it this many times.
 const SOLVES = 28;
 
+// What one plan has left to ask the solver, the Δv she starts with, and the
+// least of the trips her tank refused, each counted from the start with the
+// legs before it: of those that end where she is bound, and of those refused
+// on the way there, which would have cost her more yet.
+interface Search {
+  left: number;
+  readonly have: number;
+  whole: number;
+  part: number;
+}
+
+// Why her tank will not do. What she needs is rounded up and what she has
+// down, so the two never read the same and a tank with the first is enough,
+// unless the trip was refused part way and needs `more` than that.
+export function fuelRefusal(need: number, have: number, digits = 1, more = false) {
+  const unit = 10 ** digits;
+  const up = (Math.ceil(need * unit) / unit).toFixed(digits);
+  const down = (Math.floor(have * unit) / unit).toFixed(digits);
+  return 'Insufficient fuel. Need ' + (more ? 'more than ' : '') + up + ' km/s Δv, have ' + down + '.';
+}
+
 // The circle a state is on about a world, turned on to any time, and round
 // by a phase. `about` is the place on it from the world's centre, which
 // needs no ephemeris. `at` is the state among the planets.
@@ -241,7 +262,7 @@ function hop(
   circle: Circle,
   phase: number,
   wait: number,
-  solves: { left: number; needed: number },
+  solves: Search,
 ) {
   const own = circling(g, order.body, order.start);
   const sight = g.layout.nodes[order.body].body.radiusKm * SIGHT;
@@ -260,7 +281,9 @@ function hop(
     const course = passageCourse(g, order, departure, circle.at(arrival, phase));
     if (typeof course === 'string') continue;
     if (course.deltaV <= budget) return course;
-    solves.needed = Math.min(solves.needed, course.deltaV);
+    const trip = solves.have + (course.deltaV - budget);
+    if (phase) solves.part = Math.min(solves.part, trip);
+    else solves.whole = Math.min(solves.whole, trip);
   }
 }
 
@@ -288,7 +311,7 @@ export function planDocking(g: Propagator, order: PassageOrder, target: State): 
   }
   return {
     error: Number.isFinite(needed)
-      ? 'Insufficient fuel. Need ' + needed.toFixed(2) + ' km/s Δv, have ' + budget.toFixed(2) + '.'
+      ? fuelRefusal(needed, budget, 2)
       : 'No clear approach from here. Close in and slow down.',
   };
 }
@@ -312,7 +335,7 @@ export function planPassage(g: Propagator, order: PassageOrder, target: State): 
   )
     return { error: 'Check the departure.' };
   const circle = circling(g, order.body, target);
-  const solves = { left: SOLVES, needed: Infinity };
+  const solves: Search = { left: SOLVES, have: availableDeltaV(fuel, order.mass), whole: Infinity, part: Infinity };
   const fuelAfter = (legs: Course[]) => (legs.length ? legs.at(-1)!.startFuel - legs.at(-1)!.fuelUsed : fuel);
 
   // Round the world in legs, each to the place nearest the one she is bound
@@ -346,9 +369,8 @@ export function planPassage(g: Propagator, order: PassageOrder, target: State): 
     }
   }
   if (best) return { legs: best };
-  return {
-    error: Number.isFinite(solves.needed)
-      ? 'Insufficient fuel. Need ' + solves.needed.toFixed(1) + ' km/s Δv, have ' + availableDeltaV(fuel, order.mass).toFixed(1) + '.'
-      : 'No clear run round ' + site.name + ' from here.',
-  };
+  const { have, whole, part } = solves;
+  if (Number.isFinite(whole)) return { error: fuelRefusal(whole, have) };
+  if (Number.isFinite(part)) return { error: fuelRefusal(part, have, 1, true) };
+  return { error: 'No clear run round ' + site.name + ' from here.' };
 }

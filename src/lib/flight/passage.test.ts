@@ -4,7 +4,7 @@ import { livingSol } from '../world/system';
 import { G } from './controls';
 import { TANK_CAPACITY, availableDeltaV } from './fuel';
 import { norm, stationAt } from './navigation';
-import { circling, passageCourse, planPassage, sketch, type PassageOrder } from './passage';
+import { circling, fuelRefusal, passageCourse, planPassage, sketch, type PassageOrder, type PassagePlan } from './passage';
 import { Propagator, subtract, type State } from './propagator';
 import { FlightSimulation } from './simulation';
 
@@ -128,6 +128,44 @@ describe('a passage round a world', () => {
     expect(plan).toHaveProperty('error');
     expect((plan as { error: string }).error).toMatch(/^Insufficient fuel\. Need \d+\.\d km\/s Δv, have /);
     expect(availableDeltaV(40)).toBeLessThan(2);
+  });
+
+  // The Uncharted ship as she first casts off: a light hull and 400 kg in the
+  // tank, for 12.2 km/s. That pays for a first leg and not for the next.
+  const light = { fuel: 400, mass: { dryKg: 8_000, tankKg: 12_000, cargoKg: 550, trim: 1.07 } };
+  const refusal = (plan: PassagePlan) => {
+    const [, more, need, have] =
+      /^Insufficient fuel\. Need (more than )?(\d+\.\d) km\/s Δv, have (\d+\.\d)\.$/.exec('error' in plan ? plan.error : '') ?? [];
+    return { more: !!more, need: Number(need), have: Number(have) };
+  };
+
+  it('counts the legs before the one she cannot pay for, and flies on the tank it asks for', () => {
+    const { g, order, station } = yard();
+    const ask = { ...order, ...light, slot: 1 };
+    const { more, need, have } = refusal(planPassage(g, ask, station(1)));
+    expect(have).toBe(12.2);
+    expect(need).toBeGreaterThan(have);
+    expect(more).toBe(false);
+    // The Δv of a tank goes with the log of her mass, so this is the fuel for that much.
+    const inert = light.mass.dryKg + light.mass.cargoKg;
+    const fuel = inert * Math.expm1((need / availableDeltaV(light.fuel, light.mass)) * Math.log1p(light.fuel / inert));
+    expect(availableDeltaV(fuel, light.mass)).toBeCloseTo(need, 9);
+    const plan = planPassage(g, { ...ask, fuel }, station(1));
+    if ('error' in plan) throw new Error(plan.error);
+    expect(plan.legs.reduce((sum, leg) => sum + leg.deltaV, 0)).toBeLessThanOrEqual(need);
+  });
+
+  it('says she needs more than the first leg where no run to the end was priced', () => {
+    const { g, order, station } = yard();
+    const { more, need, have } = refusal(planPassage(g, { ...order, ...light, slot: 5 }, station(5)));
+    expect(more).toBe(true);
+    expect(need).toBeGreaterThan(have);
+  });
+
+  it('never writes the same figure for what she needs and what she has', () => {
+    expect(fuelRefusal(12.24, 12.23)).toBe('Insufficient fuel. Need 12.3 km/s Δv, have 12.2.');
+    expect(fuelRefusal(12.28, 12.27)).toBe('Insufficient fuel. Need 12.3 km/s Δv, have 12.2.');
+    expect(fuelRefusal(1.234, 1.232, 2)).toBe('Insufficient fuel. Need 1.24 km/s Δv, have 1.23.');
   });
 
   it('refuses a departure it cannot read', () => {
