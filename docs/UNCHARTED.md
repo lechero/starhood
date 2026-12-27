@@ -1,6 +1,6 @@
 # Flying Uncharted
 
-Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 2,500 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
+Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 4,000 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
 
 The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the clock work as they do there. What is different is who pays.
 
@@ -29,7 +29,11 @@ The deck says the first of these that holds, with the number:
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** With an empty purse and tanks too empty to reach the next port, the job board of every port shows one job paid in advance. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays the berth and leaves about 1,400 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+
+## Starting again
+
+**Settings**, beside **View** at the top of the chart, has **Restart the game**. It asks first, then begins a new game at Highport with the opening purse and the first page of the story. The old game is lost. Admiral's flight is kept apart and is not touched.
 
 ## The harbour office
 
@@ -38,7 +42,7 @@ A course is refused when it is longer in days than her store room, when she has 
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
 - **Her name** can be changed here: 2 to 24 characters, letters, digits, spaces, a hyphen and an apostrophe. The first change is free. After that it costs 50 cr.
-- **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 2,500 cr and the sum of the ledger.
+- **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 4,000 cr and the sum of the ledger.
 
 When stores run out under way the crew goes on short rations: every desk works one skill point lower until she berths. A steward aboard prevents that.
 
@@ -415,15 +419,15 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 | Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 2,500 | 2,330 | 4,065 | 5,571 | 4,770 to 7,496 | 10,100 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 2,500 | 4,809 | 6,091 | 8,860 | 7,401 to 11,846 | 15,235 | 55 | day 3 | 2 of 9 | never |
-| Careless | 2,500 | 3,302 | 4,648 | 5,043 | 5,022 to 6,293 | 10,222 | 64 | day 3 | 5 of 9 | never |
+| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,958 to 9,117 | 11,721 | 65 | day 3 | 5 of 9 | never |
+| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,735 | 55 | day 3 | 2 of 9 | never |
+| Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
 
 - **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
 - **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
 - **Careless** takes the first job on the board, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 8,125 cr.
+A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 9,152 cr.
 
 The table was run again after the five further ports, outposts and claim jumpers went in, and did not change: the three captains fly the first run only, and its boards post what they posted before.
 

@@ -8701,22 +8701,22 @@ export function ShipDeck(props: {
           aria-labelledby="sd-reset-title"
           aria-describedby="sd-reset-description"
         >
-          <h2 id="sd-reset-title">Reset {her()}’s flight?</h2>
+          <h2 id="sd-reset-title">{profile().reset?.title ?? 'Reset ' + her() + '’s flight?'}</h2>
           <p id="sd-reset-description">
-            <Show when={profile().resetNote} fallback={<>
+            <Show when={profile().reset} fallback={<>
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
             contracts, upgrades, bunkers, fabricator work, surveys, stations, cargo jobs and fleet orders in this
             browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t
             be undone.</>}>
-              {profile().resetNote}
+              {profile().reset?.note}
             </Show>
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>
-              Keep flight
+              {profile().reset?.keep ?? 'Keep flight'}
             </button>
             <button class="sd-secondary sd-confirm" onClick={resetFlight}>
-              Reset flight
+              {profile().reset?.go ?? 'Reset flight'}
             </button>
           </div>
         </dialog>

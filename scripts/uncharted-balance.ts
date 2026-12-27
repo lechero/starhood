@@ -12,6 +12,7 @@
 // `--date=400` starts 400 days after 26 Dec 2026. `--seeds=20` plays that
 // many saves and prints the middle one and the spread.
 import { jdFromUnixMs } from '../src/lib/astro/time';
+import { OPENING_PURSE } from '../src/lib/uncharted/money';
 import { lay } from '../src/lib/uncharted/planner';
 import { begin, byLegs, captains, voyage, workClaims, type Captain, type Fly, type Ship } from '../src/lib/uncharted/sim';
 import { dateOf, towns } from '../src/lib/uncharted/towns';
@@ -93,7 +94,7 @@ for (const captain of Object.values(captains)) {
   const withPack = runs.map((p) => p.deed?.withPackOnDay).filter((v): v is number => v !== undefined);
   const stuck = runs.filter((p) => p.stuck.length);
   console.log(
-    captain.name.padEnd(9) + cr(2500) + cells.join(' ') + month.join(' ') +
+    captain.name.padEnd(9) + cr(OPENING_PURSE) + cells.join(' ') + month.join(' ') +
       String(col((p) => p.days[2]) ?? '·').padStart(12) + '    ' +
       (back.length ? 'day ' + middle(back) + ' (' + back.length + ' of ' + runs.length + ')' : 'not in the month').padEnd(17) +
       (runs.filter((p) => p.met.length).length + ' of ' + runs.length).padEnd(15) + (stuck.length ? stuck.length + ': ' + stuck[0].stuck[0] : 'never'),

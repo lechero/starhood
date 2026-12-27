@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sites } from './claims';
-import { castOffHold, tick } from './game';
+import { castOffHold, START_FUEL_KG, tick } from './game';
 import { stow, usedPods } from './goods';
-import { payBerth } from './harbour';
+import { berthFee, buyFuel, buyProvisions, fuelQuote, payBerth, payCrew } from './harbour';
 import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, podRate, settlement } from './jobs';
+import { OPENING_PURSE } from './money';
 import { lay } from './planner';
 import { readGame } from './save';
 import { begin, byLegs, captains, cross, provision, settle, voyage, wait, type Ship } from './sim';
@@ -129,7 +130,7 @@ describe('U9: a job is carried step by step, and paid once', () => {
     expect(usedPods(back)).toBe(0);
     expect(back.jobs).toHaveLength(0);
     expect(refusal(cancel(back, offer.id))).toMatch(/No such job/);
-    expect(back.purse).toBe(balance(back) - 2_500);
+    expect(back.purse).toBe(balance(back) - OPENING_PURSE);
     // The advance spent, it cannot be given back until the money is there.
     expect(refusal(cancel({ ...loaded, purse: 10 }, offer.id))).toMatch(/goes back first, and you are .* short/);
     // Under way nothing is given back.
@@ -180,8 +181,35 @@ describe('U7: never stranded', () => {
   it('is not offered to a captain who has the money or the fuel', () => {
     const rich = lying('highport');
     expect(board(rich, 'highport').some((o) => o.advance)).toBe(false);
-    const fuelled = tick({ ...rich, purse: 0 }, facts(0, 'earth', 'parked', 1, 12_000));
+    const fuelled = tick({ ...ok(payBerth(rich)), purse: 0 }, facts(0, 'earth', 'parked', 1, 12_000));
     expect(board(fuelled, 'highport').some((o) => o.advance)).toBe(false);
+  });
+  it('opens with enough to fill the store room and the tanks, pay the berth and the crew, and fly', () => {
+    for (const seed of [1, 7, 42]) {
+      let game = ok(buyProvisions(lying('highport', seed, DEC_2026), 'highport'));
+      const fill = fuelQuote(game, 'highport', START_FUEL_KG);
+      expect(fill.partial).toBe(false);
+      game = ok(payBerth(ok(buyFuel(game, 'highport', fill.kg))));
+      expect(castOffHold(game)).toBeUndefined();
+      // The Moon is a day away: the wages and the berth there are in the purse without a job.
+      const there = sailTo(game, 'shackleton', 1.1);
+      expect(there.owed).toBeLessThan(1);
+      expect(castOffHold(ok(payBerth(there)))).toBeUndefined();
+    }
+  });
+  it('finds the money for the berth and the wages when the tanks are full and the purse is empty', () => {
+    for (const town of townIds) {
+      const broke = tick({ ...lying(town), purse: 0, owed: 90 }, facts(0, towns[town].world, 'parked', towns[town].au, 12_000));
+      expect(refusal(payBerth(broke)), town).toMatch(/short/);
+      const offer = board(broke, town).find((o) => o.advance)!;
+      expect(offer, town).toBeDefined();
+      const paid = ok(payCrew(ok(payBerth(ok(accept(broke, offer))))));
+      expect(castOffHold(paid), town).toBeUndefined();
+      // With just what holds her in the purse she needs no help.
+      const due = berthFee(broke, town) + 90;
+      expect(board({ ...broke, purse: due - 1 }, town).some((o) => o.advance), town).toBe(true);
+      expect(board({ ...broke, purse: due }, town).some((o) => o.advance), town).toBe(false);
+    }
   });
   it('covers the mending of a hull the yard will not let go', () => {
     const hurt = tick({ ...lying('occator'), purse: 0, hull: 10 }, facts(0, 'ceres', 'parked', 2.77, 0));

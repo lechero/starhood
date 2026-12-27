@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { castOffHold, tick } from './game';
 import { buyFuel, buyProvisions, cleanName, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from './harbour';
-import { book, LEDGER_ROWS } from './money';
+import { book, LEDGER_ROWS, OPENING_PURSE } from './money';
 import { balance, facts, lying, ok, refusal } from './test-kit';
 import { DAY, townIds } from './types';
 import { towns } from './towns';
@@ -27,7 +27,7 @@ describe('U7: every cost is booked once', () => {
     expect(refusal(payCrew(game))).toMatch(/Nobody is owed/);
     expect(rows()).toBe(4);
     expect(game.purse).toBe(balance(game));
-    expect(game.purse).toBe(2_500 - 240 - 100 - 30 - 68);
+    expect(game.purse).toBe(OPENING_PURSE - 240 - 100 - 30 - 68);
   });
   it('refuses a purchase with what is missing', () => {
     const poor = { ...lying('highport'), purse: 10 };
@@ -79,7 +79,7 @@ describe('U7: every cost is booked once', () => {
     expect(game.ledger).toHaveLength(LEDGER_ROWS);
     expect(LEDGER_ROWS).toBe(200);
     expect(game.ledger[0].text).toBe('row 250');
-    expect(game.purse).toBe(2_750);
+    expect(game.purse).toBe(OPENING_PURSE + 250);
   });
 });
 
