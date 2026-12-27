@@ -76,6 +76,8 @@ export interface GameFacts {
   /** The world she circles or is bound round. */
   world: string;
   phase: string;
+  /** A local fleet passage holds an orbit, without entering town. */
+  withShip?: boolean;
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;
@@ -98,8 +100,8 @@ export interface DeckProfile {
   freeFuel: boolean;
   /** What the name card calls who commands her. Aurora's decks have their own words. */
   rank?: string;
-  /** What beginning again loses, for the dialog that asks. */
-  resetNote?: string;
+  /** The words of the dialog that asks whether to begin again. Aurora's decks have their own. */
+  reset?: { title: string; note: string; keep: string; go: string };
   /** The page the deck is on, where that is none of Aurora's three: an article opened from it leads back here. */
   page?: string;
   game?: DeckGame;

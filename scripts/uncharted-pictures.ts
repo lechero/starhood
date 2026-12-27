@@ -1,6 +1,6 @@
 // Run with node --import tsx scripts/uncharted-pictures.ts [dev server] [options].
-// Makes every picture of the port towns of /uncharted: the arrival view of each
-// port and each of its rooms, in two sizes, as WebP under public/uncharted.
+// Makes the arrival views. The retired 3D rooms can still be studied by
+// passing --out=<folder> outside public. Use uncharted-kit.ts for rooms in play.
 // Start the dev server first. This passes the 3D code on from it to a page, opens
 // that page in a browser with a graphics card, and the page sends every picture
 // back here. It listens to this computer only.
@@ -78,6 +78,7 @@ const server = createServer(async (request, response) => {
       const name = url.searchParams.get('name') ?? '';
       const sheet = name.startsWith('review/');
       if (!/^(ports|rooms|review)\/[\w-]+\.webp$/.test(name) || (sheet && !review)) return void response.writeHead(400).end();
+      if (name.startsWith('rooms/') && out === resolve('public/uncharted')) return void response.writeHead(204).end();
       const file = sheet ? join(review!, name.slice(7)) : join(out, name);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, body);

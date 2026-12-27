@@ -1,6 +1,7 @@
 import { credit, heads, jobBonus, loadingPace, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
+import { berthFee } from './harbour';
 import { book, note, short } from './money';
 import { magpie } from './ship';
 import { sheet } from './upgrades';
@@ -102,7 +103,9 @@ function fareHome(game: Game, town: TownId) {
   const stores = heads(game) * (days + 1) * towns[town].provisionsPerHeadDay;
   // A hull the yard will not let go is mended out of the advance too, where somebody can mend it.
   const mend = game.hull <= HULL_HELD && towns[town].places.includes('yard') ? (HULL_HELD + 5 - game.hull) * 9 : 0;
-  return { to, days, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
+  // What must be paid before she may cast off at all, however full her tanks are.
+  const due = (game.call && !game.call.berthPaid ? berthFee(game, town) : 0) + Math.round(game.owed) + mend;
+  return { to, days, due, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
 }
 /** A first assignment as the board shows it on this date: the same job, with the days and the pay the crossing asks for now. */
 function dated(game: Game, offer: Offer, at: number): Offer {
@@ -132,9 +135,11 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
     const offer = cargoOffer(game, town, window, 'far', far) ?? fareOffer(game, town, window, 'far', far);
     if (offer) offers.push(offer);
   }
-  // Never stranded: an empty purse and empty tanks always find one job paid in advance.
+  // Never stranded: a purse that cannot pay what holds her here, or can neither fill empty tanks,
+  // always finds one job paid in advance.
   const home = fareHome(game, town);
-  if (game.purse < home.cost && fuelKg < typicalBurn(town, home.to, game) * sheet(game).tankKg * 1.1) {
+  const dry = game.purse < home.cost && fuelKg < typicalBurn(town, home.to, game) * sheet(game).tankKg * 1.1;
+  if (dry || game.purse < home.due) {
     const goods = towns[town].sells[0];
     offers.unshift({
       id: ['advance', town, window].join('-'),

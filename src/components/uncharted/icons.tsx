@@ -4,6 +4,9 @@
 import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 
 const drawn = {
+  decks: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  street: 'M4 10v11h16V10M2 10l2-7h16l2 7a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   /** A bollard with a line made fast to it. */
   harbour: 'M5 20h14M9.500 20v-8h5v8M8 12h8M9 12V9.500a3 3 0 0 1 6 0V12m-.5 3.500c3.200.1 5-1.700 6-5.500',
   /** A pair of scales. */
@@ -36,6 +39,8 @@ const drawn = {
   clock: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17Zm0 4V12l3 2',
   bench: 'M4 9h16v3H4V9Zm2 3v8m12-8v8M8 9V6h8v3m-9 7h10',
   deed: 'M6 3.500h9l3 3V20.500H6V3.500Zm9 0v3h3M9 10h6m-6 3.500h6M12 17a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3Z',
+  /** Two sliders. */
+  settings: 'M4 8h8m5 0h3M14.500 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5ZM4 16h3m5 0h8M9.500 13.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z',
   raider: 'M12 3 4 9l3 9 5 3 5-3 3-9-8-6Zm-3 8 2 1.500M15 11l-2 1.500M10 16h4',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */

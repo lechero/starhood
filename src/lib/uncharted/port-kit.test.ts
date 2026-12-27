@@ -10,6 +10,7 @@ import {
   frames,
   framings,
   kitFiles,
+  paintings,
   kitFolders,
   missing,
   openLots,
@@ -150,10 +151,11 @@ describe('the files of the kit', () => {
   it('hold every picture in the kit’s folders to its row: a name, its pixels, clear or solid, and its weight', () => {
     // Each file with its row, and whether it is the full picture (1) or the small one (2).
     const rows = new Map<string, KitFile & { half: number }>();
-    for (const one of all) rows.set(one.file, { ...one, half: 1 }).set(one.small, { ...one, half: 2 });
+    for (const one of paintings()) rows.set(one.file, { ...one, half: 1 }).set(one.small, { ...one, half: 2 });
+    expect(rows.size).toBe(238);
+    for (const file of rows.keys()) expect(existsSync(onDisk(file)), file).toBe(true);
     for (const folder of kitFolders) {
       const where = onDisk('/uncharted/' + folder);
-      if (!existsSync(where)) continue;
       for (const name of readdirSync(where)) {
         const file = `/uncharted/${folder}/${name}`;
         const row = rows.get(file);
@@ -174,7 +176,7 @@ describe('the WebP header', () => {
   it('reads the pixels of the pictures of today, solid and clear', () => {
     const read = (file: string) => webpHeader(readFileSync(onDisk(file)));
     expect(read('/uncharted/ports/highport.webp')).toEqual({ width: 1920, height: 1080, clear: false });
-    expect(read('/uncharted/rooms/highport-bar-small.webp')).toEqual({ width: 640, height: 360, clear: false });
+    expect(read('/uncharted/rooms/core-bar-small.webp')).toEqual({ width: 640, height: 360, clear: false });
     expect(read('/uncharted/people/agent-small.webp')).toMatchObject({ width: 96, height: 96, clear: true });
     expect(webpHeader(new Uint8Array(40))).toBeUndefined();
   });

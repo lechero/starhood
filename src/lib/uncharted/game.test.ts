@@ -30,7 +30,7 @@ const balance = (game: Game) => OPENING_PURSE + game.ledger.reduce((n, r) => n +
 describe('the opening', () => {
   it('starts with the purse, four officers, one Wren and the story at chapter 1', () => {
     const game = newGame(1);
-    expect(game.purse).toBe(2_500);
+    expect(game.purse).toBe(OPENING_PURSE);
     expect(game.crew.map((m) => m.station)).toEqual(['helm', 'tactical', 'operations', 'engineer']);
     expect(wagesPerDay(game)).toBe(34);
     expect(game.craft).toEqual([{ kind: 'wren', name: 'Wren One' }]);
@@ -65,7 +65,7 @@ describe('the harbour office', () => {
     const game = lying();
     expect(berthFee(game, 'highport')).toBe(30);
     const paid = ok(payBerth(game));
-    expect(paid.purse).toBe(2_470);
+    expect(paid.purse).toBe(OPENING_PURSE - 30);
     expect(refusal(payBerth(paid))).toMatch(/paid for this call/);
     expect(berthFee({ ...game, crew: game.crew.filter((m) => m.station !== 'operations') }, 'highport')).toBe(60);
   });
@@ -211,7 +211,9 @@ describe('jobs', () => {
     expect(offers[0].advance).toBeGreaterThan(0);
     const taken = ok(accept(game, offers[0]));
     expect(taken.purse).toBe(12 + offers[0].advance!);
-    expect(board(game, 'occator', 12_000)[0].advance).toBeUndefined();
+    // Full tanks and nothing owed: she can go. Full tanks and no money for the berth: she cannot.
+    expect(board({ ...game, call: { ...game.call!, berthPaid: true } }, 'occator', 12_000)[0].advance).toBeUndefined();
+    expect(board(game, 'occator', 12_000)[0].advance).toBeGreaterThan(0);
   });
   it('shows what a job costs and leaves', () => {
     const e = estimate(lying('moon'), firstOffers[2]);
@@ -471,7 +473,7 @@ describe('the bar', () => {
       heard.push(game.rumours[0].id);
     }
     expect(new Set(heard).size).toBe(3);
-    expect(game.purse).toBe(2_470 - 60);
+    expect(game.purse).toBe(OPENING_PURSE - 30 - 60);
     expect(refusal(round(game))).toMatch(/three things/);
     expect(ok(round({ ...game, call: { ...game.call!, rounds: 0 } }, 'price')).rumours[0].kind).toBe('price');
   });
@@ -520,7 +522,7 @@ describe('the story', () => {
   });
   it('relays the liner’s mail for a fee or a favour', () => {
     const game = { ...lying(), signal: { id: 'mail', at: 0 } };
-    expect(answerSignal(game, 'fee').purse).toBe(2_650);
+    expect(answerSignal(game, 'fee').purse).toBe(OPENING_PURSE + 150);
     const owed = answerSignal(game, 'favour');
     expect(owed.favours).toEqual(['calliope']);
     const mars = tick(tick(owed, at(60, 'earth', 'accelerating')), at(27 * DAY, 'mars'));

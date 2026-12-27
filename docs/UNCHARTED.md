@@ -1,12 +1,12 @@
 # Flying Uncharted
 
-Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 2,500 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
+Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 4,000 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
 
 The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the clock work as they do there. What is different is who pays.
 
 ## A first run
 
-1. On the **Port** board choose **Go ashore**. The shuttle takes you across to Highport.
+1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from the **Port** board.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
 4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
@@ -15,6 +15,20 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
+
+Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. Tap the corners icon to enlarge a room or the keeper's portrait to see their face.
+
+Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
+
+Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+
+## Visiting another ship
+
+Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+
+Choose **Hard dock** on the chart or Port board for the final approach. Once the clamps lock, tap a question or press 1, 2 or 3. The captain can arrange up to a tonne of fuel per transfer at the local harbour rate. Check the price before tapping **Buy**. A fleet visit has no berth fee.
+
+Reloading while coupled returns you to the bridge. **Undock**, Escape or your phone’s Back button releases the clamps. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to fly to the local station. Hostile ships and ships on a scheduled run do not accept visitors.
 
 ## What stops her casting off
 
@@ -29,7 +43,11 @@ The deck says the first of these that holds, with the number:
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** With an empty purse and tanks too empty to reach the next port, the job board of every port shows one job paid in advance. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays the berth and leaves about 1,400 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+
+## Starting again
+
+**Settings**, beside **View** at the top of the chart, has **Restart the game**. It asks first, then begins a new game at Highport with the opening purse and the first page of the story. The old game is lost. Admiral's flight is kept apart and is not touched.
 
 ## The harbour office
 
@@ -38,7 +56,7 @@ A course is refused when it is longer in days than her store room, when she has 
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
 - **Her name** can be changed here: 2 to 24 characters, letters, digits, spaces, a hyphen and an apostrophe. The first change is free. After that it costs 50 cr.
-- **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 2,500 cr and the sum of the ledger.
+- **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 4,000 cr and the sum of the ledger.
 
 When stores run out under way the crew goes on short rations: every desk works one skill point lower until she berths. A steward aboard prevents that.
 
@@ -415,15 +433,15 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 | Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 2,500 | 2,330 | 4,065 | 5,571 | 4,770 to 7,496 | 10,100 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 2,500 | 4,809 | 6,091 | 8,860 | 7,401 to 11,846 | 15,235 | 55 | day 3 | 2 of 9 | never |
-| Careless | 2,500 | 3,302 | 4,648 | 5,043 | 5,022 to 6,293 | 10,222 | 64 | day 3 | 5 of 9 | never |
+| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,958 to 9,117 | 11,721 | 65 | day 3 | 5 of 9 | never |
+| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,735 | 55 | day 3 | 2 of 9 | never |
+| Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
 
 - **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
 - **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
 - **Careless** takes the first job on the board, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 8,125 cr.
+A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 9,152 cr.
 
 The table was run again after the five further ports, outposts and claim jumpers went in, and did not change: the three captains fly the first run only, and its boards post what they posted before.
 
@@ -455,7 +473,14 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
-| The look of the port towns, and the sizes, lots and files of their pictures | `port-kit.ts`, and [UNCHARTED-ART.md](UNCHARTED-ART.md) for the rules. No picture of the kit is painted yet, so the town is still a list of doors |
+| The street, its lots, dresses and keepers | `port-kit.ts`, `street.ts`, `Street.tsx` and `street.css`. See [Orbital Blue Hour](UNCHARTED-ART.md) for the templates, palette and export command |
+| Painted stations and services | `scripts/uncharted-kit.ts` fills `public/uncharted/grounds`, `posts`, `keepers`, `props`, `rooms`, `freight` and `details`. Its review sheets come from `scripts/uncharted-review.ts` |
+| Station plans and room layers | `stations.ts`, `StationMap.tsx`, `station.css` and `CounterArt` in `art.tsx` use `public/uncharted/stations`, `modules`, `interiors` and `speakers`. Export the plans with `scripts/uncharted-stations.ts` |
+| The 46 counters and their 17 shared interiors | `pictures.ts` maps each counter to the painting for its service and dress. `Town.tsx` still owns the transactions |
+| Portraits in `public/uncharted/people` | `faces.ts` names the painted portraits and their round thumbnails. Tap a portrait for the full picture |
+| Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals. Use `--only=ports` to refresh them |
+
+The retired 3D rooms remain available as studies through the same picture scripts with an explicit `--out` folder outside the game. The default output skips those rooms. Keep `scripts/uncharted-people.ts` and `scripts/uncharted-people-page.ts` for looking at the earlier 3D busts. By default they write studies to temporary storage so they cannot overwrite the painted faces. The game loads neither 3D study when a captain goes ashore.
 
 ## Her style sheets
 

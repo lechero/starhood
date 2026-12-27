@@ -2886,6 +2886,7 @@ export function ShipDeck(props: {
             elapsed: ship.clock.elapsed,
             world: ship.reference.id,
             phase: ship.phase,
+            withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
             jd: ship.epoch + ship.clock.elapsed / 86400,
@@ -3936,7 +3937,10 @@ export function ShipDeck(props: {
       ? { from: course.origin, to: course.target, seconds: course.arrival - course.departure, fuelKg: course.fuelUsed }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
-  const gameHold = (course?: Course | null) => profile().game?.hold(session.extra, gameAsk(course));
+  const gameHold = (course?: Course | null) =>
+    session.company?.hardDock && current?.passage?.hardDock
+      ? 'Undock before setting a course'
+      : profile().game?.hold(session.extra, gameAsk(course));
   const gameWarning = () => (played(), s().course ? profile().game?.warn?.(session.extra, gameAsk(s().course)) : undefined);
   function execute() {
     if (onRun()) return openShuttle();
@@ -4247,6 +4251,19 @@ export function ShipDeck(props: {
       const taken = session.ship.bunker(kg);
       if (taken) session.nav.replan();
       return taken;
+    },
+    flyTo,
+    hardDock(to) {
+      const hold = passageHold();
+      if (hold) return hold;
+      settle();
+      const reason = session.hardDock(to, profile().ship.lengthM);
+      if (reason) return reason;
+      setOpen(false);
+      refresh();
+    },
+    undock(to) {
+      if (session.undock(to)) refresh();
     },
     hold: () => (played(), gameHold(s().planning ? s().course : undefined)),
     warning: gameWarning,
@@ -5067,6 +5084,7 @@ export function ShipDeck(props: {
       const site = !preview() && s().berth;
       if (site) return site.name + ' · ' + berthNames[dockAt(site)];
       const passage = !preview() && s().passage;
+      if (passage && passage.hardDock) return (passage.state === 'keeping' ? 'Docked with ' : 'Docking with ') + passage.name;
       if (passage) return passage.state === 'keeping' ? beside(passage) : 'Bound for ' + passage.name;
       return preview() ? 'Course preview' : phaseLabel() + (s().orbit && parked() ? ' · ' + s().orbit!.host.name : '');
     },
@@ -8701,22 +8719,22 @@ export function ShipDeck(props: {
           aria-labelledby="sd-reset-title"
           aria-describedby="sd-reset-description"
         >
-          <h2 id="sd-reset-title">Reset {her()}’s flight?</h2>
+          <h2 id="sd-reset-title">{profile().reset?.title ?? 'Reset ' + her() + '’s flight?'}</h2>
           <p id="sd-reset-description">
-            <Show when={profile().resetNote} fallback={<>
+            <Show when={profile().reset} fallback={<>
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
             contracts, upgrades, bunkers, fabricator work, surveys, stations, cargo jobs and fleet orders in this
             browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t
             be undone.</>}>
-              {profile().resetNote}
+              {profile().reset?.note}
             </Show>
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>
-              Keep flight
+              {profile().reset?.keep ?? 'Keep flight'}
             </button>
             <button class="sd-secondary sd-confirm" onClick={resetFlight}>
-              Reset flight
+              {profile().reset?.go ?? 'Reset flight'}
             </button>
           </div>
         </dialog>

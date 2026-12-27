@@ -1,13 +1,13 @@
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
-import { note } from './money';
+import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { siteOf } from './claims';
 import { magpie } from './ship';
 import { townOn } from './towns';
 import { sheet } from './upgrades';
-import type { Game } from './types';
+import { cr, type Game } from './types';
 
 // The deck profile of the Uncharted page: one small ship of the captain's
 // own, no navy, no free fuel, and a game of trade and claims on the flight.
@@ -92,6 +92,13 @@ export const unchartedProfile: DeckProfile = {
   freeFuel: false,
   rank: 'Captain',
   page: '/uncharted',
-  resetNote: 'Her purse, her crew, her upgrades and every deed go with the flight. Aurora’s flight on the Admiral page is not touched.',
+  reset: {
+    title: 'Restart the game?',
+    note:
+      'Her purse, her crew, her upgrades and every deed are lost, and you begin again at Highport with ' + cr(OPENING_PURSE) +
+      '. This can’t be undone. Aurora’s flight on the Admiral page is not touched.',
+    keep: 'Keep playing',
+    go: 'Restart',
+  },
   game: unchartedGame as DeckGame,
 };

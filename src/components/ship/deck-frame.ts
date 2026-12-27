@@ -29,6 +29,10 @@ export interface DeckFrame {
   pause: (on: boolean) => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
+  /** Local flights use the same holds and drive as a chart order. */
+  flyTo(to: string): string | undefined;
+  hardDock(to: string): string | undefined;
+  undock(to: string): void;
   /** The deck's own sheet that is open: the course, or the view. */
   sheet: () => AdmiralSheet | undefined;
   change: (sheet?: AdmiralSheet) => void;

@@ -1,5 +1,5 @@
 import { keepers, towns, type KeeperId } from './towns';
-import { placeIds, townIds, type PlaceId, type TownId } from './types';
+import { goodsIds, placeIds, townIds, type GoodsId, type PlaceId, type TownId } from './types';
 
 // The port as a street of parts. A ground is the painted background of a port.
 // On it stand the posts a captain steps into, each a picture of its own, with
@@ -93,8 +93,8 @@ export const postCanvas = {
   /** A door is 1.25 adults high. */
   doorHigh: 300,
   adult: 240,
-  /** A keeper stands beside the door, their middle here and their boots on the ground line. */
-  keeper: 540,
+  /** Offset of the keeper from the centre of the door. */
+  keeper: 36,
 };
 
 /** The canvas of a standing figure, in pixels. Its width is what the figure needs, and no more than `wide`. */
@@ -138,8 +138,10 @@ const taken: Record<Framing, Record<number, readonly string[]>> = {
   tall: { 6: ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'], 5: ['a1', 'b1', 'b2', 'c1', 'c2'], 4: ['b1', 'b2', 'c1', 'c2'] },
 };
 
-/** Where a ground was painted a little off the template: the lot of one place, moved. Empty until a ground asks for it. */
-const moved: Partial<Record<TownId, Partial<Record<Framing, Partial<Record<PlaceId, Partial<Pick<Lot, 'x' | 'y' | 'size'>>>>>>>> = {};
+/** Where a ground was painted a little off the template: the lot of one place, moved. The plate still follows its foot point. */
+const moved: Partial<Record<TownId, Partial<Record<Framing, Partial<Record<PlaceId, Partial<Pick<Lot, 'x' | 'y' | 'size'>>>>>>>> = {
+  highport: { tall: { harbour: { y: 37.5 }, exchange: { y: 58.5 }, yard: { y: 58.5 }, bar: { y: 81.5 }, jobs: { y: 81.5 } } },
+};
 
 /** A post on its lot, with the keeper who stands at its door. */
 export interface Standing extends Lot {
@@ -175,26 +177,6 @@ export function plateOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [numb
   return [left, lot.y, right, lot.y + frame.plate];
 }
 
-/** The canvas of a post on a lot, in percent of the picture: left, top, and its side across and down. */
-export function canvasOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number, number] {
-  const across = (frame.post * lot.size) / postCanvas.side;
-  const down = (across * frame.width) / frame.height;
-  return [lot.x - postCanvas.door * across, lot.y - postCanvas.ground * down, postCanvas.side * across, postCanvas.side * down];
-}
-
-/**
- * The picture of a keeper at the door of a post on a lot, in percent of the
- * picture: its middle across, its bottom edge, and its height. The figure in
- * it is as tall as the post's adult, with its boots on the lot's foot line.
- */
-export function figureOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number] {
-  const across = (frame.post * lot.size) / postCanvas.side;
-  const down = (across * frame.width) / frame.height;
-  const boots = figureCanvas.height - figureCanvas.clear;
-  const high = (postCanvas.adult * down * figureCanvas.height) / boots;
-  return [lot.x + (postCanvas.keeper - postCanvas.door) * across, lot.y + (high * figureCanvas.clear) / figureCanvas.height, high];
-}
-
 /** The solid part of a post on a lot, in percent of the picture: left, top, right, bottom. */
 export function solidOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [number, number, number, number] {
   const across = (frame.post * lot.size) / postCanvas.side;
@@ -208,7 +190,7 @@ export function solidOn(frame: Frame, lot: Pick<Lot, 'x' | 'y' | 'size'>): [numb
   ];
 }
 
-export type KitKind = 'ground' | 'post' | 'keeper' | 'prop' | 'room';
+export type KitKind = 'ground' | 'post' | 'keeper' | 'prop' | 'room' | 'freight' | 'detail';
 
 /** One painting of the kit: its two files, its pixels, whether it is clear around its subject, and what it may weigh. */
 export interface KitFile {
@@ -224,9 +206,9 @@ export interface KitFile {
   smallLimit: number;
 }
 
-const folders: Record<KitKind, string> = { ground: 'grounds', post: 'posts', keeper: 'keepers', prop: 'props', room: 'rooms' };
-/** The folders under `public/uncharted` that hold nothing but the kit. Rooms share theirs with the pictures of today. */
-export const kitFolders = ['grounds', 'posts', 'keepers', 'props'] as const;
+const folders: Record<KitKind, string> = { ground: 'grounds', post: 'posts', keeper: 'keepers', prop: 'props', room: 'rooms', freight: 'freight', detail: 'details' };
+/** The folders under `public/uncharted` that hold nothing but the kit. */
+export const kitFolders = ['grounds', 'posts', 'keepers', 'props', 'freight', 'details', 'rooms'] as const;
 
 const painting = (kind: KitKind, name: string, width: number | undefined, height: number, clear: boolean, limit: number, smallLimit: number): KitFile => ({
   kind,
@@ -273,6 +255,17 @@ export const kitFiles = (): KitFile[] => [
   ...dresses.flatMap((dress) => placesOf(dress).map((place) => roomOf(dress, place))),
 ];
 
+/** Cargo on the street and in the exchange. These ten variations supplement the original 97 paintings. */
+export type Freight = GoodsId | 'luggage';
+export const freightOf = (name: Freight) => painting('freight', name, 384, 384, true, 30_000, 10_000);
+/** Equipment specific to a port, and equipment brought out when the ship needs it. */
+export const serviceDetails = ['repairs', 'rations', 'mail'] as const;
+export type Detail = TownId | (typeof serviceDetails)[number];
+export const detailOf = (name: Detail) => painting('detail', name, 384, 384, true, 30_000, 10_000);
+export const paintings = () => [
+  ...kitFiles(), ...goodsIds.map(freightOf), freightOf('luggage'), ...townIds.map(detailOf), ...serviceDetails.map(detailOf),
+];
+
 /** What the street of a port loads: its ground, its posts, its keepers and the filler of its dress. */
 export function streetOf(id: TownId, framing: Framing): KitFile[] {
   const posts = standing(id, framing);
@@ -290,7 +283,7 @@ export function streetOf(id: TownId, framing: Framing): KitFile[] {
  * the list of doors for the rest, so a port goes in here when its ground, its
  * posts and its keepers are all in `public/uncharted`, and not before.
  */
-export const painted: TownId[] = [];
+export const painted: readonly TownId[] = townIds;
 
 /** The files a port's street still lacks, by name. `has` says whether a file is there. */
 export const missing = (id: TownId, has: (file: string) => boolean): string[] => [

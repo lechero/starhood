@@ -2,8 +2,8 @@ import { people, stationNames } from './crew';
 import { keepers, type KeeperId } from './towns';
 
 // The portraits of /uncharted: one row for everybody who has a face. The
-// pictures are files in `public/uncharted/people`, taken by
-// `scripts/uncharted-people.ts` from the busts in `src/engine/uncharted/people`.
+// pictures are files in `public/uncharted/people`, painted to
+// match the standing figures. The 3D studies remain a separate reference.
 // This file is words only, so the page can read it without loading any of that.
 //
 // Everybody here is our own: no row is drawn after a real person or after

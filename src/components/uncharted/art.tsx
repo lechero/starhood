@@ -1,7 +1,10 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import { faces } from '~/lib/uncharted/faces';
 import { portPictures, roomPicture, townOfInk, type Picture } from '~/lib/uncharted/pictures';
+import type { Conversation } from '~/lib/uncharted/stations';
+import { keepers, placeName, towns } from '~/lib/uncharted/towns';
 import { roll, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { Icon } from './icons';
 
 // Drawn art for the towns: the arrival view of each port, the six rooms and
 // a portrait for everybody behind a counter. All of it is our own drawing,
@@ -36,17 +39,20 @@ function Sky(props: { seed: string; top: string; bottom: string }) {
 /** A picture taken of a scene. It fills its frame as the drawn art does, and keeps the top, where the signs are. */
 function Taken(props: { picture: Picture; wide: number }) {
   return (
-    <img
-      class="uc-art"
-      src={props.picture.small}
-      srcset={props.picture.small + ' ' + props.wide + 'w, ' + props.picture.file + ' ' + props.wide * 2 + 'w'}
-      sizes="(min-width: 980px) 40vw, 100vw"
-      width={props.wide}
-      height={(props.wide * 9) / 16}
-      alt={props.picture.alt}
-      decoding="async"
-      style={{ 'object-fit': 'cover', 'object-position': '50% 30%' }}
-    />
+    <picture class="uc-art">
+      <source media="(max-width: 540px), (max-height: 540px)" srcset={props.picture.small} />
+      <img
+        class="uc-art"
+        src={props.picture.small}
+        srcset={props.picture.small + ' ' + props.wide + 'w, ' + props.picture.file + ' ' + props.wide * 2 + 'w'}
+        sizes="(min-width: 980px) 40vw, 100vw"
+        width={props.wide}
+        height={(props.wide * 9) / 16}
+        alt={props.picture.alt}
+        decoding="async"
+        style={{ 'object-fit': 'cover', 'object-position': '50% 30%' }}
+      />
+    </picture>
   );
 }
 
@@ -172,6 +178,64 @@ export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
   );
 }
 
+/** The counter and its speaker are separate. A failed layer can drop back
+ * to the shared room or the portrait without covering the controls. */
+export function CounterArt(props: { contact: Conversation; town: TownId; place: PlaceId }) {
+  return (
+    <ContactArt contact={props.contact} name={keepers[props.contact.speaker].name}
+      room={placeName(towns[props.town], props.place)} counter={props} />
+  );
+}
+
+/** Bridges and station counters use the same picture viewer and focus rules. */
+export function ContactArt(props: {
+  contact: { portrait: string; background?: string; standing?: boolean };
+  name: string;
+  room: string;
+  counter?: { town: TownId; place: PlaceId };
+}) {
+  const [large, setLarge] = createSignal(false);
+  const [failedRoom, failRoom] = createSignal<string>();
+  const [failedHost, failHost] = createSignal<string>();
+  const fallback = () => props.counter && roomPicture(props.counter.town, props.counter.place)?.file;
+  const interior = () => props.contact.background !== failedRoom() && props.contact.background;
+  let detail!: HTMLDialogElement;
+  const speaker = () => (
+    <Show when={props.contact.portrait !== failedHost()}>
+      <img class="uc-host" data-standing={props.contact.standing || undefined} src={props.contact.portrait}
+        alt={props.name} draggable="false" onError={() => failHost(props.contact.portrait)} />
+    </Show>
+  );
+  return (
+    <>
+      <Show when={interior()} fallback={
+        <Show when={props.counter}>
+          {(post) => <Room place={post().place} ink={towns[post().town].ink} town={post().town} />}
+        </Show>
+      }>
+        {(file) => <img class="uc-art" src={file()} alt={props.room} onError={() => failRoom(file())} />}
+      </Show>
+      {speaker()}
+      <button class="uc-enlarge" aria-label={'Enlarge ' + props.room} onClick={() => {
+        setLarge(true);
+        detail.showModal();
+      }}><Icon name="expand" size={20} /></button>
+      <dialog class="uc-portrait-view uc-counter-view" ref={detail} aria-label={props.name + ' · ' + props.room} onClose={() => setLarge(false)}>
+        <button aria-label="Close room view" onClick={() => detail.close()}>
+          <Show when={large()}>
+            <span class="uc-composite">
+              <Show when={interior() || fallback()} fallback={<img src={props.contact.portrait} alt={props.name} />}>
+                {(file) => <><img src={file()} alt={props.room} />{speaker()}</>}
+              </Show>
+            </span>
+          </Show>
+          <span>{props.name} · {props.room} · Close</span>
+        </button>
+      </dialog>
+    </>
+  );
+}
+
 /** A room as it is drawn, dressed in the port's colour. */
 function DrawnRoom(props: { place: PlaceId; ink: string }) {
   const tint = () => roomTint[props.place];
@@ -239,19 +303,27 @@ const hairs = ['#1c1917', '#3b2a1e', '#6b4a2a', '#8f8f93', '#d9d6cf', '#a63d2a',
 const coats = ['#2b4a6f', '#4a2f5a', '#2f5a4a', '#6a3a2a', '#3a3f4f', '#5a5226', '#27505a'];
 /** A portrait: the picture of somebody who has one in `faces`, and a head drawn from the name otherwise. */
 export function Portrait(props: { id: string; size?: number; label?: string }) {
+  let portrait!: HTMLDialogElement;
+  const [large, setLarge] = createSignal(false);
   return (
     <Show when={faces[props.id]} fallback={<Drawn id={props.id} size={props.size} label={props.label} />}>
       {(face) => (
-        <img
-          class="uc-portrait"
-          src={(props.size ?? 64) > 96 ? face().file : face().round}
-          width={props.size ?? 64}
-          height={props.size ?? 64}
-          alt={face().alt}
-          loading="lazy"
-          decoding="async"
-          style={{ 'object-fit': 'cover', 'object-position': 'top' }}
-        />
+        <>
+          <button class="uc-face" aria-label={'View portrait of ' + props.label} onClick={() => {
+            setLarge(true);
+            portrait.showModal();
+          }}>
+            <img class="uc-portrait" src={face().round} width={props.size ?? 64} height={props.size ?? 64}
+              alt={face().alt} loading="lazy" decoding="async" />
+          </button>
+          <dialog class="uc-portrait-view" ref={portrait}
+            aria-label={props.label} onClose={() => setLarge(false)}>
+            <button onClick={() => portrait.close()} aria-label="Close portrait">
+              <Show when={large()}><img src={face().file} alt={face().alt} width="512" height="640" /></Show>
+              <span>{props.label} · Close</span>
+            </button>
+          </dialog>
+        </>
       )}
     </Show>
   );

@@ -1,4 +1,4 @@
-# The port kit
+# Orbital Blue Hour · The port kit
 
 How the port towns of [Uncharted](UNCHARTED.md) are drawn: as a street of parts, in one anime look. A painted background shows the station. The places a captain steps into stand on it as pictures of their own, so the same parts make every port, upright on a phone and wide on a big screen.
 
@@ -26,7 +26,7 @@ Inside a post there is one room painting for each kind and dress, with the keepe
 
 ## Style rules
 
-![Colours, line, light and scale](uncharted-art/sheet.png)
+![Colours, line, light and scale](uncharted-art/sheet.webp)
 
 1. **One look.** Anime background art: a clean ink line over flat colour, with two steps of shadow and one of light. Soft gradients only in sky, glass and glow. No photo texture, no look of a 3D render, no blur.
 2. **Ink** is midnight navy `#050A14`, never black. 4 px on the outer edge of a thing and 2 px inside it, at 1920 wide. Far things (the world, far towers) have no line.
@@ -110,7 +110,7 @@ Lay one over a picture to see whether it fits. Each is an SVG and a PNG with a c
 | --- | --- |
 | [`template-wide`](uncharted-art/template-wide.png) | the safe box, the horizon and the six lots of a wide ground, each with a post at its size, a door and an adult |
 | [`template-tall`](uncharted-art/template-tall.png) | the same for a tall ground |
-| [`template-post`](uncharted-art/template-post.png) | the canvas of a post, 768 × 768: the ground line 700 px down, the door's middle 384 px across, the keeper's middle 540 px across, and the box no solid part may leave (24 to 744 across, 40 to 700 down) |
+| [`template-post`](uncharted-art/template-post.png) | the canvas of a post, 768 × 768: the ground line 700 px down, the door's middle 384 px across, and the box no solid part may leave (24 to 744 across, 40 to 700 down) |
 | [`template-figure`](uncharted-art/template-figure.png) | the canvas of a figure, 480 px high: head heights, the middle line, the boots |
 
 They are drawn from the table in code. After a change there, write them again:
@@ -133,6 +133,35 @@ That is 97 paintings in 194 files. The weights are the most a file may have. A p
 
 The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart`, `railing`, `lamp-string`, `notice-stand`, `walkers-a` and `walkers-b`.
 
+### What changes between calls
+
+The 97 paintings in 194 files above form the base kit. Another 22 cutouts bring the total to 119 paintings in 238 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+
+| Folder | Pictures | What chooses them |
+| --- | --- | --- |
+| `freight` | One per goods ID, plus `luggage` | Show a collection or delivery due here first. Otherwise show a local surplus left by sales, cargo the port wants from the ship, or stock sold here. The exchange uses the same drawings beside its prices. |
+| `details` | One per port | A coat trolley at Highport, welding cylinders at Shackleton, tomatoes at Phobos, a crucible at Terminator, a bucket wheel at Rheasilvia, an ore skip at Psyche, a water tank at Occator, a hanging garden at Ishtar and a dish at Pallas. |
+| `details` | `rations`, `repairs`, `mail` | Equipment appears for less than a day of food, a badly damaged hull at a port with a yard, or a signal or job awaiting attention, in that order. |
+
+Three sets of traffic, lights, seating and cargo are picked from the save seed, port, station and start of the call. A reload or a change of orientation keeps that choice. Selling a load changes what can appear on the quay. The pictures read the same market memory, hold and jobs as the counters. They never write the save or change prices.
+
+## Deck plans and conversations
+
+The street opens first. **Decks** shows a cutaway of the current station. The flight registry supplies 101 locations across the nine ports, including 15 at Earth and 12 at the Moon. The berth key and station design determine the layout. Changing ships, prices or cargo leaves the lift where it was. A destination still under way cannot select a plan.
+
+Each plan uses three or four floors with a central lift, one bay for each local service and one for the shuttle. Keep the pressure ports on the horizontal centre line of the 480 × 300 transparent canvas. The interface draws the corridor, connectors between bays, names, prices and waiting lights. The largest phone plan must stay under 500 kB. Opening a street does not fetch deck art.
+
+| Folder under `public/uncharted` | Use |
+| --- | --- |
+| `modules` | Twelve interchangeable port and industrial bays, plus the [claims office](../public/uncharted/modules/belt-claims.webp) at Ceres, Vesta and Pallas |
+| `stations` | Six orbital views in two sizes for Earth and the Moon. The other seven ports reuse their wide painted grounds behind the lift |
+| `interiors` | Five rooms for Earth, five for the Moon and four shared alternatives. Other worlds keep their local room paintings |
+| `speakers` | Eight transparent crew portraits in pressure collars and work gear, plus Tin raising a glass. Elsewhere the local keeper's standing figure also serves as a foreground layer |
+| `captains` | Fourteen transparent portraits, one for each local fleet ship at Earth and the Moon |
+| `bridges` | Eight interiors shared by ship role. The same viewer enlarges a bridge or a station counter |
+
+Run `node --import tsx scripts/uncharted-stations.ts > /tmp/stations.json` for the registry, floor numbers, layer paths and connector positions. The deck assets are separate from the 119 street paintings. The two views use one set of room actions in `Town.tsx`. Test a change from each view, including a reload with a floor selected, a rotation and a purchase.
+
 ## How a picture is asked for
 
 Whichever tool paints a picture, the request is put together the same way, so two pictures asked for on different days look like one hand.
@@ -154,7 +183,7 @@ Whichever tool paints a picture, the request is put together the same way, so tw
 
 A keeper's name, role and look are in `keepers` in [`towns.ts`](../src/lib/uncharted/towns.ts), and the portrait to match is in `public/uncharted/people`.
 
-**Every request carries two pictures for reference**: the approved Highport ground and one approved post. Until there are approved ones, it carries the sheet of colours and the template of the kind asked for.
+Use the approved [Highport ground](../public/uncharted/grounds/highport-wide.webp) and [harbour office](../public/uncharted/posts/core-harbour.webp) as the two references. Keep both beside the plate when judging a new painting. A repeat of the same service should keep its doorway but change its roof, fittings and materials with the dress.
 
 **A picture is sent back** when it has:
 
@@ -169,38 +198,18 @@ A keeper's name, role and look are in `keepers` in [`towns.ts`](../src/lib/uncha
 
 ## From a painting to the page
 
-One script does it: `scripts/uncharted-kit.ts`. It needs `cwebp` and `dwebp` (`brew install webp`) and `rsvg-convert` (`brew install librsvg`).
+Keep the full-size PNG masters outside the repository. Mirror the seven folder names under `public/uncharted`, using the full file's stem, for example `grounds/highport-tall.png` and `posts/core-bar.png`. A larger master keeps the same aspect ratio. A keeper can be narrower than the template. Keep the 8 px clear margin above the head and below the boots on the 480 px canvas.
 
-1. **Paint on the template**, at the picture's size or larger, and save each master as a PNG. A master is filed as its picture is: `grounds/highport-wide.png`, `posts/core-bar.png`, `keepers/odile-brandt.png`, `props/pods.png`, `rooms/core-bar.png`. The masters stay outside the repository.
-2. **Size them** into `public/uncharted`, the full and the small WebP of each:
+Install the locked dependencies with `pnpm install --frozen-lockfile`. From the repository root, this command writes both WebPs for every painting and builds a review folder.
 
-   ```bash
-   node --import tsx scripts/uncharted-kit.ts --from=<folder of masters>
-   ```
+```sh
+node --import tsx scripts/uncharted-kit.ts --from=/path/to/masters --review=/tmp/port-review
+```
 
-   Each picture is written at the best of five qualities that fits its weight. The same masters give the same bytes. `--only=posts`, `--only=core-bar` or `--only=posts/core-bar` does a part.
-3. **Look at them** on sheets: each port whose ground is painted, put together wide and tall as the page will, and each kind of picture side by side on white and on navy.
-
-   ```bash
-   node --import tsx scripts/uncharted-kit.ts --review=<folder for the sheets>
-   ```
-
-   What is not painted yet shows as the template's outline, so a port can be looked at while it is being made.
-4. **Add the port** to `painted` in `port-kit.ts` when its ground, posts and keepers are all in. The page shows the street for a painted port and the list of doors for the rest. A port added too soon fails a test that names each file it lacks.
-
-A picture that breaks a rule is refused by name and not written:
-
-| Refused | Why |
-| --- | --- |
-| A master smaller than its picture, or of another shape | a picture is never made larger or stretched |
-| A figure wider than 260 px at 480 high | it would not fit beside a door |
-| A picture too heavy at the lowest quality | the weights in the table above |
-| A post, a keeper or a prop with a filled corner | it was not cut out |
-| A post or a filler solid outside 24 to 744 across and 40 to 700 down | it would cover its neighbour or its name. The outer line may lie across the ground line |
-| A post or a filler that does not reach the ground line, or whose shadow runs below 730 | it would float over its lot |
-| A keeper whose boots are not at 472 px, or who does not stand in the middle | it would not stand at the door |
-
-`port-kit.test.ts` holds every file in the kit's folders to its row all the same: a name the table knows, its pixels, clear or solid, and its weight.
+- With just `--review=/tmp/port-review`, inspect the checked-in pictures without rewriting them. Each port has a wide and a tall assembly. Highport also has a bare and a swapped version of each. Compare the white and navy sheets, the one-row 120 px keeper strip, the 96 px post silhouettes and the centre squares of the rooms.
+- With `--only=grounds/ishtar-wide,posts/frontier-bar`, replace just those pictures. An unqualified name such as `core-bar` selects both the post and the room.
+- With `--out=/tmp/second-export`, write a second copy for byte comparison. The exporter uses the pinned Sharp encoder with a fixed sequence of quality levels. It refuses missing or undersized masters, the wrong aspect ratio, bad transparency, out-of-bounds buildings, a post that floats above its ground line, a keeper off centre or with the boots at the wrong height, and files that cannot meet their weight.
+- Run `pnpm exec vitest run src/lib/uncharted` after an export. The tests check the art against its table and include dressing in the byte totals. A street falls back to the list of doors if a picture fails in the browser.
 
 ## Where to edit
 
@@ -209,6 +218,10 @@ A picture that breaks a rule is refused by name and not written:
 | A lot, a safe box, the canvas of a post or a figure, a weight | `src/lib/uncharted/port-kit.ts`, then write the templates again |
 | The dress a port wears | `dressOf` in `port-kit.ts` |
 | A colour of the palette | `palette` in `port-kit.ts`, the style block above, then write the templates again |
-| How a template or a review sheet is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
-| What a finished picture is refused for | `src/lib/uncharted/port-kit-export.ts` |
+| How a template is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
 | A port's places, names and keepers | `src/lib/uncharted/towns.ts` |
+| Local freight and work on the quay | `src/lib/uncharted/street.ts` |
+| The street buttons and name plates | `src/components/uncharted/Street.tsx` and `street.css` |
+| Berths, lift and conversations | `src/lib/uncharted/stations.ts`, `src/components/uncharted/StationMap.tsx`, `station.css` and `art.tsx` |
+| Ship interiors, captain dialogue and fuel transfers | `src/lib/uncharted/captains.ts`, `src/components/uncharted/Bridge.tsx`, `bridge.css` and `play.ts` |
+| WebP export and review sheets | `scripts/uncharted-kit.ts` and `scripts/uncharted-review.ts` |
