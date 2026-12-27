@@ -89,7 +89,11 @@ describe('Windfall at a fleet collar', () => {
     expect(held.call).toBeUndefined();
     expect(held.inPort).toBe(false);
     expect(held.purse).toBe(home.purse);
-    const port = tick(held, { ...facts, elapsed: 120, phase: 'arrived' });
+    const coupled = tick(held, { ...facts, elapsed: 80, fuel: 393.8, withShip: true });
+    expect(coupled.fuel).toBe(394);
+    expect(coupled.call).toBeUndefined();
+    expect(coupled.purse).toBe(home.purse);
+    const port = tick(coupled, { ...facts, elapsed: 120, phase: 'arrived' });
     expect(port.call?.town).toBe('highport');
   });
 });

@@ -257,8 +257,9 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT);
-  // Fuel bought at the berth is seen at once: the far rule reckons with what is in her tank.
-  const fuelled = inPort && Math.round(facts.fuel) !== game.fuel;
+  // A short final approach can end before the next accounting step. Sync
+  // the tank at rest even when a fleet collar has no port call.
+  const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
   if (!came && !left && !due && !fuelled && dt < STEP && game.inPort !== undefined) return game;
   if (dt < 0) return { ...game, at: facts.elapsed };
 
