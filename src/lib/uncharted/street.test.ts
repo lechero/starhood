@@ -1,17 +1,21 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { callers } from './captains';
 import { faces } from './faces';
-import { buy, sell, stow } from './goods';
+import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
 import { portPictures } from './pictures';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
-import { decorations, marketCargo, serviceDetail } from './street';
+import { decorations, exchangeNotice, marketCargo, serviceDetail } from './street';
+import { stationFiles } from './stations';
 import { lying, ok } from './test-kit';
 import { towns } from './towns';
-import { townIds, type Job } from './types';
+import { cr, townIds, type Job } from './types';
 
 it('names exactly the WebPs that ship, including arrival views and portraits', () => {
   const expected = [
+    ...new Set(callers.flatMap((captain) => [captain.portrait, captain.background])),
+    ...stationFiles(),
     ...paintings().flatMap((one) => [one.file, one.small]),
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round]),
@@ -60,6 +64,19 @@ it('fits even the heaviest combination of dressing and local freight in each fra
       }
       expect(shifts.size, id).toBe(3);
     }
+  }
+});
+
+it('quotes the exchange on the deck plan and leaves contracted cargo alone', () => {
+  for (const id of townIds) {
+    const game = lying(id);
+    const goods = towns[id].wants[0];
+    const buyHere = towns[id].sells.map((stock) => 'Buy ' + goodsNames[stock].toLowerCase() + ' · ' + cr(quoteBuy(game, id, stock, 1)!) + '/pod');
+    expect(buyHere).toContain(exchangeNotice(id, game, 'arm'));
+    const delivering = { ...game, hold: stow(game.hold, goods, 1, 0, 'contract') };
+    expect(buyHere).toContain(exchangeNotice(id, delivering, 'arm'));
+    const loaded = { ...game, hold: stow(game.hold, goods, 1) };
+    expect(exchangeNotice(id, loaded, 'arm')).toBe('Sell ' + goodsNames[goods].toLowerCase() + ' · ' + cr(quoteSell(loaded, id, goods, 1)!) + '/pod');
   }
 });
 

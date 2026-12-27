@@ -16,7 +16,19 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
-Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. **Back to Highport** returns you to the street, then **Back aboard** takes you to the ship.
+Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. Tap the corners icon to enlarge a room or the keeper's portrait to see their face.
+
+Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
+
+Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+
+## Visiting another ship
+
+Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+
+Choose **Hard dock** on the chart or Port board for the final approach. Once the clamps lock, tap a question or press 1, 2 or 3. The captain can arrange up to a tonne of fuel per transfer at the local harbour rate. Check the price before tapping **Buy**. A fleet visit has no berth fee.
+
+Reloading while coupled returns you to the bridge. **Undock**, Escape or your phone’s Back button releases the clamps. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to fly to the local station. Hostile ships and ships on a scheduled run do not accept visitors.
 
 ## What stops her casting off
 
@@ -463,6 +475,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The captains of the balance script | `sim.ts` |
 | The street, its lots, dresses and keepers | `port-kit.ts`, `street.ts`, `Street.tsx` and `street.css`. See [Orbital Blue Hour](UNCHARTED-ART.md) for the templates, palette and export command |
 | Painted stations and services | `scripts/uncharted-kit.ts` fills `public/uncharted/grounds`, `posts`, `keepers`, `props`, `rooms`, `freight` and `details`. Its review sheets come from `scripts/uncharted-review.ts` |
+| Station plans and room layers | `stations.ts`, `StationMap.tsx`, `station.css` and `CounterArt` in `art.tsx` use `public/uncharted/stations`, `modules`, `interiors` and `speakers`. Export the plans with `scripts/uncharted-stations.ts` |
 | The 46 counters and their 17 shared interiors | `pictures.ts` maps each counter to the painting for its service and dress. `Town.tsx` still owns the transactions |
 | Portraits in `public/uncharted/people` | `faces.ts` names the painted portraits and their round thumbnails. Tap a portrait for the full picture |
 | Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals. Use `--only=ports` to refresh them |

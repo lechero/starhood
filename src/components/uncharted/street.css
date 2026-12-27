@@ -1,14 +1,30 @@
 @scope (:root) {
+.uc-town-tools {display:contents}
 .sd > .uc-town[data-street="true"] {display:block;overflow:hidden;background:#050a14}
 .uc-town[data-street="true"] {
-  .uc-town-head {position:absolute;inset:0 0 auto;z-index:2;display:block;padding:0;overflow:visible;pointer-events:none}
-  .uc-town-title {margin:0;padding:max(14px,env(safe-area-inset-top)) 4vw 24px;text-shadow:0 2px 6px #050a14;background:linear-gradient(#050a14ed,#050a1480 60%,transparent)}
+  .uc-town-head {position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    padding:max(14px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) 24px max(4vw,env(safe-area-inset-left));
+    overflow:visible;pointer-events:none;background:linear-gradient(#050a14ed,#050a1480 60%,transparent)}
+  .uc-town-title {margin:0;min-width:0;padding:0;text-shadow:0 2px 6px #050a14}
   .uc-town-title h2 {font-size:clamp(22px,3vw,42px)}
   .uc-town-title p {font-size:clamp(12px,1vw,16px)}
-  .uc-back {pointer-events:auto;top:max(12px,env(safe-area-inset-top));right:max(4vw,env(safe-area-inset-right))}
+  .uc-town-tools {display:flex;gap:8px;flex:none;pointer-events:auto}
+  .uc-back {position:static;min-height:44px}
+  .uc-change-view {display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;
+    border-radius:11px;background:#10273bf2;box-shadow:inset 0 0 0 1px #8be4ff91;color:#bdeaff;font:650 13px/1 var(--font-sans)}
+  .uc-change-view:hover {background:#21435f}
   .uc-town-body {padding:0;overflow:visible}
-  .uc-town-busy {position:absolute;z-index:3;bottom:max(46px,env(safe-area-inset-bottom));right:4vw;margin:0}
+  .uc-town-busy {margin:0;max-width:none;flex:none;border-radius:0;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+  .uc-town-busy button {min-height:44px}
   .uc-state {position:absolute;inset:auto 0 0;z-index:2;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;scrollbar-width:thin;background:#050a14ed}
+}
+/* Reserve space for the whole work order, including wrapped job names. */
+.sd > .uc-town[data-street="true"]:not([data-map]):has(.uc-town-busy) {
+  display:flex;flex-direction:column;
+  .uc-town-body {display:flex;flex:1;flex-direction:column}
+  .uc-town-busy {order:1}
+  .uc-street {position:relative;flex:1}
+  .uc-state {position:static;flex:none}
 }
 .uc-street {position:absolute;inset:0;overflow:hidden;isolation:isolate}
 .uc-scene {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);container-type:inline-size}
@@ -31,20 +47,28 @@
 .uc-freight {display:inline-block;vertical-align:middle;width:36px;margin-right:6px}
 @media (max-width:700px), (max-height:580px) {
   .uc-town[data-street="true"] {
-    .uc-town-title {padding:max(10px,env(safe-area-inset-top)) 4vw 16px max(4vw,env(safe-area-inset-left))}
+    .uc-town-head {padding-block:max(8px,env(safe-area-inset-top)) 16px;align-items:center}
     .uc-town-title p,.uc-back kbd {display:none}
-    .uc-town-title h2 {font-size:clamp(18px,5vw,25px);max-width:calc(92vw - 106px)}
-    .uc-town-title small {font-size:9px;letter-spacing:.04em;max-width:calc(92vw - 106px)}
-    .uc-back {font-size:12px;padding:0 10px}
+    .uc-town-title h2 {font-size:clamp(17px,4.7vw,23px)}
+    .uc-town-title small {font-size:9px;letter-spacing:.04em}
+    .uc-town-tools {gap:5px}
+    .uc-back,.uc-change-view {font-size:12px;padding:0 10px;gap:5px}
     .uc-state {padding:6px max(16px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));font-size:11px}
   }
   .uc-name {letter-spacing:-.02em;gap:.3em;padding:.18em .36em}
+}
+@media (max-width:400px) {
+  .uc-town[data-street="true"] {
+    .uc-change-view {flex-direction:column;gap:2px;font-size:10px;padding:0 8px;min-width:48px}
+    .uc-town-title small {font-size:8px;letter-spacing:0}
+    .uc-back {padding:0 8px}
+  }
 }
 @media (max-height:480px) {
   .uc-town[data-street="true"] {
     .uc-town-title small {display:none}
     .uc-town-title h2 {font-size:18px;margin:0}
-    .uc-back {top:5px}
+    .uc-town-head {padding-block:4px 8px}
     .uc-scene {top:calc(50% - env(safe-area-inset-bottom) / 2)}
     .uc-ground {height:max(100%,100dvh + env(safe-area-inset-bottom))}
   }

@@ -1,0 +1,63 @@
+@scope (:root) {
+/* Local flights share the port board with the town and the helm. */
+.uc-traffic {display:grid;gap:8px;flex-shrink:0}
+.uc-contacts {background:#0b1c2b;border:1px solid #94d8ff32;border-radius:12px;overflow:hidden}
+.uc-ships,.uc-vessel>button {display:flex;align-items:center;gap:11px;width:100%;min-height:48px;cursor:pointer;text-align:left;padding:5px 12px;color:#edfbff;font:600 14px/1.3 var(--font-sans)}
+.uc-ships::after {content:'+';margin-left:auto;color:#93e5ff}
+.uc-ships[aria-expanded=true]::after {content:'−'}
+.uc-ships svg,.uc-vessel svg {color:#81dffc}
+.uc-traffic p,.uc-proposal span {margin:0;padding:0 12px 12px;color:#bad3e6;font:500 13px/1.45 var(--font-sans)}
+.uc-vessel {border-top:1px solid #a7d6ff1f}
+.uc-vessel > button:is(:hover,[aria-expanded=true]),.uc-ships:hover {background:#13324c}
+.uc-vessel > button small {display:block;color:#a6c1d9;font:500 12px/1.4 var(--font-sans)}
+.uc-vessel > button img,.uc-vessel > button svg {width:42px;height:44px;object-fit:cover;object-position:top;border-radius:8px;background:#1a374f}
+.uc-vessel > button svg {padding:8px}
+.uc-vessel > button i {margin-left:auto;color:#93e5ff;font:16px var(--font-mono)}
+.uc-proposal {display:grid;padding:12px;gap:8px;background:#112b41}
+.uc-proposal span {padding:0}
+.uc-traffic .uc-go {min-height:46px}
+.sd[data-hud] [data-tool=couple] {background:#113947;color:#b5ffe8;border-color:#76ebcd7d}
+@media (max-width:760px) {
+  .sd[data-hud] [data-tool=couple] {width:var(--control);padding:0;font-size:12px;line-height:1.04}
+  .sd[data-hud] [data-tool=couple] svg {display:none}
+  .sd[data-hud] [data-tool=couple] span {display:block;white-space:normal}
+}
+
+/* Bridge conversations use the station stage and scroll behaviour. On a
+   wide screen give the captain a full-height window beside the dialogue. */
+.sd > .uc-bridge {background:#071220;outline:none}
+.uc-bridge .uc-cmds {grid-template-columns:minmax(0,1fr);gap:10px}
+.uc-bridge .uc-cmd {justify-content:start;padding:12px 16px}
+.uc-bridge .uc-cmd b {font-size:clamp(14px,1.1vw,18px)}
+.uc-bridge .uc-cmd span {margin-left:auto;font:22px/1 var(--font-sans);color:#89d4ff}
+.uc-bridge .uc-cmd[aria-pressed=true] {background:#143956;box-shadow:inset 0 0 0 1px #83e3ff9e}
+.uc-bridge .uc-state span:first-child {color:#93f5d6;--ink:#70f5c5}
+.uc-bridge .uc-state .uc-emblem {width:7px;height:7px;margin:0 4px}
+@media (min-width:980px) and (min-height:640px) {
+  .sd > .uc-bridge[data-orbit] {
+    --edge:clamp(24px,4vw,86px);
+    grid-template-columns:51% 1fr;grid-template-rows:1fr auto minmax(0,1fr) auto;
+    background:radial-gradient(ellipse at 70% 20%,#12304b,#06101d 65%);
+  }
+  .uc-bridge[data-orbit] .uc-town-head {display:contents}
+  .uc-bridge[data-orbit] .uc-town-art[data-conversation] {grid-column:1;grid-row:1/4;aspect-ratio:auto;max-height:none;height:100%;border-radius:0}
+  .uc-bridge[data-orbit] .uc-host {height:min(89%,60vw);left:50%}
+  .uc-bridge[data-orbit] .uc-town-title {grid-column:2;grid-row:1;align-self:end;margin:0 var(--edge) 18px}
+  .uc-bridge[data-orbit] .uc-town-title small {font-size:12px;letter-spacing:.13em}
+  .uc-bridge[data-orbit] .uc-keeper {grid-column:2;grid-row:2;margin:0 var(--edge);min-height:174px;border-left:3px solid #8ce2ff;padding:20px 24px}
+  .uc-bridge[data-orbit] .uc-keeper p {line-height:1.5}
+  .uc-bridge[data-orbit] .uc-town-body {grid-column:2;grid-row:3;padding:20px var(--edge)}
+  .uc-bridge .uc-state {grid-row:4;justify-content:center;gap:40px;padding-block:16px}
+}
+@media (max-width:979px), (max-height:639px) {
+  .uc-bridge .uc-cmd kbd {display:none}
+  .uc-bridge[data-orbit] .uc-cmd {min-height:48px}
+}
+@media (max-width:979px) and (min-height:700px) and (orientation:portrait) {
+  .uc-bridge[data-orbit] .uc-town-art[data-conversation] {height:35dvh;max-height:none;aspect-ratio:auto}
+  .uc-bridge .uc-cmds {gap:12px}
+  .uc-bridge .uc-cmd {padding-block:17px}
+}
+.uc-bridge .uc-go {min-height:46px}
+.uc-bridge .uc-go:disabled {background:#143956;color:#d4e4ed}
+}

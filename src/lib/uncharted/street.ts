@@ -1,9 +1,9 @@
-import { glut, ownPods } from './goods';
+import { glut, goodsNames, ownPods, quoteBuy, quoteSell, sellsHere } from './goods';
 import { daysAboard } from './harbour';
 import { detailOf, dressOf, fillerOf, freightOf, openLots, propOf, type Framing, type KitFile } from './port-kit';
 import { sheet } from './upgrades';
 import { towns } from './towns';
-import { pick, roll, type Game, type TownId } from './types';
+import { cr, pick, roll, type Game, type TownId } from './types';
 
 export interface Decoration {
   asset: KitFile;
@@ -25,6 +25,16 @@ export function marketCargo(id: TownId, game: Game, berth: string) {
   if (aboard) return aboard;
   const stock = town.sells.filter((goods) => glut(game, id, goods) >= 0);
   return pick(stock.length ? stock : town.sells, id, berth, game.seed, game.call?.since ?? 0);
+}
+
+/** The lift quotes one pod at the counter's current price. Offer to sell
+ * uncommitted cargo first, then show a local good from the quay. */
+export function exchangeNotice(id: TownId, game: Game, berth: string) {
+  const sale = towns[id].wants.find((goods) => ownPods(game, goods));
+  if (sale) return 'Sell ' + goodsNames[sale].toLowerCase() + ' · ' + cr(quoteSell(game, id, sale, 1)!) + '/pod';
+  const cargo = marketCargo(id, game, berth);
+  const stock = cargo !== 'luggage' && sellsHere(id, cargo) ? cargo : towns[id].sells[0];
+  return 'Buy ' + goodsNames[stock].toLowerCase() + ' · ' + cr(quoteBuy(game, id, stock, 1)!) + '/pod';
 }
 
 /** A local object at each port, plus a visible cue to urgent work. */

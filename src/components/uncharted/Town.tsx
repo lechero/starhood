@@ -6,7 +6,7 @@ import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/cr
 import { fares } from '~/lib/uncharted/fares';
 import { cameAboard, castOffHold, courseWarning, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
-import { berthFee, buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
+import { berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
 import { accept, board, cancel, estimate, freeCabins, handOver, jobHold, load, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE,
@@ -19,10 +19,12 @@ import { apart, clock, greeting, placeLines, say } from '~/lib/uncharted/words';
 import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import type { HandedBack } from '~/lib/uncharted/deed-paper';
 import { dayOf, outpostWorks, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
-import { facilityKey } from '~/lib/flight/ship-stations';
+import { conversation, type StationScene } from '~/lib/uncharted/stations';
+import { exchangeNotice } from '~/lib/uncharted/street';
 import { freightOf, painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
-import { Arrival, Portrait, Room } from './art';
+import { StationMap } from './StationMap';
+import { Arrival, CounterArt, Portrait, Room } from './art';
 import { BeltMap } from './BeltMap';
 import { DeckPlan, ShipPapers } from './DeckPlan';
 import { Deed } from './Deed';
@@ -54,22 +56,35 @@ function Cmd(props: { label: string; price?: string; note?: string; off?: string
   );
 }
 
-export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
-  const { game, act, change, now, fuel } = usePlay(() => props.deck, () => props.ui);
+export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
+  const { game, act, change, now, fuel, takeFuel } = usePlay(() => props.deck, () => props.ui);
   const town = (): TownData => towns[props.town];
   const place = () => (props.ui.place() && town().places.includes(props.ui.place()!) ? props.ui.place() : undefined);
   const [unavailable, setUnavailable] = createSignal<TownId>();
-  const berth = () => {
-    const status = props.deck.status();
-    return status.passage?.to ?? (status.berth ? facilityKey(status.berth) : town().world);
+  const plan = () => props.station && props.ui.decks()?.key === props.station.key ? props.station : undefined;
+  const floor = () => plan()?.floors.find((row) => row.number === props.ui.decks()?.floor)?.number ?? 0;
+  const select = (level: number) => {
+    if (props.station) props.ui.setDecks({ key: props.station.key, floor: level });
   };
-  const street = () => !place() && painted.includes(props.town) && unavailable() !== props.town;
+  const contact = createMemo(() => {
+    const door = place();
+    return props.station && door ? conversation(props.station, door, !!props.ui.said()) : undefined;
+  });
+  const map = () => !place() && plan();
+  const street = () => !place() && !plan() && painted.includes(props.town) && unavailable() !== props.town;
   let dialog!: HTMLElement;
   let lastDoor: PlaceId | undefined;
-  createEffect(() => [place(), street()] as const, ([inside]) => {
-    if (inside) lastDoor = inside;
-    const target = inside ? '.uc-back' : lastDoor ? '[data-place="' + lastDoor + '"]' : '.uc-post, .uc-door';
-    dialog.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  createEffect(() => [place(), street(), plan(), floor()] as const, ([inside, , decks, level]) => {
+    if (inside) {
+      lastDoor = inside;
+      // Shortcuts can cross floors. Return to the new room's deck if the
+      // player used the lift, or to the whole plan if they started there.
+      const row = level && decks?.floors.find((f) => f.rooms.includes(inside));
+      if (row && decks && row.number !== level) props.ui.setDecks({ key: decks.key, floor: row.number });
+    }
+    const buttons = decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
+    const target = inside ? '.uc-back' : decks ? '.uc-tier:not([hidden]) [data-room="' + lastDoor + '"]' : '[data-place="' + lastDoor + '"]';
+    (dialog.querySelector<HTMLElement>(target) ?? dialog.querySelector<HTMLElement>(buttons))?.focus({ preventScroll: true });
     dialog.scrollTo(0, 0);
     dialog.querySelector('.uc-town-head')?.scrollTo(0, 0);
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
@@ -130,34 +145,53 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
           '\n' +
           (q.full ? 'The tanks are full.' : 'A tonne is ' + cr(q.perTonne) + ' here, and the purse does not reach.'),
       );
-    // The gauge as it stood: the deck's reading lags the tank by a beat.
-    const before = fuel();
-    if (act((g) => buyFuel(g, port(g), q.kg))) {
-      const aboard = Math.round(before + props.deck.bunker(q.kg));
-      change((g) => ({ ...g, fuel: aboard }));
-    }
+    takeFuel(props.town, q.kg);
   };
   const offers = createMemo(() => board(game(), props.town, fuel()));
+  /** One live detail per counter when the captain zooms in on a deck. */
+  const notice = (p: PlaceId) => {
+    const g = game();
+    switch (p) {
+      case 'exchange': return exchangeNotice(props.town, g, props.station?.key ?? town().world);
+      case 'harbour': return g.call?.berthPaid ? 'Fuel · ' + cr(town().fuelPerTonne) + ' a tonne' : 'Berth due · ' + cr(berthFee(g, props.town));
+      case 'jobs': {
+        const job = g.jobs.find((j) => j.loaded ? j.to === props.town : j.from === props.town);
+        if (job) return job.loaded ? 'Delivery due · ' + cr(settlement(g, job).total) : 'Ready to load · ' + loadHours(g, job) + ' h';
+        return offers().length + (offers().length === 1 ? ' job posted' : ' jobs posted');
+      }
+      case 'yard': return 'Repairs · ' + cr(repairQuote(g, props.town).rate) + ' per point';
+      case 'bar': return (g.call?.rounds ?? 0) < ROUNDS_A_CALL ? 'Buy a round · ' + cr(ROUND) : 'No rounds left this call';
+      case 'claims': {
+        const prices = listing(g).map((site) => priceOf(g, site));
+        return prices.length ? 'Claims from ' + cr(Math.min(...prices)) : 'No claims for sale';
+      }
+    }
+  };
   const lotsHere = () => goodsIds.filter((g) => prices[props.town][g]);
   const pods = (goods: GoodsId, selling: boolean) =>
     Math.max(1, Math.min(amount(), selling ? ownPods(game(), goods) : freePods(game())));
 
   return (
-    <section ref={dialog} class="uc-town" data-street={street() ? "true" : "false"} role="dialog" aria-modal="true" aria-label={town().name} style={{ '--ink': town().ink }}>
+    <section ref={dialog} class="uc-town" data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
+      role="dialog" aria-modal="true" aria-label={town().name} style={{ '--ink': town().ink }}>
       <header class="uc-town-head">
-        <Show when={!street()}>
-          <div class="uc-town-art">
-            <Show when={place()} fallback={<Arrival town={props.town} />}>
-              {(p) => <Room place={p()} ink={town().ink} town={props.town} />}
+        <Show when={!street() && !map()}>
+          <div class="uc-town-art" data-conversation={contact() ? 'true' : undefined}>
+            <Show when={contact()} fallback={
+              <Show when={place()} fallback={<Arrival town={props.town} />}>
+                {(p) => <Room place={p()} ink={town().ink} town={props.town} />}
+              </Show>
+            }>
+              {(actor) => <CounterArt contact={actor()} town={props.town} place={place()!} />}
             </Show>
           </div>
         </Show>
         <div class="uc-town-title">
           <small>
-            <i class="uc-emblem" /> {town().owner} · {town().worldName}
+            <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
           </small>
-          <h2>{place() ? placeName(town(), place()!) : town().name}</h2>
-          <p>{place() ? placeLines[place()!] : town().line}</p>
+          <h2>{place() ? placeName(town(), place()!) : map() ? props.station?.name : town().name}</h2>
+          <p>{place() ? placeLines[place()!] : map() ? props.station?.role : town().line}</p>
         </div>
         <Show when={place()}>
           <div class="uc-keeper" aria-live="polite">
@@ -174,12 +208,18 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
             </div>
           </div>
         </Show>
-        <button class="uc-back" onClick={() => (place() ? open() : aboard())} aria-keyshortcuts="Escape">
-          <Show when={place()} fallback={<>Back aboard</>}>
-            Back to {town().name}
+        <div class="uc-town-tools">
+          <Show when={!place() && props.station}>
+            <button class="uc-change-view" onClick={() => plan() ? props.ui.setDecks() : select(0)}>
+              <Icon name={plan() ? 'street' : 'decks'} size={18} />
+              {plan() ? 'Street' : 'Decks'}
+            </button>
           </Show>
-          <kbd>Esc</kbd>
-        </button>
+          <button class="uc-back" onClick={() => (place() ? open() : aboard())} aria-keyshortcuts="Escape">
+            {place() ? plan() ? 'Back to decks' : 'Back to ' + town().name : 'Back aboard'}
+            <kbd>Esc</kbd>
+          </button>
+        </div>
       </header>
 
       <div class="uc-town-body">
@@ -192,11 +232,15 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
             </p>
           )}
         </Show>
+        <Show when={map()}>
+          {(station) => <StationMap station={station()} town={town()} floor={floor()} select={select}
+            waits={waits} visit={open} aboard={aboard} notice={notice} />}
+        </Show>
         <Show when={street()}>
-          <Street town={props.town} game={game()} berth={berth()}
+          <Street town={props.town} game={game()} berth={props.station?.key ?? town().world}
             waits={waits} enter={open} failed={() => setUnavailable(props.town)} />
         </Show>
-        <Show when={!place() && !street()}>
+        <Show when={!place() && !street() && !map()}>
           <nav class="uc-doors" aria-label="Places">
             <For each={town().places}>
               {(p, i) => (

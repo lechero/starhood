@@ -22,10 +22,17 @@ export function Street(props: {
   failed: () => void;
 }) {
   const [size, setSize] = createSignal(viewport());
+  let street!: HTMLElement;
+  const [available, setAvailable] = createSignal<number>();
   onSettled(() => {
     const resize = () => setSize(viewport());
+    const observer = new ResizeObserver(([entry]) => setAvailable(entry.contentRect.height));
+    observer.observe(street);
     window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+    };
   });
   const framing = createMemo<Framing>(() => size().w >= size().h ? 'wide' : 'tall');
   const frame = () => frames[framing()];
@@ -35,12 +42,13 @@ export function Street(props: {
   const personHeight = postCanvas.adult * figureCanvas.height / (figureCanvas.height - 2 * figureCanvas.clear);
   // Cover the viewport until cropping would cost a name or a doorway.
   const scale = createMemo(() => {
-    const { w, h } = size();
+    const { w } = size();
+    const h = available() ?? size().h;
     const { width, height, safe } = frame();
     return Math.min(Math.max(w / width, h / height), w * 100 / ((safe[2] - safe[0]) * width), (h - 2 * (h < 580 ? 35 : 46)) * 100 / ((safe[3] - safe[1]) * height));
   });
   return (
-    <nav class="uc-street" aria-label="Places" data-frame={framing()}>
+    <nav ref={street} class="uc-street" aria-label="Places" data-frame={framing()}>
       <div class="uc-scene" style={{ width: frame().width * scale() + 'px', height: frame().height * scale() + 'px' }}>
         <img class="uc-ground" src={src(groundOf(props.town, framing()))} alt="" onError={() => props.failed()} />
         <For each={propsOnStreet()} keyed={false}>
