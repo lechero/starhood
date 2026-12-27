@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-1. On the **Port** board choose **Go ashore**. The shuttle takes you across to Highport.
+1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from the **Port** board.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
 4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
@@ -15,6 +15,8 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
+
+Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. **Back to Highport** returns you to the street, then **Back aboard** takes you to the ship.
 
 ## What stops her casting off
 
@@ -459,7 +461,13 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
-| The look of the port towns, and the sizes, lots and files of their pictures | `port-kit.ts`, and [UNCHARTED-ART.md](UNCHARTED-ART.md) for the rules. No picture of the kit is painted yet, so the town is still a list of doors |
+| The street, its lots, dresses and keepers | `port-kit.ts`, `street.ts`, `Street.tsx` and `street.css`. See [Orbital Blue Hour](UNCHARTED-ART.md) for the templates, palette and export command |
+| Painted stations and services | `scripts/uncharted-kit.ts` fills `public/uncharted/grounds`, `posts`, `keepers`, `props`, `rooms`, `freight` and `details`. Its review sheets come from `scripts/uncharted-review.ts` |
+| The 46 counters and their 17 shared interiors | `pictures.ts` maps each counter to the painting for its service and dress. `Town.tsx` still owns the transactions |
+| Portraits in `public/uncharted/people` | `faces.ts` names the painted portraits and their round thumbnails. Tap a portrait for the full picture |
+| Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals. Use `--only=ports` to refresh them |
+
+The retired 3D rooms remain available as studies through the same picture scripts with an explicit `--out` folder outside the game. The default output skips those rooms. Keep `scripts/uncharted-people.ts` and `scripts/uncharted-people-page.ts` for looking at the earlier 3D busts. By default they write studies to temporary storage so they cannot overwrite the painted faces. The game loads neither 3D study when a captain goes ashore.
 
 ## Her style sheets
 
