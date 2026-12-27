@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-1. On the **Port** board choose **Go ashore**. The shuttle takes you across to Highport.
+1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from the **Port** board.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
 4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
@@ -15,6 +15,8 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
+
+Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. **Back to Highport** returns you to the street, then **Back aboard** takes you to the ship.
 
 ## What stops her casting off
 

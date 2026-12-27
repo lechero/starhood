@@ -13,6 +13,7 @@ import { daysAboard } from '~/lib/uncharted/harbour';
 import { freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
 import { LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
+import { groundOf } from '~/lib/uncharted/port-kit';
 import { chapterOf, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { desk, desks } from '~/lib/uncharted/desks';
@@ -61,7 +62,7 @@ const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUp
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
   const { game, change, now } = usePlay(deck, ui);
   const town = () => game().call?.town;
-  function ashore(place?: PlaceId) {
+  function ashore(place?: PlaceId, fromCard = false) {
     const here = town();
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().setSaid('');
@@ -69,7 +70,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
-      const g = landing ? wentAshore(game) : game;
+      const g = landing ? wentAshore(fromCard ? readCard(game) : game) : game;
       return door ? stepInside(g, door) : g;
     });
     ui().setAshore(true);
@@ -356,9 +357,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       props.deck.pause(true);
     },
   );
-  const carryOn = () => {
-    change(readCard);
-    props.ui.setBoard('port');
+  const firstCall = () => chapterOf(game())?.n === 1 && town() === 'highport';
+  const carryOn = (land = false) => {
+    if (land && firstCall()) ashore(undefined, true);
+    else {
+      change(readCard);
+      props.ui.setBoard('port');
+    }
     if (heldForCard) props.deck.pause(false);
     heldForCard = false;
   };
@@ -809,6 +814,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         {(card) => (
           <div class="uc-veil">
             <article class="uc-card" role="dialog" aria-modal="true" aria-label="Story">
+              <Show when={firstCall()}>
+                <picture class="uc-first-view">
+                  <source media="(orientation: portrait)" srcset={groundOf('highport', 'tall').small} />
+                  <img src={groundOf('highport', 'wide').small} alt="Earth and the orbital tram seen from Highport" />
+                </picture>
+              </Show>
               <Show when={card().kind === 'chapter'} fallback={<><small>The first claim is worked</small><h2>What it took</h2><p>{(card() as { text: string }).text}</p></>}>
                 <small>Chapter {chapterOf(game())?.n} of 6 · {chapterOf(game())?.where}</small>
                 <h2>{chapterOf(game())?.title}</h2>
@@ -826,7 +837,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </ul>
                 </Show>
               </Show>
-              <button class="uc-go" onClick={carryOn}>Carry on</button>
+              <Show when={firstCall()} fallback={<button class="uc-go" onClick={() => carryOn()}>Carry on</button>}>
+                <div class="uc-first-actions">
+                  <button class="uc-go uc-land" onClick={() => carryOn(true)}>
+                    <Icon name="wren" size={20} /> Go ashore
+                  </button>
+                  <button class="uc-go" data-quiet onClick={() => carryOn()}>Stay aboard</button>
+                </div>
+              </Show>
             </article>
           </div>
         )}

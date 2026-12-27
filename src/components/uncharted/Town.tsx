@@ -71,6 +71,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
     const target = inside ? '.uc-back' : lastDoor ? '[data-place="' + lastDoor + '"]' : '.uc-post, .uc-door';
     dialog.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
     dialog.scrollTo(0, 0);
+    dialog.querySelector('.uc-town-head')?.scrollTo(0, 0);
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   });
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
