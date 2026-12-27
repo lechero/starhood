@@ -181,39 +181,55 @@ export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
 /** The counter and its speaker are separate. A failed layer can drop back
  * to the shared room or the portrait without covering the controls. */
 export function CounterArt(props: { contact: Conversation; town: TownId; place: PlaceId }) {
+  return (
+    <ContactArt contact={props.contact} name={keepers[props.contact.speaker].name}
+      room={placeName(towns[props.town], props.place)} counter={props} />
+  );
+}
+
+/** Bridges and station counters use the same picture viewer and focus rules. */
+export function ContactArt(props: {
+  contact: { portrait: string; background?: string; standing?: boolean };
+  name: string;
+  room: string;
+  counter?: { town: TownId; place: PlaceId };
+}) {
   const [large, setLarge] = createSignal(false);
   const [failedRoom, failRoom] = createSignal<string>();
   const [failedHost, failHost] = createSignal<string>();
-  const fallback = () => roomPicture(props.town, props.place)!;
+  const fallback = () => props.counter && roomPicture(props.counter.town, props.counter.place)?.file;
   const interior = () => props.contact.background !== failedRoom() && props.contact.background;
-  const name = () => keepers[props.contact.speaker].name;
-  const room = () => placeName(towns[props.town], props.place);
   let detail!: HTMLDialogElement;
   const speaker = () => (
     <Show when={props.contact.portrait !== failedHost()}>
       <img class="uc-host" data-standing={props.contact.standing || undefined} src={props.contact.portrait}
-        alt={name()} draggable="false" onError={() => failHost(props.contact.portrait)} />
+        alt={props.name} draggable="false" onError={() => failHost(props.contact.portrait)} />
     </Show>
   );
   return (
     <>
-      <Show when={interior()} fallback={<Room place={props.place} ink={towns[props.town].ink} town={props.town} />}>
-        {(file) => <img class="uc-art" src={file()} alt={room()} onError={() => failRoom(file())} />}
+      <Show when={interior()} fallback={
+        <Show when={props.counter}>
+          {(post) => <Room place={post().place} ink={towns[post().town].ink} town={post().town} />}
+        </Show>
+      }>
+        {(file) => <img class="uc-art" src={file()} alt={props.room} onError={() => failRoom(file())} />}
       </Show>
       {speaker()}
-      <button class="uc-enlarge" aria-label={'Enlarge ' + room()} onClick={() => {
+      <button class="uc-enlarge" aria-label={'Enlarge ' + props.room} onClick={() => {
         setLarge(true);
         detail.showModal();
       }}><Icon name="expand" size={20} /></button>
-      <dialog class="uc-portrait-view uc-counter-view" ref={detail} aria-label={name() + ' · ' + room()} onClose={() => setLarge(false)}>
+      <dialog class="uc-portrait-view uc-counter-view" ref={detail} aria-label={props.name + ' · ' + props.room} onClose={() => setLarge(false)}>
         <button aria-label="Close room view" onClick={() => detail.close()}>
           <Show when={large()}>
             <span class="uc-composite">
-              <img src={interior() || fallback().file} alt={room()} />
-              {speaker()}
+              <Show when={interior() || fallback()} fallback={<img src={props.contact.portrait} alt={props.name} />}>
+                {(file) => <><img src={file()} alt={props.room} />{speaker()}</>}
+              </Show>
             </span>
           </Show>
-          <span>{name()} · {room()} · Close</span>
+          <span>{props.name} · {props.room} · Close</span>
         </button>
       </dialog>
     </>

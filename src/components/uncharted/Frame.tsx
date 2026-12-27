@@ -29,7 +29,9 @@ import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
+import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
+import './bridge.css';
 
 // The frame of the Uncharted page on the shared deck. It stands where
 // Admiral's dock stands and in the same shape: the chart's tools at the top,
@@ -102,6 +104,11 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const g = game();
     if (g.call) return 'Berthed at ' + towns[g.call.town].name;
     const status = deck().status();
+    const flight = status.passage;
+    if (flight?.to.startsWith('fleet/')) {
+      if (flight.state === 'keeping') return (flight.hardDock ? 'Docked with ' : 'Alongside ') + flight.name;
+      return (flight.hardDock ? 'Docking with ' : 'Meeting ') + flight.name;
+    }
     const to = status.course && status.course.arrival > now() ? status.course.target : undefined;
     if (to) return 'Bound for ' + worldName(to) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
     return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
@@ -181,6 +188,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>
       </button>
       <nav class="am-shortcuts" aria-label="Captain’s shortcuts">
+        <DockKey compact deck={props.deck} ui={props.ui} />
         <Show when={game().call}>
           {(call) => (
             <button data-tool="ashore" data-live aria-label={'Go ashore at ' + towns[call().town].name} title={'Go ashore at ' + towns[call().town].name} onClick={() => ways.ashore()}>
@@ -208,14 +216,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               <Glyph name="book" size={15} />
               <span>
                 <small>{head()}</small>
-                <b>{nextOrder(game())?.text ?? ways.where()}</b>
+                <b>{props.deck.status().passage?.to.startsWith('fleet/') ? ways.where() : nextOrder(game())?.text ?? ways.where()}</b>
               </span>
             </button>
             <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
               <Icon name="purse" size={15} />
               {cr(game().purse)}
             </button>
-            <Show when={nextOrder(game())}>
+            <Show when={!props.deck.status().passage?.to.startsWith('fleet/') && nextOrder(game())}>
               {(order) => (
                 <button class="sb-track-go" title={order().hint} onClick={() => ways.go(order())}>
                   {ways.goWord(order())}
@@ -278,6 +286,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     const here = town();
     return here && stationAt(here, props.deck.status());
   });
+  const bridge = createMemo(() => alongside(props.deck, true));
   const [drop, setDrop] = createSignal(0);
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
@@ -377,7 +386,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
   createEffect(
-    () => (props.ui.ashore() || game().meeting ? undefined : unread(game()) && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
+    () => (bridge() || props.ui.ashore() || game().meeting ? undefined : unread(game()) && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
     (page) => {
       if (!page || props.deck.session().ship.clock.paused) return;
       heldForCard = true;
@@ -408,7 +417,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const far = (to: TownId) => !!town() && typicalDays(town()!, to, game()) > s().provisionsDays;
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
-    { key: 'port', name: 'Port', word: game().call ? 'In port' : 'Flying', ink: '#8fe3ff' },
+    { key: 'port', name: 'Port', word: game().call ? 'In port' : alongside(props.deck, false) ? 'Fleet' : 'Flying', ink: '#8fe3ff' },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'crew', name: 'Crew', word: game().crew.length + ' hands' },
@@ -418,7 +427,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
   return (
     <>
-      <Show when={props.ui.board() && !props.ui.ashore()}>
+      <Show when={props.ui.board() && !props.ui.ashore() && !bridge()}>
         <section class="am-board uc-board" aria-label={props.ui.board()}>
           <div class="bs">
             <nav class="bs-tabs" aria-label="Boards">
@@ -435,7 +444,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           <Show when={props.ui.board() === 'port'}>
             <Head icon="harbour" title={game().name} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
-              <Show when={nextOrder(game())}>
+              <Show when={!props.deck.status().passage?.to.startsWith('fleet/') && nextOrder(game())}>
                 {(order) => (
                   <button class="uc-next" onClick={() => go(order())}>
                     <small>Do next · {chapterOf(game())?.title}</small>
@@ -458,6 +467,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </article>
                 )}
               </Show>
+              <LocalFleet deck={props.deck} ui={props.ui} />
               <Show
                 when={game().busy}
                 fallback={
@@ -845,11 +855,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         </section>
       </Show>
 
+      <Show when={bridge()}>
+        {(captain) => <Bridge deck={props.deck} captain={captain()} ui={props.ui} />}
+      </Show>
       <Show when={props.ui.ashore() && town()}>
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
 
-      <Show when={!props.ui.ashore() && !game().meeting && unread(game())}>
+      <Show when={!bridge() && !props.ui.ashore() && !game().meeting && unread(game())}>
         {(card) => (
           <div class="uc-veil">
             <article class="uc-card" role="dialog" aria-modal="true" aria-label="Story">

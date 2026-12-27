@@ -72,7 +72,7 @@ export interface Course {
   longitude: number;
   peakSpeed: number;
   /** A flight between two orbits of one world, and what it flies to: its chart key and its name. */
-  passage?: { to: string; name: string };
+  passage?: { to: string; name: string; hardDock?: boolean };
   intercept?: {
     number: number;
     separation: number;

@@ -416,9 +416,10 @@ export class ShipSession {
   // why Aurora cannot. A station of the ring is docked at. A ship, the yard
   // and a named station are met on their own circle: the ship and the
   // station from astern, the yard where it is.
-  private passageTo(to: string): { order: PassageOrder; target: State; gravity: Propagator } | string {
+  private passageTo(to: string, collarKm?: number): { order: PassageOrder; target: State; gravity: Propagator } | string {
     const { ship } = this;
     const host = ship.reference.id;
+    if (this.company?.hardDock && this.passage()?.hardDock) return 'Undock before setting a course';
     if (ship.course && ship.phase !== 'arrived') return this.name + ' is under way. Wait for her to arrive';
     if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
     const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
@@ -443,7 +444,7 @@ export class ShipSession {
     const yard = atYard(to);
     if (yard && ship.phase === 'parked' && !this.company) return this.name + ' is at ' + name;
     if ('live' in contact && contact.live) return name + ' is between burns. Fly to her once she has settled';
-    if (this.company?.to === to && this.rangeTo(to) < COMPANY_LOST_KM)
+    if (collarKm === undefined && this.company?.to === to && this.passage())
       return this.name + ' already ' + (kind === 'station' ? 'stands off ' : 'keeps company with ') + name;
     // The place astern of her on her own circle, as it is now.
     const { offset, tangent, period } = contact;
@@ -452,7 +453,7 @@ export class ShipSession {
       ? 0
       : kind === 'station'
         ? STATION_KM
-        : Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
+        : collarKm ?? Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
     const lag = separation / norm(offset),
       c = Math.cos(lag),
       s = -Math.sin(lag);
@@ -566,6 +567,7 @@ export class ShipSession {
   /** Why she cannot cast off just now, or nothing. */
   castOffHold() {
     const { ship, nav } = this;
+    if (this.company?.hardDock && this.passage()?.hardDock) return 'Undock before taking the helm';
     if (ship.state.impact) return this.name + ' is down on ' + ship.state.impact;
     if (ship.freeFlight) return this.name + ' is already under way';
     if (nav.forecasting) return 'Leave the course preview first';
@@ -963,6 +965,43 @@ export class ShipSession {
     };
   }
 
+  /** A rendezvous leaves room to manoeuvre. Only an explicit second order
+   * closes the gap to the stern collar. The final burn uses the ship's fuel
+   * and the same moving target and arrival clock as any other passage. */
+  hardDock(to: string, lengthM: number): string | undefined {
+    const hull = shipOf(to);
+    const company = this.company;
+    const held = this.passage();
+    if (!hull || plies(hull) || authorityFor(hull) === 'hostile' || !(lengthM > 0))
+      return 'That ship is not accepting visitors';
+    if (!company || this.ship.freeFlight || held?.state !== 'keeping' || held.to !== to || held.hardDock)
+      return 'Rendezvous with ' + hull.name + ' first';
+    const collarKm = (hull.span + lengthM) / 2000;
+    const plan = this.passageTo(to, collarKm);
+    if (typeof plan === 'string') return plan;
+    // A ship that just released the clamps can take them again without a burn.
+    if (norm(subtract(plan.target.position, this.ship.state.position)) < 0.001) {
+      if (this.nav.planning) this.nav.discard();
+      this.nav.onward = undefined;
+      company.hardDock = true;
+      return;
+    }
+    const result = planDocking(plan.gravity, { ...plan.order, hardDock: true }, plan.target);
+    if ('error' in result) return result.error;
+    if (this.nav.planning) this.nav.discard();
+    this.nav.onward = undefined;
+    if (!this.ship.embark(result.legs)) return 'The helm could not take the approach';
+  }
+
+  /** Release in place. No free flight to a different orbit and no fuel
+   * required to let go, even with empty tanks. */
+  undock(to: string): boolean {
+    const held = this.company;
+    if (!held?.hardDock || held.to !== to) return false;
+    delete held.hardDock;
+    return true;
+  }
+
   /** Bring her in by hand: the last of the way to a station she has been
    * flown close to. Farther off the helm flies her there with `flyTo`. */
   quoteDocking(to: string): PassageQuote {
@@ -1229,7 +1268,12 @@ export class ShipSession {
     if (!company) return;
     const range = this.rangeTo(company.to);
     // A ship that has gone on under orders leaves her holding the orbit alone.
-    return range < COMPANY_LOST_KM ? { ...company, state: 'keeping', range } : undefined;
+    const astern = last?.intercept?.separation ?? 0;
+    // A large hull can put the normal rendezvous beyond the usual cutoff.
+    if (range >= Math.max(COMPANY_LOST_KM, astern + 1)) return;
+    if (company.hardDock && Math.abs(range - astern) > 0.01)
+      return { to: company.to, name: company.name, state: 'keeping', range };
+    return { ...company, state: 'keeping', range };
   }
 
   get berth() {

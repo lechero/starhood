@@ -22,6 +22,14 @@ Choose **Decks** to see the station where you berthed. Highport serves Earth, fo
 
 Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
 
+## Visiting another ship
+
+Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+
+Choose **Hard dock** on the chart or Port board for the final approach. Once the clamps lock, tap a question or press 1, 2 or 3. The captain can arrange up to a tonne of fuel per transfer at the local harbour rate. Check the price before tapping **Buy**. A fleet visit has no berth fee.
+
+Reloading while coupled returns you to the bridge. **Undock**, Escape or your phone’s Back button releases the clamps. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to fly to the local station. Hostile ships and ships on a scheduled run do not accept visitors.
+
 ## What stops her casting off
 
 The deck says the first of these that holds, with the number:

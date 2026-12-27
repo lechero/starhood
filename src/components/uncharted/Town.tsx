@@ -6,7 +6,7 @@ import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/cr
 import { fares } from '~/lib/uncharted/fares';
 import { cameAboard, castOffHold, courseWarning, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
-import { berthFee, buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
+import { berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
 import { accept, board, cancel, estimate, freeCabins, handOver, jobHold, load, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE,
@@ -57,7 +57,7 @@ function Cmd(props: { label: string; price?: string; note?: string; off?: string
 }
 
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
-  const { game, act, change, now, fuel } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, takeFuel } = usePlay(() => props.deck, () => props.ui);
   const town = (): TownData => towns[props.town];
   const place = () => (props.ui.place() && town().places.includes(props.ui.place()!) ? props.ui.place() : undefined);
   const [unavailable, setUnavailable] = createSignal<TownId>();
@@ -145,12 +145,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
           '\n' +
           (q.full ? 'The tanks are full.' : 'A tonne is ' + cr(q.perTonne) + ' here, and the purse does not reach.'),
       );
-    // The gauge as it stood: the deck's reading lags the tank by a beat.
-    const before = fuel();
-    if (act((g) => buyFuel(g, port(g), q.kg))) {
-      const aboard = Math.round(before + props.deck.bunker(q.kg));
-      change((g) => ({ ...g, fuel: aboard }));
-    }
+    takeFuel(props.town, q.kg);
   };
   const offers = createMemo(() => board(game(), props.town, fuel()));
   /** One live detail per counter when the captain zooms in on a deck. */

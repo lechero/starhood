@@ -2,6 +2,7 @@
 // Export the same deck plans and shared layers that /uncharted uses.
 import { conversation, moduleArt, stations } from '../src/lib/uncharted/stations';
 import { roomPicture } from '../src/lib/uncharted/pictures';
+import { callers } from '../src/lib/uncharted/captains';
 
 const plans = stations.map((station) => ({
   ...station,
@@ -27,4 +28,7 @@ const plans = stations.map((station) => ({
 console.log(JSON.stringify({
   module: { size: [480, 300], connectors: [[0, 150], [480, 150]], footprint: [1, 1] },
   plans,
+  ships: callers.map(({ ship, to, room, name, portrait, background }) => ({
+    to, ship: ship.name, kind: ship.kind, orbit: ship.id, captain: name, room, portrait, background,
+  })),
 }, null, 2));
