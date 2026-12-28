@@ -221,6 +221,7 @@ export function digHold(game: Game, index: number, id: string) {
   if (!craft || !s) return 'No such craft or site.';
   if (!deed) return 'You hold no deed of ' + s.name + '.';
   if (craft.away) return craft.name + ' is out already.';
+  if (game.shuttle?.active) return 'Wait for the shuttle to return first.';
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
   if (craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for 600 cr.';
   if (!game.inPort || game.world !== s.near)

@@ -17,6 +17,7 @@ import { townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ContactArt } from './art';
+import { ShuttleWork } from './Earnings';
 import { Icon, type IconName } from './icons';
 import { day, usePlay, type Ui } from './play';
 
@@ -186,7 +187,7 @@ function Manifest(props: { game: Game; captain: Captain }) {
   );
 }
 
-type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk';
+type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk' | 'shuttle';
 const services: { key: Service; label: string; icon: IconName }[] = [
   { key: 'trade', label: 'Trade goods', icon: 'exchange' },
   { key: 'repairs', label: 'Hull repairs', icon: 'yard' },
@@ -194,6 +195,7 @@ const services: { key: Service; label: string; icon: IconName }[] = [
   { key: 'rumours', label: 'Rumours', icon: 'bar' },
   { key: 'fuel', label: 'Fuel transfer', icon: 'fuel' },
   { key: 'talk', label: 'Talk', icon: 'crew' },
+  { key: 'shuttle', label: 'Shuttle runs', icon: 'wren' },
 ];
 
 function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, count: number) => void }) {
@@ -296,6 +298,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'rumours': return 'Ships & ports';
       case 'fuel': return cr(delivery().perTonne) + ' / t';
       case 'talk': return 'Story & advice';
+      case 'shuttle': return game().shuttle?.active ? 'In flight' : 'Earn credits in orbit';
     }
   };
   const words = () => {
@@ -312,7 +315,8 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'mission': return held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
         ? 'That job is closed. Check back on ' + day(nextSupply(game())) + '.'
         : briefing(game(), who());
-      case 'rumours': return 'Which would you like to hear about? I’ll send the details to your Port board.';
+      case 'rumours': return 'Which would you like to hear about? I’ll send the details to Status.';
+      case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your Wren can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : who().greeting;
       default: return who().greeting;
@@ -421,12 +425,15 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <button onClick={() => history.back()} aria-keyshortcuts="Escape">‹ Services</button>
               <h3>{services.find((s) => s.key === service())?.label}</h3>
             </header>
+            <Show when={service() === 'shuttle'}>
+              <ShuttleWork deck={props.deck} ui={props.ui} />
+            </Show>
             <Show when={service() === 'trade'}>
               <Trade game={game()} captain={who()} onDeal={trade} />
             </Show>
             <Show when={service() === 'repairs'}>
               <Show when={shop()} fallback={
-                <p class="uc-brief">Undock and open Port → Ships in orbit → {tender().ship.name}. Repairs cost {cr(duty(tender()).workshop!.rate)} per point.</p>
+                <p class="uc-brief">Undock and open Status → Ships in orbit → {tender().ship.name}. Repairs cost {cr(duty(tender()).workshop!.rate)} per point.</p>
               }>
                 {(q) => (
                   <>
@@ -469,7 +476,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                   )}
                 </For>
               </div>
-              <p class="uc-brief">Check the Port board for your notes. Fresh reports on {day(nextSupply(game()))}.</p>
+              <p class="uc-brief">Check Status for your notes. Fresh reports on {day(nextSupply(game()))}.</p>
             </Show>
             <Show when={service() === 'fuel'}>
               <p class="uc-brief">{cr(delivery().perTonne)} per tonne · {Math.floor(delivery().room).toLocaleString('en-US')} kg space left</p>

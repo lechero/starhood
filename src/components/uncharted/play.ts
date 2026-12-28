@@ -13,7 +13,7 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'port' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
+export type BoardId = 'port' | 'earn' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
@@ -35,6 +35,7 @@ function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView } {
 export function createUi() {
   const first = stood();
   const [board, setBoard] = createSignal<BoardId>();
+  const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
   const [decks, showDecks] = createSignal(first.decks);
@@ -98,12 +99,15 @@ export function createUi() {
     showAshore(on);
   };
   const setPlace = (next?: PlaceId) => {
+    if (next !== 'jobs') setPosting(undefined);
     now.place = next;
     later();
     showPlace(next);
   };
   return {
     board,
+    posting,
+    setPosting,
     setBoard,
     toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
     ashore,

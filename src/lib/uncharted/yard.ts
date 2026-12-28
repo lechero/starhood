@@ -83,6 +83,7 @@ export function buyCraft(game: Game, town: TownId, kind: CraftKind): Did {
   return did({ ...paid.game, craft: [...game.craft, { kind, name }] }, answer(game, town, 'yard', 'craft', name + ' is in the cradle for ' + cr(offer.price) + '.'));
 }
 export function sellCraft(game: Game, town: TownId, index: number): Did {
+  if (game.shuttle?.active) return no('Wait for the shuttle to return first.');
   const craft = game.craft[index];
   if (!craft) return no('That cradle is empty.');
   if (craft.away) return no(craft.name + ' is away. Recall it first.');
@@ -93,6 +94,7 @@ export function sellCraft(game: Game, town: TownId, index: number): Did {
 }
 /** A drill pack turns a Wren into a digger. Any yard fits one, and the outfitter. */
 export function fitDrill(game: Game, town: TownId, index: number): Did {
+  if (game.shuttle?.active?.cradle === index) return no('Wait for the shuttle to return first.');
   const craft = game.craft[index];
   if (!craft || craft.kind !== 'wren') return no('A drill pack goes on a Wren.');
   if (craft.pack) return no(craft.name + ' carries one already.');

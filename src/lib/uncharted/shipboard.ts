@@ -36,6 +36,12 @@ export function tradeQuote(game: Game, captain: Captain, goods: GoodsId) {
   return { key, price, left, limit, buy: !!sale, reason };
 }
 
+/** A pod carried under charter takes up the same order as one from our own hold. */
+export function fillOrder(game: Game, key: string, pods: number): Game {
+  const orders = filled(game);
+  return { ...game, shipOrders: { period: period(game), filled: { ...orders, [key]: (orders[key] ?? 0) + pods } } };
+}
+
 export function tradePods(game: Game, captain: Captain, goods: GoodsId, pods: number): Did {
   const q = tradeQuote(game, captain, goods);
   if (!q) return no('We have no order for that cargo.');
@@ -44,10 +50,8 @@ export function tradePods(game: Game, captain: Captain, goods: GoodsId, pods: nu
   const next = q.buy
     ? purchasePods(game, captain.ship.name, goods, pods, total)
     : deliverPods(game, captain.ship.name, goods, pods, total).next;
-  const orders = filled(game);
-  const shipOrders = { period: period(game), filled: { ...orders, [q.key]: (orders[q.key] ?? 0) + pods } };
   const quantity = pods + (pods === 1 ? ' pod' : ' pods') + ' of ' + goodsNames[goods].toLowerCase();
-  return did({ ...next, shipOrders }, quantity + (q.buy ? ' aboard. Paid ' : ' received. You earned ') + cr(total) + '.');
+  return did(fillOrder(next, q.key, pods), quantity + (q.buy ? ' aboard. Paid ' : ' received. You earned ') + cr(total) + '.');
 }
 
 export function workshopQuote(game: Game, captain: Captain) {

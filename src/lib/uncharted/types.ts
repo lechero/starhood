@@ -59,6 +59,7 @@ export type Tier = 0 | 1 | 2 | 3;
 export const ledgerKinds = [
   'Fare',
   'Freight',
+  'Shuttle',
   'Trade',
   'Ore',
   'Fuel',
@@ -266,6 +267,15 @@ export interface Game {
   taken: string[];
   /** Pods traded against each ship's finite order book this posting period. */
   shipOrders?: { period: number; filled: Record<string, number> };
+  shuttle?: {
+    day: number;
+    served: string[];
+    active?: {
+      cradle: number; since: number; until: number; kind: 'Fare' | 'Freight';
+      route: string; load: string; gross: number; fuel: number;
+    };
+    receipt?: string;
+  };
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */
   busy?: { until: number; what: string };

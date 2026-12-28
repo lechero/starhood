@@ -3,7 +3,7 @@ import { sites } from './claims';
 import { castOffHold, START_FUEL_KG, tick } from './game';
 import { stow, usedPods } from './goods';
 import { berthFee, buyFuel, buyProvisions, fuelQuote, payBerth, payCrew } from './harbour';
-import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, podRate, settlement } from './jobs';
+import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, podRate, settlement, suggestedJob } from './jobs';
 import { OPENING_PURSE } from './money';
 import { lay } from './planner';
 import { readGame } from './save';
@@ -12,6 +12,20 @@ import { DEC_2026, balance, facts, lying, ok, refusal, sailTo } from './test-kit
 import { towns, typicalDays } from './towns';
 import { DAY, HOUR, townIds, type Game, type Job, type TownId } from './types';
 import { repair } from './yard';
+
+it('matches suggested work to the chapter, loaded cargo and the need for an advance', () => {
+  const game = lying();
+  const survey = firstOffers[0];
+  const mars = { ...survey, id: 'to-mars', to: 'phobos-yard' as const, heads: 1, pay: 9000 };
+  const posts = [mars, survey];
+  expect(suggestedJob(game, posts).job).toBe(survey);
+  expect(suggestedJob({ ...game, story: null }, posts).job).toBe(mars);
+  expect(suggestedJob(game, [...posts, { ...mars, advance: 500 }]).job.advance).toBe(500);
+  const shipment = { ...firstOffers[1], to: mars.to };
+  const loaded = ok(load(ok(accept(game, shipment)), shipment.id));
+  expect(suggestedJob(loaded, posts).job).toBe(mars);
+  expect(suggestedJob(game, [{ ...mars, pods: 100 }])).toBeUndefined();
+});
 
 const reload = (game: Game): Game => {
   const read = readGame(JSON.parse(JSON.stringify(game)));

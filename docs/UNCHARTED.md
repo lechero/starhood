@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from the **Port** board.
+1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from **Status**.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
 4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
@@ -22,22 +22,32 @@ Choose **Decks** to see the station where you berthed. Highport serves Earth, fo
 
 Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
 
+## Earning in orbit
+
+Choose **Stay aboard** or tap **Status** on the chart. The top of the panel shows your location, credits, wages, supplies, hull and space aboard. **Next step** takes you to the counter for the berth, a waiting load or a delivery. **Story** still has the chapter and its orders.
+
+Open **Earn** at any of the nine ports, alongside a local ship or through **Shuttle runs** on its bridge. Each orbit shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
+
+Choose **Send Wren** to accept the displayed round trip. You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, less with a shuttle pilot. The clock still counts wages and deadlines. Choose **Wait for return** or let time pass before casting off. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+
+For a longer voyage, **Earn** shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
+
 ## Visiting another ship
 
-At any of the nine ports, open **Port** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+At any of the nine ports, open **Status** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
 
 Beyond Earth and the Moon, choose **View ship in 3D** to inspect either local ship before spending fuel. Drag to turn the model. The second camera shows the gear the crew works with, from Verdancy’s gardens to Jackdaw’s cutters. **Collar** shows the docking point between the engines. **Scale** places Aurora alongside for comparison.
 
-Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Tap **3D** beside the ship’s name to look outside, then use **Back** to return to the same service. Reloading while docked brings you back to the same bridge.
+Choose **Hard dock** at the bottom of the chart or on **Status**. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Tap **3D** beside the ship’s name to look outside, then use **Back** to return to the same service. Reloading while docked brings you back to the same bridge.
 
 - **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days. When the local exchange trades the same goods, a shortage or surplus there moves the captain’s quote too.
 - **Hull repairs** shows the price, repair limit and time required. Every port has a ship with a full repair slip, including Ishtar and Psyche Deep. Some captains can patch only part of the damage. Ships without a slip direct you to a local repair crew. Confirming the order advances the clock through the work.
 - **Mission** offers a local run or a delivery along a trade route. Beyond Earth and the Moon, captains price the trip for the distance on the posting date. They offer local work if a laden Magpie would run out of fuel or provisions on that route. Check the pay, deadline, cargo and passenger needs. **Accept & load** brings the job aboard and advances the clock through loading. Track it in **Jobs**. Choose **Hand over** at the destination’s job board to collect your pay. Each captain offers one job per three-day posting period.
-- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Open **Fleet rumours** on the Port board to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
+- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Open **Fleet rumours** on **Status** to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
 - **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
 - **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
 
-**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
+**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Status** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
 
 ### Where to find a repair crew
 
@@ -59,6 +69,7 @@ For a short trade, buy food from Verdancy and sell it to Riveter while the tug�
 
 The deck says the first of these that holds, with the number:
 
+- A shuttle is out on a paid run. Wait for its return on **Status**.
 - A raider is astern, or at your claim, and has not been answered.
 - Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
 - The berth is not paid.
