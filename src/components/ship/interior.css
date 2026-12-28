@@ -149,6 +149,23 @@
 }
 .ai-facility .ai-strip {padding-top:0;border-top:0;}
 .ai-facility .ai-strip button {font:550 12px var(--font-sans);padding-inline:3px;}
+.ai-shell[data-merchant] .ai-header select {display:none}
+.ai-shell[data-merchant] :is(.ai-tools,.ai-strip,.ai-header) button {min-width:44px;min-height:44px}
+.ai-shell[data-merchant] .ai-list button {min-height:48px}
+.ai-shell[data-merchant] .ai-strip button {flex:auto}
+@media (max-width:760px) and (orientation:portrait), (max-width:530px) {
+  .sd>.ai-shell[data-merchant] {grid-template-rows:48px minmax(0,1fr) clamp(186px,34dvh,244px)}
+  .ai-shell[data-merchant] .ai-info {padding-bottom:6px}
+  .ai-shell[data-merchant] .ai-info>p {font-size:12px;line-height:1.35}
+  .ai-shell[data-merchant] .ai-list {flex-basis:60px}
+  .ai-shell[data-merchant] .ai-bridge {right:8px;padding-inline:9px}
+  .ai-shell[data-merchant] .ai-tools {left:8px}
+}
+@media (max-height:400px) {
+  .ai-shell[data-merchant] .ai-stamp {top:11px}
+  .ai-shell[data-merchant] :is(.ai-bridge,.ai-tools) {bottom:6px}
+  .ai-shell[data-merchant] .ai-dimensions {flex-wrap:wrap;gap:3px 8px}
+}
 .ai-dimensions {display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--dim);font-size:12px;}
 .ai-dimensions b {color:var(--deck-accent);font:500 12px var(--font-mono);}
 .ai-info .ai-scale {margin-top:5px;font-size:12px;}

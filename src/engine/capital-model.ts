@@ -44,6 +44,8 @@ import {
 } from './jung-fleet';
 import { jungGeometry, jungMuzzles } from './jung/hulls';
 import { seiikiGeometry } from './seiiki';
+import { merchantPlans } from './uncharted/merchant-plans';
+import { merchantGeometry } from './uncharted/merchant-ships';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
@@ -127,8 +129,8 @@ export function makeCapital(
   const root = base?.root ?? new Group();
   root.name = ship.name;
   const platform = ship.hull === 'ton-emora';
-  const frigate = ship.hull === 'vigil' || ship.hull === 'wayfarer';
-  const geometry = hullGeometry(ship.hull);
+  const frigate = !ship.merchant && (ship.hull === 'vigil' || ship.hull === 'wayfarer');
+  const geometry = ship.merchant ? merchantGeometry(ship.merchant) : hullGeometry(ship.hull);
   const arm = platform ? platformArm() : undefined;
   // Scale from the actual mesh bounds, excluding the drive halos.
   const extent = arm ?? geometry;
@@ -158,7 +160,10 @@ export function makeCapital(
     sprite.scale.setScalar(r);
     parent.add(sprite);
   }
-  if (arm && body) {
+  if (body && ship.merchant) {
+    for (const [offset, z, radius] of merchantPlans[ship.merchant].drives)
+      for (const side of [-1, 1]) light(body, -195, side * offset, z, radius * 2.2);
+  } else if (arm && body) {
     for (let i = 0; i < armCount; i++) {
       const sector = new Mesh(arm, skin);
       sector.name = 'Battery arm ' + (i + 1);
@@ -186,6 +191,14 @@ export function makeCapital(
   return {
     root,
     metresPerModelUnit,
+    pose(detail: Detail, close: boolean): Pose {
+      if (!ship.merchant) return inspectionPose(ship.hull, detail, close);
+      const { mount, range } = merchantPlans[ship.merchant];
+      if (detail === 'Battery') return [...mount, 0.62, 0.86, range];
+      if (detail === 'Bays') return [-184, 0, 0, -1.23, 1.26, 212];
+      if (detail === 'Scale') return scalePose(bounds!.max.y, metresPerModelUnit);
+      return [0, 0, 12, 0.63, 0.94, 585];
+    },
     duty: base?.duty,
     thrust(power: number, phase: number) {
       if (!body) return;
@@ -222,7 +235,7 @@ export function makeCapital(
       worn?.dress(changes);
     },
     update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
-      if (detail === 'Weapons' && isArmed(ship.hull) && !range) {
+      if (detail === 'Weapons' && !ship.merchant && isArmed(ship.hull) && !range) {
         range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
         root.add(range.root);
       }
@@ -267,7 +280,7 @@ export function makeCapital(
         reference = new Mesh(explorerGeometry(), skin);
         reference.name = 'UES Aurora';
         reference.scale.setScalar(metresPerUnit / metresPerModelUnit);
-        const beam = isCanon(ship.hull)
+        const beam = ship.merchant ? bounds?.max.y : isCanon(ship.hull)
           ? Math.max(...canonFleet[ship.hull].stations.map(([half]) => half)) * 0.4
           : jung && bounds
             ? bounds.max.y
@@ -308,15 +321,13 @@ const fighterViews = (wide = false): Views => ({
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
   Scale: [0, 0, 0, 0, 0.03, 2840],
 });
-// Aurora stands abeam of a Jung ship, so the wide view is centred between the
+// Aurora stands abeam of the inspected ship, so the wide view is centred between the
 // two and stands back far enough for the longer of them.
 const jungBeam = (hull: (typeof jungShips)[number]) => {
   const { outline, hoop } = jungFleet[hull];
   return Math.max(hoop?.[1] ?? 0, ...outline.map(([half]) => half)) * 0.4;
 };
-function jungScale(hull: (typeof jungShips)[number]): Pose {
-  const beam = jungBeam(hull);
-  const unit = jungMetres[hull] / 400;
+function scalePose(beam: number, unit: number): Pose {
   const other = 1477 / unit;
   return [0, (abeam(beam, unit) * other) / (other + 400), 0, 0, 0.06, 1.85 * Math.max(400, other) + 60];
 }
@@ -325,7 +336,7 @@ const jungViews = Object.fromEntries([
     const { battery, bays } = jungFleet[hull];
     // The camera stands further back from a broad hull.
     const stand = 600 + Math.max(0, jungBeam(hull) - 60) * 2.2;
-    return [hull, { Hull: [0, 0, 5, 0.62, 0.96, stand], Battery: battery, Bays: bays, Scale: jungScale(hull) }];
+    return [hull, { Hull: [0, 0, 5, 0.62, 0.96, stand], Battery: battery, Bays: bays, Scale: scalePose(jungBeam(hull), jungMetres[hull] / 400) }];
   }),
   ...jungCraft.map((hull) => {
     const { battery, bays } = jungSmall[hull];

@@ -2,6 +2,7 @@
 // loads no three.js, so a page can list the ships without drawing one. Where
 // they are at a given moment is in capitals.ts.
 import { lengthM } from './aurora/airframes';
+import type { MerchantId } from './uncharted/merchant-plans';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { hullDrives } from '../lib/flight/ranges';
 import type { Port } from './ship-ports';
@@ -42,9 +43,10 @@ export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corin
 export type Capital = {
   id: string;
   hull: Hull;
-  // A sister of a class already in the table flies the leader's hull model
-  // under a name and a chart key of her own.
+  // A named ship of a class has a chart key of her own.
   unit?: string;
+  /** Civilian working hull, independent of the flight class used in saved approaches. */
+  merchant?: MerchantId;
   name: string;
   faction: string;
   kind: string;
@@ -385,10 +387,10 @@ export const fleetRuns: FleetRun[] = [
     run: { to: 'moon', orbit: 1.28, phase: 1.4, drive: hullDrives.scout.g, dwell: [1 * hour, 3 * hour], age: 8 * hour },
   },
 ];
-// Civilian refits use the same hull geometry and collar as their class
-// leaders. Only the merchant flight adds them to its local traffic.
-function refit(hull: Hull, faction: string, own: Sister): Capital {
-  return { ...sister(hull, own), faction };
+// The yard keeps the class length and stern datum. Each named vessel has
+// her own external shape, equipment and inspection cameras.
+function refit(hull: Hull, faction: string, own: Sister & { unit: MerchantId }): Capital {
+  return { ...sister(hull, own), faction, merchant: own.unit };
 }
 export const merchantShips: Capital[] = [
   refit('ev-01', 'Mars Commonwealth', {
@@ -396,7 +398,7 @@ export const merchantShips: Capital[] = [
     role: 'Stacked growing trays feed the Phobos shifts. The air scrubbers run on the same pumps as the roots.',
   }),
   refit('wayfarer', 'Mars Commonwealth', {
-    id: 'mars', unit: 'riveter', name: 'Riveter', kind: 'Yard tug', orbit: 1.42, phase: -0.8,
+    id: 'mars', unit: 'riveter', name: 'Riveter', kind: 'Yard tug', orbit: 1.42, phase: -0.8, color: 0xffaa64,
     role: 'A moving repair berth with a rack of spare pumps for the orbital gardens.',
   }),
   refit('cruiser', 'Occator Water Company', {
@@ -404,7 +406,7 @@ export const merchantShips: Capital[] = [
     role: 'Cold lockers keep the ice separate from the mineral sludge until the refinery weighs each catch.',
   }),
   refit('wayfarer', 'Occator Water Company', {
-    id: 'ceres', unit: 'thawline', name: 'Thawline', kind: 'Cryogenic tender', orbit: 1.45, phase: 1.1,
+    id: 'ceres', unit: 'thawline', name: 'Thawline', kind: 'Cryogenic tender', orbit: 1.45, phase: 1.1, color: 0x66e6d8,
     role: 'A heated collar and mobile slip keep the ice fleet running between cold starts.',
   }),
   refit('scout', 'Ishtar Co-operative', {
@@ -412,7 +414,7 @@ export const merchantShips: Capital[] = [
     role: 'Samples from balloon trains travel in pressure flasks under the cabin.',
   }),
   refit('wayfarer', 'Ishtar Co-operative', {
-    id: 'venus', unit: 'lee-shore', name: 'Lee Shore', kind: 'Balloon tender', orbit: 1.38, phase: -1.2,
+    id: 'venus', unit: 'lee-shore', name: 'Lee Shore', kind: 'Balloon tender', orbit: 1.38, phase: -1.2, color: 0x70e2ca,
     role: 'The aerostat sends damaged ships up here for a pressure test and a new skin.',
   }),
   refit('ev-01', 'Earth Accord', {
@@ -420,7 +422,7 @@ export const merchantShips: Capital[] = [
     role: 'Sunward mirrors fire heat shields. The dark side cools the glass slowly enough to keep it clear.',
   }),
   refit('wayfarer', 'Earth Accord', {
-    id: 'mercury', unit: 'penumbra', name: 'Penumbra', kind: 'Shield tender', orbit: 1.51, phase: -1.85,
+    id: 'mercury', unit: 'penumbra', name: 'Penumbra', kind: 'Shield tender', orbit: 1.51, phase: -1.85, color: 0xc3acff,
     role: 'Crews fit heat tiles in the shadow of a folding screen.',
   }),
   refit('cruiser', 'Halden Ore', {
@@ -428,7 +430,7 @@ export const merchantShips: Capital[] = [
     role: 'A barge with a jaw crusher and a deck stacked with dressed stone.',
   }),
   refit('wayfarer', 'Halden Ore', {
-    id: 'vesta', unit: 'capstan', name: 'Capstan', kind: 'Rigging tug', orbit: 1.46, phase: 2.2,
+    id: 'vesta', unit: 'capstan', name: 'Capstan', kind: 'Rigging tug', orbit: 1.46, phase: 2.2, color: 0xffb661,
     role: 'Heavy winches take the strain off a cracked hull while the welders work.',
   }),
   refit('ev-01', 'Halden Ore', {
@@ -436,7 +438,7 @@ export const merchantShips: Capital[] = [
     role: 'Magnetic drums sort nickel-rich ore before the haulers make their long run sunward.',
   }),
   refit('wayfarer', 'Halden Ore', {
-    id: 'psyche', unit: 'lamplighter', name: 'Lamplighter', kind: 'Rescue tender', orbit: 1.48, phase: 1.3,
+    id: 'psyche', unit: 'lamplighter', name: 'Lamplighter', kind: 'Rescue tender', orbit: 1.48, phase: 1.3, color: 0xffd66a,
     role: 'The only full slip near Psyche Deep carries a spare power bank for stranded cutters.',
   }),
   refit('scout', 'Freehold Salvage', {
@@ -444,7 +446,7 @@ export const merchantShips: Capital[] = [
     role: 'A cutter with a padded locker for optical glass and a long list of wrecks to strip.',
   }),
   refit('wayfarer', 'Freehold Salvage', {
-    id: 'pallas', unit: 'spare-hand', name: 'Spare Hand', kind: 'Reclamation tender', orbit: 1.43, phase: -1.5,
+    id: 'pallas', unit: 'spare-hand', name: 'Spare Hand', kind: 'Reclamation tender', orbit: 1.43, phase: -1.5, color: 0x6edfc7,
     role: 'A repair shop that pays for good scrap and fits refurbished hull plates.',
   }),
 ];

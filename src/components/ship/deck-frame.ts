@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
+import type { Capital } from '~/engine/capital-table';
 import type { AdmiralSheet } from './AdmiralDock';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
@@ -31,6 +32,7 @@ export interface DeckFrame {
   wait: (seconds: number) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
+  inspectShip(ship: Capital): void;
   hardDock(to: string): string | undefined;
   undock(to: string): void;
   /** The deck's own sheet that is open: the course, or the view. */

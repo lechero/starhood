@@ -1,8 +1,10 @@
 import { isCraft, details, type Capital, type Detail } from './capital-table';
 import { isArmed } from './fleet-armed';
 import { isJungShip, jungFleet, jungSmall } from './jung-fleet';
+import { merchantPlans } from './uncharted/merchant-plans';
 
 export function inspectionViews(ship: Capital): readonly Detail[] {
+  if (ship.merchant) return ['Hull', 'Battery', 'Bays', 'Scale'];
   return ship.hull === 'karuzara'
     ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale']
     : isArmed(ship.hull)
@@ -11,6 +13,8 @@ export function inspectionViews(ship: Capital): readonly Detail[] {
 }
 
 export function inspectionLabel(ship: Capital, key: Detail) {
+  if (ship.merchant && key === 'Battery') return merchantPlans[ship.merchant].tool;
+  if (ship.merchant && key === 'Bays') return 'Collar';
   if (key === 'Weapons') return key;
   if (ship.hull === 'karuzara')
     return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];

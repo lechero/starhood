@@ -21,7 +21,7 @@ import type { Berth } from '../lib/flight/ship-docking';
 import { hasModule } from './facilities';
 import { mammothGeometry, binGeometry } from './mining-vessels';
 import { isCraft, type OrbitalContact, type Detail, type FieldTest } from './capitals';
-import { inspectionPose, lineupMetresPerUnit, makeCapital } from './capital-model';
+import { lineupMetresPerUnit, makeCapital } from './capital-model';
 import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
@@ -182,7 +182,7 @@ export function stationView(
       animated = capital.update(detail, dt, reduced && !follow, test, seconds);
       const [x, y, z, az, polar, span] = follow
         ? [0, 0, 0, 0.59, 1.05, 0.59]
-        : inspectionPose(port.hull, detail, close);
+        : capital.pose(detail, close);
       if (preset !== key) {
         capital.compare(detail === 'Scale');
         target.set(x, y, z);

@@ -26,7 +26,9 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 At any of the nine ports, open **Port** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
 
-Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Reloading while docked brings you back to the same bridge.
+Beyond Earth and the Moon, choose **View ship in 3D** to inspect either local ship before spending fuel. Drag to turn the model. The second camera shows the gear the crew works with, from Verdancy’s gardens to Jackdaw’s cutters. **Collar** shows the docking point between the engines. **Scale** places Aurora alongside for comparison.
+
+Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Tap **3D** beside the ship’s name to look outside, then use **Back** to return to the same service. Reloading while docked brings you back to the same bridge.
 
 - **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days. When the local exchange trades the same goods, a shortage or surplus there moves the captain’s quote too.
 - **Hull repairs** shows the price, repair limit and time required. Every port has a ship with a full repair slip, including Ishtar and Psyche Deep. Some captains can patch only part of the damage. Ships without a slip direct you to a local repair crew. Confirming the order advances the clock through the work.

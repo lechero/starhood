@@ -130,6 +130,11 @@ export function LocalFleet(props: Frame) {
                               {(who) => <Manifest game={game()} captain={who()} />}
                             </Show>
                             <span role="status">{error() || hold() || details()}</span>
+                            <Show when={captainOf(to)?.ship.merchant}>
+                              <button class="uc-inspect" onClick={() => props.deck.inspectShip(captainOf(to)!.ship)}>
+                                <Icon name="wren" size={20} /> View ship in 3D
+                              </button>
+                            </Show>
                             <Show when={offer().ok && !hold()}>
                               <button class="uc-go" onClick={() => fly(to)}>Fly to {offer().name}</button>
                             </Show>
@@ -338,7 +343,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     const previous = document.activeElement;
     screen.focus({ preventScroll: true });
     const keys = (event: KeyboardEvent) => {
-      if (screen.querySelector('.uc-portrait-view[open]')) return;
+      if (screen.closest('[data-aboard]') || screen.querySelector('.uc-portrait-view[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (service()) history.back();
@@ -360,6 +365,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     const restore = () => show(services.find((s) => s.key === history.state?.bridgeService)?.key);
     if (history.state?.bridgeService) restore();
     const back = () => {
+      if (screen.closest('[data-aboard]')) return;
       if (!history.state?.unchartedBridge) props.deck.undock(who().to);
       else restore();
     };
@@ -381,7 +387,12 @@ export function Bridge(props: Frame & { captain: Captain }) {
         </div>
         <div class="uc-town-title">
           <small><i class="uc-emblem" />{ship().id === 'moon' ? 'Lunar' : orbitName(ship().id)} orbit · {who().room}</small>
-          <h2>{ship().name}</h2>
+          <div class="uc-ship-name">
+            <h2>{ship().name}</h2>
+            <Show when={ship().merchant}>
+              <button class="uc-inspect" aria-label="View ship in 3D" onClick={() => props.deck.inspectShip(ship())}>3D</button>
+            </Show>
+          </div>
           <p>{ship().faction} · {ship().kind} · {ship().span.toLocaleString('en-US')} m</p>
         </div>
         <div class="uc-keeper" aria-live="polite">
