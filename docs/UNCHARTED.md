@@ -464,17 +464,17 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 | Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,958 to 9,117 | 11,721 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,735 | 55 | day 3 | 2 of 9 | never |
+| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,904 to 9,344 | 12,862 | 65 | day 3 | 5 of 9 | never |
+| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,512 | 55 | day 3 | 2 of 9 | never |
 | Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
 
 - **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
 - **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
 - **Careless** takes the first job on the board, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 9,152 cr.
+A slow month pays more, because cargo and fares pay by the day. Starting 400 days later, the careful captain reaches Ceres in 172 days with 9,016 cr.
 
-The table was run again after the five further ports, outposts and claim jumpers went in, and did not change: the three captains fly the first run only, and its boards post what they posted before.
+These runs include the four new goods on the station boards. The three captains trade at stations and work claims. They make no side trips to the local fleet.
 
 Run it with `node --import tsx scripts/uncharted-balance.ts`. Add `--date=400` for a start so many days later, `--seeds=20` for more saves, `--legs` for the quick estimate in place of the planner, `--trail` for what each captain did. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above, and with `--further` the crossings of the five further ports (about twenty minutes).
 
@@ -487,6 +487,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Her mass, tank, hold, drive and stores | `ship.ts` |
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
 | Prices and how far a sale moves them | `goods.ts` |
+| Captain portraits, rooms and dialogue | `captains.ts` |
+| Ship inventories, repair limits, assignments and rumours | `fleet-orders.ts` and `shipboard.ts` |
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |
 | Upgrade lines, prices and hours | `upgrades.ts` |
