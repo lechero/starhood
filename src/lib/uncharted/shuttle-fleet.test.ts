@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
+import { captainOf } from './captains';
 import { dismiss, hires } from './crew';
 import { cameAboard, castOffHold, tick, wentAshore } from './game';
+import { greeting, standing } from './reputation';
 import { readGame } from './save';
-import { tradeQuote } from './shipboard';
+import { tradePods, tradeQuote } from './shipboard';
 import { launchShuttle, shuttleHold, shuttleOffers } from './shuttle';
 import { roster, runsOf } from './shuttle-roster';
 import { balance, facts, lying, ok, refusal } from './test-kit';
@@ -41,7 +43,10 @@ it.each(townIds)('assigns independent pilots, costs and manifests to three Wrens
   expect(refusal(dismiss(out, town, 'pavo-lindahl'))).toMatch(/flying/);
   const port = (at: number) => facts(at, start.world!, 'parked');
   const landed = restore(wentAshore(out));
+  expect(landed.contacts).toBeUndefined();
   const partial = tick(landed, port(runs[0].until));
+  expect(Object.keys(partial.contacts!)).toEqual([offers[0].captain.to]);
+  expect(standing(partial, offers[0].captain).points).toBe(1);
   expect(partial.purse).toBe(start.purse + offers[0].net);
   expect(runsOf(partial).map((r) => r.cradle)).toEqual([1, 2]);
   expect(castOffHold(partial)).toMatch(/shuttles/);
@@ -52,12 +57,40 @@ it.each(townIds)('assigns independent pilots, costs and manifests to three Wrens
   expect(home.purse).toBe(start.purse + offers.reduce((sum, r) => sum + r.net, 0));
   expect(home.purse).toBe(balance(home));
   expect(home.shuttle?.receipts).toHaveLength(3);
+  for (const { captain } of offers) {
+    const jobs = offers.filter((o) => o.captain.to === captain.to);
+    expect(standing(home, captain)).toMatchObject({ points: jobs.length, memory: { deliveries: jobs.length } });
+    expect(greeting(home, captain)).toContain(jobs.at(-1)!.load.toLowerCase());
+  }
   expect(home.ledger.slice(0, 6).map((r) => r.kind)).toEqual(['Fuel', 'Shuttle', 'Fuel', 'Shuttle', 'Fuel', 'Shuttle']);
   expect(tick(restore(home), port(HOUR + 1)).purse).toBe(home.purse);
   const jump = tick(out, port(HOUR));
   expect(jump.purse).toBe(home.purse);
   expect(jump.shuttle).toEqual(home.shuttle);
+  expect(restore(jump).contacts).toEqual(home.contacts);
   expect(jump.owed).toBeCloseTo(home.owed);
+});
+
+it('keeps trade trust and awards each Wren once at the same captain, including a reload mid-flight', () => {
+  const captain = captainOf('fleet/wayfarer')!;
+  const start = { ...fleet('highport'), inPort: false, call: undefined };
+  let game = ok(tradePods(start, captain, 'propellant', 3));
+  for (let i = 0; i < 3; i++) {
+    const offer = shuttleOffers(game, captain)[0];
+    game = ok(launchShuttle(game, offer.id, game.at, captain));
+  }
+  const [first, second, last] = runsOf(game);
+  const orbit = (at: number) => ({ ...facts(at, 'earth', 'parked'), withShip: true });
+  expect(standing(game, captain)).toMatchObject({ points: 3, priority: false });
+  const one = tick(restore(game), orbit(first.until));
+  expect(standing(one, captain)).toMatchObject({ points: 4, priority: false });
+  const two = tick(restore(one), orbit(second.until));
+  expect(standing(two, captain)).toMatchObject({ points: 5, priority: true });
+  const home = tick(restore(two), orbit(last.until));
+  expect(standing(home, captain)).toMatchObject({ points: 6, tradePoints: 3, memory: { deliveries: 3, pods: 3 } });
+  expect(greeting(home, captain)).toContain(last.load.toLowerCase());
+  expect(tick(restore(home), orbit(last.until + HOUR)).contacts).toEqual(home.contacts);
+  expect(tick(game, orbit(last.until)).contacts).toEqual(home.contacts);
 });
 
 it('limits departures by free craft and crew, including mining assignments', () => {
@@ -94,6 +127,9 @@ it('migrates the single-run book and rejects conflicting reservations', () => {
   const { day, served, runs: [trip] } = game.shuttle!;
   const migrated = readGame({ ...game, shuttle: { day, served, active: { ...trip, pilot: undefined } } })!;
   expect(runsOf(migrated)).toEqual([trip]);
+  const early = readGame({ ...game, shuttle: { day, served, active: { ...trip, manifest: undefined } } })!;
+  const arrived = tick(early, facts(trip.until, 'earth'));
+  expect(arrived.contacts?.[trip.manifest!.captain]).toMatchObject({ trust: 1, deliveries: 1 });
   const saved = (runs: unknown[]) => readGame({ ...game, shuttle: { day, served, runs } });
   expect(saved([trip, { ...trip, pilot: undefined }])).toBeUndefined();
   expect(saved([trip, { ...trip, cradle: 1 }])).toBeUndefined();

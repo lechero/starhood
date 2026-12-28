@@ -2,8 +2,9 @@ import { captainOf, type Captain } from './captains';
 import { fares } from './fares';
 import { goodsNames } from './goods';
 import { note } from './money';
+import { manifestOf } from './shuttle-flight';
 import { towns } from './towns';
-import type { CaptainMemory, Game, GoodsId, Job } from './types';
+import type { CaptainMemory, Game, GoodsId, Job, ShuttleTrip } from './types';
 
 export const tradeCap = 3;
 export const privatePremium = 15;
@@ -33,10 +34,10 @@ export function greeting(game: Game, captain: Captain) {
 }
 
 /** One bounded record per ship. A repeat visit or a new price quote cannot earn trust. */
-function remember(game: Game, captain: Captain, last: string, gain: number, trade?: { pods: number; until: number }) {
+function remember(game: Game, captain: Captain, last: string, gain: number, trade?: { pods: number; until: number }, at = game.at) {
   const { memory, rank, points, tradePoints } = standing(game, captain);
   const contact: CaptainMemory = {
-    last, at: game.at, trust: points + gain,
+    last, at, trust: points + gain,
     deliveries: (memory?.deliveries ?? 0) + (trade ? 0 : 1),
     pods: (memory?.pods ?? 0) + (trade?.pods ?? 0),
     tradeUntil: trade?.until ?? memory?.tradeUntil ?? 0,
@@ -82,10 +83,11 @@ export function rememberDelivery(game: Game, job: Job, late: boolean) {
   return next;
 }
 
-export function rememberShuttle(game: Game, key: string, load: string) {
-  const captain = captainOf(key);
+export function rememberShuttle(game: Game, trip: ShuttleTrip) {
+  const captain = captainOf(manifestOf(trip).captain);
   if (!captain) return game;
-  const cargo = load.toLowerCase();
+  const cargo = trip.load.toLowerCase();
   const last = 'Your pilot made that run look easy. Thanks for moving ' + (cargo.startsWith('a ') || cargo.startsWith('somebody') ? '' : 'the ') + cargo + '.';
-  return remember(game, captain, last, 1);
+  // Finishing the last Wren can settle several earlier arrivals in one tick.
+  return remember(game, captain, last, 1, undefined, trip.until);
 }
