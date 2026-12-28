@@ -5,10 +5,19 @@ import { facilityKey } from '~/lib/flight/ship-stations';
 import { callers, captainOf, returnPort, type Captain } from '~/lib/uncharted/captains';
 import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { daysAboard, fuelQuote } from '~/lib/uncharted/harbour';
-import { cr, type Game } from '~/lib/uncharted/types';
+import { fares } from '~/lib/uncharted/fares';
+import { freePods, goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
+import { loadHours, nextStep, payOf } from '~/lib/uncharted/jobs';
+import {
+  askAround, briefing, duty, heardAboard, homePort, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
+  signMission, tradePods, tradeQuote, workshopQuote,
+} from '~/lib/uncharted/shipboard';
+import { towns } from '~/lib/uncharted/towns';
+import { cr, daysOf, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
 import { ContactArt } from './art';
-import { Icon } from './icons';
-import { usePlay, type Ui } from './play';
+import { Icon, type IconName } from './icons';
+import { day, usePlay, type Ui } from './play';
 
 interface Frame {
   deck: DeckFrame;
@@ -60,7 +69,12 @@ export function LocalFleet(props: Frame) {
   const held = () => props.deck.status().passage;
   const [expanded, setExpanded] = createSignal<boolean>();
   const open = () => expanded() ?? !!held()?.to.startsWith('fleet/');
-  const hold = () => castOffHold(props.deck.played() as Game);
+  const game = () => props.deck.played() as Game;
+  const hold = () => castOffHold(game());
+  const wanted = (captain: Captain) => {
+    const wants = duty(captain).wants.filter(([id]) => tradeQuote(game(), captain, id)!.left);
+    return wants.length ? 'Wants ' + wants.map(([id]) => goodsNames[id].toLowerCase()).join(' & ') : 'Orders filled';
+  };
   const [quote, setQuote] = createSignal<PassageQuote>();
   const [error, setError] = createSignal('');
   const review = (to: string) => {
@@ -83,7 +97,7 @@ export function LocalFleet(props: Frame) {
               <Icon name="wren" size={21} />Ships in {world() === 'earth' ? 'Earth' : 'lunar'} orbit
             </button>
             <Show when={open()}>
-              <p>Rendezvous first, then choose Hard dock to meet the captain.</p>
+              <p>Fly alongside and choose Hard dock to trade, ask for repairs, take a mission or hear rumours.</p>
               <For each={[
                 ...(held()?.to.startsWith('fleet/') ? [facilityKey(returnPort(world()))] : []),
                 ...callers.filter((c) => c.ship.id === world() && c.to !== held()?.to).map((c) => c.to),
@@ -95,7 +109,9 @@ export function LocalFleet(props: Frame) {
                         {(who) => (
                           <>
                             <img src={who().portrait} alt="" loading="lazy" />
-                            <span>{who().ship.name}<small>{who().ship.faction} · {who().ship.kind}</small></span>
+                            <span>{who().ship.name}<small>{who().ship.kind} · {slipName(who())}</small>
+                              <small>{wanted(who())}</small>
+                            </span>
                           </>
                         )}
                       </Show>
@@ -109,6 +125,9 @@ export function LocalFleet(props: Frame) {
                         };
                         return (
                           <div class="uc-proposal">
+                            <Show when={captainOf(to)}>
+                              {(who) => <Manifest game={game()} captain={who()} />}
+                            </Show>
                             <span role="status">{error() || hold() || details()}</span>
                             <Show when={offer().ok && !hold()}>
                               <button class="uc-go" onClick={() => fly(to)}>Fly to {offer().name}</button>
@@ -128,44 +147,201 @@ export function LocalFleet(props: Frame) {
   );
 }
 
+function slipName(captain: Captain) {
+  const slip = duty(captain).workshop;
+  return !slip ? 'No slip' : slip.ceiling === 1 ? 'Full repairs' : 'Field repairs';
+}
+
+/** Give the player enough to price the trip before burning fuel. */
+function Manifest(props: { game: Game; captain: Captain }) {
+  const job = createMemo(() => mission(props.game, props.captain));
+  const shop = createMemo(() => workshopQuote(props.game, props.captain));
+  return (
+    <div class="uc-manifest">
+      <b>{props.captain.ship.faction} · Capt. {props.captain.name}</b>
+      <For each={shipGoods(props.captain)}>
+        {(goods) => {
+          const row = () => tradeQuote(props.game, props.captain, goods)!;
+          return (
+            <div>
+              {row().buy ? 'Buy' : 'Sell'} {goodsNames[goods].toLowerCase()}
+              <strong>{row().left ? row().left + ' × ' + cr(row().price) : row().reason}</strong>
+            </div>
+          );
+        }}
+      </For>
+      <Show when={shop()}>
+        {(q) => <div>Repairs to {q().ceiling} hull<strong>{cr(q().rate)} / point</strong></div>}
+      </Show>
+      <Show when={!props.game.taken.includes(job().id)}>
+        <div>Job to {towns[job().to].name}<strong>{cr(payOf(props.game, job()))}</strong></div>
+      </Show>
+    </div>
+  );
+}
+
+type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk';
+const services: { key: Service; label: string; icon: IconName }[] = [
+  { key: 'trade', label: 'Trade goods', icon: 'exchange' },
+  { key: 'repairs', label: 'Hull repairs', icon: 'yard' },
+  { key: 'mission', label: 'Mission', icon: 'jobs' },
+  { key: 'rumours', label: 'Rumours', icon: 'bar' },
+  { key: 'fuel', label: 'Fuel transfer', icon: 'fuel' },
+  { key: 'talk', label: 'Talk', icon: 'crew' },
+];
+
+function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, count: number) => void }) {
+  const cargo = createMemo(() => shipGoods(props.captain));
+  const [picked, setPicked] = createSignal<GoodsId>();
+  const [count, setCount] = createSignal(1);
+  const selected = () => picked() ?? cargo()[0];
+  const order = createMemo(() => tradeQuote(props.game, props.captain, selected())!);
+  const amount = () => Math.min(count(), order().limit);
+  return (
+    <>
+      <div class="uc-order-list">
+        <For each={cargo()}>
+          {(goods) => {
+            const row = () => tradeQuote(props.game, props.captain, goods)!;
+            return (
+              <button
+                aria-pressed={selected() === goods ? 'true' : 'false'}
+                onClick={() => { setPicked(goods); setCount(1); }}
+              >
+                <span data-sell={!row().buy}>{row().buy ? 'Buy' : 'Sell'}</span>
+                <b>{goodsNames[goods]}</b>
+                <small>{row().left} left</small>
+                <strong>{cr(row().price)}</strong>
+              </button>
+            );
+          }}
+        </For>
+      </div>
+      <p class="uc-brief">Prices per pod · {ownPods(props.game, selected())} yours · {freePods(props.game)} spaces free</p>
+      <div class="uc-deal-controls">
+        <button aria-label="One fewer pod" disabled={amount() <= 1} onClick={() => setCount(amount() - 1)}>−</button>
+        <output aria-label="Pods">{amount()}</output>
+        <button aria-label="One more pod" disabled={amount() >= order().limit} onClick={() => setCount(amount() + 1)}>+</button>
+        <button disabled={!order().limit} onClick={() => setCount(order().limit)}>Max</button>
+        <button class="uc-go" disabled={!amount()} onClick={() => { props.onDeal(selected(), amount()); setCount(1); }}>
+          {order().reason ?? (order().buy ? 'Buy ' : 'Sell ') + amount() + ' · ' + cr(amount() * order().price)}
+        </button>
+      </div>
+      <p class="uc-brief">Resupply on {day(nextSupply(props.game))}</p>
+    </>
+  );
+}
+
 export function Bridge(props: Frame & { captain: Captain }) {
-  const { game, fuel, takeFuel, last } = usePlay(() => props.deck, () => props.ui);
+  const { game, fuel, act, takeFuel, last } = usePlay(() => props.deck, () => props.ui);
   const who = () => props.captain;
   const ship = () => who().ship;
+  const [service, setService] = createSignal<Service>();
+  const [reply, setReply] = createSignal('');
   const [answer, setAnswer] = createSignal<number>();
   const port = createMemo(() => returnPort(ship().id));
-  const town = () => ship().id === 'moon' ? 'shackleton' : 'highport';
-  const delivery = createMemo(() => fuelQuote(game(), town(), fuel(), 1000));
-  const [receipt, setReceipt] = createSignal('');
+  const delivery = createMemo(() => fuelQuote(game(), homePort(who()), fuel(), 1000));
+  const shop = createMemo(() => workshopQuote(game(), who()));
+  const tender = createMemo(() => localTender(who()));
+  const offer = createMemo(() => mission(game(), who()));
+  const held = createMemo(() => game().jobs.find((job) => job.id === offer().id));
+  const hold = () => missionHold(game(), offer());
+  const room = () => sheet(game());
+  const repairReason = () => {
+    const q = shop();
+    if (!q) return;
+    if (!q.worn) return 'Hull sound';
+    if (game().hull >= q.ceiling) return 'Slip limit reached';
+    if (!q.points) return 'Insufficient credits';
+  };
+  const stillDocked = () => {
+    const held = props.deck.session().company;
+    return held?.hardDock && held.to === who().to && alongside(props.deck, true) === who();
+  };
+  // A loading or repair order shows its duration before confirmation.
+  // Run the deck clock through the quoted work while the clamps stay locked.
+  const run = (move: (g: Game) => Did) => {
+    if (!stillDocked()) return;
+    let until: number | undefined;
+    const made = act((g) => {
+      const result = move(g);
+      if ('game' in result && result.game.busy !== g.busy) until = result.game.busy?.until;
+      return result;
+    }, true);
+    if (made && until) props.deck.wait(until - props.deck.session().ship.clock.elapsed);
+    setReply(last());
+  };
+  const trade = (goods: GoodsId, pods: number) => {
+    const seller = who();
+    run((g) => tradePods(g, seller, goods, pods));
+  };
   const transfer = () => {
     const { kg } = delivery();
-    if (!kg) return;
-    const paid = takeFuel(town(), kg);
-    setReceipt(paid ? paid.kg.toLocaleString('en-US') + ' kg transferred. We’ve logged ' + cr(paid.cost) + ' against your account.' : last());
+    if (!kg || !stillDocked()) return;
+    const paid = takeFuel(homePort(who()), kg);
+    setReply(paid ? paid.kg.toLocaleString('en-US') + ' kg transferred for ' + cr(paid.cost) + '.' : last());
   };
-  const options = createMemo(() => [
-    [who().question, who().reply],
-    ['Any advice for my crew?', who().tip],
-    ['Where can I get fuel?', 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port on the Port board.'],
-  ]);
+
+  const hints = (key: Service) => {
+    switch (key) {
+      case 'trade': return duty(who()).stock.map(([goods]) => goodsNames[goods]).join(' · ');
+      case 'repairs': return shop() ? slipName(who()) : 'Find a slip';
+      case 'mission': return held() ? 'Aboard' : game().taken.includes(offer().id) ? 'Closed' : cr(payOf(game(), offer()));
+      case 'rumours': return 'Ships & ports';
+      case 'fuel': return cr(delivery().perTonne) + ' / t';
+      case 'talk': return 'Story & advice';
+    }
+  };
   const words = () => {
-    if (answer() === 2 && receipt()) return receipt();
-    return options()[answer() ?? -1]?.[1] ?? who().greeting;
+    if (reply()) return reply();
+    switch (service()) {
+      case 'trade': return duty(who()).pitch;
+      case 'repairs': {
+        const q = shop();
+        if (!q) return 'We have no slip. Ask Captain ' + tender().name + ' on ' + tender().ship.name + ' for a full repair.';
+        if (!q.worn) return 'We’ve scanned your hull. There’s nothing to mend.';
+        if (q.ceiling < q.max) return 'We can patch your hull up to ' + q.ceiling + ' points. For a full rebuild, try ' + tender().ship.name + '.';
+        return 'We can put you on the slip now. The work takes ' + q.hours + ' hours and we’ll keep the collar locked.';
+      }
+      case 'mission': return held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
+        ? 'That job is closed. Check back on ' + day(nextSupply(game())) + '.'
+        : briefing(game(), who());
+      case 'rumours': return 'Which would you like to hear about? I’ll send the details to your Port board.';
+      case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
+      case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : who().greeting;
+      default: return who().greeting;
+    }
   };
+
   let screen!: HTMLElement;
+  let panel!: HTMLDivElement;
+  const show = (next?: Service, question?: number) => {
+    setService(next);
+    setReply('');
+    setAnswer(question);
+    panel.scrollTop = 0;
+    screen.scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  };
+  const open = (next: Service, question?: number) => {
+    const state = { ...history.state, bridgeService: next };
+    if (history.state?.bridgeService) history.replaceState(state, '');
+    else history.pushState(state, '');
+    show(next, question);
+  };
   const leave = () => {
     props.deck.undock(who().to);
-    if (history.state?.unchartedBridge) history.back();
+    if (history.state?.unchartedBridge) history.go(history.state?.bridgeService ? -2 : -1);
   };
   onSettled(() => {
-    // While the clamps are locked, keyboard and touch belong to the bridge.
     const previous = document.activeElement;
     screen.focus({ preventScroll: true });
     const keys = (event: KeyboardEvent) => {
       if (screen.querySelector('.uc-portrait-view[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        leave();
+        if (service()) history.back();
+        else leave();
       } else if (event.key === 'Tab') {
         const keys = screen.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not(dialog button)');
         const edge = event.shiftKey ? 0 : keys.length - 1;
@@ -173,12 +349,18 @@ export function Bridge(props: Frame & { captain: Captain }) {
           event.preventDefault();
           keys[keys.length - 1 - edge]?.focus();
         }
-      } else if (/^[123]$/.test(event.key)) setAnswer(Number(event.key) - 1);
+      } else if (/^[123]$/.test(event.key)) {
+        if (event.key === '3') open('fuel');
+        else open('talk', Number(event.key) - 1);
+      }
       event.stopPropagation();
     };
     if (!history.state?.unchartedBridge) history.pushState({ ...history.state, unchartedBridge: true }, '');
+    const restore = () => show(services.find((s) => s.key === history.state?.bridgeService)?.key);
+    if (history.state?.bridgeService) restore();
     const back = () => {
       if (!history.state?.unchartedBridge) props.deck.undock(who().to);
+      else restore();
     };
     window.addEventListener('keydown', keys, true);
     window.addEventListener('popstate', back);
@@ -190,8 +372,8 @@ export function Bridge(props: Frame & { captain: Captain }) {
   });
 
   return (
-    <section ref={(el) => (screen = el)} class="uc-town uc-bridge" data-street="false" data-orbit="ship" role="dialog" aria-modal="true"
-      aria-label={'Aboard ' + ship().name} tabindex={-1} style={{ '--ink': '#8ee4ff' }}>
+    <section ref={(el) => (screen = el)} class="uc-town uc-bridge" data-street="false" data-orbit="ship" data-service={service()}
+      role="dialog" aria-modal="true" aria-label={'Aboard ' + ship().name} tabindex={-1} style={{ '--ink': '#8ee4ff' }}>
       <header class="uc-town-head">
         <div class="uc-town-art" data-conversation="true">
           <ContactArt name={who().name} contact={who()} room={who().room + ' aboard ' + ship().name} />
@@ -207,28 +389,102 @@ export function Bridge(props: Frame & { captain: Captain }) {
             <p>“{words()}”</p>
           </div>
         </div>
-        <button class="uc-back" onClick={leave} aria-keyshortcuts="Escape">Undock <kbd>Esc</kbd></button>
+        <button class="uc-back" onClick={leave}>Undock <Show when={!service()}><kbd>Esc</kbd></Show></button>
       </header>
-      <div class="uc-town-body">
-        <div class="uc-cmds">
-          <For each={options()}>
-            {(item, index) => (
-              <button class="uc-cmd" aria-pressed={answer() === index() ? 'true' : 'false'} onClick={() => setAnswer(index())}>
-                <kbd>{index() + 1}</kbd><b>{item[0]}</b><span aria-hidden="true">›</span>
+      <div class="uc-town-body" ref={(el) => (panel = el)} tabindex={-1}>
+        <Show when={service()} fallback={
+          <div class="uc-services">
+            <For each={services}>
+              {(entry) => (
+                <button data-open={entry.key} onClick={() => open(entry.key)}>
+                  <Icon name={entry.icon} size={23} />
+                  <span><b>{entry.label}</b><small>{hints(entry.key)}</small></span>
+                </button>
+              )}
+            </For>
+          </div>
+        }>
+          <div class="uc-service">
+            <header>
+              <button onClick={() => history.back()} aria-keyshortcuts="Escape">‹ Services</button>
+              <h3>{services.find((s) => s.key === service())?.label}</h3>
+            </header>
+            <Show when={service() === 'trade'}>
+              <Trade game={game()} captain={who()} onDeal={trade} />
+            </Show>
+            <Show when={service() === 'repairs'}>
+              <Show when={shop()} fallback={
+                <p class="uc-brief">Undock and open Port → Ships in orbit → {tender().ship.name}. Repairs cost {cr(duty(tender()).workshop!.rate)} per point.</p>
+              }>
+                {(q) => (
+                  <>
+                    <div class="uc-offer">
+                      <strong>Hull integrity · {game().hull} / {q().max}</strong>
+                      <progress value={game().hull} max={q().max} aria-label="Hull integrity" />
+                      <span>{cr(q().rate)} per point · Slip limit {q().ceiling} · {q().hours} h</span>
+                    </div>
+                    <button class="uc-go" disabled={!!repairReason()} onClick={() => run((g) => shipRepair(g, who()))}>
+                      {repairReason() ?? 'Repair ' + q().points + ' points · ' + cr(q().cost)}
+                    </button>
+                  </>
+                )}
+              </Show>
+            </Show>
+            <Show when={service() === 'mission'}>
+              <div class="uc-offer">
+                <strong>{offer().title}</strong>
+                <span>{towns[offer().to].name} · {daysOf(offer().days)} · {cr(payOf(game(), offer()))} on delivery</span>
+                <span>{offer().pods} pods · {goodsNames[offer().goods!]}
+                  <Show when={offer().party}> · {offer().heads} aboard ({fares[offer().party!].name})</Show>
+                </span>
+                <Show when={offer().party}><span>Bonus request · {fares[offer().party!].asks}</span></Show>
+              </div>
+              <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
+                <button class="uc-go" onClick={() => run((g) => signMission(g, who(), offer().id))}>
+                  Accept &amp; load · {loadHours(game(), offer())} h
+                </button>
+              </Show>
+            </Show>
+            <Show when={service() === 'rumours'}>
+              <div class="uc-cmds">
+                <For each={['ship', 'port'] as const}>
+                  {(topic) => (
+                    <button class="uc-cmd" onClick={() => run((g) => askAround(g, who(), topic))}>
+                      <Icon name={topic === 'ship' ? 'wren' : 'harbour'} size={21} />
+                      <b>{topic === 'ship' ? 'Other ships' : 'Port markets'}</b>
+                      <small>{heardAboard(game(), who(), topic) ? 'Saved' : 'Ask'}</small>
+                    </button>
+                  )}
+                </For>
+              </div>
+              <p class="uc-brief">Check the Port board for your notes. Fresh reports on {day(nextSupply(game()))}.</p>
+            </Show>
+            <Show when={service() === 'fuel'}>
+              <p class="uc-brief">{cr(delivery().perTonne)} per tonne · {Math.floor(delivery().room).toLocaleString('en-US')} kg space left</p>
+              <button class="uc-go" disabled={!delivery().kg} onClick={transfer}>
+                <Icon name="fuel" size={18} />
+                {delivery().kg ? 'Buy ' + delivery().kg.toLocaleString('en-US') + ' kg · ' + cr(delivery().cost) : delivery().full ? 'Tanks full' : 'Insufficient credits'}
               </button>
-            )}
-          </For>
-          <Show when={answer() === 2}>
-            <button class="uc-go" disabled={!delivery().kg} onClick={transfer}>
-              <Icon name="fuel" size={18} />
-              {delivery().kg ? 'Buy ' + delivery().kg.toLocaleString('en-US') + ' kg · ' + cr(delivery().cost) : delivery().full ? 'Tanks full' : 'Insufficient credits'}
-            </button>
-          </Show>
-        </div>
+            </Show>
+            <Show when={service() === 'talk'}>
+              <div class="uc-cmds">
+                <For each={[who().question, 'Any advice for my crew?']}>
+                  {(item, index) => (
+                    <button class="uc-cmd" aria-pressed={answer() === index() ? 'true' : 'false'} onClick={() => setAnswer(index())}>
+                      <kbd>{index() + 1}</kbd><b>{item}</b><span aria-hidden="true">›</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </div>
+        </Show>
       </div>
       <footer class="uc-state">
         <span><i class="uc-emblem" />Hard docked</span>
         <span><Icon name="purse" size={18} /> {cr(game().purse)}</span>
+        <span><Icon name="pod" size={18} /> {usedPods(game())}/{room().pods} pods</span>
+        <span><Icon name="hull" size={18} /> Hull {game().hull}/{room().hullPoints}</span>
         <span><Icon name="fuel" size={18} /> {Math.round(fuel()).toLocaleString('en-US')} kg</span>
         <span><Icon name="provisions" size={18} /> {Math.floor(daysAboard(game()))} days</span>
       </footer>

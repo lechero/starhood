@@ -280,6 +280,7 @@ function Pips(props: { n: number; of: number }) {
 
 export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, change, now, fuel, ui, last } = usePlay(() => props.deck, () => props.ui);
+  const reports = createMemo(() => game().rumours.filter((r) => r.lead && r.until > game().at));
   const s = () => sheet(game());
   const town = () => game().call?.town;
   const station = createMemo(() => {
@@ -339,13 +340,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       document.removeEventListener('keydown', hold);
     };
   });
-  // A docked board asks the chart for room.
-  createEffect(
-    () => props.ui.board(),
-    (board) => {
-      props.deck.dock(board);
-    },
-  );
   // Coming in to a port opens its town on a wide screen. Leaving it closes the town.
   createEffect(
     () => game().call?.since,
@@ -466,6 +460,21 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                     </button>
                   </article>
                 )}
+              </Show>
+              <Show when={reports().length}>
+                <details class="uc-reports">
+                  <summary>Fleet rumours · {reports().length}</summary>
+                  <ul class="uc-list">
+                    <For each={reports()}>
+                      {(lead) => (
+                        <li>
+                          <small>{lead.source} · {day(lead.heard)} · {lead.lead === 'ship' ? 'Ship' : 'Port'}</small>
+                          {lead.text}
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </details>
               </Show>
               <LocalFleet deck={props.deck} ui={props.ui} />
               <Show
@@ -725,14 +734,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Head icon="jobs" title="Jobs in hand" sub={game().jobs.length + ' of 3 · cabins ' + (s().cabins - freeCabins(game())) + ' of ' + s().cabins} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
               <div class="uc-jobs">
-                <For each={game().jobs} fallback={<p class="uc-none">No job in hand. The job board of a port has postings.</p>}>
+                <For each={game().jobs} fallback={<p class="uc-none">No job in hand. Visit a port job board or hard dock and ask a captain.</p>}>
                   {(job) => (
                     <article>
                       <header>
                         <b>{job.title}</b>
                         <em>{cr(payOf(game(), job))}</em>
                       </header>
-                      <small>{job.client} · {towns[job.from].name} to {towns[job.to].name}</small>
+                      <small>{job.client} · {job.id.startsWith('fleet-') ? 'Deliver to ' : towns[job.from].name + ' to '}{towns[job.to].name}</small>
                       <p class="uc-sums">{nextStep(game(), job)}</p>
                       <Show when={job.party}>
                         <small>They ask: {fares[job.party!].asks.toLowerCase()}.</small>

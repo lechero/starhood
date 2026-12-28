@@ -331,6 +331,7 @@ export function ShipDeck(props: {
   // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
+  frameBoard?: string;
   // Her own hull for the main view.
   hull?: () => Promise<PlayerHullSpec>;
 }) {
@@ -379,7 +380,6 @@ export function ShipDeck(props: {
     const state = played();
     return state === undefined ? undefined : profile().game?.flags?.(state);
   });
-  const [frameDocked, setFrameDocked] = createSignal<string>();
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
   const drives = () => (played(), profile().game?.drives(session.extra) ?? profile().ship.drives);
@@ -4285,7 +4285,6 @@ export function ShipDeck(props: {
     },
     sheet,
     change: changeSheet,
-    dock: setFrameDocked,
     boards(answer) {
       frameBoard = answer;
     },
@@ -6045,7 +6044,7 @@ export function ShipDeck(props: {
       data-tray={hasDock() ? tray() : undefined}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
-      data-board={deckBoard() ?? frameDocked()}
+      data-board={deckBoard() ?? props.frameBoard}
       data-swapped={swapped()}
       data-list={hasDock() && !!snapshot() && planning() && open()}
       data-economy={economyInk()}

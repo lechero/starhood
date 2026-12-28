@@ -15,6 +15,13 @@
 .uc-vessel > button i {margin-left:auto;color:#93e5ff;font:16px var(--font-mono)}
 .uc-proposal {display:grid;padding:12px;gap:8px;background:#112b41}
 .uc-proposal span {padding:0}
+.uc-manifest {display:grid;gap:5px;border-bottom:1px solid #8cc9ff31;padding-bottom:9px;color:#c7e1ef;font:500 13px/1.35 var(--font-sans)}
+.uc-manifest b {color:#efefee;margin-bottom:3px}
+.uc-manifest > div {display:flex;justify-content:space-between;gap:8px}
+.uc-manifest strong {white-space:nowrap;color:#ffd58b}
+.uc-reports {flex:none;border:1px solid #94d8ff32;border-radius:12px;background:#0b1c2b}
+.uc-reports summary {cursor:pointer;padding:13px 12px;color:#9be2fc;font:600 14px/1.4 var(--font-sans)}
+.uc-reports .uc-list {padding:0 6px 6px}
 .uc-traffic .uc-go {min-height:46px}
 .sd[data-hud] [data-tool=couple] {background:#113947;color:#b5ffe8;border-color:#76ebcd7d}
 @media (max-width:760px) {
@@ -36,7 +43,7 @@
 @media (min-width:980px) and (min-height:640px) {
   .sd > .uc-bridge[data-orbit] {
     --edge:clamp(24px,4vw,86px);
-    grid-template-columns:51% 1fr;grid-template-rows:1fr auto minmax(0,1fr) auto;
+    grid-template-columns:51% minmax(0,1fr);grid-template-rows:minmax(150px,0.64fr) auto minmax(0,1.36fr) auto;
     background:radial-gradient(ellipse at 70% 20%,#12304b,#06101d 65%);
   }
   .uc-bridge[data-orbit] .uc-town-head {display:contents}
@@ -44,20 +51,112 @@
   .uc-bridge[data-orbit] .uc-host {height:min(89%,60vw);left:50%}
   .uc-bridge[data-orbit] .uc-town-title {grid-column:2;grid-row:1;align-self:end;margin:0 var(--edge) 18px}
   .uc-bridge[data-orbit] .uc-town-title small {font-size:12px;letter-spacing:.13em}
-  .uc-bridge[data-orbit] .uc-keeper {grid-column:2;grid-row:2;margin:0 var(--edge);min-height:174px;border-left:3px solid #8ce2ff;padding:20px 24px}
+  .uc-bridge[data-orbit] .uc-keeper {grid-column:2;grid-row:2;margin:0 var(--edge);min-height:clamp(100px,16dvh,148px);border-left:3px solid #8ce2ff;padding:20px 24px}
   .uc-bridge[data-orbit] .uc-keeper p {line-height:1.5}
   .uc-bridge[data-orbit] .uc-town-body {grid-column:2;grid-row:3;padding:20px var(--edge)}
-  .uc-bridge .uc-state {grid-row:4;justify-content:center;gap:40px;padding-block:16px}
+  .uc-bridge .uc-state {grid-row:4;justify-content:center;gap:12px clamp(14px,2.4vw,36px);padding-block:16px}
 }
 @media (max-width:979px), (max-height:639px) {
   .uc-bridge .uc-cmd kbd {display:none}
   .uc-bridge[data-orbit] .uc-cmd {min-height:48px}
 }
 @media (max-width:979px) and (min-height:700px) and (orientation:portrait) {
-  .uc-bridge[data-orbit] .uc-town-art[data-conversation] {height:35dvh;max-height:none;aspect-ratio:auto}
+  .uc-bridge[data-orbit] .uc-town-art[data-conversation] {max-height:none}
   .uc-bridge .uc-cmds {gap:12px}
   .uc-bridge .uc-cmd {padding-block:17px}
 }
 .uc-bridge .uc-go {min-height:46px}
 .uc-bridge .uc-go:disabled {background:#143956;color:#d4e4ed}
+
+/* The bridge keeps the speaker visible beside a single service at a time. */
+.uc-bridge .uc-town-body {outline:none;container:services / size}
+.uc-bridge button {touch-action:manipulation;cursor:pointer}
+.uc-bridge button:disabled {cursor:default}
+.uc-bridge .uc-back {min-height:44px}
+.uc-services {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.uc-services button,.uc-order-list button,.uc-offer {
+  display:flex;align-items:center;gap:12px;padding:14px 16px;text-align:left;color:#ecf7ff;
+  background:linear-gradient(112deg,#12304b,#0d2136);border:1px solid #8cc9ff31;border-radius:12px;
+}
+.uc-services button {min-height:clamp(72px,9dvh,100px)}
+.uc-services svg,.uc-service svg {flex:none;color:#91dcff}
+.uc-services [data-open=mission] svg,.uc-services [data-open=mission] small {color:#ffd58b}
+.uc-services [data-open=trade] svg,.uc-services [data-open=repairs] svg {color:#82efd1}
+.uc-services button:is(:hover,:focus-visible),.uc-order-list button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  background:#173d59;border-color:#76dff3;
+}
+.uc-services span {display:grid;gap:4px;min-width:0}
+.uc-services b,.uc-offer strong {font:640 clamp(14px,1.14vw,19px)/1.22 var(--font-sans)}
+.uc-services small,.uc-brief,.uc-offer span,.uc-order-list small,.uc-service .uc-cmd small {
+  margin:0;color:#b1ccdf;font:500 13px/1.35 var(--font-sans);
+}
+.uc-service {display:grid;gap:11px;min-width:0}
+.uc-service > header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.uc-service > header button,.uc-deal-controls button:not(.uc-go) {
+  min-height:44px;min-width:44px;padding-inline:12px;border-radius:10px;background:#13334a;color:#a6eaff;font:620 14px/1.2 var(--font-sans);
+}
+.uc-service > header h3 {margin:0;color:#a2d8ec;text-transform:uppercase;letter-spacing:.13em;font:620 12px/1.2 var(--font-mono)}
+.uc-service .uc-go {line-height:1.3}
+.uc-service .uc-go svg {color:inherit}
+.uc-service .uc-cmd small {margin-left:auto;color:#93e5ff}
+.uc-bridge .uc-offer {display:grid;align-items:start;gap:7px}
+.uc-offer progress {display:block;width:100%;height:10px;accent-color:#7eeed8}
+.uc-order-list {display:grid;gap:5px}
+.uc-order-list button {display:grid;grid-template-columns:40px 1fr auto minmax(72px,auto);gap:8px;min-height:46px;padding:7px 12px;font:550 14px/1.22 var(--font-sans)}
+.uc-order-list span {color:#91dfff;font:650 12px var(--font-mono);text-transform:uppercase}
+.uc-order-list span[data-sell] {color:#93f5d6}
+.uc-order-list strong {text-align:right;color:#ffd58b;font:600 13px var(--font-mono)}
+.uc-deal-controls {display:grid;grid-template-columns:44px 30px 44px auto 1fr;align-items:center;gap:7px}
+.uc-deal-controls output {color:white;text-align:center;font:600 15px var(--font-mono)}
+.uc-deal-controls button:disabled:not(.uc-go) {opacity:.55}
+@media (max-width:979px), (max-height:639px) {
+  .uc-bridge[data-orbit] .uc-town-head {position:relative;top:0}
+  .uc-bridge[data-orbit] .uc-keeper {min-height:0}
+  .uc-bridge[data-orbit] .uc-services button {min-height:clamp(67px,9dvh,100px)}
+  .uc-bridge[data-orbit] .uc-state {min-height:48px;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-evenly;gap:5px 8px}
+  .uc-services {gap:7px}
+  .uc-services button {padding:9px 10px;gap:8px;min-height:67px}
+  .uc-services small {font-size:11.5px}
+  .uc-services svg {width:19px}
+  .uc-service {gap:8px}
+  .uc-order-list button {padding:6px 9px;min-height:44px;font-size:13px;grid-template-columns:32px 1fr auto minmax(62px,auto)}
+  .uc-order-list small,.uc-order-list span {font-size:11px}
+  .uc-order-list strong {font-size:12px}
+}
+@media (max-width:979px) and (orientation:portrait) {
+  .uc-bridge[data-orbit] .uc-town-art[data-conversation] {height:clamp(140px,35dvh,390px);aspect-ratio:auto}
+  .uc-bridge[data-service=trade] .uc-town-art[data-conversation] {height:clamp(110px,100dvh - 526px,30dvh)}
+  .uc-bridge[data-service=mission] .uc-town-art[data-conversation] {height:clamp(110px,100dvh - 530px,35dvh)}
+}
+@media (min-width:700px) and (max-width:979px) and (max-height:600px) {
+  .uc-bridge[data-orbit] .uc-state {grid-template-columns:repeat(6,auto);min-height:38px}
+}
+@media (min-width:560px) and (max-height:360px) {
+  .sd > .uc-bridge[data-orbit] .uc-town-title p {display:none}
+  .sd > .uc-bridge[data-orbit] .uc-town-art[data-conversation] {height:35dvh;min-height:100px;aspect-ratio:auto}
+}
+@media (max-width:425px) {
+  .uc-deal-controls {gap:4px;grid-template-columns:44px 23px 44px auto 1fr}
+  .uc-deal-controls button {padding-inline:6px}
+}
+@media (max-width:359px) {
+  .uc-services button {padding:7px;gap:5px}
+  .uc-services svg {width:17px}
+  .uc-services b {font-size:13px}
+  .uc-deal-controls .uc-go {font-size:12px;padding-inline:3px}
+  .uc-deal-controls button:not(.uc-go) {padding-inline:6px}
+  .uc-bridge[data-orbit] .uc-state {font-size:10px;column-gap:4px}
+}
+/* A short panel may be a small phone, half a landscape screen or a desktop
+   window. Pair the offers so the quantity and total stay within reach. */
+@container services (max-height:374px) {
+  .uc-order-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .uc-order-list button {grid-template-columns:auto 1fr;gap:3px 5px;padding:7px;min-height:50px}
+  .uc-order-list b {text-align:right;font-size:12px}
+  .uc-order-list strong {font-size:12px}
+  .uc-order-list small {white-space:nowrap;letter-spacing:0}
+  .uc-service {gap:6px}
+  .uc-service .uc-brief {font-size:12px}
+  .uc-bridge .uc-offer {padding:10px 12px;gap:5px}
+}
 }

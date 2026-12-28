@@ -257,10 +257,11 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT);
-  // A short final approach can end before the next accounting step. Sync
-  // the tank at rest even when a fleet collar has no port call.
+  // A short final approach can end inside STEP. Settle the arrival time
+  // and tank before a captain quotes loading or repair work.
+  const alongside = facts.withShip && facts.phase === 'parked';
   const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
-  if (!came && !left && !due && !fuelled && dt < STEP && game.inPort !== undefined) return game;
+  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < STEP && game.inPort !== undefined) return game;
   if (dt < 0) return { ...game, at: facts.elapsed };
 
   let next: Game = { ...game, at: facts.elapsed, world: facts.world, inPort, fuel: Math.round(facts.fuel) };

@@ -213,6 +213,8 @@ export type RumourKind = 'price' | 'job' | 'claim' | 'raider' | 'crew';
 export interface Rumour {
   id: string;
   kind: RumourKind;
+  lead?: 'ship' | 'port';
+  source?: string;
   text: string;
   town: TownId;
   heard: number;
@@ -258,6 +260,8 @@ export interface Game {
   jobs: Job[];
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
+  /** Pods traded against each ship's finite order book this posting period. */
+  shipOrders?: { period: number; filled: Record<string, number> };
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */
   busy?: { until: number; what: string };

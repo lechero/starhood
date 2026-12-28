@@ -18,8 +18,11 @@ export const DRILL_PACK = 600;
 const busyUntil = (game: Game, hours: number) => Math.max(game.busy?.until ?? 0, game.at) + hours * HOUR;
 
 export function repairQuote(game: Game, town: TownId, points = Infinity) {
+  return hullQuote(game, towns[town].yard >= 2 ? REPAIR_YARD : REPAIR_OUTFITTER, points);
+}
+
+export function hullQuote(game: Game, rate: number, points = Infinity) {
   const max = sheet(game).hullPoints;
-  const rate = towns[town].yard >= 2 ? REPAIR_YARD : REPAIR_OUTFITTER;
   const worn = Math.max(0, max - game.hull);
   const mend = Math.max(0, Math.min(worn, points, Math.floor(game.purse / rate)));
   return { points: mend, worn, cost: mend * rate, rate, hours: Math.round(mend * HOURS_A_POINT * workPace(game, true) * 10) / 10, max };
@@ -29,10 +32,14 @@ export function repair(game: Game, town: TownId, points?: number): Did {
   const q = repairQuote(game, town, points);
   if (!q.worn) return no(answer(game, town, 'yard', 'sound', 'Her hull is sound: ' + game.hull + ' of ' + q.max + ' points.'));
   if (!q.points) return no(answer(game, town, 'yard', 'short', 'A point of hull costs ' + cr(q.rate) + ' here.'));
-  let next = book(game, 'Repair', say.booking('repair', { points: q.points, town: towns[town].name }), -q.cost);
+  return did(mendHull(game, towns[town].name, q), answer(game, town, 'yard', 'repaired', q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + q.hours + ' h.'));
+}
+
+export function mendHull(game: Game, workshop: string, q: ReturnType<typeof hullQuote>) {
+  let next = book(game, 'Repair', say.booking('repair', { points: q.points, town: workshop }), -q.cost);
   next = { ...next, hull: next.hull + q.points, busy: { until: busyUntil(game, q.hours), what: 'On the slip for repairs' } };
   next = { ...next, tally: { ...next.tally, mended: next.tally.mended + q.points } };
-  return did(crewSay(credit(next, 'engineer', q.points), 'repair'), answer(game, town, 'yard', 'repaired', q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + q.hours + ' h.'));
+  return crewSay(credit(next, 'engineer', q.points), 'repair');
 }
 
 export function upgrade(game: Game, town: TownId, id: LineId): Did {
