@@ -91,7 +91,7 @@ export function pinLapsed(
 export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
   const ring = s.orbitFor(id);
   const outer = facilitiesFor(id).some((p) => (p.slot ?? 0) >= 8);
-  const stations = ring.radius * (fleetFor(id).length ? 1.98 : outer ? 1.72 : 1.35);
+  const stations = ring.radius * (fleetFor(id, s.merchantFleet).length ? 1.98 : outer ? 1.72 : 1.35);
   const system =
     id === 'earth' || id === 'moon'
       ? 505000

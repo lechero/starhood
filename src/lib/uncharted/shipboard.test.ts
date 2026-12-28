@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { holdsTrue } from './bar';
 import { callers, captainOf } from './captains';
 import { massOf, newGame, tick } from './game';
-import { freePods, goodsNames, ownCost, ownPods, quoteSell, stow } from './goods';
-import { accept, cancel, firstOffers, handOver, payOf, settlement, WINDOW_DAYS } from './jobs';
+import { buy, freePods, goodsNames, ownCost, ownPods, quoteSell, sell, stow } from './goods';
+import { accept, cancel, estimate, firstOffers, handOver, jobHold, payOf, settlement, WINDOW_DAYS } from './jobs';
 import { readGame } from './save';
 import { askAround, briefing, duty, heardAboard, homePort, localTender, mission, nextSupply, shipGoods, shipRepair, signMission, tradePods, tradeQuote, workshopQuote } from './shipboard';
-import { balance, facts, ok, refusal, sailTo } from './test-kit';
-import { towns } from './towns';
+import { balance, DEC_2026, facts, ok, refusal, sailTo } from './test-kit';
+import { towns, typicalBurn, typicalDays } from './towns';
 import { cr, DAY, townIds, type Game } from './types';
 
 const tender = captainOf('fleet/wayfarer')!;
@@ -17,6 +17,80 @@ const reload = (game: Game) => readGame(JSON.parse(JSON.stringify(game)))!;
 function finish(game: Game) {
   return tick(game, { ...facts(game.busy!.until, game.world ?? 'earth', 'parked'), withShip: true });
 }
+
+describe('local fleets', () => {
+  it.each(townIds)('has company, repairs and a local trade at %s', (town) => {
+    const here = callers.filter((c) => homePort(c) === town);
+    expect(here.length).toBeGreaterThanOrEqual(2);
+    expect(duty(localTender(here[0])).workshop?.ceiling).toBe(1);
+    for (const captain of here) {
+      const { destination, stock, work } = duty(captain);
+      if (!destination) continue;
+      const goods = work[1][2];
+      expect(towns[town].lanes).toContain(destination);
+      expect(towns[town].sells).toContain(goods);
+      expect(towns[destination].wants).toContain(goods);
+      const other = here.find((c) => c !== captain)!;
+      const trade = stock.find(([id]) => duty(other).wants.some(([want]) => want === id))!;
+      const game = newGame(99);
+      const bought = reload(ok(tradePods(game, captain, trade[0], 1)));
+      const sold = ok(tradePods(bought, other, trade[0], 1));
+      expect(sold.purse).toBeGreaterThan(game.purse);
+      expect(sold.purse).toEqual(balance(sold));
+      const report = ok(askAround(game, captain, 'ship')).rumours[0];
+      expect(report.text).toContain(towns[town].worldName + ' orbit');
+      expect(report.text).toContain(other.name);
+    }
+  });
+
+  it('keeps long jobs in range over three years of changing distances and switches to local work in bad windows', () => {
+    let diverted = 0;
+    for (const captain of callers.filter((c) => duty(c).destination)) {
+      const game = { ...newGame(12, DEC_2026), world: captain.ship.id };
+      const lane = duty(captain).destination!;
+      let crossings = 0;
+      for (let day = 0; day < 1095; day += 17) {
+        const now = { ...game, at: day * DAY };
+        const job = mission(now, captain);
+        expect(jobHold(now, job)).toBeUndefined();
+        if (job.from === job.to) {
+          if (typicalDays(job.from, lane, now) > 120 || typicalBurn(job.from, lane, now) > 1) diverted++;
+          continue;
+        }
+        crossings++;
+        const quote = estimate(now, job);
+        expect(job.days).toBeGreaterThan(quote.days);
+        expect(quote.leaves).toBeGreaterThan(0);
+        expect(mission(reload(now), captain)).toEqual(job);
+      }
+      expect(crossings).toBeGreaterThan(0);
+    }
+    expect(diverted).toBeGreaterThan(0);
+  });
+
+  it.each(['cells', 'filters', 'ceramics', 'optics'] as const)('trades %s at the exchange and on both sides of a collar', (goods) => {
+    const from = townIds.find((town) => towns[town].sells.includes(goods))!;
+    const to = townIds.find((town) => towns[town].wants.includes(goods))!;
+    const seller = callers.find((c) => duty(c).stock.some(([id]) => id === goods))!;
+    const buyer = callers.find((c) => duty(c).wants.some(([id]) => id === goods))!;
+    const game = newGame(123);
+    const aboard = reload(ok(buy(game, from, goods, 2)));
+    const sold = ok(tradePods(aboard, buyer, goods, 2));
+    const restocked = reload(ok(tradePods(sold, seller, goods, 1)));
+    expect(ok(sell(restocked, to, goods, 1)).hold).toEqual([]);
+  });
+
+  it('follows scarcity at home while keeping the ship’s own order book', () => {
+    const game = newGame(6);
+    const gardener = captainOf('fleet/verdancy')!;
+    const price = (g: Game) => tradeQuote(g, gardener, 'filters')!;
+    const bought = ok(buy(game, 'phobos-yard', 'filters', 14));
+    expect(price(bought).price).toBeGreaterThan(price(game).price);
+    expect(price(bought).left).toBe(price(game).left);
+    expect(price({ ...bought, at: 10 * DAY }).price).toBe(price(game).price);
+    expect(price(ok(buy(game, 'ishtar', 'filters', 14))).price).toBe(price(game).price);
+  });
+});
 
 describe('shipboard trade', () => {
   it('reads legacy saves and rejects fractional or negative order counts', () => {

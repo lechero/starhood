@@ -374,7 +374,7 @@ export class ShipSession {
     const escortFix = escort?.state;
     const index = escortFix && gravity.orbitalHost(escortFix.position, references);
     const escortHost = index === undefined ? undefined : gravity.layout.nodes[index].body.id;
-    return { state, jd, force: this.force, escortFix, escortHost };
+    return { state, jd, force: this.force, escortFix, escortHost, merchantFleet: !this.navy };
   }
 
   // A known orbit is not a sensor fix. In particular a silent hostile behind
@@ -1816,6 +1816,7 @@ export class ShipSession {
     const status = {
       // What the charts write beside her.
       shipName: this.name,
+      merchantFleet: !this.navy,
       mass: this.ship.mass,
       jobs: this.jobs,
       industry: this.industry,

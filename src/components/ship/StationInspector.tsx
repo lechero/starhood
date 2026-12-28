@@ -162,7 +162,7 @@ export function StationInspector(props: {
   }
   const host = createMemo(() => props.port.id);
   const sites = createMemo(() => facilitiesFor(host()));
-  const fleet = createMemo(() => fleetFor(host()));
+  const fleet = createMemo(() => fleetFor(host(), props.status.merchantFleet));
   const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...craft] : fleet()));
   const aircraft = () => {
     const id = capital()?.hull;

@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { PassageQuote } from '~/engine/ship-session';
 import { facilityKey } from '~/lib/flight/ship-stations';
-import { callers, captainOf, returnPort, type Captain } from '~/lib/uncharted/captains';
+import { callers, captainOf, orbitName, returnPort, type Captain } from '~/lib/uncharted/captains';
 import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { daysAboard, fuelQuote } from '~/lib/uncharted/harbour';
 import { fares } from '~/lib/uncharted/fares';
@@ -12,7 +12,8 @@ import {
   askAround, briefing, duty, heardAboard, homePort, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
   signMission, tradePods, tradeQuote, workshopQuote,
 } from '~/lib/uncharted/shipboard';
-import { towns } from '~/lib/uncharted/towns';
+import { freightOf } from '~/lib/uncharted/port-kit';
+import { townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ContactArt } from './art';
@@ -64,7 +65,7 @@ export function LocalFleet(props: Frame) {
     if (props.deck.preview() || status.freeFlight) return;
     if (status.phase !== 'parked' && status.phase !== 'arrived') return;
     const world = props.deck.session().ship.reference.id;
-    if (world === 'earth' || world === 'moon') return world;
+    if (townOn(world)) return world;
   });
   const held = () => props.deck.status().passage;
   const [expanded, setExpanded] = createSignal<boolean>();
@@ -94,7 +95,7 @@ export function LocalFleet(props: Frame) {
           <DockKey deck={props.deck} ui={props.ui} />
           <div class="uc-contacts">
             <button class="uc-ships" aria-expanded={open() ? 'true' : 'false'} onClick={() => setExpanded(!open())}>
-              <Icon name="wren" size={21} />Ships in {world() === 'earth' ? 'Earth' : 'lunar'} orbit
+              <Icon name="wren" size={21} />Ships in {orbitName(world())} orbit
             </button>
             <Show when={open()}>
               <p>Fly alongside and choose Hard dock to trade, ask for repairs, take a mission or hear rumours.</p>
@@ -209,7 +210,7 @@ function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, c
                 onClick={() => { setPicked(goods); setCount(1); }}
               >
                 <span data-sell={!row().buy}>{row().buy ? 'Buy' : 'Sell'}</span>
-                <b>{goodsNames[goods]}</b>
+                <b><img src={freightOf(goods).small} alt="" />{goodsNames[goods]}</b>
                 <small>{row().left} left</small>
                 <strong>{cr(row().price)}</strong>
               </button>
@@ -379,7 +380,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
           <ContactArt name={who().name} contact={who()} room={who().room + ' aboard ' + ship().name} />
         </div>
         <div class="uc-town-title">
-          <small><i class="uc-emblem" />{ship().id === 'moon' ? 'Lunar' : 'Earth'} orbit · {who().room}</small>
+          <small><i class="uc-emblem" />{ship().id === 'moon' ? 'Lunar' : orbitName(ship().id)} orbit · {who().room}</small>
           <h2>{ship().name}</h2>
           <p>{ship().faction} · {ship().kind} · {ship().span.toLocaleString('en-US')} m</p>
         </div>

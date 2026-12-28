@@ -55,7 +55,7 @@ export const FARE_FULL_DAYS = 30;
 /** What one head of a party pays for a crossing of so many days. */
 export const headRate = (fare: Pick<Fare, 'boarding' | 'perDay'>, days: number) =>
   fare.boarding + fare.perDay * Math.min(days, FARE_FULL_DAYS) + (fare.perDay / 4) * Math.max(0, days - FARE_FULL_DAYS);
-const allowed = (days: number) => Math.ceil(days * 1.45 + 2.5);
+export const allowed = (days: number) => Math.ceil(days * 1.45 + 2.5);
 const round50 = (n: number) => Math.max(50, Math.round(n / 50) * 50);
 
 /** A cargo for one of the ports this board posts for: its own lanes, or the ports named. */
@@ -175,12 +175,18 @@ export function jobHold(game: Game, offer: Offer) {
     return 'Too far for her tanks this month: about ' + (burn / 1000).toFixed(1) + ' t of fuel, and she carries ' + sheet(game).tankKg / 1000 + ' t.';
 }
 
+export function passageExpenses(from: TownId, days: number, kilos: number, dailyWages: number, people: number) {
+  const fuel = Math.round(kilos * towns[from].fuelPerTonne / 1000);
+  const wages = Math.round(dailyWages * days);
+  const provisions = Math.round(people * days * towns[from].provisionsPerHeadDay);
+  return { fuel, wages, provisions };
+}
+
 /** What a job costs to carry and what it leaves, so nobody needs a calculator. */
 export function estimate(game: Game, offer: Offer) {
   const days = typicalDays(offer.from, offer.to, game);
-  const fuel = Math.round((typicalBurn(offer.from, offer.to, game) * sheet(game).tankKg * towns[offer.from].fuelPerTonne) / 1000);
-  const wages = Math.round(wagesPerDay(game) * days);
-  const provisions = Math.round((heads(game) + offer.heads) * days * towns[offer.from].provisionsPerHeadDay);
+  const kilos = typicalBurn(offer.from, offer.to, game) * sheet(game).tankKg;
+  const { fuel, wages, provisions } = passageExpenses(offer.from, days, kilos, wagesPerDay(game), heads(game) + offer.heads);
   const pay = payOf(game, offer);
   return { days, fuel, wages, provisions, pay, leaves: pay - fuel - wages - provisions };
 }

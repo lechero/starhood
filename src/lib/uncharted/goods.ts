@@ -18,6 +18,10 @@ export const goodsNames: Record<GoodsId, string> = {
   'iron-nickel': 'Iron-nickel',
   basalt: 'Basalt',
   pgm: 'Platinum group',
+  optics: 'Optics',
+  ceramics: 'Heat tiles',
+  filters: 'Air filters',
+  cells: 'Power cells',
 };
 
 /** What a pod is worth at each exchange on a quiet day, with the reason in a word. */
@@ -29,6 +33,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     metals: [150, 'the yards'],
     'iron-nickel': [320, 'the yards'],
     pgm: [2_400, 'the electronics works'],
+    optics: [180, 'precision glassworks'],
+    filters: [146, 'the ring breathes'],
+    ceramics: [198, 'reentry shields'],
   },
   shackleton: {
     propellant: [60, 'made here'],
@@ -37,6 +44,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     food: [120, 'nothing grows'],
     hydrate: [210, 'the fuel works'],
     basalt: [85, 'the builders'],
+    cells: [128, 'solar farms'],
+    optics: [206, 'polar observatories'],
+    filters: [169, 'dust in the locks'],
   },
   'phobos-yard': {
     food: [70, 'the farms of Mars'],
@@ -45,6 +55,10 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     ice: [150, 'the farms'],
     metals: [240, 'the slips'],
     'iron-nickel': [280, 'the slips'],
+    filters: [88, 'grown fibre membranes'],
+    cells: [197, 'yard cranes'],
+    ceramics: [207, 'atmospheric landers'],
+    optics: [250, 'the survey office'],
   },
   occator: {
     ice: [60, 'cut below'],
@@ -54,6 +68,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     'iron-nickel': [150, 'for the trip in'],
     basalt: [40, 'ballast'],
     pgm: [1_100, 'for the trip in'],
+    cells: [228, 'the freezer banks'],
+    filters: [212, 'ice dust'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -61,6 +77,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     food: [130, 'no ground to grow on'],
     ice: [200, 'water is weight'],
     metals: [190, 'the raft grows'],
+    filters: [95, 'scrubber workshops'],
+    ceramics: [230, 'skimmer shields'],
+    optics: [252, 'weather cameras'],
   },
   terminator: {
     metals: [95, 'smelted on the spot'],
@@ -71,6 +90,10 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     food: [150, 'far from any farm'],
     ice: [210, 'nothing stays frozen'],
     machinery: [270, 'the heat eats it'],
+    ceramics: [102, 'solar kilns'],
+    optics: [156, 'annealed in shadow'],
+    cells: [214, 'night shifts'],
+    filters: [187, 'foundry fumes'],
   },
   rheasilvia: {
     metals: [120, 'refined below'],
@@ -81,6 +104,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     propellant: [230, 'ore ships bound in'],
     'iron-nickel': [170, 'the refinery'],
     pgm: [1_200, 'for the trip in'],
+    ceramics: [116, 'fired basalt'],
+    cells: [232, 'the quarry winches'],
+    filters: [214, 'the crushers'],
   },
   'psyche-deep': {
     'iron-nickel': [120, 'the whole world is ore'],
@@ -89,6 +115,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     ice: [140, 'a world of metal'],
     propellant: [260, 'nobody makes it here'],
     pgm: [1_150, 'for the trip in'],
+    cells: [142, 'nickel electrodes'],
+    optics: [322, 'shaft alignment'],
+    filters: [242, 'metal dust'],
   },
   // The black market: no papers, so dearer to buy and better to sell.
   'pallas-freehold': {
@@ -101,6 +130,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     basalt: [70, 'no questions'],
     pgm: [1_500, 'no questions'],
     metals: [230, 'no questions'],
+    optics: [262, 'salvaged lenses'],
+    cells: [255, 'no questions'],
+    ceramics: [245, 'no questions'],
   },
 };
 
@@ -122,6 +154,11 @@ const mid = (town: TownId, goods: GoodsId, pushed: number) => {
   if (base === undefined) return undefined;
   return base * (1 - SWING * Math.max(-1, Math.min(1, pushed / (towns[town].depth ?? DEPTH))));
 };
+/** A captain follows local scarcity but fills orders from a separate hold. */
+export function shipPrice(game: Game, town: TownId, goods: GoodsId, usual: number) {
+  const base = prices[town][goods]?.[0];
+  return base ? usual * mid(town, goods, glut(game, town, goods))! / base : usual;
+}
 export const sellsHere = (town: TownId, goods: GoodsId) => towns[town].sells.includes(goods);
 export const wantsHere = (town: TownId, goods: GoodsId) => towns[town].wants.includes(goods);
 
