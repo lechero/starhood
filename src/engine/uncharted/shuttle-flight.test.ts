@@ -1,11 +1,11 @@
 import { Group, PerspectiveCamera, Quaternion, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { J2000 } from '../../lib/astro/constants';
-import { massOf } from '../../lib/uncharted/game';
+import { massOf, tick } from '../../lib/uncharted/game';
 import { magpie } from '../../lib/uncharted/ship';
 import { launchShuttle, shuttleOffers } from '../../lib/uncharted/shuttle';
 import { shuttleFlight } from '../../lib/uncharted/shuttle-flight';
-import { lying, ok } from '../../lib/uncharted/test-kit';
+import { facts, lying, ok } from '../../lib/uncharted/test-kit';
 import { ShipSession } from '../ship-session';
 import { crossing, makeShuttleFlight } from './shuttle-flight';
 
@@ -29,7 +29,7 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
   const game = lying();
   const run = shuttleOffers(game).find((offer) => offer.kind === kind)!;
   const launched = ok(launchShuttle(game, run.id, 0));
-  const trip = launched.shuttle!.active!;
+  const trip = launched.shuttle!.runs[0];
   const session = new ShipSession(() => {}, J2000, 1000, {
     name: magpie.name, navy: false, mass: () => massOf(game), fuel: magpie.tankKg,
   });
@@ -79,4 +79,42 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
   scene.update({ ...frame, game, status: session.snapshot(), focus: false, origin: new Vector3() });
   expect(scene.root.children).toHaveLength(0);
   scene.dispose();
+});
+
+it('switches the camera between two live craft and retires only the returning Wren', () => {
+  const game = lying();
+  game.crew.push({ id: 'pavo-lindahl', name: 'Pavo Lindahl', station: 'pilot', skill: 2, wage: 9, work: 0 });
+  game.craft.push({ kind: 'wren', name: 'Wren Two' });
+  const [fare, freight] = shuttleOffers(game);
+  const first = ok(launchShuttle(game, fare.id, 0));
+  const both = ok(launchShuttle(first, freight.id, 0));
+  const session = new ShipSession(() => {}, J2000, 1000, {
+    name: magpie.name, navy: false, mass: () => massOf(game), fuel: magpie.tankKg,
+  });
+  const scene = makeShuttleFlight(new Texture(), 0);
+  scene.root.scale.setScalar(236 / (360 * 140));
+  const camera = new PerspectiveCamera(38, 390 / 844, .01, 100);
+  const frame = {
+    ship: new Group(), station: new Group(), camera, focus: true, origin: new Vector3(),
+    input: { azimuth: 0, polar: 1 }, width: 390, height: 844, focal: 422 * camera.projectionMatrix.elements[5], dt: 0,
+  };
+  const follow = (cradle: number, elapsed: number) => {
+    session.ship.clock.elapsed = elapsed;
+    session.ship.sync();
+    scene.update({ ...frame, game: tick(both, facts(elapsed, 'earth')), cradle, status: session.snapshot() });
+    camera.updateMatrixWorld();
+    const craft = scene.root.getObjectByName('Shuttle ' + (cradle + 1))!.getObjectByName('Wren')!;
+    const point = craft.localToWorld(new Vector3()).project(camera);
+    expect(Math.abs(point.x)).toBeLessThan(.01);
+    expect(Math.abs(point.y)).toBeLessThan(1);
+    return camera.position.clone();
+  };
+  const start = follow(0, 120);
+  expect(follow(1, 120)).not.toEqual(start);
+  expect(follow(0, 120)).toEqual(start);
+  expect(scene.root.children).toHaveLength(2);
+  follow(1, both.shuttle!.runs[0].until);
+  expect(scene.root.children.map((c) => c.name)).toEqual(['Shuttle 2']);
+  scene.dispose();
+  expect(scene.root.children).toHaveLength(0);
 });

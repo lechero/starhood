@@ -361,7 +361,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
       }
       case 'fuel': return cr(delivery().perTonne) + ' / t';
       case 'talk': return 'Story & advice';
-      case 'shuttle': return game().shuttle?.active ? 'In flight' : 'Earn in orbit';
+      case 'shuttle': return game().shuttle?.runs.length ? game().shuttle!.runs.length + ' in flight' : 'Earn in orbit';
     }
   };
   const referral = createMemo(() => introduction(game(), who()));

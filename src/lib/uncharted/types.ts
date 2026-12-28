@@ -144,7 +144,7 @@ export interface Craft {
   name: string;
   pack?: 'drill';
   /** Out at a site until then, digging. */
-  away?: { site: string; since: number; until: number; pods: number; goods: GoodsId };
+  away?: { site: string; since: number; until: number; pods: number; goods: GoodsId; pilot?: string };
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
@@ -264,6 +264,21 @@ export interface Note {
   text: string;
 }
 
+export interface ShuttleTrip {
+  cradle: number;
+  /** The ship's regular watch flies one boat without a specialist. */
+  pilot?: string;
+  since: number;
+  until: number;
+  kind: 'Fare' | 'Freight';
+  route: string;
+  load: string;
+  gross: number;
+  fuel: number;
+  /** Older postings only saved the two names in route. */
+  manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
+}
+
 export interface Game {
   v: 1;
   seed: number;
@@ -292,13 +307,8 @@ export interface Game {
   shuttle?: {
     day: number;
     served: string[];
-    active?: {
-      cradle: number; since: number; until: number; kind: 'Fare' | 'Freight';
-      route: string; load: string; gross: number; fuel: number;
-      /** Older postings only saved the two names in route. */
-      manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
-    };
-    receipt?: string;
+    runs: ShuttleTrip[];
+    receipts: string[];
   };
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */

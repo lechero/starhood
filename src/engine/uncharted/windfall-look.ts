@@ -12,8 +12,8 @@ export interface WindfallLook {
   pods: number;
   /** Port cradle, then starboard, then the two a yard adds ahead of them. Nothing: no craft is kept there. */
   cradles: readonly (CradleLook | undefined)[];
-  /** This cradle's boat is drawn by the full orbital flight. */
-  flying?: number;
+  /** Boats already drawn in the orbital flight scene. */
+  flying?: readonly number[];
   /** The tier of each line a yard has fitted, 0 to 3. A line left out stands at 0. */
   upgrades?: Readonly<Partial<Record<LineId, Tier>>>;
   /** Hull points left as a share of what her frame has: 1 is whole. Left out: whole. */
@@ -61,7 +61,7 @@ export function lookKey(look: WindfallLook) {
   return [
     Math.max(0, Math.round(look.pods)),
     look.cradles.map((cradle) => cradle ?? '-').join(','),
-    look.flying,
+    look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
     hurtOf(look.hull),
     look.shield ? 'shield' : '',

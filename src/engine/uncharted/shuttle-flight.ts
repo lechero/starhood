@@ -81,10 +81,15 @@ function arm(length: number) {
   return b.geometry();
 }
 
-function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
+function sortie(formation: Group, dot: Texture, trip: Trip, keel: number) {
   const manifest = manifestOf(trip);
   const client = captainOf(manifest.captain ?? '');
   if (!client) return;
+  const root = new Group();
+  root.name = 'Shuttle ' + (trip.cradle + 1);
+  formation.add(root);
+  // Separate approach lanes, even if two bookings use the same captain.
+  const lane = [0, -1, 1, -2][trip.cradle];
   const skin = hullMaterial();
   const wren = makeWren(skin);
   const fare = trip.kind === 'Fare';
@@ -118,7 +123,7 @@ function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
   function follow(frame: TenderFrame, flight: ShuttleFlight) {
     const { camera, origin, width, height, input, focal } = frame;
     const { phase, t } = flight;
-    const unit = root.scale.x;
+    const unit = formation.scale.x;
     const dock = phase === 'pickup' || phase === 'delivery' ? 1 :
       phase === 'approach' ? ease((t - .74) / .26) :
       phase === 'loaded' ? ease((Math.abs(t - .5) - .24) / .26) :
@@ -132,7 +137,7 @@ function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
     const { position, quaternion } = wren.root;
     const target = new Vector3(-dock * (fare ? 5 : 2), -dock * (fare ? 4.8 : 3.5), -dock * (fare ? 0 : 2.4));
     const view = new Vector3(Math.sin(angle) * Math.cos(pitch), -Math.cos(angle) * Math.cos(pitch), Math.sin(pitch));
-    target.applyQuaternion(quaternion).add(position).multiplyScalar(unit).add(root.position);
+    target.applyQuaternion(quaternion).add(position).multiplyScalar(unit).add(formation.position);
     camera.position.copy(view).applyQuaternion(quaternion).multiplyScalar(range * unit).add(target);
     const oldUp = camera.up.clone();
     camera.up.copy(up).applyQuaternion(quaternion);
@@ -151,18 +156,18 @@ function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
     const port = status.local?.port ?? returnPort(status.reference);
     const site = facilityPositions(status, ring).find((p) => p.port.slot === port.slot);
     if (!fleet || !site) return false;
-    const local = (v: Vector3) => v.clone().sub(root.position).divideScalar(root.scale.x);
+    const local = (v: Vector3) => v.clone().sub(formation.position).divideScalar(formation.scale.x);
     const clientHere = company?.name === fleet.ship.name;
     const [x, y, z] = fleet.tangent;
     const pose = hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), new Quaternion());
     const at = clientHere ? local(company.position) : new Vector3(...fleet.offset).multiplyScalar(1000).add(centre);
     ship.root.quaternion.copy(pose);
-    ship.root.position.set(0, -offset, 0).applyQuaternion(pose).add(at);
+    ship.root.position.set(32 * lane, -offset, 0).applyQuaternion(pose).add(at);
     const [tx, ty, tz] = orbitQuarter(ring, site.offset);
     const yardPose = station?.quaternion ?? hullPose(Math.atan2(ty, tx), Math.atan2(tz, Math.hypot(tx, ty)), new Quaternion());
     const hub = station ? local(station.position) : new Vector3(...site.offset).multiplyScalar(1000).add(centre);
     berth.root.quaternion.copy(yardPose);
-    berth.root.position.set(42, -30, -65).applyQuaternion(yardPose).add(hub);
+    berth.root.position.set(42 + 32 * trip.cradle, -30, -65).applyQuaternion(yardPose).add(hub);
     const flight = shuttleFlight(trip, status.state.elapsed);
     const { phase, t } = flight;
     const home = cradle(trip.cradle, phase === 'launch' ? t : phase === 'recovery' ? 1 - t : 1, frame.ship, keel);
@@ -217,14 +222,14 @@ function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
     return true;
   }
   return {
-    update, since: trip.since,
+    update, root, since: trip.since,
     zoom(factor: number) {
       if (!eye) return false;
       zoom = Math.max(.48, Math.min(2.6, zoom * factor));
       return true;
     },
     dispose() {
-      root.clear();
+      root.removeFromParent();
       visitor?.dispose();
       yard?.dispose();
       wren.dispose();
@@ -239,18 +244,35 @@ function sortie(root: Group, dot: Texture, trip: Trip, keel: number) {
 export function makeShuttleFlight(dot: Texture, keel: number): Tender {
   const root = new Group();
   root.visible = false;
-  let active: ReturnType<typeof sortie>;
+  const fleet = new Map<number, NonNullable<ReturnType<typeof sortie>>>();
+  let followed: ReturnType<typeof sortie>;
   return {
     root,
     update(frame) {
-      const run = (frame.game as Game | undefined)?.shuttle?.active;
-      if (run?.since !== active?.since) {
-        active?.dispose();
-        active = run && sortie(root, dot, run, keel);
+      const runs = (frame.game as Game | undefined)?.shuttle?.runs ?? [];
+      followed = undefined;
+      for (const [cradle, boat] of fleet) {
+        if (runs.some((r) => r.cradle === cradle && r.since === boat.since)) continue;
+        boat.dispose();
+        fleet.delete(cradle);
       }
-      root.visible = active?.update(frame) ?? false;
+      root.visible = false;
+      const selected = frame.cradle ?? runs[0]?.cradle;
+      for (const run of runs) {
+        const boat = fleet.get(run.cradle) ?? sortie(root, dot, run, keel);
+        if (!boat) continue;
+        fleet.set(run.cradle, boat);
+        const focus = frame.focus && run.cradle === selected;
+        boat.root.visible = boat.update({ ...frame, focus });
+        if (boat.root.visible) root.visible = true;
+        if (focus) followed = boat;
+      }
     },
-    zoom: (factor) => active?.zoom(factor) ?? false,
-    dispose() { active?.dispose(); },
+    zoom: (factor) => followed?.zoom(factor) ?? false,
+    dispose() {
+      for (const boat of fleet.values()) boat.dispose();
+      fleet.clear();
+      followed = undefined;
+    },
   };
 }

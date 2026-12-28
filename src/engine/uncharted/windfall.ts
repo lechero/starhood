@@ -269,7 +269,7 @@ function make(dot: Texture): PlayerHull {
   // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
   const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
   let before: readonly (CradleLook | undefined)[] | undefined;
-  let flying: number | undefined;
+  let paidFlights: readonly number[] | undefined;
   const place = (i: number, way: 'launch' | 'recovery', t: number) => {
     const { at, heading } = onCradleFlight(i, way, t);
     wrens[i].root.position.set(...at);
@@ -335,7 +335,7 @@ function make(dot: Texture): PlayerHull {
         flown = flights[i];
       // She leaves her cradle and comes home to it under her own power, carrying what she carried. A turn
       // on the way starts from where she is. The first look is how she is found: nobody flies then.
-      if (flying === i || look.flying === i) {
+      if (paidFlights?.includes(i) || look.flying?.includes(i)) {
         flights[i] = undefined;
         place(i, 'launch', 0);
       } else if (before && was && was !== 'away' && states[i] === 'away') flights[i] = { way: 'launch', t: flown ? 1 - flown.t : 0 };
@@ -351,7 +351,7 @@ function make(dot: Texture): PlayerHull {
       glows[i].visible = !!load;
     });
     before = states;
-    flying = look.flying;
+    paidFlights = look.flying;
     wear('Cradle lamps', held.slice(0, cradles).map((load) => (load ? 1 : 0)).join(''), () =>
       cradleLamps(held.slice(0, cradles).map((load) => !!load)),
     );

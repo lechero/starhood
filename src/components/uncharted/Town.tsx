@@ -239,11 +239,12 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </p>
           )}
         </Show>
-        <Show when={!game().busy && game().shuttle?.active}>
+        <Show when={game().shuttle?.runs[0]}>
           {(trip) => (
-            <p class="uc-busy uc-town-busy">
-              <Icon name="wren" size={18} /> {game().craft[trip().cradle].name} returns in {hoursLeft(trip().until - now())}
-              <button onClick={() => props.deck.wait(trip().until - now() + 1)}>Wait for return</button>
+            <p class="uc-busy uc-town-busy uc-flight-bar">
+              <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
+              <button onClick={() => props.ui.watch(trip().cradle)}>Watch</button>
+              <button onClick={() => props.deck.wait(trip().until - now())}>Wait for return</button>
             </p>
           )}
         </Show>

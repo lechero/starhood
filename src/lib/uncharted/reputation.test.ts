@@ -88,7 +88,7 @@ describe('personal standing', () => {
     const run = shuttleOffers(start)[0];
     const out = reload(ok(launchShuttle(start, run.id, start.at)));
     expect(settleShuttle(out).contacts).toBeUndefined();
-    const home = settleShuttle({ ...out, at: out.shuttle!.active!.until });
+    const home = settleShuttle({ ...out, at: out.shuttle!.runs[0].until });
     expect(standing(home, run.captain).points).toBe(1);
     expect(greeting(home, run.captain)).toContain(run.load.toLowerCase());
     expect(settleShuttle(home)).toBe(home);

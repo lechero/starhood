@@ -12,7 +12,7 @@ export function CourseKey(props: { deck: DeckFrame; ui: Ui; target?: string; onL
   const alongside = () => status().passage?.state === 'keeping' && status().passage?.to === goal()?.stop;
   const locked = () => status().passage?.state === 'keeping' && status().passage?.hardDock;
   const hold = () => {
-    if ((props.deck.played() as Game).shuttle?.active) return 'Wait for the shuttle';
+    if ((props.deck.played() as Game).shuttle?.runs.length) return 'Wait for shuttles';
     if (props.deck.preview()) return 'Leave preview first';
     if (status().freeFlight || (status().phase !== 'parked' && status().phase !== 'arrived')) return 'Available on arrival';
     if (alongside() && locked()) return 'Docked here';

@@ -300,7 +300,7 @@ describe('Windfall on the main view', () => {
 
     // A paid trip has its own moving hull. Do not run a second short launch
     // or recovery behind it, including on an instant wait for return.
-    showWindfall({ pods: 0, cradles: ['away', 'away'], flying: 1 });
+    showWindfall({ pods: 0, cradles: ['away', 'away'], flying: [1] });
     expect(damage.update(undefined, 0.016, 800)).toBe(false);
     expect(second.visible).toBe(false);
     showWindfall({ pods: 0, cradles: ['away', 'drill'] });

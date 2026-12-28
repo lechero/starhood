@@ -23,7 +23,7 @@ import { magpie } from '~/lib/uncharted/ship';
 import { placeName, townOn, towns, typicalBurn, typicalDays } from '~/lib/uncharted/towns';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
 import { cradleLooks } from './cradle-look';
-import { cr, dayOf, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { DeckPlan } from './DeckPlan';
@@ -36,9 +36,10 @@ import { CaptainBook } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
-import { PortWork, ShuttleReturn, ShuttleWork } from './Earnings';
+import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
 import { ShuttleWatch } from './ShuttleWatch';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
+import { flying, runsOf } from '~/lib/uncharted/shuttle-roster';
 import './bridge.css';
 import './flow.css';
 
@@ -78,7 +79,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   function ashore(place?: PlaceId, fromCard = false) {
     const here = town();
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
-    ui().watch(false);
+    ui().watch(undefined);
     ui().setSaid('');
     const door = place && towns[here].places.includes(place) ? place : undefined;
     ui().setPlace(door);
@@ -222,7 +223,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               <Icon name="hull" size={17} />
               <span>
                 <small>Status · {day(now())}</small>
-                <b>{game().shuttle?.active ? 'Shuttle out · ' + hoursLeft(game().shuttle!.active!.until - now()) : ways.where()}</b>
+                <b>{runsOf(game()).length ? runsOf(game()).length + ' flying · ' + hoursLeft(runsOf(game())[0].until - now()) : ways.where()}</b>
               </span>
             </button>
             <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
@@ -314,7 +315,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (!props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
+      if (props.ui.watching() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {
@@ -377,7 +378,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => ({
       pods: usedPods(game()),
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
-      flying: game().shuttle?.active?.cradle,
+      flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
       hull: game().hull / sheet(game()).hullPoints,
     }),
@@ -424,12 +425,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
-    return Math.max(0, ...shuttleOffers(game(), local()).map((r) => r.net));
+    return Math.max(0, ...shuttleOffers(game(), bridge() ?? local()).map((r) => r.net));
   });
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
-    if (g.busy || g.shuttle?.active || !here) return;
+    if (g.busy || runsOf(g).length || !here) return;
     const delivery = g.jobs.find((j) => j.loaded && j.to === here);
     if (delivery) return { title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'Hand over ' + delivery.title + '.', run: () => ashore('jobs') };
     const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
@@ -461,7 +462,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
     { key: 'port', name: 'Status', word: day(now()), ink: '#8fe3ff' },
-    { key: 'earn', name: 'Earn', word: game().shuttle?.active ? 'Flying' : 'Work', ink: '#87f0c4' },
+    { key: 'earn', name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' },
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
     { key: 'crew', name: 'Crew', word: game().crew.length + ' hands' },
@@ -470,9 +471,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
   return (
     <>
-      <Show when={props.ui.watching()}>
-        <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()} />
-      </Show>
+      <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
+        more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>
         <section class="am-board uc-board" aria-label={props.ui.board() === 'port' ? 'Status' : props.ui.board()}>
           <div class="bs">
@@ -514,28 +514,27 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 <div><dt><Icon name="cabins" size={16} /> Cabins</dt><dd>{s().cabins - freeCabins(game())} / {s().cabins}</dd></div>
                 <div><dt><Icon name="crew" size={16} /> Crew</dt><dd>{game().crew.length} / {s().bunks}</dd></div>
               </dl>
-              <Show when={!game().shuttle?.active} fallback={<ShuttleReturn deck={props.deck} ui={props.ui} />}>
+              <Show when={!runsOf(game()).length || earnings()}>
                 <button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>
-                  <Icon name="wren" size={22} /> Earn credits <span>{earnings() ? 'Shuttle +' + cr(earnings()) : 'Find work'} ›</span>
+                  <Icon name="wren" size={22} /> {runsOf(game()).length ? 'Send another Wren' : 'Earn credits'} <span>{earnings() ? 'Shuttle +' + cr(earnings()) : 'Find work'} ›</span>
                 </button>
-                <Show when={game().shuttle?.receipt && game().shuttle?.day === dayOf(now())}>
-                  <div class="uc-receipt" role="status">{game().shuttle?.receipt}</div>
-                </Show>
-                <Show when={game().busy}>
-                  {(busy) => (
-                    <p class="uc-busy">
-                      <Icon name="clock" size={16} /> {busy().what} · {hoursLeft(busy().until - now())}
-                      <button onClick={() => props.deck.wait(busy().until - now() + 1)}>Wait it out</button>
-                    </p>
-                  )}
-                </Show>
-                <Show when={action()}>
-                  {(step) => (
-                    <button class="uc-next" onClick={() => step().run()}>
-                      <small>Next step ›</small><b>{step().title}</b><span>{step().hint}</span>
-                    </button>
-                  )}
-                </Show>
+              </Show>
+              <ShuttleReturn deck={props.deck} ui={props.ui} />
+              <ShuttleReceipts deck={props.deck} ui={props.ui} />
+              <Show when={game().busy}>
+                {(busy) => (
+                  <p class="uc-busy">
+                    <Icon name="clock" size={16} /> {busy().what} · {hoursLeft(busy().until - now())}
+                    <button onClick={() => props.deck.wait(busy().until - now() + 1)}>Wait it out</button>
+                  </p>
+                )}
+              </Show>
+              <Show when={action()}>
+                {(step) => (
+                  <button class="uc-next" onClick={() => step().run()}>
+                    <small>Next step ›</small><b>{step().title}</b><span>{step().hint}</span>
+                  </button>
+                )}
               </Show>
               <CaptainBook game={game()} deck={props.deck} ui={props.ui} />
               <Show when={reports().length}>
@@ -616,12 +615,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <div class="uc-scroll uc-income">
               <ShuttleWork deck={props.deck} ui={props.ui} />
               <Show when={town()}>
-                <Show when={game().shuttle?.active}>
+                <Show when={runsOf(game()).length}>
                   <button class="uc-go" onClick={() => ashore()}>Go ashore at {towns[town()!].name}</button>
                 </Show>
                 <PortWork town={town()!} deck={props.deck} ui={props.ui} ashore={ashore} />
               </Show>
-              <Show when={!game().shuttle?.active}><LocalFleet deck={props.deck} ui={props.ui} /></Show>
+              <Show when={!runsOf(game()).length}><LocalFleet deck={props.deck} ui={props.ui} /></Show>
             </div>
           </Show>
 
@@ -666,7 +665,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <span>
                         <b>{craft.name}</b>
                         <small>
-                          {game().shuttle?.active?.cradle === i() ? 'On a paid shuttle run' : craft.away ? 'Out at ' + siteOf(craft.away.site)?.name + ' · back in ' + hoursLeft(craft.away.until - now()) : craft.pack ? 'In the cradle, drill pack fitted' : 'In the cradle'}
+                          {flying(game(), i()) ? 'On a paid shuttle run' : craft.away ? 'Out at ' + siteOf(craft.away.site)?.name + ' · back in ' + hoursLeft(craft.away.until - now()) : craft.pack ? 'In the cradle, drill pack fitted' : 'In the cradle'}
                         </small>
                       </span>
                       <Show when={craft.away}>
@@ -954,7 +953,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={!props.ui.watching() && bridge()}>
         {(captain) => <Bridge deck={props.deck} captain={captain()} ui={props.ui} />}
       </Show>
-      <Show when={props.ui.ashore() && town()}>
+      <Show when={!props.ui.watching() && props.ui.ashore() && town()}>
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
 
