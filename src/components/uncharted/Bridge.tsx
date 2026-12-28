@@ -298,7 +298,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'rumours': return 'Ships & ports';
       case 'fuel': return cr(delivery().perTonne) + ' / t';
       case 'talk': return 'Story & advice';
-      case 'shuttle': return game().shuttle?.runs.length ? game().shuttle!.runs.length + ' in flight' : 'Earn credits in orbit';
+      case 'shuttle': return game().shuttle?.runs.length ? game().shuttle!.runs.length + ' in flight' : 'Earn in orbit';
     }
   };
   const words = () => {

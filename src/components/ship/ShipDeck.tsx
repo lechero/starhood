@@ -2875,6 +2875,7 @@ export function ShipDeck(props: {
   }
   let shuttleView: Parameters<DeckFrame['watchShuttle']>[0];
   let shuttleSave = 0;
+  let frameShuttle = false;
   function publish() {
     // The deck's grid carries the loads of the moment. Its reading of the
     // fabrication circuit is the one the bays work by.
@@ -3400,6 +3401,10 @@ export function ShipDeck(props: {
       }
       if (elapsed || updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
     } else if (shuttleView && !preview()) {
+      if (frameShuttle) {
+        frameShuttle = false;
+        flagship();
+      }
       // Like a bounded wait, with the ship still at her berth. A hidden tab
       // must never skip a transfer or run past the return of the shuttle.
       atMs = Date.now();
@@ -4292,11 +4297,14 @@ export function ShipDeck(props: {
       refresh();
     },
     watchShuttle(next) {
-      if (next?.watching && !shuttleView?.watching) flagship();
+      // The watch sends orders from an effect. Frame the camera and
+      // publish the new deck state on the same tick as the shuttle.
       if (!next && !shuttleView) return;
+      if (!next?.watching) frameShuttle = false;
+      else if (!shuttleView?.watching) frameShuttle = true;
       shuttleView = next;
       if (!next) session.nav.replan();
-      refresh();
+      navigationUpdated();
     },
     wait(seconds) {
       const { clock, course } = session.ship;
