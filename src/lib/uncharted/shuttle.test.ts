@@ -32,16 +32,16 @@ it.each(townIds)('serves local passenger and freight demand at %s with one Wren'
     expect(refusal(sellCraft(game, town, 0))).toMatch(/shuttle/);
     expect(refusal(fitDrill(game, town, 0))).toMatch(/shuttle/);
     expect(refusal(launchShuttle(game, run.id, game.at))).toMatch(/already/);
-    const until = game.shuttle!.active!.until;
+    const until = game.shuttle!.runs[0].until;
     game = tick(readGame(JSON.parse(JSON.stringify(game)))!, orbit(until - 1));
-    const active = game.shuttle!.active!;
+    const active = game.shuttle!.runs[0];
     expect(active.manifest).toEqual({ captain: run.captain.to, inbound: run.inbound, heads: run.heads, pods: run.cargo?.pods ?? 0 });
     const legacy = { ...active, manifest: undefined };
     expect(manifestOf(legacy)).toMatchObject({ captain: run.captain.to, inbound: run.inbound });
     expect(shuttleFlight(active, until - 1).phase).toBe('recovery');
     expect(game.purse).toBe(before.purse);
     game = tick(game, orbit(until));
-    expect(game.shuttle?.active).toBeUndefined();
+    expect(game.shuttle?.runs).toEqual([]);
     expect(game.purse).toBe(before.purse + run.net);
     expect(game.purse).toBe(balance(game));
     expect(game.ledger.slice(0, 2).map((r) => [r.kind, r.amount])).toEqual([['Fuel', -run.fuel], ['Shuttle', run.gross]]);
@@ -105,7 +105,7 @@ it('guards the craft, launch time and quote, and allows a broke captain to earn 
   const start = ok(launchShuttle(game, run.id, 600));
   const survey = firstOffers.find((o) => o.id === 'first-survey')!;
   expect(refusal(load(ok(accept(start, survey)), survey.id))).toMatch(/shuttle is away/);
-  expect(start.shuttle!.active!.until).toBe(600 + run.seconds);
+  expect(start.shuttle!.runs[0].until).toBe(600 + run.seconds);
   expect(tick(start, facts(600 + run.seconds, 'earth')).purse).toBeGreaterThan(30);
 });
 

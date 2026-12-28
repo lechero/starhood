@@ -164,8 +164,8 @@ export const growthUnit: Record<Station, string> = {
 export const nextStep = (mate: Mate) => steps[mate.station].find((s) => s > mate.work);
 
 /** Count work done at a desk. Whoever stands the watch may grow a point, and says so in the log. */
-export function credit(game: Game, station: Station, amount: number): Game {
-  const mate = mateAt(game, station);
+export function credit(game: Game, station: Station, amount: number, assigned?: string): Game {
+  const mate = assigned === undefined ? mateAt(game, station) : game.crew.find((m) => m.station === station && m.id === assigned);
   if (!mate || amount <= 0) return game;
   const work = mate.work + amount;
   const grown = steps[station].filter((s) => mate.work < s && work >= s).length;
@@ -221,6 +221,8 @@ function letGo(game: Game, town: TownId, id: string): Game {
 export function dismiss(game: Game, town: TownId, id: string): Did {
   const mate = game.crew.find((m) => m.id === id);
   if (!mate) return no('They are not aboard.');
+  if (game.shuttle?.runs.some((run) => run.pilot === id)) return no(mate.name + ' is flying a shuttle. Wait for the return.');
+  if (game.craft.some((c) => c.away?.pilot === id)) return no(mate.name + ' is mining. Recall the craft first.');
   const share = game.crew.length ? Math.round((game.owed * mate.wage) / wagesPerDay(game)) : 0;
   const paid = share ? pay(game, 'Wages', say.booking('paidOff', { name: mate.name }), share) : did(game);
   if ('no' in paid) return no(answer(game, town, 'bar', 'short', 'Pay ' + mate.name + ' the ' + cr(share) + ' owed first. ' + paid.no));

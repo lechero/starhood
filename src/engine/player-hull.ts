@@ -7,6 +7,7 @@ export interface TenderFrame {
   status: DeckStatus;
   game: unknown;
   focus: boolean;
+  cradle?: number;
   ship: Object3D;
   station?: Object3D;
   company?: Object3D;

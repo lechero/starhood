@@ -78,12 +78,13 @@ export function buyCraft(game: Game, town: TownId, kind: CraftKind): Did {
   if (game.craft.length >= sheet(game).cradles) return no(answer(game, town, 'yard', 'cradles', 'Both cradles are taken. A cradle upgrade adds one.'));
   const paid = pay(game, 'Craft', say.booking('craft', { craft: offer.name, town: towns[town].name }), offer.price);
   if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
-  const count = game.craft.filter((c) => c.kind === kind).length;
-  const name = (kind === 'wren' ? 'Wren ' : kind === 'harvester' ? 'Harvester ' : 'Fighter ') + names[count];
+  const prefix = kind === 'wren' ? 'Wren ' : kind === 'harvester' ? 'Harvester ' : 'Fighter ';
+  const name = prefix + names.find((suffix) => !game.craft.some((c) => c.name === prefix + suffix));
   return did({ ...paid.game, craft: [...game.craft, { kind, name }] }, answer(game, town, 'yard', 'craft', name + ' is in the cradle for ' + cr(offer.price) + '.'));
 }
 export function sellCraft(game: Game, town: TownId, index: number): Did {
-  if (game.shuttle?.active) return no('Wait for the shuttle to return first.');
+  // Selling a lower cradle would renumber every shuttle above it.
+  if (game.shuttle?.runs.some((run) => run.cradle >= index)) return no('Wait for the shuttle to return first.');
   const craft = game.craft[index];
   if (!craft) return no('That cradle is empty.');
   if (craft.away) return no(craft.name + ' is away. Recall it first.');
@@ -94,7 +95,7 @@ export function sellCraft(game: Game, town: TownId, index: number): Did {
 }
 /** A drill pack turns a Wren into a digger. Any yard fits one, and the outfitter. */
 export function fitDrill(game: Game, town: TownId, index: number): Did {
-  if (game.shuttle?.active?.cradle === index) return no('Wait for the shuttle to return first.');
+  if (game.shuttle?.runs.some((run) => run.cradle === index)) return no('Wait for the shuttle to return first.');
   const craft = game.craft[index];
   if (!craft || craft.kind !== 'wren') return no('A drill pack goes on a Wren.');
   if (craft.pack) return no(craft.name + ' carries one already.');

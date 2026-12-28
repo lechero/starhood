@@ -1,7 +1,7 @@
 import { callers } from './captains';
-import type { Game } from './types';
+import type { ShuttleTrip } from './types';
 
-export type Trip = NonNullable<NonNullable<Game['shuttle']>['active']>;
+export type Trip = ShuttleTrip;
 export const watchSeconds = 36;
 
 // The first save format kept the names but no head count. Show one representative

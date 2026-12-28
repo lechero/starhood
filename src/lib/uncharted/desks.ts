@@ -26,7 +26,7 @@ const effects: Record<Station, (game: Crew, s: number) => string> = {
   tactical: (_g, s) => 5 * s + (s >= 5 ? 6 : s >= 3 ? 3 : 0) + ' points in a fight (5 a skill point, 3 more at skill 3, 6 more at skill 5).',
   operations: (g) => 'Buys and sells ' + (haggle(g) * 100).toFixed(1) + '% better, jobs pay ' + pct(jobBonus(g)) + ' more, loading is ' + faster(loadingPace(g)) + '.',
   engineer: (g, s) => 'Repairs and the bench are ' + faster(workPace(g)) + '. Something small fails on ' + (breakdownChance(g) * 100).toFixed(2) + '% of days under way' + (s >= 3 ? ', half the usual.' : '.'),
-  pilot: (_g, s) => 'A shuttle trip to a claim is ' + pct(0.1 * s) + ' quicker, and two craft may be out at once.',
+  pilot: (_g, s) => 'A shuttle trip is ' + pct(0.1 * s) + ' quicker. Each pilot can fly one extra Wren.',
   prospector: () => 'A trip brings a quarter more pods, and a site is read before you pay: a quarter either side.',
   steward: (g) => 'Fares pay ' + pct(jobBonus(g, true) - jobBonus(g)) + ' more (4% a skill point), and short rations cost no desk a point.',
   gunner: (_g, s) => 4 + 2 * s + ' points in a fight on the second gun (4, and 2 a skill point).',

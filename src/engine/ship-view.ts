@@ -1417,7 +1417,7 @@ export function shipView(
       dt: number,
       cameraMode: ShipCamera,
       layers: {
-        tender?: { game: unknown; focus: boolean };
+        tender?: { game: unknown; focus: boolean; cradle?: number };
         operations?: OperationsLayer;
         localTools?: LocalTools;
         host: string;

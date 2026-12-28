@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { mateAt } from './crew';
 import { newGame } from './game';
 import { craftKinds } from './ship';
 import { fareIds, goodsIds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
@@ -31,6 +32,17 @@ const offer = {
   advance: v.optional(count),
   first: v.optional(v.boolean()),
 };
+const shuttleTrip = v.object({
+  pilot: v.optional(id),
+  cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
+  route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
+  manifest: v.optional(v.object({
+    captain: id, inbound: v.boolean(),
+    heads: v.pipe(count, v.integer(), v.maxValue(4)),
+    pods: v.pipe(count, v.integer(), v.maxValue(2)),
+  })),
+});
+
 /** The shape of the slice. */
 export const gameSchema = v.object({
   v: v.literal(1),
@@ -52,16 +64,11 @@ export const gameSchema = v.object({
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
-    served: v.pipe(v.array(id), v.maxLength(townIds.length * 2)),
-    active: v.optional(v.object({
-      cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
-      route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
-      manifest: v.optional(v.object({
-        captain: id, inbound: v.boolean(),
-        heads: v.pipe(count, v.integer(), v.maxValue(4)),
-        pods: v.pipe(count, v.integer(), v.maxValue(2)),
-      })),
-    })),
+    served: v.pipe(v.array(id), v.maxLength(townIds.length * 3)),
+    runs: v.optional(v.pipe(v.array(shuttleTrip), v.maxLength(4))),
+    receipts: v.optional(v.pipe(v.array(text), v.maxLength(3))),
+    // Before parallel flights the book could hold just one run or receipt.
+    active: v.optional(shuttleTrip),
     receipt: v.optional(text),
   })),
   call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count, portLaunch: v.optional(v.boolean()) })),
@@ -76,7 +83,7 @@ export const gameSchema = v.object({
       kind: v.picklist(Object.keys(craftKinds) as (keyof typeof craftKinds)[]),
       name: text,
       pack: v.optional(v.literal('drill')),
-      away: v.optional(v.object({ site: id, since: n, until: n, pods: count, goods })),
+      away: v.optional(v.object({ site: id, since: n, until: n, pods: count, goods, pilot: v.optional(id) })),
     }),
   ),
   bench: v.object({
@@ -152,13 +159,30 @@ export const gameSchema = v.object({
 export function readGame(saved: unknown): Game | undefined {
   const read = v.safeParse(gameSchema, saved);
   if (!read.success) return;
-  const game = read.output as Game;
-  const run = game.shuttle?.active;
-  if (run) {
+  const { shuttle, ...game } = read.output;
+  const pilots = new Set<string | undefined>();
+  const available = (id: string) => game.crew.some((m) => m.station === 'pilot' && m.id === id);
+  for (const { away } of game.craft) {
+    if (!away?.pilot) continue;
+    if (pilots.has(away.pilot) || !available(away.pilot)) return;
+    pilots.add(away.pilot);
+  }
+  if (!shuttle) return game as Game;
+  if (shuttle.active && shuttle.runs) return;
+  const legacy = shuttle.active && { ...shuttle.active, pilot: mateAt(game, 'pilot')?.id };
+  const runs = shuttle.runs ?? (legacy ? [legacy] : []);
+  const receipts = shuttle.receipts ?? (shuttle.receipt ? [shuttle.receipt] : []);
+  const cradles = new Set<number>();
+  for (const run of runs) {
     const craft = game.craft[run.cradle];
     if (craft?.kind !== 'wren' || craft.away || run.until <= run.since || run.gross <= run.fuel) return;
+    if (cradles.has(run.cradle) || pilots.has(run.pilot)) return;
+    if (run.pilot !== undefined && !available(run.pilot)) return;
+    cradles.add(run.cradle);
+    pilots.add(run.pilot);
   }
-  return game;
+  runs.sort((a, b) => a.until - b.until || a.cradle - b.cradle);
+  return { ...game, shuttle: { day: shuttle.day, served: shuttle.served, runs, receipts } } as Game;
 }
 /** Open the game from what the save kept, or afresh from nothing. */
 export const openGame = (saved: unknown, epoch?: number): Game => readGame(saved) ?? newGame(undefined, epoch);

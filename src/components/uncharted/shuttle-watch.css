@@ -15,14 +15,28 @@
 .uc-watch-info svg {grid-row:span 2;color:#8ceecb}
 .uc-watch-info small {color:#b4cadb;font-size:12px;grid-column:2/-1}
 .uc-watch-info span {color:#8ceecb;font:600 13px var(--font-mono)}
-.uc-watch progress {appearance:none;display:block;width:100%;height:4px;margin:9px 0;border:0;border-radius:4px;overflow:hidden;background:#31465a}
-.uc-watch progress::-webkit-progress-bar {background:#31465a}
-.uc-watch progress::-webkit-progress-value {background:#7be2c4}
-.uc-watch progress::-moz-progress-bar {background:#7be2c4}
+:is(.uc-watch,.uc-return) progress {appearance:none;display:block;width:100%;height:4px;margin:9px 0;border:0;border-radius:4px;overflow:hidden;background:#31465a}
+:is(.uc-watch,.uc-return) progress::-webkit-progress-bar {background:#31465a}
+:is(.uc-watch,.uc-return) progress::-webkit-progress-value {background:#7be2c4}
+:is(.uc-watch,.uc-return) progress::-moz-progress-bar {background:#7be2c4}
 .uc-watch-keys {display:grid;grid-template-columns:1fr 1.65fr 1.1fr 1fr;gap:5px}
 .uc-watch-keys button {border-radius:10px;background:#1a3347;min-height:44px;padding:0 3px;color:inherit;font:600 13px var(--font-sans)}
 .uc-watch-keys button:nth-child(2) {color:#06212b;background:#94edd5}
 .uc-watch-keys button:active {filter:brightness(.8)}
+.uc-flight-switch {display:flex;gap:6px;margin-bottom:10px}
+.uc-flight-switch button {
+  display:grid;place-content:center;gap:1px;flex:1;min-width:0;min-height:48px;
+  padding:4px 2px;color:#c5d8e8;background:#10273b;border:1px solid #416079;border-radius:10px;
+  font:570 13px/1.2 var(--font-sans);
+}
+.uc-flight-switch button[aria-pressed=true] {color:#b4ffea;background:#104139;border-color:#76dec3}
+.uc-flight-switch small {font-size:11px}
+.uc-watch-keys button {overflow-wrap:anywhere}
+@media (max-width:360px) {
+  .uc-watch-keys button {font-size:12px}
+  .uc-watch-info {gap:2px 6px}
+  .uc-watch-info small {font-size:11px}
+}
 @media (max-height:500px) and (orientation:landscape) {
   .uc-watch {width:min(720px,92%);display:flex;align-items:center;gap:8px;bottom:max(6px,env(safe-area-inset-bottom));padding:6px}
   .uc-watch-info {flex:1}
@@ -30,5 +44,7 @@
   .uc-watch-info {grid-template-columns:minmax(0,1fr) auto}
   .uc-watch-info small {grid-column:1/-1}
   .uc-watch-keys {width:52%}
+  .uc-flight-switch {position:absolute;bottom:calc(100% + 6px);left:0;width:min(385px,calc(100% - 128px));margin:0}
+  .uc-flight-switch button {min-height:44px}
 }
 }

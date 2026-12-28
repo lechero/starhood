@@ -11,6 +11,7 @@ import { settleOutposts } from './outposts';
 import { LIMP_HULL, PATROLLED_AU, TOW_FEE, clearLane, drawMeeting, payToll } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { settleShuttle } from './shuttle';
+import { runsOf } from './shuttle-roster';
 import { advanceStory } from './story';
 import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type TownId } from './types';
@@ -89,7 +90,9 @@ const worldName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Why she cannot cast off now, whatever the course. */
 export function castOffHold(game: Game): string | undefined {
-  if (game.shuttle?.active) return 'Wait for the shuttle to return in ' + hoursLeft(game.shuttle.active.until - game.at) + '.';
+  const out = runsOf(game);
+  if (out.length) return 'Wait for ' + (out.length === 1 ? 'the shuttle' : 'all shuttles') + ' to return in ' +
+    hoursLeft(Math.max(...out.map((r) => r.until)) - game.at) + '.';
   if (game.meeting) return game.meeting.raider + (game.meeting.site ? ' is at your claim. Answer her first.' : ' is astern. Answer her first.');
   if (game.busy && game.busy.until > game.at)
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
@@ -256,7 +259,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const left = !inPort && game.inPort === true;
   const due =
     dayOf(facts.elapsed) !== dayOf(game.at) ||
-    (game.shuttle?.active && game.shuttle.active.until <= facts.elapsed) ||
+    runsOf(game).some((r) => r.until <= facts.elapsed) ||
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
@@ -265,7 +268,9 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   // and tank before a captain quotes loading or repair work.
   const alongside = facts.withShip && facts.phase === 'parked';
   const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
-  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < STEP && game.inPort !== undefined) return game;
+  // Shore transactions can now take place while the shuttle clock is running.
+  const step = runsOf(game).length ? 60 : STEP;
+  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < step && game.inPort !== undefined) return game;
   if (dt < 0) return { ...game, at: facts.elapsed };
 
   let next: Game = { ...game, at: facts.elapsed, world: facts.world, inPort, fuel: Math.round(facts.fuel) };
@@ -309,7 +314,7 @@ export function wentAshore(game: Game): Game {
   // The board in the concourse is the first thing anybody sees: her price book has this port from now.
   const seen = game.call ? seePrices(game, game.call.town) : game;
   const first = game.craft[0];
-  const portLaunch = first?.kind !== 'wren' || !!first.away || game.shuttle?.active?.cradle === 0;
+  const portLaunch = first?.kind !== 'wren' || !!first.away || runsOf(game).length > 0;
   const call = seen.call && { ...seen.call, portLaunch };
   return advanceStory({ ...seen, call, tally: { ...seen.tally, ashore: seen.tally.ashore + 1 } });
 }

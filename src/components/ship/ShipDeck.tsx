@@ -3502,7 +3502,9 @@ export function ShipDeck(props: {
       active !== 'speed' &&
       !battleMap() &&
       view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
-        tender: props.hull && !preview() ? { game: session.extra, focus: !!shuttleView?.focus } : undefined,
+        tender: props.hull && !preview() ? {
+          game: session.extra, focus: shuttleView?.focus !== undefined, cradle: shuttleView?.focus,
+        } : undefined,
         // Signals settle after this frame. Paint the same instant as the
         // live clock, even when it advances days in a single frame.
         operations: practice ? undefined : current === snapshot() ? spaceLayer() : layerFor(current),
@@ -4290,7 +4292,7 @@ export function ShipDeck(props: {
       refresh();
     },
     watchShuttle(next) {
-      if (next && !shuttleView) flagship();
+      if (next?.watching && !shuttleView?.watching) flagship();
       if (!next && !shuttleView) return;
       shuttleView = next;
       if (!next) session.nav.replan();
