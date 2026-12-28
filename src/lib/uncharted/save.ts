@@ -49,6 +49,7 @@ export const gameSchema = v.object({
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
   jobs: v.array(v.object({ ...offer, taken: n, loaded: v.boolean(), fought: v.optional(v.boolean()), called: v.optional(v.boolean()) })),
   taken: v.array(id),
+  shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
   call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count })),
   busy: v.optional(v.object({ until: n, what: text })),
   seen: partial(townIds, v.object({ day: n, prices: partial(goodsIds, n) })),
@@ -107,7 +108,7 @@ export const gameSchema = v.object({
     v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
   ),
   rumours: v.array(
-    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), text, town, heard: n, until: n }),
+    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), text, town, heard: n, until: n }),
   ),
   log: v.array(v.object({ at: n, who: v.optional(text), text })),
   signal: v.optional(v.object({ id, at: n })),

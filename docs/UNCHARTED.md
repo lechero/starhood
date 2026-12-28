@@ -24,11 +24,18 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ## Visiting another ship
 
-Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
 
-Choose **Hard dock** on the chart or Port board for the final approach. Once the clamps lock, tap a question or press 1, 2 or 3. The captain can arrange up to a tonne of fuel per transfer at the local harbour rate. Check the price before tapping **Buy**. A fleet visit has no berth fee.
+Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Reloading while docked brings you back to the same bridge.
 
-Reloading while coupled returns you to the bridge. **Undock**, Escape or your phone’s Back button releases the clamps. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to fly to the local station. Hostile ships and ships on a scheduled run do not accept visitors.
+- **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days.
+- **Hull repairs** shows the price, repair limit and time required. Tenders and the mining base can fully restore a hull. Warships offer field repairs. Scouts, the watch frigate and the survey lab point you to a nearby tender. Confirming the order advances the clock through the work.
+- **Mission** offers a local run or an Earth–Moon crossing. Check the pay, deadline, cargo and passenger needs. **Accept & load** brings the job aboard and advances the clock through loading. Track it in **Jobs**. Choose **Hand over** at the destination’s job board to collect your pay. Each captain offers one job per three-day posting period.
+- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Open **Fleet rumours** on the Port board to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
+- **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
+- **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
+
+**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
 
 ## What stops her casting off
 

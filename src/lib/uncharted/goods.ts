@@ -179,10 +179,16 @@ export function buy(game: Game, town: TownId, goods: GoodsId, pods: number): Did
   if (pods > freePods(game)) return no(answer(game, town, 'exchange', 'full', 'The hold has room for ' + freePods(game) + ' more pods.'));
   const missing = short(game, cost);
   if (missing) return no(answer(game, town, 'exchange', 'short', 'You are ' + cr(missing) + ' short for ' + pods + ' pods.'));
-  let next = book(game, 'Trade', say.booking('bought', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), -cost);
-  next = { ...next, hold: stow(next.hold, goods, pods, cost), glut: push(game, town, goods, -pods) };
-  next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1 } };
-  return did(credit(next, 'operations', cost), answer(game, town, 'exchange', 'bought', pods + ' pods aboard for ' + cr(cost) + '.'));
+  const next = purchasePods(game, towns[town].name, goods, pods, cost);
+  return did({ ...next, glut: push(game, town, goods, -pods) }, answer(game, town, 'exchange', 'bought', podsOf(pods) + ' aboard for ' + cr(cost) + '.'));
+}
+
+/** Settle a checked quote. The exchange or the captain owns prices and stock. */
+export function purchasePods(game: Game, seller: string, goods: GoodsId, pods: number, cost: number) {
+  const next = book(game, 'Trade', say.booking('bought', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: seller }), -cost);
+  return credit({
+    ...next, hold: stow(next.hold, goods, pods, cost), tally: { ...next.tally, deals: next.tally.deals + 1 },
+  }, 'operations', cost);
 }
 
 export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm'];
@@ -191,15 +197,20 @@ export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Di
   const gain = quoteSell(game, town, goods, pods);
   if (gain === undefined) return no(towns[town].name + ' does not buy ' + goodsNames[goods].toLowerCase() + '.');
   if (pods > ownPods(game, goods)) return no(answer(game, town, 'exchange', 'none', 'You have ' + ownPods(game, goods) + ' pods of your own to sell.'));
-  const cost = Math.round((ownCost(game, goods) * pods) / ownPods(game, goods));
-  const ore = ores.includes(goods) && cost === 0;
-  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: towns[town].name }), gain);
-  next = { ...next, hold: unstow(next.hold, goods, pods), glut: push(game, town, goods, pods) };
-  next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1, oreSold: next.tally.oreSold + (ore ? pods : 0) } };
+  const { next, cost } = deliverPods(game, towns[town].name, goods, pods, gain);
   return did(
-    afterDeal(credit(next, 'operations', gain), gain, cost),
+    { ...next, glut: push(game, town, goods, pods) },
     answer(game, town, 'exchange', 'sold', 'Sold for ' + cr(gain) + (cost ? ', ' + cr(gain - cost) + (gain >= cost ? ' over' : ' under') + ' what they cost.' : '.')),
   );
+}
+
+export function deliverPods(game: Game, buyer: string, goods: GoodsId, pods: number, gain: number) {
+  const cost = Math.round((ownCost(game, goods) * pods) / ownPods(game, goods));
+  const ore = ores.includes(goods) && cost === 0;
+  let next = book(game, ore ? 'Ore' : 'Trade', say.booking('sold', { pods: podsOf(pods), cargo: goodsNames[goods].toLowerCase(), town: buyer }), gain);
+  next = { ...next, hold: unstow(next.hold, goods, pods) };
+  next = { ...next, tally: { ...next.tally, deals: next.tally.deals + 1, oreSold: next.tally.oreSold + (ore ? pods : 0) } };
+  return { next: afterDeal(credit(next, 'operations', gain), gain, cost), cost };
 }
 
 /** Write down what this exchange asks today, to read at another port. */

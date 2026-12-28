@@ -209,6 +209,18 @@ export function load(game: Game, id: string): Did {
   if (!job) return no('No such job in hand.');
   if (job.loaded) return no('It is aboard already.');
   if (game.call?.town !== job.from) return no('It is loaded at ' + towns[job.from].name + '.');
+  return putAboard(game, job);
+}
+
+/** Captain contracts transfer across the collar as soon as both parties sign. */
+export function acceptAboard(game: Game, offer: Offer): Did {
+  const signed = accept(game, offer);
+  if ('no' in signed) return signed;
+  return putAboard(signed.game, signed.game.jobs.at(-1)!);
+}
+
+function putAboard(game: Game, job: Job): Did {
+  const { id } = job;
   if (job.pods > freePods(game)) return no('The hold has room for ' + freePods(game) + ' pods and this needs ' + job.pods + '.');
   if (job.heads > freeCabins(game)) return no('Only ' + freeCabins(game) + ' cabins are free and this party is ' + job.heads + '.');
   if (job.heads && !game.craft.some((c) => !c.away && c.kind === 'wren'))

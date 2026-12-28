@@ -1,3 +1,4 @@
+import { captainOf } from './captains';
 import { siteOf, sites, trueReserve } from './claims';
 import { hires, has, looking, stationNames } from './crew';
 import { goodsNames, listPrice } from './goods';
@@ -83,6 +84,9 @@ export function round(game: Game, kind?: RumourKind): Did {
 /** Whether a rumour is still true on this day: for the test that checks every one. */
 export function holdsTrue(game: Game, rumour: Rumour) {
   if (rumour.until <= game.at) return false;
+  // A captain reports an observed price. Keep that dated lead for this
+  // posting period even when the player has since filled the other order.
+  if (rumour.lead) return !!rumour.source && captainOf(rumour.id.split(':')[1])?.ship.name === rumour.source;
   const [kind, town, rest] = rumour.id.split(':') as [RumourKind, TownId, string];
   const key = rest.split('@')[0];
   if (kind === 'price') {

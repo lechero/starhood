@@ -36,8 +36,6 @@ export interface DeckFrame {
   /** The deck's own sheet that is open: the course, or the view. */
   sheet: () => AdmiralSheet | undefined;
   change: (sheet?: AdmiralSheet) => void;
-  /** Say that a board of the frame is docked beside the chart, so the chart makes room. */
-  dock: (board?: string) => void;
   /** Say who answers when the deck is asked for a board that is Aurora's.
    * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
