@@ -4,6 +4,7 @@ import { freePods, goodsNames, stow } from './goods';
 import { berthFee } from './harbour';
 import { book, note, short } from './money';
 import { magpie } from './ship';
+import { flying } from './shuttle-roster';
 import { chapterOf } from './story';
 import { sheet } from './upgrades';
 import {
@@ -241,7 +242,7 @@ function putAboard(game: Game, job: Job): Did {
   const { id } = job;
   if (job.pods > freePods(game)) return no('The hold has room for ' + freePods(game) + ' pods and this needs ' + job.pods + '.');
   if (job.heads > freeCabins(game)) return no('Only ' + freeCabins(game) + ' cabins are free and this party is ' + job.heads + '.');
-  if (job.heads && !game.craft.some((c, i) => !c.away && game.shuttle?.active?.cradle !== i && c.kind === 'wren'))
+  if (job.heads && !game.craft.some((c, i) => !c.away && !flying(game, i) && c.kind === 'wren'))
     return no('Passengers come aboard by shuttle, and the shuttle is away.');
   const hours = loadHours(game, job);
   const until = Math.max(game.busy?.until ?? 0, game.at) + hours * HOUR;

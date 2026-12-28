@@ -28,11 +28,15 @@ Choose **Stay aboard** or tap **Status** on the chart. The top of the panel show
 
 Open **Earn** at any of the nine ports, alongside a local ship or through **Shuttle runs** on its bridge. Each orbit shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
+The ship’s watch can fly one Wren. Each hired shuttle pilot can fly another. Buy a second Wren at a yard and look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange. With both pilots, a **Cradles** upgrade and three Wrens, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
+
 Choose **Send Wren** to accept the displayed round trip. You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, less with a shuttle pilot. The clock still counts wages and deadlines. Choose **Wait for return** or let time pass before casting off. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
 
-**Send Wren** follows the boat in the flight view. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus Wren** follows the shuttle again. **Pause** holds the clock and **Finish** advances to the return. **Back** leaves the run booked and restores the normal voyage clock. You can pick it up again from **Status**, **Earn** or the captain’s shuttle desk.
+**Send Wren** follows the boat in the flight view. Choose **+ Run** to send the next available Wren. Tap a Wren’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus Wren** follows the shuttle again.
 
-At a berth you can still **Go ashore** while the Wren is working. The port sends a launch if your own boat is out. Visit the exchange, take work or wait at the counter for the Wren to return. Your ship must wait for her before casting off.
+All the Wrens use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected Wren’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Status**, **Earn** or the captain’s shuttle desk.
+
+At a berth, **Go ashore** takes the port launch while your Wrens are out. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a Wren, then **Ashore** to return to the same room. The ship can cast off once the last Wren is home.
 
 For a longer voyage, **Earn** shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 
@@ -356,7 +360,7 @@ What a skill point does:
 | Operations | 1.5% on every price, 2% on every job, loading 10% faster | cr of deals: 10,000, 40,000, 150,000, 500,000 |
 | Engineer | repairs and the bench 10% faster. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
 | Gunner | a second gun in a fight: 4 points and 2 a skill point | meetings: 2, 6, 15, 40 |
-| Shuttle pilot | shuttle trips 10% quicker, and two craft out at once | shuttle runs: 10, 30, 80, 200 |
+| Shuttle pilot | 10% more speed per skill point on their own trips and one more craft out per pilot | shuttle runs: 10, 30, 80, 200 |
 | Prospector | a quarter more ore a trip, and a free look at a site's ground | pods dug: 50, 200, 600, 2,000 |
 | Steward | fares pay 4% more, and short rations cost no desk a point | parties carried: 3, 10, 25, 60 |
 

@@ -1,4 +1,5 @@
-import { credit, mateAt, skill } from './crew';
+import { credit, mateAt } from './crew';
+import { flying, pilotSkill, roster, runsOf } from './shuttle-roster';
 import { freePods, goodsNames, listPrice, stow } from './goods';
 import { book, note, pay } from './money';
 import { towns } from './towns';
@@ -207,7 +208,7 @@ export function sellBack(game: Game, id: string): Did {
 
 /** Hours a craft takes for one trip, and the pods it brings. */
 export function trip(game: Game, craft: Craft, s: Site) {
-  const pilot = skill(game, 'pilot');
+  const pilot = pilotSkill(game, craft.away ? craft.away.pilot : roster(game).pilot?.id);
   const base = craft.kind === 'harvester' ? 3.2 : 3 / (1 + 0.1 * pilot);
   const hours = base * (s.ring === 'ground' ? 1 : 1.5);
   const pods = (craft.kind === 'harvester' ? 4 : 2) * (mateAt(game, 'prospector') ? 1.25 : 1);
@@ -221,12 +222,13 @@ export function digHold(game: Game, index: number, id: string) {
   if (!craft || !s) return 'No such craft or site.';
   if (!deed) return 'You hold no deed of ' + s.name + '.';
   if (craft.away) return craft.name + ' is out already.';
-  if (game.shuttle?.active) return 'Wait for the shuttle to return first.';
+  if (flying(game, index)) return 'Wait for this shuttle to return first.';
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
   if (craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for 600 cr.';
   if (!game.inPort || game.world !== s.near)
     return s.ring === 'deep' ? 'She must lie at ' + s.near[0].toUpperCase() + s.near.slice(1) + ' to work it.' : 'She must lie at Ceres to work it.';
-  if (game.craft.some((c) => c.away) && !mateAt(game, 'pilot')) return 'One craft out at a time without a shuttle pilot.';
+  if (runsOf(game).length >= roster(game).seats)
+    return mateAt(game, 'pilot') ? 'All pilots are busy. Recall a craft or hire another shuttle pilot.' : 'One craft out at a time without a shuttle pilot.';
   if (leftIn(game, deed) <= 0) return s.name + ' is empty.';
   if (freePods(game) < 1) return 'The hold is full.';
 }
@@ -236,10 +238,11 @@ export function dig(game: Game, index: number, id: string): Did {
   const s = siteOf(id)!;
   const craft = game.craft[index];
   const t = trip(game, craft, s);
+  const pilot = roster(game).pilot?.id;
   return did(
     {
       ...game,
-      craft: game.craft.map((c, i) => (i === index ? { ...c, away: { site: id, since: game.at, until: game.at + t.hours * HOUR, pods: 0, goods: s.ore } } : c)),
+      craft: game.craft.map((c, i) => (i === index ? { ...c, away: { site: id, since: game.at, until: game.at + t.hours * HOUR, pods: 0, goods: s.ore, pilot } } : c)),
     },
     craft.name + ' is away to ' + s.name + ': about ' + t.aDay + ' pods of ' + goodsNames[s.ore].toLowerCase() + ' a day.',
   );
@@ -273,7 +276,8 @@ export function settleDigs(game: Game): Game {
         deeds: next.deeds.map((d) => (d.site === away.site ? { ...d, taken: d.taken + whole, state: left <= 0 ? 'empty' : d.state } : d)),
         tally: { ...next.tally, dug: next.tally.dug + whole, shuttleRuns: next.tally.shuttleRuns + 1 },
       };
-      next = credit(credit(next, 'prospector', whole), 'pilot', 1);
+      next = credit(next, 'prospector', whole);
+      if (away.pilot) next = credit(next, 'pilot', 1, away.pilot);
       const stop = !deed || left <= 0 || full;
       next = {
         ...next,
