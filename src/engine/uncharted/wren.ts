@@ -354,6 +354,7 @@ export function makeWren(material?: Material) {
     pack = part('Drill pack', drill());
   return {
     root,
+    pods,
     metres: wrenMetres as 19,
     load(state: WrenLoad) {
       pods[0].visible = state === 'one' || state === 'two';

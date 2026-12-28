@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest';
 import { callers } from './captains';
 import { wagesPerDay } from './crew';
-import { castOffHold, tick } from './game';
+import { cameAboard, castOffHold, tick, wentAshore } from './game';
 import { accept, firstOffers, load } from './jobs';
 import { readGame } from './save';
 import { wren } from './ship';
 import { homePort, tradeQuote } from './shipboard';
 import { launchShuttle, shuttleOffers } from './shuttle';
+import { manifestOf, shuttleFlight } from './shuttle-flight';
 import { balance, facts, lying, ok, refusal } from './test-kit';
 import { DAY, townIds } from './types';
 import { fitDrill, sellCraft } from './yard';
@@ -33,6 +34,11 @@ it.each(townIds)('serves local passenger and freight demand at %s with one Wren'
     expect(refusal(launchShuttle(game, run.id, game.at))).toMatch(/already/);
     const until = game.shuttle!.active!.until;
     game = tick(readGame(JSON.parse(JSON.stringify(game)))!, orbit(until - 1));
+    const active = game.shuttle!.active!;
+    expect(active.manifest).toEqual({ captain: run.captain.to, inbound: run.inbound, heads: run.heads, pods: run.cargo?.pods ?? 0 });
+    const legacy = { ...active, manifest: undefined };
+    expect(manifestOf(legacy)).toMatchObject({ captain: run.captain.to, inbound: run.inbound });
+    expect(shuttleFlight(active, until - 1).phase).toBe('recovery');
     expect(game.purse).toBe(before.purse);
     game = tick(game, orbit(until));
     expect(game.shuttle?.active).toBeUndefined();
@@ -51,6 +57,21 @@ it.each(townIds)('serves local passenger and freight demand at %s with one Wren'
   game = tick(game, orbit(DAY));
   expect(shuttleOffers(game)).toHaveLength(2);
   expect(refusal(launchShuttle(game, offers[0].id, DAY))).toBeTruthy();
+});
+
+it('can take the port launch at Shackleton, even across a reload and the Wren’s return', () => {
+  const game = lying('shackleton');
+  const offer = shuttleOffers(game)[0];
+  const sent = ok(launchShuttle(game, offer.id, 0));
+  const landed = readGame(JSON.parse(JSON.stringify(wentAshore(sent))))!;
+  expect(landed.call?.portLaunch).toBe(true);
+  expect(landed.shuttle).toEqual(sent.shuttle);
+  expect(castOffHold(landed)).toMatch(/shuttle/);
+  expect(cameAboard(landed).tally.shuttleRuns).toBe(game.tally.shuttleRuns);
+  const paid = cameAboard(tick(landed, facts(offer.seconds, 'moon')));
+  expect(paid.tally.shuttleRuns).toBe(game.tally.shuttleRuns + 1);
+  expect(paid.purse).toBe(game.purse + offer.net);
+  expect(wentAshore(paid).call?.portLaunch).toBe(false);
 });
 
 it('reserves the same daily slots alongside every captain and at the berth', () => {

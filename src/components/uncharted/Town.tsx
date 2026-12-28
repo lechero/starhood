@@ -237,6 +237,14 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </p>
           )}
         </Show>
+        <Show when={!game().busy && game().shuttle?.active}>
+          {(trip) => (
+            <p class="uc-busy uc-town-busy">
+              <Icon name="wren" size={18} /> {game().craft[trip().cradle].name} returns in {hoursLeft(trip().until - now())}
+              <button onClick={() => props.deck.wait(trip().until - now() + 1)}>Wait for return</button>
+            </p>
+          )}
+        </Show>
         <Show when={map()}>
           {(station) => <StationMap station={station()} town={town()} floor={floor()} select={select}
             waits={waits} visit={open} aboard={aboard} notice={notice} />}
@@ -265,7 +273,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </For>
           </nav>
           <p class="uc-shuttle">
-            <Icon name="wren" size={18} /> {game().craft[0]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
+            <Icon name="wren" size={18} /> {game().call?.portLaunch ? 'The port launch' : game().craft[0]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
           </p>
         </Show>
 

@@ -30,6 +30,7 @@ import { magpie } from '../../lib/uncharted/ship';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { makeWren } from './wren';
+import { makeShuttleFlight } from './shuttle-flight';
 import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
@@ -268,6 +269,7 @@ function make(dot: Texture): PlayerHull {
   // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
   const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
   let before: readonly (CradleLook | undefined)[] | undefined;
+  let flying: number | undefined;
   const place = (i: number, way: 'launch' | 'recovery', t: number) => {
     const { at, heading } = onCradleFlight(i, way, t);
     wrens[i].root.position.set(...at);
@@ -333,7 +335,10 @@ function make(dot: Texture): PlayerHull {
         flown = flights[i];
       // She leaves her cradle and comes home to it under her own power, carrying what she carried. A turn
       // on the way starts from where she is. The first look is how she is found: nobody flies then.
-      if (before && was && was !== 'away' && states[i] === 'away') flights[i] = { way: 'launch', t: flown ? 1 - flown.t : 0 };
+      if (flying === i || look.flying === i) {
+        flights[i] = undefined;
+        place(i, 'launch', 0);
+      } else if (before && was && was !== 'away' && states[i] === 'away') flights[i] = { way: 'launch', t: flown ? 1 - flown.t : 0 };
       else if (before && was === 'away' && load) flights[i] = { way: 'recovery', t: flown ? 1 - flown.t : 0 };
       else if (!states[i]) {
         flights[i] = undefined;
@@ -346,6 +351,7 @@ function make(dot: Texture): PlayerHull {
       glows[i].visible = !!load;
     });
     before = states;
+    flying = look.flying;
     wear('Cradle lamps', held.slice(0, cradles).map((load) => (load ? 1 : 0)).join(''), () =>
       cradleLamps(held.slice(0, cradles).map((load) => !!load)),
     );
@@ -421,6 +427,7 @@ function make(dot: Texture): PlayerHull {
 export const windfallHull: PlayerHullSpec = {
   metres,
   halfBeam: size.beam * magpieMetresPerUnit,
+  tender: (dot) => makeShuttleFlight(dot, -(size.fore + size.aft) * magpieMetresPerUnit / 2),
   make,
 };
 export default windfallHull;

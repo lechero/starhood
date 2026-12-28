@@ -20,6 +20,11 @@ describe('what hangs in her cradles', () => {
     expect(cradleLooks(game, 2, true)).toEqual(['away', undefined]);
     expect(cradleLooks(drilling, 2, true)).toEqual(['away', undefined]);
   });
+  it('leaves the Wren in her cradle when she returns while the captain is ashore by port launch', () => {
+    const port = lying('shackleton');
+    const captainAshore = { ...port, call: { ...port.call!, portLaunch: true } };
+    expect(cradleLooks(captainAshore, 2, true)).toEqual(['empty', undefined]);
+  });
   it('shows a craft gone while she digs at a claim, and only the first cradle goes ashore', () => {
     const away = { site: 'juling-shade', since: 0, until: 1, pods: 2, goods: 'ore' as never };
     const two = { ...game, craft: [game.craft[0], { ...game.craft[0], name: 'Wren Two', away }] };

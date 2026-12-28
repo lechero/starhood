@@ -143,6 +143,8 @@ export interface Craft {
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
+  /** The captain used the port launch while the ship's boat was unavailable. */
+  portLaunch?: boolean;
   town: TownId;
   since: number;
   berthPaid: boolean;
@@ -273,6 +275,8 @@ export interface Game {
     active?: {
       cradle: number; since: number; until: number; kind: 'Fare' | 'Freight';
       route: string; load: string; gross: number; fuel: number;
+      /** Older postings only saved the two names in route. */
+      manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
     };
     receipt?: string;
   };

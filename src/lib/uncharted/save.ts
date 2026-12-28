@@ -56,10 +56,15 @@ export const gameSchema = v.object({
     active: v.optional(v.object({
       cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
       route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
+      manifest: v.optional(v.object({
+        captain: id, inbound: v.boolean(),
+        heads: v.pipe(count, v.integer(), v.maxValue(4)),
+        pods: v.pipe(count, v.integer(), v.maxValue(2)),
+      })),
     })),
     receipt: v.optional(text),
   })),
-  call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count })),
+  call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count, portLaunch: v.optional(v.boolean()) })),
   busy: v.optional(v.object({ until: n, what: text })),
   seen: partial(townIds, v.object({ day: n, prices: partial(goodsIds, n) })),
   glut: partial(townIds, partial(goodsIds, v.object({ pods: n, at: n }))),

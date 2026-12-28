@@ -13,6 +13,7 @@ interface Run {
   slot: string;
   kind: 'Fare' | 'Freight';
   captain: Captain;
+  inbound: boolean;
   load: string;
   route: string;
   heads: number;
@@ -55,7 +56,7 @@ export function shuttleOffers(game: Game, alongside?: Captain): Run[] {
     const ship = captain.ship.name;
     const route = inbound ? ship + ' → ' + port.name : port.name + ' → ' + ship;
     const id = [day, slot, captain.to, load, gross].join('/');
-    runs.push({ id, slot, kind, captain, load, route, heads, cargo, seconds, gross, fuel, net: gross - fuel });
+    runs.push({ id, slot, kind, captain, inbound, load, route, heads, cargo, seconds, gross, fuel, net: gross - fuel });
   }
 
   const party = pick(fareIds.map((id) => fares[id]).filter((fare) => fare.found.includes(town)), ...seed, 'party');
@@ -88,7 +89,8 @@ export function launchShuttle(game: Game, id: string, now: number, alongside?: C
   if (!run || dayOf(now) !== day) return no('That run has changed. Check the latest board.');
   const { kind, route, gross, fuel, cargo } = run;
   const since = Math.max(now, game.at);
-  const active = { cradle: available(game), since, until: since + run.seconds, kind, route, load: run.load, gross, fuel };
+  const manifest = { captain: run.captain.to, inbound: run.inbound, heads: run.heads, pods: cargo?.pods ?? 0 };
+  const active = { cradle: available(game), since, until: since + run.seconds, kind, route, load: run.load, gross, fuel, manifest };
   const served = [...(game.shuttle?.day === day ? game.shuttle.served : []), run.slot];
   const next = cargo ? fillOrder(game, cargo.key, cargo.pods) : game;
   return did({ ...next, shuttle: { day, served, active } });

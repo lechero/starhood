@@ -1,5 +1,30 @@
-import type { Object3D, Texture } from 'three';
+import type { Object3D, PerspectiveCamera, Texture, Vector3 } from 'three';
 import type { makeAurora } from './aurora';
+import type { DeckStatus } from './ship-ports';
+
+/** A small boat in the same foreground and metre scale as the player hull. */
+export interface TenderFrame {
+  status: DeckStatus;
+  game: unknown;
+  focus: boolean;
+  ship: Object3D;
+  station?: Object3D;
+  company?: Object3D;
+  camera: PerspectiveCamera;
+  origin: Vector3;
+  input: { azimuth: number; polar: number };
+  width: number;
+  height: number;
+  focal: number;
+  dt: number;
+}
+
+export interface Tender {
+  root: Object3D;
+  update: (frame: TenderFrame) => void;
+  zoom: (factor: number) => boolean;
+  dispose: () => void;
+}
 
 // What the main view asks of the ship it flies. Aurora answers it herself.
 // Another hull answers the same questions, in the same 236-unit keel frame,
@@ -31,4 +56,5 @@ export interface PlayerHullSpec {
   /** Half her beam at the docking arm, in metres. */
   halfBeam: number;
   make: (dot: Texture) => PlayerHull;
+  tender?: (dot: Texture) => Tender;
 }

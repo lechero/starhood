@@ -30,6 +30,8 @@ export interface DeckFrame {
   pause: (on: boolean) => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
+  /** Follow a local shuttle on the voyage clock. Release to resume the previous rate. */
+  watchShuttle: (view?: { until: number; speed: number; focus: boolean }) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
   inspectShip(ship: Capital): void;
