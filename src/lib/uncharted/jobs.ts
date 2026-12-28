@@ -1,4 +1,5 @@
 import type { Passage } from '../../engine/ship-ports';
+import { rememberDelivery, standing } from './reputation';
 import { captainOf } from './captains';
 import { credit, heads, jobBonus, loadingPace, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
@@ -163,6 +164,10 @@ export const freeCabins = (game: Game) => sheet(game).cabins - usedCabins(game);
 
 /** The one reason a job cannot be taken, or nothing. */
 export function jobHold(game: Game, offer: Offer) {
+  if (offer.priority) {
+    const issuer = captainOf(offer.issuer);
+    if (!issuer || !standing(game, issuer).priority) return 'Earn Trusted standing with this captain first.';
+  }
   if (game.jobs.length >= MAX_JOBS) return 'Three jobs are in hand. Hand one over first.';
   const waits = promised(game);
   if (offer.pods > freePods(game) - waits.pods)
@@ -319,6 +324,7 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
   if (fare) next = note(next, fareSay(next, job.party!, sum.tip ? 'pleased' : 'sour', id));
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
+  next = rememberDelivery(next, job, !!sum.late);
   if (recipient) {
     const words = (job.heads ? 'Everyone is aboard' + (job.pods ? ' with their crates' : '') : 'Cargo received') +
       '. We’ve paid ' + cr(sum.total) + (sum.tip ? ', including a ' + cr(sum.tip) + ' bonus' : '') +

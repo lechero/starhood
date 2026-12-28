@@ -3,6 +3,7 @@ import { credit, mateAt, skill } from './crew';
 import { fares } from './fares';
 import { goodsNames, sellsHere, wantsHere } from './goods';
 import { book, note } from './money';
+import { rememberShuttle } from './reputation';
 import { wren } from './ship';
 import { fillOrder, homePort, shipGoods, tradeQuote } from './shipboard';
 import { towns } from './towns';
@@ -108,5 +109,6 @@ export function settleShuttle(game: Game): Game {
   const tally = { ...game.tally, shuttleRuns: game.tally.shuttleRuns + 1 };
   const day = dayOf(game.at);
   const served = day === shuttle.day ? shuttle.served : [];
-  return note(credit({ ...paid, tally, shuttle: { day, served, receipt } }, 'pilot', 1), receipt);
+  const home = trip.manifest ? rememberShuttle(paid, trip.manifest.captain, trip.load) : paid;
+  return note(credit({ ...home, tally, shuttle: { day, served, receipt } }, 'pilot', 1), receipt);
 }

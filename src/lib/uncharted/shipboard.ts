@@ -1,4 +1,5 @@
 import { unitOf } from '../../engine/capital-table';
+import { addRumour } from './bar';
 import { fares } from './fares';
 import { duties } from './fleet-orders';
 import { callers, captainOf, orbitName, type Captain } from './captains';
@@ -6,6 +7,7 @@ import { haggle, startingCrew, wagesPerDay } from './crew';
 import { deliverPods, freePods, goodsNames, ownPods, purchasePods, quoteSell, shipPrice } from './goods';
 import { acceptAboard, allowed, headRate, jobHold, passageExpenses, podRate, WINDOW_DAYS } from './jobs';
 import { note } from './money';
+import { privatePremium, rememberTrade, standing } from './reputation';
 import { magpie } from './ship';
 import { townOn, towns, typicalBurn, typicalDays } from './towns';
 import { cr, DAY, dayOf, did, no, pick, roll, townIds, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
@@ -26,14 +28,29 @@ export function tradeQuote(game: Game, captain: Captain, goods: GoodsId) {
   const order = sale ?? wants.find(([id]) => goods === id);
   if (!order) return;
   const key = captain.to + '/' + goods;
-  const price = Math.round(shipPrice(game, homePort(captain), goods, order[1]) * (1 + (sale ? -1 : 1) * haggle(game)));
+  const normal = Math.round(shipPrice(game, homePort(captain), goods, order[1]) * (1 + (sale ? -1 : 1) * haggle(game)));
+  const rate = standing(game, captain).rank.rate;
+  const personal = Math.round(normal * (1 + (sale ? -rate : rate) / 100));
+  // One introduction per buyer and item is enough. Never stack referrals.
+  const premium = !sale && game.rumours.some((r) => r.target === captain.to && r.premium === goods && r.until > game.at);
+  const price = premium ? privateBid(personal) : personal;
   const left = Math.max(0, order[2] - (filled(game)[key] ?? 0));
   const space = sale ? freePods(game) : ownPods(game, goods);
   const limit = Math.max(0, Math.min(left, space, sale ? Math.floor(game.purse / price) : Infinity));
   const reason = !left ? (sale ? 'Sold out' : 'Order filled')
     : !space ? (sale ? 'Hold full' : 'None to sell')
     : !limit ? 'Short of credits' : undefined;
-  return { key, price, left, limit, buy: !!sale, reason };
+  return { key, price, normal, premium, left, limit, buy: !!sale, reason };
+}
+
+/** A referred buyer recognises the caller and honours the introduction while the order is open. */
+export function introduction(game: Game, captain: Captain) {
+  const lead = game.rumours.find((r) => r.premium && r.target === captain.to && r.until > game.at &&
+    tradeQuote(game, captain, r.premium)?.left);
+  if (!lead?.premium) return;
+  const sponsor = captainOf(lead.id.split(':')[1]);
+  if (sponsor) return game.name + '! Captain ' + sponsor.name + ' put in a word for you. I’ll pay ' +
+    privatePremium + '% extra for your ' + goodsNames[lead.premium].toLowerCase() + ' until resupply.';
 }
 
 /** A pod carried under charter takes up the same order as one from our own hold. */
@@ -51,7 +68,8 @@ export function tradePods(game: Game, captain: Captain, goods: GoodsId, pods: nu
     ? purchasePods(game, captain.ship.name, goods, pods, total)
     : deliverPods(game, captain.ship.name, goods, pods, total).next;
   const quantity = pods + (pods === 1 ? ' pod' : ' pods') + ' of ' + goodsNames[goods].toLowerCase();
-  return did(fillOrder(next, q.key, pods), quantity + (q.buy ? ' aboard. Paid ' : ' received. You earned ') + cr(total) + '.');
+  const traded = rememberTrade(fillOrder(next, q.key, pods), captain, goods, pods, q.buy, nextSupply(game));
+  return did(traded, quantity + (q.buy ? ' aboard. Paid ' : ' received. You earned ') + cr(total) + '.');
 }
 
 export function workshopQuote(game: Game, captain: Captain) {
@@ -109,13 +127,13 @@ export function mission(game: Game, captain: Captain): Offer {
     pay = Math.max(Math.round(freight), fuel + wages + provisions + towns[to].berthFee + 300);
   }
   return {
-    id: 'fleet-' + period(game) + '-' + captain.to, title, from, to, goods, pods, party, heads,
+    id: 'fleet-' + period(game) + '-' + captain.to, issuer: captain.to, title, from, to, goods, pods, party, heads,
     client: 'Capt. ' + captain.name + ' · ' + captain.ship.name,
     days, pay,
   };
 }
 
-export type Run = 'cargo' | 'passengers' | 'port';
+export type Run = 'cargo' | 'passengers' | 'port' | 'priority';
 
 // A recipient has a reason for calling. Match cargo to that ship’s needs,
 // and passengers to its duty. Sister ships always have separate chart keys.
@@ -150,22 +168,25 @@ export function captainOffer(game: Game, captain: Captain, run: Run, crossing: b
   const matches = requests.filter(({ item }) => inventory.some(([goods]) => goods === item));
   const order = pick(matches.length ? matches : requests, game.seed, id);
   const receiver = run === 'cargo' ? order.other : pick(targets, game.seed, id, 'crew');
-  const party = run === 'passengers' ? transfers[receiver.bridge][0] : undefined;
+  const priority = run === 'priority';
+  const party = run === 'cargo' ? undefined : transfers[receiver.bridge][0];
   const heads = party ? fares[party].heads[0] : 0;
-  const goods = party ? (party === 'engineers' ? 'machinery' : undefined) : order.item;
-  const pods = party ? (goods ? 2 : 0) : 3 + Math.floor(roll(game.seed, id, 'count') * 5);
+  const goods = !party ? order.item : priority ? duty(receiver).wants[0][0] : party === 'engineers' ? 'machinery' : undefined;
+  const pods = priority ? 5 : party ? (goods ? 2 : 0) : 3 + Math.floor(roll(game.seed, id, 'count') * 5);
   const cargo = party ? fares[party].name : goodsNames[order.item];
   return {
-    id, from, to, recipient: receiver.to, party, heads, goods, pods,
-    title: cargo + ' for ' + receiver.ship.name,
+    id, from, to, issuer: captain.to, recipient: receiver.to, priority, party, heads, goods, pods,
+    title: (priority ? 'Priority · ' : '') + cargo + ' for ' + receiver.ship.name,
     client: 'Capt. ' + captain.name + ' · ' + captain.ship.name,
-    days: crossing ? 4 : 2,
-    pay: (crossing ? 630 : 260) + 32 * pods + 94 * heads,
+    days: (crossing ? 4 : 2) - (priority ? 1 : 0),
+    pay: Math.round(((crossing ? 630 : 260) + 32 * pods + 94 * heads) * (priority ? 1.5 : 1)),
   };
 }
 
 export function dispatchBrief(offer: Offer) {
   const who = captainOf(offer.recipient)!;
+  if (offer.priority) return 'I saved this one for you. ' +
+    'Get my people and their supplies to ' + who.ship.name + ' a day faster and I’ll pay time and a half.';
   const request = offer.party
     ? 'My people need a lift to ' + who.ship.name + ' to ' + transfers[who.bridge][1] + '.'
     : who.ship.name + ' needs ' + goodsNames[offer.goods!].toLowerCase() + '. We have the shipment ready.';
@@ -182,7 +203,7 @@ export function missionHold(game: Game, offer: Offer) {
 export function signMission(game: Game, captain: Captain, id: string): Did {
   // Rebuild terms from the current posting instead of accepting a UI quote.
   const offer = id.startsWith('dispatch-')
-    ? (['cargo', 'passengers'] as const).flatMap((run) =>
+    ? (['cargo', 'passengers', 'priority'] as const).flatMap((run) =>
       [false, true].map((crossing) => captainOffer(game, captain, run, crossing))).find((job) => job.id === id)
     : mission(game, captain);
   if (!offer || offer.id !== id) return no('That posting has expired.');
@@ -197,7 +218,8 @@ export function signMission(game: Game, captain: Captain, id: string): Did {
   return did(note(taken.game, words, captain.name), words);
 }
 
-type Topic = 'ship' | 'port';
+export type Topic = 'ship' | 'port' | 'private';
+const privateBid = (price: number) => Math.round(price * (1 + privatePremium / 100));
 const leadId = (game: Game, captain: Captain, kind: Topic) => [kind, captain.to, period(game)].join(':');
 export const heardAboard = (game: Game, captain: Captain, kind: Topic) =>
   game.rumours.find((r) => r.id === leadId(game, captain, kind));
@@ -205,6 +227,7 @@ export const heardAboard = (game: Game, captain: Captain, kind: Topic) =>
 /** Point to another buyer for a pod on sale here. Quotes are dated,
  * since the crew's bargaining skill and exchange prices can change. */
 export function askAround(game: Game, captain: Captain, kind: Topic): Did {
+  if (kind === 'private' && !standing(game, captain).privateLead) return no('Only a Confidant can ask for a private lead.');
   const prior = heardAboard(game, captain, kind);
   if (prior) return did(game, prior.text);
   const id = leadId(game, captain, kind);
@@ -213,7 +236,8 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
   const available = stock.filter((q) => q.left > 0);
   let text: string;
   let target: string | undefined;
-  if (kind === 'ship') {
+  let premium: GoodsId | undefined;
+  if (kind === 'ship' || kind === 'private') {
     const others = callers.filter((other) => other.ship.id === captain.ship.id && other.to !== captain.to);
     const slip = localTender(captain);
     const leads = others.flatMap((other) => duty(other).wants.flatMap(([goods]) => {
@@ -222,7 +246,17 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
     }));
     const match = leads.filter((lead) => available.some(({ goods }) => lead.goods === goods) || ownPods(game, lead.goods));
     const lead = pick(match.length ? match : leads, ...seed);
-    if (!duty(captain).workshop && game.hull < sheet(game).hullPoints) {
+    if (kind === 'private') {
+      if (!lead) return no('My contacts have filled their orders. Come back after the supply run.');
+      const { other, goods } = lead;
+      target = other.to;
+      premium = goods;
+      const bid = tradeQuote(game, other, goods)!;
+      const price = bid.premium ? bid.price : privateBid(bid.price);
+      text = 'Keep this between us, ' + game.name + '. Captain ' + other.name + ' on ' + other.ship.name +
+        ' will pay you ' + privatePremium + '% extra for ' + goodsNames[goods].toLowerCase() + ' until resupply. ' +
+        cr(price) + ' per pod, up to ' + bid.left + ' while the order lasts.';
+    } else if (!duty(captain).workshop && game.hull < sheet(game).hullPoints) {
       target = slip.to;
       text = 'Captain ' + slip.name + ' has a full slip on ' + slip.ship.name + '. They charge ' + cr(duty(slip).workshop!.rate) + ' a point. Look for the full slip in our orbit.';
     } else if (lead) {
@@ -248,7 +282,7 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
       '. ' + (!available.length ? 'We’re sold out until the next supply run.'
         : bid > price ? 'That beats our price. Check the cost of the crossing.' : 'The price has slipped. I’d wait before buying here.');
   }
-  const rumour: Rumour = { id, kind: 'price', lead: kind, target, source: captain.ship.name, text, town: homePort(captain), heard: game.at, until: nextSupply(game) };
-  const rumours = [rumour, ...game.rumours.filter((r) => r.until > game.at)].slice(0, 30);
+  const rumour: Rumour = { id, kind: 'price', lead: kind === 'port' ? 'port' : 'ship', target, premium, source: captain.ship.name, text, town: homePort(captain), heard: game.at, until: nextSupply(game) };
+  const rumours = addRumour(game, rumour);
   return did(note({ ...game, rumours }, text, captain.name), text);
 }

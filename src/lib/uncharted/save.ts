@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { newGame } from './game';
+import { tradeCap } from './reputation';
 import { craftKinds } from './ship';
 import { fareIds, goodsIds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
 
@@ -23,6 +24,8 @@ const offer = {
   from: town,
   to: town,
   recipient: v.optional(id),
+  issuer: v.optional(id),
+  priority: v.optional(v.boolean()),
   pay: count,
   days: count,
   goods: v.optional(goods),
@@ -50,6 +53,10 @@ export const gameSchema = v.object({
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
   jobs: v.array(v.object({ ...offer, taken: n, loaded: v.boolean(), fought: v.optional(v.boolean()), called: v.optional(v.boolean()) })),
   taken: v.array(id),
+  contacts: v.optional(v.record(id, v.object({
+    trust: v.pipe(count, v.integer()), pods: v.pipe(count, v.integer()), deliveries: v.pipe(count, v.integer()),
+    tradeUntil: count, tradePoints: v.pipe(count, v.integer(), v.maxValue(tradeCap)), last: text, at: count,
+  }))),
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
@@ -123,7 +130,7 @@ export const gameSchema = v.object({
     v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
   ),
   rumours: v.array(
-    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), text, town, heard: n, until: n }),
+    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), premium: v.optional(goods), text, town, heard: n, until: n }),
   ),
   log: v.array(v.object({ at: n, who: v.optional(text), text })),
   signal: v.optional(v.object({ id, at: n })),

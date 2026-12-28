@@ -55,6 +55,16 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
   return out;
 }
 
+/** An open introduction still sets a real price even after other reports arrive. */
+export function addRumour(game: Game, rumour: Rumour) {
+  const live = [rumour, ...game.rumours.filter((r) => r.until > game.at)];
+  if (live.length > 30) {
+    const oldest = live.findLastIndex((r) => !r.premium);
+    if (oldest > 0) live.splice(oldest, 1);
+  }
+  return live;
+}
+
 export const heard = (game: Game, id: string) => game.rumours.some((r) => r.id === id);
 /** What the barkeeper still has to tell: never one you have heard. */
 export const fresh = (game: Game, town: TownId, kind?: RumourKind) =>
@@ -76,7 +86,7 @@ export function round(game: Game, kind?: RumourKind): Did {
     {
       ...paid.game,
       call: { ...call, rounds: call.rounds + 1 },
-      rumours: [rumour, ...game.rumours.filter((r) => r.until > game.at)].slice(0, 30),
+      rumours: addRumour(game, rumour),
     },
     answer(game, call.town, 'bar', 'round', rumour.text),
   );
