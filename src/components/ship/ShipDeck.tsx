@@ -2873,6 +2873,8 @@ export function ShipDeck(props: {
     if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
+  let shuttleView: Parameters<DeckFrame['watchShuttle']>[0];
+  let shuttleSave = 0;
   function publish() {
     // The deck's grid carries the loads of the moment. Its reading of the
     // fabrication circuit is the one the bays work by.
@@ -2895,7 +2897,10 @@ export function ShipDeck(props: {
       if (next !== session.extra) {
         session.extra = next;
         christen();
-        if (!preview()) store.write(session, atMs);
+        if (!preview() && (!shuttleView || ship.clock.elapsed >= shuttleView.until || atMs >= shuttleSave)) {
+          store.write(session, atMs);
+          if (shuttleView) shuttleSave = atMs + 1000;
+        }
       }
       setPlayed(session.extra);
     }
@@ -3394,6 +3399,15 @@ export function ShipDeck(props: {
         fleetSave = atMs + 2000;
       }
       if (elapsed || updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
+    } else if (shuttleView && !preview()) {
+      // Like a bounded wait, with the ship still at her berth. A hidden tab
+      // must never skip a transfer or run past the return of the shuttle.
+      atMs = Date.now();
+      if (shuttleView.speed && clock.elapsed < shuttleView.until) {
+        clock.elapsed = Math.min(shuttleView.until, clock.elapsed + Math.min(frameSeconds, 0.25) * shuttleView.speed);
+        session.ship.sync();
+        publish();
+      } else if (updated) publish();
     } else if (updated || current.previewPlaying || !current.paused) {
       // Only camera easing and previews use frame time. A suspended tab
       // and a reopened page must cover the same distance at the same rate.
@@ -3488,6 +3502,7 @@ export function ShipDeck(props: {
       active !== 'speed' &&
       !battleMap() &&
       view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+        tender: props.hull && !preview() ? { game: session.extra, focus: !!shuttleView?.focus } : undefined,
         // Signals settle after this frame. Paint the same instant as the
         // live clock, even when it advances days in a single frame.
         operations: practice ? undefined : current === snapshot() ? spaceLayer() : layerFor(current),
@@ -3576,7 +3591,7 @@ export function ShipDeck(props: {
       current.previewPlaying ||
       // It is worked out a little on every frame, with the clock held too.
       swing?.seeking ||
-      (!mission && !current.paused)
+      (shuttleView ? shuttleView.speed > 0 && clock.elapsed < shuttleView.until : !mission && !current.paused)
     )
       wake();
     else last = 0;
@@ -3589,7 +3604,7 @@ export function ShipDeck(props: {
   }
   // Charge the fractional frame to the old rate before changing clocks.
   function settle() {
-    if (carrierClock.active || session.ship.clock.paused || encounter.remote()) return;
+    if (shuttleView || carrierClock.active || session.ship.clock.paused || encounter.remote()) return;
     const now = Math.max(atMs, Date.now());
     session.advance((now - atMs) / 1000);
     atMs = now;
@@ -4272,6 +4287,13 @@ export function ShipDeck(props: {
       if (session.ship.clock.paused === on || s().planning) return;
       settle();
       session.ship.clock.paused = on;
+      refresh();
+    },
+    watchShuttle(next) {
+      if (next && !shuttleView) flagship();
+      if (!next && !shuttleView) return;
+      shuttleView = next;
+      if (!next) session.nav.replan();
       refresh();
     },
     wait(seconds) {

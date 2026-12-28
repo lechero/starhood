@@ -35,6 +35,7 @@ function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView } {
 export function createUi() {
   const first = stood();
   const [board, setBoard] = createSignal<BoardId>();
+  const [watching, watch] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
@@ -106,6 +107,8 @@ export function createUi() {
   };
   return {
     board,
+    watching,
+    watch,
     posting,
     setPosting,
     setBoard,

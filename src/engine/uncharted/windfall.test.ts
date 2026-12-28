@@ -298,6 +298,15 @@ describe('Windfall on the main view', () => {
     expect(damage.update(undefined, 0.016, 800)).toBe(false);
     expect([first.visible, second.visible]).toEqual([false, true]);
 
+    // A paid trip has its own moving hull. Do not run a second short launch
+    // or recovery behind it, including on an instant wait for return.
+    showWindfall({ pods: 0, cradles: ['away', 'away'], flying: 1 });
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(second.visible).toBe(false);
+    showWindfall({ pods: 0, cradles: ['away', 'drill'] });
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(second.visible).toBe(true);
+
     // The second lets go: down off the clamps first, bow still with the ship, and the load she had.
     showWindfall({ pods: 0, cradles: ['away', 'away'] });
     expect(damage.update(undefined, 0.5, 800)).toBe(true);

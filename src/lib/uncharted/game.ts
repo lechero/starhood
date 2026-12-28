@@ -308,9 +308,14 @@ export function answerSignal(game: Game, answer: 'fee' | 'favour'): Game {
 export function wentAshore(game: Game): Game {
   // The board in the concourse is the first thing anybody sees: her price book has this port from now.
   const seen = game.call ? seePrices(game, game.call.town) : game;
-  return advanceStory({ ...seen, tally: { ...seen.tally, ashore: seen.tally.ashore + 1 } });
+  const first = game.craft[0];
+  const portLaunch = first?.kind !== 'wren' || !!first.away || game.shuttle?.active?.cradle === 0;
+  const call = seen.call && { ...seen.call, portLaunch };
+  return advanceStory({ ...seen, call, tally: { ...seen.tally, ashore: seen.tally.ashore + 1 } });
 }
 export function cameAboard(game: Game): Game {
+  // The port's pilot flew this crossing. The Wren earns her own credit on return.
+  if (game.call?.portLaunch) return advanceStory({ ...game, call: { ...game.call, portLaunch: false } });
   return advanceStory(credit({ ...game, tally: { ...game.tally, shuttleRuns: game.tally.shuttleRuns + 1 } }, 'pilot', 1));
 }
 export function stoodIn(game: Game, place: Game['tally']['places'][number]): Game {

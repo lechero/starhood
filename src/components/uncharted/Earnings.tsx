@@ -45,7 +45,10 @@ export function ShuttleReturn(props: Frame) {
           <progress aria-label="Round trip" value={now() - trip().since} max={trip().until - trip().since} />
           <span>{cr(trip().gross)} pay − {cr(trip().fuel)} fuel</span>
           <b>On return · +{cr(trip().gross - trip().fuel)}</b>
-          <button class="uc-go" onClick={() => props.deck.wait(trip().until - now() + 1)}>
+          <button class="uc-go" onClick={() => props.ui.watch(true)}>
+            <Icon name="wren" size={20} /> Focus Wren
+          </button>
+          <button class="uc-go" data-quiet onClick={() => props.deck.wait(trip().until - now() + 1)}>
             <Icon name="clock" size={18} /> Wait for return · {hoursLeft(trip().until - now())}
           </button>
         </div>
@@ -64,6 +67,7 @@ export function ShuttleWork(props: Frame) {
     const ship = localShip(props.deck);
     const at = now();
     const made = act((g) => launchShuttle(g, id, at, ship), true);
+    if (made) props.ui.watch(true);
     setError(made ? '' : last());
   };
   const hold = () => shuttleHold(game());

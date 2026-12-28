@@ -33,6 +33,7 @@ import { Town } from './Town';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
 import { PortWork, ShuttleReturn, ShuttleWork } from './Earnings';
+import { ShuttleWatch } from './ShuttleWatch';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
 import './bridge.css';
 import './flow.css';
@@ -72,12 +73,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   const town = () => game().call?.town;
   function ashore(place?: PlaceId, fromCard = false) {
     const here = town();
-    if (game().shuttle?.active) {
-      deck().change();
-      ui().setBoard('port');
-      return deck().tell('Wait for your shuttle to return before going ashore.');
-    }
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
+    ui().watch(false);
     ui().setSaid('');
     const door = place && towns[here].places.includes(place) ? place : undefined;
     ui().setPlace(door);
@@ -143,7 +140,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.change(props.deck.sheet() === key ? undefined : key);
   };
   return (
-    <Show when={!props.ui.ashore()}>
+    <Show when={!props.ui.ashore() && !props.ui.watching()}>
       <nav class="am-tools" aria-label="Chart tools">
         <button
           data-tool="port"
@@ -376,6 +373,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => ({
       pods: usedPods(game()),
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
+      flying: game().shuttle?.active?.cradle,
       upgrades: game().upgrades,
       hull: game().hull / sheet(game()).hullPoints,
     }),
@@ -468,7 +466,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
   return (
     <>
-      <Show when={props.ui.board() && !props.ui.ashore() && !bridge()}>
+      <Show when={props.ui.watching()}>
+        <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()} />
+      </Show>
+      <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>
         <section class="am-board uc-board" aria-label={props.ui.board() === 'port' ? 'Status' : props.ui.board()}>
           <div class="bs">
             <nav class="bs-tabs" aria-label="Boards">
@@ -493,7 +494,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <small>{station()?.name ?? towns[here()].owner} · {towns[here()].worldName}</small>
                       <b>{towns[here()].name}</b>
                     </div>
-                    <button class="uc-go" disabled={!!game().shuttle?.active} onClick={() => ashore()}>Go ashore</button>
+                    <button class="uc-go" onClick={() => ashore()}>Go ashore</button>
                   </article>
                 )}
               </Show>
@@ -605,12 +606,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Head icon="purse" title={'Earn credits · ' + cr(game().purse)} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll uc-income">
               <ShuttleWork deck={props.deck} ui={props.ui} />
-              <Show when={!game().shuttle?.active}>
-                <Show when={town()}>
-                  {(here) => <PortWork town={here()} deck={props.deck} ui={props.ui} ashore={ashore} />}
+              <Show when={town()}>
+                <Show when={game().shuttle?.active}>
+                  <button class="uc-go" onClick={() => ashore()}>Go ashore at {towns[town()!].name}</button>
                 </Show>
-                <LocalFleet deck={props.deck} ui={props.ui} />
+                <PortWork town={town()!} deck={props.deck} ui={props.ui} ashore={ashore} />
               </Show>
+              <Show when={!game().shuttle?.active}><LocalFleet deck={props.deck} ui={props.ui} /></Show>
             </div>
           </Show>
 
@@ -933,7 +935,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         </section>
       </Show>
 
-      <Show when={bridge()}>
+      <Show when={!props.ui.watching() && bridge()}>
         {(captain) => <Bridge deck={props.deck} captain={captain()} ui={props.ui} />}
       </Show>
       <Show when={props.ui.ashore() && town()}>

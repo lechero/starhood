@@ -554,6 +554,10 @@ export function shipView(
   let operations = false;
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
     if (operations) return;
+    if (tender?.root.visible && tender.zoom(discrete ? 1.25 ** delta : Math.exp(delta))) {
+      wake();
+      return;
+    }
     if (blockView && localTools?.detail) return localTools.zoom(discrete ? 1.25 ** delta : Math.exp(delta));
     const scale = zoomMode();
     if (unifiedZoom()) {
@@ -728,6 +732,8 @@ export function shipView(
   sky.setOpacity(1);
   scene.add(sky.group);
   const aurora: PlayerHull = other ? other.make(dot) : makeAurora(dot);
+  const tender = other?.tender?.(dot);
+  if (tender) scene.add(tender.root);
   const { ship, engines, craft, drill } = aurora;
   // The deck adds a squadron's fighters to this list as it first draws them.
   const escorts = craft.tracked;
@@ -1411,6 +1417,7 @@ export function shipView(
       dt: number,
       cameraMode: ShipCamera,
       layers: {
+        tender?: { game: unknown; focus: boolean };
         operations?: OperationsLayer;
         localTools?: LocalTools;
         host: string;
@@ -2617,6 +2624,21 @@ export function shipView(
         const reach = (at.length() + hull.span) * perMetre;
         sightFar = Math.max(sightFar, 1.5 * reach + camera.position.length());
       }
+      if (tender) {
+        tender.root.visible = false;
+        if (alone && !freeView && layers.tender && (blend < 1 || layers.tender.focus)) {
+          tender.root.position.copy(ship.position);
+          tender.root.scale.setScalar(sceneUnitsPerMetre * (framing?.scale ?? 1));
+          tender.update({
+            status: s, ...layers.tender, ship, camera, origin, input, width: w, height: h, focal, dt,
+            station: berth ? station.mesh : undefined, company: beside?.root,
+          });
+          if (tender.root.visible && layers.tender.focus) {
+            sky.group.position.copy(camera.position);
+            camera.updateMatrixWorld();
+          }
+        }
+      }
       // Project the bearing, including targets behind us. Keep the off-screen
       // pointer inside the unobstructed part of the window as the camera turns.
       const target = s.bodies.find(({ body }) => body.id === s.target)!;
@@ -3234,6 +3256,7 @@ export function shipView(
       history.dispose();
       combat?.dispose();
       tangent.dispose();
+      tender?.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();

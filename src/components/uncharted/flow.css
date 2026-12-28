@@ -1,4 +1,6 @@
 @scope (:root) {
+/* The arrival console belongs to the chart, behind every open board. */
+.sd[data-hud]:has(> :is(.uc-board,.uc-town,.uc-watch)) > .sd-console {display:none}
 /* Keep navigation and close in place. The content is the only scroll surface. */
 .sd[data-hud] > .am-board.uc-board {overflow:hidden;background:linear-gradient(160deg,#102439fa,#06111ff7 48%,#07121efc)}
 .uc-board .uc-scroll {overscroll-behavior:contain}
