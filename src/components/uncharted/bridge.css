@@ -15,6 +15,10 @@
 .uc-vessel > button i {margin-left:auto;color:#93e5ff;font:16px var(--font-mono)}
 .uc-proposal {display:grid;padding:12px;gap:8px;background:#112b41}
 .uc-proposal span {padding:0}
+.uc-ship-name {display:flex;align-items:center;gap:8px}
+.uc-inspect {display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;
+  border:1px solid #82d9ff63;border-radius:10px;background:#10293eeb;color:#a6e9ff;cursor:pointer;pointer-events:auto;font:650 14px var(--font-sans)}
+.uc-inspect:is(:focus-visible,:hover) {background:#214965;color:white}
 .uc-manifest {display:grid;gap:5px;border-bottom:1px solid #8cc9ff31;padding-bottom:9px;color:#c7e1ef;font:500 13px/1.35 var(--font-sans)}
 .uc-manifest b {color:#efefee;margin-bottom:3px}
 .uc-manifest > div {display:flex;justify-content:space-between;gap:8px}

@@ -4253,6 +4253,7 @@ export function ShipDeck(props: {
       return taken;
     },
     flyTo,
+    inspectShip: (ship) => inspect(ship),
     hardDock(to) {
       const hold = passageHold();
       if (hold) return hold;
@@ -6581,7 +6582,7 @@ export function ShipDeck(props: {
           port={facility()!}
           status={s()}
           choose={(port) =>
-            props.unified && port && 'hull' in port && port.orbit
+            props.unified && port && 'hull' in port && port.orbit && !port.merchant
               ? followFleet(port)
               : inspect(port, 'Yard', dockOpen())
           }

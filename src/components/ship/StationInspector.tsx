@@ -161,7 +161,7 @@ export function StationInspector(props: {
     props.wake();
   }
   const host = createMemo(() => props.port.id);
-  const sites = createMemo(() => facilitiesFor(host()));
+  const sites = createMemo(() => capital()?.merchant ? [] : facilitiesFor(host()));
   const fleet = createMemo(() => fleetFor(host(), props.status.merchantFleet));
   const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...craft] : fleet()));
   const aircraft = () => {
@@ -176,6 +176,7 @@ export function StationInspector(props: {
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
+    if (capital()?.merchant) return;
     const hull = capital()?.hull;
     if (!hull || !isArmed(hull)) return;
     return { profile: arsenal[hull], ports: portsFor(hull) };
@@ -224,13 +225,26 @@ export function StationInspector(props: {
     const ring = props.status.orbitFor(host());
     const ship = capital();
     // A hull under orders is where the order book has her, not on her chart.
-    const ordered = ship && orderedPosition(ship.hull, props.status, ring);
+    const ordered = ship && !ship.merchant && orderedPosition(ship.hull, props.status, ring);
     const reach = ordered ? Math.hypot(...ordered.offset) : ring.radius * (ship?.orbit ?? (outer() ? supportRadius : 1));
     return Math.round(reach - body().radiusKm);
   };
-  const exit = () => props.choose();
+  const exit = () => {
+    if (capital()?.merchant && history.state?.merchantView) history.back();
+    else props.choose();
+  };
   onSettled(() => {
     let dead = false;
+    // A ship can be opened above a captain's bridge. Back closes just the
+    // model, leaving the active service and the docking clamps untouched.
+    const initialOpener = capital()?.merchant && document.activeElement;
+    const back = () => {
+      if (!history.state?.merchantView) props.choose();
+    };
+    if (capital()?.merchant) {
+      if (!history.state?.merchantView) history.pushState({ ...history.state, merchantView: true }, '');
+      window.addEventListener('popstate', back);
+    }
     setRolling(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof Element && e.target.closest('dialog')) return;
@@ -298,6 +312,8 @@ export function StationInspector(props: {
       });
     return () => {
       dead = true;
+      window.removeEventListener('popstate', back);
+      if (initialOpener instanceof HTMLElement && initialOpener.isConnected) initialOpener.focus({ preventScroll: true });
       window.removeEventListener('keydown', key);
       props.mount();
       view?.dispose();
@@ -306,13 +322,14 @@ export function StationInspector(props: {
   return (
     <section
       class="ai-shell ai-facility"
+      data-merchant={capital()?.merchant}
       aria-label="Orbital facilities"
       style={{ '--deck-accent': '#' + (capital()?.color ?? 0x80e7ff).toString(16).padStart(6, '0') }}
     >
       <header class="ai-header">
         <nav aria-label="Orbital network">
           <button onClick={exit}>
-            <Glyph name="left" /> {capital() ? 'Fleet' : 'Facilities'}
+            <Glyph name="left" /> {capital()?.merchant ? 'Back' : capital() ? 'Fleet' : 'Facilities'}
           </button>
           <strong>{props.port.name}</strong>
         </nav>
@@ -468,7 +485,9 @@ export function StationInspector(props: {
           </small>
           <h2>
             {props.port.name}{' '}
-            <EntryLink id={'hull' in props.port ? props.port.hull : facilityKey(props.port)} about={props.port.name} class="ai-entry" />
+            <Show when={!capital()?.merchant}>
+              <EntryLink id={'hull' in props.port ? props.port.hull : facilityKey(props.port)} about={props.port.name} class="ai-entry" />
+            </Show>
           </h2>
           <Show when={dockView() && port()}>
             {(site) => (
@@ -662,7 +681,7 @@ export function StationInspector(props: {
               <>
                 <div class="ai-dimensions">
                   <span>
-                    {inferredLength(ship().hull)
+                    {ship().merchant ? ship().kind : inferredLength(ship().hull)
                       ? 'Inferred length'
                       : 'Model ' + (base() ? 'span' : ship().hull === 'ton-emora' ? 'diameter' : 'length')}
                   </span>

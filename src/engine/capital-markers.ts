@@ -19,6 +19,7 @@ import { isCanon, unitOf, type Capital, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
 import { isJungShip, jungFleet } from './jung-fleet';
 import { makeCapital } from './capital-model';
+import { merchantGeometry } from './uncharted/merchant-ships';
 import { karuzaraRock, stoneMaterial } from './karuzara-rock';
 
 // One diamond section of a hull symbol, from the beam, crown and keel there.
@@ -192,11 +193,11 @@ function thinned(root: Object3D, weight: () => number) {
 // Which ships get their own model this frame: those with room for it, the
 // largest first and the lightest of equals, for as long as the budget lasts.
 // Each is named by her unit, so two sisters of a class are told apart.
-export function detailed(fleet: Marked[], visibility: number, budget: number, cost: (hull: Hull) => number) {
+export function detailed(fleet: Marked[], visibility: number, budget: number, cost: (hull: Hull, ship: Capital) => number) {
   const chosen = new Set<string>();
   let spent = 0;
   const wanted = fleet
-    .map((p) => ({ unit: unitOf(p.ship), px: p.size * visibility, cost: cost(p.ship.hull) }))
+    .map((p) => ({ unit: unitOf(p.ship), px: p.size * visibility, cost: cost(p.ship.hull, p.ship) }))
     .filter((p) => p.px >= DETAIL_PX)
     .sort((a, b) => b.px - a.px || a.cost - b.cost);
   for (const p of wanted) {
@@ -265,7 +266,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
   const icons = new Map<string, Mesh>();
   const models = new Map<string, ReturnType<typeof build>>();
   // What a class costs to draw, once one of her has been built and counted.
-  const counted = new Map<Hull, number>();
+  const counted = new Map<string, number>();
   return {
     root,
     // The ships drawn from their own models in the last frame, by unit.
@@ -306,7 +307,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         marked.map(({ p, px }) => ({ ship: p.ship, size: px })),
         1,
         budget,
-        (hull) => counted.get(hull) ?? ESTIMATE,
+        (hull, ship) => counted.get(ship.merchant ?? hull) ?? ESTIMATE,
       );
       // One new model a frame, so a chart full of strangers opens without a stall.
       let building = true;
@@ -323,14 +324,15 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
           const made = (built = build(p.ship, dot));
           thinned(made.pivot, () => weightOf(made.pivot));
           models.set(unit, made);
-          counted.set(hull, made.triangles);
+          counted.set(p.ship.merchant ?? hull, made.triangles);
           root.add(made.pivot);
         }
         if (built) {
           this.shown.add(unit);
           built.model.update('Hull', dt, reduced);
         } else if (!icons.has(unit)) {
-          const mesh = new Mesh(symbol(hull), skin);
+          const icon = p.ship.merchant ? merchantGeometry(p.ship.merchant, true).scale(0.1, 0.1, 0.1) : symbol(hull);
+          const mesh = new Mesh(icon, skin);
           thinned(mesh, () => weightOf(mesh));
           icons.set(unit, mesh);
           root.add(mesh);
