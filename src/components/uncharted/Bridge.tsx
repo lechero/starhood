@@ -9,14 +9,16 @@ import { fares } from '~/lib/uncharted/fares';
 import { freePods, goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { handOver, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import {
-  askAround, briefing, captainOffer, dispatchBrief, duty, heardAboard, homePort, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
-  signMission, tradePods, tradeQuote, workshopQuote, type Run,
+  askAround, briefing, captainOffer, dispatchBrief, duty, heardAboard, homePort, introduction, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
+  signMission, tradePods, tradeQuote, workshopQuote, type Run, type Topic,
 } from '~/lib/uncharted/shipboard';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { rumourTarget } from '~/lib/uncharted/destinations';
+import { greeting, priorityTrust, privatePremium, privateTrust, standing } from '~/lib/uncharted/reputation';
+import { Reputation } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { ContactArt } from './art';
 import { ShuttleWork } from './Earnings';
@@ -115,6 +117,7 @@ export function LocalFleet(props: Frame) {
                             <img src={who().portrait} alt="" loading="lazy" />
                             <span>{who().ship.name}<small>{who().ship.kind} · {slipName(who())}</small>
                               <small>{wanted(who())}</small>
+                              <Show when={game().contacts?.[to]}><small class="uc-known">{standing(game(), who()).rank.name} · {who().name}</small></Show>
                             </span>
                           </>
                         )}
@@ -189,7 +192,7 @@ function Manifest(props: { game: Game; captain: Captain }) {
   );
 }
 
-type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk' | 'shuttle';
+type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk' | 'shuttle' | 'reputation';
 const services: { key: Service; label: string; icon: IconName }[] = [
   { key: 'trade', label: 'Trade goods', icon: 'exchange' },
   { key: 'repairs', label: 'Hull repairs', icon: 'yard' },
@@ -198,6 +201,7 @@ const services: { key: Service; label: string; icon: IconName }[] = [
   { key: 'fuel', label: 'Fuel transfer', icon: 'fuel' },
   { key: 'talk', label: 'Talk', icon: 'crew' },
   { key: 'shuttle', label: 'Shuttle runs', icon: 'wren' },
+  { key: 'reputation', label: 'Reputation', icon: 'reputation' },
 ];
 
 function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, count: number) => void }) {
@@ -220,7 +224,7 @@ function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, c
               >
                 <span data-sell={!row().buy}>{row().buy ? 'Buy' : 'Sell'}</span>
                 <b><img src={freightOf(goods).small} alt="" />{goodsNames[goods]}</b>
-                <small>{row().left} left</small>
+                <small class={row().premium ? 'uc-known' : ''}>{row().premium ? 'Private · ' : ''}{row().left} left</small>
                 <strong>{cr(row().price)}</strong>
               </button>
             );
@@ -237,13 +241,19 @@ function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, c
           {order().reason ?? (order().buy ? 'Buy ' : 'Sell ') + amount() + ' · ' + cr(amount() * order().price)}
         </button>
       </div>
-      <p class="uc-brief">Resupply on {day(nextSupply(props.game))}</p>
+      <p class="uc-brief">
+        <Show when={order().normal !== order().price}>
+          <span class="uc-known">{order().premium ? 'Private bid' : 'Your rate'} · {cr(order().price)} <s>{cr(order().normal)}</s></span> ·{' '}
+        </Show>
+        Resupply on {day(nextSupply(props.game))}
+      </p>
     </>
   );
 }
 
 const contracts = [
   { id: 'cargo', name: 'Cargo' }, { id: 'passengers', name: 'Passengers' }, { id: 'port', name: 'Port' },
+  { id: 'priority', name: 'Priority' },
 ] as const;
 
 function manifest(job: Offer) {
@@ -265,7 +275,8 @@ export function Bridge(props: Frame & { captain: Captain }) {
   const tender = createMemo(() => localTender(who()));
   const [kind, setKind] = createSignal<Run>('cargo');
   const [crossing, setCrossing] = createSignal(false);
-  const [topic, setTopic] = createSignal<'ship' | 'port'>();
+  const [topic, setTopic] = createSignal<Topic>();
+  const bond = createMemo(() => standing(game(), who()));
   const lead = createMemo(() => topic() && heardAboard(game(), who(), topic()!));
   // Finishing a load can take the clock into the next posting window.
   // Keep the signed destination on screen until another offer is selected.
@@ -299,13 +310,24 @@ export function Bridge(props: Frame & { captain: Captain }) {
   const run = (move: (g: Game) => Did) => {
     if (!stillDocked()) return;
     let until: number | undefined;
+    const captain = who();
+    let progress = '';
     const made = act((g) => {
       const result = move(g);
-      if ('game' in result && result.game.busy !== g.busy) until = result.game.busy?.until;
+      if ('game' in result) {
+        if (result.game.busy !== g.busy) until = result.game.busy?.until;
+        const before = standing(g, captain);
+        const after = standing(result.game, captain);
+        if (after.rank !== before.rank) {
+          progress = ' I’ll give you ' + after.rank.rate + '% better prices from now on.';
+          if (after.privateLead) progress += ' Ask me about private leads.';
+          else if (after.priority) progress += ' Priority runs are yours now.';
+        }
+      }
       return result;
     }, true);
     if (made && until) props.deck.wait(until - props.deck.session().ship.clock.elapsed);
-    setReply(last());
+    setReply(last() + progress);
     return made;
   };
   const sign = () => {
@@ -331,17 +353,23 @@ export function Bridge(props: Frame & { captain: Captain }) {
     switch (key) {
       case 'trade': return duty(who()).stock.map(([goods]) => goodsNames[goods]).join(' · ');
       case 'repairs': return shop() ? slipName(who()) : 'Find a slip';
-      case 'mission': return 'Ship & port runs';
-      case 'rumours': return 'Ships & ports';
+      case 'mission': return bond().priority ? 'Priority runs' : 'Ship & port runs';
+      case 'rumours': return bond().privateLead ? 'Private lead' : 'Ships & ports';
+      case 'reputation': {
+        const next = bond().next;
+        return next ? (next.points - bond().points) + ' to ' + next.name : 'All perks earned';
+      }
       case 'fuel': return cr(delivery().perTonne) + ' / t';
       case 'talk': return 'Story & advice';
-      case 'shuttle': return game().shuttle?.active ? 'In flight' : 'Earn credits in orbit';
+      case 'shuttle': return game().shuttle?.active ? 'In flight' : 'Earn in orbit';
     }
   };
+  const referral = createMemo(() => introduction(game(), who()));
   const words = () => {
     if (reply()) return reply();
     switch (service()) {
-      case 'trade': return duty(who()).pitch;
+      case 'reputation': return bond().memory?.last ?? 'I like to know who I’m dealing with. Move a few pods for me or see a delivery through.';
+      case 'trade': return referral() ?? duty(who()).pitch;
       case 'repairs': {
         const q = shop();
         if (!q) return 'We have no slip. Ask Captain ' + tender().name + ' on ' + tender().ship.name + ' for a full repair.';
@@ -349,14 +377,19 @@ export function Bridge(props: Frame & { captain: Captain }) {
         if (q.ceiling < q.max) return 'We can patch your hull up to ' + q.ceiling + ' points. For a full rebuild, try ' + tender().ship.name + '.';
         return 'We can put you on the slip now. The work takes ' + q.hours + ' hours and we’ll keep the collar locked.';
       }
-      case 'mission': return held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
+      case 'mission': return kind() === 'priority' && !bond().priority
+        ? 'I save my priority runs for people I trust. Earn ' + priorityTrust + ' trust with me and I’ll put you on the list.'
+        : held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
         ? 'That job is closed. Check back on ' + day(nextSupply(game())) + '.'
         : offer().recipient ? dispatchBrief(offer()) : briefing(game(), who());
-      case 'rumours': return 'Which would you like to hear about? I’ll send the details to Status.';
+      case 'rumours': return bond().privateLead
+        ? 'I can put in a word with a buyer for you. Ask for a private lead and I’ll make the call.'
+        : 'Which would you like to hear about? I’ll send the details to Status.';
       case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your Wren can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
-      case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : who().greeting;
-      default: return incoming().length ? 'Welcome aboard. I have your manifest here. Let’s check the delivery and settle up.' : who().greeting;
+      case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : greeting(game(), who());
+      default: return incoming().length ? 'Welcome aboard. I have your manifest here. Let’s check the delivery and settle up.'
+        : referral() ?? greeting(game(), who());
     }
   };
 
@@ -444,7 +477,12 @@ export function Bridge(props: Frame & { captain: Captain }) {
         </div>
         <div class="uc-keeper" aria-live="polite">
           <div>
-            <b>Captain {who().name}</b>
+            <div class="uc-captain-name">
+              <b>Captain {who().name}</b>
+              <span class="uc-trust" data-earned={!!bond().points || undefined}>
+                <Icon name="reputation" size={15} />{bond().rank.name} · {bond().points} trust
+              </span>
+            </div>
             <p>“{words()}”</p>
           </div>
         </div>
@@ -487,6 +525,9 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <button onClick={() => history.back()} aria-keyshortcuts="Escape">‹ Services</button>
               <h3>{services.find((s) => s.key === service())?.label}</h3>
             </header>
+            <Show when={service() === 'reputation'}>
+              <Reputation game={game()} captain={who()} />
+            </Show>
             <Show when={service() === 'shuttle'}>
               <ShuttleWork deck={props.deck} ui={props.ui} />
             </Show>
@@ -515,42 +556,60 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <div class="uc-route-tabs" role="group" aria-label="Mission type">
                 <For each={contracts}>
                   {(entry) => (
-                    <button aria-pressed={kind() === entry.id ? 'true' : 'false'} onClick={() => selectRun(entry.id, crossing())}>
+                    <button data-priority={entry.id === 'priority' || undefined} aria-pressed={kind() === entry.id ? 'true' : 'false'} onClick={() => selectRun(entry.id, crossing())}>
                       {entry.name}
                     </button>
                   )}
                 </For>
               </div>
-              <Show when={recipient() && (ship().id === 'earth' || ship().id === 'moon')}>
-                <div class="uc-route-tabs" role="group" aria-label="Receiving orbit">
-                  <For each={['earth', 'moon'] as const}>
-                    {(world) => (
-                      <button aria-pressed={recipient()?.ship.id === world ? 'true' : 'false'}
-                        onClick={() => selectRun(kind(), ship().id !== world)}>
-                        {world === 'earth' ? 'Earth' : 'Moon'} · {ship().id === world ? 'Local' : 'Crossing'}
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </Show>
-              <div class="uc-offer">
-                <strong>{recipient() ? 'Deliver to ' + recipient()!.ship.name : offer().title}</strong>
-                <span>{manifest(offer())}</span>
-                <span>{recipient() ? 'Capt. ' + recipient()!.name : towns[offer().to].name} · {daysOf(offer().days)} · {cr(payOf(game(), offer()))}</span>
-                <Show when={offer().party && fares[offer().party!].tip}><span>Bonus · {fares[offer().party!].asks}</span></Show>
-              </div>
-              <Show when={held()} fallback={
-                <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
-                  <button class="uc-go" onClick={sign}>
-                    Accept &amp; load · {loadHours(game(), offer())} h
-                  </button>
+              <Show when={kind() !== 'priority' || bond().priority} fallback={<>
+                <p class="uc-brief">Carry a crew and five pods on a shorter deadline for 50% more pay.</p>
+                <button class="uc-cmd" onClick={() => open('reputation')}>
+                  <Icon name="reputation" size={20} /><b>Priority runs</b><small>{bond().points} / {priorityTrust} trust</small>
+                </button>
+              </>}>
+                <Show when={recipient() && (ship().id === 'earth' || ship().id === 'moon')}>
+                  <div class="uc-route-tabs" role="group" aria-label="Receiving orbit">
+                    <For each={['earth', 'moon'] as const}>
+                      {(world) => (
+                        <button aria-pressed={recipient()?.ship.id === world ? 'true' : 'false'}
+                          onClick={() => selectRun(kind(), ship().id !== world)}>
+                          {world === 'earth' ? 'Earth' : 'Moon'} · {ship().id === world ? 'Local' : 'Crossing'}
+                        </button>
+                      )}
+                    </For>
+                  </div>
                 </Show>
-              }>
-                <CourseKey target={offer().recipient ?? offer().to} deck={props.deck} ui={props.ui} onLeave={leave} />
+                <div class="uc-offer">
+                  <Show when={offer().priority}><small class="uc-known">Priority · 50% extra included</small></Show>
+                  <strong>{recipient() ? 'Deliver to ' + recipient()!.ship.name : offer().title}</strong>
+                  <span>{manifest(offer())}</span>
+                  <span>{recipient() ? 'Capt. ' + recipient()!.name : towns[offer().to].name} · {daysOf(offer().days)} · {cr(payOf(game(), offer()))}</span>
+                  <Show when={offer().party && fares[offer().party!].tip}><span>Bonus · {fares[offer().party!].asks}</span></Show>
+                </div>
+                <Show when={held()} fallback={
+                  <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
+                    <button class="uc-go" onClick={sign}>
+                      Accept &amp; load · {loadHours(game(), offer())} h
+                    </button>
+                  </Show>
+                }>
+                  <CourseKey target={offer().recipient ?? offer().to} deck={props.deck} ui={props.ui} onLeave={leave} />
+                </Show>
               </Show>
             </Show>
             <Show when={service() === 'rumours'}>
               <div class="uc-cmds">
+                <button class="uc-cmd uc-private" onClick={() => {
+                  if (!bond().privateLead) return open('reputation');
+                  const captain = who();
+                  setTopic('private');
+                  run((g) => askAround(g, captain, 'private'));
+                }}>
+                  <Icon name="reputation" size={21} />
+                  <b>Private lead</b>
+                  <small>{!bond().privateLead ? bond().points + ' / ' + privateTrust + ' trust' : heardAboard(game(), who(), 'private') ? 'Saved' : '+' + privatePremium + '% bid'}</small>
+                </button>
                 <For each={['ship', 'port'] as const}>
                   {(topic) => (
                     <button class="uc-cmd" onClick={() => { setTopic(topic); run((g) => askAround(g, who(), topic)); }}>

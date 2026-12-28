@@ -521,7 +521,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 <For each={game().rumours.filter((r) => r.until > game().at).slice(0, 8)}>
                   {(r) => (
                     <li>
-                      <small>{{ price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew', ship: 'Ship', port: 'Port' }[r.lead ?? r.kind]} · heard {r.source ? 'aboard ' + r.source : 'at ' + towns[r.town].name}</small>
+                      <small>{r.premium ? 'Private' : { price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew', ship: 'Ship', port: 'Port' }[r.lead ?? r.kind]} · heard {r.source ? 'aboard ' + r.source : 'at ' + towns[r.town].name}</small>
                       {r.text}
                       <CourseKey target={rumourTarget(r, game().at)} deck={props.deck} ui={props.ui} onLeave={aboard} />
                     </li>

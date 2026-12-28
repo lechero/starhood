@@ -54,6 +54,20 @@ Choose **Hard dock** at the bottom of the chart or on **Status**. The helm close
 
 **Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Status** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
 
+### Captain reputation
+
+Open **Reputation** on a ship’s bridge to see what that captain remembers and how close you are to the next rank. After your first deal or delivery, **Status → Captain contacts** keeps their portrait, last exchange and a shortcut to plot a return visit. Even captains flying the same class of ship keep separate records.
+
+Each pod you buy or sell earns 1 trust, up to 3 per captain between supply runs. Stock refreshes every three game days. A completed shuttle earns 1 with the captain it serves. An on-time captain’s contract earns 3 with the sender and, for a ship delivery, 3 with the recipient. A late handover earns 1 each. Signing or cancelling a job leaves trust unchanged.
+
+| Trust | Rank | What that captain offers |
+| --- | --- | --- |
+| 2 | Familiar | Buy for 4% less and sell for 4% more. |
+| 5 | Trusted | Get 7% better prices. Choose **Missions → Priority** to move passengers and five pods of supplies a day faster for 50% extra pay. |
+| 8 | Confidant | Get 10% better prices. Choose **Rumours → Private lead** for an introduction to a local buyer. |
+
+A private lead adds 15% to that buyer’s bid for one commodity. Follow **Set course** to the named ship, hard dock and look for **Private** in **Trade goods**. The offer lasts until the order fills or the next supply run, whichever comes first. Two introductions to the same buyer for the same goods pay the same as one.
+
 ### Where to find a repair crew
 
 | Port | Ships with a full slip | Other local traffic |
@@ -506,6 +520,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
 | Prices and how far a sale moves them | `goods.ts` |
 | Captain portraits, rooms and dialogue | `captains.ts` |
+| Captain memory, trust and rank perks | `reputation.ts` |
 | Ship inventories, repair limits, assignments and rumours | `fleet-orders.ts` and `shipboard.ts` |
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |

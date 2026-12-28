@@ -32,6 +32,7 @@ import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play'
 import { Town } from './Town';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { captainOf } from '~/lib/uncharted/captains';
+import { CaptainBook } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
@@ -536,6 +537,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   )}
                 </Show>
               </Show>
+              <CaptainBook game={game()} deck={props.deck} ui={props.ui} />
               <Show when={reports().length}>
                 <details class="uc-reports">
                   <summary>Fleet rumours · {reports().length}</summary>
@@ -543,7 +545,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                     <For each={reports()}>
                       {(lead) => (
                         <li>
-                          <small>{lead.source ?? towns[lead.town].name} · {day(lead.heard)} · {lead.lead === 'ship' ? 'Ship' : 'Port'}</small>
+                          <small>{lead.source ?? towns[lead.town].name} · {day(lead.heard)} · {lead.premium ? 'Private' : lead.lead === 'ship' ? 'Ship' : 'Port'}</small>
                           {lead.text}
                           <CourseKey target={rumourTarget(lead, game().at)} deck={props.deck} ui={props.ui} />
                         </li>
