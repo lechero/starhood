@@ -105,6 +105,8 @@ export interface Offer {
   client: string;
   from: TownId;
   to: TownId;
+  /** When set, to is the orbital region. Only this ship can sign for delivery. */
+  recipient?: string;
   pay: number;
   /** Days allowed from the day it is taken. */
   days: number;
@@ -221,6 +223,8 @@ export interface Rumour {
   id: string;
   kind: RumourKind;
   lead?: 'ship' | 'port';
+  /** Chart key for a fleet vessel or the id of the port mentioned. */
+  target?: string;
   source?: string;
   text: string;
   town: TownId;

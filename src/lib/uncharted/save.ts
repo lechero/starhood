@@ -22,6 +22,7 @@ const offer = {
   client: text,
   from: town,
   to: town,
+  recipient: v.optional(id),
   pay: count,
   days: count,
   goods: v.optional(goods),
@@ -122,7 +123,7 @@ export const gameSchema = v.object({
     v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
   ),
   rumours: v.array(
-    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), text, town, heard: n, until: n }),
+    v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), text, town, heard: n, until: n }),
   ),
   log: v.array(v.object({ at: n, who: v.optional(text), text })),
   signal: v.optional(v.object({ id, at: n })),

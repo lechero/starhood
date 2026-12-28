@@ -1,7 +1,7 @@
 import { unitOf } from '../../engine/capital-table';
 import { fares } from './fares';
 import { duties } from './fleet-orders';
-import { callers, orbitName, type Captain } from './captains';
+import { callers, captainOf, orbitName, type Captain } from './captains';
 import { haggle, startingCrew, wagesPerDay } from './crew';
 import { deliverPods, freePods, goodsNames, ownPods, purchasePods, quoteSell, shipPrice } from './goods';
 import { acceptAboard, allowed, headRate, jobHold, passageExpenses, podRate, WINDOW_DAYS } from './jobs';
@@ -115,6 +115,63 @@ export function mission(game: Game, captain: Captain): Offer {
   };
 }
 
+export type Run = 'cargo' | 'passengers' | 'port';
+
+// A recipient has a reason for calling. Match cargo to that ship’s needs,
+// and passengers to its duty. Sister ships always have separate chart keys.
+const transfers = {
+  command: ['officer', 'relieve the watch'],
+  citadel: ['clerk', 'audit the armoury'],
+  cruiser: ['engineers', 'realign the plasma mounts'],
+  watch: ['engineers', 'patch the sensor sail'],
+  tender: ['engineers', 'replace the transfer seals'],
+  mining: ['miners', 'start the next cutting shift'],
+  scout: ['clerk', 'collect the survey plates'],
+  research: ['survey', 'map the next landing site'],
+  garden: ['engineers', 'restart the hydroponics loop'],
+  trawler: ['clerk', 'check the cold stores'],
+  skimmer: ['survey', 'sample the upper atmosphere'],
+  kiln: ['engineers', 'realign the mirrors'],
+  quarry: ['miners', 'relieve the quarry crew'],
+  separator: ['engineers', 'calibrate the centrifuges'],
+  salvage: ['survey', 'chart a wreck'],
+  slip: ['engineers', 'inspect the pressure hulls'],
+} as const;
+
+export function captainOffer(game: Game, captain: Captain, run: Run, crossing: boolean): Offer {
+  if (run === 'port') return mission(game, captain);
+  const from = homePort(captain);
+  const to = crossing && from === 'highport' ? 'shackleton' : crossing && from === 'shackleton' ? 'highport' : from;
+  crossing = to !== from;
+  const id = ['dispatch', period(game), captain.to, run, to].join('-');
+  const targets = callers.filter((other) => homePort(other) === to && other.to !== captain.to);
+  const inventory = duty(captain).stock;
+  const requests = targets.flatMap((other) => duty(other).wants.map(([item]) => ({ other, item })));
+  const matches = requests.filter(({ item }) => inventory.some(([goods]) => goods === item));
+  const order = pick(matches.length ? matches : requests, game.seed, id);
+  const receiver = run === 'cargo' ? order.other : pick(targets, game.seed, id, 'crew');
+  const party = run === 'passengers' ? transfers[receiver.bridge][0] : undefined;
+  const heads = party ? fares[party].heads[0] : 0;
+  const goods = party ? (party === 'engineers' ? 'machinery' : undefined) : order.item;
+  const pods = party ? (goods ? 2 : 0) : 3 + Math.floor(roll(game.seed, id, 'count') * 5);
+  const cargo = party ? fares[party].name : goodsNames[order.item];
+  return {
+    id, from, to, recipient: receiver.to, party, heads, goods, pods,
+    title: cargo + ' for ' + receiver.ship.name,
+    client: 'Capt. ' + captain.name + ' · ' + captain.ship.name,
+    days: crossing ? 4 : 2,
+    pay: (crossing ? 630 : 260) + 32 * pods + 94 * heads,
+  };
+}
+
+export function dispatchBrief(offer: Offer) {
+  const who = captainOf(offer.recipient)!;
+  const request = offer.party
+    ? 'My people need a lift to ' + who.ship.name + ' to ' + transfers[who.bridge][1] + '.'
+    : who.ship.name + ' needs ' + goodsNames[offer.goods!].toLowerCase() + '. We have the shipment ready.';
+  return request + ' Hard dock and hand over to Captain ' + who.name + '.';
+}
+
 export function missionHold(game: Game, offer: Offer) {
   if (game.jobs.some((j) => j.id === offer.id)) return 'Already aboard';
   if (game.taken.includes(offer.id)) return 'This assignment is closed';
@@ -123,13 +180,20 @@ export function missionHold(game: Game, offer: Offer) {
 }
 
 export function signMission(game: Game, captain: Captain, id: string): Did {
-  const offer = mission(game, captain);
-  if (offer.id !== id) return no('That posting has expired.');
+  // Rebuild terms from the current posting instead of accepting a UI quote.
+  const offer = id.startsWith('dispatch-')
+    ? (['cargo', 'passengers'] as const).flatMap((run) =>
+      [false, true].map((crossing) => captainOffer(game, captain, run, crossing))).find((job) => job.id === id)
+    : mission(game, captain);
+  if (!offer || offer.id !== id) return no('That posting has expired.');
   const hold = missionHold(game, offer);
   if (hold) return no(hold);
   const taken = acceptAboard(game, offer);
   if ('no' in taken) return taken;
-  const words = 'All loaded. Hand over the cargo at the job board in ' + towns[offer.to].name + ' within ' + offer.days + ' days.';
+  const recipient = captainOf(offer.recipient);
+  const words = recipient
+    ? 'All aboard. Hard dock with ' + recipient.ship.name + ' and hand over to Captain ' + recipient.name + ' within ' + offer.days + ' days.'
+    : 'All loaded. Hand over the cargo at the job board in ' + towns[offer.to].name + ' within ' + offer.days + ' days.';
   return did(note(taken.game, words, captain.name), words);
 }
 
@@ -148,6 +212,7 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
   const stock = duty(captain).stock.map(([goods]) => ({ goods, ...tradeQuote(game, captain, goods)! }));
   const available = stock.filter((q) => q.left > 0);
   let text: string;
+  let target: string | undefined;
   if (kind === 'ship') {
     const others = callers.filter((other) => other.ship.id === captain.ship.id && other.to !== captain.to);
     const slip = localTender(captain);
@@ -158,9 +223,11 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
     const match = leads.filter((lead) => available.some(({ goods }) => lead.goods === goods) || ownPods(game, lead.goods));
     const lead = pick(match.length ? match : leads, ...seed);
     if (!duty(captain).workshop && game.hull < sheet(game).hullPoints) {
+      target = slip.to;
       text = 'Captain ' + slip.name + ' has a full slip on ' + slip.ship.name + '. They charge ' + cr(duty(slip).workshop!.rate) + ' a point. Look for the full slip in our orbit.';
     } else if (lead) {
       const { other, goods, price } = lead;
+      target = other.to;
       text = 'Captain ' + other.name + ' on ' + other.ship.name + ' was offering ' + cr(price) + ' a pod for ' + goodsNames[goods].toLowerCase() + '. Find them in ' + orbitName(other.ship.id) + ' orbit.';
     } else {
       text = 'The local buyers have filled their orders. Ask again after the next supply run.';
@@ -176,11 +243,12 @@ export function askAround(game: Game, captain: Captain, kind: Topic): Did {
     const lanes = towns[homePort(captain)].lanes;
     const nearby = profitable.filter((r) => lanes.includes(r.town));
     const { town, goods, bid, price } = pick(nearby.length ? nearby : profitable.length ? profitable : routes, ...seed);
+    target = town;
     text = towns[town].name + ' quoted ' + cr(bid) + ' a pod for ' + goodsNames[goods].toLowerCase() +
       '. ' + (!available.length ? 'We’re sold out until the next supply run.'
         : bid > price ? 'That beats our price. Check the cost of the crossing.' : 'The price has slipped. I’d wait before buying here.');
   }
-  const rumour: Rumour = { id, kind: 'price', lead: kind, source: captain.ship.name, text, town: homePort(captain), heard: game.at, until: nextSupply(game) };
+  const rumour: Rumour = { id, kind: 'price', lead: kind, target, source: captain.ship.name, text, town: homePort(captain), heard: game.at, until: nextSupply(game) };
   const rumours = [rumour, ...game.rumours.filter((r) => r.until > game.at)].slice(0, 30);
   return did(note({ ...game, rumours }, text, captain.name), text);
 }

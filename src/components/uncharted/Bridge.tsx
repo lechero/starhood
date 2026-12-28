@@ -7,15 +7,17 @@ import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { daysAboard, fuelQuote } from '~/lib/uncharted/harbour';
 import { fares } from '~/lib/uncharted/fares';
 import { freePods, goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
-import { loadHours, nextStep, payOf } from '~/lib/uncharted/jobs';
+import { handOver, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import {
-  askAround, briefing, duty, heardAboard, homePort, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
-  signMission, tradePods, tradeQuote, workshopQuote,
+  askAround, briefing, captainOffer, dispatchBrief, duty, heardAboard, homePort, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
+  signMission, tradePods, tradeQuote, workshopQuote, type Run,
 } from '~/lib/uncharted/shipboard';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { townOn, towns } from '~/lib/uncharted/towns';
-import { cr, daysOf, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { rumourTarget } from '~/lib/uncharted/destinations';
+import { CourseKey } from './CourseKey';
 import { ContactArt } from './art';
 import { ShuttleWork } from './Earnings';
 import { Icon, type IconName } from './icons';
@@ -191,7 +193,7 @@ type Service = 'trade' | 'repairs' | 'mission' | 'rumours' | 'fuel' | 'talk' | '
 const services: { key: Service; label: string; icon: IconName }[] = [
   { key: 'trade', label: 'Trade goods', icon: 'exchange' },
   { key: 'repairs', label: 'Hull repairs', icon: 'yard' },
-  { key: 'mission', label: 'Mission', icon: 'jobs' },
+  { key: 'mission', label: 'Missions', icon: 'jobs' },
   { key: 'rumours', label: 'Rumours', icon: 'bar' },
   { key: 'fuel', label: 'Fuel transfer', icon: 'fuel' },
   { key: 'talk', label: 'Talk', icon: 'crew' },
@@ -240,6 +242,16 @@ function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, c
   );
 }
 
+const contracts = [
+  { id: 'cargo', name: 'Cargo' }, { id: 'passengers', name: 'Passengers' }, { id: 'port', name: 'Port' },
+] as const;
+
+function manifest(job: Offer) {
+  const cargo = job.goods && job.pods ? job.pods + (job.pods === 1 ? ' pod' : ' pods') + ' of ' + goodsNames[job.goods].toLowerCase() : '';
+  const people = job.party ? fares[job.party].name + ' · ' + job.heads + (job.heads === 1 ? ' cabin' : ' cabins') : '';
+  return [cargo, people].filter(Boolean).join(' · ');
+}
+
 export function Bridge(props: Frame & { captain: Captain }) {
   const { game, fuel, act, takeFuel, last } = usePlay(() => props.deck, () => props.ui);
   const who = () => props.captain;
@@ -251,7 +263,23 @@ export function Bridge(props: Frame & { captain: Captain }) {
   const delivery = createMemo(() => fuelQuote(game(), homePort(who()), fuel(), 1000));
   const shop = createMemo(() => workshopQuote(game(), who()));
   const tender = createMemo(() => localTender(who()));
-  const offer = createMemo(() => mission(game(), who()));
+  const [kind, setKind] = createSignal<Run>('cargo');
+  const [crossing, setCrossing] = createSignal(false);
+  const [topic, setTopic] = createSignal<'ship' | 'port'>();
+  const lead = createMemo(() => topic() && heardAboard(game(), who(), topic()!));
+  // Finishing a load can take the clock into the next posting window.
+  // Keep the signed destination on screen until another offer is selected.
+  const [booked, setBooked] = createSignal<string>();
+  const offer = createMemo(() => game().jobs.find((job) => job.id === booked()) ?? captainOffer(game(), who(), kind(), crossing()));
+  const recipient = createMemo(() => captainOf(offer().recipient));
+  const incoming = createMemo(() => game().jobs.filter((job) => job.loaded && job.recipient === who().to));
+  const selectRun = (next: Run, far: boolean) => {
+    setReply('');
+    setBooked(undefined);
+    setKind(next);
+    setCrossing(far);
+    history.replaceState({ ...history.state, run: next, crossing: far, booked: undefined }, '');
+  };
   const held = createMemo(() => game().jobs.find((job) => job.id === offer().id));
   const hold = () => missionHold(game(), offer());
   const room = () => sheet(game());
@@ -278,6 +306,15 @@ export function Bridge(props: Frame & { captain: Captain }) {
     }, true);
     if (made && until) props.deck.wait(until - props.deck.session().ship.clock.elapsed);
     setReply(last());
+    return made;
+  };
+  const sign = () => {
+    const id = offer().id;
+    const sender = who();
+    if (run((g) => signMission(g, sender, id))) {
+      setBooked(id);
+      history.replaceState({ ...history.state, booked: id }, '');
+    }
   };
   const trade = (goods: GoodsId, pods: number) => {
     const seller = who();
@@ -294,7 +331,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     switch (key) {
       case 'trade': return duty(who()).stock.map(([goods]) => goodsNames[goods]).join(' · ');
       case 'repairs': return shop() ? slipName(who()) : 'Find a slip';
-      case 'mission': return held() ? 'Aboard' : game().taken.includes(offer().id) ? 'Closed' : cr(payOf(game(), offer()));
+      case 'mission': return 'Ship & port runs';
       case 'rumours': return 'Ships & ports';
       case 'fuel': return cr(delivery().perTonne) + ' / t';
       case 'talk': return 'Story & advice';
@@ -314,12 +351,12 @@ export function Bridge(props: Frame & { captain: Captain }) {
       }
       case 'mission': return held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
         ? 'That job is closed. Check back on ' + day(nextSupply(game())) + '.'
-        : briefing(game(), who());
+        : offer().recipient ? dispatchBrief(offer()) : briefing(game(), who());
       case 'rumours': return 'Which would you like to hear about? I’ll send the details to Status.';
       case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your Wren can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : who().greeting;
-      default: return who().greeting;
+      default: return incoming().length ? 'Welcome aboard. I have your manifest here. Let’s check the delivery and settle up.' : who().greeting;
     }
   };
 
@@ -329,12 +366,13 @@ export function Bridge(props: Frame & { captain: Captain }) {
     setService(next);
     setReply('');
     setAnswer(question);
+    setTopic(undefined);
     panel.scrollTop = 0;
     screen.scrollTop = 0;
     panel.focus({ preventScroll: true });
   };
   const open = (next: Service, question?: number) => {
-    const state = { ...history.state, bridgeService: next };
+    const state = { ...history.state, bridgeService: next, run: kind(), crossing: crossing() };
     if (history.state?.bridgeService) history.replaceState(state, '');
     else history.pushState(state, '');
     show(next, question);
@@ -366,7 +404,12 @@ export function Bridge(props: Frame & { captain: Captain }) {
       event.stopPropagation();
     };
     if (!history.state?.unchartedBridge) history.pushState({ ...history.state, unchartedBridge: true }, '');
-    const restore = () => show(services.find((s) => s.key === history.state?.bridgeService)?.key);
+    const restore = () => {
+      setKind(contracts.find((entry) => entry.id === history.state?.run)?.id ?? 'cargo');
+      setCrossing(history.state?.crossing === true);
+      setBooked(history.state?.booked);
+      show(services.find((s) => s.key === history.state?.bridgeService)?.key);
+    };
     if (history.state?.bridgeService) restore();
     const back = () => {
       if (screen.closest('[data-aboard]')) return;
@@ -408,7 +451,26 @@ export function Bridge(props: Frame & { captain: Captain }) {
         <button class="uc-back" onClick={leave}>Undock <Show when={!service()}><kbd>Esc</kbd></Show></button>
       </header>
       <div class="uc-town-body" ref={(el) => (panel = el)} tabindex={-1}>
-        <Show when={service()} fallback={
+        <Show when={service()} fallback={<>
+          <For each={incoming()}>
+            {(job) => {
+              const due = () => settlement(game(), job);
+              const deliver = () => {
+                const passage = props.deck.status().passage;
+                run((g) => handOver(g, job.id, passage));
+              };
+              return (
+                <section class="uc-offer uc-incoming">
+                  <strong>Delivery for {ship().name}</strong>
+                  <span>{manifest(job)}</span>
+                  <span>{job.client} · {due().late ? daysOf(due().late) + ' late' : 'On time'}
+                    {due().tip ? ' · ' + cr(due().tip) + ' bonus included' : ''}
+                  </span>
+                  <button class="uc-go" onClick={deliver}>Hand over · {cr(due().total)}</button>
+                </section>
+              );
+            }}
+          </For>
           <div class="uc-services">
             <For each={services}>
               {(entry) => (
@@ -419,7 +481,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
               )}
             </For>
           </div>
-        }>
+        </>}>
           <div class="uc-service">
             <header>
               <button onClick={() => history.back()} aria-keyshortcuts="Escape">‹ Services</button>
@@ -450,25 +512,48 @@ export function Bridge(props: Frame & { captain: Captain }) {
               </Show>
             </Show>
             <Show when={service() === 'mission'}>
-              <div class="uc-offer">
-                <strong>{offer().title}</strong>
-                <span>{towns[offer().to].name} · {daysOf(offer().days)} · {cr(payOf(game(), offer()))} on delivery</span>
-                <span>{offer().pods} pods · {goodsNames[offer().goods!]}
-                  <Show when={offer().party}> · {offer().heads} aboard ({fares[offer().party!].name})</Show>
-                </span>
-                <Show when={offer().party}><span>Bonus request · {fares[offer().party!].asks}</span></Show>
+              <div class="uc-route-tabs" role="group" aria-label="Mission type">
+                <For each={contracts}>
+                  {(entry) => (
+                    <button aria-pressed={kind() === entry.id ? 'true' : 'false'} onClick={() => selectRun(entry.id, crossing())}>
+                      {entry.name}
+                    </button>
+                  )}
+                </For>
               </div>
-              <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
-                <button class="uc-go" onClick={() => run((g) => signMission(g, who(), offer().id))}>
-                  Accept &amp; load · {loadHours(game(), offer())} h
-                </button>
+              <Show when={recipient() && (ship().id === 'earth' || ship().id === 'moon')}>
+                <div class="uc-route-tabs" role="group" aria-label="Receiving orbit">
+                  <For each={['earth', 'moon'] as const}>
+                    {(world) => (
+                      <button aria-pressed={recipient()?.ship.id === world ? 'true' : 'false'}
+                        onClick={() => selectRun(kind(), ship().id !== world)}>
+                        {world === 'earth' ? 'Earth' : 'Moon'} · {ship().id === world ? 'Local' : 'Crossing'}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+              <div class="uc-offer">
+                <strong>{recipient() ? 'Deliver to ' + recipient()!.ship.name : offer().title}</strong>
+                <span>{manifest(offer())}</span>
+                <span>{recipient() ? 'Capt. ' + recipient()!.name : towns[offer().to].name} · {daysOf(offer().days)} · {cr(payOf(game(), offer()))}</span>
+                <Show when={offer().party && fares[offer().party!].tip}><span>Bonus · {fares[offer().party!].asks}</span></Show>
+              </div>
+              <Show when={held()} fallback={
+                <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
+                  <button class="uc-go" onClick={sign}>
+                    Accept &amp; load · {loadHours(game(), offer())} h
+                  </button>
+                </Show>
+              }>
+                <CourseKey target={offer().recipient ?? offer().to} deck={props.deck} ui={props.ui} onLeave={leave} />
               </Show>
             </Show>
             <Show when={service() === 'rumours'}>
               <div class="uc-cmds">
                 <For each={['ship', 'port'] as const}>
                   {(topic) => (
-                    <button class="uc-cmd" onClick={() => run((g) => askAround(g, who(), topic))}>
+                    <button class="uc-cmd" onClick={() => { setTopic(topic); run((g) => askAround(g, who(), topic)); }}>
                       <Icon name={topic === 'ship' ? 'wren' : 'harbour'} size={21} />
                       <b>{topic === 'ship' ? 'Other ships' : 'Port markets'}</b>
                       <small>{heardAboard(game(), who(), topic) ? 'Saved' : 'Ask'}</small>
@@ -476,6 +561,9 @@ export function Bridge(props: Frame & { captain: Captain }) {
                   )}
                 </For>
               </div>
+              <Show when={lead()}>
+                {(report) => <CourseKey target={rumourTarget(report(), game().at)} deck={props.deck} ui={props.ui} onLeave={leave} />}
+              </Show>
               <p class="uc-brief">Check Status for your notes. Fresh reports on {day(nextSupply(game()))}.</p>
             </Show>
             <Show when={service() === 'fuel'}>

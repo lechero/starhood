@@ -43,8 +43,8 @@ export interface DeckFrame {
   /** Say who answers when the deck is asked for a board that is Aurora's.
    * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
-  /** Lay a course to a world and open the course sheet on it. */
-  course: (to: string) => void;
+  /** Plot a world and optionally a specific local berth or fleet rendezvous. */
+  course: (to: string, stop?: string) => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   onRoute: () => boolean;

@@ -135,7 +135,7 @@
 @media (max-width:979px) and (orientation:portrait) {
   .uc-bridge[data-orbit] .uc-town-art[data-conversation] {height:clamp(140px,35dvh,390px);aspect-ratio:auto}
   .uc-bridge[data-service=trade] .uc-town-art[data-conversation] {height:clamp(110px,100dvh - 526px,30dvh)}
-  .uc-bridge[data-service=mission] .uc-town-art[data-conversation] {height:clamp(110px,100dvh - 530px,35dvh)}
+  .uc-bridge[data-service=mission] .uc-town-art[data-conversation] {height:clamp(110px,100dvh - 620px,35dvh)}
 }
 @media (min-width:700px) and (max-width:979px) and (max-height:600px) {
   .uc-bridge[data-orbit] .uc-state {grid-template-columns:repeat(6,auto);min-height:38px}
@@ -168,5 +168,37 @@
   .uc-service {gap:6px}
   .uc-service .uc-brief {font-size:12px}
   .uc-bridge .uc-offer {padding:10px 12px;gap:5px}
+}
+.uc-route-tabs {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.uc-route-tabs button,.sd .uc-set-course {
+  min-height:44px;border-radius:10px;padding:6px;border:1px solid #335169;
+  color:#bed6e9;background:#10293e;font:620 14px/1.25 var(--font-sans);
+}
+.sd .uc-bridge .uc-route-tabs button[aria-pressed=true] {background:#a1e5ff;border-color:#a1e5ff;color:#092636}
+.uc-route-tabs button:is(:hover,:focus-visible) {border-color:#9aeaff}
+.sd .uc-set-course {
+  display:flex;gap:8px;align-items:center;justify-content:center;width:100%;
+  color:#9cf4df;background:#103637;border-color:#56c5bb;
+}
+.sd .uc-set-course svg {flex:none;color:inherit}
+.sd .uc-set-course:disabled {background:#112635;color:#aac0d4;border-color:#335169}
+.sd .uc-set-course:enabled:is(:hover,:focus-visible) {background:#1b5355;border-color:#b0ffef}
+.uc-list .uc-set-course {margin-top:7px}
+.uc-bridge .uc-incoming {margin-bottom:10px;border-color:#56c5bb;background:#0d2f35}
+.uc-incoming .uc-go {width:100%}
+.uc-bridge[data-service=mission] .uc-service {gap:8px}
+@media (max-width:380px) {
+  .uc-route-tabs button {font-size:12px;padding-inline:3px}
+}
+@media (max-width:979px) and (min-height:521px) {
+  .uc-bridge[data-orbit][data-service=rumours]:not([data-arrival]) .uc-town-art {height:clamp(128px,100dvh - 516px,35dvh)}
+}
+@media (max-width:979px) and (min-height:521px) and (max-height:740px) {
+  .uc-bridge[data-orbit][data-service=mission]:not([data-arrival]) .uc-town-head {gap:7px}
+  .uc-bridge[data-orbit][data-service=mission] .uc-keeper {padding:8px 12px}
+  .uc-bridge[data-orbit][data-service=mission] .uc-keeper p {line-height:1.32}
+  .uc-bridge[data-orbit][data-service=mission] .uc-town-title p {display:none}
+  .uc-bridge[data-service=mission] .uc-service {gap:5px}
+  .uc-bridge[data-service=mission] .uc-offer {gap:4px;padding:8px 12px}
 }
 }

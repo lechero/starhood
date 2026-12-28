@@ -1,25 +1,14 @@
 import type { Vec3 } from '../astro/kepler';
 import { DRIVE_SETTINGS, G, launchable } from './controls';
 import { availableDeltaV, propellant } from './fuel';
-import { interceptArcs, norm, type Course, type Result } from './navigation';
+import { interceptArcs, norm, type Result } from './navigation';
 import { FORECAST_LIMIT, meetingPoint, predict, type Prediction } from './prediction';
 import { subtract, surfaceCrossing, type State, type Propagator } from './propagator';
 
 const sum = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const times = (a: Vec3, t: number): Vec3 => [a[0] * t, a[1] * t, a[2] * t];
 
-export function holdAt(course: Course, elapsed: number, centre: Vec3, velocity: Vec3): State {
-  const { radial, tangent, rate } = course.intercept!;
-  const a = (elapsed - course.arrival) * rate,
-    c = Math.cos(a),
-    s = Math.sin(a);
-  return {
-    elapsed,
-    impact: null,
-    position: sum(centre, sum(times(radial, c), times(tangent, s))),
-    velocity: sum(velocity, sum(times(radial, -rate * s), times(tangent, rate * c))),
-  };
-}
+export { holdAt } from './navigation';
 
 export const localLimit = (radiusKm: number) => Math.max(150000, radiusKm * 5);
 

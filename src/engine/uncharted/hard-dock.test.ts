@@ -92,6 +92,40 @@ describe('Windfall at a fleet collar', () => {
     expect(aboard.snapshot().berth).toMatchObject({ id: world, slot: destinationSlot });
   });
 
+  it.each(callers.filter((c) => ['earth', 'moon'].includes(c.ship.id)).map((c) => c.to))('plans a crossing from the orbit of %s without losing the departure', (from) => {
+    const session = launch();
+    const world = captainOf(from)!.ship.id;
+    if (world === 'moon') {
+      expect(session.ship.execute(planCourse(flightSystem({ origin: 'earth', target: world }), { ...session.ship.order(world, 1), constantDrive: true }))).toBe(true);
+      arrive(session);
+    }
+    expect(session.flyTo(from).ok).toBe(true);
+    arrive(session);
+    expect(session.hardDock(from, magpie.metres)).toBeUndefined();
+    arrive(session);
+    const ready = resume(session);
+    expect(ready.undock(from)).toBe(true);
+    const ship = ready.ship;
+    const to = world === 'earth' ? 'moon' : 'earth';
+    const order = ship.order(to, 1);
+    expect(order.holding).toBeDefined();
+    const crossing = planCourse(flightSystem(order), { ...order, constantDrive: true });
+    const departure = ship.stateAt(crossing.departure, ship.gravity);
+    const release = crossing.samples.find((s) => s.elapsed === crossing.departure)!;
+    expect(release.position).toEqual(departure.position);
+    expect(ship.execute(crossing)).toBe(true);
+    const enRoute = resume(ready);
+    arrive(enRoute);
+    expect(enRoute.ship.reference.id).toBe(to);
+    expect(enRoute.ship.order(world, 1).holding).toBeUndefined();
+    const recipient = to === 'moon' ? 'fleet/shackleton' : 'fleet/wayfarer';
+    expect(enRoute.flyTo(recipient).ok).toBe(true);
+    arrive(enRoute);
+    expect(enRoute.hardDock(recipient, magpie.metres)).toBeUndefined();
+    arrive(enRoute);
+    expect(enRoute.snapshot().passage).toMatchObject({ to: recipient, state: 'keeping', hardDock: true });
+  });
+
   it('opens a port call only at a real berth', () => {
     const facts = { phase: 'parked', world: 'earth', elapsed: 0, au: 1, fuel: 400 };
     const home = tick(newGame(7), facts);
