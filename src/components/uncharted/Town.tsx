@@ -109,6 +109,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     change((g) => stepInside(g, next));
   }
   function aboard() {
+    if (!props.ui.board()) props.ui.setBoard('port');
     props.ui.setPlace(undefined);
     props.ui.setAshore(false);
     props.ui.setSaid('');
@@ -147,7 +148,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       );
     takeFuel(props.town, q.kg);
   };
-  const offers = createMemo(() => board(game(), props.town, fuel()));
+  const offers = createMemo(() => {
+    const postings = board(game(), props.town, fuel());
+    const id = props.ui.posting();
+    return id ? postings.sort((a, b) => Number(b.id === id) - Number(a.id === id)) : postings;
+  });
   /** One live detail per counter when the captain zooms in on a deck. */
   const notice = (p: PlaceId) => {
     const g = game();
@@ -344,6 +349,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                     off={typicalDays(props.town, to, game()) > s().provisionsDays ? daysOf(Math.round(typicalDays(props.town, to, game()))) + '. She carries provisions for ' + s().provisionsDays : undefined}
                     onRun={() => {
                       aboard();
+                      props.ui.setBoard(undefined);
                       props.deck.course(towns[to].world);
                     }}
                   />
@@ -687,6 +693,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                     deed={deed}
                     onChart={() => {
                       aboard();
+                      props.ui.setBoard(undefined);
                       props.deck.course(siteOf(deed.site)!.near);
                     }}
                   >

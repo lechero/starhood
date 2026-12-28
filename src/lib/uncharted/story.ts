@@ -19,7 +19,7 @@ export function orders(game: Game): OrderRow[] {
     return { ...o, done, skipped: !done && !!o.moot?.(game) };
   });
 }
-/** The first order still to do: what the Port board names as the next step. */
+/** The first unfinished order on the Story board. */
 export const nextOrder = (game: Game) => orders(game).find((o) => !o.done && !o.skipped);
 
 /** Tick off what the game shows done, and turn the page when a chapter is through. */

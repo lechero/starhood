@@ -50,6 +50,15 @@ export const gameSchema = v.object({
   jobs: v.array(v.object({ ...offer, taken: n, loaded: v.boolean(), fought: v.optional(v.boolean()), called: v.optional(v.boolean()) })),
   taken: v.array(id),
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
+  shuttle: v.optional(v.object({
+    day: v.pipe(count, v.integer()),
+    served: v.pipe(v.array(id), v.maxLength(townIds.length * 2)),
+    active: v.optional(v.object({
+      cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
+      route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
+    })),
+    receipt: v.optional(text),
+  })),
   call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count })),
   busy: v.optional(v.object({ until: n, what: text })),
   seen: partial(townIds, v.object({ day: n, prices: partial(goodsIds, n) })),
@@ -137,7 +146,14 @@ export const gameSchema = v.object({
 /** Read a saved slice. Nothing back means it is not a game this page can play. */
 export function readGame(saved: unknown): Game | undefined {
   const read = v.safeParse(gameSchema, saved);
-  return read.success ? (read.output as Game) : undefined;
+  if (!read.success) return;
+  const game = read.output as Game;
+  const run = game.shuttle?.active;
+  if (run) {
+    const craft = game.craft[run.cradle];
+    if (craft?.kind !== 'wren' || craft.away || run.until <= run.since || run.gross <= run.fuel) return;
+  }
+  return game;
 }
 /** Open the game from what the save kept, or afresh from nothing. */
 export const openGame = (saved: unknown, epoch?: number): Game => readGame(saved) ?? newGame(undefined, epoch);

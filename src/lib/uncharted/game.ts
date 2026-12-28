@@ -10,6 +10,7 @@ import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
 import { LIMP_HULL, PATROLLED_AU, TOW_FEE, clearLane, drawMeeting, payToll } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
+import { settleShuttle } from './shuttle';
 import { advanceStory } from './story';
 import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type TownId } from './types';
@@ -88,6 +89,7 @@ const worldName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Why she cannot cast off now, whatever the course. */
 export function castOffHold(game: Game): string | undefined {
+  if (game.shuttle?.active) return 'Wait for the shuttle to return in ' + hoursLeft(game.shuttle.active.until - game.at) + '.';
   if (game.meeting) return game.meeting.raider + (game.meeting.site ? ' is at your claim. Answer her first.' : ' is astern. Answer her first.');
   if (game.busy && game.busy.until > game.at)
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
@@ -253,6 +255,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const came = inPort && (!game.inPort || game.world !== facts.world);
   const left = !inPort && game.inPort === true;
   const due =
+    dayOf(facts.elapsed) !== dayOf(game.at) ||
+    (game.shuttle?.active && game.shuttle.active.until <= facts.elapsed) ||
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
@@ -279,6 +283,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = finishWork(next);
   if (left) next = castOff(next);
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
+  next = settleShuttle(next);
   next = settleDigs(next);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
