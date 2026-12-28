@@ -4291,10 +4291,13 @@ export function ShipDeck(props: {
     hold: () => (played(), gameHold(s().planning ? s().course : undefined)),
     warning: gameWarning,
     pause(on) {
-      if (session.ship.clock.paused === on || s().planning) return;
-      settle();
+      if (session.ship.clock.paused === on || session.nav.planning) return;
       session.ship.clock.paused = on;
-      refresh();
+      // A story card or encounter can stop the clock in response to a
+      // published tick. Let the next frame publish and save that pause
+      // without re-entering the deck from the game effect.
+      if (on) navigationUpdated();
+      else refresh();
     },
     watchShuttle(next) {
       // The watch sends orders from an effect. Frame the camera and
@@ -4321,11 +4324,20 @@ export function ShipDeck(props: {
     boards(answer) {
       frameBoard = answer;
     },
-    course(to) {
+    course(to, stop) {
       // The picker's filter may hide worlds: a course asked for by name shows them all.
       setKinds('All');
-      chooseWorld(to);
-      navigation(true);
+      if (stop) {
+        chooseStop(to, stop);
+        // A named destination is already selected. Show the course review
+        // directly, keeping the full picker accessible from the review.
+        if (hasDock()) return reviewCourse();
+        setFolded(false);
+        setOpen(false);
+      } else {
+        chooseWorld(to);
+        navigation(true);
+      }
     },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
     onRoute: routeLens,

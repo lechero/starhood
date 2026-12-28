@@ -30,6 +30,10 @@ import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { Town } from './Town';
+import { rumourTarget } from '~/lib/uncharted/destinations';
+import { captainOf } from '~/lib/uncharted/captains';
+import { CaptainBook } from './Reputation';
+import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
 import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
@@ -283,7 +287,7 @@ function Pips(props: { n: number; of: number }) {
 
 export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, change, now, fuel, ui, last } = usePlay(() => props.deck, () => props.ui);
-  const reports = createMemo(() => game().rumours.filter((r) => r.lead && r.until > game().at));
+  const reports = createMemo(() => game().rumours.filter((r) => rumourTarget(r, game().at)));
   const s = () => sheet(game());
   const town = () => game().call?.town;
   const station = createMemo(() => {
@@ -532,6 +536,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </button>
                 )}
               </Show>
+              <CaptainBook game={game()} deck={props.deck} ui={props.ui} />
               <Show when={reports().length}>
                 <details class="uc-reports">
                   <summary>Fleet rumours · {reports().length}</summary>
@@ -539,8 +544,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                     <For each={reports()}>
                       {(lead) => (
                         <li>
-                          <small>{lead.source} · {day(lead.heard)} · {lead.lead === 'ship' ? 'Ship' : 'Port'}</small>
+                          <small>{lead.source ?? towns[lead.town].name} · {day(lead.heard)} · {lead.premium ? 'Private' : lead.lead === 'ship' ? 'Ship' : 'Port'}</small>
                           {lead.text}
+                          <CourseKey target={rumourTarget(lead, game().at)} deck={props.deck} ui={props.ui} />
                         </li>
                       )}
                     </For>
@@ -559,6 +565,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <li>
                         <small>{nextStep(game(), job)}</small>
                         {job.title} · {cr(payOf(game(), job))}
+                        <Show when={job.loaded && job.recipient}>
+                          <CourseKey target={job.recipient} deck={props.deck} ui={props.ui} />
+                        </Show>
                       </li>
                     )}
                   </For>
@@ -811,8 +820,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         <b>{job.title}</b>
                         <em>{cr(payOf(game(), job))}</em>
                       </header>
-                      <small>{job.client} · {job.id.startsWith('fleet-') ? 'Deliver to ' : towns[job.from].name + ' to '}{towns[job.to].name}</small>
+                      <Show when={captainOf(job.recipient)} fallback={
+                        <small>{job.client} · {job.id.startsWith('fleet-') ? 'Deliver to ' : towns[job.from].name + ' to '}{towns[job.to].name}</small>
+                      }>
+                        {(recipient) => <small>Captain {recipient().name} · {towns[job.to].worldName} orbit</small>}
+                      </Show>
                       <p class="uc-sums">{nextStep(game(), job)}</p>
+                      <Show when={job.loaded}>
+                        <CourseKey target={job.recipient ?? job.to} deck={props.deck} ui={props.ui} />
+                      </Show>
                       <Show when={job.party}>
                         <small>They ask: {fares[job.party!].asks.toLowerCase()}.</small>
                       </Show>

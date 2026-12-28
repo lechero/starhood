@@ -50,12 +50,27 @@ Choose **Hard dock** at the bottom of the chart or on **Status**. The helm close
 
 - **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days. When the local exchange trades the same goods, a shortage or surplus there moves the captain’s quote too.
 - **Hull repairs** shows the price, repair limit and time required. Every port has a ship with a full repair slip, including Ishtar and Psyche Deep. Some captains can patch only part of the damage. Ships without a slip direct you to a local repair crew. Confirming the order advances the clock through the work.
-- **Mission** offers a local run or a delivery along a trade route. Beyond Earth and the Moon, captains price the trip for the distance on the posting date. They offer local work if a laden Magpie would run out of fuel or provisions on that route. Check the pay, deadline, cargo and passenger needs. **Accept & load** brings the job aboard and advances the clock through loading. Track it in **Jobs**. Choose **Hand over** at the destination’s job board to collect your pay. Each captain offers one job per three-day posting period.
-- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Open **Fleet rumours** on **Status** to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
+- **Missions** offers **Cargo** and **Passengers** for other captains. Local transfers are available at all nine ports. Earth and Moon captains also offer crossings between their fleets. Check the recipient, pay, deadline, space and possible tip. **Accept & load** reserves the pods and cabins and advances the clock. A captain posts fresh assignments every three game days. **Port** keeps the station contracts, paid at the destination job board.
+- **Undock & set course** releases the clamps and opens the course review. Check fuel, then choose **Execute course** to fly. You can reopen the route in **Jobs**. For a crossing, settle the berth fee at the far end and fly the plotted last leg. Go to the named ship, choose **Hard dock**, then **Hand over** on its bridge to collect payment. The handover shows bonuses and late deductions before you confirm.
+- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Use **Set course** in the conversation, in **Status → Fleet rumours** or at the bar to review a route to the named ship or port. Reports expire with the posting period. You can also read them at the bar. Prices and stock can change before you arrive.
 - **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
 - **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
 
 **Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Status** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
+
+### Captain reputation
+
+Open **Reputation** on a ship’s bridge to see what that captain remembers and how close you are to the next rank. After your first deal or delivery, **Status → Captain contacts** keeps their portrait, last exchange and a shortcut to plot a return visit. Even captains flying the same class of ship keep separate records.
+
+Each pod you buy or sell earns 1 trust, up to 3 per captain between supply runs. Stock refreshes every three game days. A completed shuttle earns 1 with the captain it serves. An on-time captain’s contract earns 3 with the sender and, for a ship delivery, 3 with the recipient. A late handover earns 1 each. Signing or cancelling a job leaves trust unchanged.
+
+| Trust | Rank | What that captain offers |
+| --- | --- | --- |
+| 2 | Familiar | Buy for 4% less and sell for 4% more. |
+| 5 | Trusted | Get 7% better prices. Choose **Missions → Priority** to move passengers and five pods of supplies a day faster for 50% extra pay. |
+| 8 | Confidant | Get 10% better prices. Choose **Rumours → Private lead** for an introduction to a local buyer. |
+
+A private lead adds 15% to that buyer’s bid for one commodity. Follow **Set course** to the named ship, hard dock and look for **Private** in **Trade goods**. The offer lasts until the order fills or the next supply run, whichever comes first. Two introductions to the same buyer for the same goods pay the same as one.
 
 ### Where to find a repair crew
 
@@ -509,6 +524,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
 | Prices and how far a sale moves them | `goods.ts` |
 | Captain portraits, rooms and dialogue | `captains.ts` |
+| Captain memory, trust and rank perks | `reputation.ts` |
 | Ship inventories, repair limits, assignments and rumours | `fleet-orders.ts` and `shipboard.ts` |
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |

@@ -105,6 +105,11 @@ export interface Offer {
   client: string;
   from: TownId;
   to: TownId;
+  /** When set, to is the orbital region. Only this ship can sign for delivery. */
+  recipient?: string;
+  /** A captain who commissioned this delivery, including jobs paid ashore. */
+  issuer?: string;
+  priority?: boolean;
   pay: number;
   /** Days allowed from the day it is taken. */
   days: number;
@@ -221,12 +226,26 @@ export interface Rumour {
   id: string;
   kind: RumourKind;
   lead?: 'ship' | 'port';
+  /** Chart key for a fleet vessel or the id of the port mentioned. */
+  target?: string;
+  /** A private introduction guarantees an extra margin on this buyer's bid. */
+  premium?: GoodsId;
   source?: string;
   text: string;
   town: TownId;
   heard: number;
   until: number;
 }
+export interface CaptainMemory {
+  trust: number;
+  pods: number;
+  deliveries: number;
+  tradeUntil: number;
+  tradePoints: number;
+  last: string;
+  at: number;
+}
+
 export interface StoryState {
   chapter: number;
   /** Orders met, by id. */
@@ -283,6 +302,7 @@ export interface Game {
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
   /** Pods traded against each ship's finite order book this posting period. */
+  contacts?: Record<string, CaptainMemory>;
   shipOrders?: { period: number; filled: Record<string, number> };
   shuttle?: {
     day: number;

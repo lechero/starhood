@@ -424,6 +424,12 @@ export class FlightSimulation {
   }
 
   order(target: string, drive: number, longCoast = false): Order {
+    // At the end of a fleet passage the route still records the circle
+    // we hold. The next transfer can wait for a clear launch window on it.
+    const last = this.route.at(-1)?.course;
+    const holding = last?.passage?.to.startsWith('fleet/') && last.intercept && this.phase === 'parked'
+      ? { arrival: last.arrival, intercept: last.intercept }
+      : undefined;
     return {
       epoch: this.epoch,
       state: this.state,
@@ -433,7 +439,8 @@ export class FlightSimulation {
       longCoast,
       fuel: this.fuel,
       ...(this.mass ? { mass: this.mass } : {}),
-      parkingPeriod: this.route.length || this.freeFlight ? undefined : this.period,
+      parkingPeriod: holding ? TAU / holding.intercept.rate : this.route.length || this.freeFlight ? undefined : this.period,
+      holding,
       stationSlot: this.phase === 'arrived' ? this.course?.slot : undefined,
     };
   }

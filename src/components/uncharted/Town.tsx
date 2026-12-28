@@ -1,5 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { rumourTarget } from '~/lib/uncharted/destinations';
+import { CourseKey } from './CourseKey';
 import { fresh, round, DEAR_ROUND, ROUND, ROUNDS_A_CALL, rumourKinds } from '~/lib/uncharted/bar';
 import { assay, assayFee, buyClaim, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn } from '~/lib/uncharted/claims';
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
@@ -119,7 +121,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const waits = (p: PlaceId) => {
     const g = game();
     if (p === 'harbour') return !g.call?.berthPaid || Math.round(g.owed) > g.purse;
-    if (p === 'jobs') return g.jobs.some((j) => (j.loaded && j.to === props.town) || (!j.loaded && j.from === props.town));
+    if (p === 'jobs') return g.jobs.some((j) => (j.loaded && !j.recipient && j.to === props.town) || (!j.loaded && j.from === props.town));
     if (p === 'bar') return (g.call?.rounds ?? 0) === 0 && fresh(g, props.town).length > 0;
     if (p === 'yard') return g.hull < s().hullPoints * 0.6;
     return false;
@@ -520,8 +522,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 <For each={game().rumours.filter((r) => r.until > game().at).slice(0, 8)}>
                   {(r) => (
                     <li>
-                      <small>{{ price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew', ship: 'Ship', port: 'Port' }[r.lead ?? r.kind]} · heard {r.source ? 'aboard ' + r.source : 'at ' + towns[r.town].name}</small>
+                      <small>{r.premium ? 'Private' : { price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew', ship: 'Ship', port: 'Port' }[r.lead ?? r.kind]} · heard {r.source ? 'aboard ' + r.source : 'at ' + towns[r.town].name}</small>
                       {r.text}
+                      <CourseKey target={rumourTarget(r, game().at)} deck={props.deck} ui={props.ui} onLeave={aboard} />
                     </li>
                   )}
                 </For>
@@ -569,17 +572,20 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
               <div class="uc-jobs">
                 <For each={game().jobs}>
                   {(job) => (
-                    <article data-due={job.loaded && job.to === props.town}>
+                    <article data-due={job.loaded && !job.recipient && job.to === props.town}>
                       <header>
                         <b>{job.title}</b>
                         <em>{cr(payOf(game(), job))}</em>
                       </header>
                       <small>{job.client} · {nextStep(game(), job)}</small>
+                      <Show when={job.recipient}>
+                        <CourseKey target={job.recipient} deck={props.deck} ui={props.ui} onLeave={aboard} />
+                      </Show>
                       <div class="uc-cmds">
                         <Show when={!job.loaded && job.from === props.town}>
                           <Cmd strong label="Load it" note={(job.pods ? job.pods + ' pods' : '') + (job.pods && job.heads ? ' and ' : '') + (job.heads ? job.heads + ' passengers' : '') + ' · ' + loadHours(game(), job) + ' h'} onRun={() => act((g) => load(g, job.id))} />
                         </Show>
-                        <Show when={job.loaded && job.to === props.town}>
+                        <Show when={job.loaded && !job.recipient && job.to === props.town}>
                           <Cmd
                             strong
                             label="Hand over"

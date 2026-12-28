@@ -1,3 +1,6 @@
+import type { Passage } from '../../engine/ship-ports';
+import { rememberDelivery, standing } from './reputation';
+import { captainOf } from './captains';
 import { credit, heads, jobBonus, loadingPace, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
@@ -162,6 +165,10 @@ export const freeCabins = (game: Game) => sheet(game).cabins - usedCabins(game);
 
 /** The one reason a job cannot be taken, or nothing. */
 export function jobHold(game: Game, offer: Offer) {
+  if (offer.priority) {
+    const issuer = captainOf(offer.issuer);
+    if (!issuer || !standing(game, issuer).priority) return 'Earn Trusted standing with this captain first.';
+  }
   if (game.jobs.length >= MAX_JOBS) return 'Three jobs are in hand. Hand one over first.';
   const waits = promised(game);
   if (offer.pods > freePods(game) - waits.pods)
@@ -289,11 +296,23 @@ export function settlement(game: Game, job: Job) {
   return { late, share, base, tip, advance: job.advance ?? 0, total: base + tip - (job.advance ?? 0) };
 }
 
-export function handOver(game: Game, id: string): Did {
+/** Settlement for a captain needs the live, locked passage. Being in
+ * the right region or holding station astern does not deliver a job. */
+export function handOver(game: Game, id: string, passage?: Passage): Did {
   const job = game.jobs.find((j) => j.id === id);
   if (!job) return no('No such job in hand.');
   if (!job.loaded) return no('It was never loaded. It is still at ' + towns[job.from].name + '.');
-  if (game.call?.town !== job.to) return no('It is for ' + towns[job.to].name + '.');
+  const recipient = captainOf(job.recipient);
+  if (job.recipient !== undefined) {
+    if (!recipient) return no('The receiving ship is unavailable.');
+    if (game.call || game.inPort || game.world !== recipient.ship.id ||
+        passage?.state !== 'keeping' || !passage.hardDock || passage.to !== recipient.to)
+      return no('Hard dock with ' + recipient.ship.name + ' to deliver to Captain ' + recipient.name + '.');
+    if (game.busy && game.busy.until > game.at) return no('Finish loading first.');
+    const pods = game.hold.filter((lot) => lot.job === id && lot.goods === job.goods).reduce((n, lot) => n + lot.pods, 0);
+    const heads = game.cabins.filter((fare) => fare.job === id && fare.kind === job.party).reduce((n, fare) => n + fare.heads, 0);
+    if (pods !== job.pods || heads !== job.heads) return no('The manifest does not match what you have aboard.');
+  } else if (game.call?.town !== job.to) return no('It is for ' + towns[job.to].name + '.');
   const sum = settlement(game, job);
   const fare = job.party ? fares[job.party] : undefined;
   let next = book(game, job.party && !job.pods ? 'Fare' : 'Freight', sum.late ? say.booking('deliveredLate', { job: job.title, late: daysOf(sum.late) }) : say.booking('delivered', { job: job.title }), sum.total);
@@ -306,6 +325,13 @@ export function handOver(game: Game, id: string): Did {
   if (fare) next = note(next, fareSay(next, job.party!, sum.tip ? 'pleased' : 'sour', id));
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
+  next = rememberDelivery(next, job, !!sum.late);
+  if (recipient) {
+    const words = (job.heads ? 'Everyone is aboard' + (job.pods ? ' with their crates' : '') : 'Cargo received') +
+      '. We’ve paid ' + cr(sum.total) + (sum.tip ? ', including a ' + cr(sum.tip) + ' bonus' : '') +
+      (sum.late ? ' after the late fee' : '') + '.';
+    return did(note(next, job.title + ' delivered to ' + recipient.ship.name + ' for ' + cr(sum.total) + '.', recipient.name), words);
+  }
   return did(
     next,
     answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
@@ -335,7 +361,8 @@ export function cancel(game: Game, id: string): Did {
 /** The next step of each job in hand, for the board aboard. */
 export function nextStep(game: Game, job: Job) {
   if (!job.loaded) return game.call?.town === job.from ? 'Load it at the job board' : 'Load at ' + towns[job.from].name;
-  if (game.call?.town === job.to) return 'Hand over at the job board';
+  if (!job.recipient && game.call?.town === job.to) return 'Hand over at the job board';
   const left = Math.ceil(job.days - (game.at - job.taken) / DAY);
-  return 'Carry to ' + towns[job.to].name + (left >= 0 ? ' · ' + daysOf(left) + ' left' : ' · ' + daysOf(-left) + ' late');
+  const step = job.recipient ? 'Hard dock with ' + (captainOf(job.recipient)?.ship.name ?? 'the receiving ship') : 'Carry to ' + towns[job.to].name;
+  return step + (left >= 0 ? ' · ' + daysOf(left) + ' left' : ' · ' + daysOf(-left) + ' late');
 }

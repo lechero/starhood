@@ -3,6 +3,7 @@ import { credit } from './crew';
 import { fares, type Fare } from './fares';
 import { goodsNames, sellsHere, wantsHere } from './goods';
 import { book, note } from './money';
+import { rememberShuttle } from './reputation';
 import { wren } from './ship';
 import { pilotSkill, roster, runsOf } from './shuttle-roster';
 import { fillOrder, homePort, shipGoods, tradeQuote } from './shipboard';
@@ -128,7 +129,8 @@ export function settleShuttle(game: Game): Game {
     const craft = game.craft[trip.cradle].name;
     const receipt = craft + ' returned · ' + route + ' · +' + cr(gross - fuel) + ' after fuel';
     const paid = book(book(next, 'Shuttle', craft + ' · ' + kind + ' · ' + route, gross), 'Fuel', craft + ' · round trip', -fuel);
-    next = note(trip.pilot ? credit(paid, 'pilot', 1, trip.pilot) : paid, receipt);
+    const home = rememberShuttle(paid, trip);
+    next = note(trip.pilot ? credit(home, 'pilot', 1, trip.pilot) : home, receipt);
     receipts.unshift(receipt);
     returned++;
   }

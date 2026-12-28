@@ -62,8 +62,7 @@
   .uc-flight-actions button {font-size:12px}
 }
 .uc-receipt {background:#10382f;color:#9bf0cc;border-radius:10px;padding:12px;font:580 14px/1.4 var(--font-sans)}
-.uc-services [data-open=shuttle] {grid-column:1/-1;color:#93f2cc}
-.uc-services [data-open=shuttle] span {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.uc-services [data-open=shuttle] {color:#93f2cc}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud][data-board] > .am-board.uc-board {
     inset:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
