@@ -708,7 +708,7 @@ export function ShipDeck(props: {
   const earthFleet = fleetFor('earth');
   // The ships a followed hull lies with. The escort keeps the Earth list wherever she goes.
   const squadronOf = (ship: Capital) => {
-    const here = fleetFor(ship.id);
+    const here = fleetFor(ship.id, profile().fleet === 'none');
     // A ship on a run is no world's own. She is listed with the ships she lies among.
     if (plies(ship)) return [...here, shipOf(fleetKey(ship)) ?? ship];
     return here.some((c) => c.hull === ship.hull) ? here : earthFleet;

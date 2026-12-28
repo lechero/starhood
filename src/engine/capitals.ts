@@ -12,9 +12,9 @@ export * from './capital-table';
 // The picker, the chart and Sol's fleet count share one census. Vigil
 // can leave her home orbit permanently after an Admiral manoeuvre, and the
 // ships of a story's task force go wherever they are sent.
-type Census = Pick<DeckStatus, 'escortFix' | 'escortHost' | 'patrols' | 'force'>;
+type Census = Pick<DeckStatus, 'escortFix' | 'escortHost' | 'patrols' | 'force' | 'merchantFleet'>;
 export function orbitalFleet(id: string, s: Census) {
-  const ships = fleetFor(id).filter((ship) =>
+  const ships = fleetFor(id, s.merchantFleet).filter((ship) =>
     ship.unit ? !taskShip(s.force, ship) : !s.patrols?.some((p) => p.ship.hull === ship.hull),
   );
   if (s.force) ships.push(...forceAt(s.force, id));

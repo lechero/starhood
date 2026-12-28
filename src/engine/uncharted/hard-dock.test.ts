@@ -3,12 +3,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { J2000 } from '../../lib/astro/constants';
 import { planCourse } from '../../lib/flight/navigation';
+import { beltSite, flightSystem } from '../../lib/flight/ship-belt';
 import { parseShipSave, saveShip } from '../../lib/flight/ship-save';
-import { livingSol } from '../../lib/world/system';
-import { callers, captainOf } from '../../lib/uncharted/captains';
+import { facilityKey } from '../../lib/flight/ship-stations';
+import { callers, captainOf, returnPort } from '../../lib/uncharted/captains';
 import { massOf, newGame, tick } from '../../lib/uncharted/game';
 import { magpie } from '../../lib/uncharted/ship';
-import { fleetFor, fleetKey, fleetRuns } from '../capital-table';
+import { towns } from '../../lib/uncharted/towns';
+import { townIds } from '../../lib/uncharted/types';
+import { fleetFor, fleetKey, fleetRuns, merchantShips } from '../capital-table';
 import { ShipSession } from '../ship-session';
 
 const flight = { name: magpie.name, navy: false, mass: () => massOf(newGame(11)), fuel: magpie.tankKg };
@@ -25,10 +28,13 @@ function resume(session: ShipSession) {
 
 describe('Windfall at a fleet collar', () => {
   it('uses a distinct captain for each local hull and independent bridge art', () => {
-    const targets = [...fleetFor('earth'), ...fleetFor('moon')].map(fleetKey);
+    const targets = townIds.flatMap((id) => fleetFor(towns[id].world, true)).map(fleetKey);
+    expect(new Set(targets).size).toBe(28);
+    expect(new Set(callers.map((person) => person.name)).size).toBe(targets.length);
+    for (const ship of merchantShips) expect(fleetFor(ship.id)).not.toContain(ship);
     expect(callers.map((person) => person.to)).toEqual(targets);
     expect(new Set(callers.map((person) => person.portrait)).size).toBe(targets.length);
-    expect(new Set(callers.map((person) => person.background)).size).toBe(8);
+    expect(new Set(callers.map((person) => person.background)).size).toBe(16);
     for (const { portrait, background } of callers) {
       for (const path of [portrait, background]) {
         const image = readFileSync(join('public', path));
@@ -43,10 +49,14 @@ describe('Windfall at a fleet collar', () => {
   it.each(callers.map((captain) => captain.to))('requires a separate approach to %s and retains the clamps on reload', (to) => {
     const session = launch();
     const other = to === 'fleet/vigil' ? 'fleet/wayfarer' : 'fleet/vigil';
-    if (captainOf(to)!.ship.id === 'moon') {
-      const course = planCourse(livingSol, { ...session.ship.order('moon', 1), constantDrive: true });
+    const world = captainOf(to)!.ship.id;
+    const destinationSlot = beltSite(world)?.slot ?? 0;
+    if (world !== 'earth') {
+      const order = { ...session.ship.order(world, 1), constantDrive: true, destinationSlot };
+      const course = planCourse(flightSystem(order), order);
       expect(session.ship.execute(course)).toBe(true);
       arrive(session);
+      session.ship.bunker(magpie.tankKg);
     }
     expect(session.hardDock(to, magpie.metres)).toBeTruthy();
     expect(session.flyTo(to).ok).toBe(true);
@@ -71,7 +81,7 @@ describe('Windfall at a fleet collar', () => {
     const taken = aboard.ship.bunker(1000);
     expect(taken).toBeGreaterThan(0);
     expect(resume(aboard).ship.fuel).toBeCloseTo(locked.liveFuel + taken);
-    const port = 'station/' + aboard.ship.reference.id + '/0';
+    const port = facilityKey(returnPort(world));
     expect(aboard.flyTo(port).ok).toBe(false);
     expect(aboard.castOffHold()).toBeTruthy();
     expect(aboard.undock(other)).toBe(false);
@@ -79,7 +89,7 @@ describe('Windfall at a fleet collar', () => {
     expect(resume(aboard).snapshot().passage?.hardDock).toBeUndefined();
     expect(aboard.flyTo(port).ok).toBe(true);
     arrive(aboard);
-    expect(aboard.snapshot().berth?.slot).toBe(0);
+    expect(aboard.snapshot().berth).toMatchObject({ id: world, slot: destinationSlot });
   });
 
   it('opens a port call only at a real berth', () => {

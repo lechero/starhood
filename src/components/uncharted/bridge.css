@@ -103,6 +103,11 @@
 .uc-offer progress {display:block;width:100%;height:10px;accent-color:#7eeed8}
 .uc-order-list {display:grid;gap:5px}
 .uc-order-list button {display:grid;grid-template-columns:40px 1fr auto minmax(72px,auto);gap:8px;min-height:46px;padding:7px 12px;font:550 14px/1.22 var(--font-sans)}
+.uc-order-list b {display:flex;align-items:center;gap:7px}
+.uc-order-list img {width:32px;height:32px;object-fit:contain}
+@container services (max-width:325px) {
+  .uc-order-list img {display:none}
+}
 .uc-order-list span {color:#91dfff;font:650 12px var(--font-mono);text-transform:uppercase}
 .uc-order-list span[data-sell] {color:#93f5d6}
 .uc-order-list strong {text-align:right;color:#ffd58b;font:600 13px var(--font-mono)}
@@ -152,7 +157,8 @@
 @container services (max-height:374px) {
   .uc-order-list {grid-template-columns:repeat(2,minmax(0,1fr))}
   .uc-order-list button {grid-template-columns:auto 1fr;gap:3px 5px;padding:7px;min-height:50px}
-  .uc-order-list b {text-align:right;font-size:12px}
+  .uc-order-list b {justify-content:end;text-align:right;font-size:12px}
+  .uc-order-list img {display:none}
   .uc-order-list strong {font-size:12px}
   .uc-order-list small {white-space:nowrap;letter-spacing:0}
   .uc-service {gap:6px}

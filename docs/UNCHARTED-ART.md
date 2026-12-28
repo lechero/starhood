@@ -135,7 +135,7 @@ The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart
 
 ### What changes between calls
 
-The 97 paintings in 194 files above form the base kit. Another 22 cutouts bring the total to 119 paintings in 238 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+The 97 paintings in 194 files above form the base kit. Another 26 cutouts bring the total to 123 paintings in 246 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
 
 | Folder | Pictures | What chooses them |
 | --- | --- | --- |
@@ -157,10 +157,10 @@ Each plan uses three or four floors with a central lift, one bay for each local 
 | `stations` | Six orbital views in two sizes for Earth and the Moon. The other seven ports reuse their wide painted grounds behind the lift |
 | `interiors` | Five rooms for Earth, five for the Moon and four shared alternatives. Other worlds keep their local room paintings |
 | `speakers` | Eight transparent crew portraits in pressure collars and work gear, plus Tin raising a glass. Elsewhere the local keeper's standing figure also serves as a foreground layer |
-| `captains` | Fourteen transparent portraits, one for each local fleet ship at Earth and the Moon |
-| `bridges` | Eight interiors shared by ship role. The same viewer enlarges a bridge or a station counter |
+| `captains` | 28 transparent portraits, one for each visiting captain across nine ports |
+| `bridges` | 16 interiors shared by ship role, including a common repair gantry for the seven regional repair crews. The same viewer enlarges a bridge or a station counter |
 
-Run `node --import tsx scripts/uncharted-stations.ts > /tmp/stations.json` for the registry, floor numbers, layer paths and connector positions. The deck assets are separate from the 119 street paintings. The two views use one set of room actions in `Town.tsx`. Test a change from each view, including a reload with a floor selected, a rotation and a purchase.
+Run `node --import tsx scripts/uncharted-stations.ts > /tmp/stations.json` for the registry, floor numbers, layer paths and connector positions. The deck assets are separate from the 123 street paintings. The two views use one set of room actions in `Town.tsx`. Test a change from each view, including a reload with a floor selected, a rotation and a purchase.
 
 ## How a picture is asked for
 
@@ -223,5 +223,5 @@ node --import tsx scripts/uncharted-kit.ts --from=/path/to/masters --review=/tmp
 | Local freight and work on the quay | `src/lib/uncharted/street.ts` |
 | The street buttons and name plates | `src/components/uncharted/Street.tsx` and `street.css` |
 | Berths, lift and conversations | `src/lib/uncharted/stations.ts`, `src/components/uncharted/StationMap.tsx`, `station.css` and `art.tsx` |
-| Ship interiors, captain dialogue and fuel transfers | `src/lib/uncharted/captains.ts`, `src/components/uncharted/Bridge.tsx`, `bridge.css` and `play.ts` |
+| Ship interiors, captain dialogue and fuel transfers | `src/lib/uncharted/captains.ts`, `fleet-orders.ts`, `shipboard.ts`, `src/components/uncharted/Bridge.tsx`, `bridge.css` and `play.ts` |
 | WebP export and review sheets | `scripts/uncharted-kit.ts` and `scripts/uncharted-review.ts` |

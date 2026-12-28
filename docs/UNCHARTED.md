@@ -24,18 +24,34 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ## Visiting another ship
 
-Open **Port** and expand **Ships in Earth orbit** or **Ships in lunar orbit**. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+At any of the nine ports, open **Port** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
 
 Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Reloading while docked brings you back to the same bridge.
 
-- **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days.
-- **Hull repairs** shows the price, repair limit and time required. Tenders and the mining base can fully restore a hull. Warships offer field repairs. Scouts, the watch frigate and the survey lab point you to a nearby tender. Confirming the order advances the clock through the work.
-- **Mission** offers a local run or an Earth–Moon crossing. Check the pay, deadline, cargo and passenger needs. **Accept & load** brings the job aboard and advances the clock through loading. Track it in **Jobs**. Choose **Hand over** at the destination’s job board to collect your pay. Each captain offers one job per three-day posting period.
-- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Open **Fleet rumours** on the Port board to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
+- **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days. When the local exchange trades the same goods, a shortage or surplus there moves the captain’s quote too.
+- **Hull repairs** shows the price, repair limit and time required. Every port has a ship with a full repair slip, including Ishtar and Psyche Deep. Some captains can patch only part of the damage. Ships without a slip direct you to a local repair crew. Confirming the order advances the clock through the work.
+- **Mission** offers a local run or a delivery along a trade route. Beyond Earth and the Moon, captains price the trip for the distance on the posting date. They offer local work if a laden Magpie would run out of fuel or provisions on that route. Check the pay, deadline, cargo and passenger needs. **Accept & load** brings the job aboard and advances the clock through loading. Track it in **Jobs**. Choose **Hand over** at the destination’s job board to collect your pay. Each captain offers one job per three-day posting period.
+- **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Open **Fleet rumours** on the Port board to read your reports until the next posting period. You can also read them at the bar. Prices and stock can change before you arrive.
 - **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
 - **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
 
 **Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
+
+### Where to find a repair crew
+
+| Port | Ships with a full slip | Other local traffic |
+| --- | --- | --- |
+| Highport | Wayfarer, Karuzara | Eight more ships, from the scout to the flagships |
+| Shackleton Port | Tranquility | Shackleton, Takaran picket and Clavius |
+| Phobos Yard | Riveter | Verdancy grows food and makes air filters |
+| Occator Exchange | Thawline | Brinicle cuts water ice and hydrated ore |
+| Ishtar Aerostat | Lee Shore | Aureole collects gas for propellant |
+| Terminator Foundry | Penumbra | Annealer fires heat tiles and lenses |
+| Rheasilvia Works | Capstan | Talus sells raw basalt and finished tiles |
+| Psyche Deep | Lamplighter | Lodestone separates ore and makes power cells |
+| Pallas Freehold | Spare Hand | Jackdaw recovers optics and machinery |
+
+For a short trade, buy food from Verdancy and sell it to Riveter while the tug’s order is open. Check the cost of flying between them before loading. For a longer run, look for a contract to supply Occator. You can fill spare space with your own cargo and sell it separately.
 
 ## What stops her casting off
 
@@ -197,23 +213,23 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 
 | Port | World | Under | Yard | Fuel a tonne | Berth | Stores, a head a day | Sells | Claims office |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Highport | Earth | Earth Accord | yard, tier 3 | 120 cr | 60 cr | 2 cr | machinery, food | no |
-| Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 80 cr | 40 cr | 3 cr | propellant, metals | no |
-| Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 110 cr | 50 cr | 2 cr | food | no |
+| Highport | Earth | Earth Accord | yard, tier 3 | 120 cr | 60 cr | 2 cr | machinery, food, optics | no |
+| Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 80 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
+| Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 110 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 90 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
-| Ishtar Aerostat | Venus | Independents | none | 85 cr | 20 cr | 3 cr | propellant | no |
-| Terminator Foundry | Mercury | Earth Accord | repair dock | 130 cr | 45 cr | 4 cr | metals | no |
-| Rheasilvia Works | Vesta | Halden Ore | repair dock | 100 cr | 40 cr | 4 cr | metals, basalt | the deep belt |
-| Psyche Deep | Psyche | Halden Ore | none | 140 cr | 35 cr | 5 cr | iron-nickel | no |
-| Pallas Freehold | Pallas | Nobody | repair dock | 125 cr | 25 cr | 5 cr | machinery, food, propellant | a table, no paper checked |
+| Ishtar Aerostat | Venus | Independents | none | 85 cr | 20 cr | 3 cr | propellant, air filters | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 130 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
+| Rheasilvia Works | Vesta | Halden Ore | repair dock | 100 cr | 40 cr | 4 cr | metals, basalt, heat tiles | the deep belt |
+| Psyche Deep | Psyche | Halden Ore | none | 140 cr | 35 cr | 5 cr | iron-nickel, power cells | no |
+| Pallas Freehold | Pallas | Nobody | repair dock | 125 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
 
 "Under" is who runs the port. A port with no yard and no dock mends nothing.
 
 ### The five further ports
 
-- **Ishtar Aerostat** rides above the clouds of Venus and belongs to nobody but its co-op. It is the nearest of the five and the cheapest berth in Sol. It sells propellant and buys machinery, food, ice and metals. Its board posts for Highport, Shackleton Port, Phobos Yard and Terminator Foundry.
-- **Terminator Foundry** walks the line between day and night on Mercury. It buys every ore at the best price in Sol and its price hardly moves. It sells metals. Its board posts for Highport, Shackleton Port and Ishtar Aerostat. A crossing to Mercury burns most of a tank.
-- **Rheasilvia Works** is Halden Ore's refinery on Vesta. It sells metals and basalt and is hungry for food and machinery. The registrar of the deep belt sits here. Its board posts for Occator, Phobos Yard, Psyche Deep and Pallas Freehold.
+- **Ishtar Aerostat** rides above the clouds of Venus and belongs to nobody but its co-op. It is the nearest of the five and the cheapest berth in Sol. It sells propellant and air filters and buys machinery, food, ice, metals, heat tiles and optics. Its board posts for Highport, Shackleton Port, Phobos Yard and Terminator Foundry.
+- **Terminator Foundry** walks the line between day and night on Mercury. It buys every ore at the best price in Sol and its price hardly moves. It sells metals, optics and heat tiles. Its board posts for Highport, Shackleton Port and Ishtar Aerostat. A crossing to Mercury burns most of a tank.
+- **Rheasilvia Works** is Halden Ore's refinery on Vesta. It sells metals, basalt and heat tiles and is hungry for food and machinery. The registrar of the deep belt sits here. Its board posts for Occator, Phobos Yard, Psyche Deep and Pallas Freehold.
 - **Psyche Deep** is a Halden shaft town on a world of metal: the cheapest iron-nickel in Sol and the dearest fuel. Its board posts for Occator, Phobos Yard, Rheasilvia Works and Pallas Freehold. It lies furthest outside the patrol line, so the way there is the likeliest to meet a raider.
 - **Pallas Freehold** flies no flag. Goods cost more and fetch more, a deed costs a quarter less, and nobody asks for a paper. Its board posts for Occator, Rheasilvia Works and Psyche Deep.
 
@@ -234,6 +250,10 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Iron-nickel | pays 304 (the yards) | · | pays 266 (the slips) | pays 143 (for the trip in) |
 | Basalt | · | pays 81 (the builders) | · | pays 38 (ballast) |
 | Platinum group | pays 2,280 (the electronics works) | · | · | pays 1,045 (for the trip in) |
+| Optics | costs 189 (precision glassworks) | pays 196 (polar observatories) | pays 238 (the survey office) | · |
+| Heat tiles | pays 188 (reentry shields) | · | pays 197 (atmospheric landers) | · |
+| Air filters | pays 139 (the ring breathes) | pays 161 (dust in the locks) | costs 92 (grown fibre membranes) | pays 201 (ice dust) |
+| Power cells | · | costs 134 (solar farms) | pays 187 (yard cranes) | pays 217 (the freezer banks) |
 
 The five further ports:
 
@@ -248,6 +268,10 @@ The five further ports:
 | Iron-nickel | · | pays 323 (the furnaces never stop) | pays 162 (the refinery) | costs 126, pays 114 (the whole world is ore) | pays 219 (no questions) |
 | Basalt | · | pays 95 (furnace lining) | costs 32, pays 29 (spoil from the shafts) | · | pays 67 (no questions) |
 | Platinum group | · | pays 2,375 (refined here) | pays 1,140 (for the trip in) | pays 1,093 (for the trip in) | pays 1,425 (no questions) |
+| Optics | pays 239 (weather cameras) | costs 164 (annealed in shadow) | · | pays 306 (shaft alignment) | costs 275 (salvaged lenses) |
+| Heat tiles | pays 219 (skimmer shields) | costs 107 (solar kilns) | costs 122 (fired basalt) | · | pays 233 (no questions) |
+| Air filters | costs 100 (scrubber workshops) | pays 178 (foundry fumes) | pays 203 (the crushers) | pays 230 (metal dust) | · |
+| Power cells | · | pays 203 (night shifts) | pays 220 (the quarry winches) | costs 149 (nickel electrodes) | pays 242 (no questions) |
 
 ## Upgrades
 
@@ -440,17 +464,17 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 | Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,958 to 9,117 | 11,721 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,735 | 55 | day 3 | 2 of 9 | never |
+| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,904 to 9,344 | 12,862 | 65 | day 3 | 5 of 9 | never |
+| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,512 | 55 | day 3 | 2 of 9 | never |
 | Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
 
 - **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
 - **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
 - **Careless** takes the first job on the board, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. From a start 400 days later the Mars and Ceres legs take 172 days in all, and the careful captain reaches Ceres with 9,152 cr.
+A slow month pays more, because cargo and fares pay by the day. Starting 400 days later, the careful captain reaches Ceres in 172 days with 9,016 cr.
 
-The table was run again after the five further ports, outposts and claim jumpers went in, and did not change: the three captains fly the first run only, and its boards post what they posted before.
+These runs include the four new goods on the station boards. The three captains trade at stations and work claims. They make no side trips to the local fleet.
 
 Run it with `node --import tsx scripts/uncharted-balance.ts`. Add `--date=400` for a start so many days later, `--seeds=20` for more saves, `--legs` for the quick estimate in place of the planner, `--trail` for what each captain did. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above, and with `--further` the crossings of the five further ports (about twenty minutes).
 
@@ -463,6 +487,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Her mass, tank, hold, drive and stores | `ship.ts` |
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
 | Prices and how far a sale moves them | `goods.ts` |
+| Captain portraits, rooms and dialogue | `captains.ts` |
+| Ship inventories, repair limits, assignments and rumours | `fleet-orders.ts` and `shipboard.ts` |
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |
 | Upgrade lines, prices and hours | `upgrades.ts` |

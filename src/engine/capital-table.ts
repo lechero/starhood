@@ -385,12 +385,77 @@ export const fleetRuns: FleetRun[] = [
     run: { to: 'moon', orbit: 1.28, phase: 1.4, drive: hullDrives.scout.g, dwell: [1 * hour, 3 * hour], age: 8 * hour },
   },
 ];
+// Civilian refits use the same hull geometry and collar as their class
+// leaders. Only the merchant flight adds them to its local traffic.
+function refit(hull: Hull, faction: string, own: Sister): Capital {
+  return { ...sister(hull, own), faction };
+}
+export const merchantShips: Capital[] = [
+  refit('ev-01', 'Mars Commonwealth', {
+    id: 'mars', unit: 'verdancy', name: 'Verdancy', kind: 'Garden ship', orbit: 1.17, phase: 1.8, color: 0x78df94,
+    role: 'Stacked growing trays feed the Phobos shifts. The air scrubbers run on the same pumps as the roots.',
+  }),
+  refit('wayfarer', 'Mars Commonwealth', {
+    id: 'mars', unit: 'riveter', name: 'Riveter', kind: 'Yard tug', orbit: 1.42, phase: -0.8,
+    role: 'A moving repair berth with a rack of spare pumps for the orbital gardens.',
+  }),
+  refit('cruiser', 'Occator Water Company', {
+    id: 'ceres', unit: 'brinicle', name: 'Brinicle', kind: 'Ice trawler', orbit: 1.2, phase: -1.6, color: 0x91e4ff,
+    role: 'Cold lockers keep the ice separate from the mineral sludge until the refinery weighs each catch.',
+  }),
+  refit('wayfarer', 'Occator Water Company', {
+    id: 'ceres', unit: 'thawline', name: 'Thawline', kind: 'Cryogenic tender', orbit: 1.45, phase: 1.1,
+    role: 'A heated collar and mobile slip keep the ice fleet running between cold starts.',
+  }),
+  refit('scout', 'Ishtar Co-operative', {
+    id: 'venus', unit: 'aureole', name: 'Aureole', kind: 'Gas skimmer', orbit: 1.14, phase: 2.1, color: 0xffc362,
+    role: 'Samples from balloon trains travel in pressure flasks under the cabin.',
+  }),
+  refit('wayfarer', 'Ishtar Co-operative', {
+    id: 'venus', unit: 'lee-shore', name: 'Lee Shore', kind: 'Balloon tender', orbit: 1.38, phase: -1.2,
+    role: 'The aerostat sends damaged ships up here for a pressure test and a new skin.',
+  }),
+  refit('ev-01', 'Earth Accord', {
+    id: 'mercury', unit: 'annealer', name: 'Annealer', kind: 'Solar kiln', orbit: 1.24, phase: 0.9, color: 0xff8557,
+    role: 'Sunward mirrors fire heat shields. The dark side cools the glass slowly enough to keep it clear.',
+  }),
+  refit('wayfarer', 'Earth Accord', {
+    id: 'mercury', unit: 'penumbra', name: 'Penumbra', kind: 'Shield tender', orbit: 1.51, phase: -1.85,
+    role: 'Crews fit heat tiles in the shadow of a folding screen.',
+  }),
+  refit('cruiser', 'Halden Ore', {
+    id: 'vesta', unit: 'talus', name: 'Talus', kind: 'Quarry barge', orbit: 1.18, phase: -1.1, color: 0xd5a4ff,
+    role: 'A barge with a jaw crusher and a deck stacked with dressed stone.',
+  }),
+  refit('wayfarer', 'Halden Ore', {
+    id: 'vesta', unit: 'capstan', name: 'Capstan', kind: 'Rigging tug', orbit: 1.46, phase: 2.2,
+    role: 'Heavy winches take the strain off a cracked hull while the welders work.',
+  }),
+  refit('ev-01', 'Halden Ore', {
+    id: 'psyche', unit: 'lodestone', name: 'Lodestone', kind: 'Ore separator', orbit: 1.21, phase: -2.1, color: 0x83aaff,
+    role: 'Magnetic drums sort nickel-rich ore before the haulers make their long run sunward.',
+  }),
+  refit('wayfarer', 'Halden Ore', {
+    id: 'psyche', unit: 'lamplighter', name: 'Lamplighter', kind: 'Rescue tender', orbit: 1.48, phase: 1.3,
+    role: 'The only full slip near Psyche Deep carries a spare power bank for stranded cutters.',
+  }),
+  refit('scout', 'Freehold Salvage', {
+    id: 'pallas', unit: 'jackdaw', name: 'Jackdaw', kind: 'Salvage cutter', orbit: 1.16, phase: 1.4, color: 0xea98d9,
+    role: 'A cutter with a padded locker for optical glass and a long list of wrecks to strip.',
+  }),
+  refit('wayfarer', 'Freehold Salvage', {
+    id: 'pallas', unit: 'spare-hand', name: 'Spare Hand', kind: 'Reclamation tender', orbit: 1.43, phase: -1.5,
+    role: 'A repair shop that pays for good scrap and fits refurbished hull plates.',
+  }),
+];
+
 // A ship's own name on the books: her unit, or her class when she leads it.
 export const unitOf = (ship: Capital) => ship.unit ?? ship.hull;
 export const fleetKey = (ship: Capital) => 'fleet/' + unitOf(ship);
 // The hulls that hold an orbit of a world. A ship on a run holds none for long.
-export const fleetFor = (id: string) => [...capitals, ...squadrons].filter((ship) => ship.id === id);
+export const fleetFor = (id: string, merchant = false) =>
+  [...capitals, ...squadrons, ...(merchant ? merchantShips : [])].filter((ship) => ship.id === id);
 // Whether a ship plies a run of her own between two worlds.
 export const plies = (ship: Capital): ship is FleetRun => 'run' in ship;
 // The ship a chart key names, wherever she lies or sails.
-export const shipOf = (key: string) => [...capitals, ...squadrons, ...fleetRuns].find((ship) => fleetKey(ship) === key);
+export const shipOf = (key: string) => [...capitals, ...squadrons, ...fleetRuns, ...merchantShips].find((ship) => fleetKey(ship) === key);

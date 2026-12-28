@@ -25,6 +25,10 @@ export const goodsIds = [
   'iron-nickel',
   'basalt',
   'pgm',
+  'optics',
+  'ceramics',
+  'filters',
+  'cells',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 

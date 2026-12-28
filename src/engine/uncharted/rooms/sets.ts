@@ -175,6 +175,10 @@ export const cargo: Record<GoodsId, number> = {
   'iron-nickel': 0xc77b4a,
   basalt: 0x5a5f6a,
   pgm: 0xf2e9c4,
+  optics: 0x629fff,
+  ceramics: 0xffddaa,
+  filters: 0x6bb993,
+  cells: 0xe6b535,
 };
 
 /** Harbour office: a departure board with real destinations, a rack of ship papers, a window on the piers. */
