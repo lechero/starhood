@@ -8,10 +8,10 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from **Status**.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
-3. At the **Job board**, read the two first assignments for Shackleton Port and choose **Take the job**, then **Load it**. Loading takes hours: the board says how many.
-4. Back in the harbour office, **Take one tonne** of fuel and buy stores. The Moon is a day away.
-5. Come back aboard, lay a course for the Moon on the chart and fly it.
-6. At Shackleton Port go ashore, open the job board and choose **Hand over**. The pay is booked once, with what Operations added to it.
+3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and **Wait it out** for each. Leave two pods free for the survey team’s cases.
+4. Back in the harbour office, **Fill the tanks** and buy **Stores for Shackleton Port**. Buy stores after the passengers board so the count includes them. To save money, **Take one tonne** instead if the course puts the Moon within reach.
+5. Come back aboard. Open **Jobs**, choose **Set course** on either job and check the fuel and arrival time before you **Execute course**.
+6. At Shackleton Port go ashore, open the job board and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
@@ -21,6 +21,14 @@ Tap a building or its name to step inside. On a phone, turn sideways to see the 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
 Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+
+### From the Moon to three claims
+
+1. **Shackleton Port.** Take **Propellant for Phobos** and load it. Pay the berth, fill the tanks and buy stores for Phobos Yard. Check the arrival date against the job deadline. A signal or a chapter card pauses the crossing until you answer.
+2. **Phobos Yard.** Hand over the propellant. If you can spare 1,950 cr after setting aside fuel and stores, fit **Hold** tier 1 at the shipyard and wait out the refit. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay the berth and provision for Occator before spending the rest.
+3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for the berth, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter for **Drill pack for Wren One**.
+4. **Back aboard.** Open **Ship**, scroll to **Your claims** and choose **Dig**. Under **Cradles**, **Wait for her** advances one trip. She sets off again on her own until the hold fills or the site runs out. Sell the ice or ore at the exchange and come back aboard to read **What it took**.
+5. **Your own account.** Keep your first deed. Check the cabinet after each purchase and work the claim again if money is short. Haulani Rim, Juling Shade and Kerwan Shelf cost 5,400 cr together at their listed prices. When all three are yours, **Status → Story** crosses off **Own three claims**. Open **Ship** to see each site and how much you’ve dug.
 
 ## Earning in orbit
 
