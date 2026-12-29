@@ -149,8 +149,8 @@ A board shows cargo and passengers for the ports on its lanes (see Ports). It ch
 - A job is loaded at the port it came from and handed over at the port it is for. Anywhere else the board says where it belongs.
 - **Give it back** before casting off returns the goods and any advance, once.
 - **Late pay** falls by 2% for each day late and never below half.
-- Cargo pays by the pod and by the day: a long crossing pays 95 cr a pod and 2.5 cr a day, a short hop less. A passenger pays for boarding and by the day (see Fares).
-- The **five first assignments** stay on the board of their port until taken: two at Highport for the Moon, two at Shackleton Port for Mars, and food from Phobos Yard to Occator. In a slow month they pay more and allow more days.
+- Standard cargo pays per pod. Up to 20 days the rate is 20 cr plus 3.75 cr per day. Longer crossings pay 45 cr plus 2.5 cr per day. Clients vary their bids. A passenger pays for boarding and by the day (see Fares).
+- The **five first assignments** stay on the board of their port until taken: two at Highport for the Moon, two at Shackleton Port for Mars, and food from Phobos Yard to Occator. The base pay for propellant to Phobos is 2,250 cr, the engineers pay 2,150 cr and the food shipment pays 2,600 cr. When a crossing runs more than 5% longer than usual, the posting allows extra time and adds the opening crew’s wages and everyone’s stores for the extra days. Jobs already signed keep their terms.
 
 The crossing times on the board come from the planner and the date. The Moon to Mars takes 18 days in the best month and 65 in the worst. Mars to Ceres takes 34 to 116.
 
@@ -173,7 +173,7 @@ Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator
 
 - **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
 - **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
-- **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 600 cr.
+- **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 500 cr.
 - **Repair docks**: Terminator Foundry, Rheasilvia Works and Pallas Freehold have a dock and no yard. A dock mends a hull for 9 cr a point and fits a drill pack. It fits no upgrade and sells no craft. Ishtar Aerostat and Psyche Deep have nobody who mends a hull, so she is not held there at 10 points: she may limp on to a port that can.
 
 ## The bar
@@ -341,14 +341,14 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Frame | Tactical | 60 hull points | 80 hull points · 1,700 cr · +400 kg · 6 h | 100 hull points · 5,200 cr · +800 kg · 24 h | 130 hull points · 17,000 cr · +1400 kg · 72 h | a yard |
 | Gun mounts | Tactical | 2 mounts | 3 mounts · 1,600 cr · +120 kg · 6 h | 4 mounts · 5,500 cr · +300 kg · 24 h | 5 mounts · 16,000 cr · +480 kg · 72 h | a yard |
 | Reactor | Tactical | 100 % power | 125 % power · 2,000 cr · +150 kg · 6 h | 150 % power · 6,000 cr · +350 kg · 24 h | 200 % power · 20,000 cr · +600 kg · 72 h | a yard |
-| Hold | Operations | 20 pods | 28 pods · 1,400 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
+| Hold | Operations | 20 pods | 28 pods · 1,950 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
 | Cabins | Operations | 4 cabins | 6 cabins · 1,200 cr · +200 kg · 6 h | 8 cabins · 4,000 cr · +400 kg · 24 h | 12 cabins · 13,000 cr · +800 kg · 72 h | a yard |
 | Cradles | Operations | 2 cradles | 3 cradles · 1,800 cr · +200 kg · 6 h | 4 cradles · 5,400 cr · +400 kg · 24 h | 4 cradles · 18,000 cr · +700 kg · 72 h | a yard |
 | Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
 | Tooling | Engineering | level 0 | level 1 · 1,300 cr · +60 kg · 6 h | level 2 · 4,800 cr · +120 kg · 24 h | level 3 · 16,000 cr · +180 kg · 72 h | a yard |
 | Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
 
-A long leg with a full hold leaves 1,700 to 2,900 cr. Tier 1 costs 1,200 to 2,000 cr, about one run. Tier 3 costs 12,000 to 20,000 cr, seven to ten runs. The added mass costs fuel on every crossing after.
+Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
 
 ## The bench
 
@@ -428,7 +428,7 @@ Sixteen sites: six on the ground of Ceres, five rocks in the drift round it, fiv
 | Dantu Flats | ground | Ceres | Hydrated ore | C | 100 to 180 pods | 4,600 cr | quiet |
 | Yalode Deep | ground | Ceres | Water ice | C | 140 to 220 pods | 5,200 cr | watched |
 | Urvara Terrace | ground | Ceres | Hydrated ore | C | 120 to 220 pods | 6,400 cr | quiet |
-| Juling Shade | ground | Ceres | Water ice | D | 40 to 70 pods | 2,000 cr | quiet |
+| Juling Shade | ground | Ceres | Water ice | D | 40 to 70 pods | 1,400 cr | quiet |
 | Piazzi’s Crumb | drift | Ceres | Hydrated ore | C | 100 to 200 pods | 4,200 cr | quiet |
 | The Sisters | drift | Ceres | Iron-nickel | B | 300 to 520 pods | 14,500 cr | watched |
 | Lantern Rock | drift | Ceres | Iron-nickel | C | 120 to 210 pods | 6,800 cr | watched |
@@ -450,16 +450,18 @@ The registrar at Occator lists three or four sites and changes the list every si
 - Digging stops when the hold is full or the site is empty, and the log says which. **Recall** brings a craft back at once with nothing aboard.
 - She must lie at the world the site is near: Ceres for the ground and the drift, Vesta, Pallas or Psyche for the deep belt.
 
+At the claims office a local deed shows what you’ll have left after the purchase, unpaid wages and the berth. If your Wren needs a drill, the estimate sets aside 500 cr for it. You still buy the drill separately at the outfitter. A fitted Wren or a Harvester can start work straight away.
+
 ### A worked example
 
 Haulani Rim is on the list at 1,800 cr. The paper says 50 to 80 pods of water ice.
 
 1. The assay costs 90 cr and takes six hours. It reads 47 to 57 pods: a poor site, at the low end of its paper, so the price stays at 1,800 cr.
-2. You buy the deed and have the outfitter fit a drill pack for 600 cr.
+2. You buy the deed and have the outfitter fit a drill pack for 500 cr.
 3. The Wren brings 16 pods a day. Sold at Occator as they come aboard, day 1 pays 903 cr, day 2 pays 808 cr and day 3 pays 722 cr. The price falls because one port is buying all of it. On day 3 the deed and the drill pack are paid for.
 4. On day 4 the last 4 pods come up and sell for 171 cr. There were 52 pods. The deed is handed back for nothing.
 
-The site brought 2,604 cr against 2,490 cr for the deed, the pack and the assay, and the drill pack is yours for the next one. The same ice pays 143 cr a pod at Phobos Yard and 181 cr at Highport, against 57 cr here. The small sites teach the trade. The money is in a bigger site, or in carrying the ore inward.
+The site brought 2,604 cr against 2,390 cr for the deed, the pack and the assay, and the drill pack is yours for the next one. The same ice pays 143 cr a pod at Phobos Yard and 181 cr at Highport, against 57 cr here. The small sites teach the trade. The money is in a bigger site, or in carrying the ore inward.
 
 ### An outpost
 
@@ -516,23 +518,27 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 ## How the numbers were set
 
-`scripts/uncharted-balance.ts` plays three captains from Highport to Ceres and then a month of claims, over nine saves, with the real planner. The table is the middle save, start 26 December 2026.
+Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three crossings with the planner and spend a month digging at Occator. Each row uses the same nine saves starting on 26 December 2026. Figures in credits are medians, calculated separately for each column.
 
-| Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,904 to 9,344 | 12,862 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,512 | 55 | day 3 | 2 of 9 | never |
-| Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
+| Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Careful | 3,951 | 5,209 | 4,826 | 3,976–7,649 | 4,796 | 2,147 | 13,589 |
+| Fleet | 3,951 | 6,156 | 5,959 | 4,946–8,947 | 5,929 | 3,903 | 14,561 |
+| Greedy | 6,309 | 7,114 | 9,035 | 7,576–11,639 | 9,005 | 6,305 | 18,699 |
+| Careless | 4,802 | 5,671 | 5,413 | 5,344–6,415 | 5,383 | 3,435 | 14,632 |
 
-- **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
-- **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
-- **Careless** takes the first job on the board, buys no stores and pays every toll.
+- **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 28-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
+- **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
+- **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
+- **Careless** takes the first job, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. Starting 400 days later, the careful captain reaches Ceres in 172 days with 9,016 cr.
+The Moon stop earned a median 946 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,002 cr. Time spent in orbit also changes departures, prices and encounters.
 
-These runs include the four new goods on the station boards. The three captains trade at stations and work claims. They make no side trips to the local fleet.
+All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-Run it with `node --import tsx scripts/uncharted-balance.ts`. Add `--date=400` for a start so many days later, `--seeds=20` for more saves, `--legs` for the quick estimate in place of the planner, `--trail` for what each captain did. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above, and with `--further` the crossings of the five further ports (about twenty minutes).
+The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 4,933 cr available after the berth and unpaid wages. The fleet route had 6,086 cr available.
+
+Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
 ## Where to edit
 

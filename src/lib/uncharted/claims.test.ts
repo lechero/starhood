@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSAY_HOURS, ASSAY_SHARE, LISTING_DAYS, MAX_DEEDS, assay, assayFee, buyClaim, dig, digHold, knownRange, leftIn, listing, priceOf, recall,
+  ASSAY_HOURS, ASSAY_SHARE, LISTING_DAYS, MAX_DEEDS, assay, assayFee, buyClaim, claimBudget, dig, digHold, knownRange, leftIn, listing, priceOf, recall,
   sellBack, sellBackValue, settleDigs, siteOf, sites, trip, trueReserve, type Site,
 } from './claims';
 import { castOffHold, tick } from './game';
@@ -237,21 +237,30 @@ describe('B5: digging', () => {
     expect(guide).toContain('day 1 pays ' + days[0] + ' cr, day 2 pays ' + days[1] + ' cr and day 3 pays ' + days[2] + ' cr');
     expect(guide).toContain('the last ' + (pods - 48) + ' pods come up and sell for ' + days[3] + ' cr. There were ' + pods + ' pods.');
     const brought = days.reduce((n, d) => n + d, 0);
-    const spent = 1_800 + 600 + assayFee(rim);
+    const spent = 1_800 + 500 + assayFee(rim);
     expect(guide).toContain('The site brought ' + brought.toLocaleString('en-US') + ' cr against ' + spent.toLocaleString('en-US') + ' cr');
-    expect(days[0] + days[1] + days[2]).toBeGreaterThanOrEqual(2_400);
+    expect(days[0] + days[1] + days[2]).toBeGreaterThanOrEqual(2_300 + 3 * 34);
     game = ok(sellBack(game, rim.id));
     expect(game.purse - start).toBe(brought - spent);
   });
+  it('reserves wages, an unpaid berth and only the equipment still needed', () => {
+    const start = { ...listed('haulani-rim'), purse: 2_400, owed: 100 };
+    const rim = siteOf('haulani-rim')!;
+    expect(claimBudget(start, rim)).toEqual({ price: 1_800, pack: 500, dues: 130, left: -30 });
+    const paid = drilled(ok(payBerth(start)));
+    expect(claimBudget(paid, rim)).toEqual({ price: 1_800, pack: 0, dues: 100, left: -30 });
+    const miner: Game = { ...start, craft: [{ kind: 'harvester', name: 'One' }, ...start.craft] };
+    expect(claimBudget(miner, rim)).toMatchObject({ pack: 0, left: 470 });
+  });
   it('pays for the first claim in two to four days of digging at Occator prices', () => {
-    for (let seed = 1; seed <= 60; seed++) {
+    for (const seed of [...Array.from({ length: 60 }, (_, i) => i + 1), 235]) {
       const start = { ...lying('occator', seed, DEC_2026), purse: 5_000 };
       const month = workClaims({ game: start, fuel: 4_000, trail: [] }, 12);
       expect(month.deed, 'seed ' + seed).toBeDefined();
       expect(month.deed!.paidBackOnDay, 'seed ' + seed + ' ' + month.deed!.site).toBeGreaterThanOrEqual(2);
       expect(month.deed!.paidBackOnDay, 'seed ' + seed + ' ' + month.deed!.site).toBeLessThanOrEqual(4);
-      // The drill pack is hers to keep. Counted in, the first deed still pays within the week.
-      expect(month.deed!.withPackOnDay, 'seed ' + seed + ' ' + month.deed!.site).toBeLessThanOrEqual(6);
+      // Include wages and the drill, even for seed 235's minimum 40-pod deposit.
+      expect(month.deed!.withPackOnDay, 'seed ' + seed + ' ' + month.deed!.site).toBeLessThanOrEqual(4);
     }
   });
 });

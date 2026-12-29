@@ -317,7 +317,7 @@ describe('the yard and the bench', () => {
     expect(refusal(buyCraft(two, 'shackleton', 'wren'))).toMatch(/cradles are taken/);
     const drill = ok(fitDrill(game, 'shackleton', 0));
     expect(drill.craft[0].pack).toBe('drill');
-    expect(game.purse - drill.purse).toBe(600);
+    expect(game.purse - drill.purse).toBe(500);
   });
   it('makes a patch plate from metal in the bunker, and says why it cannot make the rest', () => {
     let game = { ...lying(), hold: stow([], 'metals', 2, 200), hull: 50 };

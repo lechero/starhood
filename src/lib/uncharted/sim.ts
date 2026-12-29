@@ -1,5 +1,5 @@
 import type { GameFacts } from '../flight/deck-profile';
-import { buyClaim, dig, leftIn, listing, sellBack, siteOf } from './claims';
+import { buyClaim, claimBudget, dig, leftIn, listing, MAX_DEEDS, sellBack, siteOf } from './claims';
 import { START_FUEL_KG, castOffHold, courseHold, massOf, newGame, tick } from './game';
 import { buy, freePods, ownPods, quoteBuy, quoteSell, sell } from './goods';
 import { buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew } from './harbour';
@@ -66,6 +66,13 @@ const told = (ship: Ship, at: number, phase: string, world: string, au: number, 
 const done = (ship: Ship, d: Did, what: string): Ship =>
   'no' in d ? { ...ship, trail: [...ship.trail, what + ': ' + d.no] } : { ...ship, game: d.game };
 
+// For prechecked actions, a refusal means the simulation cannot report
+// the purchase or payout it was about to measure.
+export function applyMove(ship: Ship, result: Did): Ship {
+  if ('no' in result) throw new Error(result.no);
+  return { ...ship, game: result.game };
+}
+
 /** A new game lying at a port on a date, with what the flight begins with in her tank. */
 export function begin(seed: number, epoch?: number, town: TownId = 'highport'): Ship {
   const game = tick(newGame(seed, epoch), { elapsed: 0, world: towns[town].world, phase: 'parked', au: towns[town].au, fuel: START_FUEL_KG });
@@ -77,7 +84,7 @@ export function wait(ship: Ship, seconds: number): Ship {
   return { ...ship, game: tick(ship.game, told(ship, ship.game.at + seconds, 'parked', town.world, town.au)) };
 }
 /** Wait until the work that holds her is done. */
-const idle = (ship: Ship): Ship => (ship.game.busy && ship.game.busy.until > ship.game.at ? wait(ship, ship.game.busy.until - ship.game.at + 1) : ship);
+export const idle = (ship: Ship): Ship => (ship.game.busy && ship.game.busy.until > ship.game.at ? wait(ship, ship.game.busy.until - ship.game.at + 1) : ship);
 
 /** Hand over what is for this port, sell what it wants of her own, and mend her if the captain does. */
 export function settle(ship: Ship, captain: Captain): Ship {
@@ -215,30 +222,35 @@ export function voyage(ship: Ship, captain: Captain, to: TownId, fly: Fly): Cros
 
 export interface Dig {
   ship: Ship;
-  /** The first deed: its price, the drill pack bought with it, and the day of digging on which the ore had paid for the deed, and for the deed and the pack. */
-  deed?: { site: string; price: number; pack: number; paidBackOnDay?: number; withPackOnDay?: number };
+  /** Count only the first site's ore, less the wages during its operation. */
+  deed?: { site: string; price: number; pack: number; left: number; paidBackOnDay?: number; withPackOnDay?: number };
+  purchases: { site: string; day: number }[];
   /** The purse at the end of each day. */
   purse: number[];
 }
 /** Days at Occator working claims: buy the cheapest deed the purse allows, fit a drill, dig, sell the ore here. */
 export function workClaims(ship: Ship, days: number): Dig {
-  let next = ship;
+  let next = ship.game.owed >= 1 ? done(ship, payCrew(ship.game), 'Wages') : ship;
   const purse: number[] = [];
+  const purchases: Dig['purchases'] = [];
   let deed: Dig['deed'];
   let earned = 0;
   let began = 0;
   for (let day = 0; day < days; day++) {
     if (!next.game.call!.berthPaid) next = done(next, payBerth(next.game), 'Berth');
     const holding = next.game.deeds.find((d) => leftIn(next.game, d) > 0);
-    for (const empty of next.game.deeds.filter((d) => leftIn(next.game, d) <= 0)) next = done(next, sellBack(next.game, empty.site), 'Hand back');
     if (!holding) {
-      const pack = next.game.craft[0].pack ? 0 : 600;
-      const cheapest = listing(next.game).filter((s) => s.near === 'ceres').sort((a, b) => a.price - b.price)[0];
-      if (cheapest && next.game.purse >= cheapest.price + pack + 200) {
-        next = done(next, buyClaim(next.game, cheapest.id), 'Deed');
-        if (pack) next = done(next, fitDrill(next.game, 'occator', 0), 'Drill');
+      // Keep the papers until the cabinet fills. Returning each spent deed
+      // immediately let the simulation buy the same deposit over and over.
+      if (next.game.deeds.length === MAX_DEEDS) next = done(next, sellBack(next.game, next.game.deeds[0].site), 'Hand back');
+      const cheapest = listing(next.game).filter((s) => s.near === 'ceres')
+        .map((site) => ({ site: site.id, ...claimBudget(next.game, site) })).sort((a, b) => a.price - b.price)[0];
+      if (cheapest && cheapest.left >= 200) {
+        next = applyMove(next, buyClaim(next.game, cheapest.site));
+        if (cheapest.pack) next = applyMove(next, fitDrill(next.game, 'occator', 0));
+        purchases.push({ site: cheapest.site, day: day + 1 });
         if (!deed) {
-          deed = { site: cheapest.id, price: cheapest.price, pack };
+          deed = { ...cheapest };
           began = day;
         }
       }
@@ -252,11 +264,13 @@ export function workClaims(ship: Ship, days: number): Dig {
       const pods = ownPods(next.game, goods);
       if (pods && siteOf(worked?.site ?? '')?.ore === goods) next = done(next, sell(next.game, 'occator', goods, pods), 'Sell ore');
     }
-    earned += next.game.purse - sold;
-    if (deed && deed.paidBackOnDay === undefined && earned >= deed.price) deed.paidBackOnDay = day - began + 1;
-    if (deed && deed.withPackOnDay === undefined && earned >= deed.price + deed.pack) deed.withPackOnDay = day - began + 1;
-    if (next.game.owed >= 34 && next.game.purse > 0) next = done(next, payCrew(next.game), 'Wages');
+    if (next.game.owed >= 1 && next.game.purse > 0) next = done(next, payCrew(next.game), 'Wages');
+    if (deed && purchases.length === 1 && worked?.site === deed.site) {
+      earned += next.game.purse - sold;
+      if (deed.paidBackOnDay === undefined && earned >= deed.price) deed.paidBackOnDay = day - began + 1;
+      if (deed.withPackOnDay === undefined && earned >= deed.price + deed.pack) deed.withPackOnDay = day - began + 1;
+    }
     purse.push(next.game.purse);
   }
-  return { ship: next, deed, purse };
+  return { ship: next, deed, purchases, purse };
 }

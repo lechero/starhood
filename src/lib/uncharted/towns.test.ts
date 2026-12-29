@@ -99,8 +99,8 @@ describe('T9: what each yard offers, and nothing else', () => {
     expect(refusal(sellCraft(two, 'occator', 1))).toMatch(/does not deal in craft/);
     // A drill pack is sold back at half with her.
     const drilled = ok(fitDrill(two, 'highport', 1));
-    expect(two.purse - drilled.purse).toBe(600);
-    expect(ok(sellCraft(drilled, 'highport', 1)).purse - drilled.purse).toBe(1_000);
+    expect(two.purse - drilled.purse).toBe(500);
+    expect(ok(sellCraft(drilled, 'highport', 1)).purse - drilled.purse).toBe(950);
   });
   it('T12: a repair dock mends a hull and fits a drill pack, fits no tier and sells no craft. Two ports have no dock at all', () => {
     const docks = furtherTownIds.filter((id) => towns[id].places.includes('yard'));

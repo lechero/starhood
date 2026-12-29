@@ -13,7 +13,7 @@ import { answer, crewSay, say, wantedSay } from './words';
 export const REPAIR_YARD = 8;
 export const REPAIR_OUTFITTER = 9;
 const HOURS_A_POINT = 0.5;
-export const DRILL_PACK = 600;
+export const DRILL_PACK = 500;
 
 const busyUntil = (game: Game, hours: number) => Math.max(game.busy?.until ?? 0, game.at) + hours * HOUR;
 
