@@ -1,14 +1,22 @@
-import { callers, type Captain } from './captains';
+import { callers, captainOf, type Captain } from './captains';
 import { credit } from './crew';
 import { fares, type Fare } from './fares';
 import { goodsNames, sellsHere, wantsHere } from './goods';
 import { book, note } from './money';
-import { rememberShuttle } from './reputation';
+import { rememberShuttle, shuttleTrust, standing } from './reputation';
 import { wren } from './ship';
+import { manifestOf } from './shuttle-flight';
 import { pilotSkill, roster, runsOf } from './shuttle-roster';
 import { fillOrder, homePort, shipGoods, tradeQuote } from './shipboard';
 import { towns } from './towns';
 import { cr, dayOf, did, fareIds, HOUR, no, pick, roll, type Did, type Game, type GoodsId } from './types';
+
+export interface ShuttleAssignment {
+  cradle: number;
+  /** No named pilot means the ship's watch was explicitly selected. */
+  pilot?: string;
+  ashore?: boolean;
+}
 
 interface Run {
   id: string;
@@ -24,23 +32,35 @@ interface Run {
   gross: number;
   fuel: number;
   net: number;
+  trust: number;
+  pendingTrust: number;
+  gain: number;
 }
 
-export function shuttleHold(game: Game) {
+export function shuttleHold(game: Game, choice?: ShuttleAssignment) {
   if (game.busy) return game.busy.what + ' is still in progress.';
   if (game.meeting) return 'Answer the hail first.';
   if (!game.craft.some((c) => c.kind === 'wren')) return 'Buy a Wren at Highport, Shackleton or Phobos Yard to fly local runs.';
-  const { cradle, miners, seats } = roster(game);
+  const { cradle, miners, seats, freeCradles, freePilots } = roster(game);
   if (miners && (cradle < 0 || !seats))
     return 'Recall your mining craft from Ship before launching.';
   if (cradle < 0) return 'Every Wren is already out. Wait for one to return or buy another at the yard.';
   if (runsOf(game).length >= seats) return 'All pilots are already flying. Hire another shuttle pilot at Shackleton or Occator.';
+  if (choice) {
+    if (choice.ashore && (!game.inPort || !game.call)) return 'Shore dispatch needs a berth.';
+    if (!freeCradles.includes(choice.cradle)) return 'That Wren is unavailable. Choose a free shuttle.';
+    if (!freePilots.some((p) => p?.id === choice.pilot)) return 'That pilot is unavailable. Choose a free pilot.';
+  }
+}
+
+function shuttleSeconds(game: Game, pilot?: string) {
+  return Math.round((wren.runHours * HOUR) / (1 + 0.1 * pilotSkill(game, pilot)));
 }
 
 /** A port shares its daily fares and freight consignment across its fleet.
  * At a ship, ask that captain directly. At the port, prefer matching local exports
  * and imports. Private consignments can also travel through the station. */
-export function shuttleOffers(game: Game, alongside?: Captain): Run[] {
+export function shuttleOffers(game: Game, alongside?: Captain, choice?: ShuttleAssignment): Run[] {
   const town = alongside ? homePort(alongside) : game.call?.town;
   if (!town || towns[town].world !== game.world || (alongside ? game.inPort : !game.inPort)) return [];
   const fleet = alongside ? [alongside] : callers.filter((c) => c.ship.id === game.world);
@@ -49,8 +69,7 @@ export function shuttleOffers(game: Game, alongside?: Captain): Run[] {
   const served = game.shuttle?.day === day ? game.shuttle.served : [];
   const seed = [game.seed, town, day] as const;
   const { pilot, capacity } = roster(game);
-  const skill = pilotSkill(game, pilot?.id);
-  const seconds = Math.round((wren.runHours * HOUR) / (1 + 0.1 * skill));
+  const seconds = shuttleSeconds(game, choice ? choice.pilot : pilot?.id);
   const port = towns[town];
   // The station supplies a 60 kg round trip and deducts its pump price on return.
   const fuel = Math.round(port.fuelPerTonne * 0.06);
@@ -61,7 +80,10 @@ export function shuttleOffers(game: Game, alongside?: Captain): Run[] {
     const ship = captain.ship.name;
     const route = inbound ? ship + ' → ' + port.name : port.name + ' → ' + ship;
     const id = [day, slot, captain.to, load, gross].join('/');
-    runs.push({ id, slot, kind, captain, inbound, load, route, heads, cargo, seconds, gross, fuel, net: gross - fuel });
+    const trust = standing(game, captain).points;
+    const pendingTrust = runsOf(game).filter((trip) => manifestOf(trip).captain === captain.to).length * shuttleTrust;
+    runs.push({ id, slot, kind, captain, inbound, load, route, heads, cargo, seconds, gross, fuel, net: gross - fuel,
+      trust, pendingTrust, gain: shuttleTrust });
   }
 
   function passengers(party: Fare, inbound: boolean) {
@@ -95,24 +117,29 @@ export function shuttleOffers(game: Game, alongside?: Captain): Run[] {
   return runs;
 }
 
-/** Requote from the current save. Only the posting ID crosses the UI boundary.
+/** Recheck the pilot, Wren and posting against the current save.
  * Reserve cargo now, before the captain can trade it to the player. */
-export function launchShuttle(game: Game, id: string, now: number, alongside?: Captain): Did {
-  const hold = shuttleHold(game);
+export function launchShuttle(game: Game, id: string, now: number, alongside?: Captain, choice?: ShuttleAssignment): Did {
+  const hold = shuttleHold(game, choice);
   if (hold) return no(hold);
-  const run = shuttleOffers(game, alongside).find((offer) => offer.id === id);
+  const run = shuttleOffers(game, alongside, choice).find((offer) => offer.id === id);
   const day = dayOf(game.at);
   if (!run || dayOf(now) !== day) return no('That run has changed. Check the latest board.');
   const { kind, route, gross, fuel, cargo } = run;
   const since = Math.max(now, game.at);
   const manifest = { captain: run.captain.to, inbound: run.inbound, heads: run.heads, pods: cargo?.pods ?? 0 };
-  const { cradle, pilot } = roster(game);
-  const active = { cradle, pilot: pilot?.id, since, until: since + run.seconds, kind, route, load: run.load, gross, fuel, manifest };
+  const ready = roster(game);
+  const cradle = choice?.cradle ?? ready.cradle;
+  const pilot = choice ? choice.pilot : ready.pilot?.id;
+  const active = { cradle, pilot, since, until: since + run.seconds, kind, route, load: run.load, gross, fuel, manifest };
   const runs = [...runsOf(game), active].sort((a, b) => a.until - b.until || a.cradle - b.cradle);
   const receipts = game.shuttle?.day === day ? game.shuttle.receipts : [];
   const served = [...(game.shuttle?.day === day ? game.shuttle.served : []), run.slot];
   const next = cargo ? fillOrder(game, cargo.key, cargo.pods) : game;
-  return did({ ...next, shuttle: { day, served, runs, receipts } });
+  // Release the captain's shore boat for work. Returning aboard mustn't
+  // count as another job or give a pilot already in flight extra credit.
+  const call = choice?.ashore && next.call ? { ...next.call, portLaunch: true } : next.call;
+  return did({ ...next, call, shuttle: { day, served, runs, receipts } });
 }
 
 export function settleShuttle(game: Game): Game {
@@ -127,7 +154,9 @@ export function settleShuttle(game: Game): Game {
     if (game.at < trip.until) break;
     const { kind, route, gross, fuel } = trip;
     const craft = game.craft[trip.cradle].name;
-    const receipt = craft + ' returned · ' + route + ' · +' + cr(gross - fuel) + ' after fuel';
+    const client = captainOf(manifestOf(trip).captain);
+    const receipt = craft + ' returned · ' + route + ' · +' + cr(gross - fuel) + ' after fuel' +
+      (client ? ' · ' + client.name + ' +' + shuttleTrust + ' trust' : '');
     const paid = book(book(next, 'Shuttle', craft + ' · ' + kind + ' · ' + route, gross), 'Fuel', craft + ' · round trip', -fuel);
     const home = rememberShuttle(paid, trip);
     next = note(trip.pilot ? credit(home, 'pilot', 1, trip.pilot) : home, receipt);

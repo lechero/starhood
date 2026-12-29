@@ -36,6 +36,7 @@ import { CaptainBook } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
+import { ShoreDispatch } from './ShoreDispatch';
 import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
 import { ShuttleWatch } from './ShuttleWatch';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
@@ -315,7 +316,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (props.ui.watching() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
+      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {
@@ -955,6 +956,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <Show when={!props.ui.watching() && props.ui.ashore() && town()}>
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
+      </Show>
+      <Show when={!props.ui.watching() && props.ui.ashore() && town() && props.ui.dispatch()}>
+        <ShoreDispatch deck={props.deck} ui={props.ui} />
       </Show>
 
       <Show when={!bridge() && !props.ui.ashore() && !game().meeting && unread(game())}>

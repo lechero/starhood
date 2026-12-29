@@ -26,17 +26,23 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 Choose **Stay aboard** or tap **Status** on the chart. The top of the panel shows your location, credits, wages, supplies, hull and space aboard. **Next step** takes you to the counter for the berth, a waiting load or a delivery. **Story** still has the chapter and its orders.
 
-Open **Earn** at any of the nine ports, alongside a local ship or through **Shuttle runs** on its bridge. Each orbit shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
+While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
+
+Each of the nine ports shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
 The ship’s watch can fly one Wren. Each hired shuttle pilot can fly another. Buy a second Wren at a yard and look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange. With both pilots, a **Cradles** upgrade and three Wrens, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
 
-Choose **Send Wren** to accept the displayed round trip. You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, less with a shuttle pilot. The clock still counts wages and deadlines. Choose **Wait for return** or let time pass before casting off. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+Compare the captains’ offers. **Send Wren** shows your pay after fuel. Each completed run earns **+1 trust** with the named captain. When other Wrens are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
 
-**Send Wren** follows the boat in the flight view. Choose **+ Run** to send the next available Wren. Tap a Wren’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus Wren** follows the shuttle again.
+You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, less with a shuttle pilot. The clock still counts wages and deadlines. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+
+Sending a Wren from shore keeps the desk open for your next assignment. **In flight** lists your crews, progress and earnings. Choose **Focus** to watch one or **Wait** to advance to its return. **Runs** takes you back to the desk. When the fleet is home, **Returns** shows your receipts. Close the desk to pick up where you left off.
+
+Sending a Wren from aboard follows it in the flight view. Choose **+ Run** to send the next available Wren. Tap a Wren’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus Wren** follows the shuttle again.
 
 All the Wrens use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected Wren’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Status**, **Earn** or the captain’s shuttle desk.
 
-At a berth, **Go ashore** takes the port launch while your Wrens are out. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a Wren, then **Ashore** to return to the same room. The ship can cast off once the last Wren is home.
+At a berth, **Go ashore** takes the port launch while your Wrens are out. If you send a Wren from shore, the port launch takes you back aboard, even if you own just one Wren. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a Wren, then **Ashore** to return to the same room. The ship can cast off once the last Wren is home.
 
 For a longer voyage, **Earn** shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 

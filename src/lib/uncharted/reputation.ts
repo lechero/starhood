@@ -7,6 +7,7 @@ import { towns } from './towns';
 import type { CaptainMemory, Game, GoodsId, Job, ShuttleTrip } from './types';
 
 export const tradeCap = 3;
+export const shuttleTrust = 1;
 export const privatePremium = 15;
 export const ranks = [
   { name: 'New contact', points: 0, rate: 0, perk: 'Standard prices' },
@@ -89,5 +90,5 @@ export function rememberShuttle(game: Game, trip: ShuttleTrip) {
   const cargo = trip.load.toLowerCase();
   const last = 'Your pilot made that run look easy. Thanks for moving ' + (cargo.startsWith('a ') || cargo.startsWith('somebody') ? '' : 'the ') + cargo + '.';
   // Finishing the last Wren can settle several earlier arrivals in one tick.
-  return remember(game, captain, last, 1, undefined, trip.until);
+  return remember(game, captain, last, shuttleTrust, undefined, trip.until);
 }
