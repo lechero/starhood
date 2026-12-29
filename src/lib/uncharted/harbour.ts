@@ -50,6 +50,10 @@ export function berthFee(game: Game, town: TownId) {
   const fee = towns[town].berthFee;
   return town === 'highport' && has(game, 'sefa-lindqvist') ? Math.round(fee / 2) : fee;
 }
+/** Reserve the unpaid berth and any wages still owing after arrival. */
+export function portDues(game: Game) {
+  return Math.round(game.owed) + (game.call && !game.call.berthPaid ? berthFee(game, game.call.town) : 0);
+}
 export function payBerth(game: Game): Did {
   const call = game.call;
   if (!call) return no('She is not at a berth.');

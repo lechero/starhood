@@ -66,7 +66,7 @@ export const lines: Record<LineId, Line> = {
   },
   hold: {
     id: 'hold', dept: 'Operations', name: 'Hold', unit: 'pods', steps: [20, 28, 36, 48], mass: [250, 500, 900],
-    price: [1_400, 4_500, 15_000],
+    price: [1_950, 4_500, 15_000],
     word: 'Another row of racks. More to carry, more to lose, and she is heavier empty.',
     seen: ['a third rack row', 'a fourth rack row', 'racks two deep'],
   },

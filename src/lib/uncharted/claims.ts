@@ -1,6 +1,8 @@
 import { credit, mateAt } from './crew';
 import { flying, pilotSkill, roster, runsOf } from './shuttle-roster';
 import { freePods, goodsNames, listPrice, stow } from './goods';
+import { portDues } from './harbour';
+import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
 import { towns } from './towns';
 import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId, type TownId } from './types';
@@ -42,7 +44,7 @@ export const sites: Site[] = [
   site('dantu-flats', 'Dantu Flats', 'ground', 'ceres', 'hydrate', 'C', [100, 180], 4_600, 'quiet', [24.3, 138.2], 'Low ground, easy landing. Two cores on file.'),
   site('yalode-deep', 'Yalode Deep', 'ground', 'ceres', 'ice', 'C', [140, 220], 5_200, 'watched', [-42.6, 292.5], 'An old floor with ice under a metre of dust. One core.'),
   site('urvara-terrace', 'Urvara Terrace', 'ground', 'ceres', 'hydrate', 'C', [120, 220], 6_400, 'quiet', [-45.7, 249.2], 'A terrace on the inner wall. The survey is recent and signed.'),
-  site('juling-shade', 'Juling Shade', 'ground', 'ceres', 'ice', 'D', [40, 70], 2_000, 'quiet', [-35.9, 168.5], 'Ice on a wall that never sees the Sun. Hard to work, easy to find.'),
+  site('juling-shade', 'Juling Shade', 'ground', 'ceres', 'ice', 'D', [40, 70], 1_400, 'quiet', [-35.9, 168.5], 'Ice on a wall that never sees the Sun. Hard to work, easy to find.'),
   // Ceres drift: rocks that go round Ceres.
   site('piazzis-crumb', 'Piazzi’s Crumb', 'drift', 'ceres', 'hydrate', 'C', [100, 200], 4_200, 'quiet', [40, 3.2], 'A loose rock on a slow orbit. Mapped by radar only.'),
   site('the-sisters', 'The Sisters', 'drift', 'ceres', 'iron-nickel', 'B', [300, 520], 14_500, 'watched', [115, 5.6], 'Two rocks that touch. The seam between them is metal.'),
@@ -126,6 +128,15 @@ export function priceOf(game: Game, s: Site, town: TownId = officeOf(game)) {
   return towns[town].cabinet?.unchecked ? Math.round((price * (1 - LOOSE_OFF)) / 50) * 50 : price;
 }
 export const assayFee = (s: Site) => Math.round(s.price * ASSAY_SHARE);
+
+/** What can actually go into a first dig once the port and crew are paid. */
+export function claimBudget(game: Game, site: Site) {
+  const price = priceOf(game, site);
+  const ready = game.craft.some((c) => c.kind === 'harvester' || c.pack);
+  const pack = !ready && game.craft.some((c) => c.kind === 'wren') ? DRILL_PACK : 0;
+  const dues = portDues(game);
+  return { price, pack, dues, left: game.purse - dues - price - pack };
+}
 
 /** A prospector aboard reads the ground before you pay: a quarter either side, free. */
 export function look(game: Game, id: string): Did {
@@ -224,7 +235,7 @@ export function digHold(game: Game, index: number, id: string) {
   if (craft.away) return craft.name + ' is out already.';
   if (flying(game, index)) return 'Wait for this shuttle to return first.';
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
-  if (craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for 600 cr.';
+  if (craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for ' + cr(DRILL_PACK) + '.';
   if (!game.inPort || game.world !== s.near)
     return s.ring === 'deep' ? 'She must lie at ' + s.near[0].toUpperCase() + s.near.slice(1) + ' to work it.' : 'She must lie at Ceres to work it.';
   if (runsOf(game).length >= roster(game).seats)

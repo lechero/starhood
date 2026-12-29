@@ -3,7 +3,7 @@ import { sites } from './claims';
 import { castOffHold, START_FUEL_KG, tick } from './game';
 import { stow, usedPods } from './goods';
 import { berthFee, buyFuel, buyProvisions, fuelQuote, payBerth, payCrew } from './harbour';
-import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, podRate, settlement, suggestedJob } from './jobs';
+import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, settlement, suggestedJob } from './jobs';
 import { OPENING_PURSE } from './money';
 import { lay } from './planner';
 import { readGame } from './save';
@@ -51,14 +51,19 @@ describe('C5: five opening offers', () => {
   });
   it('pay for the crossing of the day: more, with more days allowed, in a slow month', () => {
     const now = board(lying('shackleton', 7, DEC_2026), 'shackleton').find((o) => o.id === 'first-propellant')!;
-    expect(now).toMatchObject({ pay: 2_700, days: 40 });
+    expect(now).toMatchObject({ pay: 2_250, days: 40 });
     const slow = { ...lying('shackleton', 7, DEC_2026), at: 400 * DAY };
     const days = typicalDays('shackleton', 'phobos-yard', slow);
     expect(days).toBeGreaterThan(50);
     const later = board(slow, 'shackleton').find((o) => o.id === 'first-propellant')!;
     expect(later.pay).toBeGreaterThan(3_300);
     expect(later.days).toBeGreaterThan(days * 1.4);
-    expect(later.pay / now.pay).toBeCloseTo(podRate(days) / podRate(26), 1);
+    // The standard crew costs 34 cr per day, plus 3 cr for each person aboard.
+    expect(later.pay).toBe(Math.round((now.pay + (days - 26) * 49) / 50) * 50);
+    const engineers = board(slow, 'shackleton').find((o) => o.id === 'first-engineers')!;
+    expect(engineers.pay).toBe(Math.round((2_150 + (days - 26) * 55) / 50) * 50);
+    expect(estimate(slow, engineers).leaves).toBeGreaterThan(0);
+    expect(board({ ...slow, crew: [] }, 'shackleton').find((o) => o.id === engineers.id)).toEqual(engineers);
   });
   it('carry a captain who takes the dearer one each time, and never trades, to Ceres with the price of the cheapest claim', () => {
     const cheapest = Math.min(...sites.map((s) => s.price));
@@ -126,7 +131,7 @@ describe('U9: a job is carried step by step, and paid once', () => {
     const game: Game = { ...lying('phobos-yard'), at: 50 * DAY, jobs: [job], hold: stow([], 'propellant', 18, 0, job.id) };
     const sum = settlement(game, job);
     expect(sum).toMatchObject({ late: 10, share: 0.8 });
-    expect(sum.total).toBe(Math.round(2_700 * 1.06 * 0.8));
+    expect(sum.total).toBe(Math.round(2_250 * 1.06 * 0.8));
     const paid = ok(handOver(game, job.id));
     expect(paid.purse - game.purse).toBe(sum.total);
     expect(paid.ledger[0].text).toMatch(/10 days late/);
@@ -253,6 +258,6 @@ describe('T11: what a posting leaves you', () => {
     expect(Math.abs(sums.wages - wages) / wages).toBeLessThan(0.02);
     expect(Math.abs(sums.leaves - kept) / kept).toBeLessThan(0.1);
     expect(sums.leaves).toBe(sums.pay - sums.fuel - sums.wages - sums.provisions);
-    expect(sums.pay).toBe(Math.round(2_700 * 1.06));
+    expect(sums.pay).toBe(Math.round(2_250 * 1.06));
   }, 20_000);
 });

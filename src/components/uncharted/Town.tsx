@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { CourseKey } from './CourseKey';
 import { fresh, round, DEAR_ROUND, ROUND, ROUNDS_A_CALL, rumourKinds } from '~/lib/uncharted/bar';
-import { assay, assayFee, buyClaim, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn } from '~/lib/uncharted/claims';
+import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn, type Site } from '~/lib/uncharted/claims';
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
 import { fares } from '~/lib/uncharted/fares';
 import { cameAboard, castOffHold, courseWarning, hoursLeft } from '~/lib/uncharted/game';
@@ -43,6 +43,20 @@ import { stepInside, tonnes, usePlay, type Ui } from './play';
 const port = (g: Game): TownId => g.call?.town ?? 'highport';
 const riskWords = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' } as const;
 const ringWords = { ground: 'Ground on Ceres', drift: 'Drift round Ceres', deep: 'Deep belt' } as const;
+
+function DigBudget(props: { game: Game; site: Site }) {
+  const budget = createMemo(() => claimBudget(props.game, props.site));
+  return (
+    <p class="uc-sums">
+      Deed {cr(budget().price)}
+      <Show when={budget().pack}> + drill {cr(budget().pack)}</Show>
+      <Show when={budget().dues}> + port and crew {cr(budget().dues)}</Show>
+      {' · '}<b data-loss={budget().left < 0}>
+        {cr(Math.abs(budget().left))} {budget().left < 0 ? 'short' : 'left'}
+      </b>
+    </p>
+  );
+}
 
 function Cmd(props: { label: string; price?: string; note?: string; off?: string; onRun: () => void; strong?: boolean }) {
   return (
@@ -663,6 +677,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                     <p class="uc-sums">
                       {site.paper} {game().assays[site.id] ? 'Read' : 'Listed'} at <b>{knownRange(game(), site)[0]} to {knownRange(game(), site)[1]} pods</b>.
                     </p>
+                    <Show when={site.near === game().world && game().craft.some((c) => c.kind !== 'fighter')}>
+                      <DigBudget game={game()} site={site} />
+                    </Show>
                     <div class="uc-cmds">
                       <Cmd label="Read the paper" note="What the registrar has on file" onRun={() => act((g) => look(g, site.id))} />
                       <Cmd

@@ -149,8 +149,8 @@ A board shows cargo and passengers for the ports on its lanes (see Ports). It ch
 - A job is loaded at the port it came from and handed over at the port it is for. Anywhere else the board says where it belongs.
 - **Give it back** before casting off returns the goods and any advance, once.
 - **Late pay** falls by 2% for each day late and never below half.
-- Cargo pays by the pod and by the day: a long crossing pays 95 cr a pod and 2.5 cr a day, a short hop less. A passenger pays for boarding and by the day (see Fares).
-- The **five first assignments** stay on the board of their port until taken: two at Highport for the Moon, two at Shackleton Port for Mars, and food from Phobos Yard to Occator. In a slow month they pay more and allow more days.
+- Standard cargo pays per pod. Up to 20 days the rate is 20 cr plus 3.75 cr per day. Longer crossings pay 45 cr plus 2.5 cr per day. Clients vary their bids. A passenger pays for boarding and by the day (see Fares).
+- The **five first assignments** stay on the board of their port until taken: two at Highport for the Moon, two at Shackleton Port for Mars, and food from Phobos Yard to Occator. The base pay for propellant to Phobos is 2,250 cr, the engineers pay 2,150 cr and the food shipment pays 2,600 cr. When a crossing runs more than 5% longer than usual, the posting allows extra time and adds the opening crew’s wages and everyone’s stores for the extra days. Jobs already signed keep their terms.
 
 The crossing times on the board come from the planner and the date. The Moon to Mars takes 18 days in the best month and 65 in the worst. Mars to Ceres takes 34 to 116.
 
@@ -173,7 +173,7 @@ Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator
 
 - **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
 - **Repairs**: 8 cr a hull point at a yard, 9 cr at the outfitter, half an hour a point. Twenty points cost 160 cr, less than the smallest toll a raider asks.
-- **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 600 cr.
+- **Small craft**: a yard sells a craft for an empty cradle and buys one back for half its price. The outfitter fits a **drill pack** to a Wren for 500 cr.
 - **Repair docks**: Terminator Foundry, Rheasilvia Works and Pallas Freehold have a dock and no yard. A dock mends a hull for 9 cr a point and fits a drill pack. It fits no upgrade and sells no craft. Ishtar Aerostat and Psyche Deep have nobody who mends a hull, so she is not held there at 10 points: she may limp on to a port that can.
 
 ## The bar
@@ -341,14 +341,14 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Frame | Tactical | 60 hull points | 80 hull points · 1,700 cr · +400 kg · 6 h | 100 hull points · 5,200 cr · +800 kg · 24 h | 130 hull points · 17,000 cr · +1400 kg · 72 h | a yard |
 | Gun mounts | Tactical | 2 mounts | 3 mounts · 1,600 cr · +120 kg · 6 h | 4 mounts · 5,500 cr · +300 kg · 24 h | 5 mounts · 16,000 cr · +480 kg · 72 h | a yard |
 | Reactor | Tactical | 100 % power | 125 % power · 2,000 cr · +150 kg · 6 h | 150 % power · 6,000 cr · +350 kg · 24 h | 200 % power · 20,000 cr · +600 kg · 72 h | a yard |
-| Hold | Operations | 20 pods | 28 pods · 1,400 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
+| Hold | Operations | 20 pods | 28 pods · 1,950 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
 | Cabins | Operations | 4 cabins | 6 cabins · 1,200 cr · +200 kg · 6 h | 8 cabins · 4,000 cr · +400 kg · 24 h | 12 cabins · 13,000 cr · +800 kg · 72 h | a yard |
 | Cradles | Operations | 2 cradles | 3 cradles · 1,800 cr · +200 kg · 6 h | 4 cradles · 5,400 cr · +400 kg · 24 h | 4 cradles · 18,000 cr · +700 kg · 72 h | a yard |
 | Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
 | Tooling | Engineering | level 0 | level 1 · 1,300 cr · +60 kg · 6 h | level 2 · 4,800 cr · +120 kg · 24 h | level 3 · 16,000 cr · +180 kg · 72 h | a yard |
 | Bunker | Engineering | 600 kg | 1000 kg · 1,200 cr · +50 kg · 6 h | 1500 kg · 3,900 cr · +100 kg · 24 h | 2000 kg · 12,000 cr · +150 kg · 72 h | a yard |
 
-A long leg with a full hold leaves 1,700 to 2,900 cr. Tier 1 costs 1,200 to 2,000 cr, about one run. Tier 3 costs 12,000 to 20,000 cr, seven to ten runs. The added mass costs fuel on every crossing after.
+Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
 
 ## The bench
 
@@ -428,7 +428,7 @@ Sixteen sites: six on the ground of Ceres, five rocks in the drift round it, fiv
 | Dantu Flats | ground | Ceres | Hydrated ore | C | 100 to 180 pods | 4,600 cr | quiet |
 | Yalode Deep | ground | Ceres | Water ice | C | 140 to 220 pods | 5,200 cr | watched |
 | Urvara Terrace | ground | Ceres | Hydrated ore | C | 120 to 220 pods | 6,400 cr | quiet |
-| Juling Shade | ground | Ceres | Water ice | D | 40 to 70 pods | 2,000 cr | quiet |
+| Juling Shade | ground | Ceres | Water ice | D | 40 to 70 pods | 1,400 cr | quiet |
 | Piazzi’s Crumb | drift | Ceres | Hydrated ore | C | 100 to 200 pods | 4,200 cr | quiet |
 | The Sisters | drift | Ceres | Iron-nickel | B | 300 to 520 pods | 14,500 cr | watched |
 | Lantern Rock | drift | Ceres | Iron-nickel | C | 120 to 210 pods | 6,800 cr | watched |
@@ -450,16 +450,18 @@ The registrar at Occator lists three or four sites and changes the list every si
 - Digging stops when the hold is full or the site is empty, and the log says which. **Recall** brings a craft back at once with nothing aboard.
 - She must lie at the world the site is near: Ceres for the ground and the drift, Vesta, Pallas or Psyche for the deep belt.
 
+At the claims office a local deed shows what you’ll have left after the purchase, unpaid wages and the berth. If your Wren needs a drill, the estimate sets aside 500 cr for it. You still buy the drill separately at the outfitter. A fitted Wren or a Harvester can start work straight away.
+
 ### A worked example
 
 Haulani Rim is on the list at 1,800 cr. The paper says 50 to 80 pods of water ice.
 
 1. The assay costs 90 cr and takes six hours. It reads 47 to 57 pods: a poor site, at the low end of its paper, so the price stays at 1,800 cr.
-2. You buy the deed and have the outfitter fit a drill pack for 600 cr.
+2. You buy the deed and have the outfitter fit a drill pack for 500 cr.
 3. The Wren brings 16 pods a day. Sold at Occator as they come aboard, day 1 pays 903 cr, day 2 pays 808 cr and day 3 pays 722 cr. The price falls because one port is buying all of it. On day 3 the deed and the drill pack are paid for.
 4. On day 4 the last 4 pods come up and sell for 171 cr. There were 52 pods. The deed is handed back for nothing.
 
-The site brought 2,604 cr against 2,490 cr for the deed, the pack and the assay, and the drill pack is yours for the next one. The same ice pays 143 cr a pod at Phobos Yard and 181 cr at Highport, against 57 cr here. The small sites teach the trade. The money is in a bigger site, or in carrying the ore inward.
+The site brought 2,604 cr against 2,390 cr for the deed, the pack and the assay, and the drill pack is yours for the next one. The same ice pays 143 cr a pod at Phobos Yard and 181 cr at Highport, against 57 cr here. The small sites teach the trade. The money is in a bigger site, or in carrying the ore inward.
 
 ### An outpost
 
