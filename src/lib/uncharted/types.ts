@@ -236,7 +236,18 @@ export interface Rumour {
   heard: number;
   until: number;
 }
+export const hailKinds = ['distress', 'urgent', 'trade'] as const;
+export type HailKind = (typeof hailKinds)[number];
+export interface Hail {
+  from: string;
+  kind: HailKind;
+  at: number;
+  accepted?: boolean;
+}
+
 export interface CaptainMemory {
+  hailed?: { at: number; kind: HailKind; trust: number };
+  rescues?: number;
   trust: number;
   pods: number;
   deliveries: number;
@@ -301,8 +312,9 @@ export interface Game {
   jobs: Job[];
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
-  /** Pods traded against each ship's finite order book this posting period. */
   contacts?: Record<string, CaptainMemory>;
+  hail?: Hail;
+  /** Pods traded against each ship's finite order book this posting period. */
   shipOrders?: { period: number; filled: Record<string, number> };
   shuttle?: {
     day: number;
