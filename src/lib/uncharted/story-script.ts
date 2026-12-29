@@ -121,11 +121,11 @@ export const chapters: Chapter[] = [
     title: 'Your own account',
     where: 'Anywhere',
     card:
-      'No more orders. Three things worth wanting, in any order: three claims under your name, a drive that shortens the long legs, and Vesta, which has no port: she must carry the way back, and cannot today. The yards sell the answer to that. The crew will tell you what they think. They have opinions now, and you have earned the right to ignore them. The belt is work. It is yours.',
+      'No more orders. Three things worth wanting, in any order. Three claims under your name. A drive that shortens the long legs. And a berth at Rheasilvia Works on Vesta, where the registrar keeps the papers for the deep belt. The crew will tell you what they think. They have opinions now, and you have earned the right to ignore them. The belt is work. It is yours.',
     orders: [
       { id: 'three', text: 'Own three claims', hint: 'The office changes its list every six days.', go: 'claims', at: 'occator', met: (g) => g.deeds.length >= 3 },
       { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
-      { id: 'vesta', text: 'Reach Vesta', hint: 'No port at Vesta: she carries stores and fuel for the way back. Saddle tanks and a larger store room come first.', go: 'course', to: 'vesta', met: (g) => g.tally.far.includes('vesta') },
+      { id: 'vesta', text: 'Reach Vesta', hint: 'Lay a course for Vesta. Rheasilvia Works sells fuel and stores for the way back.', go: 'course', to: 'vesta', met: (g) => been(g, 'rheasilvia') || g.tally.far.includes('vesta') },
     ],
   },
 ];

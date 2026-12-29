@@ -64,6 +64,13 @@ describe('U13: the story', () => {
     const flown = advanceStory(cameAboard(wentAshore(at3)));
     expect(chapterOf(flown)?.n).toBe(4);
   });
+  it('credits Vesta at Rheasilvia Works and remembers visits made before she had a port', () => {
+    const game: Game = { ...lying('occator'), story: { chapter: 6, done: [], began: 0, read: 6, purse: 4_000 } };
+    const reached = (g: Game) => orders(advanceStory(g)).find((o) => o.id === 'vesta')?.done;
+    expect(reached(game)).toBe(false);
+    expect(reached(sailTo(ok(payBerth(game)), 'rheasilvia', 1))).toBe(true);
+    expect(reached({ ...game, tally: { ...game.tally, far: ['vesta'] } })).toBe(true);
+  });
   it('ends after the first ore is sold with a card of what it cost and what she earned, and goes on with no orders owed', () => {
     const done: Game = {
       ...lying('occator'), at: 80 * DAY,
