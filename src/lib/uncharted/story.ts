@@ -1,6 +1,6 @@
-import { note } from './money';
+import { LEDGER_ROWS, note } from './money';
 import { chapters, type Chapter, type Order } from './story-script';
-import { cr, dayOf, daysOf, type Game, type LedgerKind } from './types';
+import { cr, dayOf, daysOf, type Game } from './types';
 
 /** The chapter the story stands at, or nothing once it is left. */
 export const chapterOf = (game: Game): Chapter | undefined =>
@@ -55,11 +55,15 @@ export function readCard(game: Game): Game {
 /** Leave the story. The flight, the purse and the claims stay as they are. */
 export const leaveStory = (game: Game): Game => ({ ...game, story: null });
 
-const costs: LedgerKind[] = ['Fuel', 'Provisions', 'Wages', 'Berth', 'Repair', 'Refit', 'Toll'];
 /** What it cost, what she earned and how many days: the card after the first claim. */
 export function ending(game: Game) {
-  const spent = -game.ledger.filter((r) => costs.includes(r.kind) && r.amount < 0).reduce((n, r) => n + r.amount, 0);
-  const earned = game.ledger.filter((r) => r.amount > 0).reduce((n, r) => n + r.amount, 0);
+  let spent = 0;
+  let earned = 0;
+  for (const { amount } of game.ledger) {
+    if (amount < 0) spent -= amount;
+    else earned += amount;
+  }
+  const scope = game.ledger.length >= LEDGER_ROWS ? 'The last ' + LEDGER_ROWS + ' entries show ' : 'The ledger shows ';
   const days = dayOf(game.at - (game.story?.began ?? 0));
   return {
     days,
@@ -67,7 +71,7 @@ export function ending(game: Game) {
     earned,
     purse: game.purse,
     text:
-      'It took ' + daysOf(days) + '. Fuel, stores, wages, berths and the yard came to ' + cr(spent) + '. She has earned ' + cr(earned) +
-      ', and the purse stands at ' + cr(game.purse) + ' against the ' + cr(game.story?.purse ?? 0) + ' you began with. The paper says the ground is yours. From here the orders are your own.',
+      'It took ' + daysOf(days) + '. ' + scope + cr(earned) + ' in and ' + cr(spent) + ' out. The purse stands at ' + cr(game.purse) +
+      ' against the ' + cr(game.story?.purse ?? 0) + ' you began with. The paper says the ground is yours. From here the orders are your own.',
   };
 }

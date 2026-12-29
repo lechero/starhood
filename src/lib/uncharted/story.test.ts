@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cameAboard, stoodIn, tick, wentAshore } from './game';
 import { stow } from './goods';
 import { payBerth, payCrew } from './harbour';
+import { book, LEDGER_ROWS } from './money';
 import { readGame } from './save';
 import { advanceStory, chapterOf, ending, leaveStory, nextOrder, orders, readCard, unread } from './story';
 import { chapters } from './story-script';
@@ -70,6 +71,22 @@ describe('U13: the story', () => {
     expect(reached(game)).toBe(false);
     expect(reached(sailTo(ok(payBerth(game)), 'rheasilvia', 1))).toBe(true);
     expect(reached({ ...game, tally: { ...game.tally, far: ['vesta'] } })).toBe(true);
+  });
+  it('counts cargo purchases, the deed and the drill in the first claim recap', () => {
+    let game = lying('occator');
+    game = book(game, 'Trade', 'Food', -575);
+    game = book(game, 'Trade', 'Food', 1_782);
+    game = book(game, 'Claim', 'Haulani Rim', -1_800);
+    game = book(game, 'Craft', 'Drill pack', -500);
+    game = book(game, 'Ore', 'Water ice', 1_517);
+    const recap = ending(game);
+    expect(recap).toMatchObject({ spent: 2_875, earned: 3_299 });
+    expect(recap.purse).toBe(game.story!.purse + recap.earned - recap.spent);
+  });
+  it('labels the recap as recent activity when the ledger has filled up', () => {
+    let game = lying('occator');
+    for (let i = 0; i <= LEDGER_ROWS; i++) game = book(game, 'Ore', 'Water ice', 50);
+    expect(ending(game).text).toContain('last ' + LEDGER_ROWS + ' entries');
   });
   it('ends after the first ore is sold with a card of what it cost and what she earned, and goes on with no orders owed', () => {
     const done: Game = {
