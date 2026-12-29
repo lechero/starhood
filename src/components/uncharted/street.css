@@ -18,8 +18,8 @@
   .uc-town-busy button {min-height:44px}
   .uc-state {position:absolute;inset:auto 0 0;z-index:2;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;scrollbar-width:thin;background:#050a14ed}
 }
-/* Reserve space for the whole work order, including wrapped job names. */
-.sd > .uc-town[data-street="true"]:not([data-map]):has(.uc-town-busy) {
+/* Keep the bottom doors clear of the shuttle key and any work orders. */
+.sd > .uc-town[data-street="true"]:not([data-map]) {
   display:flex;flex-direction:column;
   .uc-town-body {display:flex;flex:1;flex-direction:column}
   .uc-town-busy {order:1}

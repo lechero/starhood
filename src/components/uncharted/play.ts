@@ -19,14 +19,18 @@ export type BoardId = 'port' | 'earn' | 'ship' | 'jobs' | 'crew' | 'ledger' | 's
 // tab remembers where the captain stood. What was bought is in the save.
 const ASHORE_KEY = 'starhood:uncharted:ashore';
 interface DeckView { key: string; floor: number }
-function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView } {
+type DispatchView = 'dispatch' | 'activity';
+function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch?: DispatchView } {
   try {
     const kept = sessionStorage.getItem(ASHORE_KEY);
     if (kept === null) return { ashore: false };
     // Older tabs remember only the room. Keep that first and append the
     // station and lift selection only while using its deck plan.
-    const [room, key, floor] = kept.split('|');
-    return { ashore: true, place: placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined };
+    const [room, key, floor, desk] = kept.split('|');
+    return {
+      ashore: true, place: placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
+      dispatch: desk === 'dispatch' || desk === 'activity' ? desk : undefined,
+    };
   } catch {
     return { ashore: false };
   }
@@ -40,21 +44,22 @@ export function createUi() {
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
   const [decks, showDecks] = createSignal(first.decks);
+  const [dispatch, showDispatch] = createSignal(first.dispatch);
   const [said, setSaid] = createSignal('');
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
   const keep = () => {
     try {
       if (!now.ashore) return sessionStorage.removeItem(ASHORE_KEY);
-      const where = now.decks ? '|' + now.decks.key + '|' + now.decks.floor : '';
-      sessionStorage.setItem(ASHORE_KEY, (now.place ?? 'town') + where);
+      const where = now.decks ? '|' + now.decks.key + '|' + now.decks.floor : now.dispatch ? '||' : '';
+      sessionStorage.setItem(ASHORE_KEY, (now.place ?? 'town') + where + (now.dispatch ? '|' + now.dispatch : ''));
     } catch {
       // No storage for the tab: a reload goes back aboard, and nothing is lost.
     }
   };
   // The browser's Back button steps out of a room, then out of the town. Each
   // step ashore is an entry on its trail, laid over whatever the deck keeps there.
-  const want = () => (now.ashore ? (now.place ? 2 : 1) : 0);
+  const want = () => (now.ashore ? (now.place ? 2 : 1) + (now.dispatch ? 1 : 0) : 0);
   const stepAt = () => (typeof history === 'undefined' ? 0 : ((history.state?.unchartedStep as number | undefined) ?? 0));
   let depth = stepAt();
   let queued = false;
@@ -80,6 +85,7 @@ export function createUi() {
       if (at === depth) return;
       depth = at;
       if (at >= want()) return;
+      if (now.dispatch) showDispatch((now.dispatch = undefined));
       if (at < 2 && now.place) showPlace((now.place = undefined));
       if (at < 1 && now.ashore) {
         showAshore((now.ashore = false));
@@ -93,6 +99,7 @@ export function createUi() {
   const setAshore = (on: boolean) => {
     now.ashore = on;
     if (!on) {
+      showDispatch((now.dispatch = undefined));
       showPlace((now.place = undefined));
       showDecks((now.decks = undefined));
     }
@@ -116,6 +123,12 @@ export function createUi() {
     toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
     ashore,
     setAshore,
+    dispatch,
+    setDispatch: (tab?: DispatchView) => {
+      now.dispatch = tab;
+      showDispatch(tab);
+      later();
+    },
     place,
     setPlace,
     decks,

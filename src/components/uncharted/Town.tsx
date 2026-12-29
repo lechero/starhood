@@ -23,6 +23,8 @@ import type { HandedBack } from '~/lib/uncharted/deed-paper';
 import { dayOf, outpostWorks, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
 import { conversation, type StationScene } from '~/lib/uncharted/stations';
 import { exchangeNotice } from '~/lib/uncharted/street';
+import { shuttleHold } from '~/lib/uncharted/shuttle';
+import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { freightOf, painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
 import { StationMap } from './StationMap';
@@ -762,14 +764,21 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
       </div>
 
-      <footer class="uc-state" aria-label="The ship">
-        <span title="Purse"><Icon name="purse" /> {cr(game().purse)}</span>
-        <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())} of {tonnes(s().tankKg)}</span>
-        <span title="Provisions"><Icon name="provisions" /> {Math.floor(daysAboard(game()))} days</span>
-        <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
-        <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
-        <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
-        <span title="Crew"><Icon name="crew" /> {game().crew.length} · {people[game().crew[0]?.id]?.name ? cr(game().owed) + ' owed' : ''}</span>
+      <footer class="uc-state uc-shore-state" aria-label="The ship">
+        <button class="uc-fleet-key" aria-haspopup="dialog"
+          onClick={() => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch')}>
+          <Icon name="wren" size={20} /> Shuttles
+          <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
+        </button>
+        <div class="uc-ship-status">
+          <span title="Purse"><Icon name="purse" /> {cr(game().purse)}</span>
+          <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())} of {tonnes(s().tankKg)}</span>
+          <span title="Provisions"><Icon name="provisions" /> {Math.floor(daysAboard(game()))} days</span>
+          <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
+          <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
+          <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
+          <span title="Crew"><Icon name="crew" /> {game().crew.length} · {people[game().crew[0]?.id]?.name ? cr(game().owed) + ' owed' : ''}</span>
+        </div>
       </footer>
     </section>
   );

@@ -143,3 +143,78 @@ it('keeps the names on the camera controls unique after a sale', () => {
   const replaced = ok(buyCraft(ok(sellCraft(start, 'highport', 0)), 'highport', 'wren'));
   expect(replaced.craft.map((c) => c.name)).toEqual(['Wren Two', 'Wren One']);
 });
+
+it('dispatches the shore boat with the watch and brings the captain back by port launch', () => {
+  const start = wentAshore(lying('shackleton'));
+  expect(start.call?.portLaunch).toBe(false);
+  const choice = { cradle: 0, ashore: true };
+  const offer = shuttleOffers(start, undefined, choice)[0];
+  const out = restore(ok(launchShuttle(start, offer.id, start.at, undefined, choice)));
+  expect(out.call?.portLaunch).toBe(true);
+  const aboard = cameAboard(out);
+  expect(aboard.tally.shuttleRuns).toBe(0);
+  expect(runsOf(aboard)).toHaveLength(1);
+  const home = tick(aboard, facts(offer.seconds, 'moon'));
+  expect(home.tally.shuttleRuns).toBe(1);
+  expect(home.purse).toBe(start.purse + offer.net);
+  expect(standing(home, offer.captain).points).toBe(offer.trust + offer.gain);
+  expect(home.shuttle?.receipts[0]).toContain(offer.captain.name + ' +1 trust');
+});
+
+it('quotes a named pilot and craft, preserves them across a return and credits their own work', () => {
+  const shore = wentAshore(fleet('shackleton'));
+  const first = { cradle: 2, pilot: 'ezekiel-moto', ashore: true };
+  const next = { cradle: 1, pilot: 'pavo-lindahl', ashore: true };
+  const [posting] = shuttleOffers(shore, undefined, first);
+  const out = ok(launchShuttle(shore, posting.id, 0, undefined, first));
+  expect(roster(out).freeCradles).toEqual([0, 1]);
+  expect(roster(out).freePilots.map((m) => m?.id)).toEqual(['pavo-lindahl', undefined]);
+  const quote = shuttleOffers(out, undefined, next).find((q) => q.slot.endsWith('/Outbound'))!;
+  expect(quote.seconds).toBe(3000);
+  const returned = tick(restore(out), facts(posting.seconds, 'moon'));
+  const sent = restore(ok(launchShuttle(returned, quote.id, returned.at, undefined, next)));
+  expect(runsOf(sent)[0]).toMatchObject({ cradle: 1, pilot: 'pavo-lindahl', until: returned.at + quote.seconds });
+  const home = cameAboard(tick(sent, facts(returned.at + quote.seconds, 'moon')));
+  expect(home.crew.slice(-2).map((mate) => mate.work)).toEqual([1, 1]);
+  expect(home.tally.shuttleRuns).toBe(2);
+});
+
+it('keeps the ship’s watch selectable and refuses busy, invalid or mining assignments without reassigning them', () => {
+  const shore = wentAshore(fleet('occator'));
+  const watch = { cradle: 1, ashore: true };
+  const [first, second] = shuttleOffers(shore, undefined, watch);
+  expect(first.seconds).toBe(HOUR);
+  const out = ok(launchShuttle(shore, first.id, 0, undefined, watch));
+  expect(runsOf(out)[0].pilot).toBeUndefined();
+  const book = (cradle: number, pilot?: string) => launchShuttle(out, second.id, out.at, undefined, { cradle, pilot, ashore: true });
+  expect(refusal(book(1, 'pavo-lindahl'))).toMatch(/Wren/);
+  expect(refusal(book(-1, 'pavo-lindahl'))).toMatch(/Wren/);
+  expect(refusal(book(2))).toMatch(/pilot/);
+  expect(refusal(book(0, 'junia-vale'))).toMatch(/pilot/);
+  const mining = restore(out);
+  mining.craft[0].away = { site: 'haulani-rim', since: 0, until: DAY, pods: 0, goods: 'ice', pilot: 'ezekiel-moto' };
+  expect(shuttleHold(mining, { cradle: 0, pilot: 'pavo-lindahl' })).toMatch(/Wren/);
+  expect(shuttleHold(mining, { cradle: 2, pilot: 'ezekiel-moto' })).toMatch(/pilot/);
+  const paid = ok(book(2, 'pavo-lindahl'));
+  expect(refusal(launchShuttle(paid, first.id, 0, undefined, { cradle: 0, pilot: 'pavo-lindahl' }))).toMatch(/pilot/);
+  expect(shuttleHold({ ...out, call: undefined }, { cradle: 0, pilot: 'pavo-lindahl', ashore: true })).toMatch(/berth/);
+  expect(out.shuttle?.served).toEqual([first.slot]);
+});
+
+it('shows only this captain’s pending trust and pays the quoted amount when the last flight lands', () => {
+  const captain = captainOf('fleet/wayfarer')!;
+  const start = { ...fleet('highport'), inPort: false, call: undefined };
+  let game = ok(tradePods(start, captain, 'propellant', 3));
+  let credits = game.purse;
+  for (const [i, pilot] of [undefined, 'pavo-lindahl', 'ezekiel-moto'].entries()) {
+    const choice = { cradle: 2 - i, pilot };
+    const offer = shuttleOffers(game, captain, choice)[0];
+    expect(offer).toMatchObject({ trust: 3, pendingTrust: i, gain: 1 });
+    credits += offer.net;
+    game = restore(ok(launchShuttle(game, offer.id, 0, captain, choice)));
+  }
+  const home = tick(game, { ...facts(HOUR, 'earth', 'parked'), withShip: true });
+  expect(standing(home, captain).points).toBe(6);
+  expect(home.purse).toBe(credits);
+  expect(home.crew.slice(-2).map((mate) => mate.work)).toEqual([1, 1]);
+});

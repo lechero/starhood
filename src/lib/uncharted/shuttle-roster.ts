@@ -14,10 +14,16 @@ export function roster(game: Pick<Game, 'shuttle' | 'crew' | 'craft'>) {
   const miners = game.craft.filter((c) => c.away).length;
   const seats = Math.max(0, 1 + pilots.length - miners);
   const capacity = Math.min(wrens, seats);
-  const cradle = game.craft.findIndex((c, i) => c.kind === 'wren' && !c.away && !flying(game, i));
-  const pilot = pilots.find((mate) =>
-    !runs.some((r) => r.pilot === mate.id) && !game.craft.some((c) => c.away?.pilot === mate.id));
-  return { cradle, pilot, capacity, seats, miners, wrens, pilots: pilots.length };
+  const freeCradles = game.craft.flatMap((c, i) =>
+    c.kind === 'wren' && !c.away && !flying(game, i) ? [i] : []);
+  const freePilots = [...pilots, undefined].filter((mate) =>
+    !runs.some((r) => r.pilot === mate?.id) && !game.craft.some((c) => c.away && c.away.pilot === mate?.id));
+  // Older saves can have more than one unnamed mining crew.
+  const available = freePilots.slice(0, Math.max(0, seats - runs.length));
+  return {
+    cradle: freeCradles[0] ?? -1, pilot: available[0], freeCradles, freePilots: available,
+    capacity, seats, miners, wrens, pilots: pilots.length,
+  };
 }
 
 export function pilotSkill(game: Pick<Game, 'crew' | 'short'>, id?: string) {
