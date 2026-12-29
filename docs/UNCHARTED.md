@@ -518,23 +518,27 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 ## How the numbers were set
 
-`scripts/uncharted-balance.ts` plays three captains from Highport to Ceres and then a month of claims, over nine saves, with the real planner. The table is the middle save, start 26 December 2026.
+Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three crossings with the planner and spend a month digging at Occator. Each row uses the same nine saves starting on 26 December 2026. Figures in credits are medians, calculated separately for each column.
 
-| Captain | Start | After the Moon | After Mars | At Ceres | Lowest to highest at Ceres | After 30 days of claims | Days to Ceres | First deed paid back | Met a raider | Stuck |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Careful | 4,000 | 3,951 | 5,686 | 6,754 | 5,904 to 9,344 | 12,862 | 65 | day 3 | 5 of 9 | never |
-| Greedy | 4,000 | 6,309 | 7,591 | 10,360 | 8,901 to 13,346 | 16,512 | 55 | day 3 | 2 of 9 | never |
-| Careless | 4,000 | 4,802 | 6,148 | 6,543 | 6,522 to 7,793 | 11,722 | 64 | day 3 | 5 of 9 | never |
+| Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Careful | 3,951 | 5,209 | 4,826 | 3,976–7,649 | 4,796 | 2,147 | 13,589 |
+| Fleet | 3,951 | 6,156 | 5,959 | 4,946–8,947 | 5,929 | 3,903 | 14,561 |
+| Greedy | 6,309 | 7,114 | 9,035 | 7,576–11,639 | 9,005 | 6,305 | 18,699 |
+| Careless | 4,802 | 5,671 | 5,413 | 5,344–6,415 | 5,383 | 3,435 | 14,632 |
 
-- **Careful** fills the tanks, buys stores with three days to spare, takes the one job that leaves most, fills the free pods with goods, runs from raiders, mends her hull, and buys the larger hold at Phobos Yard for 1,400 cr.
-- **Greedy** takes every job that fits, buys only the fuel the crossing burns, flies at 1.5 g and fights.
-- **Careless** takes the first job on the board, buys no stores and pays every toll.
+- **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 28-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
+- **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
+- **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
+- **Careless** takes the first job, buys no stores and pays every toll.
 
-A slow month pays more, because cargo and fares pay by the day. Starting 400 days later, the careful captain reaches Ceres in 172 days with 9,016 cr.
+The Moon stop earned a median 946 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,002 cr. Time spent in orbit also changes departures, prices and encounters.
 
-These runs include the four new goods on the station boards. The three captains trade at stations and work claims. They make no side trips to the local fleet.
+All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-Run it with `node --import tsx scripts/uncharted-balance.ts`. Add `--date=400` for a start so many days later, `--seeds=20` for more saves, `--legs` for the quick estimate in place of the planner, `--trail` for what each captain did. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above, and with `--further` the crossings of the five further ports (about twenty minutes).
+The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 4,933 cr available after the berth and unpaid wages. The fleet route had 6,086 cr available.
+
+Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
 ## Where to edit
 
