@@ -78,6 +78,20 @@ Each pod you buy or sell earns 1 trust, up to 3 per captain between supply runs.
 
 A private lead adds 15% to that buyer’s bid for one commodity. Follow **Set course** to the named ship, hard dock and look for **Private** in **Trade goods**. The offer lasts until the order fills or the next supply run, whichever comes first. Two introductions to the same buyer for the same goods pay the same as one.
 
+### When a captain calls
+
+Once you reach Familiar, a captain in your port’s orbit can hail you at the berth. Tap their portrait on the chart or open **Status** or **Jobs**. You can close the board and come back. The voyage clock keeps running. Passing, cancelling an agreement or missing a call costs no trust. Goods you bought for a cancelled deal remain yours.
+
+| First available at | Call | How to answer |
+| --- | --- | --- |
+| Familiar | Distress call | Reply and hard dock within 18 hours. Send your crew for 90 minutes to earn 260 cr and 3 trust. A spare patch plate cuts the work to 15 minutes and earns another 90 cr. |
+| Trusted | Urgent mission | Accept at the local port within 12 hours. Three sealed pods load into your hold. Open **Jobs** and hard dock with the caller to hand them over within a day of accepting. Normal late fees apply to the loaded job. |
+| Confidant | Exclusive deal | Reserve the bid and hard dock within 36 hours of the call. Sell two pods of your own cargo on the bridge. You can buy the missing pods at the exchange from the call itself. The captain holds the price until the deadline. |
+
+**Set course** opens the normal flight review. Pay any berth fees and bring your shuttles home before launch. The ship that called must be the one you hard dock with.
+
+Captains start with their highest unlocked offer, then take turns on the radio. Each cycles through the types of work you’ve unlocked. The relay carries one call at a time, at least six hours apart. Each captain waits two days between calls unless you earn a new rank with them.
+
 ### Where to find a repair crew
 
 | Port | Ships with a full slip | Other local traffic |
@@ -531,6 +545,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Prices and how far a sale moves them | `goods.ts` |
 | Captain portraits, rooms and dialogue | `captains.ts` |
 | Captain memory, trust and rank perks | `reputation.ts` |
+| Incoming calls, reserved orders and rescues | `hails.ts` |
 | Ship inventories, repair limits, assignments and rumours | `fleet-orders.ts` and `shipboard.ts` |
 | Job pay, days allowed, late pay, the first assignments | `jobs.ts` |
 | Passengers and their wishes | `fares.ts` |

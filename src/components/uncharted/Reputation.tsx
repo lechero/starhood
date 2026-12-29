@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { callers, orbitName, type Captain } from '~/lib/uncharted/captains';
+import { channels } from '~/lib/uncharted/hails';
 import { ranks, standing, tradeCap } from '~/lib/uncharted/reputation';
 import { nextSupply } from '~/lib/uncharted/shipboard';
 import type { Game } from '~/lib/uncharted/types';
@@ -16,19 +17,26 @@ export function Reputation(props: { game: Game; captain: Captain }) {
         <strong>{bond().points} trust</strong>
         <span>{count(bond().memory?.deliveries ?? 0, 'delivery', 'deliveries')} · {count(bond().memory?.pods ?? 0, 'pod', 'pods')} traded</span>
       </div>
+      <Show when={bond().memory?.rescues}>
+        {(n) => <small>Distress calls answered · {n()}</small>}
+      </Show>
       <ol class="uc-ranks">
         <For each={ranks.slice(1)}>
           {(tier) => (
             <li data-earned={bond().points >= tier.points || undefined}>
               <span>{tier.points}</span>
-              <div><b>{tier.name}</b><small>{tier.perk}</small></div>
+              <div>
+                <b>{tier.name}</b>
+                <small>{tier.perk}</small>
+                <small>Hails · {Object.values(channels).find((c) => c.trust === tier.points)?.title}</small>
+              </div>
               <em>{bond().points >= tier.points ? 'Earned' : (tier.points - bond().points) + ' to go'}</em>
             </li>
           )}
         </For>
       </ol>
       <p class="uc-brief">
-        On-time deliveries earn 3 trust with each captain. Late runs and completed shuttles earn 1.
+        Captains hail you in port. Check Status to reply. On-time deliveries earn 3 trust with each captain. Late runs and completed shuttles earn 1.
         Trade earns 1 per pod, up to {tradeCap} per restock.
       </p>
       <small>Trade trust · {bond().tradePoints} / {tradeCap} earned before {day(nextSupply(props.game))}</small>
