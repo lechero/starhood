@@ -18,6 +18,8 @@ import { cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib
 import { sheet } from '~/lib/uncharted/upgrades';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { greeting, priorityTrust, privatePremium, privateTrust, standing } from '~/lib/uncharted/reputation';
+import { incomingHail } from '~/lib/uncharted/hails';
+import { HailWork } from './Hails';
 import { Reputation } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { ContactArt } from './art';
@@ -283,6 +285,10 @@ export function Bridge(props: Frame & { captain: Captain }) {
   const [booked, setBooked] = createSignal<string>();
   const offer = createMemo(() => game().jobs.find((job) => job.id === booked()) ?? captainOffer(game(), who(), kind(), crossing()));
   const recipient = createMemo(() => captainOf(offer().recipient));
+  const agreement = createMemo(() => {
+    const call = incomingHail(game());
+    return call?.accepted && call.captain === who() ? call : undefined;
+  });
   const incoming = createMemo(() => game().jobs.filter((job) => job.loaded && job.recipient === who().to));
   const selectRun = (next: Run, far: boolean) => {
     setReply('');
@@ -388,8 +394,15 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your Wren can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : greeting(game(), who());
-      default: return incoming().length ? 'Welcome aboard. I have your manifest here. Let’s check the delivery and settle up.'
-        : referral() ?? greeting(game(), who());
+      default: {
+        const call = agreement();
+        if (call?.kind === 'distress') return 'You made it, ' + game().name + '! I’ve cleared a path for your crew. Can you seal the breach?';
+        if (call?.kind === 'trade') return call.need
+          ? 'I’ll hold your price. We still need ' + call.need + ' more ' + (call.need === 1 ? 'pod' : 'pods') + ' of ' + goodsNames[call.goods].toLowerCase() + '.'
+          : 'Good to see you, ' + game().name + '. I have ' + cr(call.pay) + ' ready for your ' + goodsNames[call.goods].toLowerCase() + '.';
+        return incoming().length ? 'Welcome aboard. I have your manifest here. Let’s check the delivery and settle up.'
+          : referral() ?? greeting(game(), who());
+      }
     }
   };
 
@@ -490,6 +503,9 @@ export function Bridge(props: Frame & { captain: Captain }) {
       </header>
       <div class="uc-town-body" ref={(el) => (panel = el)} tabindex={-1}>
         <Show when={service()} fallback={<>
+          <Show when={agreement()}>
+            {(call) => <HailWork call={call()} game={game()} deck={props.deck} run={run} />}
+          </Show>
           <For each={incoming()}>
             {(job) => {
               const due = () => settlement(game(), job);

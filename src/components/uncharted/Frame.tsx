@@ -32,6 +32,8 @@ import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play'
 import { Town } from './Town';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { captainOf } from '~/lib/uncharted/captains';
+import { incomingHail } from '~/lib/uncharted/hails';
+import { HailCard, Radio } from './Hails';
 import { CaptainBook } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
@@ -131,6 +133,12 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const { game, fuel, now } = usePlay(() => props.deck, () => props.ui);
   const ways = useWays(() => props.deck, () => props.ui);
+  const message = createMemo(() => {
+    const g = game();
+    if (!g.hail || !g.inPort || g.meeting || g.signal || unread(g) || props.ui.board() || props.deck.sheet() ||
+        props.deck.preview() || props.deck.fan.open() || props.deck.status().passage?.hardDock) return;
+    return incomingHail(g);
+  });
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
@@ -239,6 +247,9 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               )}
             </Show>
           </div>
+        </Show>
+        <Show when={message()}>
+          {(call) => <Radio call={call()} open={() => board('port', false)} />}
         </Show>
       </div>
       <div class="am-dock">
@@ -432,7 +443,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     const g = game();
     const here = g.call?.town;
     if (g.busy || runsOf(g).length || !here) return;
-    const delivery = g.jobs.find((j) => j.loaded && j.to === here);
+    const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
     if (delivery) return { title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'Hand over ' + delivery.title + '.', run: () => ashore('jobs') };
     const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
     if (waiting) return { title: 'Load ' + waiting.title, hint: 'Visit the job board before leaving for ' + towns[waiting.to].name + '.', run: () => ashore('jobs') };
@@ -444,6 +455,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
     if (g.craft.some((c) => c.away)) return { title: 'Recall mining craft', hint: castOffHold(g), run: () => props.ui.setBoard('ship') };
     const job = g.jobs.find((j) => j.loaded);
+    if (job?.recipient && job.to === here) {
+      const captain = captainOf(job.recipient);
+      if (captain) return { title: 'Hard dock with ' + captain.ship.name, hint: job.title + ' · Open Jobs to plot a course.',
+        run: () => props.ui.setBoard('jobs') };
+    }
     if (job) {
       const fuelKg = Math.ceil(typicalBurn(here, job.to, g) * magpie.tankKg);
       const days = Math.min(s().provisionsDays, Math.ceil(typicalDays(here, job.to, g)) + 1);
@@ -491,6 +507,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           <Show when={props.ui.board() === 'port'}>
             <Head icon="hull" mark title={game().name + ' · ' + day(now())} sub={where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll uc-status">
+              <HailCard deck={props.deck} ui={props.ui} />
               <Show when={town()}>
                 {(here) => (
                   <article class="uc-portcard" style={{ '--ink': towns[here()].ink }}>
@@ -813,6 +830,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           <Show when={props.ui.board() === 'jobs'}>
             <Head icon="jobs" title="Jobs in hand" sub={game().jobs.length + ' of 3 · cabins ' + (s().cabins - freeCabins(game())) + ' of ' + s().cabins} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
+              <HailCard deck={props.deck} ui={props.ui} />
               <div class="uc-jobs">
                 <For each={game().jobs} fallback={<button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>Find paying work <span>Earn ›</span></button>}>
                   {(job) => (

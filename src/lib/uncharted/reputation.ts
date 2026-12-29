@@ -35,11 +35,14 @@ export function greeting(game: Game, captain: Captain) {
 }
 
 /** One bounded record per ship. A repeat visit or a new price quote cannot earn trust. */
-function remember(game: Game, captain: Captain, last: string, gain: number, trade?: { pods: number; until: number }, at = game.at) {
+function remember(game: Game, captain: Captain, last: string, gain: number,
+  event: { pods: number; until: number } | 'delivery' | 'rescue', at = game.at) {
+  const trade = typeof event === 'object' ? event : undefined;
   const { memory, rank, points, tradePoints } = standing(game, captain);
   const contact: CaptainMemory = {
-    last, at, trust: points + gain,
-    deliveries: (memory?.deliveries ?? 0) + (trade ? 0 : 1),
+    ...memory, last, at, trust: points + gain,
+    deliveries: (memory?.deliveries ?? 0) + Number(event === 'delivery'),
+    rescues: (memory?.rescues ?? 0) + Number(event === 'rescue'),
     pods: (memory?.pods ?? 0) + (trade?.pods ?? 0),
     tradeUntil: trade?.until ?? memory?.tradeUntil ?? 0,
     tradePoints: trade ? tradePoints + gain : tradePoints,
@@ -74,14 +77,18 @@ export function rememberDelivery(game: Game, job: Job, late: boolean) {
   if (sender) {
     const where = receiver?.ship.name ?? towns[job.to].name;
     const message = late ? 'The ' + load + ' made it to ' + where + ' a little late.' : 'Thanks for getting the ' + load + ' to ' + where + ' on time.';
-    next = remember(next, sender, message, gain);
+    next = remember(next, sender, message, gain, 'delivery');
   }
   if (receiver && receiver !== sender) {
     const origin = sender?.ship.name ?? towns[job.from].name;
     const message = late ? 'We were getting worried about that run from ' + origin + '.' : 'You came through for us with the ' + load + ' from ' + origin + '.';
-    next = remember(next, receiver, message, gain);
+    next = remember(next, receiver, message, gain, 'delivery');
   }
   return next;
+}
+
+export function rememberRescue(game: Game, captain: Captain) {
+  return remember(game, captain, 'My crew still talks about the day you answered our distress call.', 3, 'rescue');
 }
 
 export function rememberShuttle(game: Game, trip: ShuttleTrip) {
@@ -90,5 +97,5 @@ export function rememberShuttle(game: Game, trip: ShuttleTrip) {
   const cargo = trip.load.toLowerCase();
   const last = 'Your pilot made that run look easy. Thanks for moving ' + (cargo.startsWith('a ') || cargo.startsWith('somebody') ? '' : 'the ') + cargo + '.';
   // Finishing the last Wren can settle several earlier arrivals in one tick.
-  return remember(game, captain, last, shuttleTrust, undefined, trip.until);
+  return remember(game, captain, last, shuttleTrust, 'delivery', trip.until);
 }

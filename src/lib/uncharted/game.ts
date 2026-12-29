@@ -5,6 +5,7 @@ import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { seePrices, usedPods } from './goods';
+import { hailEnd, receiveHail } from './hails';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
@@ -262,6 +263,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const left = !inPort && game.inPort === true;
   const due =
     dayOf(facts.elapsed) !== dayOf(game.at) ||
+    (game.hail && facts.elapsed >= hailEnd(game.hail)) ||
     runsOf(game).some((r) => r.until <= facts.elapsed) ||
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
@@ -273,7 +275,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
   // Shore transactions can now take place while the shuttle clock is running.
   const step = runsOf(game).length ? 60 : STEP;
-  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < step && game.inPort !== undefined) return game;
+  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < step && game.inPort !== undefined)
+    return receiveHail(game, facts.phase);
   if (dt < 0) return { ...game, at: facts.elapsed };
 
   let next: Game = { ...game, at: facts.elapsed, world: facts.world, inPort, fuel: Math.round(facts.fuel) };
@@ -300,7 +303,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     const paid = payToll(next);
     if ('game' in paid) next = note(paid.game, say.log('unanswered', { what: paid.say }));
   }
-  return advanceStory(next);
+  return receiveHail(advanceStory(next), facts.phase);
 }
 
 /** Answer the liner: a fee now, or a favour owed. */
