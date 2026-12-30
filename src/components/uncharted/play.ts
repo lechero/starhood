@@ -4,6 +4,7 @@ import { stoodIn } from '~/lib/uncharted/game';
 import { buyFuel } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
+import type { Skip } from '~/lib/uncharted/port-clock';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 /** Number keys, story orders and street buttons must all record the same visit. */
@@ -46,6 +47,8 @@ export function createUi() {
   const [decks, showDecks] = createSignal(first.decks);
   const [dispatch, showDispatch] = createSignal(first.dispatch);
   const [said, setSaid] = createSignal('');
+  const [skip, setSkip] = createSignal<Skip>();
+  const [shuttlePaused, pauseShuttle] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
   const keep = () => {
@@ -114,6 +117,10 @@ export function createUi() {
   };
   return {
     board,
+    skip,
+    setSkip,
+    shuttlePaused,
+    pauseShuttle,
     selected,
     watching: () => selected() !== undefined,
     watch,

@@ -185,16 +185,19 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   });
   // Keep the captain’s choice for this visit. A new game gets its own introduction.
   const [choice, setChoice] = createSignal<{ seed: number; ashore: number; open: boolean }>();
-  const advisor = () => !props.ui.board() && !props.deck.sheet() && !props.deck.preview() &&
-    !props.deck.fan.open() && !props.deck.helm.shown() && !game().meeting && !game().signal &&
+  const advisor = () => !props.deck.preview() && !props.deck.fan.open() && !props.deck.helm.shown() && !game().meeting && !game().signal &&
     !message() && !unread(game()) && props.deck.status().passage?.state !== 'keeping';
   const expanded = createMemo(() => {
-    if (!advisor()) return false;
+    if (!advisor() || props.ui.board() || props.deck.sheet()) return false;
     const g = game();
     const last = choice();
     return last?.seed === g.seed && last.ashore === g.tally.ashore ? last.open : !!firstBriefing(g);
   });
-  const togglePip = () => setChoice({ seed: game().seed, ashore: game().tally.ashore, open: !expanded() });
+  const togglePip = () => {
+    if (props.ui.board()) props.ui.setBoard(undefined);
+    if (props.deck.sheet()) props.deck.change();
+    setChoice({ seed: game().seed, ashore: game().tally.ashore, open: !expanded() });
+  };
   const advice = createMemo(() => {
     const step = ways.action();
     if (step) return step;
@@ -297,7 +300,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <Advisor
             mark={props.deck.mark()} open={expanded()} toggle={togglePip}
             purse={cr(game().purse)} ledger={() => board('ledger')}
-            course={() => sheetOf('course')} step={advice()}
+            course={() => sheetOf('course')} courseOpen={props.deck.sheet() === 'course'} step={advice()}
             port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
           />
         </Show>
@@ -404,7 +407,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open]')) return;
+      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open], .uc-skip-menu[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {
@@ -583,7 +586,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <Show when={action()}>
                 {(step) => (
                   <button class="uc-next" onClick={() => step().run()}>
-                    <Pip /><b>{step().title} ›</b><span>{step().hint}</span>
+                    <small>Pip recommends</small><b>{step().title} ›</b><span>{step().hint}</span>
                   </button>
                 )}
               </Show>

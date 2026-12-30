@@ -65,7 +65,7 @@
 .uc-services [data-open=shuttle] {color:#93f2cc}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud][data-board] > .am-board.uc-board {
-    inset:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
+    inset:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) calc(var(--foot) + var(--dock) + 10px) max(5px,env(safe-area-inset-left));
     width:auto;max-width:560px;height:auto;max-height:none;z-index:24;margin:auto;
   }
   .sd[data-hud] .uc-board > .uc-head {padding:5px 8px 5px 12px}

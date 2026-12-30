@@ -7,7 +7,7 @@ import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, pric
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
 import { fares } from '~/lib/uncharted/fares';
 import { highportAdvice, openingCall } from '~/lib/uncharted/highport';
-import { ShorePip } from './Pip';
+import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, courseWarning, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
 import { berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from '~/lib/uncharted/harbour';
@@ -177,9 +177,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   function guide() {
     const door = advice()?.door;
     if (door) return open(door);
-    const card = dialog.querySelector<HTMLElement>('.uc-jobs article[data-pick]');
-    card?.querySelector<HTMLButtonElement>('.uc-cmd[data-strong]')?.focus({ preventScroll: true });
-    card?.scrollIntoView({ block: 'center' });
+    const command = dialog.querySelector<HTMLButtonElement>('.uc-jobs article[data-pick] .uc-cmd[data-strong]');
+    command?.focus({ preventScroll: true });
+    // On a short screen the contract can be taller than the counter.
+    command?.scrollIntoView({ block: 'center' });
   }
   function jobAction(move: Parameters<typeof act>[0]) {
     if (act(move) && openingCall(game())) dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
@@ -270,16 +271,6 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       </header>
 
       <div class="uc-town-body">
-        <Show when={advice()}>{(tip) => <ShorePip advice={tip()} onGuide={guide} />}</Show>
-        {/* Work that holds her at the berth, and the way to let it pass. */}
-        <Show when={game().busy}>
-          {(busy) => (
-            <p class="uc-busy uc-town-busy">
-              <Icon name="clock" size={16} /> {busy().what}: {hoursLeft(busy().until - now())} more.
-              <button onClick={() => props.deck.wait(busy().until - now() + 1)}>Wait it out</button>
-            </p>
-          )}
-        </Show>
         <Show when={game().shuttle?.runs[0]}>
           {(trip) => (
             <p class="uc-busy uc-town-busy uc-flight-bar">
@@ -803,22 +794,25 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
       </div>
 
-      <footer class="uc-state uc-shore-state" aria-label="The ship">
-        <button class="uc-fleet-key" aria-haspopup="dialog"
-          onClick={() => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch')}>
-          <Icon name="wren" size={20} /> Shuttles
-          <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
-        </button>
-        <div class="uc-ship-status">
-          <span title="Purse"><Icon name="purse" /> {cr(game().purse)}</span>
-          <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())} of {tonnes(s().tankKg)}</span>
-          <span title="Provisions"><Icon name="provisions" /> {Math.floor(daysAboard(game()))} days</span>
-          <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
-          <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
-          <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
-          <span title="Crew"><Icon name="crew" /> {game().crew.length} · {people[game().crew[0]?.id]?.name ? cr(game().owed) + ' owed' : ''}</span>
+      <PortFooter deck={props.deck} ui={props.ui} advice={advice()} onGuide={guide}
+        fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>
+        <div class="uc-state uc-shore-state" aria-label="The ship">
+          <button class="uc-fleet-key" aria-haspopup="dialog"
+            onClick={() => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch')}>
+            <Icon name="wren" size={20} /> Shuttles
+            <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
+          </button>
+          <div class="uc-ship-status">
+            <span title="Purse"><Icon name="purse" /> {cr(game().purse)}</span>
+            <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())} of {tonnes(s().tankKg)}</span>
+            <span title="Provisions"><Icon name="provisions" /> {Math.floor(daysAboard(game()))} days</span>
+            <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
+            <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
+            <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
+            <span title="Crew"><Icon name="crew" /> {game().crew.length} · {people[game().crew[0]?.id]?.name ? cr(game().owed) + ' owed' : ''}</span>
+          </div>
         </div>
-      </footer>
+      </PortFooter>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { For, Show, createMemo, onSettled } from 'solid-js';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph } from '~/components/ui/icons';
@@ -22,14 +22,23 @@ export function Pip() {
   );
 }
 
-export function ShorePip(props: { advice: ShoreAdvice; onGuide: () => void }) {
-  const label = () => props.advice.door === 'harbour' ? 'Harbour office' : props.advice.door === 'jobs' ? 'Job board' : 'Find job';
+export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuide: () => void }) {
+  const [choice, setChoice] = createSignal<boolean>();
+  const open = () => choice() ?? !!props.advice;
+  const label = () => props.advice?.door === 'harbour' ? 'Harbour office' : props.advice?.door === 'jobs' ? 'Job board' : 'Find job';
   return (
-    <aside class="uc-shore-pip" aria-label="Pip, ship advisor">
-      <img src={pipPortrait} alt="" width="68" height="68" />
-      <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice.text}</p>
-      <Show when={props.advice.door || props.advice.pick}>
-        <button onClick={() => props.onGuide()}>{label()} <Glyph name="right" /></button>
+    <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-open={open()}>
+      <button class="uc-shore-face" aria-label={open() ? 'Minimise Pip' : 'Ask Pip for advice'}
+        aria-expanded={open() ? 'true' : 'false'} onClick={() => setChoice(!open())}>
+        <img src={pipPortrait} alt="" width="76" height="76" />
+      </button>
+      <Show when={open()}>
+        <div class="uc-shore-tip">
+          <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
+          <Show when={props.advice?.door || props.advice?.pick}>
+            <button onClick={() => props.onGuide()}>{label()} <Glyph name="right" /></button>
+          </Show>
+        </div>
       </Show>
     </aside>
   );
@@ -96,6 +105,7 @@ interface AdvisorProps {
   toggle: () => void;
   mark: ReturnType<DeckFrame['mark']>;
   course: () => void;
+  courseOpen: boolean;
   port?: string;
   ashore: () => void;
   purse: string;
@@ -132,7 +142,7 @@ export function Advisor(props: AdvisorProps) {
           <p>{props.step.hint || props.step.title}</p>
         </div>
       </Show>
-      <button class="uc-destination" data-tool="course" aria-label="Course" aria-describedby="uc-destination-label" aria-expanded="false"
+      <button class="uc-destination" data-tool="course" aria-label="Course" aria-describedby="uc-destination-label" aria-expanded={props.courseOpen ? 'true' : 'false'}
         title={target() ? 'Course · ' + target() : 'Choose a destination'} onClick={() => props.course()}>
         {mark()?.icon ?? <DeckIcon name="course" size={22} />}
         <div id="uc-destination-label"><small>Destination</small><b>{target() ?? 'Set course'}</b></div>

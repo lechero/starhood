@@ -6,9 +6,11 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right has a play and pause button. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Tap the time to choose a shorter interval in hours and minutes. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
+
 1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. Only **Execute course** starts the crossing.
 2. At Highport, follow Pip to the **Harbour office** and choose **Pay the berth**. Pip will then point you to the **Job board**. **Find job** highlights his pick and takes you to the right button. You decide whether to sign.
-3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and **Wait it out** for each. Leave two pods free for the survey team’s cases.
+3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and then **Skip ahead** on the clock for each. Leave two pods free for the survey team’s cases.
 4. Back in the harbour office, **Fill the tanks** and buy **Stores for Shackleton Port**. Buy stores after the passengers board so the count includes them. To save money, **Take one tonne** instead if the course puts the Moon within reach.
 5. Come back aboard. Open **Jobs**, choose **Set course** on either job and check the fuel and arrival time before you **Execute course**.
 6. At Shackleton Port go ashore, open the job board and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.

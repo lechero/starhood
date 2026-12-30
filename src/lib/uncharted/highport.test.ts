@@ -37,7 +37,7 @@ it.each(['first-machinery', 'first-survey'])('follows either signing order, canc
   for (const id of [first, other]) {
     expect(tip(g, 'jobs')).toMatchObject({ pick: id, text: expect.stringContaining('Load it') });
     g = ok(load(g, id));
-    expect(tip(g, 'jobs')?.text).toContain('Wait it out');
+    expect(tip(g, 'jobs')).toBeUndefined();
     g = tick(g, facts(g.busy!.until + 1, 'earth', 'parked', 1, 400));
   }
   expect(tip(g, 'jobs')?.door).toBe('harbour');

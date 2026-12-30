@@ -28,10 +28,11 @@ export interface DeckFrame {
   warning: () => string | undefined;
   /** Stop or start the voyage clock. */
   pause: (on: boolean) => void;
+  toggleOrbit: () => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
-  /** One voyage clock for the whole fleet, independent of which camera is open. */
-  watchShuttle: (view?: { until: number; speed: number; watching: boolean; focus?: number }) => void;
+  /** Bounded time at a berth, shared by local work, shuttles and the ship. */
+  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; skip?: boolean }) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
   inspectShip(ship: Capital): void;

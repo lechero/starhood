@@ -2873,7 +2873,7 @@ export function ShipDeck(props: {
     if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
-  let shuttleView: Parameters<DeckFrame['watchShuttle']>[0];
+  let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
   let shuttleSave = 0;
   let frameShuttle = false;
   function publish() {
@@ -4299,14 +4299,18 @@ export function ShipDeck(props: {
       if (on) navigationUpdated();
       else refresh();
     },
-    watchShuttle(next) {
+    toggleOrbit,
+    watchBerth(next) {
       // The watch sends orders from an effect. Frame the camera and
       // publish the new deck state on the same tick as the shuttle.
       if (!next && !shuttleView) return;
       if (!next?.watching) frameShuttle = false;
       else if (!shuttleView?.watching) frameShuttle = true;
+      const skipped = shuttleView?.skip && !next?.skip;
       shuttleView = next;
       if (!next) session.nav.replan();
+      // Short waits can end between two game ticks. Keep the precise stop on reload.
+      if (skipped) store.write(session, atMs);
       navigationUpdated();
     },
     wait(seconds) {

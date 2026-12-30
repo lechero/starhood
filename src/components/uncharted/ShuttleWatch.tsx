@@ -3,6 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { shuttleFlight, watchSeconds } from '~/lib/uncharted/shuttle-flight';
 import { pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
 import { HOUR } from '~/lib/uncharted/types';
+import { portStop } from '~/lib/uncharted/port-clock';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import './shuttle-watch.css';
@@ -19,29 +20,52 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     return run && shuttleFlight(run, now());
   });
   const [focus, setFocus] = createSignal(true);
-  const [paused, setPaused] = createSignal(false);
+  const paused = () => props.ui.shuttlePaused();
   const close = () => props.ui.watch(undefined);
   const select = (i: number) => {
     props.ui.watch(i);
     setFocus(true);
   };
-  const toggle = () => setPaused((on) => !on);
+  const toggle = () => props.ui.pauseShuttle(!paused());
+  // The shared deck owns elapsed time. Only one bounded playback may drive it.
+  const skip = () => props.ui.skip();
+  // Keep the new deadline even once the game removes the completed work.
+  createEffect(
+    () => {
+      const request = skip();
+      const next = request && portStop(game());
+      if (request && next && next.until < request.until) return { ...request, until: next.until };
+    },
+    sooner => { if (sooner) props.ui.setSkip(sooner); },
+  );
+  createEffect(
+    () => {
+      const jump = skip();
+      return !!jump && (now() >= jump.until || props.ui.watching() || props.deck.preview());
+    },
+    done => { if (done) props.ui.setSkip(undefined); },
+  );
   createEffect(
     () => {
       const first = runs()[0];
       const watching = props.ui.watching();
+      const jump = skip();
+      if (jump) return { ...jump, watching: false, skip: true };
       if (!first) return;
       return {
-        until: first.until, speed: watching && paused() ? 0 : rate, watching,
+        until: first.until, speed: paused() ? 0 : rate, watching,
         focus: watching && focus() ? trip().cradle : undefined,
       };
     },
-    (view) => {
-      props.deck.watchShuttle(view);
-      if (!view) close();
+    (view, previous) => {
+      props.deck.watchBerth(view);
+      if (!view) {
+        close();
+        props.ui.pauseShuttle(false);
+      }
       if (!view?.watching) {
         setFocus(true);
-        setPaused(false);
+        if (previous?.watching) props.ui.pauseShuttle(false);
       }
     },
   );
@@ -64,7 +88,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     return () => {
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('popstate', close);
-      props.deck.watchShuttle();
+      props.deck.watchBerth();
     };
   });
 

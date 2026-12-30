@@ -14,7 +14,7 @@ export interface ShoreAdvice {
 /** Navigation only. The captain still signs, pays and loads at the counter. */
 export function highportAdvice(g: Game, place: PlaceId | undefined, offers: () => Offer[]): ShoreAdvice | undefined {
   if (!openingCall(g) || (place && place !== 'harbour' && place !== 'jobs')) return;
-  if (g.busy) return { text: 'The crew’s working, Captain. Choose “Wait it out” to skip ahead.' };
+  if (g.busy) return;
   if (!g.call?.berthPaid) {
     const fee = berthFee(g, 'highport');
     if (g.purse < fee) {
@@ -43,7 +43,7 @@ export function highportAdvice(g: Game, place: PlaceId | undefined, offers: () =
   const waiting = signed.find(j => !j.loaded);
   if (waiting) {
     if (place !== 'jobs') return { text: 'We’ve signed the papers. Let’s load up at the Job board.', door: 'jobs' };
-    return { text: `Choose “Load it” for “${waiting.title}”, then “Wait it out”.`, pick: waiting.id };
+    return { text: `Choose “Load it” for “${waiting.title}”, then “Skip ahead”.`, pick: waiting.id };
   }
   if (signed.length) {
     if (place === 'harbour') return;
