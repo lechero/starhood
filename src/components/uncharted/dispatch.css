@@ -1,9 +1,6 @@
 @scope (:root) {
 /* Leave the shore link in reach while the captain swipes through supplies. */
-.uc-town .uc-state.uc-shore-state {
-  flex-wrap:nowrap;align-items:center;gap:12px;overflow:hidden;
-  padding:4px max(10px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
-}
+.uc-shore-state {overflow:hidden}
 .uc-ship-status {display:flex;align-items:center;overflow-x:auto;min-width:0;gap:20px;white-space:nowrap;scrollbar-width:none;min-height:44px}
 .uc-fleet-key {
   flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid #6be2c363;

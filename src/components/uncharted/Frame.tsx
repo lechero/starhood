@@ -26,6 +26,8 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
+import { PortClock } from './PortFooter';
+import { portStop } from '~/lib/uncharted/port-clock';
 import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
@@ -184,27 +186,42 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     return incomingHail(g);
   });
   // Keep the captain’s choice for this visit. A new game gets its own introduction.
-  const [choice, setChoice] = createSignal<{ seed: number; ashore: number; open: boolean }>();
-  const advisor = () => !props.deck.preview() && !props.deck.fan.open() && !props.deck.helm.shown() && !game().meeting && !game().signal &&
-    !message() && !unread(game()) && props.deck.status().passage?.state !== 'keeping';
+  const [choice, setChoice] = createSignal<{ seed: number; ashore: number; view: string; open: boolean }>();
+  const view = () => props.deck.preview() ? 'preview' : props.deck.helm.shown() ? 'helm' :
+    props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : 'deck';
   const expanded = createMemo(() => {
-    if (!advisor() || props.ui.board() || props.deck.sheet()) return false;
+    if (props.ui.board() || props.deck.sheet() || props.deck.fan.open()) return false;
     const g = game();
+    if (g.meeting || g.signal || unread(g)) return false;
     const last = choice();
-    return last?.seed === g.seed && last.ashore === g.tally.ashore ? last.open : !!firstBriefing(g);
+    if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
+    return view() === 'deck' && !!firstBriefing(g);
   });
   const togglePip = () => {
     if (props.ui.board()) props.ui.setBoard(undefined);
-    if (props.deck.sheet()) props.deck.change();
-    setChoice({ seed: game().seed, ashore: game().tally.ashore, open: !expanded() });
+    if (props.deck.sheet() || props.deck.fan.open()) props.deck.change();
+    setChoice({ seed: game().seed, ashore: game().tally.ashore, view: view(), open: !expanded() });
   };
   const advice = createMemo(() => {
+    if (props.deck.preview()) return {
+      label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
+      run: () => sheetOf('course'),
+    };
+    const captain = alongside(props.deck, false);
+    if (captain) return {
+      label: 'Status', title: 'Ship status', hint: 'We’re alongside ' + captain.ship.name + '. Choose Hard dock to meet the captain.',
+      run: () => board('port', false),
+    };
+    if (message()) return {
+      label: 'Status', title: 'Check the radio', hint: 'A captain is hailing us. I’ve put the call on Status.',
+      run: () => board('port', false),
+    };
     const step = ways.action();
     if (step) return step;
     const g = game();
     const run = runsOf(g)[0];
     const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + '. I’ll track the flight.' :
-      g.busy ? g.busy.what + ' · ' + hoursLeft(g.busy.until - now()) + ' to go.' :
+      g.busy ? g.busy.what + '. Use Skip ahead to reach the next event.' :
       ways.where() + '. ' + (g.inPort ? 'Choose our next destination, Captain.' : 'I’ll keep an eye on our fuel and stores.');
     return { label: 'Status', title: 'Ship status', hint, run: () => board('port', false) };
   });
@@ -223,7 +240,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.change(props.deck.sheet() === key ? undefined : key);
   };
   return (
-    <Show when={!props.ui.ashore() && !props.ui.watching()}>
+    <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
       <nav class="am-tools" aria-label="Chart tools">
         <button
           data-tool="port"
@@ -272,38 +289,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <em title="Jobs in hand">{game().jobs.length}</em>
         </Show>
       </button>
-      <nav class="am-shortcuts" aria-label="Captain’s shortcuts">
+      <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock && (props.ui.skip() || portStop(game()))}>
+        <PortClock deck={props.deck} ui={props.ui} />
+      </Show>
+      <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
+        <Advisor
+          mark={props.deck.mark()} open={expanded()} toggle={togglePip}
+          purse={cr(game().purse)} ledger={() => board('ledger')}
+          course={() => sheetOf('course')} courseOpen={props.deck.sheet() === 'course'} step={advice()}
+          port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
+        />
         <DockKey compact deck={props.deck} ui={props.ui} />
-        <Show when={advisor()} fallback={
-          <>
-            <Show when={game().call}>
-              {(call) => (
-                <button data-tool="ashore" data-live aria-label={'Go ashore at ' + towns[call().town].name} title={'Go ashore at ' + towns[call().town].name} onClick={() => ways.ashore()}>
-                  <Icon name="harbour" size={23} />
-                  <span>Ashore</span>
-                </button>
-              )}
-            </Show>
-            <button
-              data-tool="course"
-              data-live={props.deck.preview()}
-              aria-label="Course"
-              title={props.deck.mark()?.name ? 'Course · ' + props.deck.mark()!.name : 'Course'}
-              aria-expanded={props.deck.sheet() === 'course' ? 'true' : 'false'}
-              onClick={() => sheetOf('course')}
-            >
-              {props.deck.mark()?.icon ?? <DeckIcon name="course" size={21} />}
-              <span>{props.deck.mark()?.name ?? 'Course'}</span>
-            </button>
-          </>
-        }>
-          <Advisor
-            mark={props.deck.mark()} open={expanded()} toggle={togglePip}
-            purse={cr(game().purse)} ledger={() => board('ledger')}
-            course={() => sheetOf('course')} courseOpen={props.deck.sheet() === 'course'} step={advice()}
-            port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
-          />
-        </Show>
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'story'}>
         <Show when={!expanded() && props.ui.board() !== 'story'}>
@@ -579,7 +575,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 {(busy) => (
                   <p class="uc-busy">
                     <Icon name="clock" size={16} /> {busy().what} · {hoursLeft(busy().until - now())}
-                    <button onClick={() => props.deck.wait(busy().until - now() + 1)}>Wait it out</button>
                   </p>
                 )}
               </Show>

@@ -797,9 +797,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       <PortFooter deck={props.deck} ui={props.ui} advice={advice()} onGuide={guide}
         fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>
         <div class="uc-state uc-shore-state" aria-label="The ship">
-          <button class="uc-fleet-key" aria-haspopup="dialog"
+          <button class="uc-fleet-key" aria-haspopup="dialog" aria-label="Shuttles" title="Shuttles"
             onClick={() => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch')}>
-            <Icon name="wren" size={20} /> Shuttles
+            <Icon name="wren" size={20} /> <span>Shuttles</span>
             <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
           </button>
           <div class="uc-ship-status">

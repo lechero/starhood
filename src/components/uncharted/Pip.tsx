@@ -22,21 +22,28 @@ export function Pip() {
   );
 }
 
-export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuide: () => void }) {
+function PipFace(props: { open: boolean; toggle: () => void }) {
+  const label = () => props.open ? 'Minimise Pip' : 'Ask Pip for advice';
+  return (
+    <button class="uc-pip-toggle" aria-label={label()} title={label()}
+      aria-expanded={props.open ? 'true' : 'false'} onClick={() => props.toggle()}>
+      <img src={pipPortrait} alt="" width="90" height="90" />
+    </button>
+  );
+}
+
+export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
   const open = () => choice() ?? !!props.advice;
   const label = () => props.advice?.door === 'harbour' ? 'Harbour office' : props.advice?.door === 'jobs' ? 'Job board' : 'Find job';
   return (
     <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-open={open()}>
-      <button class="uc-shore-face" aria-label={open() ? 'Minimise Pip' : 'Ask Pip for advice'}
-        aria-expanded={open() ? 'true' : 'false'} onClick={() => setChoice(!open())}>
-        <img src={pipPortrait} alt="" width="76" height="76" />
-      </button>
+      <PipFace open={open()} toggle={() => setChoice(!open())} />
       <Show when={open()}>
-        <div class="uc-shore-tip">
+        <div class="uc-bubble uc-shore-tip">
           <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
           <Show when={props.advice?.door || props.advice?.pick}>
-            <button onClick={() => props.onGuide()}>{label()} <Glyph name="right" /></button>
+            <button class="uc-pip-action" onClick={() => props.onGuide?.()}>{label()} <Glyph name="right" size={16} /></button>
           </Show>
         </div>
       </Show>
@@ -119,16 +126,9 @@ export function Advisor(props: AdvisorProps) {
   const target = () => mark()?.name;
   return (
     <section class="uc-advisor" data-expanded={props.open} aria-label="Pip, ship advisor">
-      <button class="uc-pip-toggle" aria-label={props.open ? 'Minimise Pip' : 'Ask Pip for advice'}
-        title={props.open ? 'Minimise Pip' : 'Ask Pip for advice'} aria-expanded={props.open ? 'true' : 'false'}
-        onClick={() => props.toggle()}>
-        {/* WebKit briefly uses nearest-neighbour scaling when the same image changes size. */}
-        <Show when={props.open} fallback={<img src={pipPortrait} alt="" width="68" height="68" />}>
-          <img src={pipPortrait} alt="" width="124" height="124" />
-        </Show>
-      </button>
+      <PipFace open={props.open} toggle={() => props.toggle()} />
       <Show when={props.open}>
-        <div class="uc-ai-brief">
+        <div class="uc-bubble uc-ai-brief">
           <header>
             <strong>Pip</strong>
             <small>Ship advisor</small>
@@ -140,23 +140,20 @@ export function Advisor(props: AdvisorProps) {
             </button>
           </header>
           <p>{props.step.hint || props.step.title}</p>
+          <button class="uc-pip-action uc-land" title={props.step.title} onClick={() => props.step.run()}>
+            {props.step.label}<Glyph name="right" size={16} />
+          </button>
         </div>
       </Show>
-      <button class="uc-destination" data-tool="course" aria-label="Course" aria-describedby="uc-destination-label" aria-expanded={props.courseOpen ? 'true' : 'false'}
+      <button class="uc-destination" data-tool="course" data-empty={!target()} aria-label="Course" aria-describedby="uc-destination-label" aria-expanded={props.courseOpen ? 'true' : 'false'}
         title={target() ? 'Course · ' + target() : 'Choose a destination'} onClick={() => props.course()}>
         {mark()?.icon ?? <DeckIcon name="course" size={22} />}
         <div id="uc-destination-label"><small>Destination</small><b>{target() ?? 'Set course'}</b></div>
         <Glyph name="right" />
       </button>
-      <Show when={props.open} fallback={
-        <Show when={props.port}>
-          <button data-tool="ashore" aria-label={'Go ashore at ' + props.port} title={'Go ashore at ' + props.port} onClick={() => props.ashore()}>
-            <Icon name="harbour" size={21} />
-          </button>
-        </Show>
-      }>
-        <button class="uc-go uc-land" title={props.step.title} onClick={() => props.step.run()}>
-          {props.step.label}<Glyph name="right" />
+      <Show when={!props.open && props.port}>
+        <button data-tool="ashore" aria-label={'Go ashore at ' + props.port} title={'Go ashore at ' + props.port} onClick={() => props.ashore()}>
+          <Icon name="harbour" size={21} />
         </button>
       </Show>
     </section>

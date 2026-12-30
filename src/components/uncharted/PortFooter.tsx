@@ -20,6 +20,24 @@ export function PortFooter(props: {
   fallback: string;
   children: JSX.Element;
 }) {
+  const { game } = usePlay(() => props.deck, () => props.ui);
+  const advice = createMemo(() => {
+    const work = game().busy;
+    if (work) return { text: work.what + '. ' + (props.ui.skip() ? 'I’ll pause at the end of the skip.' :
+      portStop(game())?.until === work.until ? 'Use Skip ahead to finish.' : 'Skip ahead to the next event.') };
+    return props.advice;
+  });
+  return (
+    <footer class="uc-port-foot">
+      <ShorePip advice={advice()} fallback={props.fallback} onGuide={props.onGuide} />
+      {props.children}
+      <PortClock deck={props.deck} ui={props.ui} />
+    </footer>
+  );
+}
+
+/** The next event is a shortcut. The readout always opens the duration picker. */
+export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   const { game, now } = usePlay(() => props.deck, () => props.ui);
   const stop = createMemo(() => portStop(game()));
   const shuttle = () => runsOf(game()).length > 0;
@@ -48,7 +66,6 @@ export function PortFooter(props: {
   const finish = () => {
     const next = stop();
     if (next) start(next.until - now());
-    else menu.showModal();
   };
   onSettled(() => {
     const keys = (e: KeyboardEvent) => {
@@ -65,36 +82,25 @@ export function PortFooter(props: {
       props.ui.pauseShuttle(false);
     };
   });
-  const advice = createMemo(() => {
-    const work = game().busy;
-    if (work) return { text: work.what + '. ' + (skip() ? 'I’ll pause at the end of the skip.' :
-      stop()?.until === work.until ? 'Use Skip ahead to finish.' : 'Skip ahead to the next event.') };
-    return props.advice;
-  });
   return (
-    <footer class="uc-port-foot">
-      <div class="uc-port-controls">
-        <ShorePip advice={advice()} fallback={props.fallback} onGuide={() => props.onGuide?.()} />
-        <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
-          <button class="uc-time" aria-label="Choose skip duration" aria-haspopup="dialog"
-            title={utc().slice(0, 10) + ' · UTC · Choose skip duration'} onClick={() => menu.showModal()}>
-            <time datetime={utc()}>{utc().slice(11, 19)}</time>
-            <small>{skip() ? 'Skipping' : running() ? 'Running' : 'Paused'} <Glyph name="down" size={12} /></small>
-          </button>
-          <button class="uc-play" aria-label={running() ? 'Pause clock' : 'Play clock'} aria-keyshortcuts="Space"
-            title={running() ? 'Pause clock' : 'Play clock'} onClick={toggle}>
-            <ClockFace ms={ms()} notches={12} lit={skip() ? 12 : running() ? 3 : 0} />
-            <i>{running() ? <PauseIcon /> : <PlayIcon />}</i>
-          </button>
-          <button class="uc-skip" aria-label={skip() ? 'Pause skip' : 'Skip ahead'}
-            title={skip() ? 'Pause skip' : stop()?.label ?? 'Choose skip duration'}
-            onClick={() => skip() ? toggle() : finish()}>
-            <span><Glyph name="faster" size={17} />{skip() ? 'Pause skip' : 'Skip ahead'}</span>
-            <Show when={skip() || stop()}><b>{left()}</b></Show>
-          </button>
-        </div>
-      </div>
-      {props.children}
+    <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
+      <Show when={skip() || stop()}>
+        <button class="uc-skip" aria-label={skip() ? 'Pause skip' : 'Skip ahead'}
+          title={skip() ? 'Pause skip' : stop()?.label} onClick={() => skip() ? toggle() : finish()}>
+          <span><Glyph name="faster" size={15} />{skip() ? 'Pause skip' : 'Skip ahead'}</span>
+          <b>{left()}</b>
+        </button>
+      </Show>
+      <button class="uc-play" aria-label={running() ? 'Pause clock' : 'Play clock'} aria-keyshortcuts="Space"
+        title={running() ? 'Pause clock' : 'Play clock'} onClick={toggle}>
+        <ClockFace ms={ms()} notches={12} lit={skip() ? 12 : running() ? 3 : 0} />
+        <i>{running() ? <PauseIcon /> : <PlayIcon />}</i>
+      </button>
+      <button class="uc-time" aria-label="Choose skip duration" aria-haspopup="dialog"
+        title={utc().slice(0, 10) + ' · UTC · Choose skip duration'} onClick={() => menu.showModal()}>
+        <time datetime={utc()}>{utc().slice(11, 19)}</time>
+        <Glyph name="down" size={12} />
+      </button>
       <dialog class="uc-skip-menu" ref={menu} aria-label="Skip ahead">
         <header><strong>Skip ahead</strong>
           <button aria-label="Close" onClick={() => menu.close()}><Glyph name="close" /></button>
@@ -114,6 +120,6 @@ export function PortFooter(props: {
           <button type="submit" disabled={!duration()}>Skip ahead</button>
         </form>
       </dialog>
-    </footer>
+    </div>
   );
 }

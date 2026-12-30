@@ -5,6 +5,8 @@ import { pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
 import { HOUR } from '~/lib/uncharted/types';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Icon } from './icons';
+import { ShorePip } from './Pip';
+import { PortClock } from './PortFooter';
 import { usePlay, type Ui } from './play';
 import './shuttle-watch.css';
 
@@ -26,7 +28,6 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     props.ui.watch(i);
     setFocus(true);
   };
-  const toggle = () => props.ui.pauseShuttle(!paused());
   // The shared deck owns elapsed time. Only one bounded playback may drive it.
   const skip = () => props.ui.skip();
   // Keep the new deadline even once the game removes the completed work.
@@ -41,7 +42,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
   createEffect(
     () => {
       const jump = skip();
-      return !!jump && (now() >= jump.until || props.ui.watching() || props.deck.preview());
+      return !!jump && (now() >= jump.until || props.deck.preview());
     },
     done => { if (done) props.ui.setSkip(undefined); },
   );
@@ -50,11 +51,10 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       const first = runs()[0];
       const watching = props.ui.watching();
       const jump = skip();
-      if (jump) return { ...jump, watching: false, skip: true };
-      if (!first) return;
+      if (!jump && !first) return;
       return {
-        until: first.until, speed: paused() ? 0 : rate, watching,
-        focus: watching && focus() ? trip().cradle : undefined,
+        until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching, skip: !!jump,
+        focus: watching && focus() ? trip()?.cradle : undefined,
       };
     },
     (view, previous) => {
@@ -71,9 +71,8 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
   );
   onSettled(() => {
     const keys = (e: KeyboardEvent) => {
-      if (!props.ui.watching()) return;
+      if (!props.ui.watching() || e.code === 'Space' || document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') close();
-      else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) toggle();
       else if (e.key.toLowerCase() === 'f') setFocus((on) => !on);
       else if (/^[1-4]$/.test(e.key) && runs()[Number(e.key) - 1]) select(runs()[Number(e.key) - 1].cradle);
       else {
@@ -96,39 +95,41 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     <Show when={stage()}>
       {(leg) => (
         <section class="uc-watch" aria-label="Shuttle flight" data-phase={leg().phase} data-focus={focus()} data-cradle={trip().cradle}>
-          <Show when={game().call && !props.ui.ashore()}>
-            <button class="uc-watch-ashore" onClick={() => props.ashore()}>Go ashore <span>›</span></button>
-          </Show>
-          <Show when={runs().length > 1}>
-            <nav class="uc-flight-switch" aria-label="Focus a shuttle">
-              <For each={runs()}>{(run) => (
-                <button aria-pressed={focus() && run.cradle === trip().cradle ? 'true' : 'false'}
-                  onClick={() => select(run.cradle)}>
-                  <b>{game().craft[run.cradle].name}</b>
-                  <small>{run.kind} · {Math.ceil((run.until - now()) / rate)}s</small>
-                </button>
-              )}</For>
-            </nav>
-          </Show>
-          <div class="uc-watch-info">
-            <Icon name="wren" size={28} />
-            <strong aria-live="polite">{leg().label}</strong>
-            <span>{Math.ceil((trip().until - now()) / rate)}s</span>
-            <small>
-              {game().craft[trip().cradle].name} · {trip().load}
-              {trip().manifest && (' × ' + (leg().heads || leg().pods))} · {pilotName(game(), trip().pilot)}
-            </small>
-          </div>
-          <progress aria-label="Round trip" value={leg().progress} max="1" />
-          <div class="uc-watch-keys">
-            <button onClick={() => { if (props.more) props.onMore(); close(); }}>
-              {props.ui.dispatch() ? 'Runs' : props.ui.ashore() ? 'Ashore' : props.more ? '+ Run' : 'Back'}
-            </button>
-            <button onClick={() => setFocus((on) => !on)} aria-keyshortcuts="F">
-              {focus() ? 'View ship' : 'Focus Wren'}
-            </button>
-            <button onClick={toggle}>{paused() ? 'Resume' : runs().length > 1 ? 'Pause all' : 'Pause'}</button>
-            <button onClick={() => props.deck.wait(trip().until - now())}>Finish</button>
+          <ShorePip fallback={'I’m tracking ' + game().craft[trip().cradle].name + '. Skip ahead to the next event or follow the flight here.'} />
+          <PortClock deck={props.deck} ui={props.ui} />
+          <div class="uc-watch-panel">
+            <Show when={game().call && !props.ui.ashore()}>
+              <button class="uc-watch-ashore" onClick={() => props.ashore()}>Go ashore <span>›</span></button>
+            </Show>
+            <Show when={runs().length > 1}>
+              <nav class="uc-flight-switch" aria-label="Focus a shuttle">
+                <For each={runs()}>{(run) => (
+                  <button aria-pressed={focus() && run.cradle === trip().cradle ? 'true' : 'false'}
+                    onClick={() => select(run.cradle)}>
+                    <b>{game().craft[run.cradle].name}</b>
+                    <small>{run.kind} · {Math.ceil((run.until - now()) / rate)}s</small>
+                  </button>
+                )}</For>
+              </nav>
+            </Show>
+            <div class="uc-watch-info">
+              <Icon name="wren" size={28} />
+              <strong aria-live="polite">{leg().label}</strong>
+              <span>{Math.ceil((trip().until - now()) / rate)}s</span>
+              <small>
+                {game().craft[trip().cradle].name} · {trip().load}
+                {trip().manifest && (' × ' + (leg().heads || leg().pods))} · {pilotName(game(), trip().pilot)}
+              </small>
+            </div>
+            <progress aria-label="Round trip" value={leg().progress} max="1" />
+            <div class="uc-watch-keys">
+              <button onClick={() => { if (props.more) props.onMore(); close(); }}>
+                {props.ui.dispatch() ? 'Runs' : props.ui.ashore() ? 'Ashore' : props.more ? '+ Run' : 'Back'}
+              </button>
+              <button onClick={() => setFocus((on) => !on)} aria-keyshortcuts="F">
+                {focus() ? 'View ship' : 'Focus Wren'}
+              </button>
+            </div>
           </div>
         </section>
       )}

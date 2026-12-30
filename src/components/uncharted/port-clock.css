@@ -1,53 +1,162 @@
 @scope (:root) {
-/* The room scrolls between its header and these controls. The deck clock
-   behind the port represents the same time and must not take focus. */
-.sd[data-hud]:has(> .uc-town) > .sd-time {display:none}
+/* Leave the middle for the manifest. The same two corners frame every
+   room, deck and bridge, independent of the scrolling content above. */
 .uc-port-foot {
-  position:relative;grid-area:-2/1/-1/-1;min-width:0;flex:none;z-index:3;
-  background:linear-gradient(180deg,#07111e,#050c15);border-top:1px solid #8cc9ee24;
+  --pip-size:84px;position:relative;grid-area:-2/1/-1/-1;min-width:0;flex:none;z-index:3;
+  display:grid;grid-template-columns:var(--pip-size) minmax(0,1fr) auto;grid-template-rows:1fr auto;
+  align-items:end;gap:6px 12px;padding:8px var(--edge-x) max(8px,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,#030a13b8 72%);
 }
-.uc-town .uc-port-foot .uc-state {position:static}
-.uc-port-controls {
-  display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
-  padding:12px max(2vw,env(safe-area-inset-right)) 10px max(2vw,env(safe-area-inset-left));
+.uc-shore-pip {display:contents}
+.uc-shore-pip .uc-pip-toggle {grid-area:1/1/3/2}
+.uc-shore-tip {
+  grid-area:1/2;display:flex;align-items:center;gap:12px;padding:11px 15px;
+  max-width:min(100%,358px);
 }
-.uc-shore-pip {
-  display:flex;align-items:center;gap:6px;max-width:560px;
-  background:radial-gradient(ellipse at top left,#1a4765,#0b2135 48%,#071525);
-  border:1px solid #69d7f56b;border-radius:17px;
+.uc-shore-tip:has(button) {max-width:min(100%,420px);padding:9px 10px 9px 15px}
+.uc-shore-tip strong {display:block;margin-bottom:4px}
+.uc-shore-tip button {flex:none}
+.uc-state {
+  grid-area:2/2;min-width:0;min-height:44px;display:flex;align-items:center;gap:12px;
+  white-space:nowrap;scrollbar-width:none;font:560 12.5px/1.2 var(--font-sans);color:#e2eefa;
 }
-.uc-shore-face {position:relative;flex:none;width:75px;height:68px;border-radius:16px}
-.uc-shore-face img {position:absolute;width:100%;height:auto;left:1px;bottom:2px;mask-image:linear-gradient(black 88%,transparent)}
-.sd .uc-shore-face:not(:disabled):hover {background:radial-gradient(ellipse,#68e5ff55,transparent 71%)}
-.uc-shore-tip {display:flex;align-items:center;gap:12px;padding:8px 11px 8px 0}
-.uc-shore-tip p {margin:0;color:#e6f4ff;font:480 14px/1.4 var(--font-sans);text-wrap:pretty}
-.uc-shore-tip strong {display:block;margin-bottom:3px;color:#aff7ff;font:700 17px/1 var(--font-sans)}
-.uc-shore-tip button {
-  display:flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:44px;
-  padding:0 12px;background:#9feaff;border-radius:11px;color:#061a26;font:680 13px/1.2 var(--font-sans);
+.uc-state span {display:inline-flex;align-items:center;gap:6px}
+.uc-state .uc-icon {color:var(--ink)}
+.uc-bridge .uc-state {overflow-x:auto;gap:clamp(12px,2.4vw,36px);justify-content:safe center}
+.uc-port-foot .uc-ship-status {gap:clamp(12px,1.8vw,22px)}
+.uc-port-foot .uc-port-clock {grid-area:1/3/3/4}
+@media (min-width:621px) {
+  .uc-port-foot .uc-shore-tip::before,.uc-port-foot .uc-shore-tip::after {
+    content:"";position:absolute;bottom:4px;left:-18px;width:20px;height:20px;
+    clip-path:polygon(100% 0,100% 80%,0 100%);background:var(--pip-rim);
+    transform:none;border:0;border-radius:0;
+  }
+  .uc-port-foot .uc-shore-tip::after {left:-15px;bottom:6px;width:17px;height:16px;background:var(--pip-base)}
 }
-.sd :is(.uc-shore-tip,.uc-skip-menu form) button:not(:disabled):hover {background:#d7faff;color:#061a26}
+@media (max-width:950px),(max-height:650px) {
+  .uc-port-foot {--pip-size:68px;gap:4px 9px;padding:6px max(9px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left))}
+  .uc-port-foot .uc-shore-tip {gap:8px;padding:8px 11px}
+  .uc-shore-tip p {font-size:13px}
+  .uc-shore-tip .uc-pip-action {padding:0 9px;font-size:12px;gap:3px}
+  .uc-state {font-size:12px;gap:9px}
+}
+@media (max-width:620px) {
+  .uc-port-foot {--pip-size:57px;grid-template-rows:1fr var(--pip-size);gap:10px 6px}
+  .uc-shore-pip .uc-pip-toggle {grid-area:2/1}
+  .uc-port-foot .uc-shore-tip {grid-area:1/1/2/3;padding:10px 12px;display:block;max-width:min(100%,310px)}
+  .uc-shore-tip strong {display:inline;margin-right:3px;font-size:14px}
+  .uc-shore-tip .uc-pip-action {margin:6px 0 -3px;width:100%;justify-content:space-between}
+  .uc-port-foot .uc-fleet-key {width:44px;min-height:44px;justify-content:center;padding:0;position:relative}
+  .uc-port-foot .uc-fleet-key > span {display:none}
+  .uc-port-foot .uc-fleet-key b {position:absolute;right:-2px;top:-2px}
+  .uc-state {align-self:center;gap:8px}
+  .uc-port-foot .uc-ship-status,.uc-bridge .uc-state {
+    display:grid;grid-template-rows:repeat(2,1fr);grid-auto-flow:column;gap:2px 10px;
+    scroll-snap-type:x proximity;mask-image:linear-gradient(to left,transparent,#000 8px);
+    padding-right:10px;font-size:11.5px;
+  }
+  .uc-port-foot .uc-ship-status span {gap:4px;scroll-snap-align:start}
+  .uc-port-foot .uc-ship-status .uc-icon {width:15px;height:15px}
+}
+@media (max-width:360px) {
+  .uc-port-foot {--pip-size:50px;padding-inline:6px}
+  .uc-port-foot .uc-shore-tip {padding:8px 10px}
+  .uc-shore-tip p {font-size:12.5px}
+}
+@media (max-height:500px) {
+  .uc-port-foot {--pip-size:54px;padding-top:3px;row-gap:0}
+  .uc-port-foot .uc-shore-tip {padding:5px 9px;display:flex;gap:8px;margin-bottom:5px}
+  .uc-shore-tip p {font-size:12px;line-height:1.28}
+  .uc-shore-tip strong {display:inline;margin-right:3px;font-size:13px}
+  .uc-shore-tip .uc-pip-action {width:auto;margin:0}
+}
+/* The ground fades behind the two corners. Door hit areas stay in the street. */
+.uc-town[data-street="true"] .uc-ground {mask-image:linear-gradient(black calc(100% - 90px),transparent)}
+.uc-town[data-street="true"] .uc-port-foot {background:linear-gradient(transparent,#050a14 68%)}
 
-.uc-port-clock {
-  --lamp:#ffc079;--dial:62px;flex:none;display:flex;align-items:center;gap:6px;min-height:70px;
-  padding:3px 4px 3px 12px;color:#edfbff;border:1px solid color-mix(in srgb,var(--lamp) 55%,transparent);
-  border-radius:40px;background:linear-gradient(110deg,#112739,#081725 68%,color-mix(in srgb,var(--lamp) 20%,#081725));
+@media (max-height:600px) {
+  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + 92px)}
 }
+@media (max-height:365px) {
+  .sd[data-hud]:has(> .uc-port-clock) .am-zoom {right:calc(var(--edge-x) + 92px)}
+}
+@media (max-width:950px),(max-height:600px) {
+  .sd[data-hud][data-board]:has(> .uc-shortcuts) > .am-board.uc-board {bottom:calc(var(--foot) + 90px)}
+  .sd[data-hud][data-board]:has(> .uc-port-clock) > .am-board.uc-board {bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
+}
+
+/* Keep the flight clock's speed tray and the berth clock's skip menu.
+   Only Uncharted swaps the wide chronometer for a dial over its readout. */
+.sd[data-hud]:has(> :is(.uc-town,.uc-port-clock,.uc-watch)) > .sd-time[data-chrono] {display:none}
+.sd[data-hud]:has(> .uc-shortcuts):not([data-focus],:has(> .uc-port-clock)) > .sd-time,
+.uc-port-clock {
+  --dial:68px;--lamp:#ffc079;--readout:13px;
+  display:flex;flex-direction:column;align-items:center;justify-content:end;
+  width:104px;height:auto;gap:0;flex:none;padding:0;border:0;border-radius:0;
+  background:none;box-shadow:none;color:#edfbff;touch-action:manipulation;
+}
+.sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,
+.sd > .uc-port-clock {
+  position:absolute;inset:auto var(--edge-x) max(4px,env(safe-area-inset-bottom)) auto;
+  z-index:6;pointer-events:auto;
+}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .sd-clock-settings {
+  max-height:calc(100dvh - 118px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow-y:auto;
+}
+.sd[data-hud]:has(> .uc-shortcuts)[data-tray=clock] > .sd-time {z-index:25}
+.sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time[data-running],
 .uc-port-clock[data-running] {--lamp:#84f1ca}
-.uc-port-clock button {min-height:44px;touch-action:manipulation}
-.uc-time,.uc-skip {display:grid;align-content:center;justify-items:center;gap:4px;padding:5px 8px;border-radius:28px}
-.uc-time time {font:600 16px/1 var(--font-mono);font-variant-numeric:tabular-nums}
-.uc-time small,.uc-skip span {display:flex;align-items:center;gap:3px;color:var(--lamp);font:600 12px/1 var(--font-sans)}
-.uc-skip {margin-right:4px;padding:6px 12px;background:color-mix(in srgb,var(--lamp) 10%,transparent)}
-.uc-skip b {font:600 13px/1 var(--font-mono)}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time :is(.am-step,.am-gauge,.am-clock b,.am-clock small) {display:none}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial,
 .uc-play {
-  position:relative;order:1;display:grid;place-items:center;width:var(--dial);height:var(--dial);
-  border-radius:50%;background:#0003;box-shadow:inset 0 0 0 1px #9fd8ee24;
+  position:relative;display:grid;place-items:center;flex:none;width:var(--dial);height:var(--dial);
+  border-radius:50%;background:radial-gradient(circle,#213747,#081523 67%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lamp) 65%,transparent),0 0 18px color-mix(in srgb,var(--lamp) 13%,transparent),0 4px 10px #0007;
 }
 .uc-play .am-face {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
-.uc-play i {display:grid;place-items:center;width:60%;height:60%;border-radius:50%;color:#241402;background:var(--lamp);box-shadow:0 0 16px color-mix(in srgb,var(--lamp) 38%,transparent)}
-.uc-play i svg {width:52%;height:52%}
-.uc-port-clock[data-running] .uc-play i {color:#05212e}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial:not(:disabled) .am-hub,
+.uc-play i {
+  position:absolute;inset:24%;display:grid;place-items:center;border-radius:50%;color:#0a1922;
+  background:var(--lamp);box-shadow:0 0 12px color-mix(in srgb,var(--lamp) 36%,transparent);
+}
+.uc-play i svg {width:54%;height:54%}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock,
+.uc-port-clock .uc-time {
+  display:flex;order:1;align-items:center;justify-content:center;align-self:center;
+  gap:3px;width:auto;min-height:28px;height:28px;margin-top:3px;padding:0 7px;
+  border:none;border-radius:14px;background:#061221da;color:#e3f2ff;box-shadow:none;
+  font:570 var(--readout)/1 var(--font-mono);font-variant-numeric:tabular-nums;
+}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock > span {display:block}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::after {
+  content:"";width:6px;height:6px;border:solid var(--lamp);border-width:0 1.5px 1.5px 0;rotate:45deg;margin:-3px 1px 0 2px;
+}
+.uc-time svg {color:var(--lamp)}
+.uc-skip {
+  position:relative;display:grid;align-content:center;justify-items:center;gap:3px;width:100%;
+  min-height:47px;margin-bottom:12px;padding:6px 0;border-radius:15px;
+  background:#2a221c;color:#ffd299;border:1px solid #dfaa679e;box-shadow:0 4px 13px #0006;
+}
+.uc-skip::after {
+  content:"";position:absolute;bottom:-6px;width:10px;height:10px;rotate:45deg;
+  border:solid #dfaa679e;border-width:0 1px 1px 0;background:inherit;border-bottom-right-radius:2px;
+}
+.uc-skip span {display:flex;align-items:center;gap:3px;font:650 12px/1.1 var(--font-sans)}
+.uc-skip b {font:600 13px/1.1 var(--font-mono);color:#fff3dc}
+.sd .uc-skip:not(:disabled):hover {background:#473322;color:#ffe1b3}
+.sd .uc-play:not(:disabled):hover {background:#1a3649}
+.sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#173449;color:white}
+@media (max-width:950px),(max-height:650px) {
+  .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,.uc-port-clock {--dial:54px;--readout:12px;width:92px}
+  .uc-skip {min-height:44px;padding:4px 0;gap:2px;margin-bottom:10px}
+  .uc-skip span {font-size:11.5px}
+  .uc-skip b {font-size:12px}
+}
+@media (max-height:500px),(max-width:360px) {
+  .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,.uc-port-clock {--dial:46px;--readout:11px;width:84px}
+  .uc-skip span {font-size:11px}
+}
 .uc-skip-menu {
   position:fixed;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;
   width:min(340px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;
@@ -69,47 +178,4 @@
 .uc-skip-menu input {min-width:0;width:100%;font-size:16px;border:1px solid #83b9e350;background:#08121f}
 .uc-skip-menu form button {color:#071525;background:#9feaff}
 .uc-skip-menu button:disabled {opacity:.5}
-@media (max-width:900px),(max-height:650px) {
-  .uc-port-controls {padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));gap:7px}
-  .uc-port-clock {--dial:48px;min-height:56px;padding-left:4px;gap:2px}
-  .uc-time time {font-size:13px}
-  .uc-skip {margin:0;padding:4px 7px}
-  .uc-shore-tip {gap:5px;padding:6px 7px 6px 0}
-  .uc-shore-tip p {font-size:13px;line-height:1.32}
-  .uc-shore-tip strong {display:inline;margin-right:3px;font-size:14px}
-  .uc-shore-face {width:51px;height:54px}
-  .uc-shore-tip button {padding:0 8px;font-size:12px}
-  .uc-shore-tip button svg {display:none}
-}
-@media (max-width:670px) {
-  .uc-port-clock {--dial:44px;min-height:52px;padding:3px;gap:3px}
-  .uc-port-clock .uc-time {padding:0 4px 0 8px}
-  .uc-port-clock .uc-skip {padding:0 8px;gap:2px;border-radius:13px}
-  .uc-time time {font-size:12px}
-  .uc-time small,.uc-skip span {font-size:11px}
-  .uc-skip span svg {display:none}
-  .uc-skip b {font-size:12px;color:var(--lamp)}
-  .uc-shore-pip {gap:3px;flex:0 1 auto}
-  .uc-shore-tip {flex-direction:column;align-items:flex-start}
-  .uc-shore-tip button {width:100%}
-  .uc-shore-tip p {font-size:12px}
-  .uc-shore-face {width:46px;height:59px}
-}
-@media (max-width:540px) {
-  .uc-port-controls {align-items:center}
-  .uc-shore-pip[data-open] {display:contents}
-  .uc-port-controls:has(.uc-shore-pip[data-open]) {display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:3px 6px}
-  .uc-shore-pip[data-open] .uc-shore-tip {display:contents}
-  .uc-shore-tip p {grid-area:1/1/2/-1;padding:2px 3px 1px;font-size:13px}
-  .uc-shore-tip button {min-width:0;padding:0 3px}
-  .uc-shore-face {height:46px}
-  .uc-shore-face img {bottom:0}
-  .uc-port-clock {grid-area:2/3}
-}
-@media (max-width:355px) {
-  .uc-port-controls {padding-inline:4px}
-  .uc-time time {font-size:11px}
-  .uc-port-clock .uc-skip {padding-inline:4px}
-  .uc-port-controls:has(.uc-shore-pip[data-open]) {column-gap:3px}
-}
 }
