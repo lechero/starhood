@@ -76,6 +76,8 @@ export interface GameFacts {
   /** The world she circles or is bound round. */
   world: string;
   phase: string;
+  /** A local fleet passage holds an orbit, without entering town. */
+  withShip?: boolean;
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;

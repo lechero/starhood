@@ -1,0 +1,94 @@
+/* The whole painting stays in frame. Only the map and its markers scale together. */
+.sd > .uc-town[data-arrival] {
+  --gutter:clamp(12px,2.4vw,36px);
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  background:radial-gradient(ellipse at center,#1d344c,#060e19 78%);overflow:hidden;
+}
+.uc-town[data-arrival] .uc-town-head {
+  position:relative;display:flex;align-items:center;gap:16px;overflow:visible;
+  padding:max(10px,env(safe-area-inset-top)) var(--gutter) 10px;border-bottom:1px solid #a7d6ff26;
+}
+.uc-town[data-arrival] .uc-town-art {flex:none;width:108px;aspect-ratio:16/9;min-height:0;border-radius:8px;box-shadow:0 0 0 1px #bfdfff42}
+.uc-town[data-arrival] .uc-town-art::after {display:none}
+.uc-town[data-arrival] .uc-expand {inset:0;width:100%;height:100%;place-items:end;padding:4px;border-radius:8px;background:transparent}
+.uc-town[data-arrival] .uc-expand svg {background:#071424bd;border-radius:4px}
+.uc-town[data-arrival] .uc-town-title {display:grid;align-items:center;grid-template-columns:auto 1fr;column-gap:24px;padding:0;margin:0}
+.uc-town[data-arrival] .uc-town-title h2 {grid-column:1;margin:4px 0 0;font-size:clamp(20px,2.4vw,34px)}
+.uc-town[data-arrival] .uc-town-title p {grid-column:2;grid-row:1/3;max-width:48ch;padding-left:24px;border-left:1px solid #a7d6ff35;font-size:13px}
+.uc-town[data-arrival] .uc-back {position:static;flex:none;margin-left:auto}
+.uc-town[data-arrival] .uc-town-body {grid-column:1;grid-row:2;padding:0;overflow-y:auto;display:flex;flex-direction:column;min-width:0}
+.uc-town[data-arrival] .uc-town-busy {margin:6px auto;max-width:96%}
+.uc-town[data-arrival] .uc-shuttle {margin:0 auto;padding:8px var(--gutter)}
+.uc-town[data-arrival] .uc-state {justify-content:center;padding-inline:var(--gutter)}
+.uc-square {flex:1;min-height:225px;container-type:size;display:grid;place-items:center}
+.uc-street {position:relative;width:min(100cqw,177.777cqh);aspect-ratio:16/9;container-type:inline-size;isolation:isolate}
+.uc-paving {display:block;width:100%;height:100%;position:absolute;inset:0}
+.uc-stall {
+  position:absolute;display:flex;justify-content:center;align-items:end;transform:translate(-50%,-100%);
+  height:clamp(44px,10.5cqw,202px);width:clamp(44px,6cqw,114px);background:none;border:0;padding:0;cursor:pointer;
+}
+.uc-stall .uc-hullmark {width:75%;height:auto;color:#adf5ff;filter:drop-shadow(0 0 7px #00baff);padding:5px;border:1px solid #6beaff;background:#051c32cb;border-radius:6px;transform:translateY(-8px)}
+.uc-stall::before {content:"";position:absolute;bottom:-4%;width:110%;height:9%;background:radial-gradient(ellipse,#170c1bcc,transparent 71%)}
+.uc-stall img {position:relative;flex:none;height:100%;width:auto;max-width:none;filter:brightness(1.12) drop-shadow(0 0 1px #e2fbff) drop-shadow(0 2px 3px #000b);transform-origin:center bottom}
+.uc-stall span {
+  position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 3px);display:flex;align-items:center;gap:6px;white-space:nowrap;
+  padding:5px 10px 5px 5px;border:1px solid #d5eaff8c;border-radius:5px;color:#fff;
+  background:#061326f2;box-shadow:0 3px 7px #14172e70;font:600 clamp(12px,1.02cqw,16px)/1.2 var(--font-sans);
+}
+.uc-stall .uc-icon,.uc-directory .uc-icon {color:var(--ink)}
+.uc-stall[data-waits=true] span {border-color:#ffe08a;color:#ffe08a}
+.uc-stall[data-waits=true] kbd,.uc-directory [data-waits=true] kbd {background:#ffcf61;color:#372114}
+.uc-stall:hover,.uc-stall:focus-visible {z-index:1;outline:none}
+.uc-stall:is(:hover,:focus-visible) span {background:#123d62;border-color:white;box-shadow:0 0 0 2px #0e2943,0 0 0 4px #ffdc80}
+.uc-stall:is(:hover,:focus-visible) img {filter:drop-shadow(0 0 5px #ffe4a0);transform:scale(1.09)}
+@media (prefers-reduced-motion:no-preference) {
+  .uc-stall img {transition:transform .15s,filter .15s}
+}
+.uc-directory {display:none}
+@container (max-width:720px) {
+  .uc-stall span {padding:2px 5px;gap:4px;font-size:11px}
+  .uc-stall .uc-icon {display:none}
+}
+@container (max-width:500px) {
+  .uc-stall img {height:10.5cqw}
+  .uc-stall span {padding:0;top:96%}
+  .uc-stall .uc-hullmark {width:8cqw;transform:translateY(-3px)}
+  .uc-stall span {font-size:clamp(8px,2.2cqw,10px);padding-right:3px}
+  .uc-stall kbd {font-size:9px;padding:2px 4px}
+  @media (max-width:700px), (max-aspect-ratio:6/5) {
+    .uc-stall span {padding:0}
+    .uc-stall span b {display:none}
+  }
+}
+@media (max-width:960px) {
+  .uc-town[data-arrival] .uc-town-title p {display:none}
+}
+@media (max-width:700px), (max-aspect-ratio: 6/5) {
+  .uc-town[data-arrival] .uc-town-head {gap:10px}
+  .uc-town[data-arrival] .uc-town-art {width:54px;height:48px}
+  .uc-town[data-arrival] .uc-town-title {display:block;min-width:0}
+  .uc-town[data-arrival] .uc-town-title h2 {font-size:clamp(16px,5vw,24px)}
+  .uc-town[data-arrival] .uc-town-title small {font-size:9px;letter-spacing:.06em}
+  .uc-town[data-arrival] .uc-back {padding:0 10px;font-size:12px}
+  .uc-town[data-arrival] .uc-back kbd {display:none}
+  .uc-town[data-arrival] .uc-state {gap:4px 12px;font-size:11px}
+  .uc-town[data-arrival] .uc-state svg {width:15px;height:15px}
+  .uc-square {flex:none;min-height:0;container-type:normal;display:block}
+  .uc-street {width:100%}
+  .uc-directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:7px;padding:12px var(--gutter) 4px}
+  .uc-directory button {display:flex;align-items:center;gap:10px;background:#102338;border:1px solid #b1dbff21;border-radius:10px;padding:9px;text-align:left;color:#fff}
+  .uc-directory button:hover {background:#183751}
+  .uc-directory b,.uc-directory small {display:block;font:600 14px/1.3 var(--font-sans)}
+  .uc-town .uc-directory small {text-transform:none;letter-spacing:normal;color:#b4cbe0;font-size:12px;font-weight:450}
+  .uc-directory i {width:8px;height:8px;margin-left:auto;border-radius:50%;background:#ffcf61}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .uc-town:not([data-arrival]) .uc-town-art {display:none}
+  .uc-town:not([data-arrival]) .uc-town-title {margin:0;padding:62px 16px 0}
+  .uc-town[data-arrival] .uc-town-art,.uc-town[data-arrival] .uc-shuttle {display:none}
+  .uc-town[data-arrival] .uc-town-title {display:flex;flex-direction:row-reverse;gap:12px}
+  .uc-town[data-arrival] .uc-town-title small {font-size:10px}
+  .uc-town[data-arrival] .uc-town-head {padding-block:4px}
+  .uc-town[data-arrival] .uc-town-title h2 {margin:0;font-size:20px}
+  .uc-town[data-arrival] .uc-state {padding-block:4px;font-size:11px;gap:4px 12px}
+}

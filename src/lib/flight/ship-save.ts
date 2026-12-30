@@ -78,6 +78,7 @@ const passage = v.pipe(
     drive: v.picklist(DRIVE_SETTINGS),
     // The station she docks at. Without one she holds the orbit she arrives on.
     slot: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7))),
+    hardDock: v.optional(v.boolean()),
     separation: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(1000))),
     mass: v.optional(mass),
     legs: v.pipe(
@@ -312,7 +313,7 @@ export function saveShip(
     paused,
     deckReserves: ship.deckReserves,
     escort: ship.escort && { ...ship.escort, tank: ESCORT_TANK },
-    parkedFuel: ship.phase === 'parked' && ship.fuel < ship.tank ? ship.fuel : undefined,
+    parkedFuel: ship.phase === 'parked' && (ship.fuel < ship.tank || (passage && ship.mass)) ? ship.fuel : undefined,
     dockedFuel: ship.mass && ship.phase === 'arrived' ? ship.fuel : undefined,
     flight: ship.freeFlight && {
       reference: ship.reference.id,
@@ -393,6 +394,7 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
         {
           to: p.to,
           name: p.name,
+          hardDock: p.hardDock,
           body,
           start: { ...leg.from, impact: null },
           drive: p.drive,
@@ -409,6 +411,8 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
     });
     ship.sync();
     if (save.refueled) ship.refuel();
+    // Fleet and support-site deliveries can change the tank after arrival.
+    if (save.parkedFuel !== undefined && ship.phase === 'parked') ship.restoreParkedFuel(save.parkedFuel);
     if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
     catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
     return ship;

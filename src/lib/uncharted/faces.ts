@@ -2,9 +2,8 @@ import { people, stationNames } from './crew';
 import { keepers, type KeeperId } from './towns';
 
 // The portraits of /uncharted: one row for everybody who has a face. The
-// pictures are files in `public/uncharted/people`, taken by
-// `scripts/uncharted-people.ts` from the busts in `src/engine/uncharted/people`.
-// This file is words only, so the page can read it without loading any of that.
+// paintings live in public/uncharted/people. See docs/UNCHARTED-ART.md
+// for the 2D style and the separate street sprites.
 //
 // Everybody here is our own: no row is drawn after a real person or after
 // anybody from another work.
@@ -58,7 +57,7 @@ const ashore: Record<KeeperId, string> = {
 const aboard: Record<string, string> = {
   'junia-vale': 'Early thirties, slim. Brown hair in a ponytail. An old brown flight jacket with the collar up. Shades pushed up on the head.',
   'dov-marchetti': 'Mid forties, thickset. Stubble under a grey watch cap. Padded gunner’s vest over an olive shirt. Ear plugs on an orange cord.',
-  'sefa-lindqvist': 'Early forties, broad. Black hair in a top knot. Green waistcoat with gold edging over a cream shirt. A stylus behind the ear.',
+  'sefa-lindqvist': 'Early forties, broad. Black hair in a top knot and a neat goatee. Green waistcoat with gold edging over a cream shirt. A stylus behind the ear.',
   'mirela-castellan': 'Mid thirties, compact. Black curls under a red bandana. Grey coverall. A tool strap across the chest with a wrench.',
   'caspian-oyelaran': 'Mid twenties, tall and slim. A high-top fade. Crisp navy academy jacket with white piping. A red manual in the breast pocket.',
   'marguerite-zeller': 'Late forties, medium build. Chestnut hair pinned up. Cream liner jacket with gold buttons and a gold pin. A plum scarf.',

@@ -1,7 +1,8 @@
 import { createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { buyFuel } from '~/lib/uncharted/harbour';
 import { advanceStory } from '~/lib/uncharted/story';
-import { placeIds, type Did, type Game, type PlaceId } from '~/lib/uncharted/types';
+import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
@@ -124,7 +125,19 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const fuel = () => deck().status().liveFuel;
   /** What the last move said, at once: the signal it is kept in is read a beat later. */
   const last = () => lastSaid;
-  return { game, act, change, now, fuel, ui, last };
+  /** Book the payment and the actual tank reading in the same save, whether
+   * the hose comes from the harbour office or through another ship. */
+  function takeFuel(town: TownId, kg: number) {
+    const before = fuel();
+    return act((g) => {
+      const paid = buyFuel(g, town, kg);
+      if ('no' in paid) return paid;
+      const taken = deck().bunker(kg);
+      if (!taken) return { no: 'The fuel line is closed.' };
+      return { ...paid, game: { ...paid.game, fuel: Math.round(before + taken) } };
+    });
+  }
+  return { game, act, change, now, fuel, ui, last, takeFuel };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';

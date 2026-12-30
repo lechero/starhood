@@ -100,6 +100,8 @@ export interface Offer {
   client: string;
   from: TownId;
   to: TownId;
+  /** When set, to is the orbital region. Only this ship can sign for delivery. */
+  recipient?: string;
   pay: number;
   /** Days allowed from the day it is taken. */
   days: number;
@@ -213,6 +215,10 @@ export type RumourKind = 'price' | 'job' | 'claim' | 'raider' | 'crew';
 export interface Rumour {
   id: string;
   kind: RumourKind;
+  lead?: 'ship' | 'port';
+  /** Chart key for a fleet vessel or the id of the port mentioned. */
+  target?: string;
+  source?: string;
   text: string;
   town: TownId;
   heard: number;
@@ -258,6 +264,8 @@ export interface Game {
   jobs: Job[];
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
+  /** Pods traded against each ship's finite order book this posting period. */
+  shipOrders?: { period: number; filled: Record<string, number> };
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */
   busy?: { until: number; what: string };

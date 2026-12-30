@@ -83,7 +83,10 @@ export function massOf(game: Game): MassProfile {
 export const sameMass = (a: MassProfile, b: MassProfile) =>
   a.dryKg === b.dryKg && a.tankKg === b.tankKg && a.cargoKg === b.cargoKg && a.trim === b.trim;
 
-const berthed = (phase: string) => phase === 'parked' || phase === 'arrived' || phase === 'waiting';
+// Waiting for a burn keeps the previous berth or holding orbit. A delay
+// alongside a captain must not create a port call or spoil a nonstop fare.
+const berthed = (phase: string, inPort?: boolean) =>
+  phase === 'parked' || phase === 'arrived' || (phase === 'waiting' && inPort !== false);
 const worldName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Why she cannot cast off now, whatever the course. */
@@ -247,7 +250,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   // The deck may say the date. The game keeps the date its clock began on, and every crossing is reckoned from it.
   const epoch = told.jd === undefined ? game.epoch : told.jd - told.elapsed / DAY;
   if (epoch !== undefined && (game.epoch === undefined || Math.abs(epoch - game.epoch) > 1e-4)) game = { ...game, epoch };
-  const inPort = berthed(facts.phase);
+  const inPort = !facts.withShip && berthed(facts.phase, game.inPort);
   const town = inPort ? townOn(facts.world)?.id : undefined;
   const dt = facts.elapsed - game.at;
   const came = inPort && (!game.inPort || game.world !== facts.world);
@@ -258,8 +261,11 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT);
   // Fuel bought at the berth is seen at once: the far rule reckons with what is in her tank.
-  const fuelled = inPort && Math.round(facts.fuel) !== game.fuel;
-  if (!came && !left && !due && !fuelled && dt < STEP && game.inPort !== undefined) return game;
+  // A short final approach can end inside STEP. Settle the actual arrival
+  // time and fuel before a captain quotes loading or repair work.
+  const alongside = facts.withShip && facts.phase === 'parked';
+  const fuelled = (inPort || alongside) && Math.round(facts.fuel) !== game.fuel;
+  if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < STEP && game.inPort !== undefined) return game;
   if (dt < 0) return { ...game, at: facts.elapsed };
 
   let next: Game = { ...game, at: facts.elapsed, world: facts.world, inPort, fuel: Math.round(facts.fuel) };
@@ -280,7 +286,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleDigs(next);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
-  if (!inPort) next = underWay(next, facts.au);
+  if (!inPort && !facts.withShip) next = underWay(next, facts.au);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);
     if ('game' in paid) next = note(paid.game, say.log('unanswered', { what: paid.say }));

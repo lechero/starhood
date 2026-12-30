@@ -2,12 +2,8 @@ import { magpie } from './ship';
 import { placeName, towns } from './towns';
 import { townIds, type PlaceId, type TownId } from './types';
 
-// The pictures of the port towns of /uncharted: the arrival view of each port
-// and each of its rooms. The pictures are files in `public/uncharted/ports`
-// and `public/uncharted/rooms`, taken by `scripts/uncharted-pictures.ts` from
-// the scenes in `src/engine/uncharted/port-scene.ts` and
-// `src/engine/uncharted/rooms`. This file is words only, so the page can read
-// it without loading any of that.
+// Painted approaches and rooms. The interactive town streets live
+// in squares.ts. See docs/UNCHARTED-ART.md for the three sets of images.
 //
 // Nobody stands in a room: the keeper's portrait is shown beside it.
 
@@ -32,13 +28,13 @@ const her = magpie.name;
 const arrivals: Record<TownId, string> = {
   highport: `${her} at the docking arm of a crowded ring station over the day side of Earth, with a liner nose in at the rim`,
   shackleton:
-    `${her} at the arm of a tank farm with slipways and the glow of welding behind it, tankers standing off, the grey limb of the Moon below and Earth small above`,
+    `${her} at the arm of a tank farm with slipways and the glow of welding behind it, tankers standing off, a lunar crater below and Earth small above`,
   'phobos-yard': `${her} at the arm of a yard whose slips and lit warehouses stand on a dark moon, with Mars filling the sky behind`,
-  occator: `${her} at the arm of a long hall of cargo racks with a row of small ships at its side, and Ceres with its bright spot below`,
+  occator: `${her} at the arm of a long glass hall with a yellow stripe with a row of small ships at its side, and Ceres with its bright spot below`,
   ishtar: `${her} moored under a raft of gas cells and tanks that rides in a yellow sky above the clouds of Venus`,
   terminator:
     `${her} at the arm of a repair dock and tank farm with a wall of bright mirrors behind it, over the line between day and night on Mercury`,
-  rheasilvia: `${her} at the arm of a ring station with ore haulers about it, over the cratered southern basin of Vesta`,
+  rheasilvia: `${her} at the arm of an ochre wheel with ore haulers around it in the southern basin of Vesta`,
   'psyche-deep': `${her} at the arm of a small hall of cargo racks seen from below, with the brown metal world of Psyche overhead`,
   'pallas-freehold': `${her} at the arm of an old relay dish with odd hulls tied up around it, over grey Pallas`,
 };
@@ -95,12 +91,32 @@ export const portPictures = Object.fromEntries(
   townIds.map((id) => [id, picture('ports', id, `${towns[id].name} from outside: ${arrivals[id]}.`)]),
 ) as Record<TownId, Picture>;
 
+/** The painted interiors also identify which rooms the 3D study renderer must preserve. */
+export const paintedRooms: Partial<Record<RoomId, string>> = {
+  'highport-harbour': 'blue carpet, a traffic desk and a freighter docked above Earth',
+  'highport-bar': 'a steaming cup beside the booths, amber shelves behind the taps and Earth beyond the windows',
+  'highport-exchange': 'a cargo scale beside the price screens with two pods ready to trade',
+  'highport-yard': 'a welding arm working on a hull beyond the helmets and engine parts',
+  'highport-jobs': 'plans and notices above the desk and a flight bag left by the window',
+  'shackleton-bar': 'blue-striped tanks beyond the booths and hot food steaming on the counter',
+  'shackleton-exchange': 'cylinders at the weighing desk and a cargo pallet waiting in the next bay',
+  'shackleton-harbour': 'a freighter above the lunar surface beyond a desk with amber traffic screens',
+  'shackleton-yard': 'an arc welder at work on a hull beyond a bench with gloves and a visor',
+  'shackleton-jobs': 'a row of terminals and paper notices beside a window overlooking a radio dish',
+  'occator-claims': 'a glowing asteroid chart between the sample cabinet and the shelves of deeds',
+};
+
+function roomDescription(id: TownId, place: PlaceId) {
+  const view = paintedRooms[`${id}-${place}`] ?? `${rooms[place](id)}, and ${own[id]}`;
+  return `${placeName(towns[id], place)} at ${towns[id].name}: ${view}.`;
+}
+
 /** Every room of every port, by `<port>-<place>`. A port has a row only for the places it has. */
 export const roomPictures = Object.fromEntries(
   townIds.flatMap((id) =>
     towns[id].places.map((place) => [
       `${id}-${place}`,
-      picture('rooms', `${id}-${place}`, `${placeName(towns[id], place)} at ${towns[id].name}: ${rooms[place](id)}, and ${own[id]}.`),
+      picture('rooms', `${id}-${place}`, roomDescription(id, place)),
     ]),
   ),
 ) as Partial<Record<RoomId, Picture>>;

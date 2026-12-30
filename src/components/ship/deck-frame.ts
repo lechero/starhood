@@ -29,16 +29,18 @@ export interface DeckFrame {
   pause: (on: boolean) => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
+  /** Local flights use the same holds and drive as a chart order. */
+  flyTo(to: string): string | undefined;
+  hardDock(to: string): string | undefined;
+  undock(to: string): void;
   /** The deck's own sheet that is open: the course, or the view. */
   sheet: () => AdmiralSheet | undefined;
   change: (sheet?: AdmiralSheet) => void;
-  /** Say that a board of the frame is docked beside the chart, so the chart makes room. */
-  dock: (board?: string) => void;
   /** Say who answers when the deck is asked for a board that is Aurora's.
    * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
-  /** Lay a course to a world and open the course sheet on it. */
-  course: (to: string) => void;
+  /** Plot a world and optionally a specific local berth or fleet rendezvous. */
+  course: (to: string, stop?: string) => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   onRoute: () => boolean;

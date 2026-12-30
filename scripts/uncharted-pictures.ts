@@ -1,6 +1,6 @@
 // Run with node --import tsx scripts/uncharted-pictures.ts [dev server] [options].
-// Makes every picture of the port towns of /uncharted: the arrival view of each
-// port and each of its rooms, in two sizes, as WebP under public/uncharted.
+// Sends studies of illustrated locations to a temporary directory. By default
+// only rooms that still use a 3D render go into the game.
 // Start the dev server first. This passes the 3D code on from it to a page, opens
 // that page in a browser with a graphics card, and the page sends every picture
 // back here. It listens to this computer only.
@@ -8,7 +8,7 @@
 //   --only=highport,occator-bar   only these: a port's arrival view, or one room; `ports` or `rooms` for all of a kind
 //   --ports=highport,occator      everything of these ports
 //   --review=<folder>             also one sheet for each port and each kind of room, to look at
-//   --out=<folder>                where the pictures go, in place of public/uncharted
+//   --out=<folder>                override the output root for both rooms and studies
 //   --browser=<program>           the browser to start. Left out: CHROME, or a Chromium of Playwright
 //   --no-browser                  start none, and say which page to open yourself
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -17,11 +17,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { paintedRooms } from '../src/lib/uncharted/pictures';
 
 const words = process.argv.slice(2);
 const option = (name: string) => words.find((word) => word.startsWith('--' + name + '='))?.slice(name.length + 3);
 const site = words.find((word) => !word.startsWith('--')) ?? 'http://localhost:3002';
 const out = resolve(option('out') ?? 'public/uncharted'),
+  studies = option('out') ? out : join(tmpdir(), 'uncharted-studies'),
   review = option('review') && resolve(option('review')!);
 const port = Number(process.env.PORT ?? 3991),
   here = `http://localhost:${port}`;
@@ -70,7 +72,7 @@ const server = createServer(async (request, response) => {
             console.log(`Too heavy: ${name} is ${Math.round(size / 1024)} kB, over ${Math.round(limit / 1024)} kB`);
           }
         }
-        console.log(`${sizes.size} files, ${Math.round(all / 1024)} kB in all, in ${out}`);
+        console.log(`${sizes.size} files, ${Math.round(all / 1024)} kB in all. Rooms in ${out}/rooms, studies of illustrated locations in ${studies}`);
         if (failed) console.log('Failed: ' + failed);
         return void finish(failed || heavy ? 1 : 0);
       }
@@ -78,7 +80,9 @@ const server = createServer(async (request, response) => {
       const name = url.searchParams.get('name') ?? '';
       const sheet = name.startsWith('review/');
       if (!/^(ports|rooms|review)\/[\w-]+\.webp$/.test(name) || (sheet && !review)) return void response.writeHead(400).end();
-      const file = sheet ? join(review!, name.slice(7)) : join(out, name);
+      const key = name.slice('rooms/'.length).replace(/(-small)?\.webp$/, '');
+      const study = name.startsWith('ports/') || Object.hasOwn(paintedRooms, key);
+      const file = sheet ? join(review!, name.slice(7)) : join(study ? studies : out, name);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, body);
       if (!sheet) sizes.set(name, body.length);

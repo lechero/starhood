@@ -30,6 +30,7 @@ export interface PassageOrder {
   slot?: number;
   // How far astern of that ship she arrives, in km.
   separation?: number;
+  hardDock?: boolean;
 }
 
 // A ship or a station she could fly to from where she is, as the helm lists
@@ -186,7 +187,7 @@ export function passageCourse(
     longitude: 0,
     altitude: radius - site.radiusKm,
     orbitSpeed: radius * rate,
-    passage: { to: order.to, name: order.name },
+    passage: { to: order.to, name: order.name, ...(order.hardDock && { hardDock: true }) },
     // With no berth to take she holds the circle she arrives on.
     ...(order.slot === undefined && {
       intercept: {

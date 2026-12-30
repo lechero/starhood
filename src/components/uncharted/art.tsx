@@ -1,13 +1,12 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
+import type { Contact } from '~/lib/uncharted/stations';
+import type { JSX } from '@solidjs/web';
 import { faces } from '~/lib/uncharted/faces';
 import { portPictures, roomPicture, townOfInk, type Picture } from '~/lib/uncharted/pictures';
 import { roll, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
-// Drawn art for the towns: the arrival view of each port, the six rooms and
-// a portrait for everybody behind a counter. All of it is our own drawing,
-// built from a few shapes and the port's colour, so a new port or a new
-// keeper costs one line of data.
-
+// The SVGs are fallbacks for places and people without a painting.
 const stars = (seed: string, n: number, w: number, h: number) =>
   Array.from({ length: n }, (_, i) => ({
     x: Math.round(roll(seed, 'x', i) * w),
@@ -33,7 +32,7 @@ function Sky(props: { seed: string; top: string; bottom: string }) {
   );
 }
 
-/** A picture taken of a scene. It fills its frame as the drawn art does, and keeps the top, where the signs are. */
+/** Use the smaller file on the deck. A port can also fill the town screen. */
 function Taken(props: { picture: Picture; wide: number }) {
   return (
     <img
@@ -51,10 +50,17 @@ function Taken(props: { picture: Picture; wide: number }) {
 }
 
 /** The view from the shuttle as it comes in to a port: the picture of it, and the drawing where there is none. */
-export function Arrival(props: { town: TownId }) {
+export function Arrival(props: { town: TownId; enlarge?: boolean }) {
   return (
     <Show when={portPictures[props.town]} fallback={<DrawnArrival town={props.town} />}>
-      {(picture) => <Taken picture={picture()} wide={960} />}
+      {(picture) => (
+        <>
+          <Taken picture={picture()} wide={960} />
+          <Show when={props.enlarge}>
+            <Enlarge file={picture().file} alt={picture().alt} label="station view" />
+          </Show>
+        </>
+      )}
     </Show>
   );
 }
@@ -167,7 +173,12 @@ export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
   };
   return (
     <Show when={picture()} fallback={<DrawnRoom place={props.place} ink={props.ink} />}>
-      {(taken) => <Taken picture={taken()} wide={640} />}
+      {(taken) => (
+        <>
+          <Taken picture={taken()} wide={640} />
+          <Enlarge file={taken().file} alt={taken().alt} label="room view" />
+        </>
+      )}
     </Show>
   );
 }
@@ -237,21 +248,90 @@ function DrawnRoom(props: { place: PlaceId; ink: string }) {
 const skins = ['#f1c7a3', '#d9a47a', '#b97a52', '#8a5a3a', '#6a4129', '#e8b792'];
 const hairs = ['#1c1917', '#3b2a1e', '#6b4a2a', '#8f8f93', '#d9d6cf', '#a63d2a', '#2a2f3d'];
 const coats = ['#2b4a6f', '#4a2f5a', '#2f5a4a', '#6a3a2a', '#3a3f4f', '#5a5226', '#27505a'];
-/** A portrait: the picture of somebody who has one in `faces`, and a head drawn from the name otherwise. */
-export function Portrait(props: { id: string; size?: number; label?: string }) {
+/** The same speaker and live reply panel for a station counter or a bridge. */
+export function Dialogue(props: { name: string; role: string; portrait?: JSX.Element; children: JSX.Element }) {
+  return (
+    <div class="uc-keeper" aria-live="polite">
+      {props.portrait}
+      <div>
+        <b>{props.name}</b>
+        <small>{props.role}</small>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+/** A separate waist-up layer, also used in the full-size conversation view. */
+function RoomKeeper(props: { actor: Contact }) {
+  return (
+    <span class="uc-host">
+      <img src={props.actor.portrait} alt={props.actor.name} draggable="false" />
+    </span>
+  );
+}
+
+export function ContactArt(props: { contact: Contact; room: string }) {
+  return (
+    <>
+      <img class="uc-art" src={props.contact.background} alt={props.room} />
+      <RoomKeeper actor={props.contact} />
+      <Enlarge file={props.contact.background} alt={props.room} actor={props.contact} label="room view" />
+    </>
+  );
+}
+
+/** Request the full-size view only when the player opens it. */
+function Detail(props: { actor?: Contact; file: string; alt: string; label: string; close: () => void }) {
+  let dialog!: HTMLDialogElement;
+  onSettled(() => {
+    dialog.showModal();
+  });
+  return (
+    <dialog
+      class="uc-detail"
+      aria-label={props.label}
+      ref={(el) => (dialog = el)}
+      onClose={() => props.close()}
+      onClick={(event) => { if (event.target === dialog) dialog.close(); }}
+    >
+      <div class="uc-print">
+        <img src={props.file} alt={props.alt} />
+        <Show when={props.actor}>{(actor) => <RoomKeeper actor={actor()} />}</Show>
+      </div>
+      <button aria-label="Close picture" onClick={() => dialog.close()}><Glyph name="close" /></button>
+    </dialog>
+  );
+}
+
+function Enlarge(props: { actor?: Contact; file: string; alt: string; label: string }) {
+  const [open, setOpen] = createSignal(false);
+  return (
+    <>
+      <button class="uc-expand" aria-label={'Enlarge ' + props.label} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Glyph name="expand" size={18} />
+      </button>
+      <Show when={open()}>
+        <Detail actor={props.actor} file={props.file} alt={props.alt} label={props.label} close={() => setOpen(false)} />
+      </Show>
+    </>
+  );
+}
+
+/** Use the round crop in compact rows and the whole painting on a person's card. */
+export function Portrait(props: { id: string; size: number; label?: string; full?: boolean }) {
   return (
     <Show when={faces[props.id]} fallback={<Drawn id={props.id} size={props.size} label={props.label} />}>
       {(face) => (
-        <img
-          class="uc-portrait"
-          src={(props.size ?? 64) > 96 ? face().file : face().round}
-          width={props.size ?? 64}
-          height={props.size ?? 64}
-          alt={face().alt}
-          loading="lazy"
-          decoding="async"
-          style={{ 'object-fit': 'cover', 'object-position': 'top' }}
-        />
+        <Show when={props.full} fallback={
+          <img class="uc-portrait" src={face().round} width={props.size} height={props.size}
+            alt={face().alt} loading="lazy" decoding="async" />
+        }>
+          <span class="uc-bust" style={{ width: props.size + 'px' }}>
+            <img src={face().file} width="512" height="640" alt={face().alt} loading="lazy" decoding="async" />
+            <Enlarge file={face().file} alt={face().alt} label={props.label ?? 'portrait'} />
+          </span>
+        </Show>
       )}
     </Show>
   );

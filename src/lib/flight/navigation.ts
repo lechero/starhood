@@ -35,6 +35,8 @@ export interface Order {
   cruiseKmS?: number;
   /** A delay is safe only while still in the starting orbit. */
   parkingPeriod?: number;
+  /** A ship keeping company waits on the fleet's orbit, which may be inclined. */
+  holding?: Pick<Course, 'arrival' | 'intercept'>;
   /** Station index when starting from a completed rendezvous. */
   stationSlot?: number;
 }
@@ -72,7 +74,7 @@ export interface Course {
   longitude: number;
   peakSpeed: number;
   /** A flight between two orbits of one world, and what it flies to: its chart key and its name. */
-  passage?: { to: string; name: string };
+  passage?: { to: string; name: string; hardDock?: boolean };
   intercept?: {
     number: number;
     separation: number;
@@ -98,6 +100,19 @@ const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const copy = (s: Waypoint): State => ({ ...s, position: [...s.position], velocity: [...s.velocity], impact: null });
 export const stationRadius = (body: Body) => Math.max(2.15 * body.radiusKm, (body.rings?.outerKm ?? 0) * 1.2);
+
+export function holdAt(course: Pick<Course, 'arrival' | 'intercept'>, elapsed: number, centre: Vec3, velocity: Vec3): State {
+  const { radial, tangent, rate } = course.intercept!;
+  const a = (elapsed - course.arrival) * rate,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  return {
+    elapsed,
+    impact: null,
+    position: add(centre, add(scale(radial, c), scale(tangent, s))),
+    velocity: add(velocity, add(scale(radial, -rate * s), scale(tangent, rate * c))),
+  };
+}
 
 /** Eight circular equatorial ports. The pole already encodes retrograde
  * rotation. Longitude is measured relative to the spinning surface. */
@@ -610,6 +625,10 @@ export function planCourse(system: StarSystem, order: Order): Course {
           order.stationSlot,
         );
         Object.assign(start, next.state);
+      } else if (order.holding) {
+        const elapsed = Math.min(until, start.elapsed + period / 192);
+        const velocity = gravity.velocity(offset, elapsed);
+        Object.assign(start, holdAt(order.holding, elapsed, gravity.position(offset), velocity));
       } else if (yard && parkingPeriod) {
         const elapsed = Math.min(until, start.elapsed + parkingPeriod / 192);
         const rate = TAU / parkingPeriod;

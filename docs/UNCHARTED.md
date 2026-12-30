@@ -4,6 +4,30 @@ Open [Uncharted](/uncharted). You are the captain and owner of one small freight
 
 The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the clock work as they do there. What is different is who pays.
 
+## Visiting another ship
+
+From **Port**, expand **Ships in Earth orbit** or **Ships in lunar orbit**. Select a vessel for a flight time and fuel estimate. Take on enough fuel for the way back and settle your berth before choosing **Fly to**. The first burn sequence brings you to a safe distance astern.
+
+Choose **Hard dock** at the bottom of the chart or on the Port board. The helm closes the gap to the stern collar. Once the clamps lock, the captain welcomes you aboard. Reloading while docked brings you back to the same bridge.
+
+- **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days.
+- **Hull repairs** shows the price, repair limit and time required. Tenders and the mining base can fully restore a hull. Warships offer field repairs. Scouts, the watch frigate and the survey lab point you to a nearby tender. Confirming the order advances the clock through the work.
+- **Missions** offers **Cargo** and **Passengers** for other captains. Choose a local delivery or an Earth–Moon crossing. Check the recipient, pay, deadline, space and possible tip. **Accept & load** reserves the pods and cabins and advances the clock. A captain posts fresh assignments every three game days. **Port** keeps the station contracts, paid at the destination job board.
+- **Undock & set course** releases the clamps and opens the course review. Check fuel, then choose **Execute course** to fly. You can reopen the route in **Jobs**. For a crossing, settle the berth fee at the far end and fly the plotted last leg. Go to the named ship, choose **Hard dock**, then **Hand over** on its bridge to collect payment. The handover shows bonuses and late deductions before you confirm.
+- **Rumours** offers a lead on another ship and a port price. Set a course from the conversation, **Port → Rumour routes** or the bar. The helm identifies a port by its orbital berth. Captain reports expire with the posting period. Prices and stock can change before you arrive.
+- **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
+- **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
+
+**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Port** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
+
+## Ashore
+
+At Earth and the Moon, choose a room on the station map. Each facility keeps its own three or four decks. Tap a lift number or a deck in the lower strip to see the people and services there. **All decks** restores the whole cutaway. A gold light marks waiting business. Choose **Shuttle** to return aboard. You can also press 1 through 5 from any deck to reach the harbour office, exchange, shipyard, bar or canteen, and job board in that order. Escape closes a picture, returns you to the map, then takes you aboard.
+
+At other ports, choose a person in the square to visit their counter. The numbers beside them also work as keyboard shortcuts. A gold number marks waiting business. Some harbour keepers run a second counter. Look for a blue ship at the workshop. On a narrow screen there is a directory below the street. Open a portrait or the station thumbnail for a closer look. Escape closes the picture, takes you back to the square, then back aboard.
+
+See [Orbital Blue Hour](UNCHARTED-ART.md) for the art direction, file sizes and placement of the keepers.
+
 ## A first run
 
 1. On the **Port** board choose **Go ashore**. The shuttle takes you across to Highport.

@@ -193,6 +193,8 @@ export type Passage = {
   to: string;
   name: string;
   state: 'underway' | 'keeping';
+  /** Final approach under way, or clamps locked once keeping station. */
+  hardDock?: boolean;
   // Under way: when she lights the drive, and when she is there.
   departure?: number;
   arrival?: number;

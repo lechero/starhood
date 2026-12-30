@@ -83,7 +83,7 @@ const idle = (ship: Ship): Ship => (ship.game.busy && ship.game.busy.until > shi
 export function settle(ship: Ship, captain: Captain): Ship {
   const town = here(ship);
   let next = ship;
-  for (const job of next.game.jobs.filter((j) => j.loaded && j.to === town)) next = done(next, handOver(next.game, job.id), 'Hand over');
+  for (const job of next.game.jobs.filter((j) => !j.recipient && j.loaded && j.to === town)) next = done(next, handOver(next.game, job.id), 'Hand over');
   for (const goods of goodsIds) {
     const pods = ownPods(next.game, goods);
     if (pods && quoteSell(next.game, town, goods, pods) !== undefined) next = done(next, sell(next.game, town, goods, pods), 'Sell');

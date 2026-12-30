@@ -43,9 +43,9 @@
 .uc-next b {font:620 15px/1.25 var(--font-sans);color:#fff}
 .uc-next span {font:500 12.5px/1.4 var(--font-sans);color:#c5d9ea}
 
-.uc-portcard {position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:118px;padding:11px;border-radius:13px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff1f}
+.uc-portcard {position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:clamp(128px,20dvh,196px);padding:11px;border-radius:13px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff1f}
 .uc-portcard .uc-art {position:absolute;inset:0;width:100%;height:100%}
-.uc-portcard::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#04080fd9)}
+.uc-portcard::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#04080ff5)}
 .uc-portcard > :not(.uc-art) {position:relative;z-index:1}
 .uc-portcard small {display:block;font:600 10px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 .uc-portcard b {font:640 18px/1.2 var(--font-sans);color:#fff}
@@ -101,7 +101,23 @@
 .uc-people b {font:620 13px/1.2 var(--font-sans);color:#fff}
 .uc-people small {font:500 11px/1.35 var(--font-sans);color:#9fc0d8}
 .uc-people p {margin:2px 0;font:500 12px/1.4 var(--font-sans);color:#d5e3f0}
-.uc-portrait {flex:none;border-radius:10px}
+.uc-portrait {flex:none;border-radius:50%;box-shadow:0 0 0 1px #acd8ff40}
+.uc-bust {position:relative;display:block;flex:none;max-width:32%}
+.uc-bust img {width:100%;height:auto;border-radius:9px;box-shadow:0 0 0 1px #d7ecff29}
+.uc-expand,.uc-detail button {display:grid;place-items:center;position:absolute;z-index:2;right:16px;bottom:16px;width:44px;height:44px;color:white;background:#050b13c9;border-radius:50%;box-shadow:0 0 0 1px #cee6fd45;cursor:zoom-in}
+.uc-town:not([data-arrival]) .uc-town-art .uc-expand {left:12px;right:auto;top:12px;bottom:auto}
+.uc-bust .uc-expand {inset:0;width:100%;height:100%;border-radius:9px;place-items:end;padding:6px;box-shadow:none;background:transparent}
+.uc-bust .uc-expand svg {padding:3px;box-sizing:content-box;border-radius:5px;background:#050b13b3}
+.uc-expand:hover,.uc-expand:focus-visible {box-shadow:0 0 0 2px var(--ink,#8be4ff)}
+.uc-detail {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;background:#03070df7}
+.uc-detail[open] {display:grid;place-items:center}
+.uc-detail::backdrop {background:#03070d}
+.uc-print {position:relative;max-width:100vw}
+.uc-print > img {display:block;max-width:100vw;max-height:100dvh;width:auto;height:auto}
+.uc-host {position:absolute;bottom:0;left:45%;height:94%;transform:translateX(-50%);pointer-events:none}
+.uc-host img {position:relative;display:block;width:auto;height:100%;max-width:none;filter:drop-shadow(1px 2px 3px #020617aa)}
+
+.uc-detail button {top:max(14px,env(safe-area-inset-top));bottom:auto;cursor:pointer}
 
 .uc-jobs {display:grid;gap:8px}
 .uc-jobs article {display:grid;gap:5px;padding:10px 11px;border-radius:12px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff14}
@@ -153,24 +169,15 @@
 .uc-emblem {width:11px;height:11px;rotate:45deg;background:var(--ink);box-shadow:0 0 10px var(--ink)}
 .uc-town-title h2 {margin:5px 0 3px;font:680 clamp(26px,3.2vw,40px)/1.05 var(--font-sans);letter-spacing:-.025em;color:#fff}
 .uc-town-title p {margin:0;font:500 14px/1.45 var(--font-sans);color:#cfe0ef}
-.uc-keeper {display:flex;gap:12px;align-items:flex-start;margin:0 16px;padding:11px;border-radius:14px;background:#0c1d2ed9;box-shadow:inset 0 0 0 1px #ffffff1f}
+.uc-keeper {display:flex;gap:16px;align-items:center;margin:0 16px;padding:11px;border-radius:14px;background:#0c1d2ed9;box-shadow:inset 0 0 0 1px #ffffff1f}
 .uc-keeper > div {display:grid;gap:1px;min-width:0}
-.uc-keeper b {font:640 14px/1.2 var(--font-sans);color:#fff}
+.uc-keeper b {font:640 17px/1.2 var(--font-sans);color:#fff}
 .uc-keeper small {font:550 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 .uc-keeper p {margin:5px 0 0;font:500 13.5px/1.45 var(--font-sans);color:#e6f0fa}
 .uc-back {position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:clamp(16px,4vw,56px);display:flex;align-items:center;gap:9px;min-height:40px;padding:0 14px;border-radius:11px;background:#07111ce6;color:#fff;font:600 13px/1 var(--font-sans);box-shadow:inset 0 0 0 1px #ffffff33}
 .uc-back:hover {background:#12304a}
 .uc-town kbd {padding:2px 6px;border-radius:5px;background:#ffffff1f;font:600 10.5px/1.3 var(--font-mono);color:#cfe0ef}
 .uc-town-body {min-height:0;overflow-y:auto;padding:18px clamp(16px,4vw,56px) 22px;scrollbar-width:thin}
-.uc-doors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:1120px}
-.uc-door {position:relative;display:flex;align-items:center;gap:14px;min-height:96px;padding:14px 16px;border-radius:16px;text-align:left;color:var(--ink);background:linear-gradient(150deg,#0f2233,#091724);box-shadow:inset 0 0 0 1px #a7d6ff24}
-.uc-door:hover {background:linear-gradient(150deg,#15314a,#0c2033);box-shadow:inset 0 0 0 1px var(--ink)}
-.uc-door span {flex:1;min-width:0;display:grid;gap:2px}
-.uc-door b {font:640 16px/1.2 var(--font-sans);color:#fff}
-.uc-door small {font:500 12px/1.3 var(--font-sans);color:#a9c0d6}
-.uc-door small:first-of-type {color:#dbe8f4}
-.uc-door kbd {align-self:flex-start}
-.uc-mark {position:absolute;top:12px;left:12px;width:9px;height:9px;border-radius:50%;background:#ffd34d;box-shadow:0 0 10px #ffd34d}
 .uc-shuttle {display:flex;align-items:center;gap:8px;margin:16px 0 0;font:500 12.5px/1.4 var(--font-sans);color:#9fb4c8}
 
 .uc-room {display:grid;gap:9px;max-width:920px}
@@ -210,18 +217,31 @@
   .uc-town-body {grid-column:2;grid-row:1;padding:clamp(72px,10dvh,92px) clamp(20px,3vw,48px) 22px clamp(18px,2.4vw,34px)}
   .uc-state {grid-column:1 / -1}
   .uc-back {top:clamp(18px,3.4dvh,34px);right:clamp(20px,3vw,48px)}
-  .uc-doors {grid-template-columns:repeat(2,minmax(0,1fr))}
+
+}
+
+/* In a short window, scroll the whole room so the keeper cannot hide the commands. */
+@media (max-height:639px) {
+  .sd > .uc-town {grid-template-columns:1fr;grid-template-rows:auto 1fr auto;overflow-y:auto}
+  .uc-town-head {position:relative;grid-column:1;grid-row:1;min-height:0;overflow:visible;padding:0}
+  .uc-town .uc-town-body {grid-column:1;grid-row:2;overflow:visible;padding-top:14px}
+  .uc-town-art {max-height:160px}
 }
 
 /* Cards that ask for an answer */
 .sd > .uc-veil {position:absolute;inset:0;z-index:95;display:grid;place-items:center;padding:16px;background:#03070dcc;backdrop-filter:blur(6px)}
 .uc-card {width:min(640px,100%);max-height:100%;overflow-y:auto;display:grid;gap:10px;padding:22px 24px;border-radius:18px;background:linear-gradient(160deg,#10273b,#081524);box-shadow:0 24px 80px #000c,inset 0 0 0 1px #a7d6ff3d;color:#e9f4ff;animation:uc-in .25s ease-out}
-.uc-card > small {display:flex;align-items:center;gap:6px;font:600 10.5px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#8fd4ff}
+.uc-card > small,.uc-chapter small {display:flex;align-items:center;gap:6px;font:600 10.5px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#8fd4ff}
 .uc-card h2 {margin:0;font:680 26px/1.1 var(--font-sans);letter-spacing:-.02em;color:#fff}
 .uc-card p {margin:0;font:500 14.5px/1.6 var(--font-sans);color:#dfeaf5}
 .uc-card .uc-go {justify-self:start;margin-top:4px}
+.uc-chapter {display:grid;gap:6px}
+.uc-chapter:has(.uc-art) {position:relative;isolation:isolate;align-content:end;margin:-22px -24px 4px;min-height:clamp(124px,24dvh,230px);padding:18px 24px}
+.uc-chapter .uc-art,.uc-chapter:has(.uc-art)::after {position:absolute;inset:0;z-index:-1}
+.uc-chapter:has(.uc-art)::after {content:"";background:linear-gradient(0deg,#10273b,transparent 65%),linear-gradient(55deg,#071321db,transparent 60%)}
+.uc-chapter:has(.uc-art) h2 {font-size:36px;line-height:1}
 .uc-signed {list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.uc-signed li {display:flex;gap:9px;align-items:flex-start;font:500 12px/1.4 var(--font-sans);color:#c9dbeb}
+.uc-signed li {display:flex;gap:12px;align-items:center;font:500 12px/1.4 var(--font-sans);color:#c9dbeb}
 .uc-signed b {color:#fff}
 .uc-two {display:flex;flex-wrap:wrap;gap:8px}
 .uc-meeting {width:min(860px,100%)}
@@ -238,18 +258,29 @@
 .uc-answers .uc-go {align-self:stretch}
 
 @media (max-width:820px) {
-  .uc-doors {grid-template-columns:1fr 1fr}
-  .uc-keeper {position:static;max-width:none;margin:10px 16px 0}
+  .uc-keeper {gap:12px}
+  .uc-keeper .uc-bust {max-width:26%}
   .uc-town-art {height:auto;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end}
   .uc-town-art .uc-art {position:absolute;inset:0}
-  .uc-town-title {position:relative;left:auto;bottom:auto;max-width:none;padding:64px 16px 0}
+  .uc-town-title {margin-top:-38px}
   .uc-answers {grid-template-columns:1fr}
   .uc-signed {grid-template-columns:1fr}
+  .uc-signed .uc-portrait {height:44px;width:44px}
   .uc-reach {grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px) {
-  .uc-doors {grid-template-columns:1fr}
-  .uc-door {min-height:72px}
   .uc-cmds {grid-template-columns:1fr}
   .uc-table {font-size:11.5px}
+}
+
+/* Leave the illustrated host unobstructed when the counter stacks above the controls. */
+@media (max-width:979px) and (min-height:521px), (max-width:520px) and (orientation:portrait) {
+  .uc-town:not([data-arrival]) .uc-town-head {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .uc-town:not([data-arrival]) .uc-town-art,.uc-keeper {grid-column:1/-1}
+  .uc-town:not([data-arrival]) .uc-town-title {grid-column:1;grid-row:2;margin:0;padding-right:0}
+  .uc-town:not([data-arrival]) .uc-back {grid-column:2;grid-row:2;position:static;align-self:start;margin-right:12px;padding:0 10px;font-size:12px}
+  .uc-town:not([data-arrival]) .uc-back kbd {display:none}
+  .uc-town:not([data-arrival]) .uc-town-title h2 {font-size:clamp(20px,5vw,26px)}
+  .uc-town:not([data-arrival]) .uc-town-title small {font-size:9px;letter-spacing:.04em}
+  .uc-town:not([data-arrival]) .uc-town-art::after {display:none}
 }

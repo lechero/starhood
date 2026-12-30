@@ -1,3 +1,4 @@
+import { captainOf } from './captains';
 import { siteOf, sites, trueReserve } from './claims';
 import { hires, has, looking, stationNames } from './crew';
 import { goodsNames, listPrice } from './goods';
@@ -23,8 +24,8 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
   const day = dayOf(game.at);
   const out: Rumour[] = [];
   // A rumour is true for a window of days, and stops with it: the id carries the window, so it is told once.
-  const add = (kind: RumourKind, key: string, text: string, days: number) =>
-    out.push({ id: [kind, town, key].join(':') + '@' + Math.floor(day / days), kind, text, town, heard: game.at, until: (Math.floor(day / days) + 1) * days * DAY });
+  const add = (kind: RumourKind, key: string, text: string, days: number, target?: TownId) =>
+    out.push({ id: [kind, town, key].join(':') + '@' + Math.floor(day / days), kind, text, town, target, heard: game.at, until: (Math.floor(day / days) + 1) * days * DAY });
   // No rumour is told the way the last one heard was, nor the way of another of its kind today.
   const lately = (kind: RumourKind) => [...out.filter((r) => r.kind === kind).map((r) => r.text).reverse(), ...game.rumours.slice(0, 1).map((r) => r.text)];
   // Prices: the best place to carry what this port sells.
@@ -34,12 +35,12 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
       .filter((t) => t !== town && towns[t].wants.includes(goods))
       .sort((a, b) => listPrice(b, goods)! - listPrice(a, goods)!)[0];
     if (best && listPrice(best, goods)! > here * 1.3)
-      add('price', goods + '>' + best, say.rumour('price', { goods: goodsNames[goods], cargo: goodsNames[goods].toLowerCase(), to: towns[best].name, here: cr(here), there: cr(listPrice(best, goods)!) }, [game.seed, town, goods, day], lately('price')), 20);
+      add('price', goods + '>' + best, say.rumour('price', { goods: goodsNames[goods], cargo: goodsNames[goods].toLowerCase(), to: towns[best].name, here: cr(here), there: cr(listPrice(best, goods)!) }, [game.seed, town, goods, day], lately('price')), 20, best);
   }
   // Jobs: what the board at another port holds today.
   for (const other of townIds.filter((t) => t !== town)) {
     const offer = board(game, other).sort((a, b) => b.pay - a.pay)[0];
-    if (offer) add('job', offer.id, say.rumour('job', { town: towns[other].name, job: offer.title, pay: cr(offer.pay) }, [game.seed, town, offer.id, day], lately('job')), WINDOW_DAYS);
+    if (offer) add('job', offer.id, say.rumour('job', { town: towns[other].name, job: offer.title, pay: cr(offer.pay) }, [game.seed, town, offer.id, day], lately('job')), WINDOW_DAYS, other);
   }
   // Claims: a site whose ground is better than its paper.
   for (const s of sites.filter((x) => !game.deeds.some((d) => d.site === x.id)))
@@ -50,7 +51,7 @@ export function rumoursAt(game: Game, town: TownId): Rumour[] {
   // Crew: somebody looking for a berth at another port.
   for (const p of hires.filter((x) => x.town !== town && !has(game, x.id)))
     if (roll(game.seed, 'crew-rumour', p.id, Math.floor(day / CREW_DAYS)) < 0.35)
-      add('crew', p.id, say.rumour('crew', { name: p.name, town: towns[p.town].name, desk: stationNames[p.station], wage: cr(p.wage), was: p.was }, [game.seed, town, p.id, day], lately('crew')), CREW_DAYS);
+      add('crew', p.id, say.rumour('crew', { name: p.name, town: towns[p.town].name, desk: stationNames[p.station], wage: cr(p.wage), was: p.was }, [game.seed, town, p.id, day], lately('crew')), CREW_DAYS, p.town);
   return out;
 }
 
@@ -83,6 +84,9 @@ export function round(game: Game, kind?: RumourKind): Did {
 /** Whether a rumour is still true on this day: for the test that checks every one. */
 export function holdsTrue(game: Game, rumour: Rumour) {
   if (rumour.until <= game.at) return false;
+  // A captain reports an observed price. Keep that dated lead for this
+  // posting period even when the player has since filled the other order.
+  if (rumour.lead) return !!rumour.source && captainOf(rumour.id.split(':')[1])?.ship.name === rumour.source;
   const [kind, town, rest] = rumour.id.split(':') as [RumourKind, TownId, string];
   const key = rest.split('@')[0];
   if (kind === 'price') {

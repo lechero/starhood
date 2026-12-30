@@ -1,6 +1,6 @@
 // Run with node --import tsx scripts/uncharted-people.ts
-// Takes the portrait of everybody on /uncharted: public/uncharted/people/<id>.webp,
-// 512 × 640, and <id>-small.webp, a round 96 × 96 with nothing outside the circle.
+// Renders 3D portrait studies to a temporary directory. The illustrated cast
+// in public/uncharted/people is maintained separately (docs/UNCHARTED-ART.md).
 // The looks are in src/engine/uncharted/people/looks.ts.
 //
 // Start the dev server first. This passes the 3D code on from it to a page of
@@ -10,6 +10,7 @@
 //
 //   --only=odile-brandt,agent   these people only
 //   --site=http://127.0.0.1:3017 where the dev server is (default http://localhost:3000)
+//   --out=<folder>              destination for the 3D studies
 //   --review=<folder>           where the sheets to look at go (default: a folder in the temp directory)
 //   --turns                     also a sheet of everybody from both sides, to look for loose parts
 //   --rough=1.6                 a coarser net, for a quick look
@@ -21,13 +22,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2),
   flag = (name: string) => args.find((a) => a === '--' + name || a.startsWith('--' + name + '='))?.split('=').slice(1).join('=');
 const has = (name: string) => args.includes('--' + name);
 const site = flag('site') ?? 'http://localhost:3000',
-  folder = fileURLToPath(new URL('../public/uncharted/people', import.meta.url)),
+  folder = resolve(flag('out') ?? join(tmpdir(), 'uncharted-people', 'studies')),
   review = resolve(flag('review') ?? join(tmpdir(), 'uncharted-people')),
   port = Number(process.env.PORT ?? 3992),
   here = `http://localhost:${port}`,

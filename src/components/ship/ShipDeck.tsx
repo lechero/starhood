@@ -327,6 +327,7 @@ export function ShipDeck(props: {
   // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
+  frameBoard?: string;
   // Her own hull for the main view.
   hull?: () => Promise<PlayerHullSpec>;
 }) {
@@ -375,7 +376,6 @@ export function ShipDeck(props: {
     const state = played();
     return state === undefined ? undefined : profile().game?.flags?.(state);
   });
-  const [frameDocked, setFrameDocked] = createSignal<string>();
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
   const drives = () => (played(), profile().game?.drives(session.extra) ?? profile().ship.drives);
@@ -2880,6 +2880,7 @@ export function ShipDeck(props: {
             elapsed: ship.clock.elapsed,
             world: ship.reference.id,
             phase: ship.phase,
+            withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
             jd: ship.epoch + ship.clock.elapsed / 86400,
@@ -3927,7 +3928,10 @@ export function ShipDeck(props: {
       ? { from: course.origin, to: course.target, seconds: course.arrival - course.departure, fuelKg: course.fuelUsed }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
-  const gameHold = (course?: Course | null) => profile().game?.hold(session.extra, gameAsk(course));
+  const gameHold = (course?: Course | null) =>
+    session.company?.hardDock && current?.passage?.hardDock
+      ? 'Undock before setting a course'
+      : profile().game?.hold(session.extra, gameAsk(course));
   const gameWarning = () => (played(), s().course ? profile().game?.warn?.(session.extra, gameAsk(s().course)) : undefined);
   function execute() {
     if (onRun()) return openShuttle();
@@ -4239,13 +4243,29 @@ export function ShipDeck(props: {
       if (taken) session.nav.replan();
       return taken;
     },
+    flyTo,
+    hardDock(to) {
+      const hold = passageHold();
+      if (hold) return hold;
+      settle();
+      const reason = session.hardDock(to, profile().ship.lengthM);
+      if (reason) return reason;
+      setOpen(false);
+      refresh();
+    },
+    undock(to) {
+      if (session.undock(to)) refresh();
+    },
     hold: () => (played(), gameHold(s().planning ? s().course : undefined)),
     warning: gameWarning,
     pause(on) {
-      if (session.ship.clock.paused === on || s().planning) return;
-      settle();
+      if (session.ship.clock.paused === on || session.nav.planning) return;
       session.ship.clock.paused = on;
-      refresh();
+      // A story card or encounter can stop the clock in response to a
+      // published tick. Let the next frame publish and save that pause
+      // without re-entering the deck from the game effect.
+      if (on) navigationUpdated();
+      else refresh();
     },
     wait(seconds) {
       const { clock, course } = session.ship;
@@ -4259,15 +4279,23 @@ export function ShipDeck(props: {
     },
     sheet,
     change: changeSheet,
-    dock: setFrameDocked,
     boards(answer) {
       frameBoard = answer;
     },
-    course(to) {
+    course(to, stop) {
       // The picker's filter may hide worlds: a course asked for by name shows them all.
       setKinds('All');
-      chooseWorld(to);
-      navigation(true);
+      if (stop) {
+        chooseStop(to, stop);
+        // A named destination is already selected. Show the course review
+        // directly, keeping the full picker accessible from the review.
+        if (hasDock()) return reviewCourse();
+        setFolded(false);
+        setOpen(false);
+      } else {
+        chooseWorld(to);
+        navigation(true);
+      }
     },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
     onRoute: routeLens,
@@ -5057,6 +5085,7 @@ export function ShipDeck(props: {
       const site = !preview() && s().berth;
       if (site) return site.name + ' · ' + berthNames[dockAt(site)];
       const passage = !preview() && s().passage;
+      if (passage && passage.hardDock) return (passage.state === 'keeping' ? 'Docked with ' : 'Docking with ') + passage.name;
       if (passage) return passage.state === 'keeping' ? beside(passage) : 'Bound for ' + passage.name;
       return preview() ? 'Course preview' : phaseLabel() + (s().orbit && parked() ? ' · ' + s().orbit!.host.name : '');
     },
@@ -5934,7 +5963,7 @@ export function ShipDeck(props: {
       data-tray={hasDock() ? tray() : undefined}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
-      data-board={deckBoard() ?? frameDocked()}
+      data-board={deckBoard() ?? props.frameBoard}
       data-swapped={swapped()}
       data-list={hasDock() && !!snapshot() && planning() && open()}
       data-economy={economyInk()}
