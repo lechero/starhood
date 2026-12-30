@@ -35,6 +35,8 @@ describe('U13: the story', () => {
     expect(aboard.purse).toBe(start.purse);
     expect(nextOrder(aboard)?.id).toBe('ashore');
     expect(firstBriefing(aboard)).toContain('30 cr');
+    expect(firstBriefing(aboard, 'Meridian 08')).toMatch(/Meridian 08.*30 cr/);
+    expect(firstBriefing(aboard, 'Defender')).not.toContain('Moon');
     expect(firstBriefing({ ...aboard, crew: [] })).toContain('60 cr');
     expect(firstBriefing(readGame(JSON.parse(JSON.stringify(aboard)))!)).toBe(firstBriefing(aboard));
     expect(firstBriefing(leaveStory(aboard))).toBeUndefined();

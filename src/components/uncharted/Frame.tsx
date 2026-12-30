@@ -25,7 +25,7 @@ import { cradleLooks } from './cradle-look';
 import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
-import { Pip, StoryCard } from './Pip';
+import { Advisor, Pip, StoryCard } from './Pip';
 import { DeckPlan } from './DeckPlan';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
@@ -77,7 +77,7 @@ const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUp
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
-  const { game, change, now } = usePlay(deck, ui);
+  const { game, change, now, fuel } = usePlay(deck, ui);
   const town = () => game().call?.town;
   function ashore(place?: PlaceId) {
     const here = town();
@@ -127,24 +127,83 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (to) return 'Bound for ' + worldName(to) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
     return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
   };
-  return { ashore, go, goWord, where, town };
+  // The advisor and Status offer the same move, with a shorter button on the deck.
+  const plot = (to: TownId) => {
+    ui().setBoard(undefined);
+    deck().course(towns[to].world);
+  };
+  const action = createMemo(() => {
+    const g = game();
+    const here = g.call?.town;
+    if (g.busy || runsOf(g).length || !here) return;
+    const report = firstBriefing(g, deck().status().plot?.name);
+    if (report) return { label: 'Go ashore', title: 'Go ashore at Highport', hint: report, run: () => ashore() };
+    const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
+    if (delivery) return { label: 'Job board', title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'I’ve checked the manifest. Hand over ' + delivery.title + ' to get paid.', run: () => ashore('jobs') };
+    const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
+    if (waiting) return { label: 'Job board', title: 'Load ' + waiting.title, hint: 'We’re still waiting on a load for ' + towns[waiting.to].name + '. Let’s check the job board.', run: () => ashore('jobs') };
+    if (!g.call!.berthPaid || Math.round(g.owed) > g.purse) {
+      const due = !g.call!.berthPaid ? berthFee(g, here) : Math.round(g.owed);
+      if (due > g.purse) return { label: 'Earn credits', title: 'Earn ' + cr(due - g.purse) + ' to clear departure', hint: 'Try a local run or look for a job paid in advance.', run: () => ui().setBoard('earn') };
+      return { label: 'Harbour office', title: (!g.call!.berthPaid ? 'Pay the berth fee' : 'Pay the crew') + ' · ' + cr(due), hint: 'We can’t cast off until we settle up at the harbour office.', run: () => ashore('harbour') };
+    }
+    if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { label: 'Shipyard', title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
+    if (g.craft.some((c) => c.away)) return { label: 'Ship', title: 'Recall mining craft', hint: castOffHold(g), run: () => ui().setBoard('ship') };
+    const job = g.jobs.find((j) => j.loaded);
+    if (job?.recipient && job.to === here) {
+      const captain = captainOf(job.recipient);
+      if (captain) return { label: 'Jobs', title: 'Hard dock with ' + captain.ship.name, hint: job.title + ' · Open Jobs to plot a course.',
+        run: () => ui().setBoard('jobs') };
+    }
+    if (job) {
+      const fuelKg = Math.ceil(typicalBurn(here, job.to, g) * magpie.tankKg);
+      const days = Math.min(sheet(g).provisionsDays, Math.ceil(typicalDays(here, job.to, g)) + 1);
+      if (fuel() < fuelKg || daysAboard(g) < days) {
+        return {
+          label: 'Harbour office', title: 'Stock up for ' + towns[job.to].name,
+          hint: 'I’d allow ' + fuelKg.toLocaleString('en-US') + ' kg of fuel and ' + daysOf(days) + ' of stores. Let’s visit the harbour office.',
+          run: () => ashore('harbour'),
+        };
+      }
+      return { label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name, hint: nextStep(g, job), run: () => plot(job.to) };
+    }
+    const order = nextOrder(g);
+    if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
+    return { label: 'Harbour office', title: 'Visit the harbour office', hint: 'Top up fuel and stores or plan your next crossing.', run: () => ashore('harbour') };
+  });
+  return { ashore, go, goWord, where, plot, action };
 }
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const { game, fuel, now } = usePlay(() => props.deck, () => props.ui);
   const ways = useWays(() => props.deck, () => props.ui);
-  const [dismissed, dismiss] = createSignal<number>();
-  const briefing = createMemo(() => {
-    const g = game();
-    if (dismissed() === g.seed || props.ui.board() || props.deck.sheet() || props.deck.preview() ||
-        props.deck.fan.open() || g.meeting || g.signal || g.hail || props.deck.status().passage) return;
-    return firstBriefing(g);
-  });
   const message = createMemo(() => {
     const g = game();
     if (!g.hail || !g.inPort || g.meeting || g.signal || unread(g) || props.ui.board() || props.deck.sheet() ||
         props.deck.preview() || props.deck.fan.open() || props.deck.status().passage?.hardDock) return;
     return incomingHail(g);
+  });
+  // Keep the captain’s choice for this visit. A new game gets its own introduction.
+  const [choice, setChoice] = createSignal<{ seed: number; ashore: number; open: boolean }>();
+  const advisor = () => !props.ui.board() && !props.deck.sheet() && !props.deck.preview() &&
+    !props.deck.fan.open() && !props.deck.helm.shown() && !game().meeting && !game().signal &&
+    !message() && !unread(game()) && props.deck.status().passage?.state !== 'keeping';
+  const expanded = createMemo(() => {
+    if (!advisor()) return false;
+    const g = game();
+    const last = choice();
+    return last?.seed === g.seed && last.ashore === g.tally.ashore ? last.open : !!firstBriefing(g);
+  });
+  const togglePip = () => setChoice({ seed: game().seed, ashore: game().tally.ashore, open: !expanded() });
+  const advice = createMemo(() => {
+    const step = ways.action();
+    if (step) return step;
+    const g = game();
+    const run = runsOf(g)[0];
+    const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + '. I’ll track the flight.' :
+      g.busy ? g.busy.what + ' · ' + hoursLeft(g.busy.until - now()) + ' to go.' :
+      ways.where() + '. ' + (g.inPort ? 'Choose our next destination, Captain.' : 'I’ll keep an eye on our fuel and stores.');
+    return { label: 'Status', title: 'Ship status', hint, run: () => board('port', false) };
   });
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
@@ -212,45 +271,39 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </button>
       <nav class="am-shortcuts" aria-label="Captain’s shortcuts">
         <DockKey compact deck={props.deck} ui={props.ui} />
-        <Show when={game().call}>
-          {(call) => (
-            <button data-tool="ashore" data-live aria-label={'Go ashore at ' + towns[call().town].name} title={'Go ashore at ' + towns[call().town].name} onClick={() => ways.ashore()}>
-              <Icon name="harbour" size={23} />
-              <span>Ashore</span>
+        <Show when={advisor()} fallback={
+          <>
+            <Show when={game().call}>
+              {(call) => (
+                <button data-tool="ashore" data-live aria-label={'Go ashore at ' + towns[call().town].name} title={'Go ashore at ' + towns[call().town].name} onClick={() => ways.ashore()}>
+                  <Icon name="harbour" size={23} />
+                  <span>Ashore</span>
+                </button>
+              )}
+            </Show>
+            <button
+              data-tool="course"
+              data-live={props.deck.preview()}
+              aria-label="Course"
+              title={props.deck.mark()?.name ? 'Course · ' + props.deck.mark()!.name : 'Course'}
+              aria-expanded={props.deck.sheet() === 'course' ? 'true' : 'false'}
+              onClick={() => sheetOf('course')}
+            >
+              {props.deck.mark()?.icon ?? <DeckIcon name="course" size={21} />}
+              <span>{props.deck.mark()?.name ?? 'Course'}</span>
             </button>
-          )}
+          </>
+        }>
+          <Advisor
+            mark={props.deck.mark()} open={expanded()} toggle={togglePip}
+            purse={cr(game().purse)} ledger={() => board('ledger')}
+            course={() => sheetOf('course')} step={advice()}
+            port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
+          />
         </Show>
-        <button
-          data-tool="course"
-          data-live={props.deck.preview()}
-          aria-label="Course"
-          title={props.deck.mark()?.name ? 'Course · ' + props.deck.mark()!.name : 'Course'}
-          aria-expanded={props.deck.sheet() === 'course' ? 'true' : 'false'}
-          onClick={() => sheetOf('course')}
-        >
-          {props.deck.mark()?.icon ?? <DeckIcon name="course" size={21} />}
-          <span>{props.deck.mark()?.name ?? 'Course'}</span>
-        </button>
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'story'}>
-        <Show when={briefing()}>
-          {(report) => (
-            <section class="uc-ai-brief" role="dialog" aria-label="Ship status" aria-describedby="uc-first-report">
-              <header>
-                <Pip />
-                <button aria-label={'Purse ' + cr(game().purse)} onClick={() => board('ledger')}>
-                  <Icon name="purse" size={16} /> {cr(game().purse)}
-                </button>
-              </header>
-              <p id="uc-first-report">{report()}</p>
-              <footer>
-                <button class="uc-go" data-quiet onClick={() => dismiss(game().seed)}>Stay aboard</button>
-                <button class="uc-go uc-land" onClick={() => ways.ashore()}><Icon name="wren" /> Go ashore</button>
-              </footer>
-            </section>
-          )}
-        </Show>
-        <Show when={!briefing() && props.ui.board() !== 'story'}>
+        <Show when={!expanded() && props.ui.board() !== 'story'}>
           <div class="sb-track uc-track" data-complete={!!game().story?.ended}>
             <button class="sb-track-say" title="Ship status · G" onClick={() => board('port', false)}>
               <Icon name="hull" size={17} />
@@ -335,7 +388,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
 
-  const { ashore, go, where } = useWays(() => props.deck, () => props.ui);
+  const { ashore, go, where, plot, action } = useWays(() => props.deck, () => props.ui);
   const say = (made: boolean) => {
     setTold(last());
     if (!made && last()) props.deck.tell(last());
@@ -451,53 +504,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return daysOf(Math.round(typicalDays(town() ?? 'highport', to, game())));
   };
   const far = (to: TownId) => !!town() && typicalDays(town()!, to, game()) > s().provisionsDays;
-  const plot = (to: TownId) => {
-    props.ui.setBoard(undefined);
-    props.deck.course(towns[to].world);
-  };
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
     return Math.max(0, ...shuttleOffers(game(), bridge() ?? local()).map((r) => r.net));
-  });
-  const action = createMemo(() => {
-    const g = game();
-    const here = g.call?.town;
-    if (g.busy || runsOf(g).length || !here) return;
-    const report = firstBriefing(g);
-    if (report) return { title: 'Go ashore at Highport', hint: report, run: () => ashore() };
-    const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
-    if (delivery) return { title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'I’ve checked the manifest. Hand over ' + delivery.title + ' to get paid.', run: () => ashore('jobs') };
-    const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
-    if (waiting) return { title: 'Load ' + waiting.title, hint: 'We’re still waiting on a load for ' + towns[waiting.to].name + '. Let’s check the job board.', run: () => ashore('jobs') };
-    if (!g.call!.berthPaid || Math.round(g.owed) > g.purse) {
-      const due = !g.call!.berthPaid ? berthFee(g, here) : Math.round(g.owed);
-      if (due > g.purse) return { title: 'Earn ' + cr(due - g.purse) + ' to clear departure', hint: 'Try a local run or look for a job paid in advance.', run: () => props.ui.setBoard('earn') };
-      return { title: (!g.call!.berthPaid ? 'Pay the berth fee' : 'Pay the crew') + ' · ' + cr(due), hint: 'We can’t cast off until we settle up at the harbour office.', run: () => ashore('harbour') };
-    }
-    if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
-    if (g.craft.some((c) => c.away)) return { title: 'Recall mining craft', hint: castOffHold(g), run: () => props.ui.setBoard('ship') };
-    const job = g.jobs.find((j) => j.loaded);
-    if (job?.recipient && job.to === here) {
-      const captain = captainOf(job.recipient);
-      if (captain) return { title: 'Hard dock with ' + captain.ship.name, hint: job.title + ' · Open Jobs to plot a course.',
-        run: () => props.ui.setBoard('jobs') };
-    }
-    if (job) {
-      const fuelKg = Math.ceil(typicalBurn(here, job.to, g) * magpie.tankKg);
-      const days = Math.min(s().provisionsDays, Math.ceil(typicalDays(here, job.to, g)) + 1);
-      if (fuel() < fuelKg || daysAboard(g) < days) {
-        return {
-          title: 'Stock up for ' + towns[job.to].name,
-          hint: 'I’d allow ' + fuelKg.toLocaleString('en-US') + ' kg of fuel and ' + daysOf(days) + ' of stores. Let’s visit the harbour office.',
-          run: () => ashore('harbour'),
-        };
-      }
-      return { title: 'Plot a course to ' + towns[job.to].name, hint: nextStep(g, job), run: () => plot(job.to) };
-    }
-    const order = nextOrder(g);
-    if (order && (!order.at || order.at === here)) return { title: order.text, hint: order.hint, run: () => go(order) };
-    return { title: 'Visit the harbour office', hint: 'Top up fuel and stores or plan your next crossing.', run: () => ashore('harbour') };
   });
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [

@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report aboard. Choose **Go ashore** to take the shuttle to Highport, or **Stay aboard** to look around the ship. You can go ashore later from **Status**.
+1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. Only **Execute course** starts the crossing.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and **Wait it out** for each. Leave two pods free for the survey team’s cases.
 4. Back in the harbour office, **Fill the tanks** and buy **Stores for Shackleton Port**. Buy stores after the passengers board so the count includes them. To save money, **Take one tonne** instead if the course puts the Moon within reach.

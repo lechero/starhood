@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { callers } from './captains';
-import { faces } from './faces';
+import { faces, pipPortrait } from './faces';
 import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
 import { portPictures } from './pictures';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
@@ -14,6 +14,7 @@ import { cr, townIds, type Job } from './types';
 
 it('names exactly the WebPs that ship, including arrival views and portraits', () => {
   const expected = [
+    pipPortrait,
     ...new Set(callers.flatMap((captain) => [captain.portrait, captain.background])),
     ...stationFiles(),
     ...paintings().flatMap((one) => [one.file, one.small]),

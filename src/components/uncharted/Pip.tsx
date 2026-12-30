@@ -1,4 +1,9 @@
 import { For, Show, createMemo, onSettled } from 'solid-js';
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import { DeckIcon } from '~/components/ship/deck-icons';
+import { Glyph } from '~/components/ui/icons';
+import { pipPortrait } from '~/lib/uncharted/faces';
+import { Icon } from './icons';
 import { people, stationNames } from '~/lib/uncharted/crew';
 import type { unread } from '~/lib/uncharted/story';
 import type { Game } from '~/lib/uncharted/types';
@@ -10,15 +15,7 @@ import './pip.css';
 export function Pip() {
   return (
     <span class="uc-pip">
-      <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="23" fill="#081927" stroke="#55cffb" stroke-opacity=".5" />
-        <path d="M3 19a22 22 0 0 1 11-14m20 38a22 22 0 0 0 11-14" stroke="#9cf9ff" stroke-width="2" fill="none" stroke-linecap="round" />
-        <path fill="#4fbbec" d="M11 28 6 16l11 6M37 28l5-12-11 6" />
-        <path fill="#defaff" d="M10 25c0-7 4-11 10-13l-2-5 8 4 6-2-2 4c6 2 8 7 8 12 0 9-10 13-14 15-4-2-14-6-14-15Z" />
-        <path fill="#092739" d="M11 24c0-7 5-9 13-6 8-3 13-1 13 6 0 8-7 9-13 9s-13-1-13-9Z" />
-        <path stroke="#6bffff" stroke-width="3.5" stroke-linecap="round" d="M18 23v3m12-3v3" />
-        <path fill="#ffc365" d="m20 30 4-2 4 2-4 5Z" />
-      </svg>
+      <img src={pipPortrait} alt="" width="52" height="52" />
       <strong>Pip</strong> Ship AI
     </span>
   );
@@ -77,5 +74,67 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
         </footer>
       </article>
     </dialog>
+  );
+}
+
+interface AdvisorProps {
+  open: boolean;
+  toggle: () => void;
+  mark: ReturnType<DeckFrame['mark']>;
+  course: () => void;
+  port?: string;
+  ashore: () => void;
+  purse: string;
+  ledger: () => void;
+  step: { title: string; label: string; hint?: string; run: () => void };
+}
+
+/** The destination is the helm’s current selection. Pip’s next suggestion may be a stop ashore first. */
+export function Advisor(props: AdvisorProps) {
+  const mark = createMemo(() => props.mark);
+  const target = () => mark()?.name;
+  return (
+    <section class="uc-advisor" data-expanded={props.open} aria-label="Pip, ship advisor">
+      <button class="uc-pip-toggle" aria-label={props.open ? 'Minimise Pip' : 'Ask Pip for advice'}
+        title={props.open ? 'Minimise Pip' : 'Ask Pip for advice'} aria-expanded={props.open ? 'true' : 'false'}
+        onClick={() => props.toggle()}>
+        {/* WebKit briefly uses nearest-neighbour scaling when the same image changes size. */}
+        <Show when={props.open} fallback={<img src={pipPortrait} alt="" width="68" height="68" />}>
+          <img src={pipPortrait} alt="" width="124" height="124" />
+        </Show>
+      </button>
+      <Show when={props.open}>
+        <div class="uc-ai-brief">
+          <header>
+            <strong>Pip</strong>
+            <small>Ship advisor</small>
+            <button class="uc-pip-purse" aria-label={'Purse ' + props.purse} title="Open ledger" onClick={() => props.ledger()}>
+              <Icon name="purse" size={15} />{props.purse}
+            </button>
+            <button class="uc-pip-hide" data-quiet aria-label="Stay aboard" title="Stay aboard · Minimise Pip" onClick={() => props.toggle()}>
+              <Glyph name="down" />
+            </button>
+          </header>
+          <p>{props.step.hint || props.step.title}</p>
+        </div>
+      </Show>
+      <button class="uc-destination" data-tool="course" aria-label="Course" aria-describedby="uc-destination-label" aria-expanded="false"
+        title={target() ? 'Course · ' + target() : 'Choose a destination'} onClick={() => props.course()}>
+        {mark()?.icon ?? <DeckIcon name="course" size={22} />}
+        <div id="uc-destination-label"><small>Destination</small><b>{target() ?? 'Set course'}</b></div>
+        <Glyph name="right" />
+      </button>
+      <Show when={props.open} fallback={
+        <Show when={props.port}>
+          <button data-tool="ashore" aria-label={'Go ashore at ' + props.port} title={'Go ashore at ' + props.port} onClick={() => props.ashore()}>
+            <Icon name="harbour" size={21} />
+          </button>
+        </Show>
+      }>
+        <button class="uc-go uc-land" title={props.step.title} onClick={() => props.step.run()}>
+          {props.step.label}<Glyph name="right" />
+        </button>
+      </Show>
+    </section>
   );
 }

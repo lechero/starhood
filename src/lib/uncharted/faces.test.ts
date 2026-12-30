@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hires, officers, stationNames } from './crew';
-import { faces } from './faces';
+import { faces, pipPortrait } from './faces';
 import { keepers } from './towns';
 
 const onDisk = (file: string) => join(process.cwd(), 'public', file);
@@ -10,6 +10,10 @@ const onDisk = (file: string) => join(process.cwd(), 'public', file);
 describe('the portraits', () => {
   const ashore = Object.values(keepers),
     aboard = [...officers, ...hires];
+
+  it('keeps the advisor portrait within the same 60 kB budget as the crew', () => {
+    expect(statSync(onDisk(pipPortrait)).size).toBeLessThan(60_000);
+  });
 
   it('have a row for every keeper, clerk, officer and hire, and for nobody else', () => {
     const wanted = [...ashore.map((k) => k.id), ...aboard.map((p) => p.id)].sort();
