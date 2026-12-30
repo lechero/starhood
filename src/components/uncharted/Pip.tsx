@@ -3,6 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph } from '~/components/ui/icons';
 import { pipPortrait } from '~/lib/uncharted/faces';
+import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { Icon } from './icons';
 import { people, stationNames } from '~/lib/uncharted/crew';
 import type { unread } from '~/lib/uncharted/story';
@@ -18,6 +19,19 @@ export function Pip() {
       <img src={pipPortrait} alt="" width="52" height="52" />
       <strong>Pip</strong> Ship AI
     </span>
+  );
+}
+
+export function ShorePip(props: { advice: ShoreAdvice; onGuide: () => void }) {
+  const label = () => props.advice.door === 'harbour' ? 'Harbour office' : props.advice.door === 'jobs' ? 'Job board' : 'Find job';
+  return (
+    <aside class="uc-shore-pip" aria-label="Pip, ship advisor">
+      <img src={pipPortrait} alt="" width="68" height="68" />
+      <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice.text}</p>
+      <Show when={props.advice.door || props.advice.pick}>
+        <button onClick={() => props.onGuide()}>{label()} <Glyph name="right" /></button>
+      </Show>
+    </aside>
   );
 }
 
