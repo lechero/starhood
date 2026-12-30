@@ -4,6 +4,8 @@
 import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 
 const drawn = {
+  docking: 'M12 8v13M7 12h10M4 15v2l8 4 8-4v-2M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  paid: 'M4 12l5 5L20 6',
   decks: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   street: 'M4 10v11h16V10M2 10l2-7h16l2 7a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
   expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

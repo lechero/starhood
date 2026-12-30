@@ -102,7 +102,7 @@ export function castOffHold(game: Game): string | undefined {
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
   const call = game.call;
   if (call && !call.berthPaid)
-    return 'The berth at ' + towns[call.town].name + ' is not paid: ' + cr(berthFee(game, call.town)) + ' at the harbour office.';
+    return 'Pay ' + cr(berthFee(game, call.town)) + ' in docking fees at the ' + towns[call.town].name + ' harbour office.';
   if (game.inPort && Math.round(game.owed) > game.purse)
     return 'The crew is owed ' + cr(game.owed) + ' and will not cast off until they are paid.';
   // Where nobody can mend her she may limp on: the next port with a dock will hold her.

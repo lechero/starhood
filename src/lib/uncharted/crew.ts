@@ -60,7 +60,7 @@ export const officers: Person[] = [
   {
     id: 'sefa-lindqvist', name: 'Sefa Lindqvist', station: 'operations', skill: 3, wage: 9, town: 'highport',
     was: 'Purser in Highport’s lower ring. Knows every clerk.',
-    trait: 'Knows a clerk: the berth at Highport costs half',
+    trait: 'Knows a clerk who halves docking fees at Highport',
     wants: 'hold',
     says: 'Somebody has to read what you sign. It may as well be me.',
     watch: 'I negotiate our rates and load the hold.',

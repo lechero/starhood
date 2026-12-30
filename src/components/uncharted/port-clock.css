@@ -86,6 +86,13 @@
   .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
 }
 
+/* The five ship controls open above the corner buttons on a narrow deck. */
+@media (max-width:950px) {
+  #uc-stations {--spread:140deg;translate:0 -42px}
+  #uc-stations::before {bottom:0}
+  .sd:has(> .uc-port-clock) #uc-stations {translate:0 -100px}
+}
+
 /* Keep the flight clock's speed tray and the berth clock's skip menu.
    Only Uncharted swaps the wide chronometer for a dial over its readout. */
 .sd[data-hud]:has(> :is(.uc-town,.uc-port-clock,.uc-watch)) > .sd-time[data-chrono] {display:none}

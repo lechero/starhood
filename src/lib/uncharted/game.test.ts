@@ -267,7 +267,7 @@ describe('the clock', () => {
   });
   it('holds her for an unpaid berth, work on the slip, and a course past her stores', () => {
     const game = lying();
-    expect(castOffHold(game)).toMatch(/berth at Highport is not paid: 30 cr/);
+    expect(castOffHold(game)).toMatch(/30 cr in docking fees.*Highport/);
     const paid = ok(payBerth(game));
     expect(castOffHold(paid)).toBeUndefined();
     const slip = ok(upgrade({ ...paid, purse: 9_000 }, 'highport', 'hold'));

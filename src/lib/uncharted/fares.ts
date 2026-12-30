@@ -61,7 +61,7 @@ export const fares: Record<FareId, Fare> = {
     asks: 'To be ashore before you see the harbour master', tip: 0.2,
     aboard: 'One passenger, one bag, no name. Paid for the cabin furthest from the lock.',
     pleased: 'Gone before the harbour master looked up. The cabin is clean and there is a tip on the bunk.',
-    sour: 'Your passenger watched you pay the berth first, sighed, and left by the long way.',
+    sour: 'Your passenger watched you pay the docking fees first, sighed, and left by the long way.',
   },
   engineers: {
     id: 'engineers', name: 'Two engineers and their crates', heads: [2, 2], found: [], boarding: 60, perDay: 35,

@@ -9,10 +9,10 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right has a play and pause button. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Tap the time to choose a shorter interval in hours and minutes. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
 
 1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. Only **Execute course** starts the crossing.
-2. At Highport, follow Pip to the **Harbour office** and choose **Pay the berth**. Pip will then point you to the **Job board**. **Find job** highlights his pick and takes you to the right button. You decide whether to sign.
+2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** highlights his pick and takes you to the right button. You decide whether to sign.
 3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and then **Skip ahead** on the clock for each. Leave two pods free for the survey team’s cases.
-4. Back in the harbour office, **Fill the tanks** and buy **Stores for Shackleton Port**. Buy stores after the passengers board so the count includes them. To save money, **Take one tonne** instead if the course puts the Moon within reach.
-5. Come back aboard. Open **Jobs**, choose **Set course** on either job and check the fuel and arrival time before you **Execute course**.
+4. Back in the harbour office, **Fill the tanks** and choose **Shackleton Port** under **Provisions**. Buy stores after the passengers board so the count includes them. To save money, **Add 1 tonne** instead if the course puts the Moon within reach.
+5. Come back aboard. From the ship button, choose **Navigation** beside **Helm**, then **Shackleton Port**. Check the fuel and arrival time before you **Execute course**. You can also choose **Set course** on either job.
 6. At Shackleton Port go ashore, open the job board and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
@@ -26,13 +26,15 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ### From the Moon to three claims
 
-1. **Shackleton Port.** Take **Propellant for Phobos** and load it. Pay the berth, fill the tanks and buy stores for Phobos Yard. Check the arrival date against the job deadline. A signal or a chapter card pauses the crossing until you answer.
-2. **Phobos Yard.** Hand over the propellant. If you can spare 1,950 cr after setting aside fuel and stores, fit **Hold** tier 1 at the shipyard and wait out the refit. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay the berth and provision for Occator before spending the rest.
-3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for the berth, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter for **Drill pack for Wren One**.
+1. **Shackleton Port.** Take **Propellant for Phobos** and load it. Pay docking fees, fill the tanks and buy stores for Phobos Yard. Check the arrival date against the job deadline. A signal or a chapter card pauses the crossing until you answer.
+2. **Phobos Yard.** Hand over the propellant. If you can spare 1,950 cr after setting aside fuel and stores, fit **Hold** tier 1 at the shipyard and wait out the refit. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay docking fees and provision for Occator before spending the rest.
+3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for docking fees, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter for **Drill pack for Wren One**.
 4. **Back aboard.** Open **Ship**, scroll to **Your claims** and choose **Dig**. Under **Cradles**, **Wait for her** advances one trip. She sets off again on her own until the hold fills or the site runs out. Sell the ice or ore at the exchange and come back aboard to read **What it took**.
 5. **Your own account.** Keep your first deed. Check the cabinet after each purchase and work the claim again if money is short. Haulani Rim, Juling Shade and Kerwan Shelf cost 5,400 cr together at their listed prices. When all three are yours, **Status → Story** crosses off **Own three claims**. Open **Ship** to see each site and how much you’ve dug.
 
 ## Earning in orbit
+
+Tap the purse for **Ledger**. Use **Navigation** beside **Helm** or on the **Status** board to compare ports. Job destinations appear first.
 
 Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. Pip recommends a next step based on your berth, jobs and supplies. Tap the report to act on it. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
@@ -58,7 +60,7 @@ For a longer voyage, **Earn** shows a job that fits your available space and est
 
 ## Visiting another ship
 
-At any of the nine ports, open **Status** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Settle the berth and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
+At any of the nine ports, open **Status** and expand the list of ships in the local orbit. Tap a ship to see its cargo prices, stock, repair limits and posted job alongside the flight time and fuel estimate. Pay docking fees and take on fuel for the return trip before you choose **Fly to**. The first flight brings you alongside.
 
 Beyond Earth and the Moon, choose **View ship in 3D** to inspect either local ship before spending fuel. Drag to turn the model. The second camera shows the gear the crew works with, from Verdancy’s gardens to Jackdaw’s cutters. **Collar** shows the docking point between the engines. **Scale** places Aurora alongside for comparison.
 
@@ -67,12 +69,12 @@ Choose **Hard dock** at the bottom of the chart or on **Status**. The helm close
 - **Trade goods** shows what you can buy and sell, priced by the 50 kg pod. Choose a row and a quantity, then confirm the total. The crew can sell only your own cargo. Each ship has its own stock and orders, renewed every three game days. When the local exchange trades the same goods, a shortage or surplus there moves the captain’s quote too.
 - **Hull repairs** shows the price, repair limit and time required. Every port has a ship with a full repair slip, including Ishtar and Psyche Deep. Some captains can patch only part of the damage. Ships without a slip direct you to a local repair crew. Confirming the order advances the clock through the work.
 - **Missions** offers **Cargo** and **Passengers** for other captains. Local transfers are available at all nine ports. Earth and Moon captains also offer crossings between their fleets. Check the recipient, pay, deadline, space and possible tip. **Accept & load** reserves the pods and cabins and advances the clock. A captain posts fresh assignments every three game days. **Port** keeps the station contracts, paid at the destination job board.
-- **Undock & set course** releases the clamps and opens the course review. Check fuel, then choose **Execute course** to fly. You can reopen the route in **Jobs**. For a crossing, settle the berth fee at the far end and fly the plotted last leg. Go to the named ship, choose **Hard dock**, then **Hand over** on its bridge to collect payment. The handover shows bonuses and late deductions before you confirm.
+- **Undock & set course** releases the clamps and opens the course review. Check fuel, then choose **Execute course** to fly. You can reopen the route in **Jobs**. For a crossing, settle docking fees at the far end and fly the plotted last leg. Go to the named ship, choose **Hard dock**, then **Hand over** on its bridge to collect payment. The handover shows bonuses and late deductions before you confirm.
 - **Rumours** gives a lead on another ship and a price from one of the nine port exchanges. Captains favour profitable bids on their port’s usual trade routes. Use **Set course** in the conversation, in **Status → Fleet rumours** or at the bar to review a route to the named ship or port. Reports expire with the posting period. You can also read them at the bar. Prices and stock can change before you arrive.
 - **Fuel transfer** fills up to a tonne at the local harbour rate. Propellant pods bought as freight stay in the cargo hold.
 - **Talk** lets you ask about the ship and get advice from the captain. Keys 1 and 2 open those conversations. Key 3 opens fuel transfer.
 
-**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Status** and choose **Return to port** to visit the local station. A fleet visit has no berth fee. Ships on a scheduled run and hostile ships do not accept visitors.
+**Undock** releases the clamps. Escape or your phone’s Back button takes you from a service to the bridge, then back aboard your ship. You’ll stay alongside until you fly on. Open **Status** and choose **Return to port** to visit the local station. A fleet visit has no docking fees. Ships on a scheduled run and hostile ships do not accept visitors.
 
 ### Captain reputation
 
@@ -98,7 +100,7 @@ Once you reach Familiar, a captain in your port’s orbit can hail you at the be
 | Trusted | Urgent mission | Accept at the local port within 12 hours. Three sealed pods load into your hold. Open **Jobs** and hard dock with the caller to hand them over within a day of accepting. Normal late fees apply to the loaded job. |
 | Confidant | Exclusive deal | Reserve the bid and hard dock within 36 hours of the call. Sell two pods of your own cargo on the bridge. You can buy the missing pods at the exchange from the call itself. The captain holds the price until the deadline. |
 
-**Set course** opens the normal flight review. Pay any berth fees and bring your shuttles home before launch. The ship that called must be the one you hard dock with.
+**Set course** opens the normal flight review. Pay any docking fees and bring your shuttles home before launch. The ship that called must be the one you hard dock with.
 
 Captains start with their highest unlocked offer, then take turns on the radio. Each cycles through the types of work you’ve unlocked. The relay carries one call at a time, at least six hours apart. Each captain waits two days between calls unless you earn a new rank with them.
 
@@ -125,14 +127,14 @@ The deck says the first of these that holds, with the number:
 - A shuttle is out on a paid run. Wait for its return on **Status**.
 - A raider is astern, or at your claim, and has not been answered.
 - Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
-- The berth is not paid.
+- Docking fees are unpaid.
 - The crew is owed more than the purse holds.
 - Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
 - A craft is out at a claim. Recall it.
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays the berth and leaves about 1,400 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers the berth, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves about 1,400 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
 
 ## Starting again
 
@@ -140,11 +142,11 @@ A course is refused when it is longer in days than her store room, when she has 
 
 ## The harbour office
 
-- **The berth** is paid once a call. The fee is in the ports table.
+- **Docking fees** are paid once per visit. The fee is in the ports table.
 - **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
-- **Her name** can be changed here: 2 to 24 characters, letters, digits, spaces, a hyphen and an apostrophe. The first change is free. After that it costs 50 cr.
+- **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
 - **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 4,000 cr and the sum of the ledger.
 
 When stores run out under way the crew goes on short rations: every desk works one skill point lower until she berths. A steward aboard prevents that.
@@ -277,7 +279,7 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 
 ## Ports
 
-| Port | World | Under | Yard | Fuel a tonne | Berth | Stores, a head a day | Sells | Claims office |
+| Port | World | Under | Yard | Fuel a tonne | Docking fees | Stores, a head a day | Sells | Claims office |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Highport | Earth | Earth Accord | yard, tier 3 | 120 cr | 60 cr | 2 cr | machinery, food, optics | no |
 | Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 80 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
@@ -381,7 +383,7 @@ She has four desks and six bunks. Four officers come with her. Twelve more peopl
 | --- | --- | --- | --- | --- | --- |
 | Junia Vale | Helm | 2 | 8 cr | Highport | Light hand: the drive gives 3% more for the same fuel |
 | Dov Marchetti | Tactical | 2 | 8 cr | Highport | Counts rounds: 5 points better in a fight when the hull is under half |
-| Sefa Lindqvist | Operations | 3 | 9 cr | Highport | Knows a clerk: the berth at Highport costs half |
+| Sefa Lindqvist | Operations | 3 | 9 cr | Highport | Knows a clerk who halves docking fees at Highport |
 | Mirela Castellan | Engineer | 2 | 9 cr | Highport | Slip-trained: repairs in a yard take a fifth less time |
 | Caspian Oyelaran | Helm | 4 | 16 cr | Highport | Academy pilot, first in the year. |
 | Marguerite Zeller | Steward | 3 | 12 cr | Highport | Liner steward, eleven years. |
@@ -460,7 +462,7 @@ The registrar at Occator lists three or four sites and changes the list every si
 - Digging stops when the hold is full or the site is empty, and the log says which. **Recall** brings a craft back at once with nothing aboard.
 - She must lie at the world the site is near: Ceres for the ground and the drift, Vesta, Pallas or Psyche for the deep belt.
 
-At the claims office a local deed shows what you’ll have left after the purchase, unpaid wages and the berth. If your Wren needs a drill, the estimate sets aside 500 cr for it. You still buy the drill separately at the outfitter. A fitted Wren or a Harvester can start work straight away.
+At the claims office a local deed shows what you’ll have left after the purchase, unpaid wages and docking fees. If your Wren needs a drill, the estimate sets aside 500 cr for it. You still buy the drill separately at the outfitter. A fitted Wren or a Harvester can start work straight away.
 
 ### A worked example
 
@@ -546,7 +548,7 @@ The Moon stop earned a median 946 cr after local fuel, berths, wages and the two
 
 All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 4,933 cr available after the berth and unpaid wages. The fleet route had 6,086 cr available.
+The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 4,933 cr available after docking fees and unpaid wages. The fleet route had 6,086 cr available.
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 

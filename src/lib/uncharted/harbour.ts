@@ -2,11 +2,22 @@ import { has, heads, wagesPerDay } from './crew';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
-import { towns } from './towns';
+import { towns, typicalBurn, typicalDays } from './towns';
+import { magpie } from './ship';
 import { answer, say } from './words';
 
 // The harbour office: fuel, provisions, the berth and the ship's papers.
 // Fuel is not free here. Every number shown is the number that is booked.
+
+/** The same conservative estimate for Navigation, Pip and the harbour counter.
+ * typicalBurn is a fraction of the original Magpie tank, even after a refit. */
+export function crossingSupplies(game: Game, from: TownId, to: TownId) {
+  const days = Math.ceil(typicalDays(from, to, game));
+  const fuelKg = Math.ceil(typicalBurn(from, to, game) * magpie.tankKg);
+  const limit = sheet(game).provisionsDays;
+  // Pip recommends one day in reserve. The port offers up to three spare.
+  return { days, fuelKg, minimum: Math.min(days + 1, limit), stores: Math.min(days + 3, limit) };
+}
 
 /** What filling the tanks comes to: as much as the purse allows. */
 export function fuelQuote(game: Game, town: TownId, fuelKg: number, wantKg = Infinity) {
@@ -57,16 +68,16 @@ export function portDues(game: Game) {
 export function payBerth(game: Game): Did {
   const call = game.call;
   if (!call) return no('She is not at a berth.');
-  if (call.berthPaid) return no('The berth is paid for this call.');
+  if (call.berthPaid) return no('Docking fees are paid for this call.');
   const fee = berthFee(game, call.town);
-  const paid = pay(game, 'Berth', say.booking('berth', { town: towns[call.town].name }), fee, answer(game, call.town, 'harbour', 'berth', 'Berth paid: ' + cr(fee) + '.'));
+  const paid = pay(game, 'Berth', say.booking('berth', { town: towns[call.town].name }), fee, answer(game, call.town, 'harbour', 'berth', 'Docking fees paid · ' + cr(fee) + '.'));
   if ('no' in paid) return no(answer(game, call.town, 'harbour', 'short', paid.no));
   return did({ ...paid.game, call: { ...call, berthPaid: true } }, paid.say);
 }
 
 /** Pay the crew what they are owed, or as much of it as the purse holds. */
 export function payCrew(game: Game): Did {
-  if (game.owed < 1) return no('Nobody is owed anything.');
+  if (Math.round(game.owed) < 1) return no('Nobody is owed anything.');
   const amount = Math.min(Math.round(game.owed), game.purse);
   if (!amount) return no(answer(game, game.call?.town, 'harbour', 'short', 'The purse is empty. The crew will wait, and will not cast off.'));
   const next = book(game, 'Wages', say.booking('wages', { crew: game.crew.length, rate: cr(wagesPerDay(game)) }), -amount);

@@ -18,12 +18,12 @@ export function highportAdvice(g: Game, place: PlaceId | undefined, offers: () =
   if (!g.call?.berthPaid) {
     const fee = berthFee(g, 'highport');
     if (g.purse < fee) {
-      return { text: `We’re ${cr(fee - g.purse)} short. Check Shuttles for a paid run before we settle the berth.` };
+      return { text: `We’re ${cr(fee - g.purse)} short. Check Shuttles for a paid run to cover docking fees.` };
     }
     if (place === 'harbour') {
-      return { text: `Choose “Pay the berth”. That leaves us ${cr(g.purse - fee)} for the crossing.` };
+      return { text: `Pay the docking fees and we’ll have ${cr(g.purse - fee)} for the crossing.` };
     }
-    return { text: `Let’s pay our ${cr(fee)} berth fee first, Captain.`, door: 'harbour' };
+    return { text: `Docking fees come to ${cr(fee)}, Captain. Let’s pay those first.`, door: 'harbour' };
   }
 
   const signed = g.jobs.filter(j => j.first && j.from === 'highport' && j.to === 'shackleton');
@@ -32,7 +32,7 @@ export function highportAdvice(g: Game, place: PlaceId | undefined, offers: () =
   const next = available.find(o => o.pods) ?? available[0];
   if (next) {
     if (place !== 'jobs') {
-      const text = pair ? 'Berth paid. I found two jobs we can take to the Moon in one trip.'
+      const text = pair ? 'Docking fees paid. I found two jobs we can take to the Moon in one trip.'
         : `We have room for “${next.title}”. Let’s check the Job board.`;
       return { text, door: 'jobs' };
     }

@@ -41,8 +41,8 @@ export const chapters: Chapter[] = [
     card:
       `You bought ${magpie.name} with the money from your aunt’s mine. She’s a second-hand ${magpie.class} freighter, ${magpie.metres} metres long, with a workshop and a Wren shuttle. I’m Pip. I came with the ship.`,
     orders: [
-      { id: 'ashore', text: 'Go ashore at Highport', hint: 'Visit the harbour office to pay your berth and buy fuel. You can also send the Wren on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
-      { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office sells fuel and stores and takes the berth fee.', go: 'harbour', met: (g) => seenPlace(g, 'harbour') },
+      { id: 'ashore', text: 'Go ashore at Highport', hint: 'Visit the harbour office to pay docking fees and buy fuel. You can also send the Wren on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
+      { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office sells fuel and stores and collects docking fees.', go: 'harbour', met: (g) => seenPlace(g, 'harbour') },
       {
         id: 'moon-job', text: 'Take a job for the Moon', hint: 'I found two jobs for Shackleton Port. We can carry the machinery and the survey team together.', go: 'jobs',
         met: (g) => g.jobs.some((j) => j.to === 'shackleton') || g.taken.some((id) => id === 'first-survey' || id === 'first-machinery'),
@@ -53,7 +53,7 @@ export const chapters: Chapter[] = [
         met: (g) => (g.fuel ?? 0) >= 900 && g.provisions >= 3 * (g.crew.length + 1),
         moot: sailed,
       },
-      { id: 'cast-off', text: 'Cast off', hint: 'Lay a course for the Moon and execute it. The berth must be paid first.', go: 'course', to: 'moon', met: sailed },
+      { id: 'cast-off', text: 'Cast off', hint: 'Lay a course for the Moon and execute it. Pay docking fees first.', go: 'course', to: 'moon', met: sailed },
     ],
   },
   {

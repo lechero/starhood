@@ -416,15 +416,15 @@ describe('through the rules', () => {
     const stocked = answered(buyProvisions({ ...game, provisions: 0 }, 'highport'), 'highport', 'harbour', 'stores', /^Stores for \d+ days aboard, [\d,]+ cr\.$/)!;
     expect(stocked.ledger[0].text).toMatch(/^Stores for \d+ aboard at Highport$/);
     answered(buyProvisions({ ...game, provisions: 9_999 }, 'highport'), 'highport', 'harbour', 'full', /stores are full/);
-    const paid = answered(payBerth(game), 'highport', 'harbour', 'berth', /^Berth paid: \d+ cr\.$/)!;
-    expect(paid.ledger[0].text).toBe('Berth at Highport');
+    const paid = answered(payBerth(game), 'highport', 'harbour', 'berth', /^Docking fees paid · \d+ cr\.$/)!;
+    expect(paid.ledger[0].text).toBe('Docking fees at Highport');
     answered(payBerth({ ...game, purse: 0 }), 'highport', 'harbour', 'short', /short/);
     answered(payCrew({ ...game, owed: 68 }), 'highport', 'harbour', 'wages', /^The crew is paid: 68 cr\.$/);
     answered(payCrew({ ...game, owed: 68, purse: 0 }), 'highport', 'harbour', 'short', /purse is empty/);
     answered(rename(game, 'Second Wind'), 'highport', 'harbour', 'renamed', /^She is Second Wind from today/);
     // Lucan gives the time first, and it is the time on the voyage clock.
     const late = { ...lying('phobos-yard'), at: 2 * DAY + 6 * HOUR + 40 * 60 };
-    expect(words(payBerth(late)).words).toBe('It is 06:40. Berth paid and entered. You are in good standing here.');
+    expect(words(payBerth(late)).words).toBe('It is 06:40. Docking fees paid and entered. You are in good standing here.');
   });
   it('answers at the exchange, the yard, the bar and the claims office the same way', () => {
     const game = lying('highport');

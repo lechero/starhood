@@ -15,7 +15,7 @@ it('points to the actual berth charge before recommending jobs, even if the capt
   const g = start();
   expect(tip(g)).toMatchObject({ door: 'harbour', text: expect.stringContaining('30 cr') });
   expect(tip(g, 'jobs')?.door).toBe('harbour');
-  expect(tip(g, 'harbour')?.text).toContain('3,970 cr');
+  expect(tip(g, 'harbour')?.text).toMatch(/docking fees.*3,970 cr/);
   expect(tip({ ...g, crew: [] })?.text).toContain('60 cr');
   expect(tip({ ...g, purse: 10 })?.text).toContain('20 cr short');
   expect(g.purse).toBe(4000);
