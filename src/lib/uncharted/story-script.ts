@@ -39,14 +39,12 @@ export const chapters: Chapter[] = [
     title: 'Papers',
     where: 'Highport',
     card:
-      'The money came from a mine you never saw, sold by an aunt you met twice. It bought the ' +
-      magpie.name +
-      ': a Magpie, a hundred and forty metres of second-hand freighter with a bench in her workshop and a shuttle in her cradle. Four people signed on knowing you have never commanded anything. Sefa says the first thing a captain does is go ashore and sign for the ship. Highport is outside the lock. Start there.',
+      `You bought ${magpie.name} with the money from your aunt’s mine. She’s a second-hand ${magpie.class} freighter, ${magpie.metres} metres long, with a workshop and a Wren shuttle. I’m Pip. I came with the ship.`,
     orders: [
       { id: 'ashore', text: 'Go ashore at Highport', hint: 'Visit the harbour office to pay your berth and buy fuel. You can also send the Wren on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
       { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office sells fuel and stores and takes the berth fee.', go: 'harbour', met: (g) => seenPlace(g, 'harbour') },
       {
-        id: 'moon-job', text: 'Take a job for the Moon', hint: 'The job board has two for Shackleton Port. Take one, or both: she has the room.', go: 'jobs',
+        id: 'moon-job', text: 'Take a job for the Moon', hint: 'I found two jobs for Shackleton Port. We can carry the machinery and the survey team together.', go: 'jobs',
         met: (g) => g.jobs.some((j) => j.to === 'shackleton') || g.taken.some((id) => id === 'first-survey' || id === 'first-machinery'),
         moot: (g) => been(g, 'shackleton'),
       },
@@ -63,7 +61,7 @@ export const chapters: Chapter[] = [
     title: 'Shakedown',
     where: 'Earth to the Moon',
     card:
-      'A day to the Moon. Nothing on this run can hurt you, which is why every new captain flies it first. Junia will lay the course if you ask, and will not say a word if you lay it badly. At Shackleton Port somebody is waiting for what you carry, and four people aboard are waiting for the first wages you have ever paid. Hand over the job. Pay the crew. Then she is a working ship.',
+      'I’ve flown this route to the Moon before. It’s the first time I’ve had your name in the captain’s log. Junia says she’ll take us in to Shackleton Port. I’ll keep an eye on the accounts. Hand over the job at the job board, then check the crew’s wages. If we still owe anyone, the harbour office can settle up.',
     orders: [
       { id: 'reach-moon', text: 'Reach Shackleton Port', hint: 'Lay a course for the Moon.', go: 'course', to: 'moon', met: (g) => been(g, 'shackleton') },
       { id: 'paid', text: 'Hand over the job', hint: 'A job is handed over at the job board of the port it is for.', go: 'jobs', at: 'shackleton', met: earned },
@@ -75,7 +73,7 @@ export const chapters: Chapter[] = [
     title: 'Red freight',
     where: 'The Moon to Mars',
     card:
-      'Mars is weeks out. How many depends on where the two worlds stand this month, and the board says it before you sign. The Moon sells the one thing Mars is always short of. This is the first run that costs real money before it pays any: tanks, stores, weeks of wages. Sefa wants a full hold. Mirela wants the shuttle flown before anybody needs it in a hurry. Load for Phobos Yard and go.',
+      'I’ve priced the run to Mars. It’s weeks of fuel, food and wages before we see a credit. Check the crossing time before you sign. Sefa likes propellant for Phobos Yard. We can take a contract or buy our own at the exchange. Mirela wants a test flight on the Wren, too. A trip ashore and back will do nicely.',
     orders: [
       {
         id: 'mars-cargo', text: 'Take a cargo for Mars', hint: 'A job for Phobos Yard, or propellant of your own from the exchange.', go: 'jobs', at: 'shackleton',
@@ -91,7 +89,7 @@ export const chapters: Chapter[] = [
     title: 'The long leg',
     where: 'Mars to Ceres',
     card:
-      'Ceres is the longest leg she flies: five weeks from Mars in a good month, sixteen in a bad one. Count the days against her stores. The patrols stop at 1.9 AU, and past that line a ship with a full hold is worth following. Dov has counted the rounds twice. Mirela says to spend money on her before the trip rather than after it. The belt eats, so food pays. If a shadow comes up astern you have three answers, and none of them is wrong.',
+      'Dov has counted the rounds twice. I checked his arithmetic both times. The patrols stop at 1.9 AU, and a full hold is worth following out there. Fit an upgrade at Phobos Yard, load food for Occator and check our stores against the crossing time. If we pick up a shadow on the way to Ceres, I’ll show you the odds. You decide whether we run, fight or pay.',
     orders: [
       { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0 },
       {
@@ -108,7 +106,7 @@ export const chapters: Chapter[] = [
     title: 'First claim',
     where: 'Ceres',
     card:
-      'Occator Exchange: a water town on a dwarf world, and in its claims office a cabinet of paper for ground nobody is working. This is what the money was for. A deed costs what the paper says. What is in the ground is another matter: an assay tells you more, for a fee. Buy one claim. Fit the Wren with a drill, bring ore aboard, and sell it. Then you are no longer carrying other people’s profit.',
+      'I found the claims office at Occator Exchange. They still keep the deeds on paper, Captain. I’ll need you to go in. An assay costs extra, but it tells us what we’re buying. Pick a claim, fit the Wren with a drill and send her out from the Ship board. When she brings the first ore home, we can sell a cargo we dug ourselves.',
     orders: [
       { id: 'office', text: 'Visit the claims office', hint: 'Occator Exchange has the registrar’s office.', go: 'claims', at: 'occator', met: (g) => seenPlace(g, 'claims') },
       { id: 'deed', text: 'Buy a claim', hint: 'The cheapest paper in the cabinet is ground on Ceres itself.', go: 'claims', at: 'occator', met: (g) => g.deeds.length > 0 || g.tally.dug > 0 },
@@ -121,7 +119,7 @@ export const chapters: Chapter[] = [
     title: 'Your own account',
     where: 'Anywhere',
     card:
-      'No more orders. Three things worth wanting, in any order. Three claims under your name. A drive that shortens the long legs. And a berth at Rheasilvia Works on Vesta, where the registrar keeps the papers for the deep belt. The crew will tell you what they think. They have opinions now, and you have earned the right to ignore them. The belt is work. It is yours.',
+      `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has bought you a mine. I have three suggestions for the log. Own three claims, fit a faster drive and call at Rheasilvia Works on Vesta. The crew have their own ideas, of course. Where do you want to go, Captain?`,
     orders: [
       { id: 'three', text: 'Own three claims', hint: 'The office changes its list every six days.', go: 'claims', at: 'occator', met: (g) => g.deeds.length >= 3 },
       { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },

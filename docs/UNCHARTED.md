@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-1. Choose **Go ashore** on the opening chapter, **Papers**. The shuttle takes you to Highport. If you choose **Stay aboard**, you can go ashore later from **Status**.
+1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report aboard. Choose **Go ashore** to take the shuttle to Highport, or **Stay aboard** to look around the ship. You can go ashore later from **Status**.
 2. In the **Harbour office**, choose **Pay the berth**. She cannot cast off while the berth is unpaid.
 3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and **Wait it out** for each. Leave two pods free for the survey team’s cases.
 4. Back in the harbour office, **Fill the tanks** and buy **Stores for Shackleton Port**. Buy stores after the passengers board so the count includes them. To save money, **Take one tonne** instead if the course puts the Moon within reach.
@@ -32,7 +32,7 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ## Earning in orbit
 
-Choose **Stay aboard** or tap **Status** on the chart. The top of the panel shows your location, credits, wages, supplies, hull and space aboard. **Next step** takes you to the counter for the berth, a waiting load or a delivery. **Story** still has the chapter and its orders.
+Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. Pip recommends a next step based on your berth, jobs and supplies. Tap the report to act on it. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
 While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 

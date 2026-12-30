@@ -20,6 +20,8 @@ export interface Person {
   wants?: LineId;
   /** What they say of themselves. */
   says: string;
+  /** How the original officers introduce their jobs on first boarding. */
+  watch?: string;
   /** Where a hire turns up. Officers sign on at Highport. */
   town: TownId;
 }
@@ -45,6 +47,7 @@ export const officers: Person[] = [
     trait: 'Light hand: the drive gives 3% more for the same fuel',
     wants: 'drive',
     says: 'A liner flies itself. I would like to fly something.',
+    watch: 'You set the course. I fly her.',
   },
   {
     id: 'dov-marchetti', name: 'Dov Marchetti', station: 'tactical', skill: 2, wage: 8, town: 'highport',
@@ -52,6 +55,7 @@ export const officers: Person[] = [
     trait: 'Counts rounds: 5 points better in a fight when the hull is under half',
     wants: 'frame',
     says: 'You have two guns and no habits. I can work with that.',
+    watch: 'I keep raiders off our tail.',
   },
   {
     id: 'sefa-lindqvist', name: 'Sefa Lindqvist', station: 'operations', skill: 3, wage: 9, town: 'highport',
@@ -59,6 +63,7 @@ export const officers: Person[] = [
     trait: 'Knows a clerk: the berth at Highport costs half',
     wants: 'hold',
     says: 'Somebody has to read what you sign. It may as well be me.',
+    watch: 'I negotiate our rates and load the hold.',
   },
   {
     id: 'mirela-castellan', name: 'Mirela Castellan', station: 'engineer', skill: 2, wage: 9, town: 'highport',
@@ -66,6 +71,7 @@ export const officers: Person[] = [
     trait: 'Slip-trained: repairs in a yard take a fifth less time',
     wants: 'lines',
     says: 'I know where every weld on her is. I did some of them.',
+    watch: 'I patch the hull and keep the drive running.',
   },
 ];
 

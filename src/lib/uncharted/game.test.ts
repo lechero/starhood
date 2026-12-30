@@ -11,7 +11,7 @@ import { accept, board, cancel, estimate, firstOffers, handOver, jobHold, load, 
 import { OPENING_PURSE } from './money';
 import { answers, drawMeeting, fight, payToll, run } from './raiders';
 import { readGame } from './save';
-import { chapterOf, orders, unread, readCard, leaveStory } from './story';
+import { chapterOf, firstBriefing, orders, unread, readCard, leaveStory } from './story';
 import { chapters } from './story-script';
 import { DAY, HOUR, townIds, type Did, type Game } from './types';
 import { offerOf, sheet } from './upgrades';
@@ -509,10 +509,11 @@ describe('the story', () => {
     game = tick(cameAboard(wentAshore(game)), at(26 * DAY + HOUR, 'mars'));
     expect(chapterOf(game)?.title).toBe('The long leg');
   });
-  it('has six cards of 60 to 90 words and can be left', () => {
+  it('narrates each chapter in 60 to 90 words, including the first report, and can be left', () => {
     expect(chapters).toHaveLength(6);
     for (const c of chapters) {
-      const words = c.card.split(/\s+/).length;
+      const report = c.n === 1 ? firstBriefing(readCard(lying())) : undefined;
+      const words = [c.card, report].filter(Boolean).join(' ').split(/\s+/).length;
       expect(words, c.title).toBeGreaterThanOrEqual(60);
       expect(words, c.title).toBeLessThanOrEqual(90);
     }

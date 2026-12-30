@@ -4,7 +4,7 @@ import { stow } from './goods';
 import { payBerth, payCrew } from './harbour';
 import { book, LEDGER_ROWS } from './money';
 import { readGame } from './save';
-import { advanceStory, chapterOf, ending, leaveStory, nextOrder, orders, readCard, unread } from './story';
+import { advanceStory, chapterOf, ending, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from './story';
 import { chapters } from './story-script';
 import { facts, lying, ok, sailTo } from './test-kit';
 import { DAY, type Game } from './types';
@@ -12,11 +12,11 @@ import { DAY, type Game } from './types';
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 describe('U13: the story', () => {
-  it('has six chapters with a card of 60 to 90 words and orders that each say what to do', () => {
+  it('opens with a short introduction, then five cards of 60 to 90 words and actionable orders', () => {
     expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6]);
     for (const chapter of chapters) {
-      expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(60);
-      expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(90);
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(chapter.n === 1 ? 20 : 60);
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(chapter.n === 1 ? 40 : 90);
       expect(chapter.orders.length).toBeGreaterThan(0);
       for (const order of chapter.orders) {
         expect(order.text.length).toBeGreaterThan(5);
@@ -24,6 +24,25 @@ describe('U13: the story', () => {
       }
       expect(new Set(chapter.orders.map((o) => o.id)).size).toBe(chapter.orders.length);
     }
+  });
+  it('lets Pip brief the captain aboard without taking them ashore or charging the berth', () => {
+    const start = lying();
+    expect(chapters[0].card).toMatch(/bought Windfall/);
+    expect(chapters[0].card).not.toMatch(/ashore/);
+    expect(firstBriefing(start)).toBeUndefined();
+    const aboard = readCard(start);
+    expect(unread(aboard)).toBeUndefined();
+    expect(aboard.purse).toBe(start.purse);
+    expect(nextOrder(aboard)?.id).toBe('ashore');
+    expect(firstBriefing(aboard)).toContain('30 cr');
+    expect(firstBriefing({ ...aboard, crew: [] })).toContain('60 cr');
+    expect(firstBriefing(readGame(JSON.parse(JSON.stringify(aboard)))!)).toBe(firstBriefing(aboard));
+    expect(firstBriefing(leaveStory(aboard))).toBeUndefined();
+    expect(firstBriefing(ok(payBerth(aboard)))).toBeUndefined();
+    expect(firstBriefing(readCard(lying('shackleton')))).toBeUndefined();
+    const shore = wentAshore(aboard);
+    expect(nextOrder(shore)?.id).toBe('harbour');
+    expect(firstBriefing(cameAboard(shore))).toBeUndefined();
   });
   it('keeps every card to 100 words, so it reads aloud in under 40 seconds', () => {
     // Why 100: a card is read aloud at 150 words a minute, and 40 seconds of that is 100 words.
