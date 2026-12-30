@@ -805,7 +805,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
           <div class="uc-ship-status">
             <span title="Purse"><Icon name="purse" /> {cr(game().purse)}</span>
             <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())} of {tonnes(s().tankKg)}</span>
-            <span title="Provisions"><Icon name="provisions" /> {Math.floor(daysAboard(game()))} days</span>
+            <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
             <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
             <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
             <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>

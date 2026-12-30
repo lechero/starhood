@@ -670,7 +670,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
           <span><Icon name="pod" size={18} /> {usedPods(game())}/{room().pods} pods</span>
           <span><Icon name="hull" size={18} /> Hull {game().hull}/{room().hullPoints}</span>
           <span><Icon name="fuel" size={18} /> {Math.round(fuel()).toLocaleString('en-US')} kg</span>
-          <span><Icon name="provisions" size={18} /> {Math.floor(daysAboard(game()))} days</span>
+          <span><Icon name="provisions" size={18} /> {daysOf(Math.floor(daysAboard(game())))}</span>
         </div>
       </PortFooter>
     </section>
