@@ -70,7 +70,8 @@ type Box = CoursePoint & { w: number; h: number };
 const slots = labelSlots<[number, number]>();
 const charts = new WeakMap<Course, Map<string, Plot>>();
 
-export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckStatus, busy: Box[]) {
+export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckStatus, busy: Box[],
+  visibleFix: (p: CoursePoint) => CoursePoint) {
   const { state } = s;
   const c = f.path.course;
   const id = c.flyby && state.elapsed <= (c.burns?.[0]?.start ?? c.flyby.closest) ? c.flyby.body
@@ -127,6 +128,29 @@ export function drawPass(ctx: CanvasRenderingContext2D, f: CourseFrame, s: DeckS
   const scale = (h - 38) / 3.2;
   const ring = scale * body.radiusKm / radius;
   const cyan = '#8eeaff', gold = '#ffcb82';
+  // Tie the detail view to closest approach (or to the entry point of
+  // a forecast), even while both worlds share one unresolved chart icon.
+  const index = c.flyby && !forecast.length ? c.samples.findIndex(p => p.elapsed === c.flyby!.closest) : -1;
+  const anchor = visibleFix(index < 0 ? f.end : f.trackPoint(index));
+  if (f.visible(anchor)) {
+    const color = forecast.length ? gold : cyan;
+    const x = box.x + Math.max(12 - w / 2, Math.min(w / 2 - 12, anchor.x - box.x));
+    const y = box.y + Math.max(12 - h / 2, Math.min(h / 2 - 12, anchor.y - box.y));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(anchor.x, anchor.y);
+    ctx.setLineDash([2, 5]);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = color + 'b0';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y, 7, 0, 2 * Math.PI);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(box.x, box.y);
   ctx.beginPath();

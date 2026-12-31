@@ -174,9 +174,16 @@ export function drawCourse(
   const forecast = f.projected ? { ...f.end, r: f.combined ? 10 : station.r + 4 } : undefined;
   const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
   const parking = orbits && parkingOrbit(f, s.state.elapsed);
+  const link = tracks && parking ? parking.link : undefined;
   if (parking) {
     line(parking.ring, '#8bc6f2b8', 1.4, parking.enlarged ? [3, 4] : []);
     if (parking.wait.length) line(parking.wait, ice, 2);
+    if (link) {
+      line(link.points, '#ffbe7244', 5);
+      line(link.points, stageInk.burn, 2, [5, 3]);
+      dot(link.join, 4, '#082136');
+      dot(link.join, 2.5, ice);
+    }
     dot(parking.exit, 5, '#041222');
     dot(parking.exit, 3.2, stageInk.burn);
   }
@@ -215,11 +222,13 @@ export function drawCourse(
 
   let departure: Mark | undefined;
   let timing: Mark | undefined;
-  let coast: Mark | undefined;
+  const coasts: Mark[] = [];
   let future: CoursePoint[] = [];
   const route = tracks ? path.route.map((_, i) => f.trackPoint(i)) : [];
   const stages = tracks && f.projected ? courseStages(course, route, s.state.elapsed, f.fix) : undefined;
-  const pins = stages ? stagePins(stages) : [];
+  const visibleFix = (p: CoursePoint) => link && Math.hypot(p.x - link.body.x, p.y - link.body.y) < link.radius
+    ? link.join : p;
+  const pins = stages ? stagePins(stages, visibleFix) : [];
   function drawRemaining(glow: boolean) {
     if (!stages) {
       if (glow) {
@@ -244,8 +253,19 @@ export function drawCourse(
   function drawTracks() {
     const past = cut < 0 ? route : [...route.slice(0, cut), f.fix];
     future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
+    if (link) {
+      // Suppress only the unresolved central strokes under the enlarged
+      // orbit. The dashed scale transition ends on this exact boundary.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-w, -h, 2 * w, 2 * h);
+      ctx.moveTo(link.body.x + link.radius, link.body.y);
+      ctx.arc(link.body.x, link.body.y, link.radius, 0, TAU);
+      ctx.clip('evenodd');
+    }
     line(past, '#61a0c8', 2, [5, 4]);
     drawRemaining(true);
+    if (link) ctx.restore();
     const modelsOnMap = [ship, station, ...f.planets];
     if (f.sun) modelsOnMap.push(f.sun);
     // A long journey leaves the origin world well away from its launch
@@ -301,7 +321,7 @@ export function drawCourse(
           const start = i === 1 ? s.state.elapsed : course.samples[j - 1].elapsed;
           const instant = start + (course.samples[j].elapsed - start) * along / d;
           const phase = stages?.find(stage => stage.end > instant)?.phase;
-          if (phase === 'coast' && !coast) coast = { x, y, r: 5 };
+          if (phase === 'coast') coasts.push({ x, y, r: 5 });
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
@@ -404,6 +424,14 @@ export function drawCourse(
       ctx.restore();
     }
   }
+  // Follow the moving phase on the guide, clipping the tether behind the
+  // globe even when the ship callout is on the other side of the orbit.
+  const guided = parking && parking.enlarged && (link || s.state.elapsed <= course.departure);
+  if (guided && parking) {
+    leader(parking.current, ship, ice);
+    dot(parking.current, 5, '#052038');
+    dot(parking.current, 3, ice);
+  }
   // The instruments sit above WebGL. Clear the track under each model
   // so the orbit and course never draw across the surface or flight deck.
   ctx.save();
@@ -463,7 +491,7 @@ export function drawCourse(
   }
   // The ship's dashed tether and true position sit above a globe even
   // when the entire parking orbit fits inside its minimum icon radius.
-  if (f.projected && f.visible(f.fix) && Math.hypot(ship.x - f.fix.x, ship.y - f.fix.y) > ship.r) {
+  if (!guided && f.projected && f.visible(f.fix) && Math.hypot(ship.x - f.fix.x, ship.y - f.fix.y) > ship.r) {
     const body = f.planets.find(p => Math.hypot(p.x - f.fix.x, p.y - f.fix.y) < p.r + 1);
     // The enlarged orbital guide already shows the wait. Replaying the
     // true-scale ring here would put a second orbit across the globe.
@@ -478,7 +506,7 @@ export function drawCourse(
     }
     leader(f.fix, ship, ice);
   }
-  if (f.projected && tracks && labels) drawPass(ctx, f, s, busy);
+  if (f.projected && tracks && labels) drawPass(ctx, f, s, busy, visibleFix);
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
     const left = viewport.left - xLimit + 12;
@@ -560,7 +588,7 @@ export function drawCourse(
     if (!caption(at, pin.labels.join(' · '), pin.color, undefined, true, true) && pin.labels.length > 1)
       caption(at, pin.short, pin.color, undefined, true, true);
   }
-  if (coast) caption(coast, 'Coast', stageInk.coast, undefined, true);
+  coasts.some(p => caption(p, 'Coast', stageInk.coast, undefined, true));
   if (timing) {
     const planned = s.state.elapsed <= course.departure;
     const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));

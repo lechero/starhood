@@ -439,13 +439,51 @@ export function courseFrame(
 }
 export type CourseFrame = ReturnType<typeof courseFrame>;
 
+// A berth can be narrower than a pixel. Join its enlarged exit to the
+// first crossing of the real flight line outside the guide. Only this
+// dashed link is schematic. Never move a course sample or extend its time.
+function departureLink(f: CourseFrame, body: Mark, exit: CoursePoint, radius: number, sense: number) {
+  const c = f.path.course;
+  const i = c.samples.findIndex(p => p.elapsed >= c.departure);
+  if (i < 0) return;
+  let a = f.trackPoint(i);
+  // For a distant scheduled departure the planet will have moved away.
+  // Its wait track already connects the present fix to the future burn.
+  if (gap(a, body) >= radius) return;
+  for (let j = i + 1; j < c.samples.length; j++) {
+    const b = f.trackPoint(j);
+    if (gap(b, body) < radius) {
+      a = b;
+      continue;
+    }
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dot = (a.x - body.x) * dx + (a.y - body.y) * dy;
+    const len2 = dx * dx + dy * dy;
+    const u = (Math.sqrt(dot * dot + len2 * (radius ** 2 - gap(a, body) ** 2)) - dot) / len2;
+    const join = { x: a.x + dx * u, y: a.y + dy * u };
+    const time = c.samples[j - 1].elapsed + u * (c.samples[j].elapsed - c.samples[j - 1].elapsed);
+    const start = Math.atan2(exit.y - body.y, exit.x - body.x);
+    const end = Math.atan2(join.y - body.y, join.x - body.x);
+    const sweep = sense * ((sense * (end - start) + TAU) % TAU);
+    const r = gap(exit, body);
+    // Leave tangentially and straighten into the outgoing course.
+    const point = (t: number) => {
+      const angle = start + sweep * t * (2 - t);
+      const distance = r + (radius - r) * t * t;
+      return { x: body.x + distance * Math.cos(angle), y: body.y + distance * Math.sin(angle) };
+    };
+    const points = [exit, ...Array.from({ length: 47 }, (_, k) => point((k + 1) / 48)), join];
+    return { points, join, radius, body, time, point };
+  }
+}
+
 /** Project the berth's orbital plane through the same camera as the route.
  * The body has a minimum icon size. Enlarge the guide alone when it would
  * be swallowed by that icon, keeping the track and ship fix at true scale. */
 export function parkingOrbit(f: CourseFrame, elapsed: number) {
   const c = f.path.course;
   const port = c.ports?.release;
-  if (!f.projected || !port?.rate || elapsed > c.departure + terminalTime(c.portArcs, true)) return;
+  if (!f.projected || !port?.rate || elapsed >= (c.flyby?.closest ?? c.cutoff)) return;
   const body = f.planets.find(p => p.site.body.id === c.origin);
   if (!body) return;
   const zero = f.place([0, 0, 0]);
@@ -454,14 +492,21 @@ export function parkingOrbit(f: CourseFrame, elapsed: number) {
     return { x: (point.x - zero.x) / f.pixels, y: (point.y - zero.y) / f.pixels };
   }
   const a = axis(port.radial), b = axis(port.tangent);
-  const minor = Math.abs(a.x * b.y - a.y * b.x);
+  const cross = a.x * b.y - a.y * b.x;
+  const minor = Math.abs(cross);
   const physical = port.radius * f.pixels;
   const radius = Math.max(physical, (body.r + 10) / Math.max(.69, minor));
   const point = (angle: number) => ({
     x: body.x + radius * (a.x * Math.cos(angle) + b.x * Math.sin(angle)),
     y: body.y + radius * (a.y * Math.cos(angle) + b.y * Math.sin(angle)),
   });
-  const remaining = Math.min(TAU, Math.max(0, c.departure - elapsed) * port.rate);
+  const remaining = Math.max(0, c.departure - elapsed) * port.rate;
   const arc = (span: number) => Array.from({ length: 97 }, (_, i) => point((i / 96 - 1) * span));
-  return { ring: arc(TAU), wait: remaining > .01 ? arc(remaining) : [], exit: point(0), enlarged: radius > physical };
+  const exit = point(0);
+  const enlarged = radius > physical;
+  const link = enlarged ? departureLink(f, body, exit, radius + 12, Math.sign(cross) || 1) : undefined;
+  if (elapsed > (link?.time ?? c.departure + terminalTime(c.portArcs, true))) return;
+  const current = elapsed <= c.departure ? point(-remaining)
+    : link ? link.point((elapsed - c.departure) / (link.time - c.departure)) : f.fix;
+  return { ring: arc(TAU), wait: remaining > .01 ? arc(Math.min(TAU, remaining)) : [], exit, enlarged, current, link };
 }
