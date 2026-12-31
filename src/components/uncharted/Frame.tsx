@@ -337,6 +337,19 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
       <nav class="am-tools" aria-label="Chart tools">
         <button
+          data-tool="view"
+          class="uc-view-key"
+          title="View · Camera, zoom and overlays"
+          aria-label="View"
+          aria-expanded={props.deck.camera.open() || props.deck.sheet() === 'view' ? 'true' : 'false'}
+          onClick={() => {
+            props.ui.setBoard(undefined);
+            props.deck.camera.toggle();
+          }}
+        >
+          <DeckIcon name={props.deck.camera.open() ? 'close' : 'layers'} size={21} />
+        </button>
+        <button
           data-tool="port"
           data-live={!!game().call}
           aria-keyshortcuts="G"
@@ -357,19 +370,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         >
           <Icon name="settings" size={20} />
           <span>Settings</span>
-        </button>
-        <button
-          data-tool="view"
-          class="uc-view-key"
-          title="View · Camera, zoom and overlays"
-          aria-label="View"
-          aria-expanded={props.deck.camera.open() || props.deck.sheet() === 'view' ? 'true' : 'false'}
-          onClick={() => {
-            props.ui.setBoard(undefined);
-            props.deck.camera.toggle();
-          }}
-        >
-          <DeckIcon name={props.deck.camera.open() ? 'close' : 'layers'} size={21} />
         </button>
       </nav>
       <button
