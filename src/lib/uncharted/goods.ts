@@ -234,11 +234,17 @@ export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Di
   const gain = quoteSell(game, town, goods, pods);
   if (gain === undefined) return no(towns[town].name + ' does not buy ' + goodsNames[goods].toLowerCase() + '.');
   if (pods > ownPods(game, goods)) return no(answer(game, town, 'exchange', 'none', 'You have ' + ownPods(game, goods) + ' pods of your own to sell.'));
-  const { next, cost } = deliverPods(game, towns[town].name, goods, pods, gain);
+  const { next, cost } = deliverToPort(game, town, towns[town].name, goods, pods, gain);
   return did(
-    { ...next, glut: push(game, town, goods, pods) },
+    next,
     answer(game, town, 'exchange', 'sold', 'Sold for ' + cr(gain) + (cost ? ', ' + cr(gain - cost) + (gain >= cost ? ' over' : ' under') + ' what they cost.' : '.')),
   );
+}
+
+/** Sales to the exchange and the station owner both supply the local market. */
+export function deliverToPort(game: Game, town: TownId, buyer: string, goods: GoodsId, pods: number, gain: number) {
+  const { next, cost } = deliverPods(game, buyer, goods, pods, gain);
+  return { next: { ...next, glut: push(game, town, goods, pods) }, cost };
 }
 
 export function deliverPods(game: Game, buyer: string, goods: GoodsId, pods: number, gain: number) {

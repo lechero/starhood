@@ -1,0 +1,131 @@
+@scope (:root) {
+.uc-profile {
+  display:grid;gap:6px;min-width:0;
+  --axis:21px;--span:34%;--plot-height:clamp(152px,21dvh,222px);
+}
+.uc-trace {
+  border:1px solid #2b4a63;border-radius:13px;
+  background:radial-gradient(ellipse at 12% 40%,#11446456,transparent 70%),#05111f;
+  user-select:none;
+}
+.uc-trace-end {
+  display:flex;align-items:center;gap:8px;min-width:0;height:42px;padding:0 4px 0 calc(var(--axis) - 13px);
+}
+.uc-trace-end strong {font-weight:640;letter-spacing:-.02em}
+.uc-trace-end .sd-planet {width:26px;font-size:15px;filter:drop-shadow(0 0 6px #77caff45)}
+.uc-trace-end span {
+  margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:530 10.5px/1.3 var(--font-mono);color:#abccdf;
+}
+.uc-trace-plot {
+  position:relative;height:var(--plot-height);isolation:isolate;
+  background:linear-gradient(90deg,#85ccff0a 1px,transparent 1px) var(--axis) 0/14px 14px,
+    linear-gradient(#85ccff09 1px,transparent 1px) var(--axis) 0/14px 14px;
+}
+.uc-trace-axis {
+  position:absolute;inset:-6px auto -6px var(--axis);width:1px;display:grid;align-items:center;
+  background:#79b9d947;pointer-events:none;
+}
+.uc-trace-axis svg {position:absolute;left:0;translate:-50% 0;color:#a9eaff;filter:drop-shadow(0 0 5px #55b5ff)}
+.uc-course .uc-trace-plot .uc-trace-phase {
+  position:absolute;inset-inline:0;display:block;width:100%;min-height:0;
+  padding:0;border:none;border-top:1px dashed #85b3d329;box-shadow:none;
+  color:var(--ink);border-radius:0;text-align:left;background:none;
+}
+.uc-trace-phase[data-phase=burn] {border-bottom:1px dashed #85b3d329}
+.uc-course .uc-trace-plot .uc-trace-phase:is([aria-pressed=true],:hover) {
+  background:linear-gradient(90deg,transparent 2%,color-mix(in srgb,var(--ink) 13%,transparent));
+  box-shadow:inset -3px 0 var(--ink);
+}
+.uc-trace-phase > svg {
+  position:absolute;inset:0 auto 0 var(--axis);height:100%;width:var(--span);overflow:visible;
+  color:var(--ink);pointer-events:none;
+  filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 48%,transparent));
+}
+.uc-trace-phase > span {
+  display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 4px;
+  margin-left:calc(var(--axis) + var(--span) + 3px);margin-right:11px;
+}
+.uc-trace-phase > span strong {color:var(--ink);grid-column:1/-1;font:650 12px/1.15 var(--font-sans)}
+.uc-trace-phase > span b {color:#f3faff;font-size:12px;white-space:nowrap}
+.uc-trace-phase > span > span {font:500 10.5px/1.1 var(--font-mono);color:#b4d2e6;white-space:nowrap}
+.uc-course .uc-trace-plot .uc-trace-grip {
+  position:absolute;left:calc(var(--axis) + var(--speed) * var(--span));translate:-50% -50%;
+  min-width:0;min-height:0;width:44px;height:42px;padding:0;touch-action:none;cursor:ns-resize;
+  border:none;box-shadow:none;background:none;z-index:1;
+}
+.uc-trace-grip span {
+  display:grid;place-items:center;width:22px;height:22px;background:#081727;
+  border:1.5px solid var(--ink);color:var(--ink);border-radius:50%;
+  box-shadow:0 0 0 3px #041422,0 0 14px color-mix(in srgb,var(--ink) 50%,transparent);
+}
+.uc-trace-grip svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.uc-trace-grip:is(:focus-visible,:hover,:active) span {background:var(--ink);color:#051525}
+.uc-trace-grip:active {z-index:2}
+.uc-trace-grip:disabled {pointer-events:none}
+.uc-trace-grip:disabled span {width:10px;height:10px}
+.uc-trace-grip:disabled svg {display:none}
+.uc-trace-reserve {display:flex;align-items:center;gap:5px}
+.uc-trace-reserve {justify-content:space-between;font-size:11px;padding-inline:3px}
+
+.uc-trace-end > strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-course .uc-profile .uc-trace-end button {
+  height:36px;min-height:0;padding:0 6px;gap:3px;font-size:11px;
+}
+.uc-course .uc-profile .uc-profile-tools {gap:6px;border-top:1px solid #274056;height:46px}
+.uc-course .uc-profile .uc-profile-tools button {flex:none;width:42px;height:40px;color:var(--ink)}
+.uc-profile-tools em {text-align:center;min-width:69px;color:var(--ink);font:600 11px/1.2 var(--font-sans)}
+.uc-profile-tools > strong {margin-right:auto}
+.uc-profile .uc-thrust button {min-width:0;min-height:36px;border-radius:0;border:0;background:#0d1f31}
+.uc-profile .uc-thrust button + button {border-left:1px solid #30485e}
+.uc-profile .uc-thrust button[aria-pressed=true] {background:#16425b;box-shadow:inset 0 -2px #73deff}
+.uc-profile .uc-thrust button[data-boost][aria-pressed=true] {background:#442d21;box-shadow:inset 0 -2px #ffae67}
+@container course (width < 265px) {
+  .uc-profile {--axis:17px;--span:28%}
+  .uc-trace-phase > span {margin-right:6px}
+  .uc-trace-phase > span b,.uc-trace-phase > span > span,.uc-trace-reserve b {font-size:10px}
+  .uc-course .uc-profile .uc-profile-tools button {width:32px}
+  .uc-profile-tools em {min-width:52px;font-size:10px}
+  .uc-trace-end {gap:4px}
+  .uc-trace-end button svg {display:none}
+}
+@media (max-height:740px),(max-width:950px) and (orientation:portrait) {
+  .uc-profile {--plot-height:144px;gap:4px}
+  .uc-trace-end {height:35px}
+  .uc-trace-end .sd-planet {width:22px;margin-inline:2px}
+  .uc-course .uc-profile .uc-profile-tools {height:40px}
+  .uc-course .uc-profile .uc-trace-end button {height:32px}
+  .uc-course .uc-profile .uc-profile-tools button {height:36px}
+  .uc-course .uc-maneuvers .uc-burn-tabs button,.uc-profile .uc-thrust button {min-height:34px}
+}
+/* Keep the interactive plot in the first screenful on phones. The ship
+   controls and course itself stay in place while the rest scrolls. */
+@media (max-height:520px) and (orientation:landscape),(max-height:740px) and (orientation:portrait) {
+  .uc-course-body:has(.uc-maneuvers) .uc-burn-plan {order:-1}
+  .uc-maneuvers .uc-profile {order:-1}
+  .uc-profile {--plot-height:clamp(106px,var(--sheet-size,312px) - 168px,144px)}
+  .uc-trace-phase > span {gap:1px}
+  .uc-trace-phase > span strong {font-size:11px}
+  .uc-trace-phase > span b {font-size:11px}
+  .uc-course .uc-maneuvers .uc-trace-grip {height:34px}
+  .uc-trace-grip span {height:19px;width:19px}
+  .uc-trace-end {height:30px}
+  .uc-course .uc-profile .uc-trace-end button {height:28px}
+  .uc-course .uc-profile .uc-profile-tools {height:36px}
+  .uc-course .uc-profile .uc-profile-tools button {height:32px}
+  .uc-course .uc-course-caution {font-size:11px;padding:3px 4px}
+  .uc-course .uc-burn-error {min-height:32px;font-size:11px}
+  .uc-course .uc-burn-error button {min-height:32px}
+  .uc-course .uc-burn-error small {display:none}
+  .uc-course .uc-trace-phase > span > span {font-size:10px}
+  .uc-course .uc-trace-phase > span > b {font-size:10.5px}
+  .uc-course .uc-trace-phase > span > strong {font-size:10.5px;line-height:1}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .uc-profile {--plot-height:clamp(98px,100dvh - 292px,144px)}
+  .uc-trace-end {height:26px}
+  .uc-course .uc-profile .uc-trace-end button {height:25px}
+  .uc-course .uc-profile .uc-profile-tools {height:34px}
+  .uc-course .uc-profile .uc-profile-tools button {height:32px}
+}
+}

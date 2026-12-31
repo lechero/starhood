@@ -48,6 +48,8 @@
     /* Leave 200px for the route where possible, keeping Execute in reach. */
     &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
     &:not([data-list]):has(> .uc-course) {
+      /* Clear the 54px clock, its orbital markers and the time above it. */
+      --shelf:calc(max(4px,env(safe-area-inset-bottom)) + 106px);
       --sheet-size:clamp(202px,100dvh - var(--shelf) - var(--route-top) - 168px, min(43dvh,318px));
     }
     &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-time-edit,.uc-burn-note,.uc-burn-error,.uc-maneuvers)) {

@@ -15,7 +15,9 @@ import { freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
 import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
-import { stationAt } from '~/lib/uncharted/stations';
+import { stationAt, type Door } from '~/lib/uncharted/stations';
+import { officeName, ownerAt } from '~/lib/uncharted/owners';
+import { procurement } from '~/lib/uncharted/procurement';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
@@ -25,7 +27,7 @@ import { OrbitSensors } from './OrbitSensors';
 import { installedParts } from '~/lib/uncharted/equipment';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
 import { cradleLooks } from './cradle-look';
-import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
@@ -86,17 +88,17 @@ const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUp
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
   const { game, change, now, fuel } = usePlay(deck, ui);
   const town = () => game().call?.town;
-  function ashore(place?: PlaceId) {
+  function ashore(place?: Door) {
     const here = town();
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().watch(undefined);
     ui().setSaid('');
-    const door = place && towns[here].places.includes(place) ? place : undefined;
+    const door = place && (place === 'office' || towns[here].places.includes(place)) ? place : undefined;
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
       const g = landing ? wentAshore(game) : game;
-      return door ? stepInside(g, door) : g;
+      return door && door !== 'office' ? stepInside(g, door) : g;
     });
     ui().setAshore(true);
   }
@@ -142,6 +144,13 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const s = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, s?.to === to ? convoyDrive : undefined);
   };
+  const buyer = createMemo(() => {
+    const g = game(), here = g.call?.town;
+    if (!here || !g.hold.some(lot => !lot.job)) return;
+    const owner = stationAt(here, deck().status())?.owner ?? ownerAt(here);
+    const order = procurement(g, here, owner).orders.find(o => !o.hold);
+    if (order) return { owner, order };
+  });
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
@@ -163,6 +172,12 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     };
     const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
     if (delivery) return { label: 'Job board', title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'I’ve checked the manifest. Hand over ' + delivery.title + ' to get paid.', run: () => ashore('jobs') };
+    const sale = buyer();
+    if (sale) return {
+      label: officeName(sale.owner), title: 'Supply ' + sale.owner.name,
+      hint: sale.owner.name + ' offers ' + cr(sale.order.total) + ' for our ' + goodsNames[sale.order.goods].toLowerCase() + '. We can sell at the office.',
+      run: () => ashore('office'),
+    };
     const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
     if (waiting) return { label: 'Job board', title: 'Load ' + waiting.title, hint: 'We’re still waiting on a load for ' + towns[waiting.to].name + '. Let’s check the job board.', run: () => ashore('jobs') };
     if (!g.call!.berthPaid || Math.round(g.owed) > g.purse) {
@@ -205,7 +220,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: 'Harbour office', title: 'Visit the harbour office', hint: 'Top up fuel and stores before we cast off.', run: () => ashore('harbour') };
   });
-  return { ashore, go, goWord, where, plot, action };
+  return { ashore, go, goWord, where, plot, action, buyer };
 }
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
@@ -230,7 +245,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       if (entry && !previous.includes(entry)) props.deck.tell('Pip · ' + entry.text);
     },
   );
-  const landed = createMemo(() => !!moonArrival(game()));
+  const landed = createMemo(() => !!moonArrival(game()) || !!ways.buyer());
   const mark = createMemo(() => {
     const status = props.deck.status();
     return voyageMark(props.deck.mark(), status.planning, status.destination?.port);
@@ -513,6 +528,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           if (!props.ui.board()) props.ui.setBoard('port');
           change(cameAboard);
         }
+      } else if (here && event.key === '7') {
+        event.preventDefault();
+        event.stopPropagation();
+        props.ui.setSaid('');
+        props.ui.setPlace('office');
       } else if (here && /^[1-6]$/.test(event.key)) {
         const door = towns[here].places[Number(event.key) - 1];
         if (door) {

@@ -9,6 +9,7 @@ import { drawAssist, orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
 import type { CourseFrame, CoursePoint } from './ship-course';
+import { courseStages, stageInk, stagePins } from './course-stages';
 import { facilityKey } from './facilities';
 import { assignedDock } from './docking';
 import { berthNames } from '../lib/flight/ship-docking';
@@ -96,10 +97,10 @@ export function drawCourse(
     busy.push(rect);
     if (id) hits.push({ id, ...rect });
   }
-  function caption(p: Mark, text: string, color: string, id?: string, small = false) {
+  function caption(p: Mark, text: string, color: string, id?: string, small = false, stage = false) {
     if (!labels || !f.visible(p)) return;
     const height = small ? 11 : font;
-    ctx.font = (small ? '500 ' : '600 ') + height + 'px system-ui, sans-serif';
+    ctx.font = (small && !stage ? '500 ' : '600 ') + height + 'px system-ui, sans-serif';
     const width = ctx.measureText(text).width + 14;
     // Keep the arrival time on the side opposite the incoming orbit trace.
     const side = p === forecast && live.point.y < p.y ? 1 : -1;
@@ -116,6 +117,9 @@ export function drawCourse(
     // A second line clears the first caption when a ship and a world
     // share a fix, even at the smallest phone type size.
     if (options.route) offsets.push([0, -2.5], [0, 2.5], [-1, -2.5], [1, -2.5], [-1, 2.5], [1, 2.5]);
+    // At a tight rendezvous the ETA and the planet's present-day label
+    // can fill both rows. A stage can reach past them with its leader.
+    if (stage) offsets.push([1.7, 0], [-1.7, 0], [1, -4], [-1, -4], [1, 4], [-1, 4]);
     // Keep successful slots while flying. A resize or an open sheet
     // changes the clear area, so try the positions nearest the model again.
     const key = p === timing ? 'route-time' : (id ?? text);
@@ -131,9 +135,23 @@ export function drawCourse(
       const rect = { x, y, w: width, h: height + 9 };
       busy.push(rect);
       if (id) hits.push({ id, ...rect });
-      ctx.strokeStyle = '#030c18';
-      ctx.lineWidth = 4;
-      ctx.strokeText(text, x, y);
+      if (stage) {
+        // A leader touches the model rim if the true fix is inside a
+        // planet or ship. Never shift a burn along the track to make room.
+        const d = Math.hypot(x - p.x, y - p.y);
+        const a = Math.min(1, p.r / d);
+        line([{ x: p.x + (x - p.x) * a, y: p.y + (y - p.y) * a }, rect], color + '99', 1);
+        ctx.beginPath();
+        ctx.roundRect(x - width / 2, y - rect.h / 2, width, rect.h, 6);
+        ctx.fillStyle = '#071523f5';
+        ctx.fill();
+        ctx.strokeStyle = color + 'a0';
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#030c18';
+        ctx.lineWidth = 4;
+        ctx.strokeText(text, x, y);
+      }
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
       return true;
@@ -178,17 +196,37 @@ export function drawCourse(
 
   let departure: Mark | undefined;
   let timing: Mark | undefined;
+  let coast: Mark | undefined;
   let future: CoursePoint[] = [];
+  const route = tracks ? path.route.map(place) : [];
+  const stages = tracks && f.projected ? courseStages(course, route, s.state.elapsed, f.fix) : undefined;
+  const pins = stages ? stagePins(stages) : [];
+  function drawRemaining(glow: boolean) {
+    if (!stages) {
+      if (glow) {
+        ctx.shadowColor = '#28bcff';
+        ctx.shadowBlur = 9;
+        line(future, '#31b5fd66', 6);
+      }
+      line(future, ice, glow ? 2.4 : 2);
+    } else for (const { phase, points } of stages) {
+      const color = stageInk[phase];
+      const dash = phase === 'wait' || phase === 'flip' ? [3, 5] : [];
+      const powered = phase === 'burn' || phase === 'brake';
+      if (glow) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+        line(points, color + '4d', powered ? 7 : 5, dash);
+      }
+      line(points, color, powered ? 3.5 : 2.2, dash);
+    }
+    ctx.shadowBlur = 0;
+  }
   function drawTracks() {
-    const route = path.route.map(place);
     const past = cut < 0 ? route : [...route.slice(0, cut), f.fix];
     future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
     line(past, '#61a0c8', 2, [5, 4]);
-    ctx.shadowColor = '#28bcff';
-    ctx.shadowBlur = 9;
-    line(future, '#31b5fd66', 6);
-    line(future, ice, 2.4);
-    ctx.shadowBlur = 0;
+    drawRemaining(true);
     const modelsOnMap = [ship, station, ...f.planets];
     if (f.sun) modelsOnMap.push(f.sun);
     // A long journey leaves the origin world well away from its launch
@@ -211,7 +249,9 @@ export function drawCourse(
     if (options.route && future.length > 1) {
       const lengths = future.map((q, i) => (i ? Math.hypot(q.x - future[i - 1].x, q.y - future[i - 1].y) : 0));
       const span = lengths.reduce((n, d) => n + d, 0);
-      const fractions = span > 375 ? [0.27, 0.53, 0.79] : [0.53];
+      // The centre of a short phone track often carries a correction burn.
+      // Keep another coast arrow to either side when the sky allows.
+      const fractions = span > 375 || (stages && course.burns?.length && span > 180) ? [0.27, 0.53, 0.79] : [0.53];
       let at = 0,
         nextBlock = 0;
       for (let i = 1; i < future.length; i++) {
@@ -233,6 +273,12 @@ export function drawCourse(
             y = a.y + ((b.y - a.y) * along) / d;
           if (!f.visible({ x, y }) || modelsOnMap.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + 15)) continue;
           if (fraction === 0.53) timing = { x, y, r: 5 };
+          if (pins.some(p => Math.hypot(p.x - x, p.y - y) < 16)) continue;
+          const j = cut + i - 1;
+          const start = i === 1 ? s.state.elapsed : course.samples[j - 1].elapsed;
+          const instant = start + (course.samples[j].elapsed - start) * along / d;
+          const phase = stages?.find(stage => stage.end > instant)?.phase;
+          if (phase === 'coast' && !coast) coast = { x, y, r: 5 };
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
@@ -242,12 +288,13 @@ export function drawCourse(
             { x: -5, y: 4 },
           ];
           line(arrow, '#051826', 4);
-          line(arrow, '#b7f7ff', 1.8);
+          line(arrow, phase ? stageInk[phase] : '#b7f7ff', 1.8);
           ctx.restore();
         }
         at += d;
       }
     }
+    if (stages) return [];
     return transferMilestones(
       ctx,
       (p) => {
@@ -378,14 +425,15 @@ export function drawCourse(
       ctx.arc(body.x, body.y, body.r + 3, 0, TAU);
       ctx.clip();
       line(future, '#061828b0', 4);
-      line(future, ice, 2);
+      drawRemaining(false);
       ctx.restore();
     }
     dot(f.end, 10, '#0f455a80');
     dot(f.end, 7, '#041222');
-    dot(f.end, 6, ice);
+    const ring = course.portArcs ? stageInk.dock : ice;
+    dot(f.end, 6, ring);
     dot(f.end, 4.5, '#082336');
-    dot(f.end, 1.8, ice);
+    dot(f.end, 1.8, ring);
   }
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
@@ -447,6 +495,27 @@ export function drawCourse(
   }
   if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);
+  for (const pin of pins) {
+    if (!f.visible(pin)) continue;
+    const radius = Math.max(5, ...[ship, station, ...f.planets].map(
+      m => m.r - Math.hypot(m.x - pin.x, m.y - pin.y) + 2,
+    ));
+    if (radius === 5 && Math.hypot(pin.x - f.end.x, pin.y - f.end.y) > 14) {
+      ctx.save();
+      ctx.translate(pin.x, pin.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#061425';
+      ctx.strokeStyle = pin.color;
+      ctx.lineWidth = 2;
+      ctx.fillRect(-4, -4, 8, 8);
+      ctx.strokeRect(-4, -4, 8, 8);
+      ctx.restore();
+    }
+    const at = { ...pin, r: radius };
+    if (!caption(at, pin.labels.join(' · '), pin.color, undefined, true, true) && pin.labels.length > 1)
+      caption(at, pin.short, pin.color, undefined, true, true);
+  }
+  if (coast) caption(coast, 'Coast', stageInk.coast, undefined, true);
   if (timing) {
     const planned = s.state.elapsed <= course.departure;
     const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));

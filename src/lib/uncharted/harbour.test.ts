@@ -11,7 +11,7 @@ describe('U7: every cost is booked once', () => {
     let game = lying('highport');
     const rows = () => game.ledger.length;
     game = ok(buyFuel(game, 'highport', 2_000));
-    expect(game.ledger[0]).toMatchObject({ kind: 'Fuel', amount: -240 });
+    expect(game.ledger[0]).toMatchObject({ kind: 'Fuel', amount: -180 });
     expect(rows()).toBe(1);
     game = ok(buyProvisions(game, 'highport', 12));
     expect(game.ledger[0]).toMatchObject({ kind: 'Provisions', amount: -100 });
@@ -27,7 +27,13 @@ describe('U7: every cost is booked once', () => {
     expect(refusal(payCrew(game))).toMatch(/Nobody is owed/);
     expect(rows()).toBe(4);
     expect(game.purse).toBe(balance(game));
-    expect(game.purse).toBe(OPENING_PURSE - 240 - 100 - 30 - 68);
+    expect(game.purse).toBe(OPENING_PURSE - 180 - 100 - 30 - 68);
+  });
+  it('fills exactly the affordable kilograms at a fractional per-kg rate', () => {
+    const game = { ...lying('occator'), purse: 17 };
+    const q = fuelQuote(game, 'occator', 0, 250);
+    expect(q).toMatchObject({ perTonne: 68, kg: 250, cost: 17, partial: false });
+    expect(ok(buyFuel(game, 'occator', q.kg)).purse).toBe(0);
   });
   it('shows the same fuel estimate after a tank upgrade and keeps the optional stores reserve separate', () => {
     const game = lying('highport');
@@ -49,7 +55,7 @@ describe('U7: every cost is booked once', () => {
   });
   it('refuses a purchase with what is missing', () => {
     const poor = { ...lying('highport'), purse: 10 };
-    expect(refusal(buyFuel(poor, 'highport', 1_000))).toContain('You are 110 cr short.');
+    expect(refusal(buyFuel(poor, 'highport', 1_000))).toContain('You are 80 cr short.');
     expect(refusal(payBerth(poor))).toContain('You are 20 cr short.');
     expect(refusal(buyProvisions({ ...poor, purse: 1 }, 'highport'))).toMatch(/1 cr short for a day of stores/);
     // A quote never asks for more than the purse holds, and says when it is only part.

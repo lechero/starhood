@@ -2,6 +2,7 @@ import { callers, captainOf, type Captain } from './captains';
 import { credit } from './crew';
 import { fares, type Fare } from './fares';
 import { goodsNames, sellsHere, wantsHere } from './goods';
+import { fuelCost } from './harbour';
 import { book, note } from './money';
 import { rememberShuttle, shuttleTrust, standing } from './reputation';
 import { wren } from './ship';
@@ -72,7 +73,7 @@ export function shuttleOffers(game: Game, alongside?: Captain, choice?: ShuttleA
   const seconds = shuttleSeconds(game, choice ? choice.pilot : pilot?.id);
   const port = towns[town];
   // The station supplies a 60 kg round trip and deducts its pump price on return.
-  const fuel = Math.round(port.fuelPerTonne * 0.06);
+  const fuel = fuelCost(town, 60);
   const runs: Run[] = [];
   function post(kind: Run['kind'], captain: Captain, inbound: boolean, load: string, gross: number, heads: number, cargo?: Run['cargo']) {
     const slot = town + '/' + (kind === 'Fare' && !inbound ? 'Outbound' : kind);

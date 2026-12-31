@@ -1,6 +1,6 @@
 // node --import tsx scripts/uncharted-stations.ts > stations.json
 // Export the same deck plans and shared layers that /uncharted uses.
-import { conversation, moduleArt, stations } from '../src/lib/uncharted/stations';
+import { conversation, moduleArt, representative, stations } from '../src/lib/uncharted/stations';
 import { roomPicture } from '../src/lib/uncharted/pictures';
 import { callers } from '../src/lib/uncharted/captains';
 
@@ -17,7 +17,7 @@ const plans = stations.map((station) => ({
         ...tile,
         contact: {
           ...contact,
-          background: contact.background ?? roomPicture(station.town, bay)!.file,
+          background: contact.background ?? roomPicture(station.town, bay === 'office' ? representative(station.owner) : bay)!.file,
           reply: reply.portrait !== contact.portrait ? reply.portrait : undefined,
         },
       };

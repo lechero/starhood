@@ -1,10 +1,12 @@
 import type { Passage } from '../../engine/ship-ports';
 import { rememberDelivery, standing } from './reputation';
+import { ownerForClient } from './owners';
+import { creditOwnerJob } from './procurement';
 import { captainOf } from './captains';
 import { credit, heads, jobBonus, loadingPace, startingCrew, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
-import { portDues } from './harbour';
+import { fuelCost, portDues } from './harbour';
 import { book, note, short } from './money';
 import { magpie } from './ship';
 import { flying } from './shuttle-roster';
@@ -104,13 +106,14 @@ function fareOffer(game: Game, from: TownId, window: number, n: number | string,
 function fareHome(game: Game, town: TownId) {
   const to = [...towns[town].lanes].sort((a, b) => typicalDays(town, a, game) - typicalDays(town, b, game))[0];
   const days = typicalDays(town, to, game);
-  const fuel = (typicalBurn(town, to, game) * sheet(game).tankKg * towns[town].fuelPerTonne) / 1000;
+  const fuelKg = typicalBurn(town, to, game) * magpie.tankKg;
+  const fuel = fuelCost(town, fuelKg);
   const stores = heads(game) * (days + 1) * towns[town].provisionsPerHeadDay;
   // A hull the yard will not let go is mended out of the advance too, where somebody can mend it.
   const mend = game.hull <= HULL_HELD && towns[town].places.includes('yard') ? (HULL_HELD + 5 - game.hull) * 9 : 0;
   // What must be paid before she may cast off at all, however full her tanks are.
   const due = portDues(game) + mend;
-  return { to, days, due, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
+  return { to, days, due, fuelKg, cost: Math.ceil((fuel + stores + mend + towns[town].berthFee + towns[to].berthFee + game.owed) / 50) * 50 };
 }
 // A longer crossing costs the opening crew more days of wages and stores.
 // Pay those extra days once, independent of the player's hires or refits.
@@ -146,7 +149,7 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
   // Never stranded: a purse that cannot pay what holds her here, or can neither fill empty tanks,
   // always finds one job paid in advance.
   const home = fareHome(game, town);
-  const dry = game.purse < home.cost && fuelKg < typicalBurn(town, home.to, game) * sheet(game).tankKg * 1.1;
+  const dry = game.purse < home.cost && fuelKg < home.fuelKg * 1.1;
   if (dry || game.purse < home.due) {
     const goods = towns[town].sells[0];
     offers.unshift({
@@ -197,7 +200,7 @@ export function jobHold(game: Game, offer: Offer) {
 }
 
 export function passageExpenses(from: TownId, days: number, kilos: number, dailyWages: number, people: number) {
-  const fuel = Math.round(kilos * towns[from].fuelPerTonne / 1000);
+  const fuel = fuelCost(from, kilos);
   const wages = Math.round(dailyWages * days);
   const provisions = Math.round(people * days * towns[from].provisionsPerHeadDay);
   return { fuel, wages, provisions };
@@ -206,7 +209,7 @@ export function passageExpenses(from: TownId, days: number, kilos: number, daily
 /** What a job costs to carry and what it leaves, so nobody needs a calculator. */
 export function estimate(game: Game, offer: Offer) {
   const days = typicalDays(offer.from, offer.to, game);
-  const kilos = typicalBurn(offer.from, offer.to, game) * sheet(game).tankKg;
+  const kilos = typicalBurn(offer.from, offer.to, game) * magpie.tankKg;
   const { fuel, wages, provisions } = passageExpenses(offer.from, days, kilos, wagesPerDay(game), heads(game) + offer.heads);
   const pay = payOf(game, offer);
   return { days, fuel, wages, provisions, pay, leaves: pay - fuel - wages - provisions };
@@ -338,6 +341,8 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
   next = rememberDelivery(next, job, !!sum.late);
+  const sponsor = !job.issuer && !job.recipient && !sum.late && ownerForClient(job.client);
+  if (sponsor) next = creditOwnerJob(next, sponsor);
   if (recipient) {
     const words = (job.heads ? 'Everyone is aboard' + (job.pods ? ' with their crates' : '') : 'Cargo received') +
       '. We’ve paid ' + cr(sum.total) + (sum.tip ? ', including a ' + cr(sum.tip) + ' bonus' : '') +
@@ -348,7 +353,8 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
     next,
     answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
       (sum.late ? '. ' + daysOf(sum.late) + ' late: ' + Math.round(sum.share * 100) + '% of the pay' : '') +
-      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.'),
+      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.' +
+      (sponsor ? ' +1 trust with ' + job.client + '.' : '')),
   );
 }
 

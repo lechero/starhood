@@ -180,10 +180,10 @@ export function Room(props: { place: PlaceId; ink: string; town?: TownId }) {
 
 /** The counter and its speaker are separate. A failed layer can drop back
  * to the shared room or the portrait without covering the controls. */
-export function CounterArt(props: { contact: Conversation; town: TownId; place: PlaceId }) {
+export function CounterArt(props: { contact: Conversation; town: TownId; place: PlaceId; room?: string }) {
   return (
     <ContactArt contact={props.contact} name={keepers[props.contact.speaker].name}
-      room={placeName(towns[props.town], props.place)} counter={props} />
+      room={props.room ?? placeName(towns[props.town], props.place)} counter={props} />
   );
 }
 

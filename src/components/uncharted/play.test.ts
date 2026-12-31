@@ -30,7 +30,7 @@ function savedRoom(room: string) {
   return kept;
 }
 
-it('restores a room on its selected deck and forgets the plan when boarding', () => {
+it.each(['bar', 'office'] as const)('restores the %s on its selected deck and forgets the plan when boarding', room => {
   const kept = savedRoom('exchange');
   const old = open();
   expect(old.place()).toBe('exchange');
@@ -38,12 +38,12 @@ it('restores a room on its selected deck and forgets the plan when boarding', ()
   const view = { key: 'station/earth/yard', floor: 2 };
   old.setPlace(undefined);
   old.setDecks(view);
-  old.setPlace('bar');
+  old.setPlace(room);
   flush();
 
   const reloaded = open();
   expect(reloaded.ashore()).toBe(true);
-  expect(reloaded.place()).toBe('bar');
+  expect(reloaded.place()).toBe(room);
   expect(reloaded.decks()).toEqual(view);
   reloaded.setPlace(undefined);
   flush();
@@ -68,9 +68,9 @@ it('charges the local rate for the fuel actually delivered and nothing for a clo
   const { takeFuel } = usePlay(() => deck, () => ui);
   expect(takeFuel('highport', 1000)).toBeUndefined();
   expect(game).toBe(start);
-  expect(takeFuel('shackleton', 1000)).toEqual({ kg: 500, cost: 40 });
+  expect(takeFuel('shackleton', 1000)).toEqual({ kg: 500, cost: 30 });
   expect(game.fuel).toBe(900);
-  expect(game.purse).toBe(start.purse - 40);
+  expect(game.purse).toBe(start.purse - 30);
   expect(game.ledger).toHaveLength(start.ledger.length + 1);
   game = { ...game, purse: 0 };
   expect(takeFuel('highport', 1000)).toBeUndefined();

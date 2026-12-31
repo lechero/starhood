@@ -4,6 +4,7 @@ import { stoodIn } from '~/lib/uncharted/game';
 import { buyFuel } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
+import type { Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
 import { portSkip, portStop, type Skip } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -24,7 +25,7 @@ export type BoardId = 'port' | 'navigation' | 'earn' | 'ship' | 'jobs' | 'crew' 
 const ASHORE_KEY = 'starhood:uncharted:ashore';
 interface DeckView { key: string; floor: number }
 type DispatchView = 'dispatch' | 'activity';
-function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
+function stood(): { ashore: boolean; place?: Door; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
   try {
     const kept = sessionStorage.getItem(ASHORE_KEY);
     if (kept === null) return { ashore: false };
@@ -32,7 +33,7 @@ function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch
     // station and lift selection only while using its deck plan.
     const [room, key, floor, desk, tab] = kept.split('|');
     return {
-      ashore: true, place: placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
+      ashore: true, place: room === 'office' ? room : placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
       jobView: room === 'jobs' && tab === 'local' ? tab : undefined,
       dispatch: desk === 'dispatch' || desk === 'activity' ? desk : undefined,
     };
@@ -50,7 +51,7 @@ export function createUi() {
   const [openSystems, setOpenSystems] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
-  const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
+  const [place, showPlace] = createSignal<Door | undefined>(first.place);
   const [decks, showDecks] = createSignal(first.decks);
   const [dispatch, showDispatch] = createSignal(first.dispatch);
   const [jobView, showJobView] = createSignal(first.jobView);
@@ -128,7 +129,7 @@ export function createUi() {
     later();
     showAshore(on);
   };
-  const setPlace = (next?: PlaceId) => {
+  const setPlace = (next?: Door) => {
     setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
     now.place = next;

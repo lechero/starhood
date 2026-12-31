@@ -103,6 +103,32 @@ it('can swing past Earth from a lunar berth on the way to Mars', () => {
   checkArrival(c);
 });
 
+it('moves either burn boundary independently, then retimes the transfer to a moving berth', () => {
+  const o = order(launch());
+  const initial = planCourse(sol, { ...o, plan: { nodes } });
+  const plan = { window: initial.window, nodes };
+  const burn = Math.ceil(initial.cutoff - initial.departure) + 600;
+  const brake = Math.ceil(initial.arrival - initial.brake) + 600;
+  const longer = planCourse(sol, { ...o, plan: { ...plan, burn } });
+  expect(longer.cutoff - longer.departure).toBeCloseTo(burn);
+  expect(longer.arrival).toBeCloseTo(initial.arrival);
+  expect(norm(longer.outbound)).toBeLessThan(G);
+  expect(norm(longer.inbound)).toBeCloseTo(G, 8);
+  checkArrival(longer);
+  const duration = Math.round((initial.arrival - initial.departure) * .95);
+  const pinned = { ...plan, duration, burn, brake };
+  expect(() => planCourse(sol, { ...o, plan: pinned })).toThrow(/Needs .* G/);
+  const faster = planCourse(sol, { ...o, drive: 1.5, plan: pinned });
+  expect(faster.arrival - faster.departure).toBeCloseTo(duration);
+  expect(faster.cutoff - faster.departure).toBeCloseTo(burn);
+  expect(faster.arrival - faster.brake).toBeCloseTo(brake);
+  expect(faster.fuelUsed).toBeGreaterThan(initial.fuelUsed);
+  checkArrival(faster);
+  expect(() => planCourse(sol, { ...o, plan: { ...plan, burn: 240 } })).toThrow();
+  expect(() => planCourse(sol, { ...o, plan: { ...plan, duration, assist: true } })).toThrow(/flyby/);
+  expect(() => planCourse(sol, { ...o, plan: { ...plan, duration: Infinity } })).toThrow();
+}, 30000);
+
 it('blocks unsupported flybys, overlapping impulses, short braking, overthrust and empty tanks', () => {
   const o = order(launch());
   const c = planCourse(sol, { ...o, plan: { nodes } });

@@ -6,7 +6,7 @@ import { FlightSimulation } from '../flight/simulation';
 import { livingSol } from '../world/system';
 import { heads, wagesPerDay } from './crew';
 import { castOffHold, massOf } from './game';
-import { portDues } from './harbour';
+import { fuelCost, portDues } from './harbour';
 import { board, jobHold, jobSpace, lateShare, loadHours, MAX_JOBS, passageExpenses, payOf, WINDOW_DAYS } from './jobs';
 import { HEAD_KG, POD_KG } from './ship';
 import { shuttleHold, shuttleOffers } from './shuttle';
@@ -110,7 +110,7 @@ function quote(trip: Trip, course: Course) {
   const pay = Math.round(payOf(game, job) * share);
   const topUp = Math.max(0, course.startFuel - (game.fuel ?? 0));
   const stores = Math.max(0, Math.ceil(people * flight / DAY - game.provisions));
-  const cash = portDues(game) + waiting + Math.round(topUp * towns[from].fuelPerTonne / 1000)
+  const cash = portDues(game) + waiting + fuelCost(from, topUp)
     + stores * towns[from].provisionsPerHeadDay;
   const short = cash - game.purse - (signed ? 0 : job.advance ?? 0);
   // Port services can be paid before departure. Check other holds after

@@ -1,13 +1,16 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
-import { DRIVE_SETTINGS, G } from '~/lib/flight/controls';
-import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
+import { FlightProfile } from './FlightProfile';
 import { companion, MAX_NODES, type BurnPlan, type Maneuver } from '~/lib/flight/maneuvers';
 import { norm, type Course, type TransferTimes } from '~/lib/flight/navigation';
 import './maneuvers.css';
 
-interface EditorProps {
+export interface EditorProps {
+  origin?: string;
+  target?: string;
+  station: string;
+  rating: number;
   course: Course;
   plan: BurnPlan;
   drive: number;
@@ -75,7 +78,7 @@ function Departure(props: EditorProps) {
         </button>
         <Show when={via() && !!orbit()?.rate}>
           <button aria-pressed={props.plan.assist ? 'true' : 'false'}
-            onClick={() => props.tune(props.drive, undefined, { ...props.plan, assist: !props.plan.assist })}>
+            onClick={() => props.tune(props.drive, undefined, { nodes: props.plan.nodes, window: props.plan.window, assist: !props.plan.assist })}>
             {props.plan.assist ? 'Direct instead' : 'Swing by ' + label(via()!)}
           </button>
         </Show>
@@ -100,34 +103,11 @@ function Slider(props: { label: string; value: number; readout: string; min: num
   );
 }
 
-function Capture(props: EditorProps) {
-  const needed = () => props.course.deltaV - burnDeltaV(props.course, props.course.brake);
-  const spare = () => availableDeltaV(props.course.startFuel, props.course.mass) - props.course.deltaV;
-  const seconds = () => props.timing?.brake ?? props.plan.brake ?? props.course.arrival - props.course.brake;
-  const change = (brake: number) => props.timing
-    ? props.tune(props.drive, { ...props.timing, brake }, props.plan)
-    : props.tune(props.drive, undefined, { ...props.plan, brake });
-  return (
-    <div class="uc-capture">
-      <div class="uc-thrust" role="group" aria-label="Drive limit">
-        <For each={DRIVE_SETTINGS}>{g =>
-          <button aria-pressed={g === props.drive ? 'true' : 'false'}
-            onClick={() => props.tune(g, props.timing, props.plan)}>{g} G</button>
-        }</For>
-      </div>
-      <Slider label="Brake time" min={240} max={14400} step={60} value={seconds()}
-        readout={duration(seconds())} set={change} />
-      <div>Braking Δv <b>{props.blocked ? '—' : needed().toFixed(2) + ' km/s'}</b></div>
-      <div>Reserve after docking <b>{props.blocked ? '—' : spare().toFixed(2) + ' km/s'}</b></div>
-      <div><span>{props.blocked ? 'Unconfirmed' : (norm(props.course.inbound) / G).toFixed(2) + ' G braking'}</span>
-        <button aria-pressed={props.timing || props.plan.brake ? 'false' : 'true'}
-          onClick={() => props.tune(props.drive, undefined, { ...props.plan, brake: undefined })}>Auto timing</button></div>
-    </div>
-  );
-}
-
 export function ManeuverEditor(props: EditorProps) {
-  const [tab, select] = createSignal<'exit' | 'brake' | number>('exit');
+  const [tab, select] = createSignal<'exit' | 'profile' | number>('profile');
+  let editor!: HTMLDivElement;
+  // On a short screen the selected diagram comes first, above the tabs.
+  createEffect(tab, () => { editor.closest('.uc-course-body')?.scrollTo(0, 0); });
   const nodes = () => props.plan.nodes;
   const index = () => Number(tab());
   const node = () => nodes()[index()];
@@ -146,8 +126,9 @@ export function ManeuverEditor(props: EditorProps) {
   };
   const time = () => props.course.burns?.[index() + Number(!!props.course.flyby)]?.start;
   return (
-    <div class="uc-maneuvers">
+    <div class="uc-maneuvers" ref={editor}>
       <div class="uc-burn-tabs" role="group" aria-label="Maneuver sequence">
+        <button aria-pressed={tab() === 'profile' ? 'true' : 'false'} onClick={() => select('profile')}>Profile</button>
         <button aria-pressed={tab() === 'exit' ? 'true' : 'false'} onClick={() => select('exit')}>Exit</button>
         <For each={nodes()} keyed={false}>{(_, i) =>
           <button aria-pressed={tab() === i ? 'true' : 'false'} aria-label={'Edit burn ' + (i + 1)}
@@ -158,15 +139,14 @@ export function ManeuverEditor(props: EditorProps) {
             <Glyph name="plus" size={15} />{!nodes().length ? 'Burn' : ''}
           </button>
         </Show>
-        <button aria-pressed={tab() === 'brake' ? 'true' : 'false'} onClick={() => select('brake')}>Brake</button>
       </div>
-      <Show when={tab() !== 'brake'} fallback={<Capture {...props} />}>
+      <Show when={tab() !== 'profile'} fallback={<FlightProfile {...props} />}>
         <Show when={node()} fallback={<Departure {...props} />}>{n =>
           <div class="uc-node">
             <div class="uc-node-head">
               <strong>Burn {index() + 1}</strong>
               <span>{!props.blocked && time() !== undefined ? 'T+' + duration(time()! - props.course.departure) : '—'}</span>
-              <button onClick={() => { update(nodes().filter((_, i) => i !== index())); select('exit'); }}>Remove</button>
+              <button onClick={() => { update(nodes().filter((_, i) => i !== index())); select('profile'); }}>Remove</button>
             </div>
             <Slider label="Position" min={Math.round(100 * (nodes()[index() - 1]?.at ?? 0)) + 1}
               max={Math.round(100 * (nodes()[index() + 1]?.at ?? 1)) - 1} step={1} value={Math.round(n().at * 100)}
@@ -182,7 +162,9 @@ export function ManeuverEditor(props: EditorProps) {
         }</Show>
       </Show>
       <Show when={!props.blocked}>
-        <div class="uc-match"><span>✓ Speed matched</span><b>Brake {duration(props.course.arrival - props.course.brake)}</b></div>
+        <div class="uc-match"><span>✓ Speed matched</span><b>{tab() === 'profile'
+          ? 'Wait ' + duration(props.course.departure - props.course.samples[0].elapsed)
+          : 'Brake ' + duration(props.course.arrival - props.course.brake)}</b></div>
       </Show>
     </div>
   );

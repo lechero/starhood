@@ -1,9 +1,13 @@
 import { designFor, designs, facilitiesFor, facilityKey, type Design, type Port } from '../flight/ship-stations';
 import { dressOf, figureOf, groundOf } from './port-kit';
+import { ownerAt, type StationOwner } from './owners';
 import { townOn, towns, type KeeperId } from './towns';
 import { pick, roll, townIds, type PlaceId, type TownId } from './types';
 
-export type Bay = PlaceId | 'airlock';
+/** The owner's office belongs to the individual station. The painted
+ * storefronts and their keyboard shortcuts belong to the town. */
+export type Door = PlaceId | 'office';
+export type Bay = Door | 'airlock';
 export interface StationFloor {
   number: number;
   rooms: Bay[];
@@ -17,6 +21,7 @@ export interface StationScene {
   town: TownId;
   world: string;
   role: string;
+  owner: StationOwner;
   vista: { file: string; small: string };
   floors: StationFloor[];
 }
@@ -38,7 +43,7 @@ export function composeStation(port: Port, count?: number): StationScene {
   const seed = [layoutVersion, key];
   const design = designFor(port);
   const primary = specialty[design];
-  const rooms: Bay[] = [...town.places, 'airlock'];
+  const rooms: Bay[] = [...town.places, 'office', 'airlock'];
   // Shuffle only this berth. Put the specialist at the shuttle entrance on
   // some stations and leave the other facilities free to use either side.
   for (let i = rooms.length - 1; i > 0; i--) {
@@ -71,7 +76,7 @@ export function composeStation(port: Port, count?: number): StationScene {
   const sky = '/uncharted/stations/' + world + '-' + pick(['day', 'dusk', 'night'], ...seed, 'orbit');
   const ground = groundOf(town.id, 'wide');
   return {
-    key, name: port.name, role: designs[design].name, town: town.id, world, floors,
+    key, name: port.name, role: designs[design].name, town: town.id, world, floors, owner: ownerAt(town.id, port),
     vista: world === 'earth' || world === 'moon'
       ? { file: sky + '.webp', small: sky + '-small.webp' }
       : { file: ground.file, small: ground.small },
@@ -93,13 +98,20 @@ export function stationAt(town: TownId, location: Location) {
 }
 
 /** Port, industrial and belt cabins share the same connectors. */
-export function moduleArt(station: StationScene, bay: Bay) {
+export function moduleArt(station: StationScene, bay: Bay): string {
   const dress = dressOf[station.town];
+  if (bay === 'office') {
+    if (!towns[station.town].places.includes('claims')) return '/uncharted/modules/belt-claims.webp';
+    // Use the other kit’s desk so it remains distinct from both the job board and claims.
+    return moduleArt(station, 'jobs').includes('moon-') ? '/uncharted/modules/earth-jobs.webp' : '/uncharted/modules/moon-jobs.webp';
+  }
   if (bay === 'claims') return '/uncharted/modules/belt-claims.webp';
   const kit = station.world === 'moon' || dress === 'works' ? 'moon'
     : dress === 'frontier' ? pick(['earth', 'moon'], station.key, bay) : 'earth';
   return '/uncharted/modules/' + kit + '-' + bay + '.webp';
 }
+
+export const representative = (owner: StationOwner) => owner.kind === 'government' ? 'harbour' : 'exchange';
 
 export interface Conversation {
   speaker: KeeperId;
@@ -110,7 +122,8 @@ export interface Conversation {
 
 /** Keep the same host whichever way the player entered the room. Beyond
  * Earth and the Moon use the local room painting and the doorway figure. */
-export function conversation(station: StationScene, place: PlaceId, answered = false): Conversation | undefined {
+export function conversation(station: StationScene, door: Door, answered = false): Conversation | undefined {
+  const place = door === 'office' ? representative(station.owner) : door;
   const speaker = towns[station.town].keepers[place];
   if (!speaker) return;
   const local = station.world === 'earth' || station.world === 'moon';
@@ -120,7 +133,8 @@ export function conversation(station: StationScene, place: PlaceId, answered = f
   return {
     speaker, standing,
     portrait: standing ? figureOf(speaker).file : '/uncharted/speakers/' + pose + '.webp',
-    background: local ? '/uncharted/interiors/' + room + '-' + place + '.webp' : undefined,
+    background: door === 'office' ? '/uncharted/interiors/hub-exchange.webp'
+      : local ? '/uncharted/interiors/' + room + '-' + place + '.webp' : undefined,
   };
 }
 

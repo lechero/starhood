@@ -1,4 +1,11 @@
 @scope (:root) {
+/* The same stage colours on the route and on its seek controls. */
+.sd[data-hud]:has(> .uc-shortcuts) .am-leg .am-stages {
+  & button::after {background:var(--stage-ink);opacity:.64}
+  & [data-past]::after {opacity:.28}
+  & [aria-current] {color:var(--stage-ink);background:color-mix(in srgb,var(--stage-ink) 10%,transparent)}
+  & [aria-current]::after {opacity:1;box-shadow:0 0 7px var(--stage-ink)}
+}
 /* A world, with the actual station portrait overlapping its limb. */
 .sd[data-hud] .uc-target,.sd[data-hud] [data-tool=course] .uc-target {
   display:flex;align-items:flex-end;flex:none;overflow:visible;max-width:none;
@@ -71,7 +78,7 @@
 .uc-course-check b {margin-left:auto;color:#8ef0c8;white-space:nowrap}
 .uc-course-check[data-late] {background:#3e2525}
 .uc-course-check[data-late] b {color:#ffb598}
-.uc-course-caution {font:520 12px/1.35 var(--font-sans);padding:5px 7px;background:#392923;color:#ffce99;border-radius:8px}
+.uc-course-caution {flex:none;font:520 12px/1.35 var(--font-sans);padding:5px 7px;background:#392923;color:#ffce99;border-radius:8px}
 .uc-course-keys {flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
 .uc-course-keys svg {width:18px;height:18px}
@@ -152,7 +159,7 @@
 .uc-phases button[data-phase]:is(:hover,[aria-expanded=true]) {color:var(--tone)}
 .uc-course .uc-cancel-course {min-height:44px}
 @media (max-width:950px) and (orientation:portrait),(max-height:690px) {
-  .uc-course[data-details] .uc-burn-plan:not(:has(.uc-burn-error)) {display:none}
+  .uc-course[data-details]:not(:has(.uc-burn-error)) .uc-burn-plan {display:none}
 }
 @media (max-height:690px) {
   .uc-phases button > svg {height:15px}
