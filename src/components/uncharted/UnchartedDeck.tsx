@@ -3,6 +3,7 @@ import { ShipDeck } from '~/components/ship/ShipDeck';
 import { unchartedProfile } from '~/lib/uncharted/profile';
 import { Boards, Dock } from './Frame';
 import { CourseReview } from './CourseReview';
+import { HelmApproach } from './HelmApproach';
 import { createUi } from './play';
 import './deck-fit.css';
 import './chart-view.css';
@@ -15,5 +16,6 @@ export function UnchartedDeck() {
   const boards = (props: { deck: DeckFrame }) => <Boards deck={props.deck} ui={ui} />;
   // Her own hull, loaded with the view that draws it.
   const hull = () => import('~/engine/uncharted/windfall').then((model) => model.windfallHull);
-  return <ShipDeck unified admiral profile={unchartedProfile} frame={frame} review={CourseReview} boards={boards} frameBoard={ui.watching() ? undefined : ui.board()} hull={hull} />;
+  return <ShipDeck unified admiral profile={unchartedProfile} frame={frame} review={CourseReview} approach={HelmApproach}
+    boards={boards} frameBoard={ui.watching() ? undefined : ui.board()} hull={hull} />;
 }

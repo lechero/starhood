@@ -2,6 +2,8 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
 import { FlightProfile } from './FlightProfile';
+import { ArrivalPicker } from './ArrivalPicker';
+import type { Body } from '~/lib/astro/types';
 import { companion, MAX_NODES, type BurnPlan, type Maneuver } from '~/lib/flight/maneuvers';
 import { norm, type Course, type TransferTimes } from '~/lib/flight/navigation';
 import './maneuvers.css';
@@ -16,9 +18,14 @@ export interface EditorProps {
   drive: number;
   timing?: TransferTimes;
   blocked: boolean;
+  body: Body;
+  mu: number;
+  approach?: Course['approach'];
+  arrive: (approach?: Course['approach']) => void;
   tune: (drive: number, timing?: TransferTimes, plan?: BurnPlan) => void;
 }
 
+const solved = { orbit: 'Orbit solved', match: 'Orbit matched', sling: 'Flyby entry' };
 const points = Array.from({ length: 8 }, (_, i) => i);
 const rotation = (index: number) => index * Math.PI / 4;
 const label = (body: string) => body === 'earth' ? 'Earth' : 'Moon';
@@ -104,7 +111,7 @@ function Slider(props: { label: string; value: number; readout: string; min: num
 }
 
 export function ManeuverEditor(props: EditorProps) {
-  const [tab, select] = createSignal<'exit' | 'profile' | number>('profile');
+  const [tab, select] = createSignal<'exit' | 'profile' | 'arrival' | number>('profile');
   let editor!: HTMLDivElement;
   // On a short screen the selected diagram comes first, above the tabs.
   createEffect(tab, () => { editor.closest('.uc-course-body')?.scrollTo(0, 0); });
@@ -130,6 +137,7 @@ export function ManeuverEditor(props: EditorProps) {
       <div class="uc-burn-tabs" role="group" aria-label="Maneuver sequence">
         <button aria-pressed={tab() === 'profile' ? 'true' : 'false'} onClick={() => select('profile')}>Profile</button>
         <button aria-pressed={tab() === 'exit' ? 'true' : 'false'} onClick={() => select('exit')}>Exit</button>
+        <button aria-pressed={tab() === 'arrival' ? 'true' : 'false'} onClick={() => select('arrival')}>Arrival</button>
         <For each={nodes()} keyed={false}>{(_, i) =>
           <button aria-pressed={tab() === i ? 'true' : 'false'} aria-label={'Edit burn ' + (i + 1)}
             onClick={() => select(i)}>{i + 1}</button>
@@ -141,7 +149,9 @@ export function ManeuverEditor(props: EditorProps) {
         </Show>
       </div>
       <Show when={tab() !== 'profile'} fallback={<FlightProfile {...props} />}>
-        <Show when={node()} fallback={<Departure {...props} />}>{n =>
+        <Show when={node()} fallback={<Show when={tab() === 'arrival'} fallback={<Departure {...props} />}>
+          <ArrivalPicker body={props.body} mu={props.mu} slot={props.course.slot} value={props.approach} change={props.arrive}/>
+        </Show>}>{n =>
           <div class="uc-node">
             <div class="uc-node-head">
               <strong>Burn {index() + 1}</strong>
@@ -162,7 +172,7 @@ export function ManeuverEditor(props: EditorProps) {
         }</Show>
       </Show>
       <Show when={!props.blocked}>
-        <div class="uc-match"><span>✓ Speed matched</span><b>{tab() === 'profile'
+        <div class="uc-match"><span>✓ {props.approach ? solved[props.approach.kind] : 'Speed matched'}</span><b>{tab() === 'profile'
           ? 'Wait ' + duration(props.course.departure - props.course.samples[0].elapsed)
           : 'Brake ' + duration(props.course.arrival - props.course.brake)}</b></div>
       </Show>

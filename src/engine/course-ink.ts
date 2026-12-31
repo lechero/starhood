@@ -1,3 +1,4 @@
+import { approachNames } from '../lib/flight/approach';
 import { flagGold, pennant, type ChartFlags } from './chart-flags';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { duration, formatDistance, formatJd } from '../lib/astro/format';
@@ -318,8 +319,8 @@ export function drawCourse(
       dot(fix, 2.6, color);
     }
   }
-  const port = s.destination!.port;
-  const arrivalId = models ? facilityKey(port) : undefined;
+  const port = s.destination?.port;
+  const arrivalId = models && port ? facilityKey(port) : undefined;
   reserve(ship, 'aurora');
   leader(f.fix, ship, ice);
   if (f.combined) reserve({ ...f.end, r: 16 }, arrivalId);
@@ -473,14 +474,15 @@ export function drawCourse(
       drawAssist(ctx, dial, s, assist, body, body.r);
     }
   }
-  const berth = port.name + ' · ' + berthNames[assignedDock(port, s.docks)];
+  const berth = port ? port.name + ' · ' + berthNames[assignedDock(port, s.docks)] : '';
   if (forecast) {
     const eta = formatJd(f.arrivalJd).slice(5, 16);
-    if (!caption(forecast, 'Arrival · ' + eta + ' UTC', ice, arrivalId) &&
+    const label = course.approach ? approachNames[course.approach.kind] : 'Arrival';
+    if (!caption(forecast, label + ' · ' + eta + ' UTC', ice, arrivalId) &&
       !caption(forecast, 'Arrival · ' + eta.slice(0, 5), ice, arrivalId, true))
       caption(forecast, 'Arrival', ice, arrivalId, true);
   }
-  if (!f.combined && !caption(station, berth, amber, arrivalId) && options.route)
+  if (port && !f.combined && !caption(station, berth, amber, arrivalId) && options.route)
     caption(station, port.name, amber, arrivalId);
   caption(ship, s.shipName ?? 'Aurora', ice, 'aurora');
   for (const p of f.planets) {

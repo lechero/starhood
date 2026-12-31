@@ -20,6 +20,7 @@ import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
+import { approachLimits } from './approach';
 import { passageCourse } from './passage';
 import { storySchema, type Story } from '../story/story';
 
@@ -37,10 +38,20 @@ const mass = v.object({
   cargoKg: kg,
   trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
 });
+function validApproach(id: string, a: { kind: 'orbit' | 'sling'; altitude: number; speed: number }) {
+  const body = livingSol.bodies.find(b => b.id === id);
+  if (!body?.massKg) return false;
+  const { low, high, min, max } = approachLimits(body, a.kind);
+  return a.altitude >= low && a.altitude <= high && a.speed >= min && a.speed <= max;
+}
+
 const transfer = v.pipe(
   v.object({
     ...settings,
-    portArcs: v.optional(v.picklist(['both', 'arrival'])),
+    portArcs: v.optional(v.picklist(['both', 'arrival', 'release', 'open'])),
+    approach: v.optional(v.union([v.object({ kind: v.literal('match') }), v.object({
+      kind: v.picklist(['orbit', 'sling']), altitude: finite, speed: finite, retrograde: v.boolean(),
+    })])),
     // Older flights used collinear port thrust. Replay their original arcs.
     lateral: v.optional(v.boolean()),
     origin: site,
@@ -59,14 +70,16 @@ const transfer = v.pipe(
   }),
   v.check(
     (c) =>
-      c.origin !== c.target &&
+      (c.origin !== c.target || (!!c.portArcs && !c.burns && !c.swing && c.wait.length === 1)) &&
+      (!c.approach || c.approach.kind === 'match' || validApproach(c.target, c.approach)) &&
+      (!!c.approach === (c.portArcs === 'release' || c.portArcs === 'open')) &&
       (beltSite(c.target)?.slot ?? c.slot) === c.slot &&
       c.wait.every((p, i) => !i || p.elapsed > c.wait[i - 1].elapsed) &&
       c.wait.at(-1)?.elapsed === c.departure &&
       c.departure + terminalTime(c.portArcs, true) < c.cutoff &&
       c.cutoff + FLIP_SECONDS <= c.brake &&
       c.brake + terminalTime(c.portArcs, false) < c.arrival &&
-      (!c.swing || (c.swing === companion(c.origin, c.target) && c.portArcs === 'both' && !!c.burns?.length)) &&
+      (!c.swing || (c.swing === companion(c.origin, c.target) && !!terminalTime(c.portArcs, true) && !!c.burns?.length)) &&
       (!c.burns || (c.burns.length <= MAX_NODES + Number(!!c.swing) && clearTurns(c.burns, c.cutoff, c.brake, c.drive))) &&
       Math.max(norm(c.outbound), norm(c.inbound)) <= c.drive * G + 1e-8,
   ),
@@ -238,6 +251,7 @@ function pack(course: Course) {
     swing: course.flyby?.body,
     wait,
     portArcs: course.portArcs,
+    approach: course.approach,
     lateral: course.ports ? true : undefined,
     mass: course.mass,
   };
@@ -441,6 +455,7 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
     state: wait[0],
     fuel: c.startFuel,
     destinationSlot: c.slot,
+    approach: c.approach,
     ...(c.mass ? { mass: c.mass } : {}),
   };
   const course = resumeTransfer(new Propagator(flightSystem(c), save.epoch), order, c, wait);

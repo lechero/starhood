@@ -1,3 +1,4 @@
+import { approachNames } from '../lib/flight/approach';
 import { fleetKey, fleetPositions } from './capitals';
 import { labelSlots } from './label-slots';
 import { orbit } from './orbit-path';
@@ -682,7 +683,7 @@ export function drawRangeScope(
     obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
     // A passage to a ship ends at no berth: on her, or on a turn on the way.
     const c = s.course;
-    const stop = c?.intercept && c.passage ? (c !== flightLegs(s).at(-1) ? 'Turn' : c.passage.name) : undefined;
+    const stop = c?.approach ? approachNames[c.approach.kind] : c?.intercept && c.passage ? (c !== flightLegs(s).at(-1) ? 'Turn' : c.passage.name) : undefined;
     const port = c && !stop ? orbitalPort(c.target, c.slot) : undefined;
     const title = stop ?? (port ? (small ? port.name : 'Arrival · ' + port.name) : 'Arrival');
     if (!labelAt(title, future, small ? 23 : 28, '#ffce88')) labelAt('Arrival', future, 23, '#ffce88');
