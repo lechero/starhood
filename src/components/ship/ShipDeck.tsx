@@ -3025,6 +3025,8 @@ export function ShipDeck(props: {
   }
   let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
   let orbitAction: Parameters<DeckFrame['watchAction']>[0];
+  let orbitLive: Parameters<DeckFrame['watchAction']>[1];
+  let heldView: ReturnType<typeof mode> | undefined;
   let shuttleSave = 0;
   let saveBerth = false;
   let frameShuttle = false;
@@ -3573,7 +3575,7 @@ export function ShipDeck(props: {
         fleetSave = atMs + 2000;
       }
       if (elapsed || updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
-    } else if (orbitAction) {
+    } else if (orbitAction && !orbitLive) {
       // The first encounter frame also checkpoints the pause, just as
       // the normal flight tick does. Combat has a separate local clock.
       atMs = Date.now();
@@ -4538,10 +4540,19 @@ export function ShipDeck(props: {
       else refresh();
     },
     toggleOrbit,
-    watchAction(draw) {
+    watchAction(draw, live) {
+      // A flight that goes on under the chart is owed the time since its last frame.
+      if (!live || !orbitLive) atMs = Date.now();
       orbitAction = draw;
-      atMs = Date.now();
+      orbitLive = live;
       wake();
+    },
+    closeUp(on) {
+      if (on === !!heldView) return;
+      const back = heldView;
+      heldView = on ? mode() : undefined;
+      if (on && mode() !== 'ship') camera('ship');
+      else if (back && back !== mode()) camera(back);
     },
     watchBerth(next) {
       // The watch sends orders from an effect. Frame the camera and

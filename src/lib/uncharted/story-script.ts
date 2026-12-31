@@ -100,7 +100,7 @@ export const chapters: Chapter[] = [
     title: 'The long leg',
     where: 'Mars to Ceres',
     card:
-      'Dov has counted the rounds twice. I checked his arithmetic both times. The patrols stop at 1.9 AU, and a full hold is worth following out there. Fit an upgrade at Phobos Yard, load food for Occator and check our stores against the crossing time. If we pick up a shadow on the way to Ceres, I’ll watch for their heat. We can slip away on cold jets, call for help or face them.',
+      'Dov has counted the rounds twice. I checked his arithmetic both times. The patrols stop at 1.9 AU, and a full hold is worth following out there. Fit an upgrade at Phobos Yard, load food for Occator and check our stores against the crossing time. They hunt by heat, so run quiet if the stores allow it. If somebody lights a drive behind us, seal the radiators whenever they go dark and open them whenever they burn. Most of the time that’s enough.',
     orders: [
       { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0 },
       {
@@ -108,7 +108,7 @@ export const chapters: Chapter[] = [
         met: (g) => g.hold.some((l) => l.goods === 'food'),
         moot: (g) => been(g, 'occator'),
       },
-      { id: 'shadow', text: 'Answer the shadow astern', hint: 'Watch for heat in Orbit. Go cold, call for help or face the raider.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
+      { id: 'shadow', text: 'Answer the shadow astern', hint: 'Somebody may pick up our trail past 1.9 AU. Seal the radiators while they listen, and let the heat out while they burn.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
       { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Buy stores for every day of it.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },
     ],
   },

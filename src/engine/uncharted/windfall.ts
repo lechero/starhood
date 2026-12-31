@@ -32,6 +32,7 @@ import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './
 import { smallShipPier } from './small-ship-pier';
 import { makeWren } from './wren';
 import { makeShuttleFlight } from './shuttle-flight';
+import { radiatorHeat } from './windfall-heat';
 import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
@@ -258,6 +259,9 @@ function make(dot: Texture): PlayerHull {
   vent.root.visible = false;
   hull.add(vent.root);
 
+  const radiators = radiatorHeat();
+  hull.add(radiators.root);
+
   // Shutters across her bells. They stay open until a view says what her drive is doing.
   const shutters = new Mesh(bellShutters(), material);
   shutters.name = 'Bell shutters';
@@ -423,7 +427,7 @@ function make(dot: Texture): PlayerHull {
       // Her own hurt comes with her look, not with the grid of the ship the view was built for.
       update(_damage: unknown, dt: number, _viewport: number, still = false) {
         dressed();
-        const flying = fly(dt, still);
+        const flying = [fly(dt, still), hull.visible && radiators.tick(dt, still)].some(Boolean);
         vent.root.visible = hurt >= 3;
         if (hurt < 3 || still || !hull.visible) return flying;
         vent.tick(dt);
@@ -455,6 +459,7 @@ function make(dot: Texture): PlayerHull {
       shield.geometry.dispose();
       shield.material.dispose();
       vent.dispose();
+      radiators.dispose();
       shutters.geometry.dispose();
       material.dispose();
     },

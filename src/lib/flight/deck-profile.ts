@@ -59,6 +59,8 @@ export interface DeckGame<State = unknown> {
   /** The drive settings her helm offers now, in g. */
   drives(state: State, passage?: boolean): readonly number[];
   instruments?(state: State, now: number): import('./orbit-sensors').Instruments;
+  /** Seconds of flight a second while the game needs the captain's hand, in place of the rate the clock is set to. */
+  pace?(state: State): number | undefined;
   /** Fuel in the tank when a flight begins, in kg. */
   startFuel?: number;
   /** Why a course cannot be flown, or nothing. With no course: why she cannot cast off at all. */

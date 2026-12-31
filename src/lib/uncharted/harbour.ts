@@ -40,7 +40,11 @@ export function buyFuel(game: Game, town: TownId, kg: number): Did {
   return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : paid;
 }
 
-export const daysAboard = (game: Game) => game.provisions / heads(game);
+/** Quiet running keeps the ship warm and the water going round: so much more of the stores each day. */
+export const QUIET_STORES = 1.25;
+/** Heads she feeds a day, as the stores count them. */
+export const mouths = (game: Game) => heads(game) * (game.quiet && !game.inPort ? QUIET_STORES : 1);
+export const daysAboard = (game: Game) => game.provisions / mouths(game);
 /** What bringing the stores up to so many days costs, for the heads aboard now. */
 export function provisionsQuote(game: Game, town: TownId, days = sheet(game).provisionsDays) {
   const want = Math.min(days, sheet(game).provisionsDays) * heads(game);

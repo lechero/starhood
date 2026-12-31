@@ -51,7 +51,10 @@ export interface DeckFrame {
   mark: () => CourseMark | undefined;
   status: () => DeckStatus;
   orbitView: () => boolean;
-  watchAction: (draw?: (time: number) => import('~/engine/ship-local').OrbitalAction) => void;
+  /** Borrow the flight chart. With `live` the flight goes on under it, otherwise its clock is held. */
+  watchAction: (draw?: (time: number) => import('~/engine/ship-local').OrbitalAction, live?: boolean) => void;
+  /** Look at our own ship from close by, and go back to the view it was before. */
+  closeUp: (on: boolean) => void;
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
   session: () => ShipSession;

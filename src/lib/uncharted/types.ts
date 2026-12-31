@@ -284,6 +284,10 @@ export interface Skirmish {
 
 export interface Meeting {
   early?: boolean;
+  /** Nitrogen charges a hunt left in the bottle. Absent: both. */
+  jets?: number;
+  /** We read their plume on the way in and know who it is. */
+  known?: boolean;
   skirmish?: Skirmish;
   id: string;
   raider: string;
@@ -393,7 +397,42 @@ export interface ShuttleTrip {
   manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
 }
 
-export const equipmentIds = ['suite', 'pulse', 'drone', 'rail', 'rack'] as const;
+/** A line of the watch strip: from this moment on, what each side was doing. */
+export interface HuntMark { at: number; burning: boolean; dark: boolean; trail: number }
+/** A raider on our trail, before she has us. What she knows of us is `trail`, what we know of her is `fix`. */
+export interface Hunt {
+  /** The encounter this becomes if she finds us. */
+  meeting: Meeting;
+  since: number;
+  /** How far the hunt has been played, in even steps from `since`. */
+  at: number;
+  km: number;
+  trail: number;
+  fix: number;
+  /** Her drive is lit: she closes, we see her, and she is blind. Otherwise she listens. */
+  burning: boolean;
+  turn: number;
+  began: number;
+  until: number;
+  /** Radiators sealed. The heat goes into the bank, in percent. */
+  dark: boolean;
+  bank: number;
+  /** The bank ran over: the radiators stay open until it has cooled. */
+  locked?: boolean;
+  jets: number;
+  decoy?: number;
+  scout?: number;
+  /** Tactical works the radiators, and will act at `hand`. */
+  crew?: boolean;
+  hand?: number;
+  fast?: boolean;
+  marks: HuntMark[];
+  log: { at: number; text: string }[];
+}
+/** How the last hunt ended when she lost us, until the captain has read it. */
+export interface Shaken { id: string; at: number; raider?: string; hours: number; paid: number; how: 'lost' | 'passed' | 'tired' | 'port' }
+
+export const equipmentIds = ['suite', 'pulse', 'drone', 'bank', 'rail', 'rack'] as const;
 export type EquipmentId = (typeof equipmentIds)[number];
 
 export interface Game {
@@ -460,6 +499,10 @@ export interface Game {
   /** Jumpers warned of, and how each ended. The last dozen are kept. */
   jumps?: Jump[];
   meeting?: Meeting;
+  hunt?: Hunt;
+  shaken?: Shaken;
+  /** Quiet running: a standing order for the whole crossing. */
+  quiet?: boolean;
   /** She was brought to 10 hull points on this crossing: a tug brings her in, and the fee is booked at the berth. */
   towed?: boolean;
   /** Hours of mending owed at the next berth for what broke under way. */
@@ -473,6 +516,8 @@ export interface Game {
     crossings: number;
     deals: number;
     meetings: number;
+    /** Raiders who lost her on the way. */
+    shaken?: number;
     mended: number;
     made: number;
     dug: number;

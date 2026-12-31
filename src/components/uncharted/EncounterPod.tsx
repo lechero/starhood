@@ -1,6 +1,6 @@
-import { Match, Switch } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
 
-type Instrument = 'cold' | 'port' | 'starboard' | 'radio' | 'advance' | 'radar' | 'pulse' | 'drone' | 'gun' | 'salvo' | 'evade';
+type Instrument = 'cold' | 'port' | 'starboard' | 'radio' | 'advance' | 'radar' | 'pulse' | 'drone' | 'gun' | 'salvo' | 'evade' | 'seal' | 'vent' | 'decoy';
 
 // The instruments share a cutaway pressure shell. Keep the outlines
 // strong enough to read when the whole room is 48 pixels across.
@@ -54,6 +54,25 @@ export function EncounterPod(props: { instrument: Instrument }) {
           <path d="m48 31-5 19h10Z" fill="#32bbf0" />
           <path d="m41 61 7 13 7-13Z" fill="#ff9529" />
           <path d={part() === 'evade' ? 'M16 59q-2-26 20-32m-10-4 10 4-5 9m47 23Q80 33 60 27' : 'm17 51 9-9 9 9m26 0 9-9 9 9'} stroke="currentColor" stroke-width="4" fill="none" />
+        </Match>
+        <Match when={part() === 'seal' || part() === 'vent'}>
+          <path d="M22 28h52v38H22Z" fill="#33465d" />
+          <Show when={part() === 'vent'} fallback={<>
+            <path d="M22 28h52v8H22Zm0 10h52v8H22Zm0 10h52v8H22Zm0 10h52v8H22Z" fill="#6f8ea6" />
+            <path d="M26 31h44m-44 10h44m-44 10h44m-44 10h44" stroke="#8effed" stroke-width="2.4" />
+          </>}>
+            <path d="M22 28h52v38H22Z" fill="#7d2d17" />
+            <path d="M31 30v34m11-34v34m12-34v34m11-34v34" stroke="#ff9a3d" stroke-width="6" />
+            <path d="M31 30v34m11-34v34m12-34v34m11-34v34" stroke="#fff0c8" stroke-width="2" />
+            <path d="M34 25q-4-5 0-9t0-8m14 17q-4-5 0-9t0-8m14 17q-4-5 0-9t0-8" fill="none" stroke="currentColor" stroke-width="3" />
+          </Show>
+        </Match>
+        <Match when={part() === 'decoy'}>
+          <path d="M34 66V34q0-12 14-16 14 4 14 16v32Z" fill="#e7dacc" />
+          <path d="M34 42h28v9H34Z" fill="#ff603a" />
+          <path d="M40 66h16l-3 9H43Z" fill="#55667a" />
+          <circle cx="48" cy="31" r="6" fill="#ffd27a" />
+          <path d="M22 30q-6 12 0 24m-8-29q-8 17 0 34m60-29q6 12 0 24m8-29q8 17 0 34" fill="none" stroke="currentColor" stroke-width="3" />
         </Match>
         <Match when={part() === 'drone'}>
           <path d="m48 20 9 19 25 9-3 11-22-5-9 13-9-13-22 5-3-11 25-9Z" fill="#ccd6ec" />

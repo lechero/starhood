@@ -7,6 +7,7 @@ import { openGame, readGame } from './save';
 import { beltField } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
+import { huntPace } from './hunt';
 import { dockedAt } from './lounge';
 import { portTime } from './port-clock';
 import { magpie } from './ship';
@@ -86,6 +87,7 @@ export const unchartedGame: DeckGame<Game> = {
   field: beltField,
   mass: massOf,
   instruments,
+  pace: huntPace,
   drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],
   startFuel: START_FUEL_KG,
   hold: courseHold,

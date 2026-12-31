@@ -22,6 +22,10 @@ export const silentRanges = { Frigate: 9000, Destroyer: 16_000, Cruiser: 26_000,
 export const frigateMetres = 700;
 export const silentRange = (metres: number) => (silentRanges.Frigate * metres) / frigateMetres;
 
+// A hunter with her drive cold and her array out reads heat this many times
+// farther than a ship under way. Behind her own lit drive she reads almost none.
+export const huntingEars = { cold: 6, lit: 0.35 };
+
 // Signals. How far the fleet link and a search radar are heard, and how far
 // that radar finds a frigate. A radar return falls with the fourth power of
 // range, so a hull four times the length is found twice as far.

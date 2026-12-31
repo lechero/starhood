@@ -71,13 +71,13 @@ it('intercepts a real Ceres raid on the same day and trajectory as the unguarded
   const transfer = { origin: course.origin, target: course.target, drive: course.drive, start: sailing.depart, arrival: course.arrival };
   let solo = loaded;
   let protectedShip = ok(joinConvoy(loaded, sailing));
-  for (let t = sailing.depart; t < course.arrival && !solo.meeting; t = (Math.floor(t / DAY) + 1) * DAY) {
+  for (let t = sailing.depart; t < course.arrival && !solo.hunt; t = (Math.floor(t / DAY) + 1) * DAY) {
     const au = Math.hypot(...sampleCourse(course, t).position) / AU_KM;
     const frame = { ...facts(t, 'mars', 'accelerating', au), transfer };
     solo = tick(solo, frame);
     protectedShip = tick(protectedShip, frame);
   }
-  expect(solo.meeting?.raider).toBe('Cold Tithe');
-  expect(protectedShip.meeting).toBeUndefined();
+  expect(solo.hunt?.meeting.raider).toBe('Cold Tithe');
+  expect(protectedShip.hunt).toBeUndefined();
   expect(protectedShip.log[0].text).toContain(escort(sailing).lead + ' turned Cold Tithe away');
 });

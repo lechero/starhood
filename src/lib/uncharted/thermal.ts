@@ -26,7 +26,7 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
   const out = norm(c.outbound) / G, into = norm(c.inbound) / G;
   let at = c.departure, heat = 0, peak = 0;
   const visible: { start: number; end: number }[] = [];
-  const threshold = .35;
+  const threshold = HOT;
   function step(end: number, mode: Propulsion, g: number) {
     const dt = Math.max(0, Math.min(end, elapsed) - at);
     if (dt) {
@@ -68,6 +68,12 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
     signature: peak < 0.5 ? 'Low' : peak <= 1.05 ? 'Medium' : peak < 4 ? 'High' : 'Very high',
   };
 }
+
+/** Above this the engines alone show from far off, and the radiators have to stay open. */
+export const HOT = .35;
+/** What the engines still give off at a moment of a flight. */
+export const engineHeat = (course: Course | undefined, rating: number, at: number) =>
+  !course || at <= course.departure ? 0 : thermalProfile(course, rating, Math.min(at, course.arrival)).heat;
 
 /** Clip hot intervals to the parts of the actual flight outside patrols.
  * Interpolate crossings between neighbouring heliocentric route fixes. */

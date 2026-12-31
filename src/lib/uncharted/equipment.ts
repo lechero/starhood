@@ -20,6 +20,8 @@ const rail = gun('rail-s');
 export const chinGun = (g: Game) => g.equipment?.rail ? rail : chain;
 export const km = (distance: number) => Math.round(distance).toLocaleString('en-US') + ' km';
 export const sweepSeconds = 120;
+/** Hours from a cold bank to a full one with the radiators sealed. */
+export const sealedHours = (bank = false) => bank ? 22 : 14;
 export const droneReach = QUIET_RANGE * reconCraft.Sensor.passive;
 export const radarKm = radarReach(frigateMetres);
 export const equipment = {
@@ -29,6 +31,8 @@ export const equipment = {
     performance: 'Helm limit · ' + km(HELM_HORIZON_KM) },
   drone: { name: 'Sensor drone', price: 1250, hours: 3, mass: 90, detail: 'Scout for three station orbits from a berth, or launch during an intercept to spot targets and guide point defense.',
     performance: km(droneReach) + ' passive' },
+  bank: { name: 'Heat bank', price: 1400, hours: 4, mass: 120, detail: 'A tank of wax that melts instead of the crew. Keep the radiators sealed for longer while a raider listens.',
+    performance: sealedHours() + ' h → ' + sealedHours(true) + ' h sealed' },
   rail: { name: rail.label, price: 1900, hours: 6, mass: 110, detail: 'Replaces the chin chain gun. Hit harder and open fire before a raider can bring her guns to bear.',
     performance: km(chain.km) + ' → ' + km(rail.km) },
   rack: { name: 'Missile cells', price: 3200, hours: 12, mass: 260, detail: 'Includes one salvo. Fire on a tracked ship with clear line of sight. Fabricate replacements at the bench.',

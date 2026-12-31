@@ -57,6 +57,25 @@ const shuttleTrip = v.object({
   })),
 });
 
+const charges = v.pipe(count, v.integer(), v.maxValue(2));
+const percent = v.pipe(count, v.maxValue(100));
+const meeting = v.object({
+  id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id),
+  early: v.optional(v.boolean()), jets: v.optional(charges), known: v.optional(v.boolean()),
+  skirmish: v.optional(v.object({
+    drift: v.optional(v.object({ offset: n, speed: n, charges })),
+    patrolHit: v.optional(count),
+    distress: v.optional(v.object({
+      patrol: v.optional(v.object({ wing: id, distance: count })),
+      channel: v.picklist(['guard', 'navy']), force: text, ship: text, port: text,
+      sent: count, reply: count, arrival: count, chance: v.pipe(count, v.maxValue(100)),
+    })),
+    escape: v.optional(v.picklist(['slipped', 'warned', 'rescued'])),
+    turn: v.pipe(count, v.integer()), elapsed: count, distance: count, hull: count, startedHull: count,
+    droneAt: v.optional(count), pulseUntil: v.optional(count), shot: v.boolean(),
+    volley: v.picklist(['ready', 'incoming', 'spent']), log: v.array(text),
+  })),
+});
 /** The shape of the slice. */
 export const gameSchema = v.object({
   v: v.literal(1),
@@ -172,23 +191,16 @@ export const gameSchema = v.object({
     finds: v.pipe(v.array(v.object({ id, day: n, cored: v.optional(v.boolean()) })), v.maxLength(200)),
   })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
-  meeting: v.optional(v.object({
-    id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id),
-    early: v.optional(v.boolean()),
-    skirmish: v.optional(v.object({
-      drift: v.optional(v.object({ offset: n, speed: n, charges: v.pipe(count, v.integer(), v.maxValue(2)) })),
-      patrolHit: v.optional(count),
-      distress: v.optional(v.object({
-        patrol: v.optional(v.object({ wing: id, distance: count })),
-        channel: v.picklist(['guard', 'navy']), force: text, ship: text, port: text,
-        sent: count, reply: count, arrival: count, chance: v.pipe(count, v.maxValue(100)),
-      })),
-      escape: v.optional(v.picklist(['slipped', 'warned', 'rescued'])),
-      turn: v.pipe(count, v.integer()), elapsed: count, distance: count, hull: count, startedHull: count,
-      droneAt: v.optional(count), pulseUntil: v.optional(count), shot: v.boolean(),
-      volley: v.picklist(['ready', 'incoming', 'spent']), log: v.array(text),
-    })),
+  meeting: v.optional(meeting),
+  hunt: v.optional(v.object({
+    meeting, since: n, at: n, km: count, trail: percent, fix: percent, burning: v.boolean(), turn: count, began: n, until: n,
+    dark: v.boolean(), bank: percent, locked: v.optional(v.boolean()), jets: charges,
+    decoy: v.optional(n), scout: v.optional(n), crew: v.optional(v.boolean()), hand: v.optional(n), fast: v.optional(v.boolean()),
+    marks: v.pipe(v.array(v.object({ at: n, burning: v.boolean(), dark: v.boolean(), trail: percent })), v.maxLength(200)),
+    log: v.array(v.object({ at: n, text })),
   })),
+  shaken: v.optional(v.object({ id, at: n, raider: v.optional(text), hours: count, paid: count, how: v.picklist(['lost', 'passed', 'tired', 'port']) })),
+  quiet: v.optional(v.boolean()),
   towed: v.optional(v.boolean()),
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),
@@ -205,6 +217,7 @@ export const gameSchema = v.object({
     crossings: count,
     deals: count,
     meetings: count,
+    shaken: v.optional(count),
     mended: count,
     made: count,
     dug: count,

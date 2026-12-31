@@ -354,7 +354,11 @@ export function longLeg(game: Game, phase: Phase, target: string, left: number):
   const days = hoursLeft(left);
   if (phase === 'braking' && left < 86_400) return 'Braking for ' + port.name + '. Junia has the berth. I’ll have the manifest ready.';
   if (phase === 'flipping') return 'We’re turning her round. From here the engines point at ' + port.worldName + ' and slow us down.';
-  if (target === 'ceres' && (game.raids.au ?? 0) > 1.9) return 'We’re past 1.9 AU and the patrols have turned back. ' + port.worldName + ' in ' + days + '. If anyone lights a drive behind us, I’ll say so.';
+  if (target === 'ceres' && (game.raids.au ?? 0) > 1.9) {
+    const past = 'We’re past 1.9 AU and the patrols have turned back. ' + port.worldName + ' in ' + days + '. ';
+    if (game.tally.shaken && game.raids.met < 0) return port.worldName + ' in ' + days + ', and nobody behind us any more. I’ve looked twice.';
+    return past + (game.quiet || game.raids.met < 0 ? 'If anyone lights a drive behind us, I’ll say so.' : 'Out here they hunt by heat. We can run quiet, if the stores allow it.');
+  }
   if (phase === 'braking') return 'Engines first, all the way down to ' + port.worldName + '. ' + days + ' to go.';
   if (phase === 'accelerating' || phase === 'coasting') return port.worldName + ' in ' + days + '. Fuel and stores both cover it. I checked again while you were asleep.';
 }

@@ -40,8 +40,11 @@ export function meetingChance(game: Game) {
   // Encounters are drawn once a day. A pulse leaves a bearing for the
   // next watch even when the two-minute return has faded by the draw.
   const exposed = game.lastSweep !== undefined && game.at - game.lastSweep < DAY;
-  return 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000) + (game.radar ? 0.1 : 0) + (exposed ? 0.2 : 0);
+  const rate = 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000) + (game.radar ? 0.1 : 0) + (exposed ? 0.2 : 0);
+  return game.quiet ? rate * QUIET_RISK : rate;
 }
+/** What is left of the risk when she runs quiet: lamps out, transponder off, radiators edge on to the lane. */
+export const QUIET_RISK = 0.6;
 /** The cutters screen two thirds of the exposure. If a raider gets
  * through, one covers our escape while the other brings her guns to bear. */
 export const escortPoints = 15;
@@ -62,7 +65,7 @@ export function thermalDistance(course: Course | undefined, rating: number, unti
 /** Draw the day's meeting, the same for the same save and day. One meeting a crossing at most. */
 export function drawMeeting(game: Game, au: number, forced = false, course?: Course): Game {
   const day = dayOf(game.at);
-  if (game.meeting || game.inPort) return game;
+  if (game.meeting || game.hunt || game.inPort) return game;
   if (game.raids.day >= day) return game;
   // How far she has moved outside the patrol line since the last draw.
   const moved = Math.abs(beyond(au) - beyond(game.raids.au ?? au));
@@ -174,6 +177,13 @@ function bunkerWord(before: Game, after: Game) {
   const jump = before.meeting?.site ? after.jumps?.find((j) => j.id === before.meeting!.id) : undefined;
   if (!jump) return '';
   return jump.end === 'lost' ? ' They take ' + jump.lost + ' pods from the bunker.' : ' The bunker is untouched.';
+}
+
+/** She lost us before she ever had us. It counts as a raider met: one a crossing, and the crew learns from it. */
+export function shakeOff(game: Game): Game {
+  if (!game.hunt) return game;
+  const next = close({ ...game, meeting: game.hunt.meeting, hunt: undefined }, false);
+  return credit({ ...next, tally: { ...next.tally, shaken: (next.tally.shaken ?? 0) + 1 } }, 'helm', 1);
 }
 
 /** No toll, salvage or combat credit for slipping a search or a patrol rescue. */

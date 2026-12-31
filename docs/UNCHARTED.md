@@ -310,11 +310,17 @@ Windfall needs a clear link within 9,000 km of a station. Stations in the same o
 
 In **Ship systems**, select a range to frame it on the chart. Passive radio listens for nearby broadcasts. Infrared sees heat and has a shorter reach against silent ships. Search radar can find quiet hulls, with larger ships easier to detect. Radar increases raider risk on exposed lanes while switched on. A pulse leaves a bearing for a day.
 
+### Our own heat
+
+On every crossing the reading below the status strip says how far off a stranger can see Windfall. Her engines glow for some hours after a burn, and until they cool the radiators cannot be sealed. Radar shouts over all of it.
+
+**Run quiet** is a standing order for the rest of the crossing: transponder off, radiators turned edge on, and the heat kept inside. The risk of a raider is 40% lower, and one that does find her trail starts with less to go on. The ship is warmer and thirstier, so the stores go a quarter faster. The order ends at the berth.
+
 ## The shipyard
 
 Open **Repairs** to see how much of the hull you can mend with the money in your purse and how long it will take. The deck plan below the quote shows what is fitted. Choose **Enlarge** and pick a room to inspect it.
 
-**Systems** at Highport, Shackleton Port and Phobos Yard fits an improved sensor suite, an active pulse scanner, a sensor drone, a light rail turret or missile cells. Purchases add mass and time on the slip. Start a two-minute sweep from Orbit, then allow six hours to recharge. Launch the drone from a berth. It flies a separate orbit and needs clear sight to both Windfall and the contact. It returns after three station orbits.
+**Systems** at Highport, Shackleton Port and Phobos Yard fits an improved sensor suite, an active pulse scanner, a sensor drone, a heat bank, a light rail turret or missile cells. Purchases add mass and time on the slip. Start a two-minute sweep from Orbit, then allow six hours to recharge. Launch the drone from a berth. It flies a separate orbit and needs clear sight to both Windfall and the contact. It returns after three station orbits. The **heat bank** holds what the radiators would have shown: 22 hours of it sealed, where the hull alone holds 14.
 
 The rail turret replaces the chin chain gun and can reach a raider before her guns reach you. Missile cells require tier 2 gun mounts. They come with one salvo. On the lane you decide when to fire. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
@@ -734,12 +740,52 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 
 ## Raiders
 
-Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may come up astern: once a crossing at most.
+Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
 
 - The chance grows with what the hold is worth: 0.15 for each AU she moves outside the line with an empty hold, 0.8 with 3,000 cr of goods aboard. A full hold from Mars to Ceres meets one in about half the crossings.
 - Which raider works the lane changes every eight days, and the bar knows her name. The meeting is drawn from the save, so a reload does not change it.
+
+### The hunt
+
+A drive lights a long way astern, about 400,000 km, and goes dark again. That is how a raider follows a ship: they **burn** to close, and then they cut the drive and **listen** for her heat. The clock comes down to half an hour of flight a second and the hunt opens over the chart. It lasts a day or two of flight, a minute or so of yours, and a hidden tab pauses it.
+
+- **They burn.** We see the plume and learn from it. They close, and they cannot see past their own drive. Open the radiators and let the heat out.
+- **They listen.** We lose them, and they read an open radiator from six times as far as an ordinary ship would. Seal the radiators. The heat goes into the bank, which is full after 14 hours. If it runs over, the radiators open by themselves and stay open until it has cooled to 50%.
+- **They know us** is how good their track is. It climbs while they can read us, faster the closer they are and the hotter the bank. At 100% they have her, and it falls by 1.3 points an hour while there is nothing to read. At nothing they give up.
+- **We know them** climbs while they burn. At 20% the chart shows how far off they are. At 60% Pip knows the plume: who it is, how they hunt and when they change over. The sensor suite is quicker at it.
+- The strip shows both sides, one above the other, for the last 16 hours and the next eight. Amber over amber and blue under violet is a good watch. Red is an hour they could read us.
+
+| Order | What it does | What it costs |
+| --- | --- | --- |
+| Seal, Open | Shuts or opens the louvres over the radiators. **Ship** shows it from outside. | Sealed, the bank fills. |
+| Cold jet | Moves her off the track they are watching: 12 points while she is dark, 3 if they can see it. | One of two charges, and the encounter has only what is left. |
+| Decoy | Gives them something warmer to listen to for eight hours. | One decoy from the bench. |
+| Scout | Watches them from close by, burning or not. | Needs the sensor drone. |
+| Pulse | Names them and places them at once. | 14 points to them, and six hours to recharge. |
+| Crew | Tactical works the radiators. A good officer answers a change in under an hour, and one who knows the raider is ready for it. | You can take them back at any time. |
+
+It ends in one of five ways. They lose us. They cross our old track and go by, if they know less than 35% by the time they are within 95,000 km. They turn back, short of fuel. We reach a berth first. Or they find us, and the encounter begins with their courier 80,000 km out. Getting away costs nothing, and if we know who it was the insurers pay 120 to 200 cr for the record of their plume. It counts as the one raider of the crossing, and the crew learns from it as from a fight.
+
+- **Cold Tithe** is patient and listens for a long time.
+- **Lean Margin** knows the track better than the others at the start, and has fuel for four burns.
+- **Salt Marten** cuts the drive early to catch the radiators open.
+
+How often she gets away, over 300 hunts for each raider with the ship as bought:
+
+| What the captain does | Cold Tithe | Lean Margin | Salt Marten |
+| --- | ---: | ---: | ---: |
+| Nothing | 0% | 0% | 0% |
+| Sealed from start to finish | 0% | 9% | 5% |
+| Radiators, an hour late each time | 54% | 97% | 25% |
+| Radiators an hour late, and both jets | 99% | 100% | 73% |
+| Tactical at skill 2, and both jets | 86% | 98% | 68% |
+
+Quick hands, a decoy, quiet running and the heat bank each raise these. Sealed all along fails because the bank runs over while they are close.
+
+### The encounter
+
 - **Passive watch** can catch a courier on an intercept course while its radiators are still open. The first infrared estimate reaches 80,000 km with the stock fit and 92,000 km with the sensor suite. A body can hide the approach. When the courier shuts down its radiators and demands a toll, the track may fall back to a bearing.
-- **Go cold** before the hail to cut the drive, switch off radar and seal the radiators. The cold jets have two nitrogen charges per encounter. Each port or starboard burst shifts your local course. A lighter ship moves farther, and an earlier burst gives you more time to drift. Check the projected offset and chance to slip away before you spend a charge. A second burst can add to the first or cancel your sideways speed. Coast to see whether they find you. You rejoin the planned crossing with its destination and main tank intact.
+- **Go cold** before the hail to cut the drive, switch off radar and seal the radiators. The cold jets have two nitrogen charges, less any spent in the hunt. Each port or starboard burst shifts your local course. A lighter ship moves farther, and an earlier burst gives you more time to drift. Check the projected offset and chance to slip away before you spend a charge. A second burst can add to the first or cancel your sideways speed. Coast to see whether they find you. You rejoin the planned crossing with its destination and main tank intact.
 - **Call for help** before or after the hail. Pick a port watch or an available navy task group. The station must have a clear radio path. The call reveals your position, ends silent running and can draw missiles. You get one call per encounter. Getting clear by stealth or with help pays no salvage.
   - **Send patrol** calls two ships already on the lane. Check the arrival time before committing. The wing covers the second missile once alongside. The lead shares radar and fires when the raider has identified itself and is in range with a clear shot. The port watch arrives sooner. Navy rails hit harder.
   - **Radio warning** asks the station to challenge the raider by radio. It may scare them off at once. If they ignore the warning, the ship dispatched from port still has to fly to you.
@@ -796,6 +842,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Bench items | `bench.ts` |
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
 | Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts`, `distress.ts` and `raider-crews.ts` |
+| The hunt before an encounter | `hunt.ts` for the rules and the advice, `raider-crews.ts` for how each raider hunts, `src/engine/uncharted/hunt-chart.ts` and `HuntOrbit.tsx` for the view. A test plays 120 hunts a raider and holds the odds |
 | Rumours | `bar.ts` |
 | Who is docked where and when, their flags, hulls and names | `visitors.ts` |
 | What a captain in the Lounge offers, and what they say | `lounge.ts` and `lounge-words.ts` |

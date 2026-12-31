@@ -26,10 +26,14 @@ import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { HeatReading } from './HeatReading';
+import { HuntOrbit } from './HuntOrbit';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
 import { installedParts } from '~/lib/uncharted/equipment';
-import { showPier, showWindfall } from '~/engine/uncharted/windfall-look';
+import { showHeat, showPier, showWindfall } from '~/engine/uncharted/windfall-look';
+import { hunted, radiatorLook } from '~/lib/uncharted/hunt';
+import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
@@ -300,7 +304,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     crossing() ? (crossing()!.close ? 'approach' : 'crossing') : 'deck');
   const briefing = createMemo(() => {
     const g = game();
-    if (g.meeting || g.signal || unread(g)) return false;
+    if (g.meeting || hunted(g) || g.signal || unread(g)) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
     return !!convoyPhase() || view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
@@ -483,6 +487,9 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             ways.ashore('yard');
             props.ui.setOpenSystems(true);
           }} />}
+        </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !props.deck.preview() && !props.deck.status().planning && !game().inPort && !props.deck.status().passage}>
+          <HeatReading deck={props.deck} ui={props.ui} />
         </Show>
         <Show when={!props.ui.board() && !props.deck.sheet() && inFormation(game())}>
           {s => (
@@ -695,6 +702,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       showWindfall(look);
     },
   );
+  // Her radiators glow with what she gives off, and go dark when she seals them.
+  createEffect(
+    () => radiatorLook(game(), engineHeat(props.deck.status().course ?? undefined, sheet(game()).drives.at(-1)!, now())),
+    (look) => {
+      showHeat(look);
+    },
+  );
   // The ships at the other berths, by the timetable and in their own paint.
   createEffect(
     () => game(),
@@ -703,7 +717,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
   createEffect(
-    () => (bridge() || props.ui.ashore() || game().meeting ? undefined : unread(game()) && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
+    () => (bridge() || props.ui.ashore() || game().meeting || hunted(game()) ? undefined : unread(game()) && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
     (page) => {
       if (!page || props.deck.session().ship.clock.paused) return;
       heldForCard = true;
@@ -718,9 +732,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     if (heldForCard) props.deck.pause(false);
     heldForCard = false;
   };
-  // Somebody astern stops the clock until she is answered.
+  // Somebody astern stops the clock until she is answered. Being hunted, being
+  // caught and having got away each stop it once, and a hunt then runs on.
+  const caller = createMemo(() => game().meeting?.id ?? hunted(game()) ?? game().signal?.id);
   createEffect(
-    () => game().meeting?.id ?? game().signal?.id,
+    () => caller(),
     (id) => {
       if (id) props.deck.pause(true);
     },
@@ -1214,10 +1230,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
 
-      <Show when={!bridge() && !props.ui.ashore() && !game().meeting && unread(game())}>
+      <Show when={!bridge() && !props.ui.ashore() && !game().meeting && !hunted(game()) && unread(game())}>
         {(card) => <StoryCard card={card()} game={game()} onContinue={carryOn} />}
       </Show>
 
+      <Show when={!game().meeting && hunted(game())}>
+        <HuntOrbit deck={props.deck} ui={props.ui} />
+      </Show>
       <Show when={game().meeting && !game().meeting?.site}>
         <RaiderOrbit deck={props.deck} ui={props.ui} answer={answerRaider} />
       </Show>
@@ -1261,7 +1280,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         )}
       </Show>
 
-      <Show when={!game().meeting && game().signal}>
+      <Show when={!game().meeting && !hunted(game()) && game().signal}>
         <div class="uc-veil">
           <article class="uc-card" role="dialog" aria-modal="true" aria-label="A signal">
             <small><Glyph name="signal" size={16} /> A signal</small>

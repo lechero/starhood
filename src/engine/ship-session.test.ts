@@ -98,6 +98,28 @@ it('flies from Earth to the lunar berth and replots with the remaining tank, the
   expect(Solver.active.order.fuel).toBe(TANK_CAPACITY);
 });
 
+it('borrows the clock for a game that asks for a pace, and gives back the rate the captain chose', () => {
+  vi.stubGlobal('Worker', Solver);
+  let pace: number | undefined;
+  const session = new ShipSession(() => {}, J2000, Date.now(), { pace: () => pace });
+  const { nav, ship } = session;
+  Solver.active.solve();
+  expect(nav.execute()).toBe(true);
+  ship.clock.paused = false;
+  ship.clock.rate = 7200;
+  const passed = () => {
+    const before = ship.clock.elapsed;
+    session.advance(1);
+    return ship.clock.elapsed - before;
+  };
+  const free = passed();
+  pace = 600;
+  expect(passed()).toBeCloseTo(600, 3);
+  expect(ship.clock.rate).toBe(7200);
+  pace = undefined;
+  expect(passed()).toBeCloseTo(free, 3);
+});
+
 it('rejects a fuel-starved onward leg at 3 G until the captain refuels', () => {
   vi.stubGlobal('Worker', Solver);
   const session = new ShipSession(() => {}, J2000);
