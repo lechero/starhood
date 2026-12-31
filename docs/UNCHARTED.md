@@ -6,7 +6,9 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. If nothing is scheduled, it opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. If nothing is scheduled, it opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines.
+
+During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your Wrens. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
 1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. **Preview** shows the flight. **Execute** starts the crossing.
 2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** opens the details of his pick. You decide whether to sign.
@@ -59,6 +61,10 @@ Open **Advanced** in course review. **Exit** shows one orbit with your current p
 Tap the purse for **Ledger**. Use **Navigation** beside **Helm** or on the **Status** board to compare ports. Job destinations appear first.
 
 Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. Pip recommends a next step based on your berth, jobs and supplies. Tap the report to act on it. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
+
+At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a Wren and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
+
+Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Earn**, **Local** and **Shuttles** share the same daily work.
 
 While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 

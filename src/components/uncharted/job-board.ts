@@ -1,8 +1,10 @@
+import { convoyStop } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
 import { MAX_JOBS, estimate, jobHold, payOf, settlement } from '~/lib/uncharted/jobs';
-import type { Game, Job, Offer, TownId } from '~/lib/uncharted/types';
+import { portTime } from '~/lib/uncharted/port-clock';
+import { dayOf, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 
-export type JobTab = 'postings' | 'hand';
+export type JobTab = 'postings' | 'hand' | 'local';
 
 export function counterAction(job: Job, town: TownId) {
   if (!job.loaded && job.from === town) return 'load';
@@ -27,4 +29,15 @@ export function contractInfo(game: Game, town: TownId, row: Job | Offer) {
   const fare = row.party ? fares[row.party] : undefined;
   const pay = due?.total ?? quote?.pay ?? payOf(game, row);
   return { row, job, action, due, quote, blocked, fare, pay };
+}
+
+/** The dial shows UTC. Convoy appointments use elapsed voyage seconds. */
+export function localWindow(game: Game, now: number, utc: number, seconds: number) {
+  const stop = convoyStop(game);
+  const back = Math.round(utc + seconds);
+  return {
+    time: portTime(back, 'minutes').label,
+    tomorrow: dayOf(back) > dayOf(Math.round(utc)),
+    convoy: stop && { label: stop.label, margin: stop.until - now - seconds },
+  };
 }

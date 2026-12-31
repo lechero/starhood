@@ -110,6 +110,15 @@
   }
 }
 
+/* The preview follows the compact port, leaving the full sky to the skip.
+   Keep the room mounted and its scroll area at the original size. */
+.sd[data-hud]:has(.uc-skip-view[open]) > .uc-town[data-panel][data-street] {
+  --mini:.4;--preview:min(17dvh,158px);
+  .uc-port-panel {align-self:start;margin-left:0;translate:0 calc(-1 * var(--port-top))}
+  .uc-port-foot {visibility:hidden}
+  .uc-restore {width:calc(var(--port-width) * var(--mini))}
+}
+
 /* Details replace the panel in place. Keep native dialog focus and Back. */
 .uc-town[data-panel] .uc-job-dialog {
   --gutter:16px;inset:auto auto 170px var(--port-left);margin:0;

@@ -1,6 +1,9 @@
 import { createRoot, flush } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DeckFrame } from '../ship/deck-frame';
+import { musterLead } from '../../lib/uncharted/convoys';
+import { launchShuttle, shuttleOffers } from '../../lib/uncharted/shuttle';
+import { lying, ok } from '../../lib/uncharted/test-kit';
 import { newGame } from '../../lib/uncharted/game';
 import { createUi, usePlay } from './play';
 
@@ -16,14 +19,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('restores a room on its selected deck and forgets the plan when boarding', () => {
-  const kept = new Map<string, string>([[key, 'exchange']]);
+function savedRoom(room: string) {
+  const kept = new Map<string, string>([[key, room]]);
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('sessionStorage', {
     getItem: (id: string) => kept.get(id) ?? null,
     setItem: (id: string, value: string) => kept.set(id, value),
     removeItem: (id: string) => kept.delete(id),
   });
+  return kept;
+}
+
+it('restores a room on its selected deck and forgets the plan when boarding', () => {
+  const kept = savedRoom('exchange');
   const old = open();
   expect(old.place()).toBe('exchange');
   expect(old.decks()).toBeUndefined();
@@ -67,4 +75,47 @@ it('charges the local rate for the fuel actually delivered and nothing for a clo
   game = { ...game, purse: 0 };
   expect(takeFuel('highport', 1000)).toBeUndefined();
   expect(bunker).toHaveBeenCalledTimes(2);
+});
+
+it('keeps Local through a shuttle watch and reload, then lets Pip pick the tab on a new visit', () => {
+  savedRoom('jobs|station/earth/yard|2');
+  const ui = open();
+  ui.setJobView('local');
+  ui.watch(0);
+  flush();
+  ui.watch(undefined);
+  flush();
+  expect(ui.jobView()).toBe('local');
+  const reloaded = open();
+  expect(reloaded.jobView()).toBe('local');
+  expect(reloaded.decks()).toEqual({ key: 'station/earth/yard', floor: 2 });
+  reloaded.setPlace('bar');
+  reloaded.setPlace('jobs');
+  flush();
+  expect(reloaded.jobView()).toBeUndefined();
+  expect(open().jobView()).toBeUndefined();
+});
+
+it('bounds a shuttle wait by convoy muster and leaves previews alone', () => {
+  savedRoom('jobs');
+  const ui = open();
+  const game = lying();
+  const trip = ok(launchShuttle(game, shuttleOffers(game)[0].id, 0, undefined, { cradle: 0, ashore: true }));
+  const pause = vi.fn();
+  const deck = {
+    played: () => ({ ...trip, convoy: { from: 'highport', to: 'shackleton', depart: musterLead + 1800 } }),
+    status: () => ({ state: { elapsed: 0 } }),
+    preview: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
+    pause,
+  } as unknown as DeckFrame;
+  const { skipAhead } = usePlay(() => deck, () => ui);
+  expect(skipAhead(3600)).toBe(false);
+  flush();
+  expect(ui.skip()).toBeUndefined();
+  expect(pause).not.toHaveBeenCalled();
+  expect(skipAhead(3600)).toBe(true);
+  flush();
+  expect(ui.skip()?.until).toBe(1800);
+  expect(ui.shuttlePaused()).toBe(true);
+  expect(pause).toHaveBeenCalledWith(true);
 });
