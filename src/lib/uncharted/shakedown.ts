@@ -4,7 +4,8 @@ import { berthFee, crossingSupplies, daysAboard, fuelQuote, portDues, provisions
 import type { ShoreAdvice } from './highport';
 import { loadHours, settlement } from './jobs';
 import { moonDelivery } from './story-script';
-import { DAY, cr, daysOf, type Game, type PlaceId } from './types';
+import { towns } from './towns';
+import { DAY, cr, daysOf, type Game, type PlaceId, type TownId } from './types';
 
 /** Ship and shore share the live manifest. A captain's consignment stays aboard. */
 export function moonArrival(game: Game) {
@@ -52,33 +53,37 @@ export function phobosAdvice(game: Game, place: PlaceId | undefined, fuelKg: num
     if (place !== 'jobs') return { text: 'Our propellant is still on the dock. Let’s collect it at the Job board.', door: 'jobs' };
     return { text: 'Choose “Load it” for ' + job.pods + ' pods of propellant (' + loadHours(game, job) + ' h), then “Skip ahead”.', pick: job.id };
   }
-  const trip = crossingSupplies(game, job.from, job.to);
+  const left = Math.ceil(job.days - (game.at - job.taken) / DAY);
+  const aboard = job.pods + ' pods aboard, Captain. Phobos Yard is about ' + daysOf(crossingSupplies(game, job.from, job.to).days) + ' away. Let’s settle up and stock the ship.';
+  return stockUp(game, place, fuelKg, job.from, job.to, aboard) ?? { text: 'Back aboard, open Navigation for Phobos Yard. ' + (left > 0
+    ? 'Check the arrival against our deadline. We have ' + daysOf(left) + ' left.'
+    : 'We’re out of time for full pay. Check the arrival before you execute.') };
+}
+
+/** Fees, wages, fuel and stores for a crossing, in that order. Nothing back means she is ready to go. */
+export function stockUp(game: Game, place: PlaceId | undefined, fuelKg: number, from: TownId, to: TownId, lead: string): ShoreAdvice | undefined {
+  const name = towns[to].name;
+  const trip = crossingSupplies(game, from, to);
   const owed = portDues(game);
   if (owed > game.purse) return { text: 'We’re ' + cr(owed - game.purse) + ' short for docking fees and wages. Try a local shuttle run.' };
   const office = (text: string): ShoreAdvice => place === 'harbour' ? { text } : { text, door: 'harbour' };
   if (!game.call?.berthPaid) {
-    const fee = cr(berthFee(game, job.from));
-    return office(place === 'harbour'
-      ? 'Pay ' + fee + ' in docking fees first. Then we’ll check wages, fuel and provisions for Phobos Yard.'
-      : job.pods + ' pods aboard, Captain. Phobos Yard is about ' + daysOf(trip.days) + ' away. Let’s settle up and stock the ship.');
+    const fee = cr(berthFee(game, from));
+    return office(place === 'harbour' ? 'Pay ' + fee + ' in docking fees first. Then we’ll check wages, fuel and provisions for ' + name + '.' : lead);
   }
   const hold = castOffHold(game);
   if (hold) return { text: hold };
   if (owed) return office('Choose “Crew wages” to pay the ' + cr(owed) + ' we owe before the crossing.');
-  const tanks = fuelQuote(game, job.from, fuelKg);
-  const stores = provisionsQuote(game, job.from, trip.stores);
-  if (trip.days > stores.limit) return { text: 'The Phobos crossing is longer than our stores will last. Check the route before leaving.' };
+  const tanks = fuelQuote(game, from, fuelKg);
+  const stores = provisionsQuote(game, from, trip.stores);
+  if (trip.days > stores.limit) return { text: 'The crossing to ' + name + ' is longer than our stores will last. Check the route before leaving.' };
   if (fuelKg < trip.fuelKg && fuelKg + tanks.kg < trip.fuelKg) return { text: 'We need more credits for fuel. Check Shuttles for a local run.' };
   if (!tanks.full && !tanks.partial && !stores.partial && tanks.cost + stores.cost <= game.purse) {
     return office('“Fill the tanks” costs ' + cr(tanks.cost) + '. That gives us a fuel reserve and leaves enough for provisions.');
   }
-  if (fuelKg < trip.fuelKg) return office('We need at least ' + (Math.ceil((trip.fuelKg - fuelKg) / 100) / 10) + ' t more fuel for Phobos Yard.');
+  if (fuelKg < trip.fuelKg) return office('We need at least ' + (Math.ceil((trip.fuelKg - fuelKg) / 100) / 10) + ' t more fuel for ' + name + '.');
   if (daysAboard(game) < trip.minimum) {
     if (stores.partial) return { text: 'We’re short on provisions. Try a local shuttle run to cover the crossing.' };
-    return office('Under Provisions, choose “Phobos Yard”. ' + cr(stores.cost) + ' puts ' + daysOf(trip.stores) + ' of food aboard.');
+    return office('Under Provisions, choose “' + name + '”. ' + cr(stores.cost) + ' puts ' + daysOf(trip.stores) + ' of food aboard.');
   }
-  const left = Math.ceil(job.days - (game.at - job.taken) / DAY);
-  return { text: 'Back aboard, open Navigation for Phobos Yard. ' + (left > 0
-    ? 'Check the arrival against our deadline. We have ' + daysOf(left) + ' left.'
-    : 'We’re out of time for full pay. Check the arrival before you execute.') };
 }

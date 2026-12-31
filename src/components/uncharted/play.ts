@@ -18,7 +18,7 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'port' | 'navigation' | 'earn' | 'ship' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
+export type BoardId = 'port' | 'navigation' | 'earn' | 'ship' | 'belt' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
@@ -60,6 +60,8 @@ export function createUi() {
   const [said, setSaid] = createSignal('');
   // The captain across the table in the Lounge, by id.
   const [guest, setGuest] = createSignal<string>();
+  // What Pip or the chart points at: a site, a rock, a region, a pod of goods, a part.
+  const [aim, setAim] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
@@ -139,12 +141,15 @@ export function createUi() {
     setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
     if (next !== 'lounge') setGuest(undefined);
+    setAim(undefined);
     now.place = next;
     later();
     showPlace(next);
   };
   return {
     board,
+    aim,
+    setAim,
     skip,
     setSkip,
     shuttlePaused,

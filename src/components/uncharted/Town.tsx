@@ -6,6 +6,7 @@ import { listing, priceOf, sellBack, sellBackValue } from '~/lib/uncharted/claim
 import { people } from '~/lib/uncharted/crew';
 import { highportAdvice } from '~/lib/uncharted/highport';
 import { moonArrival, phobosAdvice, phobosFreight, shackletonAdvice } from '~/lib/uncharted/shakedown';
+import { ceresStep, occatorAdvice, phobosYardAdvice } from '~/lib/uncharted/belt-advice';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { usedPods } from '~/lib/uncharted/goods';
@@ -169,7 +170,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         ? 'Watch the flight or use Skip ahead. We’ll get paid when the shuttle docks.'
         : 'Local runs use a Wren. They leave our hold and freight contracts untouched.',
     };
-    const tip = highportAdvice(game(), counter(), offers) ?? shackletonAdvice(game(), counter()) ?? phobosAdvice(game(), counter(), fuel());
+    const tip = highportAdvice(game(), counter(), offers) ?? shackletonAdvice(game(), counter()) ?? phobosAdvice(game(), counter(), fuel())
+      ?? phobosYardAdvice(game(), counter(), fuel(), offers) ?? occatorAdvice(game(), counter());
     if (tip) return tip;
     const paid = receipt();
     if (paid && place() === 'jobs') return {
@@ -193,10 +195,49 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     const last = receipt();
     setReceipt({ jobs: (last?.jobs ?? 0) + 1, total: (last?.total ?? 0) + payment });
   }
+  /** The thing Pip means at this counter, once its tab is open. */
+  function reveal(focus: boolean) {
+    requestAnimationFrame(() => {
+      const row = dialog.querySelector<HTMLElement>('.uc-counter [data-pick]');
+      row?.scrollIntoView({ block: 'center' });
+      if (focus) (row?.matches('button') ? row : row?.querySelector<HTMLElement>('button:enabled'))?.focus({ preventScroll: true });
+    });
+  }
+  /** Bring what Pip means into view at this counter: its tab, then the thing itself. */
+  function show(pick: string) {
+    props.ui.setAim(undefined);
+    flush();
+    props.ui.setAim(pick);
+    reveal(true);
+  }
+  // The counter Pip sent her to opens at what Pip means, whichever way she came in.
+  createEffect(
+    () => {
+      const here = place();
+      return { here, pick: here && here !== 'jobs' && !advice()?.door ? advice()?.pick : undefined };
+    },
+    (now, before) => {
+      if (!now.pick || now.here === before?.here) return;
+      props.ui.setAim(now.pick);
+      reveal(false);
+    },
+  );
   function guide() {
     const door = advice()?.door;
-    if (door) return open(door);
-    if (!advice()?.pick) return;
+    if (door === 'aboard') {
+      aboard();
+      // What is left to do from the ship is on the Belt board, except the course itself.
+      props.ui.setBoard(ceresStep(game()) ? 'belt' : undefined);
+      return;
+    }
+    if (door) {
+      open(door);
+      flush();
+    }
+    const pick = advice()?.pick;
+    // A job opens its paper. It waits for a second press, so the board is seen first.
+    if (!pick || (door && door === 'jobs')) return;
+    if (place() !== 'jobs') return show(pick);
     // Reveal Pip's tab before looking for the suggested contract.
     showJobs();
     flush();
@@ -363,11 +404,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
 
             <Show when={place() === 'exchange'}>
-              <Exchange deck={props.deck} ui={props.ui} town={props.town} />
+              <Exchange deck={props.deck} ui={props.ui} town={props.town} pick={advice()?.pick} />
             </Show>
 
             <Show when={place() === 'yard'}>
-              <Shipyard deck={props.deck} ui={props.ui} town={props.town} />
+              <Shipyard deck={props.deck} ui={props.ui} town={props.town} pick={advice()?.pick} />
             </Show>
 
             <Show when={place() === 'bar'}>
@@ -381,7 +422,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
 
             <Show when={place() === 'claims'}>
-              <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()}
+              <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()} pick={advice()?.pick}
                 onHandBack={handBack} onLeave={aboard} />
             </Show>
           </div>

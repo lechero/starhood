@@ -113,13 +113,18 @@ Choose **Arrival** on a transfer. The little diagram looks down on the destinati
 
 From the ship menu, **Helm → Orbit & approach** changes your orbit or brings you to a numbered station. Midflight, **Change approach** pauses the clock and recalculates from your current position, velocity and fuel. Check the duration and fuel before committing. Going back keeps the existing flight and leaves the clock paused. Your new approach replaces the remaining burns only when you confirm. A blocked intercept leaves the ship on her existing course.
 
-### From the Moon to three claims
+### From the Moon to your own rock
+
+Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he names the next step, and his button takes you there. Inside a department **Show me** opens the right tab and marks what he means. The story has eight chapters. The last one leaves the choice to you.
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
-2. **Phobos Yard.** Hand over the propellant. If you can spare 1,950 cr after setting aside fuel and stores, fit **Hold** tier 1 at the shipyard and wait out the refit. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay docking fees and provision for Occator before spending the rest.
-3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for docking fees, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
-4. **Back aboard.** Open **Ship**, scroll to **Your claims** and choose **Dig**. Under **Cradles**, **Wait for her** advances one trip. She sets off again on her own until the hold fills or the site runs out. Sell the ice or ore at the exchange and come back aboard to read **What it took**.
-5. **Your own account.** Keep your first deed. Check the cabinet after each purchase and work the claim again if money is short. Haulani Rim, Juling Shade and Kerwan Shelf cost 5,400 cr together at their listed prices. When all three are yours, **Status → Story** crosses off **Own three claims**. Open **Ship** to see each site and how much you’ve dug.
+2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay docking fees and provision for Occator before spending the rest.
+3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
+4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
+5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and come back aboard to read **What it took**.
+6. **Off the paper.** On the Belt board send the Wren to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
+7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
+8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then. The story leaves four suggestions: fill every room of the rock, own three claims, fit a tier 2 drive and call at Rheasilvia Works.
 
 ## Earning in orbit
 
@@ -309,7 +314,7 @@ Open **Repairs** to see how much of the hull you can mend with the money in your
 
 The rail turret replaces the chin chain gun and can reach a raider before her guns reach you. Missile cells require tier 2 gun mounts. They come with one salvo. On the lane you decide when to fire. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
-**Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown.
+**Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown. **Parts**, at Occator Exchange and Rheasilvia Works, sells what a rig and the rooms of a base are made of.
 
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
@@ -351,6 +356,8 @@ The second page of the Lounge has loads that need more than one ship. New ones c
 Open **Sites** to compare prices, grades, reserves and the risk on each lane. Choose **Details** to read the paper or buy an assay. For a local dig the office shows what the deed, any drill pack you need and your outstanding bills would leave in your purse.
 
 Buying a claim opens its paper in **Deeds**. Choose a site there to print the deed, show it on the chart, order an outpost, collect ore or post a guard. When you hand a deed back, its cancelled paper stays available to print until you go back aboard. On the **Map**, pick a pin to go straight to a listing or a deed you hold.
+
+Under **Finds** the registrar puts a rock on paper that your own crew found and cored. See Rocks nobody has filed below.
 
 Three ports have a claims office. See Claims below for the sites and a worked example.
 
@@ -661,7 +668,7 @@ Three works can be added at a claims office, each once:
 A site listed **watched** or **raided** draws jumpers once it has an outpost. A quiet site is never jumped, and neither is a deed with nothing built on it.
 
 - A watched site is jumped in about one window of twelve days in four, a raided one in one in two.
-- **The warning comes first**: a note in the log, and a record on the Ship board and in the claims office with its deadline. They arrive six days after the warning.
+- **The warning comes first**: a note in the log, and a record on the Belt board and in the claims office with its deadline. They arrive six days after the warning.
 - **Be there.** If she lies at the world of the site when they come, the raider's card opens, at your claim. Win the fight or pay the toll and the bunker is untouched. Run, or lose the fight, and they take their share. The toll is half of what their share is worth, 200 cr at least. No answer in six hours counts as paying.
 - **Post a guard.** A claims office hires a cutter from Ironvale Security for 30 cr a day, twelve days at a time, paid in advance. While it stands over the site nothing is taken. Hiring again adds days.
 - **Take the loss.** Away and unguarded, a watched site loses a third of the bunker and a raided one half of it. **Let them have it** marks the warning as read.
@@ -669,6 +676,57 @@ A site listed **watched** or **raided** draws jumpers once it has an outpost. A 
 - A beacon moves a site one step down the list: raided to watched, watched to quiet.
 
 Whether a guard pays depends on the ore. Jumpers cost a raided site 70 cr a day or more with a full bunker, so the cutter at 30 cr earns its fee. A watched seam of iron-nickel loses about 23 cr a day, near enough the fee to be a matter of taste. Watched ice loses 9 cr a day: let them have it, or fit a beacon.
+
+### Rocks nobody has filed
+
+The registrar’s cabinet holds sixteen sites. Four worlds of the belt also have loose rock round them that is on no paper. You look for it from the **Belt** board, from a berth at that world.
+
+| Region | Near | Out | Lane | Rocks | A survey takes |
+| --- | --- | --- | --- | --- | --- |
+| The Shallows | Ceres | 2,000 km | quiet | 6 | 5 h |
+| The Long Drift | Ceres | 2,900 km | watched | 8 | 7 h |
+| Kettle Dark | Ceres | 3,700 km | raided | 7 | 9 h |
+| The Splinters | Vesta | 1,800 km | watched | 7 | 6 h |
+| The Tilt | Pallas | 1,800 km | watched | 6 | 7 h |
+| The Filings | Psyche | 800 km | raided | 7 | 6 h |
+
+1. **Survey** a region. Any Wren can go, with or without a drill. It puts three rocks on the plot each time, or four with the improved sensor suite, and shows the surface, the size and how fast each one turns.
+2. **Core** a rock. The Wren needs its drill pack and is gone for four hours. The core says what is inside and how much, to within 30%, or 10% with a prospector aboard.
+3. **File it** under **Finds** at a claims office. The fee is a fifth of what a listed claim like it would cost, 200 cr at least. Rocks round Ceres are filed at Occator Exchange. Rocks round Vesta, Pallas and Psyche can also be filed at Rheasilvia Works. The table at Pallas Freehold keeps no record and files nothing.
+
+A filed rock is a claim like any other. You can dig it, sell it back, and it counts toward your eight deeds.
+
+| Surface | What to expect |
+| --- | --- |
+| Carbon | Dark and wet. Two in three hold hydrated ore. |
+| Stony | Grey stone with metal in it, or just stone. |
+| Metal | Bright on the radar. Most hold iron-nickel, a few platinum. |
+| Vesta chip | A piece knocked off Vesta. Basalt, now and then metal. |
+
+- **Read the spin.** Loose rubble flies apart when it turns faster than once in 2.2 hours, so a rock that does is one solid piece. A slower one may be either. The core settles it.
+- Many rocks hold nothing worth the trip. One in every region is solid and has ore in it, and it is always among the first three you find.
+- A trip costs hours and nothing else. A shuttle pilot makes it shorter.
+- The regions, the rocks and your craft are on the chart. **On the chart** beside the regions shows them, and so does **Orbit**. Tap a region or a rock there to open it on the board. A small circle is a rock you have seen. A gold ring is yours, and a rig or a base has its own mark.
+
+### A rig and a base
+
+No builder goes to a rock that is not in the cabinet, so you raise the rig yourself. The outfitters at Occator Exchange and Rheasilvia Works sell every part. They ask more than any exchange, and you pay only for what the hold lacks. Machinery and metals from the Moon or Mars save you about half.
+
+| What | Parts | All of it from the outfitter | Takes | What it does |
+| --- | --- | --- | --- | --- |
+| Mining rig | 3 machinery, 3 metals, 1 power cell | 2,320 cr | 14 h | Digs by itself once it stands. |
+| Shaft | 1 machinery, 2 metals | 940 cr | 36 h | The way in. Every other room opens off it. |
+| Vault | 3 metals | 780 cr | 24 h | Holds 40 more pods, behind rock where jumpers cannot reach. |
+| Quarters | 2 food, 1 metal, 1 air filter | 1,120 cr | 48 h | Miners live in, on shares: 6 more pods a day. |
+| Dock | 2 machinery, 1 metal | 1,100 cr | 36 h | Ore comes up in a quarter of the time, and a Wren’s trips are a third shorter. |
+| Watch room | 1 optics, 1 power cell | 620 cr | 24 h | Eyes on the lane: raided counts as watched, watched as quiet. |
+
+- A rig is an outpost: 6 pods a day into a bunker of 24, and it takes the same three works from a claims office. **Bring up** works the same way too.
+- Rooms need a solid rock and a rig that stands. The shaft comes first and one room is cut at a time. The drill goes on while you fly.
+- A rock under 180 m has space for two rooms beside the shaft, one under 350 m for three, and a bigger one for all four.
+- What is cut out to make a room is ore as well: 4 pods a room, if the store has space.
+- Jumpers can come to a watched or a raided region. They cannot reach what is in a vault.
+- The drawing on the Belt board shows your rock cut open: the rig, the shaft and each room, and how far the drill has come.
 
 ## Raiders
 
@@ -740,6 +798,11 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Joint contracts, shares and partners under way | `joint.ts` and `partners.ts` |
 | Faces of the Lounge | `captain-art.ts` draws them from the captain’s id |
 | Sites, assays and digging | `claims.ts` |
+| Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
+| Surveys, cores and filing | `prospecting.ts` |
+| Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
+| Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |
+| Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
 | What the keepers and the crew say | `words.ts` |

@@ -510,7 +510,7 @@ describe('the story', () => {
     expect(chapterOf(game)?.title).toBe('The long leg');
   });
   it('narrates each chapter in 60 to 90 words, including the first report, and can be left', () => {
-    expect(chapters).toHaveLength(6);
+    expect(chapters).toHaveLength(8);
     for (const c of chapters) {
       const report = c.n === 1 ? firstBriefing(readCard(lying())) : undefined;
       const words = [c.card, report].filter(Boolean).join(' ').split(/\s+/).length;

@@ -12,8 +12,8 @@ import { DAY, type Game } from './types';
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 describe('U13: the story', () => {
-  it('opens with a short introduction, then five cards of 60 to 90 words and actionable orders', () => {
-    expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6]);
+  it('opens with a short introduction, then seven cards of 60 to 90 words and actionable orders', () => {
+    expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     for (const chapter of chapters) {
       expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(chapter.n === 1 ? 20 : 60);
       expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(chapter.n === 1 ? 40 : 90);
@@ -87,11 +87,22 @@ describe('U13: the story', () => {
     expect(chapterOf(flown)?.n).toBe(4);
   });
   it('credits Vesta at Rheasilvia Works and remembers visits made before she had a port', () => {
-    const game: Game = { ...lying('occator'), story: { chapter: 6, done: [], began: 0, read: 6, purse: 4_000 } };
+    const game: Game = { ...lying('occator'), story: { chapter: 8, done: [], began: 0, read: 8, purse: 4_000, script: 2 } };
     const reached = (g: Game) => orders(advanceStory(g)).find((o) => o.id === 'vesta')?.done;
     expect(reached(game)).toBe(false);
     expect(reached(sailTo(ok(payBerth(game)), 'rheasilvia', 1))).toBe(true);
     expect(reached({ ...game, tally: { ...game.tally, far: ['vesta'] } })).toBe(true);
+  });
+  it('carries a voyage from the first telling over: its last orders keep their ticks and the new chapters open', () => {
+    const old = { ...lying('occator'), story: { chapter: 6, done: ['5:sold', '6:three', '6:drive'], began: 0, read: 6, purse: 4_000, ended: true } };
+    const game = readGame(JSON.parse(JSON.stringify(old)))!;
+    expect(game.story).toEqual({ chapter: 6, done: ['5:sold', '8:three', '8:drive'], began: 0, read: 5, purse: 4_000, ended: true, script: 2 });
+    expect(unread(game)).toMatchObject({ kind: 'chapter', chapter: { n: 6, title: 'Off the paper' } });
+    // Read again it is left alone, and so is a story that has not come that far.
+    expect(readGame(JSON.parse(JSON.stringify(readCard(game))))!.story).toEqual(readCard(game).story);
+    const early = { ...lying(), story: { chapter: 3, done: ['3:shuttle'], began: 0, read: 3, purse: 4_000 } };
+    expect(readGame(early)!.story).toEqual({ ...early.story, script: 2 });
+    expect(readGame({ ...early, story: null })!.story).toBeNull();
   });
   it('counts cargo purchases, the deed and the drill in the first claim recap', () => {
     let game = lying('occator');
@@ -126,9 +137,11 @@ describe('U13: the story', () => {
     const read = readCard(game);
     expect(unread(read)).toMatchObject({ kind: 'chapter', chapter: { n: 6 } });
     expect(unread(readCard(read))).toBeUndefined();
-    expect(orders(read).map((o) => o.id)).toEqual(['three', 'drive', 'vesta']);
+    expect(orders(read).map((o) => o.id)).toEqual(['survey', 'core', 'file']);
     // The last chapter has no end, and the story can be left at any time.
-    expect(advanceStory({ ...read, upgrades: { drive: 2 } }).story?.chapter).toBe(6);
+    const last: Game = { ...read, story: { ...read.story!, chapter: 8, read: 8 } };
+    expect(orders(last).map((o) => o.id)).toEqual(['full', 'three', 'drive', 'vesta']);
+    expect(advanceStory({ ...last, upgrades: { drive: 2 } }).story?.chapter).toBe(8);
     expect(leaveStory(read).story).toBeNull();
     expect(orders(leaveStory(read))).toEqual([]);
     expect(advanceStory(leaveStory(read)).story).toBeNull();

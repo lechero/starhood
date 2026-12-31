@@ -5,8 +5,9 @@ import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
 import { craftKinds } from './ship';
+import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
+import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -125,7 +126,7 @@ export const gameSchema = v.object({
       kind: v.picklist(Object.keys(craftKinds) as (keyof typeof craftKinds)[]),
       name: text,
       pack: v.optional(v.literal('drill')),
-      away: v.optional(v.object({ site: id, since: n, until: n, pods: count, goods, pilot: v.optional(id) })),
+      away: v.optional(v.object({ site: id, since: n, until: n, pods: count, goods, pilot: v.optional(id), task: v.optional(v.picklist(errands)) })),
     }),
   ),
   bench: v.object({
@@ -145,6 +146,10 @@ export const gameSchema = v.object({
       loose: v.optional(v.boolean()),
       // An outpost rides beside its deed. A save from before there were any has none.
       outpost: v.optional(v.object({ ready: n, pods: count, at: n, works: v.array(v.picklist(outpostWorks)), guardUntil: v.optional(n), seen: n })),
+      base: v.optional(v.object({
+        rooms: v.pipe(v.array(v.object({ id: v.picklist(roomIds), since: n, ready: n })), v.maxLength(roomIds.length)),
+        cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),
+      })),
     }),
   ),
   jumps: v.optional(
@@ -162,6 +167,10 @@ export const gameSchema = v.object({
       }),
     ),
   ),
+  prospects: v.optional(v.object({
+    seen: v.record(id, v.pipe(count, v.integer(), v.maxValue(99))),
+    finds: v.pipe(v.array(v.object({ id, day: n, cored: v.optional(v.boolean()) })), v.maxLength(200)),
+  })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(v.object({
     id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id),
@@ -184,7 +193,7 @@ export const gameSchema = v.object({
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),
   story: v.nullable(
-    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()) }),
+    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()), script: v.optional(count) }),
   ),
   rumours: v.array(
     v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), premium: v.optional(goods), text, town, heard: n, until: n }),
@@ -217,7 +226,8 @@ export const gameSchema = v.object({
 export function readGame(saved: unknown): Game | undefined {
   const read = v.safeParse(gameSchema, saved);
   if (!read.success) return;
-  const { shuttle, ...game } = read.output;
+  const { shuttle, ...rest } = read.output;
+  const game = { ...rest, story: rest.story && retold(rest.story) };
   const reservation = game.convoy;
   if (reservation) {
     const { from, to, depart, arrival } = reservation;
