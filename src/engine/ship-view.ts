@@ -932,6 +932,7 @@ export function shipView(
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();
       return {
+        editor: control.hasAttribute('data-route-editor'),
         x: rect.left - box.left + (rect.width - box.width) / 2,
         y: rect.top - box.top + (rect.height - box.height) / 2,
         w: rect.width,

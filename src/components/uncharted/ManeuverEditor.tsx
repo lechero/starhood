@@ -158,7 +158,7 @@ export function ManeuverEditor(props: EditorProps) {
         </Show>
       </div>
       <Show when={(tab() === 'profile' || tab() === 'exit') && via()}>{body =>
-        <div class="uc-routes" role="group" aria-label="Departure route">
+        <div class="uc-assist-choice" role="group" aria-label="Departure route">
           <button aria-pressed={!props.plan.assist ? 'true' : 'false'} onClick={() => chooseRoute(false)}>
             <Glyph name="rocket" size={15} /> Direct
           </button>

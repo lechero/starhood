@@ -61,7 +61,7 @@ export function CourseReview(props: CourseReviewProps) {
     props.deck.session().nav.schedule(leg, delay);
   };
   return (
-    <section class="sd-console uc-course" aria-label="Course controls" data-expanded data-details={more()}>
+    <section class="sd-console uc-course" aria-label="Course controls" data-route-editor data-expanded data-details={more()}>
       <Show when={scan()?.leg === course() && scan()} fallback={<>
       <div class="uc-course-body">
         <div class="uc-course-head">

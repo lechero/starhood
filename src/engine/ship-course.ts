@@ -51,9 +51,21 @@ export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, 
 export function routeViewport(
   width: number,
   height: number,
-  controls: { x: number; y: number; w: number; h: number }[],
+  controls: { x: number; y: number; w: number; h: number; editor?: boolean }[],
   frame = { left: 0, top: 0, width, height },
 ) {
+  // Fit the plotted trajectory in the uncovered sky. Leave the canvas
+  // and the live camera fixed when other menus open over the chart.
+  const sheet = controls.find(box => box.editor);
+  if (sheet) {
+    if (sheet.w > width * .75) {
+      const bottom = (height - sheet.h) / 2 + sheet.y - 6;
+      frame = { ...frame, height: Math.max(108, Math.min(frame.height, bottom - frame.top)) };
+    } else {
+      const left = Math.max(frame.left, (width + sheet.w) / 2 + sheet.x + 6);
+      frame = { ...frame, left, width: Math.max(108, frame.left + frame.width - left) };
+    }
+  }
   const cx = frame.left + (frame.width - width) / 2;
   const cy = frame.top + (frame.height - height) / 2;
   let right = 0;
