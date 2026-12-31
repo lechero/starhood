@@ -135,8 +135,11 @@ export function lookPlace(s: DeckStatus, key: string): { position: Vec3; radius:
 }
 
 /** The range a look opens at: the one that suits the place it is from, but
- * never so wide that what it looks at is no longer well beyond. */
-export const lookRange = (aboutKm: number, farKm: number) => (farKm ? Math.min(aboutKm, 0.3 * farKm) : aboutKm);
+ * never so wide that what it looks at is no longer well beyond. `clearKm` is
+ * where the globe looked from stays below what is looked at, which can be a
+ * ship on a low orbit about it. */
+export const lookRange = (aboutKm: number, farKm: number, clearKm = 0) =>
+  farKm ? Math.min(aboutKm, Math.max(0.3 * farKm, clearKm)) : aboutKm;
 
 /** The range that has both ends of a look on the view from above. */
 export const lookSpan = (farKm: number) => 1.4 * farKm;

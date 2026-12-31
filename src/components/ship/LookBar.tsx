@@ -35,6 +35,7 @@ export function LookBar(props: {
       )}
     </For>
   );
+  let towards!: HTMLSelectElement;
   return (
     <div class="lb" role="group" aria-label="Look from one place towards another">
       <label title="The place in the middle of the view">
@@ -68,6 +69,7 @@ export function LookBar(props: {
         <span>{to() ? name(to()) : 'Any way'}</span>
         <Glyph name="down" size={12} />
         <select
+          ref={towards}
           aria-label="Look towards"
           value={to()}
           onChange={(event) => props.change({ from: from(), to: event.currentTarget.value || undefined })}
@@ -81,7 +83,11 @@ export function LookBar(props: {
           class="lb-aim"
           aria-label={'Turn back to ' + name(to())}
           title={'Turn back to ' + name(to())}
-          onClick={() => props.change({ from: from(), to: to() })}
+          onClick={() => {
+            // This key goes once the view is back on it.
+            towards.focus();
+            props.change({ from: from(), to: to() });
+          }}
         >
           <DeckIcon name="look" size={18} />
         </button>

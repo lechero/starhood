@@ -227,5 +227,9 @@ it('opens round the place looked from, well short of the one looked at', () => {
   expect(lookRange(10_400, 384_000)).toBe(10_400);
   expect(lookRange(60_000, 100_000)).toBe(30_000);
   expect(lookRange(60_000, 0)).toBe(60_000);
+  // From a globe to a ship close about it, the globe leaves room for her.
+  expect(lookRange(27_000, 25_000, 17_500)).toBe(17_500);
+  expect(lookRange(27_000, 384_000, 17_500)).toBe(27_000);
+  expect(lookRange(10_000, 25_000, 17_500)).toBe(10_000);
   expect(lookSpan(100)).toBeGreaterThan(100);
 });
