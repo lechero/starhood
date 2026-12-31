@@ -44,11 +44,11 @@ export function near(from: ZoomMode, to: ZoomMode, range: number, target: number
 
 // Use the current mix in either direction, including when a preset is
 // interrupted. Each chart stops at the limit of its own projection.
-export function chartFlight(scale: OrbitScale, orbit: number, solar: number, mix: number) {
+export function chartFlight(scale: OrbitScale, orbit: number, solar: number, mix: number, solarNear = SOLAR_MIN) {
   // Ease away from the station ring before spanning the empty space
   // between worlds. Give the fleet time to shrink into the host marker.
   const km = mixScale(orbitReach(scale, orbit), solar, smooth(mix));
-  return { orbit: chartZoom(scale, km), solar: Math.max(SOLAR_MIN, km) };
+  return { orbit: chartZoom(scale, km), solar: Math.max(solarNear, km) };
 }
 
 // Draw both charts about the same ship from positions part of the way from

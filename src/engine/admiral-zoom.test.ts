@@ -616,3 +616,50 @@ it('reaches each light travel range, keeping the Sol shortcut at the planets', (
   expect(distanceUnit('bad')).toBe('auto');
   expect(distanceUnit('lmo')).toBe('lmo');
 });
+
+it('zooms through the plotted leg before handing a new gesture to the orbital chart', () => {
+  const mars = 1.14 * AU_KM;
+  const zoom = admiralZoom(earth, altitude, mars, 0, 1, mars, 0, ADMIRAL_FORMATION, 0, 'auto', true);
+  const sol = zoom.levels.findIndex(level => level.name === 'Inner Sol');
+  const end = zoom.levels.findIndex(level => level.name === 'Leg detail');
+  const leg = zoom.read('solar', zoom.legKm);
+  expect(smartBand(leg, false)).toBe('Leg');
+  const views = leg.fits.filter(fit => fit.name !== 'Route');
+  expect(nextSmartFit(views, zoom.at({ km: mars }), true).name).toBe('Leg');
+  expect(nextSmartFit(views, leg.position, false).name).toBe('Sol');
+  expect(leg.fits.find(fit => fit.name === 'Leg')?.position).toBe(leg.position);
+  expect(zoom.solarNear).toBeLessThan(SOLAR_MIN / 2);
+  expect(zoom.levels[sol].tick - zoom.levels[end].tick).toBeGreaterThan(8);
+  expect(zoom.lens(end)).toMatchObject({ mode: 'solar', distance: zoom.solarNear });
+  expect(zoom.solarStep(sol, end - 1, true)).toBe(end);
+  expect(zoom.solarStep(end, end - 1, false)).toBe(end);
+  expect(zoom.solarStep(end, end - 1, true)).toBe(end - 1);
+  expect(zoom.lens(end - 0.1).mode).toBe('navigation');
+  expect(zoom.solarStep(end, sol, false)).toBe(sol);
+});
+
+it('keeps the existing solar seam for local trips and other captains', () => {
+  for (const zoom of [
+    admiralZoom(earth, altitude, 490000, 0, 1, 490000, 0, ADMIRAL_FORMATION, 0, 'auto', true),
+    admiralZoom(earth, altitude, AU_KM),
+  ]) {
+    expect(zoom.solarNear).toBe(SOLAR_MIN);
+    expect(zoom.read('solar', SOLAR_MIN).fits.some(f => f.name === 'Leg')).toBe(false);
+  }
+});
+
+it('orders solar stops even when the plotted leg reaches a preset or the outer planets', () => {
+  for (const au of [0.23, 1.72 / 0.75, 4.8, 8, 14.67, 31, 45]) {
+    const km = au * AU_KM;
+    const zoom = admiralZoom(earth, altitude, km, 0, 1, km, 0, ADMIRAL_FORMATION, 0, 'auto', true);
+    const leg = zoom.read('solar', zoom.legKm);
+    expect(smartBand(leg, false)).toBe('Leg');
+    expect(zoom.lens(leg.position).mode).toBe('solar');
+    expect(zoom.solarNear).toBeLessThan(SOLAR_MIN);
+    for (const [i, level] of zoom.levels.entries()) {
+      if (!i) continue;
+      expect(level.tick).toBeGreaterThan(zoom.levels[i - 1].tick);
+      expect(level.log).toBeGreaterThan(zoom.levels[i - 1].log);
+    }
+  }
+});

@@ -466,11 +466,13 @@ export function shipView(
     setRuler(scale);
     // Admiral's ruler reaches metres on the scope and a close-up on the chart.
     const near =
-      scale === 'tactical' && scaleFits
-        ? scaleFits.nearKm
-        : scale === 'navigation' && scaleFits
-          ? Math.min(bounds.min, scaleFits.chartNear)
-          : bounds.min;
+      scale === 'solar' && scaleFits
+        ? scaleFits.solarNear
+        : scale === 'tactical' && scaleFits
+          ? scaleFits.nearKm
+          : scale === 'navigation' && scaleFits
+            ? Math.min(bounds.min, scaleFits.chartNear)
+            : bounds.min;
     input.minDistance = Math.min(start, near);
     input.maxDistance = Math.max(start, scaleFits && scale === 'solar' ? lightYearKm : bounds.max);
     input.setDistance(start);
@@ -570,7 +572,7 @@ export function shipView(
         const position = stepAdmiral(reading, delta, discrete);
         const step = blockView && gridReading
           ? scaleFits.localStep(reading.position, position, fresh, gridReading.radius)
-          : position;
+          : scale === 'solar' ? scaleFits.solarStep(reading.position, position, fresh) : position;
         seekVessel(step, true);
         return;
       }
@@ -925,7 +927,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale), .sd-nav[data-open], .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1712,7 +1714,9 @@ export function shipView(
           // Use assigned posts so the tick stays still as the ships turn.
           const fleetKm = formationRange(companyShips);
           if (!scaleFits || scaleFits.units !== (layers.units ?? 'auto') || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units);
+            const plot = !!s.merchantFleet && !!course && !course.passage && !battle;
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units, plot);
+            if (mode === 'solar') input.minDistance = scaleFits.solarNear;
             rulerDistance = 0;
           }
         } else if (
@@ -1996,7 +2000,7 @@ export function shipView(
       if (glide && onCourse) orbit = routeOrbit;
       const behind = inFlight < 1;
       const flying = locked && !gliding && systemMix > 0 && systemMix < 1 && !surfaceId && behind;
-      if (flying) ({ orbit, solar: reach } = chartFlight(orbitalScale, orbit, reach, systemMix));
+      if (flying) ({ orbit, solar: reach } = chartFlight(orbitalScale, orbit, reach, systemMix, scaleFits?.solarNear));
       const gridGoal = Number(blockView && locked && !surfaceId);
       gridMix = toward(gridMix, gridGoal, reduced.matches ? 1 : dt / 0.38);
       const local =
@@ -2057,6 +2061,7 @@ export function shipView(
               layers.belt,
               polar,
               focus,
+              scaleFits?.legKm,
             )
           : null;
       if (focus && local && solar) morphCharts(local, solar, systemMix);
