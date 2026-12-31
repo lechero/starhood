@@ -46,30 +46,64 @@ export function CourseReview(props: CourseReviewProps) {
   const caution = createMemo(() => adjust() && !blocked() && (props.deck.hold() ?? props.deck.warning()));
   return (
     <section class="sd-console uc-course" aria-label="Course controls" data-expanded data-details={more()}>
-      <div class="uc-course-head">
-        <button class="uc-course-info" aria-expanded={more() ? 'true' : 'false'}
-          aria-label={`Flight details · ${props.origin} to ${props.target} · ${props.travel} · ${props.reserve} fuel left`}
-          title="Flight details" onClick={() => setMore(!more())}>
-          <Show when={props.deck.mark()}>{(mark) => <Destination mark={mark()} />}</Show>
-          <span class="uc-course-readout">
-            <strong><b>{props.origin}</b><Glyph name="right" /><b>{props.target}</b><Glyph name="info" size={15} /></strong>
-            <span><Glyph name="clock" size={14} />{props.travel}<DeckIcon name="fuel" size={15} />{props.reserve} left</span>
-          </span>
-        </button>
-        <button aria-label="Collapse course details" title="Collapse course" onClick={() => props.deck.change()}>
-          <Glyph name="down" size={20} />
-        </button>
-      </div>
-      <Show when={delivery()}>{trip =>
-        <div class="uc-course-check" data-late={trip().late}>
-          <strong>Pip</strong><span>{trip().port}</span><b>{trip().margin}</b>
+      <div class="uc-course-body">
+        <div class="uc-course-head">
+          <button class="uc-course-info" aria-expanded={more() ? 'true' : 'false'}
+            aria-label={`Flight details · ${props.origin} to ${props.target} · ${props.travel} · ${props.reserve} fuel left`}
+            title="Flight details" onClick={() => setMore(!more())}>
+            <Show when={props.deck.mark()}>{(mark) => <Destination mark={mark()} />}</Show>
+            <span class="uc-course-readout">
+              <strong><b>{props.origin}</b><Glyph name="right" /><b>{props.target}</b><Glyph name="info" size={15} /></strong>
+              <span><Glyph name="clock" size={14} />{props.travel}<DeckIcon name="fuel" size={15} />{props.reserve} left</span>
+            </span>
+          </button>
+          <button aria-label="Collapse course details" title="Collapse course" onClick={() => props.deck.change()}>
+            <Glyph name="down" size={20} />
+          </button>
         </div>
-      }</Show>
-      <Show when={sailing()}>{s => <p class="uc-launch-note">
-        {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
-      </p>}</Show>
-      <Show when={adjust()}><BurnPlan deck={props.deck} /></Show>
-      <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
+        <Show when={delivery()}>{trip =>
+          <div class="uc-course-check" data-late={trip().late}>
+            <strong>Pip</strong><span>{trip().port}</span><b>{trip().margin}</b>
+          </div>
+        }</Show>
+        <Show when={sailing()}>{s => <p class="uc-launch-note">
+          {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
+        </p>}</Show>
+        <Show when={adjust()}><BurnPlan deck={props.deck} /></Show>
+        <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
+        <Show when={more()}>
+          <div class="uc-course-data">
+            <strong>{props.station}</strong>
+            <div>Arrival <time>{props.arrival}</time></div>
+            <Show when={delivery()}>{trip => <div>Deadline <time>{trip().deadline}</time></div>}</Show>
+            <Show when={props.wait}><div>Wait before departure <b>{props.wait}</b></div></Show>
+            <div>Δv <b>{props.deltaV}</b></div>
+            <Show when={!earthFrame(course())}>
+              <button class="uc-chart-frame" aria-pressed={status().rotatingChart ? 'true' : 'false'}
+                onClick={() => props.deck.session().nav.setRotatingChart(!status().rotatingChart)}>
+                <Glyph name="orbit" />{status().rotatingChart ? 'Sun–Earth rotating' : 'Sun frame'}<Glyph name="clockwise" />
+              </button>
+              <p>{status().rotatingChart
+                ? 'The chart turns with Earth. Slower outer planets appear to move backwards.'
+                : 'The chart holds the Sun fixed and shows orbital motion as on the main map.'}</p>
+            </Show>
+            <Show when={adjust()}>
+              <details>
+                <summary>Burns &amp; visibility</summary>
+                <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit to match the berth.</p>
+                <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. Cold jets handle the last {terminalTime(course().portArcs, false)} s of approach.</p>
+                <p>Advanced ranks eight exits by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
+                <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
+              </details>
+            </Show>
+            <StationOrbits status={props.deck.status()} />
+            <button disabled={blocked()} onClick={() => props.deck.transit()?.()}><Glyph name="orbit" />Preview transfer</button>
+          </div>
+        </Show>
+        <Show when={props.cancel}>
+          <button class="uc-cancel-course" onClick={() => props.cancel?.()}>Cancel course</button>
+        </Show>
+      </div>
       <div class="uc-course-keys">
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>
@@ -81,38 +115,6 @@ export function CourseReview(props: CourseReviewProps) {
           <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : withEscort() ? 'Depart' : 'Execute'}</span>
         </button>
       </div>
-      <Show when={more()}>
-        <div class="uc-course-data">
-          <strong>{props.station}</strong>
-          <div>Arrival <time>{props.arrival}</time></div>
-          <Show when={delivery()}>{trip => <div>Deadline <time>{trip().deadline}</time></div>}</Show>
-          <Show when={props.wait}><div>Wait before departure <b>{props.wait}</b></div></Show>
-          <div>Δv <b>{props.deltaV}</b></div>
-          <Show when={!earthFrame(course())}>
-            <button class="uc-chart-frame" aria-pressed={status().rotatingChart ? 'true' : 'false'}
-              onClick={() => props.deck.session().nav.setRotatingChart(!status().rotatingChart)}>
-              <Glyph name="orbit" />{status().rotatingChart ? 'Sun–Earth rotating' : 'Sun frame'}<Glyph name="clockwise" />
-            </button>
-            <p>{status().rotatingChart
-              ? 'The chart turns with Earth. Slower outer planets appear to move backwards.'
-              : 'The chart holds the Sun fixed and shows orbital motion as on the main map.'}</p>
-          </Show>
-          <Show when={adjust()}>
-            <details>
-              <summary>Burns &amp; visibility</summary>
-              <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit to match the berth.</p>
-              <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. Cold jets handle the last {terminalTime(course().portArcs, false)} s of approach.</p>
-              <p>Advanced ranks eight exits by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
-              <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
-            </details>
-          </Show>
-          <StationOrbits status={props.deck.status()} />
-          <button disabled={blocked()} onClick={() => props.deck.transit()?.()}><Glyph name="orbit" />Preview transfer</button>
-        </div>
-      </Show>
-      <Show when={props.cancel}>
-        <button class="uc-cancel-course" onClick={() => props.cancel?.()}>Cancel course</button>
-      </Show>
     </section>
   );
 }
