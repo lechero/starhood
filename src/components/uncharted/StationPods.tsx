@@ -1,4 +1,4 @@
-import { For, createEffect, createMemo, createSignal } from 'solid-js';
+import { For, createMemo, createSignal } from 'solid-js';
 import { ShipKey } from '~/components/ship/AdmiralDock';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { representative, type Door, type StationScene } from '~/lib/uncharted/stations';
@@ -6,6 +6,7 @@ import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
+import './berth-menu.css';
 
 const short: Record<Door, string> = {
   harbour: 'Harbour', exchange: 'Exchange', yard: 'Shipyard', bar: 'Bar', jobs: 'Jobs', claims: 'Claims', office: 'Owner',
@@ -22,8 +23,7 @@ interface Pods {
 
 /** Only the space behind the controls changes focus. A new fan starts on the pods. */
 function RingSwitch(props: { open: boolean; ashore?: boolean }) {
-  const [inner, setInner] = createSignal(false);
-  createEffect(() => props.open, open => { if (!open) setInner(false); });
+  const [inner, setInner] = createSignal(() => props.open && false);
   const target = () => props.ashore ? 'station services' : 'ship controls';
   return (
     <div class="uc-rings" data-open={props.open} inert={!props.open}>

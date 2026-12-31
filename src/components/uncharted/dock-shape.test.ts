@@ -63,6 +63,18 @@ it('keeps the flight camera fixed under the menus and port counters', () => {
   for (const [, selector] of offsets) expect(selector).toContain('[data-hud=docked]');
 });
 
+it('moves the divider and both rings of a berth on one clock', () => {
+  // Translate and scale run off the main thread. A width or a height would lag
+  // behind them whenever the chart is busy, and the divider would cross an icon.
+  const sheet = read(join(__dirname, 'berth-menu.css'));
+  const rule = (head: string) => sheet.slice(sheet.indexOf('\n' + head), sheet.indexOf('\n}', sheet.indexOf('\n' + head)));
+  const divider = rule('.uc-ring-toggle {');
+  expect(divider).toMatch(/transition:scale var\(--sweep\)/);
+  expect(divider).not.toMatch(/transition:[^;]*\b(width|height)\b/);
+  expect(rule('#uc-keepers[data-open] button,')).toMatch(/transition:translate var\(--sweep\),scale var\(--sweep\)/);
+  expect(rule('.sd[data-hud] [data-berthed] #uc-stations {')).toMatch(/translate var\(--sweep\),scale var\(--sweep\)/);
+});
+
 it('has five stations in the fan, the ship at its crown, as the deck lays five out', () => {
   // The deck places each key of the fan along one arc by its number, so the third of five is the crown.
   const keys = (source: string) =>

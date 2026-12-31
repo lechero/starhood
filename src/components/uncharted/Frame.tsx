@@ -45,7 +45,7 @@ import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
 import { CaptainBook } from './Reputation';
 import { workWaiting } from './station-pods';
-import { BerthMenu } from './BerthMenu';
+import { StationPods } from './StationPods';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
@@ -459,7 +459,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           {(call) => <Radio call={call()} open={() => board('port', false)} />}
         </Show>
       </div>
-      <div class="am-dock" data-berthed={!!berth()}>
+      <div class="am-dock uc-fan" data-berthed={!!berth()}>
         {props.deck.leg()}
         <ShipKey
           open={props.deck.fan.open()} toggle={props.deck.fan.toggle}
@@ -482,21 +482,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         />
         <Show when={berth()}>
           {port => (
-            <BerthMenu
+            <StationPods
               town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
               waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply())}
-              open={props.deck.fan.open()} day={day(now())} purse={cr(game().purse)}
-              flights={shuttleSummary()} order={trackOrder()} word={ways.goWord}
-              ledger={() => board('ledger')}
+              open={props.deck.fan.open()}
               enter={place => {
                 props.deck.change();
                 props.ui.setBoard(undefined);
                 ways.ashore(place);
-              }}
-              go={order => {
-                props.deck.change();
-                props.ui.setBoard(undefined);
-                ways.go(order);
               }}
             />
           )}
