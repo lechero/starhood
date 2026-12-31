@@ -9,7 +9,7 @@ import type { AssistSettings } from './ship-assist';
 import { drawAssist, orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
-import type { CourseFrame, CoursePoint } from './ship-course';
+import { parkingOrbit, type CourseFrame, type CoursePoint } from './ship-course';
 import { courseStages, stageInk, stagePins } from './course-stages';
 import { drawPass } from './course-pass';
 import { facilityKey } from './facilities';
@@ -173,6 +173,13 @@ export function drawCourse(
   const live = f.sites.find((site) => site.body.id === course.target)!;
   const forecast = f.projected ? { ...f.end, r: f.combined ? 10 : station.r + 4 } : undefined;
   const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
+  const parking = orbits && parkingOrbit(f, s.state.elapsed);
+  if (parking) {
+    line(parking.ring, '#8bc6f2b8', 1.4, parking.enlarged ? [3, 4] : []);
+    if (parking.wait.length) line(parking.wait, ice, 2);
+    dot(parking.exit, 5, '#041222');
+    dot(parking.exit, 3.2, stageInk.burn);
+  }
   // Draw full orbital planes through the live ephemeris fixes. A lunar
   // route has only one relevant parent frame, even when zoomed far out.
   if (orbits && !f.localMix) {
@@ -458,7 +465,9 @@ export function drawCourse(
   // when the entire parking orbit fits inside its minimum icon radius.
   if (f.projected && f.visible(f.fix) && Math.hypot(ship.x - f.fix.x, ship.y - f.fix.y) > ship.r) {
     const body = f.planets.find(p => Math.hypot(p.x - f.fix.x, p.y - f.fix.y) < p.r + 1);
-    if (body && tracks) {
+    // The enlarged orbital guide already shows the wait. Replaying the
+    // true-scale ring here would put a second orbit across the globe.
+    if (body && tracks && !(parking && parking.enlarged)) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(body.x, body.y, body.r + 1, 0, TAU);

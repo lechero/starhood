@@ -842,10 +842,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
   }
   const check = (window: number, count: number) => {
     const course = launch(gravity, order, wait[count - 1], wait.slice(0, count));
-    if (course && plan) {
-      course.window = window;
-      course.plan = plan;
-    }
+    // The exit instrument also opens on an untouched, automatic flight.
+    if (course && (plan || course.ports?.release)) course.window = window;
+    if (course && plan) course.plan = plan;
     if (course && (order.timing || plan) && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
       requiredG = Math.min(requiredG, Math.max(norm(course.outbound), norm(course.inbound)) / G);
     } else if (course) {

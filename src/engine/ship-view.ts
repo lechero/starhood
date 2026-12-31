@@ -925,7 +925,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1895,7 +1895,7 @@ export function shipView(
       const beaconBox = admiral && !beacon.hidden ? beacon.getBoundingClientRect() : undefined;
       const beaconSize = { w: beaconBox?.width ?? 0, h: beaconBox?.height ?? 0 };
       const beaconBlocks = beaconSize.w
-        ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
+        ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
         : [];
       // A focused orbital fit blends into the same local camera as its range crosses the ring.
       const endpoint = s.destination || course?.approach;

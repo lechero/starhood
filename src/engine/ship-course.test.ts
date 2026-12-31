@@ -10,7 +10,7 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
 import { previewSky } from './route-preview';
 import { Navigation } from './guidance';
-import { courseBearing, courseFrame, courseTracks, flightZoom, routeViewport, transitBearing, transitEye } from './ship-course';
+import { courseBearing, courseFrame, courseTracks, flightZoom, parkingOrbit, routeViewport, transitBearing, transitEye } from './ship-course';
 import { morphCourse, routeBlend } from './chart-glide';
 import { localFrame } from './ship-local';
 import { solarFrame } from './ship-solar';
@@ -80,6 +80,28 @@ it('keeps Mars on its live orbit and moves the Phobos intercept when the drive c
     expect(norm(subtract(course.samples.at(-1)!.velocity, berth.velocity))).toBeLessThan(1e-8);
   }
   expect(dates).toEqual(['2027-03-03 19:28 UTC', '2027-02-24 15:07 UTC']);
+});
+
+it('shows the parking ring above the Earth icon without moving the burn or the navigation fix', () => {
+  const { c, path, at } = transfer('moon');
+  const status = { ...at(0), merchantFleet: true, planning: true };
+  const release = c.ports!.release!;
+  for (const [w, h] of [[888, 816], [390, 844], [844, 390]]) {
+    const viewport = w > h ? { left: 320, top: 60, width: w - 370, height: h - 148 }
+      : { left: 0, top: 76, width: w, height: 245 };
+    const eye = { azimuth: transitBearing(path, viewport.width, viewport.height), polar: .58, distance: 1 };
+    const f = courseFrame(status, path, w, h, eye, 'Route', true, viewport);
+    const earth = f.planets.find(p => p.site.body.id === 'earth')!;
+    const orbit = parkingOrbit(f, c.departure - Math.PI / (2 * release.rate))!;
+    expect(orbit.enlarged).toBe(true);
+    expect(orbit.wait.at(-1)).toEqual(orbit.exit);
+    expect(orbit.wait[0]).toEqual(orbit.ring[72]);
+    expect(Math.max(...orbit.ring.map(p => Math.hypot(p.x - earth.x, p.y - earth.y)))).toBeGreaterThan(earth.r + 9);
+    expect(Math.hypot(f.ship.x - earth.x, f.ship.y - earth.y)).toBeGreaterThan(f.ship.r + earth.r);
+    expect(f.fix).toEqual(f.trackPoint(0));
+    expect(parkingOrbit(f, c.cutoff)).toBeUndefined();
+    expect(parkingOrbit({ ...f, projected: false }, c.departure)).toBeUndefined();
+  }
 });
 
 for (const id of ['moon', 'mars']) {

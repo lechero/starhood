@@ -1,4 +1,4 @@
-import { SECONDS_PER_DAY } from '../lib/astro/constants';
+import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { earthFrame, type Course } from '../lib/flight/navigation';
 import { secondsAt } from '../lib/flight/playback';
@@ -438,3 +438,30 @@ export function courseFrame(
   };
 }
 export type CourseFrame = ReturnType<typeof courseFrame>;
+
+/** Project the berth's orbital plane through the same camera as the route.
+ * The body has a minimum icon size. Enlarge the guide alone when it would
+ * be swallowed by that icon, keeping the track and ship fix at true scale. */
+export function parkingOrbit(f: CourseFrame, elapsed: number) {
+  const c = f.path.course;
+  const port = c.ports?.release;
+  if (!f.projected || !port?.rate || elapsed > c.departure + terminalTime(c.portArcs, true)) return;
+  const body = f.planets.find(p => p.site.body.id === c.origin);
+  if (!body) return;
+  const zero = f.place([0, 0, 0]);
+  function axis(v: Vec3) {
+    const point = f.place(f.vector(v));
+    return { x: (point.x - zero.x) / f.pixels, y: (point.y - zero.y) / f.pixels };
+  }
+  const a = axis(port.radial), b = axis(port.tangent);
+  const minor = Math.abs(a.x * b.y - a.y * b.x);
+  const physical = port.radius * f.pixels;
+  const radius = Math.max(physical, (body.r + 10) / Math.max(.69, minor));
+  const point = (angle: number) => ({
+    x: body.x + radius * (a.x * Math.cos(angle) + b.x * Math.sin(angle)),
+    y: body.y + radius * (a.y * Math.cos(angle) + b.y * Math.sin(angle)),
+  });
+  const remaining = Math.min(TAU, Math.max(0, c.departure - elapsed) * port.rate);
+  const arc = (span: number) => Array.from({ length: 97 }, (_, i) => point((i / 96 - 1) * span));
+  return { ring: arc(TAU), wait: remaining > .01 ? arc(remaining) : [], exit: point(0), enlarged: radius > physical };
+}

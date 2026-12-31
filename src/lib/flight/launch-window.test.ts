@@ -43,6 +43,8 @@ it('holds the yard through a multi-week wait and resumes at the same orbital pha
 it('leaves the right moving station and preserves the chosen approach and exit', () => {
   const ship = launch();
   const first = planCourse(sol, { ...order(ship), destinationSlot: 3 });
+  expect(first.plan).toBeUndefined();
+  expect(first.window).toBe(Math.round((first.departure - ship.state.elapsed) * 8 / order(ship).parkingPeriod!));
   ship.clock.paused = true;
   expect(ship.execute(first)).toBe(true);
   ship.clock.elapsed = first.arrival;
