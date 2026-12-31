@@ -8,6 +8,7 @@ import {
   Mesh,
   ShaderMaterial,
   Vector3,
+  type Object3D,
 } from 'three';
 import type { Berth } from '../lib/flight/ship-docking';
 import { TAU } from '../lib/astro/constants';
@@ -43,7 +44,7 @@ export const rimRadius = (port: Port) =>
 // arm runs outboard from the port rail, and the wheel turns around +Y.
 // Bake the fittings into one vertex-coloured mesh, including the lights.
 // Round parts are swept, so a low `detail` only thins their segments.
-export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false, twinArms = true, detail = 1) {
+export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false, twinArms = true, detail = 1, setback = 0) {
   const k = new StationKit(detail);
   const { color: trim } = port;
   const type = designFor(port);
@@ -408,6 +409,12 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
     const taper = 1 + (metres - 1) * Math.max(0, Math.min(1, (y - 46) / 96));
     return [x * taper, axial(y, metres), z * taper];
   });
+  // Retract both telescoping booms to make room for a pier. The cross-members
+  // and everything from the service hub upwards stay at their original height.
+  if (setback) {
+    const joint = axial(145, metres);
+    k.warp(0, secondEnd, (x, y, z) => [x, y + setback * Math.max(0, (joint - y) / (joint - 21)), z]);
+  }
   k.warp(secondStart, secondEnd, (x, y, z) => [x, y, z - armSpacing]);
   // Twin cross-members are built directly in metres so every station
   // has the same clearance between the two transfer arms.
@@ -494,7 +501,17 @@ export function stationMaterial(sunlight: Vector3) {
   });
 }
 
-export function makeStation({ twinArms = false } = {}) {
+/** An optional set of berths fitted to the ends of the transfer arms, in station metres. */
+export interface StationPier {
+  setback: number;
+  make: (material: ShaderMaterial) => {
+    root: Object3D;
+    update: (port: Port, berth?: Berth, elapsed?: number) => void;
+    dispose: () => void;
+  };
+}
+
+export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pier?: StationPier } = {}) {
   const sunlight = new Vector3();
   const material = stationMaterial(sunlight);
   const mesh = new Mesh(new BufferGeometry(), material);
@@ -508,6 +525,8 @@ export function makeStation({ twinArms = false } = {}) {
   const sign = new Mesh(new PlaneGeometry(70, 16), new MeshBasicMaterial({ map }));
   sign.rotation.x = Math.PI / 2;
   mesh.add(sign);
+  const berths = pier?.make(material);
+  if (berths) mesh.add(berths.root);
   let yard: ReturnType<typeof makeMiningYard> | undefined;
   let shift = 3;
   let current = '',
@@ -515,7 +534,8 @@ export function makeStation({ twinArms = false } = {}) {
   return {
     mesh,
     sunlight,
-    show(port: Port, berth?: Berth) {
+    show(port: Port, berth?: Berth, elapsed?: number) {
+      berths?.update(port, berth, elapsed);
       if (port.name !== callSign) {
         callSign = port.name;
         label.fillStyle = '#0c1926';
@@ -535,7 +555,7 @@ export function makeStation({ twinArms = false } = {}) {
       const key = facilityKey(port) + (reserveSlip ? '/' + reserveSlip : '');
       if (key === current) return;
       mesh.geometry.dispose();
-      mesh.geometry = stationGeometry(port, reserveSlip, twinArms);
+      mesh.geometry = stationGeometry(port, reserveSlip, twinArms, 1, pier?.setback);
       mesh.name = port.name;
       yard?.dispose();
       const mine = miningBerth(port);
@@ -557,6 +577,7 @@ export function makeStation({ twinArms = false } = {}) {
       return true;
     },
     dispose() {
+      berths?.dispose();
       yard?.dispose();
       mesh.geometry.dispose();
       material.dispose();

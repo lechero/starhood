@@ -1346,7 +1346,7 @@ export class ShipSession {
   }
 
   reserveDock(port: Port, berth: Berth) {
-    if (!canReserve(port) || !dockingOptions(port).includes(berth)) return false;
+    if (!canReserve(port) || !dockingOptions(port, !this.navy).includes(berth)) return false;
     const key = facilityKey(port);
     if (this.berth && key === facilityKey(this.berth) && this.fleet.shuttles.some(away)) return false;
     this.docks = { ...this.docks, [key]: berth };
@@ -1891,7 +1891,7 @@ export class ShipSession {
         credits: balance,
         reserved: this.reservedRig(site.id),
       },
-      ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks)),
+      ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks, !this.navy)),
       passage: this.passage(),
       effectiveRate: this.effectiveRate,
       slowedFrom: this.slowedFrom,

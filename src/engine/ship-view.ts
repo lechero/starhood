@@ -753,7 +753,7 @@ export function shipView(
   const tangent = vesselTrack();
   scene.add(tangent.line);
   ship.add(history.root);
-  const station = makeStation({ twinArms: true });
+  const station = makeStation({ twinArms: true, pier: other?.pier });
   // The Admiral's worlds keep working while the fleet holds orbit.
   const boats = admiral ? harbourCraft(dot) : undefined;
   if (boats) scene.add(boats.root);
@@ -994,7 +994,7 @@ export function shipView(
     station.mesh.visible = !map.combined && map.visible(map.station, map.station.r);
     if (station.mesh.visible) {
       const port = s.destination!.port;
-      const berth = assignedDock(port, s.docks);
+      const berth = assignedDock(port, s.docks, s.merchantFleet);
       station.show(port, berth);
       const geometry = station.mesh.geometry;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
@@ -2230,7 +2230,9 @@ export function shipView(
       const overheadMargin = unified ? 0.55 * Math.cos(polar) ** 4 : 0;
       // The end-on portrait view needs less horizontal room than the
       // oblique view. Keep the same hull scale when clear of the berth.
-      const yardMargin = admiral ? 1.08 - 0.18 * portrait : 1.08 + 0.6 * portrait;
+      // A small ship has neighbours on both sides. Leave room for them at
+      // the normal zoom stop, while keeping close-ups centred on her keel.
+      const yardMargin = other?.pier ? 1.46 + 0.46 * portrait : admiral ? 1.08 - 0.18 * portrait : 1.08 + 0.6 * portrait;
       const stationFit = (frame: number) =>
         fit *
         (1 + (0.14 + 0.13 * portrait) * approach + frame * (yardMargin + overheadMargin + 1.35 * landscape));
@@ -2557,8 +2559,9 @@ export function shipView(
       station.mesh.visible = !!sited && blend < 1 && !layers.strike;
       if (sited && station.mesh.visible) {
         if (locked && !battle) places.set(station.mesh, facilityKey(sited.port));
-        station.show(sited.port, dock);
-        if (sited.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
+        const nearby = sited.range < 12 && !watch && !layers.exercise;
+        station.show(sited.port, dock, nearby ? (reduced.matches ? 0 : s.state.elapsed) : undefined);
+        if (nearby) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
         if (berth) station.mesh.quaternion.copy(berthing);
         else {

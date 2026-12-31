@@ -1,3 +1,4 @@
+import type { Arm } from '~/lib/flight/ship-docking';
 import type { Course, Order } from '~/lib/flight/navigation';
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
@@ -54,6 +55,7 @@ export interface DeckFrame {
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
   session: () => ShipSession;
+  berthing: { hold(): string | undefined; move(arm: Arm): void };
   /** What her game keeps, as of the deck's last reading. */
   played: () => unknown;
   /** Change what her game keeps. The deck saves it and reads the flight again. */

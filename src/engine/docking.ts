@@ -1,4 +1,4 @@
-import { approachMetres, enclosed, type Berth, type DockAssignments } from '../lib/flight/ship-docking';
+import { approachMetres, enclosed, merchantArms, type Arm, type Berth, type DockAssignments } from '../lib/flight/ship-docking';
 import { beltSite } from '../lib/flight/ship-belt';
 import { metresPerUnit } from './aurora/profile';
 import { facilityKey, hasModule } from './facilities';
@@ -7,6 +7,13 @@ import type { Port } from './ship-ports';
 export const armSpacing = 440;
 export const workboatMetresPerUnit = 4.65;
 const contact = 21;
+// Each pair shares a transfer mast. The outside arms only fit small ships.
+export const armContacts: Record<Arm, [number, number, number]> = {
+  'arm-a': [0, contact, 0],
+  'arm-b': [0, contact, -armSpacing],
+  'arm-c': [225, 63, 76],
+  'arm-d': [225, 63, 76 - armSpacing],
+};
 export const axial = (y: number, scale: number) => contact + (y - contact) * scale;
 
 export function stationScale(port: Port) {
@@ -27,15 +34,17 @@ export function canReserve(port: Port) {
 const arms = ['arm-a', 'arm-b'] as const;
 const shipyard = [...arms, 'slip-1', 'slip-2'] as const;
 const drydock = [...arms, 'cradle'] as const;
-export function dockingOptions(port: Port): readonly Berth[] {
-  if (hasModule(port, 'slips')) return shipyard;
-  if (hasModule(port, 'cradle')) return drydock;
-  return arms;
+const merchantYard = [...merchantArms, 'slip-1', 'slip-2'] as const;
+const merchantDock = [...merchantArms, 'cradle'] as const;
+export function dockingOptions(port: Port, merchant = false): readonly Berth[] {
+  if (hasModule(port, 'slips')) return merchant ? merchantYard : shipyard;
+  if (hasModule(port, 'cradle')) return merchant ? merchantDock : drydock;
+  return merchant ? merchantArms : arms;
 }
 
-export function assignedDock(port: Port, docks?: DockAssignments): Berth {
+export function assignedDock(port: Port, docks?: DockAssignments, merchant = false): Berth {
   const saved = docks?.[facilityKey(port)];
-  return saved && dockingOptions(port).includes(saved) ? saved : 'arm-a';
+  return saved && dockingOptions(port, merchant).includes(saved) ? saved : 'arm-a';
 }
 
 // Ship centre in station metres. The side couplers meet the port rail.
@@ -46,7 +55,8 @@ export function dockPose(port: Port, berth: Berth, halfBeam = 22 * metresPerUnit
   if (berth === 'cradle') return { x: 0, y: axial(527, scale), z: 0, angle: Math.PI / 2 };
   if (berth === 'slip-1' || berth === 'slip-2')
     return { x: (berth === 'slip-1' ? -124 : 124) * scale, y: axial(480, scale), z: 6 * scale, angle: Math.PI / 2 };
-  return { x: 0, y: contact - halfBeam, z: berth === 'arm-b' ? -armSpacing : 0, angle: 0 };
+  const [x, y, z] = armContacts[berth];
+  return { x, y: y - halfBeam, z, angle: 0 };
 }
 
 export function stationReference(port: Port) {
