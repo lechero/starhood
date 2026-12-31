@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { chapters, labels } from './chapters';
-import { engraved, LONGEST, UNNAMED } from './claim-plate';
+import { chapters, labels, LONGEST, UNNAMED } from './chapters';
+import { engraved } from './claim-plate';
 import {
+  backToFront,
   beatAt,
   CLAIM,
   filmAt,
@@ -41,6 +42,43 @@ describe('the film of the first voyage', () => {
         expect(apart(ship, at), `Windfall and ${name} at ${beat}`).toBeGreaterThan(r + HALF);
       }
     }
+  });
+
+  it('paints the worlds from back to front', () => {
+    const hits = (eye: V3, d: V3, { at, r }: { at: V3; r: number }) => {
+      const to = at.map((v, i) => v - eye[i]),
+        b = to[0] * d[0] + to[1] * d[1] + to[2] * d[2];
+      const inside = b * b - (to[0] ** 2 + to[1] ** 2 + to[2] ** 2 - r * r);
+      return b > 0 && inside > 0 ? b - Math.sqrt(inside) : undefined;
+    };
+    let both = 0;
+    for (const beat of beats) {
+      const { eye } = filmAt(beat);
+      const seen = WORLDS.filter((world) => beat > world.from && beat < world.to);
+      const order = backToFront(eye, seen);
+      for (const world of seen)
+        for (let i = 0; i < 60; i++) {
+          // A line of sight to somewhere on this world, on all sides and out to its edge.
+          const out = Math.sqrt((i + 0.5) / 60) * world.r,
+            turn = i * 2.39996;
+          const to = world.at.map((v, k) => v - eye[k]) as unknown as V3,
+            far = length(to);
+          const f = to.map((v) => v / far),
+            side = [f[2], 0, -f[0]].map((v) => v / Math.hypot(f[0], f[2])),
+            up = [f[1] * side[2] - f[2] * side[1], f[2] * side[0] - f[0] * side[2], f[0] * side[1] - f[1] * side[0]];
+          const aim = to.map((v, k) => v + (side[k] * Math.cos(turn) + up[k] * Math.sin(turn)) * out) as unknown as V3,
+            d = aim.map((v) => v / length(aim)) as unknown as V3;
+          const met = order
+            .map((globe) => ({ name: globe.name, at: hits(eye, d, globe) }))
+            .filter((m) => m.at !== undefined);
+          if (met.length < 2) continue;
+          both++;
+          const nearest = met.reduce((a, b) => (a.at! < b.at! ? a : b));
+          expect(met.at(-1)!.name, `on top at ${beat}`).toBe(nearest.name);
+        }
+    }
+    // The Earth does stand behind the Moon for a while.
+    expect(both).toBeGreaterThan(100);
   });
 
   it('keeps the camera out of Windfall', () => {

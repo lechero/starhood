@@ -41,7 +41,8 @@ export function wind(reel: Reel) {
     last = 0,
     anchors: Anchor[] = [],
     beat = -1,
-    stop = -1;
+    stop = -1,
+    corp = '';
 
   // Styles are only written when they change.
   const written = new Map<HTMLElement, Record<string, string>>();
@@ -197,6 +198,7 @@ export function wind(reel: Reel) {
       const made = await createFilm(reel.canvas, { light: small || few, onLost: reel.onFail });
       if (gone) return made.dispose();
       film = made;
+      if (corp) film.write(corp);
       if (import.meta.env.DEV) Object.assign(window, { film: made });
       measure();
     } catch (error) {
@@ -245,7 +247,11 @@ export function wind(reel: Reel) {
   const later = setTimeout(() => void load(), window.scrollY > 0 ? 0 : 2600);
 
   return {
-    write: (name: string) => film?.write(name),
+    /** The name for the rock. It may be there before the film is. */
+    write(name: string) {
+      corp = name;
+      film?.write(name);
+    },
     dispose() {
       gone = true;
       clearTimeout(later);

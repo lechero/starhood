@@ -460,12 +460,18 @@
   .vm-filming .vm-view { display: none; }
   .vm-filming .vm-chapter::before, .vm-filming .vm-chapter:nth-of-type(even)::before { background: linear-gradient(transparent 42%, #020a19b8 60%, #020a19e8); }
   .vm-filming .vm-story h3 { font-size: clamp(31px, 8.6vw, 52px); margin-block: 10px 12px; }
-  .vm-filming .vm-name { margin-top: 16px; }
+  /* The field stands right under the rock: with a keyboard on the screen, both are still in view. */
+  .vm-filming #ceres .vm-story { display: flex; flex-direction: column; }
+  .vm-filming .vm-name { order: -1; margin: 0 0 20px; }
   /* A thumb winds the film on, so it is a sixth shorter. */
   .vm-filming .vm-sky { height: 150lvh; }
   .vm-filming .vm-voyage { margin-top: 10lvh; }
   .vm-filming .vm-chapter { height: 170lvh; margin-bottom: 42lvh; scroll-margin-top: -31lvh; }
   .vm-filming .vm-finale { height: 225lvh; }
+}
+/* The smallest phones have room for the rock or for the tale. The rock is what the field writes on. */
+@media (max-aspect-ratio: 19/20) and (max-height: 610px) {
+  .vm-filming #ceres .vm-tale { display: none; }
 }
 @media (max-aspect-ratio: 19/20), (max-width: 1080px), (max-height: 620px) {
   .vm-filming .vm-labels { display: none; }

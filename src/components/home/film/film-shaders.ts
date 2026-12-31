@@ -218,9 +218,22 @@ export const STEEL_FRAGMENT = /* glsl */ `
   // Something that burns near by: where, and how bright.
   uniform vec4 torch;
 #ifdef CARVED
-  uniform sampler2D words;
-  uniform float cut, hot, face;
-  uniform vec2 plaque;
+  // The words on the rock, and those that are being rubbed out. Each line begins
+  // somewhere (x) at some size (y), and is shown at the place and size of 'frame'.
+  uniform sampler2D words, before;
+  uniform vec2 lineNow, lineOld, frame, plaque, rub;
+  uniform float cut, foot, hot, rubHot, face, shine, middle, under;
+  vec2 onLine(vec2 uv, vec2 line) {
+    return vec2(line.x, middle) + (uv - vec2(frame.x, middle)) * line.y / frame.y;
+  }
+  // How much of a letter there is, and how much of one up and to the left of it.
+  // How fast the place changes comes along (dx, dy): beside the plate a pixel cannot tell by itself.
+  vec2 ink2(sampler2D sheet, vec2 at, vec2 dx, vec2 dy) {
+    return vec2(textureGrad(sheet, at, dx, dy).r, textureGrad(sheet, at + vec2(-.0022, .009), dx, dy).r);
+  }
+  vec2 letters(sampler2D sheet, vec2 at, vec2 dx, vec2 dy) {
+    return ink2(sheet, at, dx, dy) * step(under, at.y) * step(at.y, .998) * step(.002, at.x) * step(at.x, .998);
+  }
 #endif
   layout(location = 0) out vec4 color;
   layout(location = 1) out vec4 line;
@@ -236,16 +249,28 @@ export const STEEL_FRAGMENT = /* glsl */ `
 #endif
     vec3 light = vec3(0.);
 #ifdef CARVED
+    vec2 dx = dFdx(vHere.xy) / plaque, dy = dFdy(vHere.xy) / plaque;
     if (vHere.z > face - .06) {
       n = normalize(vNormal);
       vec2 uv = vHere.xy / plaque + .5;
       base = vec3(.2, .27, .36) * (.93 + .14 * noise3(vHere * vec3(1.3, 14., 1.)));
       if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) {
-        float done = smoothstep(cut + .002, cut - .002, uv.x);
-        float in1 = texture(words, uv).r * done, up1 = texture(words, uv + vec2(-.0022, .009)).r * done;
-        float heat = in1 * exp(-(cut - uv.x) * 7.) * hot;
-        base = mix(base + max(0., up1 - in1) * .3, vec3(.03, .09, .15), in1);
-        light += vec3(.36, .8, 1.) * in1 * .92 + vec3(1.1, .7, .5) * heat * 1.4;
+        vec2 at = onLine(uv, lineNow), was = onLine(uv, lineOld);
+        float now = lineNow.y / frame.y, then = lineOld.y / frame.y;
+        vec2 ink = letters(words, at, dx * now, dy * now) * (1. - smoothstep(cut - .002, cut + .002, at.x));
+        float heat = ink.x * exp(-max(0., cut - at.x) * 9.) * hot;
+        if (rub.y > rub.x) {
+          vec2 gone = letters(before, was, dx * then, dy * then) * smoothstep(rub.x - .001, rub.x + .001, was.x) * (1. - smoothstep(rub.y - .012, rub.y + .012, was.x));
+          heat = max(heat, gone.x * exp(-max(0., rub.y - was.x) * 14.) * rubHot);
+          ink = max(ink, gone);
+        }
+        // The small print stays where it is.
+        ink = max(ink, ink2(words, uv, dx, dy) * step(uv.y, under) * (1. - smoothstep(foot - .002, foot + .002, uv.x)));
+        // A groove: its upper wall lies in the shade, its lower lip catches the light.
+        float wall = max(0., ink.x - ink.y), lip = max(0., ink.y - ink.x);
+        float off = (uv.x + (uv.y - .5) * .12 - shine * 1.2 + .1) * 15., glint = exp(-off * off);
+        base = mix(base + lip * .34, vec3(.03, .09, .15), ink.x);
+        light += vec3(.36, .8, 1.) * ink.x * (.92 - .42 * wall) + vec3(1.1, .7, .5) * heat * 1.4 + vec3(.6, .42, .34) * ink.x * glint;
       }
     }
 #endif
