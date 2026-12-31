@@ -35,8 +35,9 @@
 }
 
 /* A plotted route has no station picker. Keep status above the transfer
-   and leave the zoom rail clear of the status buttons. */
-.sd[data-hud][data-route-lens]:is([data-sheet=course],[data-plan]:not([data-sheet],[data-board])):has(> .uc-shortcuts) {
+   and leave the zoom rail clear of the status buttons. More lies over the
+   route, so all of this holds while it is open. */
+.sd[data-hud][data-route-lens]:is([data-sheet=course],[data-plan]:not([data-sheet]:not([data-sheet=view]),[data-board])):has(> .uc-shortcuts) {
   & > .sb-hud {top:var(--am-top)}
   /* The course is already open. Drop its duplicate shortcut before
      truncating the port name on small screens. */

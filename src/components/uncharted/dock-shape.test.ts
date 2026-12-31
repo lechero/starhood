@@ -80,6 +80,10 @@ it('opens View over the flight view, without the layout of Admiral’s zoom tray
   expect(read(join(ship, 'ShipDeck.tsx'))).toMatch(/data-tray=\{[^}]*props\.frame && tray\(\) === 'zoom' \? 'view' : tray\(\)/);
   expect(ownStyles).not.toMatch(/(?<!:not\()\[data-tray=zoom\]/);
 
+  // More overlays the plotted route. Keep its narrow-screen status and zoom clearance.
+  const route = read(join(__dirname, 'deck-fit.css')).split('\n').find(line => line.includes('[data-route-lens]') && line.includes('[data-plan]'));
+  expect(route).toContain('[data-sheet=view]');
+
   // The strip that narrow phones keep beside the ship goes only for a docked sheet. More is not one.
   const strips = [...deckStyles.matchAll(/([^{}]+)\{\s*right:52px;?\s*\}/g)].map((found) => found[1]);
   expect(strips).toHaveLength(1);
