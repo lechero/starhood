@@ -52,7 +52,7 @@
     /* Leave 200px for the route where possible, keeping Execute in reach. */
     &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
     /* Two rows, their gap and the inset around them. */
-    &:not([data-list]):has(> .uc-course[data-compact]) {--sheet-size:calc(48px + 44px + 8px + 22px)}
+    &:not([data-list]):has(> .uc-course[data-compact]) {--sheet-size:calc(44px * 2 + 4px + 14px)}
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
     & .sd-window {--frame-clearance:var(--route-top)}
     &:not([data-tray=zoom]) .am-zoom {--rail-top:var(--route-top)}
@@ -72,9 +72,12 @@
   @media (max-width:699px) and (orientation:landscape) {
     --side-width:clamp(220px,48vw,306px);
     & > :is(.sd-console[data-expanded],.sd-nav[data-open]) {
-      left:var(--edge-x);translate:none;width:var(--side-width);padding:10px;gap:8px;
+      left:var(--edge-x);translate:none;
     }
-    &[data-sheet=course] .sd-window {--chart-left:calc(var(--side-width) + var(--edge-x))}
+    & > :is(.sd-console[data-expanded]:not(.uc-course),.sd-nav[data-open]) {
+      width:var(--side-width);padding:10px;gap:8px;
+    }
+    &[data-sheet=course]:not(:has(> .uc-course)) .sd-window {--chart-left:calc(var(--side-width) + var(--edge-x))}
     & .sd-console[data-expanded] .sd-numbers {font-size:10px}
     @media (max-width:559px) {
       & .sd-route > i {display:none}

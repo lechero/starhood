@@ -16,11 +16,11 @@
 .uc-target-stop img {position:absolute;width:100%;height:100%;object-fit:cover;object-position:39% center}
 
 .sd[data-hud]:has(> .uc-course) {
-  --review-width:min(330px,100% - var(--edge-x) * 2);
+  --review-width:min(268px,100% - var(--edge-x) * 2);
   & > .uc-course[data-expanded] {
-    --disc:44px;
+    --disc:36px;
     container:course / inline-size;
-    width:var(--review-width);min-height:0;padding:10px;gap:8px;
+    width:var(--review-width);min-height:0;padding:6px;gap:4px;
     background:radial-gradient(ellipse at 10% 12%,#338bb326,transparent 58%),var(--glass);
   }
   /* The camera fits the clear area. The orbit itself still draws under the card. */
@@ -30,7 +30,7 @@
     }
   }
   @media (max-width:699px) and (orientation:landscape) {
-    --review-width:var(--side-width,48vw);
+    --review-width:clamp(220px,48vw,268px);
   }
 }
 .uc-course button {
@@ -38,19 +38,22 @@
   gap:7px;border-radius:11px;color:#c5e1f3;font:600 13px/1.2 var(--font-sans);
 }
 .uc-course button:hover,.uc-course button[aria-expanded=true] {background:#6ad7ff14;color:white}
-.uc-course-head {display:flex;align-items:center;min-width:0;height:48px}
+.uc-course-head {display:flex;align-items:center;min-width:0;height:44px}
 .uc-course-head .uc-course-info {
-  flex:1;min-width:0;height:100%;justify-content:start;padding-left:3px;gap:12px;
+  flex:1;min-width:0;height:100%;justify-content:start;padding-left:3px;gap:8px;
 }
 .uc-course-readout {display:grid;gap:5px;min-width:0;text-align:left}
-.uc-course-readout > * {display:flex;align-items:center;gap:6px;min-width:0}
-.uc-course-readout strong {font:630 18px/1.1 var(--font-sans);letter-spacing:-.03em;color:white}
+.uc-course-readout > * {display:flex;align-items:center;gap:4px;min-width:0}
+.uc-course-readout strong {font:630 15px/1.1 var(--font-sans);letter-spacing:-.03em;color:white}
 .uc-course-readout b {font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uc-course-readout span {white-space:nowrap;font:540 12px/1 var(--font-mono);color:#ccdeef}
+.uc-course-readout span {white-space:nowrap;font:540 10.5px/1 var(--font-mono);color:#ccdeef}
 .uc-course-readout svg,.uc-course-keys svg {flex:none;color:var(--cyan)}
 .uc-course-readout strong svg:last-child {color:#9fc4d8;margin-left:3px}
 .uc-course-readout span svg + svg {margin-left:7px}
-.uc-course-keys {display:grid;grid-template-columns:44px 1fr 1.55fr;gap:7px}
+.uc-course-keys {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
+.uc-course-keys svg {width:18px;height:18px}
+.uc-course-keys button:nth-child(2) svg {width:15px}
 .uc-course-keys button,.uc-course-data button {border:var(--rim);background:#829dba1c;color:white}
 .uc-course-keys button:hover,.uc-course-data button:hover {background:#23435b}
 .uc-course-keys .uc-launch {
@@ -66,15 +69,6 @@
 .uc-course-data strong {color:white}
 .uc-course-data :is(b,time) {font:500 12px/1.4 var(--font-mono);color:#e9f4ff}
 .uc-course-data summary {display:list-item;padding-block:12px;font-size:13px}
-@container course (width < 287px) {
-  .uc-course-head {--disc:38px}
-  .uc-course-head .uc-course-info {gap:8px}
-  .uc-course-readout > * {gap:4px}
-  .uc-course-readout strong {font-size:16px}
-  .uc-course-readout span {font-size:11px}
-  .uc-course-keys {grid-template-columns:44px 44px 1fr}
-  .uc-course-keys span {display:none}
-}
 @container course (width < 241px) {
   .uc-course-head {--disc:32px}
   .uc-course-head .uc-course-info {gap:6px;padding-left:0}
@@ -82,7 +76,5 @@
   .uc-course-readout span {font-size:10px}
   .uc-course-readout span svg + svg {margin-left:0}
   .uc-course-keys {gap:4px}
-  .uc-course-keys .uc-launch {font-size:12px}
-  .uc-launch svg {display:none}
 }
 }

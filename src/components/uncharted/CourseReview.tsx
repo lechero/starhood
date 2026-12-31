@@ -45,13 +45,13 @@ export function CourseReview(props: CourseReviewProps) {
       </div>
       <div class="uc-course-keys">
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
-          <Glyph name="radar" size={20} />
+          <Glyph name="radar" /><span>Target</span>
         </button>
         <button title="Preview" aria-label="Preview" onClick={() => props.preview()}>
           <PlayIcon /><span>Preview</span>
         </button>
-        <button class="uc-launch" onClick={() => props.execute()}>
-          <Glyph name="rocket" />{props.recovering ? 'Recover Petrel' : 'Execute course'}
+        <button class="uc-launch" title={props.recovering ? 'Recover Petrel' : 'Execute course'} onClick={() => props.execute()}>
+          <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : 'Execute'}</span>
         </button>
       </div>
       <Show when={more()}>
