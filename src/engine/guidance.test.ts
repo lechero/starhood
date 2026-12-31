@@ -37,6 +37,39 @@ afterEach(() => {
 });
 
 describe('navigation orders', () => {
+  it('only flies the latest matched burn plan and preserves the last course through rejected edits', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, true, 'moon', true);
+    Planner.instances[0].finish();
+    const first = nav.course!;
+    const before = structuredClone(sim.state);
+    nav.tune(2);
+    const stale = Planner.instances.at(-1)!;
+    nav.tune(3);
+    const latest = Planner.instances.at(-1)!;
+    expect(stale.terminate).toHaveBeenCalledOnce();
+    stale.onmessage({ data: { course: first } });
+    expect(nav.execute()).toBe(false);
+    expect(latest.order.destinationSlot).toBe(first.slot);
+    latest.finish();
+    const valid = nav.course;
+    expect(valid?.drive).toBe(3);
+    nav.tune(1, { burn: 1, coast: 1, brake: 1 });
+    Planner.instances.at(-1)!.onmessage({ data: { error: 'too short' } });
+    expect(nav.snapshot().tuning?.error).toBe('too short');
+    expect(nav.course).toBe(valid);
+    expect(nav.execute()).toBe(false);
+    expect(sim.state).toEqual(before);
+    nav.keepLastCourse();
+    nav.scrub(0.5);
+    expect(nav.snapshot().preview).toBe('coasting');
+    nav.scrub(0);
+    expect(nav.execute()).toBe(true);
+    expect(sim.course).toBe(valid);
+  }, 15000);
+
   it('ignores a late result after changing the drive and prioritizes the selected target', () => {
     const { nav } = launch();
     const [old] = Planner.instances;

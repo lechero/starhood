@@ -17,7 +17,25 @@ import {
 } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 
+/** Seconds from release to cutoff, unpowered flight (including the flip),
+ * and braking to contact. Terminal thrusters run inside the outer intervals. */
+export interface TransferTimes {
+  burn: number;
+  coast: number;
+  brake: number;
+}
+
+export function transferTimes(course: Course): TransferTimes {
+  return {
+    burn: course.cutoff - course.departure,
+    coast: course.brake - course.cutoff,
+    brake: course.arrival - course.brake,
+  };
+}
+
 export interface Order {
+  /** Fix all three intervals and solve the two thrust vectors up to the drive limit. */
+  timing?: TransferTimes;
   /** Solve burn lengths at the selected acceleration instead of throttling. */
   constantDrive?: boolean;
   mass?: MassProfile;
@@ -230,7 +248,7 @@ function solve(
   escape: Vec3,
   capture: Vec3,
   local = false,
-  fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames },
+  fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames; timed?: boolean },
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
@@ -278,18 +296,24 @@ function solve(
       };
       // The impulse determines both direction and burn time. Keep the
       // rendezvous epoch fixed so the station stays on the solved orbit.
-      first = durationAtThrust(outgoing, true);
-      last = durationAtThrust(incoming, false);
+      if (!fixed.timed) {
+        first = durationAtThrust(outgoing, true);
+        last = durationAtThrust(incoming, false);
+      }
       const duration = end.elapsed - start.elapsed;
-      if (Math.min(first, last) < 1e-4 || first + last > duration * 0.35 || duration - first - last <= FLIP_SECONDS)
+      if (Math.min(first, last) < 1e-4 || (!fixed.timed && first + last > duration * 0.35) || duration - first - last < FLIP_SECONDS)
         return null;
       times.cutoff = start.elapsed + first;
       times.brake = end.elapsed - last;
       times.middle = (times.cutoff + times.brake) / 2;
       times.coastStep = duration / coastSteps;
     }
-    const outbound = scale(outgoing, fixed ? fixed.acceleration / norm(outgoing) : 1 / first);
-    const inbound = scale(incoming, fixed ? fixed.acceleration / norm(incoming) : 1 / last);
+    // The port jets have already contributed their impulse. Only the time
+    // between clearing the port and cutoff belongs to the main drive.
+    const thrust = (v: Vec3, span: number, departing: boolean) => scale(v,
+      fixed && !fixed.timed ? fixed.acceleration / norm(v) : 1 / (span - terminalTime(times.portArcs, departing)));
+    const outbound = thrust(outgoing, first, true);
+    const inbound = thrust(incoming, last, false);
     const a = halfArc(gravity, start, times, outbound);
     const b = halfArc(gravity, end, times, inbound);
     if (!a || !b) return null;
@@ -370,7 +394,8 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   // Choose a flight time, then solve for the actual burns, including all
   // three components of the inherited departure and orbital arrival speeds.
   const cruise = order.cruiseKmS ?? (local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1));
-  const duration =
+  const timing = order.timing;
+  const duration = timing ? timing.burn + timing.coast + timing.brake :
     Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600) *
     (order.longCoast ? (local ? 1.5 : 2) : 1);
   const arrival = start.elapsed + duration;
@@ -402,8 +427,9 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
   if (order.constantDrive) {
     const portArcs = order.parkingPeriod || order.stationSlot !== undefined ? 'both' : 'arrival';
-    const arcs = solve(gravity, start, end, first, last, escape, capture, false, {
+    const arcs = solve(gravity, start, end, timing?.burn ?? first, timing?.brake ?? last, escape, capture, false, {
       acceleration: limit,
+      timed: !!timing,
       portArcs,
       ports: transferPorts(gravity, order, start, end, portArcs),
     });
@@ -575,6 +601,13 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (!destination || (!launchable(destination) && !beltPort && !claim) || origin === target || state.impact)
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
+  if (order.timing) {
+    const { burn, coast, brake } = order.timing;
+    const release = order.parkingPeriod || order.stationSlot !== undefined ? PORT_SECONDS : 0;
+    if (!order.constantDrive || !(burn > release && brake > PORT_SECONDS && coast >= FLIP_SECONDS) ||
+        !(burn + coast + brake <= 3650 * SECONDS_PER_DAY))
+      throw new NoCourseError('Allow time for port thrusters and at least one minute to turn during coast.');
+  }
   if (order.cruiseKmS !== undefined && !(order.cruiseKmS >= 4 && order.cruiseKmS <= 104))
     throw new Error('Invalid cruise speed.');
   const mass = order.mass;
@@ -607,10 +640,13 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const startAngle = Math.atan2(radial[1], radial[0]);
   const circling = norm(subtract(state.velocity, gravity.velocity(offset, state.elapsed)));
   let needed = Infinity;
+  let requiredG = Infinity;
   const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
   for (let window = 0; window < windows; window++) {
     const course = attempt(gravity, order, start, wait);
-    if (course) {
+    if (course && order.timing && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
+      requiredG = Math.min(requiredG, Math.max(norm(course.outbound), norm(course.inbound)) / G);
+    } else if (course) {
       if (course.deltaV <= budget) return course;
       needed = Math.min(needed, course.deltaV);
       // A later window can at best turn both circles round, the one she leaves
@@ -657,6 +693,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
     throw new NoCourseError(
       'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.',
     );
+  if (Number.isFinite(requiredG))
+    throw new NoCourseError('Needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Lengthen the burns or coast.');
   throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 
