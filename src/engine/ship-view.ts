@@ -2931,6 +2931,7 @@ export function shipView(
           if (localAlpha > 0.6 && local.resolved) aimFrame = local;
           hits = local.view.paint(ctx, overlays, (blocked) => {
             const controls = blocked.slice();
+            if (action) blocked.push(...action.reserve(local, scope.clientWidth, scope.clientHeight));
             if (local.grid) {
               ctx.globalAlpha = localAlpha * smooth(gridMix);
               drawBlockGrid(ctx, local, [

@@ -159,10 +159,13 @@ export function order(g: Game, action: Order, sky: Sky, now: number): Did {
   let damage = 0;
   if (p.incoming) {
     t.volley = 'spent';
-    events.push('PD laser stops the first missile.');
-    if (p.screen) events.push(p.screen.wing + ' intercepts the second.');
-    else if (evade || p.spotted) events.push(decoy ? 'Decoys draw off the second.' : p.spotted ? 'Drone cues a second intercept.' : 'The second misses our turn.');
-    else damage += 8;
+    if (p.screen) events.push('PD stops one. ' + p.screen.wing + ' intercepts the other.');
+    else if (p.spotted) events.push('Scout guides PD. Both missiles stopped.');
+    else if (evade) events.push(decoy ? 'PD stops one. Decoys draw off the other.' : 'PD stops one. We dodge the other.');
+    else {
+      damage += 8;
+      events.push('One missile gets past our laser. 8 hull damage.');
+    }
   }
   if (p.close && t.hull > p.breakAt) {
     const aim = 80 - runPoints(g) - (evade ? 45 : 0) - (p.spotted ? 10 : 0);

@@ -139,6 +139,7 @@ export interface OrbitalAction {
   km: number;
   bands: import('../lib/flight/orbit-sensors').RangeBand[];
   moving: boolean;
+  reserve(frame: ReturnType<typeof localFrame>, width: number, height: number): Omit<MapHit, 'id'>[];
   draw(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>): void;
 }
 

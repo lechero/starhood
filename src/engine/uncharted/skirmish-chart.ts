@@ -26,10 +26,30 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
   return time => {
     const t = duration ? clamp((time - start) / duration) : 1;
     const ease = t * t * (3 - 2 * t);
+    const distance = lerp(old.t.distance, p.t.distance, ease);
+    const target = relative(distance, p.angle);
+    const track = t < 0.6 ? old.report : p.report;
+    const screenWidth = (width: number) => Math.min(98, width * 0.22);
     return {
       km: lerp(framing(old), framing(p), ease) * zoom,
       bands,
       moving: t < 1,
+      // Give the chart's range labels room around the combatants and
+      // the zoom controls, especially on a short phone screen.
+      reserve(frame, width, height) {
+        const { ship, offset, project } = frame;
+        const fix = project([target[0] + offset[0], target[1] + offset[1], offset[2]]);
+        const side = fix.x >= ship.x ? 1 : -1;
+        const boxes = [
+          { x: width / 2 - 80, y: height / 2 - 28, w: 160, h: 56 },
+          { x: ship.x, y: ship.y + 55, w: 100, h: 22 },
+        ];
+        if (track) boxes.push({ x: fix.x - side * 24, y: fix.y, w: 208, h: 108 });
+        if (p.screen) {
+          for (const dir of [-1, 1]) boxes.push({ x: ship.x - side * screenWidth(width), y: ship.y + dir * 58, w: 92, h: 46 });
+        }
+        return boxes;
+      },
       draw(ctx, frame) {
         const { offset, ship, project, view } = frame;
         const width = ctx.canvas.clientWidth, height = ctx.canvas.clientHeight;
@@ -104,8 +124,7 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
         ctx.font = '600 11px ui-monospace, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const distance = lerp(old.t.distance, p.t.distance, ease);
-        const fix = point(relative(distance, p.angle));
+        const fix = point(target);
         const angle = Math.atan2(fix.y - ship.y, fix.x - ship.x);
         const side = Math.cos(angle) > 0 ? 1 : -1;
         const compact = width < 540 || height < 400;
@@ -113,7 +132,6 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
         if (width > 500) label(ship, g.name, blue, 55);
         // A radio demand gives only a bearing. Never draw the true position
         // or a range label until a sensor or the scout has a fix.
-        const track = t < 0.6 ? old.report : p.report;
         const arrow = blend(ship, fix, Math.min(width, height) * 0.31 / Math.max(1, Math.hypot(fix.x - ship.x, fix.y - ship.y)));
         if (!track) {
           for (const spread of [-0.13, 0, 0.13]) {
@@ -137,9 +155,9 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
           if (track && p.spotted) line(at, fix, ink, [2, 4]);
           // On a phone the scout runs immediately below the contact
           // label. Its source and link state also appear in the controls.
-          if (!compact || !track) label({ x: at.x - side * 29, y: at.y }, p.droneLinked ? 'Scout' : 'Link lost', ink, -19);
+          if (!compact || !track) label({ x: at.x - side * 40, y: at.y }, p.droneLinked ? 'Scout' : 'Link lost', ink, -19);
         }
-        const screenAt = (dir: number) => ({ x: ship.x - side * Math.min(98, width * 0.22), y: ship.y + dir * 49 });
+        const screenAt = (dir: number) => ({ x: ship.x - side * screenWidth(width), y: ship.y + dir * 49 });
         if (p.screen) {
           for (const [name, dir] of [[p.screen.lead, -1], [p.screen.wing, 1]] as const) {
             const at = screenAt(dir);
