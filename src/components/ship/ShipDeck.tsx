@@ -2713,6 +2713,8 @@ export function ShipDeck(props: {
     setHost('');
     view?.setPerspective('angled');
     view?.slideBack();
+    // The bar and its close key are gone.
+    canvas.focus({ preventScroll: true });
     wake();
   }
   // What a picked place is looked at from: where the chart already is, unless that is the place itself.
@@ -6239,8 +6241,12 @@ export function ShipDeck(props: {
         orient: angle => { setTray(undefined); orient(angle); },
         looking: !!look(),
         look: canLook() ? () => {
+          // The key goes away with the menu. From the keyboard, go on to the bar it opens.
+          const keyed = !!document.activeElement?.matches('.ad-look:focus-visible');
           setTray(undefined);
           if (look()) return lookBack();
+          if (keyed) requestAnimationFrame(() => document.querySelector<HTMLElement>('.lb select')?.focus());
+          else canvas.focus({ preventScroll: true });
           const place = pickedPlace() ?? (picked() && fleetKey(picked()!.ship));
           if (place) lookOut(place);
           else lookFrom(OWN_SHIP, lookAhead(OWN_SHIP, boundFor()));
@@ -7066,7 +7072,8 @@ export function ShipDeck(props: {
             : props.admiral && !surface()
             ? (lookingAway()
                 ? 'Looking from ' + lookName(look()!.from, her()) + (look()!.to ? ' towards ' + lookName(look()!.to!, her()) : '')
-                : (panning() ? 'Free camera. Press F to follow ' : 'Following ') + shown(followedContact())) +
+                : (panning() ? 'Free camera. Press F to follow ' : 'Following ') + shown(followedContact()) +
+                  (canLook() && look()?.to ? ', looking towards ' + lookName(look()!.to!, her()) : '')) +
               (props.frame && !localFleet() && (navigating() || solar())
                 ? '. Drag to turn the chart. Shift-drag or hold Shift with the arrow keys to slide it'
                 : '') +
