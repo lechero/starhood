@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { tick } from './game';
 import { accept, firstOffers, load } from './jobs';
 import { portSkip, portStop, portTime, remaining, skipSeconds } from './port-clock';
+import { unchartedProfile } from './profile';
 import { facts, lying, ok } from './test-kit';
 import { HOUR } from './types';
 
@@ -52,6 +53,7 @@ it.each([
 ] as const)('keeps the readout and day markers together at hour %i UTC', (hour, label, turn) => {
   const seconds = Date.UTC(2026, 11, 31, hour) / 1000;
   expect(portTime(seconds)).toEqual({ iso: new Date(seconds * 1000).toISOString(), label, turn });
+  expect(unchartedProfile.dayClock?.(seconds)).toEqual(portTime(seconds));
 });
 
 it('keeps minutes and seconds when switching to the twelve-hour clock', () => {

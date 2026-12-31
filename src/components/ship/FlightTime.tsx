@@ -2,6 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { ShipSession } from '~/engine/ship-session';
 import { unixMsFromJd } from '~/lib/astro/time';
+import type { DeckProfile } from '~/lib/flight/deck-profile';
 import { shipRates, stepRate } from '~/lib/flight/ship-playback';
 
 export { duration } from '~/lib/astro/format';
@@ -122,6 +123,26 @@ export function ClockFace(props: { ms: number; notches: number; lit: number }) {
   );
 }
 
+export function DayMarkers(props: { turn: number }) {
+  return (
+    <svg class="am-day-markers" viewBox="-50 -50 100 100" aria-hidden="true">
+      <g transform={`rotate(${props.turn})`}>
+        <g transform="translate(0 39)">
+          <circle r="10" fill="#281e14" stroke="#996936" />
+          <circle r="4" fill="#ffce65" />
+          <path d="M0 -7.5v1.6M0 7.5V5.9M-7.5 0h1.6M7.5 0H5.9M-5.3 -5.3l1.2 1.2M5.3 -5.3 4.1 -4.1M-5.3 5.3l1.2 -1.2M5.3 5.3 4.1 4.1"
+            stroke="#ffda82" stroke-width="1.5" stroke-linecap="round" />
+        </g>
+        <g transform={`translate(0 -39) rotate(${-props.turn})`}>
+          <circle r="10" fill="#101e36" stroke="#587fa5" />
+          <path d="M6 2A6.4 6.4 0 1 1-2 -6A6.2 6.2 0 0 0 6 2Z" fill="#c7e5ff" />
+          <circle cx="3.5" cy="-3.5" r="1.2" fill="#e1f3ff" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 /** The rate as a needle on a gauge, for the crown of the dial where a phone has no room for the words. */
 function RateGauge(props: { level: number }) {
   return (
@@ -143,6 +164,7 @@ export function FlightTime(props: {
   setRate: (value: number) => void;
   compact?: boolean;
   owner?: string;
+  dayClock?: DeckProfile['dayClock'];
   expanded?: boolean;
   expand?: () => void;
   toggleOrbit: () => void;
@@ -171,8 +193,14 @@ export function FlightTime(props: {
   const auto = () => (props.rates ?? shipRates).includes(0);
   // A battle keeps a clock of its own, which no signal slows.
   const slowed = () => !props.preview && auto() && props.status.slowedFrom !== undefined;
-  const second = createMemo(() => Math.floor(unixMsFromJd(props.status.jd) / 1000));
-  const utc = createMemo(() => new Date(second() * 1000).toISOString());
+  const ms = createMemo(() => unixMsFromJd(props.status.jd));
+  // Match the nearest second shown ashore, including Julian date roundoff at midnight.
+  const second = createMemo(() => props.dayClock ? Math.round(ms() / 1000) : Math.floor(ms() / 1000));
+  const clock = createMemo(() => {
+    if (props.dayClock) return props.dayClock(second());
+    const iso = new Date(second() * 1000).toISOString();
+    return { iso, label: iso.slice(11, 19), turn: undefined };
+  });
   const scale = () => {
     if (rate()) return rateLabel(rate());
     if (!running()) return atPort() ? 'Auto · 1×' : 'Auto';
@@ -185,7 +213,6 @@ export function FlightTime(props: {
     if (rate()) return 'Time scale';
     return props.cinematic && !atPort() ? 'Cinematic' : 'Auto';
   };
-  const ms = createMemo(() => unixMsFromJd(props.status.jd));
   const rates = () => props.rates ?? shipRates;
   const fixed = createMemo(() =>
     rates()
@@ -222,13 +249,14 @@ export function FlightTime(props: {
       <button
         class="am-clock"
         aria-label="Flight clock settings"
-        title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale() + ' · ' + utc().slice(0, 10)}
+        aria-description={clock().label + ' UTC'}
+        title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale() + ' · ' + clock().iso.slice(0, 10)}
         aria-expanded={props.expanded ? 'true' : 'false'}
         onClick={() => props.expand?.()}
       >
         <RateGauge level={fixed().length ? lit() / fixed().length : 0} />
         <b>{props.owner}</b>
-        <span>{utc().slice(11, 19)}</span>
+        <span>{clock().label}</span>
         <small>
           {running() ? scale() : 'Paused'} <Glyph name="down" size={12} />
         </small>
@@ -252,6 +280,9 @@ export function FlightTime(props: {
         <i class="am-smear" data-hand="minute" />
         <i class="am-smear" data-hand="hour" />
         <ClockFace ms={ms()} notches={fixed().length} lit={lit()} />
+        <Show when={props.dayClock}>
+          <DayMarkers turn={clock().turn ?? 0} />
+        </Show>
         <i class="am-hub">{running() ? <PauseIcon /> : <PlayIcon />}</i>
       </button>
       <button
@@ -265,9 +296,9 @@ export function FlightTime(props: {
       </button>
       <Show when={props.expanded}>
         <div class="sd-clock-settings">
-          <time datetime={utc()} title="Simulation time in UTC">
-            <small>{utc().slice(0, 10)} · UTC</small>
-            {utc().slice(11, 19)}
+          <time datetime={clock().iso} title="Simulation time in UTC">
+            <small>{clock().iso.slice(0, 10)} · UTC</small>
+            {clock().label}
           </time>
           <p class="am-rate-state">
             <small>{(props.owner ? props.owner + ' · ' : '') + state()}</small>
@@ -313,11 +344,11 @@ export function FlightTime(props: {
         </button>
       </Show>
       <div class="sd-clock-settings">
-        <time datetime={utc()} title={utc().slice(0, 10) + ' · Simulation time in UTC'}>
+        <time datetime={clock().iso} title={clock().iso.slice(0, 10) + ' · Simulation time in UTC'}>
           <small>
-            <span>{utc().slice(0, 10)} · </span>UTC
+            <span>{clock().iso.slice(0, 10)} · </span>UTC
           </small>
-          {utc().slice(11, 19)}
+          {clock().label}
         </time>
         <div class="sd-rate">
           <small>{state()}</small>
