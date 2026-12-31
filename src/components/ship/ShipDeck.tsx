@@ -2877,6 +2877,7 @@ export function ShipDeck(props: {
   }
   let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
   let shuttleSave = 0;
+  let saveBerth = false;
   let frameShuttle = false;
   function publish() {
     // The deck's grid carries the loads of the moment. Its reading of the
@@ -2892,6 +2893,10 @@ export function ShipDeck(props: {
             world: ship.reference.id,
             phase: ship.phase,
             withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
+            transfer: ship.course && !ship.course.passage ? {
+              origin: ship.course.origin, target: ship.course.target, drive: ship.course.drive,
+              start: ship.course.samples[0].elapsed, arrival: ship.course.arrival,
+            } : undefined,
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
             jd: ship.epoch + ship.clock.elapsed / 86400,
@@ -3423,6 +3428,7 @@ export function ShipDeck(props: {
         session.ship.sync();
         publish();
       } else if (updated) publish();
+      if (clock.elapsed >= shuttleView.until) shuttleView.finishSkip?.();
     } else if (updated || current.previewPlaying || !current.paused) {
       // Only camera easing and previews use frame time. A suspended tab
       // and a reopened page must cover the same distance at the same rate.
@@ -3432,6 +3438,12 @@ export function ShipDeck(props: {
       atMs = now;
       publish();
       if (running && current.paused) store.write(session, atMs);
+    }
+    // Checkpoint on the deck tick, alongside the other clock saves. This
+    // also captures partial skips paused between game ticks.
+    if (saveBerth) {
+      saveBerth = false;
+      store.write(session, atMs);
     }
     if (props.admiral && fight() !== boardsAt.fight) publish();
     const active = mode();
@@ -3673,14 +3685,14 @@ export function ShipDeck(props: {
     setOpen(false);
     setDetailsOpen(false);
   }
-  function chooseStop(world: string, to: string) {
+  function chooseStop(world: string, to: string, drive = s().drive) {
     if (world === s().reference) return plotTo(to, s().drive, true);
     setFocused(false);
     if (navigating()) {
       setRendezvous(true);
       if (!hasDock()) fitCourse();
     }
-    plan(world, s().drive, s().longCoast, to);
+    plan(world, drive, s().longCoast, to);
   }
   // A closer look at a station or a ship before the course is given.
   function lookAt(stop: Stop) {
@@ -3967,7 +3979,10 @@ export function ShipDeck(props: {
   function gameAsk(course?: Course | null) {
     const here = session.ship.reference.id;
     return course
-      ? { from: course.origin, to: course.target, seconds: course.arrival - course.departure, fuelKg: course.fuelUsed }
+      ? {
+          from: course.origin, to: course.target, seconds: course.arrival - course.departure,
+          fuelKg: course.fuelUsed, start: course.samples[0].elapsed, drive: course.drive,
+        }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
   const gameHold = (course?: Course | null) =>
@@ -4305,11 +4320,9 @@ export function ShipDeck(props: {
       if (!next && !shuttleView) return;
       if (!next?.watching) frameShuttle = false;
       else if (!shuttleView?.watching) frameShuttle = true;
-      const skipped = shuttleView?.skip && !next?.skip;
+      if (shuttleView?.finishSkip && !next?.finishSkip) saveBerth = true;
       shuttleView = next;
       if (!next) session.nav.replan();
-      // Short waits can end between two game ticks. Keep the precise stop on reload.
-      if (skipped) store.write(session, atMs);
       navigationUpdated();
     },
     wait(seconds) {
@@ -4327,11 +4340,11 @@ export function ShipDeck(props: {
     boards(answer) {
       frameBoard = answer;
     },
-    course(to, stop) {
+    course(to, stop, drive) {
       // The picker's filter may hide worlds: a course asked for by name shows them all.
       setKinds('All');
       if (stop) {
-        chooseStop(to, stop);
+        chooseStop(to, stop, drive);
         // A named destination is already selected. Show the course review
         // directly, keeping the full picker accessible from the review.
         if (hasDock()) return reviewCourse();

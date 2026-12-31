@@ -258,6 +258,21 @@ describe('Windfall on the main view', () => {
     she.dispose();
   });
 
+  it('flies with both named cutters and another freighter only during the protected crossing', () => {
+    showWindfall(start);
+    const she = windfallHull.make(new Texture());
+    expect(she.ship.getObjectByName('Lantern')).toBeUndefined();
+    showWindfall({ ...start, escorts: { lead: 'Lantern', wing: 'Lookout' } });
+    she.chart(false);
+    const formation = she.ship.getObjectByName('Lantern')!.parent!;
+    expect(formation.visible).toBe(true);
+    expect(formation.children.map(ship => ship.name)).toEqual(['Lantern', 'Lookout', 'Convoy freighter']);
+    showWindfall(start);
+    she.chart(false);
+    expect(formation.visible).toBe(false);
+    she.dispose();
+  });
+
   it('lights a lamp over a craft in a cradle and none over an empty one', () => {
     showWindfall({ pods: 0, cradles: ['empty', undefined] });
     const she = windfallHull.make(new Texture());

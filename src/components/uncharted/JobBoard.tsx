@@ -9,6 +9,7 @@ import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { ConvoyOffice } from './ConvoyOffice';
 import { CourseKey } from './CourseKey';
 import { JobRoute } from './JobRoute';
 import { Icon } from './icons';
@@ -147,6 +148,7 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
 
 function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () => void }) {
   let dialog!: HTMLDialogElement;
+  const [comparing, compare] = createSignal(false);
   const [returning, setReturning] = createSignal(false);
   const [trip, setTrip] = createSignal<Trip>();
   const row = () => props.info.row;
@@ -205,6 +207,11 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
             <span data-loss={sums().leaves < 0}>Net if flown alone <b>{cr(sums().leaves)}</b></span>
           </div>
         }</Show>
+        <Show when={row().to !== props.counter.town && (row().from === props.counter.town || props.info.job?.loaded)}>
+          <button class="uc-compare" aria-haspopup="dialog" onClick={() => compare(true)}>
+            <Icon name="convoy" /> Compare convoys <Glyph name="right" />
+          </button>
+        </Show>
         <Show when={row().advance}>{advance =>
           <div class="uc-job-note"><Icon name="purse" />{cr(advance())} {props.info.job ? 'already paid' : 'paid upfront'}</div>
         }</Show>
@@ -243,6 +250,9 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
         </Show>
       </footer>
     </dialog>
+    <Show when={comparing()}>
+      <ConvoyOffice deck={props.counter.deck} ui={props.counter.ui} town={props.counter.town} job={row()} close={() => compare(false)} />
+    </Show>
     <Show when={trip()} keyed>{plan =>
       <JobRoute trip={plan} deck={props.counter.deck} remember={props.counter.ui.rememberWindow} onClose={() => setTrip(undefined)} />
     }</Show>

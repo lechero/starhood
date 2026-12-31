@@ -177,6 +177,16 @@ Choose a later window to see the local runs that fit. Allow for the trip back, l
 
 Unsigned quotes assume you sign now. Waiting to sign risks losing a rotating posting. A signed deadline stays fixed. Choosing a window makes no reservation and starts no flight.
 
+## The convoy office
+
+Open **Convoy office** on the station map or street. The office lists the next two weekly sailings on each regular freight lane. In Job details, **Compare convoys** puts the solo flight beside departures for that job. A posting off the regular lanes may have only a solo flight.
+
+The chart uses the same loaded ship and course planner as **Preview route**. Waiting costs wages. Food comes out of stores only under way. Each estimate includes the flight’s fuel, wages and food, any escort fee and any reduction in pay for arriving late. The time for local work leaves room for loading and a return two hours before departure.
+
+**Join convoy** reserves a place. Take and load the job separately. Return for muster two hours before departure, when bookings close. Pip and **Skip ahead** mark both muster and departure. Pay the harbour, fuel up and check **Status**. During the hour starting at departure, choose **Plot convoy course**, review the fee and press **Depart** at 1 g. The fee goes into the ledger once, when you commit the course. Withdraw before committing or miss the hour and the place lapses without charge.
+
+On exposed lanes the two named cutters screen two thirds of the distance used for raider draws. A raider can still get through. The wing covers a run and the lead returns fire, each adding 15 percentage points to the relevant chance up to the usual 95% limit. Protection ends on arrival or when Windfall leaves the course. It does not extend to claims or local excursions.
+
 ## The exchange
 
 Each port sells what it makes and buys what it lacks. The table under Goods has every price with its reason.

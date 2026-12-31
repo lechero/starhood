@@ -1,3 +1,4 @@
+import type { Reservation } from './convoys';
 import type { CraftKind } from './ship';
 
 // What the Uncharted game keeps beside the flight: one plain object, saved
@@ -70,6 +71,7 @@ export const ledgerKinds = [
   'Refit',
   'Craft',
   'Claim',
+  'Escort',
   'Toll',
   'Bar',
   'Papers',
@@ -322,6 +324,7 @@ export interface Game {
     runs: ShuttleTrip[];
     receipts: string[];
   };
+  convoy?: Reservation;
   call?: Call;
   /** Work that keeps her at the berth: loading, a repair, a refit. */
   busy?: { until: number; what: string };

@@ -4,12 +4,13 @@ import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
+import { convoyDue, convoyHold, trackConvoy } from './convoys';
 import { seePrices, usedPods } from './goods';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
-import { LIMP_HULL, PATROLLED_AU, TOW_FEE, clearLane, drawMeeting, payToll } from './raiders';
+import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { settleShuttle } from './shuttle';
 import { runsOf } from './shuttle-roster';
@@ -116,7 +117,7 @@ export const hoursLeft = (seconds: number) => {
 };
 /** Why a course cannot be flown, or nothing. */
 export function courseHold(game: Game, ask: CourseAsk): string | undefined {
-  const hold = castOffHold(game);
+  const hold = castOffHold(game) ?? convoyHold(game, ask);
   if (hold) return hold;
   const days = ask.seconds / DAY;
   const limit = sheet(game).provisionsDays;
@@ -240,7 +241,7 @@ function underWay(game: Game, au: number): Game {
   if (next.raids.day < day && !next.meeting) {
     if (roll(next.seed, 'wear', day) < breakdownChance(next)) next = breakdown(next, day);
     // The story sends one shadow on the Ceres run. After that the lane is as it is.
-    const forced = next.story?.chapter === 4 && next.tally.meetings === 0 && au > PATROLLED_AU + 0.15;
+    const forced = storyRaider(next, au);
     const before = next.raids;
     next = drawMeeting(next, au, forced);
     if (next.raids === before) next = { ...next, raids: { ...next.raids, day } };
@@ -262,6 +263,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const came = inPort && (!game.inPort || game.world !== facts.world);
   const left = !inPort && game.inPort === true;
   const due =
+    convoyDue(game, facts) ||
     dayOf(facts.elapsed) !== dayOf(game.at) ||
     (game.hail && facts.elapsed >= hailEnd(game.hail)) ||
     runsOf(game).some((r) => r.until <= facts.elapsed) ||
@@ -292,6 +294,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
   next = finishWork(next);
+  next = trackConvoy(next, facts);
   if (left) next = castOff(next);
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = settleShuttle(next);

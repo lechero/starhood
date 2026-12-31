@@ -39,6 +39,8 @@ export interface CourseAsk {
   /** From casting off to the berth, in seconds. */
   seconds: number;
   fuelKg: number;
+  start?: number;
+  drive?: number;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface GameFacts {
   phase: string;
   /** A local fleet passage holds an orbit, without entering town. */
   withShip?: boolean;
+  /** Executing transfer only. A draft or a rehearsal never changes passage. */
+  transfer?: { origin: string; target: string; drive: number; start: number; arrival: number };
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;
