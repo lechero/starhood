@@ -48,6 +48,15 @@ import {
 
 /** Metres to one unit of her frame: 140 m over the 240 stations of a class hull. */
 export const magpieMetresPerUnit = 140 / 240;
+/**
+ * The radiator pair for whoever draws on it: a place so far out along a panel (0 at
+ * the root), at a station from after edge to fore, so far off its face. Hull units.
+ */
+export const magpieRadiator = { cant: 0.42, span: 25.8, aft: 27, fore: 52 };
+export function onRadiator(side: number, reach: number, s: number, lift = 0): Vec3 {
+  const { cant, span } = magpieRadiator, run = Math.cos(cant), climb = Math.sin(cant);
+  return point(s, side * (21 + span * reach * run - climb * lift), 7.6 + span * reach * climb + run * lift);
+}
 /** One freight pod in metres: long, wide and high. Her shuttle carries the same pod. */
 export const magpiePodMetres: Vec3 = [4.6, 3.6, 3.4];
 /**
@@ -211,13 +220,10 @@ export function magpie(c: Ctx): Built {
 
   // The radiator pair: a square panel canted up from each shoulder, ribbed
   // on both faces, with the running lights on their tips.
-  const cant = 0.42,
-    [run, climb] = [Math.cos(cant), Math.sin(cant)],
-    span = 25.8;
+  const { cant, span } = magpieRadiator,
+    [run, climb] = [Math.cos(cant), Math.sin(cant)];
   for (const side of sides) {
-    // A place on a panel: so far out along it, at a station, so far off its face.
-    const out = (reach: number, s: number, lift = 0): Vec3 =>
-      point(s, side * (21 + span * reach * run - climb * lift), 7.6 + span * reach * climb + run * lift);
+    const out = (reach: number, s: number, lift = 0) => onRadiator(side, reach, s, lift);
     blade(
       c,
       [

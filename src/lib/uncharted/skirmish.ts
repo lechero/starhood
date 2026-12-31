@@ -46,7 +46,7 @@ function initial(g: Game, sky: Sky, gain: number): Skirmish {
 function driftPlan(g: Game, t: Skirmish, seconds: number) {
   const { dryKg, cargoKg } = massOf(g);
   const impulse = 10 * 620 / (dryKg + cargoKg + (g.fuel ?? 0));
-  const { speed, offset, charges } = t.drift ?? { speed: 0, offset: 0, charges: 2 };
+  const { speed, offset, charges } = t.drift ?? { speed: 0, offset: 0, charges: g.meeting!.jets ?? 2 };
   const error = QUIET_RANGE * BEARING_ERROR;
   const estimate = (direction: number) => {
     const miss = offset + (speed + direction * impulse) * seconds / 1000;
@@ -167,7 +167,7 @@ export function order(g: Game, action: Order, sky: Sky, now: number): Did {
   if (action === 'cold') {
     if (!p.early || t.distress || t.drift || p.pulseLeft) return no('Cannot go cold now.');
     next = { ...g, radar: false };
-    t.drift = { offset: 0, speed: 0, charges: 2 };
+    t.drift = { offset: 0, speed: 0, charges: m.jets ?? 2 };
     events.push('Drive cut. Radar dark. Radiators sealed.');
     return save();
   }

@@ -81,7 +81,25 @@
 .uc-screen span,.uc-launch-note {display:block;color:#ceebf3;font:540 12px/1.4 var(--font-sans)}
 .uc-screen strong {font:650 14px/1.4 var(--font-sans)}
 .uc-launch-note {margin:0;padding:4px 8px;color:#9beaca}
+.uc-shine {
+  --tone:#8fd4ff;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:12px;max-width:100%;
+  color:var(--tone);background:#081729e6;border:1px solid color-mix(in srgb,var(--tone) 34%,transparent);
+}
+.uc-shine[data-quiet] {--tone:#8bf1c1}
+.uc-shine[data-hot] {--tone:#ffb27a}
+.uc-shine svg {flex:none}
+.uc-shine div {min-width:0;padding-right:6px}
+.uc-shine b {display:block;font:640 13px/1.3 var(--font-sans);color:#eef7ff;white-space:nowrap}
+.sd .uc-shine small {display:block;font:560 11px/1.35 var(--font-mono);letter-spacing:0;text-transform:none;color:var(--tone)}
+.sd .uc-shine button {
+  flex:none;min-height:34px;padding:0 12px;border-radius:8px;font:640 12px var(--font-sans);touch-action:manipulation;
+  color:#dff3ff;background:color-mix(in srgb,var(--tone) 17%,transparent);border:1px solid color-mix(in srgb,var(--tone) 40%,transparent);
+}
+.sd .uc-shine button[aria-pressed=true] {color:#04251c;background:#8bf1c1;border-color:#c5ffe5}
+.sd .uc-shine button:hover {filter:brightness(1.15)}
 @media (max-width:650px) {
+  /* Looking from one place to another takes the room under the header. */
+  .sd:has(> .lb) .uc-shine {display:none}
   .uc-town[data-street=true] .uc-town-title small {display:none}
   .uc-town[data-street=true] .uc-town-title h2 {font-size:16px}
   .uc-town[data-street=true] .uc-town-tools .uc-back {padding:0 7px;font-size:11px;max-width:67px}

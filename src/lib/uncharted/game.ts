@@ -7,12 +7,14 @@ import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPa
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { seePrices, usedPods } from './goods';
 import { hailEnd, receiveHail } from './hails';
-import { berthFee } from './harbour';
+import { berthFee, mouths } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
 import { errandName, settleErrands } from './prospecting';
 import { moorPartners, partnersCastOff, partnersDue } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
+import { beginHunt, endAtPort, playHunt, STEP as HUNT_STEP } from './hunt';
+import { engineHeat } from './thermal';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { cutting } from './rooms';
 import { settleShuttle } from './shuttle';
@@ -178,7 +180,7 @@ function settleWages(game: Game, why: string): Game {
 }
 
 function comeIn(game: Game, town: TownId | undefined, world: string, sailed: boolean): Game {
-  let next: Game = { ...clearLane(game), short: false, meeting: undefined };
+  let next: Game = { ...clearLane(endAtPort(game)), short: false, meeting: undefined, quiet: undefined };
   if (!town) {
     return next.tally.far.includes(world) ? next : note({ ...next, tally: { ...next.tally, far: [...next.tally.far, world] } }, say.log('noPort', { world: worldName(world) }));
   }
@@ -251,13 +253,19 @@ export function breakdown(game: Game, day = dayOf(game.at)): Game {
 function underWay(game: Game, au: number, transfer?: GameFacts['transfer']): Game {
   const day = dayOf(game.at);
   let next = game;
-  if (next.raids.day < day && !next.meeting) {
+  if (next.hunt) {
+    const rating = sheet(next).drives.at(-1)!;
+    next = playHunt(next, next.at, (at) => engineHeat(transfer?.course, rating, at));
+  }
+  if (next.raids.day < day && !next.meeting && !next.hunt) {
     if (roll(next.seed, 'wear', day) < breakdownChance(next)) next = breakdown(next, day);
     // The story sends one shadow on the Ceres run. After that the lane is as it is.
     const forced = storyRaider(next, au);
     const before = next.raids;
     next = drawMeeting(next, au, forced, transfer?.course);
     if (next.raids === before) next = { ...next, raids: { ...next.raids, day } };
+    // Nobody is simply there. They pick up our trail far out, and have to find us on it.
+    if (next.meeting) next = beginHunt(next, next.meeting);
     if (next.story?.chapter === 3 && !next.signal && !next.favours.includes('calliope') && !next.taken.includes('signal-mail') && au > 1.15 && au < 1.45)
       next = note({ ...next, signal: { id: 'mail', at: next.at } }, say.log('signal'));
   }
@@ -291,7 +299,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   const alongside = facts.withShip && facts.phase === 'parked';
   const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
   // Shore transactions can now take place while the shuttle clock is running.
-  const step = runsOf(game).length ? 60 : STEP;
+  const step = runsOf(game).length ? 60 : game.hunt ? HUNT_STEP : STEP;
   if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < step && game.inPort !== undefined)
     return receiveHail(game, facts.phase);
   if (dt < 0) return { ...game, at: facts.elapsed };
@@ -301,7 +309,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   if (dt > 0) {
     next = { ...next, owed: next.owed + (wagesPerDay(next) * dt) / DAY };
     if (!game.inPort) {
-      const provisions = Math.max(0, next.provisions - (heads(next) * dt) / DAY);
+      const provisions = Math.max(0, next.provisions - (mouths(next) * dt) / DAY);
       const short = next.short || (provisions <= 0 && !inPort);
       if (short && !next.short) next = note(next, say.log('shortRations'));
       next = { ...next, provisions, short };

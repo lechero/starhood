@@ -454,9 +454,14 @@ describe('raiders', () => {
   it('sends the story’s shadow on the Ceres run, and answers for a captain who does not', () => {
     let game: Game = { ...lane(), story: { chapter: 4, done: [], began: 0, read: 4, purse: 2_500 } };
     game = tick(game, at(9 * DAY + 2 * HOUR, 'mars', 'coasting', 2.3));
+    // First they pick up the trail. With the radiators left open they are on her in a day.
+    expect(game.meeting).toBeUndefined();
+    expect(game.hunt?.meeting.id).toBe('raid-9');
+    for (let hour = 3; game.hunt; hour++) game = tick(game, at(9 * DAY + hour * HOUR, 'mars', 'coasting', 2.3));
     expect(game.meeting).toBeDefined();
+    expect(game.at).toBeLessThan(10.5 * DAY);
     const purse = game.purse;
-    game = tick(game, at(9 * DAY + 9 * HOUR, 'mars', 'coasting', 2.3));
+    game = tick(game, at(game.at + 7 * HOUR, 'mars', 'coasting', 2.3));
     expect(game.meeting).toBeUndefined();
     expect(game.purse).toBeLessThan(purse);
     expect(castOffHold(game)).toBeUndefined();

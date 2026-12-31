@@ -2115,7 +2115,8 @@ export function shipView(
             workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
             controls: blend > 0 ? chartOverlays() : [],
-            pan: pan.x || pan.y ? pan : undefined,
+            // An encounter has its own frame, wherever the chart was slid to before it.
+            pan: !action && (pan.x || pan.y) ? pan : undefined,
           }
         : undefined;
       const sight = eyeOf && locked && !surfaceId ? { ...eyeOf, focal: focalOf(h) } : undefined;

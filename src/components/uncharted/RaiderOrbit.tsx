@@ -198,7 +198,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
             </div>
             <div>
               <small>{pic().done ? (pic().lost ? 'Hull critical' : 'Contact clear') : pic().early ? 'Passive watch' : 'Raider intercept'}</small>
-              <h2>{pic().early || pic().t.escape === 'slipped' ? 'Unknown courier' : pic().raider.name}</h2>
+              <h2>{(pic().early || pic().t.escape === 'slipped') && !game().meeting?.known ? 'Unknown courier' : pic().raider.name}</h2>
             </div>
           </div>
           <Show when={!pic().t.escape}>

@@ -161,6 +161,8 @@ export interface FlightOptions {
   /** False for a ship with no fleet: nobody sails with her or reports to her. */
   navy?: boolean;
   instruments?: (extra: unknown, now: number) => Instruments;
+  /** Seconds of flight a second, while her game needs a hand on something. Nothing: the clock runs as it was set. */
+  pace?: (extra: unknown) => number | undefined;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -313,6 +315,7 @@ export class ShipSession {
   readonly hull?: string;
   private readonly navy: boolean;
   private readonly instruments?: FlightOptions['instruments'];
+  private readonly pace?: FlightOptions['pace'];
   /** What a game that rides on this flight keeps in her save. The session
    * carries it and never reads it. */
   extra: unknown;
@@ -327,6 +330,7 @@ export class ShipSession {
     this.hull = options.hull;
     this.navy = options.navy ?? true;
     this.instruments = options.instruments;
+    this.pace = options.pace;
     if (typeof start !== 'number' && start.hull !== options.hull) throw new Error(OTHER_HULL);
     const saved = typeof start === 'number' ? undefined : start.extra;
     this.extra = options.open ? options.open(saved) : saved;
@@ -1954,7 +1958,14 @@ export class ShipSession {
       const departed = ship.phase !== 'arrived';
       const rate = ship.clock.rate || 1;
       const cap = this.helmRate();
-      catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic);
+      const pace = this.pace?.(this.extra);
+      if (pace) {
+        // The rate the captain chose is only lent, and is back when the game lets go.
+        const chosen = ship.clock.rate;
+        ship.clock.rate = Math.min(pace, cap);
+        catchUpShip(ship, seconds, cinematic);
+        ship.clock.rate = chosen;
+      } else catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic);
       if (departed) this.checkArrival();
       this.effectiveRate = (ship.clock.elapsed - before) / seconds;
     }

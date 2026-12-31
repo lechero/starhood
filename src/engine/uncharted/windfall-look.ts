@@ -97,3 +97,16 @@ export const pierLook = () => pier;
 export function showPier(next?: PierLook) {
   pier = next;
 }
+
+/** What her radiators are doing. Read each frame and eased there, so it stays out of the look: heat never rebuilds her hull. */
+export interface WindfallHeat {
+  /** 0 cold and dark, 1 as hot as they ever run. */
+  glow: number;
+  /** The louvres are shut over them. */
+  sealed: boolean;
+}
+let heat: WindfallHeat = { glow: 0, sealed: false };
+export const windfallHeat = () => heat;
+export function showHeat(next: WindfallHeat) {
+  heat = next;
+}
