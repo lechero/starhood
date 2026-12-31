@@ -5,7 +5,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
-import { portSkip, portStop, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
+import { portSkip, portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
 import { ShorePip } from './Pip';
@@ -42,7 +42,27 @@ export function PortFooter(props: {
   );
 }
 
-/** The next event is a shortcut. The readout always opens the duration picker. */
+function DayMarkers(props: { turn: number }) {
+  return (
+    <svg class="uc-day-markers" viewBox="-50 -50 100 100" aria-hidden="true">
+      <g transform={`rotate(${props.turn})`}>
+        <g transform="translate(0 39)">
+          <circle r="10" fill="#281e14" stroke="#996936" />
+          <circle r="4" fill="#ffce65" />
+          <path d="M0 -7.5v1.6M0 7.5V5.9M-7.5 0h1.6M7.5 0H5.9M-5.3 -5.3l1.2 1.2M5.3 -5.3 4.1 -4.1M-5.3 5.3l1.2 -1.2M5.3 5.3 4.1 4.1"
+            stroke="#ffda82" stroke-width="1.5" stroke-linecap="round" />
+        </g>
+        <g transform={`translate(0 -39) rotate(${-props.turn})`}>
+          <circle r="10" fill="#101e36" stroke="#587fa5" />
+          <path d="M6 2A6.4 6.4 0 1 1-2 -6A6.2 6.2 0 0 0 6 2Z" fill="#c7e5ff" />
+          <circle cx="3.5" cy="-3.5" r="1.2" fill="#e1f3ff" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Skip to the next event or pick a duration. The readout always opens the picker. */
 export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   const { game, now } = usePlay(() => props.deck, () => props.ui);
   const stop = createMemo(() => portStop(game()));
@@ -51,7 +71,8 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   const shortcut = () => skip() ? 'Pause skip' : stop()?.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip ahead';
   const running = () => !!skip() || (shuttle() ? !props.ui.shuttlePaused() : !props.deck.status().paused);
   const ms = () => unixMsFromJd(props.deck.status().jd);
-  const utc = createMemo(() => new Date(Math.round(ms() / 1000) * 1000).toISOString());
+  const seconds = createMemo(() => Math.round(ms() / 1000));
+  const clock = createMemo(() => portTime(seconds()));
   const left = () => remaining(((skip() ?? stop())?.until ?? 0) - now());
   const [hours, setHours] = createSignal(1);
   const [minutes, setMinutes] = createSignal(0);
@@ -73,6 +94,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   const finish = () => {
     const next = stop();
     if (next) start(next.until - now());
+    else menu.showModal();
   };
   onSettled(() => {
     const keys = (e: KeyboardEvent) => {
@@ -91,22 +113,22 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   });
   return (
     <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
-      <Show when={skip() || stop()}>
-        <button class="uc-skip" aria-label={shortcut()}
-          title={skip() ? 'Pause skip' : stop()?.label} onClick={() => skip() ? toggle() : finish()}>
-          <span><Glyph name="faster" size={15} />{shortcut()}</span>
-          <b>{left()}</b>
-        </button>
-      </Show>
+      <button class="uc-time" aria-label="Choose skip duration" aria-haspopup="dialog"
+        aria-description={clock().label + ' UTC'} title={clock().iso.slice(0, 10) + ' · UTC · Choose skip duration'}
+        onClick={() => menu.showModal()}>
+        <time datetime={clock().iso}>{clock().label}</time>
+        <Glyph name="down" size={12} />
+      </button>
+      <button class="uc-skip" aria-label={shortcut()} aria-haspopup={!skip() && !stop() ? 'dialog' : undefined}
+        title={skip() ? 'Pause skip' : stop()?.label ?? 'Choose skip duration'} onClick={() => skip() ? toggle() : finish()}>
+        <span><Glyph name="faster" size={15} />{shortcut()}</span>
+        <Show when={skip() || stop()}><b>{left()}</b></Show>
+      </button>
       <button class="uc-play" aria-label={running() ? 'Pause clock' : 'Play clock'} aria-keyshortcuts="Space"
         title={running() ? 'Pause clock' : 'Play clock'} onClick={toggle}>
         <ClockFace ms={ms()} notches={12} lit={skip() ? 12 : running() ? 3 : 0} />
+        <DayMarkers turn={clock().turn} />
         <i>{running() ? <PauseIcon /> : <PlayIcon />}</i>
-      </button>
-      <button class="uc-time" aria-label="Choose skip duration" aria-haspopup="dialog"
-        title={utc().slice(0, 10) + ' · UTC · Choose skip duration'} onClick={() => menu.showModal()}>
-        <time datetime={utc()}>{utc().slice(11, 19)}</time>
-        <Glyph name="down" size={12} />
       </button>
       <dialog class="uc-skip-menu" ref={menu} aria-label="Skip ahead">
         <header><strong>Skip ahead</strong>
