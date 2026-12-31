@@ -193,14 +193,14 @@ function Markets(props: Orders & Pick<Desk, 'bid'>) {
             <b>Supply</b>
             {kg(data().supply)}
           </div>
-          <div class="ex-track">
+          <div class="ex-trade-bar">
             <i style={{ width: (100 * data().supply) / scale() + '%' }} />
           </div>
           <div class="ex-pair">
             <b>Demand</b>
             {kg(data().demand)}
           </div>
-          <div class="ex-track ex-demand">
+          <div class="ex-trade-bar ex-demand">
             <i style={{ width: (100 * data().demand) / scale() + '%' }} />
           </div>
           <p>
@@ -286,7 +286,7 @@ function Contracts(props: Orders & { sign: Desk['sign'] }) {
                     <b>Delivered</b>
                     {kg(offer().delivered * podKg)} / {kg(offer().pods * podKg)}
                   </div>
-                  <div class="ex-track">
+                  <div class="ex-trade-bar">
                     <i style={{ width: (100 * offer().delivered) / offer().pods + '%' }} />
                   </div>
                   <Show
