@@ -944,13 +944,14 @@ export function shipView(
     h: number,
     systems: Distribution,
     flights: Flights,
+    preview = false,
   ) {
     const box = scope.getBoundingClientRect(),
       base = canvas.getBoundingClientRect();
     const cx = box.left - base.left + box.width / 2,
       cy = box.top - base.top + box.height / 2;
     camera.near = 0.02;
-    camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
+    camera.setViewOffset(w, h, preview ? 0 : w / 2 - cx, preview ? 0 : h / 2 - cy, w, h);
     const focal = (h * camera.projectionMatrix.elements[5]) / 2;
     camera.position.set(0, 0, 0);
     shipOrbit(map.azimuth, map.polar, camera.quaternion);
@@ -1178,6 +1179,18 @@ export function shipView(
   return {
     map,
     reset,
+    // Use Navigation's camera, hull, worlds and station in the clear area
+    // of a modal chart. The usual render restores the deck's dimensions.
+    previewRoute(ctx: CanvasRenderingContext2D, s: DeckStatus, map: CourseFrame, systems: Distribution) {
+      const { width: w, height: h } = map;
+      if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
+        renderer.setSize(w, h, false);
+      renderCourse(s, map, w, h, systems, securedFlights, true);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.drawImage(canvas, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    },
     // Let the next click on the fleet chart aim an order instead of selecting.
     armAim(on: boolean) {
       aimArmed = on;

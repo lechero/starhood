@@ -4,6 +4,7 @@ import { stoodIn } from '~/lib/uncharted/game';
 import { buyFuel } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
+import type { WindowChoice } from '~/lib/uncharted/job-route';
 import type { Skip } from '~/lib/uncharted/port-clock';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
@@ -39,6 +40,8 @@ function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch
 
 export function createUi() {
   const first = stood();
+  // Only a date to compare on the next visit. Never part of flight orders or the save.
+  let choice: WindowChoice | undefined;
   const [board, setBoard] = createSignal<BoardId>();
   const [selected, watch] = createSignal<number>();
   const [posting, setPosting] = createSignal<string>();
@@ -126,6 +129,8 @@ export function createUi() {
     watch,
     posting,
     setPosting,
+    routeChoice: () => choice,
+    rememberWindow: (next?: WindowChoice) => { choice = next; },
     setBoard,
     toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
     ashore,

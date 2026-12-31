@@ -159,6 +159,7 @@ import {
 } from '~/engine/ship-zoom';
 import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
+import { routePreview } from '~/engine/route-preview';
 import type { CourseTarget } from '~/engine/ship-course';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
@@ -3308,9 +3309,17 @@ export function ShipDeck(props: {
       }
     },
   );
+  let routeInspection: ReturnType<typeof routePreview> | undefined;
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
+    if (routeInspection) {
+      // Hold all clocks, including accelerated berth work and shuttle returns.
+      const systems = grid();
+      const renderer = view;
+      routeInspection.paint(renderer && ((ctx, sky, map) => renderer.previewRoute(ctx, sky, map, systems)));
+      return;
+    }
     const frameSeconds = last ? Math.max(0, (time - last) / 1000) : 1 / 60;
     const dt = Math.min(frameSeconds, 0.1);
     last = time;
@@ -4333,6 +4342,17 @@ export function ShipDeck(props: {
         navigation(true);
       }
     },
+    previewRoute(canvas, course) {
+      routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake);
+      wake();
+      return () => {
+        routeInspection?.dispose();
+        routeInspection = undefined;
+        last = 0;
+        atMs = Date.now();
+        wake();
+      };
+    },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
     watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     onRoute: routeLens,
@@ -4426,7 +4446,7 @@ export function ShipDeck(props: {
     wake();
     const checkpoint = () => {
       if (patrolRun()) endPatrolRun();
-      else store.write(session, encounter.remote() ? Date.now() : atMs);
+      else store.write(session, routeInspection || encounter.remote() ? Date.now() : atMs);
     };
     const visibility = () => {
       last = 0;
