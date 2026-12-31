@@ -6,6 +6,7 @@ import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
 import { dig, digHold, knownRange, leftIn, recall, siteOf, trip } from '~/lib/uncharted/claims';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
+import { accepting, convoyDrive, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
 import { answerSignal, cameAboard, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
@@ -137,12 +138,20 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   // The advisor and Status offer the same move, with a shorter button on the deck.
   const plot = (to: TownId) => {
     ui().setBoard(undefined);
-    deck().course(towns[to].world, destination(to)?.stop);
+    const s = game().convoy;
+    deck().course(towns[to].world, destination(to)?.stop, s?.to === to ? convoyDrive : undefined);
   };
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
     if (g.busy || runsOf(g).length || !here) return;
+    const reserved = g.convoy;
+    const reminder = convoyReminder(g);
+    if (reserved && reminder && !accepting(reserved, g.at)) {
+      if (reserved.from !== here) return { label: 'Return to port', title: 'Return to muster', hint: reminder, run: () => plot(reserved.from) };
+      if (launching(reserved, g.at)) return { label: 'Plot convoy course', title: 'Review protected departure', hint: reminder, run: () => plot(reserved.to) };
+      return { label: 'Status', title: 'Check reservation', hint: reminder + ' Skip ahead to departure.', run: () => ui().setBoard('port') };
+    }
     const report = firstBriefing(g, deck().status().plot?.name);
     if (report) return { label: 'Go ashore', title: 'Go ashore at Highport', hint: report, run: () => ashore() };
     const due = moonArrival(g);
@@ -212,6 +221,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (status.planning || status.course?.target !== 'moon' || status.course.passage || props.deck.preview()) return;
     return moonFlight(game(), status.phase, status.destination?.port.name);
   });
+  createEffect(
+    () => game().log,
+    (log, previous) => {
+      if (!previous) return;
+      const entry = log.find(row => row.who === 'Pip');
+      if (entry && !previous.includes(entry)) props.deck.tell('Pip · ' + entry.text);
+    },
+  );
   const landed = createMemo(() => !!moonArrival(game()));
   const mark = createMemo(() => {
     const status = props.deck.status();
@@ -219,16 +236,20 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   });
   // A folded briefing at departure must not silence the arrival report.
   const [choice, setChoice] = createSignal<{ seed: number; ashore: number; view: string; open: boolean }>();
+  const convoyPhase = () => {
+    const s = game().convoy;
+    if (s && !inFormation(game()) && !accepting(s, game().at)) return launching(s, game().at) ? 'depart' : 'muster';
+  };
   const view = () => props.deck.preview() ? 'preview' : props.deck.helm.shown() ? 'helm' :
-    props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
-    crossing() ? (props.deck.status().phase === 'braking' ? 'approach' : 'crossing') : 'deck';
+    convoyPhase() ?? (props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
+    crossing() ? (props.deck.status().phase === 'braking' ? 'approach' : 'crossing') : 'deck');
   const expanded = createMemo(() => {
     if (props.ui.board() || props.deck.sheet() || props.deck.fan.open()) return false;
     const g = game();
     if (g.meeting || g.signal || unread(g)) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
-    return view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
+    return !!convoyPhase() || view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
   });
   const togglePip = () => {
     if (props.ui.board()) props.ui.setBoard(undefined);
@@ -261,7 +282,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + '. I’ll track the flight.' :
       g.busy ? g.busy.what + '. Use Skip ahead to reach the next event.' :
       ways.where() + '. ' + (g.inPort ? 'Choose our next destination, Captain.' : 'I’ll keep an eye on our fuel and stores.');
-    return { label: 'Status', title: 'Ship status', hint, run: () => board('port', false) };
+    const reminder = convoyReminder(g);
+    return { label: 'Status', title: 'Ship status', hint: reminder ? reminder + ' ' + hint : hint, run: () => board('port', false) };
   });
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   const trackOrder = createMemo(() => {
@@ -335,7 +357,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <em title="Jobs in hand">{game().jobs.length}</em>
         </Show>
       </button>
-      <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock && (props.ui.skip() || portStop(game()))}>
+      <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock &&
+          (props.ui.skip() || (!props.deck.status().planning && portStop(game())))}>
         <PortClock deck={props.deck} ui={props.ui} />
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
@@ -369,6 +392,16 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               )}
             </Show>
           </div>
+        </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && inFormation(game())}>
+          {s => (
+            <aside class="uc-screen" aria-label="Convoy in formation">
+              <Icon name="convoy" size={22} />
+              <div><strong>Convoy · {escort(s()).lead} + {escort(s()).wing}</strong>
+                <span>Protected to {towns[s().to].name} · Capt. {escort(s()).captain}</span>
+              </div>
+            </aside>
+          )}
         </Show>
         <Show when={message()}>
           {(call) => <Radio call={call()} open={() => board('port', false)} />}
@@ -511,6 +544,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   createEffect(
     () => ({
       pods: usedPods(game()),
+      escorts: inFormation(game()) ? escort(game().convoy!) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
@@ -602,6 +636,21 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </article>
                 )}
               </Show>
+              <Show when={game().convoy}>{s =>
+                <article class="uc-cover">
+                  <strong>{escort(s()).name} · {towns[s().to].name}</strong>
+                  <Show when={inFormation(game())} fallback={<>
+                    <p>Reserved · {convoyTime(game(), s().depart)} UTC · {cr(escort(s()).fee)} at departure</p>
+                    <p>{convoyReminder(game())}</p>
+                    <Show when={launching(s(), game().at) && town() === s().from}>
+                      <button class="uc-go" onClick={() => plot(s().to)}>Plot convoy course</button>
+                    </Show>
+                    <button class="uc-go" data-quiet onClick={() => act(g => withdrawConvoy(g, s()))}>Withdraw reservation</button>
+                  </>}>
+                    <p>{escort(s()).faction} · {escort(s()).lead} and {escort(s()).wing}. Leaving this course ends protection.</p>
+                  </Show>
+                </article>
+              }</Show>
               <button class="uc-balance" onClick={() => props.ui.setBoard('ledger')}>
                 <b><Icon name="purse" size={20} />{cr(game().purse)}</b>
                 <span>Wages · {cr(wagesPerDay(game()))}/day<small>{cr(game().owed)} owed ›</small></span>

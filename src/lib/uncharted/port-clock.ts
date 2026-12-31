@@ -1,3 +1,4 @@
+import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
 import { HOUR, type Game } from './types';
 
@@ -7,6 +8,8 @@ export interface Skip { until: number; speed: number }
 /** Present the nearest event, even when work and a shuttle run overlap. */
 export function portStop(g: Game): PortStop | undefined {
   const stops: PortStop[] = [];
+  const convoy = convoyStop(g);
+  if (convoy) stops.push(convoy);
   if (g.busy) stops.push({ until: g.busy.until, label: g.busy.what });
   const run = runsOf(g)[0];
   if (run) stops.push({ until: run.until, label: 'Shuttle return' });

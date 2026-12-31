@@ -77,7 +77,7 @@ export type Trip = ReturnType<typeof jobTrip>;
 
 /** The launch yard follows a maintained parking orbit. Later calls use the actual
  * numbered berth, including the fixed berths out in the belt. */
-function crossing(epoch: number, from: TownId, to: TownId, slot: number | null | undefined, check: Check, mass: MassProfile, aboard: number) {
+export function crossing(epoch: number, from: TownId, to: TownId, slot: number | null | undefined, check: Check, mass: MassProfile, aboard: number) {
   const origin = towns[from].world, target = towns[to].world;
   const yard = slot === null && origin === 'earth' ? new FlightSimulation(livingSol, origin, epoch) : undefined;
   const stationSlot = yard ? undefined : slot ?? beltSite(origin)?.slot ?? 0;

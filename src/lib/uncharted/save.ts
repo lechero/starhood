@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { departures, sameSailing } from './convoys';
 import { mateAt } from './crew';
 import { newGame } from './game';
 import { tradeCap } from './reputation';
@@ -82,6 +83,7 @@ export const gameSchema = v.object({
     active: v.optional(shuttleTrip),
     receipt: v.optional(text),
   })),
+  convoy: v.optional(v.object({ from: town, to: town, depart: count, arrival: v.optional(count) })),
   call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count, portLaunch: v.optional(v.boolean()) })),
   busy: v.optional(v.object({ until: n, what: text })),
   seen: partial(townIds, v.object({ day: n, prices: partial(goodsIds, n) })),
@@ -171,6 +173,12 @@ export function readGame(saved: unknown): Game | undefined {
   const read = v.safeParse(gameSchema, saved);
   if (!read.success) return;
   const { shuttle, ...game } = read.output;
+  const reservation = game.convoy;
+  if (reservation) {
+    const { from, to, depart, arrival } = reservation;
+    if (arrival !== undefined && arrival < depart) return;
+    if (!departures(from, depart, to).some(s => sameSailing(reservation, s))) return;
+  }
   const pilots = new Set<string | undefined>();
   const available = (id: string) => game.crew.some((m) => m.station === 'pilot' && m.id === id);
   for (const { away } of game.craft) {

@@ -39,13 +39,9 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     },
     sooner => { if (sooner) props.ui.setSkip(sooner); },
   );
-  createEffect(
-    () => {
-      const jump = skip();
-      return !!jump && (now() >= jump.until || props.deck.preview());
-    },
-    done => { if (done) props.ui.setSkip(undefined); },
-  );
+  // Stop on the same live clock tick as muster or departure.
+  const finishSkip = () => props.ui.setSkip(undefined);
+  createEffect(() => props.deck.preview(), preview => { if (preview) finishSkip(); });
   createEffect(
     () => {
       const first = runs()[0];
@@ -53,7 +49,8 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       const jump = skip();
       if (!jump && !first) return;
       return {
-        until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching, skip: !!jump,
+        until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching,
+        finishSkip: jump ? finishSkip : undefined,
         focus: watching && focus() ? trip()?.cradle : undefined,
       };
     },

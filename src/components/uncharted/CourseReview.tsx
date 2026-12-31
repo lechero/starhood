@@ -3,6 +3,8 @@ import { StationOrbits } from '~/components/ship/FlightLeg';
 import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
+import { convoyReminder, escort, launching, matchesLane } from '~/lib/uncharted/convoys';
+import { cr, type Game } from '~/lib/uncharted/types';
 import { plottedDelivery, stationPicture } from './course';
 import './course.css';
 
@@ -26,6 +28,12 @@ export function Destination(props: { mark: CourseMark }) {
 }
 
 export function CourseReview(props: CourseReviewProps) {
+  const game = () => props.deck.played() as Game;
+  const sailing = () => {
+    const s = game().convoy, c = props.deck.status().course;
+    return s && c && matchesLane(s, c.origin, c.target) ? s : undefined;
+  };
+  const withEscort = () => !!sailing() && launching(sailing()!, game().at);
   const [more, setMore] = createSignal(false);
   const delivery = createMemo(() => plottedDelivery(props.deck));
   return (
@@ -49,6 +57,9 @@ export function CourseReview(props: CourseReviewProps) {
           <strong>Pip</strong><span>{trip().port}</span><b>{trip().margin}</b>
         </div>
       }</Show>
+      <Show when={sailing()}>{s => <p class="uc-launch-note">
+        {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
+      </p>}</Show>
       <div class="uc-course-keys">
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>
@@ -57,7 +68,7 @@ export function CourseReview(props: CourseReviewProps) {
           <PlayIcon /><span>Preview</span>
         </button>
         <button class="uc-launch" title={props.recovering ? 'Recover Petrel' : 'Execute course'} onClick={() => props.execute()}>
-          <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : 'Execute'}</span>
+          <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : withEscort() ? 'Depart' : 'Execute'}</span>
         </button>
       </div>
       <Show when={more()}>

@@ -1,4 +1,5 @@
 import { escapeOdds, tollFor } from '../world/encounters';
+import { escort, inFormation } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
 import { book, note } from './money';
@@ -33,6 +34,13 @@ export function holdWorth(game: Game) {
  * Mars to Ceres is 0.87 AU of it, about an even chance with a full hold.
  */
 export const meetingChance = (game: Game) => 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000);
+/** The cutters screen two thirds of the exposure. If a raider gets
+ * through, one covers our escape while the other brings her guns to bear. */
+export const escortPoints = 15;
+export const storyRaider = (game: Game, au: number) =>
+  game.story?.chapter === 4 && game.tally.meetings === 0 && au > PATROLLED_AU + 0.15;
+export const laneRisk = (rate: number, exposedAU: number, protectedLane: boolean) =>
+  1 - Math.exp(-rate * exposedAU / (protectedLane ? 3 : 1));
 const beyond = (au: number) => Math.max(PATROLLED_AU, au);
 
 /** Draw the day's meeting, the same for the same save and day. One meeting a crossing at most. */
@@ -45,7 +53,12 @@ export function drawMeeting(game: Game, au: number, forced = false): Game {
   let next: Game = { ...game, raids: { ...game.raids, day, au } };
   if (au < PATROLLED_AU) return next;
   if (game.raids.met < 0) return next;
-  if (!forced && roll(game.seed, 'raid', day) >= 1 - Math.exp(-meetingChance(game) * moved)) return next;
+  const convoy = inFormation(game);
+  const draw = roll(game.seed, 'raid', day);
+  if (!forced && draw >= laneRisk(meetingChance(game), moved, false)) return next;
+  if (!forced && convoy && draw >= laneRisk(meetingChance(game), moved, true)) {
+    return note(next, escort(convoy).lead + ' turned ' + abroad(game, day).name + ' away from our convoy.', 'Pip');
+  }
   const raider = abroad(game, day);
   const pay = game.jobs.reduce((n, j) => n + j.pay, 0) + holdWorth(game) * 0.5;
   const meeting: Meeting = { id: 'raid-' + day, raider: raider.name, at: game.at, toll: tollFor(pay), hull: raider.hull };
@@ -82,6 +95,8 @@ export function answers(game: Game, drop = 0) {
   ];
   if (drop) runParts.push([drop + ' pods dropped astern', Math.min(20, Math.round(drop * 1.5))]);
   if (game.bench.decoys) runParts.push(['Decoys', 6]);
+  const convoy = !m.site && inFormation(game);
+  if (convoy) runParts.push([escort(convoy).wing + ' covers our escape', escortPoints]);
   const run = clamp(runParts.reduce((n, [, p]) => n + p, 0) / 100);
   const us = game.hull + 25 * 2 + (s.mounts - 2) * 18;
   const them = raider.hull + raider.guns * 30;
@@ -90,6 +105,7 @@ export function answers(game: Game, drop = 0) {
     ...fightPoints(game, s.hullPoints),
   ];
   if (game.bench.belts) fightParts.push(['Spare belts', 5]);
+  if (convoy) fightParts.push([escort(convoy).lead + ' returns fire', escortPoints]);
   const fight = clamp(fightParts.reduce((n, [, p]) => n + p, 0) / 100);
   return { meeting: m, raider, run, runParts, fight, fightParts, toll: m.toll, canPay: game.purse >= m.toll };
 }
