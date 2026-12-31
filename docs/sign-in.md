@@ -12,9 +12,14 @@ sign-in is simply off, and the Captain card says so.
    `openid`, `email` and `profile`. Publish it, or add testers while it is in
    testing.
 2. Under **Credentials → Create credentials → OAuth client ID**, choose
-   **Web application** and add:
-   - Authorised JavaScript origin: `https://starhood.hardlysimple.com`
-   - Authorised redirect URI: `https://starhood.hardlysimple.com/api/auth/google/callback`
+   **Web application** and add both addresses the game is served at:
+   - Authorised JavaScript origins: `https://voidmogul.com` and
+     `https://starhood.hardlysimple.com`
+   - Authorised redirect URIs: `https://voidmogul.com/api/auth/google/callback`
+     and `https://starhood.hardlysimple.com/api/auth/google/callback`
+
+   An address missing here still serves the game, but Google answers its
+   sign-in with `redirect_uri_mismatch`.
 3. Put the client on the cluster and restart the app:
 
    ```sh
@@ -25,6 +30,10 @@ sign-in is simply off, and the Captain card says so.
    `starhood/starhood-google`, which the Deployment reads (`k8s/app.yaml`),
    restarts the pod, and waits until `/api/auth/session` reports
    `"google":true`.
+
+Sign-in comes back to whichever address the player left from, and each address
+has its own session cookie. A captain who signed in at one signs in again at
+the other and finds the same career.
 
 `task deploy:signin:off` deletes the secret and restarts the app. Captains who
 signed in keep their saves on the server; they play as guests until it is back.

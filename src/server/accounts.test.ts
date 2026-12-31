@@ -116,6 +116,16 @@ describe('HTTP helpers', () => {
     expect(sameOrigin(request({ origin: 'null' }), env)).toBe(false);
   });
 
+  // Production: two hosts serve the game, so PUBLIC_URL is unset (k8s/app.yaml).
+  it('keeps each address to itself when PUBLIC_URL is unset', () => {
+    const at = (host: string, origin: string) =>
+      sameOrigin(request({ 'x-forwarded-proto': 'https', 'x-forwarded-host': host, origin }), {});
+    expect(at('voidmogul.com', 'https://voidmogul.com')).toBe(true);
+    expect(at('starhood.hardlysimple.com', 'https://starhood.hardlysimple.com')).toBe(true);
+    expect(at('voidmogul.com', 'https://starhood.hardlysimple.com')).toBe(false);
+    expect(at('voidmogul.com', 'https://evil.example')).toBe(false);
+  });
+
   it('writes HttpOnly cookies and reads them back', () => {
     const set = cookie('sh_session', 'tok/en', { maxAge: 60, secure: true });
     expect(set).toMatch(/HttpOnly/);

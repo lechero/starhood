@@ -233,7 +233,9 @@ JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hos
 
 ## Deploying
 
-Production is https://starhood.hardlysimple.com, on the hardlysimple k3s cluster (Hetzner), namespace `starhood`.
+Production is https://voidmogul.com, on the hardlysimple k3s cluster (Hetzner), namespace `starhood`. `www` redirects
+there. The first address, https://starhood.hardlysimple.com, serves the same game from the same pod, because guests'
+saves live in the browser under that host: carry them over before turning it into a redirect (`k8s/ingress.yaml`).
 `task deploy` runs `task check`, builds the linux/amd64 image from the working tree (`Dockerfile`), pushes it to
 Docker Hub as `fuentastic/starhood:<commit>`, applies `k8s/` over SSH on a node, and fails unless `/api/version`
 on the live site names the commit it built. Needs Docker logged in to Docker Hub and root SSH to a node
