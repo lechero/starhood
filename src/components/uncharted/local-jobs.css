@@ -61,11 +61,13 @@
 .uc-local-route svg {color:var(--tone)}
 .uc-local-run button,.uc-local-empty button {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:5px 12px;
-  background:linear-gradient(105deg,#a4f5d9,#65e1bd);color:#052b2a;
+  background:var(--go);color:var(--go-ink);
   border-radius:10px;font:670 14px/1.25 var(--font-sans);touch-action:manipulation;
 }
 .uc-local-run button:disabled {background:#183144;color:#b5cbdc;opacity:1}
-.uc-local-run button:enabled:hover,.uc-local-empty button:hover {background:#beffe7}
+.uc-local-run button:enabled:hover,.uc-local-empty button:hover {background:var(--go-lit)}
+/* Pip means one run: the other keys step back. */
+.uc-local:has(.uc-local-run[data-pick]) .uc-local-run:not([data-pick]) button:enabled {color:#9feaff;background:#15364e;box-shadow:inset 0 0 0 1px #6cc8ff4d}
 .uc-local-empty {justify-content:center;flex-direction:column;text-align:center;padding:18px 10px}
 .uc-local-empty button {margin-top:5px}
 .uc-local .uc-return {background:linear-gradient(135deg,#0e3342,#091d2d);border-color:#84edc966}
@@ -102,6 +104,14 @@
   .uc-local-run button {grid-column:2;grid-row:2/4}
   .uc-local-run p {grid-column:1;grid-row:3}
   .uc-local-route {grid-column:1/-1;grid-row:4}
+}
+
+/* Beside the key of a narrow phone the load would break at every word. The key takes the whole row. */
+@container (max-width:300px) {
+  .uc-town[data-panel] .uc-local .uc-local-run {
+    grid-template-columns:minmax(0,1fr);
+    & > :is(button,p,.uc-local-route) {grid-column:1;grid-row:auto}
+  }
 }
 
 /* Keep both offers together beside the agent on a landscape phone. */

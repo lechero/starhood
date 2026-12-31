@@ -185,22 +185,13 @@
   span {opacity:1;transition-delay:.12s}
   svg {translate:0 -20%;scale:.8}
 }
-/* Ashore the same two rings carry the station: departments outside, services inside. */
+/* Ashore the same fan carries the station: departments outside, services inside. */
 .uc-hub {
   position:absolute;pointer-events:auto;
   visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .25s
 }
 .uc-hub[data-open] {visibility:visible;opacity:1;transition-delay:0s}
-.uc-hub-location {
-  position:absolute;bottom:2px;left:50%;translate:-50% 0;display:flex;
-  gap:calc(var(--dock) + 10px);pointer-events:none
-}
-.uc-hub-location span {
-  width:var(--wing);height:54px;display:grid;align-content:center;justify-items:center;gap:4px;
-  color:#ecf9ff;font:650 14px/1.1 var(--font-sans);text-align:center;text-wrap:balance
-}
-.uc-hub-location small {text-transform:uppercase;letter-spacing:.1em;color:#78e6d7;font:600 10px var(--font-mono)}
-#uc-keepers,#uc-lift {
+#uc-keepers {
   position:absolute;left:50%;top:50%;width:0;height:0;
   visibility:hidden;transition:visibility 0s .32s;
   --spread:var(--fan);--reach:var(--radius);--size:var(--face)
@@ -212,36 +203,26 @@
 }
 /* A port with a claims office has eight. */
 #uc-keepers:has(button:nth-child(8)) {--size:calc(var(--face) * .74)}
-.uc-hub #uc-keepers:has(button:nth-child(8)) {--spread:148deg}
 #uc-keepers::before {
   content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
   width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
   border-radius:var(--reach) var(--reach) 0 0;clip-path:inset(0 0 calc(100% * cos(var(--spread) / 2)) 0);
   opacity:0;transition:opacity .2s,width var(--sweep),height var(--sweep)
 }
-#uc-lift {--reach:var(--inner);--size:var(--inner-size);--spread:112deg}
-#uc-keepers[data-open],.uc-hub[data-open] #uc-lift {visibility:visible;transition-delay:0s}
+#uc-keepers[data-open] {visibility:visible;transition-delay:0s}
 #uc-keepers[data-open]::before {opacity:1}
-:is(#uc-keepers,#uc-lift) button {
+#uc-keepers button {
   --angle:calc((var(--seat) / (var(--seats) - 1) - .5) * var(--spread));
   position:absolute;top:0;left:0;margin:calc(var(--size) / -2);width:var(--size);height:var(--size);
   border-radius:50%;padding:0;opacity:0;scale:.4;touch-action:manipulation;
   transition:scale .22s,opacity .18s,translate .25s,box-shadow .15s
 }
-#uc-keepers[data-open] button,.uc-hub[data-open] #uc-lift button {
+#uc-keepers[data-open] button {
   translate:calc(sin(var(--angle)) * var(--reach)) calc(-1 * cos(var(--angle)) * var(--reach));
   transition:translate var(--sweep),scale var(--sweep),opacity .2s,box-shadow .15s;
   opacity:1;scale:var(--outside);
   @starting-style {translate:0 0;opacity:0;scale:.4}
 }
-.uc-hub[data-open] #uc-lift button {scale:calc(.5 + var(--inside) * .55)}
-#uc-lift button {
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:#f0f9ff;font:610 10px/1.1 var(--font-sans);border:1px solid #77ccd989;
-  background:radial-gradient(circle at 50% 20%,#284b5b,#061622 72%);box-shadow:0 5px 16px #0009
-}
-#uc-lift svg {color:#92efed}
-#uc-lift button[data-reserved] {color:#91f5ca;border-color:currentColor}
 /* A keeper leans out of the lit cutaway, with a service mark on the sill. */
 .uc-pod {
   position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 3px 4px #000b)
@@ -287,7 +268,7 @@
   content:"";position:absolute;top:12%;right:7%;width:9px;height:9px;border-radius:50%;
   background:#ffce70;box-shadow:0 0 0 2px #38261a,0 0 10px #ffbf46
 }
-#uc-keepers[data-open] button:is(:hover,:focus-visible),.uc-hub[data-open] #uc-lift button:is(:hover,:focus-visible) {
+#uc-keepers[data-open] button:is(:hover,:focus-visible) {
   z-index:1;filter:drop-shadow(0 0 7px #70e7ff70)
 }
 #uc-keepers button:is(:hover,:focus-visible) .uc-pod-host img {translate:-50% -2%;scale:1.05}
@@ -316,17 +297,14 @@
     button[data-station=navigation] span {font-size:0}
     button[data-station=navigation] span::after {content:"Nav";font-size:10px}
   }
-  .uc-hub-location span {font-size:12px}
   #uc-keepers span {font-size:10px;padding:1px 4px}
   .uc-pod-sign {bottom:26%;border-width:1px;box-shadow:0 0 0 1px #03101c}
   #uc-keepers [data-waits]::after {width:7px;height:7px;right:5%}
-  #uc-lift button {font-size:8.5px;gap:2px}
   .am-berth {height:26px;width:26px;right:-5px}
 }
 @media (max-width:370px) {
   [data-berthed] {--near:.88}
   .uc-fan[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {--label:1.36}
-  .uc-hub-location span {font-size:11px;line-height:1.1;white-space:normal}
   #uc-keepers span {font-size:9px;padding:1px 3px}
   .uc-fan #uc-keepers span {font-size:9.5px}
 }
@@ -347,9 +325,9 @@
   .sd[data-hud] [data-berthed] {
     --sweep:0s;
     &, &::before, & > button::before, .am-berth, .uc-rings, .uc-ring-toggle,
-    :is(#uc-keepers,#uc-lift,#uc-stations)[data-open] button,
-    :is(#uc-keepers,#uc-lift,#uc-stations) :is(button,button span,button svg,.am-vitals),
-    #uc-keepers::before, #uc-keepers, #uc-lift {transition:none}
+    :is(#uc-keepers,#uc-stations)[data-open] button,
+    :is(#uc-keepers,#uc-stations) :is(button,button span,button svg,.am-vitals),
+    #uc-keepers::before, #uc-keepers {transition:none}
     #uc-stations[data-open] button span {transition-delay:0s}
   }
 }

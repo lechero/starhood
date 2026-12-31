@@ -4,7 +4,7 @@ import { castOffHold, tick } from './game';
 import { stow, usedPods } from './goods';
 import { payBerth } from './harbour';
 import { accept, board, load } from './jobs';
-import { LIMP_HULL, LOST_HULL, PATROLLED_AU, RAIDER_DAYS, TOW_FEE, WON_HULL, abroad, answers, drawMeeting, fight, holdWorth, meetingChance, payToll, raiders, run } from './raiders';
+import { LIMP_HULL, LOST_HULL, PATROLLED_AU, RAIDER_DAYS, TOW_FEE, WON_HULL, abroad, answers, counsel, drawMeeting, fight, holdWorth, meetingChance, payToll, raiders, run } from './raiders';
 import { readGame } from './save';
 import { begin, byLegs, captains, cross, provision, type Ship } from './sim';
 import { DEC_2026, facts, lying, ok, refusal } from './test-kit';
@@ -146,5 +146,19 @@ describe('U12: raiders on the lane', () => {
     const broke = tick({ ...lost!, purse: 50 }, facts(40 * DAY, 'ceres', 'arrived', 2.77));
     expect(broke.ledger.find((r) => r.text.startsWith('Tow into'))?.amount).toBe(-50);
     expect(broke.purse).toBeGreaterThanOrEqual(0);
+  });
+  it('names first the answer Pip would give at a claim: a sure fight, else the toll, else the better odds', () => {
+    const at = (game: Game): Game => ({ ...game, meeting: { id: 'jump-1', raider: 'Cold Tithe', at: game.at, toll: 900, hull: 70, site: 'claim' } });
+    const plain = at({ ...lane(), purse: 2_000 });
+    expect(counsel(plain)).toEqual(['pay', 'fight', 'run']);
+    const poor = { ...plain, purse: 100 };
+    const a = answers(poor)!;
+    expect(counsel(poor)).toEqual(a.fight > a.run ? ['fight', 'run', 'pay'] : ['run', 'fight', 'pay']);
+    const strong = { ...plain, hull: 100, equipment: { rail: true }, bench: { ...plain.bench, belts: 1 } } as Game;
+    expect(answers(strong)!.fight).toBeGreaterThan(0.7);
+    expect(counsel(strong)[0]).toBe('fight');
+    // Good odds are no comfort to a hull that a lost fight would leave limping.
+    expect(counsel({ ...strong, hull: LIMP_HULL + 20 })[0]).toBe('pay');
+    expect(counsel(lane())).toEqual([]);
   });
 });

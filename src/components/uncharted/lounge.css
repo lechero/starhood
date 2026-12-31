@@ -169,5 +169,13 @@
   .uc-joint-head .uc-seal {width:32px;height:32px}
   .uc-joint-head > b,.uc-relay header b {font-size:15.5px}
 }
+@container (width < 310px) {
+  /* The words run on below the fold here, so the face stays beside the name. */
+  .uc-speech > img {align-self:start;mask-image:linear-gradient(#000 78%,transparent)}
+  .uc-docked > img {width:50px}
+  .uc-docked .uc-docked-end {width:66px;max-width:none}
+  .uc-docked-hull {width:58px}
+  .uc-docked .uc-flag {padding-inline:7px;font-size:11.5px}
+}
 @media (prefers-reduced-motion:reduce) {.uc-crowd button,.uc-need i {transition:none}}
 }

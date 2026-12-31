@@ -32,8 +32,7 @@
 .uc-story[data-intro] footer {position:sticky;bottom:0;padding:12px 0 22px;background:linear-gradient(transparent,#0a1a2c 12px)}
 .uc-story footer .uc-go {gap:14px;min-height:44px}
 .uc-story footer .uc-go span {font-size:18px}
-.uc-story[data-intro] .uc-go {width:100%;margin:0;min-height:48px;background:#a4ecff;font-size:15px}
-.uc-story[data-intro] .uc-go:hover {background:#d6f8ff;color:#06131f}
+.uc-story[data-intro] .uc-go {width:100%;margin:0;min-height:48px;font-size:15px}
 
 /* Later pages are read with the flight still in view. */
 .sd > .uc-veil:has(> [data-page]) {
@@ -44,8 +43,6 @@
 .uc-story[data-page] h2 {font-size:22px}
 .uc-story[data-page] p {font-size:14.5px;line-height:1.5;text-wrap:pretty}
 .uc-story[data-page] .uc-go {width:100%;margin:3px 0 0;min-height:48px;font-size:15px}
-.uc-story[data-page] .uc-go:not([data-quiet]) {background:#a4ecff}
-.uc-story[data-page] .uc-go:not([data-quiet]):hover {background:#d6f8ff;color:#06131f}
 .uc-story[data-page] .uc-two {gap:8px}
 
 @media (max-width:680px), (max-height:620px) {
@@ -139,10 +136,10 @@
 .uc-bubble strong {font:700 16px/1.1 var(--font-sans);color:#94efff;letter-spacing:-.02em}
 .uc-bubble .uc-pip-action {
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
-  padding:0 12px;border-radius:12px;background:#a0ecff;color:#061a26;font:670 13px/1.15 var(--font-sans);
+  padding:0 12px;border-radius:12px;background:var(--go);color:var(--go-ink);font:670 13px/1.15 var(--font-sans);
 }
-.sd .uc-bubble .uc-pip-action:not(:disabled):hover {background:#d7faff;color:#061a26}
-.uc-bubble .uc-pip-action[data-skip] {color:#281809;background:linear-gradient(#ffda98,#ffba6b)}
+.sd .uc-bubble .uc-pip-action:not(:disabled):hover {background:var(--go-lit);color:var(--go-ink)}
+.uc-bubble .uc-pip-action[data-skip] {color:var(--skip-ink);background:var(--skip)}
 /* Nothing has to be done: only a look at something. */
 .uc-bubble .uc-pip-action:is([data-idle],[data-here]) {color:#bfe9fb;background:#12314a;box-shadow:inset 0 0 0 1px #6cc8ff40}
 .uc-pip-action svg {flex:none}

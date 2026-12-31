@@ -3,6 +3,8 @@ import { castOffHold } from './game';
 import { crossingSupplies, daysAboard, departureBill, portDues, provisionsQuote, type Bill, type BillRow } from './harbour';
 import type { ShoreAdvice } from './highport';
 import { board, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
+import { LIMP_HULL } from './raiders';
+import { runsOf } from './shuttle-roster';
 import { moonDelivery } from './story-script';
 import { towns } from './towns';
 import { DAY, cr, daysOf, type Game, type Offer, type PlaceId, type TownId } from './types';
@@ -106,27 +108,35 @@ export function debtAdvice(game: Game, place: PlaceId | undefined): ShoreAdvice 
   return { text: debt + 'Take “' + inShort(offer.title) + '”: ' + cr(offer.advance!) + ' of it is paid now, and that clears us.', pick: offer.id };
 }
 
+/** What holds her at a berth that is paid for, with the key that gets her out of it. */
+function wayOut(game: Game, place: PlaceId | undefined, hold: string): ShoreAdvice {
+  if (runsOf(game).length || game.busy) return { text: hold, skip: true };
+  if (game.hull <= LIMP_HULL) return place === 'yard' ? { text: hold, pick: 'repairs' } : { text: hold, door: 'yard' };
+  if (game.craft.some(craft => craft.away)) return { text: hold, door: 'aboard', board: 'belt' };
+  return { text: hold };
+}
+
 /** Fees, wages, fuel and stores for a crossing, in that order. Nothing back means she is ready to go. */
 export function stockUp(game: Game, place: PlaceId | undefined, fuelKg: number, from: TownId, to: TownId, lead: string): ShoreAdvice | undefined {
   const name = towns[to].name;
   const trip = crossingSupplies(game, from, to);
   const owed = portDues(game);
-  if (owed > game.purse) return debtAdvice(game, place) ?? { text: 'We’re ' + cr(owed - game.purse) + ' short for docking fees and wages. Try a local shuttle run.' };
+  if (owed > game.purse) return debtAdvice(game, place) ?? { text: 'We’re ' + cr(owed - game.purse) + ' short for docking fees and wages. Try a local shuttle run.', local: true };
   const office = (text: string): ShoreAdvice => place === 'harbour' ? { text, pick: 'bill' } : { text: lead, door: 'harbour' };
   // Fees first: what else holds her in port is told once the berth is settled.
   const hold = game.call?.berthPaid ? castOffHold(game) : undefined;
-  if (hold) return { text: hold };
+  if (hold) return wayOut(game, place, hold);
   const bill = departureBill(game, to, fuelKg);
   if (!bill) return;
-  if (bill.far) return { text: 'The crossing to ' + name + ' is longer than our stores will last. Check the route before leaving.' };
+  if (bill.far) return { text: 'The crossing to ' + name + ' is longer than our stores will last. Check the route before leaving.', course: to };
   if (bill.ready) return;
   if (!bill.short) return office(billWords(game, bill));
   // Not enough for all of it. Pay what can be paid here, and say what is missing.
   if (owed && place !== 'harbour') return { text: lead, door: 'harbour' };
-  if (owed) return { text: 'Settle the ' + cr(owed) + ' we owe here first. For fuel and food to ' + name + ' we’re ' + cr(bill.short) + ' short. Try a local shuttle run.' };
+  if (owed) return { text: 'Settle the ' + cr(owed) + ' we owe here first. For fuel and food to ' + name + ' we’re ' + cr(bill.short) + ' short. Try a local shuttle run.', local: true };
   const stores = provisionsQuote(game, from, trip.stores);
-  if (daysAboard(game) < trip.minimum && stores.partial) return { text: 'We’re short on provisions. Try a local shuttle run to cover the crossing.' };
-  return { text: 'We need more credits for fuel. Check Shuttles for a local run.' };
+  if (daysAboard(game) < trip.minimum && stores.partial) return { text: 'We’re short on provisions. Try a local shuttle run to cover the crossing.', local: true };
+  return { text: 'We need more credits for fuel. Try a local shuttle run.', local: true };
 }
 
 /** What the one bill covers, in Pip's words. */

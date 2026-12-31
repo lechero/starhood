@@ -7,12 +7,18 @@ import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { hoursLeft } from '~/lib/uncharted/game';
-import { forHere } from '~/lib/uncharted/jobs';
+import { forHere, freeCabins } from '~/lib/uncharted/jobs';
 import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
+import { usedPods } from '~/lib/uncharted/goods';
+import { daysAboard } from '~/lib/uncharted/harbour';
+import { cr, daysOf } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
+import { Icon } from './icons';
 import { ShorePip } from './Pip';
-import { usePlay, type Ui } from './play';
+import { Purse } from './Purse';
+import { tonnes, usePlay, type Ui } from './play';
 import './port-clock.css';
 
 /** Outside the scrolling counter, including when you use a station lift or hard dock. */
@@ -48,6 +54,23 @@ export function PortFooter(props: {
       {props.children}
       <PortClock deck={props.deck} ui={props.ui} room={props.room} />
     </footer>
+  );
+}
+
+/** What the ship has and holds, in one row. Every room and bridge shows the same row, so no counter has to repeat it. */
+export function ShipState(props: { deck: DeckFrame; ui: Ui }) {
+  const { game, fuel } = usePlay(() => props.deck, () => props.ui);
+  const s = () => sheet(game());
+  return (
+    <div class="uc-ship-status">
+      <span title="Purse"><Icon name="purse" /> <Purse credits={game().purse} /></span>
+      <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())}<i> of {tonnes(s().tankKg)}</i></span>
+      <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
+      <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
+      <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
+      <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
+      <span title="Crew"><Icon name="crew" /> {game().crew.length}{game().owed >= 1 ? ' · ' + cr(game().owed) + ' owed' : ''}</span>
+    </div>
   );
 }
 

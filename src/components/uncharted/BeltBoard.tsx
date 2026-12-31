@@ -19,6 +19,9 @@ import { usePlay, type Ui } from './play';
 import './belt.css';
 
 const risks = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' };
+/** The one reason that closes every key in a list. It is said once, over the list. */
+const shared = (holds: (string | undefined)[]) => holds.length > 1 && holds.every((hold) => hold === holds[0]) ? holds[0] : undefined;
+
 const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 
 /** The mining desk: where to look, what was found, and what stands on the rocks that are hers. */
@@ -43,6 +46,16 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     const open = findsAt(game(), fields().length ? world() : undefined).filter((find) => !find.filed);
     return [...open.filter((find) => !find.cored || find.rock.site), ...open.filter((find) => find.cored && !find.rock.site)];
   });
+  /** What keeps every craft from digging, whatever the claim. The rows then stay short. */
+  const noDig = createMemo(() => {
+    const g = game();
+    const holds = g.deeds.filter((deed) => leftIn(g, deed) > 0).map((deed) => digHold(g, digger(g, deed.site), deed.site));
+    return holds.length === 1 ? holds[0] : shared(holds);
+  });
+  /** A drill pack is fitted at a yard: where there is one, it is a key away. */
+  const packHere = () => !!game().call && towns[game().call!.town].places.includes('yard') && /drill pack/.test(noDig() ?? '');
+  const noSurvey = createMemo(() => shared(fields().filter((region) => unseen(game(), region.id)).map((region) => surveyHold(game(), region.id))));
+  const noCore = createMemo(() => shared(finds().filter((find) => !find.cored).map((find) => coreHold(game(), find.id))));
   const out = createMemo(() => game().craft.map((craft, i) => ({ craft, i })).filter(({ craft }) => craft.away));
   function run(move: (game: Game) => Did) {
     const made = act(move);
@@ -119,10 +132,16 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </ul>
       </Show>
 
+      <Show when={noDig()}>
+        <p class="uc-no-dig"><span>{noDig()}</span>
+          <Show when={packHere()}><button class="uc-deal" onClick={() => props.ashore('yard')}>Fit one here</button></Show>
+        </p>
+      </Show>
+
       <Show when={rocks().length}>
         <h3>Your rocks</h3>
         <For each={rocks()} keyed={(deed) => deed.site}>{(deed) =>
-          <OwnRock game={game()} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} run={run} now={now()} />
+          <OwnRock game={game()} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()} />
         }</For>
       </Show>
 
@@ -137,7 +156,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
                 <small>{goodsNames[siteOf(deed().site)!.ore]} · {deed().taken} pods out · {deed().state === 'empty' ? 'empty' : 'paper says ' + knownRange(game(), siteOf(deed().site)!).join(' to ')}</small>
                 <Bunker game={game()} deed={deed()} />
               </span>
-              <Works game={game()} deed={deed()} run={run} />
+              <Works game={game()} deed={deed()} said={!!noDig()} run={run} />
             </li>
           }</For>
         </ul>
@@ -149,18 +168,20 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         <h3>Regions round {townOn(world()!)?.worldName}
           <button class="uc-on-chart" onClick={chart}>On the chart</button>
         </h3>
+        <Show when={noSurvey()}><p class="uc-hint uc-why">{noSurvey()}</p></Show>
         <ul class="uc-regions">
           <For each={fields()}>{(region) =>
-            <RegionRow game={game()} region={region} pick={meant(region.id)} onSurvey={() => run((g) => survey(g, region.id))} />
+            <RegionRow game={game()} region={region} pick={meant(region.id)} said={!!noSurvey()} onSurvey={() => run((g) => survey(g, region.id))} />
           }</For>
         </ul>
       </Show>
 
       <Show when={finds().length}>
         <h3>On the plot · {finds().length}</h3>
+        <Show when={noCore()}><p class="uc-hint uc-why">{noCore()}</p></Show>
         <ul class="uc-finds">
           <For each={finds()} keyed={(find) => find.id}>{(find) =>
-            <FindItem game={game()} find={find()} pick={meant(find().id)} onCore={() => runAt(core, find().id)}
+            <FindItem game={game()} find={find()} pick={meant(find().id)} said={!!noCore()} onCore={() => runAt(core, find().id)}
               office={!!game().call && towns[game().call!.town].places.includes('claims')} onFile={() => props.ashore('claims')} />
           }</For>
         </ul>
@@ -169,7 +190,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   );
 }
 
-function RegionRow(props: { game: Game; region: Region; pick: boolean; onSurvey: () => void }) {
+function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boolean; onSurvey: () => void }) {
   const left = () => unseen(props.game, props.region.id);
   const hold = createMemo(() => surveyHold(props.game, props.region.id));
   return (
@@ -178,6 +199,7 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; onSurvey:
         <b>{props.region.name}</b>
         <small><i>{risks[props.region.risk]}</i> · {(props.region.far * 1000).toLocaleString('en-US')} km out</small>
         <p>{props.region.word}</p>
+        <Show when={left() && !props.said && hold()}><small class="uc-why">{hold()}</small></Show>
         <span class="uc-seen" role="img" aria-label={props.region.rocks - left() + ' of ' + props.region.rocks + ' rocks on the plot'}>
           <For each={Array.from({ length: props.region.rocks }, (_, i) => i)}>{(i) => <i data-on={i < props.region.rocks - left()} />}</For>
         </span>
@@ -189,7 +211,7 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; onSurvey:
   );
 }
 
-function FindItem(props: { game: Game; find: FindRow; pick: boolean; office: boolean; onCore: () => void; onFile: () => void }) {
+function FindItem(props: { game: Game; find: FindRow; pick: boolean; said: boolean; office: boolean; onCore: () => void; onFile: () => void }) {
   const rock = () => props.find.rock;
   const hold = createMemo(() => coreHold(props.game, props.find.id));
   const word = () => {
@@ -205,10 +227,12 @@ function FindItem(props: { game: Game; find: FindRow; pick: boolean; office: boo
         <b>{rock().name}</b>
         <small>{classes[rock().cls].name} · {seenWords(rock())} · {props.find.region.name}</small>
         <small class="uc-word" data-good={props.find.cored ? !!rock().site : surelySolid(rock())}>{word()}</small>
+        <Show when={!props.find.cored && !props.said && hold()}><small class="uc-why">{hold()}</small></Show>
+        <Show when={rock().site && props.find.cored && !props.office}><small class="uc-why">File it at a claims office for {cr(fileFee(rock()))}.</small></Show>
       </div>
       <Show when={!props.find.cored} fallback={
-        <Show when={rock().site}>
-          <button class="uc-deal" disabled={!props.office} title={props.office ? undefined : 'A rock is filed at a claims office.'} onClick={() => props.onFile()}>File · {cr(fileFee(rock()))}</button>
+        <Show when={rock().site && props.office}>
+          <button class="uc-deal" onClick={() => props.onFile()}>File · {cr(fileFee(rock()))}</button>
         </Show>
       }>
         <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onCore()}>Core · {errandHours(props.game, 'core', props.find.region)} h</button>
@@ -228,12 +252,14 @@ function Bunker(props: { game: Game; deed: Deed }) {
     }</Show>
   );
 }
+/** The craft that would dig there: the first that can, or else the first that is ours to send. */
+function digger(game: Game, site: string) {
+  const free = game.craft.findIndex((_, i) => !digHold(game, i, site));
+  return free >= 0 ? free : Math.max(0, game.craft.findIndex((c, i) => c.kind !== 'fighter' && !flying(game, i)));
+}
 /** Send a craft to dig, or fetch what is in the bunker. */
-function Works(props: { game: Game; deed: Deed; run: (move: (game: Game) => Did) => void }) {
-  const index = createMemo(() => {
-    const free = props.game.craft.findIndex((_, i) => !digHold(props.game, i, props.deed.site));
-    return free >= 0 ? free : Math.max(0, props.game.craft.findIndex((c, i) => c.kind !== 'fighter' && !flying(props.game, i)));
-  });
+function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did) => void }) {
+  const index = createMemo(() => digger(props.game, props.deed.site));
   const hold = () => digHold(props.game, index(), props.deed.site);
   const site = () => siteOf(props.deed.site)!;
   function fetch() {
@@ -254,12 +280,15 @@ function Works(props: { game: Game; deed: Deed; run: (move: (game: Game) => Did)
       <Show when={leftIn(props.game, props.deed) > 0}>
         <button class="uc-deal" disabled={!!hold()} title={title()} onClick={send}>Dig</button>
       </Show>
+      <Show when={props.deed.outpost && collectHold(props.game, props.deed.site) || !props.said && leftIn(props.game, props.deed) > 0 && hold()}>
+        {(why) => <small class="uc-why">{why()}</small>}
+      </Show>
     </span>
   );
 }
 
 /** A rock of hers: cut open, with everything that can be done to it. */
-function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; step?: Step; now: number; run: (move: (game: Game) => Did) => void }) {
+function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; run: (move: (game: Game) => Did) => void }) {
   const id = () => props.deed.site;
   const site = () => siteOf(id())!;
   const base = createMemo(() => baseOf(props.game, props.deed)!);
@@ -281,7 +310,7 @@ function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; 
           <b>{site().name}</b>
           <small>{goodsNames[site().ore]} · {props.deed.state === 'empty' ? 'worked out' : knownRange(props.game, site()).join(' to ') + ' pods, ' + props.deed.taken + ' out'}{props.here ? '' : ' · at ' + townOn(site().near)?.worldName}</small>
         </div>
-        <Works game={props.game} deed={props.deed} run={props.run} />
+        <Works game={props.game} deed={props.deed} said={props.said} run={props.run} />
       </header>
       <RockCut game={props.game} deed={props.deed} pick={meant()} />
       <Show when={b()} fallback={

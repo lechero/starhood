@@ -6,7 +6,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
 import { busyStep, ceresStep, longLeg, phobosYardAdvice, pipStop, stepName, type Step } from '~/lib/uncharted/belt-advice';
-import { recall, siteOf } from '~/lib/uncharted/claims';
+import { recall } from '~/lib/uncharted/claims';
 import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { accepting, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
@@ -17,7 +17,6 @@ import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour'
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { warnings } from '~/lib/uncharted/outposts';
-import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
 import { isStationDoor, stationAt, type Door } from '~/lib/uncharted/stations';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
@@ -27,7 +26,10 @@ import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, 
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { HeatReading } from './HeatReading';
+import { AskCard, Ways, type Way } from './AskCard';
 import { HuntOrbit } from './HuntOrbit';
+import { Jumpers } from './Jumpers';
+import { LIMP_HULL } from '~/lib/uncharted/raiders';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
 import { installedParts } from '~/lib/uncharted/equipment';
@@ -40,7 +42,8 @@ import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, ledgerKinds, townIds, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
-import { Advisor, Pip, StoryCard } from './Pip';
+import { Advisor, Pip, StoryCard, tipWord } from './Pip';
+import { portStep } from '~/lib/uncharted/port-step';
 import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
@@ -171,9 +174,19 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     // Ready to leave: the course to Ceres is offered like any other.
     return tip?.door && tip.door !== 'aboard' ? { at: tip.door, text: tip.text, lead: tip.text, pick: tip.pick } : undefined;
   });
+  /** On the first crossing she hangs at the turn until the captain gives the word, on the deck or on Status. */
+  const turn = createMemo(() => {
+    const { course, paused, planning } = deck().status();
+    if (!course || course.passage || !paused || planning || deck().preview() || !turnOnWord(game()) || Math.abs(now() - course.flip) >= 1) return;
+    return {
+      label: 'Turn her round', title: 'Turn the ship, engines first', hint: turnCall,
+      run: () => { ui().setBoard(undefined); deck().watchShip(); deck().pause(false); },
+    };
+  });
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
+    if (turn()) return turn();
     if (runsOf(g).length || !here) return;
     if (g.busy && !forHere(g).length) return {
       label: 'Skip ahead', title: g.busy.what, skip: true, hint: pipStop(g)?.past ? busyStep(g)!.text : g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go. All hands are on it.',
@@ -228,8 +241,10 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (mars) return { label: 'Job board', title: 'Go ashore to the job board', hint: mars.text, run: () => ashore('jobs') };
     if (!g.call!.berthPaid || Math.round(g.owed) > g.purse) {
       const due = !g.call!.berthPaid ? berthFee(g, here) : Math.round(g.owed);
+      // Ashore Pip looks for the next load first. He says the same here, until there is one aboard or a course is laid.
+      const bound = g.jobs.some((j) => j.loaded) || deck().status().planning;
       if (due > g.purse) return { label: 'Earn credits', title: 'Earn ' + cr(due - g.purse) + ' to clear departure', hint: 'Try a local run or look for a job paid in advance.', run: () => ui().setBoard('earn') };
-      return { label: 'Harbour office', title: (!g.call!.berthPaid ? 'Pay docking fees' : 'Pay the crew') + ' · ' + cr(due), hint: 'We can’t cast off until we settle up at the harbour office.', run: () => ashore('harbour') };
+      if (bound) return { label: 'Harbour office', title: (!g.call!.berthPaid ? 'Pay docking fees' : 'Pay the crew') + ' · ' + cr(due), hint: 'We can’t cast off until we settle up at the harbour office.', run: () => ashore('harbour') };
     }
     if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { label: 'Shipyard', title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
     if (g.craft.some((c) => c.away)) return { label: 'Belt', title: 'Recall the craft', hint: castOffHold(g), run: () => ui().setBoard('belt') };
@@ -266,9 +281,16 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     }
     const order = nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
-    return { label: 'Harbour office', title: 'Visit the harbour office', hint: 'Top up fuel and stores before we cast off.', run: () => ashore('harbour') };
+    const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
+    return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
+      if (tip.skip) { skipOn(); return; }
+      if (tip.course) return plot(tip.course);
+      if (tip.board) return ui().setBoard(tip.board);
+      ashore(tip.local ? 'jobs' : tip.door === 'aboard' ? undefined : tip.door);
+      if (tip.local) ui().setJobView('local');
+    } };
   });
-  return { ashore, go, goWord, where, plot, action, buyer, far };
+  return { ashore, go, goWord, where, plot, action, turn, buyer, far };
 }
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
@@ -289,7 +311,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const text = moon ? moonFlight(game(), status.phase, status.destination?.port.name, 1 - left / (course.arrival - course.departure)) : longLeg(game(), status.phase, course.target, left);
     // Engines now brake for half the way, so only the last day of a long leg is an approach. The first crossing is told all the way.
     if (!text) return;
-    if (status.paused && turnOnWord(game()) && Math.abs(now() - course.flip) < 1) return { text: turnCall, turn: true, close: true };
+    if (ways.turn()) return { text: turnCall, close: true };
     // On the small jets there is nothing left to choose, and nothing to follow that is not on the screen.
     const jets = docking && props.deck.phaseLabel() === 'Docking';
     return { text: jets ? berthing(course.target) : text, docking: docking && !jets, close: docking || moon };
@@ -309,13 +331,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     return g.inPort ? 'port' : status.passage ? undefined : status.phase === 'braking' ? 'approach' : 'away';
   });
   createEffect(
-    () => scene(),
-    (now, before) => {
+    () => ({ now: scene(), onRoute: props.deck.onRoute() }),
+    ({ now, onRoute }, last) => {
+      const before = last?.now;
       if (!before || now === before) return;
       // The world she leaves is worth a look over the shoulder.
       if (now === 'away' && before === 'port') props.deck.watchShip();
       // Close on the hull the braking burn is the better picture.
-      if (now === 'approach' && props.deck.onRoute()) props.deck.watchArrival();
+      if (now === 'approach' && onRoute) props.deck.watchArrival();
       if (now === 'port') props.deck.watchShip();
     },
   );
@@ -374,11 +397,9 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Status', title: 'Check the radio', hint: 'A captain is hailing us. I’ve put the call on Status.',
       run: () => board('port', false),
     };
+    const turn = ways.turn();
+    if (turn) return turn;
     const flight = crossing();
-    if (flight?.turn) return {
-      label: 'Turn her round', title: 'Turn the ship, engines first', hint: flight.text,
-      run: () => { props.deck.watchShip(); props.deck.pause(false); },
-    };
     // Beside the ship it is all there to be seen. From a chart Pip shows the way.
     if (flight?.docking && !props.deck.onShip()) return {
       label: 'Watch docking', title: 'Follow the approach', hint: flight.text,
@@ -631,7 +652,7 @@ function Pips(props: { n: number; of: number }) {
 }
 
 export function Boards(props: { deck: DeckFrame; ui: Ui }) {
-  const { game, act, change, now, fuel, ui, last } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, ui, last, passTime } = usePlay(() => props.deck, () => props.ui);
   const reports = createMemo(() => game().rumours.filter((r) => rumourTarget(r, game().at)));
   const s = () => sheet(game());
   const town = () => game().call?.town;
@@ -640,7 +661,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return here && stationAt(here, props.deck.status());
   });
   const bridge = createMemo(() => alongside(props.deck, true));
-  const [drop, setDrop] = createSignal(0);
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
 
@@ -652,9 +672,38 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const answerRaider = (move: Parameters<typeof act>[0]) => {
     act(move);
     props.deck.tell(last());
-    setDrop(0);
     props.deck.pause(false);
   };
+  const reply = (word: Parameters<typeof answerSignal>[1]) => {
+    change((g) => answerSignal(g, word));
+    props.deck.pause(false);
+  };
+  /** A course asked for from a berth that the tanks cannot fly: the planner has only a figure for it, so Pip has the way out. */
+  const dry = createMemo(() => {
+    const { planning, course, error } = props.deck.status();
+    if (!town() || !planning || course || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
+    if (!/^Insufficient fuel\b/.test(error)) return;
+    const to = townOn(props.deck.mark()?.world ?? '')?.id;
+    return to && to !== town() ? 'The trip to ' + towns[to].name + ' takes about ' + tonnes(crossingSupplies(game(), town()!, to).fuelKg) + '.' : 'The crossing takes more than we carry.';
+  });
+  const dryWays = createMemo((): Way[] => {
+    const drop = (then: () => void) => () => {
+      props.deck.session().nav.discard();
+      props.deck.change();
+      // Planning stops the clock, so no frame would show the plan gone: have the deck read the flight again.
+      props.deck.play((state) => state);
+      then();
+    };
+    const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
+    const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.ui.setBoard('navigation')) };
+    const stay: Way = { key: 'stay', icon: () => <Glyph name="close" size={18} />, title: 'Stay here', note: 'Forget this course.', run: drop(() => {}) };
+    // Full tanks are the most she carries: more fuel is no answer then.
+    return fuel() < s().tankKg - 50 ? [fill, other, stay] : [other, stay];
+  });
+  const signals: Way[] = [
+    { key: 'fee', icon: () => <Icon name="purse" size={18} />, title: 'Take the fee · 150 cr', note: 'Paid now, for a job on our way.', run: () => reply('fee') },
+    { key: 'favour', icon: () => <Glyph name="signal" size={18} />, title: 'No charge', note: 'They owe us one.', run: () => reply('favour') },
+  ];
 
   onSettled(() => {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
@@ -667,8 +716,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     });
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, dialog[open]')) return;
+      if (props.ui.watching() || props.ui.dispatch() || document.querySelector('.uc-veil, dialog[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
+      if (!props.ui.ashore()) {
+        // Aboard, Escape closes the board in front. Every other key is the deck's, or another ship's on her bridge.
+        if (event.key !== 'Escape' || !props.ui.board() || bridge()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return props.ui.setBoard(undefined);
+      }
       const here = town();
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -730,7 +786,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       props.ui.setBoard(undefined);
       props.ui.setAshore(false);
       setLeaving(false);
-      setDrop(0);
     },
   );
   // Partners of a joint contract keep station on the crossing. Near a port everybody docks on their own.
@@ -851,6 +906,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Head icon="hull" mark title={game().name + ' · ' + day(now())} sub={where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll uc-status">
               <HailCard deck={props.deck} ui={props.ui} />
+              <Show when={action()}>
+                {(step) => (
+                  <article class="uc-next">
+                    <small>Pip</small><b>{step().title}</b><span>{step().hint}</span>
+                    <button class="uc-go" data-skip={!!step().skip} onClick={() => step().run()}>{step().label} <Glyph name="right" size={18} /></button>
+                  </article>
+                )}
+              </Show>
               <Show when={town()}>
                 {(here) => (
                   <article class="uc-portcard" style={{ '--ink': towns[here()].ink }}>
@@ -859,7 +922,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <small>{station()?.name ?? towns[here()].owner} · {towns[here()].worldName}</small>
                       <b>{towns[here()].name}</b>
                     </div>
-                    <button class="uc-go" onClick={() => ashore()}>Go ashore</button>
+                    <button class="uc-go" data-quiet={!!action()} onClick={() => ashore()}>Go ashore</button>
                   </article>
                 )}
               </Show>
@@ -904,13 +967,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   <p class="uc-busy">
                     <Icon name="clock" size={16} /> {busy().what} · {hoursLeft(busy().until - now())}
                   </p>
-                )}
-              </Show>
-              <Show when={action()}>
-                {(step) => (
-                  <button class="uc-next" onClick={() => step().run()}>
-                    <small>Pip recommends</small><b>{step().title} ›</b><span>{step().hint}</span>
-                  </button>
                 )}
               </Show>
               <CaptainBook game={game()} deck={props.deck} ui={props.ui} />
@@ -985,7 +1041,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <Icon name={route.job ? 'jobs' : 'docking'} size={22} />
                       <span>{towns[route.id].name}<small>{towns[route.id].worldName}{route.job ? ' · Job' : ''}</small></span>
                       <Show when={route.estimate}>
-                        {trip => <span>{daysOf(trip().days)}<small>{trip().days > s().provisionsDays ? 'Beyond stores' : tonnes(trip().fuelKg) + ' fuel'}</small></span>}
+                        {trip => <span>{daysOf(trip().days)}<small>{trip().days > s().provisionsDays ? 'Beyond stores' : tonnes(trip().fuelKg) + (trip().fuelKg > fuel() ? ' · fuel up first' : ' fuel')}</small></span>}
                       </Show>
                       <Glyph name="right" />
                     </button>
@@ -1019,8 +1075,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               </p>
               <For each={depts}>
                 {(dept) => (
-                  <>
-                    <h3>{dept}</h3>
+                  <details class="uc-reports">
+                    <summary>{dept} · {Object.values(lines).filter((l) => l.dept === dept && tierOf(game(), l.id)).length || 'none'} refitted</summary>
                     <ul class="uc-lines">
                       <For each={Object.values(lines).filter((l) => l.dept === dept)}>
                         {(line) => (
@@ -1035,7 +1091,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         )}
                       </For>
                     </ul>
-                  </>
+                  </details>
                 )}
               </For>
               <p class="uc-hint">A yard fits the next tier. Highport and Phobos Yard fit all three, Shackleton two, and the outfitter at Occator the first of Operations and Engineering.</p>
@@ -1057,7 +1113,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         {(away) => (
                           <>
                             <Show when={game().inPort}>
-                              <button class="uc-deal" onClick={() => props.deck.wait(away().until - now() + 1)}>Wait for her</button>
+                              <button class="uc-deal" onClick={() => passTime(away().until - now() + 1)}>Skip ahead</button>
                             </Show>
                             <button class="uc-deal" onClick={() => say(act((g) => recall(g, i())))}>Recall</button>
                           </>
@@ -1117,7 +1173,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 <p class="uc-busy">
                   <Icon name="clock" size={16} /> On the bench: {game().bench.queue.map((w) => recipes[w.item as ItemId]?.name + ', ' + hoursLeft(w.until - now())).join(' · ')}
                   <Show when={game().inPort}>
-                    <button onClick={() => props.deck.wait(Math.max(...game().bench.queue.map((w) => w.until)) - now() + 1)}>Wait it out</button>
+                    <button onClick={() => passTime(Math.max(...game().bench.queue.map((w) => w.until)) - now() + 1)}>Skip ahead</button>
                   </Show>
                 </p>
               </Show>
@@ -1163,7 +1219,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         {(recipient) => <small>Captain {recipient().name} · {towns[job.to].worldName} orbit</small>}
                       </Show>
                       <p class="uc-sums">{nextStep(game(), job)}</p>
-                      <Show when={job.loaded}>
+                      <Show when={job.loaded && (job.recipient || job.to !== town())}>
                         <CourseKey target={job.recipient ?? job.to} deck={props.deck} ui={props.ui} />
                       </Show>
                       <Show when={job.party}>
@@ -1174,7 +1230,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 </For>
               </div>
               <Show when={town()}>
-                <button class="uc-go" onClick={() => ashore('jobs')}><Icon name="jobs" size={20} /> {placeName(towns[town()!], 'jobs')} at {towns[town()!].name}</button>
+                <button class="uc-go" onClick={() => ashore('jobs')}>
+                  <Icon name="jobs" size={20} /> {forHere(game()).length ? 'Hand over at ' + towns[town()!].name : placeName(towns[town()!], 'jobs') + ' at ' + towns[town()!].name}
+                </button>
               </Show>
             </div>
           </Show>
@@ -1192,12 +1250,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                         <header><b>{mate.name}</b><Pips n={mate.skill} of={5} /></header>
                         <small>{stationNames[mate.station]} · {cr(mate.wage)} a day</small>
                         <p class="uc-effect">{desk(game(), mate.station).effect}</p>
-                        <Show when={people[mate.id]?.trait}><p class="uc-effect">{people[mate.id]!.trait}.</p></Show>
-                        <p>{people[mate.id]?.was}</p>
-                        <Show when={people[mate.id]?.wants}><small>Would like: {lines[people[mate.id]!.wants!].name.toLowerCase()}</small></Show>
-                        <Show when={nextGrowth(mate)}>
-                          <small>{Math.floor(mate.work).toLocaleString('en-GB')} of {nextGrowth(mate)!.toLocaleString('en-GB')} {growthUnit[mate.station]} to the next point</small>
-                        </Show>
+                        <details class="uc-more-of">
+                          <summary>More about {mate.name.split(' ')[0]}</summary>
+                          <Show when={people[mate.id]?.trait}><p class="uc-effect">{people[mate.id]!.trait}.</p></Show>
+                          <p>{people[mate.id]?.was}</p>
+                          <Show when={people[mate.id]?.wants}><small>Would like: {lines[people[mate.id]!.wants!].name.toLowerCase()}</small></Show>
+                          <Show when={nextGrowth(mate)}>
+                            <small>{Math.floor(mate.work).toLocaleString('en-GB')} of {nextGrowth(mate)!.toLocaleString('en-GB')} {growthUnit[mate.station]} to the next point</small>
+                          </Show>
+                        </details>
                       </div>
                     </article>
                   )}
@@ -1304,58 +1365,22 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={game().meeting && !game().meeting?.site}>
         <RaiderOrbit deck={props.deck} ui={props.ui} answer={answerRaider} />
       </Show>
-      <Show when={!!game().meeting?.site && answers(game(), drop())}>
-        {(a) => (
-          <div class="uc-veil">
-            <article class="uc-card uc-meeting" role="alertdialog" aria-modal="true" aria-label="Jumpers at your claim">
-              <small><Icon name="raider" size={16} /> Jumpers at {siteOf(a().meeting.site!)?.name} · Win or pay to protect the bunker</small>
-              <h2>{a().raider.name}</h2>
-              <p>
-                {a().raider.word} Hull {a().raider.hull}, {a().raider.guns} guns, {a().raider.drive} g. Yours: hull {game().hull}, 2 guns, {s().drives.at(-1)} g, {usedPods(game())} pods in the hold.
-              </p>
-              <div class="uc-answers">
-                <section>
-                  <h3>Run · {Math.round(a().run * 100)}%</h3>
-                  <ul><For each={a().runParts}>{([what, points]) => <li><span>{what}</span><b>{points > 0 ? '+' : ''}{points}</b></li>}</For></ul>
-                  <label>
-                    Drop pods astern
-                    <input type="range" min="0" max={game().hold.filter((l) => !l.job).reduce((n, l) => n + l.pods, 0)} value={drop()} onInput={(event) => setDrop(Number(event.currentTarget.value))} />
-                    <b>{drop()}</b>
-                  </label>
-                  <small>Caught: about 12 to 21 hull points and a third of your own pods.</small>
-                  <button class="uc-go" onClick={() => answerRaider((g) => run(g, drop()))}>Run</button>
-                </section>
-                <section>
-                  <h3>Fight · {Math.round(a().fight * 100)}%</h3>
-                  <ul><For each={a().fightParts}>{([what, points]) => <li><span>{what}</span><b>{points > 0 ? '+' : ''}{points}</b></li>}</For></ul>
-                  <small>Won: {WON_HULL[0]} to {WON_HULL[1]} hull points, and salvage. Lost: {LOST_HULL[0]} to {LOST_HULL[1]} hull points and half your own pods. Passengers hear the guns.</small>
-                  <button class="uc-go" onClick={() => answerRaider(fight)}>Fight</button>
-                </section>
-                <section>
-                  <h3>Pay · {cr(a().toll)}</h3>
-                  <ul><li><span>Purse</span><b>{cr(game().purse)}</b></li></ul>
-                  <small>{a().canPay ? 'They take the toll and leave. Nothing else is lost.' : 'The purse does not cover it: they take what there is and half your own pods.'}</small>
-                  <button class="uc-go" onClick={() => answerRaider(payToll)}>Pay</button>
-                </section>
-              </div>
-              <small>She cannot be lost. At 10 hull points she limps to the next port.</small>
-            </article>
-          </div>
-        )}
+      <Show when={!!game().meeting?.site}>
+        <Jumpers game={game()} answer={answerRaider} />
+      </Show>
+
+      <Show when={dry()}>
+        <AskCard label="Not enough fuel" topic="Fuel" title="That’s further than our fuel will take us" leave={() => dryWays().at(-1)!.run()}>
+          <p>{dry()} We have {tonnes(fuel())} of {tonnes(s().tankKg)} aboard.</p>
+          <Ways ways={dryWays()} />
+        </AskCard>
       </Show>
 
       <Show when={!game().meeting && !hunted(game()) && game().signal}>
-        <div class="uc-veil">
-          <article class="uc-card uc-story" data-page role="dialog" aria-modal="true" aria-label="A signal">
-            <small><Glyph name="signal" size={16} /> A signal</small>
-            <h2>The liner Calliope</h2>
-            <p>“Our relay is down and we carry mail for Mars. You will be at Phobos Yard before we are. Will you send it on for us?”</p>
-            <div class="uc-two">
-              <button class="uc-go" onClick={() => { change((g) => answerSignal(g, 'fee')); props.deck.pause(false); }}>Take the fee · 150 cr</button>
-              <button class="uc-go" data-quiet onClick={() => { change((g) => answerSignal(g, 'favour')); props.deck.pause(false); }}>No charge. She owes you one</button>
-            </div>
-          </article>
-        </div>
+        <AskCard label="A signal" topic="A signal" title="The liner Calliope">
+          <p>“Our relay is down and we carry mail for Mars. You will be at Phobos Yard before we are. Will you send it on for us?”</p>
+          <Ways ways={signals} />
+        </AskCard>
       </Show>
     </>
   );

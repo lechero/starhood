@@ -3,7 +3,6 @@
 .uc-belt-pip {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;padding:11px 12px;border-radius:14px;background:linear-gradient(140deg,#16405c,#0f2a40);box-shadow:inset 0 0 0 1px #74dfff55}
 .uc-belt-pip p {margin:0;color:#eaf6ff;font:520 13.5px/1.42 var(--font-sans);text-wrap:pretty}
 .uc-belt-pip .uc-go {grid-column:1/-1;width:100%}
-.uc-belt-pip .uc-go[data-skip],.sd .uc-belt-pip .uc-go[data-skip]:hover {color:#281809;background:linear-gradient(#ffda98,#ffba6b)}
 .sd :is(.uc-belt,.uc-parts,.uc-finds-shelf) small {display:block;letter-spacing:0;text-transform:none}
 .uc-belt :is(.uc-regions,.uc-finds) {list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .uc-belt :is(.uc-regions,.uc-finds) li {display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:12px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff14}
@@ -30,7 +29,11 @@
 .uc-own-rock header > div {flex:1;min-width:0}
 .uc-own-rock header b {display:block;font:660 16px/1.2 var(--font-sans);color:#fff}
 .uc-own-rock header small {display:block;margin-top:2px;font:500 12px/1.35 var(--font-sans);color:#a5c2d9}
-.uc-works {display:flex !important;flex:none !important;gap:6px}
+.uc-works {display:flex !important;flex:none !important;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(50%,230px)}
+.uc-works .uc-why {flex:1 0 100%;text-align:right}
+.uc-no-dig {display:flex;align-items:center;gap:10px;margin:0;color:#ffc2a3;font:530 13px/1.4 var(--font-sans)}
+.uc-no-dig .uc-deal {flex:none;margin-left:auto}
+.uc-belt .uc-why {color:#ffc2a3}
 .uc-cut {display:block;width:100%;height:auto;border-radius:11px;background:radial-gradient(ellipse at 50% 120%,#12304a,#050d17 72%)}
 .uc-cut text {fill:#dff4ff;font:600 11.5px/1 var(--font-sans);text-anchor:middle}
 .uc-cut .uc-cut-size {text-anchor:start;fill:#a5c2d9;font-weight:500}
@@ -70,11 +73,11 @@
 
 /* Rocks at the claims office, and kits at the outfitter's. */
 .uc-finds-shelf .uc-site .uc-job-preview {align-items:flex-start}
-.uc-finds-shelf .uc-site[data-pick],.uc-parts .uc-refit[data-pick],.uc-shipyard [data-pick]:is(.uc-refit,.uc-bay),.uc-counter .uc-lot[data-pick] {border-color:#72ddff;box-shadow:inset 0 2px #72ddff,0 0 18px #40b9fc22}
+.uc-finds-shelf .uc-site[data-pick],.uc-parts .uc-refit[data-pick],.uc-shipyard [data-pick]:is(.uc-refit,.uc-bay),.uc-counter .uc-lot[data-pick],.uc-office .uc-supply[data-pick],.uc-local-run[data-pick] {border-color:#72ddff;box-shadow:inset 0 2px #72ddff,0 0 18px #40b9fc22}
 /* The key Pip means, once we can pay for it. */
 :is(.uc-finds-shelf .uc-site,.uc-counter .uc-refit,.uc-shipyard .uc-bay,.uc-counter .uc-lot)[data-pick] .uc-counter-action:enabled:not([data-quiet]) {
-  color:#062033;background:#a4ecff;border-color:#d6f8ff;
-  b {color:#062033}
+  color:var(--go-ink);background:var(--go);border-color:var(--go-lit);
+  b {color:var(--go-ink)}
 }
 .sd .uc-parts .uc-refit > header small {display:flex;align-items:center;gap:5px;margin-left:auto;white-space:nowrap;font:560 12px/1 var(--font-sans);color:#a9c6db}
 .uc-parts .uc-refit > :is(header,ul,.uc-sound,.uc-counter-action) {grid-column:1/-1}

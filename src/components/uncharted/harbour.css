@@ -58,7 +58,7 @@
 .uc-payment:disabled b {font:620 13px/1.3 var(--font-sans)}
 .uc-payment:enabled {box-shadow:inset 3px 0 #fbc86b}
 /* The one Pip means: the first that is due. */
-.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) {color:#062033;background:#a4ecff;border-color:#d6f8ff;box-shadow:0 0 22px #40b9fc40}
+.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) {color:var(--go-ink);background:var(--go);border-color:var(--go-lit);box-shadow:0 0 22px #40b9fc40}
 .sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) :is(svg,b,small) {color:#0b3047}
 .uc-payment span,.uc-buys span {min-width:0}
 .uc-office small,.uc-route small {text-transform:none;letter-spacing:0}
@@ -80,7 +80,7 @@
 .uc-bill li b {margin-left:auto;color:#ffdc89;font:600 12px/1.3 var(--font-mono);white-space:nowrap}
 .uc-bill button {
   display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 14px;border-radius:12px;
-  color:#052137;background:linear-gradient(115deg,#a1eeff,#5bd1f5);font:670 15px/1.2 var(--font-sans);touch-action:manipulation;
+  color:var(--go-ink);background:var(--go);font:670 15px/1.2 var(--font-sans);touch-action:manipulation;
 }
 .uc-bill button b {font:660 14px/1.2 var(--font-mono)}
 .uc-bill button:disabled {color:#ffc397;background:#14293d}

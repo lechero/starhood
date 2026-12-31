@@ -68,7 +68,7 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
           <Icon name="wren" size={20} /> Local <b>{local()}</b>
         </button>
       </nav>
-      <Show when={view() !== 'local'} fallback={<LocalJobs deck={props.deck} ui={props.ui} />}>
+      <Show when={view() !== 'local'} fallback={<LocalJobs deck={props.deck} ui={props.ui} pick={props.pick} />}>
         <Show when={postings()}>
           <div class="uc-job-space">
             <div>

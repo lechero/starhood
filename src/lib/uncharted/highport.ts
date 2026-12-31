@@ -15,6 +15,10 @@ export interface ShoreAdvice {
   course?: TownId;
   /** The port has work under way for us, and the clock can be moved on to the end of it. */
   skip?: boolean;
+  /** The local shuttle runs, on the job board. */
+  local?: boolean;
+  /** The board that opens once the captain is back aboard. */
+  board?: 'belt' | 'navigation';
 }
 
 /** Navigation only. The captain still signs, pays and loads at the counter. Work comes first: the docking fee waits for

@@ -71,7 +71,7 @@ it('moves the divider and both rings of a berth on one clock', () => {
   const divider = rule('[data-berthed] .uc-ring-toggle {');
   expect(divider).toMatch(/transition:scale var\(--sweep\)/);
   expect(divider).not.toMatch(/transition:[^;]*\b(width|height)\b/);
-  expect(rule('#uc-keepers[data-open] button,')).toMatch(/transition:translate var\(--sweep\),scale var\(--sweep\)/);
+  expect(rule('#uc-keepers[data-open] button {')).toMatch(/transition:translate var\(--sweep\),scale var\(--sweep\)/);
   expect(rule('.sd[data-hud] [data-berthed] #uc-stations {')).toMatch(/translate var\(--sweep\),scale var\(--sweep\)/);
 });
 

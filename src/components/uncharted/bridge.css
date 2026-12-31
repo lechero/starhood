@@ -25,7 +25,7 @@
 .uc-manifest strong {white-space:nowrap;color:#ffd58b}
 .uc-reports {flex:none;border:1px solid #94d8ff32;border-radius:12px;background:#0b1c2b}
 .uc-reports summary {cursor:pointer;padding:13px 12px;color:#9be2fc;font:600 14px/1.4 var(--font-sans)}
-.uc-reports .uc-list {padding:0 6px 6px}
+.uc-reports :is(.uc-list,.uc-lines) {padding:0 6px 6px}
 .uc-traffic .uc-go {min-height:46px}
 .sd[data-hud] [data-tool=couple] {background:#113947;color:#b5ffe8;border-color:#76ebcd7d}
 @media (max-width:760px) {
@@ -175,7 +175,7 @@
   color:#9cf4df;background:#103637;border-color:#56c5bb;
 }
 .sd .uc-set-course svg {flex:none;color:inherit}
-.sd .uc-set-course:disabled {background:#112635;color:#aac0d4;border-color:#335169}
+.uc-course-here {margin:0;color:#aac8dd;font:530 13px/1.4 var(--font-sans)}
 .sd .uc-set-course:enabled:is(:hover,:focus-visible) {background:#1b5355;border-color:#b0ffef}
 .uc-list .uc-set-course {margin-top:7px}
 .uc-bridge .uc-incoming {margin-bottom:10px;border-color:#56c5bb;background:#0d2f35}
@@ -235,6 +235,16 @@
   .uc-route-tabs button {font-size:12px;padding-inline:1px}
   .uc-trust {font-size:11px}
   .uc-ranks li {padding:8px 0;gap:7px}
+}
+/* The foot shows whole figures here too: two rows, and on a phone only what a captain needs to trade. */
+@media (max-width:979px),(max-height:600px) {
+  .uc-bridge .uc-port-foot .uc-ship-status {
+    display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;justify-content:start;gap:4px 14px;
+    overflow:visible;mask-image:none;
+  }
+}
+@media (max-width:600px) {
+  .uc-bridge .uc-port-foot :is(.uc-clamped,.uc-ship-status span:nth-child(n + 4),.uc-ship-status i) {display:none}
 }
 @container services (max-height:354px) {
   .uc-services {gap:6px}

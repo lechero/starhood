@@ -83,7 +83,6 @@ export function ClaimsOffice(props: OfficeProps) {
       <div class="uc-takings">
         <span><Icon name="deed" /> {game().deeds.length} / {MAX_DEEDS} deeds</span>
         <div class="uc-level"><i style={{ width: game().deeds.length / MAX_DEEDS * 100 + '%' }} /></div>
-        <b><Icon name="purse" /> {cr(game().purse)}</b>
       </div>
       <For each={alerts()} keyed={jump => jump.id}>{jump =>
         <article class="uc-jump-alert">

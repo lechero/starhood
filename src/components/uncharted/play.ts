@@ -277,6 +277,11 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     ui().setSkip(jump);
     return true;
   }
+  /** Let time pass from any board: at a berth the clock plays it and stops at the next event, elsewhere it is a plain wait. */
+  function passTime(seconds: number) {
+    if (game().inPort) skipAhead(seconds);
+    else deck().wait(seconds);
+  }
   /** Pip’s Skip ahead: to the next thing we can do something about. */
   function skipOn() {
     const stop = pipStop(game());
@@ -319,7 +324,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, convoy?.to === to ? convoyDrive : undefined);
   }
-  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead, skipOn, settleUp, plot };
+  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
-export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';
+export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

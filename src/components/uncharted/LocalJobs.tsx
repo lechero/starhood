@@ -14,7 +14,7 @@ import './local-jobs.css';
 
 /** One set of daily clients, whether the captain works from Earn, the
  * shuttle desk, or this counter. Sending a Wren keeps the board open. */
-export function LocalJobs(props: { deck: DeckFrame; ui: Ui }) {
+export function LocalJobs(props: { deck: DeckFrame; ui: Ui; pick?: string }) {
   const desk = useShuttleDesk(props);
   const { game, now, runs, hold, craft, ready, choice } = desk;
   const active = createMemo(() => runsOf(game()));
@@ -42,7 +42,7 @@ export function LocalJobs(props: { deck: DeckFrame; ui: Ui }) {
             <strong>All local runs claimed</strong>
             <p>New work in {remaining(refresh())}. Waiting costs about {cr(wagesPerDay(game()) * refresh() / DAY)} in wages. Delivery deadlines keep running.</p>
             <Show when={canWait()}>
-              <button onClick={() => desk.skipAhead(refresh())}>Skip to new jobs</button>
+              <button onClick={() => desk.skipAhead(refresh())}>Skip ahead to new jobs</button>
             </Show>
           </div>
         }>
@@ -71,7 +71,7 @@ export function LocalJobs(props: { deck: DeckFrame; ui: Ui }) {
           </Show>
           <div class="uc-local-list">
             <For each={runs()} keyed={run => run.id}>{run => (
-              <article class="uc-office-card uc-local-run" data-fare={!!run().heads}>
+              <article class="uc-office-card uc-local-run" data-fare={!!run().heads} data-pick={props.pick === run().id}>
                 <header>
                   <img alt="" src={run().captain.portrait} />
                   <div>

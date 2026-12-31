@@ -61,6 +61,8 @@ const network = ownerIds.map(id => ({
 
 export function OwnerOffice(props: {
   deck: DeckFrame; ui: Ui; town: TownId; owner: StationOwner; requests: ReturnType<typeof procurement>;
+  /** Pip points at the orders we can fill now. */
+  pick?: string;
 }) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [tab, select] = createSignal<typeof tabs[number]['id']>('orders');
@@ -100,7 +102,7 @@ export function OwnerOffice(props: {
           const filled = () => order().filled === order().target;
           const source = () => townIds.find(t => t !== props.town && sellsHere(t, order().goods));
           return (
-            <article class="uc-supply" data-locked={locked()} data-filled={filled()}>
+            <article class="uc-supply" data-locked={locked()} data-filled={filled()} data-pick={props.pick === 'supply' && !order().hold && !filled()}>
               <div class="uc-supply-item">
                 <img src={freightOf(order().goods).small} alt="" />
                 <span><strong>{goodsNames[order().goods]}</strong>

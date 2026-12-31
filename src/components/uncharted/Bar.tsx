@@ -82,7 +82,6 @@ function Rumours(props: BarProps) {
           }</For>
           {left()} {left() === 1 ? 'round' : 'rounds'} left
         </span>
-        <b><Icon name="purse" /> {cr(game().purse)}</b>
       </div>
       <Show when={left() > 0 && topic()} fallback={
         <p class="uc-counter-note">{left() ? 'Nothing new to tell today.' : 'Last round served. Come back next call.'}</p>

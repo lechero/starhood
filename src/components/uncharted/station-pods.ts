@@ -1,6 +1,7 @@
 import { fresh } from '~/lib/uncharted/bar';
 import { guestsAt, relayHold, relayOf } from '~/lib/uncharted/lounge';
 import { figureOf } from '~/lib/uncharted/port-kit';
+import { WORN_HULL } from '~/lib/uncharted/port-step';
 import { conversation, isStationDoor, smallOf, type Door, type StationScene } from '~/lib/uncharted/stations';
 import type { Town } from '~/lib/uncharted/towns';
 import type { Game, TownId } from '~/lib/uncharted/types';
@@ -35,7 +36,7 @@ export function workWaiting(game: Game, town: TownId, door: Door, canSupply: boo
     case 'harbour': return !game.call?.berthPaid || Math.round(game.owed) > game.purse;
     case 'jobs': return game.jobs.some(job => counterAction(job, town));
     case 'bar': return (game.call?.rounds ?? 0) === 0 && fresh(game, town).length > 0;
-    case 'yard': return game.hull < sheet(game).hullPoints * 0.6;
+    case 'yard': return game.hull < sheet(game).hullPoints * WORN_HULL;
     default: return false;
   }
 }

@@ -43,12 +43,11 @@ export function ShuttleReceipts(props: Frame) {
 }
 
 export function ShuttleReturn(props: Frame & { local?: boolean }) {
-  const { game, now, skipAhead } = usePlay(() => props.deck, () => props.ui);
-  const next = createMemo(() => props.local ? portStop(game()) : undefined);
+  const { game, now, passTime } = usePlay(() => props.deck, () => props.ui);
+  const next = createMemo(() => game().inPort ? portStop(game()) : undefined);
   const waitLabel = (until: number) => {
     const stop = next();
-    if (!stop) return 'Wait · ' + hoursLeft(until - now());
-    return stop.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip · ' + remaining(stop.until - now());
+    return stop?.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip ahead · ' + remaining((stop?.until ?? until) - now());
   };
   return (
     <For each={runsOf(game())}>
@@ -73,7 +72,7 @@ export function ShuttleReturn(props: Frame & { local?: boolean }) {
             <button class="uc-go" onClick={() => props.ui.watch(trip.cradle)}>
               {props.local ? 'Watch' : 'Focus'} {game().craft[trip.cradle].name}
             </button>
-            <button class="uc-go" data-quiet onClick={() => props.local ? skipAhead(trip.until - now()) : props.deck.wait(trip.until - now())}>
+            <button class="uc-go" data-quiet onClick={() => passTime(trip.until - now())}>
               {waitLabel(trip.until)}
             </button>
           </div>
@@ -86,7 +85,7 @@ export function ShuttleReturn(props: Frame & { local?: boolean }) {
 /** The station board and Earn use the same live quote and launch check.
  * The caller chooses where to show the flight after a successful launch. */
 export function useShuttleDesk(props: Frame) {
-  const { game, act, last, now, skipAhead } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, last, now, skipAhead, passTime } = usePlay(() => props.deck, () => props.ui);
   const captain = createMemo(() => localShip(props.deck));
   const ready = createMemo(() => roster(game()));
   const [picked, setPicked] = createSignal<ShuttleAssignment>();
@@ -122,7 +121,7 @@ export function useShuttleDesk(props: Frame) {
   };
   const hold = () => shuttleHold(game(), choice());
   const available = () => canLaunch(props.deck) && !!(game().call || captain());
-  return { game, now, ready, choice, setPicked, craft, runs, launch, hold, available, error, skipAhead };
+  return { game, now, ready, choice, setPicked, craft, runs, launch, hold, available, error, skipAhead, passTime };
 }
 
 export function ShuttleAssignmentFields(props: { desk: ReturnType<typeof useShuttleDesk> }) {
@@ -167,9 +166,7 @@ export function ShuttleWork(props: Frame) {
   return (
     <section class="uc-work" aria-label="Orbital shuttle">
       <div class="uc-work-title">
-        <Show when={props.ui.dispatch()} fallback={<><Icon name="wren" size={23} /><b>Shuttle fleet</b></>}>
-          <b class="uc-fleet-purse"><Icon name="purse" />{cr(game().purse)}</b>
-        </Show>
+        <Icon name="wren" size={23} /><b>Shuttle fleet</b>
         <Show when={props.ui.dispatch() === 'activity'} fallback={
           <span>{active().length} / {ready().capacity} in flight</span>
         }>
@@ -209,8 +206,8 @@ export function ShuttleWork(props: Frame) {
                   <p>No runs left here today. Check again on {day(now() + DAY)}.</p>
                   <Show when={game().call}>
                     <p>Waiting adds about {cr(wagesPerDay(game()) * tomorrow() / DAY)} in wages. Job deadlines keep running.</p>
-                    <button class="uc-go" data-quiet onClick={() => props.deck.wait(tomorrow())}>
-                      Wait for new runs · {hoursLeft(tomorrow())}
+                    <button class="uc-go" data-quiet onClick={() => desk.passTime(tomorrow())}>
+                      Skip ahead to new runs · {hoursLeft(tomorrow())}
                     </button>
                   </Show>
                 </>

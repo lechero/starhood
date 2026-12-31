@@ -58,11 +58,12 @@
 .uc-booking {display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:7px}
 .uc-booking strong {color:white}
 .uc-booking p {font-size:12px}
-.uc-book {background:linear-gradient(115deg,#a1eeff,#5bd1f5);color:#052137;box-shadow:inset 0 1px #fffa}
+.uc-book {background:var(--go);color:var(--go-ink);white-space:nowrap}
 .uc-book[data-withdraw] {color:#ffd7c3;background:#492f32;box-shadow:inset 0 0 0 1px #ffc39e80}
 .uc-book:disabled {background:#223346;color:#a7bac8;box-shadow:none}
 .uc-book:enabled:hover {filter:brightness(1.12)}
 @container (max-width:380px) {
+  .uc-booking {grid-template-columns:minmax(0,1fr) auto}
   .uc-departures nav button {padding:9px;font-size:12px}
   .uc-departures nav strong {font-size:14px}
 }
@@ -92,9 +93,10 @@
 .uc-shine b {display:block;font:640 13px/1.3 var(--font-sans);color:#eef7ff;white-space:nowrap}
 .sd .uc-shine small {display:block;font:560 11px/1.35 var(--font-mono);letter-spacing:0;text-transform:none;color:var(--tone)}
 .sd .uc-shine button {
-  flex:none;min-height:34px;padding:0 12px;border-radius:8px;font:640 12px var(--font-sans);touch-action:manipulation;
+  position:relative;flex:none;min-height:34px;padding:0 12px;border-radius:8px;font:640 12px var(--font-sans);touch-action:manipulation;
   color:#dff3ff;background:color-mix(in srgb,var(--tone) 17%,transparent);border:1px solid color-mix(in srgb,var(--tone) 40%,transparent);
 }
+.sd .uc-shine button::before {content:"";position:absolute;inset:-6px -5px}
 .sd .uc-shine button[aria-pressed=true] {color:#04251c;background:#8bf1c1;border-color:#c5ffe5}
 .sd .uc-shine button:hover {filter:brightness(1.15)}
 @media (max-width:650px),(max-height:510px) {

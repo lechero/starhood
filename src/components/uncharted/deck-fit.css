@@ -145,7 +145,6 @@
     .am-leg {bottom:calc(100% + 47px)}
     &:not([data-sheet]:not([data-sheet=view]),[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-room))}
     .uc-ai-brief {bottom:calc(100% + 105px)}
-    .am-leg {padding-right:9px}
     &:has(.uc-ai-brief .uc-pip-action:not([data-idle])):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--shelf) + 272px)}
   }
 }

@@ -14,6 +14,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { cr, HOUR } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { EncounterPod } from './EncounterPod';
+import { holdDialog } from './held-dialog';
 import { Icon } from './icons';
 import { Pip } from './Pip';
 import { usePlay, type Ui } from './play';
@@ -51,7 +52,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
   let details!: HTMLDialogElement;
 
   onSettled(() => {
-    panel.showModal();
+    const letGo = holdDialog(panel);
     const deck = props.deck;
     // Nobody is hunted behind a hidden tab, or while the page is shut.
     const leave = () => { if (document.hidden) deck.pause(true); };
@@ -60,7 +61,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
       document.removeEventListener('visibilitychange', leave);
       deck.watchAction();
       deck.closeUp(false);
-      panel.close();
+      letGo();
     };
   });
   createEffect(

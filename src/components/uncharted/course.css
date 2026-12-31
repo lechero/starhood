@@ -15,6 +15,19 @@
   & [data-past]::after {opacity:.28}
   & [aria-current] {color:var(--stage-ink);background:color-mix(in srgb,var(--stage-ink) 10%,transparent)}
   & [aria-current]::after {opacity:1;box-shadow:0 0 7px var(--stage-ink)}
+  /* The strip stays slim, and a thumb gets five pixels more above and below. The row makes room for them, since it can scroll. */
+  height:calc(100% + 10px);margin-block:-5px;padding-block:5px;
+  & button::before {content:"";position:absolute;inset:-5px 0}
+}
+.sd[data-hud]:has(> .uc-shortcuts) .am-leg {padding-right:9px}
+/* Under way the course sheet says where we are bound and how long yet. On a small screen the line that repeats it gives up its room. */
+@media (max-width:820px),(max-height:510px) {
+  .sd[data-hud][data-sheet=course]:has(> .uc-shortcuts) > .sb-hud:has(> .uc-track) {display:none}
+}
+.sd[data-hud]:has(> .uc-shortcuts) .am-orbits summary {padding:13px 0}
+/* An open board lies over the strip. It waits until the board is closed. */
+@media (max-width:1400px) {
+  .sd:has(.uc-board) .am-leg {visibility:hidden}
 }
 /* A world, with the actual station portrait overlapping its limb. */
 .sd[data-hud] .uc-target,.sd[data-hud] [data-tool=course] .uc-target {
