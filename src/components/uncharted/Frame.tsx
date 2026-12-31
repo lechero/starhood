@@ -437,7 +437,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     props.deck.boards((asked, toggle) => (toggle ? ui().toggle(answer[asked] ?? 'port') : ui().setBoard(answer[asked] ?? 'port')));
     // In a town the keys are the town's: a number is a door, Escape is the way back.
     const keys = (event: KeyboardEvent) => {
-      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, .uc-portrait-view[open], .uc-skip-menu[open]')) return;
+      if (props.ui.watching() || props.ui.dispatch() || !props.ui.ashore() || document.querySelector('.uc-veil, dialog[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
       const here = town();
       if (event.key === 'Escape') {

@@ -1,6 +1,6 @@
 @scope (:root) {
-/* Leave the harbour master's portrait and the two corner controls still
-   while the captain scrolls through supplies or the ship record. */
+/* Keep the agent and the corner controls in place while the captain
+   scrolls through supplies, ship records or the job board. */
 .sd > .uc-town[data-office] {
   --rim:#95cbee36;
   --panel:linear-gradient(112deg,#112a40e6,#091826ed);
@@ -156,7 +156,7 @@
     .uc-keeper b {font-size:16px}
     .uc-keeper p {font:500 clamp(13px,1.14vw,17px)/1.45 var(--font-sans);color:#d8e6f4}
     .uc-back {position:absolute;inset:max(12px,env(safe-area-inset-top)) max(2.5vw,env(safe-area-inset-right)) auto auto}
-    .uc-town-body {grid-area:1/2;padding:clamp(66px,10dvh,124px) 2.5vw 16px}
+    .uc-town-body {grid-area:1/2;margin-top:clamp(66px,10dvh,124px);padding:0 2.5vw 16px}
   }
 }
 @media (min-width:820px) and (max-height:800px) {
@@ -192,7 +192,7 @@
     .uc-town-art,.uc-town-art[data-conversation] {height:100%;max-height:none;aspect-ratio:auto}
     .uc-town-title {margin:0;padding:0 12px 6px}
     .uc-town-title h2 {font-size:20px;margin-top:3px}
-    .uc-town-body {padding:6px max(10px,env(safe-area-inset-right)) 12px 10px}
+    .uc-town-body {margin-top:0;padding:6px max(10px,env(safe-area-inset-right)) 12px 10px}
     .uc-keeper {margin:3px 12px;padding-top:5px}
     .uc-keeper b {font-size:13px}
     .uc-keeper small {font-size:9px}
@@ -219,6 +219,9 @@
 .uc-record .pp-sheet {padding:0 8px 8px;grid-template-columns:repeat(auto-fit,minmax(min(126px,47%),1fr))}
 .uc-record .pp-sheet div {background:#13293f}
 .uc-record .uc-gauges .uc-icon {color:#81d6ff}
+@media (max-width:559px), (max-height:600px) and (orientation:landscape) {
+  .sd > .uc-town[data-office] .uc-back-place {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 @media (max-width:380px) {
   .uc-record > header {gap:7px;padding:9px}
   .uc-record > header b {font-size:18px}

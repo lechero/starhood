@@ -1,18 +1,18 @@
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, flush } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { CourseKey } from './CourseKey';
 import { fresh, round, DEAR_ROUND, ROUND, ROUNDS_A_CALL, rumourKinds } from '~/lib/uncharted/bar';
 import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn, type Site } from '~/lib/uncharted/claims';
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
-import { fares } from '~/lib/uncharted/fares';
-import { highportAdvice, openingCall } from '~/lib/uncharted/highport';
+import { highportAdvice } from '~/lib/uncharted/highport';
 import { moonArrival, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
-import { accept, board, cancel, estimate, freeCabins, handOver, jobHold, load, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
+import { board, freeCabins, handOver, loadHours, settlement } from '~/lib/uncharted/jobs';
 import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE,
   addWork, buildOutpost, bunker, collect, collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
@@ -34,6 +34,8 @@ import { StationMap } from './StationMap';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { BeltMap } from './BeltMap';
 import { Harbour } from './Harbour';
+import { JobBoard } from './JobBoard';
+import { counterAction, type JobTab } from './job-board';
 import { DeckPlan } from './DeckPlan';
 import { Deed } from './Deed';
 import { Icon } from './icons';
@@ -112,6 +114,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   });
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
+  const office = () => place() === 'harbour' || place() === 'jobs';
+  const [jobView, setJobView] = createSignal<JobTab>();
   const [amount, setAmount] = createSignal(5);
   const [kind, setKind] = createSignal<RumourKind>('price');
   const [receipt, setReceipt] = createSignal<{ jobs: number; total: number }>();
@@ -125,6 +129,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const s = () => sheet(game());
 
   function open(next?: PlaceId) {
+    setJobView(undefined);
     setReceipt(undefined);
     props.ui.setSaid('');
     props.ui.setPlace(next);
@@ -142,7 +147,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const waits = (p: PlaceId) => {
     const g = game();
     if (p === 'harbour') return !g.call?.berthPaid || Math.round(g.owed) > g.purse;
-    if (p === 'jobs') return g.jobs.some((j) => (j.loaded && !j.recipient && j.to === props.town) || (!j.loaded && j.from === props.town));
+    if (p === 'jobs') return g.jobs.some(j => counterAction(j, props.town));
     if (p === 'bar') return (g.call?.rounds ?? 0) === 0 && fresh(g, props.town).length > 0;
     if (p === 'yard') return g.hull < s().hullPoints * 0.6;
     return false;
@@ -162,11 +167,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     if (daysAboard(game()) < trip.minimum) return 'Take stores for ' + trip.to + '. I’d allow at least ' + daysOf(trip.minimum) + '.';
     return 'We’re stocked for ' + trip.to + '. Back aboard, choose Navigation to plan the crossing.';
   };
-  const offers = createMemo(() => {
-    const postings = board(game(), props.town, fuel());
-    const id = props.ui.posting() ?? (openingCall(game()) ? 'first-machinery' : undefined);
-    return id ? postings.sort((a, b) => Number(b.id === id) - Number(a.id === id)) : postings;
-  });
+  const offers = createMemo(() => board(game(), props.town, fuel()));
   const advice = createMemo(() => {
     const tip = highportAdvice(game(), place(), offers) ?? shackletonAdvice(game(), place());
     if (tip) return tip;
@@ -175,6 +176,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       text: `${paid.jobs === 2 ? 'Both jobs paid' : 'Delivery paid'}, Captain. ${cr(paid.total)} received. We have ${cr(game().purse)} aboard.`,
     };
   });
+  function showJobs(view?: JobTab) {
+    setJobView(view);
+    dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
+  }
   function deliver(id: string) {
     let payment: number | undefined;
     const made = act((g) => {
@@ -182,22 +187,26 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       if ('game' in result && moonArrival(g)?.jobs.some(j => j.id === id)) payment = result.game.purse - g.purse;
       return result;
     });
-    if (!made || payment === undefined) return;
+    if (!made) return;
+    showJobs();
+    if (payment === undefined) return;
     const last = receipt();
     setReceipt({ jobs: (last?.jobs ?? 0) + 1, total: (last?.total ?? 0) + payment });
-    dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   }
   function guide() {
     const door = advice()?.door;
     if (door) return open(door);
-    const command = dialog.querySelector<HTMLButtonElement>('.uc-jobs article[data-pick] .uc-cmd[data-strong]');
-    command?.focus({ preventScroll: true });
-    // On a short screen the contract can be taller than the counter.
-    command?.scrollIntoView({ block: 'center' });
+    if (!advice()?.pick) return;
+    // Reveal Pip's tab before looking for the suggested contract.
+    showJobs();
+    flush();
+    const details = dialog.querySelector<HTMLButtonElement>('.uc-contract[data-pick] button[aria-haspopup="dialog"]');
+    details?.focus({ preventScroll: true });
+    details?.click();
   }
-  function jobAction(move: Parameters<typeof act>[0]) {
+  function jobAction(move: Parameters<typeof act>[0], view?: JobTab) {
     setReceipt(undefined);
-    if (act(move) && openingCall(game())) dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
+    if (act(move)) showJobs(view);
   }
   /** One live detail per counter when the captain zooms in on a deck. */
   const notice = (p: PlaceId) => {
@@ -206,7 +215,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       case 'exchange': return exchangeNotice(props.town, g, props.station?.key ?? town().world);
       case 'harbour': return g.call?.berthPaid ? 'Fuel · ' + cr(town().fuelPerTonne) + ' a tonne' : 'Docking fees · ' + cr(berthFee(g, props.town));
       case 'jobs': {
-        const job = g.jobs.find((j) => j.loaded ? j.to === props.town : j.from === props.town);
+        const job = g.jobs.find(j => counterAction(j, props.town));
         if (job) return job.loaded ? 'Delivery due · ' + cr(settlement(g, job).total) : 'Ready to load · ' + loadHours(g, job) + ' h';
         return offers().length + (offers().length === 1 ? ' job posted' : ' jobs posted');
       }
@@ -223,7 +232,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     Math.max(1, Math.min(amount(), selling ? ownPods(game(), goods) : freePods(game())));
 
   return (
-    <section ref={dialog} class="uc-town" data-office={place() === 'harbour'} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
+    <section ref={dialog} class="uc-town" data-office={office()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
       role="dialog" aria-modal="true" aria-label={town().name} style={{ '--ink': town().ink }}>
       <header class="uc-town-head">
         <Show when={!street() && !map()}>
@@ -242,14 +251,14 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
           </small>
           <h2>{place() ? placeName(town(), place()!) : map() ? props.station?.name : town().name}</h2>
-          <Show when={place() !== 'harbour'}><p>{place() ? placeLines[place()!] : map() ? props.station?.role : town().line}</p></Show>
+          <Show when={!office()}><p>{place() ? placeLines[place()!] : map() ? props.station?.role : town().line}</p></Show>
         </div>
         <Show when={place()}>
           <div class="uc-keeper" aria-live="polite">
-            <Show when={place() !== 'harbour' || !contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
+            <Show when={!office() || !contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
             <div>
               <b>{keeper().name}</b>
-              <small>{keeper().role}</small>
+              <Show when={keeper().id !== 'agent'}><small>{keeper().role}</small></Show>
               <Show when={props.ui.said()} fallback={<p>“{greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>}>
                 <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
                 <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
@@ -267,7 +276,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </button>
           </Show>
           <button class="uc-back" onClick={() => (place() ? open() : aboard())} aria-keyshortcuts="Escape">
-            {place() ? plan() ? 'Back to decks' : 'Back to ' + town().name : 'Back aboard'}
+            <Show when={office()} fallback={place() ? plan() ? 'Back to decks' : 'Back to ' + town().name : 'Back aboard'}>
+              <Glyph name="left" size={16} />
+              <span>Back<span class="uc-back-place"> to {plan() ? 'decks' : town().name}</span></span>
+            </Show>
             <kbd>Esc</kbd>
           </button>
         </div>
@@ -515,80 +527,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
 
         <Show when={place() === 'jobs'}>
-          <div class="uc-room">
-            <Show when={game().jobs.length}>
-              <h3>In hand · {game().jobs.length} of 3</h3>
-              <div class="uc-jobs">
-                <For each={game().jobs}>
-                  {(job) => (
-                    <article data-pick={advice()?.pick === job.id} data-due={job.loaded && !job.recipient && job.to === props.town}>
-                      <header>
-                        <b>{job.title}</b>
-                        <em>{cr(job.loaded && !job.recipient && job.to === props.town ? settlement(game(), job).total : payOf(game(), job))}</em>
-                      </header>
-                      <small>{job.client} · {nextStep(game(), job)}</small>
-                      <Show when={job.recipient}>
-                        <CourseKey target={job.recipient} deck={props.deck} ui={props.ui} onLeave={aboard} />
-                      </Show>
-                      <div class="uc-cmds">
-                        <Show when={!job.loaded && job.from === props.town}>
-                          <Cmd strong label="Load it" note={(job.pods ? job.pods + ' pods' : '') + (job.pods && job.heads ? ' and ' : '') + (job.heads ? job.heads + ' passengers' : '') + ' · ' + loadHours(game(), job) + ' h'} onRun={() => jobAction((g) => load(g, job.id))} />
-                        </Show>
-                        <Show when={job.loaded && !job.recipient && job.to === props.town}>
-                          <Cmd
-                            strong
-                            label="Hand over"
-                            note={(settlement(game(), job).late ? daysOf(settlement(game(), job).late) + ' late · ' : 'On time · ') + (settlement(game(), job).tip ? 'tip ' + cr(settlement(game(), job).tip) : job.party ? 'no tip' : 'freight')}
-                            price={cr(settlement(game(), job).total)}
-                            onRun={() => deliver(job.id)}
-                          />
-                        </Show>
-                        <Cmd label="Give it back" note={job.from === props.town ? 'Nothing owed either way' : 'It pays nothing here'} onRun={() => act((g) => cancel(g, job.id))} />
-                      </div>
-                    </article>
-                  )}
-                </For>
-              </div>
-            </Show>
-            <h3>Postings</h3>
-            <div class="uc-jobs">
-              <For each={offers()} keyed={(item) => item.id} fallback={<p class="uc-none">The board is empty today. It changes every three days.</p>}>
-                {(offer) => {
-                  const sums = () => estimate(game(), offer());
-                  return (
-                    <article data-pick={advice()?.pick === offer().id}>
-                      <header>
-                        <b>{offer().title}</b>
-                        <em>{cr(sums().pay)}</em>
-                      </header>
-                      <small>
-                        {offer().client} · to {towns[offer().to].name} · {offer().pods ? offer().pods + ' pods' : ''}
-                        {offer().pods && offer().heads ? ' and ' : ''}
-                        {offer().heads ? offer().heads + ' in the cabins' : ''} · {offer().days} days allowed
-                      </small>
-                      <Show when={offer().party}>
-                        <small>
-                          They ask: {fares[offer().party!].asks.toLowerCase()}.
-                          {fares[offer().party!].tip ? ' A tip of ' + Math.round(fares[offer().party!].tip * 100) + '% if you do.' : ''}
-                        </small>
-                      </Show>
-                      <Show when={offer().advance}>
-                        <small>{cr(offer().advance!)} of it is paid when you take it.</small>
-                      </Show>
-                      <p class="uc-sums">
-                        Costs you about {cr(sums().fuel)} in fuel, {cr(sums().wages)} in wages and {cr(sums().provisions)} in provisions over {daysOf(Math.round(sums().days))}.
-                        <b data-loss={sums().leaves < 0}>
-                          {' '}
-                          {sums().leaves < 0 ? 'Carried alone it loses you ' + cr(-sums().leaves) + '.' : 'Leaves you ' + cr(sums().leaves) + '.'}
-                        </b>
-                      </p>
-                      <Cmd strong label="Take the job" off={jobHold(game(), offer())} note={'Hold ' + freePods(game()) + ' pods free · cabins ' + freeCabins(game()) + ' free'} onRun={() => { const chosen = offer(); jobAction((g) => accept(g, chosen)); }} />
-                    </article>
-                  );
-                }}
-              </For>
-            </div>
-          </div>
+          <JobBoard game={game()} town={props.town} offers={offers()} pick={advice()?.pick}
+            tab={jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
+            deck={props.deck} ui={props.ui} onLeave={aboard} />
         </Show>
 
         <Show when={place() === 'claims'}>

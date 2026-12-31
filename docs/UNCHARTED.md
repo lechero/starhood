@@ -9,11 +9,11 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right has a play and pause button. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Tap the time to choose a shorter interval in hours and minutes. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
 
 1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. Only **Execute course** starts the crossing.
-2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** highlights his pick and takes you to the right button. You decide whether to sign.
-3. At the **Job board**, take **Machinery for the slips** and **Survey team to the Moon**. They fit together. Choose **Load it** and then **Skip ahead** on the clock for each. Leave two pods free for the survey team’s cases.
+2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** opens the details of his pick. You decide whether to sign.
+3. Under **Postings**, open **Details** for **Machinery for the slips** and choose **Take job**. Do the same for **Survey team to the Moon**. They fit together. Under **In hand**, open each job, choose **Load it** and then **Skip ahead** on the clock. Leave two pods free for the survey team’s cases.
 4. Back in the harbour office, **Fill the tanks** and choose **Shackleton Port** under **Provisions**. Buy stores after the passengers board so the count includes them. To save money, **Add 1 tonne** instead if the course puts the Moon within reach.
 5. Come back aboard. From the ship button, choose **Navigation** beside **Helm**, then **Shackleton Port**. Check the fuel and arrival time before you **Execute course**. You can also choose **Set course** on either job.
-6. At Shackleton Port go ashore, open the job board and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.
+6. At Shackleton Port go ashore and open the job board. Under **In hand**, open **Details** and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.
 7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
@@ -155,7 +155,8 @@ When stores run out under way the crew goes on short rations: every desk works o
 
 A board shows cargo and passengers for the ports on its lanes (see Ports). It changes every three days and is the same after a reload. Highport, Shackleton Port, Phobos Yard and Occator post for one another, and each has one more posting for a port further out.
 
-- Each posting says the pay, the days allowed, the pods or cabins it needs, and what it **leaves you** after fuel, wages and stores for the crossing of that date.
+- **Postings** shows pay, estimated net earnings, the time limit and space needed. **Details** shows the client, costs for flying the job alone, any advance and the conditions for a tip. **Take job** reserves the space immediately.
+- **In hand** shows signed jobs. Open **Details** to load, hand over or give back a job. **Find job** opens Pip’s pick from either tab.
 - You can hold **three jobs** at a time. A fourth is refused until one is handed over.
 - A posting for a crossing longer than her stores last, or one that burns more than her tanks hold this month, is refused with the figure. A bigger store room or bigger tanks take it.
 - A job is loaded at the port it came from and handed over at the port it is for. Anywhere else the board says where it belongs.
@@ -421,13 +422,13 @@ She has four cabins. A party pays for boarding and by the day for 30 days, then 
 
 | Party | Heads | Boarding, a head | A day, a head | Wish | Tip | Found at |
 | --- | --- | --- | --- | --- | --- | --- |
-| Survey team | 3 to 4 | 40 cr | 28 cr | Room for their instrument cases: 2 free pods when they go ashore | 15% | Highport, Shackleton Port, Ishtar Aerostat |
-| Company clerk | 1 | 45 cr | 26 cr | To arrive on the day, not a day late | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
+| Survey team | 3 to 4 | 40 cr | 28 cr | Keep 2 pods free for instrument cases on arrival | 15% | Highport, Shackleton Port, Ishtar Aerostat |
+| Company clerk | 1 | 45 cr | 26 cr | Arrive on time | 10% | Highport, Shackleton Port, Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
 | Miners on rotation | 2 to 4 | 20 cr | 12 cr | Nothing. They sleep | none | Phobos Yard, Occator Exchange, Terminator Foundry, Rheasilvia Works, Psyche Deep |
-| A family moving out | 3 to 4 | 30 cr | 21 cr | No fight on the way: run or pay, do not shoot | 20% | Highport, Phobos Yard, Ishtar Aerostat |
+| A family moving out | 3 to 4 | 30 cr | 21 cr | Avoid combat on the way | 20% | Highport, Phobos Yard, Ishtar Aerostat |
 | Navy officer on leave | 1 | 55 cr | 42 cr | No stop on the way | 15% | Phobos Yard, Highport |
-| Somebody who gives no name | 1 | 90 cr | 53 cr | To be ashore before you see the harbour master | 20% | Occator Exchange, Pallas Freehold |
-| Two engineers and their crates | 2 | 60 cr | 35 cr | Their crates beside them: do not sell the hold out from under them | 10% | a first assignment only |
+| Somebody who gives no name | 1 | 90 cr | 53 cr | Drop them off before paying docking fees | 20% | Occator Exchange, Pallas Freehold |
+| Two engineers and their crates | 2 | 60 cr | 35 cr | Keep their crates aboard until arrival | 10% | a first assignment only |
 
 ## Claims
 
