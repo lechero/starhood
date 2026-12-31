@@ -1,15 +1,22 @@
-# The front door for starhood.hardlysimple.com.
+# The front door: https://voidmogul.com.
+#
+#   voidmogul.com               the game
+#   www.voidmogul.com           redirects to voidmogul.com
+#   starhood.hardlysimple.com   the first address, still serving the same game
+#
+# The old address is served, not redirected, and that is on purpose: a guest's
+# career, ship and chart live in the browser's localStorage, which belongs to
+# one host. Redirect the old host and every guest who played there loses sight
+# of their saves. Carry those over first; then it can become a redirect too.
 #
 # Traefik is the cluster's ingress controller, a DaemonSet on host ports 80 and
 # 443 on every node, and it already redirects plain HTTP to HTTPS for every
 # ingress on the cluster, so nothing here needs to.
 #
-# DNS: `*.hardlysimple.com` points at the cluster (46.225.170.143), so this
-# host resolves without a record of its own. That is also its weak spot: if
-# the wildcard ever moves, this host moves with it, and the certificate's
-# HTTP-01 challenge is then answered by whatever machine the wildcard points
-# at. An explicit A record (`starhood  A  46.225.170.143`) pins it.
-# `task deploy:status` says which of the two you have.
+# DNS: voidmogul.com is at TransIP, an A record to the cluster
+# (46.225.170.143) with www as a CNAME to it. The old host only resolves
+# through the `*.hardlysimple.com` wildcard, so it follows the wildcard if that
+# ever moves. `task deploy:status` checks all three.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -23,12 +30,66 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
+  # A certificate per host, so trouble with one host's DNS can never hold up
+  # another's renewal.
   tls:
+    - hosts:
+        - voidmogul.com
+      secretName: voidmogul-tls
     - hosts:
         - starhood.hardlysimple.com
       secretName: starhood-tls
   rules:
+    - host: voidmogul.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: starhood
+                port:
+                  name: http
     - host: starhood.hardlysimple.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: starhood
+                port:
+                  name: http
+---
+# www is only ever a redirect, so nobody starts a second career there.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: www-to-apex
+  namespace: starhood
+spec:
+  redirectRegex:
+    regex: ^https?://www\.voidmogul\.com/(.*)
+    replacement: https://voidmogul.com/${1}
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starhood-www
+  namespace: starhood
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    # <namespace>-<middleware>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: starhood-www-to-apex@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - www.voidmogul.com
+      secretName: voidmogul-www-tls
+  rules:
+    - host: www.voidmogul.com
       http:
         paths:
           - path: /

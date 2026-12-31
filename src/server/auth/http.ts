@@ -33,8 +33,9 @@ export function cookie(name: string, value: string, options: CookieOptions) {
 export const clearCookie = (name: string, options: Omit<CookieOptions, 'maxAge'>) => cookie(name, '', { ...options, maxAge: 0 });
 
 /**
- * The origin players see, e.g. https://starhood.hardlysimple.com. PUBLIC_URL
- * wins; otherwise the proxy's forwarded headers, then the request itself.
+ * The origin players see, e.g. https://voidmogul.com. PUBLIC_URL wins;
+ * otherwise the proxy's forwarded headers, then the request itself. Production
+ * leaves PUBLIC_URL unset, because more than one host serves it (k8s/app.yaml).
  */
 export function publicOrigin(request: Request, env: Record<string, string | undefined> = process.env) {
   if (env.PUBLIC_URL) return new URL(env.PUBLIC_URL).origin;
