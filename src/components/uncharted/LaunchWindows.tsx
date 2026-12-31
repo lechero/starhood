@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { departureScan } from '~/engine/departure-scan';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
 import { unixMsFromJd } from '~/lib/astro/time';
@@ -20,14 +21,14 @@ const goals = [
 ] as const;
 
 export function LaunchWindows(props: {
-  game: Game; order: Order; course: Course; origin?: string; target?: string; due?: number;
+  game: Game; order: Order; course: Course; workers: number; origin?: string; target?: string; due?: number;
   inspect: (candidate: Course) => () => void;
   close: () => void; apply: (delay: number) => void;
 }) {
   const [range, setRange] = createSignal<number[]>();
   const [focus, setFocus] = createSignal<number>();
   const [metric, setMetric] = createSignal<Goal>();
-  const [results, setResults] = createSignal<Result[]>([]);
+  const [results, setResults] = createSignal<(Result | undefined)[]>([]);
   const [failed, setFailed] = createSignal(false);
   const start = () => props.order.state.elapsed;
   const stamp = (t: number) => dates.format(unixMsFromJd(props.order.epoch) + t * 1000).replace(',', '');
@@ -37,27 +38,11 @@ export function LaunchWindows(props: {
   const end = () => times().length - 1;
   const step = () => times()[1] - times()[0];
 
-  // Use one planner for the whole scan. A new range, target or closing the
-  // sheet cancels outstanding calculations and drops the previous paths.
-  createEffect(() => ({ order: props.order, times: times() }), scan => {
-    setResults([]);
+  const scan = createMemo(() => departureScan(props.order));
+  const completed = createMemo(() => results().filter(Boolean).length);
+  createEffect(() => ({ run: scan(), times: times(), count: props.workers }), ({ run, times, count }) => {
     setFailed(false);
-    let active = true;
-    let worker: Worker | undefined;
-    try {
-      worker = new Worker(new URL('../../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
-      let completed = 0;
-      worker.onmessage = ({ data }: MessageEvent<Result>) => {
-        if (!active) return;
-        setResults(prev => [...prev, data]);
-        if (++completed === scan.times.length) worker?.terminate();
-      };
-      worker.onerror = () => { if (active) setFailed(true); };
-      for (const delay of scan.times) worker.postMessage({ ...scan.order, delay });
-    } catch {
-      setFailed(true);
-    }
-    return () => { active = false; worker?.terminate(); };
+    return run(times, count, setResults, () => setFailed(true));
   });
 
   const candidate = (i: number) => {
@@ -68,7 +53,7 @@ export function LaunchWindows(props: {
     const leg = candidate(i);
     return leg && windowQuote(props.game, props.course, leg, props.due);
   }));
-  const done = () => results().length === times().length;
+  const done = () => completed() === times().length;
   const best = createMemo(() => bestIndex(quotes(), goal()));
   const recommendation = (key: Goal) => {
     const index = bestIndex(quotes(), key);
@@ -78,7 +63,7 @@ export function LaunchWindows(props: {
   };
   // Don't move the route with every worker reply. A pilot's pick wins
   // even when a better result comes in at the end of a scan.
-  const selected = () => focus() ?? (done() ? best() : undefined) ?? Math.max(0, quotes().findIndex(Boolean));
+  const selected = () => focus() ?? (!done() ? 0 : best() ?? Math.max(0, quotes().findIndex(Boolean)));
   createEffect(() => candidate(selected()), leg => leg && props.inspect(leg));
   const pick = () => quotes()[selected()];
   const error = () => {
@@ -123,7 +108,7 @@ export function LaunchWindows(props: {
     <div class="uc-course-body uc-launch-scan" aria-label="Departure windows" role="group" ref={sheet}>
       <div class="uc-scan-title">
         <Glyph name="calendar" size={16} /><strong>{props.origin} → {props.target}</strong>
-        <b>{props.order.drive} G</b><span>{results().length}/{times().length}</span>
+        <b>{props.order.drive} G</b><span>{completed()}/{times().length}</span>
       </div>
       <div class="uc-horizons" role="group" aria-label="Look ahead">
         <For each={[1, 7, 30, 90]}>{days =>

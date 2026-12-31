@@ -46,13 +46,13 @@ export function CourseReview(props: CourseReviewProps) {
   const blocked = () => status().solvingBurns || !!status().tuning?.error;
   const adjust = () => !status().appending && !course().passage && !props.recovering;
   const caution = createMemo(() => adjust() && !blocked() && (props.deck.hold() ?? props.deck.warning()));
-  const [scan, setScan] = createSignal<{ leg: Course; order: Order }>();
+  const [scan, setScan] = createSignal<{ leg: Course; order: Order; workers: number }>();
   const windows = () => adjust() && !sailing() && !!course().ports?.release && !status().onward &&
     !props.deck.session().ship.order(course().target, course().drive).holding;
   const compare = () => {
     const leg = course();
     const order = props.deck.session().nav.windowOrder(leg);
-    if (order) setScan({ leg, order });
+    if (order) setScan({ leg, order, workers: props.deck.session().nav.scanConcurrency });
   };
   const apply = (delay: number) => {
     const leg = scan()?.leg ?? course();
@@ -154,7 +154,7 @@ export function CourseReview(props: CourseReviewProps) {
         </button>
       </div>
       </>}>{search =>
-        <LaunchWindows game={game()} course={search().leg} order={search().order}
+        <LaunchWindows game={game()} course={search().leg} order={search().order} workers={search().workers}
           origin={props.origin} target={props.target} due={delivery()?.due}
           inspect={candidate => props.deck.inspectWindow(search().leg, candidate)}
           close={() => setScan(undefined)} apply={apply} />

@@ -49,18 +49,23 @@ describe('navigation orders', () => {
     expect(nav.execute()).toBe(false);
     Planner.instances.at(-1)!.finish();
     const later = nav.course!;
+    const warm = Planner.instances.at(-1)!;
+    expect(warm.terminate).not.toHaveBeenCalled();
     expect(later.departure).toBeGreaterThanOrEqual(86400);
     expect(later.schedule?.delay).toBe(86400);
     expect(sim.state.elapsed).toBe(0);
     nav.schedule(first, 3600);
     expect(nav.snapshot().solvingBurns).toBe(false);
     nav.tune(1.5);
+    expect(Planner.instances.at(-1)).toBe(warm);
     expect(Planner.instances.at(-1)!.order.delay).toBe(86400);
     Planner.instances.at(-1)!.finish();
     nav.schedule(nav.course!, 0);
     Planner.instances.at(-1)!.finish();
     expect(nav.course?.schedule).toBeUndefined();
     expect(sim.clock.elapsed).toBe(0);
+    nav.stopWorker();
+    expect(warm.terminate).toHaveBeenCalledOnce();
   });
 
   it('locks launch while dragging and only submits the final maneuver configuration', () => {
