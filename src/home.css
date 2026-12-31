@@ -1,5 +1,6 @@
 /* The title screen shares the game navigation but leaves the flight
-   controls and the decision to launch in the scene. */
+   controls and the decision to launch in the scene. It wears the game's
+   blues; only the star and its orbit rings are gold. */
 .sh-header[data-home] {
   position: absolute;
   height: 76px;
@@ -20,13 +21,11 @@
   font-size: 14px;
 }
 .sh-header[data-home] :is(nav > a, summary) { color: #dce5f2; }
-.sh-header[data-home] :is(nav > a, summary):hover { color: #ffbe5c; }
+.sh-header[data-home] :is(nav > a, summary):hover { color: var(--color-accent); }
 .sh-header[data-home] .sh-admiral svg { display: block; }
 
 .vm-home {
-  --gold: #ffbe5c;
-  --ivory: #f5e9ce;
-  color: var(--ivory);
+  color: var(--color-fg);
   background: #030b18;
 }
 .vm-sky {
@@ -77,24 +76,24 @@
   margin: clamp(14px, 2.3svh, 32px) 0 clamp(22px, 3.8svh, 46px);
   font-size: clamp(17px, 2.35svh, 27px);
   line-height: 1.4;
-  color: #edf2fb;
   text-wrap: balance;
   text-shadow: 0 1px 6px #030b18;
 }
+/* The same ice blue as the launch key in Uncharted's course panel. */
 .vm-play {
   display: inline-flex;
   align-items: center;
   gap: 24px;
   min-height: clamp(52px, 6.8svh, 70px);
   padding: 0 clamp(24px, 3.6svh, 42px);
-  color: #15151c;
-  background: var(--gold);
+  color: #032032;
+  background: linear-gradient(115deg, #abf2ff, #61d6fa);
   font-size: clamp(17px, 2.2svh, 22px);
   font-weight: 730;
   clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
 }
-.vm-play:hover, .vm-play:focus-visible { background: var(--ivory); }
-.vm-play:focus-visible { box-shadow: inset 0 0 0 4px var(--color-accent), inset 0 0 0 7px #0e1625; }
+.vm-play:hover, .vm-play:focus-visible { background: #b4f4ff; }
+.vm-play:focus-visible { box-shadow: inset 0 0 0 4px var(--color-fg), inset 0 0 0 7px #032032; }
 .vm-play svg, .vm-stop a svg { stroke-width: 2.2; }
 .vm-horizon, .vm-kicker {
   font: 550 12px/1.4 var(--font-mono);
@@ -108,7 +107,7 @@
   padding: 0 max(4vw,18px) max(24px,env(safe-area-inset-bottom));
 }
 .vm-horizon > *, .vm-stop a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
-.vm-horizon svg, .vm-horizon a:hover, .vm-kicker, .vm-stop a { color: var(--gold); }
+.vm-horizon svg, .vm-horizon a:hover, .vm-kicker, .vm-stop a { color: var(--color-accent); }
 .vm-voyage { max-width: 1152px; margin: auto; padding: 86px 5vw 110px; box-sizing: content-box; }
 .vm-kicker { font-weight: 650; letter-spacing: .2em; }
 .vm-voyage h2 { font-size: clamp(32px, 4vw, 54px); font-weight: 620; letter-spacing: -.035em; }
@@ -141,14 +140,14 @@
   background: currentColor;
   box-shadow: 0 0 0 4px #030b18;
 }
-.vm-route button:is([aria-pressed=true],:hover) { color: var(--gold); }
-.vm-route button[aria-pressed=true]::after { box-shadow: 0 0 0 5px #030b18, 0 0 0 6px, 0 0 22px var(--gold); }
+.vm-route button:is([aria-pressed=true],:hover) { color: var(--color-accent); }
+.vm-route button[aria-pressed=true]::after { box-shadow: 0 0 0 5px #030b18, 0 0 0 6px, 0 0 22px var(--color-accent); }
 .vm-stop { display: grid; grid-template-columns: 1.2fr 1fr; gap: 5%; align-items: center; }
 .vm-stop img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
 .vm-stop h3 { font-weight: 600; font-size: clamp(23px,2.1vw,32px); margin-block: 12px; line-height: 1.15; }
 .vm-stop p:not(.vm-kicker) { font-size: clamp(16px,1.3vw,19px); line-height: 1.55; color: #b7c8dd; }
 .vm-stop a { font-size: 17px; font-weight: 600; margin-top: 16px; }
-.vm-stop a:hover { color: var(--ivory); }
+.vm-stop a:hover { color: white; }
 
 @media (max-aspect-ratio: 3/2) {
   .vm-highport {
