@@ -66,6 +66,14 @@
   padding:clamp(14px,3cqw,22px);box-shadow:0 9px 24px #0002,inset 0 1px #c9f8ff06;
 }
 .uc-stores {--light:#77edbd}
+.uc-arms {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.uc-arms button {
+  min-height:44px;background:#183147;border:1px solid #99cefa42;border-radius:9px;
+  color:#d5ecff;font:620 13px/1 var(--font-sans);touch-action:manipulation;
+}
+.uc-arms button:enabled:hover {border-color:var(--light)}
+.uc-arms button[aria-pressed=true] {background:var(--light);color:#071523}
+.uc-arms button:disabled:not([aria-pressed=true]) {opacity:.55}
 .uc-supply header,.uc-record > header {display:flex;align-items:center;gap:12px;min-width:0}
 .uc-supply header > svg {color:var(--light);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--light) 32%,transparent))}
 .uc-office .uc-supply h3 {margin:0;color:white;letter-spacing:-.01em;font:660 18px/1.2 var(--font-sans);text-transform:none}

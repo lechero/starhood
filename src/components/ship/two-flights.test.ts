@@ -89,6 +89,21 @@ it('gives Windfall a ship, a save and an orders book of her own, and no word of 
   expect(storeShip(unchartedProfile)?.flight.navy).toBe(false);
 });
 
+it('saves the outer arms for Windfall and keeps the original pair for Aurora', () => {
+  const b = browser();
+  const store = b.uncharted();
+  const windfall = store.open(() => {}, 1_000);
+  const aurora = b.admiral().open(() => {}, 1_000);
+  expect(windfall.snapshot().local?.dock).toBe('arm-a');
+  for (const arm of ['arm-c', 'arm-d'] as const) {
+    expect(aurora.reserveDock(aurora.berth!, arm)).toBe(false);
+    expect(windfall.reserveDock(windfall.berth!, arm)).toBe(true);
+    store.write(windfall, 1_000);
+    expect(b.uncharted().open(() => {}, 1_000).snapshot().local?.dock).toBe(arm);
+  }
+  expect(b.said).toEqual([]);
+});
+
 it('keeps two flights on one storage, and neither changes a byte of the other', () => {
   const b = browser();
   const admiral = b.admiral();

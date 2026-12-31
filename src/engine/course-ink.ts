@@ -474,7 +474,7 @@ export function drawCourse(
       drawAssist(ctx, dial, s, assist, body, body.r);
     }
   }
-  const berth = port ? port.name + ' · ' + berthNames[assignedDock(port, s.docks)] : '';
+  const berth = port ? port.name + ' · ' + berthNames[assignedDock(port, s.docks, s.merchantFleet)] : '';
   if (forecast) {
     const eta = formatJd(f.arrivalJd).slice(5, 16);
     const label = course.approach ? approachNames[course.approach.kind] : 'Arrival';

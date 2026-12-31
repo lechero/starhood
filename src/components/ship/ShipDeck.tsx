@@ -1729,7 +1729,7 @@ export function ShipDeck(props: {
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
-  const dockAt = (port: Port) => assignedDock(port, s().docks);
+  const dockAt = (port: Port) => assignedDock(port, s().docks, s().merchantFleet);
   const inYard = () => !!s().berth && enclosed(dockAt(s().berth!));
   const canFly = () =>
     (canLaunch() || (!!props.admiral && !!s().freeFlight && !s().state.impact && !preview() && !departure())) &&
@@ -4341,6 +4341,12 @@ export function ShipDeck(props: {
       wake();
     },
     session: () => session,
+    berthing: {
+      hold: dockHold,
+      move(arm) {
+        if (session.berth) reserveDock(session.berth, arm);
+      },
+    },
     played,
     play(move) {
       const rides = profile().game;
@@ -4513,7 +4519,7 @@ export function ShipDeck(props: {
     if (
       liveDeck() ||
       session.ship.phase !== 'parked' ||
-      (session.berth && enclosed(assignedDock(session.berth, session.docks)))
+      (session.berth && enclosed(assignedDock(session.berth, session.docks, s().merchantFleet)))
     )
       setFlights(securedFlights);
     if (props.unified) {

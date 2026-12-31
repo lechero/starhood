@@ -1,11 +1,13 @@
 import { Group, PerspectiveCamera, Quaternion, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { J2000 } from '../../lib/astro/constants';
+import { merchantArms } from '../../lib/flight/ship-docking';
 import { massOf, tick } from '../../lib/uncharted/game';
 import { magpie } from '../../lib/uncharted/ship';
 import { launchShuttle, shuttleOffers } from '../../lib/uncharted/shuttle';
 import { shuttleFlight } from '../../lib/uncharted/shuttle-flight';
 import { facts, lying, ok } from '../../lib/uncharted/test-kit';
+import { armContacts } from '../docking';
 import { ShipSession } from '../ship-session';
 import { crossing, makeShuttleFlight } from './shuttle-flight';
 
@@ -76,6 +78,14 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
   expect(at(.34)).toEqual(pickup);
   expect(scene.zoom(1.2)).toBe(true);
   expect(at(1)).toMatchObject({ position: start.position, phase: 'recovery', pods: 0 });
+  // The station end of the run hangs under the selected rail, even when
+  // replaying an inbound delivery to the far side of the lower mast.
+  const docked = shuttleFlight(trip, trip.since).inbound ? .71 : .34;
+  for (const arm of merchantArms) {
+    expect(session.reserveDock(session.berth!, arm)).toBe(true);
+    const pad = at(docked, false).position.sub(new Vector3(...armContacts[arm]));
+    expect(pad.toArray()).toEqual([42 + 32 * trip.cradle, -51, -65]);
+  }
   scene.update({ ...frame, game, status: session.snapshot(), focus: false, origin: new Vector3() });
   expect(scene.root.children).toHaveLength(0);
   scene.dispose();

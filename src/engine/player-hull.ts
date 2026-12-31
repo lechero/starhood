@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Texture, Vector3 } from 'three';
 import type { makeAurora } from './aurora';
+import type { StationPier } from './orbital-station';
 import type { DeckStatus } from './ship-ports';
 
 /** A small boat in the same foreground and metre scale as the player hull. */
@@ -58,4 +59,5 @@ export interface PlayerHullSpec {
   halfBeam: number;
   make: (dot: Texture) => PlayerHull;
   tender?: (dot: Texture) => Tender;
+  pier?: StationPier;
 }
