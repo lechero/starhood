@@ -11,8 +11,9 @@
   --inside:.72;--outside:1;
   /* Keep the grip clear of the tallest control at every fan size. */
   --divider:calc(var(--inner) + var(--inner-size) * var(--inside) / 2 + 10px);
-  --sweep:.4s cubic-bezier(.22,1.08,.32,1);
 }
+/* View's fan under the chart tools trades its rings in the same sweep. */
+[data-berthed],.ad-options {--sweep:.4s cubic-bezier(.22,1.08,.32,1)}
 [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {
   --radius:calc(var(--span) * .418);--inner:max(84px,var(--span) * .248);
   --inside:1;--outside:.71;
