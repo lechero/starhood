@@ -202,6 +202,10 @@
 .ur-confirm > button,.ur-result button,.ur-confirm input {width:100%;margin-top:8px}
 .ur-confirm input {min-height:32px}
 .ur-confirm .ur-station {flex-direction:column;align-items:start;gap:4px;padding:12px;text-align:left;border-radius:16px}
+.ur-dispatch {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border:1px solid #70badd55;border-radius:26px}
+.ur-dispatch button {background:none;border:0;color:var(--muted)}
+.ur-dispatch button[aria-pressed=true] {color:var(--ice);background:#16425b;box-shadow:inset 0 0 0 1px #90e6ff80}
+.ur-station[data-channel=navy] b {color:#bcbaff}
 .ur-station b {width:100%;color:var(--mint);font-size:14px}
 .ur-station b span {font:600 12px var(--font-mono);white-space:nowrap}
 

@@ -48,6 +48,11 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
     const phase = t < 0.6 ? old : p;
     const track = phase.report;
     const screenWidth = (width: number) => Math.min(98, width * 0.22);
+    // Patrols close on the same display formation as a convoy. Reserve a
+    // separate pair of slots when both are flying with us.
+    const closing = lerp(old.patrol?.remaining ?? 1, p.patrol?.remaining ?? 1, ease);
+    const patrolOffset = (width: number) => screenWidth(width) * ((p.screen ? 0.35 : 1) + 0.6 * closing);
+    const patrolHeight = (p.screen ? 82 : 49) + 36 * closing;
     return {
       km: lerp(framing(old), framing(p), ease) * scale,
       bands,
@@ -65,6 +70,9 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
         if (track) boxes.push({ x: fix.x - side * 24, y: fix.y, w: 208, h: 108 });
         if (p.screen) {
           for (const dir of [-1, 1]) boxes.push({ x: ship.x - side * screenWidth(width), y: ship.y + dir * 58, w: 92, h: 46 });
+        }
+        if (p.patrol) {
+          for (const dir of [-1, 1]) boxes.push({ x: ship.x - side * patrolOffset(width), y: ship.y + dir * (patrolHeight + 9), w: 100, h: 46 });
         }
         return boxes;
       },
@@ -196,6 +204,16 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
             if (dir < 0 && old.close && old.t.turn !== p.t.turn && !p.won && t < 1) salvo(at, fix, 1.5 * t, green, 2);
           }
         }
+        const patrolAt = (dir: number) => ({ x: ship.x - side * patrolOffset(width), y: ship.y + dir * patrolHeight });
+        if (p.patrol) {
+          for (const [name, dir] of [[p.patrol.ship, -1], [p.patrol.partner, 1]] as const) {
+            const at = patrolAt(dir);
+            if (closing) line(at, ship, blue + '66', [2, 5]);
+            cutter(at, closing ? Math.atan2(ship.y - at.y, ship.x - at.x) : angle, blue, 0.68);
+            label(at, name, blue, 18 * dir);
+            if (dir < 0 && p.t.patrolHit && old.t.turn !== p.t.turn && t < 1) salvo(at, fix, 1.5 * t, blue, 2);
+          }
+        }
         if (p.t.drift && !p.done) {
           mark(ship, Math.min(46, frame.radius * 0.26), green, [2, 4]);
           if ((order === 'port' || order === 'starboard') && t < 0.8) {
@@ -212,7 +230,8 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
         if (order === 'radar' && t < 1 && g.radar) mark(ship, t * frame.radius * p.radar / frame.reach, gold + 'bb');
         const past = (point: Point) => ({ x: point.x - 56 * Math.sin(angle), y: point.y + 56 * Math.cos(angle) });
         if (order === 'gun' || order === 'salvo') {
-          const aim = p.t.hull < old.t.hull - (old.close && old.screen ? escortDamage : 0) ? fix : past(fix);
+          const support = (old.close && old.screen ? escortDamage : 0) + (p.t.patrolHit ?? 0);
+          const aim = p.t.hull < old.t.hull - support ? fix : past(fix);
           for (let i = 0; i < (order === 'gun' ? 3 : 4); i++)
             salvo({ x: ship.x, y: ship.y + (i - 1) * 5 }, aim, 2 * t - i * 0.16, order === 'gun' ? blue : gold, 2.7);
         }
@@ -222,8 +241,8 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
           const from = track ? fix : arrow;
           const v = old.incoming && !p.incoming ? t : 0;
           for (const dy of [-4, 4]) {
-            const wing = dy > 0 && old.screen;
-            const defended = dy < 0 || wing || old.spotted;
+            const wing = old.screen ? screenAt(1) : old.patrol?.cover ? patrolAt(1) : undefined;
+            const defended = dy < 0 || !!old.cover;
             const evade = !defended && order === 'evade';
             const a = blend(from, evade ? past(ship) : ship, 0.3 + Math.min(v, defended ? 0.7 : 1) * 0.7);
             a.y += dy;
@@ -232,7 +251,7 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
               continue;
             }
             line(a, { x: a.x + side * 8, y: a.y - 3 }, gold, [], 2.5);
-            if (defended && v > 0.54) line(wing ? screenAt(1) : ship, a, wing ? green : blue, [], 1.4);
+            if (defended && v > 0.54) line(dy > 0 && wing ? wing : ship, a, dy > 0 && old.screen ? green : blue, [], 1.4);
           }
           if (!v) label(blend(from, ship, 0.3), '×2', gold, 17);
         }

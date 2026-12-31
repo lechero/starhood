@@ -153,7 +153,9 @@ export const gameSchema = v.object({
     early: v.optional(v.boolean()),
     skirmish: v.optional(v.object({
       drift: v.optional(v.object({ offset: n, speed: n, charges: v.pipe(count, v.integer(), v.maxValue(2)) })),
+      patrolHit: v.optional(count),
       distress: v.optional(v.object({
+        patrol: v.optional(v.object({ wing: id, distance: count })),
         channel: v.picklist(['guard', 'navy']), force: text, ship: text, port: text,
         sent: count, reply: count, arrival: count, chance: v.pipe(count, v.maxValue(100)),
       })),

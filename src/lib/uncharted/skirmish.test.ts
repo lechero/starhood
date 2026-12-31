@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AU_KM } from '../astro/constants';
 import { CYCLE_ANCHOR_JD } from '../world/forces';
-import { distressRoutes } from './distress';
+import { distressRoutes, patrolRoutes } from './distress';
 import { magpie } from './ship';
 import { partReach, QUIET_RANGE, silentRange } from '../flight/ranges';
 import { departures, escort } from './convoys';
@@ -287,6 +287,44 @@ describe('Distress channel', () => {
     expect(distressRoutes(CYCLE_ANCHOR_JD, [0, 0, 0], [post('earth', AU_KM)], screen)).toEqual([]);
     const nearest = distressRoutes(CYCLE_ANCHOR_JD, [0, 0, 0], [post('earth', 10000), post('mars', 2000)], []);
     expect(nearest.find(r => r.channel === 'guard')?.force).toBe('Phobos Watch');
+  });
+
+  it('offers distinct lane patrols only with a clear approach and no reroll on reload', () => {
+    const g = warning();
+    const routes = patrolRoutes(g, calls, []);
+    expect(routes.map(r => r.channel)).toEqual(['guard', 'navy']);
+    expect(routes[0].arrival).toBeLessThan(routes[1].arrival);
+    expect(routes[0].ship).not.toBe(calls[0].ship);
+    expect(patrolRoutes(reload(g), calls, [])).toEqual(routes);
+    const mask = { name: 'Rock', radius: 25, at: [-800, 600, 0] as [number, number, number] };
+    expect(patrolRoutes(g, calls, [mask])).toEqual([]);
+  });
+
+  it.each(['guard', 'navy'] as const)('waits for the %s pair, covers the volley and awards no salvage for rescue', channel => {
+    const g = warning();
+    const route = patrolRoutes(g, calls, []).find(r => r.channel === channel)!;
+    const sent = reload(call(g, route));
+    expect(plot(sent).patrol).toBeUndefined();
+    const reply = send(sent, 'advance');
+    expect(plot(reply).t.elapsed).toBe(route.reply);
+    expect(plot(reply).patrol).toMatchObject({ remaining: 1, fire: false, cover: false });
+    const onStation = reload(until(reply, p => p.arrivalIn === 0));
+    const at = plot(onStation);
+    expect(at.t.elapsed).toBeCloseTo(route.arrival);
+    expect(at.patrol).toMatchObject({ remaining: 0, fire: false, cover: true });
+    expect(at.done).toBe(false);
+    expect(at.t.hull).toBe(plot(g).t.hull);
+    const incoming = until(onStation, p => p.incoming);
+    expect(plot(incoming).cover).toBe(route.patrol!.wing);
+    const defended = send(incoming, 'advance');
+    expect(defended.hull).toBe(g.hull);
+    expect(plot(defended).t.log.join(' ')).toContain(route.patrol!.wing);
+    const rescue = reload(until(defended, p => p.done));
+    expect(plot(rescue).t.escape).toBe('rescued');
+    expect(plot(rescue).t.patrolHit).toBe(channel === 'guard' ? 9 : 15);
+    const safe = send(rescue, 'finish');
+    expect(safe.purse).toBe(g.purse);
+    expect(safe.meeting).toBeUndefined();
   });
 
   it('reveals the ship, preserves the pending call through reload and stops at the radio reply', () => {
