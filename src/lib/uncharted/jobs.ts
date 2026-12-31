@@ -8,7 +8,7 @@ import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
 import { fuelCost, portDues } from './harbour';
 import { book, note, short } from './money';
-import { letDown, settlePartners } from './partners';
+import { letDown, settlePartners, sharesSay } from './partners';
 import { magpie } from './ship';
 import { flying } from './shuttle-roster';
 import { chapterOf } from './story';
@@ -360,6 +360,7 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
     answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
       (sum.late ? '. ' + daysOf(sum.late) + ' late: ' + Math.round(sum.share * 100) + '% of the pay' : '') +
       (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + (sum.bond ? '. The bond of ' + cr(sum.bond) + ' is in it' : '') + '.' +
+      (job.joint ? ' ' + sharesSay(job.joint.partners) + '.' : '') +
       (sponsor ? ' +1 trust with ' + job.client + '.' : '')),
   );
 }

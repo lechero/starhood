@@ -314,6 +314,15 @@ export interface CaptainMemory {
   at: number;
 }
 
+/** Partners of a joint contract at the berths of the far end. They stay a few days, and then fly home. */
+export interface Moored {
+  station: string;
+  since: number;
+  /** When they cast off, once they have their shares. */
+  until: number;
+  /** The end of their run each of them flies back to, and when they dock there. */
+  ships: { id: string; to: string; docks: number }[];
+}
 /** What the captain of a docked ship remembers of us. A stay has a number of its own, so nothing is given twice in one. */
 export interface VisitorMemory {
   trust: number;
@@ -393,6 +402,7 @@ export interface Game {
   contacts?: Record<string, CaptainMemory>;
   /** Captains met in the Lounge, by their place in the timetable of `visitors.ts`. */
   visitors?: Record<string, VisitorMemory>;
+  moored?: Moored;
   /** Shared by all the owner's stations. Weekly purchases are local to each port. */
   ownerTrust?: Partial<Record<OwnerId, number>>;
   procurement?: { period: number; filled: Record<string, number> };

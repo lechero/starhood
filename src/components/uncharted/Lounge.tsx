@@ -6,14 +6,14 @@ import { displayDesign } from '~/lib/flight/registry';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { nextStep, payOf } from '~/lib/uncharted/jobs';
 import { bestTeam, postings, askOf, signJoint, teamFor, type Posting } from '~/lib/uncharted/joint';
-import { DRINK, drink, guestsAt, news, newsHeard, relayHold, relayOf, takeOver, type Guest } from '~/lib/uncharted/lounge';
+import { DRINK, drink, dueNext, guestsAt, news, newsHeard, relayHold, relayOf, takeOver, type Guest } from '~/lib/uncharted/lounge';
 import { flagSay, loungeSay, troubleSay, type Topic } from '~/lib/uncharted/lounge-words';
 import { jointJob, visitorStanding } from '~/lib/uncharted/partners';
 import { ranks } from '~/lib/uncharted/reputation';
 import { LOUNGE, type StationScene } from '~/lib/uncharted/stations';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game } from '~/lib/uncharted/types';
-import { cargoOf, dueAt, flagOf, sideNames, stationNamed, visitorHulls, visitorOf, type Flag, type Visitor } from '~/lib/uncharted/visitors';
+import { cargoOf, flagOf, sideNames, stationNamed, visitorHulls, visitorOf, type Flag, type Visitor } from '~/lib/uncharted/visitors';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { Seal } from './OwnerOffice';
 import { captainPicture } from './captain-art';
@@ -31,7 +31,8 @@ const placeOf = (key: string) => {
   return scene.name + ', ' + towns[scene.town].worldName;
 };
 const shipDesign = (v: Visitor, load = .8) => displayDesign(visitorHulls[v.berth].hull, load);
-const leaves = (game: Game, guest: Guest) => guest.withUs ? 'Sails with you' : 'Leaves in ' + hoursLeft(guest.until - game.at);
+const leaves = (game: Game, guest: Guest) => guest.withUs === 'sailing' ? 'Sails with you'
+  : guest.withUs ? 'Waits to be paid' : 'Leaves in ' + hoursLeft(guest.until - game.at);
 
 /** The room, with everybody in it who is in port. Press a face to talk. */
 export function LoungeArt(props: { guests: readonly Guest[]; guest?: string; pick: (id: string) => void }) {
@@ -70,11 +71,11 @@ function FlagChip(props: { flag: Flag }) {
   );
 }
 
-function Standing(props: { game: Game; id: string }) {
+function Standing(props: { game: Game; id: string; partner: boolean }) {
   const known = createMemo(() => visitorStanding(props.game, props.id));
   return (
     <div class="uc-trust" aria-label={known().rank.name + ' · ' + known().points + ' trust'}>
-      <strong>{known().memory ? known().rank.name : 'Never met'}</strong>
+      <strong>{known().memory ? known().rank.name : props.partner ? 'New partner' : 'Never met'}</strong>
       <span aria-hidden="true"><For each={ranks}>{(_, i) => <i data-on={!!known().memory && i() <= known().index} />}</For></span>
       <small>{known().next ? (known().next!.points - known().points) + ' trust to ' + known().next!.name : 'As good as it gets'}</small>
     </div>
@@ -141,9 +142,10 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
   const [open, setOpen] = createSignal<string>();
   const guests = createMemo(() => guestsAt(game(), props.station.key));
   const guest = createMemo(() => guests().find(g => g.visitor.id === props.ui.guest()));
-  const due = createMemo(() => dueAt(props.station.key, game().at).slice(0, 2));
+  const due = createMemo(() => dueNext(game(), props.station.key).slice(0, 2));
   const list = createMemo(() => postings(game(), props.station.key));
   const inHand = createMemo(() => jointJob(game()));
+  const paying = () => guests().some(g => g.withUs === 'unpaid');
 
   function talk(id?: string) {
     props.ui.setSaid('');
@@ -220,7 +222,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
                 <span><Show when={visitorOf(p().id)}>{v => <img src={captainPicture(v())} alt="" />}</Show>{p().ship}<small>{cr(p().share)}</small></span>
               )}</For>
             </div>
-            <p>{nextStep(game(), job())}. They cast off when you do, and collect their shares at the far end.</p>
+            <p>{nextStep(game(), job())}. {paying() ? 'They are docked here too, and wait for their shares.' : 'They cast off when you do, and collect their shares at the far end.'}</p>
             <dl class="uc-sums"><dt>Your part</dt><dd>{cr(payOf(game(), job()))}</dd><dt>Bond back</dt><dd>{cr(job().bond ?? 0)}</dd></dl>
           </section>
         )}</Show>
@@ -232,7 +234,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
 /** What a captain says before anything is asked. */
 function opening(game: Game, guest: Guest) {
   const { memory, index } = visitorStanding(game, guest.visitor.id);
-  const topic: Topic = index >= 2 ? 'friend' : memory ? 'again' : 'hello';
+  const topic: Topic = guest.landed && guest.withUs !== 'sailing' ? 'landed' : index >= 2 ? 'friend' : memory ? 'again' : 'hello';
   return loungeSay(guest.visitor, topic, guest.call, { ours: game.name });
 }
 
@@ -246,16 +248,27 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
     return offer && relayHold(props.game, offer);
   });
   const memory = () => props.game.visitors?.[who().id];
+  const bound = () => {
+    const job = props.guest.withUs === 'sailing' && jointJob(props.game);
+    return job ? towns[job.to].name + ', ' + towns[job.to].worldName : placeOf(props.guest.other);
+  };
+  const load = () => {
+    const lot = cargo();
+    if (!sheet().pods) return 'None. Patrol stores';
+    if (props.guest.withUs) return 'Part of our load';
+    return lot ? lot.pods + ' pods · ' + goodsNames[lot.goods] : 'Unloaded';
+  };
   const treated = () => memory()?.drink === props.guest.call;
   function move(made: (game: Game, station: string, id: string) => Did) {
     const { station, visitor } = props.guest;
     props.act(g => made(g, station, visitor.id));
   }
   function say(topic: (typeof topics)[number]['id']) {
-    const { visitor, call, other, until, docks } = props.guest;
+    const { visitor, call, other, until, docks, withUs, landed } = props.guest;
     if (topic === 'flag') return props.ui.setSaid(flagSay(visitor));
-    props.ui.setSaid(loungeSay(visitor, topic, call, {
-      ours: props.game.name, to: placeOf(other),
+    const words = topic === 'ship' ? topic : withUs === 'sailing' ? 'along' : landed ? 'home' : 'route';
+    props.ui.setSaid(loungeSay(visitor, words, call, {
+      ours: props.game.name, to: withUs === 'sailing' ? bound() : placeOf(other),
       leaves: hoursLeft(until - props.game.at), docks: hoursLeft(docks - props.game.at),
     }));
   }
@@ -279,7 +292,7 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
           <Icon name="bar" size={17} /> {treated() ? 'Cheers' : 'Buy a drink · ' + cr(DRINK)}
         </button>
       </div>
-      <Standing game={props.game} id={who().id} />
+      <Standing game={props.game} id={who().id} partner={!!props.guest.withUs} />
 
       <Show when={relay()}>{offer => (
         <article class="uc-relay">
@@ -305,8 +318,8 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
         <header><div><small>{sheet().hull} class · {sheet().job} · {who().crew} aboard</small><h3>{who().ship}</h3></div><small>{leaves(props.game, props.guest)}</small></header>
         <div class="uc-ship-view"><HullDrawing design={shipDesign(who())} accent={who().paint} interactive /></div>
         <dl>
-          <div><dt>Bound for</dt><dd>{placeOf(props.guest.other)}</dd></div>
-          <div><dt>Cargo</dt><dd>{cargo() ? cargo()!.pods + ' pods · ' + goodsNames[cargo()!.goods] : 'None. Patrol stores'}</dd></div>
+          <div><dt>Bound for</dt><dd>{bound()}</dd></div>
+          <div><dt>Cargo</dt><dd>{load()}</dd></div>
           <div><dt>Hold</dt><dd>{sheet().pods ? sheet().pods + ' pods' : 'None'}</dd></div>
           <div><dt>Guns</dt><dd>{sheet().guns || 'None'}</dd></div>
           <div><dt>Drive</dt><dd>{sheet().drive} g</dd></div>

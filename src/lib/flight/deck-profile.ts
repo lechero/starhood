@@ -84,6 +84,8 @@ export interface GameFacts {
   /** The world she circles or is bound round. */
   world: string;
   phase: string;
+  /** The station she lies at, by its key. */
+  station?: string;
   /** A local fleet passage holds an orbit, without entering town. */
   withShip?: boolean;
   /** Executing transfer only. A draft or a rehearsal never changes passage. */

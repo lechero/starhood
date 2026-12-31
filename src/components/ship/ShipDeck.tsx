@@ -2947,6 +2947,7 @@ export function ShipDeck(props: {
             elapsed: ship.clock.elapsed,
             world: ship.reference.id,
             phase: ship.phase,
+            station: session.berth ? facilityKey(session.berth) : session.company?.to,
             withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
             transfer: ship.course && !ship.course.passage ? {
               origin: ship.course.origin, target: ship.course.target, drive: ship.course.drive,

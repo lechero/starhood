@@ -3,7 +3,7 @@ import { WINDOW_DAYS, acceptAboard, allowed, jobHold, jobSpace, podRate } from '
 import { grounded, guestsAt, type Guest } from './lounge';
 import { note, short } from './money';
 import { owners, type OwnerId, type StationOwner } from './owners';
-import { jointJob, sharesOf, visitorStanding } from './partners';
+import { jointJob, listed, sharesOf, visitorStanding } from './partners';
 import { ranks } from './reputation';
 import { PATROLLED_AU } from './raiders';
 import { towns, typicalDays } from './towns';
@@ -204,7 +204,7 @@ export function signJoint(game: Game, station: string, id: string, ids: readonly
   const signed = acceptAboard(game, offerOf(p, station, team.partners, team.own, team.net));
   if ('no' in signed) return signed;
   const names = team.partners.map((a) => a.guest.visitor.ship);
-  const crew = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
+  const crew = listed(names);
   const words = crew + (names.length > 1 ? ' fly' : ' flies') + ' with you to ' + towns[p.to].name + '. ' + team.own + ' pods come aboard ' + game.name +
     '. Hand over at the job board within ' + daysOf(team.days) + ' for ' + cr(team.net) + ' and the bond.';
   return did(note(signed.game, 'Joint contract signed: ' + p.title + ', with ' + crew + '.'), words);

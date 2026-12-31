@@ -70,6 +70,8 @@ export interface Visit {
   docks: number;
   /** Which stay of theirs this is. The same number never comes twice. */
   call: number;
+  /** They are off their run: they came here with us on a joint contract. */
+  landed?: boolean;
 }
 
 interface Run {
@@ -273,10 +275,23 @@ export function whereIs(id: string, time: number): Visit | undefined {
   return visit(line, line.n, next.end, next.turn);
 }
 
+/** The first stay on their run a captain is in time for, after casting off from some other port. */
+export function backOnRun(id: string, from: TownId, time: number): Visit | undefined {
+  const line = lineOf(id);
+  if (!line) return;
+  const { run, n } = line;
+  const [next] = ([0, 1] as const).map((end) => {
+    const there = time + Math.max(4 * HOUR, typicalDays(from, run.ends[end].town) * DAY);
+    // A stay later than the one that ends by then has not begun yet.
+    return visit(line, n, end, turnAt(run, n, end, there + run.stay));
+  }).sort((a, b) => a.since - b.since);
+  return next;
+}
+
 /** The goods aboard on this stay: something the port they came from sells and the next one buys. */
 export function cargoOf(visit: Visit): { goods: GoodsId; pods: number } | undefined {
   const { pods } = visitorHulls[visit.berth];
-  if (!pods) return;
+  if (!pods || visit.landed) return;
   const here = towns[byKey.get(visit.station)!.town], there = towns[byKey.get(visit.other)!.town];
   const seed = [visit.visitor.id, visit.call] as const;
   const fits = here.sells.filter((g) => there.wants.includes(g));

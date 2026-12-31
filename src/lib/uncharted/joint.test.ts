@@ -3,14 +3,15 @@ import { cover } from './convoys';
 import { castOffHold, tick } from './game';
 import { cancel, handOver, payOf, podRate, settlement } from './jobs';
 import { OWN_LEAST, asks, bestTeam, postings, rivalOf, signJoint, teamFor, type Posting } from './joint';
-import { dockedAt, grounded, guestsAt } from './lounge';
-import { visitorStanding } from './partners';
+import { dockedAt, dueNext, grounded, guestsAt, relayOf } from './lounge';
+import { SHORE_DAYS, sharesSay, visitorStanding } from './partners';
 import { answers, drawMeeting } from './raiders';
 import { readGame } from './save';
 import { stations } from './stations';
 import { balance, facts, lying, ok, refusal, sailTo } from './test-kit';
 import { towns } from './towns';
-import { DAY, HOUR, townIds, type Game } from './types';
+import { DAY, HOUR, cr, townIds, type Game } from './types';
+import { whereIs } from './visitors';
 
 interface Find { game: Game; station: string; p: Posting; ids: string[] }
 /** Contracts a new captain could sign, with the cheapest team for each. */
@@ -143,6 +144,87 @@ describe('a signed contract', () => {
       expect(cover({ ...paid, inPort: false })).toBeUndefined();
       same(paid);
     }
+  });
+
+  /** The crossing flown to one of the stations of the far port, the third on the list so it is no default. */
+  function arrive(game: Game, f: Find) {
+    const at = stations.filter((s) => s.town === f.p.to)[2].key;
+    const out = tick(game, facts(game.at + 60, towns[f.p.from].world, 'burning'));
+    const landing = { ...facts(game.at + Math.ceil(f.p.crossing + 1) * DAY, towns[f.p.to].world), station: at };
+    return { at, out, landing, there: tick(out, landing) };
+  }
+  const where = (game: Game, id: string, at = game.at) => stations.filter((s) => guestsAt(game, s.key, at).some((g) => g.visitor.id === id)).map((s) => s.key);
+
+  it('brings the partners to the berths beside ours, where they wait to be paid', () => {
+    for (const f of found.slice(0, 10)) {
+      const { at, there, landing } = arrive(signed(f), f);
+      expect(there.log.filter((l) => l.text.endsWith('docked beside us.'))).toHaveLength(1);
+      expect(tick(there, { ...landing, elapsed: landing.elapsed + 1 })).toBe(there);
+      const guests = guestsAt(there, at);
+      expect(guests.filter((g) => g.withUs === 'unpaid').map((g) => g.visitor.id).sort()).toEqual([...f.ids].sort());
+      expect(new Set(guests.map((g) => g.berth)).size).toBe(guests.length);
+      // However long we take, they do not leave without their money, and they are nowhere else.
+      for (const id of f.ids) for (const days of [0, 2, 9, 80]) expect(where(there, id, there.at + days * DAY)).toEqual([at]);
+      same(there);
+    }
+  });
+
+  it('names their shares on the receipt, and lets them rest before they fly home', () => {
+    for (const f of found.slice(0, 10)) {
+      const { at, there } = arrive(signed(f), f);
+      const job = there.jobs[0];
+      const done = handOver(there, job.id);
+      const paid = ok(done);
+      if (!('say' in done)) throw new Error('no receipt');
+      for (const p of job.joint!.partners) {
+        expect(done.say).toContain(p.ship);
+        expect(done.say).toContain(cr(p.share));
+      }
+      same(paid);
+      for (const id of f.ids) {
+        const guest = guestsAt(paid, at).find((g) => g.visitor.id === id)!;
+        expect(guest).toMatchObject({ landed: true, until: paid.at + SHORE_DAYS * DAY });
+        expect(guest.withUs).toBeUndefined();
+        expect(relayOf(paid, guest)).toBeUndefined();
+        expect(grounded(guest)).toBe(false);
+        expect(where(paid, id, guest.until - 1)).toEqual([at]);
+        // Nobody announces them at a port they cannot reach in time.
+        for (const s of stations) for (const v of dueNext(paid, s.key)) if (v.visitor.id === id) expect(v.since).toBeGreaterThan(guest.docks - 2);
+        // On the way home they are at no berth. Then the timetable has them where they said.
+        expect(where(paid, id, guest.until + 1)).toEqual([]);
+        expect(where(paid, id, guest.docks - 1)).toEqual([]);
+        expect(where(paid, id, guest.docks + 1)).toEqual([guest.other]);
+        expect(whereIs(id, guest.docks + 1)!.since).toBeCloseTo(guest.docks);
+      }
+      const later = tick(paid, { ...facts(Math.max(...paid.moored!.ships.map((s) => s.docks)) + DAY, towns[f.p.to].world), station: at });
+      expect(later.moored).toBeUndefined();
+    }
+  });
+
+  it('takes them along again when we leave with the load, or sign the next one there', () => {
+    const f = found.find((x) => x.ids.length > 1)!;
+    const { at, there } = arrive(signed(f), f);
+    const away = tick(there, facts(there.at + DAY, towns[f.p.to].world, 'burning'));
+    expect(away.log.filter((l) => l.text.endsWith('cast off with us.'))).toHaveLength(2);
+    for (const id of f.ids) expect(where(away, id)).toEqual([]);
+    const back = tick(away, { ...facts(away.at + DAY, towns[f.p.to].world), station: at });
+    expect(guestsAt(back, at).filter((g) => g.withUs === 'unpaid')).toHaveLength(f.ids.length);
+
+    // The first of them signs again. The other stays, and keeps the berth.
+    const paid = ok(handOver(back, back.jobs[0].id));
+    const [again, stays] = f.ids;
+    const next: Game = { ...paid, jobs: [{ ...there.jobs[0], from: f.p.to, to: f.p.from, taken: paid.at + HOUR, joint: { ...there.jobs[0].joint!, station: at, partners: there.jobs[0].joint!.partners.filter((p) => p.id === again) } }], at: paid.at + HOUR };
+    expect(guestsAt(next, at, next.at + 20 * DAY).filter((g) => g.withUs === 'sailing').map((g) => g.visitor.id)).toEqual([again]);
+    const gone = tick(next, facts(next.at + HOUR, towns[f.p.to].world, 'burning'));
+    expect(where(gone, again)).toEqual([]);
+    expect(where(gone, stays)).toEqual([at]);
+  });
+
+  it('lists the shares of one, two and three', () => {
+    const [a, b, c] = [{ ship: 'Tall Otter', share: 900 }, { ship: 'Iron Bell', share: 80 }, { ship: 'Last Tide', share: 1200 }];
+    expect(sharesSay([a])).toBe('Tall Otter collects 900 cr');
+    expect(sharesSay([a, b])).toBe('Tall Otter collects 900 cr and Iron Bell 80 cr');
+    expect(sharesSay([a, b, c])).toBe('Tall Otter collects 900 cr, Iron Bell 80 cr and Last Tide 1,200 cr');
   });
 
   it('costs the bond and their trust when it is given up', () => {
