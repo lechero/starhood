@@ -450,7 +450,9 @@ export function shipView(
           : from.radius
             ? 6 * from.radius
             : 1.2 * norm(subtract(from.position, host?.position ?? s.state.position));
-    seekVessel(Math.max(nearLook(), scaleFits.at({ km: lookRange(about, look.from === SUN ? 0 : far) })));
+    const lift = 0.8 * scope.clientHeight * LOOK_LIFT;
+    const clear = (from.radius * (chartRadius ?? Math.min(scope.clientWidth, scope.clientHeight) / 2 - 12)) / lift;
+    seekVessel(Math.max(nearLook(), scaleFits.at({ km: lookRange(about, look.from === SUN ? 0 : far, clear) })));
   }
   // Turn to what is looked at, and stay on it as both ends move and the zoom changes.
   function holdLook(s: DeckStatus, focal: number) {
