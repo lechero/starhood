@@ -57,7 +57,8 @@
 }
 .uc-course .uc-profile .uc-trace-end {padding-left:calc(var(--axis) + 1px);gap:5px}
 .uc-course .uc-profile .uc-profile-tools .uc-pass-jump {width:auto;color:#8ceaff;min-width:0}
-.uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) button {min-width:0;width:36px;color:#93e5ff}
+.uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) {gap:4px}
+.uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) button {min-width:0;width:35px;color:#93e5ff}
 .uc-profile-tools .uc-peek-time {min-width:85px;white-space:nowrap;font-size:10px;color:#acdeff}
 .uc-course .uc-profile .uc-end-look {color:#9fefff}
 .uc-course .uc-trace-plot .uc-trace-phase {
@@ -101,14 +102,21 @@
 .uc-trace-reserve {display:flex;align-items:center;gap:5px}
 .uc-trace-reserve {justify-content:space-between;font-size:11px;padding-inline:3px}
 
-.uc-trace-end > strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-trace-end > strong {flex-shrink:0;max-width:36%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-trace-end .sd-planet {flex-shrink:0}
+.uc-trace-end .uc-end-look {flex-shrink:0}
 .uc-course .uc-profile .uc-trace-end button {
   height:36px;min-height:0;padding:0 6px;gap:3px;font-size:11px;
 }
 .uc-course .uc-profile .uc-profile-tools {gap:6px;border-top:1px solid #274056;height:46px}
 .uc-course .uc-profile .uc-profile-tools button {flex:none;min-width:0;width:42px;height:40px;color:var(--ink)}
 .uc-profile-tools em {text-align:center;min-width:69px;color:var(--ink);font:600 11px/1.2 var(--font-sans)}
-.uc-profile-tools > strong {margin-right:auto}
+.uc-profile-tools > strong {margin-right:auto;flex-shrink:1}
+@container course (width < 300px) {
+  .uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) {gap:3px}
+  .uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) button {width:32px}
+  .uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) em {min-width:76px}
+}
 /* Give the active instrument room without losing the two ends of the flight. */
 .uc-profile[data-compact] {--plot-height:clamp(144px,100dvh - 758px,215px)}
 .uc-maneuvers .uc-burn-tabs {gap:3px;padding:3px;background:#05111f;border:1px solid #254158;border-radius:12px}
@@ -144,13 +152,25 @@
 }
 @media (max-width:950px) and (orientation:portrait) {
   .uc-course-body:has(.uc-scheduled,.uc-course-check) .uc-profile {--plot-height:128px}
+  /* When the pinned warning takes a second line, keep both ends of the
+     scrubber in reach without taking any more room from the chart. */
+  .uc-course:has(.uc-course-caution,.uc-burn-error) {
+    & .uc-course-body,& .uc-maneuvers {gap:3px}
+    & .uc-course-check {padding-block:3px;margin:0}
+    & .uc-course-caution {font-size:11px;padding:3px 4px}
+    & .uc-profile {--plot-height:clamp(104px,var(--sheet-size) - 302px,128px)}
+    & .uc-trace-end {height:29px}
+    & .uc-profile .uc-profile-tools {height:36px}
+    & .uc-trace-phase > span {gap:1px}
+    & .uc-trace-phase > span strong {font-size:11px}
+  }
 }
 /* Keep the interactive plot in the first screenful on phones. The ship
    controls and course itself stay in place while the rest scrolls. */
-@media (max-height:520px) and (orientation:landscape),(max-height:740px) and (orientation:portrait) {
+@media (max-height:520px) and (orientation:landscape),(max-height:799px) and (orientation:portrait) {
   .uc-course-body:has(.uc-maneuvers) .uc-burn-plan {order:-1}
   .uc-maneuvers .uc-profile {order:-1}
-  .uc-profile {--plot-height:clamp(106px,var(--sheet-size,312px) - 168px,144px)}
+  .uc-profile {--plot-height:clamp(106px,var(--sheet-size,312px) - 213px,144px)}
   .uc-trace-phase > span {gap:1px}
   .uc-trace-phase > span strong {font-size:11px}
   .uc-trace-phase > span b {font-size:11px}
@@ -169,7 +189,7 @@
   .uc-course .uc-trace-phase > span > strong {font-size:10.5px;line-height:1}
 }
 @media (max-height:520px) and (orientation:landscape) {
-  .uc-profile {--plot-height:clamp(98px,100dvh - 292px,144px)}
+  .uc-profile {--plot-height:clamp(94px,100dvh - 296px,144px);gap:2px}
   .uc-trace-end {height:26px}
   .uc-journey span {font-size:9px;padding:1px}
   .uc-journey-line b {width:17px;height:17px}

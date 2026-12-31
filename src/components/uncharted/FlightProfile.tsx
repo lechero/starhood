@@ -88,9 +88,9 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
           <i class="sd-planet" data-id={props.course.target} />
           <strong>{props.target ?? props.course.target}</strong><span>{props.station}</span>
           <Show when={instant()} fallback={
-          <button aria-label="Auto timing" title="Restore automatic timing" disabled={automatic()} onClick={auto}>
-            <Glyph name="reset" size={14} />Auto
-          </button>}>
+            <button aria-label="Auto timing" title="Restore automatic timing" disabled={automatic()} onClick={auto}>
+              <Glyph name="reset" size={14} />Auto
+            </button>}>
             <button class="uc-end-look" aria-label="Return to course overview" onClick={() => setCursor(undefined)}>
               <Glyph name="reset" size={14} />Overview
             </button>
@@ -126,6 +126,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
               aria-label="Journey preview" aria-orientation="vertical" disabled={props.blocked}
               aria-valuetext={instant() ? Math.round(instant()!.percent) + '% · ' + instant()!.stage + ' · ' + instant()!.since : '0% · Departure'}
               title="Drag up to preview the flight" onInput={e => seek(clock().elapsed(e.currentTarget.valueAsNumber / 100))}
+              onPointerDown={() => { if (!instant() && !props.blocked) seek(clock().start); }}
               onKeyDown={e => {
                 if (e.key === 'Escape') { e.stopPropagation(); setCursor(undefined); }
                 if (['Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.stopPropagation();

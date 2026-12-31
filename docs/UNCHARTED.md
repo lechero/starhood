@@ -44,7 +44,7 @@ Follow the same colours on the chart and flight controls. Amber marks departure 
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
-Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
+Drag **Thrust** from **1 G** to **3 G**, or use the − and + buttons for half-G steps. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
 
 For exact times choose **Simple**, then tap **Burn**, **Coast** or **Brake**. Switching to Simple clears custom maneuvers. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
 
@@ -64,7 +64,9 @@ Course review opens on **Profile**. Read it from your home world at the bottom t
 - Tap **Coast** and use the double arrows to request 5% more or less flight time. The planner checks the moving berth again. At the same G limit, a faster flight may need longer burns. Keep an eye on fuel and heat.
 - **Auto** restores automatic timing and keeps the selected exit and correction burns. During a flyby the planner controls the initial burn and coast. You can still adjust braking.
 
-On the chart a dotted orbit around the departure world means the ring is enlarged. Cyan traces the remaining wait up to one revolution. Amber marks the release point.
+Drag the left rail from **0%** at the bottom to **100%** at the top to inspect the journey on the chart. The percentage follows the enlarged phases of the preview. **T+** gives actual time since the start of the plan, including your wait. Use the arrows beside T+ to step between events or **Preview pass** to jump to closest approach. **Overview** restores the whole route. These controls leave the order and ship clock alone.
+
+On the chart a dotted orbit around the departure world means the ring is enlarged. Cyan traces the remaining wait up to one revolution. Amber marks the release point. A dashed amber guide connects that enlarged orbit to the flight line at chart scale. A thin dotted line links the close-up to the encounter.
 
 **Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
 
@@ -74,7 +76,7 @@ On the chart a dotted orbit around the departure world means the ring is enlarge
 
 **Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the extra burns and keeps your arrival choice.
 
-The **camera** beside the flight phases turns **Smart zoom** on or off. It follows departure, closes in on an assist, opens out at cruise and follows braking. Switch it off for the whole route. Reduced motion starts with it off. Near a world, a dotted line connects Windfall to her exact position. During the wait the ship icon points along the planned burn.
+The **camera** beside the flight phases turns **Smart zoom** on or off. It follows departure, closes in on an assist, opens out at cruise and follows braking. Switch it off for the whole route. Reduced motion starts with it off. Near a world, a dotted line connects Windfall to her position on the chart or enlarged guide. During the wait the ship icon points along the planned burn.
 
 For a gravity assist, tap **Pass** in preview to see closest approach. The close-up shows the path relative to the moving world. White marks Windfall, gold marks the low point. For a slingshot arrival the dashed gold line forecasts the coast after Helm takes over.
 

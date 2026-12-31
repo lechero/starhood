@@ -30,9 +30,13 @@ export function DriveLever(props: { drive: number; rating: number; limited: bool
             <i data-hot={g > props.rating} data-set={g === props.drive}>{g}</i>
           }</For>
         </div>
-        <input type="range" min="0" max={last} step="1" value={index()} aria-label={title()}
+        <input type="range" min={DRIVE_SETTINGS[0]} max={DRIVE_SETTINGS[last]} step={DRIVE_SETTINGS[1] - DRIVE_SETTINGS[0]}
+          value={props.drive} aria-label={title()}
           aria-valuetext={props.drive + ' G' + (boost() ? ' boost' : '')}
-          onInput={e => choose(e.currentTarget.valueAsNumber)} />
+          onKeyDown={e => {
+            if (['Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.stopPropagation();
+          }}
+          onInput={e => props.change(e.currentTarget.valueAsNumber)} />
       </div>
       <button aria-label="Increase thrust" disabled={index() === last} onClick={() => choose(index() + 1)}>
         <Glyph name="plus" size={16} />

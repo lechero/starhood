@@ -30,6 +30,20 @@
   box-shadow:0 0 10px #78dfff50;background:radial-gradient(var(--lever) 4px,#081827 5px);
 }
 .uc-lever input::-moz-range-thumb {width:16px;height:16px;border:2px solid var(--lever);border-radius:50%;background:#081827;transform:translateY(-6px)}
+/* Keep the detents and their numbers together above the pinned commands. */
+@media (max-height:520px) and (orientation:landscape),(max-width:950px) and (orientation:portrait) {
+  .uc-profile .uc-lever {
+    grid-template-columns:62px 33px minmax(0,1fr) 33px;gap:2px;padding:0 3px;
+  }
+  .uc-profile .uc-lever-title {
+    grid-column:auto;flex-direction:column;justify-content:center;gap:1px;padding:0;font-size:0;
+  }
+  .uc-profile .uc-lever-title svg {display:none}
+  .uc-profile .uc-lever-title span {font-size:9px;margin:0}
+  .uc-course .uc-profile .uc-lever button {min-height:34px}
+  .uc-profile .uc-lever-track {height:37px;margin-inline:3px}
+  .uc-profile .uc-lever-track > div {top:11px}
+}
 @container course (width < 259px) {
   .uc-lever-title {font-size:10px;gap:3px}
   .uc-lever-title svg {display:none}
