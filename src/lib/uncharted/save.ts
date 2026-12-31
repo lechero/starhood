@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { departures, sameSailing } from './convoys';
 import { mateAt } from './crew';
 import { newGame } from './game';
+import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
 import { craftKinds } from './ship';
 import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
@@ -66,6 +67,11 @@ export const gameSchema = v.object({
   cabins: v.array(v.object({ job: id, kind: v.picklist(fareIds), heads: count })),
   jobs: v.array(v.object({ ...offer, taken: n, loaded: v.boolean(), fought: v.optional(v.boolean()), called: v.optional(v.boolean()) })),
   taken: v.array(id),
+  ownerTrust: v.optional(v.record(v.picklist(ownerIds), v.pipe(count, v.integer()))),
+  procurement: v.optional(v.object({
+    period: v.pipe(count, v.integer()),
+    filled: v.record(id, v.pipe(count, v.integer(), v.maxValue(9))),
+  })),
   hail: v.optional(v.object({ from: id, kind: v.picklist(hailKinds), at: count, accepted: v.optional(v.boolean()) })),
   contacts: v.optional(v.record(id, v.object({
     hailed: v.optional(v.object({ at: count, kind: v.picklist(hailKinds), trust: v.pipe(count, v.integer()) })),

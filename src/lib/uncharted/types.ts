@@ -1,4 +1,5 @@
 import type { Reservation } from './convoys';
+import type { OwnerId } from './owners';
 import type { CraftKind } from './ship';
 
 // What the Uncharted game keeps beside the flight: one plain object, saved
@@ -323,6 +324,9 @@ export interface Game {
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
   contacts?: Record<string, CaptainMemory>;
+  /** Shared by all the owner's stations. Weekly purchases are local to each port. */
+  ownerTrust?: Partial<Record<OwnerId, number>>;
+  procurement?: { period: number; filled: Record<string, number> };
   hail?: Hail;
   /** Pods traded against each ship's finite order book this posting period. */
   shipOrders?: { period: number; filled: Record<string, number> };

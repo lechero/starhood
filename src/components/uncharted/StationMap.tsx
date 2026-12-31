@@ -1,7 +1,7 @@
 import { For, Show } from 'solid-js';
-import { moduleArt, type Bay, type StationScene } from '~/lib/uncharted/stations';
+import { moduleArt, type Bay, type Door, type StationScene } from '~/lib/uncharted/stations';
+import { officeName } from '~/lib/uncharted/owners';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
-import type { PlaceId } from '~/lib/uncharted/types';
 import { placeLines } from '~/lib/uncharted/words';
 import './station.css';
 
@@ -12,16 +12,16 @@ export function StationMap(props: {
   town: Town;
   floor: number;
   select: (floor: number) => void;
-  waits: (service: PlaceId) => boolean;
-  notice: (service: PlaceId) => string;
-  visit: (service: PlaceId) => void;
+  waits: (service: Door) => boolean;
+  notice: (service: Door) => string;
+  visit: (service: Door) => void;
   aboard: () => void;
 }) {
-  const name = (bay: Bay) => bay === 'airlock' ? 'Shuttle' : placeName(props.town, bay);
-  const host = (bay: Bay) => bay === 'airlock' ? 'Back aboard' : keepers[props.town.keepers[bay]!].name;
-  const detail = (bay: Bay) => bay === 'airlock' ? 'Return to your ship' : placeLines[bay];
+  const name = (bay: Bay) => bay === 'airlock' ? 'Shuttle' : bay === 'office' ? officeName(props.station.owner) : placeName(props.town, bay);
+  const host = (bay: Bay) => bay === 'airlock' ? 'Back aboard' : bay === 'office' ? props.station.owner.name : keepers[props.town.keepers[bay]!].name;
+  const detail = (bay: Bay) => bay === 'airlock' ? 'Return to your ship' : bay === 'office' ? props.notice(bay) : placeLines[bay];
   const waiting = (bay: Bay) => bay !== 'airlock' && props.waits(bay);
-  const shortcut = (bay: Bay) => bay === 'airlock' ? 'Escape' : String(props.town.places.indexOf(bay) + 1);
+  const shortcut = (bay: Bay) => bay === 'airlock' ? 'Escape' : bay === 'office' ? '7' : String(props.town.places.indexOf(bay) + 1);
 
   return (
     <div class="uc-orbit" data-station={props.station.key} data-focus={props.floor || undefined}>
@@ -50,7 +50,7 @@ export function StationMap(props: {
                         onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} />
                       <span>
                         <kbd>{bay === 'airlock' ? 'Esc' : shortcut(bay)}</kbd>
-                        {name(bay)}
+                        {bay === 'office' && !props.floor ? (props.station.owner.kind === 'government' ? 'Gov. office' : 'Corp. office') : name(bay)}
                       </span>
                       <Show when={props.floor}>
                         <strong>{host(bay)}</strong>

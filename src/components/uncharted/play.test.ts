@@ -30,7 +30,7 @@ function savedRoom(room: string) {
   return kept;
 }
 
-it('restores a room on its selected deck and forgets the plan when boarding', () => {
+it.each(['bar', 'office'] as const)('restores the %s on its selected deck and forgets the plan when boarding', room => {
   const kept = savedRoom('exchange');
   const old = open();
   expect(old.place()).toBe('exchange');
@@ -38,12 +38,12 @@ it('restores a room on its selected deck and forgets the plan when boarding', ()
   const view = { key: 'station/earth/yard', floor: 2 };
   old.setPlace(undefined);
   old.setDecks(view);
-  old.setPlace('bar');
+  old.setPlace(room);
   flush();
 
   const reloaded = open();
   expect(reloaded.ashore()).toBe(true);
-  expect(reloaded.place()).toBe('bar');
+  expect(reloaded.place()).toBe(room);
   expect(reloaded.decks()).toEqual(view);
   reloaded.setPlace(undefined);
   flush();

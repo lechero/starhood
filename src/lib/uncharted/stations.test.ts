@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { facilitiesFor, facilityKey, orbitalPort } from '../flight/ship-stations';
 import { composeStation, conversation, moduleArt, stationAt, stationFiles, stations } from './stations';
 import { towns } from './towns';
+import { ownerAt, ownerIds, owners } from './owners';
 import { townIds } from './types';
 
 describe('orbital deck plans', () => {
@@ -21,7 +22,10 @@ describe('orbital deck plans', () => {
         expect(here?.key, port.name).toBe(to);
         expect(here).toEqual(composeStation(port));
         expect(here!.floors.length).toBeGreaterThan(1);
-        expect(here!.floors.flatMap((f) => f.rooms).sort()).toEqual([...town.places, 'airlock'].sort());
+        expect(here!.floors.flatMap((f) => f.rooms).sort()).toEqual([...town.places, 'office', 'airlock'].sort());
+        expect(here!.owner).toBe(ownerAt(id, port));
+        expect(conversation(here!, 'office')?.speaker).toBe(town.keepers[here!.owner.kind === 'government' ? 'harbour' : 'exchange']);
+        expect(town.places.map(place => moduleArt(here!, place))).not.toContain(moduleArt(here!, 'office'));
         expect(here!.floors.every((f) => f.rooms.length === 1 || f.rooms.length === 2)).toBe(true);
         expect(stationAt(town.id, { passage: { state: 'underway', to } })).toBeUndefined();
         for (const place of town.places) {
@@ -43,13 +47,24 @@ describe('orbital deck plans', () => {
   });
 
   it('joins each populated floor to the one lift and never drops or duplicates a door', () => {
-    for (let count = 1; count <= 6; count++) {
+    for (let count = 1; count <= 7; count++) {
       const { floors } = composeStation(orbitalPort('moon', 2), count);
       expect(floors.map((f) => f.number)).toEqual(Array.from({ length: count }, (_, i) => count - i));
       expect(floors.every((f) => f.rooms.length > 0)).toBe(true);
-      expect(floors.flatMap((f) => f.rooms).sort()).toEqual([...towns.shackleton.places, 'airlock'].sort());
+      expect(floors.flatMap((f) => f.rooms).sort()).toEqual([...towns.shackleton.places, 'office', 'airlock'].sort());
     }
-    for (const count of [0, 1.5, 7]) expect(() => composeStation(orbitalPort('earth', null), count)).toThrow(RangeError);
+    for (const count of [0, 1.5, 8]) expect(() => composeStation(orbitalPort('earth', null), count)).toThrow(RangeError);
+  });
+
+  it('distinguishes a port flag from its private terminals and shares charters between stations', () => {
+    expect(new Set(stations.map(s => s.owner.id))).toEqual(new Set(ownerIds));
+    expect(ownerAt('highport', orbitalPort('earth', null))).toBe(owners['earth-accord']);
+    expect(ownerAt('phobos-yard', orbitalPort('mars', 0))).toBe(owners['mars-commonwealth']);
+    expect(ownerAt('shackleton', orbitalPort('moon', 0))).toBe(owners.selene);
+    expect(ownerAt('highport', orbitalPort('earth', 4))).toBe(owners.meridian);
+    expect(ownerAt('shackleton', orbitalPort('moon', 1))).toBe(owners.meridian);
+    expect(ownerAt('highport', orbitalPort('moon', 1))).toBe(owners['earth-accord']);
+    for (const id of townIds) expect(['government', 'corporation']).toContain(ownerAt(id).kind);
   });
 
   it('uses the live berth even with a course laid and ignores ships and other worlds', () => {

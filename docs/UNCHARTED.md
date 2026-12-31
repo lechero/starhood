@@ -26,7 +26,15 @@ Tap a building or its name to step inside. On a phone, turn sideways to see the 
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
-Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Press **7** for the station owner’s office. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+
+### Supplying the station
+
+The seal on the street identifies the government or corporation that owns this station. At Highport, visit the **Earth Accord** and open **Trade leads**. In the first week you can buy food here, sell it to **Selene Combine** at Shackleton Port and carry metals back. Each lead compares today’s prices for one pod before flight costs. Check the arrival time against the weekly refresh. The offer is open until then, and prices can move.
+
+Open **Orders** to sell cargo you own. Freight carried for a client stays on the manifest. Governments pay 18% above the exchange for regular orders and 30% for priority orders. Corporations buy smaller lots at 12% and 40%. Each owner shares a weekly quota across its stations at the same port.
+
+Check **Standing** for the owner’s other ports. Every pod supplied and every on-time job for a named owner earns one trust with that owner. At three trust, priority orders open across that owner’s stations.
 
 ### Planning a transfer
 

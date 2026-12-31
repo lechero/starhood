@@ -1,5 +1,7 @@
 import type { Passage } from '../../engine/ship-ports';
 import { rememberDelivery, standing } from './reputation';
+import { ownerForClient } from './owners';
+import { creditOwnerJob } from './procurement';
 import { captainOf } from './captains';
 import { credit, heads, jobBonus, loadingPace, startingCrew, wagesPerDay } from './crew';
 import { fares, type Fare } from './fares';
@@ -339,6 +341,8 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
   next = rememberDelivery(next, job, !!sum.late);
+  const sponsor = !job.issuer && !job.recipient && !sum.late && ownerForClient(job.client);
+  if (sponsor) next = creditOwnerJob(next, sponsor);
   if (recipient) {
     const words = (job.heads ? 'Everyone is aboard' + (job.pods ? ' with their crates' : '') : 'Cargo received') +
       '. We’ve paid ' + cr(sum.total) + (sum.tip ? ', including a ' + cr(sum.tip) + ' bonus' : '') +
@@ -349,7 +353,8 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
     next,
     answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
       (sum.late ? '. ' + daysOf(sum.late) + ' late: ' + Math.round(sum.share * 100) + '% of the pay' : '') +
-      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.'),
+      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.' +
+      (sponsor ? ' +1 trust with ' + job.client + '.' : '')),
   );
 }
 

@@ -5,6 +5,7 @@ import { stow, usedPods } from './goods';
 import { berthFee, buyFuel, buyProvisions, fuelQuote, payBerth, payCrew } from './harbour';
 import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, settlement, suggestedJob } from './jobs';
 import { OPENING_PURSE } from './money';
+import { ownerTrust } from './procurement';
 import { lay } from './planner';
 import { readGame } from './save';
 import { begin, byLegs, captains, cross, provision, settle, voyage, wait, type Ship } from './sim';
@@ -12,6 +13,17 @@ import { DEC_2026, balance, facts, lying, ok, refusal, sailTo } from './test-kit
 import { towns, typicalDays } from './towns';
 import { DAY, HOUR, townIds, type Game, type Job, type TownId } from './types';
 import { repair } from './yard';
+
+it('credits the commissioning owner once for an on-time job, regardless of the destination', () => {
+  const offer = { ...firstOffers[1], client: 'Earth Accord' };
+  const loaded = ok(load(ok(accept(lying(), offer)), offer.id));
+  const paid = ok(handOver(sailTo(loaded, offer.to, 2), offer.id));
+  expect(ownerTrust(paid, 'earth-accord')).toBe(1);
+  expect(ownerTrust(paid, 'selene')).toBe(0);
+  expect(handOver(paid, offer.id)).toHaveProperty('no');
+  const late = ok(handOver(sailTo(loaded, offer.to, offer.days + 1), offer.id));
+  expect(ownerTrust(late, 'earth-accord')).toBe(0);
+});
 
 it('matches suggested work to the chapter, loaded cargo and the need for an advance', () => {
   const game = lying();
