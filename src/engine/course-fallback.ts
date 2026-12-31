@@ -5,7 +5,7 @@ import { stationGeometry } from './orbital-station';
 import { facilityKey } from './facilities';
 import type { DeckStatus } from './ship-ports';
 import type { CourseFrame } from './ship-course';
-import { shipOrbit } from './ship-transit';
+import { hullPose, shipOrbit } from './ship-transit';
 
 // When WebGL is unavailable, project the low-detail hull and bake the
 // station once per destination. The chart and camera math are shared.
@@ -60,6 +60,7 @@ export function courseFallback(wake: () => void) {
     shipImage = thumbnail();
   let station = '';
   const orientation = new Quaternion(),
+    bearing = new Quaternion(),
     lastPose = new Quaternion(0, 0, 0, 0);
   return {
     draw(ctx: CanvasRenderingContext2D, frame: CourseFrame, s: DeckStatus) {
@@ -113,7 +114,8 @@ export function courseFallback(wake: () => void) {
         ctx.drawImage(stationImage.canvas, dock.x - dock.r, dock.y - dock.r, dock.r * 2, dock.r * 2);
       }
       if (frame.visible(ship, ship.r)) {
-        shipOrbit(frame.azimuth, frame.polar, orientation).invert().multiply(s.motion.pose);
+        const pose = frame.bow ? hullPose(frame.bow.heading, frame.bow.pitch, bearing) : s.motion.pose;
+        shipOrbit(frame.azimuth, frame.polar, orientation).invert().multiply(pose);
         if (orientation.angleTo(lastPose) > 0.002) {
           shipImage.clearRect(-128, -128, 256, 256);
           drawMesh(shipImage, hull, orientation, 125);

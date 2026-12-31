@@ -72,6 +72,10 @@ Open **Advanced** in course review. Read **Profile** from your home world at the
 
 **Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the extra burns and keeps your arrival choice.
 
+The **camera** beside the flight phases turns **Smart zoom** on or off. It follows departure, closes in on an assist, opens out at cruise and follows braking. Switch it off for the whole route. Reduced motion starts with it off. Near a world, a dotted line connects Windfall to her exact position. During the wait the ship icon points along the planned burn.
+
+For a gravity assist, tap **Pass** in preview to see closest approach. The close-up shows the path relative to the moving world. White marks Windfall, gold marks the low point. For a slingshot arrival the dashed gold line forecasts the coast after Helm takes over.
+
 ### Orbit and approach
 
 Choose **Advanced → Arrival** on a transfer. The little diagram looks down on the destination’s equator. The dotted circle marks the station ring.

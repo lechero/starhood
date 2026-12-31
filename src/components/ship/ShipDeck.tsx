@@ -397,6 +397,7 @@ export function ShipDeck(props: {
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
   const [vesselTarget, setVesselTarget] = createSignal<CourseTarget>();
+  const [followFlight, setFollowFlight] = createSignal(true);
   const [reference, setReference] = createSignal<string>();
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
@@ -3607,6 +3608,7 @@ export function ShipDeck(props: {
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
+        smartZoom: current.merchantFleet && !planning() && followFlight(),
         host: practice ? scene.reference : sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
@@ -4309,6 +4311,12 @@ export function ShipDeck(props: {
         seek={seekPreview}
         exit={cancel}
         frame={framePhase}
+        smartZoom={followFlight() && (courseView() || vesselTarget() === 'Route')}
+        toggleZoom={s().merchantFleet && (courseView() || routeLens()) ? () => {
+          setFollowFlight(!followFlight() || (!courseView() && vesselTarget() !== 'Route'));
+          if (!courseView()) focusRoute('Route');
+          wake();
+        } : undefined}
       />
     </Show>
   );
@@ -4475,6 +4483,7 @@ export function ShipDeck(props: {
   );
 
   onSettled(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) setFollowFlight(false);
     if (props.admiral) {
       try { encounter.setUnits(distanceUnit(localStorage.getItem(distanceKey))); }
       catch { /* Storage is optional for private sessions. */ }
@@ -7800,7 +7809,8 @@ export function ShipDeck(props: {
           />
         </Show>
         <Show when={courseView()}>
-          <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake} />
+          <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake}
+            smartZoom={s().merchantFleet && !planning() && followFlight()} />
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <Show when={hasDock() && !focused()}>

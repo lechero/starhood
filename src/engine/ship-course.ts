@@ -1,7 +1,9 @@
 import { SECONDS_PER_DAY } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { earthFrame, type Course } from '../lib/flight/navigation';
+import { secondsAt } from '../lib/flight/playback';
 import { subtract } from '../lib/flight/propagator';
+import { terminalTime } from '../lib/flight/terminal';
 import { solarProjection } from './ship-solar';
 import type { DeckStatus } from './ship-ports';
 
@@ -71,7 +73,8 @@ export function routeViewport(
       const inset = room > frame.height * 0.38 && frame.height > frame.width ? 0 : frame.width / 2 - left;
       right = Math.max(right, inset);
     }
-    if (y > 0 && box.w > 90 && box.h < 55 && frame.height > frame.width)
+    const phaseBar = box.w >= 300 && left < 0 && x + box.w / 2 > 0;
+    if (y > 0 && box.w > 90 && box.h < 55 && (frame.height > frame.width || phaseBar))
       bottom = Math.max(bottom, frame.height / 2 - top);
   }
   return {
@@ -151,7 +154,95 @@ export function transitEye(azimuth: number, progress: number, opening: number, r
 }
 
 const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y);
+const gap3 = (p: Vec3, q: Vec3) => Math.hypot(...subtract(p, q));
 const clamp = (x: number, n: number) => Math.min(n, Math.max(-n, x));
+const ease = (u: number) => {
+  const t = Math.max(0, Math.min(1, u));
+  return t * t * (3 - 2 * t);
+};
+
+// Use the playback clock even for live flight. A two-hour brake on a
+// month-long transfer gets as much camera time as on the lunar shuttle.
+// Keep the first two burns of an assisted departure in the same shot.
+export function flightZoom(c: Course, elapsed: number) {
+  const t = secondsAt(c, elapsed);
+  const release = secondsAt(c, c.flyby && c.burns?.length ? c.burns[0].end : c.cutoff);
+  const flip = secondsAt(c, c.flip);
+  const width = Math.min(5, (flip - release) * 0.48);
+  if (width <= 0) return 1;
+  const launch = 1 - ease((t - release + 1) / width);
+  const approach = ease((t - flip + width - 1) / (width + 1.5));
+  const normal = (earthFrame(c) ? 5 : 10) ** Math.max(launch, approach);
+  if (!c.flyby) return normal;
+  // Resolve the Earth–Moon pair during a solar transfer. Ease in while
+  // leaving the berth and return to cruise after the outbound boost.
+  const span = gap3(c.samples[0].position, c.samples.at(-1)!.position);
+  const { track, closest } = c.flyby;
+  const nearest = track.find(p => p.elapsed === closest)!;
+  const pass = Math.min(12000, Math.max(10, span / (7 * Math.hypot(...nearest.offset))));
+  const approachPass = ease((t - secondsAt(c, c.departure)) / 5);
+  return normal * (pass / 10) ** (approachPass * launch);
+}
+
+// Ease camera changes and jumps on the preview scrubber in log space.
+export function settleZoom(current: number, goal: number, dt: number, instant: boolean) {
+  const change = Math.log(goal / current);
+  return instant || Math.abs(change) < 0.001 ? goal : current * Math.exp(change * (1 - Math.exp(-dt * 5)));
+}
+
+// The hull is a callout at unresolved ranges. Lift it perpendicular to
+// the transfer, independently of the berth's fast-changing true anomaly.
+// Ease back onto the fix once clear instead of orbiting an oversized icon.
+type Mark = CoursePoint & { r: number };
+function shipCallout(fix: CoursePoint, r: number, start: CoursePoint, end: CoursePoint,
+  obstacles: Mark[], center: CoursePoint, width: number, height: number, resolved: boolean) {
+  const ship = { ...fix, r };
+  const angle = Math.atan2(end.y - start.y, end.x - start.x);
+  const side = gap(fix, start) < gap(fix, end) ? -1 : 1;
+  const w = Math.max(1, width / 2 - r - 6), h = Math.max(1, height / 2 - r - 8);
+  // At a resolved dock the berth and the planet can both be nearby.
+  // Pick one anchor and check the candidate against all of them.
+  obstacles.sort((a, b) => gap(fix, a) - a.r - (gap(fix, b) - b.r));
+  for (const body of obstacles) {
+    const clear = body.r + r + 10;
+    const distance = gap(ship, body);
+    // At encounter scale the arc is resolved. Preserve the ship's
+    // radial bearing and only lift the model enough to clear the limb.
+    const radial = resolved && body.r > 0 && distance > body.r * 0.75;
+    if (distance >= clear * (radial ? 1 : 1.5)) continue;
+    const aim = radial ? Math.atan2(ship.y - body.y, ship.x - body.x) : angle + side * Math.PI / 2;
+    const lift = 1 - ease((distance / clear - 1) * 2);
+    // At a viewport edge swing the callout inward, never the navigation fix.
+    let best = Infinity;
+    let candidate = ship;
+    for (let i = 0; i < 16; i++) {
+      const a = aim + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8;
+      const x = body.x + Math.cos(a) * clear, y = body.y + Math.sin(a) * clear;
+      const point = { x: center.x + clamp(x - center.x, w), y: center.y + clamp(y - center.y, h), r };
+      let penalty = i + gap(point, { x, y });
+      for (const other of obstacles) penalty += 20 * Math.max(0, other.r + r + 6 - gap(point, other));
+      if (penalty < best) {
+        candidate = point;
+        best = penalty;
+      }
+      if (!best) break;
+    }
+    ship.x += (candidate.x - ship.x) * lift;
+    ship.y += (candidate.y - ship.y) * lift;
+    const separation = gap(ship, body);
+    if (separation < clear && lift < 1) {
+      const direction = Math.atan2(ship.y - body.y, ship.x - body.x);
+      ship.x = body.x + clear * Math.cos(direction);
+      ship.y = body.y + clear * Math.sin(direction);
+    }
+    if (Math.abs(fix.x - center.x) <= w && Math.abs(fix.y - center.y) <= h) {
+      ship.x = center.x + clamp(ship.x - center.x, w);
+      ship.y = center.y + clamp(ship.y - center.y, h);
+    }
+    break;
+  }
+  return ship;
+}
 
 // One physical projection feeds the course ink, WebGL models, and tap targets.
 // Displaced model centres have a leader back to the exact navigation fix. On
@@ -167,13 +258,23 @@ export function courseFrame(
   // and only the station gives way to her.
   exact = false,
   viewport = { left: 0, top: 0, width, height },
+  follow = 1,
 ) {
   const { azimuth, polar, distance } = eye;
   const { project, size, fit, midpoint } = courseFit(path, viewport.width, viewport.height, azimuth, polar);
   const short = Math.min(viewport.width, viewport.height);
   const earth = s.bodies.find((site) => site.body.id === 'earth')!;
+  const c = path.course;
+  const projected = !!s.merchantFleet && !c.passage && !c.intercept;
+  const elapsed = s.state.elapsed;
+  const power = projected && focus === 'Route' ? follow : 1;
+  // During the close-up, transfer the chart to the Earth–Moon frame.
+  // Subtract Earth at each fix, including on the rotating chart. Blend
+  // only as the camera travels between the two ranges.
+  const localMix = c.flyby && elapsed < c.flip ? ease((power - 10) / 30) : 0;
   const angle = path.rotating ? path.rotation(earth.position) : 0;
   const vector = (p: Vec3) => turn(p, angle);
+  const arrivalVector = (p: Vec3) => turn(p, path.rotation(c.earthPath.at(-1)!));
   const relative = (p: Vec3) => path.local ? subtract(p, earth.position) : vector(p);
   const velocity = (v: Vec3): Vec3 => {
     if (!path.rotating) return v;
@@ -182,18 +283,32 @@ export function courseFrame(
     return [v[0] + rate * s.state.position[1], v[1] - rate * s.state.position[0], v[2]];
   };
   const position = relative(s.state.position);
-  const pixels = fit / distance;
-  const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
+  const pixels = fit * power / distance;
+  const center = focus === 'Route' ? { ...midpoint } : project(focus === 'Aurora' ? position : path.end);
+  if (power > 1) {
+    // Interpolate in screen space, so the ship stays between its overview
+    // point and the viewport centre even at the largest magnification.
+    const anchor = project(position);
+    const pan = 1 - 1 / (power * power);
+    center.x += (anchor.x - center.x) * pan;
+    center.y += (anchor.y - center.y) * pan;
+  }
   const dx = viewport.left + (viewport.width - width) / 2;
   const dy = viewport.top + (viewport.height - height) / 2;
   const place = (p: Vec3) => {
     const { x, y } = project(p);
     return { x: (x - center.x) * pixels + dx, y: (y - center.y) * pixels + dy };
   };
+  const samplePoint = (i: number, solar: Vec3, position: Vec3) => {
+    if (!localMix) return place(solar);
+    const local = vector(position.map((x, j) => x + (earth.position[j] - c.earthPath[i][j])) as Vec3);
+    return place(localMix === 1 ? local : solar.map((x, j) => x + (local[j] - x) * localMix) as Vec3);
+  };
+  const trackPoint = (i: number) => samplePoint(i, path.route[i], c.samples[i].position);
   const visible = (p: CoursePoint, r = 0) => Math.abs(p.x) < width / 2 + r && Math.abs(p.y) < height / 2 + r;
   const fix = place(position);
-  const end = place(path.end);
-  const future = place(path.target.at(-1)!);
+  const end = trackPoint(path.route.length - 1);
+  const future = samplePoint(path.route.length - 1, path.target.at(-1)!, c.targetPath.at(-1)!);
   const occupied: (CoursePoint & { r: number })[] = [];
   function marker(p: CoursePoint, r: number, side: number) {
     if (!visible(p, r)) return { ...p, r };
@@ -231,43 +346,65 @@ export function courseFrame(
     if (visible(p, r)) occupied.push(mark);
     return mark;
   }
-  const globe: typeof marker = exact ? fixed : marker;
+  const globe: typeof marker = exact || projected ? fixed : marker;
 
   const zoom = Math.min(1.8, Math.max(0.75, 1 / Math.sqrt(distance)));
   // At capture both fixes coincide. The selected subject stays centred.
-  const hull = size * zoom * (focus === 'Aurora' ? 65 : 47);
-  const held = exact ? fixed(fix, hull) : null;
+  const hull = size * zoom * (focus === 'Aurora' ? 65 : projected ? 31 : 47);
+  const held = exact && !projected ? fixed(fix, hull) : null;
   // The live planet stays on the main map's fix. At the arrival epoch
   // the planet will be at 'future' and the assigned berth at 'end'.
   // When they are unresolved use a single arrival ring, never a displaced
   // station model. A label may move but neither physical fix can move.
-  const projected = !!s.merchantFleet && !path.course.passage && !path.course.intercept;
   const arrivalJd = s.jd + (path.course.arrival - s.state.elapsed) / SECONDS_PER_DAY;
   const stationSize = size * zoom * (focus === 'Arrival' ? 57 : 31);
   const combined = !!path.course.approach || (projected && gap(future, end) < stationSize + size * zoom * 40);
   const arrival = projected ? (combined ? { ...end, r: 0 } : fixed(end, stationSize))
     : focus === 'Arrival' ? marker(end, stationSize, -1) : null;
-  const ship = held ?? marker(fix, hull, 1);
+  const original = projected ? null : held ?? marker(fix, hull, 1);
   const station = arrival ?? marker(end, stationSize, -1);
   const sites = s.bodies.map((site) => ({ ...site, point: place(relative(site.position)) }));
   const sunlight = !path.local ? place([0, 0, 0]) : null;
-  let sun;
+  let sun: (Mark & { point: CoursePoint }) | undefined;
   const planets = [];
+  const pass = projected && c.flyby;
+  let hidden: string | undefined;
+  if (pass) {
+    const home = sites.find(p => p.body.id === c.origin)!;
+    const via = sites.find(p => p.body.id === pass.body)!;
+    if (gap(home.point, via.point) < size * zoom * 63 + 6)
+      hidden = gap3(s.state.position, home.position) < gap3(s.state.position, via.position) ? pass.body : c.origin;
+  }
   for (const primary of [true, false]) {
     if (!primary && sunlight && visible(sunlight, 24)) sun = { ...globe(sunlight, 24 * size, 1), point: sunlight };
     for (const site of sites) {
       const { body, point } = site;
-      if (primary !== (body.id === path.course.origin || body.id === path.course.target)) continue;
+      if (body.id === hidden) continue;
+      if (primary !== (body.id === c.origin || body.id === c.target || (!!pass && body.id === pass.body))) continue;
+      if (!primary && projected && (pass || c.approach?.kind === 'sling') && short < 320) continue;
       if (!primary && (path.local || !body.orbit || body.parentId !== 'sun')) continue;
+      const minimum = primary ? (body.id === 'moon' ? 25 : 38) : 11;
       const r = Math.min(
         short * 0.19,
-        Math.max(body.radiusKm * pixels, size * zoom * (primary ? (body.id === 'moon' ? 25 : 38) : 11)),
+        Math.max(body.radiusKm * pixels, size * zoom * (minimum - localMix * (minimum - 10))),
       );
       if (!visible(point, r)) continue;
       if (!primary && occupied.some((p) => gap(p, point) < p.r + r + 28)) continue;
       planets.push({ ...globe(point, r, point.x < 0 ? -1 : 1), site, primary });
     }
   }
+  const ship = original ?? shipCallout(fix, hull, trackPoint(0), end,
+    [...planets, ...(sun ? [sun] : []), station], { x: dx, y: dy }, viewport.width, viewport.height,
+    power > 1 && elapsed >= c.departure);
+  // Hold a chart bearing through parking revolutions and port manoeuvres.
+  // The actual thrust, coast attitude and flip remain visible in flight.
+  const bearing = !projected ? undefined
+    : elapsed <= c.departure + terminalTime(c.portArcs, true) ? c.outbound
+    : elapsed >= c.arrival - terminalTime(c.portArcs, false) ? c.inbound : undefined;
+  const bow = bearing && {
+    heading: Math.atan2(bearing[1], bearing[0]),
+    pitch: Math.atan2(bearing[2], Math.hypot(bearing[0], bearing[1])),
+  };
   return {
     width,
     height,
@@ -275,11 +412,16 @@ export function courseFrame(
     path,
     azimuth: azimuth - angle,
     vector,
+    arrivalVector,
     velocity,
     polar,
     pixels,
+    power,
+    bow,
     size,
     place,
+    trackPoint,
+    localMix,
     position,
     visible,
     sites,

@@ -1,4 +1,14 @@
 @scope (:root) {
+.sd[data-hud] .am-leg .am-auto-zoom {
+  display:grid;place-items:center;flex:0 0 34px;height:34px;
+}
+.sd[data-hud] .am-leg .am-auto-zoom[aria-pressed=true] {
+  color:#90f3ff;background:#15394e;box-shadow:inset 0 0 0 1px #72deff66;
+}
+.sd[data-hud] .am-leg:has(.am-auto-zoom) .am-stages {
+  overflow-x:auto;scrollbar-width:none;
+  & button {flex:1 0 43px}
+}
 /* The same stage colours on the route and on its seek controls. */
 .sd[data-hud]:has(> .uc-shortcuts) .am-leg .am-stages {
   & button::after {background:var(--stage-ink);opacity:.64}

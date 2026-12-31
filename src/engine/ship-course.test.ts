@@ -10,7 +10,7 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
 import { previewSky } from './route-preview';
 import { Navigation } from './guidance';
-import { courseBearing, courseFrame, courseTracks, routeViewport, transitBearing, transitEye } from './ship-course';
+import { courseBearing, courseFrame, courseTracks, flightZoom, routeViewport, transitBearing, transitEye } from './ship-course';
 import { morphCourse, routeBlend } from './chart-glide';
 import { localFrame } from './ship-local';
 import { solarFrame } from './ship-solar';
@@ -83,6 +83,29 @@ it('keeps Mars on its live orbit and moves the Phobos intercept when the drive c
 });
 
 for (const id of ['moon', 'mars']) {
+  it('keeps Windfall clear of the globes and the correct fix in view through the ' + id + ' flight', () => {
+    const { c, path, at } = transfer(id);
+    expect(flightZoom(c, c.departure)).toBeGreaterThan(1);
+    expect(flightZoom(c, (c.cutoff + c.flip) / 2)).toBe(1);
+    expect(flightZoom(c, c.arrival)).toBeGreaterThan(1);
+    for (const [w, h] of [[350, 240], [780, 330], [1000, 720]]) {
+      const eye = { azimuth: transitBearing(path, w, h), polar: 0.58, distance: 1 };
+      for (const i of [0, c.samples.length - 1]) {
+        const status = { ...at(i), merchantFleet: true };
+        for (const power of [1, flightZoom(c, status.state.elapsed)]) {
+          const f = courseFrame(status, path, w, h, eye, 'Route', true, undefined, power);
+          const world = f.planets.find(p => p.site.body.id === (i ? c.target : c.origin))!;
+          expect(Math.hypot(f.ship.x - world.x, f.ship.y - world.y)).toBeGreaterThan(f.ship.r + world.r);
+          expect(f.fix.x).toBeCloseTo(f.place(path.route[i]).x, 5);
+          expect(f.fix.y).toBeCloseTo(f.place(path.route[i]).y, 5);
+          expect(Math.abs(f.ship.x) + f.ship.r).toBeLessThan(w / 2);
+          expect(Math.abs(f.ship.y) + f.ship.r).toBeLessThan(h / 2);
+          expect(f.bow).toBeDefined();
+        }
+      }
+    }
+  });
+
   it('plots the ' + id + ' berth and globe at capture regardless of label space', () => {
     const { c, at } = transfer(id);
     const start = { ...at(0), merchantFleet: true };
@@ -318,10 +341,12 @@ it('draws the Moon orbit past the panel edge while fitting the transfer in clear
 
 it('allows for zoom presets along a landscape phone route with the panel folded', () => {
   const view = routeViewport(812, 375, [
+    { x: 0, y: 96, w: 580, h: 36 },
     { x: 372, y: -20, w: 44, h: 220 },
     { x: 272, y: 68, w: 44, h: 44 },
   ], { left: 0, top: 56, width: 812, height: 253 });
   expect(view.width).toBe(656);
+  expect(view.top + view.height).toBe(375 / 2 + 96 - 18);
   const editor = routeViewport(812, 375, [
     { x: 372, y: -20, w: 44, h: 220 },
     { x: 272, y: 68, w: 44, h: 44 },
