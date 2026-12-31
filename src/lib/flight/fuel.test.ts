@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sol } from '../../data/sol';
 import { J2000 } from '../astro/constants';
-import { availableDeltaV, DRY_MASS, EXHAUST_SPEED, fuelAt, propellant, TANK_CAPACITY } from './fuel';
+import { availableDeltaV, DRY_MASS, EXHAUST_SPEED, fuelAt, fuelFor, propellant, TANK_CAPACITY } from './fuel';
 import { norm, planCourse } from './navigation';
 import { FlightClock, FlightSimulation } from './simulation';
 
@@ -117,4 +117,13 @@ describe('propellant budget', () => {
     expect(slow.originPath.at(-1)).not.toEqual(fast.originPath.at(-1));
     expect(slow.targetPath.at(-1)).not.toEqual(fast.targetPath.at(-1));
   });
+});
+
+it('asks for exactly the fuel that a flight burns down to an empty tank', () => {
+  const mass = { dryKg: 60_000, tankKg: 12_000, cargoKg: 8_000 };
+  for (const [deltaV, drive] of [[7.3, 0.05], [26, 0.05], [43, 1], [400, 3]]) {
+    const fuel = fuelFor(deltaV, mass, drive);
+    expect(availableDeltaV(fuel, mass, drive)).toBeCloseTo(deltaV, 9);
+    expect(propellant(fuel, deltaV, mass, drive)).toBeCloseTo(fuel, 6);
+  }
 });

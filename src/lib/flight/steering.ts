@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { TURN } from './maneuvers';
 import { earthFrame, sampleCourse, type Course } from './navigation';
-import { PORT_SECONDS, terminalTime, type PortFrame } from './terminal';
+import { engineAim, PORT_SECONDS, steeredBow, terminalTime, type PortFrame } from './terminal';
 
 const forward = new Vector3(1, 0, 0);
 const up = new Vector3(0, 0, 1);
@@ -69,7 +69,7 @@ function trackAt(c: Course, t: number) {
 
 function planTurn(c: Course) {
   const entry = trackAt(c, c.flip);
-  const end = new Vector3(...c.inbound).normalize();
+  const end = new Vector3(...engineAim(c, 'brake')).normalize();
   const start = level(entry, new Quaternion());
   const axis = entry.clone().cross(end);
   const radians = Math.atan2(axis.length(), entry.dot(end));
@@ -84,9 +84,10 @@ function planTurn(c: Course) {
   const bank = 2 * Math.atan2(roll.x, roll.w);
   const correction = Math.atan2(Math.sin(bank), Math.cos(bank));
   const recovery = Math.min(c.brake - c.flip, (c.arrival - terminalTime(c.portArcs, false) - c.brake) * 0.5);
-  const outbound = new Vector3(...c.outbound).normalize();
+  const outbound = new Vector3(...engineAim(c, 'release')).normalize();
   return {
     entry,
+    end,
     axis,
     radians,
     start,
@@ -94,6 +95,7 @@ function planTurn(c: Course) {
     correction,
     recovery,
     outbound,
+    cutoff: new Vector3(...engineAim(c, 'cutoff')).normalize(),
     base: level(outbound, new Quaternion()),
   };
 }
@@ -133,6 +135,7 @@ function portPose(port: PortFrame, dt: number, thrust: Vector3, out: Quaternion,
 }
 
 const arc = new Quaternion();
+const bow = new Vector3();
 // Pose is a pure function of flight time, also for previews and rewinds.
 // A flip reorients the thrust axis only. Velocity continues to evolve
 // ballistically until the solved counterburn actually starts.
@@ -141,8 +144,9 @@ export function coursePose(c: Course, t: number, out: Quaternion) {
   if (c.ports?.release && t < c.departure + PORT_SECONDS)
     return portPose(c.ports.release, t - c.departure, turn.outbound, out, true);
   if (c.ports?.capture && t >= c.arrival - PORT_SECONDS)
-    return portPose(c.ports.capture, t - c.arrival, new Vector3(...c.inbound), out, false);
-  if (t < c.cutoff) return out.copy(turn.base);
+    return portPose(c.ports.capture, t - c.arrival, new Vector3(...engineAim(c, 'capture')), out, false);
+  if (t < c.cutoff)
+    return c.steered?.length ? level(bow.set(...steeredBow(c, t)).normalize(), out) : out.copy(turn.base);
   if (t < c.flip) {
     if (c.burns?.length) {
       // Turn from the last commanded attitude to the next before ignition.
@@ -161,8 +165,8 @@ export function coursePose(c: Course, t: number, out: Quaternion) {
     const u = unit((t - c.cutoff) / (0.16 * span));
     const track = trackAt(c, t);
     if (u < 1) {
-      arc.setFromUnitVectors(turn.outbound, track);
-      track.copy(turn.outbound).applyQuaternion(out.identity().slerp(arc, turnProfile(u).fraction));
+      arc.setFromUnitVectors(turn.cutoff, track);
+      track.copy(turn.cutoff).applyQuaternion(out.identity().slerp(arc, turnProfile(u).fraction));
     }
     // Ease the small remaining tracking rate to zero before the first
     // flip pulse. No discontinuity in pose or spin at the handoff.
@@ -175,7 +179,15 @@ export function coursePose(c: Course, t: number, out: Quaternion) {
     return out.setFromAxisAngle(turn.axis, turn.radians * sweep).multiply(turn.start);
   }
   const u = turn.recovery > 0 ? unit((t - c.brake) / turn.recovery) : 1;
-  return out.copy(turn.finish).multiply(arc.setFromAxisAngle(forward, turn.correction * turnProfile(u).fraction));
+  out.copy(turn.finish).multiply(arc.setFromAxisAngle(forward, turn.correction * turnProfile(u).fraction));
+  if (!c.steered?.length) return out;
+  // Follow the thrust round as the ship settles into the well, and come out
+  // of the burn level for the port.
+  const from = c.brake + turn.recovery;
+  bow.set(...steeredBow(c, t)).normalize();
+  out.premultiply(arc.setFromUnitVectors(turn.end, bow));
+  const settled = unit((t - from) / Math.max(1, c.arrival - terminalTime(c.portArcs, false) - from));
+  return settled > 0 ? out.slerp(level(bow, arc), settled) : out;
 }
 
 // Signed angular acceleration about the instantaneous local axes. Coast

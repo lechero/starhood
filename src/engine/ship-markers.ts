@@ -2,6 +2,7 @@ import { hullSprite } from './hull-view';
 import { hullKey } from '../lib/flight/ship-model';
 import { outline } from '../lib/flight/hulls';
 import type { FlightSnapshot } from './flight';
+import { engineAim } from '../lib/flight/terminal';
 import type { Track } from '../lib/flight/tracks';
 
 type Point = [number, number];
@@ -345,7 +346,7 @@ export class ShipMarkers {
       const selected = ship.id === s.selected;
       const bearing =
         !radar && selected && s.planning && !s.preview && s.course
-          ? Math.atan2(s.course.outbound[1], s.course.outbound[0])
+          ? Math.atan2(engineAim(s.course, 'release')[1], engineAim(s.course, 'release')[0])
           : ship.heading;
       if (button.dataset.hull !== ship.shipClass) {
         button.dataset.hull = ship.shipClass;

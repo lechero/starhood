@@ -5,7 +5,8 @@ import { FlightProfile } from './FlightProfile';
 import { ArrivalPicker } from './ArrivalPicker';
 import type { Body } from '~/lib/astro/types';
 import { companion, MAX_NODES, type BurnPlan, type Maneuver } from '~/lib/flight/maneuvers';
-import { norm, type Course, type TransferTimes } from '~/lib/flight/navigation';
+import { norm, type Course, type Result, type TransferTimes } from '~/lib/flight/navigation';
+import { engineAim } from '~/lib/flight/terminal';
 import './maneuvers.css';
 
 export interface EditorProps {
@@ -22,6 +23,8 @@ export interface EditorProps {
   mu: number;
   approach?: Course['approach'];
   inspect: (course: Course, elapsed: number) => () => void;
+  /** Solve other plans for this flight ahead of time. */
+  compare: (course: Course, plans: BurnPlan[], publish: (rows: (Result | undefined)[]) => void) => () => void;
   arrive: (approach?: Course['approach']) => void;
   tune: (drive: number, timing?: TransferTimes, plan?: BurnPlan) => void;
 }
@@ -42,7 +45,7 @@ function Departure(props: EditorProps) {
   const vector = createMemo(() => {
     const frame = orbit();
     if (!frame || props.blocked) return;
-    const a = props.course.outbound;
+    const a = engineAim(props.course, 'release');
     const project = (v: number[]) => a.reduce((sum, x, i) => sum + x * v[i], 0) / norm(a);
     const along = project(frame.tangent);
     const radial = project(frame.radial);
@@ -127,7 +130,7 @@ export function ManeuverEditor(props: EditorProps) {
   };
   const index = () => Number(tab());
   const node = () => nodes()[index()];
-  const update = (nodes: Maneuver[]) => props.tune(props.drive, props.timing, { ...props.plan, nodes });
+  const update = (nodes: Maneuver[]) => props.tune(props.drive, props.timing, { ...props.plan, share: undefined, nodes });
   const edit = (change: Partial<Maneuver>) =>
     update(nodes().map((n, i) => i === index() ? { ...n, ...change } : n));
   const add = () => {

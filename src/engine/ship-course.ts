@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { earthFrame, type Course } from '../lib/flight/navigation';
 import { secondsAt } from '../lib/flight/playback';
 import { subtract } from '../lib/flight/propagator';
-import { terminalTime } from '../lib/flight/terminal';
+import { engineAim, terminalTime } from '../lib/flight/terminal';
 import { solarProjection } from './ship-solar';
 import type { DeckStatus } from './ship-ports';
 
@@ -210,6 +210,9 @@ export function settleZoom(current: number, goal: number, dt: number, instant: b
 // the transfer, independently of the berth's fast-changing true anomaly.
 // Ease back onto the fix once clear instead of orbiting an oversized icon.
 type Mark = CoursePoint & { r: number };
+/** Pixels from a world's centre to its berths from which the climb can be read,
+ * and the approach. Below that a globe with an enlarged orbit says more. */
+const CLIMB = 5, APPROACH = 18;
 function shipCallout(fix: CoursePoint, r: number, start: CoursePoint, end: CoursePoint,
   obstacles: Mark[], center: CoursePoint, width: number, height: number, resolved: boolean) {
   const ship = { ...fix, r };
@@ -383,6 +386,12 @@ export function courseFrame(
   const sunlight = !path.local ? place([0, 0, 0]) : null;
   let sun: (Mark & { point: CoursePoint }) | undefined;
   const planets = [];
+  // Where the berth's orbit is wide enough to see, the climb out of the well
+  // is too. Draw that world at its true size, never as a globe over the burn.
+  const orbits = [c.ports?.release, c.ports?.capture].map((port) => port ? port.radius * pixels : 0);
+  // The destination keeps its globe for longer. Nothing flies under it until she arrives.
+  const resolved = (id: string) => projected &&
+    (id === c.origin ? orbits[0] >= CLIMB : id === c.target && orbits[1] >= APPROACH);
   const pass = projected && c.flyby;
   let hidden: string | undefined;
   if (pass) {
@@ -399,10 +408,11 @@ export function courseFrame(
       if (primary !== (body.id === c.origin || body.id === c.target || (!!pass && body.id === pass.body))) continue;
       if (!primary && projected && (pass || c.approach?.kind === 'sling') && short < 320) continue;
       if (!primary && (path.local || !body.orbit || body.parentId !== 'sun')) continue;
-      const minimum = primary ? (body.id === 'moon' ? 25 : 38) : 11;
+      const minimum = !primary ? 11 : resolved(body.id) ? 0
+        : projected && path.local ? (body.id === 'moon' ? 13 : 20) : body.id === 'moon' ? 25 : 38;
       const r = Math.min(
         short * 0.19,
-        Math.max(body.radiusKm * pixels, size * zoom * (minimum - localMix * (minimum - 10))),
+        Math.max(body.radiusKm * pixels, minimum ? size * zoom * (minimum - localMix * (minimum - 10)) : 3),
       );
       if (!visible(point, r)) continue;
       if (!primary && occupied.some((p) => gap(p, point) < p.r + r + 28)) continue;
@@ -410,13 +420,14 @@ export function courseFrame(
     }
   }
   const ship = original ?? shipCallout(fix, hull, trackPoint(0), end,
-    [...planets, ...(sun ? [sun] : []), station], { x: dx, y: dy }, viewport.width, viewport.height,
+    [...planets.map((p) => resolved(p.site.body.id) ? { ...p, r: Math.max(p.r, orbits[p.site.body.id === c.origin ? 0 : 1]) } : p),
+      ...(sun ? [sun] : []), station], { x: dx, y: dy }, viewport.width, viewport.height,
     power > 1 && elapsed >= c.departure);
   // Hold a chart bearing through parking revolutions and port manoeuvres.
   // The actual thrust, coast attitude and flip remain visible in flight.
   const bearing = !projected ? undefined
-    : elapsed <= c.departure + terminalTime(c.portArcs, true) ? c.outbound
-    : elapsed >= c.arrival - terminalTime(c.portArcs, false) ? c.inbound : undefined;
+    : elapsed <= c.departure + terminalTime(c.portArcs, true) ? engineAim(c, 'release')
+    : elapsed >= c.arrival - terminalTime(c.portArcs, false) ? engineAim(c, 'capture') : undefined;
   const bow = bearing && {
     heading: Math.atan2(bearing[1], bearing[0]),
     pitch: Math.atan2(bearing[2], Math.hypot(bearing[0], bearing[1])),
@@ -451,9 +462,18 @@ export function courseFrame(
     combined,
     station,
     sun,
+    resolved,
   };
 }
 export type CourseFrame = ReturnType<typeof courseFrame>;
+
+/** A direction in space as the chart shows it. One unit is one kilometre at
+ * full zoom, shorter when it points along the line of sight. */
+export function onChart(f: Pick<CourseFrame, 'place' | 'pixels' | 'vector'>, v: Vec3, turn = f.vector): CoursePoint {
+  const zero = f.place([0, 0, 0]);
+  const point = f.place(turn(v));
+  return { x: (point.x - zero.x) / f.pixels, y: (point.y - zero.y) / f.pixels };
+}
 
 // A berth can be narrower than a pixel. Join its enlarged exit to the
 // first crossing of the real flight line outside the guide. Only this
@@ -502,16 +522,11 @@ export function parkingOrbit(f: CourseFrame, elapsed: number) {
   if (!f.projected || !port?.rate || elapsed >= (c.flyby?.closest ?? c.cutoff)) return;
   const body = f.planets.find(p => p.site.body.id === c.origin);
   if (!body) return;
-  const zero = f.place([0, 0, 0]);
-  function axis(v: Vec3) {
-    const point = f.place(f.vector(v));
-    return { x: (point.x - zero.x) / f.pixels, y: (point.y - zero.y) / f.pixels };
-  }
-  const a = axis(port.radial), b = axis(port.tangent);
+  const a = onChart(f, port.radial), b = onChart(f, port.tangent);
   const cross = a.x * b.y - a.y * b.x;
   const minor = Math.abs(cross);
   const physical = port.radius * f.pixels;
-  const radius = Math.max(physical, (body.r + 10) / Math.max(.69, minor));
+  const radius = f.resolved(c.origin) ? physical : Math.max(physical, (body.r + 10) / Math.max(.69, minor));
   const point = (angle: number) => ({
     x: body.x + radius * (a.x * Math.cos(angle) + b.x * Math.sin(angle)),
     y: body.y + radius * (a.y * Math.cos(angle) + b.y * Math.sin(angle)),

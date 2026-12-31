@@ -32,6 +32,11 @@ export function propellant(fuel: number, deltaV: number, mass?: MassProfile, dri
   return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / exhaust(mass, drive));
 }
 
+/** Fuel to have aboard for a flight, itself carried along until it burns. */
+export function fuelFor(deltaV: number, mass?: MassProfile, drive = 1) {
+  return inertMass(mass) * Math.expm1(deltaV / exhaust(mass, drive));
+}
+
 /** Integrate thrust magnitude in km/s. Braking also costs propellant. */
 export function burnDeltaV(course: Course, elapsed: number) {
   const burned = (start: number, end: number) => Math.max(0, Math.min(end, elapsed) - start);

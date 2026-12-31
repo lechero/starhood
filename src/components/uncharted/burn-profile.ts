@@ -32,6 +32,22 @@ export function speedProfile(c: Course) {
   return { lines, peak: Math.max(peak, 0.001) };
 }
 
+/** The plan of a flight that keeps the engine on for a share of the way. */
+export function sharePlan(window?: number, share?: number): BurnPlan {
+  return { nodes: [], ...(window !== undefined && { window }), ...(share !== undefined && { share }) };
+}
+
+/** Whether the solver is free to choose all three times. */
+export const automatic = (plan: BurnPlan, timing?: TransferTimes) =>
+  !timing && [plan.share, plan.burn, plan.brake, plan.duration].every(v => v === undefined);
+
+/** A boundary moved by hand ends the fixed share. Keep the time it had led to,
+ * or the flight would jump back to the length Auto prefers. */
+export function byHand(plan: BurnPlan, course: Course): BurnPlan {
+  const { share, ...rest } = plan;
+  return share === undefined ? rest : { ...rest, duration: Math.round(course.arrival - course.departure) };
+}
+
 export function profileTimes(course: Course, plan: BurnPlan, timing?: TransferTimes): TransferTimes {
   if (timing) return timing;
   const actual = transferTimes(course);
@@ -47,8 +63,12 @@ export function phaseShare(course: Course, key: Powered, seconds: number) {
   const port = terminalTime(course.portArcs, key === 'burn');
   const g = norm(key === 'burn' ? course.outbound : course.inbound) / G;
   const reference = port + (actual - port) * g / course.drive;
-  const sustained = course.drive < 1 ? Math.min(.065, .24 * Math.sqrt(seconds / (course.arrival - course.departure))) : 0;
-  return Math.min(.38, Math.max(.22, .29 + sustained + travel * Math.log2(seconds / reference)));
+  const actualShare = seconds / (course.arrival - course.departure);
+  const sustained = course.drive < 1 ? Math.min(.065, .24 * Math.sqrt(actualShare)) : 0;
+  const readable = Math.min(.38, Math.max(.22, .29 + sustained + travel * Math.log2(seconds / reference)));
+  // Short burns are enlarged to be read. A long one takes the room it takes in
+  // time, up to a burn that only stops for the turn.
+  return Math.min(.47, Math.max(readable, actualShare * .94));
 }
 
 export function timeStep(seconds: number) {

@@ -71,6 +71,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
           approach={status().tuning ? status().tuning?.approach : course().approach}
           arrive={a => nav().tune(drive(), manual() ? timing() : undefined, plan(), a ?? null)}
           origin={props.origin} target={props.target} station={props.station} rating={rating()} inspect={props.deck.inspectMoment}
+          compare={(leg, plans, publish) => nav().compare(leg, plans, publish)}
           blocked={invalid() || status().solvingBurns} tune={(g, times, next) => nav().tune(g, times, next === empty ? undefined : next)} />
       }</Show>
       <Show when={!editor()}>

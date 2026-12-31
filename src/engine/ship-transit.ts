@@ -11,7 +11,7 @@ import {
 } from '../lib/flight/steering';
 import { playback, secondsAt } from '../lib/flight/playback';
 import { approachSeconds, enclosed } from '../lib/flight/ship-docking';
-import { PORT_SECONDS, portThrust, terminalTime, thrustAt } from '../lib/flight/terminal';
+import { engineAim, PORT_SECONDS, portThrust, terminalTime, thrustAt } from '../lib/flight/terminal';
 import { portCue } from '../lib/flight/ship-playback';
 import type { LocalStation } from './ship-ports';
 import type { ShipStatus } from './ship-session';
@@ -170,7 +170,7 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
       const clearAt = approachSeconds(berth.dock);
       const turn = turnProfile(unit((seconds - clearAt) / (PORT_SECONDS - clearAt)));
       dockFit = 1 - turn.fraction;
-      const axis = leaving ? flight.outbound : flight.inbound;
+      const axis = engineAim(flight, leaving ? 'release' : 'capture');
       const target = hullPose(
         Math.atan2(axis[1], axis[0]),
         Math.atan2(axis[2], Math.hypot(axis[0], axis[1])),

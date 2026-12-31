@@ -67,6 +67,9 @@ const transfer = v.pipe(
     inbound: vector,
     burns: v.optional(v.pipe(v.array(v.object({ start: seconds, end: seconds, thrust: vector })), v.maxLength(MAX_NODES + 1))),
     swing: v.optional(v.string()),
+    // Burns that follow the orbit out of one well and into the next. Without
+    // it both point the same way throughout, as every older flight did.
+    steered: v.optional(v.boolean()),
     mass: v.optional(mass),
   }),
   v.check(
@@ -251,6 +254,7 @@ function pack(course: Course) {
     inbound,
     burns: course.burns,
     swing: course.flyby?.body,
+    steered: course.steered ? true : undefined,
     delay: course.schedule?.delay,
     wait,
     portArcs: course.portArcs,

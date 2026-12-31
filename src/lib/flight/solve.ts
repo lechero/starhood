@@ -1,5 +1,5 @@
 import { livingSol } from '../world/system';
-import { planCourse, type Order, type Result } from './navigation';
+import { NoCourseError, planCourse, type Order, type Result } from './navigation';
 import { planPassage, type PassageAsk, type PassagePlan } from './passage';
 import { Propagator } from './propagator';
 import { flightSystem } from './ship-belt';
@@ -19,6 +19,9 @@ export function solve(ask: Ask): Result | PassagePlan {
     }
     return { course: planCourse(flightSystem(ask), ask) };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Course calculation failed.' };
+    return {
+      error: error instanceof Error ? error.message : 'Course calculation failed.',
+      ...(error instanceof NoCourseError && error.needed !== undefined && { needed: error.needed }),
+    };
   }
 }

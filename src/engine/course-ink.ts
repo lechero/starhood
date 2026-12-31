@@ -12,6 +12,7 @@ import { screenDirection } from './ship-transit';
 import { parkingOrbit, type CourseFrame, type CoursePoint } from './ship-course';
 import { courseStages, stageInk, stagePins } from './course-stages';
 import { drawPass } from './course-pass';
+import { drawCloseUps, drawTimeMarks, drawWells, labelTimeMarks, wellEvents, wellInk } from './course-gravity';
 import { facilityKey } from './facilities';
 import { assignedDock } from './docking';
 import { berthNames } from '../lib/flight/ship-docking';
@@ -107,7 +108,9 @@ export function drawCourse(
     if (!f.visible(p, p.r)) return;
     const rect = { x: p.x, y: p.y, w: 2 * p.r, h: 2 * p.r };
     busy.push(rect);
-    if (id) hits.push({ id, ...rect });
+    // A world at its true size can be smaller than a fingertip.
+    const reach = Math.max(rect.w, 36);
+    if (id) hits.push({ id, ...rect, w: reach, h: reach });
   }
   function caption(p: Mark, text: string, color: string, id?: string, small = false, stage = false) {
     if (!labels || !f.visible(p)) return;
@@ -175,6 +178,7 @@ export function drawCourse(
   const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
   const parking = orbits && parkingOrbit(f, s.state.elapsed);
   const link = tracks && parking ? parking.link : undefined;
+  const wells = f.projected && tracks ? drawWells(ctx, f, s.state.elapsed) : [];
   if (parking) {
     line(parking.ring, '#8bc6f2b8', 1.4, parking.enlarged ? [3, 4] : []);
     if (parking.wait.length) line(parking.wait, ice, 2);
@@ -205,8 +209,18 @@ export function drawCourse(
     line(path.origin.map(place), '#93b7d5', 1.6, [5, 6]);
     const sweep = f.projected ? [live.point, ...path.target.slice(cut).map(place)] : path.target.map(place);
     line(sweep, amber, 1.6, [5, 6]);
-    // The amber fix is where the destination will be when Aurora arrives.
-    if (!f.combined && Math.hypot(f.future.x - live.point.x, f.future.y - live.point.y) > 32) {
+    // The amber globe is where the destination will be when Aurora arrives.
+    const ghost = f.projected && f.planets.find((p) => p.site.body.id === course.target);
+    if (ghost && Math.hypot(f.future.x - live.point.x, f.future.y - live.point.y) > ghost.r + 4) {
+      dot(f.future, ghost.r, '#ffc98033');
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(f.future.x, f.future.y, ghost.r, 0, TAU);
+      ctx.strokeStyle = amber;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (!f.projected && Math.hypot(f.future.x - live.point.x, f.future.y - live.point.y) > 32) {
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.arc(f.future.x, f.future.y, 16 * f.size, 0, TAU);
@@ -238,6 +252,8 @@ export function drawCourse(
       }
       line(future, ice, glow ? 2.4 : 2);
     } else for (const { phase, points } of stages) {
+      // The parking orbit already shows the wait, once around at most.
+      if (phase === 'wait' && parking && !parking.enlarged) continue;
       const color = stageInk[phase];
       const dash = phase === 'wait' || phase === 'flip' ? [3, 5] : [];
       const powered = phase === 'burn' || phase === 'brake';
@@ -506,7 +522,11 @@ export function drawCourse(
     }
     leader(f.fix, ship, ice);
   }
-  if (f.projected && tracks && labels) drawPass(ctx, f, s, busy, visibleFix);
+  const ticks = stages && labels ? drawTimeMarks(ctx, f, s.state.elapsed, orbits && !f.localMix, busy) : [];
+  if (f.projected && tracks && labels) {
+    drawPass(ctx, f, s, busy, visibleFix);
+    drawCloseUps(ctx, f, s.state.elapsed, busy, visibleFix);
+  }
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
     const left = viewport.left - xLimit + 12;
@@ -559,7 +579,9 @@ export function drawCourse(
   for (const p of f.planets) {
     const b = p.site.body;
     const name = f.projected && b.id === course.target && s.state.elapsed < course.arrival ? b.name + ' now' : b.name;
-    caption(p, name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    // Name a world outside its well, clear of the climb.
+    const well = b.id === course.origin && wells.find((mark) => mark.x === p.site.point.x && mark.y === p.site.point.y);
+    caption(well && well.r < 70 ? { ...p, r: well.r } : p, name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
     const held = options.flags?.[b.id];
     if (held && f.visible(p)) {
       pennant(ctx, p, p.r);
@@ -588,6 +610,16 @@ export function drawCourse(
     if (!caption(at, pin.labels.join(' · '), pin.color, undefined, true, true) && pin.labels.length > 1)
       caption(at, pin.short, pin.color, undefined, true, true);
   }
+  for (const event of stages ? wellEvents(f, s.state.elapsed) : []) {
+    const at = visibleFix(event);
+    if (at !== event || !f.visible(at) || pins.some((pin) => Math.hypot(pin.x - at.x, pin.y - at.y) < 13)) continue;
+    dot(at, 4.6, wellInk);
+    dot(at, 2.8, '#061425');
+    if (!caption({ ...at, r: 5 }, event.text, wellInk, undefined, true, true))
+      caption({ ...at, r: 5 }, event.short, wellInk, undefined, true, true);
+  }
+  labelTimeMarks(ctx, f, ticks, busy);
+  for (const well of wells) caption(well, well.text, wellInk, undefined, true);
   coasts.some(p => caption(p, 'Coast', stageInk.coast, undefined, true));
   if (timing) {
     const planned = s.state.elapsed <= course.departure;

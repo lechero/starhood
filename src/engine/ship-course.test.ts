@@ -82,6 +82,28 @@ it('keeps Mars on its live orbit and moves the Phobos intercept when the drive c
   expect(dates).toEqual(['2027-03-03 19:28 UTC', '2027-02-24 15:07 UTC']);
 });
 
+it('draws Earth at her true size once the berth orbit can be read, so nothing covers the climb', () => {
+  const { c, path, at } = transfer('moon');
+  const status = { ...at(0), merchantFleet: true, planning: true };
+  const [w, h] = [888, 816];
+  const viewport = { left: 320, top: 60, width: w - 370, height: h - 148 };
+  const eye = { azimuth: transitBearing(path, viewport.width, viewport.height), polar: .58, distance: 1 };
+  const f = courseFrame(status, path, w, h, eye, 'Route', true, viewport);
+  const earth = f.planets.find(p => p.site.body.id === 'earth')!;
+  const orbit = parkingOrbit(f, c.departure)!;
+  expect(f.resolved('earth')).toBe(true);
+  expect(earth.r).toBeCloseTo(earth.site.body.radiusKm * f.pixels, 5);
+  expect(orbit.enlarged).toBe(false);
+  expect(orbit.link).toBeUndefined();
+  // The burn starts on the ring that is drawn.
+  const start = f.trackPoint(c.samples.findIndex(p => p.elapsed >= c.departure));
+  expect(orbit.exit.x).toBeCloseTo(start.x, 1);
+  expect(orbit.exit.y).toBeCloseTo(start.y, 1);
+  // The Moon is not reached yet. She keeps a globe that can be seen and picked.
+  expect(f.resolved('moon')).toBe(false);
+  expect(f.planets.find(p => p.site.body.id === 'moon')!.r).toBeGreaterThan(8);
+});
+
 it('shows the parking ring above the Earth icon without moving the burn or the navigation fix', () => {
   const { c, path, at } = transfer('moon');
   const status = { ...at(0), merchantFleet: true, planning: true };
@@ -89,7 +111,8 @@ it('shows the parking ring above the Earth icon without moving the burn or the n
   for (const [w, h] of [[888, 816], [390, 844], [844, 390]]) {
     const viewport = w > h ? { left: 320, top: 60, width: w - 370, height: h - 148 }
       : { left: 0, top: 76, width: w, height: 245 };
-    const eye = { azimuth: transitBearing(path, viewport.width, viewport.height), polar: .58, distance: 1 };
+    // Zoomed out until the berth is lost inside the globe.
+    const eye = { azimuth: transitBearing(path, viewport.width, viewport.height), polar: .58, distance: 5 };
     const f = courseFrame(status, path, w, h, eye, 'Route', true, viewport);
     const earth = f.planets.find(p => p.site.body.id === 'earth')!;
     const orbit = parkingOrbit(f, c.departure - Math.PI / (2 * release.rate))!;
