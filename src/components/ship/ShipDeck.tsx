@@ -3700,7 +3700,8 @@ export function ShipDeck(props: {
       return;
     // With the helm open she is asked nothing: it says where she is, and offers to cast off again.
     if (helmOpen()) return readHelm();
-    startHere();
+    // Ships with their own frame handle the welcome at the berth.
+    if (!props.frame) startHere();
   }
   // Plot a ship or a station of the world she circles, as a world is plotted.
   function plotTo(to: string, drive = s().drive, keep = false) {
@@ -4333,6 +4334,7 @@ export function ShipDeck(props: {
       }
     },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
+    watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     onRoute: routeLens,
     preview,
     leg: flightLeg,

@@ -17,6 +17,7 @@ import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/
 import { stationAt } from '~/lib/uncharted/stations';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
+import { moonArrival, moonFlight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
@@ -25,7 +26,7 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
-import { reviewingOrder } from './course';
+import { reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
@@ -144,6 +145,12 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (g.busy || runsOf(g).length || !here) return;
     const report = firstBriefing(g, deck().status().plot?.name);
     if (report) return { label: 'Go ashore', title: 'Go ashore at Highport', hint: report, run: () => ashore() };
+    const due = moonArrival(g);
+    if (due) return {
+      label: 'Go ashore', title: 'Go ashore at Shackleton Port',
+      hint: `Docked at Shackleton Port, Captain. ${due.jobs.length === 2 ? 'Both jobs are' : 'Our delivery is'} worth ${cr(due.pay)}. Let’s find the Job board.`,
+      run: () => ashore(),
+    };
     const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
     if (delivery) return { label: 'Job board', title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'I’ve checked the manifest. Hand over ' + delivery.title + ' to get paid.', run: () => ashore('jobs') };
     const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
@@ -188,17 +195,28 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         props.deck.preview() || props.deck.fan.open() || props.deck.status().passage?.hardDock) return;
     return incomingHail(g);
   });
-  // Keep the captain’s choice for this visit. A new game gets its own introduction.
+  const crossing = createMemo(() => {
+    const status = props.deck.status();
+    if (status.planning || status.course?.target !== 'moon' || status.course.passage || props.deck.preview()) return;
+    return moonFlight(game(), status.phase, status.destination?.port.name);
+  });
+  const landed = createMemo(() => !!moonArrival(game()));
+  const mark = createMemo(() => {
+    const status = props.deck.status();
+    return voyageMark(props.deck.mark(), status.planning, status.destination?.port);
+  });
+  // A folded briefing at departure must not silence the arrival report.
   const [choice, setChoice] = createSignal<{ seed: number; ashore: number; view: string; open: boolean }>();
   const view = () => props.deck.preview() ? 'preview' : props.deck.helm.shown() ? 'helm' :
-    props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : 'deck';
+    props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
+    crossing() ? (props.deck.status().phase === 'braking' ? 'approach' : 'crossing') : 'deck';
   const expanded = createMemo(() => {
     if (props.ui.board() || props.deck.sheet() || props.deck.fan.open()) return false;
     const g = game();
     if (g.meeting || g.signal || unread(g)) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
-    return view() === 'deck' && !!firstBriefing(g);
+    return view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
   });
   const togglePip = () => {
     if (props.ui.board()) props.ui.setBoard(undefined);
@@ -219,6 +237,11 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Status', title: 'Check the radio', hint: 'A captain is hailing us. I’ve put the call on Status.',
       run: () => board('port', false),
     };
+    const flight = crossing();
+    if (flight) return {
+      label: 'Watch docking', title: 'Follow the Moon approach', hint: flight,
+      run: () => { props.deck.watchArrival(); togglePip(); },
+    };
     const step = ways.action();
     if (step) return step;
     const g = game();
@@ -233,6 +256,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const status = props.deck.status();
     if (status.passage?.to.startsWith('fleet/')) return;
     const order = nextOrder(game());
+    if (order?.go === 'course' && crossing()) return;
     if (order && status.planning && props.deck.sheet() === 'course' && reviewingOrder(order, props.deck.mark())) return;
     return order;
   });
@@ -304,7 +328,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
         <Advisor
-          mark={props.deck.mark()} open={expanded()} toggle={togglePip}
+          mark={mark()} open={expanded()} toggle={togglePip}
           purse={cr(game().purse)} ledger={() => board('ledger')}
           course={() => sheetOf('course')} courseOpen={props.deck.sheet() === 'course'} step={advice()}
           port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
@@ -446,7 +470,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       document.removeEventListener('keydown', hold);
     };
   });
-  // Coming in to a port opens its town on a wide screen. Leaving it closes the town.
+  // Give Pip the first word on the Moon. Other calls open Status on wide screens.
   createEffect(
     () => game().call?.since,
     (since, before) => {
@@ -456,7 +480,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       } else if (before === undefined) {
         // The game as it stands, read off the session: this is no place to track it.
         const g = props.deck.session().extra as Game;
-        if (g.tally.casts > 0 && !g.meeting && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('port');
+        if (g.tally.casts > 0 && !g.meeting && !moonArrival(g) && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('port');
       }
     },
   );
@@ -495,8 +519,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
   const carryOn = () => {
-    // Leave the ship in view for Pip’s first report. Later chapters open the full Status board.
-    props.ui.setBoard(chapterOf(game())?.n === 1 ? undefined : 'port');
+    // Leave the ship in view for Papers and the first crossing.
+    props.ui.setBoard((chapterOf(game())?.n ?? 0) <= 2 ? undefined : 'port');
     change(readCard);
     if (heldForCard) props.deck.pause(false);
     heldForCard = false;

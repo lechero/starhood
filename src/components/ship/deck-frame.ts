@@ -72,6 +72,8 @@ export interface DeckFrame {
   course: (to: string, stop?: string) => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
+  /** Follow the destination on the live chart without moving the clock. */
+  watchArrival(): void;
   onRoute: () => boolean;
   preview: () => boolean;
   /** The strip that reads the leg she is flying. */

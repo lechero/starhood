@@ -1,7 +1,17 @@
 import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { facilitiesFor, facilityKey, stationWorlds } from '~/lib/flight/ship-stations';
-import { reviewingOrder, stationPicture } from './course';
+import { facilitiesFor, facilityKey, orbitalPort, stationWorlds } from '~/lib/flight/ship-stations';
+import { reviewingOrder, stationPicture, voyageMark } from './course';
+
+it('retains the berth after launch without replacing a world selection or an onward rendezvous', () => {
+  const moon = { world: 'moon', name: 'Moon' };
+  const selene = orbitalPort('moon', 0);
+  expect(voyageMark(moon, true, selene)).toBe(moon);
+  expect(voyageMark(moon, false, selene)).toEqual({ world: 'moon', stop: 'station/moon/0', name: 'Selene 01' });
+  const ship = { ...moon, stop: 'fleet/courier' };
+  expect(voyageMark(ship, false, selene)).toBe(ship);
+  expect(voyageMark(moon, false, orbitalPort('earth', null))).toBe(moon);
+});
 
 it('uses a matching portrait for each station and none for a bare world or ship', () => {
   const stops = stationWorlds.flatMap(facilitiesFor).map(facilityKey);

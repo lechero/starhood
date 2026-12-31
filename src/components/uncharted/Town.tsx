@@ -7,6 +7,7 @@ import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, pric
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
 import { fares } from '~/lib/uncharted/fares';
 import { highportAdvice, openingCall } from '~/lib/uncharted/highport';
+import { moonArrival, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
@@ -113,6 +114,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
   const [amount, setAmount] = createSignal(5);
   const [kind, setKind] = createSignal<RumourKind>('price');
+  const [receipt, setReceipt] = createSignal<{ jobs: number; total: number }>();
   // Deeds handed back on this visit: the save drops them, the counter keeps the cancelled paper until she leaves.
   const [handed, setHanded] = createSignal<HandedBack[]>([]);
   function handBack(deed: DeedOfClaim) {
@@ -123,6 +125,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const s = () => sheet(game());
 
   function open(next?: PlaceId) {
+    setReceipt(undefined);
     props.ui.setSaid('');
     props.ui.setPlace(next);
     if (!next) return;
@@ -164,7 +167,26 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     const id = props.ui.posting() ?? (openingCall(game()) ? 'first-machinery' : undefined);
     return id ? postings.sort((a, b) => Number(b.id === id) - Number(a.id === id)) : postings;
   });
-  const advice = createMemo(() => highportAdvice(game(), place(), offers));
+  const advice = createMemo(() => {
+    const tip = highportAdvice(game(), place(), offers) ?? shackletonAdvice(game(), place());
+    if (tip) return tip;
+    const paid = receipt();
+    if (paid && place() === 'jobs') return {
+      text: `${paid.jobs === 2 ? 'Both jobs paid' : 'Delivery paid'}, Captain. ${cr(paid.total)} received. We have ${cr(game().purse)} aboard.`,
+    };
+  });
+  function deliver(id: string) {
+    let payment: number | undefined;
+    const made = act((g) => {
+      const result = handOver(g, id);
+      if ('game' in result && moonArrival(g)?.jobs.some(j => j.id === id)) payment = result.game.purse - g.purse;
+      return result;
+    });
+    if (!made || payment === undefined) return;
+    const last = receipt();
+    setReceipt({ jobs: (last?.jobs ?? 0) + 1, total: (last?.total ?? 0) + payment });
+    dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
+  }
   function guide() {
     const door = advice()?.door;
     if (door) return open(door);
@@ -174,6 +196,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     command?.scrollIntoView({ block: 'center' });
   }
   function jobAction(move: Parameters<typeof act>[0]) {
+    setReceipt(undefined);
     if (act(move) && openingCall(game())) dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   }
   /** One live detail per counter when the captain zooms in on a deck. */
@@ -501,7 +524,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                     <article data-pick={advice()?.pick === job.id} data-due={job.loaded && !job.recipient && job.to === props.town}>
                       <header>
                         <b>{job.title}</b>
-                        <em>{cr(payOf(game(), job))}</em>
+                        <em>{cr(job.loaded && !job.recipient && job.to === props.town ? settlement(game(), job).total : payOf(game(), job))}</em>
                       </header>
                       <small>{job.client} · {nextStep(game(), job)}</small>
                       <Show when={job.recipient}>
@@ -517,7 +540,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                             label="Hand over"
                             note={(settlement(game(), job).late ? daysOf(settlement(game(), job).late) + ' late · ' : 'On time · ') + (settlement(game(), job).tip ? 'tip ' + cr(settlement(game(), job).tip) : job.party ? 'no tip' : 'freight')}
                             price={cr(settlement(game(), job).total)}
-                            onRun={() => act((g) => handOver(g, job.id))}
+                            onRun={() => deliver(job.id)}
                           />
                         </Show>
                         <Cmd label="Give it back" note={job.from === props.town ? 'Nothing owed either way' : 'It pays nothing here'} onRun={() => act((g) => cancel(g, job.id))} />

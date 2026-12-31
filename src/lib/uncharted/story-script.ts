@@ -1,5 +1,5 @@
 import { magpie } from './ship';
-import type { Game, PlaceId, TownId } from './types';
+import type { Game, Job, PlaceId, TownId } from './types';
 
 // The story "Uncharted": six chapters, each a card to read and orders that
 // tick themselves off from what the game shows. They can be met in any
@@ -30,6 +30,7 @@ export interface Chapter {
 const been = (game: Game, town: TownId) => game.tally.visited.includes(town);
 const seenPlace = (game: Game, place: PlaceId) => game.tally.places.includes(place);
 const earned = (game: Game) => game.ledger.some((r) => (r.kind === 'Fare' || r.kind === 'Freight') && r.amount > 0);
+export const moonDelivery = (j: Job) => j.first && j.loaded && !j.recipient && j.from === 'highport' && j.to === 'shackleton';
 /** She has left a port since the story began. */
 const sailed = (game: Game) => game.tally.casts > 0;
 
@@ -61,10 +62,11 @@ export const chapters: Chapter[] = [
     title: 'Shakedown',
     where: 'Earth to the Moon',
     card:
-      'I’ve flown this route to the Moon before. It’s the first time I’ve had your name in the captain’s log. Junia says she’ll take us in to Shackleton Port. I’ll keep an eye on the accounts. Hand over the job at the job board, then check the crew’s wages. If we still owe anyone, the harbour office can settle up.',
+      'I’ve flown to the Moon before, Captain. This is the first time I’ve written your name in the log. On our run to Shackleton Port, choose Dock to watch the approach. Junia handles the docking. Once we’re tied up, I’ll take you to the Job board. Choose Hand over for each delivery and I’ll check the payments against our manifest.',
     orders: [
       { id: 'reach-moon', text: 'Reach Shackleton Port', hint: 'Lay a course for the Moon.', go: 'course', to: 'moon', met: (g) => been(g, 'shackleton') },
-      { id: 'paid', text: 'Hand over the job', hint: 'A job is handed over at the job board of the port it is for.', go: 'jobs', at: 'shackleton', met: earned },
+      { id: 'paid', text: 'Hand over the Moon jobs', hint: 'Choose Hand over for each delivery at Shackleton Port’s Job board.', go: 'jobs', at: 'shackleton',
+        met: (g) => earned(g) && !g.jobs.some(moonDelivery) },
       { id: 'wages', text: 'Pay the crew', hint: 'Wages are settled when she comes in, if the purse allows. The harbour office pays what is still owed.', go: 'harbour', met: (g) => g.ledger.some((r) => r.kind === 'Wages') },
     ],
   },
