@@ -82,14 +82,21 @@ export function buyCraft(game: Game, town: TownId, kind: CraftKind): Did {
   const name = prefix + names.find((suffix) => !game.craft.some((c) => c.name === prefix + suffix));
   return did({ ...paid.game, craft: [...game.craft, { kind, name }] }, answer(game, town, 'yard', 'craft', name + ' is in the cradle for ' + cr(offer.price) + '.'));
 }
-export function sellCraft(game: Game, town: TownId, index: number): Did {
-  // Selling a lower cradle would renumber every shuttle above it.
-  if (game.shuttle?.runs.some((run) => run.cradle >= index)) return no('Wait for the shuttle to return first.');
+export function craftSale(game: Game, town: TownId, index: number) {
   const craft = game.craft[index];
-  if (!craft) return no('That cradle is empty.');
-  if (craft.away) return no(craft.name + ' is away. Recall it first.');
-  if (towns[town].yard < 2) return no(towns[town].yard === 1 ? 'The outfitter does not deal in craft.' : 'Nobody at ' + towns[town].name + ' deals in craft.');
-  const gain = Math.round((craftKinds[craft.kind].price + (craft.pack ? DRILL_PACK : 0)) / 2);
+  if (!craft) return { price: 0, hold: 'That cradle is empty.' };
+  const price = Math.round((craftKinds[craft.kind].price + (craft.pack ? DRILL_PACK : 0)) / 2);
+  // Selling a lower cradle would renumber every shuttle above it.
+  const hold = game.shuttle?.runs.some(run => run.cradle >= index) ? 'Wait for the shuttle to return first.'
+    : craft.away ? craft.name + ' is away. Recall it first.'
+    : towns[town].yard === 1 ? 'The outfitter does not deal in craft.'
+    : !towns[town].yard ? 'Nobody at ' + towns[town].name + ' deals in craft.' : undefined;
+  return { price, hold };
+}
+export function sellCraft(game: Game, town: TownId, index: number): Did {
+  const craft = game.craft[index];
+  const { price: gain, hold } = craftSale(game, town, index);
+  if (hold) return no(hold);
   const next = book(game, 'Craft', say.booking('craftSold', { craft: craft.name, town: towns[town].name }), gain);
   return did({ ...next, craft: next.craft.filter((_, i) => i !== index) }, answer(game, town, 'yard', 'craftSold', craft.name + ' sold back for ' + cr(gain) + ', half her price.'));
 }

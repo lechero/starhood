@@ -2,26 +2,21 @@ import { For, Show, createEffect, createMemo, createSignal, flush } from 'solid-
 import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { fresh, ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
-import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn, type Site } from '~/lib/uncharted/claims';
+import { listing, priceOf, sellBack, sellBackValue } from '~/lib/uncharted/claims';
 import { people } from '~/lib/uncharted/crew';
 import { highportAdvice } from '~/lib/uncharted/highport';
 import { moonArrival, phobosAdvice, phobosFreight, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
-import { goodsNames, usedPods } from '~/lib/uncharted/goods';
+import { usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
 import { board, freeCabins, handOver, loadHours, settlement } from '~/lib/uncharted/jobs';
-import {
-  GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE,
-  addWork, buildOutpost, bunker, collect, collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
-} from '~/lib/uncharted/outposts';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
-import { cr, daysOf, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
-import { figure, lines, offerOf, sheet, tierOf } from '~/lib/uncharted/upgrades';
+import { cr, dayOf, daysOf, type Deed as DeedOfClaim, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
 import { apart, greeting, placeLines } from '~/lib/uncharted/words';
-import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import { repairQuote } from '~/lib/uncharted/yard';
 import type { HandedBack } from '~/lib/uncharted/deed-paper';
-import { dayOf, outpostWorks, refused, type Deed as DeedOfClaim } from '~/lib/uncharted/types';
 import { conversation, type StationScene } from '~/lib/uncharted/stations';
 import { exchangeNotice } from '~/lib/uncharted/street';
 import { shuttleHold } from '~/lib/uncharted/shuttle';
@@ -30,56 +25,20 @@ import { painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
 import { StationMap } from './StationMap';
 import { Arrival, CounterArt, Portrait, Room } from './art';
-import { BeltMap } from './BeltMap';
+import { ClaimsOffice } from './ClaimsOffice';
 import { Bar } from './Bar';
 import { Exchange } from './Exchange';
 import { Harbour } from './Harbour';
 import { ConvoyOffice } from './ConvoyOffice';
 import { JobBoard } from './JobBoard';
 import { counterAction, type JobTab } from './job-board';
-import { DeckPlan } from './DeckPlan';
-import { Deed } from './Deed';
+import { Shipyard } from './Shipyard';
 import { Icon } from './icons';
 import { stepInside, tonnes, usePlay, type Ui } from './play';
 
 // A town, the way a harbour town is in an old trading game: a picture of the
 // port, a handful of doors, and behind each door one person and a few
 // things to do. Every command shows its price before it is pressed.
-
-/** The port of the call: a move is made where the game says she lies. */
-const port = (g: Game): TownId => g.call?.town ?? 'highport';
-const riskWords = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' } as const;
-const ringWords = { ground: 'Ground on Ceres', drift: 'Drift round Ceres', deep: 'Deep belt' } as const;
-
-function DigBudget(props: { game: Game; site: Site }) {
-  const budget = createMemo(() => claimBudget(props.game, props.site));
-  return (
-    <p class="uc-sums">
-      Deed {cr(budget().price)}
-      <Show when={budget().pack}> + drill {cr(budget().pack)}</Show>
-      <Show when={budget().dues}> + port and crew {cr(budget().dues)}</Show>
-      {' · '}<b data-loss={budget().left < 0}>
-        {cr(Math.abs(budget().left))} {budget().left < 0 ? 'short' : 'left'}
-      </b>
-    </p>
-  );
-}
-
-function Cmd(props: { label: string; price?: string; note?: string; off?: string; onRun: () => void; strong?: boolean }) {
-  return (
-    <button class="uc-cmd" data-strong={props.strong} disabled={!!props.off} title={props.off} onClick={() => props.onRun()}>
-      <span>
-        <b>{props.label}</b>
-        <Show when={props.off ?? props.note}>
-          <small>{props.off ?? props.note}</small>
-        </Show>
-      </span>
-      <Show when={props.price}>
-        <em>{props.price}</em>
-      </Show>
-    </button>
-  );
-}
 
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
   const { game, act, change, now, fuel } = usePlay(() => props.deck, () => props.ui);
@@ -115,7 +74,6 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   });
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
-  const office = () => place() === 'harbour' || place() === 'jobs' || place() === 'bar' || place() === 'exchange';
   const [convoys, showConvoys] = createSignal(false);
   const [jobView, setJobView] = createSignal<JobTab>();
   const [receipt, setReceipt] = createSignal<{ jobs: number; total: number }>();
@@ -123,8 +81,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const [handed, setHanded] = createSignal<HandedBack[]>([]);
   function handBack(deed: DeedOfClaim) {
     const g = game();
-    if (!refused(sellBack(g, deed.site))) setHanded((list) => [...list, { deed, paid: sellBackValue(g, deed), day: dayOf(g.at) }]);
-    act((now) => sellBack(now, deed.site));
+    if (act(now => sellBack(now, deed.site))) {
+      setHanded(list => [...list, { deed, paid: sellBackValue(g, deed), day: dayOf(g.at) }]);
+    }
   }
   const s = () => sheet(game());
 
@@ -229,7 +188,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   };
 
   return (
-    <section ref={dialog} class="uc-town" data-office={office()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
+    <section ref={dialog} class="uc-town" data-office={!!place()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
       role="dialog" aria-modal="true" aria-label={town().name} style={{ '--ink': town().ink }}>
       <header class="uc-town-head">
         <Show when={!street() && !map()}>
@@ -248,11 +207,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
           </small>
           <h2>{place() ? placeName(town(), place()!) : map() ? props.station?.name : town().name}</h2>
-          <Show when={!office()}><p>{place() ? placeLines[place()!] : map() ? props.station?.role : town().line}</p></Show>
+          <Show when={!place()}><p>{map() ? props.station?.role : town().line}</p></Show>
         </div>
         <Show when={place()}>
           <div class="uc-keeper" aria-live="polite">
-            <Show when={!office() || !contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
+            <Show when={!contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
             <div>
               <b>{keeper().name}</b>
               <Show when={keeper().id !== 'agent'}><small>{keeper().role}</small></Show>
@@ -277,7 +236,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </button>
           </Show>
           <button class="uc-back" onClick={() => (place() ? open() : aboard())} aria-keyshortcuts="Escape">
-            <Show when={office()} fallback={place() ? plan() ? 'Back to decks' : 'Back to ' + town().name : 'Back aboard'}>
+            <Show when={place()} fallback="Back aboard">
               <Glyph name="left" size={16} />
               <span>Back<span class="uc-back-place"> to {plan() ? 'decks' : town().name}</span></span>
             </Show>
@@ -337,66 +296,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
 
         <Show when={place() === 'yard'}>
-          <div class="uc-room">
-            <h3>Repairs · {cr(repairQuote(game(), props.town).rate)} a hull point</h3>
-            <div class="uc-cmds">
-              <Cmd
-                strong
-                label="Mend her hull"
-                note={'Hull ' + game().hull + ' of ' + s().hullPoints + (repairQuote(game(), props.town).points ? ' · ' + repairQuote(game(), props.town).hours + ' h on the slip' : '')}
-                price={repairQuote(game(), props.town).points ? repairQuote(game(), props.town).points + ' points · ' + cr(repairQuote(game(), props.town).cost) : undefined}
-                off={repairQuote(game(), props.town).worn ? undefined : 'Her hull is sound'}
-                onRun={() => act((g) => repair(g, port(g)))}
-              />
-            </div>
-            <h3>Her plan · a dashed room is one a yard can add</h3>
-            <DeckPlan game={game()} />
-            <h3>Upgrades</h3>
-            <Show when={town().yard > 0} fallback={<p class="uc-hint">A dock mends a hull and fits a drill pack. A new tier or a new craft is a job for a yard.</p>}>
-            <div class="uc-cmds">
-              <For each={Object.values(lines)}>
-                {(line) => {
-                  const offer = () => offerOf(game(), props.town, line.id);
-                  return (
-                    <Cmd
-                      label={line.name + ' · tier ' + tierOf(game(), line.id) + (offer().next ? ' to ' + offer().next : '')}
-                      note={offer().next ? offer().from + ' to ' + figure(line, offer().to!) + ' · ' + offer().hours + ' h on the slip' + (offer().addsKg ? ' · ' + offer().addsKg + ' kg heavier' : '') + ' · ' + line.word : line.word}
-                      price={offer().next && !offer().hold ? cr(offer().price!) : undefined}
-                      off={offer().hold}
-                      onRun={() => act((g) => upgrade(g, port(g), line.id))}
-                    />
-                  );
-                }}
-              </For>
-            </div>
-            </Show>
-            <h3>Small craft · {game().craft.length} of {s().cradles} cradles taken</h3>
-            <div class="uc-cmds">
-              <For each={craftOn(props.town, game())}>
-                {(craft) => (
-                  <Cmd label={'Buy a ' + craft.name} note={craft.word} price={cr(craft.price)} off={game().craft.length >= s().cradles ? 'Both cradles are taken' : undefined} onRun={() => act((g) => buyCraft(g, port(g), craft.kind))} />
-                )}
-              </For>
-              <For each={game().craft}>
-                {(craft, i) => (
-                  <>
-                    <Show when={craft.kind === 'wren' && !craft.pack}>
-                      <Cmd label={'Drill pack for ' + craft.name} note="A cutting head, an arm and a hopper: 2 pods a trip from a claim" price={cr(DRILL_PACK)} onRun={() => {
-                        const index = i();
-                        act((g) => fitDrill(g, port(g), index));
-                      }} />
-                    </Show>
-                    <Show when={town().yard >= 2 && game().craft.length > 1}>
-                      <Cmd label={'Sell ' + craft.name} note="Half her price back" onRun={() => {
-                        const index = i();
-                        act((g) => sellCraft(g, port(g), index));
-                      }} />
-                    </Show>
-                  </>
-                )}
-              </For>
-            </div>
-          </div>
+          <Shipyard deck={props.deck} ui={props.ui} town={props.town} />
         </Show>
 
         <Show when={place() === 'bar'}>
@@ -410,125 +310,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
 
         <Show when={place() === 'claims'}>
-          <div class="uc-room">
-            <h3>The table map</h3>
-            <BeltMap game={game()} />
-            <h3>Sites for sale · the cabinet changes every six days</h3>
-            <div class="uc-jobs">
-              <For each={listing(game())}>
-                {(site) => (
-                  <article class="uc-deed" data-grade={site.grade}>
-                    <header>
-                      <b>{site.name}</b>
-                      <em>{cr(priceOf(game(), site))}</em>
-                    </header>
-                    <small>
-                      {ringWords[site.ring]} · {goodsNames[site.ore]} · grade {site.grade} · {riskWords[site.risk]}
-                    </small>
-                    <p class="uc-sums">
-                      {site.paper} {game().assays[site.id] ? 'Read' : 'Listed'} at <b>{knownRange(game(), site)[0]} to {knownRange(game(), site)[1]} pods</b>.
-                    </p>
-                    <Show when={site.near === game().world && game().craft.some((c) => c.kind !== 'fighter')}>
-                      <DigBudget game={game()} site={site} />
-                    </Show>
-                    <div class="uc-cmds">
-                      <Cmd label="Read the paper" note="What the registrar has on file" onRun={() => act((g) => look(g, site.id))} />
-                      <Cmd
-                        label="Buy an assay"
-                        note="Six hours. Narrows the range to a tenth either side"
-                        price={cr(assayFee(site))}
-                        off={town().cabinet?.unchecked ? 'Nobody at this table checks a paper. A registrar sells assays' : undefined}
-                        onRun={() => act((g) => assay(g, site.id))}
-                      />
-                      <Cmd strong label="Buy the claim" price={cr(priceOf(game(), site))} onRun={() => act((g) => buyClaim(g, site.id))} />
-                    </div>
-                  </article>
-                )}
-              </For>
-            </div>
-            <Show when={warnings(game()).length}>
-              <h3>Jumpers · a warning comes six days ahead</h3>
-              <div class="uc-jobs">
-                <For each={warnings(game())}>
-                  {(jump) => (
-                    <article>
-                      <header>
-                        <b>
-                          {jump.crew} is making for {siteOf(jump.site)?.name}
-                        </b>
-                        <em>{jump.met ? 'here' : hoursLeft(jump.due - now())}</em>
-                      </header>
-                      <small>Be at the site’s world when they come, post a guard on the deed below, or let them have their share of the bunker. The deed stays yours.</small>
-                      <Show when={!jump.left && !jump.met}>
-                        <div class="uc-cmds">
-                          <Cmd label="Let them have it" note="Marks the warning as read. They still come on the day" onRun={() => act((g) => takeLoss(g, jump.id))} />
-                        </div>
-                      </Show>
-                    </article>
-                  )}
-                </For>
-              </div>
-            </Show>
-            <h3>Your deeds · {game().deeds.length} of 8</h3>
-            <div class="uc-jobs">
-              <For each={game().deeds} fallback={<p class="uc-none">You hold no deed yet.</p>}>
-                {(deed) => (
-                  <Deed
-                    game={game()}
-                    deed={deed}
-                    onChart={() => {
-                      aboard();
-                      props.ui.setBoard(undefined);
-                      props.deck.course(siteOf(deed.site)!.near);
-                    }}
-                  >
-                    <Cmd
-                      label="Hand the deed back"
-                      note={leftIn(game(), deed) > 0 ? 'Still being worked' : 'Worked out'}
-                      price={sellBackValue(game(), deed) ? cr(sellBackValue(game(), deed)) : 'Free'}
-                      onRun={() => handBack(deed)}
-                    />
-                    <Show
-                      when={bunker(game(), deed)}
-                      fallback={
-                        <Cmd
-                          label="Build an outpost"
-                          note={'Digs ' + OUTPOST_RATE + ' pods a day while you are away. Stands in ' + OUTPOST_HOURS + ' h'}
-                          price={cr(outpostPrice(siteOf(deed.site)!))}
-                          off={outpostHold(game(), deed.site)}
-                          onRun={() => act((g) => buildOutpost(g, deed.site))}
-                        />
-                      }
-                    >
-                      {(b) => (
-                        <>
-                          <Cmd
-                            label={b().building ? 'Outpost: stands in ' + Math.ceil(b().hoursToStand) + ' h' : 'Bring up the bunker · ' + b().pods + ' of ' + b().size + ' pods'}
-                            note={b().rate + ' pods a day · ' + riskWords[b().risk]}
-                            off={collectHold(game(), deed.site)}
-                            onRun={() => act((g) => collect(g, deed.site))}
-                          />
-                          <For each={outpostWorks.filter((work) => !deed.outpost?.works.includes(work))}>
-                            {(work) => (
-                              <Cmd label={works[work].name} note={works[work].does} price={cr(works[work].price)} off={workHold(game(), deed.site, work)} onRun={() => act((g) => addWork(g, deed.site, work))} />
-                            )}
-                          </For>
-                          <Cmd
-                            label="Post a guard"
-                            note={b().guarded ? 'A cutter stands over it for ' + daysOf(Math.ceil(b().guardDays)) + ' more. This adds ' + GUARD_DAYS : 'A cutter from Ironvale Security, ' + GUARD_DAYS + ' days at ' + cr(GUARD_FEE) + ' a day'}
-                            price={cr(GUARD_DAYS * GUARD_FEE)}
-                            off={guardHold(game(), deed.site)}
-                            onRun={() => act((g) => hireGuard(g, deed.site))}
-                          />
-                        </>
-                      )}
-                    </Show>
-                  </Deed>
-                )}
-              </For>
-              <For each={handed()}>{(back) => <Deed game={game()} deed={back.deed} back={back} />}</For>
-            </div>
-          </div>
+          <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()}
+            onHandBack={handBack} onLeave={aboard} />
         </Show>
       </div>
 

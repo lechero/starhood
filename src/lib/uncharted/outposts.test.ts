@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MIN_TOLL } from '../world/encounters';
-import { leftIn, sellBack, siteOf, sites, trueReserve } from './claims';
+import { leftIn, sellBack, sellBackHold, siteOf, sites, trueReserve } from './claims';
 import { castOffHold, tick } from './game';
 import { ownCost, ownPods, quoteSell, sell, stow } from './goods';
 import {
@@ -198,9 +198,12 @@ describe('B6: an outpost on a claim', () => {
   it('goes with the deed when it is handed back, once the bunker has been brought up', () => {
     const site = 'dantu-flats';
     const full = later(standing(owner('occator', 4, site), site), 10);
-    expect(refusal(sellBack(full, site))).toBe('The bunker at Dantu Flats holds 24 pods. Bring them up first.');
+    const hold = sellBackHold(full, deedOf(full, site));
+    expect(hold).toBe('The bunker at Dantu Flats holds 24 pods. Bring them up first.');
+    expect(refusal(sellBack(full, site))).toBe(hold);
     const emptied = ok(collect(ok(collect(full, site)).hold.length ? { ...ok(collect(full, site)), hold: [] } : full, site));
     expect(deedOf(emptied, site).outpost!.pods).toBe(0);
+    expect(sellBackHold(emptied, deedOf(emptied, site))).toBeUndefined();
     const back = ok(sellBack(emptied, site));
     expect(back.deeds).toEqual([]);
   });
