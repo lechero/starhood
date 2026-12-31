@@ -1,5 +1,6 @@
-import { For, createMemo, createSignal } from 'solid-js';
+import { For, createMemo } from 'solid-js';
 import { ShipKey } from '~/components/ship/AdmiralDock';
+import { RingSwitch } from '~/components/ship/RingSwitch';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { representative, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
@@ -21,20 +22,6 @@ interface Pods {
   enter: (door: Door) => void;
 }
 
-/** Only the space behind the controls changes focus. A new fan starts on the pods. */
-function RingSwitch(props: { open: boolean; ashore?: boolean }) {
-  const [inner, setInner] = createSignal(() => props.open && false);
-  const target = () => props.ashore ? 'station services' : 'ship controls';
-  return (
-    <div class="uc-rings" data-open={props.open} inert={!props.open}>
-      <button class="uc-ring-toggle" aria-pressed={inner() ? 'true' : 'false'}
-        aria-label={'Enlarge ' + target()} aria-controls={props.ashore ? 'uc-lift uc-keepers' : 'uc-stations uc-keepers'}
-        title={inner() ? 'Enlarge departments' : 'Enlarge ' + target()}
-        onClick={() => setInner(value => !value)} />
-    </div>
-  );
-}
-
 /** The ship and the lift use the same outer ring, down to the room order. */
 export function StationPods(props: Pods & { ashore?: boolean }) {
   const doors = createMemo<Door[]>(() => [...props.town.places, 'office']);
@@ -47,7 +34,8 @@ export function StationPods(props: Pods & { ashore?: boolean }) {
   };
   return (
     <>
-      <RingSwitch open={props.open} ashore={props.ashore} />
+      <RingSwitch open={props.open} inner={props.ashore ? 'station services' : 'ship controls'} outer="departments"
+        controls={props.ashore ? 'uc-lift uc-keepers' : 'uc-stations uc-keepers'} />
       <nav id="uc-keepers" aria-label={props.town.name + ' stations'} inert={!props.open}
         data-open={props.open} style={{ '--seats': doors().length }}>
         <For each={doors()}>{(door, i) => {

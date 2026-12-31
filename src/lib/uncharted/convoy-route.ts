@@ -3,7 +3,8 @@ import { sampleCourse, type Course } from '../flight/navigation';
 import { convoyDrive, escort, launchWindow, type Sailing } from './convoys';
 import { massOf } from './game';
 import { crossing, departure, jobTrip, shoreTime } from './job-route';
-import { laneRisk, meetingChance, PATROLLED_AU, storyRaider } from './raiders';
+import { laneRisk, meetingChance, PATROLLED_AU, storyRaider, thermalDistance } from './raiders';
+import { sheet } from './upgrades';
 import { USUAL_JD } from './towns';
 import { DAY, type Game, type Job, type Offer } from './types';
 
@@ -24,11 +25,12 @@ function exposure(game: Game, course: Course, protectedLane: boolean, job?: Job)
   } : game;
   const radius = (t: number) => Math.hypot(...sampleCourse(course, t).position) / AU_KM;
   let previous = Math.max(PATROLLED_AU, radius(course.departure));
+  const rating = sheet(game).drives.at(-1)!;
   let distance = 0;
   let forced = false;
   for (let t = (Math.floor(course.departure / DAY) + 1) * DAY; t < course.arrival; t += DAY) {
     const au = radius(t);
-    if (au >= PATROLLED_AU) distance += Math.abs(au - previous);
+    if (au >= PATROLLED_AU) distance += Math.abs(au - previous) + thermalDistance(course, rating, t);
     if (storyRaider(game, au)) forced = true;
     previous = Math.max(PATROLLED_AU, au);
   }

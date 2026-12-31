@@ -41,7 +41,7 @@ export function matchesDeparture(course: Course, order: Order) {
     course.mass?.cargoKg === order.mass?.cargoKg &&
     course.mass?.trim === order.mass?.trim &&
     (order.destinationSlot === undefined || course.slot === order.destinationSlot) &&
-    course.deltaV <= availableDeltaV(order.fuel, order.mass) &&
+    course.deltaV <= availableDeltaV(order.fuel, order.mass, course.drive) &&
     start.elapsed === order.state.elapsed &&
     course.origin === order.origin &&
     start.position.every(
@@ -59,10 +59,10 @@ export function changeRefuel(route: readonly Leg[], index: number, refuel: boole
     const startFuel = afterStop(next[i - 1]);
     const { course } = next[i];
     if (course.startFuel === startFuel) break;
-    if (course.deltaV > availableDeltaV(startFuel, course.mass)) return null;
+    if (course.deltaV > availableDeltaV(startFuel, course.mass, course.drive)) return null;
     next[i] = {
       ...next[i],
-      course: { ...course, startFuel, fuelUsed: propellant(startFuel, course.deltaV, course.mass) },
+      course: { ...course, startFuel, fuelUsed: propellant(startFuel, course.deltaV, course.mass, course.drive) },
     };
   }
   return next;

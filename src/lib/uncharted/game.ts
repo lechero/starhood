@@ -243,7 +243,7 @@ export function breakdown(game: Game, day = dayOf(game.at)): Game {
 }
 
 /** One day under way: what may break, who may be astern, what the liner asks. */
-function underWay(game: Game, au: number): Game {
+function underWay(game: Game, au: number, transfer?: GameFacts['transfer']): Game {
   const day = dayOf(game.at);
   let next = game;
   if (next.raids.day < day && !next.meeting) {
@@ -251,7 +251,7 @@ function underWay(game: Game, au: number): Game {
     // The story sends one shadow on the Ceres run. After that the lane is as it is.
     const forced = storyRaider(next, au);
     const before = next.raids;
-    next = drawMeeting(next, au, forced);
+    next = drawMeeting(next, au, forced, transfer?.course);
     if (next.raids === before) next = { ...next, raids: { ...next.raids, day } };
     if (next.story?.chapter === 3 && !next.signal && !next.favours.includes('calliope') && !next.taken.includes('signal-mail') && au > 1.15 && au < 1.45)
       next = note({ ...next, signal: { id: 'mail', at: next.at } }, say.log('signal'));
@@ -309,7 +309,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   next = settleDigs(next);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
-  if (!inPort && !facts.withShip) next = underWay(next, facts.au);
+  if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);
   if (next.meeting && next.at - next.meeting.at > MEETING_WAIT) {
     const paid = payToll(next);
     if ('game' in paid) next = note(paid.game, say.log('unanswered', { what: paid.say }));

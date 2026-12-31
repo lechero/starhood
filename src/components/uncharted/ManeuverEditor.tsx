@@ -36,8 +36,6 @@ function Departure(props: EditorProps) {
   const start = () => props.course.schedule ? 'Slot' : 'Now';
   const wait = () => props.course.departure - props.course.samples[0].elapsed;
   const window = () => props.plan.window ?? props.course.window ?? 0;
-  const via = () => companion(props.course.origin, props.course.target);
-  const flyby = () => !props.blocked && props.course.flyby;
   const choose = (window?: number) => props.tune(props.drive, props.timing, { ...props.plan, window });
   // The diagram is in the orbit plane. Put the current berth at twelve
   // o'clock and advance counterclockwise in the direction of local motion.
@@ -85,17 +83,7 @@ function Departure(props: EditorProps) {
         <button aria-pressed={props.plan.window === undefined ? 'true' : 'false'} onClick={() => choose()}>
           <Glyph name="orbit" size={15} /> Auto exit
         </button>
-        <Show when={via() && !!orbit()?.rate}>
-          <button aria-pressed={props.plan.assist ? 'true' : 'false'}
-            onClick={() => props.tune(props.drive, undefined, { nodes: props.plan.nodes, window: props.plan.window, assist: !props.plan.assist })}>
-            {props.plan.assist ? 'Direct instead' : 'Swing by ' + label(via()!)}
-          </button>
-        </Show>
       </div>
-      <Show when={flyby()}>{pass =>
-        <div class="uc-pass">{label(pass().body)} · {Math.round(pass().altitude).toLocaleString('en-US')} km altitude
-          <b>{pass().turn.toFixed(2)}° turn</b></div>
-      }</Show>
     </div>
   );
 }
@@ -118,6 +106,25 @@ export function ManeuverEditor(props: EditorProps) {
   // On a short screen the selected diagram comes first, above the tabs.
   createEffect(tab, () => { editor.closest('.uc-course-body')?.scrollTo(0, 0); });
   const nodes = () => props.plan.nodes;
+  const via = () => !!props.course.ports?.release?.rate && companion(props.course.origin, props.course.target);
+  // A pass needs automatic injection. Remember manual timings for the return
+  // to Direct, but never compare with a different payload, slot or burn plan.
+  const key = createMemo(() => JSON.stringify([props.course.origin, props.course.target, props.course.slot,
+    props.course.schedule, props.course.samples[0].elapsed, props.course.startFuel, props.course.mass,
+    props.approach, props.drive, props.plan.window, props.plan.brake, nodes()]));
+  const [direct, setDirect] = createSignal<{ key: string; fuel: number; timing?: TransferTimes; plan: BurnPlan }>();
+  const reference = () => direct()?.key === key() ? direct() : undefined;
+  const chooseRoute = (assist: boolean) => {
+    if (assist === !!props.plan.assist) return;
+    if (assist) {
+      setDirect({ key: key(), fuel: props.course.fuelUsed, timing: props.timing, plan: props.plan });
+    } else {
+      const prior = reference();
+      if (prior) return props.tune(props.drive, prior.timing, prior.plan);
+    }
+    const { nodes, window, brake } = props.plan;
+    props.tune(props.drive, undefined, { nodes, window, brake, assist });
+  };
   const index = () => Number(tab());
   const node = () => nodes()[index()];
   const update = (nodes: Maneuver[]) => props.tune(props.drive, props.timing, { ...props.plan, nodes });
@@ -129,7 +136,7 @@ export function ManeuverEditor(props: EditorProps) {
     for (let j = 1; j < edges.length - 1; j++)
       if (edges[j + 1] - edges[j] > edges[i + 1] - edges[i]) i = j;
     const next = [...nodes()];
-    next.splice(i, 0, { at: Math.round(50 * (edges[i] + edges[i + 1])) / 100, seconds: 120, g: 0.5, angle: 0 });
+    next.splice(i, 0, { at: Math.round(50 * (edges[i] + edges[i + 1])) / 100, seconds: 120, g: Math.min(.5, props.drive), angle: 0 });
     update(next);
     select(i);
   };
@@ -150,6 +157,26 @@ export function ManeuverEditor(props: EditorProps) {
           </button>
         </Show>
       </div>
+      <Show when={(tab() === 'profile' || tab() === 'exit') && via()}>{body =>
+        <div class="uc-assist-choice" role="group" aria-label="Departure route">
+          <button aria-pressed={!props.plan.assist ? 'true' : 'false'} onClick={() => chooseRoute(false)}>
+            <Glyph name="rocket" size={15} /> Direct
+          </button>
+          <button aria-pressed={props.plan.assist ? 'true' : 'false'} disabled={props.blocked && !props.plan.assist}
+            aria-label={'Slingshot via ' + label(body())} onClick={() => chooseRoute(true)}>
+            <i class="sd-planet" data-id={body()} /> Slingshot via {label(body())}
+          </button>
+          <Show when={!props.blocked && props.course.flyby}>{pass =>
+            <div class="uc-pass" aria-live="polite">
+              <span>{Math.round(pass().altitude).toLocaleString('en-US')} km · {pass().turn.toFixed(1)}° turn</span>
+              <Show when={reference()} fallback={<b>Auto injection</b>}>{prior =>
+                <b title="Fuel compared with the direct flight">{props.course.fuelUsed > prior().fuel ? '+' : '−'}
+                  {(Math.abs(props.course.fuelUsed - prior().fuel) / 1000).toFixed(2)} t vs direct</b>
+              }</Show>
+            </div>
+          }</Show>
+        </div>
+      }</Show>
       <FlightProfile {...props} compact={tab() !== 'profile'} expand={() => select('profile')} />
       <Show when={tab() !== 'profile'}>
         <Show when={node()} fallback={<Show when={tab() === 'arrival'} fallback={<Departure {...props} />}>

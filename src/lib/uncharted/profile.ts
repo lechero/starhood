@@ -1,3 +1,4 @@
+import { LOW_DRIVES } from '../flight/controls';
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note, OPENING_PURSE } from './money';
@@ -76,7 +77,7 @@ export const unchartedGame: DeckGame<Game> = {
   flags,
   mass: massOf,
   instruments,
-  drives: (game) => sheet(game).drives,
+  drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],
   startFuel: START_FUEL_KG,
   hold: courseHold,
   warn: courseWarning,

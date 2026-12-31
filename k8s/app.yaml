@@ -89,9 +89,11 @@ spec:
             # (src/server/ingest/sync.ts). "0" turns them off.
             - name: STARHOOD_AUTO_SYNC
               value: "1"
-            # Sign in with Google comes back here (src/server/auth/http.ts).
-            - name: PUBLIC_URL
-              value: https://starhood.hardlysimple.com
+            # PUBLIC_URL is left out on purpose. It pins sign-in and the
+            # same-origin check to ONE host, and two serve the game
+            # (ingress.yaml). Without it the app goes by the host Traefik
+            # forwards, which a visitor cannot forge: Traefik replaces the
+            # X-Forwarded-* headers they send (src/server/auth/http.ts).
           # GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, put on the cluster by
           # `task deploy:signin`. Optional: until the secret exists, sign-in
           # is off and every captain plays as a guest in their own browser.

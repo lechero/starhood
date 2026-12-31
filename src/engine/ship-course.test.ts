@@ -374,6 +374,17 @@ it('draws the Moon orbit past the panel edge while fitting the transfer in clear
   }
 });
 
+it('fits the slingshot in the visible sky above or beside the editor without resizing for menus', () => {
+  const sheet = { x: 0, y: 107, w: 366, h: 410 };
+  const full = { left: 0, top: 100, width: 390, height: 644 };
+  const phone = routeViewport(390, 844, [{ ...sheet, editor: true }], full);
+  expect(phone.top + phone.height).toBe(318);
+  expect(routeViewport(390, 844, [sheet], full)).toEqual(full);
+  const side = routeViewport(844, 390, [{ x: -254, y: 0, w: 312, h: 258, editor: true }]);
+  expect(side.left).toBe(330);
+  expect(side.width).toBe(514);
+});
+
 it('allows for zoom presets along a landscape phone route with the panel folded', () => {
   const view = routeViewport(812, 375, [
     { x: 0, y: 96, w: 580, h: 36 },

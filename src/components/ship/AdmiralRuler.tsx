@@ -12,6 +12,7 @@ import {
 } from '~/engine/admiral-zoom';
 import type { ShipPerspective } from '~/engine/ship-view';
 import { DeckIcon } from './deck-icons';
+import { RingSwitch } from './RingSwitch';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
 
@@ -101,12 +102,18 @@ export function AdmiralRuler(props: {
   const scaleNote = () => level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
+  // In View's fan a name keeps its size while its key shrinks. Elsewhere it is plain text.
+  const Name = (label: { children: string }) => (
+    <Show when={props.camera} fallback={label.children}><span class="ring-name">{label.children}</span></Show>
+  );
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-options" data-open={props.camera?.open}>
         <Show when={props.vertical}>
           <Show when={props.camera}>
-            <div class="ad-camera" role="group" aria-label="View shortcuts" inert={!props.camera?.open}>
+            <RingSwitch open={!!props.camera?.open} inner="camera shortcuts" outer="view settings"
+              controls="ad-camera ad-presets" />
+            <div id="ad-camera" class="ad-camera" role="group" aria-label="View shortcuts" inert={!props.camera?.open}>
               <button title="Top down" aria-label="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
                 onClick={() => props.camera?.orient('top')}>
                 <DeckIcon name="above" size={20} /> Top
@@ -127,7 +134,7 @@ export function AdmiralRuler(props: {
                 <Glyph name="cube" size={20} /> Grid
               </button>
               <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
-                <DeckIcon name="layers" size={20} /> More
+                <DeckIcon name="layers" size={20} /> <Name>More</Name>
               </button>
               <strong class="ad-camera-reading">{name()}<em>{range()}</em></strong>
             </div>
@@ -140,13 +147,13 @@ export function AdmiralRuler(props: {
             </button>
             <Show when={routeFit()}>{fit => (
               <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
-                <Glyph name="route" size={16}/> Fit route
+                <Glyph name="route" size={16}/> <Name>Fit route</Name>
               </button>
             )}</Show>
             <small>{scaleNote()}</small>
           </div>
         </Show>
-        <div class="ad-presets">
+        <div id={props.camera ? 'ad-presets' : undefined} class="ad-presets">
           <Show when={props.back}>
             <button
               class="ad-back"
@@ -159,7 +166,7 @@ export function AdmiralRuler(props: {
             </button>
           </Show>
           <label class="ad-reading" title={props.camera ? 'Choose a zoom level · ' + scaleNote() : 'Choose a zoom level'}>
-            <Show when={props.camera}><span class="ad-camera-level"><Glyph name={viewIcon(active())} size={20} /> Zoom</span></Show>
+            <Show when={props.camera}><span class="ad-camera-level"><Glyph name={viewIcon(active())} size={20} /> <Name>Zoom</Name></span></Show>
             <b>
               {name()}
               {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
@@ -212,7 +219,7 @@ export function AdmiralRuler(props: {
             </select>
           </label>
           <label class="ad-units" title="Distance units · A light-month is one twelfth of a light-year">
-            {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
+            <Name>{props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}</Name>
             <Glyph name="down" size={11} />
             <select aria-label="Distance units" value={props.units} onChange={event => props.changeUnits(distanceUnit(event.currentTarget.value))}>
               <option value="auto">Auto · metric and AU</option>

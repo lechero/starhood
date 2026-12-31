@@ -8,12 +8,20 @@ const cache = new WeakMap<Course, ReturnType<typeof schedule>>();
 function schedule(course: Course) {
   const { departure, cutoff, flip, brake, arrival } = course;
   const times = [course.samples[0].elapsed, departure, cutoff, flip, brake, arrival];
-  const lengths = [2, 3, 17, 1.5, 3];
+  // Give sustained main-engine arcs more screen time at low G. Take it
+  // from free coast so the same flight still fits the playback clock.
+  const stretch = (span: number) => course.drive < 1
+    ? Math.min(3, 10 * Math.sqrt(span / (arrival - departure))) : 0;
+  const launch = stretch(cutoff - departure), capture = stretch(arrival - brake);
+  const boost = course.flyby && course.burns?.length
+    ? stretch(course.burns[0].end - course.burns[0].start) : 0;
+  const cruise = 17 - launch - capture - boost;
+  const lengths = [2, 3 + launch, cruise, 1.5, 3 + capture];
   if (course.burns?.length) {
     // Keep even a ten-second correction visible on a multi-week flight.
     times.splice(3, 0, ...course.burns.flatMap(b => [b.start, b.end]));
-    const coast = 17 / (course.burns.length + 1);
-    lengths.splice(2, 1, coast, ...course.burns.flatMap(() => [2, coast]));
+    const coast = cruise / (course.burns.length + 1);
+    lengths.splice(2, 1, coast, ...course.burns.flatMap((_, i) => [2 + (i ? 0 : boost), coast]));
   }
   const rates = lengths.map((duration, i) => (times[i + 1] - times[i]) / duration);
   let total = 0;

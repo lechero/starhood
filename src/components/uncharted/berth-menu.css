@@ -71,8 +71,9 @@
   --inner:calc(var(--divide) * var(--zoom) - var(--gap) - var(--inner-size) * var(--inside) / 2);
   --face:calc(var(--span) * .175);--radius:calc(var(--span) * .394);
   --outside:1;--label:1;--lean:6px;--fan:136deg;--fan-inner:120deg;
-  --sweep:.4s cubic-bezier(.22,1.08,.32,1);
 }
+/* View's fan under the chart tools trades its rings in the same sweep. */
+[data-berthed],.ad-options {--sweep:.4s cubic-bezier(.22,1.08,.32,1)}
 [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {
   --zoom:1;--inside:1;--outside:.71;--label:1.26;--radius:calc(var(--span) * .418)
 }
@@ -119,7 +120,7 @@
 /* The divider is a button behind both sets of controls. Only exposed
    background changes emphasis, so every icon still opens in one tap. */
 .uc-rings {
-  position:absolute;z-index:-1;bottom:calc(-1 * var(--heel));left:50%;translate:-50% 0;
+  position:absolute;z-index:-1;bottom:0;left:50%;translate:-50% 0;
   width:var(--span);height:var(--canopy);border-radius:var(--arc);overflow:hidden;
   pointer-events:none;transform-origin:50% 100%;transition:opacity .2s,scale var(--sweep);
   opacity:0;scale:.5;
@@ -129,14 +130,23 @@
   @starting-style {opacity:0;scale:.5}
 }
 .uc-ring-toggle {
-  position:absolute;bottom:calc(var(--dock) / 2 + var(--heel) - var(--sill));left:50%;translate:-50% 0;
-  width:calc(2 * var(--divide));height:calc(var(--divide) + var(--sill));
-  scale:var(--zoom);transform-origin:50% calc(100% - var(--sill));
-  padding:0;border-radius:var(--divide) var(--divide) 0 0;
-  border:1.2px solid #62cabba6;border-bottom:0;touch-action:manipulation;
+  position:absolute;bottom:calc(var(--dock) / 2);left:50%;translate:-50% 0;
+  width:calc(2 * var(--divider));height:var(--divider);
+  padding:0;border-radius:50% 50% 0 0 / 100% 100% 0 0;
+  border:1px solid #62cabba6;border-bottom:0;touch-action:manipulation;
   box-shadow:inset 0 12px 26px #45cfd217,0 -1px 9px #0e273c;
   background:radial-gradient(ellipse at 50% 100%,#081d30 35%,#103547);
   mask-image:linear-gradient(black 68%,transparent 99%);
+  transition:width var(--sweep),height var(--sweep),box-shadow .25s,border-color .25s;
+}
+/* A station's divider keeps its drawn size and scales, like the icons and pods
+   on either side of it. */
+[data-berthed] .uc-rings {bottom:calc(-1 * var(--heel))}
+[data-berthed] .uc-ring-toggle {
+  bottom:calc(var(--dock) / 2 + var(--heel) - var(--sill));
+  width:calc(2 * var(--divide));height:calc(var(--divide) + var(--sill));
+  scale:var(--zoom);transform-origin:50% calc(100% - var(--sill));
+  border-width:1.2px 1.2px 0;border-radius:var(--divide) var(--divide) 0 0;
   transition:scale var(--sweep),box-shadow .25s,border-color .25s;
 }
 .uc-rings[data-open] button {pointer-events:auto}

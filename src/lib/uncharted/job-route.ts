@@ -94,7 +94,7 @@ export function crossing(epoch: number, from: TownId, to: TownId, slot: number |
   const dry = inertMass(mass);
   const minimum = dry * course.fuelUsed / (dry + mass.tankKg - course.fuelUsed);
   course.startFuel = Math.min(mass.tankKg, Math.max(aboard, Math.ceil(minimum)));
-  course.fuelUsed = propellant(course.startFuel, course.deltaV, mass);
+  course.fuelUsed = propellant(course.startFuel, course.deltaV, mass, course.drive);
   return course;
 }
 

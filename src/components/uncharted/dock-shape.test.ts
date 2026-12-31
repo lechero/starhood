@@ -68,7 +68,7 @@ it('moves the divider and both rings of a berth on one clock', () => {
   // behind them whenever the chart is busy, and the divider would cross an icon.
   const sheet = read(join(__dirname, 'berth-menu.css'));
   const rule = (head: string) => sheet.slice(sheet.indexOf('\n' + head), sheet.indexOf('\n}', sheet.indexOf('\n' + head)));
-  const divider = rule('.uc-ring-toggle {');
+  const divider = rule('[data-berthed] .uc-ring-toggle {');
   expect(divider).toMatch(/transition:scale var\(--sweep\)/);
   expect(divider).not.toMatch(/transition:[^;]*\b(width|height)\b/);
   expect(rule('#uc-keepers[data-open] button,')).toMatch(/transition:translate var\(--sweep\),scale var\(--sweep\)/);

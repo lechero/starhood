@@ -2,7 +2,7 @@
 #
 #   task setup   first-time setup: install dependencies, fill the star catalog
 #   task dev     run the app at http://localhost:3000
-#   task deploy  ship this commit to https://starhood.hardlysimple.com
+#   task deploy  ship this commit to https://voidmogul.com
 #   task         list everything else
 version: '3'
 
@@ -18,7 +18,10 @@ vars:
   # over SSH on a node with its own k3s kubectl, so no local kubeconfig is
   # needed: only Docker (logged in to Docker Hub) and root SSH to a node.
   IMAGE: fuentastic/starhood
-  HOST: starhood.hardlysimple.com
+  HOST: voidmogul.com
+  # The first address. The same pod still answers there, because guests' saves
+  # live in the browser under that host (k8s/ingress.yaml).
+  OLD_HOST: starhood.hardlysimple.com
   APP_URL: https://{{.HOST}}
   # Where a career is played, and where Sign in with Google comes back to.
   CAREER_PAGE: /living
@@ -180,14 +183,14 @@ tasks:
         --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
         --volume starhood-local-data:/data --publish 3100:3000 starhood:local
 
-  # ── Deploy (https://starhood.hardlysimple.com) ──────────────────────────────
-  # First time and every time: `task deploy`. The namespace, volume, certificate
-  # and DNS need no separate setup: the cluster's cert-manager issues the
-  # certificate on first apply, and *.hardlysimple.com already points at the
-  # cluster (deploy:status says whether the host has a record of its own).
+  # ── Deploy (https://voidmogul.com) ──────────────────────────────────────────
+  # First time and every time: `task deploy`. The namespace, volume and
+  # certificates need no separate setup: the cluster's cert-manager issues a
+  # certificate for each host in k8s/ingress.yaml on first apply, as long as its
+  # DNS already points at the cluster (deploy:status checks that).
 
   deploy:
-    desc: Check, build, push and roll out this commit to https://starhood.hardlysimple.com, then prove it is live
+    desc: Check, build, push and roll out this commit to https://voidmogul.com, then prove it is live
     cmds:
       - task: check
       - task: image
@@ -243,7 +246,7 @@ tasks:
         exit 1
 
   deploy:status:
-    desc: The pods, volume, certificate and DNS on the cluster, and which commit the live site runs
+    desc: The pods, volume, certificates and DNS on the cluster, and which commit each address runs
     silent: true
     cmds:
       - |
@@ -251,20 +254,26 @@ tasks:
         IP="${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}"
         ssh root@"$IP" 'k3s kubectl -n starhood get deploy,pods,pvc,ingress,certificate -o wide' 2>&1 | sed 's/^/  /'
         echo
-        # *.hardlysimple.com answers for every name, so "it resolves" proves
-        # nothing. Asked one label deeper, a host with a record of its own gives
-        # NXDOMAIN; a host that is only the wildcard gives an answer.
-        NS="$(dig +short NS hardlysimple.com | head -1)"
-        GOT="$(dig +short @"$NS" {{.HOST}} A | tail -1)"
-        DEEPER="$(dig @"$NS" "probe-$$.{{.HOST}}" A +noall +comments | sed -n 's/.*status: \([A-Z]*\).*/\1/p')"
-        if [ "$DEEPER" = NXDOMAIN ]; then
-          echo "  dns:  {{.HOST}} -> $GOT (its own record)"
-        else
-          echo "  dns:  {{.HOST}} -> $GOT through the *.hardlysimple.com wildcard; it follows the"
-          echo "        wildcard if that ever moves. Pin it with:  starhood  A  $IP"
-        fi
-        printf '  live: '
-        curl -fsS --max-time 10 {{.APP_URL}}/api/version || printf 'not answering'
+        # Asked at each zone's own name server, so a cached answer cannot hide a
+        # record that has just changed.
+        for H in {{.HOST}} www.{{.HOST}} {{.OLD_HOST}}; do
+          NS="$(dig +short NS "$(echo "$H" | awk -F. '{print $(NF-1) "." $NF}')" | head -1)"
+          GOT="$(dig +short @"$NS" "$H" A | tail -1)"
+          if [ "$GOT" = "{{.DEFAULT_CLUSTER_IP}}" ]; then
+            echo "  dns:  $H -> $GOT"
+          else
+            echo "  dns:  $H -> ${GOT:-nothing}, expected {{.DEFAULT_CLUSTER_IP}}"
+          fi
+        done
+        echo
+        # www answers with its redirect; the other two with the build they run.
+        for H in {{.HOST}} {{.OLD_HOST}}; do
+          printf '  live: %s ' "$H"
+          curl -fs --max-time 10 "https://$H/api/version" || printf 'not answering (curl error %s)' "$?"
+          echo
+        done
+        printf '  live: www.{{.HOST}} -> '
+        curl -fs --max-time 10 -o /dev/null -w '%{redirect_url}' https://www.{{.HOST}}/ || printf 'not answering (curl error %s)' "$?"
         echo
 
   deploy:signin:
