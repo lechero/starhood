@@ -155,6 +155,27 @@ function RateGauge(props: { level: number }) {
   );
 }
 
+function speedFace(rate: number, amount: string, unit?: string) {
+  if (!rate) return <><RateGauge level={0.65} /><span>{amount}</span></>;
+  if (rate === 1) return <><strong>1×</strong><span>{amount}</span></>;
+  if (!unit) return <><Glyph name="faster" size={18} /><strong>{amount}</strong></>;
+  return <><strong>{amount}</strong><span>{unit}</span></>;
+}
+
+function navigateRates(event: KeyboardEvent) {
+  if (!(event.target instanceof HTMLButtonElement)) return;
+  const forward = event.key === 'ArrowUp' || event.key === 'ArrowRight';
+  if (!forward && event.key !== 'ArrowDown' && event.key !== 'ArrowLeft') return;
+  event.preventDefault();
+  event.stopPropagation();
+  // Never wrap a running clock from its slowest rate straight to 50 days/s.
+  const next = forward ? event.target.nextElementSibling : event.target.previousElementSibling;
+  if (next instanceof HTMLButtonElement) {
+    next.focus();
+    next.click();
+  }
+}
+
 export function FlightTime(props: {
   status: ReturnType<ShipSession['snapshot']>;
   rates?: readonly number[];
@@ -230,6 +251,25 @@ export function FlightTime(props: {
     const to = next(direction);
     if (to !== undefined) props.setRate(to);
   };
+  const fan = () => !!props.dayClock;
+  const rateState = () => {
+    const owner = props.owner;
+    if (!fan()) return (owner ? owner + ' · ' : '') + state();
+    if (running() && slowed()) return 'Slowed\nby signal';
+    const caption = running() && rate() && !props.preview ? 'Running' : state();
+    return owner && owner !== caption ? owner + '\n' + caption : caption;
+  };
+  // Multipliers sit next to the dial. Minutes, hours and days share the outer arc.
+  const innerCount = createMemo(() => rates().filter((r) => r < 60).length);
+  const position = (index: number) => {
+    const inner = index < innerCount();
+    const count = inner ? innerCount() : rates().length - innerCount();
+    const slot = inner ? index : index - innerCount();
+    const start = inner ? 17 : 0;
+    const spread = inner ? 66 : 90;
+    const angle = count > 1 ? start + spread * slot / (count - 1) : 45;
+    return { '--angle': angle + 'deg', '--index': index };
+  };
   const columns = () => (rates().length <= 5 ? rates().length : rates().length % 3 ? 4 : 3);
   const autoHint = () =>
     slowed() && !props.status.slowedFrom
@@ -241,6 +281,7 @@ export function FlightTime(props: {
       role="group"
       aria-label="Flight clock"
       data-chrono
+      data-speed-fan={fan()}
       data-running={running()}
       data-held={!running()}
       data-slowed={slowed()}
@@ -294,14 +335,14 @@ export function FlightTime(props: {
       >
         <Glyph name="faster" size={17} />
       </button>
-      <Show when={props.expanded}>
-        <div class="sd-clock-settings">
+      <Show when={props.expanded || fan()}>
+        <div class="sd-clock-settings" inert={!props.expanded}>
           <time datetime={clock().iso} title="Simulation time in UTC">
             <small>{clock().iso.slice(0, 10)} · UTC</small>
-            {clock().label}
+            <Show when={!fan()}>{clock().label}</Show>
           </time>
           <p class="am-rate-state">
-            <small>{(props.owner ? props.owner + ' · ' : '') + state()}</small>
+            <small>{rateState()}</small>
             <b>{scale()}</b>
           </p>
           <div
@@ -309,20 +350,30 @@ export function FlightTime(props: {
             role="radiogroup"
             aria-label={props.preview ? 'Preview time scale' : 'Time acceleration'}
             style={{ '--columns': columns() }}
+            onKeyDown={(event) => { if (fan()) navigateRates(event); }}
           >
             <For each={rates()}>
-              {(value) => (
-                <button
-                  role="radio"
-                  aria-checked={rate() === value ? 'true' : 'false'}
-                  data-auto={!value}
-                  data-rate={value}
-                  title={value ? rateLabel(value) + ' of flight time' : autoHint()}
-                  onClick={() => props.setRate(value)}
-                >
-                  {rateLabel(value)}
-                </button>
-              )}
+              {(value, index) => {
+                const label = rateLabel(value);
+                const [amount, unit] = value >= 60 ? label.split(' ') : [label];
+                const current = () => rate() === value || (!rates().includes(rate()) && index() === 0);
+                return (
+                  <button
+                    role="radio"
+                    aria-label={label}
+                    tabindex={fan() && !current() ? -1 : 0}
+                    style={fan() ? position(index()) : undefined}
+                    data-unit={unit}
+                    aria-checked={rate() === value ? 'true' : 'false'}
+                    data-auto={!value}
+                    data-rate={value}
+                    title={value ? label + ' of flight time' : autoHint()}
+                    onClick={() => props.setRate(value)}
+                  >
+                    {fan() ? speedFace(value, amount, unit) : label}
+                  </button>
+                );
+              }}
             </For>
           </div>
         </div>

@@ -1,15 +1,11 @@
 @scope (:root) {
-/* A counter stays beside the viewfinder, or below it on portrait phones. */
+/* Counters float over the left side of the chart, or the bottom on portrait phones. */
 .sd[data-hud]:has(> .uc-town[data-panel]) {
   --port-width:clamp(364px,30vw,456px);
   --port-left:var(--edge-x);--port-top:calc(var(--am-top) + 8px);--port-bottom:102px;
   --port-height:min(640px,100dvh - var(--port-top) - var(--port-bottom));
   .am-zoom {--rail-bottom:calc(var(--foot) + 170px)}
   .am-zoom :is(.ad-layers,.ad-presets,.am-scale) {display:none}
-  &:has(> .uc-town:not([data-hub]),.uc-port-desk[open]) .sd-window {
-    --chart-left:calc(var(--port-left) + var(--port-width))
-  }
-  &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .sd-window {--chart-bottom:min(28dvh,230px)}
   @media (max-width:979px),(max-height:600px) {
     --port-width:clamp(310px,46vw,390px);
     --port-left:max(7px,env(safe-area-inset-left));--port-top:max(8px,env(safe-area-inset-top));
@@ -18,19 +14,12 @@
   }
   @media (max-height:510px) and (min-width:540px) {
     --station-width:clamp(314px,46vw,390px);
-    &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .sd-window {
-      --chart-left:calc(var(--station-width) + var(--port-left));--chart-bottom:var(--frame-clearance)
-    }
     .uc-town .uc-hub {--span:var(--station-width);left:calc(var(--span) / 2 + var(--port-left))}
     .uc-town .uc-hub-location span {font-size:11.5px}
   }
   @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
     --port-width:min(460px,100% - var(--port-left) * 2);
     --port-top:31dvh;--port-height:min(54dvh,480px);
-    &:has(> .uc-town:not([data-hub]),.uc-port-desk[open]) .sd-window {
-      --chart-left:0px;--chart-bottom:calc(var(--port-height) + var(--port-bottom) + 8px)
-    }
-    &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .sd-window {--chart-bottom:min(41dvh,250px)}
     .am-zoom {--rail-bottom:calc(var(--port-height) + var(--port-bottom) + 12px)}
     &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:min(44dvh,268px)}
     .am-zoom::before {bottom:0}

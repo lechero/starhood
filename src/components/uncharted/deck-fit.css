@@ -56,7 +56,6 @@
       --sheet-size:clamp(218px,100dvh - var(--shelf) - var(--route-top) - 148px, min(50dvh,410px));
     }
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
-    & .sd-window {--frame-clearance:var(--route-top)}
     &:not([data-tray=zoom]) .am-zoom {--rail-top:var(--route-top)}
     &[data-sheet=course]:not([data-tray=zoom]) .am-zoom {
       --rail-bottom:calc(var(--shelf) + var(--sheet-size) + 10px);
@@ -67,7 +66,6 @@
       inset:var(--edge-y) auto auto 50%;translate:-50% 0;
       max-width:calc(100% - 2 * var(--edge-x) - 420px);
     }
-    & .sd-window {--chart-bottom:var(--shelf)}
     &[data-plan] .uc-track .sb-track-go:not(.uc-track-purse) {display:none}
   }
   /* Short split views and almost-square windows still need a side sheet. */
@@ -79,7 +77,6 @@
     & > :is(.sd-console[data-expanded]:not(.uc-course),.sd-nav[data-open]) {
       width:var(--side-width);padding:10px;gap:8px;
     }
-    &[data-sheet=course]:not(:has(> .uc-course)) .sd-window {--chart-left:calc(var(--side-width) + var(--edge-x))}
     & .sd-console[data-expanded] .sd-numbers {font-size:10px}
     @media (max-width:559px) {
       & .sd-route > i {display:none}

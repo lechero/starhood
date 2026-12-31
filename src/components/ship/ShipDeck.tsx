@@ -336,7 +336,9 @@ export function ShipDeck(props: {
   admiral?: boolean;
   // Another ship than Aurora, with her own save. Without one the deck is Aurora's, as it always was.
   profile?: DeckProfile;
-  // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
+  // Only docked panels reserve part of the camera's viewport.
+  panelLayout?: 'docked' | 'overlay';
+  // Her own dock and boards, drawn where Admiral's are.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
   review?: (props: CourseReviewProps) => JSX.Element;
   approach?: (props: HelmApproachProps) => JSX.Element;
@@ -6320,7 +6322,7 @@ export function ShipDeck(props: {
       class="sd"
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
-      data-hud={hasDock()}
+      data-hud={hasDock() ? props.panelLayout ?? 'docked' : undefined}
       data-tray={hasDock() ? tray() : undefined}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}

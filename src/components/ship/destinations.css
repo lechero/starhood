@@ -66,7 +66,7 @@
     left:var(--edge-x);top:calc(var(--am-top) + 8px);bottom:var(--shelf);width:var(--board-width);max-height:none;z-index:3;
     border:var(--rim);border-radius:16px;box-shadow:var(--shade);animation:am-board-in .22s ease-out;
   }
-  .sd[data-hud][data-list]:not([data-focus]) .sd-window {--chart-left:calc(var(--board-width) + var(--edge-x))}
+  .sd[data-hud=docked][data-list]:not([data-focus]) .sd-window {--chart-left:calc(var(--board-width) + var(--edge-x))}
   .sd[data-hud][data-list] > :is(.am-pick,.sd-radii,.am-board) {display:none}
 }
 @media (prefers-reduced-motion:reduce) {.sd[data-hud] .sd-nav.ds[data-open] {animation:none}}
