@@ -15,6 +15,7 @@ import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, G } from './controls';
 import { TANK_CAPACITY, type MassProfile } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
+import { MAX_NODES, clearTurns, companion } from './maneuvers';
 import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
@@ -52,6 +53,8 @@ const transfer = v.pipe(
     arrival: seconds,
     outbound: vector,
     inbound: vector,
+    burns: v.optional(v.pipe(v.array(v.object({ start: seconds, end: seconds, thrust: vector })), v.maxLength(MAX_NODES + 1))),
+    swing: v.optional(v.string()),
     mass: v.optional(mass),
   }),
   v.check(
@@ -63,6 +66,8 @@ const transfer = v.pipe(
       c.departure + terminalTime(c.portArcs, true) < c.cutoff &&
       c.cutoff + FLIP_SECONDS <= c.brake &&
       c.brake + terminalTime(c.portArcs, false) < c.arrival &&
+      (!c.swing || (c.swing === companion(c.origin, c.target) && c.portArcs === 'both' && !!c.burns?.length)) &&
+      (!c.burns || (c.burns.length <= MAX_NODES + Number(!!c.swing) && clearTurns(c.burns, c.cutoff, c.brake, c.drive))) &&
       Math.max(norm(c.outbound), norm(c.inbound)) <= c.drive * G + 1e-8,
   ),
 );
@@ -229,6 +234,8 @@ function pack(course: Course) {
     arrival,
     outbound,
     inbound,
+    burns: course.burns,
+    swing: course.flyby?.body,
     wait,
     portArcs: course.portArcs,
     lateral: course.ports ? true : undefined,

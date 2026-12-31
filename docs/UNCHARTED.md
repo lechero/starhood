@@ -24,6 +24,26 @@ Choose **Decks** to see the station where you berthed. Highport serves Earth, fo
 
 Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
 
+### Planning a transfer
+
+The blue course ends at the **Arrival** ring, where the assigned berth will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
+
+In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
+
+Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
+
+Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
+
+### Advanced burns
+
+Open **Advanced** in course review. **Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+
+- **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
+- **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
+- **Brake** sets the drive limit and time available to match the berth. Check the braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the brake or choose **Auto timing**.
+
+**Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the advanced maneuvers.
+
 ### From the Moon to three claims
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
@@ -236,7 +256,7 @@ Three ports have one. See Claims below for the sites and a worked example.
 | Hold | 20 pods of 50 kg |
 | Cabins | 4 |
 | Bunks for crew | 6 |
-| Drive | 1 g and 1.5 g |
+| Drive | 1 G standard, 1.5 G rated, up to 3 G with transfer boost |
 | Provisions | 120 days |
 | Cradles | 2, for craft up to 25 m |
 | Fabricator | 1 line, tooling 0, a 600 kg bunker |

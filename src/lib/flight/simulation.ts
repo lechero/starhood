@@ -20,6 +20,7 @@ export type Phase = 'parked' | 'waiting' | 'accelerating' | 'coasting' | 'flippi
 export function phaseAt(c: Course, t: number): Phase {
   if (t < c.departure) return 'waiting';
   if (t < c.cutoff) return 'accelerating';
+  if (c.burns?.some(b => t >= b.start && t < b.end)) return 'accelerating';
   if (t < c.flip) return 'coasting';
   if (t < c.brake) return 'flipping';
   if (t < c.arrival) return 'braking';

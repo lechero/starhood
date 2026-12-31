@@ -15,7 +15,7 @@ export function previewSky(course: Course, epoch: number, shipName: string): Dec
   ship.clock.elapsed = course.departure;
   ship.sync();
   const nav = new Navigation(ship, () => {}, false, course.target, true);
-  return { ...new OrbitalPorts(epoch).snapshot(nav.snapshot()), shipName };
+  return { ...new OrbitalPorts(epoch).snapshot(nav.snapshot()), shipName, merchantFleet: true };
 }
 
 export function routePreview(canvas: HTMLCanvasElement, course: Course | undefined, epoch: number, name: string, wake: () => void) {
@@ -32,7 +32,7 @@ export function routePreview(canvas: HTMLCanvasElement, course: Course | undefin
       const ctx = scopeContext(canvas, Math.min(2, window.devicePixelRatio));
       if (!w || !h || !sky || !path) return;
       const eye = { azimuth: transitBearing(path, w, h), polar: transitTilt, distance: 1 };
-      const map = courseFrame(sky, path, w, h, eye, 'Route');
+      const map = courseFrame(sky, path, w, h, eye, 'Route', true);
       drawCourse(ctx, map, sky, true, true, !!models, { route: true });
       if (models) models(ctx, sky, map);
       else if (fallback) fallback.draw(ctx, map, sky);

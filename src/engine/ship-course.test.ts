@@ -2,9 +2,13 @@ import { expect, it } from 'vitest';
 import { Vector3, Quaternion } from 'three';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
-import { planCourse } from '../lib/flight/navigation';
-import { subtract } from '../lib/flight/propagator';
+import { formatJd } from '../lib/astro/format';
+import { jdFromIso } from '../lib/astro/time';
+import { norm, planCourse, stationAt } from '../lib/flight/navigation';
+import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
+import { livingSol } from '../lib/world/system';
+import { previewSky } from './route-preview';
 import { Navigation } from './guidance';
 import { courseBearing, courseFrame, courseTracks, routeViewport, transitBearing, transitEye } from './ship-course';
 import { morphCourse, routeBlend } from './chart-glide';
@@ -29,7 +33,86 @@ function transfer(id: string) {
   return { c, path: courseTracks(c), at };
 }
 
+it('rotates every solar fix with Earth without changing the flown trajectory or the capture point', () => {
+  const { c, path, at } = transfer('mars');
+  const rotating = courseTracks(c, true);
+  const i = Math.floor(c.samples.length / 2);
+  const state = at(i);
+  const frame = courseFrame(state, rotating, 860, 680, { azimuth: 0.6, polar: 0.45, distance: 1 }, 'Route');
+  expect(rotating.rotating).toBe(true);
+  const sweep = (points: typeof path.target) => {
+    const [x, y] = points[0], [u, v] = points.at(-1)!;
+    return Math.atan2(x * v - y * u, x * u + y * v);
+  };
+  expect(sweep(path.target)).toBeGreaterThan(0);
+  expect(sweep(rotating.target)).toBeCloseTo(sweep(path.target) - sweep(c.earthPath), 10);
+  expect(sweep(rotating.target)).toBeLessThan(0);
+  expect(rotating.route[0]).toEqual(path.route[0]);
+  expect(rotating.end).not.toEqual(path.end);
+  expect(Math.hypot(...rotating.route[i])).toBeCloseTo(Math.hypot(...path.route[i]), 5);
+  expect(frame.fix.x).toBeCloseTo(frame.place(rotating.route[i]).x, 5);
+  expect(frame.fix.y).toBeCloseTo(frame.place(rotating.route[i]).y, 5);
+  const arrival = courseFrame(at(c.samples.length - 1), rotating, 860, 680, { azimuth: 0.6, polar: 0.45, distance: 1 }, 'Route');
+  expect(arrival.fix.x).toBeCloseTo(arrival.end.x, 5);
+  expect(arrival.fix.y).toBeCloseTo(arrival.end.y, 5);
+  expect(courseTracks(transfer('moon').c, true).rotating).toBe(false);
+});
+
+it('keeps Mars on its live orbit and moves the Phobos intercept when the drive changes', () => {
+  const epoch = jdFromIso('2027-02-13T04:48:29Z');
+  const gravity = new Propagator(livingSol, epoch);
+  const state = stationAt(gravity, 'moon', 0, [0, 0, 0], 0).state;
+  const dates = [];
+  for (const drive of [1, 3]) {
+    const course = planCourse(livingSol, {
+      epoch, state, origin: 'moon', target: 'mars', stationSlot: 0, destinationSlot: 0,
+      drive, constantDrive: true, longCoast: false, fuel: 12000,
+      mass: { dryKg: 8000, cargoKg: 1450, tankKg: 12000, trim: 1.07 },
+    });
+    const sky = previewSky(course, epoch, 'Windfall');
+    const path = courseTracks(course, sky.rotatingChart);
+    const frame = courseFrame(sky, path, 895, 824, { azimuth: 0, polar: 0, distance: 1 }, 'Route', true);
+    dates.push(formatJd(frame.arrivalJd));
+    const berth = stationAt(gravity, 'mars', course.arrival, [0, 0, 0], 0).state;
+    expect(frame.end).toEqual(frame.place(berth.position));
+    const current = frame.sites.find(p => p.body.id === 'mars')!.position;
+    expect(current[0] * berth.position[1] - current[1] * berth.position[0]).toBeGreaterThan(0);
+    expect(norm(subtract(course.samples.at(-1)!.velocity, berth.velocity))).toBeLessThan(1e-8);
+  }
+  expect(dates).toEqual(['2027-03-03 19:28 UTC', '2027-02-24 15:07 UTC']);
+});
+
 for (const id of ['moon', 'mars']) {
+  it('plots the ' + id + ' berth and globe at capture regardless of label space', () => {
+    const { c, at } = transfer(id);
+    const start = { ...at(0), merchantFleet: true };
+    const finish = { ...at(c.samples.length - 1), merchantFleet: true };
+    const berth = stationAt(new Propagator(sol, J2000), id, c.arrival, [0, 0, 0], c.slot);
+    expect(c.samples.at(-1)!.position).toEqual(berth.state.position);
+    for (const locked of [false, true]) {
+      const path = courseTracks(c, locked);
+      for (const [w, h] of [[390, 310], [1050, 750]]) {
+        const eye = { azimuth: courseBearing(path, w, h), polar: 0.6, distance: 1 };
+        const plan = courseFrame(start, path, w, h, eye, 'Route', true);
+        const arrived = courseFrame(finish, path, w, h, eye, 'Route', true);
+        const world = plan.planets.find(p => p.site.body.id === id)!;
+        const actual = arrived.sites.find(p => p.body.id === id)!.point;
+        expect(world).toMatchObject(plan.sites.find(p => p.body.id === id)!.point);
+        expect(plan.future.x).toBeCloseTo(actual.x, 5);
+        expect(plan.future.y).toBeCloseTo(actual.y, 5);
+        expect(plan.arrivalJd).toBeCloseTo(finish.jd, 7);
+        expect(plan.combined).toBe(true);
+        expect(plan.station).toMatchObject({ ...plan.end, r: 0 });
+        expect(plan.end.x).toBeCloseTo(arrived.fix.x, 5);
+        expect(plan.end.y).toBeCloseTo(arrived.fix.y, 5);
+        expect(plan.future).not.toEqual(plan.sites.find(p => p.body.id === id)!.point);
+        const close = courseFrame(start, path, w, h, { ...eye, distance: 0.000001 }, 'Arrival', true);
+        expect(close.combined).toBe(false);
+        expect(close.station).toMatchObject({ x: 0, y: 0 });
+      }
+    }
+  });
+
   it('fits the ' + id + ' transfer and both moving body tracks at a single scale', () => {
     const { path, at } = transfer(id);
     const start = at(0);
@@ -239,4 +322,20 @@ it('allows for zoom presets along a landscape phone route with the panel folded'
     { x: 272, y: 68, w: 44, h: 44 },
   ], { left: 0, top: 56, width: 812, height: 253 });
   expect(view.width).toBe(656);
+  const editor = routeViewport(812, 375, [
+    { x: 372, y: -20, w: 44, h: 220 },
+    { x: 272, y: 68, w: 44, h: 44 },
+  ], { left: 324, top: 56, width: 488, height: 253 });
+  expect(editor.left + editor.width).toBe(656);
+  const desktop = routeViewport(1280, 720, [
+    { x: 591, y: -11, w: 44, h: 330 },
+    { x: 435, y: 132, w: 252, h: 44 },
+  ], { left: 339, top: 89, width: 941, height: 516 });
+  const { c, at } = transfer('mars');
+  const path = courseTracks(c, true);
+  const eye = { azimuth: transitBearing(path, desktop.width, desktop.height), polar: 0.58, distance: 1 };
+  const map = courseFrame({ ...at(0), merchantFleet: true }, path, 1280, 720, eye, 'Route', true, desktop);
+  const mars = map.planets.find(p => p.site.body.id === 'mars')!;
+  expect(mars.x + 640 + mars.r).toBeLessThan(949);
+  expect(map.end.x + 640 + 16).toBeLessThan(949);
 });

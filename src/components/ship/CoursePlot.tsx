@@ -117,9 +117,10 @@ export function CoursePlot(props: {
       if (!w || !h || !s.course) return;
       const turning = heading !== s.heading;
       heading = s.heading;
-      const changed = path?.course !== s.course;
+      const rotating = !!(s.merchantFleet && s.rotatingChart);
+      const changed = path?.course !== s.course || (!path.local && path.rotating !== rotating);
       if (!path || changed) {
-        path = courseTracks(s.course);
+        path = courseTracks(s.course, rotating);
         input.setDistance(1);
         setFocus('Route');
         setAngle('angled');
@@ -140,7 +141,7 @@ export function CoursePlot(props: {
       const moving = input.update(reduced.matches ? 10 : dt);
       const power = 1 / input.requestedDistance;
       if (power !== magnification()) setMagnification(power);
-      const frame = courseFrame(s, path, w, h, input, changed ? 'Route' : focus());
+      const frame = courseFrame(s, path, w, h, input, changed ? 'Route' : focus(), !!s.merchantFleet);
       const ctx = scopeContext(canvas, Math.min(2, window.devicePixelRatio));
       canvas.style.opacity = '1';
       hits = drawCourse(ctx, frame, s, orbits(), labels(), !props.fallback);

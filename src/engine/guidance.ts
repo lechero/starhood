@@ -5,8 +5,9 @@ import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
 import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
-import { afterStop, onwardOrder, type Leg } from '../lib/flight/route';
-import { type Course, type Result, norm, sampleCourse } from '../lib/flight/navigation';
+import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
+import { type Course, type Result, type TransferTimes, norm, sampleCourse } from '../lib/flight/navigation';
+import type { BurnPlan } from '../lib/flight/maneuvers';
 import type { PassageOffer, PassagePlan } from '../lib/flight/passage';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { type FlightSimulation, driveAt, orient, phaseAt } from '../lib/flight/simulation';
@@ -91,6 +92,14 @@ export class Navigation {
   /** The transfers solved to a berth of the player's choosing, by its chart
    * key. The one in `routes` ends at whichever berth lies nearest. */
   private berths: Record<string, Result> = {};
+  // Only the selected leg is being tuned. Don't replace a good route with
+  // an unsolved order or contaminate the other entries in Destinations.
+  private tuned?: Course;
+  private manualBurns = false;
+  private tuner?: Pick<Worker, 'terminate'>;
+  private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; error?: string };
+  // Use the same inertial reference as the solar map and job previews.
+  rotatingChart = false;
   private readonly sites;
   private readonly siteOffsets;
   private readonly previewGravity: Propagator;
@@ -147,11 +156,82 @@ export class Navigation {
   /** The transfer to the world picked, ending at the berth picked there. A
    * berth with no clear course of its own is reached from the nearest one. */
   private get chosen(): Result | undefined {
+    if (this.tuned) return { course: this.tuned };
     const nearest = this.routes[this.target];
     const { slot } = this;
     if (slot === undefined || (nearest && 'course' in nearest && nearest.course.slot === slot)) return nearest;
     const own = this.berths[this.call!];
     return own && 'error' in own ? nearest : own;
+  }
+
+  /** Keep the exact destination slot, payload and departure state. A later
+   * slider move or destination change invalidates even a queued reply. */
+  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan) {
+    const leg = this.course;
+    if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
+    this.cancelTune();
+    const order = {
+      ...this.sim.order(leg.target, drive),
+      constantDrive: true,
+      destinationSlot: leg.slot,
+      timing,
+      plan,
+    };
+    const request = { drive, timing, plan };
+    this.adjustment = request;
+    const finish = (result: Result) => {
+      if (this.adjustment !== request) return;
+      this.cancelTune();
+      if ('error' in result) this.adjustment = { ...request, error: result.error };
+      else if (leg === this.course && matchesDeparture(result.course, this.sim.order(leg.target, drive)) &&
+          result.course.slot === leg.slot && result.course.target === leg.target) {
+        this.tuned = result.course;
+        this.manualBurns = !!timing;
+        this.adjustment = request;
+      }
+      this.wake();
+    };
+    const failed = () => finish({ error: 'Could not calculate this transfer. Try again.' });
+    const solve = () => {
+      try {
+        const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
+        this.tuner = worker;
+        worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
+        worker.onerror = failed;
+        worker.postMessage(order);
+      } catch {
+        failed();
+      }
+    };
+    // Keep launch interlocked while dragging, without spinning up a worker
+    // for every pointer event. A target change cancels the queued job too.
+    if (plan) {
+      const timer = setTimeout(solve, 100);
+      this.tuner = { terminate: () => clearTimeout(timer) };
+    } else solve();
+    this.wake();
+  }
+
+  private cancelTune() {
+    this.tuner?.terminate();
+    this.tuner = undefined;
+    this.adjustment = undefined;
+  }
+
+  keepLastCourse() {
+    this.cancelTune();
+    this.wake();
+  }
+
+  private resetTune() {
+    this.cancelTune();
+    this.tuned = undefined;
+    this.manualBurns = false;
+  }
+
+  setRotatingChart(value: boolean) {
+    this.rotatingChart = value;
+    this.wake();
   }
   /** Whether this is the plotted flight, or a leg of it. */
   holds(course: Course) {
@@ -184,6 +264,7 @@ export class Navigation {
     const stop = this.stop;
     const origin = stop?.course.target ?? this.sim.reference.id;
     if (target === origin || !this.sites.some(({ body }) => body.id === target)) return;
+    this.resetTune();
     if (!this.planning || drive !== this.drive || longCoast !== this.longCoast) this.resetResults();
     this.bound = '';
     this.scrub(0);
@@ -198,6 +279,7 @@ export class Navigation {
    * so it sits beside them in the list and is previewed and executed alike. */
   plot(to: string, drive = this.drive) {
     if (this.stop || !this.offers || (this.sim.course && this.sim.phase !== 'arrived')) return false;
+    this.resetTune();
     if (!this.planning || drive !== this.drive) this.resetResults();
     this.bound = to;
     this.scrub(0);
@@ -318,12 +400,13 @@ export class Navigation {
   }
 
   stopWorker() {
+    if (this.tuner) this.cancelTune();
     for (const worker of this.workers.keys()) worker.terminate();
     this.workers.clear();
   }
 
   togglePreview() {
-    if (!this.course || !this.planning || !this.sim.clock.paused) return;
+    if (!this.course || !this.planning || !this.sim.clock.paused || this.tuner || this.adjustment?.error) return;
     if (this.progress >= 1) this.progress = 0;
     this.previewPlaying = !this.previewPlaying;
   }
@@ -362,6 +445,7 @@ export class Navigation {
   }
 
   private resetResults() {
+    this.resetTune();
     this.scrub(0);
     this.stopWorker();
     this.routes = {};
@@ -388,7 +472,7 @@ export class Navigation {
 
   execute(hold = false) {
     const course = this.course;
-    if (!this.planning || !course || !this.departureReady()) return false;
+    if (!this.planning || !course || !this.departureReady() || this.tuner || this.adjustment?.error) return false;
     const legs = this.legs;
     const accepted = legs
       ? this.sim.embark(legs, hold)
@@ -503,7 +587,11 @@ export class Navigation {
       angles: attitude.angles(),
       planning: this.planning,
       target: this.target,
-      drive: this.drive,
+      drive: this.tuned?.drive ?? this.drive,
+      tuning: this.adjustment,
+      manualBurns: this.manualBurns,
+      solvingBurns: !!this.tuner,
+      rotatingChart: this.rotatingChart,
       longCoast: this.longCoast,
       course,
       // The place picked at the world she is plotted to, and the leg left to

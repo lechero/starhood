@@ -28,7 +28,10 @@ function checkChart(trip: Trip, row: Departure) {
   const path = courseTracks(course);
   for (const [w, h] of [[830, 610], [390, 310], [320, 180], [475, 255], [295, 188]]) {
     const eye = { azimuth: transitBearing(path, w, h), polar: transitTilt, distance: 1 };
-    const f = courseFrame(sky, path, w, h, eye, 'Route');
+    const f = courseFrame(sky, path, w, h, eye, 'Route', true);
+    expect(sky.rotatingChart).toBe(false);
+    expect(f.projected).toBe(true);
+    expect(f.station).toMatchObject(f.place(path.route.at(-1)!));
     const worlds = f.planets.filter(p => p.primary);
     expect(worlds).toHaveLength(2);
     expect([...worlds, f.ship, f.station].every(m => f.visible(m, -m.r))).toBe(true);

@@ -1,3 +1,4 @@
+import { SECONDS_PER_DAY } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { earthFrame, type Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
@@ -10,9 +11,22 @@ export type CourseOrbit = { azimuth: number; polar: number; distance: number };
 
 // Subtract Earth's position at each sample. A fixed Earth origin would
 // add Earth's motion around the Sun to the shape of the lunar transfer.
-export function courseTracks(course: Course) {
+const longitude = (p: Vec3) => Math.atan2(p[1], p[0]);
+function turn(p: Vec3, angle: number): Vec3 {
+  if (!angle) return p;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]];
+}
+
+export function courseTracks(course: Course, earthLocked = false) {
   const local = earthFrame(course);
-  const relative = (position: Vec3, i: number) => (local ? subtract(position, course.earthPath[i]) : position);
+  // Synodic plot. Keep the Sun–Earth line at its initial bearing. Rotate
+  // every fix at its own epoch, including the moving port and both worlds.
+  const rotating = earthLocked && !local;
+  const initial = rotating ? longitude(course.earthPath[0]) : 0;
+  const rotation = (earth: Vec3) => rotating ? initial - longitude(earth) : 0;
+  const relative = (position: Vec3, i: number) =>
+    local ? subtract(position, course.earthPath[i]) : turn(position, rotation(course.earthPath[i]));
   const route = course.samples.map((p, i) => relative(p.position, i));
   const origin = course.originPath.map(relative);
   const target = course.targetPath.map(relative);
@@ -20,7 +34,7 @@ export function courseTracks(course: Course) {
   const delta = subtract(end, route[0]);
   const span = Math.hypot(...delta);
   const bounds = [...route, ...origin, ...target];
-  return { course, local, route, origin, target, end, bounds, span, bearing: Math.atan2(delta[1], delta[0]) };
+  return { course, local, rotating, rotation, route, origin, target, end, bounds, span, bearing: Math.atan2(delta[1], delta[0]) };
 }
 
 export const courseTilt = 0.6;
@@ -51,7 +65,7 @@ export function routeViewport(
     // Allow the Moon's sweep to pass above it on a tall screen.
     // On wide, shallow charts the track can reach the preset buttons
     // extending left from the rail, especially with the panel folded.
-    const besideRail = frame.width > 2 * frame.height && y > 0 && box.h >= 40;
+    const besideRail = (frame.width > 2 * frame.height || frame.height < 270 || box.w >= 200) && y > 0 && box.h >= 40;
     if ((box.h > 60 || besideRail) && left > 0) {
       const room = frame.height / 2 + top;
       const inset = room > frame.height * 0.38 && frame.height > frame.width ? 0 : frame.width / 2 - left;
@@ -157,8 +171,16 @@ export function courseFrame(
   const { azimuth, polar, distance } = eye;
   const { project, size, fit, midpoint } = courseFit(path, viewport.width, viewport.height, azimuth, polar);
   const short = Math.min(viewport.width, viewport.height);
-  const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
-  const relative = (p: Vec3) => (base ? subtract(p, base) : p);
+  const earth = s.bodies.find((site) => site.body.id === 'earth')!;
+  const angle = path.rotating ? path.rotation(earth.position) : 0;
+  const vector = (p: Vec3) => turn(p, angle);
+  const relative = (p: Vec3) => path.local ? subtract(p, earth.position) : vector(p);
+  const velocity = (v: Vec3): Vec3 => {
+    if (!path.rotating) return v;
+    const [x, y] = earth.position, [vx, vy] = earth.velocity;
+    const rate = (x * vy - y * vx) / (x * x + y * y);
+    return [v[0] + rate * s.state.position[1], v[1] - rate * s.state.position[0], v[2]];
+  };
   const position = relative(s.state.position);
   const pixels = fit / distance;
   const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
@@ -215,11 +237,20 @@ export function courseFrame(
   // At capture both fixes coincide. The selected subject stays centred.
   const hull = size * zoom * (focus === 'Aurora' ? 65 : 47);
   const held = exact ? fixed(fix, hull) : null;
-  const arrival = focus === 'Arrival' ? marker(end, size * zoom * 57, -1) : null;
+  // The live planet stays on the main map's fix. At the arrival epoch
+  // the planet will be at 'future' and the assigned berth at 'end'.
+  // When they are unresolved use a single arrival ring, never a displaced
+  // station model. A label may move but neither physical fix can move.
+  const projected = !!s.merchantFleet && !path.course.passage && !path.course.intercept;
+  const arrivalJd = s.jd + (path.course.arrival - s.state.elapsed) / SECONDS_PER_DAY;
+  const stationSize = size * zoom * (focus === 'Arrival' ? 57 : 31);
+  const combined = projected && gap(future, end) < stationSize + size * zoom * 40;
+  const arrival = projected ? (combined ? { ...end, r: 0 } : fixed(end, stationSize))
+    : focus === 'Arrival' ? marker(end, stationSize, -1) : null;
   const ship = held ?? marker(fix, hull, 1);
-  const station = arrival ?? marker(end, size * zoom * 31, -1);
+  const station = arrival ?? marker(end, stationSize, -1);
   const sites = s.bodies.map((site) => ({ ...site, point: place(relative(site.position)) }));
-  const sunlight = !base ? place([0, 0, 0]) : null;
+  const sunlight = !path.local ? place([0, 0, 0]) : null;
   let sun;
   const planets = [];
   for (const primary of [true, false]) {
@@ -242,7 +273,9 @@ export function courseFrame(
     height,
     viewport,
     path,
-    azimuth,
+    azimuth: azimuth - angle,
+    vector,
+    velocity,
     polar,
     pixels,
     size,
@@ -255,6 +288,9 @@ export function courseFrame(
     ship,
     end,
     future,
+    projected,
+    arrivalJd,
+    combined,
     station,
     sun,
   };

@@ -1,6 +1,6 @@
 import { flagGold, pennant, type ChartFlags } from './chart-flags';
 import { AU_KM, TAU } from '../lib/astro/constants';
-import { duration, formatDistance } from '../lib/astro/format';
+import { duration, formatDistance, formatJd } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
@@ -101,9 +101,11 @@ export function drawCourse(
     const height = small ? 11 : font;
     ctx.font = (small ? '500 ' : '600 ') + height + 'px system-ui, sans-serif';
     const width = ctx.measureText(text).width + 14;
+    // Keep the arrival time on the side opposite the incoming orbit trace.
+    const side = p === forecast && live.point.y < p.y ? 1 : -1;
     const offsets: [number, number][] = [
-      [0, -1],
-      [0, 1],
+      [0, side],
+      [0, -side],
       [1, 0],
       [-1, 0],
       [1, -1],
@@ -138,28 +140,29 @@ export function drawCourse(
     });
   }
 
+  const live = f.sites.find((site) => site.body.id === course.target)!;
+  const forecast = f.projected ? { ...f.end, r: f.combined ? 10 : station.r + 4 } : undefined;
+  const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
   // Draw full orbital planes through the live ephemeris fixes. A lunar
   // route has only one relevant parent frame, even when zoomed far out.
   if (orbits) {
     for (const site of f.sites) {
       const { body } = site;
       if (!body.orbit || (path.local ? body.id !== 'moon' : body.parentId !== 'sun')) continue;
+      // An inertial ellipse is not the path Mars follows in a rotating frame.
+      if (f.projected && path.rotating && body.id === course.target) continue;
       const primary = body.id === course.origin || body.id === course.target;
       if (!primary && !f.visible(site.point, Math.max(w, h) * 2)) continue;
-      const points = orbitArc(site, s, true).map(([x, y, z]) =>
+      const points = orbitArc(site, s, true).map(f.vector).map(([x, y, z]) =>
         place([x + f.position[0], y + f.position[1], z + f.position[2]]),
       );
       line(points, primary ? '#71aeed91' : '#6d94bb50', primary ? 1.4 : 1);
     }
-    for (const [track, color] of [
-      [path.origin, '#93b7d5'],
-      [path.target, amber],
-    ] as const) {
-      line(track.map(place), color, 1.6, [5, 6]);
-    }
+    line(path.origin.map(place), '#93b7d5', 1.6, [5, 6]);
+    const sweep = f.projected ? [live.point, ...path.target.slice(cut).map(place)] : path.target.map(place);
+    line(sweep, amber, 1.6, [5, 6]);
     // The amber fix is where the destination will be when Aurora arrives.
-    const arrival = f.sites.find((site) => site.body.id === course.target)!;
-    if (Math.hypot(f.future.x - arrival.point.x, f.future.y - arrival.point.y) > 32) {
+    if (!f.combined && Math.hypot(f.future.x - live.point.x, f.future.y - live.point.y) > 32) {
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.arc(f.future.x, f.future.y, 16 * f.size, 0, TAU);
@@ -169,16 +172,17 @@ export function drawCourse(
       ctx.setLineDash([]);
       dot(f.future, 16 * f.size, '#ffc98029');
     }
-    line([f.end, f.future], '#ffce98a8', 1, [3, 4]);
+    if (!f.combined || Math.hypot(f.end.x - f.future.x, f.end.y - f.future.y) > 8)
+      line([f.end, f.future], '#ffce98a8', 1, [3, 4]);
   }
 
   let departure: Mark | undefined;
   let timing: Mark | undefined;
+  let future: CoursePoint[] = [];
   function drawTracks() {
     const route = path.route.map(place);
-    const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
     const past = cut < 0 ? route : [...route.slice(0, cut), f.fix];
-    const future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
+    future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
     line(past, '#61a0c8', 2, [5, 4]);
     ctx.shadowColor = '#28bcff';
     ctx.shadowBlur = 9;
@@ -270,9 +274,12 @@ export function drawCourse(
   const port = s.destination!.port;
   const arrivalId = models ? facilityKey(port) : undefined;
   reserve(ship, 'aurora');
-  reserve(station, arrivalId);
   leader(f.fix, ship, ice);
-  leader(f.end, station, amber);
+  if (f.combined) reserve({ ...f.end, r: 16 }, arrivalId);
+  else {
+    reserve(station, arrivalId);
+    leader(f.end, station, amber);
+  }
   for (const p of f.planets) {
     leader(p.site.point, p, '#81a8c6');
     reserve(p, assist || canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
@@ -283,7 +290,7 @@ export function drawCourse(
   }
   // Retain velocity and thrust bearings from the flight instruments.
   if (tracks && f.visible(ship)) {
-    const velocity = velocityAngles(motionAt(s, path.local ? 'earth' : 'sun').velocity);
+    const velocity = velocityAngles(f.velocity(motionAt(s, path.local ? 'earth' : 'sun').velocity));
     const thrust = thrustCue(s);
     for (const [vector, color, len] of [
       [velocity, ice, 41],
@@ -332,7 +339,7 @@ export function drawCourse(
   for (const p of f.planets) dot(p, p.r + 1, ice);
   if (f.sun) dot(f.sun, f.sun.r + 1, ice);
   const gate = station.r + 3;
-  dot(station, gate, ice);
+  if (!f.combined) dot(station, gate, ice);
   const bow = screenDirection(s.motion.heading, s.motion.pitch, f.azimuth, f.polar);
   ctx.translate(ship.x, ship.y);
   ctx.rotate(Math.atan2(bow.y, bow.x));
@@ -343,8 +350,7 @@ export function drawCourse(
   ctx.fillStyle = fade;
   ctx.fillRect(-ship.r * 1.1, -ship.r * 1.1, ship.r * 2.2, ship.r * 2.2);
   ctx.restore();
-  // Give the approach line a clear endpoint at the station's selection ring.
-  if (f.visible(station, gate)) {
+  if (!f.combined && f.visible(station, gate)) {
     ctx.beginPath();
     ctx.arc(station.x, station.y, gate, 0, TAU);
     ctx.strokeStyle = '#ffcb8c59';
@@ -359,6 +365,27 @@ export function drawCourse(
     ctx.lineWidth = 2;
     ctx.strokeStyle = amber;
     ctx.stroke();
+  }
+  if (forecast && f.visible(f.end)) {
+    // At small scales the live globe can cover the arrival. Restore the
+    // final approach over it, preserving the actual sampled curve.
+    const body = f.combined
+      ? f.planets.find(p => Math.hypot(p.x - f.end.x, p.y - f.end.y) < p.r + 10)
+      : station;
+    if (body) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(body.x, body.y, body.r + 3, 0, TAU);
+      ctx.clip();
+      line(future, '#061828b0', 4);
+      line(future, ice, 2);
+      ctx.restore();
+    }
+    dot(f.end, 10, '#0f455a80');
+    dot(f.end, 7, '#041222');
+    dot(f.end, 6, ice);
+    dot(f.end, 4.5, '#082336');
+    dot(f.end, 1.8, ice);
   }
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
@@ -387,7 +414,7 @@ export function drawCourse(
     );
     if (x + 108 < xLimit - 96 && clear(xLimit - 46, 100)) {
       ctx.textAlign = 'right';
-      ctx.fillText(path.local ? 'Earth frame' : 'Sun frame', xLimit - 10, y - 4);
+      ctx.fillText(path.local ? 'Earth frame' : path.rotating ? 'Sun–Earth rotating' : 'Sun frame', xLimit - 10, y - 4);
     }
     ctx.textAlign = 'center';
   }
@@ -399,11 +426,19 @@ export function drawCourse(
     }
   }
   const berth = port.name + ' · ' + berthNames[assignedDock(port, s.docks)];
-  if (!caption(station, berth, amber, arrivalId) && options.route) caption(station, port.name, amber, arrivalId);
+  if (forecast) {
+    const eta = formatJd(f.arrivalJd).slice(5, 16);
+    if (!caption(forecast, 'Arrival · ' + eta + ' UTC', ice, arrivalId) &&
+      !caption(forecast, 'Arrival · ' + eta.slice(0, 5), ice, arrivalId, true))
+      caption(forecast, 'Arrival', ice, arrivalId, true);
+  }
+  if (!f.combined && !caption(station, berth, amber, arrivalId) && options.route)
+    caption(station, port.name, amber, arrivalId);
   caption(ship, s.shipName ?? 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
-    caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    const name = f.projected && b.id === course.target && s.state.elapsed < course.arrival ? b.name + ' now' : b.name;
+    caption(p, name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
     const held = options.flags?.[b.id];
     if (held && f.visible(p)) {
       pennant(ctx, p, p.r);
