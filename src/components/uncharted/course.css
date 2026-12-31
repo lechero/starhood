@@ -1,4 +1,11 @@
 @scope (:root) {
+/* The same stage colours on the route and on its seek controls. */
+.sd[data-hud]:has(> .uc-shortcuts) .am-leg .am-stages {
+  & button::after {background:var(--stage-ink);opacity:.64}
+  & [data-past]::after {opacity:.28}
+  & [aria-current] {color:var(--stage-ink);background:color-mix(in srgb,var(--stage-ink) 10%,transparent)}
+  & [aria-current]::after {opacity:1;box-shadow:0 0 7px var(--stage-ink)}
+}
 /* A world, with the actual station portrait overlapping its limb. */
 .sd[data-hud] .uc-target,.sd[data-hud] [data-tool=course] .uc-target {
   display:flex;align-items:flex-end;flex:none;overflow:visible;max-width:none;

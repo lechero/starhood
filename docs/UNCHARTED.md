@@ -30,7 +30,9 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ### Planning a transfer
 
-The blue course ends at the **Arrival** ring, where the assigned berth will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
+The course ends at the **Arrival** ring, where the assigned berth will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
+
+Follow the same colours on the chart and flight controls. Amber marks departure and correction burns, cyan the coast and gravity pass, violet the flip and braking burn, and mint the docking approach. At long range several manoeuvres can fall within one pixel. Their labels share a pin at that scale. Zoom in to separate them.
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
