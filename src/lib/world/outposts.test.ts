@@ -82,7 +82,7 @@ describe('Mining outposts', () => {
     const bad = structuredClone(scan.career);
     bad.trade!.belt!.outposts![0].remaining++;
     expect(parseCareer(bad).ok).toBe(false);
-  }, 15000);
+  });
   it('keeps the Prospector’s manual cuts and the outpost stock separate across two claims', () => {
     const m = reload({ ...claimed, credits: 18000 });
     const first = m.advance(m.time, {
@@ -118,7 +118,7 @@ describe('Mining outposts', () => {
     expect(at(sites).belt!.outposts?.map(keyOf)).toEqual(['0-3', batch + '-3']);
     const loaded = reload(sites.career).advance(market.time + 2 * DAY);
     expect(at(loaded).belt!.outposts?.map((o) => o.stock)).toEqual([STORAGE, 3]);
-  }, 20000);
+  });
 
   it('flies both legs, reserves actual inbound ore, reprices on arrival and releases on request', () => {
     let m = reload(claimed);
@@ -163,7 +163,7 @@ describe('Mining outposts', () => {
     const settled = reload(sold.career).advance(at(sold).production);
     expect(ore(settled).stock).toBe(7);
     expect(site(settled).sold).toBe(8);
-  }, 20000);
+  });
   it('coordinates competing carriers, repeats, clears a partial final load and retires without double payment', () => {
     const m = reload({ ...claimed, credits: 20000 });
     const bought = m.advance(m.time, {
@@ -189,5 +189,5 @@ describe('Mining outposts', () => {
     expect(end.career.credits).toBe(built.career.credits + site(end).revenue);
     const retired = post(reload(end.career), { kind: 'outpost', action: 'retire', site: keyOf(site(end)) });
     expect(at(retired).belt!.outposts).toEqual([]);
-  }, 45000);
+  });
 });

@@ -91,7 +91,7 @@ it('lets no guest stand in a wall of her host', async () => {
       expect(through / index!.count, `${guest.hull} in ${host}`).toBeLessThan(0.001);
     }
   }
-}, 30_000);
+});
 
 it('puts every wound on plating', async () => {
   for (const [hull, { wounds, label }] of Object.entries(hurt) as [BlackShipHull, (typeof hurt)['tbs-beak'] & {}][]) {

@@ -178,7 +178,7 @@ it('finds a flight from the yard to every ship round Earth', () => {
   const away = capitals.filter((ship) => !round.includes(ship));
   expect(away.filter((ship) => ship.faction === 'Jung')).toEqual(capitals.filter((ship) => ship.faction === 'Jung'));
   for (const ship of away) expect(session.quotePassage(fleetKey(ship)), ship.name).toMatchObject(elsewhere);
-}, 30_000);
+});
 
 it('finds a flight from a berth at Neptune to every ship of the Jung line there', () => {
   const session = atNeptune();

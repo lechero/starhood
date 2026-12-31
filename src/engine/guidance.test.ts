@@ -101,7 +101,7 @@ describe('navigation orders', () => {
     nav.scrub(0);
     expect(nav.execute()).toBe(true);
     expect(sim.course).toBe(valid);
-  }, 15000);
+  });
 
   it('ignores a late result after changing the drive and prioritizes the selected target', () => {
     const { nav } = launch();

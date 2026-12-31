@@ -86,7 +86,7 @@ export function checkBays(hosts: readonly LibraryId[], tooLarge: Partial<Record<
       const own = baysOf(hull);
       if (own.length) check(own, (built.cage ?? built.geometry)(), 'as built');
       for (const look of looksFrom(hull)) if (look.bays?.length) check(look.bays, await look.shape!(), look.label);
-    }, 30_000);
+    });
 
     it('stay clear of what stands on her plating', async () => {
       const shown = await fromLibrary(id),
@@ -104,7 +104,7 @@ export function checkBays(hosts: readonly LibraryId[], tooLarge: Partial<Record<
       }
       parts?.dispose();
       skin.dispose();
-    }, 30_000);
+    });
 
     it('take her usual guest, those who lie in them and those she carries', async () => {
       const shown = await fromLibrary(id),
@@ -135,6 +135,6 @@ export function checkBays(hosts: readonly LibraryId[], tooLarge: Partial<Record<
       expect(misfits).toEqual(tooLarge[id] ?? {});
       shown.parts?.dispose();
       shown.skin.dispose();
-    }, 30_000);
+    });
   });
 }

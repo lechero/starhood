@@ -34,7 +34,7 @@ beforeAll(() => {
   opening = market.advance(0).career;
   opening.trade!.stocks = createMarkets().map((row) => row.map((b) => b.target));
   opening.trade!.stocks[terminalIndex('terminator')] = [0, 80, 0];
-}, 15000);
+});
 
 describe('Vesta mining', () => {
   it('records real echoes, cooldown and finite reserves across scans', () => {
@@ -128,7 +128,7 @@ describe('Vesta mining', () => {
     const shifted = reload(sold).advance(tick).career.trade!.stocks[i];
     const control = reload(dock).advance(tick).career.trade!.stocks[i];
     expect(shifted).toEqual([control[0] + 1, control[1] - 0.25, control[2] + 5]);
-  }, 30000);
+  });
 
   it('holds a full rig at capacity and returns an empty loan without creating ore or credits', () => {
     const m = quiet(opening);
@@ -190,7 +190,7 @@ describe('Vesta mining', () => {
     expect(sale.trade!.fleet[1]).toMatchObject({ delivered: 6, profit: total });
     expect(sale.trade!.records!.sales.at(-1)?.slice(1)).toEqual([1, 1, 6, total, 0]);
     expect(sale.trade!.belt!.loanUsed).toBe(false);
-  }, 15000);
+  });
 
   it('stops cuts, refuses overlapping work and never mines past exhaustion', () => {
     const m = quiet(opening);

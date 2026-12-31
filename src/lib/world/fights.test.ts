@@ -83,7 +83,7 @@ describe('aboard the lent ship', () => {
     const market = new LivingMarket(saved.career);
     const order = { kind: 'fly', from: 'highport', to: 'shackleton', drive: 1, longCoast: false } as const;
     expect(market.advance(0, order).message).toBe(ownShipWaits(officer));
-  }, 20000);
+  });
 
   it('settles the jobs she carries at her arrivals', () => {
     const desk = new ContractDesk(officer);

@@ -39,7 +39,7 @@ beforeAll(() => {
   expect(legacy.trade).toBeUndefined();
   legacy.ships[0].fuelKg = 20000;
   opening = roundTrip(new LivingMarket(roundTrip(legacy)).advance(0).career);
-}, 15000);
+});
 
 describe('the persistent Sol market', () => {
   it('adopts an existing courier and binds every port to the exchange', () => {
@@ -110,7 +110,7 @@ describe('the persistent Sol market', () => {
     expect(water.stock).toBe(2.5);
     expect(fuel.stock).toBe(81.5);
     expect(forecast).toBe(fuel.stock);
-  }, 15000);
+  });
 
   it('projects a stopped line through the same shifts as the exchange', () => {
     const m = new LivingMarket(roundTrip(opening));
@@ -204,7 +204,7 @@ describe('the persistent Sol market', () => {
     expect(marketsFor(sold.career.trade!)).toEqual(world.markets);
     expect(again.markets).toEqual(world.markets);
     expect(again.advance(time + DAY).career.trade).toEqual(world.advance(time + DAY).career.trade);
-  }, 20000);
+  });
 
   it('rejects inconsistent saves before the browser or account uses them', () => {
     const bad = (change: Partial<NonNullable<Career['trade']>>) =>

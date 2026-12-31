@@ -57,8 +57,9 @@ export default defineConfig({
     // machine, four to five times that when the suite shares it with other
     // work (a second test run, a deploy). The 5 s default failed those runs
     // on time alone, and so did 20 s, now and then. A test that truly hangs
-    // still fails, after a minute.
+    // still fails, after a minute. What runs before a test has a limit of its own.
     testTimeout: 60_000,
+    hookTimeout: 60_000,
     // Leaves room for the type check and the lint beside it (`task check`),
     // and for whatever else the machine is doing.
     maxWorkers: '75%',

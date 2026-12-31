@@ -57,5 +57,5 @@ describe('H1: the ship is one record', () => {
       expect(row).not.toContain('no course');
       expect(guide, row).toContain(row);
     }
-  }, 30_000);
+  });
 });

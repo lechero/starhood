@@ -69,4 +69,4 @@ it('keeps the first drill affordable on paired crossings and reaches three diffe
   expect(direct).toBeLessThanOrEqual(6_000);
   expect(fleet).toBeGreaterThan(direct);
   expect(fleet).toBeLessThanOrEqual(6_000);
-}, 20_000);
+});
