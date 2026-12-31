@@ -5,16 +5,16 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
-import { busyStep, ceresStep, longLeg, phobosYardAdvice, stepName, type Step } from '~/lib/uncharted/belt-advice';
+import { busyStep, ceresStep, longLeg, phobosYardAdvice, pipStop, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { recall, siteOf } from '~/lib/uncharted/claims';
 import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
-import { accepting, convoyDrive, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
+import { accepting, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
 import { answerSignal, cameAboard, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
-import { board as jobsAt, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
+import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { warnings } from '~/lib/uncharted/outposts';
 import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
@@ -23,7 +23,7 @@ import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
-import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
+import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { HeatReading } from './HeatReading';
@@ -37,7 +37,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
-import { cr, DAY, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
+import { cr, DAY, daysOf, ledgerKinds, townIds, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
@@ -49,7 +49,7 @@ import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { DockedHere } from './Lounge';
 import { Town } from './Town';
-import { destination, rumourTarget } from '~/lib/uncharted/destinations';
+import { rumourTarget } from '~/lib/uncharted/destinations';
 import { captainOf } from '~/lib/uncharted/captains';
 import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
@@ -97,9 +97,12 @@ const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 const accountName = (kind: typeof ledgerKinds[number]) => kind === 'Berth' ? 'Docking fees' : kind;
 const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUpperCase() + world.slice(1);
 
+/** The chapters Pip leads through, up to her first base. From there the captain has an account of their own. */
+const LED = 7;
+
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
-  const { game, change, now, fuel, skipAhead } = usePlay(deck, ui);
+  const { game, change, now, fuel, skipOn, plot } = usePlay(deck, ui);
   const town = () => game().call?.town;
   function ashore(place?: Door) {
     const here = town();
@@ -154,11 +157,6 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
   };
   // The advisor and Status offer the same move, with a shorter button on the deck.
-  const plot = (to: TownId) => {
-    ui().setBoard(undefined);
-    const s = game().convoy;
-    deck().course(towns[to].world, destination(to)?.stop, s?.to === to ? convoyDrive : undefined);
-  };
   const buyer = createMemo(() => {
     const g = game(), here = g.call?.town;
     if (!here || !g.hold.some(lot => !lot.job)) return;
@@ -176,7 +174,11 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
-    if (g.busy || runsOf(g).length || !here) return;
+    if (runsOf(g).length || !here) return;
+    if (g.busy && !forHere(g).length) return {
+      label: 'Skip ahead', title: g.busy.what, skip: true, hint: pipStop(g)?.past ? busyStep(g)!.text : g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go. All hands are on it.',
+      run: skipOn,
+    };
     const reserved = g.convoy;
     const reminder = convoyReminder(g);
     if (reserved && reminder && !accepting(reserved, g.at)) {
@@ -185,15 +187,19 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       return { label: 'Status', title: 'Check reservation', hint: reminder + ' Skip ahead to departure.', run: () => ui().setBoard('port') };
     }
     const report = firstBriefing(g, deck().status().plot?.name);
-    if (report) return { label: 'Go ashore', title: 'Go ashore at Highport', hint: report, run: () => ashore() };
+    if (report) return { label: report.door === 'jobs' ? 'Job board' : 'Harbour office', title: 'Go ashore at Highport', hint: report.hint, run: () => ashore(report.door) };
     const due = moonArrival(g);
     if (due) return {
-      label: 'Go ashore', title: 'Go ashore at Shackleton Port',
-      hint: `Docked at Shackleton Port, Captain. ${due.jobs.length === 2 ? 'Both jobs are' : 'Our delivery is'} worth ${cr(due.pay)}. Let’s find the Job board.`,
-      run: () => ashore(),
+      label: 'Job board', title: 'Go ashore at Shackleton Port',
+      hint: `Welcome to the Moon, Captain. ${due.jobs.length === 2 ? 'Both jobs are' : 'Our delivery is'} here${due.late ? ', if not on time' : ' on time'}. Hand over at the job board and we’re ${cr(due.pay)} richer.`,
+      run: () => ashore('jobs'),
     };
-    const delivery = g.jobs.find((j) => j.loaded && !j.recipient && j.to === here);
-    if (delivery) return { label: 'Job board', title: 'Collect ' + cr(settlement(g, delivery).total) + ' at the job board', hint: 'I’ve checked the manifest. Hand over ' + delivery.title + ' to get paid.', run: () => ashore('jobs') };
+    const brought = forHere(g), pay = cr(brought.reduce((sum, j) => sum + settlement(g, j).total, 0));
+    if (brought.length) return {
+      label: 'Job board', title: 'Collect ' + pay + ' at the job board',
+      hint: 'Here we are, Captain: ' + towns[here].name + '. I’ve checked the manifest, and ' + (brought.some(j => j.pods) ? 'nothing fell off.' : 'everybody is still aboard.') + ' Let’s collect our ' + pay + '.',
+      run: () => ashore('jobs'),
+    };
     const sale = buyer();
     if (sale) return {
       label: officeName(sale.owner), title: 'Supply ' + sale.owner.name,
@@ -205,18 +211,21 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (step) return {
       label: step.at === 'aboard' ? (step.move ? 'Belt' : 'Skip ahead') : stepName(g, step),
       title: step.at === 'aboard' ? stepName(g, step) : 'Go ashore: ' + stepName(g, step),
+      skip: step.at === 'aboard' && !step.move,
       hint: step.at === 'aboard' ? step.text : step.lead,
       run: () => {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
-        const stop = !ask.move && portStop(game());
-        if (stop) return skipAhead(stop.until - now());
+        if (!ask.move && skipOn()) return;
         ui().setBoard('belt');
       },
     };
     const waiting = g.jobs.find((j) => !j.loaded && j.from === here);
     if (waiting) return { label: 'Job board', title: 'Load ' + waiting.title, hint: 'We’re still waiting on a load for ' + towns[waiting.to].name + '. Let’s check the job board.', run: () => ashore('jobs') };
+    // Work first, the bill after it. Pip has the run to Mars ready for whoever comes away from the Moon empty.
+    const mars = marsOffer(g, undefined, () => jobsAt(g, here, fuel()));
+    if (mars) return { label: 'Job board', title: 'Go ashore to the job board', hint: mars.text, run: () => ashore('jobs') };
     if (!g.call!.berthPaid || Math.round(g.owed) > g.purse) {
       const due = !g.call!.berthPaid ? berthFee(g, here) : Math.round(g.owed);
       if (due > g.purse) return { label: 'Earn credits', title: 'Earn ' + cr(due - g.purse) + ' to clear departure', hint: 'Try a local run or look for a job paid in advance.', run: () => ui().setBoard('earn') };
@@ -227,8 +236,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const planned = plottedDelivery(deck());
     if (planned) return {
       label: 'Review course', title: 'Review the course to ' + planned.port,
-      hint: planned.port + ' arrival is ' + planned.arrival + '. Delivery is due ' + planned.deadline + '. ' +
-        (planned.late ? 'We’d be ' + planned.margin + '. Check the route before we leave.' : planned.margin + '. Allow time to hand it over.'),
+      hint: planned.late ? 'We’d reach ' + planned.port + ' ' + planned.margin + '. Let’s look for a faster course before we leave.'
+        : 'Our course is laid, Captain. It brings us to ' + planned.port + ' ' + planned.margin + '.',
       run: () => { ui().setBoard(undefined); deck().change('course'); },
     };
     const freight = phobosFreight(g);
@@ -249,9 +258,9 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       }
       return {
         label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name,
-        hint: freight ? 'Plot Phobos Yard at Mars. I’ll compare our arrival with the delivery deadline before we launch.'
+        hint: freight ? 'Tanks and lockers are full, Captain. Let’s lay our course for Phobos Yard.'
           : here === 'phobos-yard' && job.to === 'occator' && g.story?.chapter === 4 ? 'Plot Occator Exchange at Ceres. The food has a deadline, and the tomatoes have opinions.'
-          : nextStep(g, job),
+          : 'We’re ready for ' + towns[job.to].name + ', Captain. The delivery is due in ' + daysOf(Math.max(0, Math.floor(job.days - (g.at - job.taken) / DAY))) + '.',
         run: () => plot(job.to),
       };
     }
@@ -276,9 +285,13 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const course = status.course;
     if (status.planning || !course || course.passage || course.approach || props.deck.preview()) return;
     const left = course.arrival - now();
-    const text = course.target === 'moon' ? moonFlight(game(), status.phase, status.destination?.port.name) : longLeg(game(), status.phase, course.target, left);
-    // Engines now brake for half the way, so only the last day of a long leg is an approach.
-    return text ? { text, close: status.phase === 'braking' && (course.target === 'moon' || left < DAY) } : undefined;
+    const moon = course.target === 'moon', docking = status.phase === 'braking' && (moon || left < DAY);
+    const text = moon ? moonFlight(game(), status.phase, status.destination?.port.name, 1 - left / (course.arrival - course.departure)) : longLeg(game(), status.phase, course.target, left);
+    // Engines now brake for half the way, so only the last day of a long leg is an approach. The first crossing is told all the way.
+    if (!text) return;
+    // On the small jets there is nothing left to choose, and nothing to follow that is not on the screen.
+    const jets = docking && props.deck.phaseLabel() === 'Docking';
+    return { text: jets ? berthing(course.target) : text, docking: docking && !jets, close: docking || moon };
   });
   createEffect(
     () => game().log,
@@ -288,7 +301,27 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       if (entry && !previous.includes(entry)) props.deck.tell('Pip · ' + entry.text);
     },
   );
+  // Her crossings are watched while Pip leads: the approach on the chart, then the ship at her new berth.
+  const scene = createMemo(() => {
+    const g = game(), status = props.deck.status();
+    if (!g.story || g.story.chapter > LED || g.meeting || hunted(g) || status.planning || props.deck.preview() || props.ui.board()) return;
+    return g.inPort ? 'port' : status.passage ? undefined : status.phase === 'braking' ? 'approach' : 'away';
+  });
+  createEffect(
+    () => scene(),
+    (now, before) => {
+      if (!before || now === before) return;
+      // Close on the hull the braking burn is the better picture.
+      if (now === 'approach' && props.deck.onRoute()) props.deck.watchArrival();
+      if (now === 'port') props.deck.watchShip();
+    },
+  );
   const landed = createMemo(() => !!moonArrival(game()) || !!ways.buyer());
+  /** Execute has been pressed, and the clamps are letting go. The game still has her at the berth. */
+  const leaving = createMemo(() => {
+    const { course, planning, phase } = props.deck.status();
+    return !!game().call && !!course && !planning && course.arrival > now() && phase !== 'parked' && phase !== 'arrived';
+  });
   const mark = createMemo(() => {
     const status = props.deck.status();
     return voyageMark(props.deck.mark(), status.planning, status.destination?.port);
@@ -305,9 +338,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const briefing = createMemo(() => {
     const g = game();
     if (g.meeting || hunted(g) || g.signal || unread(g)) return false;
+    if (leaving() && !props.deck.preview()) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
-    return !!convoyPhase() || view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
+    return !!convoyPhase() || view() === 'arrival' || view() === 'approach' ||
+      // Up to the first base Pip keeps the next step in view at every berth. Folded, he stays folded there.
+      (view() === 'deck' && !!g.call && !!g.story && g.story.chapter <= LED && !!ways.action());
   });
   // View opens clear of Pip. The card stays up, so the zoom rail above it keeps its length.
   const expanded = createMemo(() => briefing() && !props.ui.board() && !props.deck.sheet() && !props.deck.fan.open());
@@ -325,6 +361,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
       run: toggleCourse,
     };
+    if (leaving()) return { label: 'Course', title: 'View the course', hint: 'The clamps are off, Captain. Junia’s taking us out.', idle: true, run: toggleCourse };
     const captain = alongside(props.deck, false);
     if (captain) return {
       label: 'Status', title: 'Ship status', hint: 'We’re alongside ' + captain.ship.name + '. Choose Hard dock to meet the captain.',
@@ -335,11 +372,11 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       run: () => board('port', false),
     };
     const flight = crossing();
-    if (flight && (flight.close || props.deck.status().course?.target === 'moon')) return {
+    if (flight?.docking) return {
       label: 'Watch docking', title: 'Follow the approach', hint: flight.text,
       run: () => { props.deck.watchArrival(); togglePip(); },
     };
-    if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, run: toggleCourse };
+    if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, idle: true, run: toggleCourse };
     const step = ways.action();
     if (step) return step;
     const g = game();
@@ -350,6 +387,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const reminder = convoyReminder(g);
     return { label: 'Status', title: 'Ship status', hint: reminder ? reminder + ' ' + hint : hint, run: () => board('port', false) };
   });
+  // The chart writes its names and its close-up where Pip’s card is not.
+  createEffect(() => expanded() && advice().hint, () => { props.deck.redraw(); });
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
   const trackOrder = createMemo(() => {
     const status = props.deck.status();
@@ -369,6 +408,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     return !!here && props.deck.fan.open() &&
       procurement(game(), here, portStation()?.owner ?? ownerAt(here)).orders.some(order => !order.hold);
   });
+  /** Where she is bound, and how long yet. The flight strip on a phone says the second. */
+  const bound = () => ways.where().split(' · ');
   const shuttleSummary = () => {
     const runs = runsOf(game());
     return runs.length ? runs.length + ' flying · ' + hoursLeft(runs[0].until - now()) : undefined;
@@ -442,7 +483,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           (props.ui.skip() || (!props.deck.status().planning && portStop(game())))}>
         <PortClock deck={props.deck} ui={props.ui} room={boardTitle()} />
       </Show>
-      <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
+      <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts" data-first={chapterOf(game())?.n === 1}>
         <Advisor
           mark={mark()} open={expanded()} held={briefing()} toggle={togglePip}
           purse={cr(game().purse)} ledger={() => board('ledger')}
@@ -465,7 +506,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
                 <Icon name="hull" size={17} />
                 <span>
                   <small>Status · {day(now())}</small>
-                  <b>{shuttleSummary() ?? ways.where()}</b>
+                  <b>{shuttleSummary() ?? bound()[0]}<Show when={!shuttleSummary() && bound()[1]}>{left => <i> · {left()}</i>}</Show></b>
                 </span>
               </button>
               <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
@@ -714,10 +755,17 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => game(),
     (now) => showPier((station) => Object.fromEntries(guestsAt(now, station).map((g) => [g.berth, g.visitor.paint]))),
   );
+  // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
+  // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
+  const storyPage = createMemo(() => {
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.watching() || props.ui.dispatch()) return;
+    const page = unread(game());
+    return page?.kind === 'chapter' && page.chapter.n === 6 && props.ui.ashore() ? undefined : page;
+  });
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
   createEffect(
-    () => (bridge() || props.ui.ashore() || game().meeting || hunted(game()) ? undefined : unread(game()) && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
+    () => (storyPage() && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
     (page) => {
       if (!page || props.deck.session().ship.clock.paused) return;
       heldForCard = true;
@@ -725,10 +773,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
   const carryOn = () => {
-    // Leave the ship in view for Papers and the first crossing. The rocks have a board of their own.
+    // Up to the first base Pip's next step follows the page, over the ship.
     const chapter = chapterOf(game())?.n ?? 0;
-    props.ui.setBoard(chapter <= 2 ? undefined : chapter >= 6 && regionsHere(game()).length ? 'belt' : 'port');
+    // A course already on the table stays there, and so do the counter she stands at and the Belt board.
+    if (!props.ui.ashore() && props.ui.board() !== 'belt') props.ui.setBoard(chapter <= LED || props.deck.sheet() === 'course' ? undefined : 'port');
     change(readCard);
+    // Her first departure is worth a look at the engines.
+    if (chapter === 2 && !game().inPort) props.deck.watchShip();
     if (heldForCard) props.deck.pause(false);
     heldForCard = false;
   };
@@ -757,10 +808,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   });
   /** The mining desk stands among the boards in the belt, and wherever she is once she owns or found something there. */
   const beltOpen = () => props.ui.board() === 'belt' || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length;
+  /** Work is found at a port or beside another ship. On the way there is none, and nothing that points to it. */
+  const work = createMemo(() => !!town() || !!runsOf(game()).length || !!alongside(props.deck, false) || props.ui.board() === 'earn');
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
     { key: 'port', name: 'Status', word: day(now()), ink: '#8fe3ff' },
-    { key: 'earn', name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' },
+    ...(work() ? [{ key: 'earn' as const, name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' }] : []),
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
     ...(beltOpen() ? [{ key: 'belt' as const, name: 'Belt', word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#9fd8ff' }] : []),
@@ -831,7 +884,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <button class="uc-go uc-nav-key" data-quiet onClick={() => props.ui.setBoard('navigation')}>
                 <Glyph name="compass" size={20} /> Navigation <span>{game().inPort ? 'Plot a course' : 'View course'} <Glyph name="right" /></span>
               </button>
-              <Show when={!runsOf(game()).length || earnings()}>
+              <Show when={work() && (!runsOf(game()).length || earnings())}>
                 <button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>
                   <Icon name="wren" size={22} /> {runsOf(game()).length ? 'Send another Wren' : 'Earn credits'} <span>{earnings() ? 'Shuttle +' + cr(earnings()) : 'Find work'} ›</span>
                 </button>
@@ -980,7 +1033,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <p class="uc-hint">A yard fits the next tier. Highport and Phobos Yard fit all three, Shackleton two, and the outfitter at Occator the first of Operations and Engineering.</p>
 
               <h3>Cradles · {game().craft.length} of {s().cradles}</h3>
-              <button class="uc-go" data-quiet onClick={() => props.ui.setBoard('earn')}>Shuttle runs · Earn credits</button>
+              <Show when={work()}><button class="uc-go" data-quiet onClick={() => props.ui.setBoard('earn')}>Shuttle runs · Earn credits</button></Show>
               <ul class="uc-craft">
                 <For each={game().craft}>
                   {(craft, i) => (
@@ -1085,7 +1138,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <div class="uc-scroll">
               <HailCard deck={props.deck} ui={props.ui} />
               <div class="uc-jobs">
-                <For each={game().jobs} fallback={<button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>Find paying work <span>Earn ›</span></button>}>
+                <For each={game().jobs} fallback={
+                  <Show when={work()} fallback={<p class="uc-empty">No jobs in hand. We’ll look for work at the next port.</p>}>
+                    <button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>Find paying work <span>Earn ›</span></button>
+                  </Show>
+                }>
                   {(job) => (
                     <article>
                       <header>
@@ -1124,15 +1181,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                     <article>
                       <Portrait id={mate.id} size={56} label={mate.name} />
                       <div>
-                        <b>{mate.name}</b>
+                        <header><b>{mate.name}</b><Pips n={mate.skill} of={5} /></header>
                         <small>{stationNames[mate.station]} · {cr(mate.wage)} a day</small>
-                        <Pips n={mate.skill} of={5} />
-                        <small class="uc-effect">{desk(game(), mate.station).effect}</small>
+                        <p class="uc-effect">{desk(game(), mate.station).effect}</p>
+                        <Show when={people[mate.id]?.trait}><p class="uc-effect">{people[mate.id]!.trait}.</p></Show>
                         <p>{people[mate.id]?.was}</p>
-                        <Show when={people[mate.id]?.trait}><small>{people[mate.id]!.trait}</small></Show>
                         <Show when={people[mate.id]?.wants}><small>Would like: {lines[people[mate.id]!.wants!].name.toLowerCase()}</small></Show>
                         <Show when={nextGrowth(mate)}>
-                          <small>{Math.floor(mate.work)} of {nextGrowth(mate)} {growthUnit[mate.station]} to the next point</small>
+                          <small>{Math.floor(mate.work).toLocaleString('en-GB')} of {nextGrowth(mate)!.toLocaleString('en-GB')} {growthUnit[mate.station]} to the next point</small>
                         </Show>
                       </div>
                     </article>
@@ -1230,7 +1286,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
 
-      <Show when={!bridge() && !props.ui.ashore() && !game().meeting && !hunted(game()) && unread(game())}>
+      <Show when={storyPage()}>
         {(card) => <StoryCard card={card()} game={game()} onContinue={carryOn} />}
       </Show>
 
@@ -1282,7 +1338,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
       <Show when={!game().meeting && !hunted(game()) && game().signal}>
         <div class="uc-veil">
-          <article class="uc-card" role="dialog" aria-modal="true" aria-label="A signal">
+          <article class="uc-card uc-story" data-page role="dialog" aria-modal="true" aria-label="A signal">
             <small><Glyph name="signal" size={16} /> A signal</small>
             <h2>The liner Calliope</h2>
             <p>“Our relay is down and we carry mail for Mars. You will be at Phobos Yard before we are. Will you send it on for us?”</p>

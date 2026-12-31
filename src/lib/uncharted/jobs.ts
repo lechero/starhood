@@ -157,7 +157,8 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
       id: ['advance', town, window].join('-'),
       title: goodsNames[goods] + ' for ' + towns[home.to].name + ', paid in advance',
       client: 'The shipping office',
-      from: town, to: home.to, goods, pods: 10, heads: 0,
+      // A light load where the hold is part full: the job has to fit beside what she already carries.
+      from: town, to: home.to, goods, pods: Math.max(1, Math.min(10, jobSpace(game).pods)), heads: 0,
       pay: home.cost + 300, advance: home.cost, days: allowed(home.days) + 4,
     });
   }
@@ -257,6 +258,30 @@ export function load(game: Game, id: string): Did {
   return putAboard(game, job);
 }
 
+/** The jobs she signed for that still stand on this dock. */
+export const onDock = (game: Game) => game.jobs.filter((j) => !j.loaded && j.from === game.call?.town);
+/** Hours it takes to bring all of that aboard, one after the other. */
+export const dockHours = (game: Game) => Math.round(onDock(game).reduce((n, j) => n + loadHours(game, j), 0) * 10) / 10;
+/** Bring everything on this dock aboard with one signature. The hours are the same as one by one. */
+export function loadAll(game: Game): Did {
+  const waiting = onDock(game);
+  if (!waiting.length) return no('Nothing of ours is left on this dock.');
+  let next = game;
+  for (const job of waiting) {
+    const aboard = putAboard(next, job);
+    if ('no' in aboard) return aboard;
+    next = aboard.game;
+  }
+  const sum = (of: 'pods' | 'heads') => waiting.reduce((n, j) => n + j[of], 0);
+  const what = waiting.length === 1 ? inShort(waiting[0].title) : waiting.length === 2 ? 'both jobs' : waiting.length + ' jobs';
+  return did({ ...next, busy: { ...next.busy!, what: 'Loading ' + what } },
+    answer(game, game.call?.town, 'jobs', 'loaded', loadWords(dockHours(game), sum('pods'), sum('heads'))));
+}
+/** A title without its aside, for a line that has something else to say. */
+export const inShort = (title: string) => title.split(', and ')[0];
+const loadWords = (hours: number, pods: number, heads: number) =>
+  'Loading takes ' + hours + ' h. ' + [pods && pods + ' pods', heads && heads + ' passengers'].filter(Boolean).join(' and ') + ' aboard.';
+
 /** Captain contracts transfer across the collar as soon as both parties sign. */
 export function acceptAboard(game: Game, offer: Offer): Did {
   const signed = accept(game, offer);
@@ -277,10 +302,10 @@ function putAboard(game: Game, job: Job): Did {
     jobs: game.jobs.map((j) => (j.id === id ? { ...j, loaded: true } : j)),
     hold: job.goods && job.pods ? stow(game.hold, job.goods, job.pods, 0, id) : game.hold,
     cabins: job.party && job.heads ? [...game.cabins, { job: id, kind: job.party, heads: job.heads }] : game.cabins,
-    busy: { until, what: 'Loading ' + job.title },
+    busy: { until, what: 'Loading ' + inShort(job.title) },
   };
   if (job.party) next = note(next, fareSay(next, job.party, 'aboard', id));
-  return did(next, answer(game, game.call?.town, 'jobs', 'loaded', 'Loading takes ' + hours + ' h. ' + (job.pods ? job.pods + ' pods' : '') + (job.pods && job.heads ? ' and ' : '') + (job.heads ? job.heads + ' passengers' : '') + ' aboard.'));
+  return did(next, answer(game, game.call?.town, 'jobs', 'loaded', loadWords(hours, job.pods, job.heads)));
 }
 
 /** What is left of the pay after the days it is late: 2% a day, never under half. */
@@ -315,6 +340,9 @@ export function settlement(game: Game, job: Job) {
   const { advance = 0, bond = 0 } = job;
   return { late, share, base, tip, advance, bond, total: base + tip - advance + bond };
 }
+
+/** What we carry for this very port. It can be handed over while all hands are on something else. */
+export const forHere = (game: Game) => game.jobs.filter((j) => j.loaded && !j.recipient && !!game.call && j.to === game.call.town);
 
 /** Settlement for a captain needs the live, locked passage. Being in
  * the right region or holding station astern does not deliver a job. */
@@ -364,6 +392,26 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
       (sponsor ? ' +1 trust with ' + job.client + '.' : '')),
   );
 }
+
+/** Hand over everything that is for this port with one signature. Each job is booked on its own, as one by one. */
+export function handOverAll(game: Game): Did {
+  const due = forHere(game);
+  if (!due.length) return no('Nothing aboard is for this port.');
+  let next = game;
+  for (const job of due) {
+    const paid = handOver(next, job.id);
+    if ('no' in paid) return paid;
+    next = paid.game;
+  }
+  const sums = due.map((job) => settlement(game, job));
+  const tips = sums.reduce((n, sum) => n + sum.tip, 0);
+  const late = sums.filter((sum) => sum.late).length;
+  return did(next, answer(game, game.call?.town, 'jobs', late ? 'late' : tips ? 'tipped' : 'paid',
+    'Paid ' + cr(next.purse - game.purse) + ' for ' + (due.length === 2 ? 'both jobs' : due.length + ' jobs') + (tips ? ', ' + cr(tips) + ' of it in tips' : '') +
+    (late ? '. ' + (late === 1 ? 'One was' : late + ' were') + ' late' : '') + '.'));
+}
+/** Two of them, or more, in the words of a key: “Load both”, “Hand over all 3”. */
+export const together = (n: number) => (n === 2 ? 'both' : 'all ' + n);
 
 /** Give a job back. At the port it came from, goods and money go back once. Anywhere else it pays nothing. */
 export function cancel(game: Game, id: string): Did {

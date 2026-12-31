@@ -11,6 +11,8 @@
 
   .am-clock,.am-dial {position:relative;z-index:1}
   .am-clock::after {transition:rotate .28s}
+  /* A thumb's height around the time, most of it above: the dial begins right under it. */
+  .am-clock::before {content:"";position:absolute;inset:-12px -4px -4px}
   .am-clock[aria-expanded=true] {
     color:var(--lamp);background:#05121fe6;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lamp) 32%,transparent);
     &::after {rotate:225deg;margin-top:3px}

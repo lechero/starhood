@@ -6,6 +6,8 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
+import { hoursLeft } from '~/lib/uncharted/game';
+import { forHere } from '~/lib/uncharted/jobs';
 import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
@@ -23,21 +25,24 @@ export function PortFooter(props: {
   fallback: string;
   children: JSX.Element;
 }) {
-  const { game } = usePlay(() => props.deck, () => props.ui);
-  const advice = createMemo(() => {
+  const { game, skipOn } = usePlay(() => props.deck, () => props.ui);
+  const advice = createMemo((): ShoreAdvice | undefined => {
     const convoy = game().convoy;
     const reminder = convoyReminder(game());
     if (convoy && reminder && !accepting(convoy, game().at)) return { text: reminder };
     const report = game().log[0];
     if (!convoy && report?.who === 'Pip' && report.at === game().at) return { text: report.text };
     const work = game().busy;
-    if (work) return { text: work.what + '. ' + (props.ui.skip() ? 'I’ll pause at the end of the skip.' :
-      portStop(game())?.until === work.until ? 'Use Skip ahead to finish.' : 'Skip ahead to the next event.') };
+    // We are paid first. The crew can mend her meanwhile.
+    if (work && !(props.advice && forHere(game()).length)) return { text: work.what + (props.ui.skip() ? '. I’ll pause at the end of the skip.' : ', ' + hoursLeft(work.until - game().at) + ' to go.'), skip: !props.ui.skip() };
     return props.advice ?? (reminder ? { text: reminder } : undefined);
   });
+  const guide = () => {
+    if (!advice()?.skip || !skipOn()) props.onGuide?.();
+  };
   return (
     <footer class="uc-port-foot">
-      <ShorePip advice={advice()} fallback={props.fallback} town={game().call?.town} place={props.ui.place()} onGuide={props.onGuide} />
+      <ShorePip advice={advice()} fallback={props.fallback} town={game().call?.town} onGuide={guide} />
       {props.children}
       <PortClock deck={props.deck} ui={props.ui} room={props.room} />
     </footer>
@@ -125,7 +130,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   return (
     <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
       {readout()}
-      <button class="uc-skip" aria-label={shortcut()} aria-haspopup={!stop() ? 'dialog' : undefined}
+      <button class="uc-skip" data-idle={!stop()} aria-label={shortcut()} aria-haspopup={!stop() ? 'dialog' : undefined}
         title={stop()?.label ?? 'Choose skip duration'} onClick={finish}>
         <span><Glyph name="faster" size={15} />{shortcut()}</span>
         <Show when={stop()}><b>{left()}</b></Show>

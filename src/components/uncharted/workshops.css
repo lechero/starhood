@@ -11,6 +11,9 @@
   display:block;margin:3px 0 0;color:#b9d1e4;font:510 13px/1.36 var(--font-sans);
 }
 .uc-order small[data-warn] {color:#ffcca0}
+/* The one Pip means. */
+.uc-bay[data-pick] .uc-order:enabled {color:#062033;background:#a4ecff;border-color:#d6f8ff}
+.uc-bay[data-pick] .uc-order:enabled :is(svg,b,small) {color:#0b3047}
 .uc-order:disabled {background:#0b1c2cc9;color:#b1c9df;border-color:var(--rim);opacity:1}
 .uc-order:disabled :is(b,svg) {color:#96b5ce}
 .uc-order:enabled:is(:hover,:focus-visible) {background:#1d4663;border-color:#94e6ff}

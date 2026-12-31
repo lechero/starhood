@@ -117,9 +117,11 @@ export function castOffHold(game: Game): string | undefined {
   const away = game.craft.find((c) => c.away);
   if (away) return away.name + ' is out at ' + (away.away!.task ? errandName(away.away!) : 'a claim') + '. Recall it first.';
 }
+/** Time still to go: never less than it takes, and to a tenth where an hour would say too much. */
 export const hoursLeft = (seconds: number) => {
   const hours = Math.max(0, seconds) / HOUR;
-  return hours >= 48 ? daysOf(Math.ceil(hours / 24)) : hours >= 1 ? Math.ceil(hours) + ' h' : Math.max(1, Math.ceil(hours * 60)) + ' min';
+  const tenths = Math.ceil(hours * 10 - 1e-6) / 10;
+  return hours >= 48 ? daysOf(Math.ceil(hours / 24)) : hours >= 1 ? (hours < 10 ? tenths : Math.ceil(hours)) + ' h' : Math.max(1, Math.ceil(hours * 60)) + ' min';
 };
 /** Why a course cannot be flown, or nothing. */
 export function courseHold(game: Game, ask: CourseAsk): string | undefined {
@@ -291,7 +293,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
-    game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed) ||
+    game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed ||
+      (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station);
   // A short final approach can end inside STEP. Settle the arrival time

@@ -365,11 +365,16 @@ export function saveShip(
 
 /** Stop on first arrival. An explicit restart follows the moving berth.
  * The same mapping drives background catch-up. */
-export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic = false) {
+/** With `rest` a clock left running at a berth stops there by itself. */
+export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic = false, rest?: number) {
   const { clock, course } = ship;
   if (clock.paused || seconds <= 0) return;
   if (!course || clock.elapsed >= course.arrival) {
-    clock.elapsed += seconds * (clock.rate || 1);
+    const at = clock.elapsed + seconds * (clock.rate || 1);
+    if (rest !== undefined && !ship.freeFlight && at >= rest) {
+      clock.elapsed = Math.max(clock.elapsed, rest);
+      clock.paused = true;
+    } else clock.elapsed = at;
     ship.sync();
     return;
   }
@@ -384,7 +389,7 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
 
 /** `weighs` is what another ship than Aurora weighs now. A course she was
  * on is solved again from what she weighed when it was laid. */
-export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile) {
+export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile, rest?: (from: number) => number | undefined) {
   const ship = new FlightSimulation(livingSol, 'earth', save.epoch);
   if (weighs) ship.weigh(weighs, true);
   const c = save.course;
@@ -443,13 +448,13 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
     // Fleet and support-site deliveries can change the tank after arrival.
     if (save.parkedFuel !== undefined && ship.phase === 'parked') ship.restoreParkedFuel(save.parkedFuel);
     if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
-    catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
+    catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic, rest?.(save.elapsed));
     return ship;
   }
   if (!c) {
     if (save.parkedFuel !== undefined) ship.restoreParkedFuel(save.parkedFuel);
     ship.sync();
-    catchUpShip(ship, (nowMs - save.atMs) / 1000);
+    catchUpShip(ship, (nowMs - save.atMs) / 1000, false, rest?.(save.elapsed));
     return ship;
   }
   const wait = c.wait.map((point) => ({ ...point, impact: null }));
@@ -474,6 +479,6 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
   ship.sync();
   if (save.refueled) ship.refuel();
   if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
-  catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
+  catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic, rest?.(save.elapsed));
   return ship;
 }

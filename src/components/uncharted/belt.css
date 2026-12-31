@@ -3,6 +3,7 @@
 .uc-belt-pip {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;padding:11px 12px;border-radius:14px;background:linear-gradient(140deg,#16405c,#0f2a40);box-shadow:inset 0 0 0 1px #74dfff55}
 .uc-belt-pip p {margin:0;color:#eaf6ff;font:520 13.5px/1.42 var(--font-sans);text-wrap:pretty}
 .uc-belt-pip .uc-go {grid-column:1/-1;width:100%}
+.uc-belt-pip .uc-go[data-skip],.sd .uc-belt-pip .uc-go[data-skip]:hover {color:#281809;background:linear-gradient(#ffda98,#ffba6b)}
 .sd :is(.uc-belt,.uc-parts,.uc-finds-shelf) small {display:block;letter-spacing:0;text-transform:none}
 .uc-belt :is(.uc-regions,.uc-finds) {list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .uc-belt :is(.uc-regions,.uc-finds) li {display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:12px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff14}
@@ -70,6 +71,11 @@
 /* Rocks at the claims office, and kits at the outfitter's. */
 .uc-finds-shelf .uc-site .uc-job-preview {align-items:flex-start}
 .uc-finds-shelf .uc-site[data-pick],.uc-parts .uc-refit[data-pick],.uc-shipyard [data-pick]:is(.uc-refit,.uc-bay),.uc-counter .uc-lot[data-pick] {border-color:#72ddff;box-shadow:inset 0 2px #72ddff,0 0 18px #40b9fc22}
+/* The key Pip means, once we can pay for it. */
+:is(.uc-finds-shelf .uc-site,.uc-counter .uc-refit,.uc-shipyard .uc-bay,.uc-counter .uc-lot)[data-pick] .uc-counter-action:enabled:not([data-quiet]) {
+  color:#062033;background:#a4ecff;border-color:#d6f8ff;
+  b {color:#062033}
+}
 .sd .uc-parts .uc-refit > header small {display:flex;align-items:center;gap:5px;margin-left:auto;white-space:nowrap;font:560 12px/1 var(--font-sans);color:#a9c6db}
 .uc-parts .uc-refit > :is(header,ul,.uc-sound,.uc-counter-action) {grid-column:1/-1}
 :is(.uc-parts,.uc-finds-shelf) .uc-counter-note {margin-block:6px 10px}
@@ -85,6 +91,7 @@
   .uc-belt :is(.uc-regions,.uc-finds) li {gap:8px;padding:9px}
   .uc-belt .uc-deal {padding-inline:9px}
 }
-.uc-on-chart {float:right;border:0;margin:-3px 0;padding:4px 9px;border-radius:8px;background:#9fd8ff1f;color:#cfeaff;font:560 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;cursor:pointer}
+.uc-on-chart {position:relative;float:right;border:0;margin:-3px 0;padding:4px 9px;border-radius:8px;background:#9fd8ff1f;color:#cfeaff;font:560 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;cursor:pointer}
+.uc-on-chart::before {content:"";position:absolute;inset:-12px -8px}
 .uc-on-chart:hover {background:#9fd8ff38}
 }

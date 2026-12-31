@@ -34,7 +34,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
   createEffect(
     () => {
       const request = skip();
-      const next = request && portStop(game());
+      const next = request && portStop(game(), request.past);
       if (request && next && next.until < request.until) return { ...request, until: next.until };
     },
     sooner => { if (sooner) props.ui.setSkip(sooner); },

@@ -61,6 +61,8 @@ export interface DeckGame<State = unknown> {
   instruments?(state: State, now: number): import('./orbit-sensors').Instruments;
   /** Seconds of flight a second while the game needs the captain's hand, in place of the rate the clock is set to. */
   pace?(state: State): number | undefined;
+  /** The voyage second at which a clock left running at the berth since `from` stops by itself. */
+  rest?(state: State, from: number): number | undefined;
   /** Fuel in the tank when a flight begins, in kg. */
   startFuel?: number;
   /** Why a course cannot be flown, or nothing. With no course: why she cannot cast off at all. */

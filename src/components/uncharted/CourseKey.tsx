@@ -28,9 +28,13 @@ export function CourseKey(props: { deck: DeckFrame; ui: Ui; target?: string; onL
       props.deck.change();
       return;
     }
-    props.onLeave?.();
-    props.ui.setBoard(undefined);
-    props.deck.course(to.world, to.stop);
+    const lay = () => {
+      props.ui.setBoard(undefined);
+      props.deck.course(to.world, to.stop);
+    };
+    if (!props.onLeave) return lay();
+    props.onLeave();
+    props.ui.boardThen(lay);
   };
   return (
     <Show when={goal()}>

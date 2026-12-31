@@ -12,10 +12,12 @@ import { km, rechargeIn } from '~/lib/uncharted/equipment';
 import { remaining } from '~/lib/uncharted/port-clock';
 import { answers, LIMP_HULL, payToll, run, salvageFor } from '~/lib/uncharted/raiders';
 import { order, skirmish, type Order, type Picture } from '~/lib/uncharted/skirmish';
+import { counsel, inTime, slipOdds } from '~/lib/uncharted/skirmish-advice';
 import { cr, type Did, type Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { EncounterPod } from './EncounterPod';
 import { Icon } from './icons';
+import { Pip } from './Pip';
 import { usePlay, type Ui } from './play';
 import './raider-orbit.css';
 
@@ -41,6 +43,19 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
   const [zoom, setZoom] = createSignal(zoomTo(1));
   const [busy, setBusy] = createSignal(false);
   const [auto, setAuto] = createSignal(false);
+  // The first raider she ever meets: Pip lays out the ways past them, then keeps the word on the chart.
+  const first = () => game().tally.meetings === 0;
+  const [alone, setAlone] = createSignal(false);
+  const briefing = (p: Picture) => first() && !alone() && p.early && !p.done && !p.t.elapsed && !p.t.distress && !p.t.drift;
+  const stranger = (p: Picture) => (p.early || p.t.escape === 'slipped') && !game().meeting?.known;
+  const word = createMemo(() => {
+    const p = picture();
+    return p && !p.done ? counsel(p, sky().routes) : undefined;
+  });
+  /** The key that does what Pip says, lit while she is new to this. */
+  const meant = (key: Order) => first() && !busy() && !auto() && word()?.order === key;
+  // Waiting is one press: the clock runs on by itself and stops as soon as something happens.
+  const runsOn = (p: Picture) => !p.close && !p.incoming && !!p.gunHold;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function scaleTo(to: number) {
     setZoom(zoomTo(to, performance.now(), reduced() ? undefined : zoom()));
@@ -104,10 +119,13 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
     delay = window.setTimeout(() => {
       setBusy(false);
       const after = picture();
-      if (!auto() || !after || after.done || before.early !== after.early ||
-          (before.replyIn && !after.replyIn) || (before.arrivalIn && !after.arrivalIn) ||
-          (!before.patrol?.fire && after.patrol?.fire) || after.incoming || after.close || after.t.distance >= before.t.distance || !after.gunHold ||
-          (!before.report && after.report) || (!after.missileHold && before.missileHold)) {
+      // With help on the way there is only waiting to do, the first time: a word on the radio does not stop the clock.
+      const waits = first() && !!after?.t.distress && word()?.order === 'advance';
+      const news = !!after && (before.early !== after.early || (before.replyIn && !after.replyIn) || (before.arrivalIn && !after.arrivalIn) ||
+        (!before.report && after.report) || after.t.distance >= before.t.distance);
+      if (!auto() || !after || after.done || (news && !waits) ||
+          (!before.patrol?.fire && after.patrol?.fire) || after.incoming || after.close || !after.gunHold ||
+          (!after.missileHold && before.missileHold)) {
         setAuto(false);
         return;
       }
@@ -125,25 +143,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
   function advice(p: Picture) {
     if (p.t.escape) return 'Return to the planned crossing. No toll or salvage.';
     if (p.done) return p.won ? 'The raider is breaking off.' : 'The tug will meet us at port.';
-    if (p.early) {
-      if (p.patrol) return p.arrivalIn ? 'Advance to bring the patrol alongside. No missile cover until arrival.' :
-        'The patrol is holding fire until the courier identifies itself.';
-      if (p.t.distress) return p.replyIn ? 'Our position is public. Keep flying while we wait for a reply.' : 'They ignored the warning. Expect missiles after contact.';
-      if (p.t.drift) return p.drift.charges ? 'Each burst shifts the projected crossing. Fire again in the same direction to increase drift or the other way to cancel it.' : 'Coast to the crossing. Calling for help gives away our position.';
-      if (p.pulseLeft) return 'Wait for the pulse to fade before going cold.';
-      return 'Go cold to change course quietly, send a distress call or wait for contact.';
-    }
-    if (p.incoming) {
-      if (p.cover) return p.cover + ' covers the second missile. You can fire.';
-      return 'Evade to dodge the second missile. Otherwise expect 8 hull damage.';
-    }
-    if (p.patrol?.fire) return p.patrol.ship + ' can hit for ' + p.patrol.damage + ' on the next turn. Advance to let the patrol fire, or attack together.';
-    if (p.blocked) return p.blocked + ' blocks the shot. Hold fire until the bearing clears.';
-    if (!p.report) return 'Radar gets a fix but draws missiles. Stay quiet to wait for infrared.';
-    if (!p.gunHold) return 'Fire to drive them off at ' + p.breakAt + ' hull.' + (p.close ? ' Their guns can hit us too.' : '');
-    if (!p.missileHold) return 'Missile lock to ' + km(tacticalReach.missile) + '. Fire or save the salvo.';
-    if (p.close) return 'Their guns can reach us first. Evade while they close.';
-    return 'Advance to the next range. Active emissions can draw a missile attack.';
+    return word()!.text;
   }
 
   function aim(reason: string | undefined, chance: number) {
@@ -153,6 +153,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
   // Keep the immediate decision on the chart and the full account in the log.
   function headline(p: Picture) {
     if (p.done) return p.t.log[0];
+    if (first()) return word()!.text;
     if (p.incoming) return 'Missiles inbound · ' + (p.cover ? p.cover + ' covering' : 'Evade or lose 8 hull');
     if (p.patrol && !p.t.patrolHit) {
       if (p.arrivalIn) return p.patrol.ship + ' inbound · ' + km(p.patrol.distance) + ' · ' + timer(p.arrivalIn);
@@ -162,7 +163,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
     if (p.early && !p.t.distress) {
       if (p.t.drift) return p.drift.charges ? 'Cold thrusters · ' + p.drift.impulse.toFixed(2) + ' m/s per jet' : 'Jets spent · Coast to intercept';
       if (p.pulseLeft) return 'Pulse active · ' + timer(p.pulseLeft) + ' until silent';
-      return 'Heat trace on an intercept course';
+      return word()!.text;
     }
     return p.t.log[0];
   }
@@ -198,7 +199,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
             </div>
             <div>
               <small>{pic().done ? (pic().lost ? 'Hull critical' : 'Contact clear') : pic().early ? 'Passive watch' : 'Raider intercept'}</small>
-              <h2>{(pic().early || pic().t.escape === 'slipped') && !game().meeting?.known ? 'Unknown courier' : pic().raider.name}</h2>
+              <h2>{stranger(pic()) ? 'Unknown courier' : pic().raider.name}</h2>
             </div>
           </div>
           <Show when={!pic().t.escape}>
@@ -226,20 +227,36 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
           <Show when={!pic().early && !pic().done}>
             <button class="ur-fit" title="Fit encounter" aria-label="Fit" onClick={() => scaleTo(1)}><Glyph name="focus" /></button>
           </Show>
-          <button class="ur-report" aria-label="Read encounter report" aria-haspopup="dialog" onClick={() => show('log')}
-            data-alert={pic().incoming || pic().lost}>
-            <Icon name="ledger" size={16} /><span role="status">{headline(pic())}</span>
-            <Glyph name="right" size={14} />
-          </button>
+          <Show when={!briefing(pic())}>
+            <button class="ur-report" aria-label="Read encounter report" aria-haspopup="dialog" onClick={() => show('log')}
+              data-alert={pic().incoming || pic().lost}>
+              <Icon name="ledger" size={16} /><span role="status">{headline(pic())}</span>
+              <Glyph name="right" size={14} />
+            </button>
+          </Show>
         </header>
-        <Show when={pic().done} fallback={
+        <Show when={pic().done} fallback={<Show when={!briefing(pic())} fallback={
+          <div class="ur-result uh-brief ur-ways">
+            <header><Pip /><h3>They’ve found our track</h3></header>
+            <p>{stranger(pic()) ? 'An unknown courier' : pic().raider.name} reaches us in {Math.floor(pic().step.toContact / 60)} minutes and will ask for {cr(terms().toll)}. We have time to choose.</p>
+            <Show when={inTime(pic(), sky().routes)}>{route =>
+              <button class="ur-primary" onClick={() => move(route().channel)}>
+                <Glyph name="signal" size={18} /><b>Call {route().ship}</b><small>Beside us in {Math.ceil(route().arrival / 60)} minutes. No toll, no salvage.</small>
+              </button>
+            }</Show>
+            <button class={inTime(pic(), sky().routes) ? undefined : 'ur-primary'} disabled={!!pic().pulseLeft} onClick={() => move('cold')}>
+              <Glyph name="moon" size={18} /><b>Go cold</b><small>{slipOdds(pic())}% to slip past them on two quiet jets.</small>
+            </button>
+            <button onClick={() => setAlone(true)}><DeckIcon name="ship" size={18} /><b>Leave them to me</b><small>All orders. We can still fight, run or pay.</small></button>
+          </div>
+        }>
           <aside class="ur-panel" aria-label="Encounter orders" aria-busy={busy() ? 'true' : 'false'}>
             <div class="ur-hub" data-berthed data-open={expanded()}>
               <ShipKey open={expanded()} toggle={fold} controls="ur-orders" hull={hull()} fuel={tank()} />
               <div id="ur-orders" inert={!expanded()}>
                 <nav class="ur-outer" aria-label="Flight orders" data-seats={seats(pic())}>
                   <Show when={pic().early}>
-                    <button class="ur-radio" onClick={() => pic().t.distress ? show('log') : show('help')}
+                    <button class="ur-radio" data-meant={meant('guard') || meant('navy')} onClick={() => pic().t.distress ? show('log') : show('help')}
                       disabled={busy()} aria-haspopup="dialog" aria-label={pic().t.distress ? undefined : 'Call for help'}>
                       <EncounterPod instrument="radio" />
                       <span>{pic().t.distress ? pic().replyIn ? 'Reply' : pic().arrivalIn ? 'Arrival' : 'Patrol' : 'SOS'}
@@ -248,13 +265,13 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     </button>
                     <Show when={!pic().t.distress}>
                       <Show when={pic().t.drift} fallback={
-                        <button class="ur-quiet" disabled={busy() || auto() || !!pic().pulseLeft}
+                        <button class="ur-quiet" data-meant={meant('cold')} disabled={busy() || auto() || !!pic().pulseLeft}
                           title="Cut drive and radar" onClick={() => move('cold')}>
                           <EncounterPod instrument="cold" /><span>Go cold</span>
                         </button>
                       }>
                         <For each={['port', 'starboard'] as const}>{side =>
-                          <button class="ur-quiet" disabled={busy() || auto() || !pic().drift.charges} onClick={() => move(side)}>
+                          <button class="ur-quiet" data-meant={meant(side)} disabled={busy() || auto() || !pic().drift.charges} onClick={() => move(side)}>
                             <EncounterPod instrument={side} />
                             <span>{side === 'port' ? 'Port' : 'Starboard'}
                               <small>{pic().drift.charges ? pic().drift[side].chance + '% to slip' : 'Spent'}</small>
@@ -263,7 +280,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                         }</For>
                       </Show>
                     </Show>
-                    <button disabled={busy() || auto()} onClick={() => move('advance')}>
+                    <button data-meant={meant('advance') && !runsOn(pic())} disabled={busy() || auto()} onClick={() => move('advance')}>
                       <EncounterPod instrument="advance" />
                       <span>{pic().t.drift ? 'Coast' : 'Advance'}<small>{timer(pic().step.dt)}</small></span>
                     </button>
@@ -285,18 +302,18 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                         <span>Drone<small>{pic().droneReady ? 'Launch' : pic().spotted ? 'Spotting' : pic().droneLinked ? 'Linked' : 'Away'}</small></span>
                       </button>
                     </Show>
-                    <button class="ur-fire" title={km(pic().gun.km)} disabled={busy() || auto() || !!pic().gunHold} onClick={() => move('gun')}>
+                    <button class="ur-fire" data-meant={meant('gun')} title={km(pic().gun.km)} disabled={busy() || auto() || !!pic().gunHold} onClick={() => move('gun')}>
                       <EncounterPod instrument="gun" />
                       <span>{game().equipment?.rail ? 'Fire rail' : 'Fire gun'}<small>{aim(pic().gunHold, pic().gunChance)}</small></span>
                     </button>
                     <Show when={game().equipment?.rack}>
-                      <button class="ur-fire" disabled={busy() || auto() || !!pic().missileHold} title={km(tacticalReach.missile)}
+                      <button class="ur-fire" data-meant={meant('salvo')} disabled={busy() || auto() || !!pic().missileHold} title={km(tacticalReach.missile)}
                         onClick={() => move('salvo')}>
                         <EncounterPod instrument="salvo" />
                         <span>Salvo ×{game().salvos ?? 0}<small>{aim(pic().missileHold, pic().missileChance)}</small></span>
                       </button>
                     </Show>
-                    <button class="ur-quiet" data-urgent={pic().incoming && !pic().cover}
+                    <button class="ur-quiet" data-meant={meant('evade')} data-urgent={pic().incoming && !pic().cover}
                       disabled={busy() || auto() || (!pic().incoming && !pic().close)} onClick={() => move('evade')}>
                       <EncounterPod instrument="evade" />
                       <span>Evade<small>{game().bench.decoys && (pic().close || (!pic().cover)) ? game().bench.decoys + ' decoys' : 'Turn away'}</small></span>
@@ -318,7 +335,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                   <button title="Zoom in" aria-label="Zoom in" disabled={zoom().to < 1}
                     onClick={() => scaleTo(Math.max(0.75, zoom().to / 2))}><Glyph name="plus" /></button>
                   <Show when={pic().early} fallback={
-                    <button class="ur-step" disabled={busy() || auto()} onClick={() => move('advance')}
+                    <button class="ur-step" data-meant={meant('advance') && !runsOn(pic())} disabled={busy() || auto()} onClick={() => move('advance')}
                       aria-label={(pic().close ? 'Hold fire' : 'Advance') + ' · ' + timer(pic().step.dt)}
                       title={pic().close ? 'Hold fire' : 'Advance'}>
                       <Glyph name="faster" size={16} /><small>{timer(pic().step.dt)}</small>
@@ -327,7 +344,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     <button aria-label="Encounter log" title="Encounter log" aria-haspopup="dialog"
                       onClick={() => show('log')}><Icon name="ledger" /></button>
                   </Show>
-                  <button disabled={!auto() && (busy() || pic().close || pic().incoming || !pic().gunHold)}
+                  <button data-meant={meant('advance') && runsOn(pic())} disabled={!auto() && (busy() || !runsOn(pic()))}
                     title={auto() ? 'Pause' : 'Auto advance'} aria-label={auto() ? 'Pause' : 'Auto advance'}
                     aria-pressed={auto() ? 'true' : 'false'} onClick={toggle}>
                     {auto() ? <PauseIcon /> : <PlayIcon />}
@@ -361,7 +378,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
               </div>
             </div>
           </aside>
-        }>
+        </Show>}>
           <div class="ur-result">
             <h3>{pic().t.escape === 'slipped' ? 'Intercept avoided' : pic().t.escape ? 'Help received' : pic().won ? 'Lane clear' : 'Limping home'}</h3>
             <p>{pic().t.startedHull - game().hull} hull lost · {pic().t.escape ? 'All cargo safe' : pic().won
@@ -414,7 +431,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
               <p class="ur-tip">{radioOnly() ? 'A station can challenge the raider over the radio. Help from port takes longer.' :
                 'A pair already on the lane will join you. The lead fires on the raider. The wing covers incoming missiles.'}</p>
               <For each={sky().routes}>{route =>
-                <button class="ur-station" data-channel={route.channel} onClick={() => move(route.channel)}>
+                <button class="ur-station" data-meant={meant(route.channel)} data-channel={route.channel} onClick={() => move(route.channel)}>
                   <Show when={route.patrol} fallback={
                     <><b>{route.force} <span>{route.chance}% to deter</span></b>
                       <span>{route.ship} · {route.port}</span>

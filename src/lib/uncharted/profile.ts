@@ -10,7 +10,7 @@ import { siteOf } from './claims';
 import { instruments } from './equipment';
 import { huntPace } from './hunt';
 import { dockedAt } from './lounge';
-import { portTime } from './port-clock';
+import { portTime, restAt } from './port-clock';
 import { magpie } from './ship';
 import { townOn } from './towns';
 import { sheet } from './upgrades';
@@ -89,6 +89,7 @@ export const unchartedGame: DeckGame<Game> = {
   mass: massOf,
   instruments,
   pace: huntPace,
+  rest: restAt,
   drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],
   startFuel: START_FUEL_KG,
   hold: courseHold,

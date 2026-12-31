@@ -1,17 +1,18 @@
 import type { Phase } from '../flight/simulation';
-import { cutRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
+import { cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
 import { claimBudget, dig, digHold, leftIn, listing, recall, rockUnder, siteOf } from './claims';
 import { wagesPerDay } from './crew';
 import { hoursLeft } from './game';
 import { freePods, goodsNames, listPrice, ores, ownPods, quoteBuy, quoteSell, wantsHere } from './goods';
 import { collect, collectHold, storeOf } from './outposts';
-import { crossingSupplies, fuelCost, portDues, provisionsQuote } from './harbour';
+import { berthFee, crossingSupplies, fuelCost, portDues, provisionsQuote } from './harbour';
 import type { ShoreAdvice } from './highport';
-import { jobHold, loadHours, payOf, settlement } from './jobs';
+import { forHere, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
 import { short } from './money';
 import { core, craftFor, errandHours, errandName, fileFee, findsAt, fileHold, survey, surveyHold, type FindRow } from './prospecting';
 import { regions, rockOf, surelySolid, type RegionId } from './rocks';
 import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './rooms';
+import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
 import { placeName, towns, townOn } from './towns';
 import { cr, daysOf, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
@@ -72,28 +73,30 @@ export function shoreSay(step: Step | undefined, place: PlaceId | undefined): Sh
   if (step.at === place) return { text: step.text, pick: step.pick };
   return { text: step.lead, door: step.at };
 }
-const told = (game: Game, first: number, last: number) => !!game.story && !game.busy && game.story.chapter >= first && game.story.chapter <= last;
+const told = (game: Game, first: number, last: number) => !!game.story && (!game.busy || forHere(game).length > 0) && game.story.chapter >= first && game.story.chapter <= last;
 
 /** Work that comes before any other at a port: cargo to hand over, then the bills. */
 function arrived(game: Game): Step | undefined {
   const here = game.call!.town;
-  const due = game.jobs.filter((j) => j.loaded && !j.recipient && j.to === here);
+  const due = forHere(game);
   if (due.length) {
     const pay = due.reduce((sum, job) => sum + settlement(game, job).total, 0);
     return {
       at: 'jobs', pick: due[0].id,
-      text: 'Choose “Hand over” for “' + due[0].title + '” to collect ' + cr(settlement(game, due[0]).total) + '.',
-      lead: 'We made it, Captain. There’s ' + cr(pay) + ' waiting for us at the Job board.',
+      text: due.length > 1 ? 'Choose “Hand over ' + together(due.length) + '” to collect ' + cr(pay) + '.'
+        : 'Choose “Hand over” for “' + inShort(due[0].title) + '” to collect ' + cr(pay) + '.',
+      lead: 'We made it, Captain. There’s ' + cr(pay) + ' waiting for us.',
     };
   }
   // Wages run by the day. They are paid when a week has come together, not every hour.
-  const dues = portDues(game);
-  if (game.call!.berthPaid && dues < wagesPerDay(game) * 7) return;
-  if (dues > game.purse) return earn(game, dues, 'fees and wages');
+  const paid = game.call!.berthPaid;
+  const dues = paid ? portDues(game) : berthFee(game, here);
+  if (paid && dues < wagesPerDay(game) * 7) return;
+  if (dues > game.purse) return earn(game, dues, paid ? 'wages' : 'docking fees');
   return {
-    at: 'harbour',
-    text: game.call!.berthPaid ? 'Choose “Crew wages” to pay the ' + cr(dues) + ' we owe.' : 'Pay the docking fees first. Then the port is ours.',
-    lead: 'We owe ' + cr(dues) + ' at the ' + towns[here].name + ' harbour office. Let’s settle that first.',
+    at: 'harbour', pick: 'bill',
+    text: paid ? 'Choose “Crew wages” to pay the ' + cr(dues) + ' we owe.' : 'Docking fees first, Captain. Then the port is ours.',
+    lead: 'We owe ' + cr(dues) + (paid ? ' in wages. Let’s pay the crew first.' : ' in docking fees at ' + towns[here].name + '. Let’s settle that first.'),
   };
 }
 /** Our own pods that this port buys, the best of them first. */
@@ -125,7 +128,7 @@ function earn(game: Game, price: number, what: string): Step {
   // While she digs the ore stays in the hold until it is enough, or until no more fits.
   const digger = game.craft.find((c) => c.away?.pods !== undefined && !c.away.task);
   if (digger?.away && freePods(game) > 1 && !enough) {
-    const text = digger.name + ' is digging at ' + errandName(digger.away) + '. We’re ' + lack + ' short for the ' + what + ', so let her fill the hold. Skip ahead when you’re ready.';
+    const text = digger.name + ' is digging at ' + errandName(digger.away) + '. We’re ' + lack + ' short for the ' + what + ', so let her fill the hold.';
     return { at: 'aboard', text, lead: text };
   }
   if (ore) return ore;
@@ -170,13 +173,13 @@ export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg:
     return shoreSay({
       at: 'jobs', pick: offer.id,
       text: 'Take “Food for the belt”: ' + offer.pods + ' pods for ' + cr(payOf(game, offer)) + '. Every meal out there came a long way.',
-      lead: 'Occator Exchange pays ' + cr(payOf(game, offer)) + ' for a cargo of food. The papers are at the Job board.',
+      lead: 'Occator Exchange pays ' + cr(payOf(game, offer)) + ' for a cargo of food, Captain. Let’s sign for it.',
     }, place);
   }
   if (signed && !signed.loaded) {
     return shoreSay({
-      at: 'jobs', pick: signed.id, text: 'Choose “Load it” for ' + signed.pods + ' pods (' + loadHours(game, signed) + ' h), then “Skip ahead”.',
-      lead: 'Our food for the belt is still on the dock. Let’s load it at the Job board.',
+      at: 'jobs', pick: signed.id, text: 'Choose “Load it” for ' + signed.pods + ' pods (' + loadHours(game, signed) + ' h).',
+      lead: 'Our food for the belt is still on the dock. Let’s get it aboard.',
     }, place);
   }
   const room = Math.min(freePods(game), 8);
@@ -189,7 +192,7 @@ export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg:
   }
   const trip = crossingSupplies(game, 'phobos-yard', 'occator');
   return stockUp(game, place, fuelKg, 'phobos-yard', 'occator', 'Ceres is about ' + daysOf(trip.days) + ' away. Let’s stock the ship for every one of them.') ??
-    { text: 'We’re stocked for Ceres. Past 1.9 AU the patrols turn back, so I’ll keep an ear out.', door: 'aboard' };
+    { text: 'We’re stocked for Ceres. Past 1.9 AU the patrols turn back, so I’ll keep an ear out.', course: 'occator' };
 }
 
 // ── Occator Exchange ───────────────────────────────────────────────────
@@ -221,13 +224,24 @@ function waiting(game: Game): Step | undefined {
     const text = 'Call ' + craft.name + ' in from ' + errandName(craft.away) + ' when we have enough ore. I want to look for rocks with her.';
     return { at: 'aboard', move: 'recall', pick: craft.away.site, text, lead: text };
   }
-  const text = craft.name + ' is ' + (craft.away.task === 'core' ? 'drilling ' : craft.away.task ? 'surveying ' : 'digging at ') + errandName(craft.away) + ' for another ' + left + '. Skip ahead when you’re ready.';
+  const text = craft.name + ' is ' + (craft.away.task === 'core' ? 'drilling ' : craft.away.task ? 'surveying ' : 'digging at ') + errandName(craft.away) + ' for another ' + left + '.';
   return { at: 'aboard', text, lead: text };
+}
+const freed = (game: Game): Game => ({ ...game, at: game.busy!.until, busy: undefined });
+/** Where Pip’s Skip ahead ends. When there is only more waiting after the unloading, with a drill or a rig at work, one skip covers both. */
+export function pipStop(game: Game): PortStop | undefined {
+  const stop = portStop(game);
+  const past = game.busy?.until;
+  if (!past || stop?.until !== past) return stop;
+  const then = portStop(game, past);
+  const next = then && ceresStep(freed(game));
+  return next?.at === 'aboard' && !next.move ? { ...then!, past } : stop;
 }
 /** While all hands are on one thing nothing else can start, and the Belt board says for how long. */
 export function busyStep(game: Game): Step | undefined {
   if (!game.busy || !game.story || game.story.chapter < 5 || !game.call) return;
-  const text = game.busy.what + '. That’s another ' + hoursLeft(game.busy.until - game.at) + '. Skip ahead when you’re ready.';
+  if (pipStop(game)?.past) return ceresStep(freed(game));
+  const text = game.busy.what + '. That’s another ' + hoursLeft(game.busy.until - game.at) + '.';
   return { at: 'aboard', text, lead: text };
 }
 /** From an empty plot to a rock on paper. */
@@ -240,7 +254,7 @@ function prospect(game: Game): Step {
     const { name, site } = cored.rock;
     return {
       at: 'claims', pick: cored.id, text: fileHold(game, cored.id) ?? 'Under Finds, put ' + name + ' on paper for ' + cr(fee) + '. Then nobody else can.',
-      lead: name + ' has ' + goodsNames[site!.ore].toLowerCase() + ' in it, and it’s one solid piece. Let’s file it at the claims office for ' + cr(fee) + '.',
+      lead: name + ' has ' + goodsNames[site!.ore].toLowerCase() + ' in it, and it’s one solid piece. Let’s file our claim for ' + cr(fee) + '.',
     };
   }
   const busy = craftFor(game, 'ceres', false).index < 0 ? waiting(game) : undefined;
@@ -280,7 +294,7 @@ function settle(game: Game): Step | undefined {
   const { name } = siteOf(deed.site)!;
   if (!deed.outpost) return work(game, deed, RIG, 'rig', rigHold(game, deed.site), 'rig', 'Everything is aboard. Raise the rig on ' + name + ' and it digs while we get on with the shaft.');
   if (deed.outpost.ready > game.at) {
-    const text = 'The rig stands on ' + name + ' in ' + hoursLeft(deed.outpost.ready - game.at) + '. Skip ahead when you’re ready.';
+    const text = 'The rig stands on ' + name + ' in ' + hoursLeft(deed.outpost.ready - game.at) + '.';
     return { at: 'aboard', text, lead: text };
   }
   const now = cutting(deed);
@@ -294,8 +308,7 @@ function settle(game: Game): Step | undefined {
   }
   if (!hasRoom(deed, 'shaft')) return work(game, deed, rooms.shaft.kit, 'shaft', roomHold(game, deed.site, 'shaft'), 'shaft', 'Cut the shaft in ' + name + '. ' + rooms.shaft.does);
   if (deed.base!.cut > 1) return;
-  // Miners who live in earn the most. A vault costs the least.
-  const room: RoomId = kitPrice(missing(game, rooms.quarters.kit)) <= game.purse ? 'quarters' : 'vault';
+  const room = firstRoom(game);
   return work(game, deed, rooms[room].kit, rooms[room].name.toLowerCase(), roomHold(game, deed.site, room), room, 'The shaft is open. Cut the ' + rooms[room].name.toLowerCase() + ' next. ' + rooms[room].does);
 }
 /** With a base of her own the captain picks the way. Pip only speaks up for ore that lies about. */

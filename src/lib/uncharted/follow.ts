@@ -1,12 +1,11 @@
 import { buyParts } from './bases';
-import { ceresStep, doStep, homeRock, phobosYardAdvice, type Step } from './belt-advice';
+import { ceresStep, doStep, homeRock, phobosYardAdvice, pipStop, type Step } from './belt-advice';
 import { buyClaim } from './claims';
 import { stoodIn } from './game';
 import { buy, freePods, ownPods, sell, stow, wantsHere } from './goods';
-import { buyFuel, buyProvisions, crossingSupplies, fuelQuote, payBerth, payCrew } from './harbour';
+import { buyFuel, buyProvisions, crossingSupplies, departureBill, fuelQuote, payBerth, payCrew, settleBill } from './harbour';
 import type { ShoreAdvice } from './highport';
 import { accept, board, handOver, load } from './jobs';
-import { portStop } from './port-clock';
 import { file } from './prospecting';
 import { isRock } from './rocks';
 import { hasRoom, RIG, rooms } from './rooms';
@@ -43,15 +42,14 @@ export function landAtPhobos(seed: number, purse = PURSE): Ship {
 
 function harbour(ship: Ship, text: string, to?: 'occator'): Ship | string {
   const { game, fuel } = ship;
-  const town = game.call!.town;
+  const bill = to && departureBill(game, to, fuel);
+  if (bill) {
+    const settled = next(ship, settleBill(game, bill), 'Bill');
+    return typeof settled === 'string' ? settled : { ...settled, fuel: fuel + bill.kg };
+  }
   if (!game.call!.berthPaid) return next(ship, payBerth(game), 'Berth');
   if (/wages/i.test(text)) return next(ship, payCrew(game), 'Wages');
-  if (/Fill the tanks|more fuel/.test(text)) {
-    const { kg } = fuelQuote(game, town, fuel);
-    const bought = next(ship, buyFuel(game, town, kg), 'Fuel');
-    return typeof bought === 'string' ? bought : { ...bought, fuel: fuel + kg };
-  }
-  return to ? next(ship, buyProvisions(game, town, crossingSupplies(game, 'phobos-yard', to).stores), 'Stores') : 'Harbour: ' + text;
+  return 'Harbour: ' + text;
 }
 /** Do at a counter what Pip says there. */
 function counter(from: Ship, place: PlaceId, advice: { text: string; pick?: string }): Ship | string {
@@ -86,7 +84,7 @@ function counter(from: Ship, place: PlaceId, advice: { text: string; pick?: stri
 /** Do aboard what the Belt board says, or wait for what is under way. */
 function aboard(ship: Ship, step: Step): Ship | string {
   if (step.move) return next(ship, doStep(ship.game, step), step.move);
-  const stop = portStop(ship.game);
+  const stop = pipStop(ship.game);
   return stop ? wait(ship, stop.until - ship.game.at + 1) : 'Nothing to wait for: ' + step.text;
 }
 const read = (ship: Ship): Ship => {
@@ -101,7 +99,7 @@ function shore(ship: Ship, say: (game: Game, place: PlaceId | undefined, fuel: n
   for (let guard = 0; guard < 80; guard++) {
     at = read(idle(at));
     const advice = say(at.game, place, at.fuel);
-    if (!advice || advice.door === 'aboard') return at;
+    if (!advice || advice.course || advice.door === 'aboard') return at;
     if (advice.door) {
       if (advice.door === place) return 'In circles: ' + advice.text;
       place = advice.door;

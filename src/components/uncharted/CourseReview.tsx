@@ -1,14 +1,16 @@
-import { Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import { StationOrbits } from '~/components/ship/FlightLeg';
 import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
-import { earthFrame, type Course, type Order } from '~/lib/flight/navigation';
+import { earthFrame, transferTimes, type Course, type Order } from '~/lib/flight/navigation';
 import { duration } from '~/lib/astro/format';
+import { openingCall } from '~/lib/uncharted/highport';
 import { terminalTime } from '~/lib/flight/terminal';
 import { convoyReminder, escort, launching, matchesLane } from '~/lib/uncharted/convoys';
 import { cr, type Game } from '~/lib/uncharted/types';
 import { BurnPlan } from './BurnPlan';
+import { speedProfile } from './burn-profile';
 import { LaunchWindows } from './LaunchWindows';
 import { plottedDelivery, stationPicture } from './course';
 import './course.css';
@@ -32,8 +34,41 @@ export function Destination(props: { mark: CourseMark }) {
   );
 }
 
+const legs = [['burn', 'Burn'], ['coast', 'Coast'], ['brake', 'Brake']] as const;
+
+/** The whole flight in one strip: speed against time, and how long each part lasts. */
+function FlightStrip(props: { course: Course; open: () => void }) {
+  const shape = createMemo(() => {
+    const { lines, peak } = speedProfile(props.course);
+    return legs.map(([key]) => lines[key].map(({ fraction, speed }, i) =>
+      (i ? 'L' : 'M') + (100 * fraction) + ' ' + (32 - 28 * speed / peak).toFixed(2)).join(''));
+  });
+  const times = createMemo(() => transferTimes(props.course));
+  return (
+    <button class="uc-strip" aria-label="Adjust the burns" onClick={() => props.open()}>
+      <For each={legs}>{([key, label], i) =>
+        <span data-leg={key}>
+          <svg viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+            <path d={shape()[i()] + 'L100 34H0Z'} fill="currentColor" opacity=".14" />
+            <path d={shape()[i()]} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+          </svg>
+          {label}<b>{duration(times()[key])}</b>
+        </span>
+      }</For>
+      <i><Glyph name="expand" size={14} />Adjust</i>
+    </button>
+  );
+}
+
+// Whether the burn planner is out, kept from one course to the next.
+const [planner, setPlanner] = createSignal<boolean>();
+
 export function CourseReview(props: CourseReviewProps) {
   const game = () => props.deck.played() as Game;
+  // Junia's own plan is a good one. On a phone, and on the first flight, it is shown before its controls.
+  const first = () => !!openingCall(game());
+  const phone = matchMedia('(max-width:700px),(max-height:600px)').matches;
+  const planning = () => planner() ?? !(phone || first());
   const sailing = () => {
     const s = game().convoy, c = props.deck.status().course;
     return s && c && matchesLane(s, c.origin, c.target) ? s : undefined;
@@ -74,7 +109,8 @@ export function CourseReview(props: CourseReviewProps) {
               <span><Glyph name="clock" size={14} />{props.travel}<DeckIcon name="fuel" size={15} />{props.reserve} left</span>
             </span>
           </button>
-          <button aria-label="Collapse course details" title="Collapse course" onClick={() => props.deck.change()}>
+          <button aria-label={planner() ? 'Fold the burn planner' : 'Collapse course details'} title={planner() ? 'Fold the burn planner' : 'Collapse course'}
+            onClick={() => planner() ? setPlanner(false) : props.deck.change()}>
             <Glyph name="down" size={20} />
           </button>
         </div>
@@ -92,7 +128,14 @@ export function CourseReview(props: CourseReviewProps) {
             <button disabled={blocked()} onClick={() => apply(0)} aria-label="Clear scheduled wait">Clear</button>
           </div>
         </Show>
-        <Show when={adjust()}><BurnPlan deck={props.deck} origin={props.origin} target={props.target} station={props.station} /></Show>
+        <Show when={first() && !planning()}>
+          <p class="uc-first-course">Junia’s plan: a short push, a long coast, then the brakes. Execute, and we’re off.</p>
+        </Show>
+        <Show when={adjust()}>
+          <Show when={planning()} fallback={<FlightStrip course={course()} open={() => setPlanner(true)} />}>
+            <BurnPlan deck={props.deck} origin={props.origin} target={props.target} station={props.station} />
+          </Show>
+        </Show>
         <Show when={more()}>
           <div class="uc-course-data">
             <strong>{props.station}</strong>

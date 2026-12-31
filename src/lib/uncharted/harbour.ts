@@ -94,6 +94,66 @@ export function payCrew(game: Game): Did {
   return did({ ...next, owed: left }, left ? cr(amount) + ' paid. ' + cr(left) + ' is still owed.' : answer(game, game.call?.town, 'harbour', 'wages', 'The crew is paid: ' + cr(amount) + '.'));
 }
 
+/** A crossing this long is flown on full tanks, where the purse allows it. */
+const LONG_DAYS = 10;
+/** Room in the tanks that is not worth a hose. */
+const SPARE_KG = 500;
+export interface BillRow { what: 'berth' | 'wages' | 'fuel' | 'stores'; label: string; cost: number }
+/** All that stands between her and a crossing, on one bill: what she owes here, then fuel and food for the way.
+ * With less in the purse it asks for the least that will do. What is paid or aboard already is not on it. */
+export function departureBill(game: Game, to: TownId, fuelKg: number) {
+  const from = game.call?.town;
+  if (!from || from === to) return;
+  const trip = crossingSupplies(game, from, to);
+  const berth = game.call!.berthPaid ? 0 : berthFee(game, from);
+  const wages = Math.round(game.owed);
+  const purse = game.purse - berth - wages;
+  const room = Math.max(0, Math.floor(sheet(game).tankKg - fuelKg));
+  const least = Math.min(room, Math.ceil(Math.max(0, trip.fuelKg - fuelKg) / 100) * 100);
+  const food = (days: number) => {
+    const { units, cost } = provisionsQuote({ ...game, purse: Infinity }, from, days);
+    return { units, cost, days: units ? days : 0 };
+  };
+  const long = trip.days > LONG_DAYS;
+  const ways = [
+    { kg: long ? room : least, stores: food(trip.stores) },
+    { kg: least, stores: food(trip.stores) },
+    { kg: least, stores: food(trip.minimum) },
+  ].map((way) => ({ ...way, cost: fuelCost(from, way.kg) + way.stores.cost }));
+  const { kg, stores, cost } = ways.find((way) => way.cost <= purse) ?? ways[2];
+  const all: BillRow[] = [
+    { what: 'berth', label: 'Docking fees', cost: berth },
+    { what: 'wages', label: 'Crew wages', cost: wages },
+    { what: 'fuel', label: 'Fuel · ' + (kg / 1000).toFixed(1) + ' t', cost: fuelCost(from, kg) },
+    { what: 'stores', label: 'Food · ' + daysOf(stores.days), cost: stores.cost },
+  ];
+  return {
+    to, trip, kg, days: stores.days, rows: all.filter((row) => row.cost > 0), total: berth + wages + cost,
+    short: Math.max(0, berth + wages + cost - game.purse),
+    /** The stores she can carry do not last the way. */
+    far: trip.days > sheet(game).provisionsDays,
+    /** She can go as she is. A few hours of wages or a meal less than planned are no reason to come back here. */
+    ready: !berth && wages < wagesPerDay(game) && fuelKg >= trip.fuelKg && !(long && kg > SPARE_KG) && daysAboard(game) >= trip.minimum,
+  };
+}
+export type Bill = NonNullable<ReturnType<typeof departureBill>>;
+/** Pay the bill, line by line, so the ledger shows each. `kg` is what the hose really brought. */
+export function settleBill(game: Game, bill: Bill, kg = bill.kg): Did {
+  const town = game.call?.town;
+  if (!town) return no('She is not at a berth.');
+  if (bill.short) return no(answer(game, town, 'harbour', 'short', 'You are ' + cr(bill.short) + ' short for the whole bill.'));
+  let next = game;
+  const steps: ((g: Game) => Did)[] = bill.rows.flatMap((row) =>
+    row.what === 'berth' ? [payBerth] : row.what === 'wages' ? [payCrew]
+      : row.what === 'fuel' ? (kg ? [(g: Game) => buyFuel(g, town, kg)] : []) : [(g: Game) => buyProvisions(g, town, bill.days)]);
+  for (const step of steps) {
+    const done = step(next);
+    if ('no' in done) return done;
+    next = done.game;
+  }
+  return did(next, answer(game, town, 'harbour', 'stores', 'Paid ' + cr(game.purse - next.purse) + '. We are ready for ' + towns[bill.to].name + '.'));
+}
+
 export const RENAME_FEE = 50;
 export function cleanName(raw: string) {
   const name = raw.replace(/\s+/g, ' ').trim();

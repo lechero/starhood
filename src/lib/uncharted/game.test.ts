@@ -514,13 +514,14 @@ describe('the story', () => {
     game = tick(cameAboard(wentAshore(game)), at(26 * DAY + HOUR, 'mars'));
     expect(chapterOf(game)?.title).toBe('The long leg');
   });
-  it('narrates each chapter in 60 to 90 words, including the first report, and can be left', () => {
+  it('narrates the first two chapters briefly and the later ones in 35 to 75 words, and can be left', () => {
     expect(chapters).toHaveLength(8);
     for (const c of chapters) {
-      const report = c.n === 1 ? firstBriefing(readCard(lying())) : undefined;
+      const report = c.n === 1 ? firstBriefing(readCard(lying()))?.hint : undefined;
       const words = [c.card, report].filter(Boolean).join(' ').split(/\s+/).length;
-      expect(words, c.title).toBeGreaterThanOrEqual(60);
-      expect(words, c.title).toBeLessThanOrEqual(90);
+      // A page is read over the ship or the counter, on a phone as well: two short paragraphs.
+      expect(words, c.title).toBeGreaterThanOrEqual(35);
+      expect(words, c.title).toBeLessThanOrEqual(c.n <= 2 ? 60 : 75);
     }
     const left = leaveStory(lying());
     expect(orders(left)).toEqual([]);

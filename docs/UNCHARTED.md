@@ -6,17 +6,17 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. If nothing is scheduled, it opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines.
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. With nothing under way the key is dim and opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
 
 During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your Wrens. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
-1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. **Preview** shows the flight. **Execute** starts the crossing.
-2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** opens the details of his pick. You decide whether to sign.
-3. Under **Postings**, open **Details** for **Machinery for the slips** and choose **Take job**. Do the same for **Survey team to the Moon**. They fit together. Under **In hand**, open each job, choose **Load it** and then **Skip ahead** on the clock. Leave two pods free for the survey team’s cases.
-4. Back in the harbour office, **Fill the tanks** and choose **Shackleton Port** under **Provisions**. Buy stores after the passengers board so the count includes them. To save money, **Add 1 tonne** instead if the course puts the Moon within reach.
-5. Come back aboard. From the ship button, choose **Navigation** beside **Helm**, then **Shackleton Port**. Tap the route heading to see **Arrival** and **Deadline** in UTC. Pip checks the earliest deadline among the jobs loaded for that port. Check the fuel left on arrival, then choose **Execute**.
-6. At Shackleton Port go ashore and open the job board. Under **In hand**, open **Details** and choose **Hand over** for each job. The pay is booked once, with what Operations added to it.
-7. Pay the crew in the harbour office if the purse could not settle wages as she came in.
+1. In **Papers**, choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left, with one key for the next step. Tap his portrait to fold his advice, and again to bring it back. On a phone the deck starts with the ship, Pip and the clock. The keys for the chart arrive with the first crossing, and two fingers zoom from the start.
+2. Choose **Job board**. Pip has found two jobs for the Moon and lights up the one he means. Choose **Take job** for **Machinery for the slips**, then for **Survey team to the Moon**. They fit together. The round key beside **Take job** opens the details if you want to read them first. You decide whether to sign.
+3. Under **In hand**, choose **Load both**, then **Skip ahead**.
+4. At the **Harbour office** one bill covers docking fees, wages, fuel and food for **Shackleton Port**. **Pay it all** settles it. You can also buy each on its own below it: **Fill the tanks**, **Add 1 tonne**, or stores for any port.
+5. Choose **Plot course**. The sheet shows the time, the fuel left and how early you arrive. **Execute** starts the crossing, **Preview** flies it on the chart first, and **Adjust** opens the burns. Pip checks the earliest deadline among the jobs loaded for that port.
+6. Pip talks you through the burn, the coast, the turn and the docking. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
+7. If the purse could not settle wages as she came in, they join the next bill.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
@@ -121,13 +121,13 @@ From the ship menu, **Helm → Orbit & approach** changes your orbit or brings y
 
 Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he names the next step, and his button takes you there. Inside a department **Show me** opens the right tab and marks what he means. The story has eight chapters. The last one leaves the choice to you.
 
-1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
-2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay docking fees and provision for Occator before spending the rest.
+1. **Shackleton Port.** Take **Propellant for Phobos** and load it. At the Harbour office **Pay it all** settles fees and wages and fills the ship for **Phobos Yard**. **Plot course** opens the crossing and shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
+2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Settle the one bill for Occator before spending the rest.
 3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
-5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and come back aboard to read **What it took**.
+5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
 6. **Off the paper.** On the Belt board send the Wren to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
-7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
+7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
 8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then. The story leaves four suggestions: fill every room of the rock, own three claims, fit a tier 2 drive and call at Rheasilvia Works.
 
 ## Earning in orbit
@@ -158,7 +158,7 @@ All the Wrens use the same voyage clock. **Pause all** holds it while you watch.
 
 At a berth, **Go ashore** takes the port launch while your Wrens are out. If you send a Wren from shore, the port launch takes you back aboard, even if you own just one Wren. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a Wren, then **Ashore** to return to the same room. The ship can cast off once the last Wren is home.
 
-For a longer voyage, **Earn** shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
+**Earn** is among the boards while there is work to find: in port, beside another ship or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 
 ## Visiting another ship
 
@@ -236,7 +236,7 @@ The deck says the first of these that holds, with the number:
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves 1,746 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves 1,746 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes. It asks for ten pods, or for as many as are free, and Pip points to it when you owe more than you have.
 
 ## Starting again
 
@@ -789,7 +789,7 @@ Quick hands, a decoy, quiet running and the heat bank each raise these. Sealed a
 - **Call for help** before or after the hail. Pick a port watch or an available navy task group. The station must have a clear radio path. The call reveals your position, ends silent running and can draw missiles. You get one call per encounter. Getting clear by stealth or with help pays no salvage.
   - **Send patrol** calls two ships already on the lane. Check the arrival time before committing. The wing covers the second missile once alongside. The lead shares radar and fires when the raider has identified itself and is in range with a clear shot. The port watch arrives sooner. Navy rails hit harder.
   - **Radio warning** asks the station to challenge the raider by radio. It may scare them off at once. If they ignore the warning, the ship dispatched from port still has to fly to you.
-- **Orbit** holds the crossing while you give orders. The timer shows time since first contact. Advance one step or choose **Auto advance** to stop on a new contact, incoming missiles or a firing opportunity. Each order is saved. The log shows the last eight events.
+- **Orbit** holds the crossing while you give orders. The timer shows time since first contact. Advance one step or choose **Auto advance** to stop on a new contact, incoming missiles or a firing opportunity. In your first encounter Pip lights the order he would give, and **Auto advance** runs on through the radio while a patrol is on its way. Each order is saved. The log shows the last eight events.
 - **Get a fix.** A toll demand gives a bearing. The courier runs silent, so the traffic network cannot identify her. Wait for infrared, turn on radar or use a two-minute pulse. Active search can draw missiles. A ready sensor drone can fly out on the bearing, spot for your gunner and help point defense. A world between you and the raider blocks direct fire even with a drone fix.
 - **Fight.** The range rings follow your ship’s equipment. Each weapon shows what keeps it from firing or your chance to hit. Firing spends one available gun belt or one missile salvo, even on a miss. Tactical, a gunner, active tracking and a scout improve aim. Drive the raider down to 65% hull or less to claim 150 to 400 cr in salvage. A defeat costs half your personal cargo.
 - **Defend.** The laser stops the first missile. Evade the second, rely on a spotting drone or take 8 hull damage. In a convoy the wing stops the second missile and the lead returns fire at close range. Evading also helps against guns. An available decoy covers a turn under fire.
@@ -904,3 +904,8 @@ more than it did. With the scope her page looks the same in all three rows.
   older one shows her page without her styles.
 - To see a tie for yourself, move her `<style>` tags to the top of `<head>` on
   the dev server: that is the order of a direct load.
+- The deck writes every `small` in capitals. That suits a label of a word or
+  two. A sentence in a `small` gets `text-transform:none`.
+- The chart draws its names and close-ups where nothing lies over it. A card of
+  hers that opens over the chart carries `data-over-chart`, and calls
+  `deck.redraw()` when it opens or closes with the clock stopped.

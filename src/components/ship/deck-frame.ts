@@ -100,6 +100,10 @@ export interface DeckFrame {
   transit: () => (() => void) | undefined;
   /** Follow the destination on the live chart without moving the clock. */
   watchArrival(): void;
+  /** Draw the chart again. With the clock stopped it does not see that a card opened or closed over it. */
+  redraw(): void;
+  /** Come in close on her own hull, from any chart. */
+  watchShip(): void;
   onRoute: () => boolean;
   preview: () => boolean;
   /** The phase shown beside the ship, including preview seeks and individual burns. */

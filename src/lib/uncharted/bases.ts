@@ -28,6 +28,9 @@ export const counted = (goods: GoodsId, pods: number) => pods + ' ' + (pods === 
 export const kitWords = (kit: Kit) => goodsIn(kit).map((goods) => counted(goods, kit[goods]!)).join(', ');
 export const kitPrice = (kit: Kit) => goodsIn(kit).reduce((n, goods) => n + kit[goods]! * (partPrices[goods] ?? 0), 0);
 
+/** The first room off a new shaft. Miners who live in earn the most, a vault costs the least. */
+export const firstRoom = (game: Game): RoomId => (kitPrice(missing(game, rooms.quarters.kit)) <= game.purse ? 'quarters' : 'vault');
+
 export function partsHold(game: Game, kit: Kit) {
   if (!sellsParts(game.call?.town)) return 'Parts are sold by the outfitters at Occator Exchange and Rheasilvia Works.';
   const lacks = missing(game, kit);

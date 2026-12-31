@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { berthNames, merchantArms } from '~/lib/flight/ship-docking';
 import {
-  berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, type crossingSupplies,
+  berthFee, buyProvisions, daysAboard, departureBill, fuelQuote, payBerth, payCrew, provisionsQuote, type crossingSupplies,
 } from '~/lib/uncharted/harbour';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
@@ -16,8 +16,12 @@ interface OfficeProps {
   deck: DeckFrame;
   ui: Ui;
   town: TownId;
-  trip?: ReturnType<typeof crossingSupplies> & { to: string };
+  trip?: ReturnType<typeof crossingSupplies> & { to: string; port: TownId };
+  /** What Pip points at: the bill. */
+  pick?: string;
 }
+
+const billIcons = { berth: 'docking', wages: 'crew', fuel: 'fuel', stores: 'provisions' } as const;
 
 function Payment(props: { label: string; icon: 'docking' | 'crew'; amount: number; due: number; onPay: () => void }) {
   return (
@@ -60,7 +64,7 @@ function Buy(props: { label: string; amount?: string; cost: number; off?: string
 }
 
 export function Harbour(props: OfficeProps) {
-  const { game, act, fuel, takeFuel } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, fuel, takeFuel, settleUp } = usePlay(() => props.deck, () => props.ui);
   const [status, setStatus] = createSignal(false);
   const limit = () => sheet(game()).tankKg;
   const fee = () => game().call?.berthPaid ? 0 : berthFee(game(), props.town);
@@ -73,6 +77,11 @@ export function Harbour(props: OfficeProps) {
   const voyage = createMemo(() => provisionsQuote(game(), props.town, props.trip?.stores));
   const short = () => (props.trip?.fuelKg ?? 0) - fuel();
   const closed = () => !['arrived', 'parked'].includes(props.deck.status().phase);
+  // Fees, wages, fuel and food for the job in hand, in one payment. Each can still be paid apart below.
+  const bill = createMemo(() => {
+    const due = props.trip && departureBill(game(), props.trip.port, fuel());
+    return due && !due.ready && !due.far && !(closed() && due.kg) ? due : undefined;
+  });
   const armHold = () => game().shuttle?.runs.length ? 'Wait for your shuttles to return before moving.' : props.deck.berthing.hold();
   const arm = () => props.deck.status().local?.dock;
   const fuelOff = () => tanks().full ? 'Full' : closed() ? 'Line closed' : !tanks().kg ? 'No credits' : undefined;
@@ -103,10 +112,26 @@ export function Harbour(props: OfficeProps) {
       </nav>
       <Show when={status()} fallback={
         <div class="uc-supplies">
-          <div class="uc-payments">
-            <Payment label="Docking fees" icon="docking" due={fee()} amount={fee()} onPay={() => act(payBerth)} />
-            <Payment label="Crew wages" icon="crew" due={wages()} amount={Math.min(wages(), game().purse)} onPay={() => act(payCrew)} />
-          </div>
+          <Show when={bill()}>{due =>
+            <section class="uc-bill" data-pick={props.pick === 'bill'}>
+              <h3>For {towns[due().to].name}</h3>
+              <ul>
+                <For each={due().rows} keyed={row => row.what}>{row =>
+                  <li><Icon name={billIcons[row().what]} size={17} />{row().label}<b>{cr(row().cost)}</b></li>
+                }</For>
+              </ul>
+              <button disabled={!!due().short} onClick={() => settleUp(due())}>
+                <span>{due().short ? cr(due().short) + ' short' : 'Pay it all'}</span><b>{cr(due().total)}</b>
+              </button>
+            </section>
+          }</Show>
+          {/* Fees and wages are on the bill already. On their own they matter when the purse will not cover all of it. */}
+          <Show when={!bill() || bill()!.short}>
+            <div class="uc-payments" data-pick={props.pick === 'bill' && !bill()}>
+              <Payment label="Docking fees" icon="docking" due={fee()} amount={fee()} onPay={() => act(payBerth)} />
+              <Payment label="Crew wages" icon="crew" due={wages()} amount={Math.min(wages(), game().purse)} onPay={() => act(payCrew)} />
+            </div>
+          </Show>
           <section class="uc-supply">
             <Supply name="Fuel" rate={cr(tanks().perTonne) + ' / tonne'} value={fuel()} max={limit()}
               reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}

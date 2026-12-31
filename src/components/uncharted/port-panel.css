@@ -14,13 +14,15 @@
   }
   @media (max-height:510px) and (min-width:540px) {
     --station-width:clamp(314px,46vw,390px);
+    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
     .uc-town .uc-hub {--span:var(--station-width);left:calc(var(--span) / 2 + var(--port-left))}
     .uc-town .uc-hub-location span {font-size:11.5px}
   }
   @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
     --port-width:min(460px,100% - var(--port-left) * 2);
-    --port-top:31dvh;--port-height:min(54dvh,480px);
-    .am-zoom {--rail-bottom:calc(var(--port-height) + var(--port-bottom) + 12px)}
+    --port-top:22dvh;--port-height:min(60dvh,520px);
+    /* The ship behind a counter is a view, not a chart. Pinching still zooms. */
+    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
     &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:min(44dvh,268px)}
     .am-zoom::before {bottom:0}
     .am-zoom > button:last-of-type {display:none}
@@ -99,11 +101,11 @@
       align-items:start;overflow:visible;border:0;
     }
     .uc-keeper b {font-size:13px}
-    .uc-keeper small {font-size:9px}
+    .uc-keeper small {font-size:10px}
     .uc-keeper p {margin-top:3px;font:500 13px/1.4 var(--font-sans)}
     .uc-keeper .uc-figure {font-family:var(--font-mono)}
     .uc-office {--gap:8px}
-    .uc-office > nav {gap:3px}
+    .uc-office > nav {gap:3px;top:-1px;border-radius:0}
     .uc-office > nav button {flex:1;padding:0 6px;min-height:44px;font-size:14px}
     @container (max-width:385px) {
       .uc-shipyard > nav button {flex:1 1 auto;flex-direction:column;gap:3px;padding:0 3px;font-size:12px}
@@ -215,7 +217,8 @@
       .uc-town-title h2 {font-size:18px}
       .uc-town-title small {display:none}
       .uc-enlarge {inset:0 48px 0 auto;height:100%;width:18%;background:none;box-shadow:none;padding:0;align-items:end}
-      .uc-enlarge svg {background:#0b1528b8;border-radius:4px}
+      /* The keeper is the key. An icon this small would lie on their hands. */
+      .uc-enlarge svg {visibility:hidden}
       .uc-keeper {padding:6px 2px}
       .uc-keeper p {font-size:12px}
       .uc-office > nav button {font-size:12px;padding-inline:4px}
@@ -226,25 +229,60 @@
     }
     .uc-pip-toggle {grid-area:1/1}
     .uc-shore-state {grid-area:1/2;gap:6px}
+    .uc-fleet-key:not([data-out]) {display:none}
     .uc-fleet-key {width:44px;padding:0;justify-content:center;position:relative}
     .uc-fleet-key > span {display:none}
     .uc-fleet-key b {position:absolute;right:-2px;top:-2px}
     .uc-ship-status {display:grid;grid-template-rows:repeat(2,1fr);grid-auto-flow:column;gap:2px 9px;font-size:11px}
+    /* Beside the counter, never on it. */
     .uc-shore-tip {
-      width:var(--port-width);position:absolute;bottom:100%;left:var(--port-left);padding:10px;display:flex;align-items:center;
-      max-width:var(--port-width);max-height:135px;overflow:auto;pointer-events:auto;background:#0b2539;
+      position:absolute;bottom:calc(100% + 6px);left:calc(var(--port-left) + var(--port-width) + 8px);right:var(--port-left);
+      width:auto;max-width:330px;padding:9px 10px 9px 13px;display:grid;gap:8px;pointer-events:auto;
+      border-radius:15px;box-shadow:0 6px 20px #0006;
     }
-    .uc-shore-tip .uc-pip-action {width:auto;margin:0}
-    .uc-port-clock {--dial:38px;position:relative;grid-area:1/3;inset:auto;display:grid;grid-template-columns:auto 50px;gap:0 3px;width:auto}
-    .uc-time {height:23px;min-height:23px;padding:0 3px;font-size:10px}
-    .uc-skip {padding:4px;min-height:28px;border-radius:9px}
-    .uc-skip span {font-size:11px}
+    .uc-shore-tip::before,.uc-shore-tip::after {display:none}
+    .uc-shore-tip .uc-pip-action {width:100%;margin:0;justify-content:space-between}
+    /* What Pip means here is lit on the counter itself. */
+    .uc-pip-action[data-here] {display:none}
+    .uc-pip-action[data-skip] {color:#281809;background:linear-gradient(#ffda98,#ffba6b)}
+    /* The clock in the footer only: the skip view has one of its own inside this one. */
+    .uc-port-foot > .uc-port-clock {--dial:38px;position:relative;grid-area:1/3;inset:auto;display:grid;grid-template-columns:auto 50px;gap:0 3px;width:auto}
+    .uc-port-foot > .uc-port-clock > .uc-time {height:23px;min-height:23px;padding:0 3px;font-size:10px}
+    /* Nothing under way, or Pip or a shuttle's card has the key: the readout alone still opens the choice of times. */
+    .uc-skip[data-idle] {display:none}
+    .uc-port-foot > .uc-port-clock:has(> .uc-skip[data-idle]) > .uc-time,&:has(:is(.uc-pip-action[data-skip],.uc-flight-actions)) .uc-port-foot > .uc-port-clock > .uc-time {grid-row:1/3;align-self:center;height:44px}
+    &:has(:is(.uc-pip-action[data-skip],.uc-flight-actions)) .uc-port-foot > .uc-port-clock > .uc-skip {display:none}
+    .uc-port-foot > .uc-port-clock > .uc-skip {padding:4px;min-height:28px;border-radius:9px}
+    .uc-port-foot > .uc-port-clock > .uc-skip span {font-size:11px}
     .uc-skip b {display:none}
     .uc-play {grid-area:1/2/3/3;justify-self:center}
     &[data-hub] .uc-shore-state {display:none}
+    /* While Pip has the word the keeper only answers what was done. */
+    &[data-office]:has(.uc-shore-pip[data-hint][data-open]) .uc-keeper:not([data-said]) {display:none}
+    &[data-office]:has(.uc-shore-pip[data-hint][data-open]) .uc-keeper:has(.uc-figure) :is(b,small,p:not(.uc-figure)) {display:none}
+    &[data-office]:has(.uc-shore-pip[data-hint][data-open]) .uc-office > nav {margin-top:4px}
+    /* An upright phone: Pip's line, then the figures. */
+    @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
+      .uc-port-foot {row-gap:5px}
+      .uc-ship-status {
+        display:flex;justify-content:space-evenly;gap:8px;font-size:12px;mask-image:none;padding:0;
+        :nth-child(n+4 of span),i {display:none}
+      }
+      .uc-shore-pip[data-open] {
+        .uc-shore-tip {
+          position:relative;inset:auto;grid-area:1/2/2/4;align-self:stretch;max-width:none;width:auto;
+          display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 7px 7px 12px;border-radius:14px;
+          p {flex:1;font-size:13px;line-height:1.32}
+          strong {display:none}
+          .uc-pip-action {width:auto;flex:none;max-width:44%;padding:0 11px;gap:4px;font-size:13px}
+        }
+        & ~ .uc-shore-state {grid-area:2/1/3/3}
+        & ~ .uc-port-clock {grid-area:2/3}
+      }
+    }
     @media (max-width:380px) {
       .uc-port-foot {--pip-size:40px;gap:3px}
-      .uc-port-clock {grid-template-columns:auto 42px;--dial:34px}
+      .uc-port-foot > .uc-port-clock {grid-template-columns:auto 42px;--dial:34px}
       .uc-ship-status {font-size:10px}
     }
   }

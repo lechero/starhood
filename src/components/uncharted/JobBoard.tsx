@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { openingCall } from '~/lib/uncharted/highport';
-import { MAX_JOBS, WINDOW_DAYS, accept, cancel, jobSpace, load, loadHours, nextStep } from '~/lib/uncharted/jobs';
+import { MAX_JOBS, WINDOW_DAYS, accept, cancel, dockHours, forHere, handOverAll, jobSpace, load, loadAll, loadHours, nextStep, onDock, together } from '~/lib/uncharted/jobs';
 import { jobTrip, type Trip } from '~/lib/uncharted/job-route';
 import { shuttleOffers } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -28,7 +28,8 @@ interface Counter {
   ui: Ui;
   pick?: string;
   onMove: (move: (g: Game) => Did, view?: JobTab) => void;
-  onDeliver: (id: string) => void;
+  /** One job, or everything that is for this port. */
+  onDeliver: (id?: string) => void;
   onLeave: () => void;
 }
 
@@ -42,6 +43,11 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
   const postings = () => view() === 'postings';
   const space = createMemo(() => jobSpace(props.game));
   const hull = createMemo(() => sheet(props.game));
+  /** What all of it brings in. One job can teach Operations enough to be paid better for the next. */
+  const pay = createMemo(() => {
+    const all = handOverAll(props.game);
+    return 'no' in all ? 0 : all.game.purse - props.game.purse;
+  });
   const list = createMemo(() => {
     const rows: (Job | Offer)[] = postings() ? props.offers : props.game.jobs;
     const pick = props.pick ?? props.ui.posting() ?? (openingCall(props.game) ? 'first-machinery' : undefined);
@@ -74,6 +80,16 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
               <div class="uc-level"><i style={{ width: Math.max(0, space().cabins) / hull().cabins * 100 + '%' }} /></div>
             </div>
           </div>
+        </Show>
+        <Show when={view() === 'hand' && forHere(props.game).length > 1}>
+          <button class="uc-load-all uc-paid-all" data-pick={forHere(props.game).some(j => j.id === props.pick)} onClick={() => props.onDeliver()}>
+            <Icon name="purse" /> Hand over {together(forHere(props.game).length)} <b>{cr(pay())}</b>
+          </button>
+        </Show>
+        <Show when={view() === 'hand' && onDock(props.game).length > 1}>
+          <button class="uc-load-all" data-pick={onDock(props.game).some(j => j.id === props.pick)} onClick={() => props.onMove(loadAll, 'hand')}>
+            <Icon name="pod" /> Load {together(onDock(props.game).length)} <b>{dockHours(props.game)} h</b>
+          </button>
         </Show>
         <div class="uc-office-grid">
           <For each={list()} keyed={row => row.id} fallback={
@@ -114,6 +130,17 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
   const [open, setOpen] = createSignal(false);
   const info = createMemo(() => contractInfo(props.counter.game, props.counter.town, props.row));
   const port = () => towns[props.row.to];
+  /** What can be done at this counter at once, with no paper left to read. Pip has read out the terms of the one he picks. */
+  const doing = () => {
+    const { action, blocked } = info();
+    return action !== 'accept' || (props.counter.pick === props.row.id && !blocked && !props.row.bond) ? action : undefined;
+  };
+  const act = () => {
+    const row = props.row, { id } = row;
+    if (doing() === 'accept') props.counter.onMove(g => accept(g, row));
+    else if (doing() === 'load') props.counter.onMove(g => load(g, id), 'hand');
+    else props.counter.onDeliver(id);
+  };
   const status = () => {
     if (info().action === 'deliver') return 'Ready to deliver';
     if (info().action === 'load') return 'Ready to load';
@@ -147,9 +174,18 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
           <span title="Cash advance"><Icon name="purse" size={15} />Advance</span>
         </Show>
       </div>
-      <button class="uc-job-more" aria-haspopup="dialog" aria-label={'Details for ' + props.row.title} onClick={() => setOpen(true)}>
-        {info().blocked ? 'Unavailable · Details' : 'Details'} <Glyph name="right" size={16} />
-      </button>
+      <div class="uc-job-keys">
+        <button class="uc-job-more" data-small={!!doing()} aria-haspopup="dialog" aria-label={'Details for ' + props.row.title} onClick={() => setOpen(true)}>
+          <Show when={!doing()} fallback={<Glyph name="info" size={18} />}>
+            {info().blocked ? 'Unavailable · Details' : 'Details'} <Glyph name="right" size={16} />
+          </Show>
+        </button>
+        <Show when={doing()}>{action =>
+          <button class="uc-job-do" data-action={action()} onClick={act}>
+            {action() === 'accept' ? 'Take job' : action() === 'load' ? 'Load it · ' + loadHours(props.counter.game, props.row) + ' h' : 'Hand over'}
+          </button>
+        }</Show>
+      </div>
       <Show when={open()}>
         <JobDetails info={info()} counter={props.counter} onClose={() => setOpen(false)} />
       </Show>
