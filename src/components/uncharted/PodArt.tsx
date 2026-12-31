@@ -1,16 +1,11 @@
 import { Match, Show, Switch } from 'solid-js';
-import type { Door } from '~/lib/uncharted/stations';
-
-// The four transparent rooms from Station studies, option B.
-const rooms: Partial<Record<Door, string>> = {
-  office: 'authority', exchange: 'shop', yard: 'shipyard', bar: 'bar',
-};
+import { podArt, type Door } from '~/lib/uncharted/stations';
 
 /** The other three counters share an ivory shell, different instruments and light. */
 export function PodArt(props: { door: Door }) {
   const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : '#cda1ff';
   return (
-    <Show when={rooms[props.door]} fallback={
+    <Show when={podArt[props.door]} fallback={
       <svg viewBox="0 0 420 420" fill="#263951" stroke="#091324" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
         <path fill="#112839" d="M30 281V144Q30 128 46 118L210 31l164 87q16 10 16 26v137l-17 42-110 69H157L47 323Z"/>
         <path fill="#fff5ed" d="M30 265V143Q30 128 46 118L210 32l164 86q16 10 16 25v122h-26V142L210 63 56 142v123Z"/>
@@ -64,7 +59,7 @@ export function PodArt(props: { door: Door }) {
         <path fill="#ff8d21" d="m32 277 23 10v24l-23-10zm356 0-23 10v24l23-10zM182 381l6-17h44l6 17z"/>
       </svg>
     }>
-      {file => <img src={'/uncharted/pods/B-' + file() + '.webp'} alt="" width="90" height="90" draggable="false" />}
+      {file => <img src={file()} alt="" width="90" height="90" draggable="false" />}
     </Show>
   );
 }

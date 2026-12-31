@@ -97,6 +97,14 @@ export function stationAt(town: TownId, location: Location) {
   return station && station.town === town ? station : undefined;
 }
 
+/** The four transparent rooms from Station studies, option B. The other pods are drawn inline. */
+export const podArt: Partial<Record<Door, string>> = {
+  office: '/uncharted/pods/B-authority.webp',
+  exchange: '/uncharted/pods/B-shop.webp',
+  yard: '/uncharted/pods/B-shipyard.webp',
+  bar: '/uncharted/pods/B-bar.webp',
+};
+
 /** Port, industrial and belt cabins share the same connectors. */
 export function moduleArt(station: StationScene, bay: Bay): string {
   const dress = dressOf[station.town];
@@ -138,9 +146,9 @@ export function conversation(station: StationScene, door: Door, answered = false
   };
 }
 
-/** Everything outside the street kit used by deck plans or conversations. */
+/** Everything outside the street kit used by pods, deck plans or conversations. */
 export function stationFiles() {
-  const files = new Set<string>();
+  const files = new Set(Object.values(podArt));
   for (const station of stations) {
     files.add(station.vista.file);
     files.add(station.vista.small);
@@ -153,5 +161,5 @@ export function stationFiles() {
       files.add(conversation(station, bay, true)!.portrait);
     }
   }
-  return [...files].filter((file) => /^\/uncharted\/(stations|modules|interiors|speakers)\//.test(file));
+  return [...files].filter((file) => /^\/uncharted\/(stations|modules|interiors|speakers|pods)\//.test(file));
 }
