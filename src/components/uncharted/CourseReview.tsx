@@ -89,8 +89,9 @@ export function CourseReview(props: CourseReviewProps) {
             <Show when={adjust()}>
               <details>
                 <summary>Burns &amp; visibility</summary>
-                <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit to match the berth.</p>
-                <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. Cold jets handle the last {terminalTime(course().portArcs, false)} s of approach.</p>
+                <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit.</p>
+                <p>In Advanced, choose Arrival to dock, enter orbit or swing past. Speed is set at the low point. Circular speed holds altitude. A faster orbit raises the high point. Slingshot enters before the low point so gravity can turn the ship.</p>
+                <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. <Show when={terminalTime(course().portArcs, false)}>Cold jets handle the last {terminalTime(course().portArcs, false)} s of docking.</Show></p>
                 <p>Read the advanced profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
                 <p>Exit ranks eight points by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
                 <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
@@ -106,7 +107,7 @@ export function CourseReview(props: CourseReviewProps) {
       </div>
       <Show when={adjust() && blocked()}>
         <div class="uc-burn-error" role="status" data-error={!!status().tuning?.error}>
-          <span>{status().tuning?.error ?? 'Matching station velocity…'}
+          <span>{status().tuning?.error ?? (status().tuning?.approach ? 'Solving approach…' : 'Matching station velocity…')}
             <Show when={status().tuning?.error}><small>Chart holds last valid route.</small></Show>
           </span>
           <button onClick={() => props.deck.session().nav.keepLastCourse()}>{status().tuning?.error ? 'Undo' : 'Stop'}</button>

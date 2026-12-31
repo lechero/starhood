@@ -96,6 +96,7 @@ export interface HelmView {
 export function HelmHud(props: {
   view: HelmView;
   castOff: () => void;
+  approach?: () => void;
   burn: (axis?: BurnAxis) => void;
   /** Look at what a burn would do without lighting it. */
   consider: (axis?: BurnAxis) => void;
@@ -186,6 +187,11 @@ export function HelmHud(props: {
           <Glyph name="close" size={15} />
         </button>
       </header>
+      <Show when={props.approach && !props.view.swing && props.view.mode !== 'down'}>
+        <button class="uc-approach-key" onClick={() => props.approach?.()}>
+          <Glyph name="orbit" size={18} />{props.view.mode === 'bound' ? 'Change approach' : 'Orbit & approach'}
+        </button>
+      </Show>
       <Show when={props.view.swing}>
         {(swing) => (
           <SwingPlanner

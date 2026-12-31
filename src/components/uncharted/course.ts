@@ -29,7 +29,7 @@ export function plottedDelivery(deck: DeckFrame) {
   const status = deck.status();
   const mark = deck.mark();
   // An onward rendezvous needs another leg after reaching the world.
-  if (!status.planning || !status.course || !mark || status.onward || status.course.target !== mark.world) return;
+  if (!status.planning || !status.course || status.course.approach || !mark || status.onward || status.course.target !== mark.world) return;
   const arrival = status.plot?.legs.at(-1)?.arrival ?? status.course.arrival;
   return deliveryTiming((deck.played() as Game).jobs, mark, arrival, status.voyage.epoch);
 }

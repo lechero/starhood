@@ -48,6 +48,8 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
     Math.floor(interval() / part.seconds) % (part.max + 1);
   const invalid = () => !!status().tuning?.error;
   const plan = () => status().tuning ? status().tuning?.plan : course().plan;
+  const gravity = () => props.deck.session().ship.gravity;
+  const target = () => gravity().layout.indexOf(course().target);
   const toggle = () => {
     select(undefined);
     nav().tune(drive(), manual() ? timing() : undefined, plan() ? undefined : { nodes: [] });
@@ -56,10 +58,17 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
     <div class="uc-burn-plan" aria-label="Flight profile" role="group">
       <Show when={plan()}>{p =>
         <ManeuverEditor course={course()} plan={p()} drive={drive()} timing={manual() ? timing() : undefined}
+          body={gravity().layout.nodes[target()].body} mu={gravity().mu[target()]}
+          approach={status().tuning ? status().tuning?.approach : course().approach}
+          arrive={a => nav().tune(drive(), manual() ? timing() : undefined, p(), a ?? null)}
           origin={props.origin} target={props.target} station={props.station} rating={rating()}
           blocked={invalid() || status().solvingBurns} tune={(g, times, plan) => nav().tune(g, times, plan)} />
       }</Show>
       <Show when={!plan()}>
+      <Show when={course().approach}>
+        <div class="uc-match"><span>{props.station}</span><button class="uc-mode" onClick={() =>
+          nav().tune(drive(), manual() ? timing() : undefined, undefined, null)}>Match station</button></div>
+      </Show>
       <div class="uc-phases" aria-label="Edit flight times" role="group">
         <For each={phases}>{(phase, i) =>
           <button data-phase={phase.key} aria-expanded={selected() === phase.key ? 'true' : 'false'}

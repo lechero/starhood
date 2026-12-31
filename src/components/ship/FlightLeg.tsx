@@ -1,3 +1,4 @@
+import { approachNames } from '~/lib/flight/approach';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import { stageInk } from '~/engine/course-stages';
 import { bearing } from '~/engine/ship-navigation';
@@ -36,7 +37,8 @@ export function FlightLeg(props: {
       ] as const),
       { label: 'Flip', ink: stageInk.flip, at: playhead(c, c.flip), target: 'Ship' },
       { label: 'Brake', ink: stageInk.brake, at: playhead(c, c.brake), target: 'Ship' },
-      { label: 'Dock', ink: stageInk.dock, at: dockingCue(c), target: 'Arrival' },
+      { label: c.approach ? approachNames[c.approach.kind] : 'Dock',
+        ink: stageInk.dock, at: c.approach ? 1 : dockingCue(c), target: 'Arrival' },
     ] as const;
   });
   const active = createMemo(() => {
