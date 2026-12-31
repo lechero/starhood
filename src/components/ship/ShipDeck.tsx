@@ -7651,6 +7651,7 @@ export function ShipDeck(props: {
           <FlightTime
             compact={hasDock()}
             owner={clockOwner()}
+            dayClock={profile().dayClock}
             expanded={tray() === 'clock'}
             expand={() => toggleTray('clock')}
             fleet={encounter.patrol() && !preview()}

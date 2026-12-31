@@ -104,6 +104,8 @@ export interface DeckProfile {
   freeFuel: boolean;
   /** What the name card calls who commands her. Aurora's decks have their own words. */
   rank?: string;
+  /** A shared UTC readout and sun/moon position for decks with a day dial. */
+  dayClock?: (unixSeconds: number) => { iso: string; label: string; turn: number };
   /** The words of the dialog that asks whether to begin again. Aurora's decks have their own. */
   reset?: { title: string; note: string; keep: string; go: string };
   /** The page the deck is on, where that is none of Aurora's three: an article opened from it leads back here. */

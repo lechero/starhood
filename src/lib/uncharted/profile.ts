@@ -4,6 +4,7 @@ import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { siteOf } from './claims';
+import { portTime } from './port-clock';
 import { magpie } from './ship';
 import { townOn } from './towns';
 import { sheet } from './upgrades';
@@ -91,6 +92,7 @@ export const unchartedProfile: DeckProfile = {
   story: null,
   freeFuel: false,
   rank: 'Captain',
+  dayClock: portTime,
   page: '/uncharted',
   reset: {
     title: 'Restart the game?',

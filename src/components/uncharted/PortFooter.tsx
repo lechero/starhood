@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
-import { ClockFace } from '~/components/ship/FlightTime';
+import { ClockFace, DayMarkers } from '~/components/ship/FlightTime';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { hasStarports } from '~/engine/starport-traffic';
@@ -41,26 +41,6 @@ export function PortFooter(props: {
       {props.children}
       <PortClock deck={props.deck} ui={props.ui} room={props.room} />
     </footer>
-  );
-}
-
-function DayMarkers(props: { turn: number }) {
-  return (
-    <svg class="uc-day-markers" viewBox="-50 -50 100 100" aria-hidden="true">
-      <g transform={`rotate(${props.turn})`}>
-        <g transform="translate(0 39)">
-          <circle r="10" fill="#281e14" stroke="#996936" />
-          <circle r="4" fill="#ffce65" />
-          <path d="M0 -7.5v1.6M0 7.5V5.9M-7.5 0h1.6M7.5 0H5.9M-5.3 -5.3l1.2 1.2M5.3 -5.3 4.1 -4.1M-5.3 5.3l1.2 -1.2M5.3 5.3 4.1 4.1"
-            stroke="#ffda82" stroke-width="1.5" stroke-linecap="round" />
-        </g>
-        <g transform={`translate(0 -39) rotate(${-props.turn})`}>
-          <circle r="10" fill="#101e36" stroke="#587fa5" />
-          <path d="M6 2A6.4 6.4 0 1 1-2 -6A6.2 6.2 0 0 0 6 2Z" fill="#c7e5ff" />
-          <circle cx="3.5" cy="-3.5" r="1.2" fill="#e1f3ff" />
-        </g>
-      </g>
-    </svg>
   );
 }
 
