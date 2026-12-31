@@ -3,9 +3,19 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import { hullPose } from '../lib/flight/steering';
 import type { DeckStatus } from './ship-ports';
-import { fleetKey, fleetPositions, plies, type Capital, type FleetRun } from './capitals';
+import { fleetKey, fleetPositions, orbitalFleet, plies, type Capital, type FleetRun } from './capitals';
 import { harbour } from './harbour';
 import { worldFor } from './task-force';
+
+/** Whether her sensors hold a ship now. A deck without a sensor watch is told where every ship is. */
+export const tracked = (s: Pick<DeckStatus, 'watch'>, ship: Capital) => !s.watch || s.watch.tracks.has(fleetKey(ship));
+
+/** The ship to follow to a world from afar: one of those lying there that her
+ * sensors hold, the Vigil last. With none on her sensors there is nobody to follow. */
+export function leadAt(s: DeckStatus, world: string) {
+  const seen = orbitalFleet(world, s).filter((ship) => tracked(s, ship));
+  return seen.find((ship) => ship.hull !== 'vigil') ?? seen[0];
+}
 
 // Reuse the exact orbital fix drawn by the station map. This snapshot only
 // goes to the renderer. The player's orders, clock and stores stay on Aurora.

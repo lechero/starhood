@@ -112,7 +112,7 @@ import { assignedDock } from '~/engine/docking';
 import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor, stationOf } from '~/engine/facilities';
 import { localHost, pinLapsed } from '~/engine/ship-local';
-import { fleetObserver } from '~/engine/fleet-observer';
+import { fleetObserver, leadAt, tracked } from '~/engine/fleet-observer';
 import { harbour } from '~/engine/harbour';
 import { inferredLength } from '~/engine/canon-fleet';
 import {
@@ -463,7 +463,7 @@ export function ShipDeck(props: {
   const observer = createMemo(() => {
     const ship = followingShip();
     const status = snapshot();
-    if (ship && status?.watch && !status.watch.tracks.has(fleetKey(ship))) return;
+    if (ship && status && !tracked(status, ship)) return;
     return ship && status && fleetObserver(status, ship);
   });
   // A ship followed on a run of her own lies at one world, then at the other.
@@ -559,6 +559,9 @@ export function ShipDeck(props: {
     wake();
   }
   function followFleet(ship: Capital, close = false) {
+    const status = snapshot();
+    // Without a track there is no fix to draw her at: the chart would show another ship under her name.
+    if (status && !tracked(status, ship)) return tell(ship.name + ' · No sensor track');
     leaving();
     setPickedShip(undefined);
     if (sheet() === 'course') setSheet(undefined);
@@ -580,7 +583,6 @@ export function ShipDeck(props: {
     setFacility(undefined);
     setFolded(true);
     setDynamics(false);
-    const status = snapshot();
     const found = status && plies(ship) ? fleetObserver(status, ship) : undefined;
     setHost(ship.hull === 'vigil' ? (status?.escortHost ?? ship.id) : (found?.ship.id ?? ship.id));
     aimAtContact(close);
@@ -984,7 +986,7 @@ export function ShipDeck(props: {
     const following = followingShip();
     if (!props.admiral || !ship || !status || engaged() || (following && fleetKey(following) === fleetKey(ship)))
       return;
-    if (status.watch && !status.watch.tracks.has(fleetKey(ship))) return;
+    if (!tracked(status, ship)) return;
     if (authorityFor(ship) === 'hostile' && !session.helmTarget(fleetKey(ship))) return;
     return fleetObserver(status, ship);
   });
@@ -3070,7 +3072,7 @@ export function ShipDeck(props: {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
     const following = followingShip();
-    if (following && current.watch && !current.watch.tracks.has(fleetKey(following))) {
+    if (following && !tracked(current, following)) {
       setFollowingShip(undefined);
       setHost('');
     }
@@ -3884,7 +3886,7 @@ export function ShipDeck(props: {
     if (stop.port) return inspect(stop.port, 'Yard', true);
     if (!stop.ship) return;
     followFleet(stop.ship);
-    tell('Following ' + stop.name + ' · ' + her() + '’s course is still plotted');
+    if (tracked(s(), stop.ship)) tell('Following ' + stop.name + ' · ' + her() + '’s course is still plotted');
   }
   // Docked, with a ship or a named station still to go to: the last leg is
   // plotted from the berth and waits for the word.
@@ -4066,8 +4068,15 @@ export function ShipDeck(props: {
       if (!ships.length) return;
       const status = observer()?.status ?? s();
       const ring = status.orbitFor(world);
-      if (norm(subtract(status.state.position, ring.position)) > 2 * ring.radius)
-        followFleet(ships.find((ship) => ship.hull !== 'vigil') ?? ships[0]);
+      if (norm(subtract(status.state.position, ring.position)) > 2 * ring.radius) {
+        const lead = leadAt(s(), world);
+        if (!lead) {
+          // None of them is on her sensors. The chart is about the world itself, and draws no ship there.
+          if (canLook()) lookFrom(world);
+          return tell(ring.host.name + ' · No sensor track of the ships there');
+        }
+        followFleet(lead);
+      }
       setHost(world);
       setNavigationInk(true);
       const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');

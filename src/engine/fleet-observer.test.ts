@@ -1,9 +1,14 @@
 import { expect, it } from 'vitest';
 import { J2000 } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { fleetFor, fleetKey, fleetPositions, fleetRuns } from './capitals';
-import { fleetObserver } from './fleet-observer';
+import { instruments } from '../lib/uncharted/equipment';
+import { lying } from '../lib/uncharted/test-kit';
+import type { Game } from '../lib/uncharted/types';
+import { fleetFor, fleetKey, fleetPositions, fleetRuns, orbitalFleet } from './capitals';
+import { lookHost, lookPlace } from './chart-look';
+import { fleetObserver, leadAt, tracked } from './fleet-observer';
 import { harbour } from './harbour';
+import { localFrame, orbitScale } from './ship-local';
 import { ShipSession } from './ship-session';
 
 const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -75,4 +80,38 @@ it("follows a ship on a run by the traffic's timetable: at the world she lies at
     }
   }
   for (const [key, saw] of met) expect([...saw].sort(), key).toEqual(['run', 'station/earth', 'station/moon']);
+});
+
+it('goes to a world by a ship her sensors hold, and by none where they hold nobody', () => {
+  const s = new ShipSession(() => {}, J2000, Date.now(), {
+    hull: 'magpie', navy: false, name: 'Windfall', open: () => lying(),
+    instruments: (g, now) => instruments(g as Game, now),
+  }).snapshot(true);
+  const lead = leadAt(s, 'earth')!;
+  expect(s.watch!.tracks.has(fleetKey(lead))).toBe(true);
+  expect(fleetObserver(s, lead)?.ship.id).toBe('earth');
+
+  for (const world of ['uranus', 'neptune', 'mars']) {
+    const there = orbitalFleet(world, s);
+    expect(there.length, world).toBeGreaterThan(0);
+    expect(there.some((ship) => tracked(s, ship)), world).toBe(false);
+    expect(leadAt(s, world), world).toBeUndefined();
+    // The chart is about the world instead: it has the world in the middle, and shows none of them.
+    const at = lookPlace(s, world)!.position;
+    const frame = localFrame(s, 1200, 800, 4, 0.8, lookHost(s, world)!, 0.8, orbitScale(s, world),
+      { admiral: true, hullSize: 44 }, undefined, undefined, { at, focal: 900, mix: 1 });
+    const middle = frame.view.screen(frame.planets.find((p) => p.body.id === world)!);
+    expect(Math.hypot(middle.x, middle.y), world).toBeLessThan(1e-6);
+    expect(frame.fleet, world).toEqual([]);
+    // One of them found is the one to follow, whatever else lies there unseen.
+    const found = there.at(-1)!;
+    const track = [...s.watch!.tracks.values()][0];
+    const seen = { ...s, watch: { ...s.watch!, tracks: new Map([[fleetKey(found), track]]) } };
+    expect(leadAt(seen, world), world).toBe(found);
+  }
+
+  // A deck without a watch still goes by the first of the group, the Vigil last.
+  const admiral = deck().snapshot();
+  expect(leadAt(admiral, 'uranus')).toBe(orbitalFleet('uranus', admiral)[0]);
+  expect(leadAt(admiral, 'earth')?.hull).not.toBe('vigil');
 });
