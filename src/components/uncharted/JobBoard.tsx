@@ -4,11 +4,13 @@ import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { openingCall } from '~/lib/uncharted/highport';
 import { MAX_JOBS, WINDOW_DAYS, accept, cancel, jobSpace, load, loadHours, nextStep } from '~/lib/uncharted/jobs';
+import { jobTrip, type Trip } from '~/lib/uncharted/job-route';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { CourseKey } from './CourseKey';
+import { JobRoute } from './JobRoute';
 import { Icon } from './icons';
 import { contractInfo, jobTab, type JobTab } from './job-board';
 import type { Ui } from './play';
@@ -146,8 +148,14 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
 function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () => void }) {
   let dialog!: HTMLDialogElement;
   const [returning, setReturning] = createSignal(false);
+  const [trip, setTrip] = createSignal<Trip>();
   const row = () => props.info.row;
   const game = () => props.counter.game;
+  function preview() {
+    const { voyage, liveFuel, berth, drive } = props.counter.deck.status();
+    const now = { ...game(), at: voyage.elapsed, epoch: voyage.epoch, fuel: liveFuel };
+    setTrip(jobTrip(now, row(), berth?.slot, drive, props.counter.ui.routeChoice()));
+  }
   const dismiss = () => dialog.close();
   onSettled(() => {
     dialog.showModal();
@@ -170,6 +178,7 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
   }
 
   return (
+    <>
     <dialog ref={dialog} class="uc-job-dialog" aria-label={'Job details for ' + row().title}
       onClose={() => props.onClose()} onClick={e => { if (e.target === dialog) dismiss(); }}>
       <header>
@@ -183,6 +192,9 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
           <Glyph name="right" size={18} />
           <i class="sd-planet" data-id={towns[row().to].world} aria-hidden="true" />{towns[row().to].name}
         </div>
+        <button class="uc-preview-route" aria-haspopup="dialog" onClick={preview}>
+          <Glyph name="orbit" size={19} /> Preview route <Glyph name="right" />
+        </button>
         <JobFacts row={row()} />
         <Show when={props.info.quote}>{sums =>
           <div class="uc-job-costs">
@@ -231,5 +243,9 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
         </Show>
       </footer>
     </dialog>
+    <Show when={trip()} keyed>{plan =>
+      <JobRoute trip={plan} deck={props.counter.deck} remember={props.counter.ui.rememberWindow} onClose={() => setTrip(undefined)} />
+    }</Show>
+    </>
   );
 }

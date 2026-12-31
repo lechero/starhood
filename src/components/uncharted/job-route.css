@@ -1,0 +1,119 @@
+@scope (:root) {
+.uc-preview-route {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  border-radius:10px;border:1px solid #65cbed7a;color:#a6eeff;background:#16405b;font-weight:650;
+}
+.uc-trip-preview {
+  --disc:36px;--line:#9acaeb32;--sub:#adc9dd;--ice:#91e7ff;
+  position:fixed;inset:0;box-sizing:border-box;margin:0;
+  width:100%;height:100dvh;max-height:none;max-width:none;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border:none;color:#edf8ff;background:#040d18;pointer-events:auto;
+  font:530 14px/1.38 var(--font-sans);font-variant-numeric:tabular-nums;text-align:left;
+}
+.uc-trip-preview[open] {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(376px,35vw,490px);
+  grid-template-rows:auto minmax(0,1fr);
+}
+.uc-trip-preview::backdrop {background:#040d18}
+.uc-trip-preview button:focus-visible {outline:2px solid white;outline-offset:2px}
+.uc-trip-preview strong,.uc-trip-preview b {font-weight:650}
+.uc-trip-preview small {font:540 12px/1.35 var(--font-sans);color:var(--sub)}
+.uc-route-bar {
+  grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:10px 18px;
+  background:linear-gradient(105deg,#132f4a,#091928);border-bottom:1px solid var(--line);
+}
+.uc-route-bar button {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 15px;
+  color:var(--ice);background:#183c55;border-radius:11px;border:1px solid #619ebf63;
+}
+.uc-route-bar div {min-width:0;flex:1}
+.uc-route-bar small {color:var(--ice);letter-spacing:.04em}
+.uc-route-bar strong {display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-route-map {
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;
+  background:radial-gradient(ellipse at 50% 40%,#0d2135,#030911 75%);
+}
+.uc-route-map canvas {height:100%;width:100%;min-height:0;min-width:0}
+.uc-route-map p {position:absolute;inset:45% 10% auto;text-align:center;color:var(--sub)}
+.uc-route-ends {display:flex;align-items:center;justify-content:center;gap:9px;padding:14px 6px;font-size:16px;font-weight:650}
+.uc-route-ends svg {color:var(--ice);flex:none}
+.uc-route-ends span:last-child {color:#ffd598}
+.uc-route-totals {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:3px;
+  text-align:center;background:linear-gradient(#0b2031,#081728);border-top:1px solid var(--line);padding:16px 3px;
+}
+.uc-route-totals span,.uc-route-times span {color:var(--sub);font-size:13px}
+.uc-route-totals b,.uc-route-times b {display:block;color:white;margin-top:3px;font:620 clamp(14px,1.3vw,19px)/1.3 var(--font-mono)}
+.uc-route-totals span + span {border-left:1px solid var(--line)}
+.uc-route-totals span:last-child b,.uc-route-list span + span b,.uc-route-work b {color:#8ef0c8}
+.uc-route-panel {
+  background:linear-gradient(145deg,#10293f,#071626 70%);padding:18px 20px 24px;
+  border-left:1px solid var(--line);overflow:auto;overscroll-behavior:contain;outline:none;
+  container-type:inline-size;scrollbar-color:#456a83 transparent;scrollbar-width:thin;
+}
+.uc-route-panel p {color:var(--sub);font-size:13px;margin:6px 0}
+.uc-route-panel h3 {margin:0;color:white;font:650 17px/1.3 var(--font-sans);letter-spacing:-.02em}
+.uc-route-heading,.uc-route-due,.uc-route-bill span,.uc-route-list span,.uc-route-work span {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+}
+.uc-route-heading,.uc-route-due,.uc-route-work span,.uc-route-list span + span {justify-content:space-between}
+.uc-route-heading:not(:first-child) {margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}
+.uc-route-times,.uc-route-bill {display:grid;grid-template-columns:1fr 1fr;gap:8px 15px;margin:13px 0 9px}
+.uc-route-times b {font-size:14px}
+.uc-route-due {color:#ffd598;font-size:13px}
+.uc-route-due b {font:600 14px/1.3 var(--font-mono)}
+.uc-route-bill {background:#030e1b8c;border-radius:10px;padding:11px;font-size:13px;color:#c2dcec}
+.uc-route-bill b {margin-left:auto;color:white}
+.uc-route-bill svg {color:#8ee5fc;width:17px}
+.uc-route-work {padding:12px 14px;margin-top:15px;background:#1a435563;border-radius:12px;border:1px solid #4f9cbc61}
+.uc-route-work h3 {color:var(--ice);font-size:15px}
+.uc-route-work > div {border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.uc-route-work small {display:block;margin-top:2px}
+.uc-route-list {display:grid;gap:8px;margin-top:12px}
+.uc-route-list button {
+  display:grid;gap:5px;text-align:left;padding:11px 12px;color:#e3f2ff;font:540 13px/1.3 var(--font-sans);
+  border:1px solid var(--line);border-radius:11px;background:#10273b;touch-action:manipulation;
+}
+.uc-route-list span:first-child b {margin-right:auto;font-size:14px}
+.uc-route-list button[aria-pressed=true] {border-color:#85e7ff;background:#153e56;box-shadow:inset 3px 0 #85e7ff}
+.uc-route-list em {font:650 12px/1.25 var(--font-sans);color:#92e9ff}
+.uc-trip-preview [data-warn] {color:#ffb394!important}
+@media (hover:hover) {
+  .sd .uc-preview-route:hover,.sd .uc-trip-preview button:hover {border-color:var(--ice,#91e7ff);background:#1b4964}
+}
+@container (max-width:348px) {
+  .uc-route-bill {gap:6px 10px;padding:9px}
+  .uc-route-bill svg {display:none}
+  .uc-route-times b,.uc-route-due b {font-size:12px}
+}
+@container (max-width:285px) {
+  .uc-route-times b {max-width:12ch}
+}
+@media (max-width:850px) {
+  .uc-trip-preview[open] {grid-template-columns:minmax(0,1fr) min(48vw,365px)}
+  .uc-route-ends {font-size:14px;padding:8px}
+  .uc-route-panel {padding:13px}
+  .uc-route-totals {padding:10px 3px}
+  .uc-route-totals span {font-size:12px}
+  .uc-route-totals b {font-size:12px}
+}
+@media (orientation:portrait) and (max-width:950px),(max-width:560px) {
+  .uc-trip-preview[open] {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,46%) minmax(0,1fr)}
+  .uc-route-panel {border-left:0;border-top:1px solid var(--line)}
+}
+@media (max-width:600px),(max-height:520px) {
+  .uc-route-bar {padding:4px 10px;gap:10px;--disc:28px}
+  .uc-route-bar strong {font-size:14px}
+  .uc-route-bar button {padding:0 10px}
+  .uc-route-bar strong {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .uc-route-totals {padding:7px 2px}
+  .uc-route-ends {font-size:13px;padding:6px}
+  .uc-route-panel h3 {font-size:15px}
+  .uc-route-list button {padding:9px}
+}
+@media (max-width:680px) and (orientation:landscape) {
+  .uc-route-totals b {font-size:11px}
+  .uc-route-panel {padding:10px}
+}
+}

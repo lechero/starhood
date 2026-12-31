@@ -167,6 +167,16 @@ A board shows cargo and passengers for the ports on its lanes (see Ports). It ch
 
 The crossing times on the board come from the planner and the date. The Moon to Mars takes 18 days in the best month and 65 in the worst. Mars to Ceres takes 34 to 116.
 
+### Comparing departure windows
+
+In **Postings** or **In hand**, open **Details → Preview route**. The clock stops while the chart is open. **Back** returns to the same job. Looking at a route leaves your orders, cargo and purse untouched.
+
+Highport and Shackleton Port have a direct transfer. For longer trips, **Leave now** means as soon as current work, loading and the launch orbit allow. Navigation checks the fitted drive settings on eight dates, starting today. **Earliest** and **Cheapest** compare the on-time options it found. The prices use the ship’s current load plus this job, the fuel it will burn and the stores it will use. Waiting costs crew wages. Net includes any advance once and allows for late pay, before tips.
+
+Choose a later window to see the local runs that fit. Allow for the trip back, loading and two hours of spare time. Each suggestion stands alone. Wren runs use the shuttle’s own space. The preview sets aside pods, cabins and job slots for work in hand and the proposed job. Reopen the preview after a run or a time skip to check the selected date again.
+
+Unsigned quotes assume you sign now. Waiting to sign risks losing a rotating posting. A signed deadline stays fixed. Choosing a window makes no reservation and starts no flight.
+
 ## The exchange
 
 Each port sells what it makes and buys what it lacks. The table under Goods has every price with its reason.

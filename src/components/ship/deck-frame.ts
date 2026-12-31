@@ -1,3 +1,4 @@
+import type { Course } from '~/lib/flight/navigation';
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
 import type { Capital } from '~/engine/capital-table';
@@ -70,6 +71,8 @@ export interface DeckFrame {
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
   /** Plot a world and optionally a specific local berth or fleet rendezvous. */
   course: (to: string, stop?: string) => void;
+  /** Borrow the Navigation view without changing orders. Release it to resume the deck. */
+  previewRoute(canvas: HTMLCanvasElement, course?: Course): () => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   /** Follow the destination on the live chart without moving the clock. */
