@@ -25,7 +25,9 @@ export function PortFooter(props: {
   fallback: string;
   children: JSX.Element;
 }) {
-  const { game, skipOn } = usePlay(() => props.deck, () => props.ui);
+  const { game, now, skipOn } = usePlay(() => props.deck, () => props.ui);
+  // The game's own time moves on in steps. The clock on the wall does not wait for it.
+  const toGo = createMemo(() => (game().busy ? hoursLeft(game().busy!.until - now()) : ''));
   const advice = createMemo((): ShoreAdvice | undefined => {
     const convoy = game().convoy;
     const reminder = convoyReminder(game());
@@ -34,7 +36,7 @@ export function PortFooter(props: {
     if (!convoy && report?.who === 'Pip' && report.at === game().at) return { text: report.text };
     const work = game().busy;
     // We are paid first. The crew can mend her meanwhile.
-    if (work && !(props.advice && forHere(game()).length)) return { text: work.what + (props.ui.skip() ? '. I’ll pause at the end of the skip.' : ', ' + hoursLeft(work.until - game().at) + ' to go.'), skip: !props.ui.skip() };
+    if (work && !(props.advice && forHere(game()).length)) return { text: work.what + (props.ui.skip() ? '. I’ll pause at the end of the skip.' : ', ' + toGo() + ' to go.'), skip: !props.ui.skip() };
     return props.advice ?? (reminder ? { text: reminder } : undefined);
   });
   const guide = () => {

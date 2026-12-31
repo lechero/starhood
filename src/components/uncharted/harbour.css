@@ -57,7 +57,9 @@
 .uc-payment:disabled > svg,.uc-payment:disabled b {color:#8af0c1}
 .uc-payment:disabled b {font:620 13px/1.3 var(--font-sans)}
 .uc-payment:enabled {box-shadow:inset 3px 0 #fbc86b}
-.uc-payments[data-pick] .uc-payment:enabled {border-color:#72ddff;box-shadow:inset 3px 0 #fbc86b,0 0 0 1px #72ddff,0 0 22px #40b9fc40}
+/* The one Pip means: the first that is due. */
+.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) {color:#062033;background:#a4ecff;border-color:#d6f8ff;box-shadow:0 0 22px #40b9fc40}
+.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) :is(svg,b,small) {color:#0b3047}
 .uc-payment span,.uc-buys span {min-width:0}
 .uc-office small,.uc-route small {text-transform:none;letter-spacing:0}
 .uc-payment small,.uc-buys small {display:block;margin-top:3px;color:#b9d1e4;font:530 12px/1.18 var(--font-sans)}

@@ -23,7 +23,7 @@ import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
-import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
+import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { HeatReading } from './HeatReading';
@@ -289,6 +289,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     const text = moon ? moonFlight(game(), status.phase, status.destination?.port.name, 1 - left / (course.arrival - course.departure)) : longLeg(game(), status.phase, course.target, left);
     // Engines now brake for half the way, so only the last day of a long leg is an approach. The first crossing is told all the way.
     if (!text) return;
+    if (status.paused && turnOnWord(game()) && Math.abs(now() - course.flip) < 1) return { text: turnCall, turn: true, close: true };
     // On the small jets there is nothing left to choose, and nothing to follow that is not on the screen.
     const jets = docking && props.deck.phaseLabel() === 'Docking';
     return { text: jets ? berthing(course.target) : text, docking: docking && !jets, close: docking || moon };
@@ -301,7 +302,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       if (entry && !previous.includes(entry)) props.deck.tell('Pip · ' + entry.text);
     },
   );
-  // Her crossings are watched while Pip leads: the approach on the chart, then the ship at her new berth.
+  // Her crossings are watched while Pip leads: from beside her as she leaves, and at her new berth.
   const scene = createMemo(() => {
     const g = game(), status = props.deck.status();
     if (!g.story || g.story.chapter > LED || g.meeting || hunted(g) || status.planning || props.deck.preview() || props.ui.board()) return;
@@ -311,6 +312,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     () => scene(),
     (now, before) => {
       if (!before || now === before) return;
+      // The world she leaves is worth a look over the shoulder.
+      if (now === 'away' && before === 'port') props.deck.watchShip();
       // Close on the hull the braking burn is the better picture.
       if (now === 'approach' && props.deck.onRoute()) props.deck.watchArrival();
       if (now === 'port') props.deck.watchShip();
@@ -372,7 +375,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       run: () => board('port', false),
     };
     const flight = crossing();
-    if (flight?.docking) return {
+    if (flight?.turn) return {
+      label: 'Turn her round', title: 'Turn the ship, engines first', hint: flight.text,
+      run: () => { props.deck.watchShip(); props.deck.pause(false); },
+    };
+    // Beside the ship it is all there to be seen. From a chart Pip shows the way.
+    if (flight?.docking && !props.deck.onShip()) return {
       label: 'Watch docking', title: 'Follow the approach', hint: flight.text,
       run: () => { props.deck.watchArrival(); togglePip(); },
     };

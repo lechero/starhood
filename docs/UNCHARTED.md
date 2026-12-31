@@ -15,7 +15,7 @@ During a skip, your room shrinks to the lower left. The camera closes in on the 
 3. Under **In hand**, choose **Load both**, then **Skip ahead**.
 4. At the **Harbour office** one bill covers docking fees, wages, fuel and food for **Shackleton Port**. **Pay it all** settles it. You can also buy each on its own below it: **Fill the tanks**, **Add 1 tonne**, or stores for any port.
 5. Choose **Plot course**. The sheet shows the time, the fuel left and how early you arrive. **Execute** starts the crossing, **Preview** flies it on the chart first, and **Adjust** opens the burns. Pip checks the earliest deadline among the jobs loaded for that port.
-6. Pip talks you through the burn, the coast, the turn and the docking. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
+6. Pip talks you through the burn, the coast, the turn and the docking. Before the turn the ship waits for you: choose **Turn her round** when you are ready. On later crossings she turns by herself. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
 7. If the purse could not settle wages as she came in, they join the next bill.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
@@ -49,6 +49,8 @@ Check **Standing** for the owner’s other ports. Every pod supplied and every o
 The course ends at the **Arrival** ring, where the assigned berth or orbital entry point will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
 
 Follow the same colours on the chart and flight controls. Amber marks departure and correction burns, cyan the coast and gravity pass, violet the flip and braking burn, and mint the docking approach. At long range several manoeuvres can fall within one pixel. Their labels share a pin at that scale. Zoom in to separate them.
+
+With the clock on **Auto** a crossing takes about half a minute to watch, whether it lasts a day or two months. The burn, the turn, the brakes and the berth get most of it, and the empty stretch between them goes by faster the further you are from either end. In the **Ship** view the camera looks back at the world you leave, then ahead to the one you are bound for. Drag to look around for yourself. The target key below the zoom rail brings that view back.
 
 Worlds keep moving while you fly. Small marks such as **+6h** and **+12h** stand on your track and again on the destination’s, so you can compare where both will be at the same hour. The solid globe labelled **now** is the destination today. The outlined one at the end of your track is the same world when you dock.
 

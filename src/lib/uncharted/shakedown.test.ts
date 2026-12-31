@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { tick } from './game';
 import { buyFuel, buyProvisions, departureBill, payBerth, payCrew, settleBill } from './harbour';
 import { accept, board, handOver, load, settlement } from './jobs';
-import { berthing, marsOffer, moonArrival, moonFlight, officeAdvice, phobosAdvice, shackletonAdvice } from './shakedown';
+import { berthing, marsOffer, moonArrival, moonFlight, officeAdvice, phobosAdvice, shackletonAdvice, turnOnWord } from './shakedown';
 import { advanceStory, leaveStory, nextOrder, readCard } from './story';
 import { facts, lying, ok } from './test-kit';
 import { cr, DAY, type Game } from './types';
@@ -83,8 +83,12 @@ it.each(['first-machinery', 'first-survey'])('follows both jobs through docking 
   expect(moonFlight(flight, 'braking', 'Selene 01')).toMatch(/Shackleton Port.*docks us at Selene 01/);
   expect(moonFlight(flight, 'coasting', 'Selene 01', 0.2)).toMatch(/Engines off/);
   expect(berthing('mars')).not.toBe(berthing('moon'));
-  // The turn is over in a moment, so it is told of before it comes, and in the same words.
-  expect(moonFlight(flight, 'coasting', 'Selene 01', 0.7)).toBe(moonFlight(flight, 'flipping', 'Selene 01'));
+  // The turn is told of before it comes. On this crossing it waits for the captain's word.
+  expect(moonFlight(flight, 'coasting', 'Selene 01', 0.7)).toMatch(/Next we turn round/);
+  expect(moonFlight(flight, 'flipping', 'Selene 01')).toMatch(/Round we go/);
+  expect(turnOnWord(flight)).toBe(true);
+  expect(turnOnWord({ ...flight, story: { ...flight.story!, chapter: 3 } })).toBe(false);
+  expect(turnOnWord(leaveStory(flight))).toBe(false);
   expect(shackletonAdvice(flight)).toBeUndefined();
   let g = tick(flight, facts(flight.at + 1.1 * DAY, 'moon'));
   expect(moonFlight(g, 'braking')).toBeUndefined();

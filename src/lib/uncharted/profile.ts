@@ -1,6 +1,7 @@
 import { UNCHARTED_KEY } from './captain';
 import { LOW_DRIVES } from '../flight/controls';
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
+import { voyageStep } from '../flight/voyage-pace';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
@@ -11,6 +12,7 @@ import { instruments } from './equipment';
 import { huntPace } from './hunt';
 import { dockedAt } from './lounge';
 import { portTime, restAt } from './port-clock';
+import { turnOnWord } from './shakedown';
 import { magpie } from './ship';
 import { townOn } from './towns';
 import { sheet } from './upgrades';
@@ -90,6 +92,9 @@ export const unchartedGame: DeckGame<Game> = {
   instruments,
   pace: huntPace,
   rest: restAt,
+  step: voyageStep,
+  card: '.uc-bubble',
+  turn: turnOnWord,
   drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],
   startFuel: START_FUEL_KG,
   hold: courseHold,
