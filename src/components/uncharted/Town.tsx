@@ -7,7 +7,7 @@ import { fresh, round, DEAR_ROUND, ROUND, ROUNDS_A_CALL, rumourKinds } from '~/l
 import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn, type Site } from '~/lib/uncharted/claims';
 import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
 import { highportAdvice } from '~/lib/uncharted/highport';
-import { moonArrival, shackletonAdvice } from '~/lib/uncharted/shakedown';
+import { moonArrival, phobosAdvice, phobosFreight, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
@@ -154,7 +154,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   };
   const crossing = createMemo(() => {
     if (place() !== 'harbour') return;
-    const job = game().jobs.find(j => j.loaded && j.to !== props.town) ?? game().jobs.find(j => j.to !== props.town);
+    const job = phobosFreight(game()) ?? game().jobs.find(j => j.loaded && j.to !== props.town) ?? game().jobs.find(j => j.to !== props.town);
     if (job) return { to: towns[job.to].name, ...crossingSupplies(game(), props.town, job.to) };
   });
   const matters = () => {
@@ -169,7 +169,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   };
   const offers = createMemo(() => board(game(), props.town, fuel()));
   const advice = createMemo(() => {
-    const tip = highportAdvice(game(), place(), offers) ?? shackletonAdvice(game(), place());
+    const tip = highportAdvice(game(), place(), offers) ?? shackletonAdvice(game(), place()) ?? phobosAdvice(game(), place(), fuel());
     if (tip) return tip;
     const paid = receipt();
     if (paid && place() === 'jobs') return {

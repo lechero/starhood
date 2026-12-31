@@ -1,11 +1,39 @@
 import { expect, it } from 'vitest';
 import { tick } from './game';
-import { payBerth } from './harbour';
+import { buyFuel, buyProvisions, crossingSupplies, payBerth, payCrew } from './harbour';
 import { accept, board, handOver, load, settlement } from './jobs';
-import { moonArrival, moonFlight, shackletonAdvice } from './shakedown';
+import { moonArrival, moonFlight, phobosAdvice, shackletonAdvice } from './shakedown';
 import { advanceStory, leaveStory, nextOrder, readCard } from './story';
 import { facts, lying, ok } from './test-kit';
 import { cr, DAY } from './types';
+
+it('guides the signed Phobos load through the port clock, fees, wages, fuel, stores and deadline', () => {
+  let g = lying('shackleton');
+  const job = board(g, 'shackleton').find(o => o.id === 'first-propellant')!;
+  expect(phobosAdvice(g, 'jobs', 11000)).toBeUndefined();
+  g = ok(accept(g, job));
+  expect(phobosAdvice(g, 'jobs', 11000)).toMatchObject({ pick: job.id, text: expect.stringMatching(/Load it.*18 pods.*Skip ahead/) });
+  expect(phobosAdvice(g, undefined, 11000)?.door).toBe('jobs');
+  expect(phobosAdvice(g, 'bar', 11000)).toBeUndefined();
+  expect(phobosAdvice(leaveStory(g), 'jobs', 11000)).toBeUndefined();
+  expect(phobosAdvice({ ...g, jobs: [{ ...g.jobs[0], recipient: 'fleet/courier' }] }, 'jobs', 11000)).toBeUndefined();
+  g = ok(load(g, job.id));
+  expect(phobosAdvice(g, 'jobs', 11000)).toBeUndefined();
+  g = tick(g, facts(g.busy!.until + 1, 'moon', 'parked', 1, 11000));
+  const office = (fuel = 11000) => phobosAdvice(g, 'harbour', fuel)?.text;
+  expect(phobosAdvice(g, 'jobs', 11000)).toMatchObject({ door: 'harbour', text: expect.stringContaining('18 pods aboard') });
+  expect(office()).toContain('docking fees');
+  expect(phobosAdvice({ ...g, purse: 0 }, 'harbour', 11000)?.text).toContain('shuttle');
+  g = ok(payBerth(g));
+  expect(office()).toContain('Crew wages');
+  g = ok(payCrew(g));
+  expect(office()).toContain('Fill the tanks');
+  g = ok(buyFuel(g, 'shackleton', 1000));
+  const trip = crossingSupplies(g, 'shackleton', 'phobos-yard');
+  expect(office(12000)).toContain('Provisions');
+  g = ok(buyProvisions(g, 'shackleton', trip.stores));
+  expect(office(12000)).toMatch(/Navigation.*deadline/);
+});
 
 function crossing(ids: string[]) {
   let g = ok(payBerth(readCard(lying())));
