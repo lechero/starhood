@@ -7,7 +7,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { actionPlot, zoomTo } from '~/engine/uncharted/skirmish-chart';
 import { sourceInk } from '~/lib/flight/orbit-sensors';
 import { partReach, tacticalReach } from '~/lib/flight/ranges';
-import { distressRoutes } from '~/lib/uncharted/distress';
+import { distressRoutes, patrolRoutes } from '~/lib/uncharted/distress';
 import { km, rechargeIn } from '~/lib/uncharted/equipment';
 import { remaining } from '~/lib/uncharted/port-clock';
 import { answers, LIMP_HULL, payToll, run, salvageFor } from '~/lib/uncharted/raiders';
@@ -26,10 +26,13 @@ const timer = (seconds: number) => [Math.floor(seconds / 60), Math.floor(seconds
 
 export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g: Game) => Did) => void }) {
   const { game, act, now, fuel } = usePlay(() => props.deck, () => props.ui);
+  const [radioOnly, setRadioOnly] = createSignal(false);
   const sky = createMemo(() => {
     const s = props.deck.status();
     const masks = s.watch?.masks ?? [];
-    return { masks, drone: s.watch?.drone, routes: distressRoutes(s.jd, s.state.position, s.bodies, masks) };
+    const stations = distressRoutes(s.jd, s.state.position, s.bodies, masks);
+    const routes = radioOnly() ? stations : patrolRoutes(game(), stations, masks);
+    return { masks, drone: s.watch?.drone, routes };
   });
   const picture = createMemo(() => skirmish(game(), sky(), now()));
   type Detail = 'run' | 'pay' | 'log' | 'help';
@@ -102,7 +105,8 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
       setBusy(false);
       const after = picture();
       if (!auto() || !after || after.done || before.early !== after.early ||
-          (before.replyIn && !after.replyIn) || after.incoming || after.close || after.t.distance >= before.t.distance || !after.gunHold ||
+          (before.replyIn && !after.replyIn) || (before.arrivalIn && !after.arrivalIn) ||
+          (!before.patrol?.fire && after.patrol?.fire) || after.incoming || after.close || after.t.distance >= before.t.distance || !after.gunHold ||
           (!before.report && after.report) || (!after.missileHold && before.missileHold)) {
         setAuto(false);
         return;
@@ -122,15 +126,18 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
     if (p.t.escape) return 'Return to the planned crossing. No toll or salvage.';
     if (p.done) return p.won ? 'The raider is breaking off.' : 'The tug will meet us at port.';
     if (p.early) {
+      if (p.patrol) return p.arrivalIn ? 'Advance to bring the patrol alongside. No missile cover until arrival.' :
+        'The patrol is holding fire until the courier identifies itself.';
       if (p.t.distress) return p.replyIn ? 'Our position is public. Keep flying while we wait for a reply.' : 'They ignored the warning. Expect missiles after contact.';
       if (p.t.drift) return p.drift.charges ? 'Each burst shifts the projected crossing. Fire again in the same direction to increase drift or the other way to cancel it.' : 'Coast to the crossing. Calling for help gives away our position.';
       if (p.pulseLeft) return 'Wait for the pulse to fade before going cold.';
       return 'Go cold to change course quietly, send a distress call or wait for contact.';
     }
     if (p.incoming) {
-      if (p.screen || p.spotted) return (p.screen?.wing ?? 'Scout') + ' covers the second missile. You can fire.';
+      if (p.cover) return p.cover + ' covers the second missile. You can fire.';
       return 'Evade to dodge the second missile. Otherwise expect 8 hull damage.';
     }
+    if (p.patrol?.fire) return p.patrol.ship + ' can hit for ' + p.patrol.damage + ' on the next turn. Advance to let the patrol fire, or attack together.';
     if (p.blocked) return p.blocked + ' blocks the shot. Hold fire until the bearing clears.';
     if (!p.report) return 'Radar gets a fix but draws missiles. Stay quiet to wait for infrared.';
     if (!p.gunHold) return 'Fire to drive them off at ' + p.breakAt + ' hull.' + (p.close ? ' Their guns can hit us too.' : '');
@@ -146,8 +153,12 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
   // Keep the immediate decision on the chart and the full account in the log.
   function headline(p: Picture) {
     if (p.done) return p.t.log[0];
-    if (p.incoming) return 'Missiles inbound · ' + (p.screen ? p.screen.wing + ' covering' :
-      p.spotted ? 'Scout covering' : 'Evade or lose 8 hull');
+    if (p.incoming) return 'Missiles inbound · ' + (p.cover ? p.cover + ' covering' : 'Evade or lose 8 hull');
+    if (p.patrol && !p.t.patrolHit) {
+      if (p.arrivalIn) return p.patrol.ship + ' inbound · ' + km(p.patrol.distance) + ' · ' + timer(p.arrivalIn);
+      if (p.patrol.fire) return p.patrol.ship + ' in range · Advance for support fire';
+      return p.patrol.ship + ' on station · ' + (p.early ? 'Holding fire' : 'Covering');
+    }
     if (p.early && !p.t.distress) {
       if (p.t.drift) return p.drift.charges ? 'Cold thrusters · ' + p.drift.impulse.toFixed(2) + ' m/s per jet' : 'Jets spent · Coast to intercept';
       if (p.pulseLeft) return 'Pulse active · ' + timer(p.pulseLeft) + ' until silent';
@@ -193,7 +204,8 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
           <Show when={!pic().t.escape}>
             <div class="ur-signal" style={{ '--signal': sourceInk[pic().report?.source ?? 'Radar'] }}>
               <Glyph name="signal" size={15} />
-              <strong>{pic().early && pic().report?.source === 'Infrared' ? 'Passive IR' : pic().report?.source ?? 'Bearing only'}</strong>
+              <strong>{pic().report?.via ? pic().report!.via + ' radar' :
+                pic().early && pic().report?.source === 'Infrared' ? 'Passive IR' : pic().report?.source ?? 'Bearing only'}</strong>
               <span>{pic().report ? (pic().early ? '~' : '') + km(pic().t.distance) + ' · ' + pic().step.speed.toFixed(1) + ' km/s' : 'Silent courier'}</span>
             </div>
           </Show>
@@ -230,8 +242,8 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     <button class="ur-radio" onClick={() => pic().t.distress ? show('log') : show('help')}
                       disabled={busy()} aria-haspopup="dialog" aria-label={pic().t.distress ? undefined : 'Call for help'}>
                       <EncounterPod instrument="radio" />
-                      <span>{pic().t.distress ? pic().replyIn ? 'Reply' : 'Arrival' : 'SOS'}
-                        <Show when={pic().t.distress}><small>{pic().replyIn ? timer(pic().replyIn!) : eta(pic().arrivalIn!)}</small></Show>
+                      <span>{pic().t.distress ? pic().replyIn ? 'Reply' : pic().arrivalIn ? 'Arrival' : 'Patrol' : 'SOS'}
+                        <Show when={pic().t.distress}><small>{pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? eta(pic().arrivalIn!) : 'On station'}</small></Show>
                       </span>
                     </button>
                     <Show when={!pic().t.distress}>
@@ -284,10 +296,10 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                         <span>Salvo ×{game().salvos ?? 0}<small>{aim(pic().missileHold, pic().missileChance)}</small></span>
                       </button>
                     </Show>
-                    <button class="ur-quiet" data-urgent={pic().incoming && !pic().spotted && !pic().screen}
+                    <button class="ur-quiet" data-urgent={pic().incoming && !pic().cover}
                       disabled={busy() || auto() || (!pic().incoming && !pic().close)} onClick={() => move('evade')}>
                       <EncounterPod instrument="evade" />
-                      <span>Evade<small>{game().bench.decoys && (pic().close || (!pic().spotted && !pic().screen)) ? game().bench.decoys + ' decoys' : 'Turn away'}</small></span>
+                      <span>Evade<small>{game().bench.decoys && (pic().close || (!pic().cover)) ? game().bench.decoys + ' decoys' : 'Turn away'}</small></span>
                     </button>
                   </Show>
                 </nav>
@@ -298,7 +310,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     <button class="ur-call" aria-label={pic().t.distress ? 'Distress call status' : 'Call for help'}
                       title={pic().t.distress ? pic().t.distress!.ship : 'Call for help'} disabled={busy()}
                       onClick={() => show(pic().t.distress ? 'log' : 'help')}>
-                      <Glyph name="signal" size={16} /><small>{pic().t.distress ? pic().replyIn ? timer(pic().replyIn!) : eta(pic().arrivalIn!) : 'SOS'}</small>
+                      <Glyph name="signal" size={16} /><small>{pic().t.distress ? pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? eta(pic().arrivalIn!) : 'Here' : 'SOS'}</small>
                     </button>
                   }>
                     <button title="Fit encounter" aria-label="Fit" onClick={() => scaleTo(1)}><Glyph name="focus" /></button>
@@ -368,9 +380,16 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
           </header>
           <Show when={dialog() === 'log'}>
             <p class="ur-tip">{advice(pic())}</p>
-            <Show when={!pic().done && pic().t.distress}>{call =>
-              <p>{call().force} · {call().ship}<br />
-                {pic().replyIn ? 'Radio reply in ' + timer(pic().replyIn!) : 'Warning ignored'} · Arrival in {eta(pic().arrivalIn!)}</p>
+            <Show when={pic().t.distress}>{call =>
+              <Show when={call().patrol} fallback={
+                <Show when={!pic().done}><p>{call().force} · {call().ship}<br />
+                  {pic().replyIn ? 'Radio reply in ' + timer(pic().replyIn!) : 'Warning ignored'} · Arrival in {eta(pic().arrivalIn!)}</p></Show>
+              }>{pair =>
+                <p class="ur-cover">{call().force} · {pic().replyIn ? 'Reply in ' + timer(pic().replyIn!) :
+                  pic().arrivalIn ? 'Inbound · ' + eta(pic().arrivalIn!) : 'On station'}<br />
+                  {call().ship} · Radar &amp; rail · {km(tacticalReach.rail)}<br />
+                  {pair().wing} · Missile defense</p>
+              }</Show>
             }</Show>
             <Show when={!pic().early && !pic().t.escape} fallback={
               <p>Passive infrared estimates range from heat. No transponder reply. Each cold jet adds {pic().drift.impulse.toFixed(2)} m/s without lighting the drive.</p>
@@ -386,13 +405,25 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
             <ol><For each={pic().t.log}>{entry => <li>{entry}</li>}</For></ol>
           </Show>
           <Show when={dialog() === 'help'}>
-            <p>One broadcast ends silent running and can draw missiles. A warning may turn them away before help arrives.</p>
-            <Show when={sky().routes.length} fallback={<p>No station has a clear link to an available patrol.</p>}>
+            <div class="ur-dispatch" role="group" aria-label="Type of help">
+              <button aria-pressed={radioOnly() ? 'false' : 'true'} onClick={() => setRadioOnly(false)}><Glyph name="shield" size={16} /> Send patrol</button>
+              <button aria-pressed={radioOnly() ? 'true' : 'false'} onClick={() => setRadioOnly(true)}><Glyph name="signal" size={16} /> Radio warning</button>
+            </div>
+            <p>One call. Broadcasting ends silent running and can draw missiles.</p>
+            <Show when={sky().routes.length} fallback={<p>{radioOnly() ? 'No station has a clear link.' : 'No nearby patrol has a clear path. Try a radio warning.'}</p>}>
+              <p class="ur-tip">{radioOnly() ? 'A station can challenge the raider over the radio. Help from port takes longer.' :
+                'A pair already on the lane will join you. The lead fires on the raider. The wing covers incoming missiles.'}</p>
               <For each={sky().routes}>{route =>
-                <button class="ur-station" onClick={() => move(route.channel)}>
-                  <b>{route.force} <span>{route.chance}% to deter</span></b>
-                  <span>{route.ship} · {route.port}</span>
-                  <small>Reply {timer(route.reply)} · Arrival {eta(route.arrival)}</small>
+                <button class="ur-station" data-channel={route.channel} onClick={() => move(route.channel)}>
+                  <Show when={route.patrol} fallback={
+                    <><b>{route.force} <span>{route.chance}% to deter</span></b>
+                      <span>{route.ship} · {route.port}</span>
+                      <small>Reply {timer(route.reply)} · Arrival {eta(route.arrival)}</small></>
+                  }>{pair => <>
+                    <b>{route.force} <span>ETA {timer(route.arrival)}</span></b>
+                    <span>{route.ship} &amp; {pair().wing}</span>
+                    <small>{route.channel === 'navy' ? 'Heavy rail' : 'Police cutters'} · Reply {timer(route.reply)}</small>
+                  </>}</Show>
                 </button>
               }</For>
             </Show>

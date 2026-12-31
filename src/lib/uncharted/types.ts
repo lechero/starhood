@@ -208,7 +208,6 @@ export interface Assay {
   /** The price went up with the news. Buy before this day to pay the old one. */
   graceUntil?: number;
 }
-/** One saved tactical turn. The crossing clock stays held while orders are given. */
 export interface DistressRoute {
   channel: 'guard' | 'navy';
   force: string;
@@ -217,8 +216,12 @@ export interface DistressRoute {
   reply: number;
   arrival: number;
   chance: number;
+  /** A direct call to a pair already on the lane. Absent for station radio. */
+  patrol?: { wing: string; distance: number };
 }
+/** One saved tactical turn. The crossing clock stays held while orders are given. */
 export interface Skirmish {
+  patrolHit?: number;
   drift?: { offset: number; speed: number; charges: number };
   distress?: DistressRoute & { sent: number };
   escape?: 'slipped' | 'warned' | 'rescued';

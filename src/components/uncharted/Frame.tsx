@@ -261,14 +261,15 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const view = () => props.deck.preview() ? 'preview' : props.deck.helm.shown() ? 'helm' :
     convoyPhase() ?? (props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
     crossing() ? (props.deck.status().phase === 'braking' ? 'approach' : 'crossing') : 'deck');
-  const expanded = createMemo(() => {
-    if (props.ui.board() || props.deck.sheet() || props.deck.fan.open() || props.deck.camera.open()) return false;
+  const briefing = createMemo(() => {
     const g = game();
     if (g.meeting || g.signal || unread(g)) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
     return !!convoyPhase() || view() === 'arrival' || view() === 'approach' || (view() === 'deck' && !!firstBriefing(g));
   });
+  // View opens clear of Pip. The card stays up, so the zoom rail above it keeps its length.
+  const expanded = createMemo(() => briefing() && !props.ui.board() && !props.deck.sheet() && !props.deck.fan.open());
   const togglePip = () => {
     if (props.ui.board()) props.ui.setBoard(undefined);
     if (props.deck.sheet() || props.deck.fan.open() || props.deck.camera.open()) props.deck.change();
@@ -401,7 +402,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
         <Advisor
-          mark={mark()} open={expanded()} toggle={togglePip}
+          mark={mark()} open={expanded()} held={briefing()} toggle={togglePip}
           purse={cr(game().purse)} ledger={() => board('ledger')}
           course={toggleCourse} courseOpen={props.deck.sheet() === 'course'} step={advice()}
           port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}

@@ -6,6 +6,7 @@ import { subtract } from '../flight/propagator';
 import { BEARING_ERROR, QUIET_RANGE, frigateMetres, partReach, radarReach, reconCraft, silentRange, tacticalReach } from '../flight/ranges';
 import { escort, inFormation } from './convoys';
 import { fightPoints, runPoints } from './crew';
+import { patrolAt } from './distress';
 import { chinGun, instruments, loaded, probeLeft, pulse, rechargeIn, sweepLeft, sweepSeconds } from './equipment';
 import { massOf } from './game';
 import { magpie } from './ship';
@@ -103,8 +104,10 @@ export function skirmish(g: Game, sky: Sky, now: number) {
   const mask = blocker(sky.masks, origin, target);
   const spotted = !!drone && radio.droneLinked && !blocker(sky.masks, drone, target) &&
     Math.hypot(...subtract(target, drone)) <= droneRadar;
+  const patrol = patrolAt(t, target, sky.masks, early, radarReach(courier));
   const report: Report | undefined = radio.read(target, courier, !early) ??
-    (spotted ? { source: 'Drone', blockedBy: mask?.name } : undefined);
+    (spotted ? { source: 'Drone', blockedBy: mask?.name } : undefined) ??
+    (patrol?.tracking ? { source: 'Radar', via: patrol.ship, blockedBy: mask?.name } : undefined);
   const gun = chinGun(g);
   const ir = silentRange(courier) * fit.gain;
   const radar = radarReach(courier) * fit.gain;
@@ -126,7 +129,8 @@ export function skirmish(g: Game, sky: Sky, now: number) {
   const lost = !won && g.hull <= LIMP_HULL;
   const drift = driftPlan(g, t, step.toContact);
   return {
-    early, drift, replyIn, arrivalIn, signature: t.drift ? silentRange(magpie.metres) : QUIET_RANGE,
+    cover: screen?.wing ?? (patrol?.cover ? patrol.partner : spotted ? 'Scout' : undefined),
+    early, drift, replyIn, arrivalIn, patrol, signature: t.drift ? silentRange(magpie.metres) : QUIET_RANGE,
     t, angle, ownHull: g.hull, drone, droneLinked: radio.droneLinked, spotted, report, blocked: mask?.name,
     gun, gunHold, missileHold, gunChance: chance(82 - 25 * t.distance / gun.km), missileChance: chance(73),
     ir, radar, pulseLeft, screen, step, breakAt, won, lost, done: won || lost || !!t.escape, raider: a.raider,
@@ -210,16 +214,25 @@ export function order(g: Game, action: Order, sky: Sky, now: number): Did {
     } else events.push(label + ' misses.');
   }
   if (p.screen && p.close && t.hull > p.breakAt) hit(escortDamage, p.screen.lead);
+  t.patrolHit = undefined;
+  if (p.patrol?.fire && t.hull > p.breakAt) {
+    t.patrolHit = Math.min(t.hull, p.patrol.damage);
+    hit(t.patrolHit, p.patrol.ship);
+    if (t.hull <= p.breakAt) {
+      t.escape = 'rescued';
+      events.unshift(p.patrol.ship + ' drives the raider off.');
+    }
+  }
   // A decisive hit prevents another gun burst. An incoming salvo is already in flight.
   const evade = action === 'evade';
   if (evade && !p.incoming && !p.close) return no('No incoming fire.');
-  const decoy = evade && !!g.bench.decoys && (p.close || (!p.screen && !p.spotted));
+  const decoy = evade && !!g.bench.decoys && (p.close || !p.cover);
   if (decoy) next = { ...next, bench: { ...next.bench, decoys: g.bench.decoys - 1 } };
   let damage = 0;
   if (p.incoming) {
     t.volley = 'spent';
-    if (p.screen) events.push('PD stops one. ' + p.screen.wing + ' intercepts the other.');
-    else if (p.spotted) events.push('Scout guides PD. Both missiles stopped.');
+    if (p.cover === 'Scout') events.push('Scout guides PD. Both missiles stopped.');
+    else if (p.cover) events.push('PD stops one. ' + p.cover + ' intercepts the other.');
     else if (evade) events.push(decoy ? 'PD stops one. Decoys draw off the other.' : 'PD stops one. We dodge the other.');
     else {
       damage += 8;
@@ -251,7 +264,13 @@ export function order(g: Game, action: Order, sky: Sky, now: number): Did {
   }
   const call = t.distress;
   if (call && t.hull > p.breakAt && next.hull > LIMP_HULL) {
-    if (t.elapsed >= call.sent + call.arrival) {
+    if (call.patrol) {
+      if (p.arrivalIn && t.elapsed >= call.sent + call.arrival) {
+        events.unshift(call.ship + ' on station. ' + call.patrol.wing + ' covering.');
+      } else if (p.replyIn && t.elapsed >= call.sent + call.reply) {
+        events.unshift(call.ship + ' and ' + call.patrol.wing + ' inbound.');
+      }
+    } else if (t.elapsed >= call.sent + call.arrival) {
       t.escape = 'rescued';
       events.unshift(call.ship + ' is on station. The raider turns away.');
     } else if (t.elapsed >= call.sent + call.reply && p.replyIn) {
@@ -266,6 +285,8 @@ export function order(g: Game, action: Order, sky: Sky, now: number): Did {
     t.volley = 'incoming';
     events.unshift('Two missiles inbound.');
   }
+  if (!events.length && p.patrol) events.push(p.arrivalIn ? p.patrol.ship + ' closing on our position.' :
+    p.early ? 'Patrol holding fire until identification.' : p.patrol.ship + ' waiting for a clear shot.');
   if (!events.length) events.push(t.drift ? 'Coasting dark across their search track.' : 'Holding course. The signal is closing.');
   return save();
 }
