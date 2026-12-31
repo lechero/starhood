@@ -266,7 +266,7 @@ function drawDial(
   ctx.restore();
   ctx.save();
   ctx.globalAlpha *= 1 - transfer;
-  for (const ring of rings) {
+  for (const ring of status.watch?.fit.bands ?? (status.merchantFleet ? [] : rings)) {
     const d = dial.toPixels(ring.km);
     if (d > r + 0.5 || d < dial.inner) continue;
     ctx.setLineDash([...ring.dash]);
@@ -320,7 +320,7 @@ type Track = {
   inspect?: string;
 };
 
-type ScopeStatus = ShipStatus & Partial<Pick<DeckStatus, 'orbit' | 'local'>>;
+type ScopeStatus = ShipStatus & Partial<Pick<DeckStatus, 'orbit' | 'local' | 'watch'>>;
 
 export type ScopeTraffic = { exchange: Exchange; now: number; assigned: boolean };
 // Local traffic runs on the exchange clock. The approach is a schematic
@@ -416,6 +416,7 @@ function nearbyTracks(s: ScopeStatus) {
     tracks.push({ body: moon.body, relative: subtract(moon.relative, fromHost), kind: 'moon' });
   }
   for (const { ship, offset } of fleetPositions(s, ring)) {
+    if (s.watch && !s.watch.tracks.has(fleetKey(ship))) continue;
     tracks.push({
       body: { id: fleetKey(ship), name: ship.name, radiusKm: 0, color: '#91ccff' },
       relative: subtract(offset, fromHost),
@@ -859,7 +860,7 @@ export function drawRangeScope(
   const bearings = [-30, 57, -125, 135, 180];
   ctx.save();
   ctx.globalAlpha *= 1 - transfer;
-  for (const [i, ring] of rings.entries()) {
+  for (const [i, ring] of (s.watch?.fit.bands ?? (s.merchantFleet ? [] : rings)).entries()) {
     if (transfer === 1) break;
     const d = dial.toPixels(ring.km);
     if (d > r + 0.5 || d < dial.inner) continue;
@@ -868,7 +869,7 @@ export function drawRangeScope(
     const distance = Math.max(d, dial.inner + height / 2 + 3);
     const place = (text: string) =>
       [0, 45, -45, 90, -90, 180, 15, -15].some((offset) => {
-        const a = ((bearings[i] + offset) * TAU) / 360;
+        const a = ((bearings[i % bearings.length] + offset) * TAU) / 360;
         const pos = dial.point(a, distance);
         return badge(text, pos.x, pos.y, ring.color);
       });

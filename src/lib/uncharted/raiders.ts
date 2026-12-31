@@ -2,11 +2,12 @@ import { escapeOdds, tollFor } from '../world/encounters';
 import { escort, inFormation } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
+import { loaded } from './equipment';
 import { book, note } from './money';
 import { sheet } from './upgrades';
 import { settleOutposts } from './outposts';
 import { RAIDER_DAYS, abroad, raiders } from './raider-crews';
-import { cr, did, no, roll, dayOf, type Did, type Game, type GoodsId, type Meeting } from './types';
+import { cr, did, no, roll, dayOf, DAY, type Did, type Game, type GoodsId, type Meeting } from './types';
 import { crewSay, say } from './words';
 
 // Raiders on the lane: run, fight or pay. A meeting can only happen outside
@@ -33,7 +34,12 @@ export function holdWorth(game: Game) {
  * by the day, so a crossing is as dangerous in a slow month as in a quick one:
  * Mars to Ceres is 0.87 AU of it, about an even chance with a full hold.
  */
-export const meetingChance = (game: Game) => 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000);
+export function meetingChance(game: Game) {
+  // Encounters are drawn once a day. A pulse leaves a bearing for the
+  // next watch even when the two-minute return has faded by the draw.
+  const exposed = game.lastSweep !== undefined && game.at - game.lastSweep < DAY;
+  return 0.15 + 0.65 * Math.min(1, holdWorth(game) / 3_000) + (game.radar ? 0.1 : 0) + (exposed ? 0.2 : 0);
+}
 /** The cutters screen two thirds of the exposure. If a raider gets
  * through, one covers our escape while the other brings her guns to bear. */
 export const escortPoints = 15;
@@ -104,7 +110,9 @@ export function answers(game: Game, drop = 0) {
     ['Her hull and guns against theirs', fightBase(us, them)],
     ...fightPoints(game, s.hullPoints),
   ];
-  if (game.bench.belts) fightParts.push(['Spare belts', 5]);
+  if (game.equipment?.rail) fightParts.push(['Light rail turret', 7]);
+  if (loaded(game)) fightParts.push(['Missile salvo', 10]);
+  if (game.bench.belts) fightParts.push(['Spare gun ammunition', 5]);
   if (convoy) fightParts.push([escort(convoy).lead + ' returns fire', escortPoints]);
   const fight = clamp(fightParts.reduce((n, [, p]) => n + p, 0) / 100);
   return { meeting: m, raider, run, runParts, fight, fightParts, toll: m.toll, canPay: game.purse >= m.toll };
@@ -186,6 +194,7 @@ export function fight(game: Game): Did {
   const a = answers(game);
   if (!a) return no('Nobody is astern.');
   let next = game;
+  if (loaded(game)) next = { ...next, salvos: game.salvos! - 1 };
   if (game.bench.belts) next = { ...next, bench: { ...next.bench, belts: next.bench.belts - 1 } };
   const won = roll(game.seed, a.meeting.id, 'fight') < a.fight;
   if (won) {

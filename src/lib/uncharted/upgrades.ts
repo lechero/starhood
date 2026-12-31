@@ -1,3 +1,4 @@
+import { equipmentMass } from './equipment';
 import { magpie } from './ship';
 import type { Game, LineId, Tier, TownId } from './types';
 import { towns } from './towns';
@@ -55,7 +56,7 @@ export const lines: Record<LineId, Line> = {
   mounts: {
     id: 'mounts', dept: 'Tactical', name: 'Gun mounts', unit: 'mounts', one: 'mount', steps: [2, 3, 4, 5], mass: [120, 300, 480],
     price: [1_600, 5_500, 16_000],
-    word: 'A new ring for a gun. The gun is extra: you fit it on the bench.',
+    word: 'More room for guns. At tier 2 the yard can fit missile cells under Systems.',
     seen: ['a third ring on the cabin', 'a medium ring on the keel', 'a second medium ring'],
   },
   reactor: {
@@ -123,11 +124,11 @@ export interface Sheet {
   tooling: number;
   bunkerKg: number;
 }
-export function sheet(game: Pick<Game, 'upgrades'>): Sheet {
+export function sheet(game: Pick<Game, 'upgrades' | 'equipment'>): Sheet {
   const top = valueOf(game, 'drive');
   const drives: number[] = [];
   for (let g = 1; g <= top + 1e-9; g += 0.5) drives.push(g);
-  let dryKg: number = magpie.dryKg;
+  let dryKg: number = magpie.dryKg + equipmentMass(game);
   for (const line of Object.values(lines)) for (let t = 0; t < tierOf(game, line.id); t++) dryKg += line.mass[t];
   return {
     dryKg,

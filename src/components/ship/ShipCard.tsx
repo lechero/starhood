@@ -7,6 +7,7 @@ import { authorityFor, authorityNames } from '~/engine/vessel-roster';
 import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance } from '~/lib/astro/format';
 import type { Vec3 } from '~/lib/astro/kepler';
+import { type Report, sourceInk } from '~/lib/flight/orbit-sensors';
 import { norm } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 
@@ -16,6 +17,7 @@ const km = (value: number) => Math.round(value).toLocaleString('en-US');
 // what can be done about her. The chart itself stays where it is.
 export function ShipCard(props: {
   contact: FleetObserver;
+  report?: Report;
   // Where Aurora is, for the range.
   from: Vec3;
   // Aurora's own flight to her, if she is on one.
@@ -38,7 +40,7 @@ export function ShipCard(props: {
       <header>
         <div>
           <small>
-            {authorityNames[authorityFor(ship())]} <b>/</b>{' '}
+            {props.report && authorityFor(ship()) === 'command' ? 'Fleet contact' : authorityNames[authorityFor(ship())]} <b>/</b>{' '}
             <Show when={frontiersPage(ship().faction)} fallback={ship().faction}>
               {(page) => (
                 <EntryLink id={page()} about={ship().faction}>
@@ -58,6 +60,13 @@ export function ShipCard(props: {
           <Glyph name="close" size={15} />
         </button>
       </header>
+      <Show when={props.report}>{report =>
+        <div class="uc-source" style={{ '--source': sourceInk[report().source] }}>
+          <strong>{report().source === 'IFF' ? 'Network only' : report().source === 'Drone' ? 'Sensor drone' : 'Onboard · ' + report().source}</strong>
+          <span>{report().via ? 'IFF via ' + report().via : 'No network ID'}</span>
+          <Show when={report().blockedBy}>{name => <span>{name()} blocks direct sight</span>}</Show>
+        </div>
+      }</Show>
       <dl>
         <div>
           <dt>Range</dt>

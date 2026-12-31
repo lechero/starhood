@@ -4,6 +4,7 @@ import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { siteOf } from './claims';
+import { instruments } from './equipment';
 import { portTime } from './port-clock';
 import { magpie } from './ship';
 import { townOn } from './towns';
@@ -74,6 +75,7 @@ export const unchartedGame: DeckGame<Game> = {
   place,
   flags,
   mass: massOf,
+  instruments,
   drives: (game) => sheet(game).drives,
   startFuel: START_FUEL_KG,
   hold: courseHold,
