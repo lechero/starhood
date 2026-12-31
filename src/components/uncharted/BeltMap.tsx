@@ -7,7 +7,7 @@ import { Paper } from './Paper';
 // The table map of the claims office on the page: the drawing in a box that
 // scrolls sideways on a narrow screen, and under it the pin that was picked.
 
-export function BeltMap(props: { game: Game; onPick?: (site: string) => void }) {
+export function BeltMap(props: { game: Game; onPick?: (site?: string) => void }) {
   // Drawn again when a pin changes or a day passes, not at every tick of the clock.
   const facts = createMemo(() => JSON.stringify({ pins: pinsOf(props.game), jd: Math.floor(jdOf(props.game)), day: dayOf(props.game.at) + 1 }));
   const shown = createMemo(() => JSON.parse(facts()) as { pins: PinFact[]; jd: number; day: number });
@@ -21,8 +21,9 @@ export function BeltMap(props: { game: Game; onPick?: (site: string) => void }) 
           drawing={drawing()}
           picked={picked()}
           onPick={(id) => {
-            setPicked((was) => (was === id ? undefined : id));
-            props.onPick?.(id);
+            const next = picked() === id ? undefined : id;
+            setPicked(next);
+            props.onPick?.(next);
           }}
         />
       </div>

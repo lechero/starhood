@@ -1,0 +1,169 @@
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import { detailOf } from '~/lib/uncharted/port-kit';
+import { craftKinds } from '~/lib/uncharted/ship';
+import { flying } from '~/lib/uncharted/shuttle-roster';
+import { placeName, towns } from '~/lib/uncharted/towns';
+import { cr, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
+import { depts, figure, lines, offerOf, sheet, type Line } from '~/lib/uncharted/upgrades';
+import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
+import { CounterTabs } from './CounterTabs';
+import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
+import { DeckPlan } from './DeckPlan';
+import { Icon, type IconName } from './icons';
+import { usePlay, type Ui } from './play';
+
+const tabs = [
+  { id: 'repairs', label: 'Repairs', icon: 'hull' },
+  { id: 'upgrades', label: 'Upgrades', icon: 'yard' },
+  { id: 'craft', label: 'Craft', icon: 'wren' },
+] as const;
+const symbols: Record<LineId, IconName> = {
+  drive: 'wren', tanks: 'fuel', provisions: 'provisions', frame: 'hull', mounts: 'raider', reactor: 'settings',
+  hold: 'pod', cabins: 'cabin', cradles: 'cradle', lines: 'bench', tooling: 'yard', bunker: 'decks',
+};
+const departments = depts.map(name => ({ name, parts: Object.values(lines).filter(line => line.dept === name) }));
+
+interface YardProps { deck: DeckFrame; ui: Ui; town: TownId }
+
+export function Shipyard(props: YardProps) {
+  const { game, act } = usePlay(() => props.deck, () => props.ui);
+  const [view, setView] = createSignal<typeof tabs[number]['id']>('repairs');
+  const yard = () => towns[props.town];
+  const quote = createMemo(() => repairQuote(game(), props.town));
+  function mend() {
+    const town = props.town;
+    act(g => repair(g, town));
+  }
+  function fit(id: LineId) {
+    const town = props.town;
+    act(g => upgrade(g, town, id));
+  }
+  return (
+    <div class="uc-office uc-counter uc-shipyard">
+      <CounterTabs label={placeName(yard(), 'yard')} tabs={yard().yard ? tabs : tabs.filter(t => t.id !== 'upgrades')}
+        active={view()} onTab={setView} ui={props.ui} />
+      <div class="uc-takings">
+        <span><Icon name="yard" /> {yard().yard ? 'Tier ' + yard().yard + (yard().yard === 1 ? ' outfitter' : ' shipyard') : 'Repair dock'}</span>
+        <b><Icon name="purse" /> {cr(game().purse)}</b>
+      </div>
+      <Show when={view() === 'repairs'}>
+        <section class="uc-supply uc-repairs">
+          <header>
+            <img src={detailOf('repairs').small} alt="" />
+            <div><h3>Hull repairs</h3><small>{cr(quote().rate)} per point</small></div>
+            <strong>{game().hull} / {quote().max}</strong>
+          </header>
+          <div class="uc-level" role="meter" aria-label="Hull points" aria-valuenow={game().hull}
+            aria-valuemin={0} aria-valuemax={quote().max}>
+            <i style={{ width: game().hull / quote().max * 100 + '%' }} />
+          </div>
+          <Show when={quote().worn} fallback={<div class="uc-sound"><Icon name="paid" /> Her hull is sound</div>}>
+            <CounterOrder icon="bench" label={quote().points < quote().worn ? 'Partial repair' : 'Mend her hull'}
+              off={!quote().points ? 'Not enough credits for one point.' : undefined}
+              note={quote().points ? '+' + quote().points + ' hull · ' + quote().hours + ' h on the slip' : undefined}
+              price={quote().points ? quote().cost : undefined} onOrder={mend} />
+          </Show>
+        </section>
+        <Show when={!yard().yard}>
+          <p class="uc-counter-note">This dock repairs hulls and fits drill packs. Visit a shipyard for upgrades and new craft.</p>
+        </Show>
+        <OfficeDrawing title="Deck plan"><DeckPlan game={game()} /></OfficeDrawing>
+      </Show>
+      <Show when={view() === 'upgrades'}>
+        <Show when={yard().yard === 1}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>
+        <For each={departments.filter(d => yard().yard > 1 || d.name === 'Operations' || d.name === 'Engineering')}>
+          {dept => <>
+            <h3 class="uc-notes-title">{dept.name}</h3>
+            <div class="uc-office-grid uc-refits">
+              <For each={dept.parts}>{part =>
+                <Refit game={game()} town={props.town} part={part} onFit={() => fit(part.id)} />
+              }</For>
+            </div>
+          </>}
+        </For>
+      </Show>
+      <Show when={view() === 'craft'}><CraftBay {...props} /></Show>
+    </div>
+  );
+}
+
+function Refit(props: { game: Game; town: TownId; part: Line; onFit: () => void }) {
+  const offer = createMemo(() => offerOf(props.game, props.town, props.part.id));
+  const price = () => offer().price ?? 0;
+  const missing = () => price() - props.game.purse;
+  return (
+    <article class="uc-office-card uc-refit" aria-label={props.part.name}>
+      <header><Icon name={symbols[props.part.id]} size={23} /><strong>{props.part.name}</strong></header>
+      <div class="uc-tier-step">
+        Tier {offer().tier}
+        <For each={[1, 2, 3]}>{n => <i data-fitted={n <= offer().tier} data-next={n === offer().next} />}</For>
+      </div>
+      <div class="uc-rating">
+        <Show when={offer().next} fallback={figure(props.part, props.part.steps[offer().tier])}>
+          {offer().from} → {figure(props.part, offer().to!)}
+        </Show>
+      </div>
+      <p>{props.part.word}</p>
+      <Show when={offer().next && !offer().hold}>
+        <small><Icon name="clock" size={16} /> {offer().hours} h · +{offer().addsKg} kg</small>
+      </Show>
+      <Show when={offer().hold} fallback={
+        <button class="uc-counter-action" disabled={missing() > 0} onClick={() => props.onFit()}>
+          <span>Fit tier {offer().next} <b>{cr(price())}</b></span>
+          <Show when={missing() > 0}><small>{cr(missing())} short</small></Show>
+        </button>
+      }>{hold => <small class="uc-fit-limit">{hold()}</small>}</Show>
+    </article>
+  );
+}
+
+function CraftBay(props: YardProps) {
+  const { game, act } = usePlay(() => props.deck, () => props.ui);
+  const slots = () => sheet(game()).cradles;
+  const offers = createMemo(() => craftOn(props.town, game()));
+  function order(move: typeof fitDrill, index: number) {
+    const town = props.town;
+    act(g => move(g, town, index));
+  }
+  function buy(kind: Game['craft'][number]['kind']) {
+    const town = props.town;
+    act(g => buyCraft(g, town, kind));
+  }
+  return (
+    <>
+      <div class="uc-takings">
+        <span><Icon name="cradle" /> {game().craft.length} / {slots()} cradles</span>
+        <div class="uc-level"><i style={{ width: game().craft.length / slots() * 100 + '%' }} /></div>
+      </div>
+      <For each={game().craft} keyed={craft => craft.name}>{(craft, index) => {
+        const sale = createMemo(() => craftSale(game(), props.town, index()));
+        const away = () => craft().away ? 'Out mining' : flying(game(), index()) ? 'In flight' : undefined;
+        return (
+          <section class="uc-supply uc-bay">
+            <header><Icon name="wren" size={26} />
+              <div><h3>{craft().name}</h3><small>{craftKinds[craft().kind].name} · {away() ?? 'In port'}</small></div>
+              <Show when={craft().pack}><span class="uc-sound"><Icon name="paid" /> Drill fitted</span></Show>
+            </header>
+            <Show when={craft().kind === 'wren' && !craft().pack}>
+              <CounterOrder icon="bench" label="Fit drill pack" note="Digs two pods per trip from a claim."
+                price={DRILL_PACK} purse={game().purse} off={away()} onOrder={() => order(fitDrill, index())} />
+            </Show>
+            <Show when={towns[props.town].yard >= 2 && game().craft.length > 1}>
+              <ReturnOrder label={'Sell ' + craft().name} note="Half the list price, including the drill pack if fitted."
+                price={sale().price} off={sale().hold} onConfirm={() => order(sellCraft, index())} />
+            </Show>
+          </section>
+        );
+      }}</For>
+      <Show when={offers().length}>
+        <h3 class="uc-notes-title">Small craft for sale</h3>
+        <For each={offers()} keyed={item => item.kind}>{item =>
+          <CounterOrder icon="wren" label={'Buy a ' + item().name} note={item().word} price={item().price}
+            off={game().craft.length >= slots() ? 'No free cradles' : undefined} purse={game().purse}
+            onOrder={() => buy(item().kind)} />
+        }</For>
+      </Show>
+    </>
+  );
+}

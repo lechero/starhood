@@ -151,13 +151,18 @@ export function look(game: Game, id: string): Did {
     answer(game, game.call?.town, 'claims', 'paper', s.paper + ' ' + mateAt(game, 'prospector')!.name + ' reads the samples: ' + assay.low + ' to ' + assay.high + ' pods.'),
   );
 }
+/** A prospector’s free reading can still be refined by a paid assay. */
+export function assayed(game: Game, site: Site) {
+  const known = game.assays[site.id];
+  return !!known && known.high - known.low <= trueReserve(game, site) * 0.21;
+}
 export function assay(game: Game, id: string): Did {
   const s = siteOf(id);
   if (towns[officeOf(game)].cabinet?.unchecked) return no('Nobody at this table checks a paper. An assay is bought at a registrar’s office: Occator Exchange or Rheasilvia Works.');
   if (!s || !listing(game).some((x) => x.id === id)) return no(answer(game, game.call?.town, 'claims', 'gone', 'That site is not on offer today.'));
   const known = game.assays[id];
   const real = trueReserve(game, s);
-  if (known && known.high - known.low <= real * 0.21) return no(answer(game, game.call?.town, 'claims', 'assayed', 'It has been assayed: ' + known.low + ' to ' + known.high + ' pods.'));
+  if (known && assayed(game, s)) return no(answer(game, game.call?.town, 'claims', 'assayed', 'It has been assayed: ' + known.low + ' to ' + known.high + ' pods.'));
   const fee = assayFee(s);
   const paid = pay(game, 'Claim', say.booking('assay', { site: s.name }), fee);
   if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
@@ -199,13 +204,18 @@ export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(ga
   const worth = leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
   return Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
 }
+export function sellBackHold(game: Game, deed: Deed) {
+  const id = deed.site;
+  if (game.craft.some((c) => c.away?.site === id)) return 'A craft is working it. Recall it first.';
+  if (deed.loose && !towns[officeOf(game)].cabinet?.unchecked) return 'The registrar has no record of that deed. Only a table that checks no paper takes it back.';
+  // The outpost goes with the deed. What it dug is hers and is brought up first.
+  if (deed.outpost && deed.outpost.pods >= 1) return 'The bunker at ' + siteOf(id)!.name + ' holds ' + deed.outpost.pods + ' pods. Bring them up first.';
+}
 export function sellBack(game: Game, id: string): Did {
   const deed = game.deeds.find((d) => d.site === id);
   if (!deed) return no('You hold no deed of that site.');
-  if (game.craft.some((c) => c.away?.site === id)) return no('A craft is working it. Recall it first.');
-  if (deed.loose && !towns[officeOf(game)].cabinet?.unchecked) return no('The registrar has no record of that deed. Only a table that checks no paper takes it back.');
-  // The outpost goes with the deed. What it dug is hers and is brought up first.
-  if (deed.outpost && deed.outpost.pods >= 1) return no('The bunker at ' + siteOf(id)!.name + ' holds ' + deed.outpost.pods + ' pods. Bring them up first.');
+  const hold = sellBackHold(game, deed);
+  if (hold) return no(hold);
   const gain = sellBackValue(game, deed);
   const s = siteOf(id)!;
   const next = gain ? book(game, 'Claim', say.booking('deedBack', { site: s.name }), gain) : game;

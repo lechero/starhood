@@ -9,7 +9,7 @@ import { launchShuttle, shuttleHold, shuttleOffers } from './shuttle';
 import { roster, runsOf } from './shuttle-roster';
 import { balance, facts, lying, ok, refusal } from './test-kit';
 import { DAY, HOUR, townIds, type Game, type TownId } from './types';
-import { buyCraft, sellCraft } from './yard';
+import { buyCraft, craftSale, sellCraft } from './yard';
 
 function fleet(town: TownId, pilots = 2): Game {
   const port = lying(town);
@@ -50,7 +50,9 @@ it.each(townIds)('assigns independent pilots, costs and manifests to three Wrens
   expect(partial.purse).toBe(start.purse + offers[0].net);
   expect(runsOf(partial).map((r) => r.cradle)).toEqual([1, 2]);
   expect(castOffHold(partial)).toMatch(/shuttles/);
-  expect(refusal(sellCraft(partial, town, 0))).toMatch(/shuttle/);
+  const sale = craftSale(partial, town, 0);
+  expect(sale.hold).toMatch(/shuttle/);
+  expect(refusal(sellCraft(partial, town, 0))).toBe(sale.hold);
   const home = cameAboard(tick(restore(partial), port(HOUR)));
   expect(home.tally.shuttleRuns).toBe(3);
   expect(home.crew.slice(-2).map((p) => p.work)).toEqual([1, 1]);

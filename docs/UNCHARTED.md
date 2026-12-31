@@ -18,6 +18,8 @@ In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the ad
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
+On desktop the port opens in a panel above Pip. You can drag or zoom the view of your ship while the panel stays open. Use the back arrow to return to the street or deck plan, or the **×** to go straight back aboard.
+
 Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. Tap the corners icon to enlarge a room or the keeper's portrait to see their face.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
@@ -48,7 +50,7 @@ Open **Advanced** in course review. **Exit** shows one orbit with your current p
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
 2. **Phobos Yard.** Hand over the propellant. If you can spare 1,950 cr after setting aside fuel and stores, fit **Hold** tier 1 at the shipyard and wait out the refit. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Pay docking fees and provision for Occator before spending the rest.
-3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for docking fees, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter for **Drill pack for Wren One**.
+3. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office look for a grade D site on Ceres. Keep enough for docking fees, wages and a 500 cr drill pack. Buy the claim, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
 4. **Back aboard.** Open **Ship**, scroll to **Your claims** and choose **Dig**. Under **Cradles**, **Wait for her** advances one trip. She sets off again on her own until the hold fills or the site runs out. Sell the ice or ore at the exchange and come back aboard to read **What it took**.
 5. **Your own account.** Keep your first deed. Check the cabinet after each purchase and work the claim again if money is short. Haulani Rim, Juling Shade and Kerwan Shelf cost 5,400 cr together at their listed prices. When all three are yours, **Status → Story** crosses off **Own three claims**. Open **Ship** to see each site and how much you’ve dug.
 
@@ -222,6 +224,10 @@ A full hold of the best goods between two ports earns about half to as much as a
 
 ## The shipyard
 
+Open **Repairs** to see how much of the hull you can mend with the money in your purse and how long it will take. The deck plan below the quote shows what is fitted. Choose **Enlarge** and pick a room to inspect it.
+
+**Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown.
+
 Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator has an outfitter, which fits the first tier of Operations and Engineering lines only.
 
 - **Upgrades**: twelve lines, three tiers each (see Upgrades). A tier takes 6, 24 or 72 hours on the slip, and she cannot cast off until it is done. A good engineer shortens it.
@@ -238,7 +244,11 @@ Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator
 
 ## The claims office
 
-Three ports have one. See Claims below for the sites and a worked example.
+Open **Sites** to compare prices, grades, reserves and the risk on each lane. Choose **Details** to read the paper or buy an assay. For a local dig the office shows what the deed, any drill pack you need and your outstanding bills would leave in your purse.
+
+Buying a claim opens its paper in **Deeds**. Choose a site there to print the deed, show it on the chart, order an outpost, collect ore or post a guard. When you hand a deed back, its cancelled paper stays available to print until you go back aboard. On the **Map**, pick a pin to go straight to a listing or a deed you hold.
+
+Three ports have a claims office. See Claims below for the sites and a worked example.
 
 - **Occator Exchange**: the registrar keeps every paper, from the ground of Ceres to the deep belt.
 - **Rheasilvia Works**: the registrar of the deep belt keeps the five papers beside Vesta, Pallas and Psyche and shows three of them.
