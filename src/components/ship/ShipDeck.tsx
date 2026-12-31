@@ -3349,6 +3349,7 @@ export function ShipDeck(props: {
     },
   );
   let routeInspection: ReturnType<typeof routePreview> | undefined;
+  let windowInspection: { plotted: Course; candidate: Course } | undefined;
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -3564,11 +3565,15 @@ export function ShipDeck(props: {
       readHelm();
     }
     const action = orbitAction?.(time);
-    const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    // Only the rendered route changes while browsing departure windows. An
+    // inspection never becomes the navigation order, save or live playhead.
+    const shown = windowInspection && current.planning && !current.preview && current.course === windowInspection.plotted
+      ? { ...current, course: windowInspection.candidate } : current;
+    const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(shown, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
-    const scene = simulator?.chart ?? current;
+    const scene = simulator?.chart ?? shown;
     const moving =
       (action || active !== 'speed') &&
       !battleMap() &&
@@ -4029,6 +4034,7 @@ export function ShipDeck(props: {
       ? {
           from: course.origin, to: course.target, seconds: course.arrival - course.departure,
           fuelKg: course.fuelUsed, start: course.samples[0].elapsed, drive: course.drive,
+          wait: course.schedule ? course.departure - course.samples[0].elapsed : undefined,
         }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
@@ -4436,6 +4442,11 @@ export function ShipDeck(props: {
         chooseWorld(to);
         navigation(true);
       }
+    },
+    inspectWindow(plotted, candidate) {
+      windowInspection = { plotted, candidate };
+      wake();
+      return () => { windowInspection = undefined; wake(); };
     },
     previewRoute(canvas, course, layout) {
       routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout);

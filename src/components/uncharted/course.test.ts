@@ -22,6 +22,7 @@ it('names the preview stop without mistaking another station, ship or world for 
 it('keeps the original deadline through loading and compares the absolute planned arrival', () => {
   const arrival = 24 * DAY + 21 * HOUR + 42 * 60;
   expect(deliveryTiming([propellant], phobos, arrival, epoch)).toEqual({
+    due: propellant.taken + propellant.days * DAY,
     port: 'Phobos Yard', arrival: '2027-01-25 21:42 UTC', deadline: '2027-02-10 02:39 UTC', margin: '15d 4h early', late: false,
   });
 });

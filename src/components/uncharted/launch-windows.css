@@ -1,0 +1,111 @@
+@scope (:root) {
+.uc-course .uc-course-keys[data-windows] {grid-template-columns:repeat(4,minmax(0,1fr))}
+.uc-course-keys[data-windows] button:nth-child(2) svg {width:18px;height:18px}
+.uc-course-keys[data-windows] button:nth-child(3) svg {width:15px;height:15px}
+.uc-course .uc-scheduled {
+  display:flex;align-items:center;gap:6px;padding-left:7px;
+  border-radius:9px;color:#a6eaff;background:#103047;font:600 12px var(--font-sans);
+}
+.uc-course .uc-scheduled button {margin-left:auto;min-height:34px;padding-inline:10px;font-size:12px}
+.uc-launch-scan,.uc-window-pick {
+  --ice:#8ceaff;--live:#98f1c7;
+  color:#bcd3e6;font:520 11.5px/1.35 var(--font-sans);gap:7px;
+}
+.uc-launch-scan b,.uc-window-pick b {color:#eef8ff;font:560 11.5px/1.25 var(--font-mono)}
+.uc-scan-title,.uc-window-scale,.uc-window-axis,.uc-window-dates,.uc-window-facts,.uc-window-facts span,.uc-window-outcome {
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+}
+.uc-scan-title {padding:3px 4px;color:var(--ice)}
+.uc-scan-title strong {font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-scan-title b {margin-left:auto;white-space:nowrap;color:var(--ice)}
+.uc-scan-title span {font:500 10px var(--font-mono);padding:3px 6px;border-radius:6px;background:#1f394d}
+.uc-horizons,.uc-goals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 1.65fr;gap:3px}
+.uc-course .uc-launch-scan button {
+  min-width:0;min-height:38px;gap:3px;padding:0 2px;background:#142b40;
+  font-size:11.5px;border:1px solid #2e485f;border-radius:9px;
+}
+.uc-horizons button:last-child {color:var(--ice);background:#0d2132}
+.uc-horizons button[aria-pressed=true] {border-color:#65dafa;color:#a8efff;background:#143f56}
+.uc-goals {grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid #24415a}
+.uc-course .uc-launch-scan .uc-goals button {
+  flex-direction:column;min-height:44px;background:none;border:none;color:#a2bed4;
+}
+.uc-goals b {font-size:11px;color:#d4e5f6}
+.uc-goals button[aria-pressed=true] b {color:var(--live)}
+.uc-course .uc-launch-scan .uc-goals button[aria-pressed=true] {color:var(--ice);border-radius:8px 8px 0 0;background:#133048;box-shadow:inset 0 -2px var(--ice)}
+.uc-window-chart {
+  display:grid;gap:5px;border-radius:12px;padding:7px 10px 6px;
+  background:radial-gradient(ellipse at 30% 45%,#10314a,#05111f 82%);border:1px solid #24455f;
+}
+.uc-window-scale {font-size:11px}
+.uc-window-scale b {font-size:13px;color:var(--ice)}
+.uc-window-scale span:last-child {font-size:10.5px}
+.uc-window-plot {
+  position:relative;height:70px;margin:0 2px;color:var(--ice);
+  background:linear-gradient(90deg,#85ccff1c 1px,transparent 1px) left/12.5% 100%,
+    linear-gradient(#85ccff17 1px,transparent 1px) top/100% 25%;
+}
+.uc-window-plot svg {position:absolute;width:100%;height:100%;inset:0;filter:drop-shadow(0 1px 5px #33bdff77)}
+.uc-window-plot > span {position:absolute;inset-block:0;width:1px;background:#aeeeff69}
+.uc-window-plot i {
+  position:absolute;border-radius:50%;border:1.5px solid currentColor;width:7px;aspect-ratio:1;
+  translate:-50% -50%;background:#102036;box-sizing:border-box;
+}
+.uc-window-plot i[data-missing] {width:5px;color:#536d84}
+.uc-window-plot i[data-error] {width:9px;border:none;border-radius:1px;background:none}
+.uc-window-plot i[data-error]::before,.uc-window-plot i[data-error]::after {
+  content:"";position:absolute;width:100%;height:2px;top:4px;rotate:45deg;background:#ffa891;
+}
+.uc-window-plot i[data-error]::after {rotate:-45deg}
+.uc-window-plot i[data-best] {color:var(--live);background:var(--live);box-shadow:0 0 9px #57ffb6b3}
+.uc-window-plot i[data-warn] {color:#ffb397;background:#502b27}
+.uc-window-plot i[data-selected] {outline:1.5px solid #edfcff;outline-offset:3px;box-shadow:0 0 11px currentColor}
+.uc-window-plot input {
+  position:absolute;inset:0 -10px;margin:0;width:calc(100% + 20px);height:100%;
+  appearance:none;background:none;cursor:ew-resize;touch-action:pan-y;
+}
+.uc-window-plot input::-webkit-slider-thumb {appearance:none;width:20px;height:36px;background:none}
+.uc-window-plot input::-moz-range-thumb {width:20px;height:36px;background:none;border:none}
+.uc-window-axis {font:500 10px var(--font-mono);color:#abcae2}
+.uc-scan-detail {display:grid;gap:6px;padding:1px 5px;min-width:0}
+.uc-window-pick {flex:none;padding:5px 8px;border-radius:9px;background:#10273a}
+.uc-window-dates {color:#acc5db;font-size:10.5px;text-align:center}
+.uc-window-dates span:first-child {text-align:left}
+.uc-window-dates span:last-child {text-align:right}
+.uc-window-dates b {display:block;margin-top:3px}
+.uc-window-dates svg {display:block;margin:auto}
+.uc-window-dates svg,.uc-window-facts svg {color:var(--ice)}
+.uc-window-facts {font:500 10.5px var(--font-mono);color:#d0e7f6}
+.uc-window-outcome {color:var(--live);font-weight:620;margin-top:3px}
+.uc-window-outcome b {color:inherit;white-space:nowrap}
+.uc-window-outcome[data-warn] {color:#ffb397}
+.uc-scan-detail details {border-top:1px solid #263d51;padding-bottom:2px}
+.uc-scan-detail summary {display:list-item;padding:8px 0 5px;cursor:pointer}
+.uc-scan-detail summary b {float:right;color:#ffd98e}
+.uc-course .uc-window-actions {grid-template-columns:1fr 1.6fr}
+.uc-course .uc-window-actions button {flex-direction:row;gap:6px;font-size:13px}
+@media (max-height:720px),(orientation:portrait) {
+  .uc-launch-scan,.uc-scan-detail {gap:4px}
+  .uc-window-plot {height:52px}
+  .uc-course .uc-launch-scan button {min-height:36px}
+  .uc-window-chart {padding-block:5px;gap:3px}
+}
+@media (max-height:500px),(max-height:730px) and (orientation:portrait) {
+  .uc-window-plot {height:44px}
+  .uc-course .uc-launch-scan,.uc-scan-detail {gap:3px}
+  .uc-scan-title {display:none}
+  .uc-window-pick {padding-block:3px}
+  .uc-window-chart {padding-block:3px;gap:2px}
+  .uc-window-dates b {margin-top:0}
+}
+@media (max-height:411px) and (orientation:landscape) {
+  .uc-course .uc-launch-scan .uc-goals button {min-height:36px;gap:1px}
+  .uc-course .uc-launch-scan .uc-horizons button {min-height:32px}
+  .uc-window-plot {height:39px}
+}
+@container course (width < 270px) {
+  .uc-course .uc-launch-scan :is(button,b),.uc-window-pick b,.uc-course .uc-course-keys[data-windows] button {font-size:10.5px}
+  .uc-window-scale,.uc-window-facts,.uc-window-axis {font-size:10px}
+  .uc-horizons svg {display:none}
+}
+}

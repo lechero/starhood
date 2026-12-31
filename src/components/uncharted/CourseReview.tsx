@@ -3,11 +3,13 @@ import { StationOrbits } from '~/components/ship/FlightLeg';
 import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
-import { earthFrame } from '~/lib/flight/navigation';
+import { earthFrame, type Course, type Order } from '~/lib/flight/navigation';
+import { duration } from '~/lib/astro/format';
 import { terminalTime } from '~/lib/flight/terminal';
 import { convoyReminder, escort, launching, matchesLane } from '~/lib/uncharted/convoys';
 import { cr, type Game } from '~/lib/uncharted/types';
 import { BurnPlan } from './BurnPlan';
+import { LaunchWindows } from './LaunchWindows';
 import { plottedDelivery, stationPicture } from './course';
 import './course.css';
 
@@ -44,8 +46,23 @@ export function CourseReview(props: CourseReviewProps) {
   const blocked = () => status().solvingBurns || !!status().tuning?.error;
   const adjust = () => !status().appending && !course().passage && !props.recovering;
   const caution = createMemo(() => adjust() && !blocked() && (props.deck.hold() ?? props.deck.warning()));
+  const [scan, setScan] = createSignal<{ leg: Course; order: Order }>();
+  const windows = () => adjust() && !sailing() && !!course().ports?.release && !status().onward &&
+    !props.deck.session().ship.order(course().target, course().drive).holding;
+  const compare = () => {
+    const leg = course();
+    const order = props.deck.session().nav.windowOrder(leg);
+    if (order) setScan({ leg, order });
+  };
+  const apply = (delay: number) => {
+    const leg = scan()?.leg ?? course();
+    setScan(undefined);
+    setMore(false);
+    props.deck.session().nav.schedule(leg, delay);
+  };
   return (
     <section class="sd-console uc-course" aria-label="Course controls" data-expanded data-details={more()}>
+      <Show when={scan()?.leg === course() && scan()} fallback={<>
       <div class="uc-course-body">
         <div class="uc-course-head">
           <button class="uc-course-info" aria-expanded={more() ? 'true' : 'false'}
@@ -69,6 +86,12 @@ export function CourseReview(props: CourseReviewProps) {
         <Show when={sailing()}>{s => <p class="uc-launch-note">
           {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
         </p>}</Show>
+        <Show when={course().schedule}>
+          <div class="uc-scheduled">
+            <Glyph name="calendar" size={15} />Wait {duration(course().departure - course().samples[0].elapsed)}
+            <button disabled={blocked()} onClick={() => apply(0)} aria-label="Clear scheduled wait">Clear</button>
+          </div>
+        </Show>
         <Show when={adjust()}><BurnPlan deck={props.deck} origin={props.origin} target={props.target} station={props.station} /></Show>
         <Show when={more()}>
           <div class="uc-course-data">
@@ -93,7 +116,7 @@ export function CourseReview(props: CourseReviewProps) {
                 <p>In Advanced, choose Arrival to dock, enter orbit or swing past. Speed is set at the low point. Circular speed holds altitude. A faster orbit raises the high point. Slingshot enters before the low point so gravity can turn the ship.</p>
                 <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. <Show when={terminalTime(course().portArcs, false)}>Cold jets handle the last {terminalTime(course().portArcs, false)} s of docking.</Show></p>
                 <p>Read the advanced profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
-                <p>Exit ranks eight points by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
+                <p>Windows compares departure dates at your current thrust and burn settings. The clock stays paused until Execute. Exit ranks eight points after any scheduled wait. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
                 <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
               </details>
             </Show>
@@ -114,10 +137,15 @@ export function CourseReview(props: CourseReviewProps) {
         </div>
       </Show>
       <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
-      <div class="uc-course-keys">
+      <div class="uc-course-keys" data-windows={windows()}>
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>
         </button>
+        <Show when={windows()}>
+          <button title="Compare departure windows" aria-label="Departure windows" disabled={blocked()} onClick={compare}>
+            <Glyph name="calendar" /><span>Windows</span>
+          </button>
+        </Show>
         <button title="Preview" aria-label="Preview" disabled={blocked()} onClick={() => props.preview()}>
           <PlayIcon /><span>Preview</span>
         </button>
@@ -125,6 +153,12 @@ export function CourseReview(props: CourseReviewProps) {
           <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : withEscort() ? 'Depart' : 'Execute'}</span>
         </button>
       </div>
+      </>}>{search =>
+        <LaunchWindows game={game()} course={search().leg} order={search().order}
+          origin={props.origin} target={props.target} due={delivery()?.due}
+          inspect={candidate => props.deck.inspectWindow(search().leg, candidate)}
+          close={() => setScan(undefined)} apply={apply} />
+      }</Show>
     </section>
   );
 }

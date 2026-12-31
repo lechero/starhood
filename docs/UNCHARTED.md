@@ -48,6 +48,14 @@ Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed
 
 Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
 
+### Choosing when to leave
+
+Plot a direct transfer from a station or the starting yard. Tap **Windows** beside **Target**. Try **24 h** for a Moon crossing or look up to **90 d** ahead for a planetary transfer. The search keeps your cargo, fuel, thrust, manual burn settings, exit and arrival choice. Reserved convoys have their own departure window.
+
+Tap **Cheapest**, **Earliest** or **Least fuel** to select the best matching sample. The graph shows the selected measure, with lower values near the bottom. Drag across it or use the arrow keys to inspect another time. **Refine** checks closer intervals around the selected point. A green point marks the best eligible sample. A coral point means a late or blocked flight. A cross means the solver found no safe course.
+
+**Earliest** counts the wait. The cost estimate includes fuel and provisions at the departure port’s rates, plus wages for the wait and flight. Check the deadline for the first loaded delivery due at that berth. The chart previews the selected route. **Use window** keeps it and **Back** restores your previous plot. The clock stays paused until **Execute**. Use **Clear** to remove the scheduled wait. To do local work first, leave the planner and check again when you return.
+
 ### Advanced burns
 
 Open **Advanced** in course review. Read **Profile** from your home world at the bottom to the destination at the top. The curve shows speed relative to the berth’s arrival velocity. Short phases are enlarged so you can grab the handles on a long crossing.
@@ -56,7 +64,7 @@ Open **Advanced** in course review. Read **Profile** from your home world at the
 - Tap **Coast** and use the double arrows to request 5% more or less flight time. The planner checks the moving berth again. At the same G limit, a faster flight may need longer burns. Keep an eye on fuel and heat.
 - **Auto** restores automatic timing and keeps the selected exit and correction burns. During a flyby the planner controls the initial burn and coast. You can still adjust braking.
 
-**Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
 
 - **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.

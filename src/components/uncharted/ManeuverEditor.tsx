@@ -32,6 +32,7 @@ const label = (body: string) => body === 'earth' ? 'Earth' : 'Moon';
 
 function Departure(props: EditorProps) {
   const orbit = () => props.course.ports?.release;
+  const start = () => props.course.schedule ? 'Slot' : 'Now';
   const wait = () => props.course.departure - props.course.samples[0].elapsed;
   const window = () => props.plan.window ?? props.course.window ?? 0;
   const via = () => companion(props.course.origin, props.course.target);
@@ -54,7 +55,7 @@ function Departure(props: EditorProps) {
   return (
     <div class="uc-exit">
       <Show when={orbit()?.rate} fallback={<span>From current position</span>}>
-        <div class="uc-orbit-picker" role="group" aria-label="Departure orbit · now at top, counterclockwise">
+        <div class="uc-orbit-picker" role="group" aria-label={'Departure orbit · ' + start() + ' at top, counterclockwise'}>
           <svg viewBox="0 0 132 132" aria-hidden="true">
             <circle cx="66" cy="66" r="48" stroke="#597998" fill="none" stroke-dasharray="3 3" />
             <g transform={'rotate(' + (-45 * window()) + ' 66 66)'}>
@@ -69,15 +70,15 @@ function Departure(props: EditorProps) {
           <For each={points}>{i =>
             <button aria-pressed={i === window() ? 'true' : 'false'}
               style={{ left: (66 - 48 * Math.sin(rotation(i))) + 'px', top: (66 - 48 * Math.cos(rotation(i))) + 'px' }}
-              aria-label={i ? 'Depart after ' + i + '/8 orbit' : 'Depart now'} onClick={() => choose(i)}>
-              <span>{i || 'Now'}</span>
+              aria-label={i ? 'Depart after ' + i + '/8 orbit' : props.course.schedule ? 'Depart at slot' : 'Depart now'} onClick={() => choose(i)}>
+              <span>{i || start()}</span>
             </button>
           }</For>
         </div>
       </Show>
       <div class="uc-exit-info">
         <strong>{props.blocked ? 'Exit pending' : wait() > 0 ? 'Wait ' + duration(wait()) : 'Depart now'}</strong>
-        <Show when={vector()} fallback={<span>Top point is now</span>}>{v =>
+        <Show when={vector()} fallback={<span>{start()} at top</span>}>{v =>
           <span><i>Burn</i> {v().angle}° from <em>prograde</em></span>
         }</Show>
         <button aria-pressed={props.plan.window === undefined ? 'true' : 'false'} onClick={() => choose()}>
