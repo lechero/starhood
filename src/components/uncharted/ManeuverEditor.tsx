@@ -149,7 +149,8 @@ export function ManeuverEditor(props: EditorProps) {
           </button>
         </Show>
       </div>
-      <Show when={tab() !== 'profile'} fallback={<FlightProfile {...props} />}>
+      <FlightProfile {...props} compact={tab() !== 'profile'} expand={() => select('profile')} />
+      <Show when={tab() !== 'profile'}>
         <Show when={node()} fallback={<Show when={tab() === 'arrival'} fallback={<Departure {...props} />}>
           <ArrivalPicker body={props.body} mu={props.mu} slot={props.course.slot} value={props.approach} change={props.arrive}/>
         </Show>}>{n =>

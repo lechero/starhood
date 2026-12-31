@@ -33,40 +33,46 @@
 .uc-goals b {font-size:11px;color:#d4e5f6}
 .uc-goals button[aria-pressed=true] b {color:var(--live)}
 .uc-course .uc-launch-scan .uc-goals button[aria-pressed=true] {color:var(--ice);border-radius:8px 8px 0 0;background:#133048;box-shadow:inset 0 -2px var(--ice)}
-.uc-window-chart {
-  display:grid;gap:5px;border-radius:12px;padding:7px 10px 6px;
-  background:radial-gradient(ellipse at 30% 45%,#10314a,#05111f 82%);border:1px solid #24455f;
+/* Keep the selected flight and launch controls still while scrolling dates. */
+.sd[data-hud] > .uc-course[data-expanded]:has(.uc-launch-scan) {height:min(790px,100%)}
+.uc-course .uc-launch-scan {
+  flex:1;grid-template-rows:auto auto auto auto minmax(94px,1fr) auto;
 }
 .uc-window-scale {font-size:11px}
-.uc-window-scale b {font-size:13px;color:var(--ice)}
+.uc-window-scale span:first-child {display:flex;align-items:center;gap:4px;color:var(--ice)}
+.uc-window-scale b {font-size:12px}
 .uc-window-scale span:last-child {font-size:10.5px}
-.uc-window-plot {
-  position:relative;height:70px;margin:0 2px;color:var(--ice);
-  background:linear-gradient(90deg,#85ccff1c 1px,transparent 1px) left/12.5% 100%,
-    linear-gradient(#85ccff17 1px,transparent 1px) top/100% 25%;
+.uc-window-axis {font:500 10px var(--font-mono);color:#abcae2;padding:2px 6px}
+.uc-window-axis span:nth-child(2) {color:#8aa9bf}
+.uc-timeline {
+  position:relative;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#426580 transparent;
+  background:linear-gradient(90deg,#10314a77,transparent 70%),#05111f;
+  border:1px solid #26465d;border-radius:12px;
 }
-.uc-window-plot svg {position:absolute;width:100%;height:100%;inset:0;filter:drop-shadow(0 1px 5px #33bdff77)}
-.uc-window-plot > span {position:absolute;inset-block:0;width:1px;background:#aeeeff69}
-.uc-window-plot i {
-  position:absolute;border-radius:50%;border:1.5px solid currentColor;width:7px;aspect-ratio:1;
-  translate:-50% -50%;background:#102036;box-sizing:border-box;
+.uc-course .uc-launch-scan .uc-timeline button {
+  position:relative;display:grid;grid-template-columns:16px auto 1fr auto;align-items:center;
+  gap:6px;padding:0 9px;width:100%;min-height:44px;background:none;border:none;
+  font:530 11.5px var(--font-mono);color:#d4e5f6;white-space:nowrap;
 }
-.uc-window-plot i[data-missing] {width:5px;color:#536d84}
-.uc-window-plot i[data-error] {width:9px;border:none;border-radius:1px;background:none}
-.uc-window-plot i[data-error]::before,.uc-window-plot i[data-error]::after {
-  content:"";position:absolute;width:100%;height:2px;top:4px;rotate:45deg;background:#ffa891;
+.uc-timeline button + button {box-shadow:inset 0 1px #aacbff10}
+.uc-timeline button::before {
+  content:"";position:absolute;inset:0 auto 0 16px;width:2px;background:#32526e;
 }
-.uc-window-plot i[data-error]::after {rotate:-45deg}
-.uc-window-plot i[data-best] {color:var(--live);background:var(--live);box-shadow:0 0 9px #57ffb6b3}
-.uc-window-plot i[data-warn] {color:#ffb397;background:#502b27}
-.uc-window-plot i[data-selected] {outline:1.5px solid #edfcff;outline-offset:3px;box-shadow:0 0 11px currentColor}
-.uc-window-plot input {
-  position:absolute;inset:0 -10px;margin:0;width:calc(100% + 20px);height:100%;
-  appearance:none;background:none;cursor:ew-resize;touch-action:pan-y;
+.uc-timeline button:first-child::before {top:50%}
+.uc-timeline button:last-child::before {bottom:50%}
+.uc-timeline button i {
+  position:relative;justify-self:center;width:9px;height:9px;border-radius:50%;
+  border:1.5px solid #82abca;background:#081624;box-sizing:border-box;
 }
-.uc-window-plot input::-webkit-slider-thumb {appearance:none;width:20px;height:36px;background:none}
-.uc-window-plot input::-moz-range-thumb {width:20px;height:36px;background:none;border:none}
-.uc-window-axis {font:500 10px var(--font-mono);color:#abcae2}
+.uc-timeline button span {font:600 10.5px var(--font-sans)}
+.uc-timeline button[data-best] :is(i,span,b) {color:var(--live)}
+.uc-timeline button[data-warn] :is(i,span) {color:#ffb397}
+.uc-timeline button:is([data-best],[data-warn]) i {border-color:currentColor;background:currentColor}
+.uc-course .uc-launch-scan .uc-timeline button:enabled:hover {background:#12304a}
+.uc-course .uc-launch-scan .uc-timeline button[aria-pressed=true] {
+  background:linear-gradient(100deg,#14516a,#102839);box-shadow:inset 0 0 0 1px #67dbf8;color:white;
+}
+.uc-timeline button[aria-pressed=true] i {outline:1.5px solid #b6f5ff;outline-offset:3px;box-shadow:0 0 12px #61e3ff}
 .uc-scan-detail {display:grid;gap:6px;padding:1px 5px;min-width:0}
 .uc-window-pick {flex:none;padding:5px 8px;border-radius:9px;background:#10273a}
 .uc-window-dates {color:#acc5db;font-size:10.5px;text-align:center}
@@ -86,26 +92,29 @@
 .uc-course .uc-window-actions button {flex-direction:row;gap:6px;font-size:13px}
 @media (max-height:720px),(orientation:portrait) {
   .uc-launch-scan,.uc-scan-detail {gap:4px}
-  .uc-window-plot {height:52px}
   .uc-course .uc-launch-scan button {min-height:36px}
-  .uc-window-chart {padding-block:5px;gap:3px}
 }
 @media (max-height:500px),(max-height:730px) and (orientation:portrait) {
-  .uc-window-plot {height:44px}
   .uc-course .uc-launch-scan,.uc-scan-detail {gap:3px}
   .uc-scan-title {display:none}
+  /* At phone height use one scrolling surface. A scroll within a scroll
+     hides the later departures and makes the flight facts hard to reach. */
+  .uc-course .uc-launch-scan {grid-template-rows:none;grid-auto-rows:max-content}
+  .uc-timeline {overflow:visible}
+  .uc-course .uc-launch-scan .uc-timeline button {min-height:40px}
   .uc-window-pick {padding-block:3px}
-  .uc-window-chart {padding-block:3px;gap:2px}
   .uc-window-dates b {margin-top:0}
 }
 @media (max-height:411px) and (orientation:landscape) {
-  .uc-course .uc-launch-scan .uc-goals button {min-height:36px;gap:1px}
+  .uc-course .uc-launch-scan .uc-goals button {min-height:32px}
+  .uc-goals b {display:none}
+  .uc-window-axis {display:none}
   .uc-course .uc-launch-scan .uc-horizons button {min-height:32px}
-  .uc-window-plot {height:39px}
 }
 @container course (width < 270px) {
   .uc-course .uc-launch-scan :is(button,b),.uc-window-pick b,.uc-course .uc-course-keys[data-windows] button {font-size:10.5px}
   .uc-window-scale,.uc-window-facts,.uc-window-axis {font-size:10px}
-  .uc-horizons svg {display:none}
+  .uc-horizons svg,.uc-window-axis span:nth-child(2) {display:none}
+  .uc-course .uc-launch-scan .uc-timeline button {font-size:10.5px;gap:3px;padding-right:4px}
 }
 }

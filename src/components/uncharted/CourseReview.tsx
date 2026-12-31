@@ -112,11 +112,11 @@ export function CourseReview(props: CourseReviewProps) {
             <Show when={adjust()}>
               <details>
                 <summary>Burns &amp; visibility</summary>
-                <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit.</p>
-                <p>In Advanced, choose Arrival to dock, enter orbit or swing past. Speed is set at the low point. Circular speed holds altitude. A faster orbit raises the high point. Slingshot enters before the low point so gravity can turn the ship.</p>
+                <p>Each curve shows speed relative to the arrival velocity on its own time scale. Use Simple to enter exact times. The drive throttles under your G limit.</p>
+                <p>Choose Arrival to dock, enter orbit or swing past. Speed is set at the low point. Circular speed holds altitude. A faster orbit raises the high point. Slingshot enters before the low point so gravity can turn the ship.</p>
                 <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. <Show when={terminalTime(course().portArcs, false)}>Cold jets handle the last {terminalTime(course().portArcs, false)} s of docking.</Show></p>
-                <p>Read the advanced profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
-                <p>Windows compares departure dates at your current thrust and burn settings. The clock stays paused until Execute. Exit ranks eight points after any scheduled wait. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
+                <p>Read Profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
+                <p>Windows compares departure dates at your current thrust and burn settings. Tap a departure to preview it on the chart. The clock stays paused until Execute. Exit ranks eight points after any scheduled wait. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
                 <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
               </details>
             </Show>

@@ -4,7 +4,7 @@ import { J2000 } from '../astro/constants';
 import { planCourse } from '../flight/navigation';
 import { FlightSimulation } from '../flight/simulation';
 import { newGame, courseHold, massOf } from './game';
-import { intervals, refine, bestIndex, windowQuote } from './launch-windows';
+import { intervals, refine, bestIndex, departureSequence, windowQuote } from './launch-windows';
 import { DAY } from './types';
 import { towns } from './towns';
 
@@ -13,6 +13,12 @@ const ship = new FlightSimulation(sol, 'earth', J2000);
 const course = planCourse(sol, { ...ship.order('moon', 1), constantDrive: true, mass: massOf(game), fuel: game.fuel });
 const quote = (wait: number, days: number, fuelUsed = 1000, due?: number) =>
   windowQuote(game, course, { departure: wait * DAY, arrival: (wait + days) * DAY, fuelUsed }, due);
+
+it('orders the timeline by actual departure, retaining requested slots through ties and failed flights', () => {
+  const times = [0, 300, 600, 900];
+  const rows = [quote(.01, 2), quote(.005, 2), undefined, quote(.01, 1)];
+  expect(departureSequence(times, rows)).toEqual([1, 2, 0, 3]);
+});
 
 it('counts berth wages during the wait and stores only for the flight', () => {
   const q = quote(2, 1);

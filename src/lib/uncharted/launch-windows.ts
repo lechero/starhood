@@ -8,7 +8,7 @@ import { DAY, type Game } from './types';
 export type Goal = 'cost' | 'arrival' | 'fuel';
 export type Transit = Pick<Course, 'arrival' | 'departure' | 'fuelUsed'>;
 
-/** Evenly spaced samples keep the horizontal axis proportional to time.
+/** Each timeline step advances the requested departure by a fixed interval.
  * Refining a span always rechecks the selected instant, including the edges. */
 export function intervals(days: number) {
   const count = days === 1 ? 8 : days === 7 ? 7 : 10;
@@ -41,6 +41,13 @@ export function windowQuote(game: Game, course: Course, flight: Transit, due?: n
     seconds, wait, waiting, expenses, cost, blocked, margin, late: margin !== undefined && margin < 0 };
 }
 export type Quote = ReturnType<typeof windowQuote>;
+
+/** Adjacent slots can launch out of order after waiting for a suitable
+ * orbital exit. Keep each slot's original index for plotting and refining. */
+export function departureSequence(times: number[], rows: (Quote | undefined)[]) {
+  const delay = (i: number) => rows[i]?.wait ?? times[i];
+  return times.map((_, i) => i).sort((a, b) => delay(a) - delay(b));
+}
 
 export function measure(q: Quote, goal: Goal) {
   return goal === 'fuel' ? q.fuelUsed : q[goal];
