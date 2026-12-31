@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { tick } from './game';
 import { accept, firstOffers, load } from './jobs';
-import { portSkip, portStop, remaining, skipSeconds } from './port-clock';
+import { portSkip, portStop, portTime, remaining, skipSeconds } from './port-clock';
 import { facts, lying, ok } from './test-kit';
 import { HOUR } from './types';
 
@@ -40,4 +40,21 @@ it('supports custom waits with no job and refuses invalid or expired intervals',
   }
   expect(remaining(59)).toBe('59s');
   expect(remaining(48 * 60)).toBe('48m');
+});
+
+it.each([
+  [0, '12:00:00 AM', 0],
+  [6, '6:00:00 AM', 90],
+  [12, '12:00:00 PM', 180],
+  [18, '6:00:00 PM', 270],
+  [24, '12:00:00 AM', 0],
+] as const)('keeps the readout and day markers together at hour %i UTC', (hour, label, turn) => {
+  const seconds = Date.UTC(2026, 11, 31, hour) / 1000;
+  expect(portTime(seconds)).toEqual({ iso: new Date(seconds * 1000).toISOString(), label, turn });
+});
+
+it('keeps minutes and seconds when switching to the twelve-hour clock', () => {
+  const clock = portTime(Date.UTC(2026, 11, 31, 22, 7, 4) / 1000);
+  expect(clock.label).toBe('10:07:04 PM');
+  expect(clock.turn).toBeCloseTo(331.77);
 });

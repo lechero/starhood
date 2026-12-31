@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right has a play and pause button. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Tap the time to choose a shorter interval in hours and minutes. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. If nothing is scheduled, it opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. You can pause mid-skip. Time spent waiting counts toward wages and deadlines.
 
 1. In **Papers**, meet your four officers and choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left. Choose **Go ashore** to take the shuttle to Highport, or tap Pip to minimise his advice. Tap him again for the next step. His destination button opens the course planner for the selected world, station or ship. **Preview** shows the flight. **Execute** starts the crossing.
 2. At Highport, follow Pip to the **Harbour office** and choose **Docking fees**. Pip will then point you to the **Job board**. **Find job** opens the details of his pick. You decide whether to sign.

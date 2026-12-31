@@ -1,9 +1,20 @@
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
-import { HOUR, type Game } from './types';
+import { DAY, HOUR, type Game } from './types';
 
 export interface PortStop { until: number; label: string }
 export interface Skip { until: number; speed: number }
+
+// The port dial tracks the same UTC day as the voyage, wherever she berths.
+// A full turn takes 24 hours, with the moon uppermost at midnight.
+export function portTime(unixSeconds: number) {
+  const date = new Date(unixSeconds * 1000);
+  const iso = date.toISOString();
+  const hour = date.getUTCHours();
+  const label = (hour % 12 || 12) + iso.slice(13, 19) + (hour < 12 ? ' AM' : ' PM');
+  const turn = (hour * HOUR + date.getUTCMinutes() * 60 + date.getUTCSeconds()) * 360 / DAY;
+  return { iso, label, turn };
+}
 
 /** Present the nearest event, even when work and a shuttle run overlap. */
 export function portStop(g: Game): PortStop | undefined {
