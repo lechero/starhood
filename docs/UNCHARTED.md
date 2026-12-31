@@ -22,6 +22,8 @@ The story card on the deck names the next step and takes you to the right desk. 
 
 While berthed, tap the ship button to fan out the station’s departments. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. Tap the port name or **Go ashore** for the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
+Tap **View** at the top of the chart for the same kind of fan. **Top**, **Tilt**, **Ship**, **Smart** and **Grid** sit on the inner ring, with the current range above them. **Zoom**, **Units**, **More** and, with a route to show, **Fit route** sit on the outer one. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the outer ring forward. The chart stays as it is until you tap a control. With a keyboard, the divider is the first stop in the fan and answers **Enter** or **Space**.
+
 On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. Tap Pip for advice and swipe the bottom strip to check your stores and cargo. Tap the corners icon for a closer look at the room.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
