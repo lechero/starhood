@@ -1,9 +1,7 @@
 import { createEffect, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { Glyph } from '~/components/ui/icons';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
-import { towns } from '~/lib/uncharted/towns';
-import { cr } from '~/lib/uncharted/types';
+import { PortBanner } from './PortBanner';
 import { ShuttleWork } from './Earnings';
 import { Icon } from './icons';
 import { day, usePlay, type Ui } from './play';
@@ -36,26 +34,23 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
   );
 
   return (
-    <dialog ref={dialog} class="uc-shore-runs" aria-label="Shuttle dispatch">
-      <header>
-        <Icon name="wren" size={28} />
-        <div>
-          <h2>Shuttle dispatch</h2>
-          <p>{towns[game().call!.town].name} · {day(now())}</p>
+    <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch">
+      <PortBanner title="Shuttles" town={game().call!.town} when={day(now())}
+        closeLabel="Close shuttle dispatch" onClose={close} />
+      <div class="uc-office">
+        <nav aria-label="Shuttle desk">
+          <button aria-pressed={props.ui.dispatch() === 'dispatch' ? 'true' : 'false'}
+            onClick={() => props.ui.setDispatch('dispatch')}>
+            <Icon name="wren" /> Dispatch
+          </button>
+          <button aria-pressed={props.ui.dispatch() === 'activity' ? 'true' : 'false'}
+            onClick={() => props.ui.setDispatch('activity')}>
+            <Icon name="clock" /> {runsOf(game()).length ? 'In flight · ' + runsOf(game()).length : 'Returns'}
+          </button>
+        </nav>
+        <div class="uc-desk-scroll" ref={scroll}>
+          <ShuttleWork deck={props.deck} ui={props.ui} />
         </div>
-        <b>{cr(game().purse)}</b>
-        <button aria-label="Close shuttle dispatch" onClick={close}><Glyph name="close" size={20} /></button>
-      </header>
-      <nav aria-label="Shuttle desk">
-        <button aria-pressed={props.ui.dispatch() === 'dispatch' ? 'true' : 'false'}
-          onClick={() => props.ui.setDispatch('dispatch')}>Dispatch</button>
-        <button aria-pressed={props.ui.dispatch() === 'activity' ? 'true' : 'false'}
-          onClick={() => props.ui.setDispatch('activity')}>
-          {runsOf(game()).length ? 'In flight · ' + runsOf(game()).length : 'Returns'}
-        </button>
-      </nav>
-      <div class="uc-shore-scroll" ref={scroll}>
-        <ShuttleWork deck={props.deck} ui={props.ui} />
       </div>
     </dialog>
   );

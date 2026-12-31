@@ -32,6 +32,7 @@ import { Harbour } from './Harbour';
 import { ConvoyOffice } from './ConvoyOffice';
 import { JobBoard } from './JobBoard';
 import { counterAction, type JobTab } from './job-board';
+import { ShoreDispatch } from './ShoreDispatch';
 import { Shipyard } from './Shipyard';
 import { Icon } from './icons';
 import { stepInside, tonnes, usePlay, type Ui } from './play';
@@ -338,6 +339,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
 
       <Show when={convoys()}>
         <ConvoyOffice deck={props.deck} ui={props.ui} town={props.town} close={() => showConvoys(false)} />
+      </Show>
+      <Show when={props.ui.dispatch()}>
+        <ShoreDispatch deck={props.deck} ui={props.ui} />
       </Show>
       <PortFooter deck={props.deck} ui={props.ui} advice={advice()} onGuide={guide}
         fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>

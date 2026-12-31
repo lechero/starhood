@@ -6,51 +6,75 @@
 }
 .uc-town-tools .uc-convoy-key[data-reserved] {color:#91f5ca;box-shadow:inset 0 0 0 1px #91f5ca}
 .uc-compare svg:last-child {margin-left:auto}
-.uc-convoys {
-  --rim:1px solid #99d5ff38;
-  position:fixed;inset:0;margin:auto;box-sizing:border-box;padding:0;
-  width:min(915px,100% - 24px);max-width:none;height:min(790px,100dvh - 26px);max-height:none;
-  pointer-events:auto;overflow:hidden;border:var(--rim);border-radius:20px;
-  background:linear-gradient(140deg,#12324c,#071525 60%);color:#eaf7ff;
-  font:520 14px/1.4 var(--font-sans);box-shadow:0 16px 70px #000b;
+.uc-port-desk.uc-convoys[open] {grid-template-rows:auto minmax(0,1fr) auto}
+.uc-sailings,.uc-passage,.uc-departures,.uc-departures nav {display:grid;align-content:start;gap:10px;grid-template-columns:minmax(0,1fr)}
+.uc-sailings {gap:16px}
+.uc-departures nav {gap:7px}
+.uc-departures:has(.uc-lane-job) nav button {padding-block:7px;gap:2px}
+.uc-lane-picker,.uc-lane-job,.uc-lane-heading strong,.uc-cover strong {display:flex;align-items:center;gap:7px}
+.uc-lane-picker {color:#b4d2ec;font-size:13px}
+.uc-lane-picker .sd-planet {width:20px;font-size:12px}
+.uc-lane-picker select {
+  min-width:0;flex:1;min-height:44px;padding:0 6px;border-radius:10px;border:1px solid #50789a;
+  color-scheme:dark;cursor:pointer;background:#18344c;color:#f0f9ff;font:620 14px/1.2 var(--font-sans);
 }
-.uc-convoys[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
-.uc-convoys::backdrop {background:#020a16d9;backdrop-filter:blur(4px)}
-.uc-convoy-heading {display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:var(--rim);color:#91e7ff}
-.uc-convoy-heading small {font:560 12px/1.3 var(--font-mono)}
-.uc-convoy-heading h2 {margin:2px 0 0;font:680 22px/1.15 var(--font-sans);letter-spacing:-.02em;color:white}
-.uc-convoy-heading button {flex:none;display:grid;place-items:center;margin-left:auto;border-radius:50%;width:44px;height:44px;background:#10293e;border:var(--rim)}
-.uc-sailings {display:grid;grid-template-columns: minmax(270px,34%) minmax(0,1fr);min-height:0}
-.uc-sailings nav,.uc-passage {overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:15px;scrollbar-width:thin}
-.uc-sailings nav {background:#020e1d65;border-right:var(--rim)}
-.uc-sailings nav button {
-  display:grid;gap:3px;flex:none;padding:12px;min-width:0;text-align:left;background:#10273c;border:var(--rim);
-  border-radius:12px;color:#c1dfef;font:530 13px/1.3 var(--font-sans);
+.uc-lane-job {flex-wrap:wrap;font-size:15px;gap:3px 6px}
+.uc-lane-job svg,.uc-lane-heading svg {color:var(--light);flex:none}
+.uc-departures nav button {
+  display:grid;gap:4px;padding:10px 12px;text-align:left;border-radius:14px;
+  color:#bed6e9;font:530 13px/1.3 var(--font-sans);border:1px solid var(--rim);background:var(--panel);
 }
-.uc-sailings nav button[aria-pressed=true] {border-color:#85e6ff;background:#153e56;box-shadow:inset 3px 0 #85e6ff;color:#ddf6ff}
-.uc-sailings nav strong,.uc-lane-heading {display:flex;gap:4px;justify-content:space-between;align-items:center;font-size:15px;color:white}
-.uc-sailings nav small {color:#88f5cb;font:630 12px/1.2 var(--font-sans)}
-.uc-sailings nav [data-state=Closed] {color:#ffc19e}
-.uc-sailings nav b {margin-top:3px;color:#91efca}
-.uc-sailings [data-loss],.uc-convoys .uc-lane-note {color:#ffb693}
-.uc-passage {padding:16px 20px;gap:9px}
-.uc-passage > * {flex:none}
-.uc-lane-map {display:grid;position:relative;background:#030d1a;border-radius:12px;overflow:hidden;height:clamp(165px,26dvh,230px)}
+.uc-departures nav button:hover {border-color:#7fdafa9c}
+.uc-departures nav button[aria-pressed=true] {
+  border-color:#72ddff;box-shadow:inset 0 2px #72ddff,0 0 16px #40b9fc16;
+  background:radial-gradient(ellipse at 12% 0%,#3b83b04d,transparent 65%),var(--panel);color:#d7eefe;
+}
+.uc-departures nav strong,.uc-departures nav button > span,.uc-lane-heading {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px;
+}
+.uc-departures nav strong {justify-content:start;color:white;font-size:15px}
+.uc-departures nav small {text-transform:none;letter-spacing:0;color:#88f5cb;font:630 12px/1.2 var(--font-sans)}
+.uc-departures nav [data-state=Closed] {color:#ffc19e}
+.uc-departures nav strong b {margin-left:auto;color:#ffdc89;font:650 14px/1.3 var(--font-mono)}
+.uc-departures .uc-lane-net {color:#91efca}
+.uc-convoys [data-loss],.uc-convoys .uc-lane-note {color:#ffb693}
+.uc-lane-map {display:grid;position:relative;background:#030d1a;border-radius:12px;overflow:hidden;height:clamp(165px,21dvh,212px)}
 .uc-lane-map canvas {position:absolute;inset:0;width:100%;height:100%}
 .uc-lane-map p {position:relative;place-self:center;max-width:90%}
-.uc-convoys p,.uc-cover p {margin:0;color:#c2d7e9;font:510 13px/1.4 var(--font-sans)}
-.uc-lane-heading {flex-wrap:wrap;font-size:18px}
+.uc-convoys p {margin:0;color:#c2d7e9;font:510 13px/1.4 var(--font-sans)}
+.uc-lane-heading {font-size:15px;color:white}
 .uc-lane-heading span {color:#91e5ff;font-size:13px}
-.uc-convoys dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 20px;margin:0;padding:12px;background:#03101eb0;border-radius:12px}
+.uc-convoys dl {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,186px),1fr));
+  gap:7px 16px;margin:0;padding:12px;background:#03101eb0;border-radius:12px;
+}
 .uc-convoys dl div {display:flex;gap:4px;align-items:center;justify-content:space-between;font-size:13px}
 .uc-convoys dd {font:600 13px/1.25 var(--font-mono);white-space:nowrap;margin:0}
-.uc-convoys dl div:last-child {grid-column:1/-1;border-top:var(--rim);padding-top:8px;font-weight:650}
+.uc-convoys dl div:last-child {grid-column:1/-1;border-top:1px solid var(--rim);padding-top:8px;font-weight:650}
 .uc-convoys dl div:last-child:not([data-loss]) {color:#91efca}
-.uc-cover {display:grid;gap:6px;padding:12px 14px;background:#123146;border-radius:12px}
+.uc-cover {display:grid;gap:6px;padding:12px;background:var(--panel);border:1px solid var(--rim);border-radius:14px}
 .uc-cover strong {color:#a4ecff;font:650 14px/1.3 var(--font-sans)}
-.uc-book {position:sticky;bottom:0;box-shadow:0 6px 0 7px #071525,0 -8px 11px #071525;width:100%;background:#96efcd;color:#042920}
-.uc-book:disabled {background:#223346;color:#a7bac8}
-.sd .uc-book:enabled:hover {background:#bcffe1;color:#032522}
+.uc-convoys footer {display:grid;gap:7px;padding:10px var(--pad);border-top:1px solid var(--rim)}
+.uc-convoys footer [role=status] {color:#91efca}
+.uc-booking {display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:7px}
+.uc-booking strong {color:white}
+.uc-booking p {font-size:12px}
+.uc-book {background:linear-gradient(115deg,#a1eeff,#5bd1f5);color:#052137;box-shadow:inset 0 1px #fffa}
+.uc-book[data-withdraw] {color:#ffd7c3;background:#492f32;box-shadow:inset 0 0 0 1px #ffc39e80}
+.uc-book:disabled {background:#223346;color:#a7bac8;box-shadow:none}
+.uc-book:enabled:hover {filter:brightness(1.12)}
+@container (max-width:380px) {
+  .uc-departures nav button {padding:9px;font-size:12px}
+  .uc-departures nav strong {font-size:14px}
+}
+@container (min-width:620px) {
+  .uc-sailings {
+    grid-template-columns:42% minmax(0,1fr);align-content:stretch;grid-template-rows:minmax(0,1fr);
+    gap:0;padding:0;overflow:hidden;
+  }
+  .uc-departures,.uc-passage {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:var(--pad)}
+  .uc-departures {border-right:1px solid var(--rim)}
+}
 .uc-screen {
   display:flex;align-items:center;gap:9px;padding:8px 13px;border-radius:12px;pointer-events:none;
   color:#90f3c9;border:1px solid #8aebc54d;background:#06232de8;width:max-content;max-width:80vw;
@@ -64,26 +88,9 @@
   .uc-town[data-street=true] .uc-town-title small {display:none}
   .uc-town[data-street=true] .uc-town-title h2 {font-size:16px}
   .uc-town[data-street=true] .uc-town-tools .uc-back {padding:0 7px;font-size:11px;max-width:67px}
-  .uc-convoys {width:calc(100% - 12px);height:calc(100dvh - 18px);border-radius:15px}
-  .uc-convoy-heading {gap:8px;padding:9px 12px}
-  .uc-convoy-heading > svg {display:none}
-  .uc-convoy-heading h2 {font-size:19px}
-  .uc-convoy-heading small {font-size:11px}
-  .uc-sailings {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .uc-sailings nav {flex-direction:row;gap:7px;padding:9px;scroll-snap-type:x proximity;border-right:none;border-bottom:var(--rim)}
-  .uc-sailings nav button {scroll-snap-align:center;padding:9px;min-width: min(212px,78vw);gap:2px;font-size:12px}
-  .uc-sailings nav strong {font-size:14px}
-  .uc-passage {padding:12px}
-  .uc-lane-map {height:164px}
   .uc-screen {max-width:100%}
 }
-@media (max-width:460px),(min-width:651px) and (max-width:780px) {
-  .uc-convoys dl {grid-template-columns:1fr;gap:5px}
-}
 @media (max-height:510px) {
-  .uc-convoy-heading {padding:4px 12px}
-  .uc-convoy-heading h2 {font-size:16px}
-  .uc-convoy-heading p {display:none}
   .uc-screen {padding:5px 10px}
 }
 }

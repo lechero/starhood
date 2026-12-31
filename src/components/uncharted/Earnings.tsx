@@ -121,12 +121,19 @@ export function ShuttleWork(props: Frame) {
   const active = () => runsOf(game());
   return (
     <section class="uc-work" aria-label="Orbital shuttle">
-      <Show when={props.ui.dispatch() !== 'activity'}>
-        <div class="uc-work-title">
-          <Icon name="wren" size={23} />
-          <b>Shuttle fleet</b>
+      <div class="uc-work-title">
+        <Show when={props.ui.dispatch()} fallback={<><Icon name="wren" size={23} /><b>Shuttle fleet</b></>}>
+          <b class="uc-fleet-purse"><Icon name="purse" />{cr(game().purse)}</b>
+        </Show>
+        <Show when={props.ui.dispatch() === 'activity'} fallback={
           <span>{active().length} / {ready().capacity} in flight</span>
-        </div>
+        }>
+          <span>{active().length
+            ? '+' + cr(active().reduce((sum, trip) => sum + trip.gross - trip.fuel, 0)) + ' after fuel'
+            : 'Today’s returns'}</span>
+        </Show>
+      </div>
+      <Show when={props.ui.dispatch() !== 'activity'}>
         <Show when={props.ui.dispatch()} fallback={
           <>
             <p>{ready().wrens} {ready().wrens === 1 ? 'Wren' : 'Wrens'} · Ship’s watch + {ready().pilots} {ready().pilots === 1 ? 'pilot' : 'pilots'}
@@ -181,7 +188,7 @@ export function ShuttleWork(props: Frame) {
                 </>
               }>
                 {(run) => (
-                  <article class="uc-run" data-run={run().kind}>
+                  <article class={['uc-run', { 'uc-office-card': !!props.ui.dispatch() }]} data-run={run().kind}>
                     <div class="uc-manifest-line">
                       <img alt="" src={run().captain.portrait} />
                       <div>
@@ -205,7 +212,7 @@ export function ShuttleWork(props: Frame) {
                     <button class="uc-go" onClick={() => launch(run().id)}
                       aria-label={'Send ' + craft() + ' with ' + pilotName(game(), choice().pilot) + ' for ' + run().captain.name +
                         ' · ' + run().load + ' · +' + cr(run().net) + ' after fuel · +' + run().gain + ' trust'}>
-                      Send {craft()} <b>+{cr(run().net)}</b>
+                      <span>Send {craft()}</span> <b>+{cr(run().net)}</b>
                     </button>
                   </article>
                 )}
@@ -222,10 +229,11 @@ export function ShuttleWork(props: Frame) {
         </Show>
       </Show>
       <Show when={props.ui.dispatch() === 'activity'}>
-        <Show when={active().length} fallback={<p>No shuttles in flight.</p>}>
-          <div class="uc-work-title">
-            <b>{active().length} in flight</b>
-            <span>+{cr(active().reduce((sum, trip) => sum + trip.gross - trip.fuel, 0))} after fuel</span>
+        <Show when={!active().length && !(game().shuttle?.day === dayOf(now()) && game().shuttle?.receipts.length)}>
+          <div class="uc-no-flights">
+            <Icon name="wren" size={34} />
+            <strong>No shuttles in flight</strong>
+            <p>Send a Wren from Dispatch to follow the flight and see its payment here.</p>
           </div>
         </Show>
         <ShuttleReturn deck={props.deck} ui={props.ui} />
