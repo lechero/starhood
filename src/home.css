@@ -43,17 +43,20 @@
   bottom: -9%;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 8% 30%;
   mask-image: linear-gradient(transparent, black 16%);
 }
+.vm-highport > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The scene reads its crop from this position. */
+.vm-highport img { object-fit: cover; object-position: 8% 30%; }
+.vm-highport canvas { opacity: 0; transition: opacity 1.2s ease; }
+.vm-highport canvas.vm-live { opacity: 1; }
 .vm-sky::after {
   content: '';
   position: absolute;
   z-index: -1;
   inset: auto 0 0;
   height: 18%;
-  background: linear-gradient(transparent, #030b1870 35%, #030b18);
+  background: linear-gradient(transparent, #030b1838 30%, #030b18b0 72%, #030b18);
 }
 .vm-launch {
   padding: max(82px, 10svh) 18px 0;
@@ -65,13 +68,33 @@
 .vm-star {
   width: clamp(134px, 23svh, 275px);
   aspect-ratio: 244 / 172;
+  overflow: visible;
   filter: drop-shadow(0 0 23px #ffbd5b25);
 }
+/* Where the two worlds stand when nothing moves. */
+.vm-world { transform: translate(94px, -34.6px); }
+.vm-world.vm-inner { transform: translate(-104px, 28.1px); }
+.vm-near, .vm-flash { opacity: 0; }
 .vm-launch h1 {
+  position: relative;
   margin: clamp(12px, 2.2svh, 29px) 0 0;
   width: min(91%, 75svh, 810px);
 }
-.vm-launch h1 img { width: 100%; aspect-ratio: 534 / 60; }
+.vm-launch h1 svg { display: block; width: 100%; aspect-ratio: 534 / 60; overflow: visible; }
+.vm-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask: url('/void-mogul-type.svg') center / 100% 100% no-repeat;
+}
+.vm-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24%;
+  background: linear-gradient(105deg, transparent, #fffffff0, transparent);
+  transform: translateX(-120%);
+}
 .vm-launch p {
   margin: clamp(14px, 2.3svh, 32px) 0 clamp(22px, 3.8svh, 46px);
   font-size: clamp(17px, 2.35svh, 27px);
@@ -79,8 +102,21 @@
   text-wrap: balance;
   text-shadow: 0 1px 6px #030b18;
 }
+.vm-launch p span { display: inline-block; }
+/* The clipped corners of the key would cut off its own glow. */
+.vm-go { position: relative; }
+.vm-go::before {
+  content: '';
+  position: absolute;
+  inset: 8px 4px -4px;
+  background: #61d6fa;
+  filter: blur(26px);
+  opacity: .34;
+}
 /* The same ice blue as the launch key in Uncharted's course panel. */
 .vm-play {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 24px;
@@ -105,49 +141,109 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 max(4vw,18px) max(24px,env(safe-area-inset-bottom));
+  text-shadow: 0 0 5px #030b18, 0 0 14px #030b18;
 }
 .vm-horizon > *, .vm-stop a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
 .vm-horizon svg, .vm-horizon a:hover, .vm-kicker, .vm-stop a { color: var(--color-accent); }
-.vm-voyage { max-width: 1152px; margin: auto; padding: 86px 5vw 110px; box-sizing: content-box; }
+.vm-voyage {
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(60px, 9svh, 110px) 5vw clamp(80px, 14svh, 150px);
+  box-sizing: content-box;
+}
 .vm-kicker { font-weight: 650; letter-spacing: .2em; }
-.vm-voyage h2 { font-size: clamp(32px, 4vw, 54px); font-weight: 620; letter-spacing: -.035em; }
-.vm-route { display: flex; margin: 32px 0 42px; }
+.vm-voyage h2 { margin-top: 10px; font-size: clamp(34px, 5.6vw, 78px); font-weight: 620; line-height: 1.04; letter-spacing: -.04em; }
+
+/* The way from port to port. Every button is a quarter of it wide. */
+.vm-route { --globe: clamp(48px, 5.4vw, 74px); --flight: 1.7s cubic-bezier(.45,0,.55,1); position: relative; display: flex; margin: clamp(72px, 10svh, 104px) 0 40px; }
+.vm-route::before, .vm-route::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--globe) / 2);
+  left: 12.5%;
+  width: 75%;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #4e6280 0 5px, transparent 5px 12px);
+}
+.vm-route::after {
+  height: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 14px var(--color-accent);
+  transform: scaleX(calc(var(--stop) / 3));
+  transform-origin: left;
+}
 .vm-route button {
   position: relative;
+  z-index: 1;
   flex: 1;
-  padding-top: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
   font-weight: 570;
   font-size: 16px;
   color: #b7c8dd;
 }
-.vm-route button::before, .vm-route button::after {
+.vm-route button:is([aria-pressed=true],:hover) { color: var(--color-accent); }
+.vm-globe {
+  position: relative;
+  width: var(--globe);
+  height: var(--globe);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 7px #030b18, 0 0 0 8px #30425d;
+}
+.vm-globe i { position: absolute; inset: 0 auto 0 0; width: 400%; background: 0 0 / 50% 100% repeat-x; }
+.vm-globe::after {
   content: '';
   position: absolute;
-  top: 10px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: #42526b;
-}
-.vm-route button:first-child::before { left: 50%; }
-.vm-route button:last-child::before { right: 50%; }
-.vm-route button::after {
-  width: 10px;
-  height: 10px;
-  top: 6px;
+  inset: 0;
   border-radius: 50%;
-  margin: auto;
-  background: currentColor;
-  box-shadow: 0 0 0 4px #030b18;
+  background: radial-gradient(circle at 27% 34%, transparent 34%, #030b18a8 66%, #030b18f0 92%);
+  box-shadow: inset 2px 1px 5px #bfe8ff59;
 }
-.vm-route button:is([aria-pressed=true],:hover) { color: var(--color-accent); }
-.vm-route button[aria-pressed=true]::after { box-shadow: 0 0 0 5px #030b18, 0 0 0 6px, 0 0 22px var(--color-accent); }
-.vm-stop { display: grid; grid-template-columns: 1.2fr 1fr; gap: 5%; align-items: center; }
-.vm-stop img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
-.vm-stop h3 { font-weight: 600; font-size: clamp(23px,2.1vw,32px); margin-block: 12px; line-height: 1.15; }
-.vm-stop p:not(.vm-kicker) { font-size: clamp(16px,1.3vw,19px); line-height: 1.55; color: #b7c8dd; }
-.vm-stop a { font-size: 17px; font-weight: 600; margin-top: 16px; }
+.vm-route button:hover .vm-globe { box-shadow: 0 0 0 7px #030b18, 0 0 0 8px var(--color-accent); }
+.vm-route button[aria-pressed=true] .vm-globe { box-shadow: 0 0 0 7px #030b18, 0 0 0 9px var(--color-accent), 0 0 38px #8be4ff70; }
+.vm-courier {
+  position: absolute;
+  z-index: 2;
+  top: -54px;
+  left: 0;
+  width: 25%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateX(calc(var(--stop) * 100%));
+}
+.vm-courier svg { overflow: visible; filter: drop-shadow(0 0 7px #8be4ff66); }
+.vm-courier.vm-back svg { scale: -1 1; }
+.vm-plume { opacity: 0; transform-origin: -15px 0; }
+
+.vm-stop { display: grid; grid-template-columns: 1.6fr 1fr; gap: 5%; align-items: center; }
+.vm-view {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #071525;
+  clip-path: polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);
+}
+/* The next picture opens like a lock, over the last one. */
+.vm-view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+  clip-path: inset(0 50%);
+}
+.vm-view img.vm-shown { z-index: 1; visibility: visible; clip-path: inset(0); }
+.vm-stop h3 { font-weight: 600; font-size: clamp(26px,2.7vw,42px); margin-block: 14px; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+.vm-story p:not(.vm-kicker) { font-size: clamp(16px,1.3vw,19px); line-height: 1.55; color: #b7c8dd; }
+.vm-stop a { font-size: 17px; font-weight: 600; margin-top: 18px; }
 .vm-stop a:hover { color: white; }
+.vm-credits { display: inline-flex; align-items: center; min-height: 44px; margin-top: 28px; font-size: 13px; color: #8fa3bd; }
+.vm-credits:hover { color: var(--color-accent); }
 
 @media (max-aspect-ratio: 3/2) {
   .vm-highport {
@@ -157,11 +253,11 @@
   }
 }
 @media (min-aspect-ratio: 2/1) {
-  .vm-highport { object-position: center 49%; }
+  .vm-highport img { object-position: center 38%; }
 }
 @media (max-aspect-ratio: 1/1) {
   /* Continue the sky above the shorter, bottom-aligned portrait crop. */
-  .vm-sky { background: #020a19 url('/highport.webp') center top / 180svh auto no-repeat; }
+  .vm-sky { background: #020a19 url('/highport-plate.webp') center top / 180svh auto no-repeat; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .sh-header[data-home] { height: 54px; }
@@ -175,9 +271,11 @@
 @media (max-width: 760px) {
   .vm-horizon { font-size: 10px; letter-spacing: .06em; }
   .vm-horizon > * { gap: 5px; }
-  .vm-voyage { padding-block: 50px; }
-  .vm-route { margin: 22px 0 30px; }
-  .vm-route button { font-size: 14px; }
+  .vm-voyage { padding-block: 60px; }
+  .vm-route { margin: 66px -2vw 30px; }
+  .vm-route button { font-size: 14px; gap: 14px; }
+  .vm-courier { top: -44px; }
+  .vm-courier svg { width: 58px; }
   .vm-stop { grid-template-columns: 1fr; gap: 28px; }
 }
 @media (max-width: 560px) and (orientation: portrait) {
@@ -193,7 +291,98 @@
   .sh-header[data-home] .sh-admiral { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  html:has(.vm-home) { scroll-behavior: smooth; }
   .vm-home a svg { transition: transform .18s ease; }
   .vm-play:hover svg, .vm-stop a:hover svg { transform: translateX(4px); }
   .vm-horizon a:hover svg { transform: translateY(3px); }
+
+  /* The title puts itself together: rings, star, letters, line, key. */
+  .vm-ring { stroke-dasharray: 1; animation: vm-draw 1.7s cubic-bezier(.5,0,.1,1) both; }
+  .vm-ring.vm-inner { animation-delay: .22s; }
+  .vm-shard { animation: vm-lock .95s cubic-bezier(.16,1,.3,1) .12s both; }
+  .vm-top { --from: 0, -70px; }
+  .vm-left { --from: -90px, -14px; }
+  .vm-right { --from: 90px, -14px; }
+  .vm-low { --from: 0, 70px; animation-delay: .3s; }
+  .vm-mid { --from: 0, 46px; animation-delay: .2s; }
+  .vm-flash { transform-origin: 80px 77px; animation: vm-flash 1.5s ease-out .5s both; }
+  .vm-letter { animation: vm-letter .8s cubic-bezier(.16,1,.3,1) calc(.36s + var(--n) * .055s) both; }
+  .vm-launch p { animation: vm-rise .9s cubic-bezier(.16,1,.3,1) .85s both; }
+  .vm-launch p span { animation: vm-rise .9s cubic-bezier(.16,1,.3,1) 1.15s both; }
+  .vm-go { animation: vm-rise .8s cubic-bezier(.16,1,.3,1) .7s both; }
+
+  /* Then it lives on, quietly. */
+  .vm-sheen::before { animation: vm-sheen 9s ease-in-out 2.4s infinite; }
+  .vm-go::before { animation: vm-breathe 3.6s ease-in-out infinite alternate; }
+  .vm-play::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    background: linear-gradient(105deg, transparent, #ffffffa6, transparent);
+    transform: translateX(-120%);
+    animation: vm-sheen 6s ease-in-out 3.4s infinite;
+  }
+
+  .vm-globe i { animation: vm-spin 38s linear infinite; }
+  .vm-courier { transition: transform var(--flight); }
+  .vm-route::after { transition: transform var(--flight); }
+  .vm-courier svg { animation: vm-float 4s ease-in-out infinite alternate; }
+  .vm-odd svg { animation: vm-float 4s ease-in-out infinite alternate, vm-turn-odd 1.9s ease-in-out; }
+  .vm-even svg { animation: vm-float 4s ease-in-out infinite alternate, vm-turn-even 1.9s ease-in-out; }
+  .vm-odd .vm-plume { animation: vm-burn-odd 1.7s linear; }
+  .vm-even .vm-plume { animation: vm-burn-even 1.7s linear; }
+  .vm-view img { transition: clip-path 0s .95s, visibility 0s .95s; }
+  .vm-view img.vm-shown {
+    transition: clip-path .9s cubic-bezier(.7,0,.15,1), visibility 0s;
+    animation: vm-drift 16s ease-out both;
+  }
+  .vm-story div > * { animation: vm-rise .75s cubic-bezier(.16,1,.3,1) both; }
+  .vm-story div > :nth-child(1) { animation-delay: .25s; }
+  .vm-story div > :nth-child(2) { animation-delay: .34s; }
+  .vm-story div > :nth-child(3) { animation-delay: .43s; }
+
+  /* The worlds go round the star, and pass in front of it. */
+  @supports (offset-path: path('M0 0H1')) {
+    .vm-world {
+      transform: none;
+      offset-path: path('M121 0A121 55 0 1 1 -121 0A121 55 0 1 1 121 0');
+      offset-rotate: 0deg;
+      animation: vm-orbit 19s linear -17.1s infinite;
+    }
+    .vm-world.vm-inner {
+      transform: none;
+      offset-path: path('M108 0A108 47 0 1 1 -108 0A108 47 0 1 1 108 0');
+      animation-duration: 12s;
+      animation-delay: -5.1s;
+    }
+    .vm-world.vm-near { animation-name: vm-orbit, vm-front; }
+  }
+  /* The dock sinks behind the page, and the voyage comes up, with the scroll. */
+  @supports (animation-timeline: view()) {
+    .vm-highport { animation: vm-sink linear both; animation-timeline: scroll(root); animation-range: 0 100svh; }
+    .vm-voyage :is(header, .vm-route, .vm-stop) {
+      animation: vm-arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
 }
+@keyframes vm-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes vm-lock { from { opacity: 0; transform: translate(var(--from)) scale(.7); } }
+@keyframes vm-flash { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes vm-letter { from { opacity: 0; transform: translateY(34px) skewX(-14deg); } }
+@keyframes vm-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes vm-sheen { 0% { transform: translateX(-120%); } 26%, 100% { transform: translateX(460%); } }
+@keyframes vm-breathe { from { opacity: .24; } to { opacity: .58; } }
+@keyframes vm-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes vm-front { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+@keyframes vm-spin { to { transform: translateX(-50%); } }
+@keyframes vm-float { from { translate: 0 -2px; } to { translate: 0 3px; } }
+@keyframes vm-turn-odd { 0%, 38% { rotate: 0deg; } 52%, 86% { rotate: 180deg; } 100% { rotate: 360deg; } }
+@keyframes vm-turn-even { 0%, 38% { rotate: 0deg; } 52%, 86% { rotate: 180deg; } 100% { rotate: 360deg; } }
+@keyframes vm-burn-odd { 0% { opacity: 0; scale: .3 1; } 8%, 38% { opacity: 1; scale: 1.5 1; } 43%, 60% { opacity: 0; scale: .3 1; } 66%, 90% { opacity: 1; scale: 1.5 1; } 100% { opacity: 0; scale: .3 1; } }
+@keyframes vm-burn-even { 0% { opacity: 0; scale: .3 1; } 8%, 38% { opacity: 1; scale: 1.5 1; } 43%, 60% { opacity: 0; scale: .3 1; } 66%, 90% { opacity: 1; scale: 1.5 1; } 100% { opacity: 0; scale: .3 1; } }
+@keyframes vm-drift { from { transform: scale(1.14); } to { transform: scale(1.01); } }
+@keyframes vm-sink { to { transform: translateY(16%); } }
+@keyframes vm-arrive { from { opacity: 0; transform: translateY(70px); } }
