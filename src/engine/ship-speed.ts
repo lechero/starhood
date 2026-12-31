@@ -8,6 +8,7 @@ import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/na
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
 import { burnDeltaV } from '../lib/flight/fuel';
+import { burnLabel } from '../lib/flight/maneuvers';
 import { berthState, departureSlot } from './ship-berth';
 import type { DeckStatus } from './ship-ports';
 import type { ShipStatus } from './ship-session';
@@ -164,8 +165,6 @@ export function comparisonIds(s: MotionStatus, selected: string) {
   return [...ids];
 }
 
-const legNames = ['Wait', 'Release', 'Depart', 'Coast', 'Flip', 'Brake', 'Dock'];
-
 // A fast station can lap its planet hundreds of times during a long coast.
 // Bound all orbital phases analytically instead of joining sparse samples
 // into a false slow oscillation. The component along the pole is unchanged.
@@ -194,11 +193,14 @@ export function speedProfile(course: Course, epoch: number) {
     course.departure,
     course.departure + terminalTime(course.portArcs, true),
     course.cutoff,
+    ...(course.burns ?? []).flatMap(b => [b.start, b.end]),
     course.flip,
     course.brake,
     course.arrival - terminalTime(course.portArcs, false),
     course.arrival,
   ];
+  const legNames = ['Wait', 'Release', 'Depart', 'Coast',
+    ...(course.burns ?? []).flatMap((_, i) => [burnLabel(course, i), 'Coast']), 'Flip', 'Brake', 'Dock'];
   const phases = legNames
     .map((name, i) => ({
       name,

@@ -8,6 +8,7 @@ import { subtract } from '~/lib/flight/propagator';
 import { thermalProfile } from '~/lib/uncharted/thermal';
 import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { ManeuverEditor } from './ManeuverEditor';
 
 const phases = [
   { key: 'burn', label: 'Burn' },
@@ -56,8 +57,18 @@ export function BurnPlan(props: { deck: DeckFrame }) {
   const digit = (part: typeof parts[number]) =>
     Math.floor(interval() / part.seconds) % (part.max + 1);
   const invalid = () => !!status().tuning?.error;
+  const plan = () => status().tuning ? status().tuning?.plan : course().plan;
+  const toggle = () => {
+    select(undefined);
+    nav().tune(drive(), manual() ? timing() : undefined, plan() ? undefined : { nodes: [] });
+  };
   return (
     <div class="uc-burn-plan" aria-label="Flight profile" role="group">
+      <Show when={plan()}>{p =>
+        <ManeuverEditor course={course()} plan={p()} drive={drive()} timing={manual() ? timing() : undefined}
+          blocked={invalid() || status().solvingBurns} tune={(g, times, plan) => nav().tune(g, times, plan)} />
+      }</Show>
+      <Show when={!plan()}>
       <div class="uc-phases" aria-label="Edit flight times" role="group">
         <For each={phases}>{(phase, i) =>
           <button data-phase={phase.key} aria-expanded={selected() === phase.key ? 'true' : 'false'}
@@ -100,6 +111,7 @@ export function BurnPlan(props: { deck: DeckFrame }) {
             onClick={() => nav().tune(g, manual() ? timing() : undefined)}>{g} G</button>
         }</For>
       </div>
+      </Show>
       <Show when={status().solvingBurns || invalid()} fallback={
         <div class="uc-burn-cost" data-boost={heat().boost}>
           <span title="Peak heat and infrared visibility">
@@ -110,14 +122,19 @@ export function BurnPlan(props: { deck: DeckFrame }) {
             {heat().boost ? 'Boost · ' : ''}{heat().signature} IR
           </span>
           <b>{(course().fuelUsed / 1000).toFixed(2)} t used</b>
+          <button class="uc-mode" onClick={toggle} aria-pressed={plan() ? 'true' : 'false'}>
+            <Glyph name="orbit" size={14} />{plan() ? 'Simple' : 'Advanced'}
+          </button>
         </div>
       }>
         <div class="uc-burn-error" role="status" data-error={invalid()}>
-          <span>{status().tuning?.error ?? 'Matching station velocity…'}</span>
+          <span>{status().tuning?.error ?? 'Matching station velocity…'}
+            <Show when={plan()}> <small>Chart holds last valid route.</small></Show>
+          </span>
           <button onClick={() => nav().keepLastCourse()}>{invalid() ? 'Undo' : 'Stop'}</button>
         </div>
       </Show>
-      <Show when={selected() || manual()}>
+      <Show when={!plan() && (selected() || manual())}>
         <div class="uc-burn-note">
           <span>{invalid() || status().solvingBurns ? 'Chart shows last valid flight' :
             (manual() ? 'G limit · ' : '') + heat().out.toFixed(2) + ' G out · ' + heat().into.toFixed(2) + ' G braking'}</span>

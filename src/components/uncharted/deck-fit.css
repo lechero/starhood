@@ -50,7 +50,7 @@
     &:not([data-list]):has(> .uc-course) {
       --sheet-size:clamp(202px,100dvh - var(--shelf) - var(--route-top) - 168px, min(43dvh,318px));
     }
-    &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-time-edit,.uc-burn-note,.uc-burn-error)) {
+    &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-time-edit,.uc-burn-note,.uc-burn-error,.uc-maneuvers)) {
       --sheet-size:clamp(218px,100dvh - var(--shelf) - var(--route-top) - 148px, min(50dvh,410px));
     }
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}

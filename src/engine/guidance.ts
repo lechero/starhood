@@ -7,6 +7,7 @@ import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Course, type Result, type TransferTimes, norm, sampleCourse } from '../lib/flight/navigation';
+import type { BurnPlan } from '../lib/flight/maneuvers';
 import type { PassageOffer, PassagePlan } from '../lib/flight/passage';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { type FlightSimulation, driveAt, orient, phaseAt } from '../lib/flight/simulation';
@@ -95,8 +96,8 @@ export class Navigation {
   // an unsolved order or contaminate the other entries in Destinations.
   private tuned?: Course;
   private manualBurns = false;
-  private tuner?: Worker;
-  private adjustment?: { drive: number; timing?: TransferTimes; error?: string };
+  private tuner?: Pick<Worker, 'terminate'>;
+  private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; error?: string };
   // Use the same inertial reference as the solar map and job previews.
   rotatingChart = false;
   private readonly sites;
@@ -165,7 +166,7 @@ export class Navigation {
 
   /** Keep the exact destination slot, payload and departure state. A later
    * slider move or destination change invalidates even a queued reply. */
-  tune(drive: number, timing?: TransferTimes) {
+  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan) {
     const leg = this.course;
     if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
     this.cancelTune();
@@ -174,8 +175,9 @@ export class Navigation {
       constantDrive: true,
       destinationSlot: leg.slot,
       timing,
+      plan,
     };
-    const request = { drive, timing };
+    const request = { drive, timing, plan };
     this.adjustment = request;
     const finish = (result: Result) => {
       if (this.adjustment !== request) return;
@@ -190,15 +192,23 @@ export class Navigation {
       this.wake();
     };
     const failed = () => finish({ error: 'Could not calculate this transfer. Try again.' });
-    try {
-      const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
-      this.tuner = worker;
-      worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
-      worker.onerror = failed;
-      worker.postMessage(order);
-    } catch {
-      failed();
-    }
+    const solve = () => {
+      try {
+        const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
+        this.tuner = worker;
+        worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
+        worker.onerror = failed;
+        worker.postMessage(order);
+      } catch {
+        failed();
+      }
+    };
+    // Keep launch interlocked while dragging, without spinning up a worker
+    // for every pointer event. A target change cancels the queued job too.
+    if (plan) {
+      const timer = setTimeout(solve, 100);
+      this.tuner = { terminate: () => clearTimeout(timer) };
+    } else solve();
     this.wake();
   }
 

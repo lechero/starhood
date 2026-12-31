@@ -37,6 +37,39 @@ afterEach(() => {
 });
 
 describe('navigation orders', () => {
+  it('locks launch while dragging and only submits the final maneuver configuration', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, true, 'moon', true);
+    Planner.instances[0].finish();
+    const prior = nav.course;
+    vi.useFakeTimers();
+    try {
+      const count = Planner.instances.length;
+      nav.tune(1, undefined, { nodes: [], window: 0 });
+      nav.tune(1, undefined, { nodes: [], window: 3 });
+      expect(nav.execute()).toBe(false);
+      expect(nav.snapshot().solvingBurns).toBe(true);
+      expect(Planner.instances).toHaveLength(count);
+      vi.advanceTimersByTime(110);
+      const job = Planner.instances.at(-1)!;
+      expect(Planner.instances).toHaveLength(count + 1);
+      expect(job.order.plan?.window).toBe(3);
+      expect(job.order.destinationSlot).toBe(prior?.slot);
+      job.onmessage({ data: { error: 'Unsafe exit' } });
+      expect(nav.course).toBe(prior);
+      expect(nav.execute()).toBe(false);
+      nav.tune(1, undefined, { nodes: [] });
+      nav.keepLastCourse();
+      vi.advanceTimersByTime(110);
+      expect(Planner.instances).toHaveLength(count + 1);
+      expect(nav.snapshot().solvingBurns).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('only flies the latest matched burn plan and preserves the last course through rejected edits', () => {
     vi.stubGlobal('Worker', Planner);
     vi.stubGlobal('navigator', { hardwareConcurrency: 2 });

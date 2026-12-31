@@ -102,6 +102,8 @@ export function CourseReview(props: CourseReviewProps) {
               <summary>Burns &amp; visibility</summary>
               <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit to match the berth.</p>
               <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. Cold jets handle the last {terminalTime(course().portArcs, false)} s of approach.</p>
+              <p>Advanced ranks eight exits by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
+              <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
             </details>
           </Show>
           <StationOrbits status={props.deck.status()} />

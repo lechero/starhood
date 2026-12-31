@@ -1,9 +1,10 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createEffect, createMemo } from 'solid-js';
 import { bearing } from '~/engine/ship-navigation';
 import type { ShipSession } from '~/engine/ship-session';
 import { flightVector } from '~/engine/ship-transfer';
 import { dockingCue } from '~/engine/ship-transit';
 import { earthFrame } from '~/lib/flight/navigation';
+import { burnLabel } from '~/lib/flight/maneuvers';
 import { playhead } from '~/lib/flight/playback';
 import { duration } from './FlightTime';
 
@@ -27,6 +28,11 @@ export function FlightLeg(props: {
     return [
       { label: 'Depart', at: playhead(c, c.departure), target: 'Ship' },
       { label: 'Coast', at: playhead(c, c.cutoff), target: 'Route' },
+      ...(c.flyby ? [{ label: 'Pass', at: playhead(c, c.flyby.closest), target: 'Ship' } as const] : []),
+      ...(c.burns ?? []).flatMap((b, i) => [
+        { label: burnLabel(c, i), at: playhead(c, b.start), target: 'Ship' },
+        { label: 'Coast', at: playhead(c, b.end), target: 'Route' },
+      ] as const),
       { label: 'Flip', at: playhead(c, c.flip), target: 'Ship' },
       { label: 'Brake', at: playhead(c, c.brake), target: 'Ship' },
       { label: 'Dock', at: dockingCue(c), target: 'Arrival' },
@@ -36,17 +42,27 @@ export function FlightLeg(props: {
     const at = progress();
     return cues().findLastIndex((stage) => stage.at <= at + 1e-8);
   });
+  let stages!: HTMLDivElement;
+  createEffect(active, index => {
+    const step = stages.children[index] as HTMLElement | undefined;
+    if (!step || stages.scrollWidth <= stages.clientWidth) return;
+    const left = step.getBoundingClientRect().left - stages.getBoundingClientRect().left;
+    if (left < 0 || left + step.offsetWidth > stages.clientWidth)
+      stages.scrollLeft += left + (step.offsetWidth - stages.clientWidth) / 2;
+  });
   return (
     <div class="am-leg" role="group" aria-label="Flight phases">
       <div class="am-bearings" title={reference() === 'earth' ? 'Earth frame' : 'Solar frame'}>
         Track {track() === null ? '—' : bearing(track()!)}
         <b>Bow {bearing(props.status.motion.heading)}</b>
       </div>
-      <div class="am-stages">
+      <div class="am-stages" ref={stages}>
         <For each={cues()}>
           {(stage, i) => (
             <button
               aria-current={i() === active() ? 'step' : undefined}
+              aria-label={stage.label === 'Coast' && course().burns?.length
+                ? 'Coast after ' + cues()[i() - 1].label : undefined}
               data-past={i() < active()}
               title={props.preview ? 'Preview ' + stage.label : 'Focus ' + stage.target}
               onClick={() => props.preview ? props.seek(stage.at) : props.frame(stage.target)}

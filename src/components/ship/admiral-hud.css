@@ -575,6 +575,8 @@
   border-bottom:var(--rim);margin-bottom:4px;
 }
 .am-leg .am-stages {display:flex;align-items:stretch;flex:1;min-width:0;height:100%}
+.am-leg .am-stages:has(> :nth-child(6)) {overflow-x:auto;scrollbar-width:thin}
+.sd[data-hud] .am-leg .am-stages:has(> :nth-child(6)) button {flex:1 0 52px}
 .sd[data-hud] .am-leg button {
   flex:1;min-width:0;position:relative;font-size:12px;line-height:1.2;color:#a6bbd1;
   background:transparent;padding:0 3px;border-radius:6px;min-height:0;

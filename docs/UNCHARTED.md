@@ -34,6 +34,16 @@ Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed
 
 Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
 
+### Advanced burns
+
+Open **Advanced** in course review. **Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+
+- **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
+- **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
+- **Brake** sets the drive limit and time available to match the berth. Check the braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the brake or choose **Auto timing**.
+
+**Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the advanced maneuvers.
+
 ### From the Moon to three claims
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.

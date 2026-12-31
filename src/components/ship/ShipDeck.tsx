@@ -165,6 +165,7 @@ import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
+import { burnLabel } from '~/lib/flight/maneuvers';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 import { routePlayhead } from '~/lib/flight/playback';
@@ -292,6 +293,10 @@ const initialLayers = () => ({
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 function nextEvent(course: Course, phase: Phase, now: number, last = true) {
   if (phase === 'arrived') return 'Velocity matched';
+  if (now >= course.cutoff) {
+    const next = course.burns?.find(b => b.end > now);
+    if (next) return now < next.start ? 'Burn in ' + duration(next.start - now) : 'Coast in ' + duration(next.end - now);
+  }
   const event = {
     parked: ['Departure', course.departure],
     waiting: ['Departure', course.departure],
@@ -2822,6 +2827,15 @@ export function ShipDeck(props: {
   let fleetSave = 0;
   let updated = false;
   const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
+  const flightPhase = () => {
+    const course = s().course;
+    if (course?.burns && phase() === 'accelerating') {
+      const t = s().state.elapsed;
+      const index = course.burns.findIndex(b => b.start <= t && t < b.end);
+      if (index >= 0) return burnLabel(course, index);
+    }
+    return phases[phase()];
+  };
   const phaseLabel = () => {
     const local = free() && s().freeFlight?.waypoint;
     if (local) return local.returning ? 'Returning to yard' : s().state.elapsed >= local.end ? 'Holding position' : 'Local transfer';
@@ -2829,7 +2843,7 @@ export function ShipDeck(props: {
     if (s().motion.jets) return phase() === 'accelerating' ? 'Undocking' : 'Docking';
     // She docks at a berth. Off a ship or a named station she holds station.
     const held = phase() === 'arrived' && s().course?.intercept ? s().course!.passage : undefined;
-    return held ? (held.to.startsWith('station/') ? 'Standing off' : 'In company') : phases[phase()];
+    return held ? (held.to.startsWith('station/') ? 'Standing off' : 'In company') : flightPhase();
   };
   const maneuver = createMemo(() => {
     const status = snapshot();
@@ -4136,6 +4150,7 @@ export function ShipDeck(props: {
     if (preview()) {
       setPreview(false);
       session.nav.scrub(0);
+      if (props.review && session.nav.course?.plan) setSheet('course');
       refresh(false);
       return;
     }
@@ -6949,7 +6964,7 @@ export function ShipDeck(props: {
                     ? phase() === 'accelerating'
                       ? 'Undocking'
                       : 'Docking'
-                    : phases[phase()]}
+                    : flightPhase()}
                 </span>
                 <Show when={phase() === 'flipping'} fallback={<span>{shotLabel(course())}</span>}>
                   <i>

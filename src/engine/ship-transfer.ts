@@ -1,6 +1,7 @@
 import { AU_KM } from '../lib/astro/constants';
 import { elementsAt, solveKepler, perifocalBasis, pointAtE, type Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
+import { burnLabel } from '../lib/flight/maneuvers';
 import { earthFrame, type MapHit } from './ship-rendezvous';
 import type { DeckStatus } from './ship-ports';
 
@@ -103,6 +104,8 @@ export function transferMilestones(
   const marks: { x: number; y: number; text: string }[] = [];
   const phases = [
     [c.cutoff, 'Coast'],
+    ...(c.flyby ? [[c.flyby.closest, c.flyby.body === 'moon' ? 'Moon pass' : 'Earth pass'] as const] : []),
+    ...(c.burns ?? []).map((b, i) => [b.start, burnLabel(c, i)] as const),
     [c.flip, 'Flip'],
     [c.brake, 'Brake'],
   ] as const;
