@@ -54,6 +54,15 @@ it('keeps no copy of the deck’s dock rules', () => {
   expect(frame).not.toMatch(/uc-dock|uc-strip|uc-chip|uc-helm/);
 });
 
+it('keeps the flight camera fixed under the menus and port counters', () => {
+  expect(read(join(__dirname, 'UnchartedDeck.tsx'))).toContain('panelLayout="overlay"');
+  expect(ownStyles).not.toMatch(/--(?:chart-(?:left|bottom|inset)|frame-clearance)\s*:/);
+
+  // The shared deck can reserve camera space only for panels that dock.
+  const offsets = deckStyles.matchAll(/([^{}]+)\{[^{}]*--chart-(?:left|bottom)\s*:/g);
+  for (const [, selector] of offsets) expect(selector).toContain('[data-hud=docked]');
+});
+
 it('has five stations in the fan, the ship at its crown, as the deck lays five out', () => {
   // The deck places each key of the fan along one arc by its number, so the third of five is the crown.
   const keys = (source: string) =>

@@ -317,7 +317,7 @@
 .sd[data-hud]:has(.sd-nav[data-open]) .sd-console {display:none}
 @media(min-width:951px) and (min-height:601px) {
   /* Reserve the same clear chart space for the review as for the picker. */
-  .sd[data-hud][data-sheet=course]:not([data-list],[data-focus]) .sd-window {
+  .sd[data-hud=docked][data-sheet=course]:not([data-list],[data-focus]) .sd-window {
     --chart-left:calc(415px + var(--edge-x));
   }
 }
@@ -501,10 +501,10 @@
     left:var(--edge-x);right:auto;translate:none;width:var(--side-width);
   }
   .sd[data-hud] .am-overlays button {padding:0 6px}
-  .sd[data-hud][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
+  .sd[data-hud=docked][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
     --chart-left:calc(var(--side-width) + var(--edge-x));
   }
-  .sd[data-hud]:is([data-helm],[data-orders]:has(.ad-orders[data-open])) .sd-window {
+  .sd[data-hud=docked]:is([data-helm],[data-orders]:has(.ad-orders[data-open])) .sd-window {
     --chart-left:calc(306px + var(--edge-x));
   }
   .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .ad-sector,
@@ -740,7 +740,7 @@
   .sd[data-hud] .vc-board-head {justify-content:space-between}
 
   /* Keep picks and labels in the visible area above the sheet. */
-  .sd[data-hud][data-admiral]:is([data-sheet],[data-board],[data-helm],[data-orders]:has(.ad-orders[data-open])):not([data-focus],[data-surface]) .sd-window {
+  .sd[data-hud=docked][data-admiral]:is([data-sheet],[data-board],[data-helm],[data-orders]:has(.ad-orders[data-open])):not([data-focus],[data-surface]) .sd-window {
     --chart-bottom:calc(var(--shelf) + var(--sheet-size,39dvh));
     --chart-inset:min(13dvh,100px);
   }

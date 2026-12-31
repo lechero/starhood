@@ -104,9 +104,6 @@
 
 .sd[data-hud][data-tray=clock]:has(> .sd-time[data-speed-fan]) {
   .sn-legend {visibility:hidden}
-  @media (min-height:720px) and (min-width:951px) {
-    .am-zoom:has(.ad-ruler) {--rail-bottom:calc(316px + env(safe-area-inset-bottom))}
-  }
   @media (max-height:719px),(max-width:950px) {
     .am-zoom {visibility:hidden}
   }

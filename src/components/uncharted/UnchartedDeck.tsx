@@ -17,6 +17,6 @@ export function UnchartedDeck() {
   const boards = (props: { deck: DeckFrame }) => <Boards deck={props.deck} ui={ui} />;
   // Her own hull, loaded with the view that draws it.
   const hull = () => import('~/engine/uncharted/windfall').then((model) => model.windfallHull);
-  return <ShipDeck unified admiral profile={unchartedProfile} frame={frame} review={CourseReview} approach={HelmApproach}
+  return <ShipDeck unified admiral panelLayout="overlay" profile={unchartedProfile} frame={frame} review={CourseReview} approach={HelmApproach}
     boards={boards} frameBoard={ui.watching() ? undefined : ui.board()} hull={hull} />;
 }

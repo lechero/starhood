@@ -186,7 +186,7 @@
 /* Only the live sky, the minimized room and the clock stay in view. The
    dialog lives in the top layer, independent of the room's transform. */
 .sd[data-hud]:has(.uc-skip-view[open]) {
-  /* The ship controls and any open board normally push the chart aside. */
+  /* The time lapse uses its own full-height station camera. */
   & > .sd-window {inset:0 !important}
   --mini:.18;--preview:min(calc(100dvh * var(--mini)),180px);
   --return-h:38px;--return-y:max(12px,env(safe-area-inset-bottom));

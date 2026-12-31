@@ -44,12 +44,6 @@
     width:var(--review-width);min-height:0;padding:8px;gap:6px;
     background:radial-gradient(ellipse at 10% 12%,#338bb326,transparent 58%),#081524f7;
   }
-  /* The camera fits the clear area. The orbit itself still draws under the card. */
-  @media (orientation:landscape),(min-width:951px) {
-    &[data-sheet=course]:not([data-list],[data-focus]) .sd-window {
-      --chart-left:calc(var(--review-width) + var(--edge-x));
-    }
-  }
   @media (max-width:699px) and (orientation:landscape) {
     --review-width:clamp(240px,48vw,288px);
   }
