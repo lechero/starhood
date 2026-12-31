@@ -10,6 +10,7 @@ export type CradleLook = 'empty' | 'one' | 'two' | 'cabin' | 'drill' | 'away';
 export interface WindfallLook {
   /** Pods in the hold: twenty on her first racks, up to forty-eight with every rack row. */
   pods: number;
+  escorts?: { lead: string; wing: string };
   /** Port cradle, then starboard, then the two a yard adds ahead of them. Nothing: no craft is kept there. */
   cradles: readonly (CradleLook | undefined)[];
   /** Boats already drawn in the orbital flight scene. */
@@ -61,6 +62,7 @@ export function lookKey(look: WindfallLook) {
   return [
     Math.max(0, Math.round(look.pods)),
     look.cradles.map((cradle) => cradle ?? '-').join(','),
+    look.escorts?.lead, look.escorts?.wing,
     look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
     hurtOf(look.hull),

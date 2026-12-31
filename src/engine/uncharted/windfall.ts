@@ -293,6 +293,38 @@ function make(dot: Texture): PlayerHull {
     });
     return flying;
   }
+  // The escort screen travels with Windfall in the ship view. Keep it
+  // off the distant chart symbol and reuse its geometry on the next crossing.
+  let formation: Group | undefined;
+  function formUp(escorts: ReturnType<typeof windfallLook>['escorts']) {
+    if (!escorts) {
+      if (formation) formation.visible = false;
+      return;
+    }
+    if (!formation) {
+      formation = new Group();
+      for (const [type, x, y, z] of [['Cutter', 135, 115, 30], ['Cutter', -110, -115, -25], ['Hauler', 85, -235, 95]] as const) {
+        const key = 'formation/' + type;
+        let geometry = shapes.get(key);
+        if (!geometry) {
+          const model = shipModel(displayDesign(type, 0.8), registry[type].paint, 'display');
+          geometry = hullGeometry(model);
+          geometry.computeBoundingBox();
+          shapes.set(key, geometry);
+        }
+        const length = geometry.boundingBox!.getSize(new Vector3()).x;
+        const vessel = new Mesh(geometry, material);
+        vessel.scale.setScalar((type === 'Cutter' ? 100 : 225) / length);
+        vessel.position.set(x, y, z);
+        formation.add(vessel);
+      }
+      hull.add(formation);
+    }
+    formation.visible = true;
+    formation.children[0].name = escorts.lead;
+    formation.children[1].name = escorts.wing;
+    formation.children[2].name = 'Convoy freighter';
+  }
   function dressed() {
     if (shown === windfallLookVersion()) return;
     shown = windfallLookVersion();
@@ -300,6 +332,7 @@ function make(dot: Texture): PlayerHull {
       dress = dressOf(look),
       pods = Math.max(0, Math.round(look.pods)),
       extra = Math.max(0, pods - PODS);
+    formUp(look.escorts);
     hull.geometry = shape(pods, 'display');
     symbol.geometry = shape(pods, 'symbol');
     wear('Yard work', Object.values(dress).join('') + '/' + extra, () => windfallDress(dress, extra, teal));

@@ -57,7 +57,7 @@ export interface DeckFrame {
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
   /** Bounded time at a berth, shared by local work, shuttles and the ship. */
-  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; skip?: boolean }) => void;
+  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; finishSkip?: () => void }) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
   inspectShip(ship: Capital): void;
@@ -70,7 +70,7 @@ export interface DeckFrame {
    * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
   /** Plot a world and optionally a specific local berth or fleet rendezvous. */
-  course: (to: string, stop?: string) => void;
+  course: (to: string, stop?: string, drive?: number) => void;
   /** Borrow the Navigation view without changing orders. Release it to resume the deck. */
   previewRoute(canvas: HTMLCanvasElement, course?: Course): () => void;
   /** Fit the transfer on the chart, while there is one to fit. */

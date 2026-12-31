@@ -7,6 +7,7 @@ import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { portSkip, portStop, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
 import { ShorePip } from './Pip';
 import { usePlay, type Ui } from './play';
 import './port-clock.css';
@@ -22,10 +23,15 @@ export function PortFooter(props: {
 }) {
   const { game } = usePlay(() => props.deck, () => props.ui);
   const advice = createMemo(() => {
+    const convoy = game().convoy;
+    const reminder = convoyReminder(game());
+    if (convoy && reminder && !accepting(convoy, game().at)) return { text: reminder };
+    const report = game().log[0];
+    if (!convoy && report?.who === 'Pip' && report.at === game().at) return { text: report.text };
     const work = game().busy;
     if (work) return { text: work.what + '. ' + (props.ui.skip() ? 'I’ll pause at the end of the skip.' :
       portStop(game())?.until === work.until ? 'Use Skip ahead to finish.' : 'Skip ahead to the next event.') };
-    return props.advice;
+    return props.advice ?? (reminder ? { text: reminder } : undefined);
   });
   return (
     <footer class="uc-port-foot">
@@ -42,6 +48,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   const stop = createMemo(() => portStop(game()));
   const shuttle = () => runsOf(game()).length > 0;
   const skip = () => props.ui.skip();
+  const shortcut = () => skip() ? 'Pause skip' : stop()?.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip ahead';
   const running = () => !!skip() || (shuttle() ? !props.ui.shuttlePaused() : !props.deck.status().paused);
   const ms = () => unixMsFromJd(props.deck.status().jd);
   const utc = createMemo(() => new Date(Math.round(ms() / 1000) * 1000).toISOString());
@@ -85,9 +92,9 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
       <Show when={skip() || stop()}>
-        <button class="uc-skip" aria-label={skip() ? 'Pause skip' : 'Skip ahead'}
+        <button class="uc-skip" aria-label={shortcut()}
           title={skip() ? 'Pause skip' : stop()?.label} onClick={() => skip() ? toggle() : finish()}>
-          <span><Glyph name="faster" size={15} />{skip() ? 'Pause skip' : 'Skip ahead'}</span>
+          <span><Glyph name="faster" size={15} />{shortcut()}</span>
           <b>{left()}</b>
         </button>
       </Show>

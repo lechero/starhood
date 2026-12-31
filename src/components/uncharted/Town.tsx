@@ -34,6 +34,7 @@ import { StationMap } from './StationMap';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { BeltMap } from './BeltMap';
 import { Harbour } from './Harbour';
+import { ConvoyOffice } from './ConvoyOffice';
 import { JobBoard } from './JobBoard';
 import { counterAction, type JobTab } from './job-board';
 import { DeckPlan } from './DeckPlan';
@@ -115,6 +116,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   });
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
   const office = () => place() === 'harbour' || place() === 'jobs';
+  const [convoys, showConvoys] = createSignal(false);
   const [jobView, setJobView] = createSignal<JobTab>();
   const [amount, setAmount] = createSignal(5);
   const [kind, setKind] = createSignal<RumourKind>('price');
@@ -269,6 +271,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
           </div>
         </Show>
         <div class="uc-town-tools">
+          <Show when={!place()}>
+            <button class="uc-change-view uc-convoy-key" aria-haspopup="dialog" data-reserved={!!game().convoy}
+              onClick={() => showConvoys(true)}><Icon name="convoy" size={18} /> Convoy office</button>
+          </Show>
           <Show when={!place() && props.station}>
             <button class="uc-change-view" onClick={() => plan() ? props.ui.setDecks() : select(0)}>
               <Icon name={plan() ? 'street' : 'decks'} size={18} />
@@ -655,6 +661,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
       </div>
 
+      <Show when={convoys()}>
+        <ConvoyOffice deck={props.deck} ui={props.ui} town={props.town} close={() => showConvoys(false)} />
+      </Show>
       <PortFooter deck={props.deck} ui={props.ui} advice={advice()} onGuide={guide}
         fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>
         <div class="uc-state uc-shore-state" aria-label="The ship">
