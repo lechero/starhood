@@ -4385,6 +4385,7 @@ export function ShipDeck(props: {
     watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     onRoute: routeLens,
     preview,
+    phaseLabel,
     leg: flightLeg,
     tell,
     reset: () => resetDialog.showModal(),

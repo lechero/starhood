@@ -5,11 +5,19 @@ import { facilitiesFor, facilityKey, orbitalPort, stationWorlds } from '~/lib/fl
 import { destination } from '~/lib/uncharted/destinations';
 import { firstOffers } from '~/lib/uncharted/jobs';
 import { DAY, HOUR } from '~/lib/uncharted/types';
-import { deliveryTiming, reviewingOrder, stationPicture, voyageMark } from './course';
+import { deliveryTiming, previewDestination, reviewingOrder, stationPicture, voyageMark } from './course';
 
 const epoch = jdFromIso('2027-01-01T00:00:00Z');
 const propellant = { ...firstOffers.find(o => o.id === 'first-propellant')!, taken: 2 * HOUR + 39 * 60 + 30, loaded: true };
 const phobos = destination('phobos-yard')!;
+
+it('names the preview stop without mistaking another station, ship or world for the town', () => {
+  expect(previewDestination({ ...phobos, name: 'Ares 01' })).toBe('Phobos Yard');
+  expect(previewDestination({ world: 'moon', stop: 'station/moon/0', name: 'Selene 01' })).toBe('Shackleton Port');
+  expect(previewDestination({ world: 'mars', stop: 'station/mars/1', name: 'Ares 02' })).toBe('Ares 02');
+  expect(previewDestination({ world: 'mars', stop: 'fleet/courier', name: 'Courier' })).toBe('Courier');
+  expect(previewDestination({ world: 'mars', name: 'Mars' })).toBe('Mars');
+});
 
 it('keeps the original deadline through loading and compares the absolute planned arrival', () => {
   const arrival = 24 * DAY + 21 * HOUR + 42 * 60;

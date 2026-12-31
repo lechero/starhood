@@ -44,6 +44,13 @@ export function voyageMark(mark: CourseMark | undefined, planning: boolean, port
   return { world: mark.world, stop: facilityKey(port), name: port.name };
 }
 
+/** A chart station has a port name only at the town's own berth. */
+export function previewDestination(mark: CourseMark) {
+  const town = townOn(mark.world);
+  if (town && mark.stop && destination(town.id)?.stop === mark.stop) return town.name;
+  return mark.name ?? mark.world;
+}
+
 /** Another station on the same world still needs the shortcut to the job's port. */
 export function reviewingOrder(order: Pick<Order, 'go' | 'to'>, mark?: CourseMark) {
   if (order.go !== 'course' || !mark || order.to !== mark.world) return false;

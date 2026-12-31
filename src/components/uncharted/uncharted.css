@@ -19,7 +19,18 @@
 .sd[data-hud] [data-tool=ashore] {padding:0;width:var(--control);border-radius:50%;color:#f2faff}
 .sd[data-hud] [data-tool=ashore] span {display:none}
 .sd[data-hud] [data-tool=ashore] .uc-icon {color:#96eaff}
-/* It says nothing of how it is displayed: the deck's rules show and hide the track's keys. */
+.uc-track.uc-preview {
+  --ink:#81e7ff;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;
+  gap:1px 8px;min-height:44px;padding:5px 12px;
+}
+.uc-track.uc-preview svg {grid-row:span 2;align-self:center}
+.uc-track.uc-preview small {color:var(--ink)}
+@media (max-height:600px) and (max-width:639px) and (orientation:landscape) {
+  .uc-track.uc-preview {grid-template-columns:minmax(0,1fr);padding-inline:7px}
+  .uc-track.uc-preview svg {display:none}
+  .uc-track.uc-preview b {font-size:11.5px}
+}
+/* The deck's rules show and hide the track's keys, including the purse. */
 .sd[data-hud] .uc-track .uc-track-purse.sb-track-go {
   padding:0 12px;border-left:1px solid #a7d6ff24;background:none;color:#ffe2a6;font:600 12px/1 var(--font-mono);
 }
