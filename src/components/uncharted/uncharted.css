@@ -117,8 +117,6 @@
 .uc-sums {margin:0;font:500 12px/1.45 var(--font-sans);color:#c9dbeb}
 .uc-sums b {color:#a8ecc6}
 .uc-sums b[data-loss] {color:#ffb38a}
-.uc-deed .uc-sums b {white-space:nowrap}
-.uc-deed[data-grade=A] header b::after,.uc-deed[data-grade=B] header b::after {content:" ◆";color:#ffe08a}
 
 .uc-table {width:100%;border-collapse:collapse;font:500 12px/1.35 var(--font-sans);color:#dbe8f4}
 .uc-table th {text-align:left;font-weight:600;color:#fff}

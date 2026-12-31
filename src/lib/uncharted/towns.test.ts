@@ -11,7 +11,7 @@ import { lying, ok, refusal } from './test-kit';
 import { keepers, placeName, townOn, towns } from './towns';
 import { furtherTownIds, lineIds, placeIds, townIds, type TownId } from './types';
 import { lines, offerOf } from './upgrades';
-import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, REPAIR_OUTFITTER, REPAIR_YARD } from './yard';
+import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft, upgrade, REPAIR_OUTFITTER, REPAIR_YARD } from './yard';
 
 const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
 
@@ -100,7 +100,9 @@ describe('T9: what each yard offers, and nothing else', () => {
     // A drill pack is sold back at half with her.
     const drilled = ok(fitDrill(two, 'highport', 1));
     expect(two.purse - drilled.purse).toBe(500);
-    expect(ok(sellCraft(drilled, 'highport', 1)).purse - drilled.purse).toBe(950);
+    const quote = craftSale(drilled, 'highport', 1);
+    expect(quote).toEqual({ price: 950, hold: undefined });
+    expect(ok(sellCraft(drilled, 'highport', 1)).purse - drilled.purse).toBe(quote.price);
   });
   it('T12: a repair dock mends a hull and fits a drill pack, fits no tier and sells no craft. Two ports have no dock at all', () => {
     const docks = furtherTownIds.filter((id) => towns[id].places.includes('yard'));

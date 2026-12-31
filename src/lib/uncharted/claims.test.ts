@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSAY_HOURS, ASSAY_SHARE, LISTING_DAYS, MAX_DEEDS, assay, assayFee, buyClaim, claimBudget, dig, digHold, knownRange, leftIn, listing, priceOf, recall,
+  ASSAY_HOURS, ASSAY_SHARE, LISTING_DAYS, MAX_DEEDS, assay, assayed, assayFee, buyClaim, claimBudget, dig, digHold, knownRange, leftIn, listing, look, priceOf, recall,
   sellBack, sellBackValue, settleDigs, siteOf, sites, trip, trueReserve, type Site,
 } from './claims';
 import { castOffHold, tick } from './game';
@@ -97,6 +97,17 @@ describe('B2: the claims office', () => {
     expect(refusal(assay({ ...game, purse: 10 }, site.id))).toMatch(/220 cr short/);
     // An ordinary result does not move the price.
     expect(priceOf({ ...done, at: done.at + 5 * DAY }, site)).toBe(site.price);
+  });
+  it('still offers a paid assay after a prospector reads the paper, but not after the paid reading', () => {
+    const game = listed('dantu-flats');
+    const site = siteOf('dantu-flats')!;
+    const prospector: Mate = { id: 'p', name: 'P', station: 'prospector', skill: 2, wage: 9, work: 0 };
+    const read = ok(look({ ...game, crew: [...game.crew, prospector] }, site.id));
+    expect(knownRange(read, site)).not.toEqual(knownRange(game, site));
+    expect(assayed(read, site)).toBe(false);
+    const paid = ok(assay(read, site.id));
+    expect(assayed(paid, site)).toBe(true);
+    expect(refusal(assay(paid, site.id))).toMatch(/already|has been assayed/);
   });
   it('raises the price by a third after a good assay, unless the deed is bought within the day', () => {
     const game = listed('kerwan-shelf');
