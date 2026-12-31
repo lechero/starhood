@@ -1,5 +1,5 @@
 import { G } from '~/lib/flight/controls';
-import { type BurnPlan, TURN } from '~/lib/flight/maneuvers';
+import { type BurnPlan, maxBurn, TURN } from '~/lib/flight/maneuvers';
 import { norm, sampleCourse, transferTimes, type Course, type TransferTimes } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 import { terminalTime } from '~/lib/flight/terminal';
@@ -47,7 +47,8 @@ export function phaseShare(course: Course, key: Powered, seconds: number) {
   const port = terminalTime(course.portArcs, key === 'burn');
   const g = norm(key === 'burn' ? course.outbound : course.inbound) / G;
   const reference = port + (actual - port) * g / course.drive;
-  return Math.min(.38, Math.max(.22, .29 + travel * Math.log2(seconds / reference)));
+  const sustained = course.drive < 1 ? Math.min(.065, .24 * Math.sqrt(seconds / (course.arrival - course.departure))) : 0;
+  return Math.min(.38, Math.max(.22, .29 + sustained + travel * Math.log2(seconds / reference)));
 }
 
 export function timeStep(seconds: number) {
@@ -80,11 +81,11 @@ export function profileDrag(select: (key: Powered) => void) {
 
 /** A drag moves a single boundary. Honour exact times from Simple, or
  * leave the other end automatic so it can still match the station. */
-export function boundaryLimit(times: TransferTimes, key: Powered, exact: boolean) {
-  return Math.min(exact ? Infinity : 86400, Math.floor(times.coast + times[key] - TURN));
+export function boundaryLimit(times: TransferTimes, key: Powered, exact: boolean, drive = 1) {
+  return Math.min(exact ? Infinity : maxBurn(drive), Math.floor(times.coast + times[key] - TURN));
 }
 
-export function moveBoundary(times: TransferTimes, key: Powered, seconds: number, exact: boolean) {
-  const next = Math.min(boundaryLimit(times, key, exact), seconds);
+export function moveBoundary(times: TransferTimes, key: Powered, seconds: number, exact: boolean, drive = 1) {
+  const next = Math.min(boundaryLimit(times, key, exact, drive), seconds);
   return { ...times, [key]: next, coast: times.coast + times[key] - next };
 }

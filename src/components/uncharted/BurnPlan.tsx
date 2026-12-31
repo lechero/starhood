@@ -5,7 +5,8 @@ import { duration } from '~/lib/astro/format';
 import { DriveLever } from './DriveLever';
 import type { BurnPlan as Maneuvers } from '~/lib/flight/maneuvers';
 import { transferTimes } from '~/lib/flight/navigation';
-import { thermalProfile } from '~/lib/uncharted/thermal';
+import { PATROLLED_AU } from '~/lib/uncharted/raiders';
+import { exposedSeconds, thermalProfile } from '~/lib/uncharted/thermal';
 import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ManeuverEditor } from './ManeuverEditor';
@@ -34,6 +35,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
   });
   const rating = createMemo(() => sheet(props.deck.played() as Game).drives.at(-1)!);
   const heat = createMemo(() => thermalProfile(course(), rating()));
+  const exposed = createMemo(() => exposedSeconds(course(), heat().visible, PATROLLED_AU));
   const timing = createMemo(() => status().tuning?.timing ?? transferTimes(course()));
   const drive = () => status().tuning?.drive ?? course().drive;
   const manual = () => status().tuning ? !!status().tuning?.timing : status().manualBurns;
@@ -116,6 +118,14 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
         change={g => nav().tune(g, manual() ? timing() : undefined)} />
       </Show>
       <Show when={!status().solvingBurns && !invalid()}>
+        <Show when={course().drive < 1}>
+          <div class="uc-exposure" data-risk={exposed() > 0}
+            title="A sustained hot drive is easier to track beyond the 1.9 AU patrol line.">
+            <Glyph name="flame" size={14} />
+            <strong>IR {duration(heat().visibleSeconds)}</strong>
+            <span>{exposed() > 0 ? duration(exposed()) + ' exposed' : 'No raid exposure'}</span>
+          </div>
+        </Show>
         <div class="uc-burn-cost" data-boost={heat().boost}>
           <span title="Peak heat and infrared visibility">
             <Glyph name="flame" size={15} />
