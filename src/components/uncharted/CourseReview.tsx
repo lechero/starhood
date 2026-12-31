@@ -1,0 +1,79 @@
+import { Show, createMemo, createSignal } from 'solid-js';
+import { StationOrbits } from '~/components/ship/FlightLeg';
+import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
+import { DeckIcon } from '~/components/ship/deck-icons';
+import { Glyph, PlayIcon } from '~/components/ui/icons';
+import { plottedDelivery, stationPicture } from './course';
+import './course.css';
+
+/** The same pair on the chart and on Pip's shortcut. A world alone has no inset. */
+export function Destination(props: { mark: CourseMark }) {
+  return (
+    <span class="uc-target" aria-hidden="true">
+      <i class="sd-planet" data-id={props.mark.world} />
+      <Show when={props.mark.stop}>
+        {(stop) => (
+          <i class="uc-target-stop">
+            <Glyph name={stop().startsWith('fleet/') ? 'ship' : 'station'} size={18} />
+            <Show when={stationPicture(stop())} keyed>
+              {(src) => <img src={src} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
+            </Show>
+          </i>
+        )}
+      </Show>
+    </span>
+  );
+}
+
+export function CourseReview(props: CourseReviewProps) {
+  const [more, setMore] = createSignal(false);
+  const delivery = createMemo(() => plottedDelivery(props.deck));
+  return (
+    <section class="sd-console uc-course" aria-label="Course controls" data-expanded data-compact={!more() && !props.cancel}>
+      <div class="uc-course-head">
+        <button class="uc-course-info" aria-expanded={more() ? 'true' : 'false'}
+          aria-label={`Flight details · ${props.origin} to ${props.target} · ${props.travel} · ${props.reserve} fuel left`}
+          title="Flight details" onClick={() => setMore(!more())}>
+          <Show when={props.deck.mark()}>{(mark) => <Destination mark={mark()} />}</Show>
+          <span class="uc-course-readout">
+            <strong><b>{props.origin}</b><Glyph name="right" /><b>{props.target}</b><Glyph name="info" size={15} /></strong>
+            <span><Glyph name="clock" size={14} />{props.travel}<DeckIcon name="fuel" size={15} />{props.reserve} left</span>
+          </span>
+        </button>
+        <button aria-label="Collapse course details" title="Collapse course" onClick={() => props.deck.change()}>
+          <Glyph name="down" size={20} />
+        </button>
+      </div>
+      <Show when={delivery()}>{trip =>
+        <div class="uc-course-check" data-late={trip().late}>
+          <strong>Pip</strong><span>{trip().port}</span><b>{trip().margin}</b>
+        </div>
+      }</Show>
+      <div class="uc-course-keys">
+        <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
+          <Glyph name="radar" /><span>Target</span>
+        </button>
+        <button title="Preview" aria-label="Preview" onClick={() => props.preview()}>
+          <PlayIcon /><span>Preview</span>
+        </button>
+        <button class="uc-launch" title={props.recovering ? 'Recover Petrel' : 'Execute course'} onClick={() => props.execute()}>
+          <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : 'Execute'}</span>
+        </button>
+      </div>
+      <Show when={more()}>
+        <div class="uc-course-data">
+          <strong>{props.station}</strong>
+          <div>Arrival <time>{props.arrival}</time></div>
+          <Show when={delivery()}>{trip => <div>Deadline <time>{trip().deadline}</time></div>}</Show>
+          <Show when={props.wait}><div>Wait before departure <b>{props.wait}</b></div></Show>
+          <div>Δv <b>{props.deltaV}</b></div>
+          <StationOrbits status={props.deck.status()} />
+          <button onClick={() => props.deck.transit()?.()}><Glyph name="orbit" />Preview transfer</button>
+        </div>
+      </Show>
+      <Show when={props.cancel}>
+        <button class="uc-cancel-course" onClick={() => props.cancel?.()}>Cancel course</button>
+      </Show>
+    </section>
+  );
+}

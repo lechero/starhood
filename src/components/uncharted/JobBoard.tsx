@@ -1,0 +1,235 @@
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import { modalBack } from '~/components/ship/voyage-history';
+import { Glyph } from '~/components/ui/icons';
+import { openingCall } from '~/lib/uncharted/highport';
+import { MAX_JOBS, WINDOW_DAYS, accept, cancel, jobSpace, load, loadHours, nextStep } from '~/lib/uncharted/jobs';
+import { freightOf } from '~/lib/uncharted/port-kit';
+import { towns } from '~/lib/uncharted/towns';
+import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
+import { CourseKey } from './CourseKey';
+import { Icon } from './icons';
+import { contractInfo, jobTab, type JobTab } from './job-board';
+import type { Ui } from './play';
+import './job-board.css';
+
+interface Counter {
+  game: Game;
+  town: TownId;
+  deck: DeckFrame;
+  ui: Ui;
+  pick?: string;
+  onMove: (move: (g: Game) => Did, view?: JobTab) => void;
+  onDeliver: (id: string) => void;
+  onLeave: () => void;
+}
+
+export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab: (tab: JobTab) => void }) {
+  const view = createMemo(() => {
+    if (props.tab) return props.tab;
+    if (!props.pick && props.offers.some(o => o.id === props.ui.posting())) return 'postings';
+    return jobTab(props.game.jobs, props.town, props.pick);
+  });
+  const postings = () => view() === 'postings';
+  const space = createMemo(() => jobSpace(props.game));
+  const hull = createMemo(() => sheet(props.game));
+  const list = createMemo(() => {
+    const rows: (Job | Offer)[] = postings() ? props.offers : props.game.jobs;
+    const pick = props.pick ?? props.ui.posting() ?? (openingCall(props.game) ? 'first-machinery' : undefined);
+    return pick ? [...rows].sort((a, b) => Number(b.id === pick) - Number(a.id === pick)) : rows;
+  });
+
+  return (
+    <div class="uc-office uc-job-board">
+      <nav aria-label="Job board">
+        <button aria-pressed={postings() ? 'true' : 'false'} onClick={() => props.onTab('postings')}>
+          <Icon name="jobs" size={20} /> Postings <b>{props.offers.length}</b>
+        </button>
+        <button aria-pressed={postings() ? 'false' : 'true'} onClick={() => props.onTab('hand')}>
+          <Icon name="pod" size={20} /> In hand <b>{props.game.jobs.length}/{MAX_JOBS}</b>
+        </button>
+      </nav>
+      <Show when={postings()}>
+        <div class="uc-job-space">
+          <div>
+            <Icon name="pod" /> {Math.max(0, space().pods)} pods free
+            <div class="uc-level"><i style={{ width: Math.max(0, space().pods) / hull().pods * 100 + '%' }} /></div>
+          </div>
+          <div>
+            <Icon name="cabin" /> {Math.max(0, space().cabins)} cabins free
+            <div class="uc-level"><i style={{ width: Math.max(0, space().cabins) / hull().cabins * 100 + '%' }} /></div>
+          </div>
+        </div>
+      </Show>
+      <div class="uc-contract-grid">
+        <For each={list()} keyed={row => row.id} fallback={
+          <div class="uc-job-empty">
+            <Icon name="jobs" size={32} />
+            <Show when={postings()} fallback={
+              <>No jobs in hand.<button onClick={() => props.onTab('postings')}>Browse postings <Glyph name="right" /></button></>
+            }>
+              The board is empty. Postings change every {WINDOW_DAYS} days.
+            </Show>
+          </div>
+        }>
+          {row => <Contract row={row()} counter={props} />}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+type ContractInfo = ReturnType<typeof contractInfo>;
+
+function JobFacts(props: { row: Offer; compact?: boolean }) {
+  return (
+    <div class="uc-job-facts">
+      <Show when={props.row.pods}>
+        <span title="Cargo pods"><Icon name="pod" size={17} />{props.row.pods}{!props.compact && ' pods'}</span>
+      </Show>
+      <Show when={props.row.heads}>
+        <span title="Cabins"><Icon name="cabin" size={17} />{props.row.heads}{!props.compact && (props.row.heads === 1 ? ' cabin' : ' cabins')}</span>
+      </Show>
+      <span title="Time allowed"><Icon name="clock" size={16} />{props.row.days}d{!props.compact && ' limit'}</span>
+    </div>
+  );
+}
+
+function Contract(props: { row: Job | Offer; counter: Counter }) {
+  const [open, setOpen] = createSignal(false);
+  const info = createMemo(() => contractInfo(props.counter.game, props.counter.town, props.row));
+  const port = () => towns[props.row.to];
+  const status = () => {
+    if (info().action === 'deliver') return 'Ready to deliver';
+    if (info().action === 'load') return 'Ready to load';
+    return info().job?.loaded ? 'Aboard' : 'Awaiting pickup';
+  };
+  return (
+    <article class="uc-contract" data-pick={props.counter.pick === props.row.id}
+      data-due={!!info().due} data-blocked={!!info().blocked}>
+      <div class="uc-job-preview">
+        <img src={freightOf(props.row.goods ?? 'luggage').small} alt="" />
+        <div class="uc-job-pay">
+          <b>{cr(info().pay)}</b>
+          <Show when={info().quote} fallback={<small>{status()}</small>}>{sums =>
+            <small data-loss={sums().leaves < 0} title="Estimated net earnings if flown alone">
+              {sums().leaves >= 0 ? '+' : '−'}{cr(Math.abs(sums().leaves))} net
+            </small>
+          }</Show>
+        </div>
+      </div>
+      <div class="uc-job-name">
+        <strong>{props.row.title}</strong>
+        <span><i class="sd-planet" data-id={port().world} aria-hidden="true" />{port().name}</span>
+      </div>
+      <div class="uc-job-meta">
+        <JobFacts row={props.row} compact />
+        <Show when={props.row.advance} fallback={
+          <Show when={info().fare?.tip && !info().due}>
+            <span title="Potential tip"><Icon name="reputation" size={15} />{Math.round(info().fare!.tip * 100)}%</span>
+          </Show>
+        }>
+          <span title="Cash advance"><Icon name="purse" size={15} />Advance</span>
+        </Show>
+      </div>
+      <button class="uc-job-more" aria-haspopup="dialog" aria-label={'Details for ' + props.row.title} onClick={() => setOpen(true)}>
+        {info().blocked ? 'Unavailable · Details' : 'Details'} <Glyph name="right" size={16} />
+      </button>
+      <Show when={open()}>
+        <JobDetails info={info()} counter={props.counter} onClose={() => setOpen(false)} />
+      </Show>
+    </article>
+  );
+}
+
+function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () => void }) {
+  let dialog!: HTMLDialogElement;
+  const [returning, setReturning] = createSignal(false);
+  const row = () => props.info.row;
+  const game = () => props.counter.game;
+  const dismiss = () => dialog.close();
+  onSettled(() => {
+    dialog.showModal();
+    const release = modalBack(dialog, dismiss);
+    return () => { dialog.close(); release(); };
+  });
+  function run() {
+    const chosen = row();
+    props.onClose();
+    switch (props.info.action) {
+      case 'accept': return props.counter.onMove(g => accept(g, chosen));
+      case 'load': return props.counter.onMove(g => load(g, chosen.id), 'hand');
+      case 'deliver': return props.counter.onDeliver(chosen.id);
+    }
+  }
+  function giveBack() {
+    const id = row().id;
+    props.onClose();
+    props.counter.onMove(g => cancel(g, id));
+  }
+
+  return (
+    <dialog ref={dialog} class="uc-job-dialog" aria-label={'Job details for ' + row().title}
+      onClose={() => props.onClose()} onClick={e => { if (e.target === dialog) dismiss(); }}>
+      <header>
+        <img src={freightOf(row().goods ?? 'luggage').small} alt="" />
+        <div><small>{row().client}</small><h3>{row().title}</h3></div>
+        <button aria-label="Close details" onClick={dismiss}><Glyph name="close" size={20} /></button>
+      </header>
+      <div class="uc-job-body">
+        <div class="uc-job-route">
+          <i class="sd-planet" data-id={towns[row().from].world} aria-hidden="true" />{towns[row().from].name}
+          <Glyph name="right" size={18} />
+          <i class="sd-planet" data-id={towns[row().to].world} aria-hidden="true" />{towns[row().to].name}
+        </div>
+        <JobFacts row={row()} />
+        <Show when={props.info.quote}>{sums =>
+          <div class="uc-job-costs">
+            <strong>Estimated costs · {daysOf(Math.round(sums().days))}</strong>
+            <span><Icon name="fuel" /> Fuel <b>{cr(sums().fuel)}</b></span>
+            <span><Icon name="crew" /> Wages <b>{cr(sums().wages)}</b></span>
+            <span><Icon name="provisions" /> Provisions <b>{cr(sums().provisions)}</b></span>
+            <span data-loss={sums().leaves < 0}>Net if flown alone <b>{cr(sums().leaves)}</b></span>
+          </div>
+        }</Show>
+        <Show when={row().advance}>{advance =>
+          <div class="uc-job-note"><Icon name="purse" />{cr(advance())} {props.info.job ? 'already paid' : 'paid upfront'}</div>
+        }</Show>
+        <Show when={props.info.fare?.tip && !props.info.due}>
+          <div class="uc-job-note"><Icon name="reputation" /><span><b>{Math.round(props.info.fare!.tip * 100)}% tip</b> · {props.info.fare!.asks}</span></div>
+        </Show>
+        <Show when={props.info.due}>{paid =>
+          <div class="uc-job-note">
+            <Icon name="paid" /> {paid().late ? daysOf(paid().late) + ' late' : 'On time'}
+            {paid().tip ? ' · ' + cr(paid().tip) + ' tip included' : row().party ? ' · No tip' : ''}
+          </div>
+        }</Show>
+        <Show when={props.info.blocked}>{reason => <div class="uc-job-blocked">{reason()}</div>}</Show>
+        <Show when={props.info.job}>{job => <>
+          <Show when={!props.info.action}><strong>{nextStep(game(), job())}</strong></Show>
+          <Show when={job().recipient}>
+            <CourseKey target={job().recipient} deck={props.counter.deck} ui={props.counter.ui} onLeave={props.counter.onLeave} />
+          </Show>
+          <Show when={returning()} fallback={<button class="uc-return-job" onClick={() => setReturning(true)}>Give it back</button>}>
+            <div class="uc-confirm-return">
+              {job().advance ? 'Return the ' + cr(job().advance!) + ' advance?' : 'Return this job without pay?'}
+              <button onClick={() => setReturning(false)}>Keep job</button>
+              <button onClick={giveBack}>Return job</button>
+            </div>
+          </Show>
+        </>}</Show>
+      </div>
+      <footer>
+        <div><small>{props.info.due ? 'Collect' : 'Job pay'}</small><b>{cr(props.info.pay)}</b></div>
+        <Show when={props.info.action && !returning()}>
+          <button data-action={props.info.action} disabled={!!props.info.blocked} onClick={run}>
+            <Show when={props.info.action === 'accept'}><Glyph name="plus" size={16} /> Take job</Show>
+            <Show when={props.info.action === 'load'}><Icon name="pod" /> Load it · {loadHours(game(), row())} h</Show>
+            <Show when={props.info.action === 'deliver'}><Icon name="paid" /> Hand over</Show>
+          </button>
+        </Show>
+      </footer>
+    </dialog>
+  );
+}

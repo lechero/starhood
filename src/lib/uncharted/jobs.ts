@@ -160,11 +160,20 @@ export function board(game: Game, town: TownId, fuelKg = game.fuel ?? Infinity):
   return offers.filter((o) => !game.taken.includes(o.id) && !game.jobs.some((j) => j.id === o.id));
 }
 
-/** Pods and cabins promised to jobs that are not loaded yet. */
-const promised = (game: Game) =>
-  game.jobs.filter((j) => !j.loaded).reduce((n, j) => ({ pods: n.pods + j.pods, heads: n.heads + j.heads }), { pods: 0, heads: 0 });
 export const usedCabins = (game: Pick<Game, 'cabins'>) => game.cabins.reduce((n, p) => n + p.heads, 0);
 export const freeCabins = (game: Game) => sheet(game).cabins - usedCabins(game);
+
+/** Space available to new contracts. Signing reserves space before loading. */
+export function jobSpace(game: Game) {
+  let pods = freePods(game);
+  let cabins = freeCabins(game);
+  for (const job of game.jobs) {
+    if (job.loaded) continue;
+    pods -= job.pods;
+    cabins -= job.heads;
+  }
+  return { pods, cabins };
+}
 
 /** The one reason a job cannot be taken, or nothing. */
 export function jobHold(game: Game, offer: Offer) {
@@ -173,11 +182,11 @@ export function jobHold(game: Game, offer: Offer) {
     if (!issuer || !standing(game, issuer).priority) return 'Earn Trusted standing with this captain first.';
   }
   if (game.jobs.length >= MAX_JOBS) return 'Three jobs are in hand. Hand one over first.';
-  const waits = promised(game);
-  if (offer.pods > freePods(game) - waits.pods)
-    return 'Hold too small: it needs ' + offer.pods + ' free pods and you have ' + Math.max(0, freePods(game) - waits.pods) + '.';
-  if (offer.heads > freeCabins(game) - waits.heads)
-    return 'No cabin free: it needs ' + offer.heads + ' and you have ' + Math.max(0, freeCabins(game) - waits.heads) + '.';
+  const { pods, cabins } = jobSpace(game);
+  if (offer.pods > pods)
+    return 'Hold too small: it needs ' + offer.pods + ' free pods and you have ' + Math.max(0, pods) + '.';
+  if (offer.heads > cabins)
+    return 'No cabin free: it needs ' + offer.heads + ' and you have ' + Math.max(0, cabins) + '.';
   const days = typicalDays(offer.from, offer.to, game);
   if (days > sheet(game).provisionsDays)
     return 'Too far for her provisions: about ' + daysOf(Math.round(days)) + ', and she carries ' + sheet(game).provisionsDays + '.';

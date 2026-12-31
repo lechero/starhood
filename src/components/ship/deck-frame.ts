@@ -5,6 +5,30 @@ import type { AdmiralSheet } from './AdmiralDock';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
+export interface CourseMark {
+  world: string;
+  stop?: string;
+  name?: string;
+}
+
+/** A frame can supply its own review of a plotted transfer. Flight commands stay on the deck. */
+export interface CourseReviewProps {
+  deck: DeckFrame;
+  origin?: string;
+  target?: string;
+  station: string;
+  travel: string;
+  wait?: string;
+  arrival: string;
+  deltaV: string;
+  reserve: string;
+  choose(): void;
+  preview(): void;
+  execute(): void;
+  cancel?: () => void;
+  recovering: boolean;
+}
+
 // What the deck hands the dock and boards of another ship than Aurora. The
 // deck flies her and draws her. The frame is her own game on top of it.
 export interface DeckFrame {
@@ -13,7 +37,7 @@ export interface DeckFrame {
   /** The fan of stations over the ship's key. The deck keeps it, so it closes when a tray or a sheet opens. */
   fan: { open(): boolean; toggle(): void };
   /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
-  mark: () => { name?: string; icon: JSX.Element } | undefined;
+  mark: () => CourseMark | undefined;
   status: () => DeckStatus;
   session: () => ShipSession;
   /** What her game keeps, as of the deck's last reading. */
@@ -28,10 +52,11 @@ export interface DeckFrame {
   warning: () => string | undefined;
   /** Stop or start the voyage clock. */
   pause: (on: boolean) => void;
+  toggleOrbit: () => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
-  /** One voyage clock for the whole fleet, independent of which camera is open. */
-  watchShuttle: (view?: { until: number; speed: number; watching: boolean; focus?: number }) => void;
+  /** Bounded time at a berth, shared by local work, shuttles and the ship. */
+  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; skip?: boolean }) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
   inspectShip(ship: Capital): void;
@@ -47,6 +72,8 @@ export interface DeckFrame {
   course: (to: string, stop?: string) => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
+  /** Follow the destination on the live chart without moving the clock. */
+  watchArrival(): void;
   onRoute: () => boolean;
   preview: () => boolean;
   /** The strip that reads the leg she is flying. */

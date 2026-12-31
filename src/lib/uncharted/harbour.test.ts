@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { castOffHold, tick } from './game';
-import { buyFuel, buyProvisions, cleanName, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from './harbour';
+import { buyFuel, buyProvisions, cleanName, crossingSupplies, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from './harbour';
 import { book, LEDGER_ROWS, OPENING_PURSE } from './money';
 import { balance, facts, lying, ok, refusal } from './test-kit';
 import { DAY, townIds } from './types';
@@ -28,6 +28,24 @@ describe('U7: every cost is booked once', () => {
     expect(rows()).toBe(4);
     expect(game.purse).toBe(balance(game));
     expect(game.purse).toBe(OPENING_PURSE - 240 - 100 - 30 - 68);
+  });
+  it('shows the same fuel estimate after a tank upgrade and keeps the optional stores reserve separate', () => {
+    const game = lying('highport');
+    const trip = crossingSupplies(game, 'highport', 'shackleton');
+    expect(trip).toEqual({ days: 2, fuelKg: 960, minimum: 3, stores: 5 });
+    expect(crossingSupplies({ ...game, upgrades: { tanks: 3 } }, 'highport', 'shackleton')).toEqual(trip);
+    const quote = provisionsQuote(game, 'highport', trip.stores);
+    const paid = ok(buyProvisions(game, 'highport', trip.stores));
+    expect(daysAboard(paid)).toBe(trip.stores);
+    expect(game.purse - paid.purse).toBe(quote.cost);
+  });
+  it('can pay the first credit as soon as the displayed wage rounds up', () => {
+    const game = lying('highport');
+    expect(refusal(payCrew({ ...game, owed: 0.49 }))).toContain('Nobody is owed');
+    const paid = ok(payCrew({ ...game, owed: 0.5 }));
+    expect(paid.owed).toBe(0);
+    expect(paid.purse).toBe(game.purse - 1);
+    expect(paid.ledger[0]).toMatchObject({ kind: 'Wages', amount: -1 });
   });
   it('refuses a purchase with what is missing', () => {
     const poor = { ...lying('highport'), purse: 10 };

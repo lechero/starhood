@@ -114,6 +114,13 @@
   height:calc(100% - 2 * var(--scope-clearance));
   transition:none;
 }
+/* The window frames the transfer beside or above the floating sheet. Let
+   the orbital lines continue across the rest of the sky behind the HUD. */
+.sd[data-hud][data-admiral][data-vessel][data-route-lens]:not([data-focus]) .sd-window .sd-scope {
+  inset:calc(-1 * var(--frame-clearance)) auto auto calc(-1 * var(--chart-left,0px));
+  width:calc(100% + var(--chart-left,0px));
+  height:calc(100% + var(--frame-clearance) + var(--chart-bottom,var(--frame-clearance)));
+}
 /* The chart reads these in pixels to keep its names and hulls clear of the
    instruments. As lengths they are worked out first, whatever they are set to. */
 @property --fade-top {syntax:"<length>";inherits:false;initial-value:0px}

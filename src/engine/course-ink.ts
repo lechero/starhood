@@ -62,14 +62,14 @@ export function drawCourse(
   } = {},
 ) {
   const { tracks = true, overlays = [], assist } = options;
-  const { path, place, ship, station, width: w, height: h } = f;
+  const { path, place, ship, station, width: w, height: h, viewport } = f;
   const { course } = path;
   const hits: MapHit[] = [];
   const busy = [...overlays];
   const placeCaption = captionSlots(ctx);
   const xLimit = w / 2 - 9,
     yLimit = h / 2 - 8;
-  const font = Math.max(11, Math.min(14, Math.round(w / 43)));
+  const font = Math.max(11, Math.min(14, Math.round(viewport.width / 43)));
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -113,11 +113,11 @@ export function drawCourse(
     ];
     // A second line clears the first caption when a ship and a world
     // share a fix, even at the smallest phone type size.
-    if (options.route) offsets.push([0, -2.5], [0, 2.5]);
+    if (options.route) offsets.push([0, -2.5], [0, 2.5], [-1, -2.5], [1, -2.5], [-1, 2.5], [1, 2.5]);
     // Keep successful slots while flying. A resize or an open sheet
     // changes the clear area, so try the positions nearest the model again.
     const key = p === timing ? 'route-time' : (id ?? text);
-    return placeCaption(options.route ? [w, h, key].join('/') : key, offsets, ([u, v]) => {
+    return placeCaption(options.route ? [viewport.width, viewport.height, key].join('/') : key, offsets, ([u, v]) => {
       const x = Math.max(width / 2 - xLimit, Math.min(xLimit - width / 2, p.x + (p.r + width / 2 + 4) * u));
       const target = p.y + Math.sign(v) * p.r + v * (height + 6);
       const y = options.route ? Math.max(height - yLimit, Math.min(yLimit - height, target)) : target;
@@ -360,20 +360,17 @@ export function drawCourse(
     ctx.strokeStyle = amber;
     ctx.stroke();
   }
-  if (h > 240 && w > 235) {
-    let x = -xLimit + 12;
-    const length = Math.min(92, w * 0.2);
-    // Keep the distance reference above the dock and the zoom readout.
-    let y = yLimit - 12;
-    for (const box of overlays) {
-      if (box.y > h / 4 && box.x - box.w / 2 < x + length + 8)
-        y = Math.min(y, box.y - box.h / 2 - 8);
-    }
-    // A foreshortened route can put the departure world in that corner.
-    for (const globe of f.planets) {
-      if (globe.primary && Math.abs(globe.y - y + 8) < globe.r + 10 && Math.abs(globe.x - x - length / 2) < globe.r + length / 2)
-        x = Math.min(0, globe.x + globe.r + 12);
-    }
+  // Give the route, velocity arrows and captions first choice of space.
+  function drawScale() {
+    const left = viewport.left - xLimit + 12;
+    const length = Math.min(92, viewport.width * 0.2);
+    const y = viewport.top + viewport.height - h / 2 - 20;
+    const clear = (cx: number, width: number) => !busy.some(
+      (b) => Math.abs(b.x - cx) < (b.w + width) / 2 && Math.abs(b.y - (y - 7)) < (b.h + 30) / 2,
+    );
+    const center = viewport.left + (viewport.width - w) / 2;
+    const x = [left, center - length / 2].find((x) => clear(x + 46, 108));
+    if (x === undefined) return;
     ctx.textAlign = 'left';
     ctx.font = '11px ui-monospace, monospace';
     ctx.fillStyle = '#bad0e8';
@@ -388,17 +385,11 @@ export function drawCourse(
       '#b7d1ed',
       1.25,
     );
-    const legend = { x: xLimit - 46, y: y - 4, w: 100, h: 26 };
-    const covered = overlays.some(
-      (b) => Math.abs(b.x - legend.x) < (b.w + legend.w) / 2 && Math.abs(b.y - legend.y) < (b.h + legend.h) / 2,
-    );
-    if (!covered) {
+    if (x + 108 < xLimit - 96 && clear(xLimit - 46, 100)) {
       ctx.textAlign = 'right';
       ctx.fillText(path.local ? 'Earth frame' : 'Sun frame', xLimit - 10, y - 4);
-      busy.push(legend);
     }
     ctx.textAlign = 'center';
-    busy.push({ x: x + 50, y: y - 6, w: 125, h: 36 });
   }
   if (assist) {
     const body = f.planets.find((p) => p.site.body.id === assist.body);
@@ -424,7 +415,8 @@ export function drawCourse(
   if (timing) {
     const planned = s.state.elapsed <= course.departure;
     const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));
-    caption(timing, time + (planned ? ' flight' : ' left'), ice, undefined, true);
+    if (!caption(timing, time + (planned ? ' flight' : ' left'), ice, undefined, true))
+      caption(timing, time, ice, undefined, true);
   }
   // At overview scale a short coast and a flip can share one pixel.
   for (let i = 0; i < marks.length; i++) {
@@ -434,6 +426,7 @@ export function drawCourse(
       names.push(marks[++i].text);
     caption({ ...mark, r: 3 }, names.join(' · '), '#b1e6ff', undefined, true);
   }
+  if (viewport.height > 240 && viewport.width > 235) drawScale();
   ctx.restore();
   return hits;
 }

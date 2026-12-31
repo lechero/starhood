@@ -1,3 +1,4 @@
+import { berthFee } from './harbour';
 import { LEDGER_ROWS, note } from './money';
 import { chapters, type Chapter, type Order } from './story-script';
 import { cr, dayOf, daysOf, type Game } from './types';
@@ -21,6 +22,15 @@ export function orders(game: Game): OrderRow[] {
 }
 /** The first unfinished order on the Story board. */
 export const nextOrder = (game: Game) => orders(game).find((o) => !o.done && !o.skipped);
+
+/** Pip’s first report belongs to the gap between taking command and going ashore. */
+export function firstBriefing(game: Game, destination?: string) {
+  if (game.story?.chapter !== 1 || !game.story.read || game.call?.town !== 'highport' ||
+      game.call.berthPaid || game.tally.ashore || game.tally.casts) return;
+  const fee = cr(berthFee(game, game.call.town));
+  if (destination) return `Before we head for ${destination}, let’s go ashore at Highport. We owe the Harbour office ${fee} in docking fees.`;
+  return `We’re at Highport, Captain. Let’s go ashore and pay ${fee} in docking fees at the Harbour office. Then we can check the Job board for Moon runs.`;
+}
 
 /** Tick off what the game shows done, and turn the page when a chapter is through. */
 export function advanceStory(game: Game): Game {
@@ -72,6 +82,6 @@ export function ending(game: Game) {
     purse: game.purse,
     text:
       'It took ' + daysOf(days) + '. ' + scope + cr(earned) + ' in and ' + cr(spent) + ' out. The purse stands at ' + cr(game.purse) +
-      ' against the ' + cr(game.story?.purse ?? 0) + ' you began with. The paper says the ground is yours. From here the orders are your own.',
+      ' against the ' + cr(game.story?.purse ?? 0) + ' you began with. I’ve logged our first ore sale, Captain. The ground is yours.',
   };
 }

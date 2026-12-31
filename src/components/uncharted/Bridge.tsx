@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { PortFooter } from './PortFooter';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { PassageQuote } from '~/engine/ship-session';
 import { facilityKey } from '~/lib/flight/ship-stations';
@@ -431,7 +432,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     const previous = document.activeElement;
     screen.focus({ preventScroll: true });
     const keys = (event: KeyboardEvent) => {
-      if (screen.closest('[data-aboard]') || screen.querySelector('.uc-portrait-view[open]')) return;
+      if (screen.closest('[data-aboard]') || screen.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (service()) history.back();
@@ -662,14 +663,16 @@ export function Bridge(props: Frame & { captain: Captain }) {
           </div>
         </Show>
       </div>
-      <footer class="uc-state">
-        <span><i class="uc-emblem" />Hard docked</span>
-        <span><Icon name="purse" size={18} /> {cr(game().purse)}</span>
-        <span><Icon name="pod" size={18} /> {usedPods(game())}/{room().pods} pods</span>
-        <span><Icon name="hull" size={18} /> Hull {game().hull}/{room().hullPoints}</span>
-        <span><Icon name="fuel" size={18} /> {Math.round(fuel()).toLocaleString('en-US')} kg</span>
-        <span><Icon name="provisions" size={18} /> {Math.floor(daysAboard(game()))} days</span>
-      </footer>
+      <PortFooter deck={props.deck} ui={props.ui} fallback={'We’re hard docked with ' + ship().name + '. Check the captain’s offers before we undock.'}>
+        <div class="uc-state">
+          <span><i class="uc-emblem" />Hard docked</span>
+          <span><Icon name="purse" size={18} /> {cr(game().purse)}</span>
+          <span><Icon name="pod" size={18} /> {usedPods(game())}/{room().pods} pods</span>
+          <span><Icon name="hull" size={18} /> Hull {game().hull}/{room().hullPoints}</span>
+          <span><Icon name="fuel" size={18} /> {Math.round(fuel()).toLocaleString('en-US')} kg</span>
+          <span><Icon name="provisions" size={18} /> {daysOf(Math.floor(daysAboard(game())))}</span>
+        </div>
+      </PortFooter>
     </section>
   );
 }

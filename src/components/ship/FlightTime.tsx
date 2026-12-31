@@ -107,7 +107,7 @@ const LEGIBLE_TURNS = 0.75;
 /** How many of the hands the rate has blurred: the second, the minute, then the hour hand. */
 export const blurred = (rate: number) => [60, 3600, 43200].filter((period) => rate > period * LEGIBLE_TURNS).length;
 
-function ClockFace(props: { ms: number; notches: number; lit: number }) {
+export function ClockFace(props: { ms: number; notches: number; lit: number }) {
   const turn = (period: number) => 'rotate(' + Math.round(((props.ms % period) / period) * 3600) / 10 + ' 40 40)';
   const arcs = createMemo(() => bezel(props.notches));
   return (

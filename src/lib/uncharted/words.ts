@@ -101,12 +101,12 @@ const odile: Keeper<'harbour'> = {
   harbour: {
     fuel: ['Hose off first, Captain. Then you may sign for it.'],
     stores: ['Count the crates first, Captain. Then sign for them.'],
-    berth: ['The berth first, as it should be. Then the rest of your day, Captain.'],
+    berth: ['Docking fees first, as it should be. Then the rest of your day, Captain.'],
     wages: ['Crew first, Captain. Then everything else. You will do well.'],
     renamed: ['A new name first, Captain. Then a new line in my book. She is entered.'],
     full: ['Look at what she holds first, Captain. Then ask me again.'],
     short: ['Find the money first, Captain. Then come back to this counter.'],
-    unpaid: ['The berth first, Captain. Then the lines come off.'],
+    unpaid: ['Docking fees first, Captain. Then the lines come off.'],
   },
 };
 
@@ -166,7 +166,7 @@ const petra: Keeper<'harbour'> = {
     renamed: ['A new name weighs nothing. I have changed it on the board. She is still a Magpie.'],
     full: ['She is as heavy as she gets, Captain. There is no room for more of that.'],
     short: ['Your purse is lighter than the bill. I weighed both.'],
-    unpaid: ['The berth is not paid. Nothing that owes this port lifts off it, heavy or light.'],
+    unpaid: ['Docking fees are unpaid. Nothing that owes this port lifts off it, heavy or light.'],
   },
 };
 
@@ -222,12 +222,12 @@ const lucan: Keeper<'harbour'> = {
   harbour: {
     fuel: ['It is {time}. Tanks closed and logged. A captain who fuels early sleeps well.'],
     stores: ['It is {time}. Stores are aboard. Check the seals yourself. Do not take my word for it.'],
-    berth: ['It is {time}. Berth paid and entered. You are in good standing here.'],
+    berth: ['It is {time}. Docking fees paid and entered. You are in good standing here.'],
     wages: ['It is {time}. Crew paid. In the navy we called that the first duty.'],
     renamed: ['It is {time}. The new name is entered. The old one is struck out, not forgotten.'],
     full: ['It is {time}. She is full. Asking again will not change either of those.'],
     short: ['It is {time}. You cannot pay for that. Come back at any hour when you can.'],
-    unpaid: ['It is {time}. The berth is unpaid, and no ship leaves my harbour owing it.'],
+    unpaid: ['It is {time}. Docking fees are unpaid, and no ship leaves my harbour owing it.'],
   },
 };
 
@@ -288,7 +288,7 @@ const yusra: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'cradles
     renamed: ['I have painted over the old name on the board. The new one sits on a straight line. I measured.'],
     full: ['Full is full. I do not stack past the line, and neither do you.'],
     short: ['Money on this side of the line, goods on that side. One of the two is missing.'],
-    unpaid: ['The berth is unpaid. Until it is paid, your ship is on the wrong side of the line.'],
+    unpaid: ['Pay your docking fees, Captain. Until then your ship is on the wrong side of the line.'],
   },
   yard: {
     repaired: ['Hull plates only. My cousin cannot draw a straight line, but he can weld one.'],
@@ -355,12 +355,12 @@ const zdenka: Keeper<'harbour'> = {
   harbour: {
     fuel: ['Fuelled, and the wind held steady for it. That is rarer here than the fuel.'],
     stores: ['Stores are aboard. Lash them: the wind does not care what they cost.'],
-    berth: ['The mooring is paid. Now it is the wind’s business whether you stay on it.'],
+    berth: ['Docking fees paid. The wind can decide how long you stay.'],
     wages: ['A paid crew holds a line in any wind. Good.'],
     renamed: ['New name in the mooring book. The wind will not learn it, but I have.'],
     full: ['She is full. Load her past that and the wind will find the difference.'],
     short: ['The purse is too light for that, Captain. Hold on to it: the wind takes light things here.'],
-    unpaid: ['The mooring is not paid. Your lines stay fast until it is, whatever the wind does.'],
+    unpaid: ['Pay your docking fees first. Until then the lines stay fast, whatever the wind does.'],
   },
 };
 
@@ -416,7 +416,7 @@ const ragna: Keeper<'harbour'> = {
     renamed: ['New name on the board. I paint it on the shadow side, where it lasts.'],
     full: ['She is full. Do not stand in the dark arguing with a gauge.'],
     short: ['Not enough in the purse. I keep to the shade, Captain, and I keep no credit.'],
-    unpaid: ['The berth is unpaid. Until it is paid she stays where the night puts her.'],
+    unpaid: ['Until you pay the docking fees, she stays where the night puts her.'],
   },
 };
 
@@ -469,12 +469,12 @@ const ottoline: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'crad
   harbour: {
     fuel: ['Fuelled. One receipt for you and one for the company.'],
     stores: ['Stores aboard, from the company’s own canteen. Do not ask which shift they were meant for.'],
-    berth: ['The berth is paid. The company thanks you, in writing, twice.'],
+    berth: ['Docking fees paid. The company thanks you, in writing, twice.'],
     wages: ['Your crew is paid. The company approves of that more than it will admit.'],
     renamed: ['A new name. I have stamped it into both books, yours and the company’s.'],
     full: ['She is full. The company does not sell what will not fit.'],
     short: ['The company gives no credit to captains. It hardly gives any to me.'],
-    unpaid: ['The berth is unpaid. The company keeps your lines until it has its money, and its copy.'],
+    unpaid: ['Docking fees are unpaid. The company keeps your lines until it has its money, and its copy.'],
   },
   yard: {
     repaired: ['Mended in the company’s shed. Two stamps on the job sheet, one weld on the hull.'],
@@ -544,7 +544,7 @@ const bronagh: Keeper<'harbour'> = {
     renamed: ['A new name. I have counted her in again under it.'],
     full: ['She is full. I counted, and the gauge agrees with me.'],
     short: ['I have counted what is in that purse. It is not enough.'],
-    unpaid: ['The berth is unpaid. I count paid ships out, and only those.'],
+    unpaid: ['Docking fees are unpaid. I count paid ships out, and only those.'],
   },
 };
 
@@ -600,7 +600,7 @@ const ysolde: Keeper<'harbour'> & Keeper<'yard', 'craft' | 'craftSold' | 'cradle
     renamed: ['A new name, and no questions. Ships change name and flag here every week.'],
     full: ['She is full. No flag in Sol makes a tank bigger.'],
     short: ['No money, no service. That is our law, and we have no flag to hang it under.'],
-    unpaid: ['The berth is unpaid. A ship that owes me flies my flag until she pays.'],
+    unpaid: ['Docking fees are unpaid. A ship that owes me flies my flag until she pays.'],
   },
   yard: {
     repaired: ['Mended, with plate off a ship whose flag you will not ask about.'],
@@ -779,7 +779,7 @@ export const officerVoices: Record<OfficerId, Record<OfficerEvent, Lines>> = {
   // Sefa Lindqvist, Operations. Purser in Highport's lower ring, who knows every clerk.
   // Habit: the book. Whatever happens ends up in it.
   'sefa-lindqvist': {
-    castOff: ['The berth is paid and it is in the book. So is everything else you signed. You may go.'],
+    castOff: ['Docking fees are paid and in the book. So is everything else you signed. You may go.'],
     arrive: ['Docked. I will have the port fees in the book before the lines are tight.'],
     goodDeal: ['That goes in the right-hand column of the book. I do like the right-hand column.'],
     badDeal: ['That goes in the left-hand column of the book. I will write it small.'],
@@ -923,7 +923,7 @@ export const fareVoices: Record<FareId, Record<FareMood, Lines>> = {
   nameless: {
     aboard: ['One passenger, one bag, no name. Paid for the cabin furthest from the lock.'],
     pleased: ['Gone before the harbour master looked up. The cabin is clean and there is a tip on the bunk.'],
-    sour: ['Your passenger watched you pay the berth first, sighed, and left by the long way.'],
+    sour: ['Your passenger watched you pay the docking fees first, sighed, and left by the long way.'],
   },
   engineers: {
     aboard: ['Two engineers check the lashings on their crates themselves, then check them again.'],
@@ -992,7 +992,7 @@ export const logPatterns = {
   berthedOwing: ['Berthed at {town}. The crew is still owed {owed}.'],
   castOff: ['Cast off from {town}.'],
   noPort: ['She lies at {world}. No port here.'],
-  favourReturned: ['The agent of the Calliope has paid your berth. The favour is returned.'],
+  favourReturned: ['The agent of the Calliope has paid your docking fees. The favour is returned.'],
   towed: ['A tug brought her in on {hull} hull points. The tow cost {fee}.'],
   patched: ['A coolant pump let go. A patch plate holds it: {patches} left in the locker.'],
   lashed: ['A coolant pump let go, and there is no patch plate aboard. It is lashed up: {hours} h of work at the next berth.'],
@@ -1020,7 +1020,7 @@ export type LogEvent = keyof typeof logPatterns;
 export const bookingPatterns = {
   fuel: ['{tonnes} t of fuel at {town}'],
   stores: ['Stores for {heads} aboard at {town}'],
-  berth: ['Berth at {town}'],
+  berth: ['Docking fees at {town}'],
   wages: ['Wages for a crew of {crew}, {rate} a day in all'],
   wagesArrival: ['Wages for {days}, paid at {town}'],
   wagesPort: ['Wages for {days} in port'],
@@ -1161,7 +1161,7 @@ export const greeting = (keeper: KeeperId, town: TownId, call: number, seed: num
 
 /** What a place is for, in a line under its name. */
 export const placeLines: Record<PlaceId, string> = {
-  harbour: 'Fuel, stores, the berth and her papers',
+  harbour: 'Docking fees, wages and supplies',
   exchange: 'Buy and sell by the pod',
   yard: 'Repairs, upgrades and small craft',
   bar: 'Rumours that are true, and crew for hire',

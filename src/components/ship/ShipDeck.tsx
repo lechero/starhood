@@ -237,7 +237,7 @@ import { beltSite } from '~/lib/flight/ship-belt';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
-import type { DeckFrame } from './deck-frame';
+import type { CourseReviewProps, DeckFrame } from './deck-frame';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
@@ -330,6 +330,7 @@ export function ShipDeck(props: {
   profile?: DeckProfile;
   // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
+  review?: (props: CourseReviewProps) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
   frameBoard?: string;
   // Her own hull for the main view.
@@ -2873,7 +2874,7 @@ export function ShipDeck(props: {
     if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
-  let shuttleView: Parameters<DeckFrame['watchShuttle']>[0];
+  let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
   let shuttleSave = 0;
   let frameShuttle = false;
   function publish() {
@@ -3699,7 +3700,8 @@ export function ShipDeck(props: {
       return;
     // With the helm open she is asked nothing: it says where she is, and offers to cast off again.
     if (helmOpen()) return readHelm();
-    startHere();
+    // Ships with their own frame handle the welcome at the berth.
+    if (!props.frame) startHere();
   }
   // Plot a ship or a station of the world she circles, as a world is plotted.
   function plotTo(to: string, drive = s().drive, keep = false) {
@@ -4231,15 +4233,6 @@ export function ShipDeck(props: {
       />
     </Show>
   );
-  // The course key of a frame's own dock shows what Aurora's shows.
-  const frameMark = (to: NonNullable<ReturnType<typeof courseMark>>) => ({
-    name: to.name,
-    icon: (
-      <Show when={to.stop} fallback={<Planet id={to.world} />}>
-        {(stop) => <Glyph name={stop().startsWith('fleet/') ? 'ship' : 'station'} size={19} />}
-      </Show>
-    ),
-  });
   const deckFrame: DeckFrame = {
     helm: {
       ready: () =>
@@ -4250,10 +4243,7 @@ export function ShipDeck(props: {
       take: () => takeStation('Helm'),
     },
     fan: { open: () => tray() === 'ship', toggle: () => toggleTray('ship') },
-    mark: () => {
-      const to = courseMark();
-      return to ? frameMark(to) : undefined;
-    },
+    mark: courseMark,
     status: s,
     session: () => session,
     played,
@@ -4299,14 +4289,18 @@ export function ShipDeck(props: {
       if (on) navigationUpdated();
       else refresh();
     },
-    watchShuttle(next) {
+    toggleOrbit,
+    watchBerth(next) {
       // The watch sends orders from an effect. Frame the camera and
       // publish the new deck state on the same tick as the shuttle.
       if (!next && !shuttleView) return;
       if (!next?.watching) frameShuttle = false;
       else if (!shuttleView?.watching) frameShuttle = true;
+      const skipped = shuttleView?.skip && !next?.skip;
       shuttleView = next;
       if (!next) session.nav.replan();
+      // Short waits can end between two game ticks. Keep the precise stop on reload.
+      if (skipped) store.write(session, atMs);
       navigationUpdated();
     },
     wait(seconds) {
@@ -4340,6 +4334,7 @@ export function ShipDeck(props: {
       }
     },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
+    watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     onRoute: routeLens,
     preview,
     leg: flightLeg,
@@ -6080,6 +6075,10 @@ export function ShipDeck(props: {
       </button>
     </header>
   );
+  const review = createMemo(() => {
+    if (!props.review || !snapshot() || !expandedCourse() || !planning() || !canFrameRoute()) return;
+    return trip(s().course!);
+  });
   return (
     <main
       class="sd"
@@ -8427,6 +8426,28 @@ export function ShipDeck(props: {
           />
         </Show>
 
+        <Show when={review()}>
+          {(leg) => (
+            <Dynamic
+              component={props.review!}
+              deck={deckFrame}
+              origin={name(s().course!.origin)}
+              target={name(s().course!.target)}
+              station={station()}
+              travel={duration(leg().arrival - leg().start)}
+              wait={leg().departure > leg().start ? duration(leg().departure - leg().start) : undefined}
+              arrival={formatJd(session.ship.epoch + leg().arrival / SECONDS_PER_DAY)}
+              deltaV={leg().deltaV.toFixed(1) + ' km/s'}
+              reserve={fuel(leg().left)}
+              choose={() => navigation(true)}
+              preview={pause}
+              execute={execute}
+              cancel={s().phase !== 'parked' ? cancel : undefined}
+              recovering={onRun()}
+            />
+          )}
+        </Show>
+        <Show when={!review()}>
         <section class="sd-console" aria-label="Course controls" data-expanded={expandedCourse()} data-docked={docked()}>
           <div class="sd-route">
             <Show
@@ -8719,6 +8740,7 @@ export function ShipDeck(props: {
           </Show>
           <Show when={!hasDock()}>{resetButton()}</Show>
         </section>
+        </Show>
         <Show when={jobsAt()}>
           {(port) => (
             <JobBoard

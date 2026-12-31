@@ -289,8 +289,8 @@ export function PortWork(props: Frame & { town: TownId; ashore: (place: PlaceId)
                 <span>Load here and deliver to {towns[best().job.to].name} in {daysOf(best().job.days)}.</span>
                 <span>{best().job.advance ? cr(best().job.advance!) + ' paid up front. ' : ''}
                   {best().quote.leaves > 0
-                    ? 'About ' + cr(best().quote.leaves) + ' after fuel, wages and stores, before berth fees.'
-                    : 'Carried alone, this leaves a shortfall of ' + cr(-best().quote.leaves) + ' before berth fees. Share the crossing with another job.'}
+                    ? 'About ' + cr(best().quote.leaves) + ' after fuel, wages and stores, before docking fees.'
+                    : 'Carried alone, this leaves a shortfall of ' + cr(-best().quote.leaves) + ' before docking fees. Share the crossing with another job.'}
                 </span>
               </>
             )}

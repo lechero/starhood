@@ -9,6 +9,9 @@ import { keepers, type KeeperId } from './towns';
 // Everybody here is our own: no row is drawn after a real person or after
 // anybody from another work.
 
+/** The ship’s advisor has a transparent bust, separate from the human crew. */
+export const pipPortrait = '/uncharted/pip.webp';
+
 export interface Face {
   /** The large picture, 512 × 640. */
   file: string;

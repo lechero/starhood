@@ -1,0 +1,144 @@
+import { Show, createMemo, createSignal } from 'solid-js';
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import {
+  berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, type crossingSupplies,
+} from '~/lib/uncharted/harbour';
+import { towns } from '~/lib/uncharted/towns';
+import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
+import { ShipStatus } from './ShipStatus';
+import { Icon } from './icons';
+import { tonnes, usePlay, type Ui } from './play';
+import './harbour.css';
+
+interface OfficeProps {
+  deck: DeckFrame;
+  ui: Ui;
+  town: TownId;
+  trip?: ReturnType<typeof crossingSupplies> & { to: string };
+}
+
+function Payment(props: { label: string; icon: 'docking' | 'crew'; amount: number; due: number; onPay: () => void }) {
+  return (
+    <button class="uc-payment" disabled={!props.due} onClick={() => props.onPay()}>
+      <Icon name={props.icon} size={26} />
+      <span>{props.label}
+        <Show when={props.amount < props.due}><small>{cr(props.due)} due</small></Show>
+      </span>
+      <Show when={props.due} fallback={<b><Icon name="paid" size={16} /> Paid</b>}>
+        <b>Pay {cr(props.amount || props.due)}</b>
+      </Show>
+    </button>
+  );
+}
+
+function Supply(props: { name: 'Fuel' | 'Provisions'; rate: string; value: number; max: number; reading: string; warning?: string }) {
+  return (
+    <>
+      <header>
+        <Icon name={props.name === 'Fuel' ? 'fuel' : 'provisions'} size={26} />
+        <div><h3>{props.name}</h3><small>{props.rate}</small></div>
+        <strong>{props.reading}</strong>
+      </header>
+      <div class="uc-level" role="meter" aria-label={props.name} aria-valuetext={props.reading}
+        aria-valuemin={0} aria-valuemax={props.max} aria-valuenow={Math.min(props.max, props.value)}>
+        <i style={{ width: Math.min(100, 100 * props.value / props.max) + '%' }} />
+      </div>
+      <Show when={props.warning}><p>{props.warning}</p></Show>
+    </>
+  );
+}
+
+function Buy(props: { label: string; amount?: string; cost: number; off?: string; onBuy: () => void; primary?: boolean }) {
+  return (
+    <button data-primary={props.primary} disabled={!!props.off} onClick={() => props.onBuy()}>
+      <span>{props.label}<Show when={props.amount && !props.off}><small>{props.amount}</small></Show></span>
+      <b>{props.off ?? cr(props.cost)}</b>
+    </button>
+  );
+}
+
+export function Harbour(props: OfficeProps) {
+  const { game, act, fuel, takeFuel } = usePlay(() => props.deck, () => props.ui);
+  const [status, setStatus] = createSignal(false);
+  const limit = () => sheet(game()).tankKg;
+  const fee = () => game().call?.berthPaid ? 0 : berthFee(game(), props.town);
+  const wages = () => Math.round(game().owed);
+  const tanks = createMemo(() => fuelQuote(game(), props.town, fuel()));
+  const tonne = createMemo(() => fuelQuote(game(), props.town, fuel(), 1000));
+  const aboard = () => Math.floor(daysAboard(game()));
+  const stores = createMemo(() => provisionsQuote(game(), props.town));
+  const ten = createMemo(() => provisionsQuote(game(), props.town, aboard() + 10));
+  const voyage = createMemo(() => provisionsQuote(game(), props.town, props.trip?.stores));
+  const short = () => (props.trip?.fuelKg ?? 0) - fuel();
+  const closed = () => !['arrived', 'parked'].includes(props.deck.status().phase);
+  const fuelOff = () => tanks().full ? 'Full' : closed() ? 'Line closed' : !tanks().kg ? 'No credits' : undefined;
+  const storesOff = () => stores().full ? 'Full' : !stores().units ? 'No credits' : undefined;
+  const buy = (days?: number) => {
+    const town = props.town;
+    act(g => buyProvisions(g, town, days));
+  };
+  const tripAmount = () => {
+    const trip = props.trip;
+    if (!trip) return;
+    if (voyage().partial) return 'Partial · ' + daysOf(Math.floor(voyage().days)) + ' total';
+    const spare = trip.stores - trip.days;
+    return daysOf(trip.days) + (spare > 0 ? ' + ' + spare + ' spare' : '');
+  };
+  let tabs!: HTMLElement;
+  const switchView = (ship: boolean) => {
+    if (status() === ship) return;
+    tabs.closest('.uc-town-body')?.scrollTo(0, 0);
+    setStatus(ship);
+    props.ui.setSaid('');
+  };
+  return (
+    <div class="uc-room uc-office">
+      <nav ref={tabs} aria-label="Harbour office">
+        <button aria-pressed={status() ? 'false' : 'true'} onClick={() => switchView(false)}><Icon name="docking" />Services</button>
+        <button aria-pressed={status() ? 'true' : 'false'} onClick={() => switchView(true)}><Icon name="hull" />Ship status</button>
+      </nav>
+      <Show when={status()} fallback={
+        <div class="uc-supplies">
+          <div class="uc-payments">
+            <Payment label="Docking fees" icon="docking" due={fee()} amount={fee()} onPay={() => act(payBerth)} />
+            <Payment label="Crew wages" icon="crew" due={wages()} amount={Math.min(wages(), game().purse)} onPay={() => act(payCrew)} />
+          </div>
+          <section class="uc-supply">
+            <Supply name="Fuel" rate={cr(tanks().perTonne) + ' / tonne'} value={fuel()} max={limit()}
+              reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
+              warning={closed() ? 'Clear the course before refuelling.' : props.trip && short() > 0
+                ? 'Allow ' + (Math.ceil(short() / 100) / 10) + ' t more for ' + props.trip.to : undefined} />
+            <div class="uc-buys">
+              <Buy primary label={tanks().partial ? 'Partial fill' : 'Fill the tanks'} amount={'+' + tonnes(tanks().kg)}
+                cost={tanks().cost} off={fuelOff()} onBuy={() => takeFuel(props.town, tanks().kg)} />
+              <Buy label="Add 1 tonne" cost={tonne().cost}
+                off={fuelOff() ?? (tonne().room < 1000 ? 'No room' : tonne().partial ? 'Low funds' : undefined)}
+                onBuy={() => takeFuel(props.town, tonne().kg)} />
+            </div>
+          </section>
+          <section class="uc-supply uc-stores">
+            <Supply name="Provisions" rate={cr(towns[props.town].provisionsPerHeadDay) + ' per person/day · ' + stores().heads + ' aboard'}
+              value={daysAboard(game())} max={stores().limit} reading={aboard() + ' / ' + daysOf(stores().limit)}
+              warning={props.trip && props.trip.days > stores().limit ? 'This crossing exceeds storage capacity.' : undefined} />
+            <div class="uc-buys">
+              <Show when={props.trip}>
+                {trip => (
+                  <Buy primary label={trip().to} cost={voyage().cost} amount={tripAmount()}
+                    off={trip().days > stores().limit ? 'Too far' : voyage().full ? 'Stocked' : storesOff()} onBuy={() => buy(trip().stores)} />
+                )}
+              </Show>
+              <Buy label={'Add ' + daysOf(stores().full ? 10 : Math.min(10, ten().limit - aboard()))}
+                cost={ten().cost} off={storesOff() ?? (ten().partial ? 'Low funds' : undefined)} onBuy={() => buy(aboard() + 10)} />
+              <Buy primary={!props.trip} label={stores().partial ? 'Partial restock' : 'Full stores'}
+                amount={stores().partial ? daysOf(Math.floor(stores().days)) + ' total' : undefined}
+                cost={stores().cost} off={storesOff()} onBuy={() => buy()} />
+            </div>
+          </section>
+        </div>
+      }>
+        <ShipStatus deck={props.deck} ui={props.ui} />
+      </Show>
+    </div>
+  );
+}

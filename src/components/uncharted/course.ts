@@ -1,0 +1,52 @@
+import { fileOf } from '~/components/encyclopedia/pictures';
+import type { CourseMark, DeckFrame } from '~/components/ship/deck-frame';
+import { duration, formatJd } from '~/lib/astro/format';
+import { facilityKey, type Port } from '~/lib/flight/ship-stations';
+import { destination } from '~/lib/uncharted/destinations';
+import type { Order } from '~/lib/uncharted/story-script';
+import { townOn } from '~/lib/uncharted/towns';
+import { DAY, type Game, type Job } from '~/lib/uncharted/types';
+
+/** Signing starts the clock. Comparing absolute voyage seconds includes
+ * time spent loading, waiting in port and waiting for the burn. */
+export function deliveryTiming(jobs: readonly Job[], mark: CourseMark, arrival: number, epoch: number) {
+  const town = townOn(mark.world);
+  if (!town || !mark.stop || destination(town.id)?.stop !== mark.stop) return;
+  const due = (job: Job) => job.taken + job.days * DAY;
+  const job = jobs.filter(j => j.loaded && !j.recipient && j.to === town.id).sort((a, b) => due(a) - due(b))[0];
+  if (!job) return;
+  const slack = due(job) - arrival;
+  const margin = slack === 0 ? 'At deadline' : duration(Math.ceil(Math.abs(slack))) + (slack < 0 ? ' late' : ' early');
+  return {
+    port: town.name,
+    deadline: formatJd(epoch + due(job) / DAY),
+    arrival: formatJd(epoch + arrival / DAY),
+    margin, late: slack < 0,
+  };
+}
+
+export function plottedDelivery(deck: DeckFrame) {
+  const status = deck.status();
+  const mark = deck.mark();
+  // An onward rendezvous needs another leg after reaching the world.
+  if (!status.planning || !status.course || !mark || status.onward || status.course.target !== mark.world) return;
+  const arrival = status.plot?.legs.at(-1)?.arrival ?? status.course.arrival;
+  return deliveryTiming((deck.played() as Game).jobs, mark, arrival, status.voyage.epoch);
+}
+
+export function stationPicture(stop?: string) {
+  return stop?.startsWith('station/') ? `/encyclopedia/index/${fileOf(stop)}.webp` : undefined;
+}
+
+/** Execution clears the picker selection. Follow the actual berth from then on. */
+export function voyageMark(mark: CourseMark | undefined, planning: boolean, port?: Port): CourseMark | undefined {
+  if (!mark || mark.stop || planning || port?.id !== mark.world) return mark;
+  return { world: mark.world, stop: facilityKey(port), name: port.name };
+}
+
+/** Another station on the same world still needs the shortcut to the job's port. */
+export function reviewingOrder(order: Pick<Order, 'go' | 'to'>, mark?: CourseMark) {
+  if (order.go !== 'course' || !mark || order.to !== mark.world) return false;
+  const town = townOn(order.to);
+  return !town || destination(town.id)?.stop === mark.stop;
+}

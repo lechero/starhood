@@ -1,0 +1,89 @@
+@scope (:root) {
+/* A world, with the actual station portrait overlapping its limb. */
+.sd[data-hud] .uc-target,.sd[data-hud] [data-tool=course] .uc-target {
+  display:flex;align-items:flex-end;flex:none;overflow:visible;max-width:none;
+}
+.sd[data-hud] .uc-target .sd-planet {
+  width:var(--disc);font-size:calc(var(--disc) * .54);
+  filter:drop-shadow(0 0 7px #65c4ff30);
+}
+.uc-target-stop {
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  width:calc(var(--disc) * .86);aspect-ratio:1;margin-left:calc(var(--disc) * -.34);
+  border-radius:50%;border:1px solid #f4cf90;background:#0c1a28;color:#ffdfaa;
+  box-shadow:0 0 0 2px #091727;
+}
+.uc-target-stop img {position:absolute;width:100%;height:100%;object-fit:cover;object-position:39% center}
+
+.sd[data-hud]:has(> .uc-course) {
+  --review-width:min(268px,100% - var(--edge-x) * 2);
+  & > .uc-course[data-expanded] {
+    --disc:36px;
+    container:course / inline-size;
+    width:var(--review-width);min-height:0;padding:6px;gap:4px;
+    background:radial-gradient(ellipse at 10% 12%,#338bb326,transparent 58%),var(--glass);
+  }
+  /* The camera fits the clear area. The orbit itself still draws under the card. */
+  @media (orientation:landscape),(min-width:951px) {
+    &[data-sheet=course]:not([data-list],[data-focus]) .sd-window {
+      --chart-left:calc(var(--review-width) + var(--edge-x));
+    }
+  }
+  @media (max-width:699px) and (orientation:landscape) {
+    --review-width:clamp(220px,48vw,268px);
+  }
+}
+.uc-course button {
+  display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;
+  gap:7px;border-radius:11px;color:#c5e1f3;font:600 13px/1.2 var(--font-sans);
+}
+.uc-course button:hover,.uc-course button[aria-expanded=true] {background:#6ad7ff14;color:white}
+.uc-course-head {display:flex;align-items:center;min-width:0;height:44px}
+.uc-course-head .uc-course-info {
+  flex:1;min-width:0;height:100%;justify-content:start;padding-left:3px;gap:8px;
+}
+.uc-course-readout {display:grid;gap:5px;min-width:0;text-align:left}
+.uc-course-readout > * {display:flex;align-items:center;gap:4px;min-width:0}
+.uc-course-readout strong {font:630 15px/1.1 var(--font-sans);letter-spacing:-.03em;color:white}
+.uc-course-readout b {font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-course-readout span {white-space:nowrap;font:540 10.5px/1 var(--font-mono);color:#ccdeef}
+.uc-course-readout svg,.uc-course-keys svg {flex:none;color:var(--cyan)}
+.uc-course-readout strong svg:last-child {color:#9fc4d8;margin-left:3px}
+.uc-course-readout span svg + svg {margin-left:7px}
+.uc-course-check {
+  display:flex;align-items:center;gap:6px;padding:6px 7px;margin-bottom:2px;
+  font:550 12px/1.2 var(--font-sans);border-radius:8px;color:#dcf2ff;background:#133147;
+}
+.uc-course-check strong {color:#8ceaff}
+.uc-course-check span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.uc-course-check b {margin-left:auto;color:#8ef0c8;white-space:nowrap}
+.uc-course-check[data-late] {background:#3e2525}
+.uc-course-check[data-late] b {color:#ffb598}
+.uc-course-keys {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
+.uc-course-keys svg {width:18px;height:18px}
+.uc-course-keys button:nth-child(2) svg {width:15px}
+.uc-course-keys button,.uc-course-data button {border:var(--rim);background:#829dba1c;color:white}
+.uc-course-keys button:hover,.uc-course-data button:hover {background:#23435b}
+.uc-course-keys .uc-launch {
+  color:#032032;background:linear-gradient(115deg,#abf2ff,#61d6fa);border:none;font-weight:670;
+}
+.uc-course-keys .uc-launch svg {color:inherit}
+.uc-course-keys .uc-launch:hover {background:#b4f4ff;color:#021d30}
+.uc-course-data {
+  display:grid;gap:6px;padding:10px 3px 0;border-top:var(--rim);
+  font:500 13px/1.45 var(--font-sans);color:#afcde2;
+}
+.uc-course-data > div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.uc-course-data strong {color:white}
+.uc-course-data :is(b,time) {font:500 12px/1.4 var(--font-mono);color:#e9f4ff}
+.uc-course-data summary {display:list-item;padding-block:12px;font-size:13px}
+@container course (width < 241px) {
+  .uc-course-head {--disc:32px}
+  .uc-course-head .uc-course-info {gap:6px;padding-left:0}
+  .uc-course-readout strong {font-size:14px}
+  .uc-course-readout span {font-size:10px}
+  .uc-course-readout span svg + svg {margin-left:0}
+  .uc-course-keys {gap:4px}
+}
+}

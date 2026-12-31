@@ -302,7 +302,7 @@ const skins = ['#f1c7a3', '#d9a47a', '#b97a52', '#8a5a3a', '#6a4129', '#e8b792']
 const hairs = ['#1c1917', '#3b2a1e', '#6b4a2a', '#8f8f93', '#d9d6cf', '#a63d2a', '#2a2f3d'];
 const coats = ['#2b4a6f', '#4a2f5a', '#2f5a4a', '#6a3a2a', '#3a3f4f', '#5a5226', '#27505a'];
 /** A portrait: the picture of somebody who has one in `faces`, and a head drawn from the name otherwise. */
-export function Portrait(props: { id: string; size?: number; label?: string }) {
+export function Portrait(props: { id: string; size?: number; label?: string; full?: boolean }) {
   let portrait!: HTMLDialogElement;
   const [large, setLarge] = createSignal(false);
   return (
@@ -313,8 +313,9 @@ export function Portrait(props: { id: string; size?: number; label?: string }) {
             setLarge(true);
             portrait.showModal();
           }}>
-            <img class="uc-portrait" src={face().round} width={props.size ?? 64} height={props.size ?? 64}
-              alt={face().alt} loading="lazy" decoding="async" />
+            <img class="uc-portrait" src={props.full ? face().file : face().round}
+              width={props.full ? 512 : props.size ?? 64} height={props.full ? 640 : props.size ?? 64}
+              alt={face().alt} loading={props.full ? 'eager' : 'lazy'} decoding="async" />
           </button>
           <dialog class="uc-portrait-view" ref={portrait}
             aria-label={props.label} onClose={() => setLarge(false)}>
