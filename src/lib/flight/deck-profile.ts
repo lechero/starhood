@@ -57,7 +57,7 @@ export interface DeckGame<State = unknown> {
   /** What she weighs with all she carries, for the planner. */
   mass(state: State): MassProfile;
   /** The drive settings her helm offers now, in g. */
-  drives(state: State): readonly number[];
+  drives(state: State, passage?: boolean): readonly number[];
   instruments?(state: State, now: number): import('./orbit-sensors').Instruments;
   /** Fuel in the tank when a flight begins, in kg. */
   startFuel?: number;

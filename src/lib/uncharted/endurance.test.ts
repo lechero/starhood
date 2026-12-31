@@ -2,7 +2,9 @@ import { expect, it } from 'vitest';
 import { sol } from '../../data/sol';
 import { AU_KM } from '../astro/constants';
 import { jdFromIso } from '../astro/time';
-import { G } from '../flight/controls';
+import { G, LOW_DRIVES } from '../flight/controls';
+import { unchartedGame } from './profile';
+import { byLegs } from './sim';
 import { fuelAt } from '../flight/fuel';
 import { norm, planCourse, stationAt, transferTimes, type Course } from '../flight/navigation';
 import { elapsedAt, secondsAt } from '../flight/playback';
@@ -48,6 +50,23 @@ it('uses less fuel and less coast with longer, detectable burns and matches the 
     expect(elapsedAt(low, secondsAt(low, t))).toBeCloseTo(t, 5);
   expect(() => planCourse(sol, { ...order, drive: .04 })).toThrow(/setting/);
   expect(() => planCourse(sol, { ...order, drive: .05, constantDrive: false })).toThrow(/setting/);
+});
+
+it('offers economy settings before plotting and carries their savings into the trading simulation', () => {
+  const game = newGame(1);
+  const fly = (drive: number) => {
+    const estimate = byLegs(game, 'moon', 'mars', 12000, drive);
+    if (typeof estimate === 'string') throw new Error(estimate);
+    return estimate;
+  };
+  const normal = fly(1);
+  for (const drive of LOW_DRIVES) {
+    expect(unchartedGame.drives(game)).toContain(drive);
+    expect(unchartedGame.drives(game, true)).not.toContain(drive);
+    const low = fly(drive);
+    expect(low.days).toBeGreaterThan(normal.days);
+    expect(low.fuelKg).toBeLessThan(normal.fuelKg);
+  }
 });
 
 it('keeps low-thrust injection, unpowered pass and boost intact through save and restore', () => {

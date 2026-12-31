@@ -3,7 +3,7 @@ import { equatorBasis } from '../astro/frames';
 import { approachAt, TRAIL_KM, type Approach } from './approach';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
-import { G, LOW_DRIVES, MAX_THRUST, launchable } from './controls';
+import { G, LOW_DRIVES, MAX_THRUST, cruiseSpeed, launchable, transferDuration } from './controls';
 import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
 import {
   portAcceleration,
@@ -443,13 +443,9 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const local = range < 1_000_000;
   // Choose a flight time, then solve for the actual burns, including all
   // three components of the inherited departure and orbital arrival speeds.
-  const cruise = order.cruiseKmS ?? (local ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1));
   const timing = order.timing;
   const duration = timing ? timing.burn + timing.coast + timing.brake : order.plan?.duration ??
-    // At low power take most of the extra engine time out of the coast.
-    // Leave room to brake and turn, even on a short lunar crossing.
-    Math.max(range / cruise + cruise / limit, (drive < 1 ? 2.4 : 6) * Math.sqrt(range / limit), 600) *
-    (order.longCoast ? (local ? 1.5 : 2) : 1);
+    transferDuration(range, drive, order.cruiseKmS) * (order.longCoast ? (local ? 1.5 : 2) : 1);
   const arrival = start.elapsed + duration;
   const targetVelocity = gravity.velocity(offset, arrival);
   const approach = add(start.position, scale(targetVelocity, duration));
@@ -838,7 +834,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     const to = gravity.layout.indexOf(plan.assist ? companion(origin, target)! : target) * 3;
     const hostVelocity = gravity.velocity(offset, start.elapsed);
     const range = norm(subtract(gravity.position(to), start.position));
-    const cruise = range < 1e6 ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1);
+    const cruise = cruiseSpeed(range, drive);
     const span = plan.assist ? flybyApproach(drive) : order.timing
       ? order.timing.burn + order.timing.coast + order.timing.brake : plan.duration ?? range / cruise;
     gravity.seek(start.elapsed + span);

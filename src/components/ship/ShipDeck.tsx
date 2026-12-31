@@ -394,7 +394,7 @@ export function ShipDeck(props: {
   });
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
-  const drives = () => (played(), profile().game?.drives(session.extra) ?? profile().ship.drives);
+  const drives = () => (played(), profile().game?.drives(session.extra, !!s().plot) ?? profile().ship.drives);
   const panels = voyageHistory();
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
@@ -3800,7 +3800,7 @@ export function ShipDeck(props: {
   // The drive setting belongs to whatever is plotted.
   function redrive(drive: number) {
     const plot = s().plot;
-    if (!plot) return plan(s().target, drive);
+    if (!plot) return plan(s().target, drive, s().longCoast, s().call);
     session.plotPassage(plot.to, drive);
     refresh();
   }
@@ -8636,7 +8636,7 @@ export function ShipDeck(props: {
                     role="switch"
                     checked={s().longCoast && !s().plot}
                     disabled={!!s().plot}
-                    onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
+                    onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked, s().call)}
                   />
                 </label>
                 <Show when={canRefuel() && !coursePick()?.refuel}>

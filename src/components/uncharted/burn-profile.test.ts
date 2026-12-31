@@ -47,6 +47,7 @@ it('preserves the opposite boundary, flip allowance and hand-entered timing', ()
     burn: 600, coast: 93500, brake: 900,
   });
   expect(boundaryLimit(base, 'burn', false)).toBe(86400);
+  expect(moveBoundary(base, 'burn', 95000, false, .05)).toEqual({ burn: 95000, coast: 5600, brake: 700 });
   expect(moveBoundary(base, 'brake', 250000, true).coast).toBe(60);
   expect(phaseShare(course, 'burn', 1200)).toBeGreaterThan(phaseShare(course, 'burn', 600));
   expect(phaseShare(course, 'brake', 350)).toBeLessThan(phaseShare(course, 'brake', 700));

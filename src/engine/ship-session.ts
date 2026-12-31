@@ -535,7 +535,7 @@ export class ShipSession {
 
   /** Plot a flight to one of them, beside the transfers to other worlds. */
   plotPassage(to: string, drive = this.nav.drive) {
-    return this.nav.plot(to, drive);
+    return this.nav.plot(to, Math.max(1, drive));
   }
 
   quotePassage(to: string): PassageQuote {
