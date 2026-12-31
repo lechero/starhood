@@ -2,9 +2,13 @@ import { expect, it } from 'vitest';
 import { Vector3, Quaternion } from 'three';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
-import { planCourse, stationAt } from '../lib/flight/navigation';
+import { formatJd } from '../lib/astro/format';
+import { jdFromIso } from '../lib/astro/time';
+import { norm, planCourse, stationAt } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
+import { livingSol } from '../lib/world/system';
+import { previewSky } from './route-preview';
 import { Navigation } from './guidance';
 import { courseBearing, courseFrame, courseTracks, routeViewport, transitBearing, transitEye } from './ship-course';
 import { morphCourse, routeBlend } from './chart-glide';
@@ -54,6 +58,30 @@ it('rotates every solar fix with Earth without changing the flown trajectory or 
   expect(courseTracks(transfer('moon').c, true).rotating).toBe(false);
 });
 
+it('keeps Mars on its live orbit and moves the Phobos intercept when the drive changes', () => {
+  const epoch = jdFromIso('2027-02-13T04:48:29Z');
+  const gravity = new Propagator(livingSol, epoch);
+  const state = stationAt(gravity, 'moon', 0, [0, 0, 0], 0).state;
+  const dates = [];
+  for (const drive of [1, 3]) {
+    const course = planCourse(livingSol, {
+      epoch, state, origin: 'moon', target: 'mars', stationSlot: 0, destinationSlot: 0,
+      drive, constantDrive: true, longCoast: false, fuel: 12000,
+      mass: { dryKg: 8000, cargoKg: 1450, tankKg: 12000, trim: 1.07 },
+    });
+    const sky = previewSky(course, epoch, 'Windfall');
+    const path = courseTracks(course, sky.rotatingChart);
+    const frame = courseFrame(sky, path, 895, 824, { azimuth: 0, polar: 0, distance: 1 }, 'Route', true);
+    dates.push(formatJd(frame.arrivalJd));
+    const berth = stationAt(gravity, 'mars', course.arrival, [0, 0, 0], 0).state;
+    expect(frame.end).toEqual(frame.place(berth.position));
+    const current = frame.sites.find(p => p.body.id === 'mars')!.position;
+    expect(current[0] * berth.position[1] - current[1] * berth.position[0]).toBeGreaterThan(0);
+    expect(norm(subtract(course.samples.at(-1)!.velocity, berth.velocity))).toBeLessThan(1e-8);
+  }
+  expect(dates).toEqual(['2027-03-03 19:28 UTC', '2027-02-24 15:07 UTC']);
+});
+
 for (const id of ['moon', 'mars']) {
   it('plots the ' + id + ' berth and globe at capture regardless of label space', () => {
     const { c, at } = transfer(id);
@@ -67,10 +95,11 @@ for (const id of ['moon', 'mars']) {
         const eye = { azimuth: courseBearing(path, w, h), polar: 0.6, distance: 1 };
         const plan = courseFrame(start, path, w, h, eye, 'Route', true);
         const arrived = courseFrame(finish, path, w, h, eye, 'Route', true);
-        const world = plan.planets.find(p => p.forecast)!;
+        const world = plan.planets.find(p => p.site.body.id === id)!;
         const actual = arrived.sites.find(p => p.body.id === id)!.point;
-        expect(world.x).toBeCloseTo(actual.x, 5);
-        expect(world.y).toBeCloseTo(actual.y, 5);
+        expect(world).toMatchObject(plan.sites.find(p => p.body.id === id)!.point);
+        expect(plan.future.x).toBeCloseTo(actual.x, 5);
+        expect(plan.future.y).toBeCloseTo(actual.y, 5);
         expect(plan.arrivalJd).toBeCloseTo(finish.jd, 7);
         expect(plan.combined).toBe(true);
         expect(plan.station).toMatchObject({ ...plan.end, r: 0 });
@@ -306,6 +335,7 @@ it('allows for zoom presets along a landscape phone route with the panel folded'
   const path = courseTracks(c, true);
   const eye = { azimuth: transitBearing(path, desktop.width, desktop.height), polar: 0.58, distance: 1 };
   const map = courseFrame({ ...at(0), merchantFleet: true }, path, 1280, 720, eye, 'Route', true, desktop);
-  const mars = map.planets.find(p => p.forecast)!;
+  const mars = map.planets.find(p => p.site.body.id === 'mars')!;
   expect(mars.x + 640 + mars.r).toBeLessThan(949);
+  expect(map.end.x + 640 + 16).toBeLessThan(949);
 });

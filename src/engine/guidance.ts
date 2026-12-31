@@ -97,7 +97,8 @@ export class Navigation {
   private manualBurns = false;
   private tuner?: Worker;
   private adjustment?: { drive: number; timing?: TransferTimes; error?: string };
-  rotatingChart = true;
+  // Use the same inertial reference as the solar map and job previews.
+  rotatingChart = false;
   private readonly sites;
   private readonly siteOffsets;
   private readonly previewGravity: Propagator;

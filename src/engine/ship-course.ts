@@ -237,9 +237,10 @@ export function courseFrame(
   // At capture both fixes coincide. The selected subject stays centred.
   const hull = size * zoom * (focus === 'Aurora' ? 65 : 47);
   const held = exact ? fixed(fix, hull) : null;
-  // On Windfall's transfer chart both fixes belong to the same instant.
-  // The planet is the final ephemeris sample. The ship meets the assigned
-  // station at the final flight sample, offset by its actual orbital radius.
+  // The live planet stays on the main map's fix. At the arrival epoch
+  // the planet will be at 'future' and the assigned berth at 'end'.
+  // When they are unresolved use a single arrival ring, never a displaced
+  // station model. A label may move but neither physical fix can move.
   const projected = !!s.merchantFleet && !path.course.passage && !path.course.intercept;
   const arrivalJd = s.jd + (path.course.arrival - s.state.elapsed) / SECONDS_PER_DAY;
   const stationSize = size * zoom * (focus === 'Arrival' ? 57 : 31);
@@ -254,9 +255,7 @@ export function courseFrame(
   const planets = [];
   for (const primary of [true, false]) {
     if (!primary && sunlight && visible(sunlight, 24)) sun = { ...globe(sunlight, 24 * size, 1), point: sunlight };
-    for (const current of sites) {
-      const forecast = projected && current.body.id === path.course.target;
-      const site = forecast ? { ...current, point: future, position: path.course.targetPath.at(-1)! } : current;
+    for (const site of sites) {
       const { body, point } = site;
       if (primary !== (body.id === path.course.origin || body.id === path.course.target)) continue;
       if (!primary && (path.local || !body.orbit || body.parentId !== 'sun')) continue;
@@ -266,7 +265,7 @@ export function courseFrame(
       );
       if (!visible(point, r)) continue;
       if (!primary && occupied.some((p) => gap(p, point) < p.r + r + 28)) continue;
-      planets.push({ ...(forecast ? fixed(point, r) : globe(point, r, point.x < 0 ? -1 : 1)), site, primary, forecast });
+      planets.push({ ...globe(point, r, point.x < 0 ? -1 : 1), site, primary });
     }
   }
   return {

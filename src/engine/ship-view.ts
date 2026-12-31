@@ -1030,8 +1030,7 @@ export function shipView(
       world.pole.visible = true;
       place(p, 24, world.pole.position);
       world.pole.scale.setScalar((24 * p.r) / Math.hypot(p.r, focal));
-      world.rotate(p.forecast ? map.arrivalJd : s.jd, p.r > 54, position,
-        p.forecast ? map.path.course.earthPath.at(-1)! : earth, camera, 1);
+      world.rotate(s.jd, p.r > 54, position, earth, camera, 1);
     }
     renderer.render(scene, camera);
     ship.position.set(0, 0, 0);

@@ -26,7 +26,7 @@ Both views lead to the same counters. The numbers 1 to 6 keep their street order
 
 ### Planning a transfer
 
-The blue course ends at the assigned berth at arrival. At long range the station and its planet share a pixel, so the gold ring marks the projected planet and the small dot marks the berth. With orbits on, the dashed line runs from the planet’s current position to its position at arrival. Tap the route heading to switch between the Sun–Earth rotating chart and the Sun frame. Lunar trips use an Earth-centred chart.
+The blue course ends at the **Arrival** ring, where the assigned berth will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 

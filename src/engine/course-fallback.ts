@@ -100,7 +100,7 @@ export function courseFallback(wake: () => void) {
         ctx.fillStyle = '#ffcd75';
         ctx.fill();
       }
-      if (frame.visible(dock, dock.r)) {
+      if (!frame.combined && frame.visible(dock, dock.r)) {
         const port = s.destination!.port;
         if (station !== facilityKey(port)) {
           station = facilityKey(port);
