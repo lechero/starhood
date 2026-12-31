@@ -11,10 +11,25 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const blend = (from: Point, to: Point, t: number) => ({ x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t) });
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
+type Zoom = { from: number; to: number; start: number };
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+function scaleAt(zoom: Zoom, time: number) {
+  const t = clamp((time - zoom.start) / 300);
+  if (t === 1 || zoom.from === zoom.to) return zoom.to;
+  return zoom.from * (zoom.to / zoom.from) ** smooth(t);
+}
+
+// A new tap starts from the scale currently on screen. Omit the previous
+// move to set a scale immediately, including for reduced motion.
+export function zoomTo(to: number, start = 0, previous?: Zoom): Zoom {
+  return { from: previous ? scaleAt(previous, start) : to, to, start };
+}
+
 // Local projection and the live flight camera are shared with normal Orbit.
 // Only the relative motion between orders runs on the tactical clock.
 export function actionPlot(g: Game, p: Picture, now: number, previous: Picture | undefined, order: Order | undefined,
-  start: number, duration: number, zoom: number): (time: number) => OrbitalAction {
+  start: number, duration: number, zoom: Zoom): (time: number) => OrbitalAction {
   const fit = instruments(g, now);
   const bands = fit.bands.filter(b => b.short !== 'Pulse' && b.short !== 'Radio').map(b => {
     if (b.short === 'Infrared' && p.early) return b;
@@ -26,16 +41,17 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
   const old = previous ?? p;
   return time => {
     const t = duration ? clamp((time - start) / duration) : 1;
-    const ease = t * t * (3 - 2 * t);
+    const ease = smooth(t);
+    const scale = scaleAt(zoom, time);
     const distance = lerp(old.t.distance, p.t.distance, ease);
     const target = relative(distance, lerp(old.angle, p.angle, ease));
     const phase = t < 0.6 ? old : p;
     const track = phase.report;
     const screenWidth = (width: number) => Math.min(98, width * 0.22);
     return {
-      km: lerp(framing(old), framing(p), ease) * zoom,
+      km: lerp(framing(old), framing(p), ease) * scale,
       bands,
-      moving: t < 1,
+      moving: t < 1 || scale !== zoom.to,
       // Give the chart's range labels room around the combatants and
       // the zoom controls, especially on a short phone screen.
       reserve(frame, width, height) {
