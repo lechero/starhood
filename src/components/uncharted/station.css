@@ -13,7 +13,7 @@
 .uc-orbit > picture {position:absolute;inset:0;z-index:-1;pointer-events:none}
 .uc-orbit {
   position:relative;isolation:isolate;flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto;
-  min-height:320px;padding:0 max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left));
+  min-height:398px;padding:0 max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left));
   background:#061425;
 }
 .uc-orbit-sky,.uc-orbit::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
@@ -123,22 +123,6 @@
 @media (max-width:380px) {
   .uc-switch span {display:none}
   .sd > .uc-town[data-map] .uc-town-title h2 {font-size:17px}
-}
-@media (max-height:580px) and (orientation:landscape) {
-  .sd > .uc-town[data-map] .uc-town-head {padding-block:3px}
-  .uc-orbit {grid-template-columns:1fr auto;grid-template-rows:1fr;min-height:190px;padding-block:2px;gap:10px}
-  .uc-switch {width:auto;align-self:center;flex-direction:column;gap:0;padding:2px}
-  .uc-orbit:not([data-focus]) .uc-stack {--width:min(43cqw,330px);--line:0px}
-  .uc-orbit:not([data-focus]) .uc-module {display:flex;align-items:center;justify-content:flex-start;flex-direction:row-reverse}
-  .uc-orbit:not([data-focus]) :is([data-side=right] .uc-module,.uc-module + .uc-module) {flex-direction:row}
-  .uc-orbit:not([data-focus]) .uc-module img {height:calc(var(--step) - 6px);width:auto;max-width:60%;object-fit:contain}
-  .uc-orbit:not([data-focus]) .uc-module span {height:30px}
-  .uc-orbit:not([data-focus]) .uc-tier::before {left:32%;right:32%}
-  .uc-orbit:not([data-focus]) [data-side=left]::before {right:50%}
-  .uc-orbit:not([data-focus]) [data-side=right]::before {left:50%}
-  .uc-switch button {min-height:clamp(44px,10dvh,52px);flex:none;padding-inline:12px;font-size:12px}
-  .uc-stack {--line:24px;--lift:58px}
-  .uc-module span {font-size:11px;padding-inline:4px}
 }
 /* Each room has a separate foreground. Keep the speaker clear of the title
    on short screens and use the same layers for the larger view. */

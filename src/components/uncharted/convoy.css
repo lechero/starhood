@@ -1,10 +1,9 @@
 @scope (:root) {
-.uc-compare,.uc-convoy-key,.uc-book {
+.uc-compare,.uc-book {
   display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
   padding:0 12px;border-radius:11px;background:#163952;color:#a8e8ff;
   font:650 14px/1.2 var(--font-sans);
 }
-.uc-town-tools .uc-convoy-key[data-reserved] {color:#91f5ca;box-shadow:inset 0 0 0 1px #91f5ca}
 .uc-compare svg:last-child {margin-left:auto}
 .uc-port-desk.uc-convoys[open] {grid-template-rows:auto minmax(0,1fr) auto}
 .uc-sailings,.uc-passage,.uc-departures,.uc-departures nav {display:grid;align-content:start;gap:10px;grid-template-columns:minmax(0,1fr)}
@@ -83,8 +82,6 @@
 .uc-screen strong {font:650 14px/1.4 var(--font-sans)}
 .uc-launch-note {margin:0;padding:4px 8px;color:#9beaca}
 @media (max-width:650px) {
-  .uc-town[data-street=true] .uc-town-tools .uc-convoy-key {padding:0 7px;font-size:11px;max-width:76px;line-height:1.15}
-  .uc-town-tools .uc-convoy-key svg {display:none}
   .uc-town[data-street=true] .uc-town-title small {display:none}
   .uc-town[data-street=true] .uc-town-title h2 {font-size:16px}
   .uc-town[data-street=true] .uc-town-tools .uc-back {padding:0 7px;font-size:11px;max-width:67px}

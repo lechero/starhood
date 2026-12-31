@@ -20,13 +20,13 @@ During a skip, your room shrinks to the lower left. The camera closes in on the 
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
-On desktop the port opens in a panel above Pip. You can drag or zoom the view of your ship while the panel stays open. Use the back arrow to return to the street or deck plan, or the **×** to go straight back aboard.
+While berthed, tap the ship button to fan out the station’s departments. Tap a pod to visit its counter. A gold light marks a counter with something waiting for you. Tap the port name or **Go ashore** for the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
-Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. Tap the corners icon to enlarge a room or the keeper's portrait to see their face.
+On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. Tap Pip for advice and swipe the bottom strip to check your stores and cargo. Tap the corners icon for a closer look at the room.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
-Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Press **7** for the station owner’s office. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
+Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
 
 ### Supplying the station
 

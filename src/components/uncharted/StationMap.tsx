@@ -21,7 +21,7 @@ export function StationMap(props: {
   const host = (bay: Bay) => bay === 'airlock' ? 'Back aboard' : bay === 'office' ? props.station.owner.name : keepers[props.town.keepers[bay]!].name;
   const detail = (bay: Bay) => bay === 'airlock' ? 'Return to your ship' : bay === 'office' ? props.notice(bay) : placeLines[bay];
   const waiting = (bay: Bay) => bay !== 'airlock' && props.waits(bay);
-  const shortcut = (bay: Bay) => bay === 'airlock' ? 'Escape' : bay === 'office' ? '7' : String(props.town.places.indexOf(bay) + 1);
+  const shortcut = (bay: Bay) => bay === 'airlock' ? undefined : bay === 'office' ? '7' : String(props.town.places.indexOf(bay) + 1);
 
   return (
     <div class="uc-orbit" data-station={props.station.key} data-focus={props.floor || undefined}>
@@ -49,7 +49,7 @@ export function StationMap(props: {
                       <img src={moduleArt(props.station, bay)} width="480" height="300" alt="" draggable="false"
                         onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} />
                       <span>
-                        <kbd>{bay === 'airlock' ? 'Esc' : shortcut(bay)}</kbd>
+                        <Show when={shortcut(bay)}>{key => <kbd>{key()}</kbd>}</Show>
                         {bay === 'office' && !props.floor ? (props.station.owner.kind === 'government' ? 'Gov. office' : 'Corp. office') : name(bay)}
                       </span>
                       <Show when={props.floor}>

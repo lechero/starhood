@@ -2,8 +2,8 @@
 /* A single station light on the rim while folded. The rim itself is
    part of the ship key, so pressing it works just like the centre. */
 [data-berthed] {
-  --rim-width:min(9px,var(--foot));--radius:168px;--face:54px;
-  --span:min(408px,100vw - 8px);--wing:calc((var(--span) - var(--dock) - 16px) / 2)
+  --rim-width:min(9px,var(--foot));--radius:194px;--face:76px;
+  --span:min(480px,100vw - 8px);--wing:calc((var(--span) - var(--dock) - 16px) / 2)
 }
 .sd[data-hud] [data-berthed] > button::before {
   content:"";position:absolute;inset:calc(-1 * var(--rim-width));border-radius:50%;
@@ -31,9 +31,9 @@
   box-shadow:inset 0 0 18px #65ebd412,0 10px 30px #0008;
   opacity:0;scale:.4;transform-origin:50% 100%;transition:opacity .18s,scale .28s
 }
-[data-tray=ship] [data-berthed]::before {opacity:1;scale:1}
+[data-tray=ship] [data-berthed]::before,.uc-hub[data-open]::before {opacity:1;scale:1}
 .sd[data-hud] [data-berthed] #uc-stations {
-  --reach:98px;--size:46px;--spread:112deg;translate:none;
+  --reach:108px;--size:48px;--spread:120deg;translate:none;
   &::before {display:none}
   &::after {clip-path:inset(0 0 40% 0)}
   button span {display:none}
@@ -59,54 +59,114 @@
 .uc-berth-book span,.uc-berth-port strong {max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .sd[data-hud] .uc-berth button:hover {background:#123a4d;color:white}
 
-#uc-keepers {
-  position:absolute;left:50%;top:50%;width:0;height:0;
-  visibility:hidden;transition:visibility 0s .35s
+/* A fixed hub and two concentric tracks. Each service sits on the end
+   of a short illuminated passage, clear of the inner controls. */
+.uc-hub {
+  position:absolute;pointer-events:auto;
+  visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .25s
 }
-#uc-keepers[data-open] {visibility:visible;transition-delay:0s}
-#uc-keepers button {
-  --angle:calc((var(--seat) / (var(--seats) - 1) - .5) * 128deg);
-  position:absolute;top:0;left:0;margin:calc(var(--face) / -2);width:var(--face);height:var(--face);
-  border:1px solid #89eed3b5;border-radius:50%;padding:2px;box-shadow:0 5px 16px #000a;
-  background:#0c2532;opacity:0;scale:.4;touch-action:manipulation;
+.uc-hub[data-open] {visibility:visible;opacity:1;transition-delay:0s}
+.uc-hub-location {
+  position:absolute;bottom:2px;left:50%;translate:-50% 0;display:flex;
+  gap:calc(var(--dock) + 10px);pointer-events:none
+}
+.uc-hub-location span {
+  width:var(--wing);height:54px;display:grid;align-content:center;justify-items:center;gap:4px;
+  color:#ecf9ff;font:650 14px/1.1 var(--font-sans);text-align:center;text-wrap:balance
+}
+.uc-hub-location small {text-transform:uppercase;letter-spacing:.1em;color:#78e6d7;font:600 10px var(--font-mono)}
+#uc-keepers,#uc-lift {
+  position:absolute;left:50%;top:50%;width:0;height:0;
+  visibility:hidden;transition:visibility 0s .32s;
+  --spread:134deg;--reach:var(--radius);--size:var(--face)
+}
+#uc-keepers:has(button:nth-child(7)) {--size:calc(var(--face) * .91)}
+#uc-keepers::before,#uc-lift::before {
+  content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
+  width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
+  border-radius:var(--reach) var(--reach) 0 0;clip-path:inset(0 0 calc(100% * cos(var(--spread) / 2)) 0);
+  opacity:0;transition:opacity .2s
+}
+#uc-lift {--reach:107px;--size:58px;--spread:114deg}
+#uc-lift::before {border-style:solid}
+#uc-keepers[data-open],.uc-hub[data-open] #uc-lift {visibility:visible;transition-delay:0s}
+#uc-keepers[data-open]::before,.uc-hub[data-open] #uc-lift::before {opacity:1}
+:is(#uc-keepers,#uc-lift) button {
+  --angle:calc((var(--seat) / (var(--seats) - 1) - .5) * var(--spread));
+  position:absolute;top:0;left:0;margin:calc(var(--size) / -2);width:var(--size);height:var(--size);
+  border-radius:50%;padding:0;opacity:0;scale:.4;touch-action:manipulation;
   transition:scale .22s,opacity .18s,translate .25s,box-shadow .15s
 }
-#uc-keepers[data-open] button {
-  translate:calc(sin(var(--angle)) * var(--radius)) calc(-1 * cos(var(--angle)) * var(--radius));
+#uc-keepers button::before {
+  content:"";position:absolute;z-index:-1;left:50%;top:50%;translate:-50% 0;rotate:var(--angle);transform-origin:50% 0;
+  width:9px;height:68%;border-inline:1px solid #5995b0;
+  background:repeating-linear-gradient(#14334b 0 4px,#284860 4px 6px);pointer-events:none
+}
+#uc-keepers[data-open] button,.uc-hub[data-open] #uc-lift button {
+  translate:calc(sin(var(--angle)) * var(--reach)) calc(-1 * cos(var(--angle)) * var(--reach));
   transition:translate .4s cubic-bezier(.2,1.15,.36,1),scale .35s,opacity .2s,box-shadow .15s;
-  transition-delay:calc(40ms + var(--seat) * 20ms);opacity:1;scale:1
+  transition-delay:calc(30ms + var(--seat) * 18ms);opacity:1;scale:1;
+  @starting-style {translate:0 0;opacity:0;scale:.4}
 }
-#uc-keepers img {display:block;width:100%;height:100%;border-radius:50%}
-#uc-keepers .uc-seal {
-  position:absolute;right:-3px;top:-3px;background:#051424;width:44%;border-radius:50%;box-shadow:0 2px 6px #000b
+#uc-lift button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:#f0f9ff;font:610 10px/1.1 var(--font-sans);border:1px solid #77ccd989;
+  background:radial-gradient(circle at 50% 20%,#284b5b,#061622 72%);box-shadow:0 5px 16px #0009
 }
+#uc-lift svg {color:#92efed}
+#uc-lift button[data-reserved] {color:#91f5ca;border-color:currentColor}
+#uc-keepers :is(img,svg) {display:block;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 3px 4px #000a)}
 #uc-keepers span {
-  position:absolute;bottom:-10px;left:50%;translate:-50% 0;padding:3px 6px;border-radius:14px;
-  background:#081c2c;border:1px solid #74d9c35e;font:600 11px/1.15 var(--font-sans);color:#e4fffa
+  position:absolute;bottom:-6px;left:50%;translate:-50% 0;padding:2px 6px;border-radius:6px;white-space:nowrap;
+  background:#061425;border:1px solid #77c4d681;box-shadow:0 2px 5px #0009;font:620 11px/1.15 var(--font-sans);color:#e4fffa
 }
-#uc-keepers[data-open] button:is(:hover,:focus-visible) {
-  z-index:1;scale:1.08;box-shadow:0 0 16px #55e7d388;border-color:#96ffe3;transition-delay:0s
+#uc-keepers [data-waits] span {color:#ffdc91;border-color:#ffc268bb}
+#uc-keepers [data-waits]::after {
+  content:"";position:absolute;top:16%;right:9%;width:8px;height:8px;border-radius:50%;
+  background:#ffce70;box-shadow:0 0 0 2px #38261a,0 0 10px #ffbf46
 }
-@media (max-width:860px) {
+#uc-keepers[data-open] button:is(:hover,:focus-visible),.uc-hub[data-open] #uc-lift button:is(:hover,:focus-visible) {
+  z-index:1;scale:1.07;filter:drop-shadow(0 0 7px #70e7ff70);transition-delay:0s
+}
+@media (max-width:940px) {
   .sd[data-tray=ship]:has([data-berthed]) > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
 }
-@media (max-width:420px),(max-height:600px) {
-  [data-berthed] {--face:clamp(44px,13vw,50px);--radius:clamp(138px,42vw,158px);--span:min(380px,100vw - 8px)}
-  .sd[data-hud] [data-berthed] #uc-stations {--reach:89px;--size:44px;--spread:120deg}
+@media (max-width:490px),(max-height:600px) {
+  [data-berthed] {
+    --face:clamp(48px,15vw,60px);--radius:clamp(129px,41vw,166px);--span:min(408px,100vw - 8px)
+  }
+  .sd[data-hud] [data-berthed] #uc-stations {--reach:clamp(84px,24vw,95px);--size:44px;--spread:126deg}
   .sd[data-hud] .uc-berth {bottom:1px}
   .sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {gap:0;height:49px}
-  .uc-berth-port strong {font-size:13px}
+  .uc-berth-port strong,.uc-hub-location span {font-size:13px}
   .uc-berth-port small {letter-spacing:0;font-size:9px}
-  .sd[data-hud] .uc-berth-book button {font-size:11px}
-  #uc-keepers span {font-size:10px;padding:3px 4px}
+  .sd[data-hud] .uc-berth-book button:first-child {font-size:11.5px}
+  #uc-keepers span {font-size:10px;padding:2px 4px}
+  #uc-lift {--reach:clamp(83px,23vw,95px);--size:clamp(46px,13vw,52px);--spread:116deg}
+  #uc-lift button {font-size:9px;gap:2px}
   .am-berth {height:26px;width:26px;right:-5px}
 }
 @media (max-width:370px) {
-  .uc-berth-port strong {font-size:11.5px;line-height:1.1;white-space:normal}
+  .uc-berth-port strong,.uc-hub-location span {font-size:11.5px;line-height:1.1;white-space:normal}
   .sd[data-hud] .uc-berth-book button:first-child {font-size:11.5px}
+  #uc-keepers span {font-size:9px;padding-inline:3px}
+}
+/* A short landscape display has room beside the fan for the flight. */
+@media (min-width:540px) and (max-height:510px) {
+  .sd[data-hud]:has(> [data-berthed]) {
+    --station-width:clamp(314px,46vw,390px);
+    & > [data-berthed] {
+      --span:var(--station-width);--radius:calc(var(--span) * .414);--face:calc(var(--span) * .15);
+      @media (prefers-reduced-motion:no-preference) {transition:left .28s ease-out}
+    }
+    & > [data-berthed] #uc-stations {--reach:calc(var(--span) * .26);--size:42px}
+    &[data-tray=ship] > [data-berthed] {left:calc(var(--span) / 2 + var(--edge-x))}
+    &[data-tray=ship] .sd-window {--chart-left:calc(var(--station-width) + var(--edge-x))}
+  }
 }
 @media (prefers-reduced-motion:reduce) {
-  .sd[data-hud] [data-berthed] > button::before,[data-berthed]::before,.am-berth,.uc-berth,#uc-keepers,
-  #uc-keepers[data-open] button,#uc-keepers button {transition:none}
+  .sd[data-hud] [data-berthed] > button::before,[data-berthed]::before,.am-berth,.uc-berth,.uc-hub,
+  #uc-keepers,#uc-keepers[data-open],#uc-lift,#uc-keepers::before,#uc-lift::before,
+  #uc-keepers[data-open] button,#uc-keepers button,.uc-hub[data-open] #uc-lift button,#uc-lift button {transition:none}
 }
 }

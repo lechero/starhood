@@ -1,0 +1,70 @@
+import { Match, Show, Switch } from 'solid-js';
+import type { Door } from '~/lib/uncharted/stations';
+
+// The four transparent rooms from Station studies, option B.
+const rooms: Partial<Record<Door, string>> = {
+  office: 'authority', exchange: 'shop', yard: 'shipyard', bar: 'bar',
+};
+
+/** The other three counters share an ivory shell, different instruments and light. */
+export function PodArt(props: { door: Door }) {
+  const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : '#cda1ff';
+  return (
+    <Show when={rooms[props.door]} fallback={
+      <svg viewBox="0 0 420 420" fill="#263951" stroke="#091324" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
+        <path fill="#112839" d="M30 281V144Q30 128 46 118L210 31l164 87q16 10 16 26v137l-17 42-110 69H157L47 323Z"/>
+        <path fill="#fff5ed" d="M30 265V143Q30 128 46 118L210 32l164 86q16 10 16 25v122h-26V142L210 63 56 142v123Z"/>
+        <path fill="#aaa0a4" stroke="none" d="M35 263V140l15 5v116Zm350 0V140l-15 5v116Z"/>
+        <path fill="#273c54" d="M56 143 210 63l154 80v136l-98 77H154l-98-77Z"/>
+        <path fill="#16293f" d="M210 63 364 143v130l-154-55Z"/>
+        <path fill="#4a6982" d="m55 269 155-55 155 55-98 87H153Z"/>
+        <path fill="#13243a" d="m59 281 151-50 150 50-42 32H100Z"/>
+        <path fill="none" stroke="#8195a3" stroke-width="4" d="M79 152v106m263-106v106M129 124v110m162-110v110"/>
+        <path fill={light()} d="m62 157 67-32v26l-67 31Zm296 0-67-32v26l67 31Z"/>
+        <Switch>
+          <Match when={props.door === 'harbour'}>
+            <path fill="#567790" d="M135 197v-75l74-41 76 41v75Z"/>
+            <path fill="#06628c" d="m148 185 1-55 60-33 62 33v55Z"/>
+            <path fill="#52dffb" stroke="none" d="M157 175a53 48 0 0 1 106 0Z"/>
+            <path fill="#cbfbff" stroke="none" d="m180 144 32-16 29 18-21 1-19 20z"/>
+            <path fill="#ec7245" d="M82 220h43v68H82zm213 0h43v68h-43z"/>
+            <path fill="#f3e5d7" d="M91 207h25v13H91zm213 0h25v13h-25zM79 238h49v19H79zm213 0h49v19h-49z"/>
+            <path fill="#dde0da" d="m132 248 21-55h114l21 55v57H132Z"/>
+            <path fill="#21667b" d="M132 248h156v57H132z"/>
+            <path fill="#45eeff" d="m155 233 10-28h90l10 28Z"/>
+            <path fill="none" stroke="#f8be50" stroke-width="11" stroke-linecap="round" d="M210 254v44m-27-23q27 40 54 0m-41-10h28"/>
+          </Match>
+          <Match when={props.door === 'jobs'}>
+            <path fill="#654237" d="M100 133 210 82l110 51v94H100z"/>
+            <rect x="113" y="126" width="194" height="106" rx="8" fill="#efb35e"/>
+            <path fill="#fff0ca" d="m126 148 45-5 5 63-45 5Zm64-7h48v38h-48Zm-4 49h47v30h-47Zm67-43 43 4-6 59-43-4Z"/>
+            <path stroke="#b65d34" stroke-width="8" d="m136 161 26-3m-24 19 24-2m-23 18 18-2m98-6 29 3"/>
+            <path fill="#ea5740" d="M182 101h56v17h-56z"/>
+            <path fill="#ae613c" d="M77 256h253v36H77z"/>
+            <path fill="#fbd181" d="m78 256 26-29h207l19 29z"/>
+            <rect x="209" y="215" width="79" height="47" rx="5" fill="#57d4dc"/>
+            <path fill="#c86425" d="M128 280h149v56H128z"/>
+            <path fill="#ffb745" d="m128 280 21-23h104l24 23Z"/>
+            <path fill="#ffdd8a" d="M158 280h18v56h-18zm71 0h18v56h-18z"/>
+          </Match>
+          <Match when={props.door === 'claims'}>
+            <path fill="#c5a6ff" d="m199 113 20-7 69 114-20 8z"/>
+            <path fill="#ffb547" d="M113 181q57-96 142-88l54 15-8 26-64-7-63 25Z"/>
+            <path fill="#ac8bff" d="M135 305 88 215l14-42 43 21 29 72 29-78 35-20 14 67 52-55 25 48-40 77Z"/>
+            <path fill="#f6dbff" stroke="none" d="m108 185 36 96-17-12-29-53zm87 63 14-50 22-18-8 53zm88-13 22-43 5 39-41 37z"/>
+            <path fill="#756656" d="m104 273 71-45 71 50 42-21 35 32-60 57H149Z"/>
+            <path fill="#ffc174" d="m104 273 71-45 38 27-44 37z"/>
+            <path fill="#d49955" d="m213 255 33 23-22 49-55-35Z"/>
+          </Match>
+        </Switch>
+        <path fill="#fff2e4" d="m25 269 31-15 54 52 52 26h96l52-26 54-52 31 15v31l-126 77H151L25 300Z"/>
+        <path fill="#b9afac" d="m55 279 102 66h106l102-66v36l-100 62H155L55 315Z"/>
+        <path fill="#f5eee7" d="m158 333 104 0 11 46H147Z"/>
+        <path fill="#173340" d="M24 266 65 284v42l-41-20zm372 0-41 18v42l41-20z"/>
+        <path fill="#ff8d21" d="m32 277 23 10v24l-23-10zm356 0-23 10v24l23-10zM182 381l6-17h44l6 17z"/>
+      </svg>
+    }>
+      {file => <img src={'/uncharted/pods/B-' + file() + '.webp'} alt="" width="90" height="90" draggable="false" />}
+    </Show>
+  );
+}
