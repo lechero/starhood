@@ -30,7 +30,7 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
   // and next assignment on launch, without jumping when a pilot returns.
   createEffect(
     () => props.ui.dispatch() === 'dispatch' ? (game().shuttle?.served.length ?? 0) : -1,
-    () => scroll.scrollTo(0, 0),
+    () => { scroll.scrollTo(0, 0); },
   );
 
   return (

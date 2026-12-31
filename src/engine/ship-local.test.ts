@@ -4,7 +4,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { chartDepth, solarFrame, solarProjection } from './ship-solar';
-import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
+import { NAV_WIDE, LOCAL_RING, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { sol } from '../data/sol';
@@ -13,7 +13,9 @@ import { norm, planCourse, stationAt } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
-import { supportRadius } from './facilities';
+import { supportRadius, designs, type Design } from './facilities';
+import { orbitStationHull } from './orbit-stations';
+import { surfaceFlights, starports } from './starport-traffic';
 import { MARKED_RING, localFrame, orbitScale, pinLapsed } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
@@ -65,6 +67,90 @@ it('keeps projected orbits shrinking all the way from station scale to a wide tr
     expect(rim.y).toBeCloseTo(0, 7);
     expect(view.planets.filter((p) => p.visible && view.wide).every((p) => p.km <= view.reach)).toBe(true);
   }
+});
+
+it.each([[390, 844], [1366, 850]])('keeps the berth world centred and traffic live during a skip at %i × %i', (w, h) => {
+  const { at } = setup();
+  const frame = (time: number, centerHost: boolean) => {
+    const s = at(time);
+    return localFrame(s, w, h, LOCAL_RING, 0, 'earth', 0.42, orbitScale(s, 'earth'), { admiral: true, centerHost });
+  };
+  const first = frame(0, true);
+  const later = frame(first.ring.period / 4, true);
+  for (const scene of [first, later]) {
+    expect(scene.view.centre).toEqual({ x: 0, y: 0 });
+    expect(scene.ship.outside).toBe(false);
+    expect(scene.view.screen(scene.ship)).toMatchObject(scene.fix);
+    expect(scene.fleet.some(p => p.shown > 0)).toBe(true);
+    expect(scene.reach).toBeLessThan(scene.ring.radius * 1.2);
+    expect(scene.planets.find(p => p.body.id === 'earth')!.size * 2).toBeGreaterThan(0.35 * Math.min(w, h));
+    const yard = scene.piers!.find(p => p.alongside)!;
+    expect(yard.port.name).toBe('Meridian Yard');
+    expect(Math.hypot(yard.x - scene.ship.x, yard.y - scene.ship.y)).toBeGreaterThan(yard.span / 2);
+    expect(scene.surface.length).toBeGreaterThan(0);
+  }
+  expect(later.ship.x).not.toBeCloseTo(first.ship.x);
+  expect(later.fleet[0].x).not.toBeCloseTo(first.fleet[0].x);
+  const restored = frame(first.ring.period / 4, false);
+  expect(restored.view.screen(restored.ship)).toMatchObject({ x: 0, y: 0 });
+  expect(restored.piers).toBeUndefined();
+  expect(restored.surface).toHaveLength(0);
+});
+
+it('uses moving station fixes for visible models on the normal port chart and drops them at system range', () => {
+  const s = setup().at(600);
+  const chart = (zoom: number) => localFrame(s, 1366, 850, zoom, 0, 'earth', 0.3, orbitScale(s, 'earth'),
+    { admiral: true, portTraffic: true });
+  const close = chart(LOCAL_RING);
+  expect(close.piers!.length).toBeGreaterThan(5);
+  for (const p of close.piers!) {
+    if (p.alongside) continue;
+    const site = close.facilities.find(f => f.port.slot === p.slot)!;
+    expect(p).toMatchObject(close.project(site.offset));
+  }
+  expect(chart(LOCAL_SYSTEM).piers).toBeUndefined();
+});
+
+it('keeps every station design small enough for a whole orbital ring', () => {
+  for (const design of Object.keys(designs) as Design[]) {
+    const hull = orbitStationHull(design);
+    expect(hull.boundingSphere!.radius).toBeGreaterThan(0);
+    expect(hull.getAttribute('position').count).toBeLessThan(4000);
+    hull.dispose();
+  }
+});
+
+it('anchors flights above each rotating surface and terminates them on registered berths', () => {
+  const s = setup(true).at(0);
+  for (const world of new Set(starports.map(site => site.world))) {
+    const ring = s.orbitFor(world);
+    const flights = surfaceFlights(ring, s.jd, s.state.elapsed);
+    expect(flights.some(f => f.inbound)).toBe(true);
+    expect(flights.some(f => !f.inbound)).toBe(true);
+    for (const flight of flights) {
+      expect(norm(flight.start)).toBeCloseTo(ring.host.radiusKm);
+      expect(flight.point(1)).toEqual(ring.slots[flight.slot]);
+      const heights = Array.from({ length: 33 }, (_, i) => norm(flight.point(i / 32)));
+      expect(heights.every((h, i) => i === 0 || h > heights[i - 1])).toBe(true);
+    }
+  }
+  expect(surfaceFlights(s.orbitFor('jupiter'), s.jd, 0)).toEqual([]);
+});
+
+it('keeps the assigned berth while both ends move and recovers the same flight on reload', () => {
+  const { at } = setup();
+  const flights = (t: number) => {
+    const s = at(t);
+    return surfaceFlights(s.orbitFor('earth'), s.jd, t);
+  };
+  const initial = flights(0);
+  const later = flights(120);
+  expect(later.map(f => f.slot)).toEqual(initial.map(f => f.slot));
+  expect(later[0].start).not.toEqual(initial[0].start);
+  expect(later[0].end).not.toEqual(initial[0].end);
+  expect(later[0].progress).toBeGreaterThan(initial[0].progress);
+  expect(later.at(-1)!.progress).toBeLessThan(initial.at(-1)!.progress);
+  expect(flights(120)[0].point(later[0].progress)).toEqual(later[0].point(later[0].progress));
 });
 
 it('plots the launch yard in the ecliptic and the eight lunar stations in the lunar equator', () => {

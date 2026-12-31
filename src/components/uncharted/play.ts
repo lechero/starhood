@@ -5,7 +5,9 @@ import { buyFuel } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
-import type { Skip } from '~/lib/uncharted/port-clock';
+import { portSkip, portStop, type Skip } from '~/lib/uncharted/port-clock';
+import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import type { JobTab } from './job-board';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 /** Number keys, story orders and street buttons must all record the same visit. */
@@ -22,15 +24,16 @@ export type BoardId = 'port' | 'navigation' | 'earn' | 'ship' | 'jobs' | 'crew' 
 const ASHORE_KEY = 'starhood:uncharted:ashore';
 interface DeckView { key: string; floor: number }
 type DispatchView = 'dispatch' | 'activity';
-function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch?: DispatchView } {
+function stood(): { ashore: boolean; place?: PlaceId; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
   try {
     const kept = sessionStorage.getItem(ASHORE_KEY);
     if (kept === null) return { ashore: false };
     // Older tabs remember only the room. Keep that first and append the
     // station and lift selection only while using its deck plan.
-    const [room, key, floor, desk] = kept.split('|');
+    const [room, key, floor, desk, tab] = kept.split('|');
     return {
       ashore: true, place: placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
+      jobView: room === 'jobs' && tab === 'local' ? tab : undefined,
       dispatch: desk === 'dispatch' || desk === 'activity' ? desk : undefined,
     };
   } catch {
@@ -49,6 +52,7 @@ export function createUi() {
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
   const [decks, showDecks] = createSignal(first.decks);
   const [dispatch, showDispatch] = createSignal(first.dispatch);
+  const [jobView, showJobView] = createSignal(first.jobView);
   const [said, setSaid] = createSignal('');
   const [skip, setSkip] = createSignal<Skip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
@@ -57,8 +61,11 @@ export function createUi() {
   const keep = () => {
     try {
       if (!now.ashore) return sessionStorage.removeItem(ASHORE_KEY);
-      const where = now.decks ? '|' + now.decks.key + '|' + now.decks.floor : now.dispatch ? '||' : '';
-      sessionStorage.setItem(ASHORE_KEY, (now.place ?? 'town') + where + (now.dispatch ? '|' + now.dispatch : ''));
+      // A shuttle watch temporarily closes the room. Keep Local through a
+      // return or reload, but let Pip choose the freight tab on a fresh visit.
+      const fields = [now.place ?? 'town', now.decks?.key, now.decks?.floor, now.dispatch,
+        now.jobView === 'local' ? 'local' : undefined];
+      sessionStorage.setItem(ASHORE_KEY, fields.join('|').replace(/\|+$/, ''));
     } catch {
       // No storage for the tab: a reload goes back aboard, and nothing is lost.
     }
@@ -84,6 +91,10 @@ export function createUi() {
     queued = true;
     queueMicrotask(settle);
   };
+  const leaveJobs = () => {
+    setPosting(undefined);
+    showJobView((now.jobView = undefined));
+  };
   onSettled(() => {
     const pop = () => {
       const at = stepAt();
@@ -92,7 +103,10 @@ export function createUi() {
       depth = at;
       if (at >= want()) return;
       if (now.dispatch) showDispatch((now.dispatch = undefined));
-      if (at < 2 && now.place) showPlace((now.place = undefined));
+      if (at < 2 && now.place) {
+        leaveJobs();
+        showPlace((now.place = undefined));
+      }
       if (at < 1 && now.ashore) {
         showAshore((now.ashore = false));
         showDecks((now.decks = undefined));
@@ -105,6 +119,7 @@ export function createUi() {
   const setAshore = (on: boolean) => {
     now.ashore = on;
     if (!on) {
+      leaveJobs();
       showDispatch((now.dispatch = undefined));
       showPlace((now.place = undefined));
       showDecks((now.decks = undefined));
@@ -113,7 +128,7 @@ export function createUi() {
     showAshore(on);
   };
   const setPlace = (next?: PlaceId) => {
-    if (next !== 'jobs') setPosting(undefined);
+    if (next !== 'jobs') leaveJobs();
     now.place = next;
     later();
     showPlace(next);
@@ -129,6 +144,11 @@ export function createUi() {
     watch,
     posting,
     setPosting,
+    jobView,
+    setJobView: (view?: JobTab) => {
+      showJobView((now.jobView = view));
+      keep();
+    },
     routeChoice: () => choice,
     rememberWindow: (next?: WindowChoice) => { choice = next; },
     setBoard,
@@ -181,6 +201,14 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const change = (move: (game: Game) => Game) => deck().play((state) => advanceStory(move(state as Game)));
   const now = () => deck().status().state.elapsed;
   const fuel = () => deck().status().liveFuel;
+  function skipAhead(seconds: number) {
+    const jump = portSkip(now(), seconds, portStop(game()));
+    if (!jump || deck().preview()) return false;
+    deck().pause(true);
+    if (runsOf(game()).length) ui().pauseShuttle(true);
+    ui().setSkip(jump);
+    return true;
+  }
   /** What the last move said, at once: the signal it is kept in is read a beat later. */
   const last = () => lastSaid;
   /** Book the payment and the actual tank reading in the same save, whether
@@ -200,7 +228,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     });
     return delivery;
   }
-  return { game, act, change, now, fuel, ui, last, takeFuel };
+  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';

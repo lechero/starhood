@@ -301,6 +301,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (toggle) props.ui.toggle(key);
     else props.ui.setBoard(key);
   };
+  const boardTitle = () => {
+    const key = props.ui.board();
+    return !key ? 'Flight deck' : key === 'port' ? 'Status' : key[0].toUpperCase() + key.slice(1);
+  };
   /** One of the deck's own sheets, in place of a board of hers. */
   const sheetOf = (key: 'course' | 'view') => {
     props.ui.setBoard(undefined);
@@ -358,7 +362,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </button>
       <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock &&
           (props.ui.skip() || (!props.deck.status().planning && portStop(game())))}>
-        <PortClock deck={props.deck} ui={props.ui} />
+        <PortClock deck={props.deck} ui={props.ui} room={boardTitle()} />
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts">
         <Advisor

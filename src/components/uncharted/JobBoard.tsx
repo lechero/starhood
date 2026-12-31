@@ -5,12 +5,15 @@ import { Glyph } from '~/components/ui/icons';
 import { openingCall } from '~/lib/uncharted/highport';
 import { MAX_JOBS, WINDOW_DAYS, accept, cancel, jobSpace, load, loadHours, nextStep } from '~/lib/uncharted/jobs';
 import { jobTrip, type Trip } from '~/lib/uncharted/job-route';
+import { shuttleOffers } from '~/lib/uncharted/shuttle';
+import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ConvoyOffice } from './ConvoyOffice';
 import { CourseKey } from './CourseKey';
+import { LocalJobs } from './LocalJobs';
 import { JobRoute } from './JobRoute';
 import { Icon } from './icons';
 import { contractInfo, jobTab, type JobTab } from './job-board';
@@ -34,6 +37,7 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
     if (!props.pick && props.offers.some(o => o.id === props.ui.posting())) return 'postings';
     return jobTab(props.game.jobs, props.town, props.pick);
   });
+  const local = createMemo(() => shuttleOffers(props.game).length);
   const postings = () => view() === 'postings';
   const space = createMemo(() => jobSpace(props.game));
   const hull = createMemo(() => sheet(props.game));
@@ -49,36 +53,42 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
         <button aria-pressed={postings() ? 'true' : 'false'} onClick={() => props.onTab('postings')}>
           <Icon name="jobs" size={20} /> Postings <b>{props.offers.length}</b>
         </button>
-        <button aria-pressed={postings() ? 'false' : 'true'} onClick={() => props.onTab('hand')}>
+        <button aria-pressed={view() === 'hand' ? 'true' : 'false'} onClick={() => props.onTab('hand')}>
           <Icon name="pod" size={20} /> In hand <b>{props.game.jobs.length}/{MAX_JOBS}</b>
         </button>
+        <button class="uc-local-tab" aria-pressed={view() === 'local' ? 'true' : 'false'}
+          data-flying={runsOf(props.game).length > 0} onClick={() => props.onTab('local')}>
+          <Icon name="wren" size={20} /> Local <b>{local()}</b>
+        </button>
       </nav>
-      <Show when={postings()}>
-        <div class="uc-job-space">
-          <div>
-            <Icon name="pod" /> {Math.max(0, space().pods)} pods free
-            <div class="uc-level"><i style={{ width: Math.max(0, space().pods) / hull().pods * 100 + '%' }} /></div>
+      <Show when={view() !== 'local'} fallback={<LocalJobs deck={props.deck} ui={props.ui} />}>
+        <Show when={postings()}>
+          <div class="uc-job-space">
+            <div>
+              <Icon name="pod" /> {Math.max(0, space().pods)} pods free
+              <div class="uc-level"><i style={{ width: Math.max(0, space().pods) / hull().pods * 100 + '%' }} /></div>
+            </div>
+            <div>
+              <Icon name="cabin" /> {Math.max(0, space().cabins)} cabins free
+              <div class="uc-level"><i style={{ width: Math.max(0, space().cabins) / hull().cabins * 100 + '%' }} /></div>
+            </div>
           </div>
-          <div>
-            <Icon name="cabin" /> {Math.max(0, space().cabins)} cabins free
-            <div class="uc-level"><i style={{ width: Math.max(0, space().cabins) / hull().cabins * 100 + '%' }} /></div>
-          </div>
+        </Show>
+        <div class="uc-office-grid">
+          <For each={list()} keyed={row => row.id} fallback={
+            <div class="uc-job-empty">
+              <Icon name="jobs" size={32} />
+              <Show when={postings()} fallback={
+                <>No jobs in hand.<button onClick={() => props.onTab('postings')}>Browse postings <Glyph name="right" /></button></>
+              }>
+                The board is empty. Postings change every {WINDOW_DAYS} days.
+              </Show>
+            </div>
+          }>
+            {row => <Contract row={row()} counter={props} />}
+          </For>
         </div>
       </Show>
-      <div class="uc-office-grid">
-        <For each={list()} keyed={row => row.id} fallback={
-          <div class="uc-job-empty">
-            <Icon name="jobs" size={32} />
-            <Show when={postings()} fallback={
-              <>No jobs in hand.<button onClick={() => props.onTab('postings')}>Browse postings <Glyph name="right" /></button></>
-            }>
-              The board is empty. Postings change every {WINDOW_DAYS} days.
-            </Show>
-          </div>
-        }>
-          {row => <Contract row={row()} counter={props} />}
-        </For>
-      </div>
     </div>
   );
 }

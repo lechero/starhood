@@ -438,9 +438,8 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
   return k.geometry();
 }
 
-export function makeStation({ twinArms = false } = {}) {
-  const sunlight = new Vector3();
-  const material = new ShaderMaterial({
+export function stationMaterial(sunlight: Vector3) {
+  return new ShaderMaterial({
     side: DoubleSide,
     vertexColors: true,
     uniforms: { sun: { value: sunlight } },
@@ -493,6 +492,11 @@ export function makeStation({ twinArms = false } = {}) {
         #include <colorspace_fragment>
       }`,
   });
+}
+
+export function makeStation({ twinArms = false } = {}) {
+  const sunlight = new Vector3();
+  const material = stationMaterial(sunlight);
   const mesh = new Mesh(new BufferGeometry(), material);
   const plate = document.createElement('canvas');
   plate.width = 512;

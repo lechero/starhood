@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
+import { musterLead } from '~/lib/uncharted/convoys';
 import { payBerth } from '~/lib/uncharted/harbour';
 import { highportAdvice } from '~/lib/uncharted/highport';
 import { accept, board, cancel, estimate, firstOffers, jobHold, jobSpace, load, settlement } from '~/lib/uncharted/jobs';
 import { readCard } from '~/lib/uncharted/story';
 import { lying, ok } from '~/lib/uncharted/test-kit';
-import { contractInfo, counterAction, jobTab } from './job-board';
+import { contractInfo, counterAction, jobTab, localWindow } from './job-board';
 
 it('follows Pip from the first two postings to loading, reserving each space only once', () => {
   let game = ok(payBerth(readCard(lying())));
@@ -49,4 +50,19 @@ it('quotes a posting before signing and the actual payout with a tip and advance
     action: 'deliver', due, pay: due.base + due.tip - 100, quote: undefined,
   });
   expect(contractInfo(arrived, 'shackleton', { ...job, recipient: 'ship' }).due).toBeUndefined();
+});
+
+it('shows clock time across midnight and checks the chosen pilot against the next convoy stop', () => {
+  const ship = lying('shackleton');
+  const now = 97500;
+  const utc = 23 * 3600 + 15 * 60;
+  const convoy = { from: 'shackleton', to: 'phobos-yard', depart: now + 3300 + musterLead } as const;
+  const reserved = { ...ship, at: now, convoy };
+  expect(localWindow(ship, now, utc, 1800)).toEqual({ time: '11:45 PM', tomorrow: false, convoy: undefined });
+  expect(localWindow(reserved, now, utc, 3000)).toEqual({
+    time: '12:05 AM', tomorrow: true, convoy: { label: 'Convoy muster', margin: 300 },
+  });
+  expect(localWindow(reserved, now, utc, 3600).convoy?.margin).toBe(-300);
+  expect(localWindow({ ...reserved, at: now + 3300 }, now + 3300, utc, 3600).convoy)
+    .toEqual({ label: 'Convoy departure', margin: musterLead - 3600 });
 });

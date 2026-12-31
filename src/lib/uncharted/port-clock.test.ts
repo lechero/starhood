@@ -17,6 +17,7 @@ it('allows a partial wait and stops precisely when the loaders finish', () => {
   const part = tick(loading, facts(jump.until, 'earth', 'parked'));
   expect(remaining(portStop(part)!.until - part.at)).toBe('1h 7m');
   const finish = portSkip(part.at, 6 * HOUR, portStop(part))!;
+  expect(finish.from).toBe(part.at);
   expect(finish.until).toBe(stop.until);
   const done = tick(part, facts(finish.until, 'earth', 'parked'));
   expect(portStop(done)).toBeUndefined();
