@@ -31,7 +31,7 @@ export const lines: Record<LineId, Line> = {
   drive: {
     id: 'drive', dept: 'Helm', name: 'Drive', unit: 'g', steps: [1.5, 2, 2.5, 3], mass: [150, 300, 500],
     price: [1_900, 5_800, 19_000],
-    word: 'Longer bells and a harder push. She gets there sooner and drinks more doing it.',
+    word: 'Longer bells raise the drive rating. She runs cooler on fast crossings.',
     seen: ['longer drive bells', 'a second radiator pair', 'bells as long as her cabin'],
   },
   tanks: {

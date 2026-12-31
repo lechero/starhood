@@ -1,0 +1,129 @@
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import type { DeckFrame } from '~/components/ship/deck-frame';
+import { Glyph } from '~/components/ui/icons';
+import { duration } from '~/lib/astro/format';
+import { DRIVE_SETTINGS } from '~/lib/flight/controls';
+import { norm, sampleCourse, transferTimes, type Course, type TransferTimes } from '~/lib/flight/navigation';
+import { subtract } from '~/lib/flight/propagator';
+import { thermalProfile } from '~/lib/uncharted/thermal';
+import type { Game } from '~/lib/uncharted/types';
+import { sheet } from '~/lib/uncharted/upgrades';
+
+const phases = [
+  { key: 'burn', label: 'Burn' },
+  { key: 'coast', label: 'Coast' },
+  { key: 'brake', label: 'Brake' },
+] as const;
+type Phase = keyof TransferTimes;
+const parts = [
+  { label: 'days', unit: 'd', seconds: 86400, max: 3650 },
+  { label: 'hours', unit: 'h', seconds: 3600, max: 23 },
+  { label: 'minutes', unit: 'm', seconds: 60, max: 59 },
+  { label: 'seconds', unit: 's', seconds: 1, max: 59 },
+];
+
+/** Separate time axes leave the short burns legible on a multi-week flight.
+ * The reference is the inertial velocity the ship must match at contact. */
+function speedProfile(c: Course) {
+  const end = c.samples.at(-1)!.velocity;
+  const knots = [c.departure, c.cutoff, c.brake, c.arrival];
+  const series = phases.map((_, i) => Array.from({ length: 41 }, (__, j) => {
+    const time = knots[i] + (knots[i + 1] - knots[i]) * j / 40;
+    return norm(subtract(sampleCourse(c, time).velocity, end));
+  }));
+  const peak = Math.max(0.001, ...series.flat());
+  return series.map(row => row.map((speed, i) => (i ? 'L' : 'M') + (2.5 * i) + ' ' + (26 - 23 * speed / peak).toFixed(2)).join(''));
+}
+
+export function BurnPlan(props: { deck: DeckFrame }) {
+  const status = () => props.deck.status();
+  const nav = () => props.deck.session().nav;
+  const course = createMemo(() => status().course!);
+  const graph = createMemo(() => speedProfile(course()));
+  const rating = createMemo(() => sheet(props.deck.played() as Game).drives.at(-1)!);
+  const heat = createMemo(() => thermalProfile(course(), rating()));
+  const timing = createMemo(() => status().tuning?.timing ?? transferTimes(course()));
+  const drive = () => status().tuning?.drive ?? course().drive;
+  const manual = () => status().tuning ? !!status().tuning?.timing : status().manualBurns;
+  const [selected, select] = createSignal<Phase>();
+  const interval = () => Math.round(timing()[selected()!]);
+  const change = (seconds: number) => {
+    const key = selected();
+    if (!key || seconds === interval()) return;
+    nav().tune(drive(), { ...timing(), [key]: seconds });
+  };
+  const increment = () => selected() === 'coast' ? (interval() >= 86400 ? 21600 : 1800) : (interval() >= 1800 ? 300 : 60);
+  const digit = (part: typeof parts[number]) =>
+    Math.floor(interval() / part.seconds) % (part.max + 1);
+  const invalid = () => !!status().tuning?.error;
+  return (
+    <div class="uc-burn-plan" aria-label="Flight profile" role="group">
+      <div class="uc-phases" aria-label="Edit flight times" role="group">
+        <For each={phases}>{(phase, i) =>
+          <button data-phase={phase.key} aria-expanded={selected() === phase.key ? 'true' : 'false'}
+            aria-label={'Edit ' + phase.key + ' duration · ' + duration(timing()[phase.key])}
+            onClick={() => select(selected() === phase.key ? undefined : phase.key)}>
+            <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d={graph()[i()] + 'L100 28H0Z'} fill="currentColor" opacity=".12" />
+              <path d={graph()[i()]} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+            </svg>
+            <span>{phase.label}<Glyph name="down" size={11} /></span>
+            <b>{duration(timing()[phase.key])}</b>
+          </button>
+        }</For>
+      </div>
+      <Show when={selected()}>
+        <div class="uc-time-edit">
+          <button aria-label={'Shorten ' + selected() + ' by ' + duration(increment())}
+            disabled={interval() <= increment()} onClick={() => change(interval() - increment())}><Glyph name="minus" /></button>
+          <For each={parts}>{part =>
+            <label>
+              <input type="number" min="0" max={part.max} inputmode="numeric" value={digit(part)}
+                aria-label={selected() + ' ' + part.label} onFocus={e => e.currentTarget.select()}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                onChange={e => {
+                  const el = e.currentTarget;
+                  if (el.validity.valid && Number.isInteger(el.valueAsNumber))
+                    change(interval() + (el.valueAsNumber - digit(part)) * part.seconds);
+                  else el.value = String(digit(part));
+                }} />
+              <span>{part.unit}</span>
+            </label>
+          }</For>
+          <button aria-label={'Lengthen ' + selected() + ' by ' + duration(increment())}
+            onClick={() => change(interval() + increment())}><Glyph name="plus" /></button>
+        </div>
+      </Show>
+      <div class="uc-thrust" role="group" aria-label={manual() ? 'Thrust limit' : 'Drive thrust'}>
+        <For each={DRIVE_SETTINGS}>{g =>
+          <button aria-pressed={drive() === g ? 'true' : 'false'} data-boost={g > rating()}
+            onClick={() => nav().tune(g, manual() ? timing() : undefined)}>{g} G</button>
+        }</For>
+      </div>
+      <Show when={status().solvingBurns || invalid()} fallback={
+        <div class="uc-burn-cost" data-boost={heat().boost}>
+          <span title="Peak heat and infrared visibility">
+            <Glyph name="flame" size={15} />
+            <i class="uc-heat" aria-hidden="true">
+              <For each={[0, 0.5, 1.05, 2, 4, 8]}>{threshold => <i data-lit={heat().peak > threshold} />}</For>
+            </i>
+            {heat().boost ? 'Boost · ' : ''}{heat().signature} IR
+          </span>
+          <b>{(course().fuelUsed / 1000).toFixed(2)} t used</b>
+        </div>
+      }>
+        <div class="uc-burn-error" role="status" data-error={invalid()}>
+          <span>{status().tuning?.error ?? 'Matching station velocity…'}</span>
+          <button onClick={() => nav().keepLastCourse()}>{invalid() ? 'Undo' : 'Stop'}</button>
+        </div>
+      </Show>
+      <Show when={selected() || manual()}>
+        <div class="uc-burn-note">
+          <span>{invalid() || status().solvingBurns ? 'Chart shows last valid flight' :
+            (manual() ? 'G limit · ' : '') + heat().out.toFixed(2) + ' G out · ' + heat().into.toFixed(2) + ' G braking'}</span>
+          <button onClick={() => nav().tune(drive())}><Glyph name="reset" size={13} />Auto</button>
+        </div>
+      </Show>
+    </div>
+  );
+}

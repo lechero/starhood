@@ -24,6 +24,16 @@ Choose **Decks** to see the station where you berthed. Highport serves Earth, fo
 
 Both views lead to the same counters. The numbers 1 to 6 keep their street order on every deck. Back returns you to the view you used, even after reloading in a room. Take the **Shuttle** or choose **Back aboard** to leave.
 
+### Planning a transfer
+
+The blue course ends at the assigned berth at arrival. At long range the station and its planet share a pixel, so the gold ring marks the projected planet and the small dot marks the berth. With orbits on, the dashed line runs from the planet’s current position to its position at arrival. Tap the route heading to switch between the Sun–Earth rotating chart and the Sun frame. Lunar trips use an Earth-centred chart.
+
+In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
+
+Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
+
+Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
+
 ### From the Moon to three claims
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. In the Harbour office, settle **Docking fees** and **Crew wages**, fill the tanks and buy provisions for **Phobos Yard**. Back aboard, choose **Navigation** and select **Phobos Yard** at Mars. Pip’s **Review course** shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
@@ -236,7 +246,7 @@ Three ports have one. See Claims below for the sites and a worked example.
 | Hold | 20 pods of 50 kg |
 | Cabins | 4 |
 | Bunks for crew | 6 |
-| Drive | 1 g and 1.5 g |
+| Drive | 1 G standard, 1.5 G rated, up to 3 G with transfer boost |
 | Provisions | 120 days |
 | Cradles | 2, for craft up to 25 m |
 | Fabricator | 1 line, tooling 0, a 600 kg bunker |

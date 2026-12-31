@@ -47,8 +47,12 @@
     --route-top:calc(var(--am-top) + 48px);
     /* Leave 200px for the route where possible, keeping Execute in reach. */
     &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
-    /* Two rows, their gap and the inset around them. */
-    &:not([data-list]):has(> .uc-course[data-compact]) {--sheet-size:calc(44px * 2 + 4px + 14px)}
+    &:not([data-list]):has(> .uc-course) {
+      --sheet-size:clamp(202px,100dvh - var(--shelf) - var(--route-top) - 168px, min(43dvh,318px));
+    }
+    &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-time-edit,.uc-burn-note,.uc-burn-error)) {
+      --sheet-size:clamp(218px,100dvh - var(--shelf) - var(--route-top) - 148px, min(50dvh,410px));
+    }
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
     & .sd-window {--frame-clearance:var(--route-top)}
     &:not([data-tray=zoom]) .am-zoom {--rail-top:var(--route-top)}

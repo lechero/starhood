@@ -218,7 +218,7 @@ export function rooms(game: PlanGame): Room[] {
     },
     {
       id: 'drive', deck: 'lower', state: 'fitted', name: 'Drive room', label: 'Drive room',
-      line: 'Twin drives and their bells: ' + s.drives.at(-1) + ' g at most.',
+      line: 'Twin drives rated for ' + s.drives.at(-1) + ' G.' + (s.drives.at(-1)! < 3 ? ' Transfer boost reaches 3 G and runs hotter.' : ''),
       count: s.drives.at(-1), unit: 'g',
     },
     {

@@ -1,4 +1,5 @@
 import { recipes } from './bench';
+import { DRIVE_SETTINGS } from '../flight/controls';
 import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { fares } from './fares';
@@ -30,7 +31,7 @@ export const shipRows = () => [
   row('Hold', magpie.pods + ' pods of ' + POD_KG + ' kg'),
   row('Cabins', magpie.cabins),
   row('Bunks for crew', magpie.bunks),
-  row('Drive', magpie.drive.map((g) => g + ' g').join(' and ')),
+  row('Drive', magpie.drive[0] + ' G standard, ' + magpie.drive.at(-1) + ' G rated, up to ' + DRIVE_SETTINGS.at(-1) + ' G with transfer boost'),
   row('Provisions', magpie.provisionsDays + ' days'),
   row('Cradles', magpie.cradles + ', for craft up to ' + magpie.cradleMetres + ' m'),
   row('Fabricator', magpie.fabricator.lines + ' line, tooling ' + magpie.fabricator.tooling + ', a ' + magpie.fabricator.bunkerKg + ' kg bunker'),

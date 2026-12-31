@@ -6112,6 +6112,18 @@ export function ShipDeck(props: {
     if (!props.review || !snapshot() || !expandedCourse() || !planning() || !canFrameRoute()) return;
     return trip(s().course!);
   });
+  // A named job can open the review before its worker has a flight to
+  // frame. Fit it when ready, once per opening, preserving zoom while editing.
+  createEffect(
+    () => !!review() && !open(),
+    (ready) => {
+      if (!ready || routeLens()) return;
+      leaving();
+      if (navigationSetting() === false) setNavigationInk(true);
+      if (!navigating()) camera('navigation');
+      focusRoute('Route');
+    },
+  );
   return (
     <main
       class="sd"
