@@ -17,6 +17,7 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
   start: number, duration: number, zoom: number): (time: number) => OrbitalAction {
   const fit = instruments(g, now);
   const bands = fit.bands.filter(b => b.short !== 'Pulse' && b.short !== 'Radio').map(b => {
+    if (b.short === 'Infrared' && p.early) return b;
     if (b.short === 'Infrared') return { ...b, short: 'IR · silent', km: p.ir };
     if (b.short === 'Radar') return { ...b, km: p.radar };
     return b;
@@ -27,8 +28,9 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
     const t = duration ? clamp((time - start) / duration) : 1;
     const ease = t * t * (3 - 2 * t);
     const distance = lerp(old.t.distance, p.t.distance, ease);
-    const target = relative(distance, p.angle);
-    const track = t < 0.6 ? old.report : p.report;
+    const target = relative(distance, lerp(old.angle, p.angle, ease));
+    const phase = t < 0.6 ? old : p;
+    const track = phase.report;
     const screenWidth = (width: number) => Math.min(98, width * 0.22);
     return {
       km: lerp(framing(old), framing(p), ease) * zoom,
@@ -133,17 +135,29 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
         // A radio demand gives only a bearing. Never draw the true position
         // or a range label until a sensor or the scout has a fix.
         const arrow = blend(ship, fix, Math.min(width, height) * 0.31 / Math.max(1, Math.hypot(fix.x - ship.x, fix.y - ship.y)));
-        if (!track) {
+        if (phase.t.escape) {
+          line(arrow, ship, green + '99', [3, 5]);
+          label(arrow, 'Contact clear', green, -15);
+        } else if (!track) {
           for (const spread of [-0.13, 0, 0.13]) {
             const r = Math.min(width, height) * 0.37;
             line(ship, { x: ship.x + r * Math.cos(angle + spread), y: ship.y + r * Math.sin(angle + spread) }, spread ? red + '55' : red, [3, 5]);
           }
           label(arrow, p.blocked ? p.blocked + ' shadow' : 'Bearing only', red, -15);
         } else {
-          line(ship, fix, red + '9c', [4, 5]);
-          cutter(fix, angle + Math.PI, red, 1);
-          mark(fix, 22, red, [16, 18.56]);
-          label(fix, p.raider.name + ' · ' + km(distance), red, -39);
+          const ink = phase.early ? gold : red;
+          line(ship, fix, ink + '9c', [4, 5]);
+          if (phase.early) {
+            // Heat is a direction and an estimate, not a resolved hull.
+            mark(fix, 5, gold);
+            for (const fraction of [0.45, 0.62, 0.79]) {
+              const tip = blend(ship, fix, fraction);
+              for (const a of [angle - 0.65, angle + 0.65])
+                line(tip, { x: tip.x + 7 * Math.cos(a), y: tip.y + 7 * Math.sin(a) }, gold, [], 2);
+            }
+          } else cutter(fix, angle + Math.PI, red, 1);
+          mark(fix, 22, ink, [16, 18.56]);
+          label(fix, (phase.early ? 'Intercept · ~' : p.raider.name + ' · ') + km(distance), ink, -39);
           if (!compact) label(fix, track.source, sourceInk[track.source], 38);
         }
         if (p.drone) {
@@ -166,6 +180,18 @@ export function actionPlot(g: Game, p: Picture, now: number, previous: Picture |
             if (dir < 0 && old.close && old.t.turn !== p.t.turn && !p.won && t < 1) salvo(at, fix, 1.5 * t, green, 2);
           }
         }
+        if (p.t.drift && !p.done) {
+          mark(ship, Math.min(46, frame.radius * 0.26), green, [2, 4]);
+          if ((order === 'port' || order === 'starboard') && t < 0.8) {
+            const direction = order === 'port' ? 1 : -1;
+            for (const dy of [-6, 0, 6]) {
+              const a = { x: ship.x + direction * 24, y: ship.y + dy };
+              line(a, { x: a.x + direction * 38 * Math.sin(t * Math.PI), y: a.y + dy }, blue + 'bf', [], 2);
+            }
+          }
+        }
+        if ((order === 'guard' || order === 'navy') && t < 1)
+          mark(ship, t * Math.min(width, height) * 0.55, green, [9, 3]);
         if (order === 'pulse' && t < 1) mark(ship, t * Math.min(width, height) * 0.6, gold);
         if (order === 'radar' && t < 1 && g.radar) mark(ship, t * frame.radius * p.radar / frame.reach, gold + 'bb');
         const past = (point: Point) => ({ x: point.x - 56 * Math.sin(angle), y: point.y + 56 * Math.cos(angle) });

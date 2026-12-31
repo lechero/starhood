@@ -616,7 +616,10 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 - The chance grows with what the hold is worth: 0.15 for each AU she moves outside the line with an empty hold, 0.8 with 3,000 cr of goods aboard. A full hold from Mars to Ceres meets one in about half the crossings.
 - Which raider works the lane changes every eight days, and the bar knows her name. The meeting is drawn from the save, so a reload does not change it.
-- **Orbit** holds the crossing while you give orders. The timer shows time since the demand. Advance one step or choose **Auto advance** to stop on a new contact, incoming missiles or a firing opportunity. Each order is saved. The log shows the last eight events.
+- **Passive watch** can catch a courier on an intercept course while its radiators are still open. The first infrared estimate reaches 80,000 km with the stock fit and 92,000 km with the sensor suite. A body can hide the approach. When the courier shuts down its radiators and demands a toll, the track may fall back to a bearing.
+- **Go cold** before the hail to cut the drive, switch off radar and seal the radiators. The cold jets have two nitrogen charges per encounter. Each port or starboard burst shifts your local course. A lighter ship moves farther, and an earlier burst gives you more time to drift. Check the projected offset and chance to slip away before you spend a charge. A second burst can add to the first or cancel your sideways speed. Coast to see whether they find you. You rejoin the planned crossing with its destination and main tank intact.
+- **Call for help** before or after the hail. Pick a port watch or an available navy task group. The station must have a clear radio path. The call reveals your position, ends silent running and can draw missiles. A warning travels at light speed and may scare the raider off. The responding ship needs time to fly to you. You get one call per encounter. Getting clear by stealth or with help pays no salvage.
+- **Orbit** holds the crossing while you give orders. The timer shows time since first contact. Advance one step or choose **Auto advance** to stop on a new contact, incoming missiles or a firing opportunity. Each order is saved. The log shows the last eight events.
 - **Get a fix.** A toll demand gives a bearing. The courier runs silent, so the traffic network cannot identify her. Wait for infrared, turn on radar or use a two-minute pulse. Active search can draw missiles. A ready sensor drone can fly out on the bearing, spot for your gunner and help point defense. A world between you and the raider blocks direct fire even with a drone fix.
 - **Fight.** The range rings follow your ship’s equipment. Each weapon shows what keeps it from firing or your chance to hit. Firing spends one available gun belt or one missile salvo, even on a miss. Tactical, a gunner, active tracking and a scout improve aim. Drive the raider down to 65% hull or less to claim 150 to 400 cr in salvage. A defeat costs half your personal cargo.
 - **Defend.** The laser stops the first missile. Evade the second, rely on a spotting drone or take 8 hull damage. In a convoy the wing stops the second missile and the lead returns fire at close range. Evading also helps against guns. An available decoy covers a turn under fire.
@@ -668,7 +671,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
-| Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts` and `raider-crews.ts` |
+| Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts`, `distress.ts` and `raider-crews.ts` |
 | Rumours | `bar.ts` |
 | Sites, assays and digging | `claims.ts` |
 | Outposts, their works, claim jumpers and the guard | `outposts.ts` |

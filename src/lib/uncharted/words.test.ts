@@ -519,7 +519,8 @@ describe('through the rules', () => {
     const out: Game = { ...tick(game, at(game.at + 60, 'moon', 'burning')), at: game.at + 9 * DAY, hold: [{ goods: 'machinery', pods: 12 }] };
     const met = drawMeeting(out, 2.5, true);
     expect(met.meeting).toBeDefined();
-    expect(met.log.some((entry) => entry.text.startsWith('A shadow astern. ' + met.meeting!.raider + ' is coming up from behind.'))).toBe(true);
+    expect(met.log.some((entry) => entry.text.startsWith('A shadow astern. A courier'))).toBe(true);
+    expect(met.log.some((entry) => entry.text.includes(met.meeting!.raider))).toBe(false);
     expect(whoSpoke(met, 'shadow')).toBeDefined();
     for (const answer of [run(met), fight(met), payToll(met), payToll({ ...met, purse: 0 })]) {
       const after = made(answer);

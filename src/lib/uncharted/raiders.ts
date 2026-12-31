@@ -67,10 +67,10 @@ export function drawMeeting(game: Game, au: number, forced = false): Game {
   }
   const raider = abroad(game, day);
   const pay = game.jobs.reduce((n, j) => n + j.pay, 0) + holdWorth(game) * 0.5;
-  const meeting: Meeting = { id: 'raid-' + day, raider: raider.name, at: game.at, toll: tollFor(pay), hull: raider.hull };
+  const meeting: Meeting = { early: true, id: 'raid-' + day, raider: raider.name, at: game.at, toll: tollFor(pay), hull: raider.hull };
   // One a crossing: the count goes negative until she reaches a port.
   next = { ...next, meeting, raids: { day, au, met: -(Math.abs(game.raids.met) + 1) } };
-  return crewSay(note(next, say.log('shadow', { raider: raider.name, word: raider.word })), 'shadow');
+  return crewSay(note(next, say.log('shadow')), 'shadow');
 }
 /** A port clears the lane for the next crossing. */
 export const clearLane = (game: Game): Game =>
@@ -163,6 +163,15 @@ function bunkerWord(before: Game, after: Game) {
   const jump = before.meeting?.site ? after.jumps?.find((j) => j.id === before.meeting!.id) : undefined;
   if (!jump) return '';
   return jump.end === 'lost' ? ' They take ' + jump.lost + ' pods from the bunker.' : ' The bunker is untouched.';
+}
+
+/** No toll, salvage or combat credit for slipping a search or a patrol rescue. */
+export function breakContact(game: Game): Did {
+  const turn = game.meeting?.skirmish;
+  if (!turn?.escape || (turn.escape !== 'slipped' && !turn.distress)) return no('Still in contact.');
+  const message = turn.escape === 'slipped' ? 'Cold thrusters took us clear of the intercept.'
+    : turn.distress!.ship + (turn.escape === 'rescued' ? ' drove the raider off.' : ' warned the raider off by radio.');
+  return did(note(close(game, false), message, 'Pip'), message);
 }
 
 export function run(game: Game, drop = 0): Did {
