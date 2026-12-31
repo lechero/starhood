@@ -1,8 +1,34 @@
-import { Match, Show, Switch } from 'solid-js';
-import { podArt, type Door } from '~/lib/uncharted/stations';
+import { Match, Show, Switch, createMemo } from 'solid-js';
+import type { StationOwner } from '~/lib/uncharted/owners';
+import { podArt, type Door, type StationScene } from '~/lib/uncharted/stations';
+import type { Town } from '~/lib/uncharted/towns';
+import { Icon, type IconName } from './icons';
+import { podHost } from './station-pods';
+
+const signals = {
+  harbour: ['#63edff', 'docking'], exchange: ['#6bffc1', 'exchange'], yard: ['#ffb170', 'yard'],
+  bar: ['#ff8b76', 'bar'], jobs: ['#ffd974', 'jobs'], claims: ['#d3a2ff', 'claim'],
+} as const satisfies Record<Exclude<Door, 'office'>, [string, IconName]>;
+
+export function PodArt(props: { door: Door; town: Town; station?: StationScene; owner: StationOwner }) {
+  const host = createMemo(() => podHost(props.town, props.station, props.door));
+  const color = () => props.door === 'office' ? props.owner.ink : signals[props.door][0];
+  const icon = () => props.door === 'office' ? (props.owner.kind === 'government' ? 'reputation' : 'decks') : signals[props.door][1];
+  return (
+    <div class="uc-pod" aria-hidden="true" style={{ '--lamp': color() }}>
+      <PodRoom door={props.door} />
+      <Show when={host()}>{actor => (
+        <div class="uc-pod-host">
+          <img src={actor().portrait} data-standing={actor().standing} alt="" draggable="false" />
+        </div>
+      )}</Show>
+      <div class="uc-pod-sign"><Icon name={icon()} /></div>
+    </div>
+  );
+}
 
 /** The other three counters share an ivory shell, different instruments and light. */
-export function PodArt(props: { door: Door }) {
+function PodRoom(props: { door: Door }) {
   const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : '#cda1ff';
   return (
     <Show when={podArt[props.door]} fallback={
