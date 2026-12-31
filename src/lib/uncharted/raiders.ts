@@ -1,7 +1,7 @@
 import type { Course } from '../flight/navigation';
 import { exposedSeconds, thermalProfile } from './thermal';
 import { escapeOdds, tollFor } from '../world/encounters';
-import { escort, inFormation } from './convoys';
+import { cover } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
 import { loaded } from './equipment';
@@ -70,11 +70,11 @@ export function drawMeeting(game: Game, au: number, forced = false, course?: Cou
   if (au < PATROLLED_AU) return next;
   if (game.raids.met < 0) return next;
   const distance = moved + (course ? thermalDistance(course, sheet(game).drives.at(-1)!, day * DAY) : 0);
-  const convoy = inFormation(game);
+  const guard = cover(game);
   const draw = roll(game.seed, 'raid', day);
   if (!forced && draw >= laneRisk(meetingChance(game), distance, false)) return next;
-  if (!forced && convoy && draw >= laneRisk(meetingChance(game), distance, true)) {
-    return note(next, escort(convoy).lead + ' turned ' + abroad(game, day).name + ' away from our convoy.', 'Pip');
+  if (!forced && guard && draw >= laneRisk(meetingChance(game), distance, true)) {
+    return note(next, guard.lead + ' turned ' + abroad(game, day).name + ' away from our convoy.', 'Pip');
   }
   const raider = abroad(game, day);
   const pay = game.jobs.reduce((n, j) => n + j.pay, 0) + holdWorth(game) * 0.5;
@@ -112,8 +112,8 @@ export function answers(game: Game, drop = 0) {
   ];
   if (drop) runParts.push([drop + ' pods dropped astern', Math.min(20, Math.round(drop * 1.5))]);
   if (game.bench.decoys) runParts.push(['Decoys', 6]);
-  const convoy = !m.site && inFormation(game);
-  if (convoy) runParts.push([escort(convoy).wing + ' covers our escape', escortPoints]);
+  const guard = m.site ? undefined : cover(game);
+  if (guard) runParts.push([guard.wing + ' covers our escape', escortPoints]);
   const run = clamp(runParts.reduce((n, [, p]) => n + p, 0) / 100);
   const us = game.hull + 25 * 2 + (s.mounts - 2) * 18;
   const them = raider.hull + raider.guns * 30;
@@ -124,7 +124,7 @@ export function answers(game: Game, drop = 0) {
   if (game.equipment?.rail) fightParts.push(['Light rail turret', 7]);
   if (loaded(game)) fightParts.push(['Missile salvo', 10]);
   if (game.bench.belts) fightParts.push(['Spare gun ammunition', 5]);
-  if (convoy) fightParts.push([escort(convoy).lead + ' returns fire', escortPoints]);
+  if (guard) fightParts.push([guard.lead + ' returns fire', escortPoints]);
   const fight = clamp(fightParts.reduce((n, [, p]) => n + p, 0) / 100);
   return { meeting: m, raider, run, runParts, fight, fightParts, toll: m.toll, canPay: game.purse >= m.toll };
 }

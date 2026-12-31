@@ -10,7 +10,8 @@ const plans = stations.map((station) => ({
     ...floor,
     rooms: floor.rooms.map((bay) => {
       const tile = { bay, file: moduleArt(station, bay) };
-      if (bay === 'airlock') return tile;
+      // The lounge has no keeper: whoever is in port sits there.
+      if (bay === 'airlock' || bay === 'lounge') return tile;
       const contact = conversation(station, bay)!;
       const reply = conversation(station, bay, true)!;
       return {

@@ -572,6 +572,28 @@ function satellitePath(moon: LocalFrame['moons'][number], jd: number) {
 
 const localAngles = labelSlots<number>();
 
+/** The number of ships docked at each station: dark ink on a lit disc, so it reads at any zoom. */
+function markDocked(ctx: CanvasRenderingContext2D, berths: readonly (Point & { count: number })[]) {
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const { x, y, count } of berths) {
+    ctx.beginPath();
+    ctx.arc(x, y, 7.5, 0, TAU);
+    ctx.fillStyle = '#041120';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 6.4, 0, TAU);
+    ctx.fillStyle = '#ffd27a';
+    ctx.fill();
+    ctx.fillStyle = '#06111e';
+    ctx.fillText(String(count), x, y + 0.5);
+  }
+  ctx.restore();
+}
+
 export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
@@ -588,6 +610,8 @@ export function drawLocal(
       harbour?: Harbour;
       // Whose the stations are and the cargo runs between them, for the Manage board.
       economy?: EconomyInk;
+      // How many other ships lie docked at a station.
+      docked?: (station: string) => number;
       // The way ahead of her and what she is flown at, while the helm is in hand.
       helm?: HelmInk;
     },
@@ -1442,6 +1466,19 @@ export function drawLocal(
     const ports = frame.piers ?? frame.facilities
       .map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot, span: 0, alongside: false }))
       .filter((p) => onChart(p, 14));
+    // The other ships at a station's berths, as a number on her shoulder.
+    // Names keep clear of it. The books of the Manage board take its place.
+    const docked = layers.economy ? undefined : layers.docked;
+    const berths = docked && ports.flatMap((p) => {
+      const count = docked(facilityKey(p.port));
+      if (!count) return [];
+      const own = !p.span && follow && Math.hypot(p.x - ship.x, p.y - ship.y) < size * 0.3;
+      const out = p.span ? p.span * 0.36 : own ? size * 0.4 : 10;
+      const badge = { x: p.x + out, y: p.y - out, w: 15, h: 15 };
+      labels.push(badge);
+      hits.push({ id: facilityKey(p.port), ...badge });
+      return [{ ...badge, count }];
+    });
     for (const p of ports) {
       if (p.span) {
         const d = Math.max(24, p.span);
@@ -1621,6 +1658,7 @@ export function drawLocal(
         if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
       }
     }
+    if (berths) markDocked(ctx, berths);
     ctx.restore();
   }
   markRuns();

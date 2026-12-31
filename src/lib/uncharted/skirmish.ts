@@ -4,7 +4,7 @@ import { classMetres } from '../fitting/class-frames';
 import { blocker, receiver, type Mask, type Report } from '../flight/orbit-sensors';
 import { subtract } from '../flight/propagator';
 import { BEARING_ERROR, QUIET_RANGE, frigateMetres, partReach, radarReach, reconCraft, silentRange, tacticalReach } from '../flight/ranges';
-import { escort, inFormation } from './convoys';
+import { cover } from './convoys';
 import { fightPoints, runPoints } from './crew';
 import { patrolAt } from './distress';
 import { chinGun, instruments, loaded, probeLeft, pulse, rechargeIn, sweepLeft, sweepSeconds } from './equipment';
@@ -116,8 +116,7 @@ export function skirmish(g: Game, sky: Sky, now: number) {
   const arrivalIn = call && Math.max(0, call.sent + call.arrival - t.elapsed);
   // Stop on the reply, even if a long coast would carry us through it.
   const step = approachStep(t.distance, a.raider.drive, gun.km, ir, replyIn || arrivalIn || Infinity);
-  const formation = inFormation(g);
-  const screen = formation ? escort(formation) : undefined;
+  const screen = cover(g);
   const crew = fightPoints(g, sheet(g).hullPoints).reduce((sum, [, bonus]) => sum + bonus, 0);
   const lock = early ? 'Unidentified' : !report ? 'No lock' : mask ? mask.name + ' blocks fire' : undefined;
   const gunHold = lock ?? (t.distance > gun.km + 0.01 ? 'Out of range' : undefined);

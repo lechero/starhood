@@ -69,6 +69,8 @@ export interface DeckGame<State = unknown> {
   place?(state: State, world: string): { note?: string; wanted?: boolean } | undefined;
   /** The worlds where the player holds a place of their own, and what the charts write under each. */
   flags?(state: State): Readonly<Record<string, string>> | undefined;
+  /** How many other ships lie docked at a station, by its key. The orbital chart writes the number on it. */
+  docked?(state: State, station: string): number;
   /** What she is called now, when the game lets her be renamed. */
   name?(state: State): string;
   /** Let the game see the clock and where she is. The same state back means nothing changed. */

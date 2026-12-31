@@ -1,4 +1,5 @@
 import type { LineId, Tier } from '../../lib/uncharted/types';
+import type { VisitorBerth } from '../../lib/uncharted/visitors';
 
 // What shows on Windfall's hull: how full her racks are, what hangs in her
 // cradles, what the yards have added, how hurt she is and whether a shield is
@@ -10,7 +11,8 @@ export type CradleLook = 'empty' | 'one' | 'two' | 'cabin' | 'drill' | 'away';
 export interface WindfallLook {
   /** Pods in the hold: twenty on her first racks, up to forty-eight with every rack row. */
   pods: number;
-  escorts?: { lead: string; wing: string };
+  /** The ships in company, by name. `hulls` when they are not the two cutters of a booked escort. */
+  escorts?: { lead: string; wing: string; hulls?: readonly { name: string; hull: 'Magpie' | 'Courier' | 'Cutter' | 'Hauler'; paint: string }[] };
   /** Port cradle, then starboard, then the two a yard adds ahead of them. Nothing: no craft is kept there. */
   cradles: readonly (CradleLook | undefined)[];
   /** Boats already drawn in the orbital flight scene. */
@@ -63,6 +65,7 @@ export function lookKey(look: WindfallLook) {
     Math.max(0, Math.round(look.pods)),
     look.cradles.map((cradle) => cradle ?? '-').join(','),
     look.escorts?.lead, look.escorts?.wing,
+    look.escorts?.hulls?.map(({ name, hull, paint }) => name + '=' + hull + paint).join(','),
     look.flying?.join(','),
     Object.values(dressOf(look)).join(''),
     hurtOf(look.hull),
@@ -84,4 +87,13 @@ export function showWindfall(next: WindfallLook) {
   look = next;
   key = word;
   version++;
+}
+
+/** The paint of the ship at each small berth of a station. A berth left out is empty. */
+export type PierLook = (station: string) => Partial<Record<VisitorBerth, string>>;
+let pier: PierLook | undefined;
+/** Nothing until a game has said it: every berth is then taken by a ship in her usual paint. */
+export const pierLook = () => pier;
+export function showPier(next?: PierLook) {
+  pier = next;
 }

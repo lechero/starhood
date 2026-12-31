@@ -5,6 +5,7 @@ import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
 import { craftKinds } from './ship';
+import { visitorBerths } from './visitors';
 import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
@@ -37,6 +38,12 @@ const offer = {
   heads: count,
   advance: v.optional(count),
   first: v.optional(v.boolean()),
+  passedOn: v.optional(id),
+  bond: v.optional(count),
+  joint: v.optional(v.object({
+    station: id, pods: count, price: count,
+    partners: v.pipe(v.array(v.object({ id, name: id, ship: id, pods: count, guns: count, share: count })), v.minLength(1), v.maxLength(visitorBerths.length)),
+  })),
 };
 const shuttleTrip = v.object({
   pilot: v.optional(id),
@@ -78,6 +85,10 @@ export const gameSchema = v.object({
     rescues: v.optional(v.pipe(count, v.integer())),
     trust: v.pipe(count, v.integer()), pods: v.pipe(count, v.integer()), deliveries: v.pipe(count, v.integer()),
     tradeUntil: count, tradePoints: v.pipe(count, v.integer(), v.maxValue(tradeCap)), last: text, at: count,
+  }))),
+  visitors: v.optional(v.record(id, v.object({
+    trust: v.pipe(count, v.integer()), at: count, runs: v.pipe(count, v.integer()), contracts: v.pipe(count, v.integer()),
+    drink: v.optional(v.pipe(n, v.integer())), news: v.optional(v.pipe(n, v.integer())), relay: v.optional(v.pipe(n, v.integer())),
   }))),
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
   shuttle: v.optional(v.object({

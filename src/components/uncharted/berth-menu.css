@@ -210,6 +210,9 @@
 .uc-fan #uc-keepers:has(button:nth-child(7)) {
   --reach:calc(var(--radius) + var(--face) * (var(--outside) - .35) * .12);--lean:5px
 }
+/* A port with a claims office has eight. */
+#uc-keepers:has(button:nth-child(8)) {--size:calc(var(--face) * .74)}
+.uc-hub #uc-keepers:has(button:nth-child(8)) {--spread:148deg}
 #uc-keepers::before {
   content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
   width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
@@ -255,6 +258,9 @@
   transition:scale var(--sweep),translate var(--sweep)
 }
 .uc-pod-host img[data-standing] {height:365%;top:-4%}
+/* Whole faces, clear of the name on the sill. */
+.uc-pod-guests img {height:112%;top:-2%}
+.uc-pod-guests[data-count="2"] img {height:98%;top:0;&:first-child {left:31%} &:last-child {left:72%;top:5%}}
 .uc-pod-sign {
   position:absolute;left:-2%;bottom:23%;width:33%;aspect-ratio:1;display:grid;place-items:center;
   transition:translate var(--sweep);border:1.5px solid currentColor;border-radius:37%;background:#092033;color:var(--lamp);
@@ -266,6 +272,8 @@
   background:#061425;border:1px solid #77c4d681;box-shadow:0 2px 5px #0009;font:640 12px/1.15 var(--font-sans);color:#e4fffa;
   scale:var(--label);transition:scale var(--sweep),translate var(--sweep)
 }
+#uc-keepers span b {font-weight:inherit}
+[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) #uc-keepers span b {display:none}
 /* A pod answers over its whole portrait, not only the circle inside it.
    Its name leans away from the divider, most on the diagonals where the two
    come closest. */

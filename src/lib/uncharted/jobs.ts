@@ -8,6 +8,7 @@ import { fares, type Fare } from './fares';
 import { freePods, goodsNames, stow } from './goods';
 import { fuelCost, portDues } from './harbour';
 import { book, note, short } from './money';
+import { letDown, settlePartners } from './partners';
 import { magpie } from './ship';
 import { flying } from './shuttle-roster';
 import { chapterOf } from './story';
@@ -232,12 +233,15 @@ export function accept(game: Game, offer: Offer): Did {
   if (game.jobs.some((j) => j.id === offer.id) || game.taken.includes(offer.id)) return no('That job is taken.');
   const hold = jobHold(game, offer);
   if (hold) return no(hold);
+  const missing = short(game, offer.bond ?? 0);
+  if (missing) return no('The bond is ' + cr(offer.bond!) + ', and you are ' + cr(missing) + ' short.');
   let next: Game = {
     ...game,
     jobs: [...game.jobs, { ...offer, taken: game.at, loaded: false }],
     taken: [...game.taken.filter((id) => id.startsWith('first-') || id.includes('-' + Math.floor(dayOf(game.at) / WINDOW_DAYS) + '-')), offer.id],
   };
   if (offer.advance) next = book(next, 'Freight', say.booking('advance', { job: offer.title }), offer.advance);
+  if (offer.bond) next = book(next, 'Freight', 'Bond for ' + offer.title, -offer.bond);
   return did(next, answer(game, game.call?.town, 'jobs', 'taken', 'Taken: ' + offer.title + '. Load it here before you cast off.'));
 }
 
@@ -308,7 +312,8 @@ export function settlement(game: Game, job: Job) {
   const base = Math.round(payOf(game, job) * share);
   const fare = job.party ? fares[job.party] : undefined;
   const tip = fare?.tip && wishMet(game, job) ? Math.round(base * fare.tip) : 0;
-  return { late, share, base, tip, advance: job.advance ?? 0, total: base + tip - (job.advance ?? 0) };
+  const { advance = 0, bond = 0 } = job;
+  return { late, share, base, tip, advance, bond, total: base + tip - advance + bond };
 }
 
 /** Settlement for a captain needs the live, locked passage. Being in
@@ -341,6 +346,7 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
   next = credit(next, 'operations', sum.base);
   if (fare) next = credit(next, 'steward', 1);
   next = rememberDelivery(next, job, !!sum.late);
+  next = settlePartners(next, job, !!sum.late);
   const sponsor = !job.issuer && !job.recipient && !sum.late && ownerForClient(job.client);
   if (sponsor) next = creditOwnerJob(next, sponsor);
   if (recipient) {
@@ -353,7 +359,7 @@ export function handOver(game: Game, id: string, passage?: Passage): Did {
     next,
     answer(game, game.call?.town, 'jobs', sum.late ? 'late' : sum.tip ? 'tipped' : 'paid', 'Paid ' + cr(sum.total) + (sum.tip ? ', ' + cr(sum.tip) + ' of it a tip' : '') +
       (sum.late ? '. ' + daysOf(sum.late) + ' late: ' + Math.round(sum.share * 100) + '% of the pay' : '') +
-      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + '.' +
+      (sum.advance ? '. The advance of ' + cr(sum.advance) + ' is taken off' : '') + (sum.bond ? '. The bond of ' + cr(sum.bond) + ' is in it' : '') + '.' +
       (sponsor ? ' +1 trust with ' + job.client + '.' : '')),
   );
 }
@@ -373,6 +379,12 @@ export function cancel(game: Game, id: string): Did {
     taken: job.first && game.call.town === job.from ? game.taken.filter((x) => x !== id) : game.taken,
   };
   if (job.advance) next = book(next, 'Freight', say.booking('advanceBack', { job: job.title }), -job.advance);
+  if (job.joint || job.passedOn) {
+    // Somebody gave us their word on this one, so it is not simply given back.
+    next = letDown(next, job);
+    return did(note(next, job.title + ' given up.'), (job.bond ? 'The bond of ' + cr(job.bond) + ' is lost' : 'It pays nothing') +
+      (job.joint ? ', and your partners go their own way.' : ', and the captain who gave it to you will hear of it.'));
+  }
   return did(next, answer(game, game.call.town, 'jobs', game.call.town === job.from ? 'givenBack' : 'dropped', game.call.town === job.from ? 'Given back. Nothing is owed either way.' : 'The agent takes it off your hands. It pays nothing.'));
 }
 

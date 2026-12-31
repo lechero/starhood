@@ -826,7 +826,7 @@ export function shipView(
       h: ((max.y - min.y) * h) / 2,
     };
   }
-  function closeContacts(s: DeckStatus, focal: number, followed?: string) {
+  function closeContacts(s: DeckStatus, focal: number, docked?: (station: string) => number, followed?: string) {
     const tracks: ProximityMark[] = [];
     const project = (position: Vector3, mark: Omit<ProximityMark, 'x' | 'y'>, span?: number) => {
       const depth = span && -to.copy(position).applyMatrix4(camera.matrixWorldInverse).z;
@@ -854,10 +854,12 @@ export function shipView(
     };
     if (s.local && station.mesh.visible) {
       const { range, port } = s.local;
+      const others = docked?.(facilityKey(port));
+      const away = range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km';
       project(anchor.copy(station.mesh.position), {
         name: port.name,
         station: true,
-        distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
+        distance: range === 0 ? 'Docked' + (others ? ' · ' + others + ' in port' : '') : away + (others ? ' · ' + others + ' docked' : ''),
       });
     }
     for (const { ship: hull, model, at } of consorts.values()) {
@@ -1462,6 +1464,8 @@ export function shipView(
         security?: boolean;
         // The worlds where the player holds a place of their own, flagged on the charts.
         flags?: import('./chart-flags').ChartFlags;
+        // How many other ships lie docked at a station, for the orbital chart.
+        docked?: (station: string) => number;
         // The Manage board's books, inked over the stations of the orbital chart.
         economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
@@ -2783,7 +2787,7 @@ export function shipView(
         locked && !battle && !atWorld(s, compassHost)
           ? { ink: rangeInk(closeInk.navigation, closeInk.tactical, !!layers.inkChosen), flag }
           : undefined;
-      const nearby = compassStrength && !observer ? closeContacts(s, focal) : [];
+      const nearby = compassStrength && !observer ? closeContacts(s, focal, battle ? undefined : layers.docked) : [];
       const rim = compassStrength ? chartOverlays() : [];
       // The yard fills the screen at Ship. Let the formation settle
       // before its docking arms can displace an entire side of the dial.
@@ -2901,7 +2905,7 @@ export function shipView(
             next === 'ship' || labels,
             compassStrength > 0
               ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked, layers.units))]
-              : tacticalInk && !observer ? closeContacts(s, focal, aircraft?.root.name) : [],
+              : tacticalInk && !observer ? closeContacts(s, focal, battle ? undefined : layers.docked, aircraft?.root.name) : [],
             !!vectors,
             { ...closeInk, open },
             flagship && small ? least * 0.56 : 0,
@@ -2994,6 +2998,7 @@ export function shipView(
                 units: layers.units,
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
+                docked: battle ? undefined : layers.docked,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,
