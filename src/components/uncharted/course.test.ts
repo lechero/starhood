@@ -1,7 +1,38 @@
 import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { jdFromIso } from '~/lib/astro/time';
 import { facilitiesFor, facilityKey, orbitalPort, stationWorlds } from '~/lib/flight/ship-stations';
-import { reviewingOrder, stationPicture, voyageMark } from './course';
+import { destination } from '~/lib/uncharted/destinations';
+import { firstOffers } from '~/lib/uncharted/jobs';
+import { DAY, HOUR } from '~/lib/uncharted/types';
+import { deliveryTiming, reviewingOrder, stationPicture, voyageMark } from './course';
+
+const epoch = jdFromIso('2027-01-01T00:00:00Z');
+const propellant = { ...firstOffers.find(o => o.id === 'first-propellant')!, taken: 2 * HOUR + 39 * 60 + 30, loaded: true };
+const phobos = destination('phobos-yard')!;
+
+it('keeps the original deadline through loading and compares the absolute planned arrival', () => {
+  const arrival = 24 * DAY + 21 * HOUR + 42 * 60;
+  expect(deliveryTiming([propellant], phobos, arrival, epoch)).toEqual({
+    port: 'Phobos Yard', arrival: '2027-01-25 21:42 UTC', deadline: '2027-02-10 02:39 UTC', margin: '15d 4h early', late: false,
+  });
+});
+
+it('checks the earliest due job at this berth and distinguishes just on time from late', () => {
+  const urgent = { ...propellant, id: 'urgent', days: 30 };
+  const due = urgent.taken + urgent.days * DAY;
+  const jobs = [propellant, urgent];
+  expect(deliveryTiming(jobs, phobos, due, epoch)).toMatchObject({ margin: 'At deadline', late: false });
+  expect(deliveryTiming(jobs, phobos, due + 1, epoch)).toMatchObject({ margin: '1s late', late: true });
+  expect(jobs[0]).toBe(propellant);
+});
+
+it('does not promise a delivery at another station, to a ship or for freight left ashore', () => {
+  expect(deliveryTiming([propellant], { ...phobos, stop: 'station/mars/1' }, DAY, epoch)).toBeUndefined();
+  expect(deliveryTiming([propellant], { world: 'mars' }, DAY, epoch)).toBeUndefined();
+  expect(deliveryTiming([{ ...propellant, recipient: 'fleet/courier' }], phobos, DAY, epoch)).toBeUndefined();
+  expect(deliveryTiming([{ ...propellant, loaded: false }], phobos, DAY, epoch)).toBeUndefined();
+});
 
 it('retains the berth after launch without replacing a world selection or an onward rendezvous', () => {
   const moon = { world: 'moon', name: 'Moon' };

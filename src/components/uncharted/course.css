@@ -50,6 +50,15 @@
 .uc-course-readout svg,.uc-course-keys svg {flex:none;color:var(--cyan)}
 .uc-course-readout strong svg:last-child {color:#9fc4d8;margin-left:3px}
 .uc-course-readout span svg + svg {margin-left:7px}
+.uc-course-check {
+  display:flex;align-items:center;gap:6px;padding:6px 7px;margin-bottom:2px;
+  font:550 12px/1.2 var(--font-sans);border-radius:8px;color:#dcf2ff;background:#133147;
+}
+.uc-course-check strong {color:#8ceaff}
+.uc-course-check span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.uc-course-check b {margin-left:auto;color:#8ef0c8;white-space:nowrap}
+.uc-course-check[data-late] {background:#3e2525}
+.uc-course-check[data-late] b {color:#ffb598}
 .uc-course-keys {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
 .uc-course-keys svg {width:18px;height:18px}

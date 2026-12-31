@@ -4,6 +4,7 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph } from '~/components/ui/icons';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
+import { phobosFreight } from '~/lib/uncharted/shakedown';
 import { Icon } from './icons';
 import { people, stationNames } from '~/lib/uncharted/crew';
 import type { unread } from '~/lib/uncharted/story';
@@ -79,12 +80,15 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
     const card = props.card;
     if (card.kind === 'ending') return { intro: false, label: 'The first claim is worked', title: 'What it took', text: card.text };
     const chapter = card.chapter;
+    const cargo = chapter.n === 3 && phobosFreight(props.game);
     const intro = chapter.n === 1;
     return {
       intro,
       label: 'Chapter ' + chapter.n + ' · ' + (intro ? chapter.title : chapter.where),
       title: intro ? 'Welcome aboard, Captain.' : chapter.title,
-      text: chapter.card,
+      text: cargo && cargo.loaded
+        ? 'All ' + cargo.pods + ' pods of propellant are aboard, Captain. Open Navigation and choose Phobos Yard at Mars. I’ll compare our arrival with the delivery deadline. Check fuel and provisions before you execute the course.'
+        : chapter.card,
     };
   });
   onSettled(() => {

@@ -17,7 +17,7 @@ import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/
 import { stationAt } from '~/lib/uncharted/stations';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
-import { moonArrival, moonFlight } from '~/lib/uncharted/shakedown';
+import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
@@ -26,7 +26,7 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
-import { reviewingOrder, voyageMark } from './course';
+import { plottedDelivery, reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
@@ -162,7 +162,15 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     }
     if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { label: 'Shipyard', title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
     if (g.craft.some((c) => c.away)) return { label: 'Ship', title: 'Recall mining craft', hint: castOffHold(g), run: () => ui().setBoard('ship') };
-    const job = g.jobs.find((j) => j.loaded);
+    const planned = plottedDelivery(deck());
+    if (planned) return {
+      label: 'Review course', title: 'Review the course to ' + planned.port,
+      hint: planned.port + ' arrival is ' + planned.arrival + '. Delivery is due ' + planned.deadline + '. ' +
+        (planned.late ? 'We’d be ' + planned.margin + '. Check the route before we leave.' : planned.margin + '. Allow time to hand it over.'),
+      run: () => { ui().setBoard(undefined); deck().change('course'); },
+    };
+    const freight = phobosFreight(g);
+    const job = freight ?? g.jobs.find((j) => j.loaded);
     if (job?.recipient && job.to === here) {
       const captain = captainOf(job.recipient);
       if (captain) return { label: 'Jobs', title: 'Hard dock with ' + captain.ship.name, hint: job.title + ' · Open Jobs to plot a course.',
@@ -177,7 +185,11 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
           run: () => ashore('harbour'),
         };
       }
-      return { label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name, hint: nextStep(g, job), run: () => plot(job.to) };
+      return {
+        label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name,
+        hint: freight ? 'Plot Phobos Yard at Mars. I’ll compare our arrival with the delivery deadline before we launch.' : nextStep(g, job),
+        run: () => plot(job.to),
+      };
     }
     const order = nextOrder(g);
     if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };

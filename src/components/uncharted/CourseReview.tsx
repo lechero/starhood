@@ -1,9 +1,9 @@
-import { Show, createSignal } from 'solid-js';
+import { Show, createMemo, createSignal } from 'solid-js';
 import { StationOrbits } from '~/components/ship/FlightLeg';
 import type { CourseMark, CourseReviewProps } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
-import { stationPicture } from './course';
+import { plottedDelivery, stationPicture } from './course';
 import './course.css';
 
 /** The same pair on the chart and on Pip's shortcut. A world alone has no inset. */
@@ -27,6 +27,7 @@ export function Destination(props: { mark: CourseMark }) {
 
 export function CourseReview(props: CourseReviewProps) {
   const [more, setMore] = createSignal(false);
+  const delivery = createMemo(() => plottedDelivery(props.deck));
   return (
     <section class="sd-console uc-course" aria-label="Course controls" data-expanded data-compact={!more() && !props.cancel}>
       <div class="uc-course-head">
@@ -43,6 +44,11 @@ export function CourseReview(props: CourseReviewProps) {
           <Glyph name="down" size={20} />
         </button>
       </div>
+      <Show when={delivery()}>{trip =>
+        <div class="uc-course-check" data-late={trip().late}>
+          <strong>Pip</strong><span>{trip().port}</span><b>{trip().margin}</b>
+        </div>
+      }</Show>
       <div class="uc-course-keys">
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>
@@ -58,6 +64,7 @@ export function CourseReview(props: CourseReviewProps) {
         <div class="uc-course-data">
           <strong>{props.station}</strong>
           <div>Arrival <time>{props.arrival}</time></div>
+          <Show when={delivery()}>{trip => <div>Deadline <time>{trip().deadline}</time></div>}</Show>
           <Show when={props.wait}><div>Wait before departure <b>{props.wait}</b></div></Show>
           <div>Δv <b>{props.deltaV}</b></div>
           <StationOrbits status={props.deck.status()} />
