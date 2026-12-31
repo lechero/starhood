@@ -25,6 +25,7 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
+import { reviewingOrder } from './course';
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
@@ -228,6 +229,13 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     return { label: 'Status', title: 'Ship status', hint, run: () => board('port', false) };
   });
   const next = () => nextOrder(game())?.text ?? (game().call ? 'Go ashore' : 'Under way');
+  const trackOrder = createMemo(() => {
+    const status = props.deck.status();
+    if (status.passage?.to.startsWith('fleet/')) return;
+    const order = nextOrder(game());
+    if (order && status.planning && props.deck.sheet() === 'course' && reviewingOrder(order, props.deck.mark())) return;
+    return order;
+  });
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
   /** One of her boards, with whatever sheet or fan the deck had up put away. */
@@ -317,7 +325,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               <Icon name="purse" size={15} />
               {cr(game().purse)}
             </button>
-            <Show when={!props.deck.status().passage?.to.startsWith('fleet/') && nextOrder(game())}>
+            <Show when={trackOrder()}>
               {(order) => (
                 <button class="sb-track-go" title={order().hint} onClick={() => ways.go(order())}>
                   {ways.goWord(order())}

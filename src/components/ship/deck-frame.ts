@@ -5,6 +5,30 @@ import type { AdmiralSheet } from './AdmiralDock';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
+export interface CourseMark {
+  world: string;
+  stop?: string;
+  name?: string;
+}
+
+/** A frame can supply its own review of a plotted transfer. Flight commands stay on the deck. */
+export interface CourseReviewProps {
+  deck: DeckFrame;
+  origin?: string;
+  target?: string;
+  station: string;
+  travel: string;
+  wait?: string;
+  arrival: string;
+  deltaV: string;
+  reserve: string;
+  choose(): void;
+  preview(): void;
+  execute(): void;
+  cancel?: () => void;
+  recovering: boolean;
+}
+
 // What the deck hands the dock and boards of another ship than Aurora. The
 // deck flies her and draws her. The frame is her own game on top of it.
 export interface DeckFrame {
@@ -13,7 +37,7 @@ export interface DeckFrame {
   /** The fan of stations over the ship's key. The deck keeps it, so it closes when a tray or a sheet opens. */
   fan: { open(): boolean; toggle(): void };
   /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
-  mark: () => { name?: string; icon: JSX.Element } | undefined;
+  mark: () => CourseMark | undefined;
   status: () => DeckStatus;
   session: () => ShipSession;
   /** What her game keeps, as of the deck's last reading. */

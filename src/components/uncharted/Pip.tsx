@@ -10,6 +10,7 @@ import type { unread } from '~/lib/uncharted/story';
 import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
+import { Destination } from './CourseReview';
 import './pip.css';
 
 /** Windfall’s magpie, shared by the ship’s reports and the story log. */
@@ -147,9 +148,10 @@ export function Advisor(props: AdvisorProps) {
       </Show>
       <button class="uc-destination" data-tool="course" data-empty={!target()} aria-label="Course" aria-describedby="uc-destination-label" aria-expanded={props.courseOpen ? 'true' : 'false'}
         title={target() ? 'Course · ' + target() : 'Choose a destination'} onClick={() => props.course()}>
-        {mark()?.icon ?? <DeckIcon name="course" size={22} />}
-        <div id="uc-destination-label"><small>Destination</small><b>{target() ?? 'Set course'}</b></div>
-        <Glyph name="right" />
+        <Show when={mark()} fallback={<DeckIcon name="course" size={22} />}>
+          {(to) => <Destination mark={to()} />}
+        </Show>
+        <b id="uc-destination-label">{target() ?? 'Set course'}</b>
       </button>
       <Show when={!props.open && props.port}>
         <button data-tool="ashore" aria-label={'Go ashore at ' + props.port} title={'Go ashore at ' + props.port} onClick={() => props.ashore()}>

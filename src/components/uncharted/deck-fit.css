@@ -51,6 +51,8 @@
     --route-top:calc(var(--am-top) + 48px);
     /* Leave 200px for the route where possible, keeping Execute in reach. */
     &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
+    /* Two rows, their gap and the inset around them. */
+    &:not([data-list]):has(> .uc-course[data-compact]) {--sheet-size:calc(48px + 44px + 8px + 22px)}
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
     & .sd-window {--frame-clearance:var(--route-top)}
     &:not([data-tray=zoom]) .am-zoom {--rail-top:var(--route-top)}
