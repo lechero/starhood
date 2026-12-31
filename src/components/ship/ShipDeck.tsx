@@ -4290,6 +4290,15 @@ export function ShipDeck(props: {
       take: () => takeStation('Helm'),
     },
     fan: { open: () => tray() === 'ship', toggle: () => toggleTray('ship') },
+    camera: {
+      open: () => tray() === 'zoom',
+      toggle() {
+        if (sheet() === 'view') return changeSheet();
+        if (!scale()?.admiral || courseView() || speedView() || focused()) return changeSheet('view');
+        if (sheet() || panel()) changeSheet();
+        toggleTray('zoom');
+      },
+    },
     mark: courseMark,
     status: s,
     orbitView: () => navigating() && !observer() && !localGrid() && !routeLens() && !surface() &&
@@ -4582,7 +4591,7 @@ export function ShipDeck(props: {
       )
         return;
       if (event.code === 'Escape' && tray()) {
-        const opener = tray() === 'ship' ? '.am-ship' : tray() === 'clock' ? '.am-clock' : '.am-scale';
+        const opener = tray() === 'ship' ? '.am-ship' : tray() === 'clock' ? '.am-clock' : props.frame ? '[data-tool=view]' : '.am-scale';
         setTray(undefined);
         frame.parentElement?.querySelector<HTMLButtonElement>(opener)?.focus();
         return;
@@ -5933,6 +5942,48 @@ export function ShipDeck(props: {
       }}
     />
   );
+  // The framed chart keeps its orbital pickers in View. Surface and battle
+  // cameras still need their own tools when the chart is unavailable.
+  const chartTools = () => !!props.frame && hasDock() && !surface();
+  const orbitalPicker = () => (
+    <Show
+      when={
+        props.admiral &&
+        snapshot() &&
+        !compactBattle() &&
+        !routeLens() &&
+        ((navigating() && !localGrid() && navigationInk() && observer()) ||
+          (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
+      }
+    >
+      <div class="so-frame">
+        <OrbitalPicker
+          status={s()}
+          world={observer()?.ship.id ?? localHost(s(), host())}
+          current={observer() && !sailingFrom() ? fleetKey(observer()!.ship) : undefined}
+          follow={followFleet}
+        />
+      </div>
+    </Show>
+  );
+  const localOrbits = () => snapshot() && !compactBattle() && !observer() && navigating() &&
+    !localGrid() && !routeLens() && (navigationInk() || surface());
+  const orbitTools = () => (
+    <LocalOrbits
+      followShip={props.unified ? followFleet : undefined}
+      following={following()}
+      surface={surface()}
+      status={s()}
+      host={host()}
+      focus={focusHost}
+      visit={visit}
+      tracks={tracks()}
+      toggleTracks={props.unified ? undefined : toggleTracks}
+      fit={fitCourse}
+      assist={panel() === 'assist'}
+      toggleAssist={toggleAssist}
+    />
+  );
   const zoomControls = () => (
     <>
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
@@ -5962,6 +6013,12 @@ export function ShipDeck(props: {
       }}
       battleRadius={gridOrders.detail() ? gridOrders.range() : undefined}
       vertical={hasDock()}
+      camera={props.frame && hasDock() ? {
+        open: tray() === 'zoom',
+        perspective: perspective(),
+        orient: angle => { setTray(undefined); orient(angle); },
+        more: () => changeSheet('view'),
+      } : undefined}
       canRoute={canFrameRoute() || !!s().course?.passage}
       gridHold={gridHold()}
       toggleGrid={toggleGrid}
@@ -6187,8 +6244,12 @@ export function ShipDeck(props: {
       data-route-lens={routeLens()}
       aria-label={profile().ship.hull ? her() + ' flight deck' : props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
-        if (tray() && !event.target.closest(tray() === 'ship' ? '.am-ship,.am-fan' : tray() === 'clock' ? '.sd-time' : '.am-zoom'))
-          setTray(undefined);
+        // Let the keys switch trays in one click. Folding the old fan on
+        // pointerdown can replace the icon under the pointer before click.
+        if (tray() && !(props.frame && event.target.closest('.am-ship,[data-tool=view]'))) {
+          const inside = tray() === 'ship' ? '.am-dock' : tray() === 'clock' ? '.sd-time' : '.am-zoom';
+          if (!event.target.closest(inside)) setTray(undefined);
+        }
         if (battlePane() && !event.target.closest('.ab-tools,.vb-view,.ad-orders')) setBattlePane(undefined);
         if (props.admiral && event.target.closest('.ink-switch')) return;
         // Keep the chart stationary when aiming or giving an order from the bridge.
@@ -6832,25 +6893,7 @@ export function ShipDeck(props: {
           </button>
         </Show>
         <ZoomNotice note={news()} hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show
-          when={
-            props.admiral &&
-            snapshot() &&
-            !compactBattle() &&
-            !routeLens() &&
-            ((navigating() && !localGrid() && navigationInk() && observer()) ||
-              (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
-          }
-        >
-          <div class="so-frame">
-            <OrbitalPicker
-              status={s()}
-              world={observer()?.ship.id ?? localHost(s(), host())}
-              current={observer() && !sailingFrom() ? fleetKey(observer()!.ship) : undefined}
-              follow={followFleet}
-            />
-          </div>
-        </Show>
+        <Show when={!chartTools()}>{orbitalPicker()}</Show>
         <Show when={localGrid()}>
           {(grid) => (
             <AdmiralLocal
@@ -6864,21 +6907,8 @@ export function ShipDeck(props: {
             />
           )}
         </Show>
-        <Show when={snapshot() && !compactBattle() && !observer() && navigating() && !localGrid() && !routeLens() && (navigationInk() || surface())}>
-          <LocalOrbits
-            followShip={props.unified ? followFleet : undefined}
-            following={following()}
-            surface={surface()}
-            status={s()}
-            host={host()}
-            focus={focusHost}
-            visit={visit}
-            tracks={tracks()}
-            toggleTracks={props.unified ? undefined : toggleTracks}
-            fit={fitCourse}
-            assist={panel() === 'assist'}
-            toggleAssist={toggleAssist}
-          />
+        <Show when={localOrbits()}>
+          <Show when={!chartTools()}>{orbitTools()}</Show>
           <Show when={!surface()}>
             <TransferTelemetry
               status={s()}
@@ -7708,6 +7738,10 @@ export function ShipDeck(props: {
             <Show when={hasDock()}>
               {sheetHeader(panel() === 'deck' ? 'Flight deck' : 'View')}
               <div class="am-overlays">{overlaySwitches()}</div>
+              <Show when={chartTools() && sheet() === 'view'}>
+                {orbitalPicker()}
+                <Show when={localOrbits()}>{orbitTools()}</Show>
+              </Show>
             </Show>
             <Show when={mode() === 'ship' || engaged()}>
               <button
