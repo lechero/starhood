@@ -1,13 +1,8 @@
 // Where a career is kept, from the browser's side. Signed out, it lives in
 // this browser. Signed in, it lives in the player's account; the first time
 // they sign in, the career they were playing as a guest moves there.
-import { CAREER_PAGE, type Career, newCareer, parseCareer } from '~/lib/world/career';
-
-export interface SessionInfo {
-  user: { name: string | null; email: string | null; picture: string | null } | null;
-  google: boolean;
-  dev: boolean;
-}
+import type { SessionInfo } from '~/lib/session';
+import { type Career, newCareer, parseCareer } from '~/lib/world/career';
 
 export type SaveState =
   | { status: 'idle' }
@@ -18,16 +13,6 @@ export type SaveState =
   | { status: 'conflict' };
 
 const GUEST_KEY = 'starhood:career:guest';
-
-export async function fetchSession(): Promise<SessionInfo> {
-  try {
-    const response = await fetch('/api/auth/session', { headers: { accept: 'application/json' } });
-    if (response.ok) return (await response.json()) as SessionInfo;
-  } catch {
-    // Offline or the server is down: play as a guest.
-  }
-  return { user: null, google: false, dev: false };
-}
 
 export function readGuest(): Career | null {
   try {
@@ -47,17 +32,6 @@ export function writeGuest(career: Career) {
   } catch {
     return false;
   }
-}
-
-export const signInHref = (returnTo = CAREER_PAGE) => `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
-
-export async function signInAsTestCaptain() {
-  const response = await fetch('/api/auth/dev', { method: 'POST' });
-  if (!response.ok) throw new Error('The test sign-in is not available on this server.');
-}
-
-export async function signOut() {
-  await fetch('/api/auth/session', { method: 'DELETE' });
 }
 
 /**

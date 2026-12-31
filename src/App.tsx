@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { Loading } from 'solid-js';
 
+import { SignInNote } from './components/Account';
 import { TopBar } from './components/TopBar';
 import { Router } from './router';
 import './App.css';
@@ -12,6 +13,7 @@ export default function App() {
         <>
           <Title>Void Mogul</Title>
           <TopBar />
+          <SignInNote />
           <Loading fallback={<PageLoading />}>{props.children}</Loading>
         </>
       )}

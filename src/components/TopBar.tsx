@@ -3,8 +3,10 @@ import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { withBridge } from '~/lib/flight/bridge-link';
+import { SIGN_OUT_EVENT, type SessionInfo, fetchSession, signInFrom, signOut } from '~/lib/session';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '../router';
+import { Account, AccountRows } from './Account';
 import { Glyph } from './ui/icons';
 
 export function TopBar() {
@@ -13,7 +15,14 @@ export function TopBar() {
   const [saved, setSaved] = createSignal(false);
   // Uncharted keeps a flight of its own under its own key.
   const [chartered, setChartered] = createSignal(false);
-  let menu!: HTMLDetailsElement;
+  const [session, setSession] = createSignal<SessionInfo | null>(null);
+  let header!: HTMLElement;
+  /** Close the bar's open menus, but not the one `inside` belongs to. */
+  const closeMenus = (inside?: Node) => {
+    for (const menu of header.querySelectorAll<HTMLDetailsElement>('details[open]')) {
+      if (!inside || !menu.contains(inside)) menu.open = false;
+    }
+  };
   const refresh = () => {
     try {
       setSaved(!!localStorage.getItem('starhood:ship'));
@@ -24,18 +33,17 @@ export function TopBar() {
     }
   };
   createEffect(() => location.pathname, () => {
-    menu.open = false;
+    closeMenus();
     refresh();
   });
   onSettled(() => {
-    const dismiss = (event: Event) => {
-      if (!menu.contains(event.target as Node)) menu.open = false;
-    };
+    const dismiss = (event: Event) => closeMenus(event.target as Node);
     const close = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !menu.open) return;
+      const open = header.querySelector<HTMLDetailsElement>('details[open]');
+      if (e.key !== 'Escape' || !open) return;
       e.stopPropagation();
-      menu.open = false;
-      menu.querySelector('summary')?.focus();
+      open.open = false;
+      open.querySelector('summary')?.focus();
     };
     window.addEventListener('keydown', close, true);
     document.addEventListener('pointerdown', dismiss);
@@ -48,8 +56,30 @@ export function TopBar() {
       window.removeEventListener('storage', refresh);
     };
   });
+  onSettled(() => {
+    let gone = false;
+    void fetchSession().then((info) => {
+      if (!gone) setSession(info);
+    });
+    return () => {
+      gone = true;
+    };
+  });
+  /** Whether the player is signed out now. A page with an account save does it itself. */
+  const leave = async () => {
+    if (!window.dispatchEvent(new Event(SIGN_OUT_EVENT, { cancelable: true }))) return true;
+    try {
+      await signOut();
+    } catch {
+      return false;
+    }
+    const info = await fetchSession();
+    setSession(info);
+    return !info.user;
+  };
+  const signIn = () => signInFrom(location.pathname, location.search);
   return (
-    <header class="sh-header" data-home={location.pathname === '/' ? '' : undefined} aria-busy={routing() ? 'true' : 'false'}>
+    <header ref={header} class="sh-header" data-home={location.pathname === '/' ? '' : undefined} aria-busy={routing() ? 'true' : 'false'}>
       <a href={paths()} class="sh-brand" aria-label="Void Mogul home">
         <img src="/void-mogul.svg" alt="" width="48" height="34" />
         Void Mogul
@@ -69,10 +99,10 @@ export function TopBar() {
         <a class="sh-link" aria-label="Encyclopedia" href={withBridge(paths.encyclopedia(), location.pathname + location.search)}>
           <Glyph name="book" /><span>Encyclopedia</span>
         </a>
-        <details ref={menu} class="sh-places">
+        <details class="sh-places">
           <summary aria-label="All destinations"><Glyph name="apps" /><span>More</span><Glyph name="down" size={13} /></summary>
           <div onClick={(event) => {
-            if ((event.target as Element).closest('a')) menu.open = false;
+            if ((event.target as Element).closest('a')) closeMenus();
           }}>
             <small>Aurora · Local voyage</small>
             <a href={paths.admiral()}><Glyph name="flag" />Admiral <em>Flight deck</em></a>
@@ -93,8 +123,10 @@ export function TopBar() {
             <a href={paths.universe()}><Glyph name="orbit" />Universe <em>Explorer</em></a>
             <a href={paths.economy()}><Glyph name="layers" />Ship registry <em>Traffic demo</em></a>
             <a href={paths.systems()}><Glyph name="stars" />Star systems</a>
+            <AccountRows session={session()} signIn={signIn()} onSignOut={leave} />
           </div>
         </details>
+        <Account session={session()} signIn={signIn()} onSignOut={leave} />
       </nav>
     </header>
   );

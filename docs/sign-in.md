@@ -1,9 +1,16 @@
 # Sign in with Google
 
 Careers live in the player's browser until they sign in; signed in, a career
-is saved on the server and follows them to any device. The code is in
-`src/server/auth` and `src/server/accounts.ts`. Without a Google OAuth client
-sign-in is simply off, and the Captain card says so.
+is saved on the server and follows them to any device. Only the Living Sol
+career is: Admiral, Uncharted and the other games stay in the browser. The code
+is in `src/server/auth` and `src/server/accounts.ts`. Without a Google OAuth
+client sign-in is simply off: the top bar has no button for it, and the Captain
+card says why.
+
+Players sign in from the top bar (`src/components/Account.tsx`; in **More** on
+a phone) and come back to the page they left, or from the Captain card in
+Living Sol, `/living?captain`. The flight decks and the encyclopedia hide the
+top bar; a deck's menu brings it back.
 
 ## Switching it on
 
