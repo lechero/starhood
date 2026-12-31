@@ -4,7 +4,7 @@ import { SystemLayout } from '../astro/layout';
 import type { StarSystem } from '../astro/types';
 
 // km³ / (kg s²). Ship coordinates and velocities are heliocentric, in km and km/s.
-const G = 6.6743e-20;
+export const GRAVITY = 6.6743e-20;
 export interface State {
   position: Vec3;
   velocity: Vec3;
@@ -60,7 +60,7 @@ export class Propagator {
     readonly epoch: number,
   ) {
     this.layout = new SystemLayout(system);
-    this.mu = this.layout.nodes.map(({ body }) => (body.massKg ?? 0) * G);
+    this.mu = this.layout.nodes.map(({ body }) => (body.massKg ?? 0) * GRAVITY);
     this.previous = new Float64Array(this.layout.abs.length);
     this.seek(0);
   }

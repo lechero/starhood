@@ -1,7 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { G } from '~/lib/flight/controls';
 import { type Course } from '~/lib/flight/navigation';
-import { boundaryLimit, moveBoundary, phaseShare, profileDrag, profileTimes } from './burn-profile';
+import {
+  automatic, boundaryLimit, byHand, moveBoundary, phaseShare, profileDrag, profileTimes, sharePlan,
+} from './burn-profile';
 
 const course = {
   departure: 100, cutoff: 700, brake: 100700, arrival: 101400, portArcs: 'both',
@@ -51,4 +53,27 @@ it('preserves the opposite boundary, flip allowance and hand-entered timing', ()
   expect(moveBoundary(base, 'brake', 250000, true).coast).toBe(60);
   expect(phaseShare(course, 'burn', 1200)).toBeGreaterThan(phaseShare(course, 'burn', 600));
   expect(phaseShare(course, 'brake', 350)).toBeLessThan(phaseShare(course, 'brake', 700));
+});
+
+it('keeps the flight time when a burn is dragged after choosing a share', () => {
+  expect(sharePlan(3, .5)).toEqual({ nodes: [], window: 3, share: .5 });
+  expect(sharePlan()).toEqual({ nodes: [] });
+  expect(byHand(sharePlan(3, .5), course)).toEqual({ nodes: [], window: 3, duration: 101300 });
+  // Without a share there is nothing to hold on to.
+  expect(byHand({ nodes: [], window: 3 }, course)).toEqual({ nodes: [], window: 3 });
+});
+
+it('calls a plan automatic only while no time of it is fixed', () => {
+  expect(automatic(sharePlan(3))).toBe(true);
+  expect(automatic(sharePlan(3, 1))).toBe(false);
+  expect(automatic({ nodes: [], brake: 900 })).toBe(false);
+  expect(automatic({ nodes: [] }, { burn: 1, coast: 2, brake: 3 })).toBe(false);
+});
+
+it('gives a burn of half the way nearly half of the graph', () => {
+  const hard = { ...course, cutoff: 50670, brake: 50730 } as Course;
+  expect(phaseShare(hard, 'burn', 50570)).toBeCloseTo(.469, 2);
+  expect(phaseShare(hard, 'burn', 50570) + phaseShare(hard, 'brake', 50670)).toBeLessThan(.95);
+  // A short burn is still enlarged to be read.
+  expect(phaseShare(course, 'burn', 600)).toBeGreaterThan(.2);
 });

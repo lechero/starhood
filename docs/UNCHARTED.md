@@ -46,11 +46,21 @@ The course ends at the **Arrival** ring, where the assigned berth or orbital ent
 
 Follow the same colours on the chart and flight controls. Amber marks departure and correction burns, cyan the coast and gravity pass, violet the flip and braking burn, and mint the docking approach. At long range several manoeuvres can fall within one pixel. Their labels share a pin at that scale. Zoom in to separate them.
 
+Worlds keep moving while you fly. Small marks such as **+6h** and **+12h** stand on your track and again on the destination’s, so you can compare where both will be at the same hour. The solid globe labelled **now** is the destination today. The outlined one at the end of your track is the same world when you dock.
+
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
 Drag **Thrust** or tap − and +. Transfers start at **1 G**. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
 
 The gauge shows peak heat. At low thrust, **IR** also gives the total time detectable, including cooling after each burn. A small plume can keep you visible for days. Only time exposed outside the **1.9 AU** patrol line adds raider risk. The Earth–Moon and Mars lanes are patrolled. Cold thrusters handle the final approach.
+
+### Climbing out of a gravity well
+
+A weak drive cannot fly straight away from a planet. The ring named **Gravity well** marks where the pull equals your thrust: 28,500 km from Earth’s centre at 0.05 G. Inside it Windfall burns along her orbit, gains speed and spirals outward. As the pull weakens she turns onto her course. The amber part of the track is that burn. More thrust shrinks the ring, and at 1 G it is gone.
+
+**Free of Earth** is where she would no longer fall back with the engine off. The dashed circle around the destination is the region where its gravity takes over, and the track is marked where you enter it. Braking works like the climb in reverse.
+
+On long routes the berth orbits are too small to see. **Escape from Earth** and **Capture at Mars** then open as close-ups drawn to scale.
 
 For exact times choose **Simple**, then tap **Burn**, **Coast** or **Brake**. Switching to Simple clears custom maneuvers. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
 
@@ -66,6 +76,13 @@ Tap **Cheapest**, **Earliest** or **Least fuel** to select the best matching sam
 
 Course review opens on **Profile**. Read it from your home world at the bottom to the destination at the top. The curve shows speed relative to the berth’s arrival velocity. Short phases are enlarged so you can grab the handles on a long crossing.
 
+The row above the curve sets how much of the trip the engine runs. Each choice shows its flight time and fuel before you pick it.
+
+- **Auto** burns briefly and coasts the rest. It usually needs the least fuel.
+- **¼**, **½** and **¾** keep the engine on for that share of the flight, split between burn and counter burn.
+- **50/50** burns half the way, flips and brakes the other half. It is the fastest at your thrust and uses the most fuel.
+- **Low fuel** shows how much you need aboard at departure. Fill up at the harbour office if your tank can hold it. **No path** means no safe course at that share. Try another thrust or departure time.
+
 - Drag the amber point up to **burn longer** or the violet point down to start the **counter burn** earlier. A longer burn takes time from the coast. Tap either stage for smaller adjustments with **−** and **+**, or use the arrow keys on its handle.
 - Tap **Coast** and use the double arrows to request 5% more or less flight time. The planner checks the moving berth again. At the same G limit, a faster flight may need longer burns. Keep an eye on fuel and heat.
 - **Auto** restores automatic timing and keeps the selected exit and correction burns. During a flyby the planner controls the initial burn and coast. You can still adjust braking.
@@ -74,7 +91,7 @@ Drag the left rail from **0%** at the bottom to **100%** at the top to inspect t
 
 On the chart a dotted orbit around the departure world means the ring is enlarged. Cyan traces the remaining wait up to one revolution. Amber marks the release point. A dashed amber guide connects that enlarged orbit to the flight line at chart scale. A thin dotted line links the close-up to the encounter.
 
-**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. Below 1 G, and whenever you set the burns yourself, it flies all eight and takes the one that needs least fuel. The best side depends on the destination and departure time.
 
 - On **Profile** or **Exit**, choose **Slingshot via Moon** from Earth or **Slingshot via Earth** from the Moon for transfers beyond the pair. Navigation calculates the injection burn, coasts through closest approach and lights the drive again for the boost. Tap **Preview pass** to inspect the encounter. Compare turn angle, altitude, arrival and fuel with **Direct**. A detour can cost more than it saves. Switching straight back to Direct restores your original timing. If a safe pass is unavailable, try another exit or return to Direct.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.

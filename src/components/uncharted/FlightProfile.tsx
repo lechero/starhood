@@ -8,7 +8,8 @@ import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { terminalTime } from '~/lib/flight/terminal';
 import type { EditorProps } from './ManeuverEditor';
-import { boundaryLimit, moveBoundary, profileDrag, phaseNames, phaseShare, profileTimes, speedProfile, timeStep,
+import { BurnShares } from './BurnShares';
+import { automatic, boundaryLimit, byHand, moveBoundary, profileDrag, phaseNames, phaseShare, profileTimes, speedProfile, timeStep,
   type Phase, type Powered } from './burn-profile';
 import { profileClock } from './profile-clock';
 import './flight-profile.css';
@@ -63,8 +64,9 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
     if (phase === 'coast') return powered() ? powerLabel() + ' ' + stamp(powered()) : graph().peak.toFixed(1) + ' km/s';
     return (norm(phase === 'burn' ? props.course.outbound : props.course.inbound) / G).toFixed(2) + ' G';
   };
-  const automatic = () => !props.timing && !props.plan.burn && !props.plan.brake && !props.plan.duration;
-  const auto = () => props.tune(props.drive, undefined, { ...props.plan, burn: undefined, brake: undefined, duration: undefined });
+  const timed = () => !automatic(props.plan, props.timing);
+  const auto = () => props.tune(props.drive, undefined,
+    { ...props.plan, burn: undefined, brake: undefined, duration: undefined, share: undefined });
   const locked = (phase: Phase) => !!props.plan.assist && phase !== 'brake';
   const minimum = (key: Powered) => terminalTime(props.course.portArcs, key === 'burn') + 1;
   const maximum = (key: Powered) => boundaryLimit(times(), key, !!props.timing, props.drive);
@@ -73,7 +75,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
     const next = moveBoundary(times(), key, Math.max(minimum(key), seconds), !!props.timing, props.drive);
     if (times()[key] === next[key]) return;
     if (props.timing) props.tune(props.drive, next, props.plan);
-    else props.tune(props.drive, undefined, { ...props.plan, [key]: next[key] });
+    else props.tune(props.drive, undefined, { ...byHand(props.plan, props.course), [key]: next[key] });
   }
   function change(direction: number) {
     const key = selected();
@@ -83,7 +85,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
     const total = t.burn + t.coast + t.brake;
     const requested = Math.max(600, Math.round(total * (1 - direction * .05)));
     if (props.timing) props.tune(props.drive, { ...t, coast: requested - t.burn - t.brake }, props.plan);
-    else props.tune(props.drive, undefined, { ...props.plan, duration: requested });
+    else props.tune(props.drive, undefined, { ...byHand(props.plan, props.course), duration: requested });
   }
 
   let plot!: HTMLDivElement;
@@ -92,12 +94,13 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   const spare = () => availableDeltaV(props.course.startFuel, props.course.mass, props.course.drive) - props.course.deltaV;
   return (
     <div class="uc-profile" data-compact={props.compact}>
+      <Show when={!props.compact}><BurnShares {...props} /></Show>
       <div class="uc-trace" role="group" aria-label="Speed relative to arrival velocity. Read upwards. Short burns enlarged.">
         <div class="uc-trace-end">
           <i class="sd-planet" data-id={props.course.target} />
           <strong>{props.target ?? props.course.target}</strong><span>{props.station}</span>
           <Show when={instant()} fallback={
-            <button aria-label="Auto timing" title="Restore automatic timing" disabled={automatic()} onClick={auto}>
+            <button aria-label="Auto timing" title="Restore automatic timing" disabled={!timed()} onClick={auto}>
               <Glyph name="reset" size={14} />Auto
             </button>}>
             <button class="uc-end-look" aria-label="Return to course overview" onClick={() => setCursor(undefined)}>
@@ -108,6 +111,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
         <div class="uc-trace-plot" ref={plot}>
           <For each={phases}>{key =>
             <button class="uc-trace-phase" data-phase={key} aria-pressed={selected() === key ? 'true' : 'false'}
+              data-thin={height(key) < .17}
               aria-label={phaseNames[key] + ' · ' + phaseTime(key) + ' · ' + readout(key)}
               style={{ top: top(key) * 100 + '%', height: height(key) * 100 + '%', '--ink': stageInk[key] }}
               onClick={() => { edit(key); props.expand(); }}>
@@ -201,7 +205,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
         </div>
       </div>
       <Show when={!props.compact}>
-        <DriveLever drive={props.drive} rating={props.rating} limited={!!props.timing || !automatic()}
+        <DriveLever drive={props.drive} rating={props.rating} limited={timed() && props.plan.share === undefined}
           change={g => props.tune(g, props.timing, props.plan)} />
         <Show when={selected() === 'brake' && !props.blocked}>
           <div class="uc-trace-reserve">Δv to brake <b>{brakeCost().toFixed(1)} km/s</b> Reserve <b>{spare().toFixed(1)} km/s</b></div>

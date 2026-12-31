@@ -1,7 +1,7 @@
 import { livingSol } from '../lib/world/system';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { thrustAt, terminalTime } from '../lib/flight/terminal';
+import { engineAim, thrustAt, terminalTime } from '../lib/flight/terminal';
 import { driveAt } from '../lib/flight/simulation';
 import { shipSite } from '../lib/flight/ship-belt';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
@@ -102,7 +102,7 @@ export function velocityAngles([x, y, z]: Vec3) {
 // the marker follows the actual command, including off-axis port thrust.
 export function thrustCue(s: DeckStatus) {
   const aim = (s.preview || s.phase) === 'flipping';
-  const vector = aim && s.course ? s.course.inbound : s.motion.acceleration;
+  const vector = aim && s.course ? engineAim(s.course, 'brake') : s.motion.acceleration;
   return { aim, vector, ...velocityAngles(vector) };
 }
 

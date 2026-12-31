@@ -134,6 +134,29 @@ describe('navigation orders', () => {
     expect(sim.course).toBe(valid);
   });
 
+  it('prepares other burn plans on spare workers and then applies one without solving it again', async () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    const nav = new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, true, 'moon', true);
+    for (let busy; (busy = Planner.instances.find((w) => !w.terminate.mock.calls.length));) busy.finish();
+    const plans = [{ nodes: [], share: 0.25 }, { nodes: [], share: 0.5 }];
+    let rows: unknown[] = [];
+    const count = Planner.instances.length;
+    nav.compare(nav.course!, plans, (found) => { rows = found; });
+    const ahead = Planner.instances.slice(count);
+    expect(ahead.map(({ order }) => order.plan?.share)).toEqual([0.25, 0.5]);
+    ahead[1].finish();
+    expect(rows[0]).toBeUndefined();
+    expect(rows[1]).toHaveProperty('course');
+    nav.tune(nav.course!.drive, undefined, plans[1]);
+    await Promise.resolve();
+    expect(nav.snapshot().solvingBurns).toBe(false);
+    expect(nav.course?.plan?.share).toBe(0.5);
+    expect(Planner.instances).toHaveLength(count + 2);
+    nav.stopWorker();
+    for (const { terminate } of Planner.instances) expect(terminate).toHaveBeenCalledOnce();
+  });
+
   it('ignores a late result after changing the drive and prioritizes the selected target', () => {
     const { nav } = launch();
     const [old] = Planner.instances;

@@ -6,12 +6,13 @@ import type { Station } from '../lib/flight/formation';
 import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
-import { type Course, type Result, type TransferTimes, canSchedule, norm, sampleCourse, transferTimes } from '../lib/flight/navigation';
+import { type Course, type Order, type Result, type TransferTimes, canSchedule, norm, sampleCourse, transferTimes } from '../lib/flight/navigation';
 import type { BurnPlan } from '../lib/flight/maneuvers';
 import type { PassageOffer, PassagePlan } from '../lib/flight/passage';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { type FlightSimulation, driveAt, orient, phaseAt } from '../lib/flight/simulation';
 import { Attitude } from '../lib/flight/attitude';
+import { Solvers } from './solvers';
 
 export type FlightCamera = 'map' | 'orbit' | 'chase';
 
@@ -97,7 +98,8 @@ export class Navigation {
   private tuned?: Course;
   private manualBurns = false;
   private tuner?: Pick<Worker, 'terminate'>;
-  private readyTuner?: Worker;
+  /** The routes of the comparison list go first. Edits share what is left. */
+  private readonly solvers = new Solvers(() => plannerCount() - this.workers.size);
   get scanConcurrency() {
     return Math.max(1, Math.min(3, plannerCount() - this.workers.size));
   }
@@ -197,15 +199,7 @@ export class Navigation {
     if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
     const approach = arrival === null ? undefined : arrival ?? (this.adjustment ? this.adjustment.approach : leg.approach);
     this.cancelTune();
-    const order = {
-      ...this.sim.order(leg.target, drive, leg.longCoast),
-      delay: delay ?? leg.schedule?.delay,
-      constantDrive: true,
-      destinationSlot: leg.slot,
-      approach,
-      timing,
-      plan,
-    };
+    const order = this.adjusted(leg, drive, { timing, plan, approach, delay });
     const request = { drive, timing, plan, approach };
     this.adjustment = request;
     const finish = (result: Result) => {
@@ -220,34 +214,42 @@ export class Navigation {
       }
       this.wake();
     };
-    const failed = () => finish({ error: 'Could not calculate this transfer. Try again.' });
-    const solve = () => {
-      try {
-        const worker = this.readyTuner ?? new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
-        this.readyTuner = undefined;
-        this.tuner = worker;
-        worker.onmessage = ({ data }: MessageEvent<Result>) => {
-          if (this.adjustment !== request) return;
-          // Keep the loaded solver only after a complete reply. An obsolete
-          // calculation must still be interrupted immediately on a new edit.
-          worker.onmessage = worker.onerror = worker.onmessageerror = null;
-          this.tuner = undefined;
-          this.readyTuner = worker;
-          finish(data);
-        };
-        worker.onerror = worker.onmessageerror = failed;
-        worker.postMessage(order);
-      } catch {
-        failed();
-      }
-    };
+    const solve = () => { this.tuner = { terminate: this.solvers.solve(order, 0, finish) }; };
     // Keep launch interlocked while dragging, without spinning up a worker
     // for every pointer event. A target change cancels the queued job too.
-    if (plan) {
+    if (plan && !this.solvers.known(order)) {
       const timer = setTimeout(solve, 100);
       this.tuner = { terminate: () => clearTimeout(timer) };
     } else solve();
     this.wake();
+  }
+
+  /** The shown flight with other settings, from the same frozen departure. */
+  private adjusted(leg: Course, drive: number, { timing, plan, approach, delay }: {
+    timing?: TransferTimes; plan?: BurnPlan; approach?: Course['approach']; delay?: number }): Order {
+    return {
+      ...this.sim.order(leg.target, drive, leg.longCoast),
+      delay: delay ?? leg.schedule?.delay,
+      constantDrive: true,
+      destinationSlot: leg.slot,
+      approach,
+      timing,
+      plan,
+    };
+  }
+
+  /** Solve other burn plans for the shown flight ahead of time, side by side.
+   * Choosing one of them then finds its course ready. Rows fill in as they
+   * land. Returns a way to stop. */
+  compare(leg: Course, plans: BurnPlan[], publish: (rows: (Result | undefined)[]) => void) {
+    if (!this.constantDrive || !this.planning || this.forecasting || this.bound) return () => {};
+    const rows: (Result | undefined)[] = plans.map(() => undefined);
+    const stops = plans.map((plan, i) =>
+      this.solvers.solve(this.adjusted(leg, leg.drive, { plan, approach: leg.approach }), 1, (result) => {
+        rows[i] = result;
+        publish(rows.slice());
+      }));
+    return () => stops.forEach((stop) => stop());
   }
 
   private cancelTune() {
@@ -439,8 +441,7 @@ export class Navigation {
 
   stopWorker() {
     if (this.tuner) this.cancelTune();
-    this.readyTuner?.terminate();
-    this.readyTuner = undefined;
+    this.solvers.close();
     for (const worker of this.workers.keys()) worker.terminate();
     this.workers.clear();
   }

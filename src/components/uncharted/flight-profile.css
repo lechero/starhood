@@ -83,6 +83,10 @@
 .uc-trace-phase > span strong {color:var(--ink);grid-column:1/-1;font:650 12px/1.15 var(--font-sans)}
 .uc-trace-phase > span b {color:#f3faff;font-size:12px;white-space:nowrap}
 .uc-trace-phase > span > span {font:500 10.5px/1.1 var(--font-mono);color:#b4d2e6;white-space:nowrap}
+/* A coast that is hardly longer than the turn keeps to one line. */
+.uc-trace-phase[data-thin] > span {display:flex;align-items:center;gap:6px;height:100%;line-height:1}
+.uc-course .uc-trace-phase[data-thin] > span > :is(strong,b) {font-size:10px;line-height:1}
+.uc-trace-phase[data-thin] > span > span {display:none}
 .uc-course .uc-trace-plot .uc-trace-grip {
   position:absolute;left:calc(var(--axis) + var(--speed) * var(--span));translate:-50% -50%;
   min-width:0;min-height:0;width:44px;height:42px;padding:0;touch-action:none;cursor:ns-resize;

@@ -1,6 +1,7 @@
 import { J2000, SECONDS_PER_DAY, TAU } from '../astro/constants';
 import { equatorBasis } from '../astro/frames';
 import { approachAt, TRAIL_KM, type Approach } from './approach';
+import { climb, steer, type Climbed } from './climb';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, LOW_DRIVES, MAX_THRUST, cruiseSpeed, launchable, transferDuration } from './controls';
@@ -18,6 +19,7 @@ import {
 } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 import { flightSystem } from './ship-belt';
+import { BodyPaths } from './body-paths';
 import {
   arcImpulse, clearTurns, companion, flybyPath, flybyApproach, maneuverArcs, TURN, validPlan,
   type BurnPlan, type EngineArc, type Flyby,
@@ -80,6 +82,9 @@ export interface Course {
   plan?: BurnPlan;
   window?: number;
   burns?: EngineArc[];
+  /** Where the main engine pointed, step by step, when it was steered through
+   * a gravity well. `outbound` and `inbound` then hold the course to steer to. */
+  steered?: EngineArc[];
   flyby?: Flyby;
   portArcs?: PortArcs;
   ports?: PortFrames;
@@ -129,7 +134,8 @@ export function earthFrame(course: Course) {
   return [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
 }
 
-export type Result = { course: Course } | { error: string };
+/** `needed` is the Δv in km/s of a course the tank is too small for. */
+export type Result = { course: Course } | { error: string; needed?: number };
 export const FLIP_SECONDS = TURN;
 export const norm = (v: Vec3) => Math.hypot(...v);
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -214,6 +220,10 @@ interface Schedule {
   ports?: PortFrames;
   coastStep?: number;
   local?: boolean;
+  /** Offsets of the two worlds whose wells the main engine is steered through. */
+  wells?: [origin: number, target: number];
+  /** Collects the steered thrust of each step while a course is recorded. */
+  steered?: EngineArc[];
   cache: StepCache;
   cutoff: number;
   middle: number;
@@ -240,6 +250,9 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
     const max =
       grid || Math.abs(end - state.elapsed) / (atPort ? 32 : times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
     let tick = 0;
+    const well = powered && !atPort ? times.wells?.[direction === 1 ? 0 : 1] : undefined;
+    const push = norm(thrust);
+    const aim = scale(thrust, 1 / push);
     while ((end - state.elapsed) * direction > 1e-7) {
       // Changing burn lengths moves cutoff on each solver iteration. Once
       // clear of the gravity well, anchor the long coast steps to departure
@@ -251,6 +264,16 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
         if (span < 1e-7) continue;
       }
       let dt = direction * Math.min(span, Math.abs(end - state.elapsed));
+      let steered: Vec3 | undefined;
+      if (well !== undefined) {
+        const velocity = subtract(state.velocity, gravity.velocity(well, state.elapsed));
+        const position = subtract(state.position, gravity.position(well));
+        const mu = gravity.mu[well / 3];
+        // Turn at most a few degrees per step, however long the burn is.
+        if (mu) dt = direction * Math.min(Math.abs(dt), 0.12 * Math.sqrt(norm(position) ** 3 / mu));
+        steered = scale(steer(position, velocity, aim, mu, push, dt), push);
+        times.steered?.push({ start: Math.min(state.elapsed, state.elapsed + dt), end: Math.max(state.elapsed, state.elapsed + dt), thrust: steered });
+      }
       // Both shooting directions must land exactly on ignition and shutdown.
       // A short impulse can otherwise disappear within a multi-hour coast step.
       let extra: Vec3 | undefined;
@@ -268,7 +291,7 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
       }
       const cache = !times.coastStep || atPort || tick ? times.cache : undefined;
       if (extra) gravity.step(state, dt, ...extra, cache);
-      else if (powered) gravity.step(state, dt, ...acceleration, cache);
+      else if (powered) gravity.step(state, dt, ...(steered ?? acceleration), cache);
       else gravity.step(state, dt, 0, 0, 0, cache);
       if (state.impact) return null;
       samples?.push(copy(state));
@@ -276,6 +299,15 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
     }
   }
   return state;
+}
+
+/** Whether both halves of a flight join in the middle of the coast.
+ *
+ * A steered burn holds its direction for whole steps. Their number changes
+ * with its length, so its halves meet to a few metres and no closer. */
+function meets(a: Waypoint, b: Waypoint, steered: boolean, part = 1) {
+  const [gap, slip] = steered ? [0.02, 6e-7] : [0.001, part < 1 ? 2e-8 : 1e-7];
+  return norm(subtract(a.position, b.position)) <= gap * part && norm(subtract(a.velocity, b.velocity)) <= slip * part;
 }
 
 /** Match position and velocity in the middle of the ballistic coast.
@@ -292,7 +324,7 @@ function solve(
   capture: Vec3,
   local = false,
   fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames; timed?: boolean;
-    plan?: BurnPlan; direction: Vec3 },
+    plan?: BurnPlan; direction: Vec3; climbed?: Climbed; wells?: Schedule['wells'] },
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
@@ -317,8 +349,12 @@ function solve(
     impulse[i + 3] -= capture[i];
   }
   // Inverse Broyden updates learn the gravity correction without six extra
-  // full trajectory integrations at each iteration.
-  const matrix = impulse.map((_, i) => impulse.map((_, j) => Number(i === j)));
+  // full trajectory integrations at each iteration. A steered climb arrives
+  // here nearly solved, along with the slopes its search has measured.
+  const climbed = fixed?.climbed;
+  if (climbed) impulse = [...climbed.impulse];
+  times.wells = fixed?.wells;
+  const matrix = climbed ? climbed.matrix.map((row) => row.map((v) => -v)) : impulse.map((_, i) => impulse.map((_, j) => Number(i === j)));
   const apply = (v: number[]) => matrix.map((row) => row.reduce((sum, k, j) => sum + k * v[j], 0));
   let previous: number[] | undefined;
   let change: number[] = [];
@@ -345,7 +381,7 @@ function solve(
         last = fixed.plan?.brake ?? durationAtThrust(incoming, false);
       }
       const duration = end.elapsed - start.elapsed;
-      if (Math.min(first, last) < 1e-4 || (!fixed.timed && first + last > duration * (fixed.acceleration < G ? .9 : .35)) || duration - first - last < FLIP_SECONDS)
+      if (Math.min(first, last) < 1e-4 || (!fixed.timed && !climbed && first + last > duration * (fixed.acceleration < G ? .9 : .35)) || duration - first - last < FLIP_SECONDS)
         return null;
       times.cutoff = start.elapsed + first;
       times.brake = end.elapsed - last;
@@ -366,8 +402,7 @@ function solve(
     const a = halfArc(gravity, start, times, outbound);
     const b = halfArc(gravity, end, times, inbound);
     if (!a || !b) return null;
-    if (norm(subtract(a.position, b.position)) < 0.0005 && norm(subtract(a.velocity, b.velocity)) < 1e-8)
-      return { outbound, inbound, times };
+    if (meets(a, b, !!climbed, 0.5)) return { outbound, inbound, times };
     const residual = correction(a, b);
     if (previous) {
       const diff = previous.map((x, j) => x - residual[j]);
@@ -432,6 +467,93 @@ function transferPorts(gravity: Propagator, order: Order, start: State, end: Sta
   };
 }
 
+const wellsOf = (gravity: Propagator, order: Order): [number, number] =>
+  [3 * gravity.layout.indexOf(order.origin), 3 * gravity.layout.indexOf(order.target)];
+
+/** How long Auto takes for a trip, from the range between the worlds. */
+function usualDuration(order: Order, range: number) {
+  return transferDuration(range, order.drive, order.cruiseKmS) * (order.longCoast ? (range < 1_000_000 ? 1.5 : 2) : 1);
+}
+
+function departureArcs(order: Order): PortArcs {
+  const release = order.parkingPeriod || order.stationSlot !== undefined;
+  return order.approach ? (release ? 'release' : 'open') : (release ? 'both' : 'arrival');
+}
+
+/** A climb that is steered through both wells, and that may keep the engine on
+ * for any share of the trip. Every exit is worth trying: against her own orbit
+ * a weak drive needs twice the fuel she needs along it, and the same goes for
+ * the side on which she meets the berth. Yields them from the cheapest up. */
+function* steeredCourses(gravity: Propagator, order: Order, exits: { window: number; count: number }[], wait: State[]) {
+  const { target, drive, plan, timing } = order;
+  const wells = wellsOf(gravity, order);
+  const [from, to] = wells;
+  const acceleration = drive * G;
+  const first = wait[exits[0].count - 1], final = wait[exits.at(-1)!.count - 1];
+  gravity.seek(first.elapsed);
+  const range = norm(subtract(gravity.position(to), first.position));
+  const share = plan?.share;
+  const local = range < 1_000_000;
+  const fixed = timing ? timing.burn + timing.coast + timing.brake : plan?.duration;
+  const usual = fixed ?? usualDuration(order, range);
+  const burn = timing?.burn ?? plan?.burn, brake = timing?.brake ?? plan?.brake;
+  const longest = share === undefined ? usual * 1.3 + 7200
+    : 2.5 * Math.sqrt(range / (acceleration * (share / 2) * (1 - share / 2))) + 36000;
+  const paths = new BodyPaths(gravity, first.elapsed, final.elapsed + longest, [from / 3, to / 3]);
+  const guess = share === undefined ? usual : longest / 2.5;
+  const near = stationAt(gravity, target, first.elapsed + guess,
+    add(first.position, scale(gravity.velocity(to, first.elapsed + guess), guess)));
+  const slot = order.destinationSlot ?? (local ? (near.slot + 1) % 8 : near.slot);
+  const portArcs = departureArcs(order);
+  const ground = gravity.layout.nodes[from / 3].body.radiusKm * 1.02;
+  // Seconds the berth at the far end takes to come round. A gate off a world
+  // that she meets in passing has none.
+  const turn = order.approach ? undefined
+    : TAU * Math.sqrt(stationRadius(gravity.layout.nodes[to / 3].body) ** 3 / gravity.mu[to / 3]);
+  const fly = (exit: (typeof exits)[number], duration?: number) => {
+    const start = wait[exit.count - 1];
+    const climbed = climb(paths, {
+      acceleration, start, share, duration, origin: from / 3, target: to / 3,
+      burn, brake, turn,
+      release: !!terminalTime(portArcs, true), capture: !!terminalTime(portArcs, false),
+      arrive: (span) => arrivalAt(gravity, order, start, start.elapsed + span, slot).state,
+    });
+    return climbed && climbed.low > ground ? { exit, climbed } : null;
+  };
+  const cost = (a: { climbed: Climbed } | null) => a?.climbed.deltaV ?? Infinity;
+  const found = exits.map((exit) => fly(exit, share === undefined ? usual : undefined));
+  // Auto may also arrive a little sooner or later, when the berth comes round
+  // to the side where she meets it gently.
+  if (share === undefined && fixed === undefined && burn === undefined && brake === undefined) {
+    const best = found.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    if (best && turn && turn < usual / 3) {
+      let steps = 0;
+      for (const step of [-4, -3, -2, -1, 1, 2, 3]) {
+        const later = fly(best.exit, usual + (turn * step) / 8);
+        if (cost(later) < Math.min(...found.map(cost))) steps = step;
+        found.push(later);
+      }
+      const at = exits.indexOf(best.exit);
+      for (const beside of [-1, 1]) {
+        const exit = exits[(at + beside + exits.length) % exits.length];
+        if (steps && exit !== best.exit) found.push(fly(exit, usual + (turn * steps) / 8));
+      }
+    }
+  }
+  for (const hit of found.filter((a) => a !== null).sort((a, b) => cost(a) - cost(b))) {
+    const { exit, climbed } = hit;
+    const start = wait[exit.count - 1];
+    const port = arrivalAt(gravity, order, start, start.elapsed + climbed.duration, slot);
+    const arcs = solve(gravity, start, port.state, timing?.burn ?? 0, timing?.brake ?? 0, [0, 0, 0], [0, 0, 0], false, {
+      acceleration, timed: !!timing, portArcs, ports: transferPorts(gravity, order, start, port.state, portArcs), plan,
+      direction: [1, 0, 0], climbed, wells,
+    });
+    const course = arcs &&
+      integrateCourse(gravity, order, start, wait.slice(0, exit.count), port, arcs.times, arcs.outbound, arcs.inbound);
+    if (course) yield { course, window: exit.window };
+  }
+}
+
 function attempt(gravity: Propagator, order: Order, start: State, wait: State[], timeScale = 1): Course | null {
   const { origin, target, drive } = order;
   const limit = drive * G;
@@ -445,7 +567,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[],
   // three components of the inherited departure and orbital arrival speeds.
   const timing = order.timing;
   const duration = timing ? timing.burn + timing.coast + timing.brake : order.plan?.duration ??
-    transferDuration(range, drive, order.cruiseKmS) * timeScale * (order.longCoast ? (local ? 1.5 : 2) : 1);
+    usualDuration(order, range) * timeScale;
   const arrival = start.elapsed + duration;
   const targetVelocity = gravity.velocity(offset, arrival);
   const approach = add(start.position, scale(targetVelocity, duration));
@@ -470,8 +592,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[],
   );
   let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
   if (order.constantDrive) {
-    const release = order.parkingPeriod || order.stationSlot !== undefined;
-    const portArcs = order.approach ? (release ? 'release' : 'open') : (release ? 'both' : 'arrival');
+    const portArcs = departureArcs(order);
     const arcs = solve(gravity, start, end, timing?.burn ?? first, timing?.brake ?? last, escape, capture, false, {
       acceleration: limit,
       timed: !!timing,
@@ -504,7 +625,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[],
 export type StationBurns = Pick<
   Course,
   'portArcs' | 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound' | 'burns'
-> & { lateral?: boolean; swing?: string };
+> & { lateral?: boolean; swing?: string; steered?: boolean | EngineArc[] };
 
 export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
   const { departure } = burns;
@@ -568,6 +689,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
       ports:
         burns.lateral && burns.portArcs ? transferPorts(gravity, order, start, port.state, burns.portArcs) : undefined,
       coastStep: burns.portArcs ? (arrival - departure) / coastSteps : undefined,
+      wells: burns.steered ? wellsOf(gravity, order) : undefined,
     },
     outbound,
     inbound,
@@ -594,13 +716,13 @@ function integrateCourse(
   const source = gravity.layout.indexOf(origin) * 3;
   const samples = [...wait];
   const reverse = [end];
+  if (times.wells) times.steered = [];
   if (!halfArc(gravity, start, times, outbound, samples) || !halfArc(gravity, end, times, inbound, reverse))
     return null;
   // Saved burns must still join the same ballistic arc at the midpoint.
   const left = samples.at(-1)!,
     right = reverse.at(-1)!;
-  if (norm(subtract(left.position, right.position)) > 0.001 || norm(subtract(left.velocity, right.velocity)) > 1e-7)
-    return null;
+  if (!meets(left, right, !!times.wells)) return null;
   reverse.pop();
   samples.push(...reverse.reverse());
   const originPath: Vec3[] = [];
@@ -624,6 +746,7 @@ function integrateCourse(
     ...(order.delay && { schedule: { delay: order.delay, epoch: order.epoch } }),
     ...(order.approach && { approach: order.approach }),
     ...(times.burns?.length && { burns: times.burns }),
+    ...(times.steered && { steered: times.steered.sort((a, b) => a.start - b.start) }),
     ...(times.portArcs && { portArcs: times.portArcs }),
     ...(times.ports && { ports: times.ports }),
     origin,
@@ -678,7 +801,11 @@ function launch(gravity: Propagator, order: Order, start: State, wait: State[], 
   return leg && joinFlyby(leg, release, pass);
 }
 
-export class NoCourseError extends Error {}
+export class NoCourseError extends Error {
+  constructor(message: string, readonly needed?: number) {
+    super(message);
+  }
+}
 
 /** How far the cost of a trip can differ between departure windows, in
  * circular speeds at both ends. With a margin over the 2.1 ever seen. */
@@ -847,8 +974,13 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const flexible = lunar && drive < 1 && !order.timing && !order.cruiseKmS &&
     !plan?.duration && !plan?.burn && !plan?.brake;
   const retry: { window: number; count: number }[] = [];
-  const check = (window: number, count: number, timeScale = 1) => {
-    const course = launch(gravity, order, wait[count - 1], wait.slice(0, count), timeScale);
+  // Added burns and a flyby keep one direction per burn, and so do full power
+  // flights on Auto: a strong drive leaves the well before it could turn.
+  const steering = order.constantDrive && !plan?.assist && !plan?.nodes.length &&
+    (drive < 1 || [plan?.share, plan?.duration, plan?.burn, plan?.brake].some((v) => v !== undefined));
+  const exits: { window: number; count: number }[] = [];
+  const check = (window: number, count: number, timeScale = 1, flown?: Course) => {
+    const course = flown ?? launch(gravity, order, wait[count - 1], wait.slice(0, count), timeScale);
     if (!course && flexible && timeScale === 1) retry.push({ window, count });
     // The exit instrument also opens on an untouched, automatic flight.
     if (course && (plan || course.ports?.release)) course.window = window;
@@ -866,7 +998,10 @@ export function planCourse(system: StarSystem, order: Order): Course {
     return undefined;
   };
   for (let window = 0; window < windows; window++) {
-    if (heading) {
+    if (steering) {
+      if (plan?.window === undefined || plan.window === window) exits.push({ window, count: wait.length });
+      if (plan?.window === window) break;
+    } else if (heading) {
       const velocity = subtract(start.velocity, gravity.velocity(offset, start.elapsed));
       ranked.push({ window, count: wait.length, score: dot(velocity, heading) });
     } else if (plan?.window === undefined || plan.window === window) {
@@ -889,6 +1024,21 @@ export function planCourse(system: StarSystem, order: Order): Course {
     }
     if (start.impact) break;
   }
+  if (exits.length) {
+    for (const { course, window } of steeredCourses(gravity, order, exits, wait)) {
+      const good = check(window, 0, 1, course);
+      if (good) return good;
+      if (good === null || Number.isFinite(needed)) break;
+    }
+    if (plan?.share !== undefined && !Number.isFinite(needed))
+      throw new NoCourseError('No clear course with the engine on for that share of the trip. Try another share or exit.');
+    // Fall back on burns in one fixed direction.
+    if (!Number.isFinite(needed) && !Number.isFinite(requiredG)) for (const { window, count } of exits) {
+      const course = check(window, count);
+      if (course) return course;
+      if (course === null) break;
+    }
+  }
   for (const { window, count } of ranked.sort((a, b) => b.score - a.score)) {
     const course = check(window, count);
     if (course) return course;
@@ -904,7 +1054,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
   }
   if (Number.isFinite(needed))
     throw new NoCourseError(
-      'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.',
+      'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.', needed,
     );
   if (Number.isFinite(requiredG) && plan?.brake && !plan.burn)
     throw new NoCourseError('Braking needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Allow more time.');

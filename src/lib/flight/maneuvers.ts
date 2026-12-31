@@ -22,6 +22,9 @@ export interface BurnPlan {
   burn?: number;
   /** Total braking time, including port jets. Omit for automatic capture. */
   brake?: number;
+  /** Share of the flight with the engine on, from 0 to 1. At 1 she burns half
+   * the way and brakes the other half. The flight time follows from it. */
+  share?: number;
   nodes: Maneuver[];
 }
 export interface EngineArc {
@@ -39,6 +42,7 @@ export interface Flyby {
 }
 export const TURN = 60;
 export const MAX_NODES = 3;
+export const MIN_SHARE = 0.02;
 export function burnLabel(course: Course, index: number) {
   return course.flyby && index === 0 ? 'Boost' : 'Burn ' + (index + 1 - Number(!!course.flyby));
 }
@@ -68,6 +72,8 @@ export function validPlan(plan: BurnPlan, drive: number) {
     (plan.duration === undefined || (plan.duration >= 600 && plan.duration <= 3650 * 86400)) &&
     (plan.burn === undefined || (plan.burn > 0 && plan.burn <= maxBurn(drive))) &&
     (plan.brake === undefined || (plan.brake > PORT_SECONDS && plan.brake <= maxBurn(drive))) &&
+    (plan.share === undefined || (plan.share >= MIN_SHARE && plan.share <= 1 && !plan.assist && !plan.nodes.length &&
+      plan.duration === undefined && plan.burn === undefined && plan.brake === undefined)) &&
     plan.nodes.length <= MAX_NODES && plan.nodes.every(n =>
       n.at >= 0.01 && n.at <= 0.99 && n.seconds >= 10 && n.seconds <= 1200 &&
       n.g >= 0.05 && n.g <= drive && Math.abs(n.angle) <= 180);

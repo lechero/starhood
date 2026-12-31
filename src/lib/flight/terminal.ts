@@ -86,11 +86,45 @@ export interface PortFrames {
   capture?: PortFrame;
 }
 
+/** The step of a steered burn that holds a given time. */
+function steeredAt(arcs: NonNullable<Course['steered']>, t: number) {
+  let low = 0, high = arcs.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (arcs[middle].start <= t) low = middle;
+    else high = middle - 1;
+  }
+  return arcs[low];
+}
+
+/** Where the main engine points at either end of its two burns. A burn in one
+ * fixed direction has the same answer at both. */
+export function engineAim(c: Course, at: 'release' | 'cutoff' | 'brake' | 'capture'): Vec3 {
+  const departing = at === 'release' || at === 'cutoff';
+  const arcs = c.steered;
+  if (!arcs?.length) return departing ? c.outbound : c.inbound;
+  const t = at === 'release' ? -Infinity : at === 'cutoff' ? c.cutoff - 1e-3 : at === 'brake' ? c.brake + 1e-3 : Infinity;
+  return steeredAt(arcs, t).thrust;
+}
+
+/** The attitude of a steered burn. The thrust itself is held for a step at a
+ * time. The bow swings evenly from the middle of one step to the next. */
+export function steeredBow(c: Course, t: number): Vec3 {
+  const arcs = c.steered!;
+  const i = arcs.indexOf(steeredAt(arcs, t));
+  const middle = (n: number) => (arcs[n].start + arcs[n].end) / 2;
+  const j = t < middle(i) ? i - 1 : i + 1;
+  const beside = arcs[j];
+  if (!beside || (beside.start < c.cutoff) !== (arcs[i].start < c.cutoff)) return arcs[i].thrust;
+  const u = Math.abs((t - middle(i)) / (middle(j) - middle(i)));
+  return arcs[i].thrust.map((v, k) => v + (beside.thrust[k] - v) * u) as Vec3;
+}
+
 export function thrustAt(c: Course, t: number): Vec3 {
   if (t < c.departure || t >= c.arrival) return [0, 0, 0];
   if (t >= c.cutoff && t < c.brake) return c.burns?.find(b => t >= b.start && t < b.end)?.thrust ?? [0, 0, 0];
   const thrust = t < c.cutoff ? c.outbound : c.inbound;
-  if (!portThrust(c, t)) return thrust;
+  if (!portThrust(c, t)) return c.steered?.length ? steeredAt(c.steered, t).thrust : thrust;
   const port = t < c.cutoff ? c.ports?.release : c.ports?.capture;
   return portAcceleration(port?.outward ?? thrust);
 }
