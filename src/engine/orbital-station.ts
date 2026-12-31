@@ -18,6 +18,7 @@ import { makeMiningYard } from './mining-yard';
 import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
+import { stock, taken } from './shelf';
 import type { Port } from './ship-ports';
 import { paneLights, StationKit, type P } from './station-kit';
 
@@ -504,11 +505,22 @@ export function stationMaterial(sunlight: Vector3) {
 /** An optional set of berths fitted to the ends of the transfer arms, in station metres. */
 export interface StationPier {
   setback: number;
+  /** The shapes of the ships that lie there, one at a time. They are kept, and `make` finds them ready. */
+  parts?: (port?: Port) => Generator<void>;
   make: (material: ShaderMaterial) => {
     root: Object3D;
     update: (port: Port, berth?: Berth, elapsed?: number) => void;
     dispose: () => void;
   };
+}
+
+const stationKey = (port: Port, reserveSlip: Berth | false) =>
+  facilityKey(port) + (reserveSlip ? '/' + reserveSlip : '');
+const slipOf = (berth?: Berth) => (berth === 'slip-1' || berth === 'slip-2' ? berth : false);
+/** Builds the station she is moored at ahead of the view that shows it. */
+export function buildStation(port: Port, berth: Berth | undefined, setback = 0) {
+  const slip = slipOf(berth);
+  stock('Station/' + stationKey(port, slip) + '/' + setback, () => stationGeometry(port, slip, true, 1, setback));
 }
 
 export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pier?: StationPier } = {}) {
@@ -551,11 +563,12 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
         sign.scale.setScalar(scale);
         sign.position.set(0, axial(188, scale), rimRadius(port) * scale);
       }
-      const reserveSlip = berth === 'slip-1' || berth === 'slip-2' ? berth : false;
-      const key = facilityKey(port) + (reserveSlip ? '/' + reserveSlip : '');
+      const reserveSlip = slipOf(berth);
+      const key = stationKey(port, reserveSlip);
       if (key === current) return;
       mesh.geometry.dispose();
-      mesh.geometry = stationGeometry(port, reserveSlip, twinArms, 1, pier?.setback);
+      const build = () => stationGeometry(port, reserveSlip, twinArms, 1, pier?.setback);
+      mesh.geometry = twinArms ? taken('Station/' + key + '/' + (pier?.setback ?? 0), build) : build();
       mesh.name = port.name;
       yard?.dispose();
       const mine = miningBerth(port);

@@ -23,6 +23,8 @@ export const storeShip = (profile?: DeckProfile): StoreShip | undefined =>
           instruments: profile.game?.instruments,
           pace: profile.game?.pace,
           fuel: profile.game?.startFuel,
+          // A game opens in port, on a phone as often as not. Its deck asks once a chart is up.
+          compare: !profile.game,
         },
       }
     : undefined;

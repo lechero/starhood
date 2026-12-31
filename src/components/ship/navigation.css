@@ -207,7 +207,7 @@
 @media (max-width:550px) {
   .sd .sd-time {min-width:0;}
   .sn-orbit {font-size:10px;}
-  .sd .sd-console:not([data-expanded]) .sd-actions:has(button[aria-label$="orbit"]) button {font-size:11px; padding-inline:6px;}
+  .sd .sd-console:not([data-expanded]) .sd-actions:has(.sd-run-orbit) button {font-size:11px; padding-inline:6px;}
 }
 
 /* Keep the zoom and angle controls in place as the instruments change. */

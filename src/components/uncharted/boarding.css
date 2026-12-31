@@ -1,0 +1,51 @@
+/* From the tap that starts the game to the first picture of the ship, behind
+   the deck's own keys. What moves here moves by transform and opacity alone:
+   the page is busy, and only those keep going while it is. */
+@keyframes uc-boot-turn {to {transform:rotate(1turn)}}
+@keyframes uc-boot-come {from {opacity:0;transform:translateY(10px)}}
+@keyframes uc-boot-lift {to {opacity:0;transform:translateY(-18px) scale(.98)}}
+@scope (:root) {
+.sd:has(> .uc-boot-card) {z-index:9}
+.sd > div.uc-boot {position:absolute;inset:0;z-index:1}
+.uc-boot {
+  display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;padding-bottom:290px;overflow:hidden;text-align:center;color:#e9f4ff;
+  background:
+    radial-gradient(120% 46% at 50% 118%,#5fd0ff,#1c6fae 26%,#0b355c 48%,transparent 72%),
+    radial-gradient(1.6px 1.6px at 18% 22%,#dcefff,transparent),radial-gradient(1.2px 1.2px at 71% 14%,#bfe0ff,transparent),
+    radial-gradient(1.4px 1.4px at 84% 41%,#e8f5ff,transparent),radial-gradient(1px 1px at 33% 58%,#a9cbea,transparent),
+    radial-gradient(1.2px 1.2px at 8% 71%,#cfe6ff,transparent),radial-gradient(1px 1px at 57% 33%,#a9cbea,transparent),
+    radial-gradient(1.5px 1.5px at 46% 9%,#e8f5ff,transparent),radial-gradient(1px 1px at 91% 66%,#bfe0ff,transparent),
+    linear-gradient(#030a16,#061627);
+  transition:opacity .55s ease-out;
+}
+.uc-boot[data-seen] {opacity:0;pointer-events:none}
+.uc-boot-pip {position:relative;display:grid;place-items:center;width:132px;height:132px;margin-bottom:10px;border-radius:50%;background:radial-gradient(#12395a,#081a2d 70%);box-shadow:inset 0 0 0 1px #8fdcff33}
+.uc-boot-pip img {width:96px;height:96px}
+.uc-boot-pip::before {content:'';position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(transparent 55%,#8be4ff);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));animation:uc-boot-turn 1.5s linear infinite}
+.uc-boot strong {font:680 24px/1.15 var(--font-sans);letter-spacing:-.02em;color:#fff}
+.uc-boot-news {font:500 14.5px/1.4 var(--font-sans);color:#bcd8ee}
+:scope:not([data-captain=back]) .uc-boot-back,:scope[data-captain=back] .uc-boot-new {display:none}
+
+/* The opening card is for a new captain. Its double on the deck takes over without moving. */
+:scope[data-captain=back] .uc-boot-card {display:none}
+:scope:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {visibility:hidden}
+.uc-boot-card .uc-face {pointer-events:none}
+:scope[data-served] .uc-veil .uc-story[data-intro=true] {animation:none}
+/* Pressed before the deck stood: the card makes way, and Pip has the word until the ship is there. */
+:scope[data-command] .uc-boot-card {pointer-events:none;animation:uc-boot-lift .3s ease-in both}
+:scope[data-command]:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {visibility:visible;animation:uc-boot-come .45s .16s ease-out backwards}
+/* Nothing to zoom yet, and her name would run under these keys. */
+.sd > .uc-boot:not([data-seen]) ~ :is(.am-zoom,.sd-zoom) {visibility:hidden}
+@media (max-height:480px) {
+  /* Clear of what Pip says beside the ship. */
+  .sd > div.uc-boot {padding-left:38%}
+  .uc-boot {padding-bottom:24px}
+  .uc-boot-pip {width:92px;height:92px;margin-bottom:2px}
+  .uc-boot-pip img {width:66px;height:66px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .uc-boot-pip::before,:scope[data-command]:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {animation:none}
+  :scope[data-command] .uc-boot-card {opacity:0;animation:none}
+  .uc-boot {transition:none}
+}
+}

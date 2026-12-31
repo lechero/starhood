@@ -7,6 +7,11 @@
 export type Point = readonly [x: number, y: number];
 
 export const PLATE = { width: 1672, height: 941 } as const;
+/** What an upright phone can show of it: the copies that scripts/homepage-phone-pictures.ts cuts out. The
+ * still and the plate begin so far from the left that `object-position: 8%` means the same place in both. */
+export const UPRIGHT = '(max-aspect-ratio: 2/3)';
+export const PHONE = { x: 56, y: 0, width: 972, height: 941 } as const;
+export const PHONE_SKY = { x: 506, y: 0, width: 660, height: 700 } as const;
 export const SUN: Point = [122, 604];
 
 // The limb of the Earth is one circle, through three points of the painting.

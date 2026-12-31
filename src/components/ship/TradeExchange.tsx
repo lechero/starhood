@@ -35,7 +35,6 @@ import {
 } from '~/lib/flight/ship-upgrades';
 import { cr, countdown, type ShuttleControls } from './FreightPanel';
 import { manifest } from '~/lib/flight/ship-traffic';
-import './exchange.css';
 
 const tabs = ['Markets', 'Contracts', 'Upgrades', 'Ledger'] as const;
 const assets: Asset[] = ['aurora', ...petrels, ...mines.map((m) => m.id)];

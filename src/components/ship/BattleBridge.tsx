@@ -6,7 +6,6 @@ import { clock, isRound, metresPerSecond as speed } from '~/engine/vessel-battle
 import { AdmiralOrders, ReconOrders, OrderPrompt } from './AdmiralOrders';
 import { BattleIcon, contactClass } from './BattleIcon';
 import type { createBattleControls } from './VesselBattle';
-import './battle-bridge.css';
 
 const stations = [
   { name: 'Helm', label: 'Helm', color: '#ffca80', icon: 'compass', officer: 'Lt. Imani', duty: 'Ship handling' },

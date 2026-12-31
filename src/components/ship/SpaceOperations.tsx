@@ -19,7 +19,6 @@ import {
   type RecipeId,
 } from '~/lib/flight/ship-industry';
 import { standings, zones, type Watch } from '~/lib/vessel/security';
-import './space-operations.css';
 
 export type SpaceTab = SpaceMode | 'build';
 const tabs = [

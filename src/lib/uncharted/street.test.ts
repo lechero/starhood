@@ -19,7 +19,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...stationFiles(),
     ...paintings().flatMap((one) => [one.file, one.small]),
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
-    ...Object.values(faces).flatMap((one) => [one.file, one.round]),
+    ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
   ];
   const actual = readdirSync('public/uncharted', { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.webp'))

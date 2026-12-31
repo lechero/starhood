@@ -11,7 +11,6 @@ import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
 import { battleKit, materialIds, materials, type Industry } from '~/lib/flight/ship-industry';
 import { span } from '~/lib/story/story';
-import './operations-board.css';
 
 // The first board of the desk: the one thing to do next, what is already
 // under way, and everything that can be started from here.

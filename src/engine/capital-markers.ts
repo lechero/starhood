@@ -273,6 +273,8 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
     shown: new Set<string>(),
     // The hulls of the ring were drawn in the last frame, and can be pointed at.
     ringed: false,
+    // Somebody still stands there as a symbol who should have her own model.
+    waiting: false,
     update(
       local: ReturnType<typeof localFrame> | MarkerFrame | null,
       camera: PerspectiveCamera,
@@ -280,8 +282,11 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
       visibility: number,
       dt = 0,
       reduced = true,
+      /** Leaves the symbols for now: a model takes longer to build than a picture may take. */
+      held = false,
     ) {
       this.shown.clear();
+      this.waiting = false;
       // The hulls of the ring are drawn while the ring is, and thin out with
       // it. A ship on a run in open space is drawn on any chart of her world.
       const blended = local && !('ring' in local);
@@ -310,7 +315,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         (hull, ship) => counted.get(ship.merchant ?? hull) ?? ESTIMATE,
       );
       // One new model a frame, so a chart full of strangers opens without a stall.
-      let building = true;
+      let building = !held;
       // Where the Admiral's ships cross, the nearer hull hides the other.
       const order = local.view?.follow?.admiral ? marked.toSorted((a, b) => a.p.depth - b.p.depth) : undefined;
       for (const mark of marked) {
@@ -319,6 +324,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         const unit = unitOf(p.ship);
         if (px < 1) continue;
         let built = full.has(unit) ? models.get(unit) : undefined;
+        if (!built && full.has(unit) && !building) this.waiting = true;
         if (!built && full.has(unit) && building) {
           building = false;
           const made = (built = build(p.ship, dot));

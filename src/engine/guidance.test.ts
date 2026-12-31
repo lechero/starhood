@@ -36,6 +36,63 @@ afterEach(() => {
   Planner.instances.length = 0;
 });
 
+describe('the flights to compare with', () => {
+  const busy = () => Planner.instances.filter((planner) => !planner.terminate.mock.calls.length);
+
+  it('solves only the flight picked until somebody looks at the others', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, false, 'moon', true);
+    nav.compareAll(false);
+    nav.plan('moon', 1);
+    expect(busy().map((planner) => planner.order.target)).toEqual(['moon']);
+    // Another pick does not wait for the first one to land.
+    nav.plan('mars', 1);
+    expect(busy().map((planner) => planner.order.target)).toEqual(['moon', 'mars']);
+    busy()[1].finish();
+    expect(nav.course?.target).toBe('mars');
+    expect(busy()).toHaveLength(1);
+    // Her load changed: that one again, and no other.
+    nav.replan();
+    expect(busy().map((planner) => planner.order.target)).toEqual(['mars']);
+    busy()[0].finish();
+    expect(busy()).toHaveLength(0);
+    expect(Object.keys(nav.snapshot().options)).toEqual(['mars']);
+
+    // A chart opens: four side by side, each at another world, and Mars is not solved twice.
+    nav.compareAll(true);
+    const worlds = busy().map((planner) => planner.order.target);
+    expect(new Set(worlds).size).toBe(4);
+    expect(worlds).not.toContain('mars');
+    // It closes: each hands in what it has and goes home.
+    nav.compareAll(false);
+    for (const planner of busy()) planner.finish();
+    expect(busy()).toHaveLength(0);
+    expect(Object.keys(nav.snapshot().options)).toHaveLength(5);
+    nav.stopWorker();
+  });
+
+  it('sends a phone half the planners', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    launch(8);
+    expect(Planner.instances).toHaveLength(2);
+  });
+
+  it('gives up on the flight picked alone when a planner fails', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    const nav = new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, false, 'moon', true);
+    nav.compareAll(false);
+    nav.plan('moon', 1);
+    Planner.instances[0].onerror();
+    expect(Object.keys(nav.snapshot().options)).toEqual(['moon']);
+    nav.compareAll(true);
+    expect(busy()).toHaveLength(4);
+    nav.stopWorker();
+  });
+});
+
 describe('navigation orders', () => {
   it('schedules a checked slot without advancing time, keeps it while editing, and rejects stale choices', () => {
     vi.stubGlobal('Worker', Planner);

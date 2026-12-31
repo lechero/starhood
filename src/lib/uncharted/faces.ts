@@ -1,4 +1,4 @@
-import { people, stationNames } from './crew';
+import { officers, people, stationNames } from './crew';
 import { keepers, type KeeperId } from './towns';
 
 // The portraits of /uncharted: one row for everybody who has a face. The
@@ -15,6 +15,8 @@ export const pipPortrait = '/uncharted/pip.webp';
 export interface Face {
   /** The large picture, 512 × 640. */
   file: string;
+  /** Large enough for a card on a phone, 400 × 500. The officers have one: they are the first thing a new captain sees. */
+  card?: string;
   /** The small round one, 96 × 96, clear outside the circle. */
   round: string;
   /** Names the person and the role, and says what the picture shows. */
@@ -83,6 +85,7 @@ const row = (id: string, name: string, role: string, brief: string): [string, Fa
   {
     file: folder + id + '.webp',
     round: folder + id + '-small.webp',
+    ...(officers.some((o) => o.id === id) && { card: folder + id + '-card.webp' }),
     // "The broker" already says the role.
     alt: (name.toLowerCase().includes(role.toLowerCase()) ? name : name + ', ' + role.toLowerCase()) + '. ' + brief,
     brief,

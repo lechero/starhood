@@ -22,12 +22,14 @@ export const PICTURE_FRAGMENT = /* glsl */ `
   out vec4 color;
   uniform sampler2D plate, built;
   uniform vec2 size;
+  // The part of the painting that was loaded.
+  uniform vec4 held;
   uniform vec3 limb;
   uniform vec2 sun;
   uniform float time, bloom;
   uniform vec4 torches[3];
   ${NOISE}
-  vec3 paint(vec2 p) { return texture(plate, p / size).rgb; }
+  vec3 paint(vec2 p) { return texture(plate, (p - held.xy) / held.zw).rgb; }
   float solid(vec2 p) { return texture(built, p / size).r; }
   void main() {
     vec3 c = paint(at);

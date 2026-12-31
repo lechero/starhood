@@ -1,6 +1,8 @@
 import { useLocation } from '@solidjs/router';
 import { Loading, Show, createSignal, lazy, onSettled } from 'solid-js';
 import { ShipDeck } from './ShipDeck';
+import { desks } from './desks';
+import { FleetDesks } from './later-desks';
 
 const Commission = lazy(() => import('../living/LivingSol').then(m => ({ default: m.LivingSol })));
 
@@ -12,7 +14,7 @@ export function FlightRoute(props: { admiral?: boolean }) {
   onSettled(() => { setReady(true); });
   return (
     <Show when={new URLSearchParams(location.search).get('career') === '1'}
-      fallback={<ShipDeck unified={props.admiral} admiral={props.admiral} />}>
+      fallback={<FleetDesks value={desks}><ShipDeck unified={props.admiral} admiral={props.admiral} /></FleetDesks>}>
       <Show when={ready()}>
         <Loading fallback={<main class="sh-viewer">Opening Living Sol…</main>}>
           <Commission commissioned />

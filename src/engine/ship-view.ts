@@ -171,7 +171,8 @@ import { callSigns } from './aurora/squadrons';
 import { metresPerUnit as auroraMetresPerUnit } from './aurora/shell';
 import type { PlayerHull, PlayerHullSpec } from './player-hull';
 import { createSky } from './sky';
-import { makeGlowTexture } from './textures';
+import { makeGlowTexture, picturesIn } from './textures';
+import { handheld } from './turns';
 import {
   courseTracks,
   courseFrame,
@@ -876,7 +877,12 @@ export function shipView(
     portView = new Quaternion();
   const grid = eclipticGrid();
   const piers = orbitStations();
-  const fleet = capitalMarkers(dot, DETAIL_BUDGET[matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine']);
+  const phone = handheld();
+  const fleet = capitalMarkers(dot, DETAIL_BUDGET[phone ? 'coarse' : 'fine']);
+  let hullsTurn = false;
+  // From 1, close by the ship, to 0, where the camera belongs.
+  let closeness = 0,
+    drawingBack = false;
   // The stylesheet fades the chart's edges under the instrument bands. Names
   // and hulls keep to the part it leaves clear.
   function scopeFade() {
@@ -915,6 +921,23 @@ export function shipView(
   const director = new TransitCamera();
   const arrivalView = new Quaternion();
   let tracking: Course | undefined;
+
+  // A new text node has the browser look at every rule about what is inside
+  // what, all over the page. The same node with other words in it does not.
+  function reword(element: HTMLElement, words: string) {
+    const text = element.firstChild;
+    if (!(text instanceof Text)) element.textContent = words;
+    else if (text.data !== words) text.data = words;
+  }
+  // A style that is written has to be worked out again, also when it says the same.
+  const written = new Map<HTMLElement, Map<string, string>>();
+  function write(element: HTMLElement, name: string, value: string) {
+    let known = written.get(element);
+    if (!known) written.set(element, (known = new Map()));
+    if (known.get(name) === value) return;
+    known.set(name, value);
+    element.style.setProperty(name, value);
+  }
 
   const navPoint = new Vector3();
   const anchor = new Vector3();
@@ -1035,15 +1058,32 @@ export function shipView(
     controlBoxes ??= measureOverlays();
     return beaconBlock ? [...controlBoxes, beaconBlock] : controlBoxes.slice();
   }
+  // Finding them means asking every element of the deck. On a phone a list may
+  // be a quarter of a second old; where they are is read for every picture.
+  // A deck that stands still after such a picture is drawn once more, or a card
+  // that opened meanwhile would lie over the names of the chart.
+  const listed = new Map<string, { at: number; controls: Element[] }>();
+  let relist = 0;
+  function controlsOf(selector: string) {
+    const known = listed.get(selector);
+    const now = performance.now();
+    if (known && now - known.at < (phone ? 250 : 0)) {
+      clearTimeout(relist);
+      relist = window.setTimeout(wake, 260);
+      return known.controls;
+    }
+    const controls = [...frame.parentElement!.querySelectorAll(selector)];
+    listed.set(selector, { at: now, controls });
+    return controls;
+  }
   // Measure only the controls that overlap the map. Canvas coordinates
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale), .sd-nav[data-open], .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .lb, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale), .sd-nav[data-open], .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .lb, .am-grid-scale, .am-command, .sb-track, .sb-notes li, .uc-bubble',
   ) {
     const box = within.getBoundingClientRect();
-    const controls = frame.parentElement!.querySelectorAll(selector);
-    return Array.from(controls, (control) => {
+    return Array.from(controlsOf(selector), (control) => {
       const rect = control.getBoundingClientRect();
       return {
         editor: control.hasAttribute('data-route-editor'),
@@ -1407,6 +1447,21 @@ export function shipView(
     cancelZoom,
     zoom(direction: 'in' | 'out', repeat = false) {
       requestZoom(direction === 'in' ? -1 : 1, !repeat, true);
+    },
+    /** The graphics chip has the materials, or takes too long for anyone to wait. */
+    ready: () => Promise.race([renderer.compileAsync(scene, camera), new Promise((go) => setTimeout(go, 1500))]),
+    /** Hands the pictures to the graphics chip one at a time, so that the first view does not do it all at once. */
+    *upload(): Generator<void> {
+      for (const picture of picturesIn(scene)) {
+        renderer.initTexture(picture);
+        yield;
+      }
+    },
+    /** Stands close by her, and goes from there to where the captain left the camera. */
+    drawBack(go: boolean) {
+      closeness = 1;
+      drawingBack = go;
+      wake();
     },
     zoomStop(index: number, fine = !Number.isInteger(index)) {
       if (unifiedZoom()) return seekVessel(index, fine);
@@ -2034,6 +2089,11 @@ export function shipView(
       }
       const moving = input.update(reduced.matches ? 10 : dt);
       let displayed = zoomControl.display(input.distance, dt, reduced.matches);
+      if (closeness) {
+        // A finger on the view wants it now.
+        if (drawingBack) closeness = reduced.matches ? 0 : toward(closeness, 0, dt / (input.pressed ? 0.3 : 3));
+        displayed *= 1 - 0.42 * smooth(closeness);
+      }
       // A manual tilt or a scale change owns the camera until Recenter.
       if (next === 'ship' && autoFrame) {
         if (Math.abs(input.azimuth - lastAzimuth) > 1e-5 || Math.abs(input.polar - lastPolar) > 1e-5) autoFrame = false;
@@ -2141,7 +2201,8 @@ export function shipView(
       const chartEye = action ? { azimuth: 0, polar: 0.32 } : berthOrbit
         ? { azimuth: 0, polar: w < h ? 0.16 : 0.52 }
         : onCourse && routeEye && inFlight < 1 ? routeEye : input;
-      const { azimuth, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
+      const { azimuth: bearing, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
+      const azimuth = next === 'ship' ? bearing - 0.55 * smooth(closeness) : bearing;
       const rig = next === 'cinematic' ? input : cinema;
       const filmDistance = next === 'cinematic' ? displayed : cinema.distance;
       const dial = tacticalProjection(
@@ -2264,7 +2325,7 @@ export function shipView(
         if (chartFrame) {
           morphCourse(map, chartFrame, inFlight, chartEye, solar ? { ...solar.sun, r: solar.sunSize * solarWeight } : undefined);
         }
-        scope.style.opacity = '1';
+        write(scope, 'opacity', '1');
         const ctx = scopeContext(scope, pixelRatio);
         ctx.save();
         if (flightTracks && courseInk < 1) {
@@ -2292,7 +2353,7 @@ export function shipView(
         }
         renderCourse(s, map, w, h, layers.systems, layers.flights);
         const label = (map.power / routePose.distance).toFixed(2) + '×';
-        if (readout.textContent !== label) readout.textContent = label;
+        reword(readout, label);
         return (
           moving ||
           followZoom !== goal ||
@@ -2928,8 +2989,8 @@ export function shipView(
       const weight = Math.max(tacticalWeight, orbital, solarWeight) * (1 - detail);
       const opacity = locked ? (proximity > 0 ? 1 - detail : 0) : smooth(Math.max(0, (weight - 0.54) / 0.46));
       const vectors = layers.vectors && !detail && !watch && !layers.exercise;
-      scope.style.opacity = String(vectors ? 1 : opacity);
-      beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
+      let inkSeen = String(vectors ? 1 : opacity);
+      write(beacon, 'opacity', String(1 - smooth(Math.min(1, blend * 3))));
       hits = [];
       aimFrame = chartPlace = undefined;
       const plot = engagement && framing && combat && blend < (locked ? 0.8 : 0.5);
@@ -2972,6 +3033,7 @@ export function shipView(
       // The yard fills the screen at Ship. Let the formation settle
       // before its docking arms can displace an entire side of the dial.
       if (compassStrength && proximity > 0.92 && station.mesh.visible) rim.push(yardBlock());
+      const hurried = input.pressed || moving || zoomControl.moving || motion.moving;
       const compass =
         compassStrength > 0
           ? fleetCompass(
@@ -2987,6 +3049,7 @@ export function shipView(
               observer && unitOf(observer.ship),
               company ? unitOf(company.ship) : undefined,
               consorts.size > 0,
+              hurried,
             )
           : [];
       const reserved: Block[] = [];
@@ -2997,7 +3060,17 @@ export function shipView(
           ? 1
           : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4);
       piers.update(local, camera, focal);
-      fleet.update(markers, camera, focal, operations || detail > 0 ? 0 : visibility * chartInk, dt, reduced.matches);
+      // On a phone the hulls wait until the fingers rest, and never come in two pictures running.
+      hullsTurn = !hullsTurn && !hurried;
+      fleet.update(
+        markers,
+        camera,
+        focal,
+        operations || detail > 0 ? 0 : visibility * chartInk,
+        dt,
+        reduced.matches,
+        phone && !hullsTurn,
+      );
       const closeScope = locked && !film && closeWeight > 0 && showScope;
       const drawScope = !freeView && (operations || opacity > 0 || vectors || plot || showFlag || closeScope);
       const ctx = drawScope ? scopeContext(scope, pixelRatio) : null;
@@ -3007,17 +3080,17 @@ export function shipView(
         freeHits = drawSpectator(overlay, battle.game, spectator, projection, freeLabels);
       }
       if (ctx && local?.grid && !operations && !motion.moving && blockView && localTools?.detail && battle && orders) {
-        scope.style.opacity = '1';
+        inkSeen = '1';
         trackHits = [];
         const plot = drawBattleGrid(ctx, scope.getBoundingClientRect(), battle, localTools, local, orders, trackInk, probe);
         hits = plot.hits;
         if (localTools.canBox) localBox.bind(localTools, scope.getBoundingClientRect(), plot.targets);
         gridClick = localPointer(localTools, plot.plane, 'battle', middle);
       } else if (ctx && layers.operations) {
-        scope.style.opacity = '1';
+        inkSeen = '1';
         if (!motion.moving && !detail) hits = drawOperations(ctx, layers.operations, s, local, solar);
       } else if (ctx && plot && combat && engagement && framing) {
-        scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
+        inkSeen = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
         if (tacticalInk || orders?.enabled) {
           ctx.save();
           ctx.globalAlpha = ink.tactical;
@@ -3046,7 +3119,7 @@ export function shipView(
           hits.push(...bearings);
         }
       } else if (ctx && (opacity > 0 || closeScope)) {
-        if (closeScope) scope.style.opacity = '1';
+        if (closeScope) inkSeen = '1';
         const overlays = chartOverlays();
         if (chartFrame && focus && showFlag) overlays.push(flagshipBadge(chartShip, chartFrame.size));
         ctx.save();
@@ -3289,7 +3362,7 @@ export function shipView(
         ctx.restore();
       }
       if (!gridClick && ctx && showFlag) {
-        if (!locked || !plot) scope.style.opacity = '1';
+        if (!locked || !plot) inkSeen = '1';
         const p = anchor.copy(ship.position).project(camera);
         if (p.z > -1 && p.z < 1) {
           const fix = {
@@ -3366,13 +3439,13 @@ export function shipView(
               : radius >= AU_KM * 0.0999
                 ? (radius / AU_KM).toFixed(2) + ' AU'
                 : Math.round(radius).toLocaleString('en-US') + ' km';
-        if (readout.textContent !== scale) readout.textContent = scale;
+        reword(readout, scale);
       }
 
-      beacon.style.left = fw / 2 + marker.x + 'px';
-      beacon.style.top = fh / 2 + marker.y + 'px';
-      beacon.style.setProperty('--bearing', Math.atan2(dy, dx) + 'rad');
-      beacon.toggleAttribute('data-edge', edge > 1);
+      write(beacon, 'left', (fw / 2 + marker.x).toFixed(1) + 'px');
+      write(beacon, 'top', (fh / 2 + marker.y).toFixed(1) + 'px');
+      write(beacon, '--bearing', Math.atan2(dy, dx).toFixed(3) + 'rad');
+      if (beacon.hasAttribute('data-edge') !== edge > 1) beacon.toggleAttribute('data-edge', edge > 1);
       // Spread the first generation of distant textures across the early
       // frames of the pullback, while the markers are still subpixel.
       let prepared = false;
@@ -3501,17 +3574,16 @@ export function shipView(
           backdrop,
         );
       }
-      if (chartInk < 1) scope.style.opacity = String(chartInk);
+      if (chartInk < 1) inkSeen = String(chartInk);
+      write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
-      return (
+      const busy =
         route.moving ||
-        traffic ||
         inspectionMoving ||
         animatingHull ||
         framing?.moving ||
         map?.moving ||
         shieldMoving ||
-        burning ||
         wrecking ||
         trackingCraft ||
         moving ||
@@ -3527,10 +3599,16 @@ export function shipView(
         surfaceMix !== (inspect ? 1 : 0) ||
         cinemaTransition !== cinemaGoal ||
         turning ||
-        linearMix !== scaleGoal
-      );
+        fleet.waiting ||
+        // The compass is worked out in full once the finger is up.
+        (input.pressed && compassStrength > 0) ||
+        (!!closeness && drawingBack) ||
+        linearMix !== scaleGoal;
+      // Work about the pier and the glow of her radiators. Nothing the captain does waits for them.
+      return busy || ((traffic || burning) && 'ambient');
     },
     dispose() {
+      clearTimeout(relist);
       canvas.removeEventListener('contextmenu', command);
       canvas.removeEventListener('pointerleave', stopEdge);
       canvas.removeEventListener('pointerdown', stopEdge);

@@ -14,6 +14,9 @@ import { authorityFor } from './vessel-roster';
 type Local = ReturnType<typeof localFrame>;
 type Point = { x: number; y: number };
 
+/** Who found no room on a screen, where that was, and for how many pictures it is not tried again. */
+const crowded = new WeakMap<Map<string, Point>, Map<string, Point & { pictures: number }>>();
+
 // The formation is a metre-scale scene. Command ships beyond its range
 // sit outside the compass, with a tick on their bearing and a true range.
 // Ships in formation with her are in that scene, so they are not on it twice.
@@ -32,6 +35,8 @@ export function fleetCompass(
   followed?: string,
   alongside?: string,
   formed = false,
+  /** The view is moving: who has no room now is looked at again a few pictures later. */
+  hurried = false,
 ) {
   const ring = s.orbitFor(host);
   const own = subtract(s.state.position, ring.position);
@@ -97,6 +102,10 @@ export function fleetCompass(
     const last = offsets.get(key);
     if (last && (place(last.x * 0.85, last.y * 0.85) || place(last.x, last.y))) return true;
     if (place(0, 0)) return true;
+    const full = crowded.get(offsets) ?? new Map<string, Point & { pictures: number }>();
+    crowded.set(offsets, full);
+    const tried = full.get(key);
+    if (hurried && tried && tried.pictures-- > 0 && Math.hypot(tried.x - x, tried.y - y) < 6) return false;
     // Search outwards from the bearing, nearest clear spot first.
     for (let ring = 1; ring <= 28; ring++) {
       const d = ring * r * 0.5;
@@ -106,6 +115,7 @@ export function fleetCompass(
       }
     }
     offsets.delete(key);
+    full.set(key, { x, y, pictures: 12 });
     return false;
   });
 }

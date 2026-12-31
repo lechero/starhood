@@ -5,7 +5,6 @@ import type { LocalOrders } from './local-orders';
 import { gridShapes, type GridShape } from '~/engine/grid-formation';
 import { heightLimit } from '~/engine/local-command';
 import { blockSize } from '~/engine/admiral-local';
-import './admiral-local.css';
 import { Glyph } from '~/components/ui/icons';
 
 export function AdmiralLocal(props: {
