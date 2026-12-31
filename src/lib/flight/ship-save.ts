@@ -12,7 +12,7 @@ import { freightSchema, away, isTransfer } from './ship-freight';
 import { miningSchema, type Mining } from './ship-mining';
 import { industrySchema, type Industry } from './ship-industry';
 import { Propagator } from './propagator';
-import { DRIVE_SETTINGS, G } from './controls';
+import { DRIVE_SETTINGS, TRANSFER_DRIVES, G } from './controls';
 import { TANK_CAPACITY, type MassProfile } from './fuel';
 import { FLIP_SECONDS, MAX_DELAY, norm, resumeTransfer, type Course } from './navigation';
 import { MAX_NODES, clearTurns, companion } from './maneuvers';
@@ -28,7 +28,7 @@ const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
 const site = v.picklist(livingSol.bodies.filter(shipSite).map((body) => body.id));
-const settings = { target: site, drive: v.picklist(DRIVE_SETTINGS), longCoast: v.boolean() };
+const settings = { target: site, drive: v.picklist(TRANSFER_DRIVES), longCoast: v.boolean() };
 const point = v.object({ elapsed: seconds, position: vector, velocity: vector });
 // What another ship than Aurora weighed when a course was laid. Hers has none.
 const kg = v.pipe(finite, v.minValue(0), v.maxValue(1e9));

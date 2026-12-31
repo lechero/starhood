@@ -59,12 +59,15 @@ export function companion(origin: string, target: string) {
   return other !== target ? other : undefined;
 }
 
+// A burn across the belt at 0.05 G can take several days.
+export const maxBurn = (drive: number) => 86400 / Math.min(1, drive);
+
 export function validPlan(plan: BurnPlan, drive: number) {
   const w = plan.window;
   return (w === undefined || (Number.isInteger(w) && w >= 0 && w < 8)) &&
     (plan.duration === undefined || (plan.duration >= 600 && plan.duration <= 3650 * 86400)) &&
-    (plan.burn === undefined || (plan.burn > 0 && plan.burn <= 86400)) &&
-    (plan.brake === undefined || (plan.brake > PORT_SECONDS && plan.brake <= 86400)) &&
+    (plan.burn === undefined || (plan.burn > 0 && plan.burn <= maxBurn(drive))) &&
+    (plan.brake === undefined || (plan.brake > PORT_SECONDS && plan.brake <= maxBurn(drive))) &&
     plan.nodes.length <= MAX_NODES && plan.nodes.every(n =>
       n.at >= 0.01 && n.at <= 0.99 && n.seconds >= 10 && n.seconds <= 1200 &&
       n.g >= 0.05 && n.g <= drive && Math.abs(n.angle) <= 180);
@@ -94,8 +97,9 @@ export function arcImpulse(arcs: EngineArc[] | undefined, t = Infinity) {
 // An Earth–Moon flyby is a finite injection and an unpowered encounter.
 // Solve to a transverse offset from the moving companion, then follow its
 // gravity through closest approach. No impulse is granted at the encounter.
-export const FLYBY_APPROACH = 8 * 3600;
-const approach = FLYBY_APPROACH;
+// Give a weaker drive time to finish injecting before the unpowered
+// approach. Reuse this clock for ranking exits and replaying saved burns.
+export const flybyApproach = (drive: number) => 8 * 3600 * Math.max(1, Math.sqrt(.2 / drive));
 const exit = 2 * 3600;
 const copy = (s: State): State => ({ ...s, position: [...s.position], velocity: [...s.velocity] });
 interface Injection {
@@ -104,7 +108,7 @@ interface Injection {
 }
 
 function propagate(gravity: Propagator, start: State, release: PortFrame, burn: Injection,
-  cache: StepCache, samples?: State[]) {
+  cache: StepCache, approach: number, samples?: State[]) {
   const state = copy(start);
   gravity.seek(state.elapsed);
   const advance = (end: number, thrust: Vec3, step: number) => {
@@ -125,6 +129,7 @@ function propagate(gravity: Propagator, start: State, release: PortFrame, burn: 
 
 export function flybyPath(gravity: Propagator, start: State, release: PortFrame, body: string,
   drive: number, saved?: Injection) {
+  const approach = flybyApproach(drive);
   const index = gravity.layout.indexOf(body);
   const radius = gravity.layout.nodes[index].body.radiusKm;
   const cache: StepCache = new Map();
@@ -143,7 +148,7 @@ export function flybyPath(gravity: Propagator, start: State, release: PortFrame,
   });
   const aim = (burn: Injection) => {
     if (!(burn.cutoff > start.elapsed + PORT_SECONDS && burn.cutoff < encounter - 1800)) return null;
-    return propagate(gravity, start, release, burn, cache)?.position;
+    return propagate(gravity, start, release, burn, cache, approach)?.position;
   };
   let injection = saved;
   if (!injection) {
@@ -176,7 +181,7 @@ export function flybyPath(gravity: Propagator, start: State, release: PortFrame,
   }
   if (!injection || injection.cutoff >= encounter - 1800) return null;
   const samples: State[] = [];
-  const end = propagate(gravity, start, release, injection, cache, samples);
+  const end = propagate(gravity, start, release, injection, cache, approach, samples);
   if (!end) return null;
   let altitude = Infinity, closest = 0;
   const track: Flyby['track'] = [];

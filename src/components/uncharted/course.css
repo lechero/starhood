@@ -147,6 +147,13 @@
 .uc-burn-note button,.uc-burn-error button {padding-inline:7px;gap:3px;background:#1a354c;font-size:12px}
 .uc-burn-error[data-error] {color:#ffba94}
 .uc-course .uc-chart-frame {justify-content:space-between;padding-inline:12px}
+.uc-exposure {
+  display:flex;align-items:center;gap:5px;padding:5px 7px;border-radius:8px;
+  background:#12302e;color:#9beaca;font:550 11px/1.3 var(--font-sans);
+}
+.uc-exposure strong {font-weight:620}
+.uc-exposure span {margin-left:auto}
+.uc-exposure[data-risk] {color:#ffd69d;background:#392a1b}
 .uc-heat {display:flex;align-items:end;gap:2px;height:12px;margin-right:2px}
 .uc-heat i {width:3px;height:6px;border-radius:1px;background:#344859}
 .uc-heat i:nth-child(n+3) {height:9px}

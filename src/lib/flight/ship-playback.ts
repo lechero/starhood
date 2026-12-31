@@ -99,12 +99,13 @@ function timing(c: Course) {
   const ignition = c.ports?.release ? cue(c.departure + PORT_SECONDS) : launch + shoulder;
   const capture = c.ports ? cue(c.arrival - PORT_SECONDS) : total - shoulder;
   const final = c.ports ? cue(c.arrival - PORT_SECONDS / 2) : total - into.start;
+  const engineTime = (seconds: number) => cinematicTiming.burn + (c.drive < 1 ? Math.max(0, seconds - 3) : 0);
   const beats = [
     [launch, release - launch, cinematicTiming.release],
     [release, ignition - release, cinematicTiming.turn],
-    [ignition, c.ports?.release ? cue(c.cutoff) - ignition : 0, cinematicTiming.burn],
+    [ignition, c.ports?.release ? cue(c.cutoff) - ignition : 0, engineTime(cue(c.cutoff) - launch)],
     [flip, brake - flip, cinematicTiming.flip],
-    [brake, c.ports ? capture - brake : 0, cinematicTiming.burn],
+    [brake, c.ports ? capture - brake : 0, engineTime(total - brake)],
     [capture, final - capture, cinematicTiming.turn],
     [final, total - final, cinematicTiming.capture],
   ];

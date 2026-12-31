@@ -51,9 +51,21 @@ export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, 
 export function routeViewport(
   width: number,
   height: number,
-  controls: { x: number; y: number; w: number; h: number }[],
+  controls: { x: number; y: number; w: number; h: number; editor?: boolean }[],
   frame = { left: 0, top: 0, width, height },
 ) {
+  // Fit the plotted trajectory in the uncovered sky. Leave the canvas
+  // and the live camera fixed when other menus open over the chart.
+  const sheet = controls.find(box => box.editor);
+  if (sheet) {
+    if (sheet.w > width * .75) {
+      const bottom = (height - sheet.h) / 2 + sheet.y - 6;
+      frame = { ...frame, height: Math.max(108, Math.min(frame.height, bottom - frame.top)) };
+    } else {
+      const left = Math.max(frame.left, (width + sheet.w) / 2 + sheet.x + 6);
+      frame = { ...frame, left, width: Math.max(108, frame.left + frame.width - left) };
+    }
+  }
   const cx = frame.left + (frame.width - width) / 2;
   const cy = frame.top + (frame.height - height) / 2;
   let right = 0;
@@ -180,8 +192,12 @@ export function flightZoom(c: Course, elapsed: number) {
   const { track, closest } = c.flyby;
   const nearest = track.find(p => p.elapsed === closest)!;
   const pass = Math.min(12000, Math.max(10, span / (7 * Math.hypot(...nearest.offset))));
-  const approachPass = ease((t - secondsAt(c, c.departure)) / 5);
-  return normal * (pass / 10) ** (approachPass * launch);
+  const ignition = secondsAt(c, c.departure), encounter = secondsAt(c, closest);
+  const approachPass = ease((t - ignition) / Math.min(5, encounter - ignition));
+  // A low-G boost can last days. Release the close-up after the actual
+  // encounter instead of following a tiny patch of sky through that burn.
+  const leave = c.drive < 1 ? 1 - ease((t - encounter - .5) / 2.5) : 1;
+  return normal * (pass / 10) ** (approachPass * launch * leave);
 }
 
 // Ease camera changes and jumps on the preview scrubber in log space.

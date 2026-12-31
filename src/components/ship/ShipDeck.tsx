@@ -394,7 +394,7 @@ export function ShipDeck(props: {
   });
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
-  const drives = () => (played(), profile().game?.drives(session.extra) ?? profile().ship.drives);
+  const drives = () => (played(), profile().game?.drives(session.extra, !!s().plot) ?? profile().ship.drives);
   const panels = voyageHistory();
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
@@ -2927,7 +2927,7 @@ export function ShipDeck(props: {
             withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
             transfer: ship.course && !ship.course.passage ? {
               origin: ship.course.origin, target: ship.course.target, drive: ship.course.drive,
-              start: ship.course.samples[0].elapsed, arrival: ship.course.arrival,
+              start: ship.course.samples[0].elapsed, arrival: ship.course.arrival, course: ship.course,
             } : undefined,
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
@@ -3800,7 +3800,7 @@ export function ShipDeck(props: {
   // The drive setting belongs to whatever is plotted.
   function redrive(drive: number) {
     const plot = s().plot;
-    if (!plot) return plan(s().target, drive);
+    if (!plot) return plan(s().target, drive, s().longCoast, s().call);
     session.plotPassage(plot.to, drive);
     refresh();
   }
@@ -5638,7 +5638,7 @@ export function ShipDeck(props: {
           : 'berth';
     const picture = mode === 'hand' ? session.helmPicture() : undefined;
     const fuel = { name: 'Fuel', value: percent(status.fuel) };
-    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel, status.mass).toFixed(1), unit: 'km/s' };
+    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel, status.mass, status.course?.drive).toFixed(1), unit: 'km/s' };
     const said = helmSays();
     const to = helmAim();
     const target = to && mode !== 'down' ? session.helmTarget(to) : undefined;
@@ -8636,7 +8636,7 @@ export function ShipDeck(props: {
                     role="switch"
                     checked={s().longCoast && !s().plot}
                     disabled={!!s().plot}
-                    onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
+                    onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked, s().call)}
                   />
                 </label>
                 <Show when={canRefuel() && !coursePick()?.refuel}>
@@ -8776,7 +8776,7 @@ export function ShipDeck(props: {
                         </Show>
                         <div>
                           <small>Tank Δv</small>
-                          {availableDeltaV(s().fuel, s().mass).toFixed(3)} km/s
+                          {availableDeltaV(s().fuel, s().mass, s().course?.drive).toFixed(3)} km/s
                         </div>
                       </div>
                     )}

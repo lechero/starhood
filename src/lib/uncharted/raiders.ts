@@ -1,3 +1,5 @@
+import type { Course } from '../flight/navigation';
+import { exposedSeconds, thermalProfile } from './thermal';
 import { escapeOdds, tollFor } from '../world/encounters';
 import { escort, inFormation } from './convoys';
 import { credit, fightPoints, runPoints } from './crew';
@@ -31,7 +33,7 @@ export function holdWorth(game: Game) {
  * How likely a meeting is for each AU she moves away from or toward the Sun
  * outside patrolled space. It rises with the worth of the hold: 0.15 with
  * nothing aboard, 0.8 with 3,000 cr or more. Counted by the distance and not
- * by the day, so a crossing is as dangerous in a slow month as in a quick one:
+ * by the day. A persistent infrared trace adds to that distance.
  * Mars to Ceres is 0.87 AU of it, about an even chance with a full hold.
  */
 export function meetingChance(game: Game) {
@@ -49,8 +51,16 @@ export const laneRisk = (rate: number, exposedAU: number, protectedLane: boolean
   1 - Math.exp(-rate * exposedAU / (protectedLane ? 3 : 1));
 const beyond = (au: number) => Math.max(PATROLLED_AU, au);
 
+/** An exposed day on hot radiators adds the same risk as another 0.04 AU
+ * of unescorted travel. Use the same daily interval for quotes and flight. */
+export function thermalDistance(course: Course | undefined, rating: number, until: number) {
+  if (!course) return 0;
+  const { visible } = thermalProfile(course, rating, until);
+  return .04 * exposedSeconds(course, visible, PATROLLED_AU, until - DAY, until) / DAY;
+}
+
 /** Draw the day's meeting, the same for the same save and day. One meeting a crossing at most. */
-export function drawMeeting(game: Game, au: number, forced = false): Game {
+export function drawMeeting(game: Game, au: number, forced = false, course?: Course): Game {
   const day = dayOf(game.at);
   if (game.meeting || game.inPort) return game;
   if (game.raids.day >= day) return game;
@@ -59,10 +69,11 @@ export function drawMeeting(game: Game, au: number, forced = false): Game {
   let next: Game = { ...game, raids: { ...game.raids, day, au } };
   if (au < PATROLLED_AU) return next;
   if (game.raids.met < 0) return next;
+  const distance = moved + (course ? thermalDistance(course, sheet(game).drives.at(-1)!, day * DAY) : 0);
   const convoy = inFormation(game);
   const draw = roll(game.seed, 'raid', day);
-  if (!forced && draw >= laneRisk(meetingChance(game), moved, false)) return next;
-  if (!forced && convoy && draw >= laneRisk(meetingChance(game), moved, true)) {
+  if (!forced && draw >= laneRisk(meetingChance(game), distance, false)) return next;
+  if (!forced && convoy && draw >= laneRisk(meetingChance(game), distance, true)) {
     return note(next, escort(convoy).lead + ' turned ' + abroad(game, day).name + ' away from our convoy.', 'Pip');
   }
   const raider = abroad(game, day);

@@ -28,7 +28,7 @@ export type Fly = (game: Game, from: string, to: string, fuelKg: number, drive: 
 const USUAL_JD = 2_461_400.5;
 export const byLegs: Fly = (game, from, to, fuelKg, drive) => {
   const crossing = leg(from, to, dateOf(game) ?? USUAL_JD + game.at / DAY, drive);
-  return { days: crossing.days, fuelKg: burnOf(crossing.deltaV, massOf(game), fuelKg) };
+  return { days: crossing.days, fuelKg: burnOf(crossing.deltaV, massOf(game), fuelKg, drive) };
 };
 
 export interface Captain {

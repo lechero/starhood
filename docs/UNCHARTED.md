@@ -46,7 +46,9 @@ Follow the same colours on the chart and flight controls. Amber marks departure 
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
-Drag **Thrust** from **1 G** to **3 G**, or use the − and + buttons for half-G steps. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
+Drag **Thrust** or tap − and +. Transfers start at **1 G**. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
+
+The gauge shows peak heat. At low thrust, **IR** also gives the total time detectable, including cooling after each burn. A small plume can keep you visible for days. Only time exposed outside the **1.9 AU** patrol line adds raider risk. The Earth–Moon and Mars lanes are patrolled. Cold thrusters handle the final approach.
 
 For exact times choose **Simple**, then tap **Burn**, **Coast** or **Brake**. Switching to Simple clears custom maneuvers. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
 
@@ -72,7 +74,7 @@ On the chart a dotted orbit around the departure world means the ring is enlarge
 
 **Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
 
-- **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
+- On **Profile** or **Exit**, choose **Slingshot via Moon** from Earth or **Slingshot via Earth** from the Moon for transfers beyond the pair. Navigation calculates the injection burn, coasts through closest approach and lights the drive again for the boost. Tap **Preview pass** to inspect the encounter. Compare turn angle, altitude, arrival and fuel with **Direct**. A detour can cost more than it saves. Switching straight back to Direct restores your original timing. If a safe pass is unavailable, try another exit or return to Direct.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
 - Set the drive limit in **Profile**. Tap **Counter burn** to check braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the burn or choose **Auto**.
 

@@ -1,5 +1,6 @@
 import { AU_KM } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
+import { transferDuration } from '../flight/controls';
 import { inertMass, propellant, type MassProfile } from '../flight/fuel';
 import { livingSol } from '../world/system';
 
@@ -10,8 +11,6 @@ import { livingSol } from '../world/system';
 // straight run at the speed the days ask for, good to about one part in
 // twenty. `legs.test.ts` holds both against the real planner.
 
-/** Standard gravity in km/s². */
-const G = 0.00980665;
 /** Under this many km the planner flies a local run, slower and gentler. */
 const LOCAL_KM = 1e6;
 /** A local run curves round the world it leaves: the straight sum is short by about this much. */
@@ -56,12 +55,10 @@ export function leg(from: string, to: string, jd: number, drive = 1): Leg {
   const key = from + '>' + to + '@' + day + 'x' + drive;
   const kept = known.get(key);
   if (kept) return kept;
-  const limit = drive * G;
   const a = place(from, day);
   const range = gap(place(to, day), a);
   const local = range < LOCAL_KM;
-  const cruise = local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
-  const seconds = Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600);
+  const seconds = transferDuration(range, drive);
   const there = place(to, day + seconds / 86_400);
   const mean: V = [(there[0] - a[0]) / seconds, (there[1] - a[1]) / seconds, (there[2] - a[2]) / seconds];
   const zero: V = [0, 0, 0];
@@ -74,8 +71,8 @@ export function leg(from: string, to: string, jd: number, drive = 1): Leg {
 }
 
 /** Fuel such a crossing burns, in kg, for a ship of this mass with this much in her tank. */
-export function burnOf(deltaV: number, mass: MassProfile, fuelKg = mass.tankKg) {
-  return propellant(fuelKg, deltaV, mass);
+export function burnOf(deltaV: number, mass: MassProfile, fuelKg = mass.tankKg, drive = 1) {
+  return propellant(fuelKg, deltaV, mass, drive);
 }
 
 /**

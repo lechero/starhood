@@ -39,11 +39,20 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   createEffect(instant, frame => frame && props.inspect(frame.course, frame.time));
   const edit = (phase: Phase) => { setCursor(undefined); select(phase); };
   const x = (speed: number) => 78 * speed / graph().peak;
-  const line = (key: Phase) => {
+  // Boost and correction arcs occupy the middle interval, but the ship
+  // is under power then. Keep their times out of the free-coast readout.
+  const arcs = () => props.course.burns ?? [];
+  const powered = () => arcs().reduce((s, b) => s + (b.end - b.start), 0);
+  const phaseTime = (key: Phase) => stamp(key === 'coast' ? Math.max(0, times().coast - powered()) : times()[key]);
+  const powerLabel = () => props.course.flyby && arcs().length === 1 ? 'Boost' : arcs().length === 1 ? 'Burn' : 'Burns';
+  const line = (key: Phase, arc?: { start: number; end: number }) => {
     const c = props.course;
     const from = key === 'burn' ? c.departure : key === 'brake' ? c.brake : c.cutoff;
     const to = key === 'burn' ? c.cutoff : key === 'brake' ? c.arrival : c.brake;
-    return graph().lines[key].map(({ fraction, speed }, i) => {
+    const fixes = graph().lines[key];
+    const section = arc ? fixes.filter(p => p.fraction >= (arc.start - from) / (to - from)
+      && p.fraction <= (arc.end - from) / (to - from)) : fixes;
+    return section.map(({ fraction, speed }, i) => {
       const along = clock().position(from + fraction * (to - from));
       const y = (1 - along - top(key)) / height(key);
       return (i ? 'L' : 'M') + x(speed).toFixed(2) + ' ' + (y * 100).toFixed(2);
@@ -51,17 +60,17 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   };
   const readout = (phase: Phase) => {
     if (props.blocked) return '—';
-    if (phase === 'coast') return graph().peak.toFixed(1) + ' km/s';
+    if (phase === 'coast') return powered() ? powerLabel() + ' ' + stamp(powered()) : graph().peak.toFixed(1) + ' km/s';
     return (norm(phase === 'burn' ? props.course.outbound : props.course.inbound) / G).toFixed(2) + ' G';
   };
   const automatic = () => !props.timing && !props.plan.burn && !props.plan.brake && !props.plan.duration;
   const auto = () => props.tune(props.drive, undefined, { ...props.plan, burn: undefined, brake: undefined, duration: undefined });
   const locked = (phase: Phase) => !!props.plan.assist && phase !== 'brake';
   const minimum = (key: Powered) => terminalTime(props.course.portArcs, key === 'burn') + 1;
-  const maximum = (key: Powered) => boundaryLimit(times(), key, !!props.timing);
+  const maximum = (key: Powered) => boundaryLimit(times(), key, !!props.timing, props.drive);
   function resize(key: Powered, seconds: number) {
     if (locked(key)) return;
-    const next = moveBoundary(times(), key, Math.max(minimum(key), seconds), !!props.timing);
+    const next = moveBoundary(times(), key, Math.max(minimum(key), seconds), !!props.timing, props.drive);
     if (times()[key] === next[key]) return;
     if (props.timing) props.tune(props.drive, next, props.plan);
     else props.tune(props.drive, undefined, { ...props.plan, [key]: next[key] });
@@ -80,7 +89,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   let plot!: HTMLDivElement;
   const drag = profileDrag(edit);
   const brakeCost = () => props.course.deltaV - burnDeltaV(props.course, props.course.brake);
-  const spare = () => availableDeltaV(props.course.startFuel, props.course.mass) - props.course.deltaV;
+  const spare = () => availableDeltaV(props.course.startFuel, props.course.mass, props.course.drive) - props.course.deltaV;
   return (
     <div class="uc-profile" data-compact={props.compact}>
       <div class="uc-trace" role="group" aria-label="Speed relative to arrival velocity. Read upwards. Short burns enlarged.">
@@ -99,17 +108,24 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
         <div class="uc-trace-plot" ref={plot}>
           <For each={phases}>{key =>
             <button class="uc-trace-phase" data-phase={key} aria-pressed={selected() === key ? 'true' : 'false'}
-              aria-label={phaseNames[key] + ' · ' + stamp(times()[key]) + ' · ' + readout(key)}
+              aria-label={phaseNames[key] + ' · ' + phaseTime(key) + ' · ' + readout(key)}
               style={{ top: top(key) * 100 + '%', height: height(key) * 100 + '%', '--ink': stageInk[key] }}
               onClick={() => { edit(key); props.expand(); }}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path d={line(key) + 'L0 0V100Z'} fill="currentColor" opacity=".14" />
                 <path d={line(key)} fill="none" stroke="currentColor" stroke-width="2.2" vector-effect="non-scaling-stroke" />
+                <Show when={key === 'coast'}>
+                  <For each={arcs()}>{arc =>
+                    <path d={line('coast', arc)} fill="none" stroke={stageInk.burn} stroke-width="2.6" vector-effect="non-scaling-stroke" />
+                  }</For>
+                </Show>
               </svg>
               <span>
-                <strong>{phaseNames[key]}{key === 'coast' && props.course.burns?.length ? ' +' + props.course.burns.length : ''}</strong>
-                <b>{stamp(times()[key])}</b>
-                <span title={key === 'coast' ? 'Peak speed relative to arrival velocity' : 'Solved main drive acceleration'}>{readout(key)}</span>
+                <strong>{phaseNames[key]}</strong>
+                <b>{phaseTime(key)}</b>
+                <span style={{ color: key === 'coast' && powered() ? stageInk.burn : undefined }}
+                  title={key !== 'coast' ? 'Solved main drive acceleration' : powered()
+                    ? 'Powered time between launch and braking' : 'Peak speed relative to arrival velocity'}>{readout(key)}</span>
               </span>
             </button>
           }</For>
