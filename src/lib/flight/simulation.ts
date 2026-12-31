@@ -60,7 +60,7 @@ export class FlightClock {
       if (!c || c.arrival <= start) continue;
       lastArrival = Math.max(lastArrival, ship.route.at(-1)!.course.arrival);
       // Take a sensor fix at the exact pass even with another, longer route running.
-      if (c.intercept) next = Math.min(next, c.arrival);
+      if (c.intercept || c.approach) next = Math.min(next, c.arrival);
       if (this.rate) {
         next = Math.min(next, start + dt * this.rate);
         continue;
@@ -243,6 +243,7 @@ export class FlightSimulation {
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed).position;
+      if (c.approach) return this.stateAt(elapsed, gravity).position;
       if (c.intercept) {
         gravity.seek(elapsed);
         return holdAt(c, elapsed, gravity.position(gravity.layout.indexOf(c.target) * 3), [0, 0, 0]).position;
@@ -270,6 +271,7 @@ export class FlightSimulation {
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed);
+      if (c.approach) return gravity.coast({ ...structuredClone(c.samples.at(-1)!), impact: null }, elapsed);
       if (c.intercept) {
         const index = gravity.layout.indexOf(c.target) * 3;
         const velocity = gravity.velocity(index, elapsed);
@@ -331,6 +333,19 @@ export class FlightSimulation {
     // includes the exact remaining fuel and any scheduled refill.
     if (last && this.state.elapsed < last.course.arrival) {
       this.remainingFuel = elapsed >= last.course.arrival ? afterStop(last) : fuelAt(this.courseAt(elapsed)!, elapsed);
+    }
+    if (last?.course.approach && elapsed >= last.course.arrival) {
+      // Capture and hyperbolic passes have no collar. Hand the actual
+      // endpoint to the same integrator as manual burns, without a push.
+      const end = last.course.samples.at(-1)!;
+      this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(last.course.target)].body;
+      orient(this.attitude, last.course, end.elapsed);
+      this.setFlight({ ...end, impact: null }, afterStop(last));
+      if (elapsed > end.elapsed) {
+        this.clock.elapsed = elapsed;
+        this.sync();
+      }
+      return;
     }
     this.state = this.stateAt(elapsed, this.gravity);
     if (!this.course) {
@@ -487,7 +502,7 @@ export class FlightSimulation {
 
   append(course: Course, refuel: boolean, hold = false) {
     const last = this.route.at(-1);
-    if (!last || last.course.intercept || !this.clock.paused || this.phase === 'arrived') return false;
+    if (!last || last.course.intercept || last.course.approach || !this.clock.paused || this.phase === 'arrived') return false;
     const stop = { ...last, refuel };
     const order = onwardOrder(this.epoch, stop, course.target, course.drive, course.longCoast);
     if (!matchesDeparture(course, order)) return false;

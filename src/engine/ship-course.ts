@@ -244,7 +244,7 @@ export function courseFrame(
   const projected = !!s.merchantFleet && !path.course.passage && !path.course.intercept;
   const arrivalJd = s.jd + (path.course.arrival - s.state.elapsed) / SECONDS_PER_DAY;
   const stationSize = size * zoom * (focus === 'Arrival' ? 57 : 31);
-  const combined = projected && gap(future, end) < stationSize + size * zoom * 40;
+  const combined = !!path.course.approach || (projected && gap(future, end) < stationSize + size * zoom * 40);
   const arrival = projected ? (combined ? { ...end, r: 0 } : fixed(end, stationSize))
     : focus === 'Arrival' ? marker(end, stationSize, -1) : null;
   const ship = held ?? marker(fix, hull, 1);

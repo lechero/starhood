@@ -23,7 +23,7 @@ it('holds the yard centreline through the entire slip, then turns clear on the s
   const nav = new Navigation(ship, () => {}, false);
   const ports = new OrbitalPorts(J2000);
   for (const leaving of [true, false]) {
-    const frame = leaving ? c.ports!.release! : c.ports!.capture;
+    const frame = leaving ? c.ports!.release! : c.ports!.capture!;
     const out = new Vector3(...frame.outward);
     const prev = new Quaternion();
     for (let i = 0; i <= 200; i++) {
@@ -163,7 +163,7 @@ it.each(['moon', 'mars', 'venus', 'legacy'])('rehearses a smooth departure, turn
         const thrust =
           s.phase === 'accelerating'
             ? (c.ports?.release?.outward ?? c.outbound)
-            : (c.ports?.capture.outward ?? c.inbound);
+            : (c.ports?.capture?.outward ?? c.inbound);
         expect(world.normalize().dot(new Vector3(...thrust).normalize())).toBeCloseTo(-1, 7);
       }
     }
