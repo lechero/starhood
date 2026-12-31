@@ -98,36 +98,38 @@ export function AdmiralRuler(props: {
     return !props.route && level() === scale().levels[index()] ? String(index()) : '';
   };
   const range = () => props.battleRadius ? admiralRange(props.battleRadius, props.units) : level().range;
+  const scaleNote = () => level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
-      <div class="ad-options">
+      <div class="ad-options" data-open={props.camera?.open}>
         <Show when={props.vertical}>
-          <Show when={props.camera?.open}>
-            <div class="ad-camera" role="group" aria-label="View shortcuts">
-              <button title="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
+          <Show when={props.camera}>
+            <div class="ad-camera" role="group" aria-label="View shortcuts" inert={!props.camera?.open}>
+              <button title="Top down" aria-label="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
                 onClick={() => props.camera?.orient('top')}>
-                <DeckIcon name="above" size={20} /> <span>Top down</span>
+                <DeckIcon name="above" size={20} /> Top
               </button>
-              <button title="Perspective" aria-pressed={props.camera?.perspective === 'angled' ? 'true' : 'false'}
+              <button title="Perspective" aria-label="Tilt to perspective" aria-pressed={props.camera?.perspective === 'angled' ? 'true' : 'false'}
                 onClick={() => props.camera?.orient('angled')}>
-                <DeckIcon name="tilted" size={20} /> <span>Perspective</span>
+                <DeckIcon name="tilted" size={20} /> Tilt
               </button>
-              <button title="Close up on the selected ship" disabled={!closeUp()}
+              <button title="Close up on the selected ship" aria-label="Ship close up" disabled={!closeUp()}
                 onClick={() => { const ship = closeUp(); if (ship) props.frame(ship); }}>
-                <DeckIcon name="ship" size={20} /> <span>Close up</span>
+                <DeckIcon name="ship" size={20} /> Ship
               </button>
               <button title={advance()} aria-label={advance()} onClick={() => props.frame(nextView())}>
-                <Glyph name="forward" size={20} /> <span>Smart zoom</span>
+                <Glyph name="forward" size={20} /> Smart
               </button>
               <button title={props.gridHold ?? 'Toggle grid at this range'} aria-pressed={active() === 'Local' ? 'true' : 'false'}
                 aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
-                <Glyph name="cube" size={20} /> <span>Grid</span>
+                <Glyph name="cube" size={20} /> Grid
               </button>
               <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
-                <DeckIcon name="layers" size={20} /> <span>More</span>
+                <DeckIcon name="layers" size={20} /> More
               </button>
+              <strong class="ad-camera-reading">{name()}<em>{range()}</em></strong>
             </div>
           </Show>
           <div class="ad-layers">
@@ -141,7 +143,7 @@ export function AdmiralRuler(props: {
                 <Glyph name="route" size={16}/> Fit route
               </button>
             )}</Show>
-            <small>{level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged'}</small>
+            <small>{scaleNote()}</small>
           </div>
         </Show>
         <div class="ad-presets">
@@ -156,7 +158,8 @@ export function AdmiralRuler(props: {
               <Glyph name="back" size={16} />
             </button>
           </Show>
-          <label class="ad-reading" title="Choose a zoom level">
+          <label class="ad-reading" title={props.camera ? 'Choose a zoom level · ' + scaleNote() : 'Choose a zoom level'}>
+            <Show when={props.camera}><span class="ad-camera-level"><Glyph name={viewIcon(active())} size={20} /> Zoom</span></Show>
             <b>
               {name()}
               {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
