@@ -1,16 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal, flush } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { rumourTarget } from '~/lib/uncharted/destinations';
-import { CourseKey } from './CourseKey';
-import { fresh, round, DEAR_ROUND, ROUND, ROUNDS_A_CALL, rumourKinds } from '~/lib/uncharted/bar';
+import { fresh, ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
 import { assay, assayFee, buyClaim, claimBudget, knownRange, listing, look, priceOf, sellBack, sellBackValue, siteOf, leftIn, type Site } from '~/lib/uncharted/claims';
-import { dismiss, hire, looking, people, stationNames } from '~/lib/uncharted/crew';
+import { people } from '~/lib/uncharted/crew';
 import { highportAdvice } from '~/lib/uncharted/highport';
 import { moonArrival, phobosAdvice, phobosFreight, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { PortFooter } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
-import { buy, freePods, goodsNames, ownPods, prices, quoteBuy, quoteSell, sell, sellsHere, usedPods, wantsHere } from '~/lib/uncharted/goods';
+import { goodsNames, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
 import { board, freeCabins, handOver, loadHours, settlement } from '~/lib/uncharted/jobs';
 import {
@@ -18,7 +16,7 @@ import {
   addWork, buildOutpost, bunker, collect, collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
 } from '~/lib/uncharted/outposts';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
-import { cr, daysOf, goodsIds, townIds, type Game, type GoodsId, type PlaceId, type RumourKind, type TownId } from '~/lib/uncharted/types';
+import { cr, daysOf, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { figure, lines, offerOf, sheet, tierOf } from '~/lib/uncharted/upgrades';
 import { apart, greeting, placeLines } from '~/lib/uncharted/words';
 import { buyCraft, craftOn, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
@@ -28,11 +26,13 @@ import { conversation, type StationScene } from '~/lib/uncharted/stations';
 import { exchangeNotice } from '~/lib/uncharted/street';
 import { shuttleHold } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
-import { freightOf, painted } from '~/lib/uncharted/port-kit';
+import { painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
 import { StationMap } from './StationMap';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { BeltMap } from './BeltMap';
+import { Bar } from './Bar';
+import { Exchange } from './Exchange';
 import { Harbour } from './Harbour';
 import { ConvoyOffice } from './ConvoyOffice';
 import { JobBoard } from './JobBoard';
@@ -115,11 +115,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   });
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
-  const office = () => place() === 'harbour' || place() === 'jobs';
+  const office = () => place() === 'harbour' || place() === 'jobs' || place() === 'bar' || place() === 'exchange';
   const [convoys, showConvoys] = createSignal(false);
   const [jobView, setJobView] = createSignal<JobTab>();
-  const [amount, setAmount] = createSignal(5);
-  const [kind, setKind] = createSignal<RumourKind>('price');
   const [receipt, setReceipt] = createSignal<{ jobs: number; total: number }>();
   // Deeds handed back on this visit: the save drops them, the counter keeps the cancelled paper until she leaves.
   const [handed, setHanded] = createSignal<HandedBack[]>([]);
@@ -229,9 +227,6 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       }
     }
   };
-  const lotsHere = () => goodsIds.filter((g) => prices[props.town][g]);
-  const pods = (goods: GoodsId, selling: boolean) =>
-    Math.max(1, Math.min(amount(), selling ? ownPods(game(), goods) : freePods(game())));
 
   return (
     <section ref={dialog} class="uc-town" data-office={office()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
@@ -338,72 +333,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
 
         <Show when={place() === 'exchange'}>
-          <div class="uc-room">
-            <div class="uc-amount" role="group" aria-label="Pods a deal">
-              <span>Pods a deal</span>
-              <For each={[1, 5, 10, 20]}>
-                {(n) => (
-                  <button aria-pressed={amount() === n ? 'true' : 'false'} onClick={() => setAmount(n)}>
-                    {n}
-                  </button>
-                )}
-              </For>
-              <small>
-                Hold {usedPods(game())} of {s().pods} pods
-              </small>
-            </div>
-            <table class="uc-table uc-market">
-              <thead>
-                <tr><th>Goods</th><th>Why</th><th>Yours</th><th>Buy</th><th>Sell</th></tr>
-              </thead>
-              <tbody>
-                <For each={lotsHere()}>
-                  {(goods) => (
-                    <tr>
-                      <th><img class="uc-freight" alt="" src={freightOf(goods).small} />{goodsNames[goods]}</th>
-                      <td>{prices[props.town][goods]![1]}</td>
-                      <td>{ownPods(game(), goods) || '·'}</td>
-                      <td>
-                        <Show when={sellsHere(props.town, goods)} fallback={<span class="uc-none">Not sold here</span>}>
-                          <button class="uc-deal" disabled={freePods(game()) < 1} onClick={() => act((g) => buy(g, port(g), goods, pods(goods, false)))}>
-                            {pods(goods, false)} for {cr(quoteBuy(game(), props.town, goods, pods(goods, false))!)}
-                          </button>
-                        </Show>
-                      </td>
-                      <td>
-                        <Show when={wantsHere(props.town, goods)} fallback={<span class="uc-none">Not wanted</span>}>
-                          <button class="uc-deal" disabled={!ownPods(game(), goods)} onClick={() => act((g) => sell(g, port(g), goods, pods(goods, true)))}>
-                            {ownPods(game(), goods) ? pods(goods, true) + ' for ' + cr(quoteSell(game(), props.town, goods, pods(goods, true))!) : cr(quoteSell(game(), props.town, goods, 1)!) + ' a pod'}
-                          </button>
-                        </Show>
-                      </td>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
-            <h3>Prices at ports you have seen</h3>
-            <div class="uc-prices"><table class="uc-table uc-seen">
-              <thead>
-                <tr>
-                  <th>Goods</th>
-                  <For each={townIds}>{(t) => <th>{towns[t].name}</th>}</For>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={goodsIds}>
-                  {(goods) => (
-                    <tr>
-                      <th>{goodsNames[goods]}</th>
-                      <For each={townIds}>
-                        {(t) => <td data-here={t === props.town}>{game().seen[t]?.prices[goods] ?? (game().seen[t] ? '·' : '?')}</td>}
-                      </For>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table></div>
-          </div>
+          <Exchange deck={props.deck} ui={props.ui} town={props.town} />
         </Show>
 
         <Show when={place() === 'yard'}>
@@ -470,66 +400,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         </Show>
 
         <Show when={place() === 'bar'}>
-          <div class="uc-room">
-            <h3>Rumours · {ROUNDS_A_CALL - (game().call?.rounds ?? 0)} rounds left this call</h3>
-            <div class="uc-cmds">
-              <Cmd strong label="Buy a round" note="One true thing, whatever comes up" price={cr(ROUND)} off={(game().call?.rounds ?? 0) >= ROUNDS_A_CALL ? 'Three things told this call' : undefined} onRun={() => act((g) => round(g))} />
-              <div class="uc-pick">
-                <select aria-label="What to ask about" value={kind()} onChange={(event) => setKind(event.currentTarget.value as RumourKind)}>
-                  <For each={rumourKinds}>{(k) => <option value={k}>{{ price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew' }[k]}</option>}</For>
-                </select>
-                <Cmd label="Buy the good bottle" note="You choose what it is about" price={cr(DEAR_ROUND)} off={(game().call?.rounds ?? 0) >= ROUNDS_A_CALL ? 'Three things told this call' : undefined} onRun={() => {
-                    const about = kind();
-                    act((g) => round(g, about));
-                  }} />
-              </div>
-            </div>
-            <Show when={game().rumours.some((r) => r.until > game().at)}>
-              <ul class="uc-list">
-                <For each={game().rumours.filter((r) => r.until > game().at).slice(0, 8)}>
-                  {(r) => (
-                    <li>
-                      <small>{r.premium ? 'Private' : { price: 'Prices', job: 'Jobs', claim: 'Claims', raider: 'Raiders', crew: 'Crew', ship: 'Ship', port: 'Port' }[r.lead ?? r.kind]} · heard {r.source ? 'aboard ' + r.source : 'at ' + towns[r.town].name}</small>
-                      {r.text}
-                      <CourseKey target={rumourTarget(r, game().at)} deck={props.deck} ui={props.ui} onLeave={aboard} />
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
-            <h3>Looking for a berth · {game().crew.length} of {s().bunks} bunks taken</h3>
-            <div class="uc-people">
-              <For each={looking(game(), props.town)} fallback={<p class="uc-none">Nobody is looking for a berth here today.</p>}>
-                {(p) => (
-                  <article>
-                    <Portrait id={p.id} size={56} label={p.name} />
-                    <div>
-                      <b>{p.name}</b>
-                      <small>{stationNames[p.station]} · skill {p.skill} · {cr(p.wage)} a day</small>
-                      <p>{p.was} “{p.says}”</p>
-                      <Show when={p.trait}><small>{p.trait}</small></Show>
-                    </div>
-                    <button class="uc-deal" onClick={() => act((g) => hire(g, port(g), p.id))}>Sign on</button>
-                  </article>
-                )}
-              </For>
-            </div>
-            <h3>Your crew</h3>
-            <div class="uc-people">
-              <For each={game().crew}>
-                {(m) => (
-                  <article>
-                    <Portrait id={m.id} size={44} label={m.name} />
-                    <div>
-                      <b>{m.name}</b>
-                      <small>{stationNames[m.station]} · skill {m.skill} · {cr(m.wage)} a day</small>
-                    </div>
-                    <button class="uc-deal" data-quiet onClick={() => act((g) => dismiss(g, port(g), m.id))}>Let go</button>
-                  </article>
-                )}
-              </For>
-            </div>
-          </div>
+          <Bar deck={props.deck} ui={props.ui} town={props.town} onLeave={aboard} />
         </Show>
 
         <Show when={place() === 'jobs'}>
