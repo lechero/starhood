@@ -1,5 +1,6 @@
-import { Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { berthNames, merchantArms } from '~/lib/flight/ship-docking';
 import {
   berthFee, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, type crossingSupplies,
 } from '~/lib/uncharted/harbour';
@@ -72,6 +73,8 @@ export function Harbour(props: OfficeProps) {
   const voyage = createMemo(() => provisionsQuote(game(), props.town, props.trip?.stores));
   const short = () => (props.trip?.fuelKg ?? 0) - fuel();
   const closed = () => !['arrived', 'parked'].includes(props.deck.status().phase);
+  const armHold = () => game().shuttle?.runs.length ? 'Wait for your shuttles to return before moving.' : props.deck.berthing.hold();
+  const arm = () => props.deck.status().local?.dock;
   const fuelOff = () => tanks().full ? 'Full' : closed() ? 'Line closed' : !tanks().kg ? 'No credits' : undefined;
   const storesOff = () => stores().full ? 'Full' : !stores().units ? 'No credits' : undefined;
   const buy = (days?: number) => {
@@ -135,6 +138,22 @@ export function Harbour(props: OfficeProps) {
                 cost={stores().cost} off={storesOff()} onBuy={() => buy()} />
             </div>
           </section>
+          <Show when={props.deck.status().berth && arm() && !props.deck.preview()}>
+            <section class="uc-supply">
+              <header>
+                <Icon name="docking" size={26} />
+                <div><h3>Docking arm</h3><small>{armHold() ?? 'A and C are on the upper level, B and D below.'}</small></div>
+              </header>
+              <div class="uc-arms" role="group" aria-label="Docking arm">
+                <For each={merchantArms}>{option => (
+                  <button aria-pressed={option === arm() ? 'true' : 'false'} disabled={!!armHold()}
+                    onClick={() => { if (option !== arm()) props.deck.berthing.move(option); }}>
+                    {berthNames[option]}
+                  </button>
+                )}</For>
+              </div>
+            </section>
+          </Show>
         </div>
       }>
         <ShipStatus deck={props.deck} ui={props.ui} />

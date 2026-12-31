@@ -1,4 +1,5 @@
 import { AdditiveBlending, Group, Mesh, Quaternion, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
+import { enclosed } from '../../lib/flight/ship-docking';
 import { hullPose } from '../../lib/flight/steering';
 import { captainOf, returnPort } from '../../lib/uncharted/captains';
 import { manifestOf, shuttleFlight, type ShuttleFlight, type Trip } from '../../lib/uncharted/shuttle-flight';
@@ -8,9 +9,10 @@ import { makeCapital } from '../capital-model';
 import { fleetKey, fleetPositions } from '../capitals';
 import { amber, ice, navy, silver } from '../classes/kit';
 import { magpieMetresPerUnit } from '../classes/magpie';
+import { armContacts, assignedDock } from '../docking';
 import { facilityPositions, orbitQuarter } from '../facilities';
 import { hullMaterial } from '../hull-material';
-import { makeStation } from '../orbital-station';
+import { makeStation, type StationPier } from '../orbital-station';
 import type { Tender, TenderFrame } from '../player-hull';
 import { onCradlePath } from './cradles';
 import { ease, makeLanding } from './shuttle-dock';
@@ -81,7 +83,7 @@ function arm(length: number) {
   return b.geometry();
 }
 
-function sortie(formation: Group, dot: Texture, trip: Trip, keel: number) {
+function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, pier?: StationPier) {
   const manifest = manifestOf(trip);
   const client = captainOf(manifest.captain ?? '');
   if (!client) return;
@@ -167,7 +169,10 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number) {
     const yardPose = station?.quaternion ?? hullPose(Math.atan2(ty, tx), Math.atan2(tz, Math.hypot(tx, ty)), new Quaternion());
     const hub = station ? local(station.position) : new Vector3(...site.offset).multiplyScalar(1000).add(centre);
     berth.root.quaternion.copy(yardPose);
-    berth.root.position.set(42 + 32 * trip.cradle, -30, -65).applyQuaternion(yardPose).add(hub);
+    // The Wren pads hang below the booked arm, clear of the other ships.
+    const dock = status.local?.dock ?? assignedDock(port, status.docks, true);
+    const [ax, ay, az] = armContacts[enclosed(dock) ? 'arm-a' : dock];
+    berth.root.position.set(ax + 42 + 32 * trip.cradle, ay - 51, az - 65).applyQuaternion(yardPose).add(hub);
     const flight = shuttleFlight(trip, status.state.elapsed);
     const { phase, t } = flight;
     const home = cradle(trip.cradle, phase === 'launch' ? t : phase === 'recovery' ? 1 - t : 1, frame.ship, keel);
@@ -204,10 +209,10 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number) {
     } else if (visitor) visitor.root.visible = false;
     if (!station && nearPort && frame.focus) {
       if (!yard) {
-        yard = makeStation({ twinArms: true });
+        yard = makeStation({ twinArms: true, pier });
         root.add(yard.mesh);
       }
-      yard.show(port, 'arm-a');
+      yard.show(port, dock, status.state.elapsed);
       yard.mesh.visible = true;
       yard.mesh.quaternion.copy(yardPose);
       yard.mesh.position.copy(hub);
@@ -241,7 +246,7 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number) {
   };
 }
 
-export function makeShuttleFlight(dot: Texture, keel: number): Tender {
+export function makeShuttleFlight(dot: Texture, keel: number, pier?: StationPier): Tender {
   const root = new Group();
   root.visible = false;
   const fleet = new Map<number, NonNullable<ReturnType<typeof sortie>>>();
@@ -259,7 +264,7 @@ export function makeShuttleFlight(dot: Texture, keel: number): Tender {
       root.visible = false;
       const selected = frame.cradle ?? runs[0]?.cradle;
       for (const run of runs) {
-        const boat = fleet.get(run.cradle) ?? sortie(root, dot, run, keel);
+        const boat = fleet.get(run.cradle) ?? sortie(root, dot, run, keel, pier);
         if (!boat) continue;
         fleet.set(run.cradle, boat);
         const focus = frame.focus && run.cradle === selected;

@@ -29,6 +29,7 @@ import { shipModel } from '../../lib/flight/ship-model';
 import { magpie } from '../../lib/uncharted/ship';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
+import { smallShipPier } from './small-ship-pier';
 import { makeWren } from './wren';
 import { makeShuttleFlight } from './shuttle-flight';
 import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
@@ -456,11 +457,16 @@ function make(dot: Texture): PlayerHull {
   };
 }
 
+const keel = -(size.fore + size.aft) * magpieMetresPerUnit / 2;
+const halfBeam = size.beam * magpieMetresPerUnit;
+const pier = smallShipPier(keel, halfBeam);
+
 /** Windfall, for the deck to fly in place of Aurora. */
 export const windfallHull: PlayerHullSpec = {
   metres,
-  halfBeam: size.beam * magpieMetresPerUnit,
-  tender: (dot) => makeShuttleFlight(dot, -(size.fore + size.aft) * magpieMetresPerUnit / 2),
+  halfBeam,
+  pier,
+  tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
 };
 export default windfallHull;
