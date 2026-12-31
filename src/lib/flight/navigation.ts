@@ -3,7 +3,7 @@ import { equatorBasis } from '../astro/frames';
 import { approachAt, TRAIL_KM, type Approach } from './approach';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
-import { G, MAX_THRUST, launchable } from './controls';
+import { G, LOW_DRIVES, MAX_THRUST, launchable } from './controls';
 import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
 import {
   portAcceleration,
@@ -19,7 +19,7 @@ import {
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 import { flightSystem } from './ship-belt';
 import {
-  arcImpulse, clearTurns, companion, flybyPath, FLYBY_APPROACH, maneuverArcs, TURN, validPlan,
+  arcImpulse, clearTurns, companion, flybyPath, flybyApproach, maneuverArcs, TURN, validPlan,
   type BurnPlan, type EngineArc, type Flyby,
 } from './maneuvers';
 
@@ -345,7 +345,7 @@ function solve(
         last = fixed.plan?.brake ?? durationAtThrust(incoming, false);
       }
       const duration = end.elapsed - start.elapsed;
-      if (Math.min(first, last) < 1e-4 || (!fixed.timed && first + last > duration * 0.35) || duration - first - last < FLIP_SECONDS)
+      if (Math.min(first, last) < 1e-4 || (!fixed.timed && first + last > duration * (fixed.acceleration < G ? .9 : .35)) || duration - first - last < FLIP_SECONDS)
         return null;
       times.cutoff = start.elapsed + first;
       times.brake = end.elapsed - last;
@@ -443,10 +443,12 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const local = range < 1_000_000;
   // Choose a flight time, then solve for the actual burns, including all
   // three components of the inherited departure and orbital arrival speeds.
-  const cruise = order.cruiseKmS ?? (local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1));
+  const cruise = order.cruiseKmS ?? (local ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1));
   const timing = order.timing;
   const duration = timing ? timing.burn + timing.coast + timing.brake : order.plan?.duration ??
-    Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600) *
+    // At low power take most of the extra engine time out of the coast.
+    // Leave room to brake and turn, even on a short lunar crossing.
+    Math.max(range / cruise + cruise / limit, (drive < 1 ? 2.4 : 6) * Math.sqrt(range / limit), 600) *
     (order.longCoast ? (local ? 1.5 : 2) : 1);
   const arrival = start.elapsed + duration;
   const targetVelocity = gravity.velocity(offset, arrival);
@@ -651,7 +653,7 @@ function integrateCourse(
     peakSpeed,
     startFuel: order.fuel,
     deltaV,
-    fuelUsed: propellant(order.fuel, deltaV, order.mass),
+    fuelUsed: propellant(order.fuel, deltaV, order.mass, drive),
     ...(order.mass ? { mass: { ...order.mass } } : {}),
   };
 }
@@ -665,7 +667,7 @@ function joinFlyby(leg: Course, release: NonNullable<PortFrames['release']>,
   return {
     ...leg, departure: release.host.elapsed, portArcs: leg.approach ? 'release' : 'both', ports: { release, capture: leg.ports!.capture },
     outbound: pass.outbound, cutoff: pass.cutoff, burns: [boost, ...(leg.burns ?? [])], flyby: pass.flyby,
-    deltaV, fuelUsed: propellant(leg.startFuel, deltaV, leg.mass),
+    deltaV, fuelUsed: propellant(leg.startFuel, deltaV, leg.mass, leg.drive),
   };
 }
 
@@ -745,7 +747,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (!destination || (!launchable(destination) && !beltPort && !claim) ||
       (origin === target) !== !!order.localApproach || state.impact || (order.approach && !order.constantDrive))
     throw new Error('Choose a different planet or the Moon.');
-  if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
+  if (!(drive >= 1 && drive * G <= MAX_THRUST) &&
+      !(order.constantDrive && LOW_DRIVES.some(g => g === drive)))
+    throw new Error(order.constantDrive ? 'Choose a transfer setting from 0.05 to 3 G.' : 'Choose a drive setting from 1 to 3 G.');
   if (order.delay !== undefined && (!(order.delay >= 0 && order.delay <= MAX_DELAY) || (order.delay && !canSchedule(order))))
     throw new NoCourseError('Schedule up to 90 days ahead from a maintained berth.');
   if (order.timing) {
@@ -772,7 +776,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
   )
     throw new Error('Invalid destination berth.');
   if (!(order.fuel >= 0 && order.fuel <= (mass?.tankKg ?? TANK_CAPACITY))) throw new Error('Invalid fuel load.');
-  const budget = availableDeltaV(order.fuel, mass);
+  const budget = availableDeltaV(order.fuel, mass, drive);
   const gravity = new Propagator(system, epoch);
   if (order.localApproach) return changeOrbit(gravity, order, budget);
   const start = copy(state);
@@ -834,8 +838,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
     const to = gravity.layout.indexOf(plan.assist ? companion(origin, target)! : target) * 3;
     const hostVelocity = gravity.velocity(offset, start.elapsed);
     const range = norm(subtract(gravity.position(to), start.position));
-    const cruise = range < 1e6 ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
-    const span = plan.assist ? FLYBY_APPROACH : order.timing
+    const cruise = range < 1e6 ? 4 + 2 * Math.max(0, drive - 1) : 64 + 20 * Math.max(0, drive - 1);
+    const span = plan.assist ? flybyApproach(drive) : order.timing
       ? order.timing.burn + order.timing.coast + order.timing.brake : plan.duration ?? range / cruise;
     gravity.seek(start.elapsed + span);
     heading = subtract(scale(subtract(gravity.position(to), start.position), 1 / span), hostVelocity);

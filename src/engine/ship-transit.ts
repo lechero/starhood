@@ -207,10 +207,12 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
       translation = 1;
       jets = new Vector3(...acceleration).normalize().applyQuaternion(pose.clone().invert()).negate().toArray();
     } else {
-      const start = braking ? flight.brake : flight.departure + terminalTime(flight.portArcs, true);
-      const end = braking ? flight.arrival - terminalTime(flight.portArcs, false) : flight.cutoff;
+      const arc = flight.burns?.find(b => b.start <= t && t < b.end);
+      const start = arc?.start ?? (braking ? flight.brake : flight.departure + terminalTime(flight.portArcs, true));
+      const end = arc?.end ?? (braking ? flight.arrival - terminalTime(flight.portArcs, false) : flight.cutoff);
       drivePhase = unit((t - start) / (end - start));
-      drive = 1;
+      // Retain a visible pilot flame throughout a sustained low-G burn.
+      drive = flight.drive < 1 ? .2 + .8 * Math.sqrt(unit(s.burn)) : 1;
     }
   }
   return {

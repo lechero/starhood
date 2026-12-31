@@ -17,14 +17,19 @@ export interface MassProfile {
   trim?: number;
 }
 export const inertMass = (mass?: MassProfile) => (mass ? mass.dryKg + mass.cargoKg : DRY_MASS);
-const exhaust = (mass?: MassProfile) => (mass?.trim ? EXHAUST_SPEED * mass.trim : EXHAUST_SPEED);
+// Economy mode trades power for higher effective exhaust velocity. The
+// transfer throttle sets the mode for the whole leg. Never discount Δv
+// itself, since the trajectory and braking impulse still have to match.
+export const driveEfficiency = (drive: number) => 1 + .85 * Math.max(0, 1 - Math.sqrt(drive));
+const exhaust = (mass: MassProfile | undefined, drive: number) =>
+  EXHAUST_SPEED * (mass?.trim ?? 1) * driveEfficiency(drive);
 
-export function availableDeltaV(fuel: number, mass?: MassProfile) {
-  return exhaust(mass) * Math.log1p(fuel / inertMass(mass));
+export function availableDeltaV(fuel: number, mass?: MassProfile, drive = 1) {
+  return exhaust(mass, drive) * Math.log1p(fuel / inertMass(mass));
 }
 
-export function propellant(fuel: number, deltaV: number, mass?: MassProfile) {
-  return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / exhaust(mass));
+export function propellant(fuel: number, deltaV: number, mass?: MassProfile, drive = 1) {
+  return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / exhaust(mass, drive));
 }
 
 /** Integrate thrust magnitude in km/s. Braking also costs propellant. */
@@ -45,5 +50,5 @@ export function burnDeltaV(course: Course, elapsed: number) {
  * animation frame. A jump across both burns costs the same as real time. */
 export function fuelAt(course: Course, elapsed: number) {
   const deltaV = burnDeltaV(course, elapsed);
-  return Math.max(0, course.startFuel - propellant(course.startFuel, deltaV, course.mass));
+  return Math.max(0, course.startFuel - propellant(course.startFuel, deltaV, course.mass, course.drive));
 }

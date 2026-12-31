@@ -180,8 +180,12 @@ export function flightZoom(c: Course, elapsed: number) {
   const { track, closest } = c.flyby;
   const nearest = track.find(p => p.elapsed === closest)!;
   const pass = Math.min(12000, Math.max(10, span / (7 * Math.hypot(...nearest.offset))));
-  const approachPass = ease((t - secondsAt(c, c.departure)) / 5);
-  return normal * (pass / 10) ** (approachPass * launch);
+  const ignition = secondsAt(c, c.departure), encounter = secondsAt(c, closest);
+  const approachPass = ease((t - ignition) / Math.min(5, encounter - ignition));
+  // A low-G boost can last days. Release the close-up after the actual
+  // encounter instead of following a tiny patch of sky through that burn.
+  const leave = c.drive < 1 ? 1 - ease((t - encounter - .5) / 2.5) : 1;
+  return normal * (pass / 10) ** (approachPass * launch * leave);
 }
 
 // Ease camera changes and jumps on the preview scrubber in log space.

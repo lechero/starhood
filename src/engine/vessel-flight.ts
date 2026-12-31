@@ -21,6 +21,6 @@ export function vesselFlight(s: DeckStatus) {
     bearing: track === null ? null : compassDegrees(track),
     used,
     left: leg ? Math.max(0, leg.deltaV - used) : 0,
-    tank: availableDeltaV(s.fuel, leg?.mass ?? s.mass),
+    tank: availableDeltaV(s.fuel, leg?.mass ?? s.mass, leg?.drive),
   };
 }

@@ -2927,7 +2927,7 @@ export function ShipDeck(props: {
             withShip: (ship.course?.passage ?? session.company)?.to.startsWith('fleet/'),
             transfer: ship.course && !ship.course.passage ? {
               origin: ship.course.origin, target: ship.course.target, drive: ship.course.drive,
-              start: ship.course.samples[0].elapsed, arrival: ship.course.arrival,
+              start: ship.course.samples[0].elapsed, arrival: ship.course.arrival, course: ship.course,
             } : undefined,
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
@@ -5638,7 +5638,7 @@ export function ShipDeck(props: {
           : 'berth';
     const picture = mode === 'hand' ? session.helmPicture() : undefined;
     const fuel = { name: 'Fuel', value: percent(status.fuel) };
-    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel, status.mass).toFixed(1), unit: 'km/s' };
+    const deltaV = { name: 'Δv left', value: availableDeltaV(status.fuel, status.mass, status.course?.drive).toFixed(1), unit: 'km/s' };
     const said = helmSays();
     const to = helmAim();
     const target = to && mode !== 'down' ? session.helmTarget(to) : undefined;
@@ -8776,7 +8776,7 @@ export function ShipDeck(props: {
                         </Show>
                         <div>
                           <small>Tank Δv</small>
-                          {availableDeltaV(s().fuel, s().mass).toFixed(3)} km/s
+                          {availableDeltaV(s().fuel, s().mass, s().course?.drive).toFixed(3)} km/s
                         </div>
                       </div>
                     )}

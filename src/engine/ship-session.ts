@@ -431,7 +431,7 @@ export class ShipSession {
     const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
     const body = gravity.layout.indexOf(host);
     const start = ship.state;
-    const order = { to, body, start, drive: this.nav.drive, fuel: ship.fuel, ...(ship.mass ? { mass: ship.mass } : {}) };
+    const order = { to, body, start, drive: Math.max(1, this.nav.drive), fuel: ship.fuel, ...(ship.mass ? { mass: ship.mass } : {}) };
     const [kind, world, slot] = to.split('/');
     if (kind === 'station' && world === host && /^[0-7]$/.test(slot ?? '')) {
       const berth = Number(slot);

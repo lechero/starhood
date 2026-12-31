@@ -1,3 +1,4 @@
+import type { Course } from './navigation';
 import { DRIVE_SETTINGS } from './controls';
 import { DRY_MASS, TANK_CAPACITY, type MassProfile } from './fuel';
 import { petrels } from './ship-dispatch';
@@ -84,7 +85,7 @@ export interface GameFacts {
   /** A local fleet passage holds an orbit, without entering town. */
   withShip?: boolean;
   /** Executing transfer only. A draft or a rehearsal never changes passage. */
-  transfer?: { origin: string; target: string; drive: number; start: number; arrival: number };
+  transfer?: { origin: string; target: string; drive: number; start: number; arrival: number; course?: Course };
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;
