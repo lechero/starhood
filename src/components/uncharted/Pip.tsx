@@ -124,6 +124,8 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
 
 interface AdvisorProps {
   open: boolean;
+  /** A briefing is up, though a sheet may have folded it for now. */
+  held: boolean;
   toggle: () => void;
   mark: ReturnType<DeckFrame['mark']>;
   course: () => void;
@@ -140,7 +142,7 @@ export function Advisor(props: AdvisorProps) {
   const mark = createMemo(() => props.mark);
   const target = () => mark()?.name;
   return (
-    <section class="uc-advisor" data-expanded={props.open} aria-label="Pip, ship advisor">
+    <section class="uc-advisor" data-expanded={props.open} data-held={props.held} aria-label="Pip, ship advisor">
       <PipFace open={props.open} toggle={() => props.toggle()} />
       <Show when={props.open}>
         <div class="uc-bubble uc-ai-brief">

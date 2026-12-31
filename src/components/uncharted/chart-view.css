@@ -1,40 +1,59 @@
 @scope (:root) {
 /* Leave the vertical scale the space between Fullscreen and the clock.
-   The course, sheet and Pip layouts reserve their own clearances. */
+   The course, sheet and Pip layouts reserve their own clearances. The rail
+   has one place with View folded, fanned out or unfolded into More. */
 .sd[data-hud]:has(> .uc-shortcuts) {
   .uc-view-key[data-tool] {
     anchor-name:--view-key;width:44px;padding:0;border-radius:50%;
     svg {transition:rotate .32s cubic-bezier(.2,1.18,.36,1)}
     @media (prefers-reduced-motion:reduce) {svg {transition:none}}
   }
-  &[data-tray=zoom] .uc-view-key svg {rotate:90deg}
+  &[data-tray=view] .uc-view-key svg {rotate:90deg}
   /* The centred flight strip can run under the fan on smaller decks. */
   @media (max-width:1360px) {
-    &[data-tray=zoom] > .sb-hud .uc-track {visibility:hidden}
+    &[data-tray=view] > .sb-hud .uc-track {visibility:hidden}
   }
   .am-zoom:has(.ad-ruler) {height:auto}
-  &:not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
+  &:not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
   @media (min-width:951px) and (min-height:601px) {
     --clock-space:136px;
     &:has(> .uc-port-clock) {--clock-space:182px}
     .sd-window .sn-legend {bottom:max(12px,var(--clock-space) - var(--frame-clearance))}
-    &:not([data-sheet],[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 38px)}
-    &:has(.sn-closure):not([data-sheet],[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 56px)}
+    &:not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 38px)}
+    &:has(.sn-closure):not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 56px)}
   }
   @media (max-width:950px) and (min-height:601px) {
-    &:not([data-sheet],[data-board],[data-helm],[data-orders],[data-route-lens]):not(:has(.uc-advisor[data-expanded],.uc-port-clock)) .am-zoom {
+    &:not([data-sheet]:not([data-sheet=view]),[data-board],[data-helm],[data-orders],[data-route-lens]):not(:has(.uc-advisor:is([data-expanded],[data-held]),.uc-port-clock)) .am-zoom {
       --rail-bottom:calc(var(--foot) + 108px)
     }
   }
   .am-zoom > .am-scale,.ad-layers > [aria-label=Grid],.am-zoom .ad-ruler .ad-advance {display:none}
-  &[data-tray=zoom] .am-zoom {
-    --rail-top:calc(var(--edge-y) + 56px);z-index:7;
-    .ad-views {display:none}
+  &[data-tray=view] .am-zoom {z-index:7}
+  /* More opens beside the rail. */
+  &[data-sheet=view] {
+    .am-zoom {
+      display:flex;
+      & > button:last-of-type {display:grid}
+      &::before {bottom:calc(var(--key) + 10px)}
+      .ad-back {display:none}
+    }
+    & > .sd-zoom {--beside-rail:calc(var(--edge-x) + 54px);max-width:calc(100% - var(--edge-x) - var(--beside-rail))}
+    @media (min-width:951px) and (min-height:601px) {& > .sd-zoom {right:var(--beside-rail)}}
+    /* With the width for it, clear of the names beside the rail too. */
+    @media (min-width:1180px) and (min-height:601px) {& > .sd-zoom {--beside-rail:calc(var(--edge-x) + 134px)}}
+    @media (max-width:560px) {
+      & > .sd-zoom {
+        left:var(--edge-x);translate:none;
+        @media (orientation:portrait) {--shelf:calc(var(--foot) + 108px)}
+      }
+      .am-overlays {flex-wrap:wrap}
+      .am-overlays button {flex:1 0 auto;width:auto;min-width:max-content}
+    }
   }
 }
 /* On a narrow phone the fan hangs over the line under the ship's name. */
 @media (max-width:490px) {
-  .sd[data-hud][data-tray=zoom]:has(> .uc-shortcuts) .vc-id :is(.vc-where,.vc-word) {visibility:hidden}
+  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .vc-id :is(.vc-where,.vc-word) {visibility:hidden}
 }
 /* Orbital controls live with the other overlays in More. */
 .sd[data-hud][data-sheet=view]:has(.uc-view-key) .sd-zoom > .so-frame {
@@ -176,8 +195,7 @@
     & > button:last-of-type {position:absolute;right:calc(100% + 8px);bottom:0}
     .ad-options .ad-back {right:calc(var(--edge-x) + var(--key) + 58px)}
   }
-  .sd[data-hud]:has(> .uc-port-clock)[data-tray=zoom] .am-zoom {right:var(--edge-x)}
-  .sd[data-hud][data-tray=zoom]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
+  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
     & > button:last-of-type,.ad-options .ad-back {display:none}
   }
 }

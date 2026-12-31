@@ -1680,6 +1680,13 @@ export function ShipDeck(props: {
   function startHere() {
     if (hasDock() && mission()?.kind !== 'courier' && window.matchMedia('(min-width:951px) and (min-height:601px)').matches) changeSheet('operations');
   }
+  // The tap on the chart that puts View away does nothing else. On the grid
+  // the pick under it would move the camera. Keys have no pointer to forgive.
+  let dismissing = false;
+  function shieldChart(event: MouseEvent) {
+    if (dismissing && event.detail) event.stopPropagation();
+    dismissing = false;
+  }
   function toggleTray(next: AdmiralTray) {
     if (tray() === next) return setTray(undefined);
     if (next === 'ship' && helmOpen()) helmBurn();
@@ -6319,11 +6326,13 @@ export function ShipDeck(props: {
   );
   return (
     <main
+      ref={(el) => el.addEventListener('click', shieldChart, true)}
       class="sd"
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
       data-hud={hasDock() ? props.panelLayout ?? 'docked' : undefined}
-      data-tray={hasDock() ? tray() : undefined}
+      // A frame's View fan lies over the chart. Admiral's zoom tray opens presets beside the rail and lays it out again.
+      data-tray={hasDock() ? (props.frame && tray() === 'zoom' ? 'view' : tray()) : undefined}
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
       data-board={deckBoard() ?? props.frameBoard}
@@ -6343,6 +6352,7 @@ export function ShipDeck(props: {
       data-route-lens={routeLens()}
       aria-label={profile().ship.hull ? her() + ' flight deck' : props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        dismissing = !!props.frame && tray() === 'zoom' && (event.target === canvas || frame.contains(event.target));
         // Let the keys switch trays in one click. Folding the old fan on
         // pointerdown can replace the icon under the pointer before click.
         if (tray() && !(props.frame && event.target.closest('.am-ship,[data-tool=view]'))) {

@@ -77,13 +77,10 @@
 @media (max-height:600px) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + 106px)}
 }
-@media (max-height:365px) {
-  .sd[data-hud]:has(> .uc-port-clock) .am-zoom {right:calc(var(--edge-x) + 92px)}
-}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud][data-board]:has(> .uc-shortcuts) > .am-board.uc-board {bottom:calc(var(--foot) + 106px)}
   .sd[data-hud][data-board]:has(> .uc-port-clock) > .am-board.uc-board {bottom:calc(var(--foot) + 148px)}
-  .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]:not([data-sheet=view])) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
 }
 
 /* The five ship controls open above the corner buttons on a narrow deck. */

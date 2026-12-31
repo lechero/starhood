@@ -75,6 +75,17 @@ it('moves the divider and both rings of a berth on one clock', () => {
   expect(rule('.sd[data-hud] [data-berthed] #uc-stations {')).toMatch(/translate var\(--sweep\),scale var\(--sweep\)/);
 });
 
+it('opens View over the flight view, without the layout of Admiral’s zoom tray', () => {
+  // Under a name of its own, none of the deck's rules for that tray can move the rail or lay out its presets.
+  expect(read(join(ship, 'ShipDeck.tsx'))).toMatch(/data-tray=\{[^}]*props\.frame && tray\(\) === 'zoom' \? 'view' : tray\(\)/);
+  expect(ownStyles).not.toMatch(/(?<!:not\()\[data-tray=zoom\]/);
+
+  // The strip that narrow phones keep beside the ship goes only for a docked sheet. More is not one.
+  const strips = [...deckStyles.matchAll(/([^{}]+)\{\s*right:52px;?\s*\}/g)].map((found) => found[1]);
+  expect(strips).toHaveLength(1);
+  expect(strips[0]).toContain('[data-hud=docked][data-sheet]');
+});
+
 it('has five stations in the fan, the ship at its crown, as the deck lays five out', () => {
   // The deck places each key of the fan along one arc by its number, so the third of five is the crown.
   const keys = (source: string) =>

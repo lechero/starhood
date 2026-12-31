@@ -251,9 +251,10 @@
   /* Mobile WebKit ignores min-height on native target pickers. */
   .sd[data-hud] :is(.hh-aim,.vc-field) select {height:44px}
 }
-/* Only Ship shifts for the dock. Fleet, Orbit, Route and Sol share one centre. */
+/* Only Ship shifts for the dock. Fleet, Orbit, Route and Sol share one centre.
+   A docked sheet takes the space back. One laid over the chart leaves it. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
-  .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-tactical],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
+  .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-tactical],[data-focus],[data-hud=docked][data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
     right:52px;
   }
 }
