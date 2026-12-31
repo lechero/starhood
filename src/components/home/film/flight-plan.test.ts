@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chapters, labels, LONGEST, UNNAMED } from './chapters';
-import { engraved } from './claim-plate';
+import { chapters, labels } from './chapters';
 import {
   backToFront,
   beatAt,
@@ -175,16 +174,25 @@ describe('winding the film', () => {
       [1400, 2],
       [1400, 3],
     ] as const;
-    expect([-50, 0, 300, 600, 1000, 1400, 9000].map((y) => beatAt(anchors, y))).toEqual([0, 0, 0.5, 1, 1.5, 3, 3]);
+    expect([-50, 0, 600, 1400, 9000].map((y) => beatAt(anchors, y))).toEqual([0, 0, 1, 3, 3]);
     expect(beatAt([], 100)).toBe(0);
   });
-});
 
-describe('the name on the rock', () => {
-  it('is one short line of capitals', () => {
-    expect(engraved('  ada   lovelace ')).toBe('ADA LOVELACE');
-    expect(engraved('josé')).toBe('JOSÉ');
-    expect(engraved('a name that is far too long').length).toBeLessThanOrEqual(LONGEST);
-    expect(engraved('   ')).toBe(UNNAMED);
+  it('changes pace gently between a chapter and the way to the next', () => {
+    const anchors = [
+      [0, 0],
+      [600, 1],
+      [2000, 2],
+      [2700, 3],
+      [4300, 4],
+      [4800, 5],
+    ] as const;
+    const pace = (y: number) => (beatAt(anchors, y + 1) - beatAt(anchors, y)) * 1000;
+    for (let y = 1; y < 4790; y++) {
+      expect(pace(y), `at ${y}`).toBeGreaterThan(0);
+      expect(Math.abs(pace(y) - pace(y - 1)), `at ${y}`).toBeLessThan(0.02);
+    }
+    // It sets off with the page, and not after it.
+    expect(beatAt(anchors, 30)).toBeGreaterThan(0.04);
   });
 });

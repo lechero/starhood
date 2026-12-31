@@ -1,9 +1,9 @@
-import { createSignal, For, onSettled } from 'solid-js';
+import { For, onSettled } from 'solid-js';
 
 import { Glyph } from '~/components/ui/icons';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '~/router';
-import { chapters, labels, LONGEST } from './film/chapters';
+import { chapters, labels } from './film/chapters';
 import { mayFilm } from './film/motion';
 import { wind } from './film/winder';
 import { Star } from './Masthead';
@@ -12,11 +12,9 @@ import { Star } from './Masthead';
 function Words(props: { of: string }) {
   return (
     <For each={props.of.split(' ')}>
-      {(word, i) => (
+      {(word) => (
         <>
-          <span class="vm-word" style={{ '--w': `${i()}` }}>
-            {word}
-          </span>{' '}
+          <span class="vm-word">{word}</span>{' '}
         </>
       )}
     </For>
@@ -29,14 +27,9 @@ function Words(props: { of: string }) {
  * motion, or without WebGL, the same words are a page with pictures.
  */
 export function Voyage(props: { curtain: () => HTMLElement }) {
-  let stage!: HTMLDivElement,
-    canvas!: HTMLCanvasElement,
-    finale!: HTMLElement,
-    bar!: HTMLElement,
-    corp!: HTMLInputElement;
+  let stage!: HTMLDivElement, canvas!: HTMLCanvasElement, finale!: HTMLElement, bar!: HTMLElement;
   const sections: HTMLElement[] = [],
     tags: HTMLElement[] = [];
-  const [filming, setFilming] = createSignal(false);
   let reel: ReturnType<typeof wind> | undefined;
 
   onSettled(() => {
@@ -52,7 +45,6 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
           : undefined;
       home.classList.toggle('vm-filming', on);
       near?.scrollIntoView({ behavior: 'instant', block: 'center' });
-      setFilming(on);
       if (on && !reel) {
         reel = wind({
           canvas,
@@ -66,7 +58,6 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
             start();
           },
         });
-        reel.write(corp.value);
       } else if (!on) {
         reel?.dispose();
         reel = undefined;
@@ -98,6 +89,7 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
               id={chapter.id}
               aria-labelledby={`${chapter.id}-title`}
             >
+              <div class="vm-shade" aria-hidden="true" />
               <div class="vm-panel">
                 <img
                   class="vm-view"
@@ -113,24 +105,6 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
                     <Words of={chapter.title} />
                   </h3>
                   <p class="vm-tale">{chapter.story}</p>
-                  {chapter.id === 'ceres' && (
-                    <label class="vm-name">
-                      <span>Name your corp</span>
-                      <input
-                        ref={corp}
-                        type="text"
-                        maxlength={LONGEST}
-                        placeholder="Your corp"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        spellcheck="false"
-                        enterkeyhint="done"
-                        disabled={!filming()}
-                        onInput={(event) => reel?.write(event.currentTarget.value)}
-                        onKeyDown={(event) => event.key === 'Enter' && !event.isComposing && event.currentTarget.blur()}
-                      />
-                    </label>
-                  )}
                 </div>
               </div>
               {chapter.id === 'earth' && (
@@ -181,6 +155,7 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
               </a>
             )}
           </For>
+          <i class="vm-sailed" aria-hidden="true" />
           <div class="vm-courier" aria-hidden="true">
             <svg viewBox="-34 -12 60 24" width="44" height="18">
               <path class="vm-plume" d="M-15 -3.4 L-34 0 L-15 3.4Z" fill="#8BE4FF" />
