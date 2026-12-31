@@ -39,6 +39,9 @@ export function AdmiralRuler(props: {
     perspective: ShipPerspective;
     orient: (angle: 'top' | 'angled') => void;
     more: () => void;
+    /** Looking from one place towards another. Without `look` this view has no room for it. */
+    looking?: boolean;
+    look?: () => void;
   };
   canRoute: boolean;
   toggleGrid?: () => void;
@@ -134,7 +137,12 @@ export function AdmiralRuler(props: {
                 aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
                 <Glyph name="cube" size={20} /> Grid
               </button>
-              <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
+              <button class="ad-look" title={props.camera?.looking ? 'Back to her own chart' : 'Look from one place towards another'}
+                aria-pressed={props.camera?.looking ? 'true' : 'false'} disabled={!props.camera?.look && !props.camera?.looking}
+                onClick={() => props.camera?.look?.()}>
+                <DeckIcon name="look" size={20} /> <Name>Look</Name>
+              </button>
+              <button class="ad-more" title="More camera and overlay controls" onClick={() => props.camera?.more()}>
                 <DeckIcon name="layers" size={20} /> <Name>More</Name>
               </button>
               <strong class="ad-camera-reading">{name()}<em>{range()}</em></strong>

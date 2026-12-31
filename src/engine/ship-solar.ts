@@ -13,6 +13,8 @@ import {
   type ChartFocus,
 } from './chart-viewport';
 import { labelSlots } from './label-slots';
+import { lookLens } from './chart-look';
+import type { ChartLook } from './ship-local';
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -68,7 +70,7 @@ export function chartDepth(angle: number, polar = 0) {
 // In Admiral a light logarithmic scale outside Earth's orbit gives the
 // inner worlds room at Neptune's range. Apply the same transform to the
 // ship, bodies, flight, orbit paths and belt, before the camera tilt.
-function solarRadius(km: number) {
+export function solarRadius(km: number) {
   return km <= AU_KM ? km : AU_KM * (1 + Math.log(km / AU_KM));
 }
 
@@ -81,6 +83,14 @@ function overviewProjection(radius: number, reach: number, angle: number, polar:
     const k = solarRadius(km) / km;
     return { x: p.x * k, y: p.y * k };
   };
+}
+
+// The same scale of distances, for a chart drawn in perspective.
+export function solarPlace(v: Vec3): Vec3 {
+  const km = Math.hypot(...v);
+  if (km <= AU_KM) return v;
+  const k = solarRadius(km) / km;
+  return [v[0] * k, v[1] * k, v[2] * k];
 }
 
 type SolarCourse = NonNullable<ShipStatus['course']>;
@@ -149,6 +159,7 @@ export function solarFrame(
   polar = 0,
   follow?: ChartFocus,
   legKm = 0,
+  look?: ChartLook,
 ) {
   const view = chartViewport(follow);
   const clear = clearBounds(width, height, follow?.fade);
@@ -167,8 +178,11 @@ export function solarFrame(
   }
   const projection = overview ? overviewProjection : solarProjection;
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
+  // About another place than the ship there is no ship to leave room for.
+  const share = look ? 1 - look.mix : 1;
   if (follow) {
-    const fix = projection(radius, reach, angle, polar)(s.state.position);
+    const at = projection(radius, reach, angle, polar)(s.state.position);
+    const fix = { x: at.x * share, y: at.y * share };
     if (follow.workArea) {
       radius = Math.min(
         follow.workArea.x / (1 + Math.abs(fix.x) / radius),
@@ -177,7 +191,8 @@ export function solarFrame(
     } else if (overview && !follow.radius && legKm && s.course) {
       const bounds = projectedLeg(s.course, angle, polar);
       const here = overviewProjection(1, AU_KM, angle, polar)(s.state.position);
-      radius = legRadius(bounds, here, clear, width, height, radius, reach, legKm);
+      const fitted = legRadius(bounds, here, clear, width, height, radius, reach, legKm);
+      radius = fitted * share + orbitRadius(width, height, radius, fix, 0.94) * (1 - share);
     } else radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
   }
   // Give the four inner planets room to separate as Jupiter comes into
@@ -197,9 +212,25 @@ export function solarFrame(
     const scale = 1 / Math.max(1, boundary(p));
     return { x: centre.x + (p.x - centre.x) * scale, y: centre.y + (p.y - centre.y) * scale };
   };
-  const project = projection(radius, reach, angle, polar);
+  const flat = projection(radius, reach, angle, polar);
+  const span = overview ? solarRadius(reach) : reach;
+  const plane = solarProjection(radius, span, angle, polar);
+  const away = chartDepth(angle, polar);
+  const place = overview ? solarPlace : (v: Vec3) => v;
+  // The lens stands in the scale of the chart, which draws the far worlds in.
+  const lens = look && lookLens({
+    plane,
+    depth: (v) => (away(v) * radius) / span,
+    focal: look.focal,
+    pivot: place(look.at),
+    mix: look.mix,
+  });
+  const project = lens ? (v: Vec3) => lens.project(place(v)) : flat;
+  const shrink = (v: Vec3) => (lens ? Math.max(0.5, Math.min(1.7, lens.scale(place(v)))) : 1);
   const fix = project(s.state.position);
-  view.lock(fix);
+  const axis = look ? project(look.at) : fix;
+  const pan = follow?.pan;
+  view.lock({ x: axis.x - (pan?.x ?? 0), y: axis.y - (pan?.y ?? 0) });
   const planets = s.bodies
     .filter(({ body }) => {
       if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
@@ -210,21 +241,22 @@ export function solarFrame(
       const point = project(position);
       const size = Math.max(
         3,
-        Math.min(18, radius * 0.048) * iconScale * Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371),
+        Math.min(18, radius * 0.048) * iconScale * Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371) * shrink(position),
       );
       const site = {
         body,
         ...point,
+        depth: lens?.depth(place(position)) ?? 0,
         ships: overview ? orbitalFleet(body.id, s).length : 0,
         color: colors[body.id] ?? '#ffcd85',
         au: Math.hypot(...position) / AU_KM,
-        km: norm(subtract(position, s.state.position)),
+        km: norm(subtract(position, look?.at ?? s.state.position)),
         size,
       };
       if (overview) {
         // Every world stays on her own orbit, and shrinks away as she leaves the view.
         const share = shareInView({ x: point.x - centre.x, y: point.y - centre.y }, clear, size);
-        return { ...site, size: size * share, visible: share > SHOWN };
+        return { ...site, size: size * share, visible: share > SHOWN && !lens?.behind(place(position)) };
       }
       return {
         ...site,
@@ -256,8 +288,8 @@ export function solarFrame(
     }
     break;
   }
-  const fullSun = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale);
-  const sunShare = overview ? shareInView({ x: -centre.x, y: -centre.y }, clear, fullSun) : 1;
+  const fullSun = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale) * shrink([0, 0, 0]);
+  const sunShare = lens?.behind([0, 0, 0]) ? 0 : overview ? shareInView({ x: -centre.x, y: -centre.y }, clear, fullSun) : 1;
   const sunSize = fullSun * sunShare;
   const sun = { x: 0, y: 0 };
   // A world off the view has a mark at its edge, and so has the Sun.
@@ -265,7 +297,7 @@ export function solarFrame(
     .filter((p) => !p.visible)
     .map(({ body, x, y, km, color }) => ({ id: body.id, name: body.name, x, y, km, color }));
   if (sunShare <= SHOWN)
-    past.push({ id: 'sun', name: 'Sun', ...sun, km: norm(s.state.position), color: '#ffd38d' });
+    past.push({ id: 'sun', name: 'Sun', ...sun, km: norm(look?.at ?? s.state.position), color: '#ffd38d' });
   const showing = [...planets.filter((p) => p.visible), ...(sunShare > SHOWN ? [{ ...sun, size: sunSize }] : [])];
   const edges = overview ? worldMarks(past, centre, clear, follow?.controls ?? [], showing) : [];
   return {
@@ -274,6 +306,8 @@ export function solarFrame(
     angle,
     polar,
     project,
+    look,
+    axis: follow ? axis : ship,
     planets,
     sun,
     edges,
@@ -310,6 +344,8 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
     ? (v: Vec3) => frame.project([v[0] * AU_KM, v[1] * AU_KM, v[2] * AU_KM])
     : solarProjection(px, 1, frame.angle, frame.polar);
   ctx.save();
+  // The haze is a flat disc about the Sun. In perspective the dust alone shows the belt.
+  if (frame.look) ctx.globalAlpha *= 1 - frame.look.mix;
   const squash = Math.max(0.08, Math.abs(Math.cos(frame.polar)));
   ctx.scale(1, squash);
   const wash = ctx.createRadialGradient(0, 0, scale(beltRegion.innerAu), 0, 0, scale(beltRegion.outerAu));
@@ -403,6 +439,9 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   ctx.restore();
   return frame.project(end);
 }
+
+// No course can be plotted to the Sun, but it can be looked at.
+const chartKey = (id: string) => (id === 'sun' ? 'host/sun' : id);
 
 type Slot = [dx: number, dy: number, slide: number, step: number];
 const solarSlots = labelSlots<Slot>();
@@ -541,7 +580,11 @@ export function drawSolar(
     const { lead, bearing, next } = takeTurns(mark, target);
     edgeArrow(ctx, { ...mark, bearing }, lead.color);
     if (lead.id === target) circle(ctx, mark, 13, '#9deeff');
-    for (const id of next) hits.push({ x: mark.x, y: mark.y, id, w: 30, h: 30 });
+    for (const id of next) hits.push({ x: mark.x, y: mark.y, id: chartKey(id), w: 30, h: 30 });
+  }
+  if (frame.overview && frame.sunShown) {
+    const side = Math.max(24, 2 * frame.sunSize);
+    hits.push({ ...origin, id: 'host/sun', w: side, h: side });
   }
   if (prospecting) hits.push(...prospecting.hits);
 
@@ -677,7 +720,7 @@ export function drawSolar(
       const { lead, next, more } = takeTurns(mark, target);
       const name = lead.name + (more ? ' +' + more : '');
       const away = small ? '' : (units === 'auto' ? formatDistance(lead.km / AU_KM) : admiralRange(lead.km, units)) + ' away';
-      const [first = '', ...others] = next;
+      const [first = '', ...others] = next.map(chartKey);
       if (label(mark, 12, name, lead.color, away, first) || label(mark, 12, name, lead.color, '', first))
         for (const id of others) hits.push({ ...blocked.at(-1)!, id });
     }
@@ -688,7 +731,7 @@ export function drawSolar(
       frame.overview ? room / 2 : d,
       frame.view.follow?.name ?? own.name?.toUpperCase() ?? 'AURORA',
       '#8beaff',
-      frame.outside ? admiralRange(Math.hypot(...s.state.position), units) : '',
+      frame.outside ? admiralRange(Math.hypot(...(frame.look ? subtract(s.state.position, frame.look.at) : s.state.position)), units) : '',
     );
   if (labels) {
     const priority = (p: (typeof worlds)[number]) =>
@@ -725,7 +768,7 @@ export function drawSolar(
         label(p, frame.overview ? berthOf(p) : near + 2, p.body.name, p.color, '', p.body.id);
     }
     if (frame.overview) {
-      if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d');
+      if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d', '', 'host/sun');
     } else if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);

@@ -167,6 +167,14 @@ const art = {
       <circle {...solid} cx="12" cy="12" r="2.4" />
     </>
   ),
+  /** An eye on something: a look from one place towards another. */
+  look: () => (
+    <>
+      <path {...soft} fill-opacity=".14" d="M2.6 12C5 7.9 8.2 5.8 12 5.8s7 2.1 9.4 6.2c-2.4 4.1-5.6 6.2-9.4 6.2S5 16.1 2.6 12Z" />
+      <path d="M2.6 12C5 7.9 8.2 5.8 12 5.8s7 2.1 9.4 6.2c-2.4 4.1-5.6 6.2-9.4 6.2S5 16.1 2.6 12Z" />
+      <circle {...solid} cx="12" cy="12" r="2.7" />
+    </>
+  ),
   /** A slingshot: in past a world and out again. */
   swing: () => (
     <>

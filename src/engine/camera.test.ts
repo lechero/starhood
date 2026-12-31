@@ -41,6 +41,23 @@ it('pans with Shift instead of turning, to the end of the drag, and leaves Shift
   expect(input.rotationGeneration).toBe(4);
 });
 
+it('pans with Shift and the arrows too where the owner leaves them to the camera', () => {
+  const { input, send } = fixture();
+  const pan = vi.fn();
+  input.onShiftPan = pan;
+  input.shiftKeysPan = true;
+  send('keydown', { key: 'ArrowRight', shiftKey: true });
+  send('keydown', { key: 'ArrowUp', shiftKey: true });
+  expect(pan.mock.calls).toEqual([
+    [-60, 0],
+    [0, 60],
+  ]);
+  expect(input.rotationGeneration).toBe(0);
+  send('keydown', { key: 'ArrowRight', shiftKey: false });
+  expect(input.rotationGeneration).toBe(1);
+  expect(pan).toHaveBeenCalledTimes(2);
+});
+
 it('pans with Shift over a box selection, but still adds to one when Shift follows the button', () => {
   const { input, drag } = fixture();
   const pan = vi.fn();

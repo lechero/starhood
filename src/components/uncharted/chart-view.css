@@ -75,7 +75,7 @@
   --inside:.84;--outside:1;--type:1;--gap:8px;
   --divider:calc(var(--inner) + var(--inner-size) * var(--inside) / 2 + var(--gap));
   --outer:calc(var(--divider) + 4px + var(--outer-size) * var(--outside) / 2);
-  --step:26deg;--start:-26deg;
+  --step:23.4deg;--start:-35.1deg;
   &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:102px;--inside:1;--outside:.8;--type:1.16}
   /* The zoom rail stands 122px from the middle of View on a small deck. */
   @media (max-width:950px),(max-height:600px) {
@@ -94,7 +94,11 @@
   @supports (position-anchor:--view-key) {
     position-anchor:--view-key;left:anchor(center);top:anchor(center);right:auto
   }
-  &:has(.ad-layers button + button) {--start:-35.1deg;--step:23.4deg}
+  &:has(.ad-layers button + button) {
+    --start:-44deg;--step:22deg;
+    /* Five keys clear of the rail, and of each other. */
+    @media (max-width:950px),(max-height:600px) {--outer-size:50px;--start:-43deg;--step:21.5deg}
+  }
   /* The station's enclosure and divider, hung from the top of the deck.
      The clip leaves every tap on the chart tools to the tools. */
   .uc-rings {
@@ -171,8 +175,10 @@
   .ad-reading .ad-camera-level svg {position:static;translate:none}
   .ad-units {--i:1}
   .ad-units::before {content:"Units";color:#96eaff;font:550 10px var(--font-mono)}
-  .ad-camera button:nth-child(6) {--i:2;--ink:#c6aeff}
-  .ad-layers button {--i:3}
+  .ad-camera .ad-look {--i:2;--ink:#ffda8b}
+  .ad-camera .ad-more {--i:3;--ink:#c6aeff}
+  .ad-layers button {--i:4}
+  .ad-camera button:disabled {filter:saturate(.25);color:#aac0d5}
   .ad-back {
     position:fixed;height:var(--key);bottom:var(--rail-bottom);right:calc(var(--edge-x) + var(--key) + 8px);
     border:var(--rim);border-radius:50%;background:var(--key-glass)
@@ -188,6 +194,15 @@
   @media (prefers-reduced-motion:reduce) {
     .uc-rings,.uc-ring-toggle,.uc-ring-toggle::after,.ad-camera::after,.ad-camera-reading {transition:none}
   }
+}
+/* The key between top down and perspective ends the rail. A short deck needs
+   the whole of the rail for its scale, so there the key stands beside it. */
+@media (max-height:480px) {
+  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) > .am-tilt {
+    position:absolute;right:calc(100% + 8px);bottom:calc(var(--key) + 10px);
+    border:var(--rim);border-radius:50%;background:var(--key-glass)
+  }
+  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) > .am-tilt {display:none}
 }
 @media (max-height:365px) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {

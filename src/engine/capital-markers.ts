@@ -343,7 +343,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         icon.userData.weight = 1 - (1 - GHOST) * p.behind;
         const depth = 12 + (order ? order.indexOf(mark) * 0.35 : 0);
         icon.position
-          .set((p.x - local.ship.x) / focal, (local.ship.y - p.y) / focal, -1)
+          .set((p.x - local.axis.x) / focal, (local.axis.y - p.y) / focal, -1)
           .applyQuaternion(camera.quaternion)
           .multiplyScalar(depth)
           .add(camera.position);

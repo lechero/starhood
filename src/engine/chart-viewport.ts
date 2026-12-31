@@ -19,6 +19,8 @@ export type ChartFocus = {
   workArea?: Point;
   hullSize?: number;
   fade?: ChartFade;
+  /** How far the view has been slid off its middle by hand, in pixels. */
+  pan?: Point;
 };
 
 // The part of a chart its stylesheet leaves clear, about the middle of the view.

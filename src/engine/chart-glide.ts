@@ -106,6 +106,8 @@ export function routeBlend(previous: number, active: boolean, dt: number, instan
 
 type Chart = {
   ship: CoursePoint;
+  /** Where the camera's axis meets the chart: the followed ship, unless the look is from elsewhere. */
+  axis: CoursePoint;
   size: number;
   planets: (CoursePoint & { body: { id: string }; size: number; visible: boolean })[];
 };
@@ -125,8 +127,8 @@ export function morphCourse(
   map.polar = eye.polar + (map.polar - eye.polar) * t;
   const move = (p: CoursePoint & { r: number }, from?: CoursePoint & { size: number }) => {
     if (from) {
-      p.x += (from.x - chart.ship.x - p.x) * (1 - t);
-      p.y += (from.y - chart.ship.y - p.y) * (1 - t);
+      p.x += (from.x - chart.axis.x - p.x) * (1 - t);
+      p.y += (from.y - chart.axis.y - p.y) * (1 - t);
     }
     p.r += ((from?.size ?? 0) - p.r) * (1 - t);
   };
@@ -147,14 +149,14 @@ export function morphCourse(
       map.planets.push({
         site,
         primary: false,
-        x: q.x - chart.ship.x,
-        y: q.y - chart.ship.y,
+        x: q.x - chart.axis.x,
+        y: q.y - chart.axis.y,
         r: q.size * (1 - t),
       });
   }
   if (map.sun) move(map.sun, sun && { ...sun, size: sun.r });
   else if (sun && t < 1) {
-    const point = { x: sun.x - chart.ship.x, y: sun.y - chart.ship.y };
+    const point = { x: sun.x - chart.axis.x, y: sun.y - chart.axis.y };
     map.sun = { ...point, point, r: sun.r * (1 - t) };
   }
 }

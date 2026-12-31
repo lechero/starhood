@@ -56,6 +56,8 @@ export class OrbitInput {
   onAlternatePan?: (dx: number, dy: number) => void;
   /** Shift turns a drag into a pan at any bearing. The owner pans on Shift with the arrow keys. */
   onShiftPan?: (dx: number, dy: number) => void;
+  /** The same for Shift with the arrow keys, where the owner has no use of its own for them. */
+  shiftKeysPan = false;
   private shiftDrag = false;
   /**
    * A multi-scale camera may supply its own limits and step sizes. A zoom is
@@ -278,10 +280,12 @@ export class OrbitInput {
 
   private onKey = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 60 : 20;
-    if (this.onAlternatePan && (this.onPan || e.shiftKey) && e.key.startsWith('Arrow')) {
+    const pan = this.onAlternatePan && (this.onPan || e.shiftKey) ? this.onAlternatePan
+      : this.shiftKeysPan && e.shiftKey ? this.onShiftPan : undefined;
+    if (pan && e.key.startsWith('Arrow')) {
       const dx = e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0;
       const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0;
-      this.onAlternatePan(dx, dy);
+      pan(dx, dy);
       e.preventDefault();
       return;
     }

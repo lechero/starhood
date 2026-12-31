@@ -1,6 +1,7 @@
 import { Show } from 'solid-js';
 import { EntryLink } from '~/components/ui/EntryLink';
 import { Glyph } from '~/components/ui/icons';
+import { DeckIcon } from './deck-icons';
 import { frontiersPage } from '~/engine/encyclopedia-links';
 import type { FleetObserver } from '~/engine/fleet-observer';
 import { authorityFor, authorityNames } from '~/engine/vessel-roster';
@@ -26,6 +27,7 @@ export function ShipCard(props: {
   openIntercept: () => void;
   navigate: () => void;
   follow: () => void;
+  lookAt?: () => void;
   move?: () => void;
   close: () => void;
 }) {
@@ -121,6 +123,11 @@ export function ShipCard(props: {
         <button title={'Centre the chart on ' + ship().name} onClick={() => props.follow()}>
           <Glyph name="focus" size={15} /> Follow
         </button>
+        <Show when={props.lookAt}>
+          <button title={'Turn the view towards ' + ship().name} onClick={() => props.lookAt?.()}>
+            <DeckIcon name="look" size={17} /> Look at
+          </button>
+        </Show>
       </div>
     </section>
   );
@@ -134,6 +141,8 @@ export function PlaceCard(props: {
   inspect?: () => void;
   plot?: () => void;
   economy?: () => void;
+  lookFrom?: () => void;
+  lookAt?: () => void;
   close: () => void;
 }) {
   return (
@@ -160,6 +169,16 @@ export function PlaceCard(props: {
         <button onClick={() => props.orbit()}><Glyph name="orbit" /> Orbit</button>
         <Show when={props.economy}>
           <button onClick={() => props.economy?.()}><Glyph name="trends" /> Economy</button>
+        </Show>
+        <Show when={props.lookFrom}>
+          <button title={'Put ' + props.name + ' in the middle and look out from there'} onClick={() => props.lookFrom?.()}>
+            <DeckIcon name="look" size={18} /> Look from
+          </button>
+        </Show>
+        <Show when={props.lookAt}>
+          <button title={'Turn the view towards ' + props.name} onClick={() => props.lookAt?.()}>
+            <DeckIcon name="look" size={18} /> Look at
+          </button>
         </Show>
       </div>
     </section>
