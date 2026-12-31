@@ -79,6 +79,8 @@ export interface DeckFrame {
   watchArrival(): void;
   onRoute: () => boolean;
   preview: () => boolean;
+  /** The phase shown beside the ship, including preview seeks and individual burns. */
+  phaseLabel: () => string;
   /** The strip that reads the leg she is flying. */
   leg: () => JSX.Element;
   tell: (text: string) => void;

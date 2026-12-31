@@ -27,7 +27,7 @@ import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard } from './Pip';
-import { plottedDelivery, reviewingOrder, voyageMark } from './course';
+import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
@@ -375,26 +375,34 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'story'}>
         <Show when={!expanded() && props.ui.board() !== 'story'}>
-          <div class="sb-track uc-track" data-complete={!!game().story?.ended}>
-            <button class="sb-track-say" title="Ship status · G" onClick={() => board('port', false)}>
-              <Icon name="hull" size={17} />
-              <span>
-                <small>Status · {day(now())}</small>
-                <b>{runsOf(game()).length ? runsOf(game()).length + ' flying · ' + hoursLeft(runsOf(game())[0].until - now()) : ways.where()}</b>
-              </span>
-            </button>
-            <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
-              <Icon name="purse" size={15} />
-              {cr(game().purse)}
-            </button>
-            <Show when={trackOrder()}>
-              {(order) => (
-                <button class="sb-track-go" title={order().hint} onClick={() => ways.go(order())}>
-                  {ways.goWord(order())}
-                </button>
-              )}
-            </Show>
-          </div>
+          <Show when={!props.deck.preview()} fallback={
+            <div class="sb-track uc-track uc-preview" role="status">
+              <Glyph name="orbit" size={17} />
+              <small>Preview · {day(now())}</small>
+              <b>{props.deck.phaseLabel()}<Show when={mark()}>{target => ' → ' + previewDestination(target())}</Show></b>
+            </div>
+          }>
+            <div class="sb-track uc-track" data-complete={!!game().story?.ended}>
+              <button class="sb-track-say" title="Ship status · G" onClick={() => board('port', false)}>
+                <Icon name="hull" size={17} />
+                <span>
+                  <small>Status · {day(now())}</small>
+                  <b>{runsOf(game()).length ? runsOf(game()).length + ' flying · ' + hoursLeft(runsOf(game())[0].until - now()) : ways.where()}</b>
+                </span>
+              </button>
+              <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
+                <Icon name="purse" size={15} />
+                {cr(game().purse)}
+              </button>
+              <Show when={trackOrder()}>
+                {(order) => (
+                  <button class="sb-track-go" title={order().hint} onClick={() => ways.go(order())}>
+                    {ways.goWord(order())}
+                  </button>
+                )}
+              </Show>
+            </div>
+          </Show>
         </Show>
         <Show when={!props.ui.board() && !props.deck.sheet() && inFormation(game())}>
           {s => (
