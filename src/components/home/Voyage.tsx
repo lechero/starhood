@@ -3,7 +3,7 @@ import { createSignal, For, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '~/router';
-import { chapters, labels } from './film/chapters';
+import { chapters, labels, LONGEST } from './film/chapters';
 import { mayFilm } from './film/motion';
 import { wind } from './film/winder';
 import { Star } from './Masthead';
@@ -29,11 +29,15 @@ function Words(props: { of: string }) {
  * motion, or without WebGL, the same words are a page with pictures.
  */
 export function Voyage(props: { curtain: () => HTMLElement }) {
-  let stage!: HTMLDivElement, canvas!: HTMLCanvasElement, finale!: HTMLElement, bar!: HTMLElement;
+  let stage!: HTMLDivElement,
+    canvas!: HTMLCanvasElement,
+    finale!: HTMLElement,
+    bar!: HTMLElement,
+    corp!: HTMLInputElement;
   const sections: HTMLElement[] = [],
     tags: HTMLElement[] = [];
   const [filming, setFilming] = createSignal(false);
-  let reel: ReturnType<typeof wind> | undefined, typing: ReturnType<typeof setTimeout> | undefined;
+  let reel: ReturnType<typeof wind> | undefined;
 
   onSettled(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -49,7 +53,7 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
       home.classList.toggle('vm-filming', on);
       near?.scrollIntoView({ behavior: 'instant', block: 'center' });
       setFilming(on);
-      if (on && !reel)
+      if (on && !reel) {
         reel = wind({
           canvas,
           finale,
@@ -62,7 +66,8 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
             start();
           },
         });
-      else if (!on) {
+        reel.write(corp.value);
+      } else if (!on) {
         reel?.dispose();
         reel = undefined;
       }
@@ -71,15 +76,9 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
     start();
     return () => {
       calm.removeEventListener('change', start);
-      clearTimeout(typing);
       reel?.dispose();
     };
   });
-
-  const carve = (name: string) => {
-    clearTimeout(typing);
-    typing = setTimeout(() => reel?.write(name), 420);
-  };
 
   return (
     <>
@@ -116,16 +115,19 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
                   <p class="vm-tale">{chapter.story}</p>
                   {chapter.id === 'ceres' && (
                     <label class="vm-name">
-                      <span>Name on the claim</span>
+                      <span>Name your corp</span>
                       <input
+                        ref={corp}
                         type="text"
-                        maxlength={14}
-                        placeholder="Your name"
+                        maxlength={LONGEST}
+                        placeholder="Your corp"
                         autocomplete="off"
                         autocapitalize="characters"
                         spellcheck="false"
+                        enterkeyhint="done"
                         disabled={!filming()}
-                        onInput={(event) => carve(event.currentTarget.value)}
+                        onInput={(event) => reel?.write(event.currentTarget.value)}
+                        onKeyDown={(event) => event.key === 'Enter' && !event.isComposing && event.currentTarget.blur()}
                       />
                     </label>
                   )}

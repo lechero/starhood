@@ -123,6 +123,16 @@ export const WORLDS: readonly World[] = [
   },
 ];
 
+/**
+ * Globes in the order to paint them in: whatever another one can cover comes
+ * first. The distance to the middle does not tell, as a big globe near by has
+ * its middle far away. The length of the line that just touches it does.
+ */
+export function backToFront<T extends { at: V3; r: number }>(eye: V3, globes: readonly T[]) {
+  const reach = ({ at, r }: T) => at.reduce((sum, v, i) => sum + (v - eye[i]) ** 2, 0) - r * r;
+  return [...globes].sort((a, b) => reach(b) - reach(a));
+}
+
 /** The rock that gets a name on it. Its cut face looks back along the way. */
 export const CLAIM = { at: [0, 0, -5620] as V3, r: 13, face: 9.4 };
 
