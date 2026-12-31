@@ -22,10 +22,12 @@ describe('orbital deck plans', () => {
         expect(here?.key, port.name).toBe(to);
         expect(here).toEqual(composeStation(port));
         expect(here!.floors.length).toBeGreaterThan(1);
-        expect(here!.floors.flatMap((f) => f.rooms).sort()).toEqual([...town.places, 'office', 'airlock'].sort());
+        expect(here!.floors.flatMap((f) => f.rooms).sort()).toEqual([...town.places, 'office', 'lounge', 'airlock'].sort());
         expect(here!.owner).toBe(ownerAt(id, port));
         expect(conversation(here!, 'office')?.speaker).toBe(town.keepers[here!.owner.kind === 'government' ? 'harbour' : 'exchange']);
         expect(town.places.map(place => moduleArt(here!, place))).not.toContain(moduleArt(here!, 'office'));
+        expect(moduleArt(here!, 'lounge')).toBe(moduleArt(here!, 'bar'));
+        expect(conversation(here!, 'lounge')).toBeUndefined();
         expect(here!.floors.every((f) => f.rooms.length === 1 || f.rooms.length === 2)).toBe(true);
         expect(stationAt(town.id, { passage: { state: 'underway', to } })).toBeUndefined();
         for (const place of town.places) {
@@ -41,19 +43,20 @@ describe('orbital deck plans', () => {
 
   it('keeps each cutaway within the same phone budget as its street', () => {
     for (const station of stations) {
-      const files = [station.vista.small, ...station.floors.flatMap((f) => f.rooms.map((bay) => moduleArt(station, bay)))];
-      expect(files.reduce((sum, file) => sum + statSync(join('public', file)).size, 0), station.name).toBeLessThan(500_000);
+      // A picture two rooms share is fetched once.
+      const files = new Set([station.vista.small, ...station.floors.flatMap((f) => f.rooms.map((bay) => moduleArt(station, bay)))]);
+      expect([...files].reduce((sum, file) => sum + statSync(join('public', file)).size, 0), station.name).toBeLessThan(500_000);
     }
   });
 
   it('joins each populated floor to the one lift and never drops or duplicates a door', () => {
-    for (let count = 1; count <= 7; count++) {
+    for (let count = 1; count <= 8; count++) {
       const { floors } = composeStation(orbitalPort('moon', 2), count);
       expect(floors.map((f) => f.number)).toEqual(Array.from({ length: count }, (_, i) => count - i));
       expect(floors.every((f) => f.rooms.length > 0)).toBe(true);
-      expect(floors.flatMap((f) => f.rooms).sort()).toEqual([...towns.shackleton.places, 'office', 'airlock'].sort());
+      expect(floors.flatMap((f) => f.rooms).sort()).toEqual([...towns.shackleton.places, 'office', 'lounge', 'airlock'].sort());
     }
-    for (const count of [0, 1.5, 8]) expect(() => composeStation(orbitalPort('earth', null), count)).toThrow(RangeError);
+    for (const count of [0, 1.5, 9]) expect(() => composeStation(orbitalPort('earth', null), count)).toThrow(RangeError);
   });
 
   it('distinguishes a port flag from its private terminals and shares charters between stations', () => {

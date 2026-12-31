@@ -8,7 +8,7 @@ import { podDeck, podHost, workWaiting } from './station-pods';
 
 it('points every local pod and the owner at the same floor as the lift', () => {
   for (const station of stations) {
-    for (const door of [...towns[station.town].places, 'office'] as const) {
+    for (const door of [...towns[station.town].places, 'office', 'lounge'] as const) {
       const floor = podDeck(station, door);
       expect(station.floors.find(row => row.number === floor)?.rooms).toContain(door);
     }
@@ -31,6 +31,7 @@ it('uses the local counter art without duplicating the same host on the ring', (
       }
     }
     expect(podHost(town, station, 'office')).toBeUndefined();
+    expect(podHost(town, station, 'lounge')).toBeUndefined();
   }
   expect(podHost(towns.highport, undefined, 'jobs')).toEqual({ portrait: '/uncharted/keepers/agent.webp', standing: true });
 });

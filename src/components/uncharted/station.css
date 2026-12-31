@@ -79,6 +79,9 @@
   background:#1b4870;color:white;box-shadow:0 0 0 2px #07111f,0 0 0 4px var(--signal)
 }
 .uc-module:is(:hover,:focus-visible) img {filter:brightness(1.12) drop-shadow(0 0 5px #7fcbff99)}
+/* The lounge is the bar's picture from the other side, under violet light. */
+.uc-module[data-room=lounge] img {scale:-1 1;filter:hue-rotate(285deg) saturate(1.1)}
+.uc-module[data-room=lounge]:is(:hover,:focus-visible) img {filter:hue-rotate(285deg) saturate(1.1) brightness(1.12) drop-shadow(0 0 5px #7fcbff99)}
 .uc-switch {
   justify-self:center;display:flex;gap:3px;max-width:100%;border-radius:10px;
   background:#051222f5;border:1px solid #536e88;padding:4px;

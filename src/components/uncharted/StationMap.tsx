@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js';
-import { moduleArt, type Bay, type Door, type StationScene } from '~/lib/uncharted/stations';
+import { LOUNGE, isStationDoor, moduleArt, type Bay, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { officeName } from '~/lib/uncharted/owners';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { placeLines } from '~/lib/uncharted/words';
@@ -17,11 +17,11 @@ export function StationMap(props: {
   visit: (service: Door) => void;
   aboard: () => void;
 }) {
-  const name = (bay: Bay) => bay === 'airlock' ? 'Shuttle' : bay === 'office' ? officeName(props.station.owner) : placeName(props.town, bay);
-  const host = (bay: Bay) => bay === 'airlock' ? 'Back aboard' : bay === 'office' ? props.station.owner.name : keepers[props.town.keepers[bay]!].name;
-  const detail = (bay: Bay) => bay === 'airlock' ? 'Return to your ship' : bay === 'office' ? props.notice(bay) : placeLines[bay];
+  const name = (bay: Bay) => bay === 'airlock' ? 'Shuttle' : bay === 'lounge' ? LOUNGE : bay === 'office' ? officeName(props.station.owner) : placeName(props.town, bay);
+  const host = (bay: Bay) => bay === 'airlock' ? 'Back aboard' : bay === 'lounge' ? 'Captains in port' : bay === 'office' ? props.station.owner.name : keepers[props.town.keepers[bay]!].name;
+  const detail = (bay: Bay) => bay === 'airlock' ? 'Return to your ship' : isStationDoor(bay) ? props.notice(bay) : placeLines[bay];
   const waiting = (bay: Bay) => bay !== 'airlock' && props.waits(bay);
-  const shortcut = (bay: Bay) => bay === 'airlock' ? undefined : bay === 'office' ? '7' : String(props.town.places.indexOf(bay) + 1);
+  const shortcut = (bay: Bay) => bay === 'airlock' ? undefined : bay === 'office' ? '7' : bay === 'lounge' ? '8' : String(props.town.places.indexOf(bay) + 1);
 
   return (
     <div class="uc-orbit" data-station={props.station.key} data-focus={props.floor || undefined}>

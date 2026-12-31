@@ -124,6 +124,29 @@ export interface Offer {
   advance?: number;
   /** One of the first assignments: on the board until it is taken. */
   first?: boolean;
+  /** The captain of a docked ship who could not carry it and passed it on. */
+  passedOn?: string;
+  /** Put down when it is taken, and paid back with the pay. */
+  bond?: number;
+  /** A load too big for one ship. The pay is what is left for us when the partners have had their shares. */
+  joint?: Joint;
+}
+/** A docked ship that flies with us on a joint contract, and what they were promised. */
+export interface Partner {
+  id: string;
+  name: string;
+  ship: string;
+  pods: number;
+  guns: number;
+  share: number;
+}
+export interface Joint {
+  /** The station where it was signed: the partners wait at its berths until we cast off. */
+  station: string;
+  /** The whole load and the whole price, for everybody together. */
+  pods: number;
+  price: number;
+  partners: Partner[];
 }
 export interface Job extends Offer {
   taken: number;
@@ -291,6 +314,19 @@ export interface CaptainMemory {
   at: number;
 }
 
+/** What the captain of a docked ship remembers of us. A stay has a number of its own, so nothing is given twice in one. */
+export interface VisitorMemory {
+  trust: number;
+  at: number;
+  /** Cargo we took over and joint contracts we brought in. */
+  runs: number;
+  contracts: number;
+  /** The stay when we last stood them a drink, heard their news, or took over their cargo. */
+  drink?: number;
+  news?: number;
+  relay?: number;
+}
+
 export interface StoryState {
   chapter: number;
   /** Orders met, by id. */
@@ -355,6 +391,8 @@ export interface Game {
   /** First assignments already taken, so the board does not offer them again. */
   taken: string[];
   contacts?: Record<string, CaptainMemory>;
+  /** Captains met in the Lounge, by their place in the timetable of `visitors.ts`. */
+  visitors?: Record<string, VisitorMemory>;
   /** Shared by all the owner's stations. Weekly purchases are local to each port. */
   ownerTrust?: Partial<Record<OwnerId, number>>;
   procurement?: { period: number; filled: Record<string, number> };

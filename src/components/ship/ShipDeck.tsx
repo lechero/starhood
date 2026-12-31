@@ -332,6 +332,16 @@ function Mark(props: { to: string; color?: number }) {
 const beside = (passage: { to: string; name: string }) =>
   (passage.to.startsWith('station/') ? 'Off ' : 'Astern of ') + passage.name;
 
+/** The count of one reading of the game. The chart asks on every frame, so each station is counted once. */
+function dockedCount(docked: (state: unknown, station: string) => number, state: unknown) {
+  const counts = new Map<string, number>();
+  return (station: string) => {
+    let count = counts.get(station);
+    if (count === undefined) counts.set(station, (count = docked(state, station)));
+    return count;
+  };
+}
+
 export function ShipDeck(props: {
   unified?: boolean;
   admiral?: boolean;
@@ -392,6 +402,11 @@ export function ShipDeck(props: {
   const chartFlags = createMemo(() => {
     const state = played();
     return state === undefined ? undefined : profile().game?.flags?.(state);
+  });
+  // The ships docked at each station, for the number the orbital chart writes on it.
+  const chartDocked = createMemo(() => {
+    const state = played(), game = profile().game;
+    return state === undefined || !game?.docked ? undefined : dockedCount(game.docked, state);
   });
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
@@ -3666,6 +3681,7 @@ export function ShipDeck(props: {
         ),
         security: !practice,
         flags: chartFlags(),
+        docked: practice ? undefined : chartDocked(),
         economy: practice ? undefined : economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the

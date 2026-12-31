@@ -15,7 +15,7 @@ import { freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
 import { LIMP_HULL, LOST_HULL, WON_HULL, answers, fight, payToll, run } from '~/lib/uncharted/raiders';
-import { stationAt, type Door } from '~/lib/uncharted/stations';
+import { isStationDoor, stationAt, type Door } from '~/lib/uncharted/stations';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
 import { chapterOf, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from '~/lib/uncharted/story';
@@ -26,7 +26,9 @@ import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
 import { installedParts } from '~/lib/uncharted/equipment';
-import { showWindfall } from '~/engine/uncharted/windfall-look';
+import { showPier, showWindfall } from '~/engine/uncharted/windfall-look';
+import { guestsAt } from '~/lib/uncharted/lounge';
+import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
@@ -38,6 +40,7 @@ import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
+import { DockedHere } from './Lounge';
 import { Town } from './Town';
 import { destination, rumourTarget } from '~/lib/uncharted/destinations';
 import { captainOf } from '~/lib/uncharted/captains';
@@ -95,12 +98,12 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (!here) return deck().tell('She lies at no port. A town is reached from a berth.');
     ui().watch(undefined);
     ui().setSaid('');
-    const door = place && (place === 'office' || towns[here].places.includes(place)) ? place : undefined;
+    const door = place && (isStationDoor(place) || towns[here].places.includes(place)) ? place : undefined;
     ui().setPlace(door);
     const landing = !ui().ashore();
     if (landing || door) change((game) => {
       const g = landing ? wentAshore(game) : game;
-      return door && door !== 'office' ? stepInside(g, door) : g;
+      return door && !isStationDoor(door) ? stepInside(g, door) : g;
     });
     ui().setAshore(true);
   }
@@ -456,6 +459,16 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </aside>
           )}
         </Show>
+        <Show when={!props.ui.board() && !props.deck.sheet() && !game().inPort && !inFormation(game()) && jointJob(game())}>
+          {job => (
+            <aside class="uc-screen" aria-label="Partners in formation">
+              <Icon name="convoy" size={22} />
+              <div><strong>In company · {job().joint!.partners.map(p => p.ship).join(' + ')}</strong>
+                <span>Joint contract to {towns[job().to].name}</span>
+              </div>
+            </aside>
+          )}
+        </Show>
         <Show when={message()}>
           {(call) => <Radio call={call()} open={() => board('port', false)} />}
         </Show>
@@ -485,7 +498,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           {port => (
             <StationPods
               town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
-              waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply())}
+              waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply(), portStation()?.key)}
+              guests={portStation() ? guestsAt(game(), portStation()!.key).map(g => g.visitor) : []}
               open={props.deck.fan.open()}
               enter={place => {
                 props.deck.change();
@@ -560,17 +574,20 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        if (props.ui.place()) props.ui.setPlace(undefined);
+        if (props.ui.place() === 'lounge' && props.ui.guest()) {
+          props.ui.setSaid('');
+          props.ui.setGuest(undefined);
+        } else if (props.ui.place()) props.ui.setPlace(undefined);
         else if (props.ui.decks() || props.ui.street()) props.ui.setDecks();
         else {
           props.ui.setAshore(false);
           change(cameAboard);
         }
-      } else if (here && event.key === '7') {
+      } else if (here && (event.key === '7' || (event.key === '8' && station()))) {
         event.preventDefault();
         event.stopPropagation();
         props.ui.setSaid('');
-        props.ui.setPlace('office');
+        props.ui.setPlace(event.key === '7' ? 'office' : 'lounge');
       } else if (here && /^[1-6]$/.test(event.key)) {
         const door = towns[here].places[Number(event.key) - 1];
         if (door) {
@@ -617,12 +634,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       setDrop(0);
     },
   );
+  // Partners of a joint contract keep station on the crossing. Near a port everybody docks on their own.
+  const crossing = createMemo(() => !['parked', 'arrived'].includes(props.deck.status().phase));
   // Her racks and cradles show what she carries, and her hull what the yards and the fights have done to her.
   createEffect(
     () => ({
       pods: usedPods(game()),
       // The intercept chart positions and names the two escorts itself.
-      escorts: !game().meeting && inFormation(game()) ? escort(game().convoy!) : undefined,
+      escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? partnerHulls(game()) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
@@ -632,6 +651,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     (look) => {
       showWindfall(look);
     },
+  );
+  // The ships at the other berths, by the timetable and in their own paint.
+  createEffect(
+    () => game(),
+    (now) => showPier((station) => Object.fromEntries(guestsAt(now, station).map((g) => [g.berth, g.visitor.paint]))),
   );
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
@@ -715,6 +739,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </article>
                 )}
               </Show>
+              <Show when={town() && station()}>{here =>
+                <DockedHere game={game()} station={here()} open={id => {
+                  ashore('lounge');
+                  props.ui.setGuest(id);
+                }} />
+              }</Show>
               <Show when={game().convoy}>{s =>
                 <article class="uc-cover">
                   <strong>{escort(s()).name} · {towns[s().to].name}</strong>

@@ -19,6 +19,7 @@ import {
 } from './admiral-mark';
 import { ADMIRAL_THEATER } from './admiral-zoom';
 import { DETAIL_PX } from './capital-markers';
+import { facilityKey } from './facilities';
 import { capitals, fleetFor, fleetKey, fleetPositions, type Hull } from './capitals';
 import { pickShip } from './admiral-pick';
 import { reserveTraffic } from './chart-layout';
@@ -259,6 +260,27 @@ it('keeps the fleet visible while navigation fades and preserves the locked orbi
     );
     expect(frame.view.screen(frame.ship)).toMatchObject({ x: 0, y: 0 });
   }
+});
+
+it('counts the ships docked at each station of the orbit and leaves empty ones without a number', () => {
+  const { ship, status } = follow();
+  const frame = localFrame(status, 1200, 680, 1, dial.angle, 'earth', dial.polar, undefined, ship);
+  const keys = frame.facilities.map(({ port }) => facilityKey(port));
+  const [busy] = keys;
+  const draw = (docked?: (station: string) => number) => {
+    const { ctx, labels } = scope();
+    const hits = frame.view.paint(ctx, [], (blocked) =>
+      drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1, docked }, blocked),
+    );
+    return { hits, labels };
+  };
+  const badge = (hits: ReturnType<typeof draw>['hits']) => hits.filter((hit) => hit.w === 15 && hit.h === 15);
+  expect(badge(draw().hits)).toEqual([]);
+  expect(badge(draw(() => 0).hits)).toEqual([]);
+  // A press on the number picks the station it belongs to.
+  const { hits, labels } = draw((station) => (station === busy ? 87 : 0));
+  expect(badge(hits).map((hit) => hit.id)).toEqual([busy]);
+  expect(labels.has('87')).toBe(true);
 });
 
 it('names each world past the chart’s range with its distance and how fast that changes', () => {

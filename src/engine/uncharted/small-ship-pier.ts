@@ -1,5 +1,6 @@
-import { Group, MathUtils, Mesh, type Vector3 } from 'three';
+import { Group, MathUtils, Mesh, type BufferGeometry, type Vector3 } from 'three';
 import { TAU } from '../../lib/astro/constants';
+import { facilityKey } from '../../lib/flight/ship-stations';
 import { classMetres } from '../../lib/fitting/class-frames';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
@@ -14,6 +15,8 @@ import { kestrelGeometry, miteGeometry } from '../mining-vessels';
 import type { StationPier } from '../orbital-station';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
+import type { VisitorBerth } from '../../lib/uncharted/visitors';
+import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
 
 // Each heavy transfer arm feeds three smaller berths. A and B keep their
@@ -120,8 +123,17 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const ships = new Group();
       root.add(dock, ships);
       const paint = hullMaterial();
+      // Every coat of paint is a shape of its own. One is made when a ship
+      // that wears it first docks, and kept for the next.
+      const coats = new Map<string, BufferGeometry>();
+      function coat(hull: 'Magpie' | 'Courier' | 'Cutter', accent: string, load: number) {
+        const key = hull + accent + load;
+        let geometry = coats.get(key);
+        if (!geometry) coats.set(key, (geometry = hullGeometry(shipModel(displayDesign(hull, load), accent, 'flight'))));
+        return geometry;
+      }
       function visitor(hull: 'Magpie' | 'Courier' | 'Cutter', accent: string, load: number) {
-        const geometry = hullGeometry(shipModel(displayDesign(hull, load), accent, 'flight'));
+        const geometry = coat(hull, accent, load);
         const mesh = new Mesh(geometry, paint);
         mesh.name = hull;
         geometry.computeBoundingBox();
@@ -139,6 +151,24 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       const cutter = visitor('Cutter', registry.Cutter.paint, 0);
       cutter.rotation.z = Math.PI / 2;
       cutter.position.set(watch[0], watch[1] - cutter.geometry.boundingBox!.max.x * cutter.scale.x, watch[2] + 1);
+
+      const moored: Record<VisitorBerth, { ship: Mesh; hull: 'Magpie' | 'Courier' | 'Cutter'; load: number }> = {
+        trader: { ship: trader, hull: 'Magpie', load: 1 }, lighter: { ship: lighter, hull: 'Magpie', load: .75 },
+        courier: { ship: courier, hull: 'Courier', load: 4 }, cutter: { ship: cutter, hull: 'Cutter', load: 0 },
+      };
+      let told: PierLook | undefined, toldAt = '';
+      /** The ships that lie here by the timetable, in their own paint. */
+      function moor(port: Port) {
+        const look = pierLook(), key = facilityKey(port);
+        if (!look || (look === told && key === toldAt)) return;
+        [told, toldAt] = [look, key];
+        const here = look(key);
+        for (const berth of Object.keys(moored) as VisitorBerth[]) {
+          const { ship, hull, load } = moored[berth], paint = here[berth];
+          ship.visible = !!paint;
+          if (paint) ship.geometry = coat(hull, paint, load);
+        }
+      }
 
       const shuttle = petrelGeometry(.42);
       const tug = miteGeometry();
@@ -182,6 +212,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
           if (elapsed === undefined) return;
+          moor(port);
           if (site?.id !== port.id || site.slot !== port.slot) {
             site = port;
             offset = shuttlePeriod * roll('pier', port.id, port.slot ?? 'yard');
@@ -209,7 +240,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         },
         dispose() {
           dock.geometry.dispose();
-          for (const ship of [trader, lighter, courier, cutter]) ship.geometry.dispose();
+          for (const geometry of coats.values()) geometry.dispose();
           shuttle.dispose();
           tug.dispose();
           cutterBoat.dispose();

@@ -10,6 +10,7 @@ import { hailEnd, receiveHail } from './hails';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
+import { jointJob } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
 import { settleShuttle } from './shuttle';
@@ -215,6 +216,8 @@ function castOff(game: Game): Game {
     const days = Math.max(1, Math.round(next.owed / Math.max(1, wagesPerDay(next))));
     next = settleWages(next, say.booking('wagesPort', { days: daysOf(days) }));
     next = crewSay(note(next, say.log('castOff', { town: towns[call.town].name })), 'castOff');
+    const joint = jointJob(next);
+    if (joint && call.since <= joint.taken) next = note(next, joint.joint!.partners.map((p) => p.ship).join(' and ') + ' cast off with us.', 'Pip');
   }
   return {
     ...next,

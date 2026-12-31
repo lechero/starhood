@@ -1,6 +1,7 @@
 import { fresh } from '~/lib/uncharted/bar';
+import { guestsAt, relayHold, relayOf } from '~/lib/uncharted/lounge';
 import { figureOf } from '~/lib/uncharted/port-kit';
-import { conversation, type Door, type StationScene } from '~/lib/uncharted/stations';
+import { conversation, isStationDoor, type Door, type StationScene } from '~/lib/uncharted/stations';
 import type { Town } from '~/lib/uncharted/towns';
 import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -14,7 +15,7 @@ export function podDeck(station: StationScene | undefined, door: Door) {
 /** Keep a shared representative on one tile. The owner's flag and the
  * yard's slip distinguish offices run by the same person. */
 export function podHost(town: Town, station: StationScene | undefined, door: Door) {
-  if (door === 'office') return;
+  if (isStationDoor(door)) return;
   const keeper = town.keepers[door];
   if (!keeper || (door === 'yard' && keeper === town.keepers.harbour)) return;
   const actor = station && conversation(station, door);
@@ -22,9 +23,14 @@ export function podHost(town: Town, station: StationScene | undefined, door: Doo
 }
 
 /** One signal for the ship fan, landing, street and lift. */
-export function workWaiting(game: Game, town: TownId, door: Door, canSupply: boolean) {
+export function workWaiting(game: Game, town: TownId, door: Door, canSupply: boolean, station?: string) {
   switch (door) {
     case 'office': return canSupply;
+    // A captain with a run to pass on that we have the room for.
+    case 'lounge': return !!station && guestsAt(game, station).some(guest => {
+      const relay = relayOf(game, guest);
+      return !!relay && !relayHold(game, relay);
+    });
     case 'harbour': return !game.call?.berthPaid || Math.round(game.owed) > game.purse;
     case 'jobs': return game.jobs.some(job => counterAction(job, town));
     case 'bar': return (game.call?.rounds ?? 0) === 0 && fresh(game, town).length > 0;

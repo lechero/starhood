@@ -4,6 +4,8 @@
 import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 
 const drawn = {
+  /** A low armchair. */
+  lounge: 'M6 12V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v5M3 11.5a2 2 0 0 1 4 0V15h10v-3.500a2 2 0 0 1 4 0V18H3v-6.500ZM6 18v2m12-2v2',
   convoy: 'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8 12l4-5 4 5M9 15l3-3 3 3',
   docking: 'M12 8v13M7 12h10M4 15v2l8 4 8-4v-2M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   paid: 'M4 12l5 5L20 6',
