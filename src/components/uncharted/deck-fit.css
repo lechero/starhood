@@ -37,4 +37,47 @@
 @media (min-width: 700px) and (max-width: 950px) and (min-height: 601px) and (orientation: landscape) {
   .sd[data-hud][data-board] > .sb-hud:has(> .uc-track) {display:grid}
 }
+
+/* A plotted route has no station picker. Keep status above the transfer
+   and leave the zoom rail clear of the status buttons. */
+.sd[data-hud][data-route-lens]:is([data-sheet=course],[data-plan]:not([data-sheet],[data-board])):has(> .uc-shortcuts) {
+  & > .sb-hud {top:var(--am-top)}
+  /* The course is already open. Drop its duplicate shortcut before
+     truncating the port name on small screens. */
+  @media (max-width:490px),(max-height:600px) {
+    &[data-sheet=course][data-plan] .uc-track .sb-track-go:not(.uc-track-purse) {display:none}
+  }
+  @media (max-width:950px) and (orientation:portrait) {
+    --route-top:calc(var(--am-top) + 48px);
+    /* Leave 200px for the route where possible, keeping Execute in reach. */
+    &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
+    & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
+    & .sd-window {--frame-clearance:var(--route-top)}
+    &:not([data-tray=zoom]) .am-zoom {--rail-top:var(--route-top)}
+    &[data-sheet=course]:not([data-tray=zoom]) .am-zoom {
+      --rail-bottom:calc(var(--shelf) + var(--sheet-size) + 10px);
+    }
+  }
+  @media (max-height:600px) and (orientation:landscape) {
+    & > .sb-hud {
+      inset:var(--edge-y) auto auto 50%;translate:-50% 0;
+      max-width:calc(100% - 2 * var(--edge-x) - 420px);
+    }
+    & .sd-window {--chart-bottom:var(--shelf)}
+    &[data-plan] .uc-track .sb-track-go:not(.uc-track-purse) {display:none}
+  }
+  /* Short split views and almost-square windows still need a side sheet. */
+  @media (max-width:699px) and (orientation:landscape) {
+    --side-width:clamp(220px,48vw,306px);
+    & > :is(.sd-console[data-expanded],.sd-nav[data-open]) {
+      left:var(--edge-x);translate:none;width:var(--side-width);padding:10px;gap:8px;
+    }
+    &[data-sheet=course] .sd-window {--chart-left:calc(var(--side-width) + var(--edge-x))}
+    & .sd-console[data-expanded] .sd-numbers {font-size:10px}
+    @media (max-width:559px) {
+      & .sd-route > i {display:none}
+      & .sd-console[data-expanded] .sd-numbers {display:grid;grid-template-columns:1fr 1fr}
+    }
+  }
+}
 }

@@ -30,28 +30,42 @@ export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, 
   return path.bearing - Math.atan2(Math.max(50, h - 180), Math.max(50, w - 180) * Math.cos(polar));
 }
 
-// The other Admiral charts and the course share a canvas. Fit the flight
-// inside its clear area without moving that canvas when the lens changes.
+// The canvas spans the sky. Fit the transfer in the window left by the HUD.
+// Controls use canvas-centred coordinates, the window uses its top left.
 export function routeViewport(
   width: number,
   height: number,
   controls: { x: number; y: number; w: number; h: number }[],
+  frame = { left: 0, top: 0, width, height },
 ) {
+  const cx = frame.left + (frame.width - width) / 2;
+  const cy = frame.top + (frame.height - height) / 2;
   let right = 0;
   let bottom = 0;
   for (const box of controls) {
-    const left = box.x - box.w / 2;
-    const top = box.y - box.h / 2;
+    const x = box.x - cx, y = box.y - cy;
+    if (Math.abs(x) >= (frame.width + box.w) / 2 || Math.abs(y) >= (frame.height + box.h) / 2) continue;
+    const left = x - box.w / 2;
+    const top = y - box.h / 2;
     // In portrait a low rail leaves the arrival end of the sky clear.
     // Allow the Moon's sweep to pass above it on a tall screen.
-    if (box.h > 60 && left > 0) {
-      const room = height / 2 + top;
-      const inset = room > height * 0.38 && height > width ? 0 : width / 2 - left;
+    // On wide, shallow charts the track can reach the preset buttons
+    // extending left from the rail, especially with the panel folded.
+    const besideRail = frame.width > 2 * frame.height && y > 0 && box.h >= 40;
+    if ((box.h > 60 || besideRail) && left > 0) {
+      const room = frame.height / 2 + top;
+      const inset = room > frame.height * 0.38 && frame.height > frame.width ? 0 : frame.width / 2 - left;
       right = Math.max(right, inset);
     }
-    if (box.y > 0 && box.w > 90 && box.h < 55 && height > width) bottom = Math.max(bottom, height / 2 - top);
+    if (y > 0 && box.w > 90 && box.h < 55 && frame.height > frame.width)
+      bottom = Math.max(bottom, frame.height / 2 - top);
   }
-  return { width: Math.max(width * 0.65, width - right), height: Math.max(height * 0.75, height - bottom) };
+  return {
+    left: frame.left,
+    top: frame.top,
+    width: Math.max(frame.width * 0.65, frame.width - right),
+    height: Math.max(frame.height * 0.75, frame.height - bottom),
+  };
 }
 
 function courseFit(
@@ -138,18 +152,18 @@ export function courseFrame(
   // Hold the ship and the worlds on their fixes. She is drawn over a world,
   // and only the station gives way to her.
   exact = false,
-  viewport = { width, height },
+  viewport = { left: 0, top: 0, width, height },
 ) {
   const { azimuth, polar, distance } = eye;
   const { project, size, fit, midpoint } = courseFit(path, viewport.width, viewport.height, azimuth, polar);
-  const short = Math.min(width, height);
+  const short = Math.min(viewport.width, viewport.height);
   const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
   const relative = (p: Vec3) => (base ? subtract(p, base) : p);
   const position = relative(s.state.position);
   const pixels = fit / distance;
   const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
-  const dx = focus === 'Route' ? (viewport.width - width) / 2 : 0;
-  const dy = focus === 'Route' ? (viewport.height - height) / 2 : 0;
+  const dx = viewport.left + (viewport.width - width) / 2;
+  const dy = viewport.top + (viewport.height - height) / 2;
   const place = (p: Vec3) => {
     const { x, y } = project(p);
     return { x: (x - center.x) * pixels + dx, y: (y - center.y) * pixels + dy };
@@ -226,6 +240,7 @@ export function courseFrame(
   return {
     width,
     height,
+    viewport,
     path,
     azimuth,
     polar,

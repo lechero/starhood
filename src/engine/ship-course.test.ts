@@ -179,7 +179,7 @@ it('keeps the fitted flight clear of a short phone rail and uses the sky above a
     { x: 70, y: 0, w: 62, h: 165 },
     { x: 28, y: 175, w: 144, h: 44 },
   ]);
-  expect(dims).toEqual({ width: 208, height: 352 });
+  expect(dims).toEqual({ left: 0, top: 0, width: 208, height: 352 });
   const tall = routeViewport(390, 604, [{ x: 160, y: 150, w: 44, h: 348 }]);
   expect(tall.width).toBe(390);
   for (const id of ['moon', 'mars']) {
@@ -193,4 +193,50 @@ it('keeps the fitted flight clear of a short phone rail and uses the sky above a
     }
     expect(map.ship).toMatchObject(map.place(path.route[0]));
   }
+});
+
+it('draws the Moon orbit past the panel edge while fitting the transfer in clear sky', () => {
+  const { path, at } = transfer('moon');
+  const s = at(0);
+  const moon = s.bodies.find((site) => site.body.id === 'moon')!;
+  const orbit = orbitArc(moon, s, true);
+  for (const [width, height, left, top, bottom] of [
+    [911, 827, 394, 120, 120],
+    [1440, 900, 445, 106, 106],
+    [390, 844, 0, 118, 419],
+    [320, 568, 0, 118, 260],
+    [812, 375, 377, 56, 66],
+  ]) {
+    const frame = { left, top, width: width - left, height: height - top - bottom };
+    const view = routeViewport(width, height, [
+      { x: width / 2 - 34, y: (top - bottom) / 2, w: 44, h: frame.height },
+      { x: 0, y: height / 2 - 40, w: 130, h: 80 },
+    ], frame);
+    expect(view.width).toBe(frame.width - 56);
+    const eye = { azimuth: transitBearing(path, view.width, view.height), polar: 0.58, distance: 1 };
+    const map = courseFrame(s, path, width, height, eye, 'Route', true, view);
+    for (const p of [map.ship, map.station, ...map.planets.filter((p) => p.primary)]) {
+      expect(p.x + width / 2 - p.r).toBeGreaterThanOrEqual(left);
+      expect(p.x + width / 2 + p.r).toBeLessThanOrEqual(width - 56);
+      expect(p.y + height / 2 - p.r).toBeGreaterThanOrEqual(top);
+      expect(p.y + height / 2 + p.r).toBeLessThanOrEqual(height - bottom);
+    }
+    expect(path.route.every((point) => {
+      const { x, y } = map.place(point);
+      return x + width / 2 > left && x + width / 2 < width - 56 &&
+        y + height / 2 > top && y + height / 2 < height - bottom;
+    })).toBe(true);
+    if (width === 911) {
+      const ring = orbit.map(([x, y, z]) => map.place([x + map.position[0], y + map.position[1], z + map.position[2]]));
+      expect(ring.some((p) => p.x + width / 2 < left && p.y < -40 && map.visible(p))).toBe(true);
+    }
+  }
+});
+
+it('allows for zoom presets along a landscape phone route with the panel folded', () => {
+  const view = routeViewport(812, 375, [
+    { x: 372, y: -20, w: 44, h: 220 },
+    { x: 272, y: 68, w: 44, h: 44 },
+  ], { left: 0, top: 56, width: 812, height: 253 });
+  expect(view.width).toBe(656);
 });
