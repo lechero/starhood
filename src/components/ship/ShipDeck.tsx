@@ -18,6 +18,7 @@ import { Dynamic, type JSX } from '@solidjs/web';
 import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
 import { AdmiralRuler, viewIcon } from './AdmiralRuler';
+import { tabThroughFan } from './fan-tabs';
 import { DeckIcon, PanelMark } from './deck-icons';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
@@ -4666,6 +4667,8 @@ export function ShipDeck(props: {
         strike()
       )
         return;
+      if (event.code === 'Tab' && props.frame && tray() === 'zoom')
+        return tabThroughFan(event, frame.parentElement?.querySelector<HTMLElement>('[data-tool=view]'), frame.parentElement?.querySelector<HTMLElement>('.ad-options'));
       if (event.code === 'Escape' && tray()) {
         const opener = tray() === 'ship' ? '.am-ship' : tray() === 'clock' ? '.am-clock' : props.frame ? '[data-tool=view]' : '.am-scale';
         setTray(undefined);
