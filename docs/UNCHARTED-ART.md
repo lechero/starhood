@@ -156,7 +156,7 @@ Each plan uses three or four floors with a central lift, one bay for each local 
 | `modules` | Twelve interchangeable port and industrial bays, plus the [claims office](../public/uncharted/modules/belt-claims.webp) at Ceres, Vesta and Pallas |
 | `stations` | Six orbital views in two sizes for Earth and the Moon. The other seven ports reuse their wide painted grounds behind the lift |
 | `interiors` | Five rooms for Earth, five for the Moon and four shared alternatives. Other worlds keep their local room paintings |
-| `speakers` | Eight transparent crew portraits in pressure collars and work gear, plus Tin raising a glass. Elsewhere the local keeper's standing figure also serves as a foreground layer |
+| `speakers` | Eight transparent crew portraits in pressure collars and work gear, plus Tin raising a glass. Elsewhere the local keeper's standing figure also serves as a foreground layer. The pods outside show the `-small` copies, which `scripts/uncharted-phone-pictures.ts` makes together with the officers' `-card` portraits |
 | `captains` | 28 transparent portraits, one for each visiting captain across nine ports |
 | `bridges` | 16 interiors shared by ship role, including a common repair gantry for the seven regional repair crews. The same viewer enlarges a bridge or a station counter |
 

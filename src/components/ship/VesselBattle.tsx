@@ -42,7 +42,6 @@ import type { TrackLayers, TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction, type OrderQuote, type Pace } from '~/engine/fleet-orders';
 import { spotName } from '~/engine/aurora/squadrons';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
-import './vessel-battle.css';
 
 export const admiralRates = [0.25, 1, 10, 60, 600];
 // Running to the next event goes at the fastest rate.

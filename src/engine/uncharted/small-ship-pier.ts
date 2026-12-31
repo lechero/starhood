@@ -13,6 +13,7 @@ import { armContacts, armSpacing, workboatMetresPerUnit } from '../docking';
 import { hullGeometry, hullMaterial } from '../hull-material';
 import { kestrelGeometry, miteGeometry } from '../mining-vessels';
 import type { StationPier } from '../orbital-station';
+import { stock, taken } from '../shelf';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
@@ -113,13 +114,45 @@ function lighterAt(time: number, out: Vector3) {
   out.set(0, -208 * outboard, -armSpacing * drop);
 }
 
+// Who can lie at the pier, and with how much on board.
+const berthed = {
+  trader: { hull: 'Magpie', paint: '#efa631', load: 1 },
+  lighter: { hull: 'Magpie', paint: '#ee6244', load: 0.75 },
+  courier: { hull: 'Courier', paint: registry.Courier.paint, load: 4 },
+  cutter: { hull: 'Cutter', paint: registry.Cutter.paint, load: 0 },
+} as const satisfies Record<VisitorBerth, { hull: 'Magpie' | 'Courier' | 'Cutter'; paint: string; load: number }>;
+
+const painted = (hull: 'Magpie' | 'Courier' | 'Cutter', accent: string, load: number) =>
+  hullGeometry(shipModel(displayDesign(hull, load), accent, 'flight'));
+// What flies around the pier.
+const boats = { petrel: () => petrelGeometry(0.42), mite: miteGeometry, kestrel: kestrelGeometry };
+
 export function smallShipPier(keel: number, halfBeam: number): StationPier {
   return {
     setback: head - armContacts['arm-a'][1],
+    *parts(port) {
+      stock('Pier', () => pierGeometry(keel, halfBeam));
+      yield;
+      const here = port && pierLook()?.(facilityKey(port));
+      for (const berth of Object.keys(berthed) as VisitorBerth[]) {
+        const { hull, paint, load } = berthed[berth];
+        for (const accent of new Set([paint, here?.[berth] ?? paint])) {
+          stock('Pier/' + hull + accent + load, () => painted(hull, accent, load));
+          yield;
+        }
+      }
+      for (const [name, build] of Object.entries(boats)) {
+        stock('Pier/' + name, build);
+        yield;
+      }
+    },
     make(material) {
       const root = new Group();
       root.name = 'Small ship berths';
-      const dock = new Mesh(pierGeometry(keel, halfBeam), material);
+      const dock = new Mesh(
+        taken('Pier', () => pierGeometry(keel, halfBeam)),
+        material,
+      );
       const ships = new Group();
       root.add(dock, ships);
       const paint = hullMaterial();
@@ -129,7 +162,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
       function coat(hull: 'Magpie' | 'Courier' | 'Cutter', accent: string, load: number) {
         const key = hull + accent + load;
         let geometry = coats.get(key);
-        if (!geometry) coats.set(key, (geometry = hullGeometry(shipModel(displayDesign(hull, load), accent, 'flight'))));
+        if (!geometry) coats.set(key, (geometry = taken('Pier/' + key, () => painted(hull, accent, load))));
         return geometry;
       }
       function visitor(hull: 'Magpie' | 'Courier' | 'Cutter', accent: string, load: number) {
@@ -143,18 +176,21 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         return mesh;
       }
 
-      const trader = visitor('Magpie', '#efa631', 1);
-      const lighter = visitor('Magpie', '#ee6244', .75);
-      const courier = visitor('Courier', registry.Courier.paint, 4);
+      const call = ({ hull, paint, load }: (typeof berthed)[VisitorBerth]) => visitor(hull, paint, load);
+      const trader = call(berthed.trader);
+      const lighter = call(berthed.lighter);
+      const courier = call(berthed.courier);
       // Lock the courier's port nacelle to the rail, and the cutter's nose to its socket.
       courier.position.set(express[0], express[1] - 24.7, express[2]);
-      const cutter = visitor('Cutter', registry.Cutter.paint, 0);
+      const cutter = call(berthed.cutter);
       cutter.rotation.z = Math.PI / 2;
       cutter.position.set(watch[0], watch[1] - cutter.geometry.boundingBox!.max.x * cutter.scale.x, watch[2] + 1);
 
       const moored: Record<VisitorBerth, { ship: Mesh; hull: 'Magpie' | 'Courier' | 'Cutter'; load: number }> = {
-        trader: { ship: trader, hull: 'Magpie', load: 1 }, lighter: { ship: lighter, hull: 'Magpie', load: .75 },
-        courier: { ship: courier, hull: 'Courier', load: 4 }, cutter: { ship: cutter, hull: 'Cutter', load: 0 },
+        trader: { ship: trader, ...berthed.trader },
+        lighter: { ship: lighter, ...berthed.lighter },
+        courier: { ship: courier, ...berthed.courier },
+        cutter: { ship: cutter, ...berthed.cutter },
       };
       let told: PierLook | undefined, toldAt = '';
       /** The ships that lie here by the timetable, in their own paint. */
@@ -170,9 +206,9 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         }
       }
 
-      const shuttle = petrelGeometry(.42);
-      const tug = miteGeometry();
-      const cutterBoat = kestrelGeometry();
+      const shuttle = taken('Pier/petrel', boats.petrel);
+      const tug = taken('Pier/mite', boats.mite);
+      const cutterBoat = taken('Pier/kestrel', boats.kestrel);
       const wren = makeWren(paint);
       wren.load('two');
 

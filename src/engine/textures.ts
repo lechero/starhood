@@ -1,4 +1,13 @@
-import { CanvasTexture, LinearFilter, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import {
+  CanvasTexture,
+  LinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Texture,
+  type Mesh,
+  type Object3D,
+  type ShaderMaterial,
+} from 'three';
 
 import { fbm } from './noise';
 import type { Body } from '../lib/astro/types';
@@ -160,12 +169,25 @@ export function makeGlowTexture(core = 0.1): Texture {
   return texture;
 }
 
+/** Pictures that come out the same every time are painted once and kept. */
+const kept = new Map<string, ImageData>();
+function once(name: string, paint: () => ImageData) {
+  let image = kept.get(name);
+  if (!image) kept.set(name, (image = paint()));
+  return image;
+}
+/** A picture of plain pixels. Safari now and then hands over an empty one from a canvas that was painted a while ago. */
+export function pictureOf(image: ImageData): Texture {
+  const picture = new Texture(image);
+  picture.needsUpdate = true;
+  return picture;
+}
+
 /** Limb darkening and a ragged corona, painted in the plane facing the observer. */
-export function makeCorona(size = 768): Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(size, size);
+export const makeCorona = (size = 768): Texture => pictureOf(paintCorona(size));
+export const paintCorona = (size = 768) => once('corona/' + size, () => corona(size));
+function corona(size: number) {
+  const image = new ImageData(size, size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const dx = x - size / 2;
@@ -182,29 +204,39 @@ export function makeCorona(size = 768): Texture {
       image.data[i + 3] = 255 * strength * clamp01(6 - r);
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return new CanvasTexture(canvas);
+  return image;
 }
 
 /** A translucent illustrative cloud deck above the static Blue Marble surface. */
-export function makeCloudTexture(): Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(WIDTH, HEIGHT);
+export const makeCloudTexture = (): Texture => pictureOf(paintClouds());
+export const paintClouds = () => once('clouds', clouds);
+function clouds() {
+  const image = new ImageData(WIDTH, HEIGHT);
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const u = x / WIDTH;
       const v = y / HEIGHT;
       const wind = fbm(u, v, 12, 6, 82, 4) - 0.5;
-      const clouds = fbm(u + wind * 0.1, v + wind * 0.17, 18, 19, 203, 5);
-      const alpha = clamp01((clouds - 0.49) * 3.8) * clamp01(Math.sin(Math.PI * v) * 2);
+      const cover = fbm(u + wind * 0.1, v + wind * 0.17, 18, 19, 203, 5);
+      const alpha = clamp01((cover - 0.49) * 3.8) * clamp01(Math.sin(Math.PI * v) * 2);
       const i = (y * WIDTH + x) * 4;
       image.data[i] = image.data[i + 1] = image.data[i + 2] = 255;
       image.data[i + 3] = 180 * alpha;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return new CanvasTexture(canvas);
+  return image;
+}
+
+/** Every picture that something in the scene wears. */
+export function picturesIn(scene: Object3D) {
+  const pictures = new Set<Texture>();
+  scene.traverse((part) => {
+    const worn = (part as Mesh).material ?? [];
+    for (const material of Array.isArray(worn) ? worn : [worn]) {
+      const uniforms = (material as ShaderMaterial).uniforms ?? {};
+      for (const value of [...Object.values(material), ...Object.values(uniforms).map((u) => u.value)])
+        if (value instanceof Texture && value.image) pictures.add(value);
+    }
+  });
+  return pictures;
 }

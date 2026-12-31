@@ -20,9 +20,9 @@ describe('the portraits', () => {
     expect(Object.keys(faces).sort()).toEqual(wanted);
   });
 
-  it('have both pictures on disk, each under 60 kB', () => {
+  it('have their pictures on disk, each under 60 kB', () => {
     for (const [id, face] of Object.entries(faces))
-      for (const file of [face.file, face.round]) {
+      for (const file of [face.file, face.round, face.card ?? face.file]) {
         expect(file.startsWith('/uncharted/people/' + id), file).toBe(true);
         expect(existsSync(onDisk(file)), file).toBe(true);
         expect(statSync(onDisk(file)).size, file).toBeLessThan(60_000);

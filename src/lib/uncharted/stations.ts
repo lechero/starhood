@@ -100,12 +100,14 @@ export function stationAt(town: TownId, location: Location) {
   return station && station.town === town ? station : undefined;
 }
 
+/** The copy of a speaker or a pod at the size of a pod (scripts/uncharted-phone-pictures.ts). */
+export const smallOf = (file: string) => file.replace('.webp', '-small.webp');
 /** The four transparent rooms from Station studies, option B. The other pods are drawn inline. */
 export const podArt: Partial<Record<Door, string>> = {
-  office: '/uncharted/pods/B-authority.webp',
-  exchange: '/uncharted/pods/B-shop.webp',
-  yard: '/uncharted/pods/B-shipyard.webp',
-  bar: '/uncharted/pods/B-bar.webp',
+  office: '/uncharted/pods/B-authority-small.webp',
+  exchange: '/uncharted/pods/B-shop-small.webp',
+  yard: '/uncharted/pods/B-shipyard-small.webp',
+  bar: '/uncharted/pods/B-bar-small.webp',
 };
 
 /** Port, industrial and belt cabins share the same connectors. */
@@ -156,7 +158,8 @@ export function conversation(station: StationScene, door: Door, answered = false
 
 /** Everything outside the street kit used by pods, deck plans or conversations. */
 export function stationFiles() {
-  const files = new Set(Object.values(podArt));
+  // Each pod, and the large picture it is made from.
+  const files = new Set(Object.values(podArt).flatMap((file) => [file, file.replace('-small', '')]));
   for (const station of stations) {
     files.add(station.vista.file);
     files.add(station.vista.small);
@@ -166,6 +169,7 @@ export function stationFiles() {
       const contact = conversation(station, bay)!;
       if (contact.background) files.add(contact.background);
       files.add(contact.portrait);
+      if (!contact.standing) files.add(smallOf(contact.portrait));
       files.add(conversation(station, bay, true)!.portrait);
     }
   }

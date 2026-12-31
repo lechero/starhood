@@ -1,7 +1,7 @@
 import { fresh } from '~/lib/uncharted/bar';
 import { guestsAt, relayHold, relayOf } from '~/lib/uncharted/lounge';
 import { figureOf } from '~/lib/uncharted/port-kit';
-import { conversation, isStationDoor, type Door, type StationScene } from '~/lib/uncharted/stations';
+import { conversation, isStationDoor, smallOf, type Door, type StationScene } from '~/lib/uncharted/stations';
 import type { Town } from '~/lib/uncharted/towns';
 import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -19,7 +19,8 @@ export function podHost(town: Town, station: StationScene | undefined, door: Doo
   const keeper = town.keepers[door];
   if (!keeper || (door === 'yard' && keeper === town.keepers.harbour)) return;
   const actor = station && conversation(station, door);
-  return { portrait: actor?.portrait ?? figureOf(keeper).file, standing: actor?.standing ?? true };
+  if (!actor || actor.standing) return { portrait: actor?.portrait ?? figureOf(keeper).file, standing: true };
+  return { portrait: smallOf(actor.portrait), standing: false };
 }
 
 /** One signal for the ship fan, landing, street and lift. */

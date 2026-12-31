@@ -12,8 +12,14 @@ import type { StartMiddleware } from '@solidjs/vite-plugin';
 import { createAPIHandler } from 'filesystem-routing/api';
 import routes from 'virtual:file-routes';
 
+import { firstPictureFirst } from './server/first-picture';
+
 // createAPIHandler serves the GET/POST/... exports of route modules
 // (see src/routes/api) and passes everything else down the chain. It takes
 // the request event directly and hands that same event to the handler, with
 // the matched params written onto it.
-export default [createAPIHandler(routes)] satisfies StartMiddleware[];
+export default [
+  createAPIHandler(routes),
+  // A page asks for its scripts once its first picture stands.
+  async (_, next) => firstPictureFirst(await next()),
+] satisfies StartMiddleware[];

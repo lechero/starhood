@@ -71,8 +71,21 @@ export function rockShape(seed: number, fine: number, size = 1, cut = Infinity) 
   };
   const warm = roll();
   const tone = [0.5 + warm * 0.1, 0.52 + warm * 0.03, 0.58 - warm * 0.06];
+  // Five or six triangles meet in every corner, and it is worked out for one of them.
+  const corners = new Map<number, number>();
+  const cell = (v: number) => Math.round((v + 1) * 8192);
   for (let i = 0; i < n; i++) {
     const [x, y, z] = [from.getX(i), from.getY(i), from.getZ(i)];
+    const key = (cell(x) * 16385 + cell(y)) * 16385 + cell(z),
+      twin = corners.get(key);
+    tint.set(tone, i * 3);
+    mark.set([seed, 0, size * 0.11], i * 3);
+    if (twin !== undefined) {
+      at.copyWithin(i * 3, twin * 3, twin * 3 + 3);
+      normal.copyWithin(i * 3, twin * 3, twin * 3 + 3);
+      continue;
+    }
+    corners.set(key, i);
     const p = spot(x, y, z);
     // Two steps along the skin give the way it faces.
     const side = Math.abs(y) < 0.8 ? [z, 0, -x] : [0, -z, y],
@@ -90,8 +103,6 @@ export function rockShape(seed: number, fine: number, size = 1, cut = Infinity) 
     const s = (nx * x + ny * y + nz * z < 0 && !flat ? -1 : 1) / (Math.hypot(nx, ny, nz) || 1);
     at.set(p, i * 3);
     normal.set([nx * s, ny * s, nz * s], i * 3);
-    tint.set(tone, i * 3);
-    mark.set([seed, 0, size * 0.11], i * 3);
   }
   ball.dispose();
   const shape = new BufferGeometry();

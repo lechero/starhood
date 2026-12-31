@@ -4,7 +4,6 @@ import { assign, sectionReport, sections, sites, teamReport, triage, whereabouts
 import { section } from '~/engine/aurora/profile';
 import { event, integrity, teamNames, type Distribution, type Grid, type Job } from '~/lib/flight/aurora/grid';
 import { manifest, type SystemId } from '~/lib/flight/aurora/manifest';
-import './damage-control.css';
 
 // The damage control plot: the hull from above with what is burning, what is
 // open to space and where the three parties are, and the orders for them.

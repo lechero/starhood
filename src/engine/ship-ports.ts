@@ -41,9 +41,16 @@ export class OrbitalPorts {
     return this.origins.get(course);
   }
 
+  // The rings asked for at one instant: a deck asks for the same few again and
+  // again while it draws one picture.
+  private asked: { elapsed: number; from: Vec3; rings: Map<string, ReturnType<OrbitalPorts['orbit']>> } | undefined;
+
   // The ring of a world at an instant of the flight, whatever the deck is
   // looking at. A planner reads a ship's orbit from it.
   ringAt(id: string, elapsed: number, from: Vec3) {
+    if (this.asked?.elapsed !== elapsed || this.asked.from !== from) this.asked = { elapsed, from, rings: new Map() };
+    const known = this.asked.rings.get(id);
+    if (known) return known;
     const index = this.gravity.layout.indexOf(id);
     this.gravity.seek(elapsed);
     const host = {
@@ -51,7 +58,9 @@ export class OrbitalPorts {
       position: this.gravity.position(3 * index),
       velocity: this.gravity.velocity(3 * index, elapsed),
     };
-    return this.orbit({ state: { elapsed, position: from }, bodies: [host] }, id);
+    const ring = this.orbit({ state: { elapsed, position: from }, bodies: [host] }, id);
+    this.asked.rings.set(id, ring);
+    return ring;
   }
 
   private orbit(s: { state: Pick<State, 'elapsed' | 'position'>; bodies: ShipStatus['bodies'] }, id: string) {

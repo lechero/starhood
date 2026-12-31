@@ -19,7 +19,6 @@ import { BattleIcon, contactClass } from './BattleIcon';
 import { battlePicture, scopeHit, fighterReach, paintScope, degrees, type ScopeHit } from '~/engine/battle-scope';
 import { BattleClock, NextEvent, orders, sources, type createBattleControls } from './VesselBattle';
 import { modalBack } from './voyage-history';
-import './battle-command.css';
 
 type Controls = ReturnType<typeof createBattleControls>;
 type Flight = NonNullable<ReturnType<typeof fighterGroups>>;

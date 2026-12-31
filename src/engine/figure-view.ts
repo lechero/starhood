@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
 import type { Detail } from './capitals';
-import { handheld } from './finish/daylight';
+import { handheld } from './turns';
 import { bodies, type BodyId } from './life/bodies';
 import type { Living, Order } from './life/bake.worker';
 import type { Body, Layer } from './life/body';

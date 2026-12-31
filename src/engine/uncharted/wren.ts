@@ -23,6 +23,7 @@ import {
 } from '../classes/kit';
 import { magpieGrip, magpieMetresPerUnit, magpiePodMetres } from '../classes/magpie';
 import { hullMaterial } from '../hull-material';
+import { stock, taken } from '../shelf';
 import { onCradlePath } from './cradles';
 
 // The Wren, the Magpie's utility shuttle: 19 m of blunt two-seat cabin and
@@ -331,6 +332,21 @@ export function wrenOnPath(root: Object3D, cradle: number, way: 'launch' | 'reco
   return { at, heading };
 }
 
+const shapes: Record<string, () => BufferGeometry> = {
+  Hull: hull,
+  'Pod, forward bay': () => pod(bayX[0], white),
+  'Pod, after bay': () => pod(bayX[1], teal),
+  'Passenger cabin': passengers,
+  'Drill pack': drill,
+};
+/** Every shape of her, one at a time, made ahead for so many Wrens. */
+export function* wrenParts(wrens: number) {
+  for (const [name, build] of Object.entries(shapes)) {
+    stock('Wren/' + name, build, wrens);
+    yield;
+  }
+}
+
 /**
  * The Wren, in metres. `load` shows what her clamps hold: nothing, one pod,
  * two pods, a passenger cabin or a drill pack. Give her a material of the
@@ -341,17 +357,17 @@ export function makeWren(material?: Material) {
   const skin = material ?? hullMaterial();
   const root = new Group();
   root.name = 'Wren';
-  const part = (name: string, geometry: BufferGeometry, shown = false) => {
-    const mesh = new Mesh(geometry, skin);
+  const part = (name: string, shown = false) => {
+    const mesh = new Mesh(taken('Wren/' + name, shapes[name]), skin);
     mesh.name = name;
     mesh.visible = shown;
     root.add(mesh);
     return mesh;
   };
-  part('Hull', hull(), true);
-  const pods = [part('Pod, forward bay', pod(bayX[0], white)), part('Pod, after bay', pod(bayX[1], teal))],
-    cabin = part('Passenger cabin', passengers()),
-    pack = part('Drill pack', drill());
+  part('Hull', true);
+  const pods = [part('Pod, forward bay'), part('Pod, after bay')],
+    cabin = part('Passenger cabin'),
+    pack = part('Drill pack');
   return {
     root,
     pods,

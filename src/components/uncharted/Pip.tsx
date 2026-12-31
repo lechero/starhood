@@ -13,6 +13,7 @@ import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { Destination } from './CourseReview';
+import { pressed } from './first-tap';
 import './pip.css';
 
 /** Windfall’s magpie, shared by the ship’s reports and the story log. */
@@ -87,7 +88,7 @@ function FirstWatch(props: { game: Game }) {
   );
 }
 
-/** One page of the story, without the dialog that holds it. */
+/** One page of the story, without the dialog that holds it. The first one is also on the screen before the deck stands. */
 export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
   const page = createMemo(() => {
     const card = props.card;
@@ -105,7 +106,7 @@ export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<type
     };
   });
   return (
-    <article class="uc-card uc-story" data-intro={page().intro} data-page={!page().intro}>
+    <article class="uc-card uc-story" data-intro={page().intro} data-page={!page().intro} tabindex="-1" autofocus>
       <header><Pip /><small>{page().label.split(' · ')[0]}<i> · {page().label.split(' · ')[1]}</i></small></header>
       <h2>{page().title}</h2>
       <For each={page().text.split('\n\n')}>{part => <p>{part}</p>}</For>
@@ -123,6 +124,8 @@ export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<type
 export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {
+    // Command was taken on the same card before the deck stood.
+    if (pressed()) return props.onContinue();
     dialog.showModal();
     return () => dialog.close();
   });

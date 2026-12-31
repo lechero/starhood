@@ -1,6 +1,8 @@
 import { createSignal, onSettled } from 'solid-js';
 
+import { LEAVING } from './launch';
 import type { Dock } from './highport/dock-scene';
+import { UPRIGHT } from './highport/plate';
 
 /** The Highport painting, and over it the same dock at work. The still one
  * stands until the scene is ready, and stays for anyone who asked for less motion. */
@@ -52,7 +54,9 @@ export function HighportDock() {
       if (event.pointerType === 'mouse') dock?.lean((event.clientX / window.innerWidth) * 2 - 1);
     };
     watch.observe(canvas);
+    const rest = () => dock?.run(false);
     document.addEventListener('visibilitychange', run);
+    window.addEventListener(LEAVING, rest);
     window.addEventListener('pointermove', lean, { passive: true });
     calm.addEventListener('change', load);
     load();
@@ -60,6 +64,7 @@ export function HighportDock() {
       gone = true;
       watch.disconnect();
       document.removeEventListener('visibilitychange', run);
+      window.removeEventListener(LEAVING, rest);
       window.removeEventListener('pointermove', lean);
       calm.removeEventListener('change', load);
       dock?.dispose();
@@ -68,7 +73,10 @@ export function HighportDock() {
 
   return (
     <div class="vm-highport" aria-hidden="true">
-      <img ref={still} src="/highport.webp" alt="" fetchpriority="high" />
+      <picture>
+        <source media={UPRIGHT} srcset="/highport-phone.webp" />
+        <img ref={still} src="/highport.webp" alt="" fetchpriority="high" />
+      </picture>
       <canvas ref={canvas} class={{ 'vm-live': live() }} />
     </div>
   );

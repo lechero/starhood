@@ -5,7 +5,6 @@ import { Glyph } from '~/components/ui/icons';
 import { clock } from '~/engine/vessel-battle';
 import type { createBattleControls } from './VesselBattle';
 import { BattleIcon } from './BattleIcon';
-import './admiral-orders.css';
 
 type Controls = ReturnType<typeof createBattleControls>;
 type Row = NonNullable<ReturnType<Controls['hud']>['fleet']>['roster'][number];

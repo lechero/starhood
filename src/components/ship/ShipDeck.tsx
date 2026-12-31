@@ -1,10 +1,24 @@
+// Which rule wins depends on the order of the style sheets, also of the boards that are loaded later (desks.ts).
+import './orbit-plot.css';
+import './vessel-battle.css';
 import { approachNames } from '~/lib/flight/approach';
 import { Title } from '@solidjs/meta';
 import { admiralRange, distanceKey, distanceUnit } from '~/lib/astro/admiral-distance';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { FreeView } from './FreeView';
-import { For, Loading, Show, lazy, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
+import {
+  For,
+  Loading,
+  Show,
+  lazy,
+  createEffect,
+  createMemo,
+  createSignal,
+  createStore,
+  onSettled,
+  useContext,
+} from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { PracticeOrbit } from '~/engine/practice-orbit';
@@ -22,11 +36,12 @@ import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type 
 import { AdmiralRuler, viewIcon } from './AdmiralRuler';
 import { tabThroughFan } from './fan-tabs';
 import { DeckIcon, PanelMark } from './deck-icons';
-import { AdmiralLocal } from './AdmiralLocal';
+import './admiral-local.css';
 import { createLocalOrders } from './local-orders';
 import { dispatchLocal, localShip } from '~/engine/local-command';
 import { ShipCard, PlaceCard } from './ShipCard';
 import { canPlotContact } from '~/engine/ship-rendezvous';
+import { covered, drawn, handheld, inTurns } from '~/engine/turns';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
 import { haulFix, worldOf, type HaulOrder } from '~/lib/flight/ship-hauls';
 import {
@@ -41,7 +56,7 @@ import {
 } from '~/lib/flight/ship-dispatch';
 import { account, shieldRate, signContract, type Contract } from '~/lib/flight/ship-economy';
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
-import { TradeExchange } from './TradeExchange';
+import './exchange.css';
 import type { IndustryTab } from './IndustryBoard';
 import { openFleetBook, useFleetBook } from '~/lib/vessel/fleet-book';
 import { FIELD_MARK, type FieldPicture } from '~/lib/flight/chart-field';
@@ -49,11 +64,12 @@ import { profileFor, type DeckGame, type DeckProfile } from '~/lib/flight/deck-p
 import type { PlayerHullSpec } from '~/engine/player-hull';
 import { dispatchIntercept, escortRoster, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
 import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
-import { SpaceOperations, type SpaceTab } from './SpaceOperations';
-import { OperationsBoard } from './OperationsBoard';
+import type { SpaceTab } from './SpaceOperations';
+import './space-operations.css';
+import './operations-board.css';
 import { RiskTrack } from './RiskTrack';
 import type { ManagePick, ManageStart } from './ManageBoard';
-import { ThreatBoard } from './ThreatBoard';
+import './threat-board.css';
 import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
 import { placesAt } from '~/engine/places';
 import type { PassageOffer } from '~/lib/flight/passage';
@@ -65,7 +81,7 @@ import { HELM_HORIZON_KM, PLANE_SAME } from '~/lib/flight/nav-plot';
 import { HELM_BURN_RATE, burnAxes, burnNames, burnNotes, helmThrottles, type BurnAxis } from '~/lib/flight/hand-helm';
 import type { PassageQuote } from '~/engine/ship-session';
 import { BoardSwitch, type BoardTab } from './BoardSwitch';
-import { ContractBoard } from './ContractBoard';
+import './admiral-boards.css';
 import {
   StoryBoard,
   StoryBriefing,
@@ -104,9 +120,7 @@ import {
 } from '~/lib/flight/ship-industry';
 import { cr, type ShuttleControls } from './FreightPanel';
 import { stopSite } from '~/engine/outposts/route';
-import { OutpostExplorer } from './OutpostExplorer';
 import { sites, type Site } from '~/engine/outposts/catalog';
-import { StationInspector } from './StationInspector';
 import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { assignedDock } from '~/engine/docking';
 import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
@@ -132,10 +146,10 @@ import { voyageJob } from '~/engine/voyage-job';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
-import { BattleMap } from './BattleMap';
-import { BattleScope, FighterOrders } from './BattleCommand';
-import { BattleBridge } from './BattleBridge';
-import { AdmiralOrders } from './AdmiralOrders';
+import './battle.css';
+import './battle-command.css';
+import './admiral-orders.css';
+import './battle-bridge.css';
 import { AdmiralClock } from '~/engine/admiral-clock';
 import {
   admiralRates,
@@ -203,8 +217,8 @@ import { craftDrive, reelSeconds, timeCompression } from '~/engine/aurora/flight
 import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
 import { training, drillDuration, type Exercise } from '~/engine/aurora/exercise';
-import { SystemsConsole } from './SystemsConsole';
-import { DamageControl } from './DamageControl';
+import './systems.css';
+import './damage-control.css';
 import {
   check,
   departureHold,
@@ -224,14 +238,13 @@ import { advanceShip, strike as strikeHull } from '~/engine/aurora/damage';
 import { metresPerUnit } from '~/engine/aurora/profile';
 import { type Weapon } from '~/engine/aurora/exercise';
 import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shield-run';
-import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
-import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits, OrbitalPicker } from './LocalOrbits';
 import { CoursePlot, type CourseOverlay } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { VesselInstruments, VelocityPanel } from './VesselInstruments';
-import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
+import type { DeckOrder, VesselDeck } from './VesselCommand';
+import './vessel-command.css';
 import type { ChartAim } from '~/lib/vessel/draft';
 import { encounters, watchAt } from '~/lib/vessel/security';
 import { withBridge } from '~/lib/flight/bridge-link';
@@ -246,6 +259,7 @@ import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
 import type { CourseReviewProps, DeckFrame, HelmApproachProps } from './deck-frame';
+import { fetchDesks, FleetDesks, laterDesks } from './later-desks';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
@@ -369,7 +383,11 @@ export function ShipDeck(props: {
   frameBoard?: string;
   // Her own hull for the main view.
   hull?: () => Promise<PlayerHullSpec>;
+  // What stands on the screen until the deck does, and until her ship is drawn.
+  // It says when the camera may leave her side.
+  opening?: (props: { ready: boolean; seen: boolean; drawBack: (go: boolean) => void }) => JSX.Element;
 }) {
+  const desks = useContext(FleetDesks);
   const profile = () => props.profile ?? profileFor(props.unified, props.admiral);
   // The fleets, the story and the threat boards are Aurora's. A ship on her own has none of them.
   const navy = () => !!props.admiral && profile().fleet === 'navy';
@@ -1774,6 +1792,8 @@ export function ShipDeck(props: {
   const closeMode = () => (cinematic() ? 'cinematic' : tactical() ? 'tactical' : 'ship');
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
+  // The first picture of her ship is on the screen, or there will be none.
+  const [seen, setSeen] = createSignal(false);
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
@@ -2952,8 +2972,10 @@ export function ShipDeck(props: {
   const canRefuel = () => profile().freeFuel && s().phase === 'arrived' && s().liveFuel < tank();
 
   let request = 0,
+    resting = 0,
     last = 0,
     dead = false;
+  let forgetDesks: (() => void) | undefined;
   let current: DeckStatus;
   // The phase of the last reading, to know the moment she comes in.
   let lastPhase: DeckStatus['phase'] | undefined;
@@ -3119,7 +3141,22 @@ export function ShipDeck(props: {
     }
   }
   function wake() {
+    clearTimeout(resting);
+    resting = 0;
     if (!request && !dead) request = requestAnimationFrame(tick);
+  }
+  // Only work about the pier moves. On a phone that is worth every second
+  // frame, and four a second under a page that hides it. A touch ends the rest.
+  const easy = () => !!props.hull && handheld();
+  let coverDue = 0,
+    hidden = false;
+  function rest(time: number) {
+    if (dead || request || resting) return;
+    if (time >= coverDue) {
+      coverDue = time + 500;
+      hidden = covered(canvas);
+    }
+    resting = window.setTimeout(wake, hidden ? 250 : 20);
   }
   function board(target?: InteriorFocus) {
     // The decks that can be walked are Aurora's. Another ship has a plan to read.
@@ -3793,6 +3830,7 @@ export function ShipDeck(props: {
     // next frame is given.
     showCompany(current);
     const swing = readSwing();
+    let ambient = false;
     if (
       (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
@@ -3802,7 +3840,7 @@ export function ShipDeck(props: {
       action?.moving ||
       chart?.moving ||
       patrolRun() ||
-      moving ||
+      (moving && !(ambient = moving === 'ambient' && easy())) ||
       // A cargo run inked on the chart moves on the market's clock.
       (economyInk() && traffic().haulage.runs.length > 0) ||
       current.previewPlaying ||
@@ -3811,6 +3849,7 @@ export function ShipDeck(props: {
       (shuttleView ? shuttleView.speed > 0 && clock.elapsed < shuttleView.until : !mission && !current.paused)
     )
       wake();
+    else if (ambient) rest(time);
     else last = 0;
   }
   function refresh(persist = true) {
@@ -4379,6 +4418,7 @@ export function ShipDeck(props: {
     session.nav.stopWorker();
     carrierClock = new AdmiralClock();
     session = fresh;
+    session.nav.compareAll(comparing());
     encounter.clearBattles();
     if (!props.unified) session.nav.offers = undefined;
     encounter.reset();
@@ -4659,6 +4699,7 @@ export function ShipDeck(props: {
     // Each ship keeps her own orders book. Aurora's is the one there always was.
     useFleetBook(profile().ordersKey);
     session = store.open(navigationUpdated, atMs);
+    session.nav.compareAll(comparing());
     // Ships and stations are plotted from the command decks only.
     if (!props.unified) session.nav.offers = undefined;
     setTraffic(session.fleet);
@@ -4741,8 +4782,12 @@ export function ShipDeck(props: {
         wake();
       }
     };
-    Promise.all([import('~/engine/ship-view'), props.hull?.()])
-      .then(([{ shipView }, hull]) => {
+    // The words on the deck come first. The view is built behind them in small parts, so that a tap is answered.
+    const engine = Promise.all([import('~/engine/ship-view'), import('~/engine/ship-view-parts'), props.hull?.()]);
+    drawn()
+      .then(() => engine)
+      .then(async ([{ shipView }, { shipViewParts }, hull]) => {
+        await inTurns(shipViewParts(hull, snapshot()?.local), () => dead);
         if (dead) return;
         view = shipView(
           canvas,
@@ -4777,13 +4822,24 @@ export function ShipDeck(props: {
             if (!dead && levels && zoom >= 0 && zoom <= levels.length - 1) view?.zoomStop(zoom, false);
           });
         }
+        // A phone would stand still while its first picture is prepared.
+        if (props.opening) {
+          await view.ready();
+          await inTurns(view.upload(), () => dead);
+        }
+        if (dead) return;
         wake();
+        await drawn();
       })
       .catch(() => {
         if (!dead) {
           setFallback(true);
           wake();
         }
+      })
+      .then(() => {
+        setSeen(true);
+        if (!dead && desks === laterDesks) forgetDesks = fetchDesks();
       });
     const key = (event: KeyboardEvent) => {
       if (orbitAction) return;
@@ -5006,6 +5062,7 @@ export function ShipDeck(props: {
     window.addEventListener('pageshow', wake);
     return () => {
       dead = true;
+      forgetDesks?.();
       clearTimeout(huntFade);
       clearTimeout(newsFade);
       clearTimeout(helmFade);
@@ -5020,6 +5077,7 @@ export function ShipDeck(props: {
       window.removeEventListener('blur', stopMap);
       window.removeEventListener('keydown', key);
       cancelAnimationFrame(request);
+      clearTimeout(resting);
       session.nav.stopWorker();
       view?.dispose();
     };
@@ -6481,6 +6539,10 @@ export function ShipDeck(props: {
       </button>
     </header>
   );
+  // In port with a game on, only the flight she is about to make is solved. The
+  // others follow once a chart or the course board can show them. Without a 3D view there is a chart from the start.
+  const comparing = createMemo(() => !profile().game || mode() !== 'ship' || expandedCourse() || open() || fallback());
+  createEffect(comparing, (on) => session?.nav.compareAll(on));
   const review = createMemo(() => {
     if (!props.review || !snapshot() || !expandedCourse() || !planning() || !canFrameRoute()) return;
     return trip(s().course!);
@@ -6581,6 +6643,11 @@ export function ShipDeck(props: {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
+      <Show when={props.opening}>
+        {(opening) => (
+          <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} drawBack={(go) => view?.drawBack(go)} />
+        )}
+      </Show>
       <Show
         when={
           liveDeck() &&
@@ -6616,7 +6683,7 @@ export function ShipDeck(props: {
       </Show>
       <Show when={showOrders() && snapshot()}>
         <Show when={watchCrew()}>
-          <BattleBridge
+          <desks.BattleBridge
             controls={encounter}
             station={crewStation()}
             close={clearInstruments}
@@ -6627,7 +6694,7 @@ export function ShipDeck(props: {
             onExpand={(open) => setBattlePane(open ? 'orders' : undefined)} />
         </Show>
         <Show when={!watchCrew()}>
-        <AdmiralOrders
+        <desks.AdmiralOrders
           controls={encounter}
           crew={() => setWatchCrew(true)}
           fit={fitFleet}
@@ -6666,7 +6733,7 @@ export function ShipDeck(props: {
           close={toggleBattle}
         />
         <Show when={circular() && !encounter.hud().result}>
-          <BattleScope
+          <desks.BattleScope
             controls={encounter}
             fighters={circular() === 'Fighters'}
             projection={projection}
@@ -6748,7 +6815,7 @@ export function ShipDeck(props: {
         </Show>
         <Show when={props.admiral && !circular()}>
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
-            <BattleBridge
+            <desks.BattleBridge
               controls={encounter}
               station={crewStation()}
               overview={overview}
@@ -6760,7 +6827,7 @@ export function ShipDeck(props: {
       </Show>
       <Show when={encounter.flight()}>
         {(flight) => (
-          <FighterOrders
+          <desks.FighterOrders
             controls={encounter}
             flight={flight()}
             frame={props.admiral && !circular() ? frameFighter : undefined}
@@ -6802,7 +6869,7 @@ export function ShipDeck(props: {
         </section>
       </Show>
       <Show when={!props.unified && battleMap() && snapshot()}>
-        <BattleMap
+        <desks.BattleMap
           status={s()}
           traffic={{ exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }}
           close={() => {
@@ -6851,7 +6918,7 @@ export function ShipDeck(props: {
       <Show when={manageOpen()}>{economyBoard(false)}</Show>
       <Show when={exchangeOpen()}>
         {(request) => (
-          <TradeExchange
+          <desks.TradeExchange
             shuttle={shuttle()}
             start={request().asset}
             bid={request().bid}
@@ -6874,7 +6941,7 @@ export function ShipDeck(props: {
       </Show>
       {/* The contacts drawer takes the same side of the view while it is open. */}
       <Show when={damageOpen() && !systemsOpen() && !encounter.drawer() && !encounter.remote() && !encounter.hud()?.practice && snapshot()}>
-        <DamageControl
+        <desks.DamageControl
           state={plant()}
           grid={grid()}
           update={updatePlant}
@@ -6884,7 +6951,7 @@ export function ShipDeck(props: {
       </Show>
       <Show when={systemsOpen()}>
         {(request) => (
-          <SystemsConsole
+          <desks.SystemsConsole
             state={plant()}
             grid={grid()}
             start={request().id}
@@ -6920,7 +6987,7 @@ export function ShipDeck(props: {
         )}
       </Show>
       <Show when={!!strike()}>
-        <ShieldDrill
+        <desks.ShieldDrill
           grid={grid()}
           play={strike()!}
           change={changeStrike}
@@ -6936,7 +7003,7 @@ export function ShipDeck(props: {
         />
       </Show>
       <Show when={!!exercise()}>
-        <WeaponsDrill
+        <desks.WeaponsDrill
           grid={grid()}
           play={exercise()!}
           docked={s().motion.dockFit > 0}
@@ -6950,7 +7017,7 @@ export function ShipDeck(props: {
       </Show>
       <Show when={watching()}>
         {(craft) => (
-          <FlightOperations
+          <desks.FlightOperations
             grid={grid()}
             refit={!!refit()}
             craft={craft()}
@@ -6989,7 +7056,7 @@ export function ShipDeck(props: {
       </Show>
       <Show when={outpost()}>
         {(site) => (
-          <OutpostExplorer
+          <desks.OutpostExplorer
             initial={site()}
             shuttle={shuttle()}
             status={s()}
@@ -7001,7 +7068,7 @@ export function ShipDeck(props: {
         )}
       </Show>
       <Show when={!!facility() && !outpost()}>
-        <StationInspector
+        <desks.StationInspector
           visit={visit}
           jobs={showJobs}
           shares={
@@ -7059,7 +7126,7 @@ export function ShipDeck(props: {
         />
       </Show>
       <Show when={!!inside() && !outpost()}>
-        <InteriorExplorer
+        <desks.InteriorExplorer
           focus={inside()!}
           shuttle={shuttle()}
           dispatchOpen={dispatchOpen()}
@@ -7183,7 +7250,7 @@ export function ShipDeck(props: {
         <Show when={!chartTools()}>{orbitalPicker()}</Show>
         <Show when={localGrid()}>
           {(grid) => (
-            <AdmiralLocal
+            <desks.AdmiralLocal
               grid={grid()}
               orders={gridOrders}
               wide={wideGrid()}
@@ -7341,7 +7408,7 @@ export function ShipDeck(props: {
         </small>
         <span ref={(el) => (readout = el)} />
       </div>
-      <span class="sd-loading" role="status" hidden={!!snapshot()}>
+      <span class="sd-loading" role="status" hidden={!!props.opening || !!snapshot()}>
         Acquiring Earth orbit…
       </span>
       <Show when={snapshot()}>
@@ -7366,7 +7433,7 @@ export function ShipDeck(props: {
             </section>
           </Show>
           <Show when={!profile().ship.hull}>
-          <VesselCommand
+          <desks.VesselCommand
             deck={command}
             referencePage={referencePage}
             admiral={props.admiral}
@@ -7623,7 +7690,7 @@ export function ShipDeck(props: {
             <Dynamic component={props.boards} deck={deckFrame} />
           </Show>
           <Show when={deckBoard() === 'operations' && !focused()}>
-            <OperationsBoard
+            <desks.OperationsBoard
               picture={duties()}
               escorts={escortRoster(s())}
               force={story()?.fleet.ships}
@@ -7658,7 +7725,7 @@ export function ShipDeck(props: {
           <Show when={briefing()}>{(view) => <StoryBriefing view={view()} take={takeOrders} />}</Show>
           <Show when={deckBoard() === 'threats' && !focused() && threats()}>
             {(picture) => (
-              <ThreatBoard
+              <desks.ThreatBoard
                 board={picture()}
                 watch={watch()}
                 show={showThreat}
@@ -7700,7 +7767,7 @@ export function ShipDeck(props: {
           </Show>
           <Show when={deckBoard() === 'contracts' && !focused() && hunts()}>
             {(picture) => (
-              <ContractBoard
+              <desks.ContractBoard
                 picture={picture()}
                 work={huntWork()}
                 clock={{ held: s().paused, toggle: toggleOrbit }}
@@ -7926,7 +7993,7 @@ export function ShipDeck(props: {
         </div>
         <Show when={spaceLayer()}>
           {(layer) => (
-            <SpaceOperations
+            <desks.SpaceOperations
               layer={layer()}
               tab={spaceMap()!.tab}
               status={s()}
@@ -9072,7 +9139,7 @@ export function ShipDeck(props: {
           </Show>
           <div class="sd-actions">
             <Show when={(parked() || docked()) && consoleClock()}>
-              <button class="sd-secondary" aria-label={s().paused ? 'Run orbit' : 'Pause orbit'} onClick={toggleOrbit}>
+              <button class="sd-secondary sd-run-orbit" aria-label={s().paused ? 'Run orbit' : 'Pause orbit'} onClick={toggleOrbit}>
                 {s().paused ? <PlayIcon /> : <PauseIcon />} Orbit
               </button>
             </Show>

@@ -37,6 +37,7 @@ import {
   type Object3D,
 } from 'three';
 
+import { nextTurn } from '~/engine/turns';
 import { shuttleShape } from '../highport/shuttle-model';
 import { claimPlate, PLAQUE } from './claim-plate';
 import {
@@ -119,8 +120,6 @@ const image = (src: string) =>
     picture.onerror = failed;
     picture.src = src;
   });
-/** Lets the page breathe between two pieces of work. */
-const breath = () => new Promise<void>((next) => setTimeout(next));
 
 export interface FilmOptions {
   /** A small or slow machine gets fewer rocks and a plainer hull. */
@@ -171,9 +170,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     return target.texture;
   };
   const clouds = bake(CLOUD_FRAGMENT, options.light ? 1024 : 2048, options.light ? 512 : 1024);
-  await breath();
+  await nextTurn();
   const ground = bake(CRATER_FRAGMENT, 1024, 1024);
-  await breath();
+  await nextTurn();
 
   // What every pass reads.
   const sun = new Vector3(0, 1, 0),
@@ -317,7 +316,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   const ship = new Group();
   place(ship, windfall.shape);
   machines.add(ship);
-  await breath();
+  await nextTurn();
 
   const earth = WORLDS[0];
   const ring = stand(earth.at, 1.6, 5);
@@ -327,17 +326,18 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   const port = stand(PORT.at, 3.4, 5.6);
   port.rotation.set(0.1, 2.6, 0.06);
   const hub = place(port, portShape());
-  await breath();
+  await nextTurn();
 
   const boulder = steelOf({ STONE: '', GRAIN: '0.16' });
   const phobos = stand(PHOBOS.at, 5, 7.7);
   const moonlet = place(phobos, rockShape(305, 22, PHOBOS.r), boulder);
   moonlet.rotation.set(0.4, 1.1, 0.2);
+  await nextTurn();
   const yard = place(phobos, yardShape());
   yard.scale.setScalar(1.7);
   yard.position.set(-6, PHOBOS.r * 0.83, 6);
   yard.rotation.set(0.16, 0.75, 0.12);
-  await breath();
+  await nextTurn();
 
   const belt = stand(CLAIM.at, 6.85, LAST + 1);
   const gravel = steelOf({ FIELD: '', STONE: '', GRAIN: '1.7' });
@@ -348,7 +348,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     const shape = rockShape(60 + k * 13, options.light ? 4 : 7);
     keep(shape);
     place(belt, field(shape, mine, k + 3), gravel);
-    await breath();
+    await nextTurn();
   }
   const plate = claimPlate();
   keep(plate.texture);
@@ -363,9 +363,10 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     },
   );
   place(stand(CLAIM.at, 6.85, LAST + 1), rockShape(77, options.light ? 18 : 30, CLAIM.r, CLAIM.face), carved);
+  await nextTurn();
   const cutter = stand(CLAIM.at, 7.2, LAST + 1);
   const shuttle = place(cutter, shuttleShape());
-  await breath();
+  await nextTurn();
 
   const target = keep(new WebGLRenderTarget(4, 4, { count: 2, colorSpace: NoColorSpace }));
   target.textures[0].minFilter = target.textures[0].magFilter = LinearFilter;
@@ -796,6 +797,14 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   };
   canvas.addEventListener('webglcontextlost', lost);
   await load(worlds[0]).catch(() => {});
+  // The graphics card gets its programs while the page goes on, and the big picture on its own.
+  renderer.setRenderTarget(target);
+  const ready = [renderer.compileAsync(machines, eye)];
+  renderer.setRenderTarget(null);
+  ready.push(renderer.compileAsync(back, eye), renderer.compileAsync(front, eye));
+  await Promise.all(ready);
+  renderer.initTexture(worlds[0].uniforms.map.value);
+  await nextTurn();
   warm();
 
   return {

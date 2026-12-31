@@ -1,3 +1,4 @@
+import { UNCHARTED_KEY } from './captain';
 import { LOW_DRIVES } from '../flight/controls';
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
@@ -18,7 +19,7 @@ import { cr, type Game } from './types';
 // The deck profile of the Uncharted page: one small ship of the captain's
 // own, no navy, no free fuel, and a game of trade and claims on the flight.
 
-export const UNCHARTED_KEY = 'starhood:uncharted';
+export { UNCHARTED_KEY };
 export const UNCHARTED_ORDERS_KEY = 'starhood:uncharted-orders';
 
 export const windfall: PlayerShip = {

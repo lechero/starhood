@@ -313,9 +313,9 @@ export function Portrait(props: { id: string; size?: number; label?: string; ful
             setLarge(true);
             portrait.showModal();
           }}>
-            <img class="uc-portrait" src={props.full ? face().file : face().round}
+            <img class="uc-portrait" src={props.full ? (face().card ?? face().file) : face().round}
               width={props.full ? 512 : props.size ?? 64} height={props.full ? 640 : props.size ?? 64}
-              alt={face().alt} loading={props.full ? 'eager' : 'lazy'} decoding="async" />
+              alt={face().alt} loading="lazy" decoding={props.full ? 'sync' : 'async'} />
           </button>
           <dialog class="uc-portrait-view" ref={portrait}
             aria-label={props.label} onClose={() => setLarge(false)}>
