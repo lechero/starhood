@@ -5,6 +5,7 @@ import { subtract, type Propagator, type State } from './propagator';
 
 export type Approach = { kind: 'match' } | OrbitApproach;
 export const TRAIL_KM = 10;
+export const FLYBY_ENTRY = -Math.PI / 3;
 
 export const approachNames = { match: 'Match orbit', orbit: 'Orbit', sling: 'Flyby entry' };
 
@@ -53,7 +54,7 @@ export function approachAt(g: Propagator, target: string, a: OrbitApproach, star
   const dot = (v: Vec3, w: Vec3) => v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
   const dt = elapsed - start.elapsed;
   const sign = a.retrograde ? -1 : 1;
-  const f = a.kind === 'sling' ? -Math.PI / 3 : 0;
+  const f = a.kind === 'sling' ? FLYBY_ENTRY : 0;
   const velocity = g.velocity(i * 3, elapsed);
   const centre = g.position(i * 3);
   if (local) g.seek(start.elapsed);

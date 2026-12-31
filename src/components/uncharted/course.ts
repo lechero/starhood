@@ -19,6 +19,7 @@ export function deliveryTiming(jobs: readonly Job[], mark: CourseMark, arrival: 
   const margin = slack === 0 ? 'At deadline' : duration(Math.ceil(Math.abs(slack))) + (slack < 0 ? ' late' : ' early');
   return {
     port: town.name,
+    due: due(job),
     deadline: formatJd(epoch + due(job) / DAY),
     arrival: formatJd(epoch + arrival / DAY),
     margin, late: slack < 0,

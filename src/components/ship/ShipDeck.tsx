@@ -397,6 +397,7 @@ export function ShipDeck(props: {
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
   const [vesselTarget, setVesselTarget] = createSignal<CourseTarget>();
+  const [followFlight, setFollowFlight] = createSignal(true);
   const [reference, setReference] = createSignal<string>();
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
@@ -3349,6 +3350,7 @@ export function ShipDeck(props: {
     },
   );
   let routeInspection: ReturnType<typeof routePreview> | undefined;
+  let windowInspection: { plotted: Course; candidate: Course } | undefined;
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -3564,11 +3566,15 @@ export function ShipDeck(props: {
       readHelm();
     }
     const action = orbitAction?.(time);
-    const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    // Only the rendered route changes while browsing departure windows. An
+    // inspection never becomes the navigation order, save or live playhead.
+    const shown = windowInspection && current.planning && !current.preview && current.course === windowInspection.plotted
+      ? { ...current, course: windowInspection.candidate } : current;
+    const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(shown, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
-    const scene = simulator?.chart ?? current;
+    const scene = simulator?.chart ?? shown;
     const moving =
       (action || active !== 'speed') &&
       !battleMap() &&
@@ -3602,6 +3608,7 @@ export function ShipDeck(props: {
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
+        smartZoom: current.merchantFleet && !planning() && followFlight(),
         host: practice ? scene.reference : sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
@@ -4029,6 +4036,7 @@ export function ShipDeck(props: {
       ? {
           from: course.origin, to: course.target, seconds: course.arrival - course.departure,
           fuelKg: course.fuelUsed, start: course.samples[0].elapsed, drive: course.drive,
+          wait: course.schedule ? course.departure - course.samples[0].elapsed : undefined,
         }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
@@ -4303,6 +4311,12 @@ export function ShipDeck(props: {
         seek={seekPreview}
         exit={cancel}
         frame={framePhase}
+        smartZoom={followFlight() && (courseView() || vesselTarget() === 'Route')}
+        toggleZoom={s().merchantFleet && (courseView() || routeLens()) ? () => {
+          setFollowFlight(!followFlight() || (!courseView() && vesselTarget() !== 'Route'));
+          if (!courseView()) focusRoute('Route');
+          wake();
+        } : undefined}
       />
     </Show>
   );
@@ -4437,6 +4451,11 @@ export function ShipDeck(props: {
         navigation(true);
       }
     },
+    inspectWindow(plotted, candidate) {
+      windowInspection = { plotted, candidate };
+      wake();
+      return () => { windowInspection = undefined; wake(); };
+    },
     previewRoute(canvas, course, layout) {
       routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout);
       wake();
@@ -4464,6 +4483,7 @@ export function ShipDeck(props: {
   );
 
   onSettled(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) setFollowFlight(false);
     if (props.admiral) {
       try { encounter.setUnits(distanceUnit(localStorage.getItem(distanceKey))); }
       catch { /* Storage is optional for private sessions. */ }
@@ -7789,7 +7809,8 @@ export function ShipDeck(props: {
           />
         </Show>
         <Show when={courseView()}>
-          <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake} />
+          <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake}
+            smartZoom={s().merchantFleet && !planning() && followFlight()} />
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <Show when={hasDock() && !focused()}>

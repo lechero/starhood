@@ -9,8 +9,9 @@ import type { AssistSettings } from './ship-assist';
 import { drawAssist, orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
-import type { CourseFrame, CoursePoint } from './ship-course';
+import { parkingOrbit, type CourseFrame, type CoursePoint } from './ship-course';
 import { courseStages, stageInk, stagePins } from './course-stages';
+import { drawPass } from './course-pass';
 import { facilityKey } from './facilities';
 import { assignedDock } from './docking';
 import { berthNames } from '../lib/flight/ship-docking';
@@ -25,11 +26,11 @@ const captionSlots = labelSlots<[number, number]>();
 export function drawRouteTrace(ctx: CanvasRenderingContext2D, f: CourseFrame, elapsed: number, t: number) {
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(f.ship.x, f.ship.y);
+  ctx.moveTo(f.fix.x * t, f.fix.y * t);
   for (const [i, point] of f.path.route.entries()) {
     if (f.path.course.samples[i].elapsed < elapsed) continue;
     const p = f.place(point);
-    ctx.lineTo(f.ship.x + (p.x - f.fix.x) * t, f.ship.y + (p.y - f.fix.y) * t);
+    ctx.lineTo(p.x * t, p.y * t);
   }
   ctx.shadowBlur = 9;
   ctx.shadowColor = '#28bcff';
@@ -79,7 +80,17 @@ export function drawCourse(
   ctx.textBaseline = 'middle';
   function line(points: CoursePoint[], color: string, width: number, dash: number[] = []) {
     ctx.beginPath();
-    for (const p of points) ctx.lineTo(p.x, p.y);
+    // At encounter range most of a solar transfer lies hundreds of
+    // screens away. Skip offscreen dashes and keep the crossing segments.
+    let last: CoursePoint | undefined;
+    for (const p of points) {
+      if (f.power > 10 && last && (
+        (p.x > w && last.x > w) || (p.x < -w && last.x < -w) ||
+        (p.y > h && last.y > h) || (p.y < -h && last.y < -h)
+      )) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+      last = p;
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.setLineDash(dash);
@@ -162,9 +173,16 @@ export function drawCourse(
   const live = f.sites.find((site) => site.body.id === course.target)!;
   const forecast = f.projected ? { ...f.end, r: f.combined ? 10 : station.r + 4 } : undefined;
   const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
+  const parking = orbits && parkingOrbit(f, s.state.elapsed);
+  if (parking) {
+    line(parking.ring, '#8bc6f2b8', 1.4, parking.enlarged ? [3, 4] : []);
+    if (parking.wait.length) line(parking.wait, ice, 2);
+    dot(parking.exit, 5, '#041222');
+    dot(parking.exit, 3.2, stageInk.burn);
+  }
   // Draw full orbital planes through the live ephemeris fixes. A lunar
   // route has only one relevant parent frame, even when zoomed far out.
-  if (orbits) {
+  if (orbits && !f.localMix) {
     for (const site of f.sites) {
       const { body } = site;
       if (!body.orbit || (path.local ? body.id !== 'moon' : body.parentId !== 'sun')) continue;
@@ -199,7 +217,7 @@ export function drawCourse(
   let timing: Mark | undefined;
   let coast: Mark | undefined;
   let future: CoursePoint[] = [];
-  const route = tracks ? path.route.map(place) : [];
+  const route = tracks ? path.route.map((_, i) => f.trackPoint(i)) : [];
   const stages = tracks && f.projected ? courseStages(course, route, s.state.elapsed, f.fix) : undefined;
   const pins = stages ? stagePins(stages) : [];
   function drawRemaining(glow: boolean) {
@@ -262,11 +280,15 @@ export function drawCourse(
         if (!d) continue;
         // Reserve a narrow corridor for the line, including on diagonals.
         // Leave the rest of the sky available for captions and tap targets.
+        const extent = Math.hypot(w, h);
+        nextBlock = Math.max(nextBlock, at + Math.hypot(a.x, a.y) - extent);
         for (; labels && nextBlock <= at + d; nextBlock += 10) {
           const u = (nextBlock - at) / d;
           const point = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
           if (f.visible(point)) busy.push({ ...point, w: 8, h: 8 });
+          else if (Math.hypot(point.x, point.y) > extent) break;
         }
+        nextBlock = Math.max(nextBlock, at + d);
         for (const fraction of fractions) {
           const along = span * fraction - at;
           if (along <= 0 || along > d) continue;
@@ -322,7 +344,7 @@ export function drawCourse(
   const port = s.destination?.port;
   const arrivalId = models && port ? facilityKey(port) : undefined;
   reserve(ship, 'aurora');
-  leader(f.fix, ship, ice);
+  if (!f.projected) leader(f.fix, ship, ice);
   if (f.combined) reserve({ ...f.end, r: 16 }, arrivalId);
   else {
     reserve(station, arrivalId);
@@ -337,8 +359,10 @@ export function drawCourse(
     leader(f.sun.point, f.sun, amber);
   }
   // Retain velocity and thrust bearings from the flight instruments.
-  if (tracks && f.visible(ship)) {
-    const velocity = velocityAngles(f.velocity(motionAt(s, path.local ? 'earth' : 'sun').velocity));
+  if (tracks && f.visible(ship) && !f.bow) {
+    const velocity = velocityAngles(f.localMix
+      ? motionAt(s, 'earth').velocity
+      : f.velocity(motionAt(s, path.local ? 'earth' : 'sun').velocity));
     const thrust = thrustCue(s);
     for (const [vector, color, len] of [
       [velocity, ice, 41],
@@ -388,7 +412,8 @@ export function drawCourse(
   if (f.sun) dot(f.sun, f.sun.r + 1, ice);
   const gate = station.r + 3;
   if (!f.combined) dot(station, gate, ice);
-  const bow = screenDirection(s.motion.heading, s.motion.pitch, f.azimuth, f.polar);
+  const pose = f.bow ?? s.motion;
+  const bow = screenDirection(pose.heading, pose.pitch, f.azimuth, f.polar);
   ctx.translate(ship.x, ship.y);
   ctx.rotate(Math.atan2(bow.y, bow.x));
   ctx.scale(0.3 + 0.75 * Math.hypot(bow.x, bow.y), 0.46);
@@ -436,6 +461,24 @@ export function drawCourse(
     dot(f.end, 4.5, '#082336');
     dot(f.end, 1.8, ring);
   }
+  // The ship's dashed tether and true position sit above a globe even
+  // when the entire parking orbit fits inside its minimum icon radius.
+  if (f.projected && f.visible(f.fix) && Math.hypot(ship.x - f.fix.x, ship.y - f.fix.y) > ship.r) {
+    const body = f.planets.find(p => Math.hypot(p.x - f.fix.x, p.y - f.fix.y) < p.r + 1);
+    // The enlarged orbital guide already shows the wait. Replaying the
+    // true-scale ring here would put a second orbit across the globe.
+    if (body && tracks && !(parking && parking.enlarged)) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(body.x, body.y, body.r + 1, 0, TAU);
+      ctx.clip();
+      line(future, '#061828ce', 5);
+      drawRemaining(false);
+      ctx.restore();
+    }
+    leader(f.fix, ship, ice);
+  }
+  if (f.projected && tracks && labels) drawPass(ctx, f, s, busy);
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
     const left = viewport.left - xLimit + 12;
@@ -463,7 +506,7 @@ export function drawCourse(
     );
     if (x + 108 < xLimit - 96 && clear(xLimit - 46, 100)) {
       ctx.textAlign = 'right';
-      ctx.fillText(path.local ? 'Earth frame' : path.rotating ? 'Sun–Earth rotating' : 'Sun frame', xLimit - 10, y - 4);
+      ctx.fillText(path.local || f.localMix ? 'Earth frame' : path.rotating ? 'Sun–Earth rotating' : 'Sun frame', xLimit - 10, y - 4);
     }
     ctx.textAlign = 'center';
   }

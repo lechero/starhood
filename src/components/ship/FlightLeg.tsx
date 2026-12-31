@@ -1,6 +1,7 @@
 import { approachNames } from '~/lib/flight/approach';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import { stageInk } from '~/engine/course-stages';
+import { Glyph } from '~/components/ui/icons';
 import { bearing } from '~/engine/ship-navigation';
 import type { ShipSession } from '~/engine/ship-session';
 import { flightVector } from '~/engine/ship-transfer';
@@ -20,6 +21,8 @@ export function FlightLeg(props: {
   seek: (value: number) => void;
   exit: () => void;
   frame: (target: 'Route' | 'Ship' | 'Arrival') => void;
+  smartZoom?: boolean;
+  toggleZoom?: () => void;
 }) {
   const course = createMemo(() => props.status.course!);
   const reference = () => earthFrame(course()) ? 'earth' : 'sun';
@@ -55,6 +58,13 @@ export function FlightLeg(props: {
   });
   return (
     <div class="am-leg" role="group" aria-label="Flight phases">
+      <Show when={props.toggleZoom}>
+        <button class="am-auto-zoom" aria-label="Smart zoom" aria-pressed={props.smartZoom ? 'true' : 'false'}
+          title={props.smartZoom ? 'Show whole route' : 'Follow departure and arrival'}
+          onClick={() => props.toggleZoom?.()}>
+          <Glyph name="camera" size={17} />
+        </button>
+      </Show>
       <div class="am-bearings" title={reference() === 'earth' ? 'Earth frame' : 'Solar frame'}>
         Track {track() === null ? '—' : bearing(track()!)}
         <b>Bow {bearing(props.status.motion.heading)}</b>

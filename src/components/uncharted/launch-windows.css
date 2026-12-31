@@ -1,0 +1,120 @@
+@scope (:root) {
+.uc-course .uc-course-keys[data-windows] {grid-template-columns:repeat(4,minmax(0,1fr))}
+.uc-course-keys[data-windows] button:nth-child(2) svg {width:18px;height:18px}
+.uc-course-keys[data-windows] button:nth-child(3) svg {width:15px;height:15px}
+.uc-course .uc-scheduled {
+  display:flex;align-items:center;gap:6px;padding-left:7px;
+  border-radius:9px;color:#a6eaff;background:#103047;font:600 12px var(--font-sans);
+}
+.uc-course .uc-scheduled button {margin-left:auto;min-height:34px;padding-inline:10px;font-size:12px}
+.uc-launch-scan,.uc-window-pick {
+  --ice:#8ceaff;--live:#98f1c7;
+  color:#bcd3e6;font:520 11.5px/1.35 var(--font-sans);gap:7px;
+}
+.uc-launch-scan b,.uc-window-pick b {color:#eef8ff;font:560 11.5px/1.25 var(--font-mono)}
+.uc-scan-title,.uc-window-scale,.uc-window-axis,.uc-window-dates,.uc-window-facts,.uc-window-facts span,.uc-window-outcome {
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+}
+.uc-scan-title {padding:3px 4px;color:var(--ice)}
+.uc-scan-title strong {font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-scan-title b {margin-left:auto;white-space:nowrap;color:var(--ice)}
+.uc-scan-title span {font:500 10px var(--font-mono);padding:3px 6px;border-radius:6px;background:#1f394d}
+.uc-horizons,.uc-goals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 1.65fr;gap:3px}
+.uc-course .uc-launch-scan button {
+  min-width:0;min-height:38px;gap:3px;padding:0 2px;background:#142b40;
+  font-size:11.5px;border:1px solid #2e485f;border-radius:9px;
+}
+.uc-horizons button:last-child {color:var(--ice);background:#0d2132}
+.uc-horizons button[aria-pressed=true] {border-color:#65dafa;color:#a8efff;background:#143f56}
+.uc-goals {grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid #24415a}
+.uc-course .uc-launch-scan .uc-goals button {
+  flex-direction:column;min-height:44px;background:none;border:none;color:#a2bed4;
+}
+.uc-goals b {font-size:11px;color:#d4e5f6}
+.uc-goals button[aria-pressed=true] b {color:var(--live)}
+.uc-course .uc-launch-scan .uc-goals button[aria-pressed=true] {color:var(--ice);border-radius:8px 8px 0 0;background:#133048;box-shadow:inset 0 -2px var(--ice)}
+/* Keep the selected flight and launch controls still while scrolling dates. */
+.sd[data-hud] > .uc-course[data-expanded]:has(.uc-launch-scan) {height:min(790px,100%)}
+.uc-course .uc-launch-scan {
+  flex:1;grid-template-rows:auto auto auto auto minmax(94px,1fr) auto;
+}
+.uc-window-scale {font-size:11px}
+.uc-window-scale span:first-child {display:flex;align-items:center;gap:4px;color:var(--ice)}
+.uc-window-scale b {font-size:12px}
+.uc-window-scale span:last-child {font-size:10.5px}
+.uc-window-axis {font:500 10px var(--font-mono);color:#abcae2;padding:2px 6px}
+.uc-window-axis span:nth-child(2) {color:#8aa9bf}
+.uc-timeline {
+  position:relative;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#426580 transparent;
+  background:linear-gradient(90deg,#10314a77,transparent 70%),#05111f;
+  border:1px solid #26465d;border-radius:12px;
+}
+.uc-course .uc-launch-scan .uc-timeline button {
+  position:relative;display:grid;grid-template-columns:16px auto 1fr auto;align-items:center;
+  gap:6px;padding:0 9px;width:100%;min-height:44px;background:none;border:none;
+  font:530 11.5px var(--font-mono);color:#d4e5f6;white-space:nowrap;
+}
+.uc-timeline button + button {box-shadow:inset 0 1px #aacbff10}
+.uc-timeline button::before {
+  content:"";position:absolute;inset:0 auto 0 16px;width:2px;background:#32526e;
+}
+.uc-timeline button:first-child::before {top:50%}
+.uc-timeline button:last-child::before {bottom:50%}
+.uc-timeline button i {
+  position:relative;justify-self:center;width:9px;height:9px;border-radius:50%;
+  border:1.5px solid #82abca;background:#081624;box-sizing:border-box;
+}
+.uc-timeline button span {font:600 10.5px var(--font-sans)}
+.uc-timeline button[data-best] :is(i,span,b) {color:var(--live)}
+.uc-timeline button[data-warn] :is(i,span) {color:#ffb397}
+.uc-timeline button:is([data-best],[data-warn]) i {border-color:currentColor;background:currentColor}
+.uc-course .uc-launch-scan .uc-timeline button:enabled:hover {background:#12304a}
+.uc-course .uc-launch-scan .uc-timeline button[aria-pressed=true] {
+  background:linear-gradient(100deg,#14516a,#102839);box-shadow:inset 0 0 0 1px #67dbf8;color:white;
+}
+.uc-timeline button[aria-pressed=true] i {outline:1.5px solid #b6f5ff;outline-offset:3px;box-shadow:0 0 12px #61e3ff}
+.uc-scan-detail {display:grid;gap:6px;padding:1px 5px;min-width:0}
+.uc-window-pick {flex:none;padding:5px 8px;border-radius:9px;background:#10273a}
+.uc-window-dates {color:#acc5db;font-size:10.5px;text-align:center}
+.uc-window-dates span:first-child {text-align:left}
+.uc-window-dates span:last-child {text-align:right}
+.uc-window-dates b {display:block;margin-top:3px}
+.uc-window-dates svg {display:block;margin:auto}
+.uc-window-dates svg,.uc-window-facts svg {color:var(--ice)}
+.uc-window-facts {font:500 10.5px var(--font-mono);color:#d0e7f6}
+.uc-window-outcome {color:var(--live);font-weight:620;margin-top:3px}
+.uc-window-outcome b {color:inherit;white-space:nowrap}
+.uc-window-outcome[data-warn] {color:#ffb397}
+.uc-scan-detail details {border-top:1px solid #263d51;padding-bottom:2px}
+.uc-scan-detail summary {display:list-item;padding:8px 0 5px;cursor:pointer}
+.uc-scan-detail summary b {float:right;color:#ffd98e}
+.uc-course .uc-window-actions {grid-template-columns:1fr 1.6fr}
+.uc-course .uc-window-actions button {flex-direction:row;gap:6px;font-size:13px}
+@media (max-height:720px),(orientation:portrait) {
+  .uc-launch-scan,.uc-scan-detail {gap:4px}
+  .uc-course .uc-launch-scan button {min-height:36px}
+}
+@media (max-height:500px),(max-height:730px) and (orientation:portrait) {
+  .uc-course .uc-launch-scan,.uc-scan-detail {gap:3px}
+  .uc-scan-title {display:none}
+  /* At phone height use one scrolling surface. A scroll within a scroll
+     hides the later departures and makes the flight facts hard to reach. */
+  .uc-course .uc-launch-scan {grid-template-rows:none;grid-auto-rows:max-content}
+  .uc-timeline {overflow:visible}
+  .uc-course .uc-launch-scan .uc-timeline button {min-height:40px}
+  .uc-window-pick {padding-block:3px}
+  .uc-window-dates b {margin-top:0}
+}
+@media (max-height:411px) and (orientation:landscape) {
+  .uc-course .uc-launch-scan .uc-goals button {min-height:32px}
+  .uc-goals b {display:none}
+  .uc-window-axis {display:none}
+  .uc-course .uc-launch-scan .uc-horizons button {min-height:32px}
+}
+@container course (width < 270px) {
+  .uc-course .uc-launch-scan :is(button,b),.uc-window-pick b,.uc-course .uc-course-keys[data-windows] button {font-size:10.5px}
+  .uc-window-scale,.uc-window-facts,.uc-window-axis {font-size:10px}
+  .uc-horizons svg,.uc-window-axis span:nth-child(2) {display:none}
+  .uc-course .uc-launch-scan .uc-timeline button {font-size:10.5px;gap:3px;padding-right:4px}
+}
+}

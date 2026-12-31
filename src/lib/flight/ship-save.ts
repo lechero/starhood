@@ -14,7 +14,7 @@ import { industrySchema, type Industry } from './ship-industry';
 import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, G } from './controls';
 import { TANK_CAPACITY, type MassProfile } from './fuel';
-import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
+import { FLIP_SECONDS, MAX_DELAY, norm, resumeTransfer, type Course } from './navigation';
 import { MAX_NODES, clearTurns, companion } from './maneuvers';
 import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
@@ -58,6 +58,7 @@ const transfer = v.pipe(
     startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
     slot: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)),
     wait: v.pipe(v.array(point), v.minLength(1), v.maxLength(256)),
+    delay: v.optional(v.pipe(seconds, v.maxValue(MAX_DELAY))),
     departure: seconds,
     cutoff: seconds,
     brake: seconds,
@@ -76,6 +77,7 @@ const transfer = v.pipe(
       (beltSite(c.target)?.slot ?? c.slot) === c.slot &&
       c.wait.every((p, i) => !i || p.elapsed > c.wait[i - 1].elapsed) &&
       c.wait.at(-1)?.elapsed === c.departure &&
+      (!c.delay || (!!c.lateral && terminalTime(c.portArcs, true) > 0 && c.wait[0].elapsed + c.delay <= c.departure + 1e-6)) &&
       c.departure + terminalTime(c.portArcs, true) < c.cutoff &&
       c.cutoff + FLIP_SECONDS <= c.brake &&
       c.brake + terminalTime(c.portArcs, false) < c.arrival &&
@@ -249,6 +251,7 @@ function pack(course: Course) {
     inbound,
     burns: course.burns,
     swing: course.flyby?.body,
+    delay: course.schedule?.delay,
     wait,
     portArcs: course.portArcs,
     approach: course.approach,
@@ -453,6 +456,7 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
     drive: c.drive,
     longCoast: c.longCoast,
     state: wait[0],
+    delay: c.delay,
     fuel: c.startFuel,
     destinationSlot: c.slot,
     approach: c.approach,

@@ -172,6 +172,8 @@ import { makeGlowTexture } from './textures';
 import {
   courseTracks,
   courseFrame,
+  flightZoom,
+  settleZoom,
   routeViewport,
   courseBearing,
   transitBearing,
@@ -322,6 +324,7 @@ export function shipView(
   let chartTarget: CourseTarget | undefined;
   let flightBearing: { path: ReturnType<typeof courseTracks>; w: number; h: number; yaw: number } | undefined;
   let routePhase = 0;
+  let followZoom = 1;
   let routeFocus: CourseTarget = 'Route';
   let routePose = { azimuth: 0, polar: 0, distance: 1 };
   let routeArea: ReturnType<typeof routeViewport> | undefined;
@@ -922,7 +925,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -980,7 +983,8 @@ export function shipView(
     ship.visible = map.visible(map.ship, map.ship.r);
     place(map.ship, 6, ship.position);
     ship.scale.setScalar((6 * map.ship.r) / (118 * focal));
-    ship.quaternion.copy(s.motion.pose);
+    if (map.bow) hullPose(map.bow.heading, map.bow.pitch, ship.quaternion);
+    else ship.quaternion.copy(s.motion.pose);
     aurora.chart(false);
     illuminate(aurora.hull.material, systems);
     aurora.damage.hide();
@@ -1482,6 +1486,7 @@ export function shipView(
         interior?: InteriorFrame;
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
+        smartZoom?: boolean;
         observer?: FleetObserver;
         // The ship picked on the Admiral's charts, by her chart key.
         picked?: string;
@@ -1585,6 +1590,7 @@ export function shipView(
       if (combat) combat.root.visible = combat.effects.visible = combat.marker.visible = false;
       const enteringRoute = admiral && !chartTarget && layers.vesselTarget === 'Route';
       chartTarget = layers.vesselTarget;
+      if (chartTarget !== 'Route') followZoom = 1;
       if (routeEye) {
         if (perspective !== 'free' || input.rotationGeneration !== routeEye.rotation) routeEye = undefined;
         else if (!chartTarget) {
@@ -1889,7 +1895,7 @@ export function shipView(
       const beaconBox = admiral && !beacon.hidden ? beacon.getBoundingClientRect() : undefined;
       const beaconSize = { w: beaconBox?.width ?? 0, h: beaconBox?.height ?? 0 };
       const beaconBlocks = beaconSize.w
-        ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
+        ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
         : [];
       // A focused orbital fit blends into the same local camera as its range crosses the ring.
       const endpoint = s.destination || course?.approach;
@@ -2069,6 +2075,9 @@ export function shipView(
             distance: orbitReach(orbitalScale, displayed) / orbitReach(orbitalScale, overview),
           };
         }
+        // Manual range and tilt remain independent of the automatic framing.
+        const goal = layers.smartZoom && chartTarget === 'Route' ? flightZoom(course, s.state.elapsed) : 1;
+        followZoom = settleZoom(followZoom, goal, dt, reduced.matches);
         const map = courseFrame(
           s,
           chartPath,
@@ -2078,6 +2087,7 @@ export function shipView(
           routeFocus,
           admiral,
           routeArea,
+          followZoom,
         );
         if (chartFrame) {
           morphCourse(map, chartFrame, inFlight, chartEye, solar ? { ...solar.sun, r: solar.sunSize * solarWeight } : undefined);
@@ -2109,10 +2119,11 @@ export function shipView(
           if (pin) hits.unshift(pin);
         }
         renderCourse(s, map, w, h, layers.systems, layers.flights);
-        const label = (1 / routePose.distance).toFixed(2) + '×';
+        const label = (map.power / routePose.distance).toFixed(2) + '×';
         if (readout.textContent !== label) readout.textContent = label;
         return (
           moving ||
+          followZoom !== goal ||
           route.moving ||
           motion.moving ||
           transferMix !== transferGoal ||

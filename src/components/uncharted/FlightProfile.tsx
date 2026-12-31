@@ -15,7 +15,7 @@ const phases = ['brake', 'coast', 'burn'] as const;
 const grips = ['brake', 'burn'] as const;
 const stamp = (s: number) => duration(s).replace(/ 0[smh]$/, '');
 
-export function FlightProfile(props: EditorProps) {
+export function FlightProfile(props: EditorProps & { compact: boolean; expand: () => void }) {
   const [selected, select] = createSignal<Phase>('burn');
   const times = createMemo(() => profileTimes(props.course, props.plan, props.timing));
   const graph = createMemo(() => speedProfile(props.course));
@@ -58,7 +58,7 @@ export function FlightProfile(props: EditorProps) {
   const brakeCost = () => props.course.deltaV - burnDeltaV(props.course, props.course.brake);
   const spare = () => availableDeltaV(props.course.startFuel, props.course.mass) - props.course.deltaV;
   return (
-    <div class="uc-profile">
+    <div class="uc-profile" data-compact={props.compact}>
       <div class="uc-trace" role="group" aria-label="Speed relative to arrival velocity. Read upwards. Short burns enlarged.">
         <div class="uc-trace-end">
           <i class="sd-planet" data-id={props.course.target} />
@@ -72,7 +72,7 @@ export function FlightProfile(props: EditorProps) {
             <button class="uc-trace-phase" data-phase={key} aria-pressed={selected() === key ? 'true' : 'false'}
               aria-label={phaseNames[key] + ' · ' + stamp(times()[key]) + ' · ' + readout(key)}
               style={{ top: top(key) * 100 + '%', height: height(key) * 100 + '%', '--ink': stageInk[key] }}
-              onClick={() => select(key)}>
+              onClick={() => { select(key); props.expand(); }}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path d={line(key) + 'L0 0V100Z'} fill="currentColor" opacity=".14" />
                 <path d={line(key)} fill="none" stroke="currentColor" stroke-width="2.2" vector-effect="non-scaling-stroke" />
@@ -121,14 +121,16 @@ export function FlightProfile(props: EditorProps) {
           </Show>
         </div>
       </div>
-      <div class="uc-thrust" role="group" aria-label="Drive limit">
-        <For each={DRIVE_SETTINGS}>{g =>
-          <button aria-pressed={g === props.drive ? 'true' : 'false'} data-boost={g > props.rating}
-            onClick={() => props.tune(g, props.timing, props.plan)}>{g} G</button>
-        }</For>
-      </div>
-      <Show when={selected() === 'brake' && !props.blocked}>
-        <div class="uc-trace-reserve">Δv to brake <b>{brakeCost().toFixed(1)} km/s</b> Reserve <b>{spare().toFixed(1)} km/s</b></div>
+      <Show when={!props.compact}>
+        <div class="uc-thrust" role="group" aria-label="Drive limit">
+          <For each={DRIVE_SETTINGS}>{g =>
+            <button aria-pressed={g === props.drive ? 'true' : 'false'} data-boost={g > props.rating}
+              onClick={() => props.tune(g, props.timing, props.plan)}>{g} G</button>
+          }</For>
+        </div>
+        <Show when={selected() === 'brake' && !props.blocked}>
+          <div class="uc-trace-reserve">Δv to brake <b>{brakeCost().toFixed(1)} km/s</b> Reserve <b>{spare().toFixed(1)} km/s</b></div>
+        </Show>
       </Show>
     </div>
   );

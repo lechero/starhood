@@ -131,8 +131,8 @@ export function morphCourse(
     p.r += ((from?.size ?? 0) - p.r) * (1 - t);
   };
   move(map.ship, { ...chart.ship, size: chart.size / 2 });
-  map.station.x = map.ship.x + (map.station.x - map.fix.x) * t;
-  map.station.y = map.ship.y + (map.station.y - map.fix.y) * t;
+  map.station.x *= t;
+  map.station.y *= t;
   move(map.station);
   for (const p of map.planets) {
     move(

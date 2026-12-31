@@ -6,6 +6,8 @@ import {
   courseFrame,
   courseTilt,
   courseTracks,
+  flightZoom,
+  settleZoom,
   type CourseFrame,
   type CourseTarget,
 } from '~/engine/ship-course';
@@ -23,6 +25,7 @@ export function CoursePlot(props: {
   scope: () => HTMLCanvasElement;
   mount: (overlay?: CourseOverlay) => void;
   fallback: boolean;
+  smartZoom?: boolean;
   select: (id: string) => void;
   wake: () => void;
 }) {
@@ -36,6 +39,7 @@ export function CoursePlot(props: {
   let path: ReturnType<typeof courseTracks> | undefined;
   let generation = 0;
   let autoFit = true;
+  let followZoom = 1;
   let heading = 0;
   function target(value: CourseTarget) {
     setFocus(value);
@@ -139,24 +143,26 @@ export function CoursePlot(props: {
       width = w;
       height = h;
       const moving = input.update(reduced.matches ? 10 : dt);
-      const power = 1 / input.requestedDistance;
+      const goal = props.smartZoom && focus() === 'Route' ? flightZoom(s.course, s.state.elapsed) : 1;
+      followZoom = settleZoom(followZoom, goal, dt, reduced.matches);
+      const power = followZoom / input.requestedDistance;
       if (power !== magnification()) setMagnification(power);
-      const frame = courseFrame(s, path, w, h, input, changed ? 'Route' : focus(), !!s.merchantFleet);
+      const frame = courseFrame(s, path, w, h, input, changed ? 'Route' : focus(), !!s.merchantFleet, undefined, followZoom);
       const ctx = scopeContext(canvas, Math.min(2, window.devicePixelRatio));
       canvas.style.opacity = '1';
       hits = drawCourse(ctx, frame, s, orbits(), labels(), !props.fallback);
       // Keep clickable contacts keyboard-accessible without replacing
       // focused buttons every time the ship or a label moves.
-      const port = s.destination!.port;
+      const port = s.destination?.port;
       const available = frame.planets
         .filter((p) => hits.some((hit) => hit.id === p.site.body.id))
         .map((p) => ({ id: p.site.body.id, name: 'Select ' + p.site.body.name }));
-      if (hits.some((hit) => hit.id === facilityKey(port)))
+      if (port && hits.some((hit) => hit.id === facilityKey(port)))
         available.unshift({ id: facilityKey(port), name: 'Inspect ' + port.name + ' docking' });
       const old = contacts();
       if (old.length !== available.length || available.some((p, i) => old[i].id !== p.id)) setContacts(available);
       fallback?.draw(ctx, frame, s);
-      return { frame, moving };
+      return { frame, moving: moving || followZoom !== goal };
     };
     props.mount(render);
     return () => {

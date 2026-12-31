@@ -34,6 +34,8 @@ export interface Flyby {
   closest: number;
   altitude: number;
   turn: number;
+  /** Unpowered fixes in the moving companion's frame, in km. */
+  track: { elapsed: number; offset: Vec3 }[];
 }
 export const TURN = 60;
 export const MAX_NODES = 3;
@@ -177,10 +179,13 @@ export function flybyPath(gravity: Propagator, start: State, release: PortFrame,
   const end = propagate(gravity, start, release, injection, cache, samples);
   if (!end) return null;
   let altitude = Infinity, closest = 0;
+  const track: Flyby['track'] = [];
   for (const point of samples) {
     if (point.elapsed < encounter - exit) continue;
     gravity.seek(point.elapsed);
-    const height = length(subtract(point.position, gravity.position(index * 3))) - radius;
+    const offset = subtract(point.position, gravity.position(index * 3));
+    track.push({ elapsed: point.elapsed, offset });
+    const height = length(offset) - radius;
     if (height < altitude) {
       closest = point.elapsed;
       altitude = height;
@@ -190,5 +195,5 @@ export function flybyPath(gravity: Propagator, start: State, release: PortFrame,
   const entry = samples.find(p => p.elapsed >= encounter - exit)!;
   const relativeAt = (p: State) => unit(subtract(p.velocity, gravity.velocity(index * 3, p.elapsed)));
   const turn = Math.acos(Math.max(-1, Math.min(1, dot(relativeAt(entry), relativeAt(end))))) * 180 / Math.PI;
-  return { ...injection, samples, end, flyby: { body, closest, altitude, turn } };
+  return { ...injection, samples, end, flyby: { body, closest, altitude, turn, track } };
 }

@@ -39,6 +39,8 @@ export interface CourseAsk {
   /** From casting off to the berth, in seconds. */
   seconds: number;
   fuelKg: number;
+  /** Time at the berth when the captain has scheduled a future departure. */
+  wait?: number;
   start?: number;
   drive?: number;
 }

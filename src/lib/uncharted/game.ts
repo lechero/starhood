@@ -4,7 +4,7 @@ import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
-import { convoyDue, convoyHold, trackConvoy } from './convoys';
+import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { seePrices, usedPods } from './goods';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee } from './harbour';
@@ -117,8 +117,16 @@ export const hoursLeft = (seconds: number) => {
 };
 /** Why a course cannot be flown, or nothing. */
 export function courseHold(game: Game, ask: CourseAsk): string | undefined {
-  const hold = castOffHold(game) ?? convoyHold(game, ask);
-  if (hold) return hold;
+  return castOffHold(game) ?? convoyHold(game, ask) ?? crossingHold(game, ask);
+}
+
+/** Limits that vary between departure dates. Shore errands and fees are
+ * checked separately at Execute, as they are for an immediate crossing. */
+export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
+  if (ask.wait && game.convoy && matchesLane(game.convoy, ask.from, ask.to))
+    return 'Clear the scheduled wait or withdraw from the convoy.';
+  if (ask.wait && Math.round(game.owed + wagesPerDay(game) * ask.wait / DAY) > game.purse)
+    return 'The crew’s wages will exceed your balance before departure. Choose an earlier window.';
   const days = ask.seconds / DAY;
   const limit = sheet(game).provisionsDays;
   if (days > limit) return daysOf(Math.ceil(days)) + '. She carries provisions for ' + limit + '.';

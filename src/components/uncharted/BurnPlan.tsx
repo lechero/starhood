@@ -3,6 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
+import type { BurnPlan as Maneuvers } from '~/lib/flight/maneuvers';
 import { transferTimes } from '~/lib/flight/navigation';
 import { thermalProfile } from '~/lib/uncharted/thermal';
 import type { Game } from '~/lib/uncharted/types';
@@ -48,23 +49,29 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
     Math.floor(interval() / part.seconds) % (part.max + 1);
   const invalid = () => !!status().tuning?.error;
   const plan = () => status().tuning ? status().tuning?.plan : course().plan;
+  // Opening the editor mustn't ask the solver for a different orbit exit.
+  // Only submit a maneuver plan once a pilot actually edits one.
+  const empty: Maneuvers = { nodes: [] };
+  const [simple, setSimple] = createSignal(false);
+  const editor = () => plan() ?? (simple() ? undefined : empty);
   const gravity = () => props.deck.session().ship.gravity;
   const target = () => gravity().layout.indexOf(course().target);
   const toggle = () => {
     select(undefined);
-    nav().tune(drive(), manual() ? timing() : undefined, plan() ? undefined : { nodes: [] });
+    setSimple(!!editor());
+    if (plan()) nav().tune(drive(), manual() ? timing() : undefined);
   };
   return (
     <div class="uc-burn-plan" aria-label="Flight profile" role="group">
-      <Show when={plan()}>{p =>
+      <Show when={editor()}>{p =>
         <ManeuverEditor course={course()} plan={p()} drive={drive()} timing={manual() ? timing() : undefined}
           body={gravity().layout.nodes[target()].body} mu={gravity().mu[target()]}
           approach={status().tuning ? status().tuning?.approach : course().approach}
-          arrive={a => nav().tune(drive(), manual() ? timing() : undefined, p(), a ?? null)}
+          arrive={a => nav().tune(drive(), manual() ? timing() : undefined, plan(), a ?? null)}
           origin={props.origin} target={props.target} station={props.station} rating={rating()}
-          blocked={invalid() || status().solvingBurns} tune={(g, times, plan) => nav().tune(g, times, plan)} />
+          blocked={invalid() || status().solvingBurns} tune={(g, times, next) => nav().tune(g, times, next === empty ? undefined : next)} />
       }</Show>
-      <Show when={!plan()}>
+      <Show when={!editor()}>
       <Show when={course().approach}>
         <div class="uc-match"><span>{props.station}</span><button class="uc-mode" onClick={() =>
           nav().tune(drive(), manual() ? timing() : undefined, undefined, null)}>Match station</button></div>
@@ -122,12 +129,12 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
             {heat().boost ? 'Boost · ' : ''}{heat().signature} IR
           </span>
           <b>{(course().fuelUsed / 1000).toFixed(2)} t used</b>
-          <button class="uc-mode" onClick={toggle} aria-pressed={plan() ? 'true' : 'false'}>
-            <Glyph name="orbit" size={14} />{plan() ? 'Simple' : 'Advanced'}
+          <button class="uc-mode" onClick={toggle} title={plan() ? 'Clear maneuvers and switch to simple timing' : undefined}>
+            <Glyph name="orbit" size={14} />{editor() ? 'Simple' : 'Advanced'}
           </button>
         </div>
       </Show>
-      <Show when={!plan() && (selected() || manual())}>
+      <Show when={!editor() && (selected() || manual())}>
         <div class="uc-burn-note">
           <span>{invalid() || status().solvingBurns ? 'Chart shows last valid flight' :
             (manual() ? 'G limit · ' : '') + heat().out.toFixed(2) + ' G out · ' + heat().into.toFixed(2) + ' G braking'}</span>

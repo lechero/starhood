@@ -17,6 +17,7 @@ import {
   type PortArcs,
 } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
+import { flightSystem } from './ship-belt';
 import {
   arcImpulse, clearTurns, companion, flybyPath, FLYBY_APPROACH, maneuverArcs, TURN, validPlan,
   type BurnPlan, type EngineArc, type Flyby,
@@ -39,6 +40,8 @@ export function transferTimes(course: Course): TransferTimes {
 }
 
 export interface Order {
+  /** Seconds to stay at a maintained berth before looking for an exit. */
+  delay?: number;
   /** Omit to rendezvous with the selected station. */
   approach?: Approach;
   /** Helm can retarget from the current inertial state around the same body. */
@@ -72,6 +75,7 @@ export interface Order {
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
+  schedule?: { delay: number; epoch: number };
   approach?: Approach;
   plan?: BurnPlan;
   window?: number;
@@ -619,6 +623,7 @@ function integrateCourse(
     burnImpulse(times.cutoff - start.elapsed, norm(outbound), terminalTime(times.portArcs, true)) +
     burnImpulse(arrival - times.brake, norm(inbound), terminalTime(times.portArcs, false));
   return {
+    ...(order.delay && { schedule: { delay: order.delay, epoch: order.epoch } }),
     ...(order.approach && { approach: order.approach }),
     ...(times.burns?.length && { burns: times.burns }),
     ...(times.portArcs && { portArcs: times.portArcs }),
@@ -723,6 +728,13 @@ function changeOrbit(g: Propagator, order: Order, budget: number): Course {
   throw new NoCourseError('No clear approach. Try a higher orbit, more thrust or another station.');
 }
 
+export const MAX_DELAY = 90 * SECONDS_PER_DAY;
+
+export function canSchedule(order: Order) {
+  return order.constantDrive && !order.localApproach && !order.holding &&
+    (order.stationSlot !== undefined || !!order.parkingPeriod);
+}
+
 export function planCourse(system: StarSystem, order: Order): Course {
   const { epoch, state, target, drive, origin, parkingPeriod } = order;
   const destination = system.bodies.find((body) => body.id === target);
@@ -734,6 +746,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
       (origin === target) !== !!order.localApproach || state.impact || (order.approach && !order.constantDrive))
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
+  if (order.delay !== undefined && (!(order.delay >= 0 && order.delay <= MAX_DELAY) || (order.delay && !canSchedule(order))))
+    throw new NoCourseError('Schedule up to 90 days ahead from a maintained berth.');
   if (order.timing) {
     const { burn, coast, brake } = order.timing;
     const release = order.parkingPeriod || order.stationSlot !== undefined ? PORT_SECONDS : 0;
@@ -773,6 +787,25 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const radius = Math.hypot(radial[0], radial[1]);
   const startAngle = Math.atan2(radial[1], radial[0]);
   const circling = norm(subtract(state.velocity, gravity.velocity(offset, state.elapsed)));
+  function parkedAt(elapsed: number) {
+    if (order.stationSlot !== undefined)
+      return stationAt(gravity, origin, elapsed, state.position, order.stationSlot).state;
+    const velocity = gravity.velocity(offset, elapsed);
+    if (order.holding) return holdAt(order.holding, elapsed, gravity.position(offset), velocity);
+    const rate = TAU / parkingPeriod!;
+    const angle = startAngle + (elapsed - state.elapsed) * rate;
+    const x = radius * Math.cos(angle), y = radius * Math.sin(angle);
+    return { elapsed, impact: null, velocity: add(velocity, [-y * rate, x * rate, 0]),
+      position: add(gravity.position(offset), [x, y, 0]) };
+  }
+  if (order.delay) {
+    // Track the moving world for the chart. The save has room for 256 wait
+    // points, including up to 7/8 of an orbit (168 points) for the exit.
+    const steps = Math.min(64, Math.ceil(order.delay / 1800));
+    for (let i = 1; i <= steps; i++) wait.push(parkedAt(state.elapsed + order.delay * i / steps));
+    Object.assign(start, wait.at(-1)!);
+    gravity.seek(start.elapsed);
+  }
   let needed = Infinity;
   let requiredG = Infinity;
   const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
@@ -799,20 +832,19 @@ export function planCourse(system: StarSystem, order: Order): Course {
   let heading: Vec3 | undefined;
   if (plan && plan.window === undefined && windows > 1) {
     const to = gravity.layout.indexOf(plan.assist ? companion(origin, target)! : target) * 3;
-    const hostVelocity = gravity.velocity(offset, state.elapsed);
-    const range = norm(subtract(gravity.position(to), state.position));
+    const hostVelocity = gravity.velocity(offset, start.elapsed);
+    const range = norm(subtract(gravity.position(to), start.position));
     const cruise = range < 1e6 ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
     const span = plan.assist ? FLYBY_APPROACH : order.timing
       ? order.timing.burn + order.timing.coast + order.timing.brake : plan.duration ?? range / cruise;
-    gravity.seek(state.elapsed + span);
-    heading = subtract(scale(subtract(gravity.position(to), state.position), 1 / span), hostVelocity);
+    gravity.seek(start.elapsed + span);
+    heading = subtract(scale(subtract(gravity.position(to), start.position), 1 / span), hostVelocity);
   }
   const check = (window: number, count: number) => {
     const course = launch(gravity, order, wait[count - 1], wait.slice(0, count));
-    if (course && plan) {
-      course.window = window;
-      course.plan = plan;
-    }
+    // The exit instrument also opens on an untouched, automatic flight.
+    if (course && (plan || course.ports?.release)) course.window = window;
+    if (course && plan) course.plan = plan;
     if (course && (order.timing || plan) && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
       requiredG = Math.min(requiredG, Math.max(norm(course.outbound), norm(course.inbound)) / G);
     } else if (course) {
@@ -841,29 +873,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
     if (!Number.isFinite(period) || period <= 0) break;
     const until = start.elapsed + period / windows;
     while (start.elapsed < until) {
-      if (order.stationSlot !== undefined) {
-        const next = stationAt(
-          gravity,
-          origin,
-          Math.min(until, start.elapsed + period / 192),
-          start.position,
-          order.stationSlot,
-        );
-        Object.assign(start, next.state);
-      } else if (order.holding) {
-        const elapsed = Math.min(until, start.elapsed + period / 192);
-        const velocity = gravity.velocity(offset, elapsed);
-        Object.assign(start, holdAt(order.holding, elapsed, gravity.position(offset), velocity));
-      } else if (yard && parkingPeriod) {
-        const elapsed = Math.min(until, start.elapsed + parkingPeriod / 192);
-        const rate = TAU / parkingPeriod;
-        const angle = startAngle + (elapsed - state.elapsed) * rate;
-        const x = radius * Math.cos(angle),
-          y = radius * Math.sin(angle);
-        start.elapsed = elapsed;
-        start.velocity = add(gravity.velocity(offset, elapsed), [-y * rate, x * rate, 0]);
-        start.position = add(gravity.position(offset), [x, y, 0]);
-      } else gravity.step(start, Math.min(20, until - start.elapsed));
+      if (order.stationSlot !== undefined || order.holding || yard)
+        Object.assign(start, parkedAt(Math.min(until, start.elapsed + period / 192)));
+      else gravity.step(start, Math.min(20, until - start.elapsed));
       if (start.impact) break;
       if (start.elapsed === until || start.elapsed - wait.at(-1)!.elapsed >= period / 200) wait.push(copy(start));
     }
@@ -887,6 +899,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
   throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 
+const waitingGravity = new WeakMap<Course, Propagator>();
+
 /** Interpolate position and its derivative between integrated states. Playback
  * and the chart use the same path, independent of frame rate and time warp. */
 export function sampleCourse(course: Course, elapsed: number): State {
@@ -900,6 +914,25 @@ export function sampleCourse(course: Course, elapsed: number): State {
   }
   if (elapsed <= samples[0].elapsed) return copy(samples[0]);
   if (elapsed >= course.arrival) return copy(samples.at(-1)!);
+  // Sparse chart knots can span hundreds of revolutions. Follow the actual
+  // release orbit backwards around its moving parent during a scheduled wait.
+  const p = course.ports?.release;
+  if (course.schedule && p && elapsed < course.departure) {
+    let gravity = waitingGravity.get(course);
+    if (!gravity) {
+      gravity = new Propagator(flightSystem(course), course.schedule.epoch);
+      waitingGravity.set(course, gravity);
+    }
+    const offset = gravity.layout.indexOf(course.origin) * 3;
+    const velocity = gravity.velocity(offset, elapsed);
+    const angle = (elapsed - course.departure) * p.rate;
+    const x = p.radius * Math.cos(angle), y = p.radius * Math.sin(angle);
+    return {
+      elapsed, impact: null,
+      position: add(gravity.position(offset), add(scale(p.radial, x), scale(p.tangent, y))),
+      velocity: add(velocity, add(scale(p.tangent, x * p.rate), scale(p.radial, -y * p.rate))),
+    };
+  }
   const a = samples[lo];
   const b = samples[hi];
   const dt = b.elapsed - a.elapsed;

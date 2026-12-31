@@ -46,17 +46,27 @@ In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth�
 
 Start at **1 G** or choose up to **3 G**. Automatic timing trades fuel for speed. Amber settings go above the fitted drive rating. The heat gauge forecasts peak infrared visibility as the ship heats during burns and cools while coasting. Cold thrusters handle the final approach.
 
-Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
+For exact times choose **Simple**, then tap **Burn**, **Coast** or **Brake**. Switching to Simple clears custom maneuvers. Each graph has its own time scale. With manual timings, the selected G becomes a limit. Navigation adjusts both burns to meet the moving berth at its orbital velocity. Check Pip’s deadline margin and fuel left after each change. If a plan fails, the chart keeps the last valid flight. **Undo** restores that flight and **Auto** recalculates all three times.
+
+### Choosing when to leave
+
+Plot a direct transfer from a station or the starting yard. Tap **Windows** beside **Target**. Try **24 h** for a Moon crossing or look up to **90 d** ahead for a planetary transfer. The search keeps your cargo, fuel, thrust, manual burn settings, exit and arrival choice. Reserved convoys have their own departure window.
+
+Tap **Cheapest**, **Earliest** or **Least fuel** to select the best matching sample. The timeline lists departure times in UTC, including the wait to reach the chosen orbit exit. Tap a time or use the arrow keys to preview that route on the main chart. **Refine** checks closer intervals around the selected slot. Green marks the best eligible flight. Coral marks a late, blocked or unsolved route. Select it to see why.
+
+**Earliest** counts the wait. The cost estimate includes fuel and provisions at the departure port’s rates, plus wages for the wait and flight. Check the deadline for the first loaded delivery due at that berth. The chart previews the selected route. **Use window** keeps it and **Back** restores your previous plot. The clock stays paused until **Execute**. Use **Clear** to remove the scheduled wait. To do local work first, leave the planner and check again when you return.
 
 ### Advanced burns
 
-Open **Advanced** in course review. Read **Profile** from your home world at the bottom to the destination at the top. The curve shows speed relative to the berth’s arrival velocity. Short phases are enlarged so you can grab the handles on a long crossing.
+Course review opens on **Profile**. Read it from your home world at the bottom to the destination at the top. The curve shows speed relative to the berth’s arrival velocity. Short phases are enlarged so you can grab the handles on a long crossing.
 
 - Drag the amber point up to **burn longer** or the violet point down to start the **counter burn** earlier. A longer burn takes time from the coast. Tap either stage for smaller adjustments with **−** and **+**, or use the arrow keys on its handle.
 - Tap **Coast** and use the double arrows to request 5% more or less flight time. The planner checks the moving berth again. At the same G limit, a faster flight may need longer burns. Keep an eye on fuel and heat.
 - **Auto** restores automatic timing and keeps the selected exit and correction burns. During a flyby the planner controls the initial burn and coast. You can still adjust braking.
 
-**Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+On the chart a dotted orbit around the departure world means the ring is enlarged. Cyan traces the remaining wait up to one revolution. Amber marks the release point.
+
+**Exit** shows one orbit. The top point is your position now or, if you scheduled a wait, your position at the chosen slot. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
 
 - **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
@@ -64,9 +74,13 @@ Open **Advanced** in course review. Read **Profile** from your home world at the
 
 **Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the extra burns and keeps your arrival choice.
 
+The **camera** beside the flight phases turns **Smart zoom** on or off. It follows departure, closes in on an assist, opens out at cruise and follows braking. Switch it off for the whole route. Reduced motion starts with it off. Near a world, a dotted line connects Windfall to her exact position. During the wait the ship icon points along the planned burn.
+
+For a gravity assist, tap **Pass** in preview to see closest approach. The close-up shows the path relative to the moving world. White marks Windfall, gold marks the low point. For a slingshot arrival the dashed gold line forecasts the coast after Helm takes over.
+
 ### Orbit and approach
 
-Choose **Advanced → Arrival** on a transfer. The little diagram looks down on the destination’s equator. The dotted circle marks the station ring.
+Choose **Arrival** on a transfer. The little diagram looks down on the destination’s equator. The dotted circle marks the station ring.
 
 - **Station → Dock** matches the selected berth’s position and velocity. Use this for deliveries. **Match orbit** joins the same orbit 10 km astern. The ship then coasts freely and can drift relative to the station.
 - **Orbit** sets the low point above the surface. The speed slider starts at circular speed. Raising it raises the far side of the ellipse. Tap **Prograde** to reverse direction. Both directions use the equatorial plane.
