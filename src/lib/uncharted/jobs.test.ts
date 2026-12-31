@@ -259,5 +259,5 @@ describe('T11: what a posting leaves you', () => {
     expect(Math.abs(sums.leaves - kept) / kept).toBeLessThan(0.1);
     expect(sums.leaves).toBe(sums.pay - sums.fuel - sums.wages - sums.provisions);
     expect(sums.pay).toBe(Math.round(2_250 * 1.06));
-  }, 20_000);
+  });
 });

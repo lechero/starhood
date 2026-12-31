@@ -31,7 +31,7 @@ it('tells the stage the same things about every ship of every fleet', async () =
     ship.parts?.dispose();
     ship.skin.dispose();
   }
-}, 30_000);
+});
 
 it('names the ship as she is when her model names only what changes', async () => {
   const looks = async (id: string) => {

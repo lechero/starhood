@@ -57,7 +57,7 @@ it('leaves the selected side of the orbit and joins both halves across a powered
     expect(bow.dot(new Vector3(...burn.thrust).normalize())).toBeCloseTo(1, 6);
   }
   checkArrival(c);
-}, 30000);
+});
 
 it('flies through the moving Moon without a free impulse and restores a mid-burn save', () => {
   const ship = launch();
@@ -89,7 +89,7 @@ it('flies through the moving Moon without a free impulse and restores a mid-burn
   expect(resumed.fuel).toBeCloseTo(ship.fuel, 7);
   expect(resumed.course!.flyby).toEqual(pass);
   checkArrival(resumed.course!);
-}, 30000);
+});
 
 it('can swing past Earth from a lunar berth on the way to Mars', () => {
   const gravity = new Propagator(sol, epoch);
@@ -101,7 +101,7 @@ it('can swing past Earth from a lunar berth on the way to Mars', () => {
   expect(c.flyby!.body).toBe('earth');
   expect(c.flyby!.turn).toBeGreaterThan(1);
   checkArrival(c);
-}, 30000);
+});
 
 it('blocks unsupported flybys, overlapping impulses, short braking, overthrust and empty tanks', () => {
   const o = order(launch());
@@ -112,4 +112,4 @@ it('blocks unsupported flybys, overlapping impulses, short braking, overthrust a
   expect(() => planCourse(sol, { ...o, plan: { ...plan, brake: 3600 } })).toThrow(/Braking needs/);
   expect(() => planCourse(sol, { ...o, plan: { ...plan, nodes: [{ ...nodes[0], g: 2 }] } })).toThrow(/G limit/);
   expect(() => planCourse(sol, { ...o, fuel: 10, plan })).toThrow(/fuel/);
-}, 30000);
+});

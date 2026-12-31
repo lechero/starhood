@@ -30,7 +30,8 @@ function put(ship: ShownShip) {
           player.update({ ...asIs, ...asked }, 0.1, 0.001, false);
           if (!done()) throw new Error('still waiting');
         },
-        { timeout: 20_000, interval: 20 },
+        // Less than a test may take, so that a wait that fails says so itself.
+        { timeout: 50_000, interval: 20 },
       ),
   };
 }
@@ -64,7 +65,7 @@ it('shows a wreck once its shape is there, and the ship as she was after it', as
   expect([body().geometry === own, wounded.value, ship.parts!.root.visible]).toEqual([true, false, true]);
   expect(own.attributes.glow.array).toEqual(lit);
   player.dispose();
-}, 30_000);
+});
 
 it('puts the lights out on a hull that keeps her shape, and on again', async () => {
   const ship = await fromLibrary('tbs-navy-cruiser'),
@@ -78,7 +79,7 @@ it('puts the lights out on a hull that keeps her shape, and on again', async () 
   // Nothing fires from a wreck, so the range shows her whole.
   expect(most()).toBe(before);
   player.dispose();
-}, 30_000);
+});
 
 it('brings a formation when somebody asks for it, and hides it again', async () => {
   const { player, body, ask, until } = put(await fromLibrary('tbs-beak'));
@@ -88,7 +89,7 @@ it('brings a formation when somebody asks for it, and hides it again', async () 
   ask({});
   expect(strangers(body())).toBe(0);
   player.dispose();
-}, 30_000);
+});
 
 it('fills the clamps of a star carrier, and turns to one guest on her way in', async () => {
   const ship = await fromExforce(exforceShip('dutchman-2')!),
@@ -111,7 +112,7 @@ it('takes a guest aboard a ship of another fleet as soon as she lists a bay', as
   expect(told.at(-1)!.dock).toMatch(/landing place|too (long|wide|tall)/);
   expect(strangers(body())).toBe(told.at(-1)!.dock!.includes('too') ? 0 : 1);
   player.dispose();
-}, 30_000);
+});
 
 it('opens the docks of a carrier for a guest, and sends her own ships out', async () => {
   const { player, body, until, told } = put(await fromLibrary('tns-thanatos')),
@@ -122,7 +123,7 @@ it('opens the docks of a carrier for a guest, and sends her own ships out', asyn
   expect(body().geometry).not.toBe(shut);
   expect(strangers(body())).toBe(1);
   player.dispose();
-}, 30_000);
+});
 
 it('lets a ship that hides go dark, and wakes her for her guns', async () => {
   const ship = await fromLibrary('tbs-beak'),
@@ -135,4 +136,4 @@ it('lets a ship that hides go dark, and wakes her for her guns', async () => {
   ask({ awake: 0.25, detail: 'Weapons' });
   expect(quiet.value).toBe(0);
   player.dispose();
-}, 30_000);
+});

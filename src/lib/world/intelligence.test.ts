@@ -10,7 +10,7 @@ import { expectedStock, marketsFor, totalPrice } from './trading';
 let start: Career;
 beforeAll(() => {
   start = new LivingMarket(newCareer(Date.UTC(2026, 11, 19, 12), 'trader')).advance(0).career;
-}, 15000);
+});
 
 function restore(c: Career) {
   const copy = parseCareer(JSON.parse(JSON.stringify(c)));
@@ -33,7 +33,7 @@ describe('trading intelligence', () => {
     expect(migrated.trade!.records!.quotes).toEqual([{ time: 0, prices: marketsFor(old.trade!).flat().map(price) }]);
     migrated.trade!.records!.quotes[0].time = DAY;
     expect(parseCareer(migrated).ok).toBe(false);
-  }, 20000);
+  });
   it('keeps observations separate from forecasts and uses the same delivery and production model as the desk', () => {
     const save = start.trade!;
     const before = JSON.stringify(save);
@@ -100,7 +100,7 @@ describe('trading intelligence', () => {
     const covered = structuredClone(save);
     covered.stocks[0][3] = 180;
     expect(discoverRoutes(covered, 'Courier', 5000, 'shackleton', 0, 1).some((r) => r.to === 'highport')).toBe(false);
-  }, 16000);
+  });
   it('keeps bounded records per ship over a long career without carrying expired trades into the rankings', () => {
     const records: TradeRecords = { since: 0, quotes: [], sales: [] };
     const markets = marketsFor(start.trade!);

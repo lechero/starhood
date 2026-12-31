@@ -31,7 +31,7 @@ it('trades propellant and infrared visibility for a faster loaded Phobos flight'
   expect(signature.peak).toBeGreaterThan(thermalProfile(normal, 1.5).peak);
   expect(thermalProfile(fast, 1.5, fast.brake).heat).toBeLessThan(signature.cutoff);
   expect(thermalStep(0, PORT_SECONDS, 'cold', PORT_ACCEL / G, 1.5)).toBeLessThan(0.001);
-}, 15000);
+});
 
 it('honours all three intervals and closes on the moving berth with matched velocity', () => {
   const timing = { burn: 6400, coast: 2180000, brake: 7600 };
@@ -45,7 +45,7 @@ it('honours all three intervals and closes on the moving berth with matched velo
   expect(norm(flight.inbound)).toBeLessThan(1.5 * G);
   expect(fuelAt(flight, flight.cutoff)).toBe(fuelAt(flight, flight.brake));
   expect(fuelAt(flight, flight.arrival)).toBeCloseTo(order.fuel - flight.fuelUsed);
-}, 15000);
+});
 
 it('refuses impossible, unsafe and unaffordable timings', () => {
   const timing = { burn: 6400, coast: 2180000, brake: 7600 };
@@ -55,7 +55,7 @@ it('refuses impossible, unsafe and unaffordable timings', () => {
   expect(() => fly({ burn: PORT_SECONDS })).toThrow(/thrusters/);
   expect(() => fly({ brake: 450 })).toThrow(/Needs .* G/);
   expect(() => fly({}, 100)).toThrow(/fuel/);
-}, 20000);
+});
 
 it('executes and restores a custom throttle profile without re-solving or changing the fuel charge', () => {
   const ship = new FlightSimulation(sol, 'earth', epoch);
@@ -72,4 +72,4 @@ it('executes and restores a custom throttle profile without re-solving or changi
   expect(transferTimes(loaded.course!)).toEqual(transferTimes(tuned));
   expect(loaded.fuel).toBeCloseTo(ship.fuel, 6);
   expect(loaded.state).toEqual(ship.state);
-}, 15000);
+});
