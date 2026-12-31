@@ -18,6 +18,8 @@ In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the ad
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
+On desktop the port opens in a panel above Pip. You can drag or zoom the view of your ship while the panel stays open. Use the back arrow to return to the street or deck plan, or the **×** to go straight back aboard.
+
 Tap a building or its name to step inside. On a phone, turn sideways to see the keeper and the counter side by side. Swipe the bottom strip to check your stores and cargo. Tap the corners icon to enlarge a room or the keeper's portrait to see their face.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
