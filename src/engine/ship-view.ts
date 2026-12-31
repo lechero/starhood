@@ -37,6 +37,7 @@ import {
 import { drawOperations, operationBounds } from './operations-chart';
 import type { OperationsLayer } from './space-operations';
 import { drawSolar, solarFrame, solarPlace, solarRadius, type ShipCamera } from './ship-solar';
+import { EyeSwing, clearOf, globeEye, nightEye, voyageWorld, type Eye } from './voyage-eye';
 import { OWN_SHIP, SUN, SUN_RADIUS_KM, lookBearing, lookHost, lookPlace, lookRange, lookSpan, type Look } from './chart-look';
 import {
   ZoomGesture,
@@ -218,7 +219,7 @@ const LOOK_LIFT = 0.2;
 // The least the Sun is drawn at in the sky of the flight scene, in pixels.
 const SKY_SUN = 5;
 
-export type ShipPerspective = 'free' | 'top' | 'angled' | 'side' | 'chase' | 'flight' | 'look';
+export type ShipPerspective = 'free' | 'top' | 'angled' | 'side' | 'chase' | 'flight' | 'look' | 'voyage';
 
 /** Keep the camera near the mesh. Project each body along its actual bearing
  * from the ship with radius/distance preserved, even at interplanetary range. */
@@ -483,6 +484,16 @@ export function shipView(
     chaseYawOffset = 0,
     chaseTiltOffset = 0;
   let formationBearing = NaN;
+  // A crossing that is watched from beside her: which one, how the eye swings,
+  // the side its world stands on, and the bearing the charts go back to.
+  const swing = new EyeSwing();
+  let voyaged: number | undefined;
+  let voyageSide: 1 | -1 | undefined;
+  // How far she has moved aside for a card, in pixels.
+  const moved = { x: 0, y: 0, moving: false };
+  let chartRest: (Eye & { lent: boolean }) | undefined;
+  // Nobody has chosen a bearing: the view may turn to what there is to see.
+  const unposed = () => perspective === 'free' || perspective === 'voyage';
   let chasePitch = 1.08;
   function setPerspective(value: ShipPerspective) {
     // Chase rides behind the ship. The other bearings keep a panned view.
@@ -491,7 +502,8 @@ export function shipView(
     perspective = value;
     rebaseChase = false;
     chaseYawOffset = chaseTiltOffset = 0;
-    reportPerspective(value);
+    // The voyage eye is nobody's choice of a bearing. It is there until the captain turns the view.
+    reportPerspective(value === 'voyage' ? 'free' : value);
     rotation = input.rotationGeneration;
     if (value !== 'free') autoFrame = false;
     if (value === 'top') input.turnTo(input.azimuth, 0);
@@ -837,6 +849,8 @@ export function shipView(
       if (mode === 'ship') {
         handoff.begin(camera.quaternion, 0.5);
         recenterShip();
+        // On a crossing the voyage eye is the middle to go back to.
+        voyaged = undefined;
       } else {
         input.turnTo(dockFit > 0 ? dockAzimuth : heading - 0.62, dockFit > 0 ? dockPolar : 0.92);
         input.zoomTo(mode === 'solar' ? SOLAR_FIT : mode === 'tactical' ? TACTICAL_FIT : LOCAL_RING);
@@ -1674,6 +1688,9 @@ export function shipView(
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
         smartZoom?: boolean;
+        // Her crossings are there to be watched: the view beside her looks at the worlds she leaves and nears.
+        // `card` is what may lie over her, as a selector.
+        voyage?: { card?: string };
         observer?: FleetObserver;
         // The ship picked on the Admiral's charts, by her chart key.
         picked?: string;
@@ -1779,7 +1796,7 @@ export function shipView(
       chartTarget = layers.vesselTarget;
       if (chartTarget !== 'Route') followZoom = 1;
       if (routeEye) {
-        if (perspective !== 'free' || input.rotationGeneration !== routeEye.rotation) routeEye = undefined;
+        if (!unposed() || input.rotationGeneration !== routeEye.rotation) routeEye = undefined;
         else if (!chartTarget) {
           input.turnTo(routeEye.azimuth, routeEye.polar);
           routeEye = undefined;
@@ -1974,11 +1991,15 @@ export function shipView(
           if (enteringRoute && !routePhase && !following) input.setDistance(orbitZoom(orbitalScale, radius * 1.18));
           fitOrbit(orbitZoom(orbitalScale, radius));
           if (chartPath?.course !== course) chartPath = courseTracks(course, rotating);
-          if (perspective === 'free' && chartTarget === 'Route') {
+          if (unposed() && chartTarget === 'Route') {
             if (admiral) {
+              // What the voyage eye made of the bearing is not for the charts to keep.
+              const back = chartRest?.lent ? chartRest : input;
+              if (chartRest) chartRest.lent = false;
+              swing.stop();
               routeEye ??= {
-                azimuth: input.azimuth,
-                polar: input.polar,
+                azimuth: back.azimuth,
+                polar: back.polar,
                 rotation: input.rotationGeneration,
               };
               routeEye.size = [0, 0];
@@ -2057,7 +2078,44 @@ export function shipView(
         if (Math.abs(radius - input.requestedDistance) > 0.1) input.zoomTo(radius);
       }
       if (next !== 'cinematic' && !surfaceId) {
-        if (rotation !== input.rotationGeneration) setPerspective('free');
+        if (rotation !== input.rotationGeneration) {
+          setPerspective('free');
+          chartRest = undefined;
+        }
+        const crossing = layers.voyage && !battle && !observer && !s.planning && course && !course.passage &&
+          s.state.elapsed >= course.departure && s.state.elapsed < course.arrival ? course : undefined;
+        if (crossing && voyaged !== crossing.departure) {
+          voyaged = crossing.departure;
+          voyageSide = undefined;
+          swing.stop();
+          const back = routeEye ?? input;
+          chartRest ??= { azimuth: back.azimuth, polar: back.polar, lent: false };
+          setPerspective('voyage');
+        }
+        if (perspective === 'voyage' && !crossing && !(berth && swing.moving)) setPerspective('free');
+        if (perspective === 'voyage' && next === 'ship') {
+          const leaving = crossing && s.state.elapsed < crossing.cutoff;
+          const world = crossing && s.bodies.find((site) => site.body.id === voyageWorld(crossing, s.state.elapsed));
+          let goal: Eye | undefined;
+          // The pier has a view of its own, with the planet behind it.
+          if (berth && dockFit > (leaving ? 0.5 : 0)) goal = { azimuth: dockAzimuth, polar: dockPolar };
+          else if (world) {
+            const eye = globeEye(subtract(world.position, s.state.position), world.body.radiusKm, s.state.position,
+              { width: frame.clientWidth, height: Math.max(1, frame.clientHeight), focal: focalOf(h) }, voyageSide);
+            voyageSide = eye.side;
+            goal = eye;
+          }
+          if (goal) {
+            const eye = swing.step(input, goal, first || reduced.matches ? 1e3 : dt);
+            input.setAngles(eye.azimuth, eye.polar);
+            if (chartRest) chartRest.lent = true;
+          }
+        } else if (chartRest?.lent && next !== 'ship') {
+          // A chart keeps the bearing it had, however the ship was looked at.
+          input.turnTo(chartRest.azimuth, chartRest.polar);
+          chartRest.lent = false;
+          swing.stop();
+        }
         // The Flight perspective aims along the transfer, independently of
         // Aurora's rotation. Range always belongs to the Admiral ruler.
         if (perspective === 'flight') {
@@ -2496,20 +2554,30 @@ export function shipView(
       camera.zoom = berthOrbit ? 8 : 1;
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.far = sightFar;
+      if (layers.voyage || moved.x || moved.y) {
+        // At a berth the pier has a frame of its own.
+        const card = next === 'ship' && dockFit < 0.5 && layers.voyage?.card ? document.querySelector(layers.voyage.card) : undefined;
+        const goal = clearOf(card?.getBoundingClientRect(), (locked ? scope : frame).getBoundingClientRect());
+        const ease = first || reduced.matches ? 1 : 1 - Math.exp(-4 * dt);
+        moved.moving = Math.abs(goal.x - moved.x) + Math.abs(goal.y - moved.y) > 0.5;
+        moved.x = moved.moving ? moved.x + (goal.x - moved.x) * ease : goal.x;
+        moved.y = moved.moving ? moved.y + (goal.y - moved.y) * ease : goal.y;
+      }
       // The Admiral's scene shares the chart's centre. That is the middle of
       // the canvas until a command sheet moves the chart clear of itself.
       camera.setViewOffset(
         w,
         h,
         locked
-          ? w / 2 - (frame.offsetLeft + scope.offsetLeft + scope.clientWidth / 2) - chartWeight * chartAxis.x
-          : w / 2 - frame.offsetLeft - fw / 2 - shiftX - blend * chartMix * (1 - detail) * (chartFrame?.ship.x ?? 0),
+          ? w / 2 - (frame.offsetLeft + scope.offsetLeft + scope.clientWidth / 2) - chartWeight * chartAxis.x - moved.x * (1 - blend)
+          : w / 2 - frame.offsetLeft - fw / 2 - shiftX - moved.x * (1 - blend) - blend * chartMix * (1 - detail) * (chartFrame?.ship.x ?? 0),
         locked
-          ? h / 2 - (frame.offsetTop + scope.offsetTop + scope.clientHeight / 2) - chartWeight * chartAxis.y
+          ? h / 2 - (frame.offsetTop + scope.offsetTop + scope.clientHeight / 2) - chartWeight * chartAxis.y - moved.y * (1 - blend)
           : h / 2 -
               frame.offsetTop -
               fh / 2 -
               shiftY -
+              moved.y * (1 - blend) -
               blend *
                 (scope.offsetTop + (scope.clientHeight - fh) / 2 + chartMix * (1 - detail) * (chartFrame?.ship.y ?? 0)),
         w,
@@ -3572,6 +3640,8 @@ export function shipView(
           camera,
           chart * (1 - detail),
           backdrop,
+          // Out on a voyage the eye gets used to the night side of a world.
+          layers.voyage && blend < 1 && !distant ? nightEye(delta.toArray(), origin.toArray()) * (1 - blend) : 0,
         );
       }
       if (chartInk < 1) inkSeen = String(chartInk);
@@ -3591,6 +3661,8 @@ export function shipView(
         motion.moving ||
         gridMix !== gridGoal ||
         !!lookSlip ||
+        (perspective === 'voyage' && next === 'ship' && swing.moving) ||
+        moved.moving ||
         lookMix !== (look ? 1 : 0) ||
         (panHome && !!(pan.x || pan.y)) ||
         tacticalFade !== tacticalGoal ||

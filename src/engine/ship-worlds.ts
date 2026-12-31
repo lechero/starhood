@@ -87,6 +87,7 @@ export function planet(body: Body, wake: () => void) {
       relief: maps.relief,
       chart: { value: 0 },
       backdrop: { value: 0 },
+      adapted: { value: 0 },
     },
     vertexShader,
     fragmentShader: `
@@ -100,7 +101,7 @@ export function planet(body: Body, wake: () => void) {
       uniform sampler2D slopeMap;
       uniform vec3 sun, earthDirection;
       uniform mat3 normalMatrix;
-      uniform float chart, backdrop;
+      uniform float chart, backdrop, adapted;
       void main() {
         vec3 N = normalize(n);
         float edge = 1. - clamp(dot(N, normalize(eye)),0.,1.);
@@ -114,7 +115,7 @@ export function planet(body: Body, wake: () => void) {
           c = mix(c*vec3(.85,1.1,1.4) + vec3(.003,.023,.08), vec3(.9,.95,1.), cloud);
           c += vec3(.018,.19,.72)*pow(edge, 2.) + vec3(.65,.94,1.)*pow(edge, 8.);
         }
-        vec3 rgb = c*(.04+1.12*light)+vec3(.001,.003,.008);
+        vec3 rgb = c*(.04+.05*adapted+1.12*light)+vec3(.001,.003,.008);
         vec3 pole = normalize(normalMatrix * vec3(0.,1.,0.));
         vec3 normal = N;
         // Slopes use an east/north tangent frame on the rotating body.
@@ -131,17 +132,17 @@ export function planet(body: Body, wake: () => void) {
           float lunar = terrain*(.54*mu + 1.12*mu/(mu+view+.035));
           float bounce = max(0.,dot(normal,earthDirection))*(.5-.5*dot(earthDirection,sun));
           vec3 night = vec3(.024,.037,.065)*(.53+1.3*bounce);
-          rgb = c*(night+vec3(1.09,1.04,.98)*lunar);
+          rgb = c*(night*(1.+2.6*adapted)+vec3(1.09,1.04,.98)*lunar);
         }
         else if(!earth){
           float lit=smoothstep(-.055,.065,solar);
           float irradiance=lit*pow(mu,.68);
-          float fill=rugged?.043:.032;
+          float fill=(rugged?.043:.032)*(1.+1.6*adapted);
           rgb = c*(fill+1.29*irradiance)+vec3(.001,.002,.005);
           if(rugged){
             // Preserve contrast along a grazing, airless terminator.
             float view=max(.04,dot(normal,normalize(eye)));
-            rgb=c*(.05+lit*(.7*mu+1.1*mu/(mu+view+.06)));
+            rgb=c*(.05*(1.+1.6*adapted)+lit*(.7*mu+1.1*mu/(mu+view+.06)));
           }
           if(outer>0.){
             // Ray from the surface to the Sun crossing the equatorial plane.
@@ -241,6 +242,7 @@ export function planet(body: Body, wake: () => void) {
       camera: PerspectiveCamera,
       blend: number,
       backdrop = 0,
+      adapted = 0,
     ) {
       sun.fromArray(position).negate().transformDirection(camera.matrixWorldInverse);
       if (rings)
@@ -248,6 +250,7 @@ export function planet(body: Body, wake: () => void) {
       maps.resolve(closeUp);
       material.uniforms.chart.value = blend;
       material.uniforms.backdrop.value = backdrop;
+      material.uniforms.adapted.value = adapted;
       if (moon) {
         earthDirection.fromArray(earthPosition).sub(lunarPosition.fromArray(position)).normalize();
         earthDirection.applyQuaternion(inverse.copy(pole.quaternion).invert());

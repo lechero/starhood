@@ -30,6 +30,8 @@
 :scope[data-captain=back] .uc-boot-card {display:none}
 :scope:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {visibility:hidden}
 .uc-boot-card .uc-face {pointer-events:none}
+/* The deck's own card is up, and her ship is not there yet: one welcome is enough. */
+.sd:has(dialog.uc-veil[open]) > .uc-boot[data-ready] > :not(script) {visibility:hidden}
 :scope[data-served] .uc-veil .uc-story[data-intro=true] {animation:none}
 /* Pressed before the deck stood: the card makes way, and Pip has the word until the ship is there. */
 :scope[data-command] .uc-boot-card {pointer-events:none;animation:uc-boot-lift .3s ease-in both}

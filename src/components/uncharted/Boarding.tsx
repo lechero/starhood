@@ -54,7 +54,7 @@ export function Boarding(props: {
   );
   return (
     <Show when={!gone()}>
-      <div ref={greet} class="uc-boot" role="status" data-seen={props.seen ? '' : undefined}>
+      <div ref={greet} class="uc-boot" role="status" data-ready={props.ready ? '' : undefined} data-seen={props.seen ? '' : undefined}>
         <script>{EARLY}</script>
         <Greeting />
       </div>

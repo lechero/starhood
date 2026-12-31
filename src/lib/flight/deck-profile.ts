@@ -63,6 +63,12 @@ export interface DeckGame<State = unknown> {
   pace?(state: State): number | undefined;
   /** The voyage second at which a clock left running at the berth since `from` stops by itself. */
   rest?(state: State, from: number): number | undefined;
+  /** How Auto divides a crossing, in place of the deck's own half minute. */
+  step?: import('./ship-playback').CourseStep;
+  /** The card of the game that can lie over her on a crossing, as a selector. She keeps clear of it. */
+  card?: string;
+  /** Whether she stops before the turn of this crossing, until the captain gives the word. */
+  turn?(state: State, course: Course): boolean;
   /** Fuel in the tank when a flight begins, in kg. */
   startFuel?: number;
   /** Why a course cannot be flown, or nothing. With no course: why she cannot cast off at all. */

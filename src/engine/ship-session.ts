@@ -2,7 +2,7 @@ import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { routeElapsedAt } from '../lib/flight/playback';
-import { autoRate, shipStep } from '../lib/flight/ship-playback';
+import { autoRate, shipStep, type CourseStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { account, recordEntry, rollMarkets } from '../lib/flight/ship-economy';
 import { beltSite } from '../lib/flight/ship-belt';
@@ -165,6 +165,10 @@ export interface FlightOptions {
   pace?: (extra: unknown) => number | undefined;
   /** Where a clock left running at the berth since `from` stops by itself. Nothing: it runs on. */
   rest?: (extra: unknown, from: number) => number | undefined;
+  /** How Auto divides a crossing, in place of the deck's own half minute. */
+  step?: CourseStep;
+  /** Whether she stops before the turn of this crossing, until the captain gives the word. */
+  turn?: (extra: unknown, course: Course) => boolean;
   /** False if only the flight picked is solved, until a chart or a list asks for the others. */
   compare?: boolean;
 }
@@ -321,6 +325,8 @@ export class ShipSession {
   private readonly instruments?: FlightOptions['instruments'];
   private readonly pace?: FlightOptions['pace'];
   private readonly rest?: FlightOptions['rest'];
+  private readonly step?: FlightOptions['step'];
+  private readonly turn?: FlightOptions['turn'];
   /** Since when the clock has run at this berth, and whether it stopped there by itself. */
   private idleFrom?: number;
   rested = false;
@@ -340,12 +346,14 @@ export class ShipSession {
     this.instruments = options.instruments;
     this.pace = options.pace;
     this.rest = options.rest;
+    this.step = options.step;
+    this.turn = options.turn;
     if (typeof start !== 'number' && start.hull !== options.hull) throw new Error(OTHER_HULL);
     const saved = typeof start === 'number' ? undefined : start.extra;
     this.extra = options.open ? options.open(saved) : saved;
     const weighs = options.mass && (() => options.mass!(this.extra));
     this.ship =
-      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs, (from) => this.rest?.(this.extra, from));
+      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs, (from) => this.rest?.(this.extra, from), this.step);
     if (typeof start === 'number' && weighs) this.ship.weigh(weighs, true);
     if (typeof start === 'number' && options.fuel !== undefined) this.ship.restoreParkedFuel(options.fuel);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
@@ -1974,13 +1982,21 @@ export class ShipSession {
       const moored = running && !ship.freeFlight && (ship.phase === 'parked' || ship.phase === 'arrived');
       this.idleFrom = moored ? (this.idleFrom ?? before) : undefined;
       const rest = this.idleFrom === undefined ? undefined : this.rest?.(this.extra, this.idleFrom);
+      const { course } = ship;
+      const play = this.step && !course?.passage ? this.step : cinematic;
+      const turn = running && course && !course.passage && before < course.flip && this.turn?.(this.extra, course) ? course.flip : undefined;
       if (pace) {
         // The rate the captain chose is only lent, and is back when the game lets go.
         const chosen = ship.clock.rate;
         ship.clock.rate = Math.min(pace, cap);
-        catchUpShip(ship, seconds, cinematic);
+        catchUpShip(ship, seconds, play);
         ship.clock.rate = chosen;
-      } else catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic, rest);
+      } else catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, play, rest);
+      if (turn !== undefined && ship.clock.elapsed >= turn) {
+        ship.clock.elapsed = turn;
+        ship.clock.paused = true;
+        ship.sync();
+      }
       this.rested = running && ship.clock.paused && rest !== undefined && ship.clock.elapsed >= rest;
       if (ship.clock.paused) this.idleFrom = undefined;
       if (departed) this.checkArrival();

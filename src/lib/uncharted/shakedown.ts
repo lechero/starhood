@@ -23,10 +23,17 @@ export function moonFlight(game: Game, phase: Phase, station?: string, share = 0
   if (game.story?.chapter !== 2 || game.inPort || !game.jobs.some(moonDelivery)) return;
   const berth = station && station !== 'Shackleton Port' ? ' at ' + station : '';
   if (phase === 'braking') return `Braking for Shackleton Port. Junia docks us${berth}.`;
-  if (phase === 'flipping' || (phase === 'coasting' && share > 0.5)) return 'Next we turn round, Captain. The engines have to face the Moon before they can slow us down.';
+  if (phase === 'flipping') return 'Round we go. Engines to the Moon, and then we slow down.';
+  if (phase === 'coasting' && share > 0.5) return 'Next we turn round, Captain. The engines have to face the Moon before they can slow us down.';
   if (phase === 'coasting') return 'Engines off. From here we coast to the Moon, and it costs us nothing but time.';
   if (phase === 'accelerating') return 'That’s the engines pushing us out of Earth orbit. It’s the loud part.';
 }
+
+/** On the first crossing she turns when the captain says so. Later on Junia does it without asking. */
+export const turnOnWord = (game: Game) => game.story?.chapter === 2 && !game.inPort && game.jobs.some(moonDelivery);
+
+/** What Pip asks while she hangs there, waiting for it. */
+export const turnCall = 'The brakes are at the back, Captain. Say the word and we turn her round.';
 
 /** The last minutes, once the main engines are off. */
 export const berthing = (target: string) => target === 'moon'

@@ -95,7 +95,7 @@ function arrived(game: Game): Step | undefined {
   if (dues > game.purse) return earn(game, dues, paid ? 'wages' : 'docking fees');
   return {
     at: 'harbour', pick: 'bill',
-    text: paid ? 'Choose “Crew wages” to pay the ' + cr(dues) + ' we owe.' : 'Docking fees first, Captain. Then the port is ours.',
+    text: paid ? 'Choose “Crew wages” to pay the ' + cr(dues) + ' we owe.' : 'Choose “Docking fees”, Captain. Then the port is ours.',
     lead: 'We owe ' + cr(dues) + (paid ? ' in wages. Let’s pay the crew first.' : ' in docking fees at ' + towns[here].name + '. Let’s settle that first.'),
   };
 }

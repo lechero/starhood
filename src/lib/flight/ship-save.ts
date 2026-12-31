@@ -17,7 +17,7 @@ import { TANK_CAPACITY, type MassProfile } from './fuel';
 import { FLIP_SECONDS, MAX_DELAY, norm, resumeTransfer, type Course } from './navigation';
 import { MAX_NODES, clearTurns, companion } from './maneuvers';
 import { terminalTime } from './terminal';
-import { shipRates, shipStep } from './ship-playback';
+import { shipRates, shipStep, type CourseStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
 import { approachLimits } from './approach';
@@ -365,8 +365,9 @@ export function saveShip(
 
 /** Stop on first arrival. An explicit restart follows the moving berth.
  * The same mapping drives background catch-up. */
-/** With `rest` a clock left running at a berth stops there by itself. */
-export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic = false, rest?: number) {
+/** With `rest` a clock left running at a berth stops there by itself.
+ * `play` is how Auto divides a flight: linger on the maneuvers or not, or a step of the game's own. */
+export function catchUpShip(ship: FlightSimulation, seconds: number, play: boolean | CourseStep = false, rest?: number) {
   const { clock, course } = ship;
   if (clock.paused || seconds <= 0) return;
   if (!course || clock.elapsed >= course.arrival) {
@@ -380,7 +381,9 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
   }
   clock.elapsed = clock.rate
     ? Math.min(course.arrival, clock.elapsed + clock.rate * seconds)
-    : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds, cinematic));
+    : typeof play === 'function'
+      ? Math.min(course.arrival, clock.elapsed + play(course, clock.elapsed, seconds))
+      : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds, play));
   ship.sync();
   // A passage runs on: its next leg follows at once, and at its end she
   // keeps company or rides her berth round.
@@ -389,7 +392,7 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
 
 /** `weighs` is what another ship than Aurora weighs now. A course she was
  * on is solved again from what she weighed when it was laid. */
-export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile, rest?: (from: number) => number | undefined) {
+export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile, rest?: (from: number) => number | undefined, step?: CourseStep) {
   const ship = new FlightSimulation(livingSol, 'earth', save.epoch);
   if (weighs) ship.weigh(weighs, true);
   const c = save.course;
@@ -479,6 +482,6 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
   ship.sync();
   if (save.refueled) ship.refuel();
   if (save.dockedFuel !== undefined && ship.phase === 'arrived') ship.restoreParkedFuel(save.dockedFuel);
-  catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic, rest?.(save.elapsed));
+  catchUpShip(ship, (nowMs - save.atMs) / 1000, step ?? save.cinematic, rest?.(save.elapsed));
   return ship;
 }

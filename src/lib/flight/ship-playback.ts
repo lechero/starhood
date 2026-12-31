@@ -127,6 +127,9 @@ function timing(c: Course) {
   return { ease, stretch, total };
 }
 
+/** The seconds of flight that pass on Auto in so many seconds of watching. */
+export type CourseStep = (course: Course, elapsed: number, seconds: number) => number;
+
 export function shipStep(c: Course, elapsed: number, dt: number, cinematic = false) {
   if (dt <= 0 || elapsed >= c.arrival) return 0;
   let clock = cache.get(c);

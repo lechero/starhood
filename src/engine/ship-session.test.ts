@@ -5,6 +5,7 @@ import { TANK_CAPACITY } from '../lib/flight/fuel';
 import { planCourse, type Order, type Result } from '../lib/flight/navigation';
 import { destinations } from '../lib/flight/reach';
 import { saveShip, parseShipSave } from '../lib/flight/ship-save';
+import { voyageStep } from '../lib/flight/voyage-pace';
 import { dockingCue } from './ship-transit';
 import { ShipSession } from './ship-session';
 
@@ -456,4 +457,43 @@ it('stops a clock left running at a berth, on the page and while the page was cl
   // Aurora's game sets no such limit.
   const aurora = new ShipSession(() => {}, saved, night).ship.clock;
   expect([aurora.elapsed, aurora.paused]).toEqual([8 * 3600 * 3600, false]);
+});
+
+it('flies a crossing at the pace of the game, and waits for the word before the turn', () => {
+  vi.stubGlobal('Worker', Solver);
+  const options = { step: voyageStep, turn: () => true };
+  const session = new ShipSession(() => {}, J2000, 1000, options);
+  const { nav, ship } = session;
+  Solver.active.solve();
+  expect(nav.execute()).toBe(true);
+  const course = ship.course!;
+  ship.clock.paused = false;
+  ship.clock.rate = 0;
+  session.advance(5);
+  expect(ship.clock.elapsed).toBeCloseTo(voyageStep(course, course.samples[0].elapsed, 5), 3);
+  session.advance(60);
+  expect([ship.clock.elapsed, ship.clock.paused]).toEqual([course.flip, true]);
+  // The page can be closed on it. She still waits.
+  const again = new ShipSession(() => {}, parseShipSave(saveShip(ship, nav, 1000)), 9_000_000, options).ship;
+  expect([again.clock.elapsed, again.clock.paused]).toEqual([course.flip, true]);
+  ship.clock.paused = false;
+  session.advance(2);
+  expect(ship.phase).toBe('flipping');
+  session.advance(60);
+  expect(ship.phase).toBe('arrived');
+});
+
+it.each([0, 3600])('never runs past the turn at a rate of %s, and turns by herself when nobody asks', (rate) => {
+  vi.stubGlobal('Worker', Solver);
+  for (const asks of [true, false]) {
+    const session = new ShipSession(() => {}, J2000, 1000, { step: voyageStep, turn: () => asks });
+    Solver.active.solve();
+    session.nav.execute();
+    const { ship } = session;
+    ship.clock.paused = false;
+    ship.clock.rate = rate;
+    session.advance(1e4);
+    expect(ship.phase).toBe(asks ? 'flipping' : 'arrived');
+    if (asks) expect([ship.clock.elapsed, ship.clock.paused]).toEqual([ship.course!.flip, true]);
+  }
 });

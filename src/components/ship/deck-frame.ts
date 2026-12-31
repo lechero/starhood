@@ -105,6 +105,8 @@ export interface DeckFrame {
   /** Come in close on her own hull, from any chart. */
   watchShip(): void;
   onRoute: () => boolean;
+  /** Our own ship fills the view. */
+  onShip: () => boolean;
   preview: () => boolean;
   /** The phase shown beside the ship, including preview seeks and individual burns. */
   phaseLabel: () => string;
