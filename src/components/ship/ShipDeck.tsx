@@ -3351,6 +3351,7 @@ export function ShipDeck(props: {
   );
   let routeInspection: ReturnType<typeof routePreview> | undefined;
   let windowInspection: { plotted: Course; candidate: Course } | undefined;
+  let moment: ReturnType<ShipSession['inspectCourse']> | undefined;
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -3568,7 +3569,9 @@ export function ShipDeck(props: {
     const action = orbitAction?.(time);
     // Only the rendered route changes while browsing departure windows. An
     // inspection never becomes the navigation order, save or live playhead.
-    const shown = windowInspection && current.planning && !current.preview && current.course === windowInspection.plotted
+    const inspectingMoment = moment && current.planning && !current.preview && current.course === moment.course;
+    const shown = inspectingMoment ? { ...current, ...moment }
+      : windowInspection && current.planning && !current.preview && current.course === windowInspection.plotted
       ? { ...current, course: windowInspection.candidate } : current;
     const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(shown, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
@@ -3608,7 +3611,7 @@ export function ShipDeck(props: {
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
-        smartZoom: current.merchantFleet && !planning() && followFlight(),
+        smartZoom: current.merchantFleet && (!planning() || inspectingMoment) && followFlight(),
         host: practice ? scene.reference : sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
@@ -4455,6 +4458,12 @@ export function ShipDeck(props: {
       windowInspection = { plotted, candidate };
       wake();
       return () => { windowInspection = undefined; wake(); };
+    },
+    inspectMoment(plotted, elapsed) {
+      if (session.nav.course !== plotted) return () => {};
+      moment = session.inspectCourse(elapsed);
+      wake();
+      return () => { moment = undefined; wake(); };
     },
     previewRoute(canvas, course, layout) {
       routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout);
@@ -7810,7 +7819,7 @@ export function ShipDeck(props: {
         </Show>
         <Show when={courseView()}>
           <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake}
-            smartZoom={s().merchantFleet && !planning() && followFlight()} />
+            smartZoom={s().merchantFleet && followFlight()} />
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <Show when={hasDock() && !focused()}>

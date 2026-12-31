@@ -90,6 +90,7 @@ export interface DeckFrame {
   previewRoute(canvas: HTMLCanvasElement, course?: Course, layout?: 'full' | 'inset'): () => void;
   /** Show a candidate on the existing chart without replacing the order. */
   inspectWindow(plotted: Course, candidate: Course): () => void;
+  inspectMoment(plotted: Course, elapsed: number): () => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   /** Follow the destination on the live chart without moving the clock. */

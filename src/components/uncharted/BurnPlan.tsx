@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
-import { DRIVE_SETTINGS } from '~/lib/flight/controls';
+import { DriveLever } from './DriveLever';
 import type { BurnPlan as Maneuvers } from '~/lib/flight/maneuvers';
 import { transferTimes } from '~/lib/flight/navigation';
 import { thermalProfile } from '~/lib/uncharted/thermal';
@@ -68,7 +68,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
           body={gravity().layout.nodes[target()].body} mu={gravity().mu[target()]}
           approach={status().tuning ? status().tuning?.approach : course().approach}
           arrive={a => nav().tune(drive(), manual() ? timing() : undefined, plan(), a ?? null)}
-          origin={props.origin} target={props.target} station={props.station} rating={rating()}
+          origin={props.origin} target={props.target} station={props.station} rating={rating()} inspect={props.deck.inspectMoment}
           blocked={invalid() || status().solvingBurns} tune={(g, times, next) => nav().tune(g, times, next === empty ? undefined : next)} />
       }</Show>
       <Show when={!editor()}>
@@ -112,12 +112,8 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
             onClick={() => change(interval() + increment())}><Glyph name="plus" /></button>
         </div>
       </Show>
-      <div class="uc-thrust" role="group" aria-label={manual() ? 'Thrust limit' : 'Drive thrust'}>
-        <For each={DRIVE_SETTINGS}>{g =>
-          <button aria-pressed={drive() === g ? 'true' : 'false'} data-boost={g > rating()}
-            onClick={() => nav().tune(g, manual() ? timing() : undefined)}>{g} G</button>
-        }</For>
-      </div>
+      <DriveLever drive={drive()} rating={rating()} limited={!!manual()}
+        change={g => nav().tune(g, manual() ? timing() : undefined)} />
       </Show>
       <Show when={!status().solvingBurns && !invalid()}>
         <div class="uc-burn-cost" data-boost={heat().boost}>

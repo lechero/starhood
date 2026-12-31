@@ -555,7 +555,7 @@ export class Navigation {
     this.clear();
   }
 
-  snapshot(state = this.sim.state, station?: Station) {
+  snapshot(state = this.sim.state, station?: Station, inspectAt?: number) {
     const {
       reference,
       phase,
@@ -568,8 +568,8 @@ export class Navigation {
     const fuel = this.stop ? afterStop(this.stop) : this.sim.fuel;
     let preview = null;
     // Inspect a future instant without advancing the live clock or its ephemeris.
-    if (this.planning && course && this.progress > 0) {
-      const elapsed = legs ? this.previewElapsed : now + this.progress * (course.arrival - now);
+    if (this.planning && course && (this.progress > 0 || inspectAt !== undefined)) {
+      const elapsed = inspectAt ?? (legs ? this.previewElapsed : now + this.progress * (course.arrival - now));
       state = sampleCourse(course, elapsed);
       gravity = this.previewGravity;
       gravity.seek(state.elapsed);

@@ -1,15 +1,15 @@
 @scope (:root) {
 .uc-profile {
-  display:grid;gap:6px;min-width:0;
-  --axis:21px;--span:34%;--plot-height:clamp(159px,100dvh - 602px,362px);
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;
+  --axis:47px;--span:27%;--plot-height:clamp(140px,100dvh - 670px,362px);
 }
 .uc-trace {
-  border:1px solid #2b4a63;border-radius:13px;
+  min-width:0;border:1px solid #2b4a63;border-radius:13px;
   background:radial-gradient(ellipse at 12% 40%,#11446456,transparent 70%),#05111f;
   user-select:none;
 }
 .uc-trace-end {
-  display:flex;align-items:center;gap:8px;min-width:0;height:42px;padding:0 4px 0 calc(var(--axis) - 13px);
+  display:flex;align-items:center;gap:8px;min-width:0;height:42px;padding:0 4px 0 8px;
 }
 .uc-trace-end strong {font-weight:640;letter-spacing:-.02em}
 .uc-trace-end .sd-planet {width:26px;font-size:15px;filter:drop-shadow(0 0 6px #77caff45)}
@@ -22,11 +22,44 @@
   background:linear-gradient(90deg,#85ccff0a 1px,transparent 1px) var(--axis) 0/14px 14px,
     linear-gradient(#85ccff09 1px,transparent 1px) var(--axis) 0/14px 14px;
 }
-.uc-trace-axis {
-  position:absolute;inset:-6px auto -6px var(--axis);width:1px;display:grid;align-items:center;
-  background:#79b9d947;pointer-events:none;
+.uc-journey {
+  position:absolute;z-index:2;inset:0 auto 0 0;width:calc(var(--axis) - 3px);
+  display:grid;place-items:center;grid-template-rows:0 1fr 0;
+  color:#90dff8;font:570 10px var(--font-mono);
+  background:linear-gradient(90deg,#091c2e,#071c2a);border-right:1px solid #26465a;
 }
-.uc-trace-axis svg {position:absolute;left:0;translate:-50% 0;color:#a9eaff;filter:drop-shadow(0 0 5px #55b5ff)}
+.uc-journey span {position:absolute;background:#0e273b;border-radius:4px;padding:2px;white-space:nowrap;pointer-events:none}
+.uc-journey span:first-child {bottom:calc(100% + 11px)}
+.uc-journey span:nth-of-type(2) {top:calc(100% + 11px)}
+.uc-journey-line {
+  position:absolute;inset:0 auto;width:2px;border-radius:5px;
+  background:linear-gradient(0deg,#80e9ff var(--travel),#466b87 var(--travel));
+}
+.uc-journey-line i,.uc-journey-line b {
+  position:absolute;left:50%;translate:-50% 50%;background:#83bbd7;
+  width:5px;height:5px;border-radius:50%;
+}
+.uc-journey-line b {
+  display:grid;place-items:center;bottom:var(--travel);width:20px;height:20px;
+  background:#102f47;color:#a6f2ff;box-shadow:0 0 0 2px #071726,0 0 12px #53cfff90;
+  border:1px solid #6be3ff;
+}
+.uc-journey:is(:hover,[data-inspect]) b {background:#9df2ff;color:#071827}
+.uc-journey input {
+  position:absolute;inset:0;writing-mode:vertical-lr;direction:rtl;
+  width:100%;height:100%;padding:0;margin:0;opacity:0;cursor:ns-resize;touch-action:none;
+}
+.uc-journey:focus-within {box-shadow:inset 0 0 0 1px #78eaff}
+.uc-journey-cursor {
+  position:absolute;left:calc(var(--axis) / 2);right:0;pointer-events:none;z-index:1;
+  height:1px;background:linear-gradient(90deg,#9cefff 10%,#acfbff88 50%,#80edff33);
+  box-shadow:0 0 5px #46bfff7a;
+}
+.uc-course .uc-profile .uc-trace-end {padding-left:calc(var(--axis) + 1px);gap:5px}
+.uc-course .uc-profile .uc-profile-tools .uc-pass-jump {width:auto;color:#8ceaff;min-width:0}
+.uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) button {min-width:0;width:36px;color:#93e5ff}
+.uc-profile-tools .uc-peek-time {min-width:85px;white-space:nowrap;font-size:10px;color:#acdeff}
+.uc-course .uc-profile .uc-end-look {color:#9fefff}
 .uc-course .uc-trace-plot .uc-trace-phase {
   position:absolute;inset-inline:0;display:block;width:100%;min-height:0;
   padding:0;border:none;border-top:1px dashed #85b3d329;box-shadow:none;
@@ -73,13 +106,9 @@
   height:36px;min-height:0;padding:0 6px;gap:3px;font-size:11px;
 }
 .uc-course .uc-profile .uc-profile-tools {gap:6px;border-top:1px solid #274056;height:46px}
-.uc-course .uc-profile .uc-profile-tools button {flex:none;width:42px;height:40px;color:var(--ink)}
+.uc-course .uc-profile .uc-profile-tools button {flex:none;min-width:0;width:42px;height:40px;color:var(--ink)}
 .uc-profile-tools em {text-align:center;min-width:69px;color:var(--ink);font:600 11px/1.2 var(--font-sans)}
 .uc-profile-tools > strong {margin-right:auto}
-.uc-profile .uc-thrust button {min-width:0;min-height:36px;border-radius:0;border:0;background:#0d1f31}
-.uc-profile .uc-thrust button + button {border-left:1px solid #30485e}
-.uc-profile .uc-thrust button[aria-pressed=true] {background:#16425b;box-shadow:inset 0 -2px #73deff}
-.uc-profile .uc-thrust button[data-boost][aria-pressed=true] {background:#442d21;box-shadow:inset 0 -2px #ffae67}
 /* Give the active instrument room without losing the two ends of the flight. */
 .uc-profile[data-compact] {--plot-height:clamp(144px,100dvh - 758px,215px)}
 .uc-maneuvers .uc-burn-tabs {gap:3px;padding:3px;background:#05111f;border:1px solid #254158;border-radius:12px}
@@ -94,11 +123,13 @@
   .uc-maneuvers .uc-profile[data-compact] {order:1}
 }
 @container course (width < 265px) {
-  .uc-profile {--axis:17px;--span:28%}
+  .uc-profile {--axis:38px;--span:22%}
   .uc-trace-phase > span {margin-right:6px}
   .uc-trace-phase > span b,.uc-trace-phase > span > span,.uc-trace-reserve b {font-size:10px}
   .uc-course .uc-profile .uc-profile-tools button {width:32px}
   .uc-profile-tools em {min-width:52px;font-size:10px}
+  .uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) > strong {display:none}
+  .uc-course .uc-profile .uc-profile-tools:has(.uc-peek-time) {justify-content:space-between}
   .uc-trace-end {gap:4px}
   .uc-trace-end button svg {display:none}
 }
@@ -109,7 +140,7 @@
   .uc-course .uc-profile .uc-profile-tools {height:40px}
   .uc-course .uc-profile .uc-trace-end button {height:32px}
   .uc-course .uc-profile .uc-profile-tools button {height:36px}
-  .uc-course .uc-maneuvers .uc-burn-tabs button,.uc-profile .uc-thrust button {min-height:34px}
+  .uc-course .uc-maneuvers .uc-burn-tabs button {min-height:34px}
 }
 @media (max-width:950px) and (orientation:portrait) {
   .uc-course-body:has(.uc-scheduled,.uc-course-check) .uc-profile {--plot-height:128px}
@@ -140,6 +171,8 @@
 @media (max-height:520px) and (orientation:landscape) {
   .uc-profile {--plot-height:clamp(98px,100dvh - 292px,144px)}
   .uc-trace-end {height:26px}
+  .uc-journey span {font-size:9px;padding:1px}
+  .uc-journey-line b {width:17px;height:17px}
   .uc-course .uc-profile .uc-trace-end button {height:25px}
   .uc-course .uc-profile .uc-profile-tools {height:34px}
   .uc-course .uc-profile .uc-profile-tools button {height:32px}

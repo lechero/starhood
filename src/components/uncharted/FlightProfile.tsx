@@ -1,14 +1,16 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { stageInk } from '~/engine/course-stages';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
-import { DRIVE_SETTINGS, G } from '~/lib/flight/controls';
+import { DriveLever } from './DriveLever';
+import { G } from '~/lib/flight/controls';
 import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
-import { norm } from '~/lib/flight/navigation';
+import { norm, type Course } from '~/lib/flight/navigation';
 import { terminalTime } from '~/lib/flight/terminal';
 import type { EditorProps } from './ManeuverEditor';
 import { boundaryLimit, moveBoundary, profileDrag, phaseNames, phaseShare, profileTimes, speedProfile, timeStep,
   type Phase, type Powered } from './burn-profile';
+import { profileClock } from './profile-clock';
 import './flight-profile.css';
 
 const phases = ['brake', 'coast', 'burn'] as const;
@@ -22,9 +24,31 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   const share = (key: Powered) => phaseShare(props.course, key, times()[key]);
   const top = (key: Phase) => key === 'brake' ? 0 : key === 'burn' ? 1 - share('burn') : share('brake');
   const height = (key: Phase) => key === 'coast' ? 1 - share('burn') - share('brake') : share(key);
+  const clock = createMemo(() => profileClock(props.course, share('burn'), share('brake')));
+  const [cursor, setCursor] = createSignal<{ course: Course; time: number }>();
+  const instant = createMemo(() => {
+    const inspected = cursor();
+    if (!inspected || props.blocked || inspected.course !== props.course) return;
+    const { events, position, start } = clock();
+    const t = inspected.time;
+    const i = events.findLastIndex(event => event.time <= t + 1e-5);
+    return { ...inspected, stage: events[i].name, percent: position(t) * 100, since: stamp(t - start),
+      previous: events[t > events[i].time + .001 ? i : i - 1], next: events[i + 1] };
+  });
+  const seek = (time: number) => setCursor({ course: props.course, time });
+  createEffect(instant, frame => frame && props.inspect(frame.course, frame.time));
+  const edit = (phase: Phase) => { setCursor(undefined); select(phase); };
   const x = (speed: number) => 78 * speed / graph().peak;
-  const line = (key: Phase) => graph().lines[key].map(({ fraction, speed }, i) =>
-    (i ? 'L' : 'M') + x(speed).toFixed(2) + ' ' + ((1 - fraction) * 100).toFixed(2)).join('');
+  const line = (key: Phase) => {
+    const c = props.course;
+    const from = key === 'burn' ? c.departure : key === 'brake' ? c.brake : c.cutoff;
+    const to = key === 'burn' ? c.cutoff : key === 'brake' ? c.arrival : c.brake;
+    return graph().lines[key].map(({ fraction, speed }, i) => {
+      const along = clock().position(from + fraction * (to - from));
+      const y = (1 - along - top(key)) / height(key);
+      return (i ? 'L' : 'M') + x(speed).toFixed(2) + ' ' + (y * 100).toFixed(2);
+    }).join('');
+  };
   const readout = (phase: Phase) => {
     if (props.blocked) return '—';
     if (phase === 'coast') return graph().peak.toFixed(1) + ' km/s';
@@ -54,7 +78,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   }
 
   let plot!: HTMLDivElement;
-  const drag = profileDrag(select);
+  const drag = profileDrag(edit);
   const brakeCost = () => props.course.deltaV - burnDeltaV(props.course, props.course.brake);
   const spare = () => availableDeltaV(props.course.startFuel, props.course.mass) - props.course.deltaV;
   return (
@@ -63,16 +87,21 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
         <div class="uc-trace-end">
           <i class="sd-planet" data-id={props.course.target} />
           <strong>{props.target ?? props.course.target}</strong><span>{props.station}</span>
+          <Show when={instant()} fallback={
           <button aria-label="Auto timing" title="Restore automatic timing" disabled={automatic()} onClick={auto}>
             <Glyph name="reset" size={14} />Auto
-          </button>
+          </button>}>
+            <button class="uc-end-look" aria-label="Return to course overview" onClick={() => setCursor(undefined)}>
+              <Glyph name="reset" size={14} />Overview
+            </button>
+          </Show>
         </div>
         <div class="uc-trace-plot" ref={plot}>
           <For each={phases}>{key =>
             <button class="uc-trace-phase" data-phase={key} aria-pressed={selected() === key ? 'true' : 'false'}
               aria-label={phaseNames[key] + ' · ' + stamp(times()[key]) + ' · ' + readout(key)}
               style={{ top: top(key) * 100 + '%', height: height(key) * 100 + '%', '--ink': stageInk[key] }}
-              onClick={() => { select(key); props.expand(); }}>
+              onClick={() => { edit(key); props.expand(); }}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path d={line(key) + 'L0 0V100Z'} fill="currentColor" opacity=".14" />
                 <path d={line(key)} fill="none" stroke="currentColor" stroke-width="2.2" vector-effect="non-scaling-stroke" />
@@ -84,7 +113,27 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
               </span>
             </button>
           }</For>
-          <div class="uc-trace-axis" aria-hidden="true"><Glyph name="up" size={16} /></div>
+          <div class="uc-journey" data-inspect={!!instant()} style={{ '--travel': (instant()?.percent ?? 0) + '%' }}>
+            <span>100%</span>
+            <div class="uc-journey-line" aria-hidden="true">
+              <For each={clock().events}>{event =>
+                <i style={{ bottom: clock().position(event.time) * 100 + '%' }} />
+              }</For>
+              <b><Glyph name="up" size={14} /></b>
+            </div>
+            <span>0%</span>
+            <input type="range" min="0" max="100" step="0.1" value={instant()?.percent ?? 0}
+              aria-label="Journey preview" aria-orientation="vertical" disabled={props.blocked}
+              aria-valuetext={instant() ? Math.round(instant()!.percent) + '% · ' + instant()!.stage + ' · ' + instant()!.since : '0% · Departure'}
+              title="Drag up to preview the flight" onInput={e => seek(clock().elapsed(e.currentTarget.valueAsNumber / 100))}
+              onKeyDown={e => {
+                if (e.key === 'Escape') { e.stopPropagation(); setCursor(undefined); }
+                if (['Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.stopPropagation();
+              }} />
+          </div>
+          <Show when={instant()}>{frame =>
+            <div class="uc-journey-cursor" style={{ bottom: frame().percent + '%' }} />
+          }</Show>
           <For each={grips}>{key =>
             <button type="button" class="uc-trace-grip" role="slider" aria-orientation="vertical"
               aria-valuenow={Math.round(times()[key])} aria-valuetext={duration(times()[key])}
@@ -95,7 +144,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
                 '--ink': stageInk[key] }}
               onPointerDown={e => drag.start(e, key, times()[key], plot.clientHeight)} onPointerMove={e => drag.move(e, resize)}
               onPointerUp={drag.release} onPointerCancel={drag.release} onLostPointerCapture={drag.release}
-              onFocus={() => select(key)}
+              onFocus={() => edit(key)}
               onKeyDown={e => {
                 if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
                 e.preventDefault();
@@ -110,24 +159,33 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
         <div class="uc-trace-end uc-profile-tools" style={{ '--ink': stageInk[selected()] }}>
           <i class="sd-planet" data-id={props.course.origin} />
           <strong>{props.origin ?? props.course.origin}</strong>
-          <Show when={!locked(selected())} fallback={<em>Flyby · Auto timing<br />Choose Direct in Exit to edit</em>}>
-            <button aria-label={selected() === 'coast' ? 'Slower flight' : 'Shorten ' + phaseNames[selected()]}
-              title={selected() === 'coast' ? 'Slower · 5% more flight time' : 'Shorten ' + phaseNames[selected()]}
-              onClick={() => change(-1)}><Glyph name={selected() === 'coast' ? 'slower' : 'minus'} size={17} /></button>
-            <em>{selected() === 'coast' ? 'Flight ±5%' : (selected() === 'brake' ? 'Brake' : 'Burn') + ' ±' + stamp(timeStep(times()[selected()]))}</em>
-            <button aria-label={selected() === 'coast' ? 'Faster flight' : 'Lengthen ' + phaseNames[selected()]}
-              title={selected() === 'coast' ? 'Faster · 5% less flight time' : 'Lengthen ' + phaseNames[selected()]}
-              onClick={() => change(1)}><Glyph name={selected() === 'coast' ? 'faster' : 'plus'} size={17} /></button>
-          </Show>
+          <Show when={instant()} fallback={
+            <Show when={!locked(selected())} fallback={
+              <button class="uc-pass-jump" disabled={props.blocked || !props.course.flyby} aria-label="Preview gravity assist"
+                onClick={() => seek(props.course.flyby!.closest)}><Glyph name="orbit" size={15} />Preview pass</button>
+            }>
+              <button aria-label={selected() === 'coast' ? 'Slower flight' : 'Shorten ' + phaseNames[selected()]}
+                title={selected() === 'coast' ? 'Slower · 5% more flight time' : 'Shorten ' + phaseNames[selected()]}
+                onClick={() => change(-1)}><Glyph name={selected() === 'coast' ? 'slower' : 'minus'} size={17} /></button>
+              <em>{selected() === 'coast' ? 'Flight ±5%' : (selected() === 'brake' ? 'Brake' : 'Burn') + ' ±' + stamp(timeStep(times()[selected()]))}</em>
+              <button aria-label={selected() === 'coast' ? 'Faster flight' : 'Lengthen ' + phaseNames[selected()]}
+                title={selected() === 'coast' ? 'Faster · 5% less flight time' : 'Lengthen ' + phaseNames[selected()]}
+                onClick={() => change(1)}><Glyph name={selected() === 'coast' ? 'faster' : 'plus'} size={17} /></button>
+            </Show>
+          }>{frame => <>
+            <button aria-label="Previous flight stage" disabled={!frame().previous} onClick={() => seek(frame().previous.time)}>
+              <Glyph name="left" size={16} />
+            </button>
+            <em class="uc-peek-time">{Math.round(frame().percent)}% · {frame().stage}<br />T+{frame().since}</em>
+            <button aria-label="Next flight stage" disabled={!frame().next} onClick={() => seek(frame().next.time)}>
+              <Glyph name="right" size={16} />
+            </button>
+          </>}</Show>
         </div>
       </div>
       <Show when={!props.compact}>
-        <div class="uc-thrust" role="group" aria-label="Drive limit">
-          <For each={DRIVE_SETTINGS}>{g =>
-            <button aria-pressed={g === props.drive ? 'true' : 'false'} data-boost={g > props.rating}
-              onClick={() => props.tune(g, props.timing, props.plan)}>{g} G</button>
-          }</For>
-        </div>
+        <DriveLever drive={props.drive} rating={props.rating} limited={!!props.timing || !automatic()}
+          change={g => props.tune(g, props.timing, props.plan)} />
         <Show when={selected() === 'brake' && !props.blocked}>
           <div class="uc-trace-reserve">Δv to brake <b>{brakeCost().toFixed(1)} km/s</b> Reserve <b>{spare().toFixed(1)} km/s</b></div>
         </Show>
