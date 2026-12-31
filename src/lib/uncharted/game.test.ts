@@ -72,9 +72,9 @@ describe('the harbour office', () => {
   it('fills as far as the purse goes and says so', () => {
     const game = { ...lying(), purse: 300 };
     const q = fuelQuote(game, 'highport', 400);
-    expect(q).toMatchObject({ kg: 2_500, cost: 300, partial: true });
+    expect(q).toMatchObject({ kg: 3_333, cost: 300, partial: true });
     expect(ok(buyFuel(game, 'highport', q.kg)).purse).toBe(0);
-    expect(refusal(buyFuel({ ...game, purse: 10 }, 'highport', 1_000))).toMatch(/110 cr short/);
+    expect(refusal(buyFuel({ ...game, purse: 10 }, 'highport', 1_000))).toMatch(/80 cr short/);
   });
   it('sells stores by the head and the day, up to her limit', () => {
     const game = lying();

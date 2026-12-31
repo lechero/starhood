@@ -19,18 +19,23 @@ export function crossingSupplies(game: Game, from: TownId, to: TownId) {
   return { days, fuelKg, minimum: Math.min(days + 1, limit), stores: Math.min(days + 3, limit) };
 }
 
+/** The local price for a delivery, rounded once to whole credits. */
+export function fuelCost(town: TownId, kg: number) {
+  return Math.round(kg * towns[town].fuelPerTonne / 1000);
+}
+
 /** What filling the tanks comes to: as much as the purse allows. */
 export function fuelQuote(game: Game, town: TownId, fuelKg: number, wantKg = Infinity) {
-  const perKg = towns[town].fuelPerTonne / 1000;
+  const perTonne = towns[town].fuelPerTonne;
   const room = Math.max(0, sheet(game).tankKg - fuelKg);
-  const afford = Math.floor(game.purse / perKg);
+  const afford = Math.floor(game.purse * 1000 / perTonne);
   const kg = Math.max(0, Math.floor(Math.min(room, wantKg, afford)));
-  return { kg, cost: Math.round(kg * perKg), room, full: room < 1, perTonne: towns[town].fuelPerTonne, partial: kg < Math.floor(Math.min(room, wantKg)) };
+  return { kg, cost: fuelCost(town, kg), room, full: room < 1, perTonne, partial: kg < Math.floor(Math.min(room, wantKg)) };
 }
 /** Book fuel that has come aboard. The deck puts the kilograms in the tank. */
 export function buyFuel(game: Game, town: TownId, kg: number): Did {
   if (kg <= 0) return no(answer(game, town, 'harbour', 'full', 'The tanks are full.'));
-  const cost = Math.round((kg * towns[town].fuelPerTonne) / 1000);
+  const cost = fuelCost(town, kg);
   const paid = pay(game, 'Fuel', say.booking('fuel', { tonnes: (kg / 1000).toFixed(1), town: towns[town].name }), cost, answer(game, town, 'harbour', 'fuel', (kg / 1000).toFixed(1) + ' t aboard for ' + cr(cost) + '.'));
   return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : paid;
 }

@@ -207,8 +207,9 @@ describe('U7: never stranded', () => {
     for (const seed of [1, 7, 42]) {
       let game = ok(buyProvisions(lying('highport', seed, DEC_2026), 'highport'));
       const fill = fuelQuote(game, 'highport', START_FUEL_KG);
-      expect(fill.partial).toBe(false);
+      expect(fill).toMatchObject({ kg: 11_600, cost: 1_044, partial: false });
       game = ok(payBerth(ok(buyFuel(game, 'highport', fill.kg))));
+      expect(game.purse).toBe(1_746);
       expect(castOffHold(game)).toBeUndefined();
       // The Moon is a day away: the wages and the berth there are in the purse without a job.
       const there = sailTo(game, 'shackleton', 1.1);
@@ -241,6 +242,15 @@ describe('U7: never stranded', () => {
 });
 
 describe('T11: what a posting leaves you', () => {
+  it('uses the same standard burn after a tank upgrade for both estimates and advances', () => {
+    const game = { ...lying('shackleton'), purse: 0 };
+    const fitted: Game = { ...game, upgrades: { tanks: 3 } };
+    const job = firstOffers.find((o) => o.id === 'first-propellant')!;
+    expect(estimate(fitted, job).fuel).toBe(estimate(game, job).fuel);
+    const advance = (g: Game) => board(g, 'shackleton', 0).find((o) => o.advance)?.advance;
+    expect(advance(game)).toBeGreaterThan(0);
+    expect(advance(fitted)).toBe(advance(game));
+  });
   it('says the fuel, wages and provisions of the crossing within a tenth of what the planner and the ledger say', () => {
     const game = { ...lying('shackleton', 7, DEC_2026), purse: 9_000 };
     const offer = board(game, 'shackleton').find((o) => o.id === 'first-propellant')!;

@@ -68,9 +68,9 @@ it('charges the local rate for the fuel actually delivered and nothing for a clo
   const { takeFuel } = usePlay(() => deck, () => ui);
   expect(takeFuel('highport', 1000)).toBeUndefined();
   expect(game).toBe(start);
-  expect(takeFuel('shackleton', 1000)).toEqual({ kg: 500, cost: 40 });
+  expect(takeFuel('shackleton', 1000)).toEqual({ kg: 500, cost: 30 });
   expect(game.fuel).toBe(900);
-  expect(game.purse).toBe(start.purse - 40);
+  expect(game.purse).toBe(start.purse - 30);
   expect(game.ledger).toHaveLength(start.ledger.length + 1);
   game = { ...game, purse: 0 };
   expect(takeFuel('highport', 1000)).toBeUndefined();

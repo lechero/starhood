@@ -22,12 +22,13 @@ it('earns trust at the Moon, pays for the goods and counts each shuttle, job and
   expect(Math.abs(ship.fuel - arrival.fuel)).toBeLessThan(1);
   const rows = game.ledger.slice(0, game.ledger.length - arrival.game.ledger.length);
   const sum = (kind: string) => rows.filter((r) => r.kind === kind).reduce((n, r) => n + r.amount, 0);
-  expect(income.shuttle).toBe(sum('Shuttle') - 5);
+  const shuttleFuel = 4; // 60 kg at Shackleton's 60 cr per tonne.
+  expect(income.shuttle).toBe(sum('Shuttle') - shuttleFuel);
   expect(income.mission + income.urgent).toBe(sum('Freight'));
   expect(income.distress).toBe(sum('Repair'));
   expect(income.trade).toBe(sum('Trade'));
   expect(rows.filter((r) => r.kind === 'Trade')).toHaveLength(2);
-  expect(income.costs).toBe(-sum('Wages') - sum('Berth') - sum('Fuel') - 5);
+  expect(income.costs).toBe(-sum('Wages') - sum('Berth') - sum('Fuel') - shuttleFuel);
   expect(Object.values(income).every((n) => n > 0)).toBe(true);
   expect(game.purse).toBe(arrival.game.purse + income.net);
   expect(game.purse).toBe(balance(game));
@@ -65,8 +66,10 @@ it('keeps the first drill affordable on paired crossings and reaches three diffe
     }
   }
   const [direct, fleet] = routes.map((route) => route.sort((a, b) => a - b)[2]);
-  expect(direct).toBeGreaterThanOrEqual(4_000);
+  // Cheaper fuel puts the working stop about 1,200 cr ahead at Ceres.
+  expect(direct).toBeGreaterThanOrEqual(5_000);
   expect(direct).toBeLessThanOrEqual(6_000);
   expect(fleet).toBeGreaterThan(direct);
-  expect(fleet).toBeLessThanOrEqual(6_000);
+  expect(fleet).toBeGreaterThanOrEqual(6_000);
+  expect(fleet).toBeLessThanOrEqual(7_000);
 });

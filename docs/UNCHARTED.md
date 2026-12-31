@@ -162,7 +162,7 @@ The deck says the first of these that holds, with the number:
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
-**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves about 1,400 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
+**She can never be stranded.** The opening 4,000 cr fills the tanks and the store room, pays docking fees and leaves 1,746 cr. Later, the job board of every port shows one job paid in advance when the purse is empty and the tanks are too, or when the purse cannot pay what holds her at the berth, however full her tanks are. The advance covers docking fees, wages owed, fuel, stores and the mending of a hull at 10 points. The rest is paid at the other end. The job is for the nearest port on that board's lanes.
 
 ## Starting again
 
@@ -350,15 +350,15 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 
 | Port | World | Under | Yard | Fuel a tonne | Docking fees | Stores, a head a day | Sells | Claims office |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Highport | Earth | Earth Accord | yard, tier 3 | 120 cr | 60 cr | 2 cr | machinery, food, optics | no |
-| Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 80 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
-| Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 110 cr | 50 cr | 2 cr | food, air filters | no |
-| Occator Exchange | Ceres | Occator Water Company | outfitter | 90 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
-| Ishtar Aerostat | Venus | Independents | none | 85 cr | 20 cr | 3 cr | propellant, air filters | no |
-| Terminator Foundry | Mercury | Earth Accord | repair dock | 130 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
-| Rheasilvia Works | Vesta | Halden Ore | repair dock | 100 cr | 40 cr | 4 cr | metals, basalt, heat tiles | the deep belt |
-| Psyche Deep | Psyche | Halden Ore | none | 140 cr | 35 cr | 5 cr | iron-nickel, power cells | no |
-| Pallas Freehold | Pallas | Nobody | repair dock | 125 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
+| Highport | Earth | Earth Accord | yard, tier 3 | 90 cr | 60 cr | 2 cr | machinery, food, optics | no |
+| Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 60 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
+| Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
+| Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
+| Ishtar Aerostat | Venus | Independents | none | 64 cr | 20 cr | 3 cr | propellant, air filters | no |
+| Terminator Foundry | Mercury | Earth Accord | repair dock | 98 cr | 45 cr | 4 cr | metals, heat tiles, optics | no |
+| Rheasilvia Works | Vesta | Halden Ore | repair dock | 75 cr | 40 cr | 4 cr | metals, basalt, heat tiles | the deep belt |
+| Psyche Deep | Psyche | Halden Ore | none | 105 cr | 35 cr | 5 cr | iron-nickel, power cells | no |
+| Pallas Freehold | Pallas | Nobody | repair dock | 94 cr | 25 cr | 5 cr | machinery, food, propellant, optics | a table, no paper checked |
 
 "Under" is who runs the port. A port with no yard and no dock mends nothing.
 
@@ -603,21 +603,21 @@ Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three cros
 
 | Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Careful | 3,951 | 5,209 | 4,826 | 3,976–7,649 | 4,796 | 2,147 | 13,589 |
-| Fleet | 3,951 | 6,156 | 5,959 | 4,946–8,947 | 5,929 | 3,903 | 14,561 |
-| Greedy | 6,309 | 7,114 | 9,035 | 7,576–11,639 | 9,005 | 6,305 | 18,699 |
-| Careless | 4,802 | 5,671 | 5,413 | 5,344–6,415 | 5,383 | 3,435 | 14,632 |
+| Careful | 4,299 | 5,583 | 5,401 | 4,551–8,219 | 5,371 | 2,723 | 14,164 |
+| Fleet | 4,299 | 6,682 | 6,658 | 5,673–9,631 | 6,628 | 4,630 | 15,288 |
+| Greedy | 6,320 | 7,303 | 9,459 | 7,998–12,062 | 9,429 | 6,729 | 19,120 |
+| Careless | 4,829 | 5,847 | 5,786 | 5,720–6,788 | 5,756 | 3,808 | 15,005 |
 
 - **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 28-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
 - **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
 - **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
 - **Careless** takes the first job, buys no stores and pays every toll.
 
-The Moon stop earned a median 946 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,002 cr. Time spent in orbit also changes departures, prices and encounters.
+The Moon stop earned a median 1,098 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,154 cr. Time spent in orbit also changes departures, prices and encounters.
 
 All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 4,933 cr available after docking fees and unpaid wages. The fleet route had 6,086 cr available.
+The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 5,551 cr available after docking fees and unpaid wages. The fleet route had 6,833 cr available.
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
