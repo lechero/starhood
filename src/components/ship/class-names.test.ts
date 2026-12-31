@@ -56,3 +56,13 @@ it('gives no element a class that ad blockers hide', () => {
   });
   expect(found).toEqual([]);
 });
+
+it('keeps the trade exchange and Explorer zoom styles separate across route changes', () => {
+  // Both stylesheets can stay loaded after a captain returns from Uncharted.
+  // A shared .ex-track once shrank the entire zoom ruler to a 6px stock bar.
+  const classes = (file: string) =>
+    new Set(readFileSync(new URL(file, import.meta.url), 'utf8').match(/\.ex-[\w-]+/g));
+  const exchange = classes('./exchange.css');
+  const zoom = classes('../viewer/explorer-zoom.css');
+  expect([...zoom].filter((name) => exchange.has(name))).toEqual([]);
+});

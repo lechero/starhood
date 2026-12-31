@@ -67,8 +67,8 @@
 .ex-pair b {color:#c6d9eb;font:500 14px var(--font-sans)}
 .ex-pair+.ex-pair {margin-top:12px}
 .ex-divider {border-top:1px solid var(--edge);padding-top:16px}
-.ex-track {height:6px;background:#21374c;margin:7px 0 14px;overflow:hidden;border-radius:5px}
-.ex-track i {display:block;background:var(--cyan);height:100%}
+.ex-trade-bar {height:6px;background:#21374c;margin:7px 0 14px;overflow:hidden;border-radius:5px}
+.ex-trade-bar i {display:block;background:var(--cyan);height:100%}
 .ex-demand i {background:var(--gold)}
 .ex-send {margin-top:19px}
 .ex-send>div {margin-top:8px;gap:6px}
