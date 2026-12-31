@@ -10,7 +10,7 @@ export default function App() {
     <Router>
       {(props) => (
         <>
-          <Title>Starhood</Title>
+          <Title>Void Mogul</Title>
           <TopBar />
           <Loading fallback={<PageLoading />}>{props.children}</Loading>
         </>

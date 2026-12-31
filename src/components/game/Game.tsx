@@ -299,7 +299,7 @@ export function Game() {
   return (
     <main
       class="gm"
-      aria-label="Starhood courier"
+      aria-label="Void Mogul courier"
       data-mode={mode()}
       data-battle={inBattle()}
       data-paused={paused()}
@@ -352,9 +352,9 @@ export function Game() {
         </Show>
       </div>
       <header class="gm-header">
-        <a class="gm-brand" href={paths()} aria-label="Starhood explorer">
-          <Insignia />
-          Starhood
+        <a class="gm-brand" href={paths.universe()} aria-label="Void Mogul explorer">
+          <img src="/void-mogul.svg" alt="" width="44" height="31" />
+          Void Mogul
         </a>
         <nav aria-label="Game mode">
           <For each={modes}>
@@ -544,7 +544,7 @@ export function Game() {
           <Glyph name="close" />
         </button>
         <small>
-          Starhood · {save().deliveries} {save().deliveries === 1 ? 'delivery' : 'deliveries'}
+          Void Mogul · {save().deliveries} {save().deliveries === 1 ? 'delivery' : 'deliveries'}
         </small>
         <h2 id="gm-menu-title">Game paused</h2>
         <p>

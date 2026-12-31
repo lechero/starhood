@@ -12,11 +12,11 @@ export const route = {
 export default function NotFound() {
   return (
     <main class="grid min-h-dvh place-items-center px-6">
-      <Title>Not found · Starhood</Title>
+      <Title>Not found · Void Mogul</Title>
       <div class="text-center">
         <p class="tabular text-xs tracking-widest text-subtle uppercase">404</p>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight">Nothing at these coordinates</h1>
-        <a href={paths()} class="mt-6 inline-block text-accent hover:underline">
+        <a href={paths.universe()} class="mt-6 inline-block text-accent hover:underline">
           Back to Sol
         </a>
       </div>

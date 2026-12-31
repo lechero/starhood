@@ -4,7 +4,7 @@ import { ShipDeck } from '~/components/ship/ShipDeck';
 export default function VesselPage() {
   return (
     <>
-      <Title>Vessel · UES Aurora · Starhood</Title>
+      <Title>Vessel · UES Aurora · Void Mogul</Title>
       <ShipDeck unified />
     </>
   );

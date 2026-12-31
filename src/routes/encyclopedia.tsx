@@ -98,7 +98,7 @@ export default function Encyclopedia() {
       <BrowseContext value={browse}>
         <Title>
           {(entry()?.name ?? (covered() ? 'Covered page' : place().object ? 'No such page' : 'Front page')) +
-            ' · Encyclopedia · Starhood'}
+            ' · Encyclopedia · Void Mogul'}
         </Title>
         <main class="en" data-open={sheet() ? '' : undefined} style={{ '--accent': entry()?.color ?? '#83e5ff' }}>
           <header class="en-top">

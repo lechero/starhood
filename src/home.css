@@ -1,0 +1,200 @@
+/* The title screen shares the game navigation but leaves the flight
+   controls and the decision to launch in the scene. */
+.sh-header[data-home] {
+  position: absolute;
+  height: 76px;
+  padding: env(safe-area-inset-top) max(4vw, 18px) 0;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+}
+.sh-header[data-home] .sh-brand { font-size: clamp(16px, 2vw, 21px); gap: 6px; }
+.sh-header[data-home] nav { margin-left: auto; gap: clamp(14px, 2.4vw, 40px); }
+.sh-header[data-home] .sh-uncharted,
+.sh-header[data-home] .sh-admiral span { display: none; }
+.sh-header[data-home] .sh-admiral {
+  background: transparent;
+  padding: 0;
+  color: var(--color-muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.sh-header[data-home] :is(nav > a, summary) { color: #dce5f2; }
+.sh-header[data-home] :is(nav > a, summary):hover { color: #ffbe5c; }
+.sh-header[data-home] .sh-admiral svg { display: block; }
+
+.vm-home {
+  --gold: #ffbe5c;
+  --ivory: #f5e9ce;
+  color: var(--ivory);
+  background: #030b18;
+}
+.vm-sky {
+  position: relative;
+  isolation: isolate;
+  min-height: max(660px, 100svh);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  overflow: clip;
+  background: #020a19;
+}
+.vm-highport {
+  position: absolute;
+  z-index: -2;
+  bottom: -9%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 8% 30%;
+  mask-image: linear-gradient(transparent, black 16%);
+}
+.vm-sky::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 18%;
+  background: linear-gradient(transparent, #030b1870 35%, #030b18);
+}
+.vm-launch {
+  padding: max(82px, 10svh) 18px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.vm-star {
+  width: clamp(134px, 23svh, 275px);
+  aspect-ratio: 244 / 172;
+  filter: drop-shadow(0 0 23px #ffbd5b25);
+}
+.vm-launch h1 {
+  margin: clamp(12px, 2.2svh, 29px) 0 0;
+  width: min(91%, 75svh, 810px);
+}
+.vm-launch h1 img { width: 100%; aspect-ratio: 534 / 60; }
+.vm-launch p {
+  margin: clamp(14px, 2.3svh, 32px) 0 clamp(22px, 3.8svh, 46px);
+  font-size: clamp(17px, 2.35svh, 27px);
+  line-height: 1.4;
+  color: #edf2fb;
+  text-wrap: balance;
+  text-shadow: 0 1px 6px #030b18;
+}
+.vm-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  min-height: clamp(52px, 6.8svh, 70px);
+  padding: 0 clamp(24px, 3.6svh, 42px);
+  color: #15151c;
+  background: var(--gold);
+  font-size: clamp(17px, 2.2svh, 22px);
+  font-weight: 730;
+  clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+}
+.vm-play:hover, .vm-play:focus-visible { background: var(--ivory); }
+.vm-play:focus-visible { box-shadow: inset 0 0 0 4px var(--color-accent), inset 0 0 0 7px #0e1625; }
+.vm-play svg, .vm-stop a svg { stroke-width: 2.2; }
+.vm-horizon, .vm-kicker {
+  font: 550 12px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.vm-horizon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(4vw,18px) max(24px,env(safe-area-inset-bottom));
+}
+.vm-horizon > *, .vm-stop a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+.vm-horizon svg, .vm-horizon a:hover, .vm-kicker, .vm-stop a { color: var(--gold); }
+.vm-voyage { max-width: 1152px; margin: auto; padding: 86px 5vw 110px; box-sizing: content-box; }
+.vm-kicker { font-weight: 650; letter-spacing: .2em; }
+.vm-voyage h2 { font-size: clamp(32px, 4vw, 54px); font-weight: 620; letter-spacing: -.035em; }
+.vm-route { display: flex; margin: 32px 0 42px; }
+.vm-route button {
+  position: relative;
+  flex: 1;
+  padding-top: 26px;
+  font-weight: 570;
+  font-size: 16px;
+  color: #b7c8dd;
+}
+.vm-route button::before, .vm-route button::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #42526b;
+}
+.vm-route button:first-child::before { left: 50%; }
+.vm-route button:last-child::before { right: 50%; }
+.vm-route button::after {
+  width: 10px;
+  height: 10px;
+  top: 6px;
+  border-radius: 50%;
+  margin: auto;
+  background: currentColor;
+  box-shadow: 0 0 0 4px #030b18;
+}
+.vm-route button:is([aria-pressed=true],:hover) { color: var(--gold); }
+.vm-route button[aria-pressed=true]::after { box-shadow: 0 0 0 5px #030b18, 0 0 0 6px, 0 0 22px var(--gold); }
+.vm-stop { display: grid; grid-template-columns: 1.2fr 1fr; gap: 5%; align-items: center; }
+.vm-stop img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
+.vm-stop h3 { font-weight: 600; font-size: clamp(23px,2.1vw,32px); margin-block: 12px; line-height: 1.15; }
+.vm-stop p:not(.vm-kicker) { font-size: clamp(16px,1.3vw,19px); line-height: 1.55; color: #b7c8dd; }
+.vm-stop a { font-size: 17px; font-weight: 600; margin-top: 16px; }
+.vm-stop a:hover { color: var(--ivory); }
+
+@media (max-aspect-ratio: 3/2) {
+  .vm-highport {
+    bottom: 0;
+    height: max(67%, 55vw);
+    mask-image: linear-gradient(transparent, black 26%);
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  .vm-highport { object-position: center 49%; }
+}
+@media (max-aspect-ratio: 1/1) {
+  /* Continue the sky above the shorter, bottom-aligned portrait crop. */
+  .vm-sky { background: #020a19 url('/highport.webp') center top / 180svh auto no-repeat; }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .sh-header[data-home] { height: 54px; }
+  .vm-sky { min-height: 510px; }
+  .vm-launch { padding-top: 54px; }
+  .vm-star { width: 102px; }
+  .vm-launch h1 { width: 330px; }
+  .vm-launch p { margin: 10px 0 16px; font-size: 15px; }
+  .vm-play { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 760px) {
+  .vm-horizon { font-size: 10px; letter-spacing: .06em; }
+  .vm-horizon > * { gap: 5px; }
+  .vm-voyage { padding-block: 50px; }
+  .vm-route { margin: 22px 0 30px; }
+  .vm-route button { font-size: 14px; }
+  .vm-stop { grid-template-columns: 1fr; gap: 28px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .vm-launch { padding-top: max(90px,13svh); }
+  .vm-launch p { font-size: 18px; margin-top: 22px; }
+  .vm-launch p span { display: block; }
+  .vm-launch h1 { width: 100%; }
+  .vm-star { width: min(50vw, 23svh); }
+  .vm-horizon span { display: none; }
+  .vm-horizon { justify-content: center; font-size: 12px; }
+  .sh-header[data-home] { height: 62px; }
+  .sh-header[data-home] nav { gap: 8px; }
+  .sh-header[data-home] .sh-admiral { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vm-home a svg { transition: transform .18s ease; }
+  .vm-play:hover svg, .vm-stop a:hover svg { transform: translateX(4px); }
+  .vm-horizon a:hover svg { transform: translateY(3px); }
+}

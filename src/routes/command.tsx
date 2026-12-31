@@ -10,7 +10,7 @@ export default function Command() {
   });
   return (
     <>
-      <Title>Nightwatch · Fleet command · Starhood</Title>
+      <Title>Nightwatch · Fleet command · Void Mogul</Title>
       <Show
         when={ready()}
         fallback={

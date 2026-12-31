@@ -49,23 +49,10 @@ export function TopBar() {
     };
   });
   return (
-    <header class="sh-header" aria-busy={routing() ? 'true' : 'false'}>
-      <a href={paths()} class="sh-brand">
-        <svg width="35" height="35" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <circle cx="20" cy="20" r="11.5" fill="currentColor" />
-          <ellipse
-            cx="20"
-            cy="20"
-            rx="19"
-            ry="6.4"
-            transform="rotate(-32 20 20)"
-            stroke="currentColor"
-            stroke-width="2"
-          />
-          <path d="M10 27Q25 23 32 12" stroke="#060a13" stroke-width="2.6" />
-          <circle cx="9" cy="8" r="2" fill="currentColor" />
-        </svg>
-        Starhood
+    <header class="sh-header" data-home={location.pathname === '/' ? '' : undefined} aria-busy={routing() ? 'true' : 'false'}>
+      <a href={paths()} class="sh-brand" aria-label="Void Mogul home">
+        <img src="/void-mogul.svg" alt="" width="48" height="34" />
+        Void Mogul
       </a>
       <nav aria-label="Main">
         <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral()} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
@@ -76,7 +63,7 @@ export function TopBar() {
           <svg width="18" height="18" viewBox={`0 0 ${markBox} ${markBox}`} fill="currentColor" aria-hidden="true"><path d={windfallMark} /></svg>
           <span>{location.pathname === '/uncharted' ? '' : chartered() ? 'Continue ' : 'Play '}</span><b>Uncharted</b>
         </a>
-        <a class="sh-link" aria-label="Explorer" href={paths()} aria-current={location.pathname === '/' ? 'page' : undefined}>
+        <a class="sh-link" aria-label="Explorer" href={paths.universe()} aria-current={location.pathname === '/universe' ? 'page' : undefined}>
           <Glyph name="orbit" /><span>Explorer</span>
         </a>
         <a class="sh-link" aria-label="Encyclopedia" href={withBridge(paths.encyclopedia(), location.pathname + location.search)}>
@@ -103,6 +90,7 @@ export function TopBar() {
               <Glyph name="shield" />Nightwatch <em>Fleet command</em>
             </a>
             <small>Explore</small>
+            <a href={paths.universe()}><Glyph name="orbit" />Universe <em>Explorer</em></a>
             <a href={paths.economy()}><Glyph name="layers" />Ship registry <em>Traffic demo</em></a>
             <a href={paths.systems()}><Glyph name="stars" />Star systems</a>
           </div>

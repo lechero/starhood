@@ -89,7 +89,7 @@ export default function Systems() {
 
   return (
     <main class="mx-auto max-w-5xl px-4 pt-20 pb-24 sm:px-6">
-      <Title>Systems · Starhood</Title>
+      <Title>Systems · Void Mogul</Title>
 
       <header class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>

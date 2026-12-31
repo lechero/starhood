@@ -21,7 +21,7 @@ export default function SystemPage(props: RouteProps<'/systems/:id'>) {
     <Show when={system()} fallback={<Missing id={props.params.id} />}>
       {(found) => (
         <>
-          <Title>{`${found().name} · Starhood`}</Title>
+          <Title>{`${found().name} · Void Mogul`}</Title>
           <SystemViewer system={found()} frameAu={view()?.frameAu} presets={view()?.presets} />
         </>
       )}
@@ -33,7 +33,7 @@ function Missing(props: { id: string }) {
   httpStatus(404);
   return (
     <main class="grid min-h-dvh place-items-center px-6">
-      <Title>Not found · Starhood</Title>
+      <Title>Not found · Void Mogul</Title>
       <div class="text-center">
         <p class="tabular text-xs tracking-widest text-subtle uppercase">404</p>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight">No system called “{props.id}”</h1>
