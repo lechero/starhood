@@ -5,28 +5,34 @@ import { goodsNames } from './goods';
 import { acceptAboard, headRate, jobHold, payOf, podRate } from './jobs';
 import { loungeSay } from './lounge-words';
 import { note, pay } from './money';
-import { company, remember, visitorStanding } from './partners';
+import { company, remember, visitorStanding, type Guest } from './partners';
 import { homePort } from './shipboard';
 import { towns, typicalDays } from './towns';
 import { cr, daysOf, did, no, pick, roll, type Did, type FareId, type Game, type Offer, type RumourKind } from './types';
-import { cargoOf, flagOf, stationNamed, townAt, type Side, type Visit } from './visitors';
+import { cargoOf, dueAt, flagOf, stationNamed, townAt, type Side, type Visit } from './visitors';
 
 // The Lounge: where the captains at the berths pass the time. Each of them can
 // be stood a drink, asked for news, relieved of a run they cannot make, or
 // asked along on a joint contract (`joint.ts`).
 
+export type { Guest };
 export const DRINK = 20;
 
-/** `withUs`: a partner on our contract, still at the berth. */
-export interface Guest extends Visit { withUs?: boolean }
 /**
  * Everybody at the berths, as the Lounge, the pier and the chart show them.
  * Partners of a joint contract keep their berth until we cast off, whatever
- * the timetable says, and are nowhere else until it is handed over.
+ * the timetable says. At the far end they dock beside us, wait for their
+ * shares and stay a few days before they fly home.
  */
 export function guestsAt(game: Game, station: string, at = game.at): Guest[] {
   return company(game).guests(station, at);
 }
+/** Who docks here next, without the captains who are away with us or still on their way home. */
+export const dueNext = (game: Game, station: string) => {
+  const { partners } = company(game);
+  return dueAt(station, game.at).filter(({ visitor, since }) => !partners.some((p) => p.id === visitor.id) &&
+    !game.moored?.ships.some((s) => s.id === visitor.id && since < s.docks - 1));
+};
 /** The same count, for the charts. */
 export const dockedAt = (game: Game, station: string, at = game.at) => guestsAt(game, station, at).length;
 
@@ -77,7 +83,9 @@ export type Trouble = (typeof troubles)[number];
 const grounds: readonly Trouble[] = ['coil', 'crew'], elsewhere: readonly Trouble[] = ['orders', 'racks', 'client'];
 const relayShare: Record<Visit['berth'], number> = { trader: 0.6, lighter: 0.65, courier: 0.6, cutter: 0.4 };
 /** What is wrong aboard on this stay, or nothing. */
-export function troubleOf({ visitor, berth, call }: Visit): Trouble | undefined {
+export function troubleOf({ visitor, berth, call, landed }: Visit): Trouble | undefined {
+  // Whoever has just crossed with us is fit to fly, and has no run waiting.
+  if (landed) return;
   // One in four of them is something wrong with the ship herself.
   if (roll(visitor.id, call, 'trouble') < relayShare[berth]) return pick(roll(visitor.id, call, 'ship') < 0.25 ? grounds : elsewhere, visitor.id, call, 'which');
 }

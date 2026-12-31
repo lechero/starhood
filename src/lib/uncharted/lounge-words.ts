@@ -49,6 +49,33 @@ const lines = {
     cheerful: ['{to} in {docks}! I know a place there with real windows.', '{to} and back, {to} and back! I could fly it asleep. I don’t!'],
     formal: ['We arrived from {to} and return there in {leaves}.', 'Our next berth is {to}, {docks} from now.'],
   },
+  /** Where they go when they sail with us. */
+  along: {
+    dry: ['{to}. With you. We signed for it.', 'Same as you. {to}.'],
+    warm: ['{to}, right beside you.', 'Where you go, we go. {to}, isn’t it?'],
+    proud: ['{to}. {ship} will be the good-looking one beside you.', 'To {to}, with you. Try to keep up.'],
+    wary: ['{to}. It’s in the contract. I read it twice.', 'With you, to {to}. I’d keep that quiet.'],
+    cheerful: ['{to}! With you! Had you forgotten already?', 'We’re off to {to} together! I’ve packed snacks!'],
+    formal: ['We sail with you to {to}, as agreed.', '{to}, Captain. {ship} is ready when you are.'],
+  },
+  /** The first words at the far end. */
+  landed: {
+    dry: ['We made it. I had my doubts about one of us.', 'Same view for the whole crossing: your engines.'],
+    warm: ['We made it, the both of us. Sit down, you’ve earned it.', 'It’s good to have company out there. Thank you for that.'],
+    proud: ['{ship} and {ours}, berth by berth. People are looking.', 'A clean crossing. I expected no less of us.'],
+    wary: ['Nobody followed us. I checked. Sit.', 'We’re in one piece. Let’s not talk about it too loudly.'],
+    cheerful: ['We did it! Did you see me wave? I waved the whole way!', 'Here we are! My crew wants to know when we do it again!'],
+    formal: ['A safe crossing, Captain. My compliments to your crew.', '{ship} arrived beside you and in good order.'],
+  },
+  /** The way back to their own run. */
+  home: {
+    dry: ['A few days here. Then {to}, in {docks}.', 'Back to my own run. {to}. It won’t miss me.'],
+    warm: ['We rest here a while, then it’s home to {to}. Look for us there in {docks}.', 'My crew wants to see the place. After that, {to}.'],
+    proud: ['{to} is waiting for {ship}. {docks} from now, to the hour.', 'We leave in {leaves}. {to} has been without us long enough.'],
+    wary: ['{to}. Not yet. {leaves}.', 'Back to {to}. By another lane.'],
+    cheerful: ['{leaves} of holiday, and then {to}!', 'Home to {to}! I’ll have so much to tell them!'],
+    formal: ['We cast off in {leaves} and rejoin our run at {to}.', 'Our next berth is {to}, {docks} from now.'],
+  },
   drink: {
     dry: ['Accepted. This changes nothing. It changes a little.', 'That’s decent of you. Don’t tell anyone I said so.'],
     warm: ['That’s kind. The next one, in the next port, is mine.', 'To short queues and long berths.'],

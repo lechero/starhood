@@ -90,6 +90,10 @@ export const gameSchema = v.object({
     trust: v.pipe(count, v.integer()), at: count, runs: v.pipe(count, v.integer()), contracts: v.pipe(count, v.integer()),
     drink: v.optional(v.pipe(n, v.integer())), news: v.optional(v.pipe(n, v.integer())), relay: v.optional(v.pipe(n, v.integer())),
   }))),
+  moored: v.optional(v.object({
+    station: id, since: n, until: n,
+    ships: v.pipe(v.array(v.object({ id, to: id, docks: n })), v.minLength(1), v.maxLength(visitorBerths.length)),
+  })),
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),

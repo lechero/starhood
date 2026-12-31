@@ -343,6 +343,7 @@ The second page of the Lounge has loads that need more than one ship. New ones c
 - Pick who comes along, or choose **Pick the best team**. Each captain names a share. It is lower for captains who know you, for a house of the same flag and for a ship bound there anyway. Rival houses do not sign for each other until the captain trusts you, and then they ask for more. A courier runs ahead to book the berth, which gives you four more days.
 - What is left of the price is yours. You carry 4 pods at least, and you pay a bond when you sign. It comes back with the hand-over.
 - Your partners wait at their berths, cast off when you do and fly beside you. Those with guns cover you against raiders the way a booked convoy does.
+- At the far end they dock at the same station and wait for their shares. The receipt names what each of them collects. They stay three more days before they fly home, so you can talk to them there or ask them along on the next contract.
 - One joint contract at a time. On time earns 3 trust with every partner, late 1. Breaking it costs the bond and 2 trust with each of them.
 
 ## The claims office
