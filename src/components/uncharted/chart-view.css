@@ -8,7 +8,8 @@
     @media (prefers-reduced-motion:reduce) {svg {transition:none}}
   }
   &[data-tray=zoom] .uc-view-key svg {rotate:90deg}
-  @media (max-width:600px) {
+  /* The centred flight strip can run under the fan on smaller decks. */
+  @media (max-width:1360px) {
     &[data-tray=zoom] > .sb-hud .uc-track {visibility:hidden}
   }
   .am-zoom:has(.ad-ruler) {height:auto}
