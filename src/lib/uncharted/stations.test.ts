@@ -89,7 +89,7 @@ describe('orbital deck plans', () => {
     for (const file of stationFiles()) {
       const data = readFileSync(join('public', file));
       expect(data.toString('ascii', 8, 12)).toBe('WEBP');
-      if (file.includes('/modules/') || file.includes('/speakers/')) {
+      if (file.includes('/modules/') || file.includes('/speakers/') || file.includes('/pods/')) {
         expect(data.toString('ascii', 12, 16), file).toBe('VP8X');
         expect(data[20] & 16, file).toBe(16);
       }

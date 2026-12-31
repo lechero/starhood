@@ -25,14 +25,15 @@ export type BoardId = 'port' | 'navigation' | 'earn' | 'ship' | 'jobs' | 'crew' 
 const ASHORE_KEY = 'starhood:uncharted:ashore';
 interface DeckView { key: string; floor: number }
 type DispatchView = 'dispatch' | 'activity';
-function stood(): { ashore: boolean; place?: Door; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
+function stood(): { ashore: boolean; place?: Door; street?: boolean; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
   try {
     const kept = sessionStorage.getItem(ASHORE_KEY);
     if (kept === null) return { ashore: false };
     // Older tabs remember only the room. Keep that first and append the
     // station and lift selection only while using its deck plan.
-    const [room, key, floor, desk, tab] = kept.split('|');
+    const [room, key, floor, desk, tab, view] = kept.split('|');
     return {
+      street: !key && view === 'street',
       ashore: true, place: room === 'office' ? room : placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
       jobView: room === 'jobs' && tab === 'local' ? tab : undefined,
       dispatch: desk === 'dispatch' || desk === 'activity' ? desk : undefined,
@@ -52,6 +53,7 @@ export function createUi() {
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<Door | undefined>(first.place);
+  const [street, showStreet] = createSignal(!!first.street);
   const [decks, showDecks] = createSignal(first.decks);
   const [dispatch, showDispatch] = createSignal(first.dispatch);
   const [jobView, showJobView] = createSignal(first.jobView);
@@ -66,7 +68,7 @@ export function createUi() {
       // A shuttle watch temporarily closes the room. Keep Local through a
       // return or reload, but let Pip choose the freight tab on a fresh visit.
       const fields = [now.place ?? 'town', now.decks?.key, now.decks?.floor, now.dispatch,
-        now.jobView === 'local' ? 'local' : undefined];
+        now.jobView === 'local' ? 'local' : undefined, now.street ? 'street' : undefined];
       sessionStorage.setItem(ASHORE_KEY, fields.join('|').replace(/\|+$/, ''));
     } catch {
       // No storage for the tab: a reload goes back aboard, and nothing is lost.
@@ -111,6 +113,7 @@ export function createUi() {
       }
       if (at < 1 && now.ashore) {
         showAshore((now.ashore = false));
+        showStreet((now.street = false));
         showDecks((now.decks = undefined));
       }
       keep();
@@ -124,6 +127,7 @@ export function createUi() {
       leaveJobs();
       showDispatch((now.dispatch = undefined));
       showPlace((now.place = undefined));
+      showStreet((now.street = false));
       showDecks((now.decks = undefined));
     }
     later();
@@ -168,8 +172,15 @@ export function createUi() {
     setPlace,
     openSystems,
     setOpenSystems,
+    street,
+    showStreet: () => {
+      showDecks((now.decks = undefined));
+      showStreet((now.street = true));
+      keep();
+    },
     decks,
     setDecks: (next?: DeckView) => {
+      showStreet((now.street = false));
       showDecks((now.decks = next));
       keep();
     },

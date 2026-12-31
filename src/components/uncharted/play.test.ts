@@ -119,3 +119,25 @@ it('bounds a shuttle wait by convoy muster and leaves previews alone', () => {
   expect(ui.shuttlePaused()).toBe(true);
   expect(pause).toHaveBeenCalledWith(true);
 });
+
+it('starts on pods and preserves the street or lift return path until boarding', () => {
+  savedRoom('town');
+  const shore = open();
+  expect(shore.street()).toBe(false);
+  shore.showStreet();
+  shore.setPlace('jobs');
+  flush();
+  const resumed = open();
+  expect(resumed.street()).toBe(true);
+  expect(resumed.place()).toBe('jobs');
+  resumed.setPlace();
+  resumed.setDecks({ key: 'station/earth/yard', floor: 2 });
+  flush();
+  expect(resumed.street()).toBe(false);
+  resumed.showStreet();
+  flush();
+  expect(resumed.decks()).toBeUndefined();
+  resumed.setAshore(false);
+  flush();
+  expect(resumed.street()).toBe(false);
+});

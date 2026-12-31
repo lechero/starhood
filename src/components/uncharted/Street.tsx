@@ -14,7 +14,6 @@ const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
 /** The ink, the name and the keeper are children of the same real button.
  * Their common origin is the centre of its threshold. */
 export function Street(props: {
-  panel: boolean;
   town: TownId;
   game: Game;
   berth: string;
@@ -22,19 +21,12 @@ export function Street(props: {
   enter: (place: PlaceId) => void;
   failed: () => void;
 }) {
-  const [screen, setScreen] = createSignal(viewport());
   let street!: HTMLElement;
-  const [available, setAvailable] = createSignal(viewport());
-  const size = () => props.panel ? available() : screen();
+  const [size, setSize] = createSignal(viewport());
   onSettled(() => {
-    const resize = () => setScreen(viewport());
-    const observer = new ResizeObserver(([{ contentRect }]) => setAvailable({ w: contentRect.width, h: contentRect.height }));
+    const observer = new ResizeObserver(([{ contentRect }]) => setSize({ w: contentRect.width, h: contentRect.height }));
     observer.observe(street);
-    window.addEventListener('resize', resize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', resize);
-    };
+    return () => observer.disconnect();
   });
   const framing = createMemo<Framing>(() => size().w >= size().h ? 'wide' : 'tall');
   const frame = () => frames[framing()];
@@ -44,8 +36,7 @@ export function Street(props: {
   const personHeight = postCanvas.adult * figureCanvas.height / (figureCanvas.height - 2 * figureCanvas.clear);
   // Cover the street until cropping would cost a name or a doorway.
   const scale = createMemo(() => {
-    const { w } = size();
-    const h = available().h;
+    const { w, h } = size();
     const { width, height, safe } = frame();
     return Math.min(Math.max(w / width, h / height), w * 100 / ((safe[2] - safe[0]) * width), (h - 2 * (h < 580 ? 35 : 46)) * 100 / ((safe[3] - safe[1]) * height));
   });

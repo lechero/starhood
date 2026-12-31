@@ -36,16 +36,26 @@ function PipFace(props: { open: boolean; toggle: () => void }) {
 
 export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
-  const open = () => choice() ?? !!props.advice;
+  // In a narrow department Pip shares the card's space. Mark the hint on
+  // the key and let the captain open it without covering the first action.
+  const [compact, setCompact] = createSignal(false);
+  onSettled(() => {
+    const media = matchMedia('(max-width:979px),(max-height:600px)');
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  });
+  const open = () => choice() ?? (!!props.advice && !(props.onGuide && compact()));
   const label = () => props.advice?.door === 'harbour' ? 'Harbour office' : props.advice?.door === 'jobs' ? 'Job board' : 'Find job';
   return (
-    <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-open={open()}>
+    <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-hint={!!props.advice} data-open={open()}>
       <PipFace open={open()} toggle={() => setChoice(!open())} />
       <Show when={open()}>
         <div class="uc-bubble uc-shore-tip">
           <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
           <Show when={props.advice?.door || props.advice?.pick}>
-            <button class="uc-pip-action" onClick={() => props.onGuide?.()}>{label()} <Glyph name="right" size={16} /></button>
+            <button class="uc-pip-action" onClick={() => { if (compact()) setChoice(false); props.onGuide?.(); }}>{label()} <Glyph name="right" size={16} /></button>
           </Show>
         </div>
       </Show>

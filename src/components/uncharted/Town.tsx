@@ -1,7 +1,7 @@
-import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, flush } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { fresh, ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
+import { ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
 import { listing, priceOf, sellBack, sellBackValue } from '~/lib/uncharted/claims';
 import { people } from '~/lib/uncharted/crew';
 import { highportAdvice } from '~/lib/uncharted/highport';
@@ -26,6 +26,8 @@ import { shuttleHold } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
+import { StationHub } from './StationPods';
+import { workWaiting } from './station-pods';
 import { StationMap } from './StationMap';
 import { Arrival, CounterArt, Portrait, Room } from './art';
 import { ClaimsOffice } from './ClaimsOffice';
@@ -70,22 +72,15 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     return props.station && door ? conversation(props.station, door, !!props.ui.said()) : undefined;
   });
   const map = () => !place() && plan();
-  const street = () => !place() && !plan() && painted.includes(props.town) && unavailable() !== props.town;
-  // The compact port leaves the chart interactive. Keep the same room and
-  // scroll container when the window crosses the desktop breakpoint.
-  const [panel, setPanel] = createSignal(false);
-  onSettled(() => {
-    const wide = matchMedia('(min-width: 980px) and (min-height: 540px)');
-    const resize = () => setPanel(wide.matches);
-    resize();
-    wide.addEventListener('change', resize);
-    return () => wide.removeEventListener('change', resize);
-  });
+  const hub = () => !place() && !plan() && !props.ui.street();
+  const street = () => props.ui.street() && !place() && painted.includes(props.town) && unavailable() !== props.town;
+  const dispatch = () => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch');
   const title = () => office() ? officeName(owner()) : counter() ? placeName(town(), counter()!) : plan()?.name ?? town().name;
+  const backLabel = () => place() ? 'Back to ' + (plan() ? 'decks' : props.ui.street() ? 'street' : town().name) : 'Back to pods';
   const label = () => place() ? title() + ' · ' + town().name : town().name;
   let dialog!: HTMLElement;
   let lastDoor: Door | undefined;
-  createEffect(() => [place(), street(), plan(), floor()] as const, ([inside, , decks, level]) => {
+  createEffect(() => [place(), hub(), plan(), floor(), street()] as const, ([inside, landing, decks, level]) => {
     if (inside) {
       lastDoor = inside;
       // Shortcuts can cross floors. Return to the new room's deck if the
@@ -93,8 +88,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       const row = level && decks?.floors.find((f) => f.rooms.includes(inside));
       if (row && decks && row.number !== level) props.ui.setDecks({ key: decks.key, floor: row.number });
     }
-    const buttons = decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
-    const target = inside ? '.uc-back' : decks ? '.uc-tier:not([hidden]) [data-room="' + lastDoor + '"]' : '[data-place="' + lastDoor + '"]';
+    const scope = landing ? '#uc-keepers' : decks ? '.uc-tier:not([hidden])' : '.uc-port-panel';
+    const buttons = landing ? '#uc-keepers button' : decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
+    const target = inside ? '.uc-back' : scope + ' [data-' + (decks ? 'room' : 'place') + '="' + lastDoor + '"]';
     (dialog.querySelector<HTMLElement>(target) ?? dialog.querySelector<HTMLElement>(buttons))?.focus({ preventScroll: true });
     dialog.scrollTo(0, 0);
     dialog.querySelector('.uc-town-head')?.scrollTo(0, 0);
@@ -120,23 +116,19 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     if (!next || next === 'office') return;
     change((g) => stepInside(g, next));
   }
+  function toggleHub() {
+    if (hub()) return aboard();
+    props.ui.setDecks();
+    open();
+  }
   function aboard() {
-    if (!props.ui.board()) props.ui.setBoard('port');
     props.ui.setPlace(undefined);
     props.ui.setAshore(false);
     props.ui.setSaid('');
     change(cameAboard);
   }
   /** What waits behind a door: a small mark on its button. */
-  const waits = (p: Door) => {
-    const g = game();
-    if (p === 'office') return requests().orders.some(order => !order.hold);
-    if (p === 'harbour') return !g.call?.berthPaid || Math.round(g.owed) > g.purse;
-    if (p === 'jobs') return g.jobs.some(j => counterAction(j, props.town));
-    if (p === 'bar') return (g.call?.rounds ?? 0) === 0 && fresh(g, props.town).length > 0;
-    if (p === 'yard') return g.hull < s().hullPoints * 0.6;
-    return false;
-  };
+  const waits = (p: Door) => workWaiting(game(), props.town, p, requests().orders.some(order => !order.hold));
   const crossing = createMemo(() => {
     if (place() !== 'harbour') return;
     const job = phobosFreight(game()) ?? game().jobs.find(j => j.loaded && j.to !== props.town) ?? game().jobs.find(j => j.to !== props.town);
@@ -226,150 +218,146 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
 
   return (
     <section ref={dialog} class="uc-town" data-office={!!place()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
-      data-panel={panel()} style={{ '--ink': town().ink }} role={panel() ? undefined : 'dialog'}
-      aria-modal={panel() ? undefined : 'true'} aria-label={panel() ? undefined : label()}>
-      <div class="uc-port-panel" role={panel() ? 'dialog' : undefined} aria-label={panel() ? label() : undefined}>
-        <header class="uc-town-head">
-          <Show when={!street() && !map()}>
-            <div class="uc-town-art" data-conversation={contact() ? 'true' : undefined}>
-              <Show when={contact()} fallback={
-                <Show when={counter()} fallback={<Arrival town={props.town} />}>
-                  {(p) => <Room place={p()} ink={town().ink} town={props.town} />}
-                </Show>
-              }>
-                {(actor) => <CounterArt contact={actor()} town={props.town} place={counter()!} room={title()} />}
-              </Show>
-            </div>
-          </Show>
-          <div class="uc-town-title">
-            <small>
-              <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
-            </small>
-            <h2>{title()}</h2>
-            <Show when={!place()}><p>{map() ? props.station?.role : town().line}</p></Show>
-          </div>
-          <Show when={place()}>
-            <div class="uc-keeper" aria-live="polite">
-              <Show when={!contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
-              <div>
-                <b>{keeper().name}</b>
-                <Show when={keeper().id !== 'agent'}><small>{office() ? owner().name + ' · Representative' : keeper().role}</small></Show>
-                <Show when={!localJobs() && props.ui.said()} fallback={
-                  <p>“{office() ? owner().greeting : localJobs() ? 'A quick run around the orbit? I’ll take fuel out of the pay when your shuttle gets back.'
-                    : greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>
-                }>
-                  <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
-                  <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
-                    <p class="uc-figure">{apart(props.ui.said()).figure}</p>
+      data-panel data-hub={hub()} style={{ '--ink': town().ink }} aria-label={label()}>
+      <StationHub town={town()} station={props.station} owner={owner()} open={hub()} waits={waits} enter={open}
+        hull={100 * game().hull / s().hullPoints} fuel={100 * fuel() / s().tankKg} toggle={toggleHub}
+        street={() => props.ui.showStreet()} decks={() => select(0)} reserved={!!game().convoy} convoy={() => showConvoys(true)} dispatch={dispatch} />
+      <Show when={!hub()}>
+        <div class="uc-port-panel" role="dialog" aria-label={label()}>
+          <header class="uc-town-head">
+            <Show when={!street() && !map()}>
+              <div class="uc-town-art" data-conversation={contact() ? 'true' : undefined}>
+                <Show when={contact()} fallback={
+                  <Show when={counter()} fallback={<Arrival town={props.town} />}>
+                    {(p) => <Room place={p()} ink={town().ink} town={props.town} />}
                   </Show>
+                }>
+                  {(actor) => <CounterArt contact={actor()} town={props.town} place={counter()!} room={title()} />}
                 </Show>
               </div>
+            </Show>
+            <div class="uc-town-title">
+              <small>
+                <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
+              </small>
+              <h2>{title()}</h2>
+              <Show when={!place()}><p>{map() ? props.station?.role : town().line}</p></Show>
             </div>
-          </Show>
-          <div class="uc-town-tools">
-            <Show when={!place()}>
-              <button class="uc-change-view uc-convoy-key" aria-haspopup="dialog" data-reserved={!!game().convoy}
-                onClick={() => showConvoys(true)}><Icon name="convoy" size={18} /> Convoy office</button>
-            </Show>
-            <Show when={!place() && props.station}>
-              <button class="uc-change-view" onClick={() => plan() ? props.ui.setDecks() : select(0)}>
-                <Icon name={plan() ? 'street' : 'decks'} size={18} />
-                {plan() ? 'Street' : 'Decks'}
-              </button>
-            </Show>
-            <button class="uc-back" onClick={() => (place() ? open() : aboard())} aria-keyshortcuts="Escape">
-              <Show when={place()} fallback="Back aboard">
-                <Glyph name="left" size={16} />
-                <span>Back<span class="uc-back-place"> to {plan() ? 'decks' : town().name}</span></span>
+            <div class="uc-town-tools">
+              <Show when={!place() && props.station}>
+                <button class="uc-change-view" onClick={() => plan() ? props.ui.showStreet() : select(0)}>
+                  <Icon name={plan() ? 'street' : 'decks'} size={18} />
+                  {plan() ? 'Street' : 'Decks'}
+                </button>
               </Show>
-              <kbd>Esc</kbd>
-            </button>
-            <Show when={panel() && place()}>
-              <button class="uc-port-close" aria-label="Back aboard" title="Back aboard"
-                onClick={() => { aboard(); props.ui.setBoard(undefined); }}>
-                <Glyph name="close" size={19} />
+              <button class="uc-back" aria-label={backLabel()} title={backLabel()} aria-keyshortcuts="Escape"
+                onClick={() => place() ? open() : props.ui.setDecks()}>
+                <Show when={place()} fallback="Pods"><Glyph name="left" size={18} /></Show>
               </button>
+              <Show when={place()}>
+                <button class="uc-port-close" aria-label="Back aboard" title="Back aboard"
+                  onClick={() => { aboard(); props.ui.setBoard(undefined); }}>
+                  <Glyph name="close" size={19} />
+                </button>
+              </Show>
+            </div>
+          </header>
+
+          <div class="uc-town-body">
+            <Show when={place()}>
+              <div class="uc-keeper" aria-live="polite">
+                <Show when={!contact()}><Portrait id={keeper().id} size={72} label={keeper().name} /></Show>
+                <div>
+                  <b>{keeper().name}</b>
+                  <Show when={keeper().id !== 'agent'}><small>{office() ? owner().name + ' · Representative' : keeper().role}</small></Show>
+                  <Show when={!localJobs() && props.ui.said()} fallback={
+                    <p>“{office() ? owner().greeting : localJobs() ? 'A quick run around the orbit? I’ll take fuel out of the pay when your shuttle gets back.'
+                      : greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>
+                  }>
+                    <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
+                    <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
+                      <p class="uc-figure">{apart(props.ui.said()).figure}</p>
+                    </Show>
+                  </Show>
+                </div>
+              </div>
+            </Show>
+            <Show when={!localJobs() && game().shuttle?.runs[0]}>
+              {(trip) => (
+                <p class="uc-busy uc-town-busy uc-flight-bar">
+                  <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
+                  <button onClick={() => props.ui.watch(trip().cradle)}>Watch</button>
+                  <button onClick={() => props.deck.wait(trip().until - now())}>Wait for return</button>
+                </p>
+              )}
+            </Show>
+            <Show when={map()}>
+              {(station) => <StationMap station={station()} town={town()} floor={floor()} select={select}
+                waits={waits} visit={open} aboard={aboard} notice={notice} />}
+            </Show>
+            <Show when={street()}>
+              <Street town={props.town} game={game()} berth={props.station?.key ?? town().world}
+                waits={waits} enter={open} failed={() => setUnavailable(props.town)} />
+            </Show>
+            <Show when={!place() && !map()}>
+              <OfficeDoor owner={owner()} ready={waits('office')} enter={() => open('office')} />
+            </Show>
+            <Show when={!place() && !street() && !map()}>
+              <nav class="uc-doors" aria-label="Places">
+                <For each={town().places}>
+                  {(p, i) => (
+                    <button class="uc-door" data-place={p} data-waits={waits(p)} onClick={() => open(p)} aria-keyshortcuts={String(i() + 1)}>
+                      <Icon name={p} size={30} />
+                      <span>
+                        <b>{placeName(town(), p)}</b>
+                        <small>{keepers[town().keepers[p] ?? 'agent'].name}</small>
+                        <small>{placeLines[p]}</small>
+                      </span>
+                      <kbd>{i() + 1}</kbd>
+                      <Show when={waits(p)}>
+                        <i class="uc-mark" title="Something waits here" />
+                      </Show>
+                    </button>
+                  )}
+                </For>
+              </nav>
+              <p class="uc-shuttle">
+                <Icon name="wren" size={18} /> {game().call?.portLaunch ? 'The port launch' : game().craft[0]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
+              </p>
+            </Show>
+
+            <Show when={office()}>
+              <OwnerOffice deck={props.deck} ui={props.ui} town={props.town} owner={owner()} requests={requests()} />
+            </Show>
+            <Show when={place() === 'harbour'}>
+              <Harbour deck={props.deck} ui={props.ui} town={props.town} trip={crossing()} />
+            </Show>
+
+            <Show when={place() === 'exchange'}>
+              <Exchange deck={props.deck} ui={props.ui} town={props.town} />
+            </Show>
+
+            <Show when={place() === 'yard'}>
+              <Shipyard deck={props.deck} ui={props.ui} town={props.town} />
+            </Show>
+
+            <Show when={place() === 'bar'}>
+              <Bar deck={props.deck} ui={props.ui} town={props.town} onLeave={aboard} />
+            </Show>
+
+            <Show when={place() === 'jobs'}>
+              <JobBoard game={game()} town={props.town} offers={offers()} pick={advice()?.pick}
+                tab={props.ui.jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
+                deck={props.deck} ui={props.ui} onLeave={aboard} />
+            </Show>
+
+            <Show when={place() === 'claims'}>
+              <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()}
+                onHandBack={handBack} onLeave={aboard} />
             </Show>
           </div>
-        </header>
-
-        <div class="uc-town-body">
-          <Show when={!localJobs() && game().shuttle?.runs[0]}>
-            {(trip) => (
-              <p class="uc-busy uc-town-busy uc-flight-bar">
-                <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
-                <button onClick={() => props.ui.watch(trip().cradle)}>Watch</button>
-                <button onClick={() => props.deck.wait(trip().until - now())}>Wait for return</button>
-              </p>
-            )}
-          </Show>
-          <Show when={map()}>
-            {(station) => <StationMap station={station()} town={town()} floor={floor()} select={select}
-              waits={waits} visit={open} aboard={aboard} notice={notice} />}
-          </Show>
-          <Show when={street()}>
-            <Street panel={panel()} town={props.town} game={game()} berth={props.station?.key ?? town().world}
-              waits={waits} enter={open} failed={() => setUnavailable(props.town)} />
-          </Show>
-          <Show when={!place() && !map()}>
-            <OfficeDoor owner={owner()} ready={waits('office')} enter={() => open('office')} />
-          </Show>
-          <Show when={!place() && !street() && !map()}>
-            <nav class="uc-doors" aria-label="Places">
-              <For each={town().places}>
-                {(p, i) => (
-                  <button class="uc-door" data-place={p} data-waits={waits(p)} onClick={() => open(p)} aria-keyshortcuts={String(i() + 1)}>
-                    <Icon name={p} size={30} />
-                    <span>
-                      <b>{placeName(town(), p)}</b>
-                      <small>{keepers[town().keepers[p] ?? 'agent'].name}</small>
-                      <small>{placeLines[p]}</small>
-                    </span>
-                    <kbd>{i() + 1}</kbd>
-                    <Show when={waits(p)}>
-                      <i class="uc-mark" title="Something waits here" />
-                    </Show>
-                  </button>
-                )}
-              </For>
-            </nav>
-            <p class="uc-shuttle">
-              <Icon name="wren" size={18} /> {game().call?.portLaunch ? 'The port launch' : game().craft[0]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
-            </p>
-          </Show>
-
-          <Show when={office()}>
-            <OwnerOffice deck={props.deck} ui={props.ui} town={props.town} owner={owner()} requests={requests()} />
-          </Show>
-          <Show when={place() === 'harbour'}>
-            <Harbour deck={props.deck} ui={props.ui} town={props.town} trip={crossing()} />
-          </Show>
-
-          <Show when={place() === 'exchange'}>
-            <Exchange deck={props.deck} ui={props.ui} town={props.town} />
-          </Show>
-
-          <Show when={place() === 'yard'}>
-            <Shipyard deck={props.deck} ui={props.ui} town={props.town} />
-          </Show>
-
-          <Show when={place() === 'bar'}>
-            <Bar deck={props.deck} ui={props.ui} town={props.town} onLeave={aboard} />
-          </Show>
-
-          <Show when={place() === 'jobs'}>
-            <JobBoard game={game()} town={props.town} offers={offers()} pick={advice()?.pick}
-              tab={props.ui.jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
-              deck={props.deck} ui={props.ui} onLeave={aboard} />
-          </Show>
-
-          <Show when={place() === 'claims'}>
-            <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()}
-              onHandBack={handBack} onLeave={aboard} />
-          </Show>
         </div>
-      </div>
-
+      </Show>
       <Show when={convoys()}>
         <ConvoyOffice deck={props.deck} ui={props.ui} town={props.town} close={() => showConvoys(false)} />
       </Show>
@@ -380,7 +368,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
         fallback={place() === 'harbour' ? matters() : office() ? owner().greeting : counter() ? placeLines[counter()!] : town().line}>
         <div class="uc-state uc-shore-state" aria-label="The ship">
           <button class="uc-fleet-key" aria-haspopup="dialog" aria-label="Shuttles" title="Shuttles"
-            onClick={() => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch')}>
+            onClick={dispatch}>
             <Icon name="wren" size={20} /> <span>Shuttles</span>
             <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
           </button>

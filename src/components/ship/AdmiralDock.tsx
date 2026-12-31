@@ -35,13 +35,13 @@ const percent = (value: number) => Math.round(value) + '%';
 const readings = (hull: number, fuel: number) => 'Hull ' + percent(hull) + ' · Fuel ' + percent(fuel);
 
 /** The ship's key: her hull up the left of its rim, her fuel up the right. */
-export function ShipKey(props: { open: boolean; toggle: () => void; controls: string; hull: number; fuel: number; berth?: string }) {
+export function ShipKey(props: { open: boolean; toggle: () => void; controls: string; hull: number; fuel: number; berth?: string; label?: string }) {
   return (
     <button
       class="am-ship"
-      aria-label="Ship controls"
+      aria-label={props.label ?? 'Ship controls'}
       aria-description={props.berth}
-      title={(props.berth ? props.berth + ' · Ship and station controls' : 'Ship controls') + ' · ' + readings(props.hull, props.fuel)}
+      title={(props.label ?? (props.berth ? props.berth + ' · Ship and station controls' : 'Ship controls')) + ' · ' + readings(props.hull, props.fuel)}
       aria-expanded={props.open ? 'true' : 'false'}
       aria-controls={props.controls}
       onClick={() => props.toggle()}

@@ -44,6 +44,7 @@ import { captainOf } from '~/lib/uncharted/captains';
 import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
 import { CaptainBook } from './Reputation';
+import { workWaiting } from './station-pods';
 import { BerthMenu } from './BerthMenu';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
@@ -59,8 +60,7 @@ import './flow.css';
 // Admiral's dock stands and in the same shape: the chart's tools at the top,
 // a tab on the left edge, the ashore and course keys in the corner, and the
 // ship's key with its fan of stations in the middle. The key and the fan are
-// the deck's own parts. Her boards stand beside the chart, the town is a
-// screen of its own, and cards ask for an answer.
+// the deck's own parts. Her boards and shore counters share the chart.
 
 /** The stations of the fan, left to right along its arc. Navigation sits beside Helm. */
 const stations: FanStation<BoardId | 'helm'>[] = [
@@ -317,6 +317,15 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     return order;
   });
   const berth = () => !props.deck.preview() && game().call?.town;
+  const portStation = createMemo(() => {
+    const here = berth();
+    return here ? stationAt(here, props.deck.status()) : undefined;
+  });
+  const canSupply = createMemo(() => {
+    const here = berth();
+    return !!here && props.deck.fan.open() &&
+      procurement(game(), here, portStation()?.owner ?? ownerAt(here)).orders.some(order => !order.hold);
+  });
   const shuttleSummary = () => {
     const runs = runsOf(game());
     return runs.length ? runs.length + ' flying · ' + hoursLeft(runs[0].until - now()) : undefined;
@@ -474,10 +483,11 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         <Show when={berth()}>
           {port => (
             <BerthMenu
-              town={towns[port()]} owner={stationAt(port(), props.deck.status())?.owner ?? ownerAt(port())}
+              town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
+              waits={door => props.deck.fan.open() && workWaiting(game(), port(), door, canSupply())}
               open={props.deck.fan.open()} day={day(now())} purse={cr(game().purse)}
               flights={shuttleSummary()} order={trackOrder()} word={ways.goWord}
-              status={() => board('port', false)} ledger={() => board('ledger')}
+              ledger={() => board('ledger')}
               enter={place => {
                 props.deck.change();
                 props.ui.setBoard(undefined);
@@ -557,9 +567,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         event.preventDefault();
         event.stopPropagation();
         if (props.ui.place()) props.ui.setPlace(undefined);
+        else if (props.ui.decks() || props.ui.street()) props.ui.setDecks();
         else {
           props.ui.setAshore(false);
-          if (!props.ui.board()) props.ui.setBoard('port');
           change(cameAboard);
         }
       } else if (here && event.key === '7') {
