@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import { ClockFace } from '~/components/ship/FlightTime';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
@@ -88,7 +89,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   });
   const body = createMemo(() => {
     const status = props.deck.status();
-    return status.orbitFor(status.local?.port.id ?? status.reference).host.name;
+    return status.orbitFor(status.local?.port.id ?? status.reference).host;
   });
   const toggle = () => {
     if (skip()) props.ui.setSkip(undefined);
@@ -155,9 +156,14 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
         <Show when={skip()}>{jump => (
           <>
             <header data-orbit-control>
-              <small><Glyph name="orbit" size={18} />{body()} orbit</small>
+              <small><Glyph name="orbit" size={18} />{body().name} orbit</small>
               <strong>{stop()?.until === jump().until ? stop()?.label : 'Skipping ahead'}</strong>
               <progress aria-label="Skip progress" max={jump().until - jump().from} value={now() - jump().from} />
+              <Show when={hasStarports(body().id)}>
+                <div class="uc-traffic-key">
+                  <span>Starport</span><span>Launch</span><span>Landing</span>
+                </div>
+              </Show>
             </header>
             <div class="uc-port-clock" data-running data-orbit-control>
               {readout()}

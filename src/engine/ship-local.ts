@@ -40,6 +40,7 @@ import { canPlotContact } from './ship-rendezvous';
 import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
+import { drawStarports, surfaceFlights } from './starport-traffic';
 import { chartHarbour } from './harbour-chart';
 import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
@@ -138,7 +139,7 @@ export function localFrame(
   selection: string,
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
-  follow?: ChartFocus & { centerHost?: boolean },
+  follow?: ChartFocus & { centerHost?: boolean; portTraffic?: boolean },
   // The working traffic, for the ships of the fleet that are on a run.
   traffic?: Harbour,
   blocks?: { pin?: GridPin; mix: number },
@@ -147,7 +148,11 @@ export function localFrame(
   const span = orbitReach(scale, zoom);
   const id = blocks ? (blocks.pin?.host ?? localPrimary(s, seed, Math.min(LOCAL_LIMIT_KM, span))) : seed;
   const ring = s.orbitFor(id);
-  const reach = blocks ? Math.min(LOCAL_LIMIT_KM, Math.max(nearOrbitKm(ring.host.radiusKm), span)) : span;
+  // Fit the inner docking ring during a skip. Leave enough room for
+  // the docked ship at the narrowest edge of a phone.
+  const reach = follow?.centerHost
+    ? ring.radius * (Math.min(width, height) < 510 ? 1.18 : 1.09)
+    : blocks ? Math.min(LOCAL_LIMIT_KM, Math.max(nearOrbitKm(ring.host.radiusKm), span)) : span;
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const wide = !blocks && zoom > NAV_WIDE;
   // How far the chart has opened from the station fit to the whole system.
@@ -376,6 +381,25 @@ export function localFrame(
     const within = shareInView({ x: point.x - viewport.x, y: point.y - viewport.y }, clear, marker);
     return { within, shown: clearance * within };
   };
+  // The normal close orbital chart and the time lapse share the same positions.
+  // Keep the cheaper chart symbols for distant planets, tactical grids and battles.
+  const detailed = !blocks && resolved && (follow?.centerHost || (follow?.portTraffic && ringPixels >= 75 && zoom <= 1.05));
+  const pierSize = Math.min(50, Math.max(24, ringPixels * 0.165));
+  const piers = detailed ? facilities.flatMap(({ port, offset }) => {
+    const p = project(offset);
+    const alongside = s.local?.port.id === id && s.local.port.slot === port.slot &&
+      Math.hypot(p.x - fix.x, p.y - fix.y) < 2;
+    const span = pierSize * (alongside ? 1.45 : 1);
+    if (!inFrame(p, -span / 2) || (!alongside && hidden(offset, p, span) > 0.5)) return [];
+    // The true berth is under our own hull. Show its dock extending
+    // inboard, leaving the ship and the orbital rendezvous fix untouched.
+    const offsetPx = alongside ? (span + size) * 0.46 : 0;
+    const inset = offsetPx / Math.max(1, Math.hypot(p.x, p.y));
+    return [{ port, slot: port.slot, x: p.x * (1 - inset), y: p.y * (1 - inset), span, alongside }];
+  }) : undefined;
+  const surface = detailed && inFrame(world, -world.size)
+    ? surfaceFlights(ring, s.jd, s.state.elapsed, planets.find(p => p.body.id === 'earth')?.offset)
+    : [];
   const fleet = ships.map((contact) => {
     const tangent = project(contact.tangent);
     const point = project(contact.offset);
@@ -425,7 +449,7 @@ export function localFrame(
   // The Admiral's ships keep to their true places. One off the view has a mark
   // at its edge, and one under the followed ship's marker keeps her company.
   // A ship on a run is one of them: far off on her way, she is marked there too.
-  const listed = follow?.admiral && resolved;
+  const listed = follow?.admiral && resolved && !follow.centerHost;
   const fromView = <T extends Point>(p: T) => ({ ...p, x: p.x - viewport.x, y: p.y - viewport.y });
   const absent = [...fleet.filter((p) => p.off), ...runs.filter((p) => p.off && p.ink > 0.05)];
   const edges = listed
@@ -442,7 +466,7 @@ export function localFrame(
     .map(({ body, x, y, km, rate, ink }) => ({ id: body.id, name: body.name, x, y, km, rate, ink }));
   if (sun && !sun.visible) outside.push({ ...sun, id: 'sun', name: 'Sun' });
   const beyond =
-    admiral && !blocks
+    admiral && !blocks && !follow?.centerHost
       ? worldMarks(
           outside,
           viewport,
@@ -487,6 +511,9 @@ export function localFrame(
     wide,
     companion,
     facilities,
+    piers,
+    timeLapse: !!follow?.centerHost,
+    surface,
     fleet,
     runs,
     ownRun: own && { id: own.seen.id, color: own.ship.color },
@@ -584,7 +611,8 @@ export function drawLocal(
           ...fleet
             .filter((p) => p.shown > SHOWN)
             .map((p) => ({ x: p.x, y: p.y, w: p.size * 1.16 + 6, h: p.size * 1.16 + 6 })),
-          ...frame.facilities.map((site) => ({ ...project(site.offset), w: 17, h: 14 })),
+          ...(frame.piers?.map(p => ({ x: p.x, y: p.y, w: p.span, h: p.span }))
+            ?? frame.facilities.map((site) => ({ ...project(site.offset), w: 17, h: 14 }))),
           ...stops.map((p) => ({ ...p, w: 19, h: 19 })),
         ]
       : []),
@@ -620,7 +648,7 @@ export function drawLocal(
   const place = localAngles(ctx);
   const tagFont = '600 9px ui-monospace,monospace';
   // A tag rides in the name's own plate, so it can never cover a neighbour.
-  // Only the ship the chart is about may be named over the disc of a world.
+  // The followed ship and its port, surface sites and holdings can label the disc.
   function label(
     p: Point,
     text: string,
@@ -901,7 +929,7 @@ export function drawLocal(
       const tag = hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
       // Up close the gaps are worth reading. Whole tens keep a running clock calm.
-      const range = frame.closeup > 1.5
+      const range = !frame.timeLapse && frame.closeup > 1.5
         ? ' · ' + (fixed ? rangeLabel(p.km) : (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km') : '';
       const color = '#' + p.ship.color.toString(16);
       const gap = p.size * 0.61 + (admiral ? 6 : 0);
@@ -1001,7 +1029,7 @@ export function drawLocal(
     return hits;
   }
   // A subtle instrument rim provides scale without flattening tilted orbits.
-  if (!frame.grid) {
+  if (!frame.grid && !frame.timeLapse) {
     arc(viewport, radius, '#77c9ff36');
     for (let i = 0; i < 120; i++) {
       const a = (TAU * i) / 120;
@@ -1273,7 +1301,7 @@ export function drawLocal(
       if (overlays.some((b) => Math.abs(centre.x - b.x) < b.w / 2 + 24 && Math.abs(centre.y - b.y) < b.h / 2 + 9))
         at = undefined;
     }
-    if (at) {
+    if (at && !frame.timeLapse) {
       labels.push({ ...at, w: ctx.measureText(ring.host.name).width + 8, h: 16 });
       ctx.fillStyle = '#ecf8ff';
       ctx.shadowColor = '#001023';
@@ -1290,7 +1318,7 @@ export function drawLocal(
 
   // The helm's marks are named before the traffic, which gives way to them.
   if (helm && helmChart) drawHelmMarks(ctx, helm, helmChart);
-  const active =
+  const active = frame.piers && berth ? s.local!.port :
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
   // Ships on their own business: under the fleet's markers, and named last.
   const traffic =
@@ -1316,6 +1344,13 @@ export function drawLocal(
       ]),
     });
   traffic?.marks();
+  if (frame.surface.length) {
+    drawStarports(ctx, frame.surface, project, chartDepth(frame.angle, frame.polar), host.size, (p, name) => {
+      if (!onChart(p, -6)) return;
+      labels.push({ ...p, w: 12, h: 12 });
+      label(p, name, '#ffe4ad', 9, 'pad/' + id + '/' + name, undefined, true);
+    });
+  }
   if (follow) clearShip();
   if (resolved) {
     ctx.save();
@@ -1357,10 +1392,21 @@ export function drawLocal(
         }
       }
     }
-    const ports = frame.facilities
-      .map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot }))
+    const ports = frame.piers ?? frame.facilities
+      .map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot, span: 0, alongside: false }))
       .filter((p) => onChart(p, 14));
     for (const p of ports) {
+      if (p.span) {
+        const d = Math.max(24, p.span);
+        hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: d, h: d });
+        if (p.slot === active?.slot) {
+          ctx.save();
+          ctx.lineWidth = 1.5;
+          arc(p, p.span * 0.54, mint);
+          ctx.restore();
+        }
+        continue;
+      }
       // Under the hull of the ship at her dock. She is picked there, and the
       // station by its name.
       if (follow && Math.hypot(p.x - ship.x, p.y - ship.y) < size * 0.3) continue;
@@ -1492,7 +1538,7 @@ export function drawLocal(
       ctx.fillStyle = amber;
       ctx.fillText(stop.name, plate.x, plate.y);
     }
-    for (const p of ports.sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
+    for (const p of [...ports].sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
       const name = p.port.name;
       const selected = p.slot === active?.slot;
       const key = facilityKey(p.port);
@@ -1506,7 +1552,7 @@ export function drawLocal(
         const before = labels.length;
         // The station she lies at is under her own mark, so its name stands
         // clear of that, and steps out until it finds room.
-        const gaps = alongside
+        const gaps = p.span ? [p.span / 2 + 3, p.span / 2 + 15] : alongside
           ? [0, 14, 28].map((step) => size * 0.68 + 7 + step)
           : [selected ? 13 : share || inHand ? 15 : 10];
         for (const gap of gaps)
@@ -1515,7 +1561,7 @@ export function drawLocal(
               p,
               mine && mine.slot === p.slot
                 ? name + ' · ' + mine.ore
-                : selected || share || inHand || p.slot === null || p.slot >= 8
+                : selected || share || inHand || p.slot === null || p.slot >= 8 || (p.span && r > 230)
                   ? name
                   : name.split(' ').at(-1)!,
               inHand ? '#ffffff' : selected ? mint : '#c8ddf5',
@@ -1523,7 +1569,7 @@ export function drawLocal(
               economy || frame.overview ? key : undefined,
               share || undefined,
               // Her own station is named even where it crosses the world's disc.
-              !!share || inHand,
+              !!share || inHand || p.alongside,
             );
         if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
       }

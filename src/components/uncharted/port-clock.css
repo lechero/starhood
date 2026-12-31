@@ -224,6 +224,16 @@
 }
 .uc-skip-view small {display:flex;align-items:center;gap:8px;color:#93e5ff;text-transform:uppercase;letter-spacing:.1em;font:600 12px var(--font-mono)}
 .uc-skip-view strong {font:620 16px/1.3 var(--font-sans)}
+.uc-traffic-key {display:flex;align-items:center;gap:12px;margin-top:5px;font:540 12px var(--font-sans)}
+.uc-traffic-key span {display:flex;align-items:center;gap:4px;color:#ffe4ad}
+.uc-traffic-key span::before {content:"";width:10px;height:10px;background:currentColor;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
+.uc-traffic-key span:first-child::before {
+  clip-path:none;box-sizing:border-box;border:1.5px solid currentColor;border-radius:50%;
+  background:radial-gradient(circle,#ffbf63 28%,transparent 30%);
+}
+.uc-traffic-key span:nth-child(2) {color:#72f1ed}
+.uc-traffic-key span:last-child {color:#ffbe6d}
+.uc-traffic-key span:last-child::before {transform:rotate(180deg)}
 .uc-skip-view progress {appearance:none;width:100%;height:4px;border:0;border-radius:4px;background:#30445b;overflow:hidden;margin-top:3px}
 .uc-skip-view progress::-webkit-progress-bar {background:#30445b}
 .uc-skip-view progress::-webkit-progress-value {background:#84f1ca}

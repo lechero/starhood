@@ -147,6 +147,7 @@ import { drawFlightVectors } from './ship-vectors';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, transitAngle, TransitCamera } from './ship-transit';
 import { facilityKey } from './facilities';
 import { makeStation } from './orbital-station';
+import { orbitStations } from './orbit-stations';
 import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
 import type { InteriorFrame } from './aurora/interior/view';
 import {
@@ -759,6 +760,7 @@ export function shipView(
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
+  const piers = orbitStations();
   const fleet = capitalMarkers(dot, DETAIL_BUDGET[matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine']);
   // The stylesheet fades the chart's edges under the instrument bands. Names
   // and hulls keep to the part it leaves clear.
@@ -775,7 +777,7 @@ export function shipView(
   const consorts = new Map<string, { ship: Capital; model: ReturnType<typeof makeCapital>; at: Vector3 }>();
   const REFORM_SECONDS = 2.4;
   let sightFar = 100;
-  scene.add(station.mesh, fleet.root);
+  scene.add(station.mesh, fleet.root, piers.root);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
   scene.add(ship);
@@ -951,6 +953,7 @@ export function shipView(
     const cx = box.left - base.left + box.width / 2,
       cy = box.top - base.top + box.height / 2;
     camera.near = 0.02;
+    camera.zoom = 1;
     camera.setViewOffset(w, h, preview ? 0 : w / 2 - cx, preview ? 0 : h / 2 - cy, w, h);
     const focal = (h * camera.projectionMatrix.elements[5]) / 2;
     camera.position.set(0, 0, 0);
@@ -967,6 +970,7 @@ export function shipView(
     grid.visible = false;
     tangent.line.visible = false;
     fleet.root.visible = false;
+    piers.update(null, camera, focal);
     // The full-size hulls around the carrier belong to the local scene.
     // Leaving them visible on the route would project them at stale depths.
     for (const { model } of consorts.values()) model.root.visible = false;
@@ -1499,7 +1503,7 @@ export function shipView(
         layers = {
           ...layers, host: s.local?.port.id ?? s.reference,
           tender: undefined, observer: undefined, escort: undefined, vesselTarget: undefined,
-          surface: false, orbits: true, labels: true, navigationInk: true, tacticalInk: false, inkChosen: true,
+          surface: false, orbits: true, labels: true, tracks: false, vectors: false, navigationInk: true, tacticalInk: false, inkChosen: true,
         };
       }
       const { linear, orbits, labels, watch } = layers;
@@ -1938,6 +1942,7 @@ export function shipView(
             picked,
             hullSize,
             centerHost: berthOrbit,
+            portTraffic: !!layers.tender && navigationInk && !operations && !battle && !surfaceId && chartWeight === 1,
             radius: battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
             workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
@@ -1960,7 +1965,9 @@ export function shipView(
       linearMix = toward(linearMix, scaleGoal, reduced.matches ? 1 : dt / 0.4);
       // A fitted route borrows the bearing. Hold the underlying chart
       // steady and turn the sky once, with the travel of the models.
-      const chartEye = berthOrbit ? { azimuth: 0, polar: 0.42 } : onCourse && routeEye && inFlight < 1 ? routeEye : input;
+      const chartEye = berthOrbit
+        ? { azimuth: 0, polar: w < h ? 0.16 : 0.52 }
+        : onCourse && routeEye && inFlight < 1 ? routeEye : input;
       const { azimuth, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
       const rig = next === 'cinematic' ? input : cinema;
       const filmDistance = next === 'cinematic' ? displayed : cinema.distance;
@@ -2232,7 +2239,9 @@ export function shipView(
         compose *
         Math.min(fw * (0.027 + 0.05 * portrait * approach), h * 0.085);
       const shiftY = (locked || mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
-      camera.zoom = 1;
+      // Narrow the field for the time lapse. The off-axis globe stays round
+      // and the starports align with the orthographic lanes as our ship moves.
+      camera.zoom = berthOrbit ? 8 : 1;
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.far = sightFar;
       // The Admiral's scene shares the chart's centre. That is the middle of
@@ -2777,6 +2786,7 @@ export function shipView(
         markers !== local
           ? 1
           : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4);
+      piers.update(local, camera, focal);
       fleet.update(markers, camera, focal, operations || detail > 0 ? 0 : visibility * chartInk, dt, reduced.matches);
       const closeScope = locked && !film && closeWeight > 0 && showScope;
       const drawScope = !freeView && (operations || opacity > 0 || vectors || plot || showFlag || closeScope);
@@ -3215,7 +3225,7 @@ export function shipView(
             smooth(Math.min(1, Math.hypot(p.x, p.y) / dial.inner)) *
             (1 - smooth(Math.max(0, Math.min(1, (p.r / dial.radius - 0.96) / 0.04))));
           const solarSize = marker?.visible
-            ? (marker.size * depth) / (local?.grid && local.id === body.id ? Math.hypot(focal, marker.size) : focal)
+            ? (marker.size * depth) / ((local?.grid || local?.piers) && local.id === body.id ? Math.hypot(focal, marker.size) : focal)
             : 0;
           size += (scale * visible * (1 - chartMix) + solarSize * chartMix - size) * chart;
           turn.setFromUnitVectors(from, to.normalize());
@@ -3287,6 +3297,7 @@ export function shipView(
       star?.dispose();
       boats?.dispose();
       station.dispose();
+      piers.dispose();
       fleet.dispose();
       observed?.dispose();
       beside?.dispose();
