@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { sol } from '../../data/sol';
+import { livingSol } from '../world/system';
 import { AU_KM } from '../astro/constants';
 import { jdFromIso } from '../astro/time';
 import { G, LOW_DRIVES } from '../flight/controls';
@@ -68,6 +69,19 @@ it('offers economy settings before plotting and carries their savings into the t
     expect(low.fuelKg).toBeLessThan(normal.fuelKg);
   }
 });
+
+it('finds a nearby lunar capture when the nominal arrival misses every safe release', () => {
+  const jd = jdFromIso('2027-01-01T05:10:08Z');
+  const ship = new FlightSimulation(livingSol, 'earth', jd);
+  const c = planCourse(sol, { ...ship.order('moon', .05), fuel: 12000, constantDrive: true, destinationSlot: 0 });
+  const station = stationAt(new Propagator(sol, jd), 'moon', c.arrival, [0, 0, 0], 0).state;
+  const end = c.samples.at(-1)!;
+  expect(c.slot).toBe(0);
+  expect(c.brake).toBeGreaterThan(c.cutoff);
+  expect(norm(c.inbound)).toBeLessThanOrEqual(.05 * G + 1e-10);
+  expect(norm(subtract(end.velocity, station.velocity))).toBeLessThan(1e-8);
+  expect(norm(subtract(end.position, station.position))).toBeLessThan(.001);
+}, 60000);
 
 it('keeps low-thrust injection, unpowered pass and boost intact through save and restore', () => {
   const ship = new FlightSimulation(sol, 'earth', jdFromIso('2026-12-31T05:10:08Z'));
