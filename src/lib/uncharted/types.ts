@@ -209,7 +209,19 @@ export interface Assay {
   graceUntil?: number;
 }
 /** One saved tactical turn. The crossing clock stays held while orders are given. */
+export interface DistressRoute {
+  channel: 'guard' | 'navy';
+  force: string;
+  ship: string;
+  port: string;
+  reply: number;
+  arrival: number;
+  chance: number;
+}
 export interface Skirmish {
+  drift?: { offset: number; speed: number; charges: number };
+  distress?: DistressRoute & { sent: number };
+  escape?: 'slipped' | 'warned' | 'rescued';
   turn: number;
   elapsed: number;
   distance: number;
@@ -223,6 +235,7 @@ export interface Skirmish {
 }
 
 export interface Meeting {
+  early?: boolean;
   skirmish?: Skirmish;
   id: string;
   raider: string;

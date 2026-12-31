@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { partReach } from '../flight/ranges';
+import { AU_KM } from '../astro/constants';
+import { CYCLE_ANCHOR_JD } from '../world/forces';
+import { distressRoutes } from './distress';
+import { magpie } from './ship';
+import { partReach, QUIET_RANGE, silentRange } from '../flight/ranges';
 import { departures, escort } from './convoys';
 import { chinGun, rechargeIn, sweepSeconds } from './equipment';
 import { tick } from './game';
@@ -8,13 +12,19 @@ import { drawMeeting, LIMP_HULL, payToll, run, salvageFor } from './raiders';
 import { readGame } from './save';
 import { order, relative, skirmish, type Order, type Picture } from './skirmish';
 import { facts, lying, ok, refusal } from './test-kit';
-import { DAY, type Game } from './types';
+import { DAY, type DistressRoute, type Game } from './types';
 
 const clear = { masks: [] };
-const lane = (seed = 7) => drawMeeting({
+const warning = (seed = 7) => drawMeeting({
   ...tick(lying('phobos-yard', seed), facts(60, 'mars', 'accelerating', 1.52)),
   at: 9 * DAY, story: null, hold: stow(stow([], 'food', 6, 0), 'food', 8, 0, 'job-1'),
 }, 2.4, true);
+// Existing saves open at the toll. Exercise the same firing windows
+// independently of the new approach and radio watch.
+const lane = (seed = 7): Game => {
+  const g = warning(seed);
+  return { ...g, meeting: { ...g.meeting!, early: undefined } };
+};
 const armed = (): Game => ({
   ...lane(), equipment: { drone: true, pulse: true, rack: true, rail: true, suite: true },
   upgrades: { mounts: 2 }, salvos: 2,
@@ -185,5 +195,133 @@ describe('Raider intercept on the orbital chart', () => {
     expect(ok(payToll(incoming)).purse).toBe(g.purse - g.meeting!.toll);
     expect(ok(run(incoming, 2)).meeting).toBeUndefined();
     expect(skirmish({ ...g, meeting: { ...g.meeting!, site: 'claim' } }, clear, g.at)).toBeUndefined();
+  });
+});
+
+describe('Passive intercept watch', () => {
+  it('spots the courier on passive IR before the toll and gives the suite more warning', () => {
+    const g = warning();
+    const stock = plot(g);
+    expect(stock.early).toBe(true);
+    expect(stock.t.distance).toBeCloseTo(QUIET_RANGE, 2);
+    expect(stock.report?.source).toBe('Infrared');
+    const boosted = plot({ ...g, equipment: { suite: true } });
+    expect(boosted.t.distance).toBeGreaterThan(stock.t.distance);
+    expect(boosted.step.toContact).toBeGreaterThan(stock.step.toContact);
+    expect(refusal(order(g, 'gun', clear, g.at))).toBeTruthy();
+    const hail = until(g, p => !p.early);
+    expect(plot(hail).t.elapsed).toBeCloseTo(stock.step.toContact);
+    expect(plot(hail).report).toBeUndefined();
+    expect(plot(hail).t.distance).toBe(plot(lane()).t.distance);
+    expect(refusal(order(hail, 'cold', clear, g.at))).toBeTruthy();
+  });
+
+  it('gets no early warning through a body', () => {
+    const g = warning();
+    const masks = [{ name: 'Ceres', radius: 100, at: relative(plot(g).t.distance / 2, plot(g).angle) }];
+    expect(skirmish(g, { masks }, g.at)?.early).toBe(false);
+    expect(refusal(order(g, 'cold', { masks }, g.at))).toBeTruthy();
+  });
+
+  it('cuts radar, hides the radiators and shifts the local track on a finite gas supply', () => {
+    const g = { ...warning(), radar: true };
+    const cold = send(g, 'cold');
+    expect(cold.radar).toBe(false);
+    expect(plot(cold).signature).toBe(silentRange(magpie.metres));
+    expect(plot(cold).report?.source).toBe('Infrared');
+    expect(plot({ ...cold, fuel: 12000 }).drift.impulse).toBeLessThan(plot(cold).drift.impulse);
+    const port = reload(send(cold, 'port'));
+    const starboard = send(cold, 'starboard');
+    expect(plot(port).drift.charges).toBe(1);
+    expect(plot(port).drift.offset).toBe(-plot(starboard).drift.offset);
+    expect(plot(port).angle).toBeGreaterThan(plot(starboard).angle);
+    expect(plot(port).drift.coast.chance).toBe(plot(cold).drift.port.chance);
+    const more = send(port, 'port'), cancel = send(port, 'starboard');
+    expect(plot(cancel).drift.speed).toBe(0);
+    expect(plot(more).drift.coast.chance).toBeGreaterThan(plot(cancel).drift.coast.chance);
+    for (const action of ['cold', 'port', 'starboard', 'radar', 'pulse', 'launch'] as const)
+      expect(refusal(order(more, action, clear, more.at))).toBeTruthy();
+    expect(more.fuel).toBe(g.fuel);
+    expect(more.at).toBe(g.at);
+  });
+
+  it('settles a silent escape once, without a toll or salvage, or resumes the same encounter', () => {
+    const outcomes = new Set<string>();
+    for (let seed = 0; seed < 24; seed++) {
+      const g = warning(seed);
+      const drift = send(send(send(g, 'cold'), 'port'), 'port');
+      const end = until(drift, p => !p.early);
+      expect(plot(until(reload(drift), p => !p.early)).t).toEqual(plot(end).t);
+      outcomes.add(plot(end).t.escape ?? 'found');
+      if (!plot(end).t.escape) {
+        expect(plot(end).t.drift).toBeUndefined();
+        expect(end.meeting?.id).toBe(g.meeting?.id);
+        continue;
+      }
+      const clear = send(reload(end), 'finish');
+      expect(clear.meeting).toBeUndefined();
+      expect(clear.purse).toBe(g.purse);
+      expect(clear.hold).toEqual(g.hold);
+      expect(clear.tally.meetings).toBe(g.tally.meetings + 1);
+    }
+    expect(outcomes).toEqual(new Set(['slipped', 'found']));
+  });
+});
+
+describe('Distress channel', () => {
+  const post = (id: string, km: number) => ({ body: { id }, position: [km, 0, 0] as [number, number, number] });
+  const calls = distressRoutes(CYCLE_ANCHOR_JD, [0, 0, 0], [post('ceres', 1000), post('earth', AU_KM)], []);
+  const call = (g: Game, route: DistressRoute) => ok(order(g, route.channel, { masks: [], routes: [route] }, g.at));
+
+  it('picks the nearest port watch and an available naval group, accounting for light time and blocked links', () => {
+    const [guard, fleet] = calls;
+    expect(guard.channel).toBe('guard');
+    expect(guard.ship).toBe('OWC Cerealia');
+    expect(fleet.channel).toBe('navy');
+    expect(fleet.force).toBe('Earth Navy');
+    expect(fleet.ship).not.toBe('EAS Concord');
+    expect(fleet.reply).toBeGreaterThan(guard.reply);
+    expect(fleet.arrival).toBeGreaterThan(DAY);
+    expect(fleet.arrival).toBeGreaterThan(fleet.reply);
+    const screen = [{ name: 'Moon', radius: 50, at: post('moon', 400).position }];
+    expect(distressRoutes(CYCLE_ANCHOR_JD, [0, 0, 0], [post('earth', AU_KM)], screen)).toEqual([]);
+    const nearest = distressRoutes(CYCLE_ANCHOR_JD, [0, 0, 0], [post('earth', 10000), post('mars', 2000)], []);
+    expect(nearest.find(r => r.channel === 'guard')?.force).toBe('Phobos Watch');
+  });
+
+  it('reveals the ship, preserves the pending call through reload and stops at the radio reply', () => {
+    const g = send(send(warning(), 'cold'), 'port');
+    const route = { ...calls[1], reply: 85, chance: 100 };
+    const sent = reload(call(g, route));
+    expect(plot(sent).t.drift).toBeUndefined();
+    expect(plot(sent).replyIn).toBe(85);
+    expect(refusal(order(sent, 'guard', { ...clear, routes: calls }, g.at))).toBeTruthy();
+    expect(refusal(order(sent, 'cold', clear, g.at))).toBeTruthy();
+    const heard = send(sent, 'advance');
+    expect(plot(heard).t.elapsed).toBe(plot(g).t.elapsed + route.reply);
+    expect(plot(heard).t.escape).toBe('warned');
+    const safe = send(reload(heard), 'finish');
+    expect(safe.purse).toBe(g.purse);
+    expect(safe.log[0].text).toContain(route.ship);
+    expect(refusal(order(safe, 'finish', clear, g.at))).toBeTruthy();
+  });
+
+  it('keeps the courier closing after an ignored challenge until a nearby cutter actually arrives', () => {
+    const route = { ...calls[0], chance: 0 };
+    const answer = send(call(warning(), route), 'advance');
+    expect(plot(answer).replyIn).toBe(0);
+    expect(plot(answer).done).toBe(false);
+    const arrival = until(reload(answer), p => p.done);
+    expect(plot(arrival).t.elapsed).toBeCloseTo(route.arrival);
+    expect(plot(arrival).t.escape).toBe('rescued');
+  });
+
+  it('allows a late call but exposes our position to the raider before the answer arrives', () => {
+    const g = lane();
+    expect(refusal(order(g, 'navy', clear, g.at))).toBeTruthy();
+    const exposed = send(call(g, calls[1]), 'advance');
+    expect(plot(exposed).replyIn).toBeGreaterThan(0);
+    expect(plot(exposed).incoming).toBe(true);
+    expect(ok(payToll(exposed)).meeting).toBeUndefined();
   });
 });

@@ -150,7 +150,14 @@ export const gameSchema = v.object({
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(v.object({
     id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id),
+    early: v.optional(v.boolean()),
     skirmish: v.optional(v.object({
+      drift: v.optional(v.object({ offset: n, speed: n, charges: v.pipe(count, v.integer(), v.maxValue(2)) })),
+      distress: v.optional(v.object({
+        channel: v.picklist(['guard', 'navy']), force: text, ship: text, port: text,
+        sent: count, reply: count, arrival: count, chance: v.pipe(count, v.maxValue(100)),
+      })),
+      escape: v.optional(v.picklist(['slipped', 'warned', 'rescued'])),
       turn: v.pipe(count, v.integer()), elapsed: count, distance: count, hull: count, startedHull: count,
       droneAt: v.optional(count), pulseUntil: v.optional(count), shot: v.boolean(),
       volley: v.picklist(['ready', 'incoming', 'spent']), log: v.array(text),
