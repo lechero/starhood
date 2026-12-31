@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { payBerth } from '~/lib/uncharted/harbour';
 import { accept, firstOffers, load } from '~/lib/uncharted/jobs';
-import { stations } from '~/lib/uncharted/stations';
+import { conversation, stations } from '~/lib/uncharted/stations';
 import { lying, ok } from '~/lib/uncharted/test-kit';
 import { towns } from '~/lib/uncharted/towns';
-import { podDeck, workWaiting } from './station-pods';
+import { podDeck, podHost, workWaiting } from './station-pods';
 
 it('points every local pod and the owner at the same floor as the lift', () => {
   for (const station of stations) {
@@ -14,6 +14,25 @@ it('points every local pod and the owner at the same floor as the lift', () => {
     }
   }
   expect(podDeck(undefined, 'harbour')).toBeUndefined();
+});
+
+it('uses the local counter art without duplicating the same host on the ring', () => {
+  for (const station of stations) {
+    const town = towns[station.town];
+    const visible = new Set<string>();
+    for (const door of town.places) {
+      const host = podHost(town, station, door);
+      if (door === 'yard' && town.keepers.yard === town.keepers.harbour) {
+        expect(host).toBeUndefined();
+      } else {
+        expect(host?.portrait).toBe(conversation(station, door)?.portrait);
+        expect(visible.has(host!.portrait)).toBe(false);
+        visible.add(host!.portrait);
+      }
+    }
+    expect(podHost(town, station, 'office')).toBeUndefined();
+  }
+  expect(podHost(towns.highport, undefined, 'jobs')).toEqual({ portrait: '/uncharted/keepers/agent.webp', standing: true });
 });
 
 it('lights doors for work at this stop and clears them after service', () => {

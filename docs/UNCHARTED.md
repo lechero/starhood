@@ -20,7 +20,7 @@ During a skip, your room shrinks to the lower left. The camera closes in on the 
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
-While berthed, tap the ship button to fan out the station’s departments. Tap a pod to visit its counter. A gold light marks a counter with something waiting for you. Tap the port name or **Go ashore** for the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
+While berthed, tap the ship button to fan out the station’s departments. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. Tap the port name or **Go ashore** for the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
 On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. Tap Pip for advice and swipe the bottom strip to check your stores and cargo. Tap the corners icon for a closer look at the room.
 
