@@ -43,6 +43,7 @@ import { captainOf } from '~/lib/uncharted/captains';
 import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
 import { CaptainBook } from './Reputation';
+import { BerthMenu } from './BerthMenu';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
@@ -260,7 +261,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     convoyPhase() ?? (props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
     crossing() ? (props.deck.status().phase === 'braking' ? 'approach' : 'crossing') : 'deck');
   const expanded = createMemo(() => {
-    if (props.ui.board() || props.deck.sheet() || props.deck.fan.open()) return false;
+    if (props.ui.board() || props.deck.sheet() || props.deck.fan.open() || props.deck.camera.open()) return false;
     const g = game();
     if (g.meeting || g.signal || unread(g)) return false;
     const last = choice();
@@ -269,13 +270,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   });
   const togglePip = () => {
     if (props.ui.board()) props.ui.setBoard(undefined);
-    if (props.deck.sheet() || props.deck.fan.open()) props.deck.change();
+    if (props.deck.sheet() || props.deck.fan.open() || props.deck.camera.open()) props.deck.change();
     setChoice({ seed: game().seed, ashore: game().tally.ashore, view: view(), open: !expanded() });
+  };
+  const toggleCourse = () => {
+    props.ui.setBoard(undefined);
+    props.deck.change(props.deck.sheet() === 'course' ? undefined : 'course');
   };
   const advice = createMemo(() => {
     if (props.deck.preview()) return {
       label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
-      run: () => sheetOf('course'),
+      run: toggleCourse,
     };
     const captain = alongside(props.deck, false);
     if (captain) return {
@@ -310,6 +315,11 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (order && status.planning && props.deck.sheet() === 'course' && reviewingOrder(order, props.deck.mark())) return;
     return order;
   });
+  const berth = () => !props.deck.preview() && game().call?.town;
+  const shuttleSummary = () => {
+    const runs = runsOf(game());
+    return runs.length ? runs.length + ' flying · ' + hoursLeft(runs[0].until - now()) : undefined;
+  };
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
   /** One of her boards, with whatever sheet or fan the deck had up put away. */
@@ -321,11 +331,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const boardTitle = () => {
     const key = props.ui.board();
     return !key ? 'Flight deck' : key === 'port' ? 'Status' : key[0].toUpperCase() + key.slice(1);
-  };
-  /** One of the deck's own sheets, in place of a board of hers. */
-  const sheetOf = (key: 'course' | 'view') => {
-    props.ui.setBoard(undefined);
-    props.deck.change(props.deck.sheet() === key ? undefined : key);
   };
   return (
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
@@ -343,16 +348,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <span>Status</span>
         </button>
         <button
-          data-tool="view"
-          title="Camera and overlays"
-          aria-label="View"
-          aria-expanded={props.deck.sheet() === 'view' ? 'true' : 'false'}
-          onClick={() => sheetOf('view')}
-        >
-          <DeckIcon name="layers" size={20} />
-          <span>View</span>
-        </button>
-        <button
           data-tool="settings"
           title="Settings, and starting again"
           aria-label="Settings"
@@ -361,6 +356,19 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         >
           <Icon name="settings" size={20} />
           <span>Settings</span>
+        </button>
+        <button
+          data-tool="view"
+          class="uc-view-key"
+          title="View · Camera, zoom and overlays"
+          aria-label="View"
+          aria-expanded={props.deck.camera.open() || props.deck.sheet() === 'view' ? 'true' : 'false'}
+          onClick={() => {
+            props.ui.setBoard(undefined);
+            props.deck.camera.toggle();
+          }}
+        >
+          <DeckIcon name={props.deck.camera.open() ? 'close' : 'layers'} size={21} />
         </button>
       </nav>
       <button
@@ -385,13 +393,13 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         <Advisor
           mark={mark()} open={expanded()} toggle={togglePip}
           purse={cr(game().purse)} ledger={() => board('ledger')}
-          course={() => sheetOf('course')} courseOpen={props.deck.sheet() === 'course'} step={advice()}
+          course={toggleCourse} courseOpen={props.deck.sheet() === 'course'} step={advice()}
           port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
         />
         <DockKey compact deck={props.deck} ui={props.ui} />
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'story'}>
-        <Show when={!expanded() && props.ui.board() !== 'story'}>
+        <Show when={!expanded() && props.ui.board() !== 'story' && !berth()}>
           <Show when={!props.deck.preview()} fallback={
             <div class="sb-track uc-track uc-preview" role="status">
               <Glyph name="orbit" size={17} />
@@ -404,7 +412,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
                 <Icon name="hull" size={17} />
                 <span>
                   <small>Status · {day(now())}</small>
-                  <b>{runsOf(game()).length ? runsOf(game()).length + ' flying · ' + hoursLeft(runsOf(game())[0].until - now()) : ways.where()}</b>
+                  <b>{shuttleSummary() ?? ways.where()}</b>
                 </span>
               </button>
               <button class="sb-track-go uc-track-purse" aria-label={'Purse ' + cr(game().purse)} title="The purse and the ledger · E" onClick={() => board('ledger')}>
@@ -441,9 +449,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           {(call) => <Radio call={call()} open={() => board('port', false)} />}
         </Show>
       </div>
-      <div class="am-dock">
+      <div class="am-dock" data-berthed={!!berth()}>
         {props.deck.leg()}
-        <ShipKey open={props.deck.fan.open()} toggle={props.deck.fan.toggle} controls="uc-stations" hull={hull()} fuel={tank()} />
+        <ShipKey
+          open={props.deck.fan.open()} toggle={props.deck.fan.toggle}
+          berth={berth() ? [ways.where(), day(now()), cr(game().purse), shuttleSummary()].filter(Boolean).join(' · ') : undefined}
+          controls={berth() ? 'uc-stations uc-keepers' : 'uc-stations'}
+          hull={hull()} fuel={tank()}
+        />
         <StationFan
           id="uc-stations"
           open={props.deck.fan.open()}
@@ -457,6 +470,26 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             props.deck.helm.take();
           }}
         />
+        <Show when={berth()}>
+          {port => (
+            <BerthMenu
+              town={towns[port()]} owner={stationAt(port(), props.deck.status())?.owner ?? ownerAt(port())}
+              open={props.deck.fan.open()} day={day(now())} purse={cr(game().purse)}
+              flights={shuttleSummary()} order={trackOrder()} word={ways.goWord}
+              status={() => board('port', false)} ledger={() => board('ledger')}
+              enter={place => {
+                props.deck.change();
+                props.ui.setBoard(undefined);
+                ways.ashore(place);
+              }}
+              go={order => {
+                props.deck.change();
+                props.ui.setBoard(undefined);
+                ways.go(order);
+              }}
+            />
+          )}
+        </Show>
       </div>
     </Show>
   );

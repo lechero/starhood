@@ -10,6 +10,8 @@ import {
   type AdmiralScale,
   type SmartFit,
 } from '~/engine/admiral-zoom';
+import type { ShipPerspective } from '~/engine/ship-view';
+import { DeckIcon } from './deck-icons';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
 
@@ -30,6 +32,12 @@ export function AdmiralRuler(props: {
   changeUnits: (unit: DistanceUnit) => void;
   battleRadius?: number;
   vertical?: boolean;
+  camera?: {
+    open: boolean;
+    perspective: ShipPerspective;
+    orient: (angle: 'top' | 'angled') => void;
+    more: () => void;
+  };
   canRoute: boolean;
   toggleGrid?: () => void;
   gridHold?: string;
@@ -79,6 +87,7 @@ export function AdmiralRuler(props: {
   const active = () => smartBand(scale(), props.route);
   const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
   const nextView = () => nextSmartFit(fits(), index(), false);
+  const closeUp = () => fits().find(fit => fit.name === 'Ship');
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
   const name = () => (props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);
   const selection = () => {
@@ -94,6 +103,32 @@ export function AdmiralRuler(props: {
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <Show when={props.vertical}>
+        <Show when={props.camera?.open}>
+          <div class="ad-camera" role="group" aria-label="View shortcuts">
+            <button title="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
+              onClick={() => props.camera?.orient('top')}>
+              <DeckIcon name="above" size={23} /> Top down
+            </button>
+            <button title="Perspective" aria-pressed={props.camera?.perspective === 'angled' ? 'true' : 'false'}
+              onClick={() => props.camera?.orient('angled')}>
+              <DeckIcon name="tilted" size={23} /> Perspective
+            </button>
+            <button title="Close up on the selected ship" disabled={!closeUp()}
+              onClick={() => { const ship = closeUp(); if (ship) props.frame(ship); }}>
+              <DeckIcon name="ship" size={23} /> Close up
+            </button>
+            <button title={advance()} aria-label={advance()} onClick={() => props.frame(nextView())}>
+              <Glyph name="forward" size={22} /> Smart zoom
+            </button>
+            <button title={props.gridHold ?? 'Toggle grid at this range'} aria-pressed={active() === 'Local' ? 'true' : 'false'}
+              aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
+              <Glyph name="cube" size={22} /> Grid
+            </button>
+            <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
+              <DeckIcon name="layers" size={22} /> More
+            </button>
+          </div>
+        </Show>
         <div class="ad-layers">
           <button title={props.gridHold ?? 'Toggle grid at this range'} aria-label="Grid"
             aria-pressed={active() === 'Local' ? 'true' : 'false'}

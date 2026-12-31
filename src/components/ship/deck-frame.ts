@@ -37,6 +37,8 @@ export interface DeckFrame {
   helm: { ready(): boolean; shown(): boolean; inHand(): boolean; take(): void };
   /** The fan of stations over the ship's key. The deck keeps it, so it closes when a tray or a sheet opens. */
   fan: { open(): boolean; toggle(): void };
+  /** The View key opens the shortcuts on the chart, or the full camera sheet in other views. */
+  camera: { open(): boolean; toggle(): void };
   /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
   mark: () => CourseMark | undefined;
   status: () => DeckStatus;
