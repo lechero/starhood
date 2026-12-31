@@ -94,10 +94,18 @@ export function LaunchWindows(props: {
   createEffect(() => sequence().indexOf(selected()), index => {
     const button = timeline.children[index] as HTMLButtonElement | undefined;
     if (!button) return;
-    const list = timeline.clientHeight < timeline.scrollHeight ? timeline : sheet;
-    const top = button.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    if (top < 0 || top + button.offsetHeight > list.clientHeight)
-      list.scrollTop += top - (list.clientHeight - button.offsetHeight) / 2;
+    // Rotation moves scrolling between the entire sheet and just the list.
+    // Keep the highlighted time beside its preview in either layout.
+    const reveal = () => {
+      const list = timeline.clientHeight < timeline.scrollHeight ? timeline : sheet;
+      const top = button.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      if (top < 0 || top + button.offsetHeight > list.clientHeight)
+        list.scrollTop += top - (list.clientHeight - button.offsetHeight) / 2;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(timeline);
+    observer.observe(sheet);
+    return () => observer.disconnect();
   });
   const value = (n: number) => goal() === 'arrival' ? span(n - start()) : goal() === 'fuel' ? kg(n) : cr(n);
   const delta = () => {
