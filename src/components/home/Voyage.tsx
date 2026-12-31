@@ -1,139 +1,210 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, onSettled } from 'solid-js';
 
 import { Glyph } from '~/components/ui/icons';
-import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '~/router';
+import { chapters, labels } from './film/chapters';
+import { mayFilm } from './film/motion';
+import { wind } from './film/winder';
+import { Star } from './Masthead';
 
-const ports = [
-  {
-    world: 'Earth',
-    port: 'Highport',
-    image: 'rooms/core-jobs',
-    small: '-small',
-    widths: [640, 1280],
-    alt: 'The job board at Highport overlooking the docks',
-    title: 'Your name is on the papers.',
-    story: `You own ${magpie.name}, a ${magpie.class}-class freighter. You’ve got four officers and ${OPENING_PURSE.toLocaleString('en-US')} credits. A survey team needs passage to the Moon. Can you fit their gear alongside a load of machinery?`,
-  },
-  {
-    world: 'Moon',
-    port: 'Shackleton Port',
-    image: 'stations/moon-day',
-    small: '-small',
-    widths: [624, 1248],
-    alt: 'Fuel tanks and gantries above the lunar surface',
-    title: 'Get paid both ways.',
-    story:
-      'Unload the machinery, settle the crew’s wages and check the price of metals. A full hold on the way back to Earth might pay for a faster drive.',
-  },
-  {
-    world: 'Mars',
-    port: 'Phobos Yard',
-    image: 'grounds/phobos-yard-wide',
-    small: '-small',
-    widths: [960, 1920],
-    alt: 'The red disk of Mars beyond the yard’s glass roof',
-    title: 'How much is a day worth?',
-    story:
-      'A slower burn saves fuel, but your crew eats and draws wages every day. Plot a course to Ceres and decide how long you can afford to spend beyond the patrol line.',
-  },
-  {
-    world: 'Ceres',
-    port: 'Occator Exchange',
-    image: 'rooms/frontier-claims',
-    small: '-small',
-    widths: [640, 1280],
-    alt: 'A holographic survey of asteroids at the claims office',
-    title: 'Put your name on a rock.',
-    story:
-      'Buy a claim, send your shuttle out to drill and find a market for the ore. For once, the cargo coming through the airlock is yours from the start.',
-  },
-];
+/** A line in words, so that they can come in one after another. */
+function Words(props: { of: string }) {
+  return (
+    <For each={props.of.split(' ')}>
+      {(word, i) => (
+        <>
+          <span class="vm-word" style={{ '--w': `${i()}` }}>
+            {word}
+          </span>{' '}
+        </>
+      )}
+    </For>
+  );
+}
 
-/** The first voyage, port by port. A freighter flies the way on the map: she
- * burns, turns over half way and brakes with her drive ahead of her. */
-export function Voyage() {
-  const [stop, setStop] = createSignal(0);
-  const [leg, setLeg] = createSignal({ count: 0, back: false });
-  const here = () => ports[stop()];
-  const go = (to: number) => {
-    if (to === stop()) return;
-    setLeg({ count: leg().count + 1, back: to < stop() });
-    setStop(to);
+/**
+ * The first voyage. With motion it is a film behind the page that the
+ * scrollbar winds on, and the words stand still in front of it. Without
+ * motion, or without WebGL, the same words are a page with pictures.
+ */
+export function Voyage(props: { curtain: () => HTMLElement }) {
+  let stage!: HTMLDivElement, canvas!: HTMLCanvasElement, finale!: HTMLElement, bar!: HTMLElement;
+  const sections: HTMLElement[] = [],
+    tags: HTMLElement[] = [];
+  const [filming, setFilming] = createSignal(false);
+  let reel: ReturnType<typeof wind> | undefined, typing: ReturnType<typeof setTimeout> | undefined;
+
+  onSettled(() => {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const home = stage.parentElement!;
+    let failed = false;
+    const start = () => {
+      const on = mayFilm() && !failed;
+      // Without the film the page is a lot shorter: stay with the chapter that was in view.
+      const near =
+        !on && home.classList.contains('vm-filming') && window.scrollY > window.innerHeight
+          ? [...sections, finale].findLast((part) => part.getBoundingClientRect().top < window.innerHeight * 0.6)
+          : undefined;
+      home.classList.toggle('vm-filming', on);
+      near?.scrollIntoView({ behavior: 'instant', block: 'center' });
+      setFilming(on);
+      if (on && !reel)
+        reel = wind({
+          canvas,
+          finale,
+          bar,
+          curtain: props.curtain(),
+          chapters: sections,
+          labels: tags,
+          onFail() {
+            failed = true;
+            start();
+          },
+        });
+      else if (!on) {
+        reel?.dispose();
+        reel = undefined;
+      }
+    };
+    calm.addEventListener('change', start);
+    start();
+    return () => {
+      calm.removeEventListener('change', start);
+      clearTimeout(typing);
+      reel?.dispose();
+    };
+  });
+
+  const carve = (name: string) => {
+    clearTimeout(typing);
+    typing = setTimeout(() => reel?.write(name), 420);
   };
 
   return (
-    <section id="voyage" class="vm-voyage" aria-labelledby="voyage-title">
-      <header>
-        <p class="vm-kicker">Uncharted</p>
-        <h2 id="voyage-title">From Earth to the Belt</h2>
-      </header>
-      <div class="vm-route" role="group" aria-label="Preview a port" style={{ '--stop': `${stop()}` }}>
-        <For each={ports}>
-          {(port, i) => (
-            <button type="button" aria-pressed={i() === stop() ? 'true' : 'false'} onClick={() => go(i())}>
-              <span class="vm-globe" aria-hidden="true">
-                <i style={{ 'background-image': `url(/worlds/${port.world.toLowerCase()}-small.webp)` }} />
-              </span>
-              {port.world}
-            </button>
+    <>
+      <div ref={stage} class="vm-stage" aria-hidden="true">
+        <canvas ref={canvas} />
+      </div>
+      <div id="voyage" class="vm-voyage" role="region" aria-labelledby="voyage-title">
+        <header>
+          <p class="vm-kicker">Uncharted</p>
+          <h2 id="voyage-title">From Earth to the Belt</h2>
+        </header>
+        <For each={chapters}>
+          {(chapter, i) => (
+            <section
+              ref={(element: HTMLElement) => (sections[i()] = element)}
+              class="vm-chapter"
+              id={chapter.id}
+              aria-labelledby={`${chapter.id}-title`}
+            >
+              <div class="vm-panel">
+                <img
+                  class="vm-view"
+                  src={`/uncharted/${chapter.image}-small.webp`}
+                  srcset={`/uncharted/${chapter.image}-small.webp ${chapter.widths[0]}w, /uncharted/${chapter.image}.webp ${chapter.widths[1]}w`}
+                  sizes="(max-width: 760px) 92vw, 30rem"
+                  alt={chapter.alt}
+                  loading="lazy"
+                />
+                <div class="vm-story">
+                  <p class="vm-kicker">{chapter.port}</p>
+                  <h3 id={`${chapter.id}-title`}>
+                    <Words of={chapter.title} />
+                  </h3>
+                  <p class="vm-tale">{chapter.story}</p>
+                  {chapter.id === 'ceres' && (
+                    <label class="vm-name">
+                      <span>Name on the claim</span>
+                      <input
+                        type="text"
+                        maxlength={14}
+                        placeholder="Your name"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                        disabled={!filming()}
+                        onInput={(event) => carve(event.currentTarget.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+              {chapter.id === 'earth' && (
+                <ul class="vm-labels" aria-label={`${magpie.name} at a glance`}>
+                  <For each={labels}>
+                    {(label, k) => (
+                      <li ref={(element: HTMLElement) => (tags[k()] = element)} class={`vm-label vm-at-${label.at}`}>
+                        <span>
+                          <b>{label.head}</b> {label.text}
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              )}
+            </section>
           )}
         </For>
-        {/* Two names for one flight, so that the next one starts from the top. */}
-        <div
-          class={[
-            'vm-courier',
-            {
-              'vm-back': leg().back,
-              'vm-odd': leg().count % 2 === 1,
-              'vm-even': leg().count > 0 && leg().count % 2 === 0,
-            },
-          ]}
-          aria-hidden="true"
-        >
-          <svg viewBox="-34 -12 60 24" width="80" height="32">
-            <path class="vm-plume" d="M-15 -3.4 L-34 0 L-15 3.4Z" fill="#8BE4FF" />
-            <path d="M-15 -5h5v-3h13v3h7l9 3.4v3.2L10 5H3v3h-13V5h-5Z" fill="#DCE5F2" />
-            <path d="M-8 -8h9v16h-9Z" fill="#5E7894" />
-            <path d="M11 -2.4l5 1.6v1.6l-5 1.6Z" fill="#0A1A2E" />
-          </svg>
-        </div>
       </div>
-      <div class="vm-stop">
-        <div class="vm-view">
-          <For each={ports}>
-            {(port, i) => (
-              <img
-                class={{ 'vm-shown': i() === stop() }}
-                src={`/uncharted/${port.image}${port.small}.webp`}
-                srcset={`/uncharted/${port.image}${port.small}.webp ${port.widths[0]}w, /uncharted/${port.image}.webp ${port.widths[1]}w`}
-                sizes="(max-width: 760px) 92vw, 60vw"
-                alt={port.alt}
-                aria-hidden={i() === stop() ? undefined : 'true'}
-                loading="lazy"
-              />
-            )}
-          </For>
-        </div>
-        <div class="vm-story" aria-live="polite">
-          <Show when={here()} keyed>
-            {(port) => (
-              <div>
-                <p class="vm-kicker">{port.port}</p>
-                <h3>{port.title}</h3>
-                <p>{port.story}</p>
-              </div>
-            )}
-          </Show>
-          <a href={paths.uncharted()}>
-            Take command of {magpie.name} <Glyph name="right" />
+
+      <section ref={finale} class="vm-finale" aria-labelledby="finale-title">
+        <div class="vm-badge">
+          <Star id="vm-flash-end" />
+          <h2 id="finale-title">Where to, captain?</h2>
+          <p>
+            Every fortune out there started with one load. <span>{magpie.name} is waiting at Highport.</span>
+          </p>
+          <div class="vm-go">
+            <a class="vm-play" href={paths.uncharted()}>
+              Play Uncharted <Glyph name="right" size={22} />
+            </a>
+          </div>
+          <a class="vm-credits" href="/worlds/credits.txt" target="_blank" rel="noopener">
+            Map credits
           </a>
         </div>
-      </div>
-      <a class="vm-credits" href="/worlds/credits.txt" target="_blank" rel="noopener">
-        Map credits
-      </a>
-    </section>
+      </section>
+
+      <nav ref={bar} class="vm-bar" aria-label="The first voyage">
+        <div class="vm-route">
+          <For each={chapters}>
+            {(chapter) => (
+              <a href={`#${chapter.id}`}>
+                <span class="vm-globe" aria-hidden="true">
+                  <i style={{ 'background-image': `url(/worlds/${chapter.id}-small.webp)` }} />
+                </span>
+                {chapter.world}
+              </a>
+            )}
+          </For>
+          <div class="vm-courier" aria-hidden="true">
+            <svg viewBox="-34 -12 60 24" width="44" height="18">
+              <path class="vm-plume" d="M-15 -3.4 L-34 0 L-15 3.4Z" fill="#8BE4FF" />
+              <path d="M-15 -5h5v-3h13v3h7l9 3.4v3.2L10 5H3v3h-13V5h-5Z" fill="#DCE5F2" />
+              <path d="M-8 -8h9v16h-9Z" fill="#5E7894" />
+              <path d="M11 -2.4l5 1.6v1.6l-5 1.6Z" fill="#0A1A2E" />
+            </svg>
+          </div>
+        </div>
+        <dl class="vm-log" aria-hidden="true">
+          <div>
+            <dt>From Earth</dt>
+            <dd data-distance>400 km</dd>
+          </div>
+          <div>
+            <dt>Signal home</dt>
+            <dd data-delay>no delay</dd>
+          </div>
+        </dl>
+        <a class="vm-board" href={paths.uncharted()}>
+          <span>
+            Play<i> Uncharted</i>
+          </span>
+          <Glyph name="right" size={18} />
+        </a>
+      </nav>
+    </>
   );
 }

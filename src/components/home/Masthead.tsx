@@ -30,11 +30,11 @@ function Letters(props: { of: readonly (readonly [number, string])[]; from: numb
 }
 
 /** The star with its two worlds. Each has a twin on top of the star, seen while it passes in front. */
-export function Star() {
+export function Star(props: { id: string }) {
   return (
     <svg class="vm-star" viewBox="-42 -9 244 172" fill="none" aria-hidden="true">
       <defs>
-        <radialGradient id="vm-flash">
+        <radialGradient id={props.id}>
           <stop offset="0" stop-color="#FFF6E0" />
           <stop offset=".25" stop-color="#FFBE5C" stop-opacity=".55" />
           <stop offset="1" stop-color="#FFBE5C" stop-opacity="0" />
@@ -54,7 +54,7 @@ export function Star() {
         <circle class="vm-world" r="4.7" fill="#FFBE5C" />
         <circle class="vm-world vm-inner" r="3.8" fill="#F5E9CE" />
       </g>
-      <circle class="vm-flash" cx="80" cy="77" r="84" fill="url(#vm-flash)" />
+      <circle class="vm-flash" cx="80" cy="77" r="84" fill={`url(#${props.id})`} />
       <path class="vm-shard vm-top" fill="#F5E9CE" d="M80 0 102 63 93 75 80 43 67 75 58 63Z" />
       <path class="vm-shard vm-left" fill="#FFBE5C" d="M4 72 39 61 33 82Z" />
       <path class="vm-shard vm-right" fill="#FFBE5C" d="M156 72 121 61 127 82Z" />

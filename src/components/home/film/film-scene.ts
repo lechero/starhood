@@ -1,0 +1,846 @@
+import {
+  AddEquation,
+  Camera,
+  CustomBlending,
+  DataTexture,
+  DepthTexture,
+  DoubleSide,
+  GLSL3,
+  Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  LinearSRGBColorSpace,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  NoColorSpace,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  PlaneGeometry,
+  Quaternion,
+  RawShaderMaterial,
+  RepeatWrapping,
+  Scene,
+  SphereGeometry,
+  Texture,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  type BufferGeometry,
+  type IUniform,
+  type Object3D,
+} from 'three';
+
+import { shuttleShape } from '../highport/shuttle-model';
+import { claimPlate, PLAQUE } from './claim-plate';
+import {
+  BELT_VERTEX,
+  CLOUD_FRAGMENT,
+  CRATER_FRAGMENT,
+  DUST_VERTEX,
+  INK_FRAGMENT,
+  LIGHT_FRAGMENT,
+  LIGHT_VERTEX,
+  ORBIT_FRAGMENT,
+  SKY_FRAGMENT,
+  SKY_VERTEX,
+  STAR_FRAGMENT,
+  STAR_VERTEX,
+  STEEL_FRAGMENT,
+  STEEL_VERTEX,
+  WORLD_FRAGMENT,
+} from './film-shaders';
+import { CLAIM, filmAt, LAST, PHOBOS, PORT, smooth, WORLDS, type V3 } from './flight-plan';
+import { portShape, ringShape, yardShape } from './port-shapes';
+import { dice, field, rockShape, strewn } from './rock-shapes';
+import { BELLS, POINTS, windfallShape } from './windfall-shape';
+
+const CYAN = [0.5, 0.86, 1],
+  WHITE = [0.92, 0.98, 1],
+  RED = [1, 0.24, 0.2],
+  GREEN = [0.27, 1, 0.75],
+  WARM = [1, 0.74, 0.5];
+const FAR = 60_000,
+  NEAR = 0.3,
+  ROOM = 150;
+
+const raw = (
+  vertexShader: string,
+  fragmentShader: string,
+  uniforms: Record<string, IUniform>,
+  defines: Record<string, unknown> = {},
+) =>
+  new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: `precision highp float;\nin vec3 position;\n${vertexShader}`,
+    fragmentShader,
+    uniforms,
+    defines,
+    depthTest: false,
+    depthWrite: false,
+    blending: NoBlending,
+  });
+/** Laid over what is there: `over` hides it by its alpha, `added` only adds light. */
+function blend(material: RawShaderMaterial, how: 'over' | 'added') {
+  material.transparent = true;
+  material.blending = CustomBlending;
+  material.blendEquation = AddEquation;
+  material.blendSrc = OneFactor;
+  material.blendDst = how === 'over' ? OneMinusSrcAlphaFactor : OneFactor;
+  material.side = DoubleSide;
+  return material;
+}
+
+/** Many small quads in one call. */
+function swarm(count: number, parts: Record<string, number>) {
+  const shape = new InstancedBufferGeometry(),
+    quad = new PlaneGeometry(2, 2);
+  shape.setAttribute('position', quad.getAttribute('position'));
+  shape.setIndex(quad.getIndex());
+  const data = {} as Record<string, InstancedBufferAttribute>;
+  for (const [name, size] of Object.entries(parts)) {
+    data[name] = new InstancedBufferAttribute(new Float32Array(count * size), size);
+    shape.setAttribute(name, data[name]);
+  }
+  shape.instanceCount = count;
+  return { shape, data };
+}
+
+const image = (src: string) =>
+  new Promise<HTMLImageElement>((loaded, failed) => {
+    const picture = new Image();
+    picture.onload = () => loaded(picture);
+    picture.onerror = failed;
+    picture.src = src;
+  });
+/** Lets the page breathe between two pieces of work. */
+const breath = () => new Promise<void>((next) => setTimeout(next));
+
+export interface FilmOptions {
+  /** A small or slow machine gets fewer rocks and a plainer hull. */
+  light: boolean;
+  onLost?: () => void;
+}
+
+/** The voyage, drawn for any beat of the film. */
+export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions) {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = LinearSRGBColorSpace;
+  renderer.autoClear = false;
+  renderer.setClearColor(0, 0);
+  const bin: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(thing: T) => (bin.push(thing), thing);
+
+  const quad = keep(new PlaneGeometry(2, 2));
+  const full = (material: RawShaderMaterial, order: number) => {
+    const mesh = new Mesh(quad, keep(material));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    return mesh;
+  };
+
+  // Made once: weather for the Earth, craters for everything else.
+  const plain = new Camera();
+  const bake = (fragment: string, width: number, height: number) => {
+    const target = keep(
+      new WebGLRenderTarget(width, height, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: LinearMipmapLinearFilter,
+        magFilter: LinearFilter,
+        wrapS: RepeatWrapping,
+        wrapT: RepeatWrapping,
+        colorSpace: NoColorSpace,
+      }),
+    );
+    const none = new Vector3(),
+      material = raw(SKY_VERTEX, fragment, { ahead: { value: none }, across: { value: none }, over: { value: none } });
+    const scene = new Scene();
+    scene.add(new Mesh(quad, material));
+    scene.children[0].frustumCulled = false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, plain);
+    renderer.setRenderTarget(null);
+    material.dispose();
+    return target.texture;
+  };
+  const clouds = bake(CLOUD_FRAGMENT, options.light ? 1024 : 2048, options.light ? 512 : 1024);
+  await breath();
+  const ground = bake(CRATER_FRAGMENT, 1024, 1024);
+  await breath();
+
+  // What every pass reads.
+  const sun = new Vector3(0, 1, 0),
+    clock = { value: 0 },
+    rush = { value: 0 };
+  const ahead = new Vector3(),
+    across = new Vector3(),
+    over = new Vector3();
+  const size = new Vector2(1, 1),
+    lens = new Matrix4(),
+    focal = { value: 1 };
+  const rays = { ahead: { value: ahead }, across: { value: across }, over: { value: over } };
+  const streaks = { lens: { value: lens }, size: { value: size }, focal };
+
+  // Behind everything: the sky, the stars and the worlds.
+  const back = new Scene();
+  const glare = { value: 1 };
+  back.add(full(raw(SKY_VERTEX, SKY_FRAGMENT, { ...rays, sun: { value: sun }, glare, rush }), 0));
+
+  const roll = dice(19);
+  const anywhere = (): V3 => {
+    const y = roll() * 2 - 1,
+      a = roll() * Math.PI * 2,
+      r = Math.sqrt(1 - y * y);
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  };
+  const stars = swarm(options.light ? 1100 : 2300, { way: 3, tone: 4 });
+  for (let i = 0; i < stars.shape.instanceCount; i++) {
+    stars.data.way.setXYZ(i, ...anywhere());
+    const warm = roll(),
+      bright = roll() ** 5;
+    stars.data.tone.setXYZW(i, 0.72 + 0.28 * warm, 0.86 + 0.1 * warm, 1 - 0.1 * warm, bright);
+  }
+  const course = new Vector3(0, 0, -1);
+  const starMesh = new Mesh(
+    keep(stars.shape),
+    keep(blend(raw(STAR_VERTEX, STAR_FRAGMENT, { ...streaks, course: { value: course }, rush, time: clock }), 'added')),
+  );
+  starMesh.frustumCulled = false;
+  starMesh.renderOrder = 1;
+  back.add(starMesh);
+
+  const dot = (r: number, g: number, b: number) => {
+    const texture = keep(new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1));
+    texture.needsUpdate = true;
+    return texture;
+  };
+  const first = { earth: dot(16, 40, 90), moon: dot(130, 130, 128), mars: dot(190, 90, 50), ceres: dot(120, 120, 120) };
+  const worlds = WORLDS.map((world, i) => {
+    const turn = new Matrix4().makeRotationY(world.turn).multiply(new Matrix4().makeRotationX(world.tip));
+    const uniforms = {
+      ...rays,
+      at: { value: new Vector3() },
+      sun: { value: sun },
+      air: { value: new Vector3(...world.air) },
+      r: { value: world.r },
+      thick: { value: world.thick },
+      seen: { value: 1 },
+      time: clock,
+      turn: { value: new Matrix3().setFromMatrix4(turn) },
+      map: { value: first[world.name] as Texture },
+      clouds: { value: clouds },
+      ground: { value: ground },
+    };
+    const mesh = full(blend(raw(SKY_VERTEX, WORLD_FRAGMENT, uniforms, { KIND: i }), 'over'), 2 + WORLDS.length - i);
+    back.add(mesh);
+    return { world, uniforms, mesh, spin: turn, asked: false, distance: 0 };
+  });
+  const load = async (one: (typeof worlds)[number]) => {
+    one.asked = true;
+    const texture = new Texture(await image(one.world.map));
+    texture.colorSpace = NoColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.needsUpdate = true;
+    one.uniforms.map.value = keep(texture);
+  };
+
+  // Everything built, and every rock, in a buffer of its own for the ink.
+  const eye = new Camera(),
+    machines = new Scene();
+  const steelUniforms = () => ({
+    sun: { value: sun },
+    fill: { value: new Vector3(0.16, 0.3, 0.62) },
+    dim: { value: 1 },
+    haze: { value: 0 },
+    torch: { value: new Vector4(0, 0, 0, 0) },
+    dots: { value: 1 },
+    time: clock,
+  });
+  const steelOf = (defines: Record<string, unknown> = {}, more: Record<string, IUniform> = {}) => {
+    const material = keep(
+      raw(
+        `in vec3 normal;\nuniform mat4 projectionMatrix, viewMatrix, modelMatrix;\n${STEEL_VERTEX}`,
+        STEEL_FRAGMENT,
+        { ...steelUniforms(), ...more },
+        defines,
+      ),
+    );
+    material.depthTest = material.depthWrite = true;
+    steels.push(material);
+    return material;
+  };
+  const steels: RawShaderMaterial[] = [];
+  const steel = steelOf();
+  const place = (parent: Object3D, shape: BufferGeometry, material = steel) => {
+    const mesh = new Mesh(keep(shape), material);
+    mesh.frustumCulled = false;
+    parent.add(mesh);
+    return mesh;
+  };
+  /** Something that stands at a place in the world, and is only there for a while. */
+  const things: { root: Group; at: V3; from: number; to: number }[] = [];
+  const stand = (at: V3, from: number, to: number) => {
+    const root = new Group();
+    machines.add(root);
+    things.push({ root, at, from, to });
+    return root;
+  };
+
+  // The worlds hide what goes behind them.
+  const hide = keep(
+    raw(
+      `uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+       void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
+      `precision highp float; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b;
+       void main() { a = b = vec4(0.); }`,
+      {},
+    ),
+  );
+  hide.depthTest = hide.depthWrite = true;
+  const ball = keep(new SphereGeometry(1, 96, 64));
+  for (const { at, r, from, to } of WORLDS) {
+    const cover = place(stand(at, from, to), ball, hide);
+    cover.scale.setScalar(r * 0.9985);
+    cover.renderOrder = -1;
+  }
+
+  const windfall = windfallShape(!options.light);
+  const ship = new Group();
+  place(ship, windfall.shape);
+  machines.add(ship);
+  await breath();
+
+  const earth = WORLDS[0];
+  const ring = stand(earth.at, 1.6, 5);
+  const RING = earth.r * 1.075;
+  ring.rotation.set(0.1, 0, -0.2);
+  place(ring, ringShape(RING, 240));
+  const port = stand(PORT.at, 3.4, 5.6);
+  port.rotation.set(0.1, 2.6, 0.06);
+  const hub = place(port, portShape());
+  await breath();
+
+  const boulder = steelOf({ STONE: '', GRAIN: '0.16' });
+  const phobos = stand(PHOBOS.at, 5, 7.7);
+  const moonlet = place(phobos, rockShape(305, 22, PHOBOS.r), boulder);
+  moonlet.rotation.set(0.4, 1.1, 0.2);
+  const yard = place(phobos, yardShape());
+  yard.scale.setScalar(1.7);
+  yard.position.set(-6, PHOBOS.r * 0.83, 6);
+  yard.rotation.set(0.16, 0.75, 0.12);
+  await breath();
+
+  const belt = stand(CLAIM.at, 6.85, LAST + 1);
+  const gravel = steelOf({ FIELD: '', STONE: '', GRAIN: '1.7' });
+  const strewnRocks = strewn(options.light ? 150 : 300);
+  const kinds = 5;
+  for (let k = 0; k < kinds; k++) {
+    const mine = strewnRocks.filter((_, i) => i % kinds === k);
+    const shape = rockShape(60 + k * 13, options.light ? 4 : 7);
+    keep(shape);
+    place(belt, field(shape, mine, k + 3), gravel);
+    await breath();
+  }
+  const plate = claimPlate();
+  keep(plate.texture);
+  const carved = steelOf(
+    { STONE: '', GRAIN: '0.3', CARVED: '' },
+    {
+      words: { value: plate.texture },
+      cut: { value: 0 },
+      hot: { value: 0 },
+      face: { value: CLAIM.face },
+      plaque: { value: new Vector2(...PLAQUE) },
+    },
+  );
+  place(stand(CLAIM.at, 6.85, LAST + 1), rockShape(77, options.light ? 18 : 30, CLAIM.r, CLAIM.face), carved);
+  const cutter = stand(CLAIM.at, 7.2, LAST + 1);
+  const shuttle = place(cutter, shuttleShape());
+  await breath();
+
+  const target = keep(new WebGLRenderTarget(4, 4, { count: 2, colorSpace: NoColorSpace }));
+  target.textures[0].minFilter = target.textures[0].magFilter = LinearFilter;
+  target.textures[1].minFilter = target.textures[1].magFilter = NearestFilter;
+  target.depthTexture = keep(new DepthTexture(4, 4));
+
+  // In front: the machines with their ink, and every light.
+  const front = new Scene();
+  const inkUniforms = {
+    ahead: { value: ahead },
+    across: { value: across },
+    over: { value: over },
+    fill: { value: target.textures[0] },
+    line: { value: target.textures[1] },
+    dot1: { value: new Vector2() },
+    step1: { value: new Vector2() },
+  };
+  front.add(full(blend(raw(SKY_VERTEX, INK_FRAGMENT, inkUniforms), 'over'), 0));
+
+  const dust = swarm(options.light ? 260 : 620, { way: 3, tone: 4 });
+  for (let i = 0; i < dust.shape.instanceCount; i++) {
+    dust.data.way.setXYZ(i, roll(), roll(), roll());
+    dust.data.tone.setXYZW(i, 0.62, 0.86, 1, roll());
+  }
+  const dustUniforms = {
+    ...streaks,
+    place: { value: new Vector3() },
+    blur: { value: new Vector3() },
+    room: { value: ROOM },
+    depth: { value: target.depthTexture },
+  };
+  const dustMesh = new Mesh(keep(dust.shape), keep(blend(raw(DUST_VERTEX, LIGHT_FRAGMENT, dustUniforms), 'added')));
+  dustMesh.frustumCulled = false;
+  dustMesh.renderOrder = 1;
+  front.add(dustMesh);
+
+  const LIGHTS = 420,
+    lights = swarm(LIGHTS, { from: 3, to: 3, tone: 4, kind: 3 });
+  const lightMesh = new Mesh(
+    keep(lights.shape),
+    keep(blend(raw(LIGHT_VERTEX, LIGHT_FRAGMENT, { ...streaks, depth: { value: target.depthTexture } }), 'added')),
+  );
+  lightMesh.frustumCulled = false;
+  lightMesh.renderOrder = 2;
+  front.add(lightMesh);
+  let lit = 0;
+  /** A light between two places, seen from the eye. `form`: 0 a soft disc, 1 a plume, 2 a beam, 3 a flare. */
+  function glow(
+    a: Vector3,
+    b: Vector3,
+    wide: number,
+    tone: readonly number[],
+    strength: number,
+    form = 0,
+    least = 0.7,
+  ) {
+    if (lit >= LIGHTS || strength <= 0.003) return;
+    lights.data.from.setXYZ(lit, a.x, a.y, a.z);
+    lights.data.to.setXYZ(lit, b.x, b.y, b.z);
+    lights.data.tone.setXYZW(lit, tone[0], tone[1], tone[2], strength);
+    lights.data.kind.setXYZ(lit, wide, form, least * dots);
+    lit++;
+  }
+
+  const badge = { star: { value: new Vector2() }, scale: { value: 1 }, show: { value: 0 }, drawn: { value: 1 } };
+  const dotSize = { value: 1 };
+  const orbits = full(
+    blend(raw(SKY_VERTEX, ORBIT_FRAGMENT, { ...rays, size: { value: size }, ...badge, dots: dotSize }), 'added'),
+    4,
+  );
+  front.add(orbits);
+  const grains = swarm(options.light ? 700 : 1900, { way: 3, tone: 4 });
+  for (let i = 0; i < grains.shape.instanceCount; i++) {
+    grains.data.way.setXYZ(i, roll(), (roll() + roll() + roll()) / 3, (roll() + roll()) / 2);
+    grains.data.tone.setXYZW(i, 0.6 + 0.3 * roll(), 0.8 + 0.12 * roll(), 1, roll() ** 2);
+  }
+  const grainMesh = new Mesh(
+    keep(grains.shape),
+    keep(
+      blend(raw(BELT_VERTEX, STAR_FRAGMENT, { size: { value: size }, ...badge, time: clock, dots: dotSize }), 'added'),
+    ),
+  );
+  grainMesh.frustumCulled = false;
+  grainMesh.renderOrder = 3;
+  front.add(grainMesh);
+
+  // The size of the picture. One dot is a pixel of the page.
+  let dots = 1,
+    wide = 1,
+    high = 1,
+    quality = 1;
+  function resize() {
+    wide = canvas.clientWidth;
+    high = canvas.clientHeight;
+    if (!wide || !high) return false;
+    const most = (options.light ? 2.2e6 : 5.2e6) * quality;
+    dots = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / (wide * high)));
+    const w = Math.round(wide * dots),
+      h = Math.round(high * dots);
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+    // The ink wants two samples to the page's pixel, also on a coarse screen.
+    const finer = Math.min(2 / dots, Math.sqrt(most / (w * h)), 2);
+    target.setSize(Math.round(w * Math.max(1, finer)), Math.round(h * Math.max(1, finer)));
+    size.set(w / 2, h / 2);
+    dotSize.value = dots;
+    const stroke = Math.max(0.85, Math.min(1.5, high / 820));
+    inkUniforms.dot1.value.set(stroke / wide, stroke / high);
+    inkUniforms.step1.value.set(1 / w, 1 / h);
+    return true;
+  }
+
+  const forward = new Vector3(),
+    right = new Vector3(),
+    up = new Vector3(),
+    here = new Vector3(),
+    last = new Vector3(),
+    speed = new Vector3(),
+    drift = new Vector3();
+  const basis = new Matrix4(),
+    spin = new Quaternion(),
+    a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3();
+  let time = 0,
+    leanX = 0,
+    leanY = 0,
+    toX = 0,
+    toY = 0,
+    fresh = 1,
+    moved = false;
+  const sparks: { at: Vector3; go: Vector3; age: number; life: number }[] = [];
+  const luck = dice(5);
+
+  function look(shot: ReturnType<typeof filmAt>, beat: number) {
+    const tall = wide / high < 0.95;
+    leanX += (toX - leanX) * 0.06;
+    leanY += (toY - leanY) * 0.06;
+    here.set(...shot.eye);
+    forward.set(...shot.aim).sub(here);
+    const far = forward.length();
+    forward.normalize();
+    right.crossVectors(forward, up.set(0, 1, 0)).normalize();
+    up.crossVectors(right, forward);
+    // The pointer moves the camera a little way round what it looks at.
+    const calm = 1 - smooth(9, 9.6, beat);
+    here.addScaledVector(right, leanX * Math.min(far, 60) * 0.07 * calm);
+    here.addScaledVector(up, -leanY * Math.min(far, 60) * 0.045 * calm);
+    // A hand holds it.
+    here.x += Math.sin(time * 0.41) * 0.14 * calm;
+    here.y += Math.sin(time * 0.53 + 2) * 0.1 * calm;
+    forward
+      .set(...shot.aim)
+      .sub(here)
+      .normalize();
+    right.crossVectors(forward, up.set(0, 1, 0)).normalize();
+    up.crossVectors(right, forward);
+    const lean = shot.roll + Math.sin(time * 0.29) * 0.006 * calm;
+    a.copy(right);
+    right.multiplyScalar(Math.cos(lean)).addScaledVector(up, Math.sin(lean));
+    up.multiplyScalar(Math.cos(lean)).addScaledVector(a, -Math.sin(lean));
+
+    // A tall window would cut her off at both ends, so there the view gets wider.
+    const open = Math.tan((shot.lens * Math.PI) / 360) * Math.max(1, (1.25 * high) / wide) ** 0.76;
+    const sx = tall ? 0 : shot.shift * 0.36,
+      sy = tall ? Math.abs(shot.shift) * 0.34 : 0;
+    const e = 1 / open,
+      m = eye.projectionMatrix;
+    // prettier-ignore
+    m.set((e * high) / wide, 0, -sx, 0,  0, e, -sy, 0,
+      0, 0, -(FAR + NEAR) / (FAR - NEAR), (-2 * FAR * NEAR) / (FAR - NEAR),  0, 0, -1, 0);
+    eye.projectionMatrixInverse.copy(m).invert();
+    basis.makeBasis(right, up, a.copy(forward).negate());
+    eye.quaternion.setFromRotationMatrix(basis);
+    eye.updateMatrixWorld();
+    lens.multiplyMatrices(m, eye.matrixWorldInverse);
+    focal.value = e * size.y;
+    across.copy(right).multiplyScalar((open * wide) / high);
+    over.copy(up).multiplyScalar(open);
+    ahead.copy(forward).addScaledVector(across, -sx).addScaledVector(over, -sy);
+  }
+
+  /** A place on the ship, seen from the eye. */
+  const onShip = (at: readonly number[], to: Vector3) => to.set(at[0], at[1], at[2]).applyMatrix4(ship.matrixWorld);
+  const from = (at: V3, to: Vector3) => to.set(at[0] - here.x, at[1] - here.y, at[2] - here.z);
+
+  function lightUp(shot: ReturnType<typeof filmAt>, beat: number, dt: number) {
+    lit = 0;
+    // The drive: a hard white heart in a long blue plume, with knots in it.
+    const push = shot.thrust * (0.94 + 0.04 * Math.sin(time * 41) + 0.03 * Math.sin(time * 67));
+    for (const bell of BELLS) {
+      onShip(bell, a);
+      const [x, y, z] = bell;
+      glow(a, onShip([x, y, z + 2 + 34 * push], b), 1.5, [0.2, 0.5, 1], push * 0.6, 1);
+      glow(a, onShip([x, y, z + 1.4 + 17 * push], b), 0.95, CYAN, push * 1.1, 1);
+      glow(a, onShip([x, y, z + 0.8 + 7.5 * push], b), 0.55, WHITE, push * 1.5, 1);
+      for (let i = 1; i < 5; i++) {
+        onShip([x, y, z + 0.4 + i * 1.75 * (0.5 + 0.5 * push)], b);
+        glow(b, b, 0.52 - i * 0.07, WHITE, push * (0.9 - i * 0.15));
+      }
+      glow(a, a, 2.9, CYAN, 0.12 + push * 0.62);
+      glow(a, a, 1.1, WHITE, 0.2 + push * 0.8);
+    }
+    // Seen from behind, the drive is a flare.
+    const stern = onShip([0, 0.1, 12.4], a);
+    const facing = Math.max(0, onShip([0, 0.1, 40], b).sub(stern).normalize().dot(c.copy(stern).normalize().negate()));
+    glow(stern, stern, 7 + 4 * push, CYAN, push * facing ** 3 * 0.4);
+    glow(stern, stern, 13, WHITE, push * facing ** 6 * 0.42, 3);
+    windfall.lamps.forEach((lamp, i) => {
+      const wink = 0.3 + 0.9 * Math.max(0, Math.sin(time * 2.6)) ** 8;
+      onShip(lamp, b);
+      glow(b, b, 1.1, i ? GREEN : RED, wink);
+      glow(b, b, 0.24, WHITE, wink);
+    });
+    // Small jets turn her over.
+    const turning = beat > 5.35 && beat < 5.67 ? Math.cos(((beat - 5.36) / 0.3) * Math.PI) : 0;
+    const again = beat > 7.01 && beat < 7.25 ? Math.cos(((beat - 7.02) / 0.22) * Math.PI) : 0;
+    const jet = turning + again;
+    if (Math.abs(jet) > 0.05)
+      for (const [z, side] of [
+        [-8, 1],
+        [8, -1],
+      ]) {
+        const s = Math.sign(jet) * side;
+        for (const y of [0.4, 1.2]) {
+          onShip([s * 1.6, y, z], b);
+          glow(b, onShip([s * (3 + 5.4 * Math.abs(jet)), y + (y - 0.8) * 2, z], c), 0.8, WHITE, Math.abs(jet) * 0.9, 1);
+        }
+      }
+
+    // Beacons on the ring and on the ports.
+    if (ring.visible) {
+      ring.updateMatrixWorld();
+      for (let i = 0; i < 40; i++) {
+        const t = (i / 40) * Math.PI * 2;
+        b.set(Math.sin(t) * RING, i % 4 ? 0 : 24, Math.cos(t) * RING).applyMatrix4(ring.matrixWorld);
+        const pulse = Math.max(0, Math.sin(time * 1.6 - i * 0.62)) ** 6;
+        glow(b, b, i % 4 ? 3 : 5, i % 4 ? CYAN : RED, (i % 4 ? 0.3 : 0.5) + pulse * 0.6);
+      }
+    }
+    if (port.visible)
+      for (const [x, y, z, tone] of [
+        [0, 8.6, 0, RED],
+        [10.6, 0, -1.3, GREEN],
+        [-10.6, 0, -1.3, RED],
+        [0, -0.2, 9.3, CYAN],
+      ] as const) {
+        b.set(x, y, z).applyMatrix4(hub.matrixWorld);
+        glow(b, b, tone === CYAN ? 1.5 : 0.9, tone, 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.2 + x)) ** 5);
+      }
+    if (phobos.visible) {
+      b.set(5.3, 8.4, -0.4).applyMatrix4(yard.matrixWorld);
+      glow(b, b, 1.7, RED, 0.3 + 0.7 * Math.max(0, Math.sin(time * 1.9)) ** 6);
+      for (const [x, k] of [
+        [-4.6, 0],
+        [0.4, 2],
+      ]) {
+        // Somebody is welding on both slips.
+        const on = Math.max(0, Math.sin(time * 1.3 + k)) > 0.3 ? 0.55 + 0.45 * Math.sin(time * 71 + k) : 0;
+        b.set(x + Math.sin(time * 0.3 + k), 3, 2.2).applyMatrix4(yard.matrixWorld);
+        glow(b, b, 1.4, CYAN, on * 0.8);
+        glow(b, b, 0.5, WHITE, on);
+      }
+    }
+
+    // The name goes on: a shuttle holds the beam, and the cut throws sparks.
+    const { cut, hot } = carved.uniforms;
+    const wanted = smooth(8.12, 8.62, beat);
+    fresh = Math.min(1, fresh + dt / 1.9);
+    const now = Math.min(wanted, fresh);
+    const busy = now > 0.004 && now < 0.996 && belt.visible;
+    cut.value = now * 1.02 - 0.01;
+    hot.value += ((busy ? 1 : 0) - hot.value) * Math.min(1, dt * 1.6);
+    const along = (now - 0.5) * PLAQUE[0];
+    const point = from(CLAIM.at, c).add(b.set(along, Math.sin(time * 31) * 1.1, CLAIM.face + 0.05));
+    if (belt.visible) {
+      const far = smooth(7.9, 8.1, beat) * (1 - smooth(8.75, 9.2, beat));
+      shuttle.position.set(
+        8.4 + along * 0.35 + (1 - far) * 30,
+        8.2 + Math.sin(time * 0.9) * 0.25 + (1 - far) * 9,
+        CLAIM.face + 8 + (1 - far) * 5,
+      );
+      // Its nose is along +x. Point that at the cut.
+      a.set(along, 0, CLAIM.face).sub(shuttle.position).normalize();
+      b.crossVectors(a, forward.set(-0.35, 1, 0.1)).normalize();
+      spin.setFromRotationMatrix(basis.makeBasis(a, forward.crossVectors(b, a), b));
+      shuttle.quaternion.slerp(spin, Math.min(1, dt * 6 + (moved ? 0 : 1)));
+      shuttle.scale.setScalar(0.066);
+      shuttle.updateWorldMatrix(true, false);
+      for (const s of [1, -1]) {
+        a.set(-31, 0, s * 19).applyMatrix4(shuttle.matrixWorld);
+        glow(a, b.set(-62, 0, s * 19).applyMatrix4(shuttle.matrixWorld), 0.3, CYAN, 0.7, 1);
+        glow(a, a, 0.7, CYAN, 0.6);
+      }
+      if (busy) {
+        a.set(31, -2, 0).applyMatrix4(shuttle.matrixWorld);
+        glow(a, point, 0.09, WHITE, 1, 2, 1.1);
+        glow(a, point, 0.34, CYAN, 0.5, 2);
+        glow(point, point, 3.4, CYAN, 0.7 + 0.2 * Math.sin(time * 53));
+        glow(point, point, 2.2, WHITE, 1, 3);
+        if (dt > 0)
+          for (let n = Math.floor(dt * 120 + luck()); n > 0; n--) {
+            const t = luck() * Math.PI * 2,
+              v = 1.4 + luck() ** 2 * 9;
+            sparks.push({
+              at: new Vector3(along, Math.sin(time * 31) * 1.1, CLAIM.face + 0.1),
+              go: new Vector3(Math.cos(t) * v, Math.sin(t) * v + 1, 2 + luck() * 8),
+              age: 0,
+              life: 0.3 + luck() * 0.9,
+            });
+          }
+      }
+    }
+    carved.uniforms.torch.value.set(point.x, point.y, point.z + 0.8, busy ? 1.5 : 0);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.age += dt;
+      if (s.age > s.life || !belt.visible) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      s.go.multiplyScalar(1 - 0.8 * dt);
+      s.at.addScaledVector(s.go, dt);
+      const left = 1 - s.age / s.life;
+      from(CLAIM.at, a).add(s.at);
+      glow(
+        a,
+        b.copy(a).addScaledVector(s.go, -0.045),
+        0.05,
+        [0.6 + 0.4 * left, 0.8 + 0.2 * left, 1],
+        left * 1.3,
+        2,
+        0.8,
+      );
+    }
+    if (sparks.length > 200) sparks.splice(0, sparks.length - 200);
+
+    // The sun, as far as no world stands before it.
+    let open = 1;
+    for (const { uniforms, mesh, distance, world } of worlds) {
+      if (!mesh.visible) continue;
+      const off = Math.acos(Math.min(1, Math.max(-1, b.copy(uniforms.at.value).normalize().dot(sun))));
+      open = Math.min(open, smooth(-0.006, 0.03, off - Math.asin(Math.min(1, world.r / distance))));
+    }
+    const strength = open * (1 - smooth(9, 9.4, beat));
+    glare.value = strength;
+    a.copy(sun).multiplyScalar(9000);
+    glow(a, a, 1500, WARM, strength * 0.55);
+    glow(a, a, 3600, [1, 0.86, 0.72], strength * 0.8, 3);
+
+    lights.shape.instanceCount = lit;
+    for (const part of Object.values(lights.data)) part.needsUpdate = true;
+  }
+
+  function draw() {
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(machines, eye);
+    renderer.setRenderTarget(null);
+    renderer.render(back, eye);
+    renderer.render(front, eye);
+  }
+
+  function frame(beat: number, dt: number) {
+    if (!wide || !high) return;
+    time += dt;
+    clock.value = time;
+    const shot = filmAt(beat);
+    sun.set(...shot.sun).normalize();
+    look(shot, beat);
+
+    // How fast she goes by: what the page is wound on, and what she does herself.
+    speed.copy(here).sub(last);
+    last.copy(here);
+    if (dt > 0) speed.multiplyScalar(1 / dt);
+    if (!moved || speed.length() > 6000) speed.set(0, 0, 0);
+    moved = true;
+    const ending = 1 - smooth(9, 9.3, beat);
+    const go = Math.min(1, speed.length() / 1500) * ending;
+    rush.value += (Math.max(shot.cruise * 0.55, go) - rush.value) * Math.min(1, dt * 5);
+    drift.addScaledVector(course, shot.cruise * 95 * dt);
+    const wrap = (v: number) => ((v % ROOM) + ROOM) % ROOM;
+    dustUniforms.place.value.set(wrap(here.x + drift.x), wrap(here.y + drift.y), wrap(here.z + drift.z));
+    b.copy(speed)
+      .multiplyScalar(ending / 60)
+      .addScaledVector(course, shot.cruise * 7);
+    dustUniforms.blur.value.copy(b.clampLength(0, 26));
+    dustMesh.visible = ending > 0;
+
+    for (const one of worlds) {
+      const { world, uniforms, mesh, spin: turn } = one;
+      mesh.visible = beat > world.from && beat < world.to;
+      if (!one.asked && beat > world.from - 1.7) void load(one).catch(() => {});
+      if (!mesh.visible) continue;
+      from(world.at, uniforms.at.value);
+      one.distance = uniforms.at.value.length();
+      uniforms.seen.value = smooth(world.from, world.from + 0.25, beat) * (1 - smooth(world.to - 0.25, world.to, beat));
+      uniforms.turn.value.setFromMatrix4(basis.makeRotationY(time * 0.004).multiply(turn));
+    }
+    for (const { root, at, from: starts, to } of things) {
+      root.visible = beat > starts && beat < to;
+      from(at, root.position);
+    }
+    ship.visible = beat < 9.7;
+    from(shot.ship, ship.position);
+    ship.rotation.set(Math.sin(time * 0.47) * 0.012, shot.yaw, shot.bank + Math.sin(time * 0.36) * 0.028, 'YXZ');
+    ship.updateMatrixWorld();
+    hub.rotation.z = time * 0.05;
+    for (const material of steels) material.uniforms.dots.value = focal.value / dots;
+    gravel.uniforms.haze.value = 0.0021 * ending;
+    steel.uniforms.fill.value.set(0.16, 0.3, 0.62).multiplyScalar(1 + 1.2 * (1 - smooth(1.4, 2.2, beat)));
+    machines.updateMatrixWorld();
+    lightUp(shot, beat, dt);
+    draw();
+  }
+
+  /** Everything once, so that nothing has to be built in the middle of a shot. */
+  function warm() {
+    if (!resize()) return;
+    const all = [...machines.children, ...back.children, ...front.children];
+    for (const thing of all) thing.visible = true;
+    look(filmAt(2.5), 2.5);
+    draw();
+  }
+
+  const lost = (event: Event) => {
+    event.preventDefault();
+    options.onLost?.();
+  };
+  canvas.addEventListener('webglcontextlost', lost);
+  await load(worlds[0]).catch(() => {});
+  warm();
+
+  return {
+    frame,
+    resize,
+    /** Places on the ship that a label can point at. */
+    points: POINTS,
+    /** The pointer, from -1 to 1 both ways. */
+    lean(x: number, y: number) {
+      toX = x;
+      toY = y;
+    },
+    /** Puts another name on the rock, and cuts it in again. */
+    write(name: string) {
+      plate.write(name);
+      fresh = 0;
+    },
+    /** Where a place on the ship is on the page, or nothing when it is behind the eye. */
+    point(at: readonly number[]) {
+      const v = new Vector4(...(onShip(at, a).toArray() as [number, number, number]), 1).applyMatrix4(lens);
+      return v.w > 0.1 ? { x: (v.x / v.w + 1) * 0.5 * wide, y: (1 - v.y / v.w) * 0.5 * high } : undefined;
+    },
+    /** Where the middle of the claim is on the page. */
+    claim() {
+      const v = new Vector4(...(from(CLAIM.at, a).toArray() as [number, number, number]), 1).applyMatrix4(lens);
+      return { x: (v.x / v.w + 1) * 0.5 * wide, y: (1 - v.y / v.w) * 0.5 * high };
+    },
+    /** The orbits of the badge: where its star is on the page, and its size against the artwork. */
+    orbits(x: number, y: number, scale: number, show: number, drawn: number) {
+      badge.star.value.set((x - wide / 2) * dots, (y - high / 2) * dots);
+      badge.scale.value = scale * dots;
+      badge.show.value = show;
+      badge.drawn.value = drawn;
+      orbits.visible = grainMesh.visible = show > 0;
+    },
+    /** Draws more coarsely from now on, or finely again. */
+    grade(by: number) {
+      quality = by;
+      resize();
+    },
+    dispose() {
+      canvas.removeEventListener('webglcontextlost', lost);
+      for (const thing of bin) thing.dispose();
+      renderer.dispose();
+    },
+  };
+}
+export type Film = Awaited<ReturnType<typeof createFilm>>;

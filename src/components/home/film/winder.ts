@@ -1,0 +1,257 @@
+import type { Film } from './film-scene';
+import { beatAt, follow, homeward, LAST, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
+import { chapters, labels } from './chapters';
+
+/** The outer world of the badge, from its star, in units of the artwork. */
+const GRAIN = { x: 74.2, y: -67.3 };
+const STAR = { x: 122 / 244, y: 86 / 172 };
+/** Where the courier on the flight bar is, from port to port. */
+const LEGS = [
+  [3, 0],
+  [4.15, 1],
+  [5, 1],
+  [6.15, 2],
+  [7, 2],
+  [8.1, 3],
+] as const;
+
+export interface Reel {
+  canvas: HTMLCanvasElement;
+  curtain: HTMLElement;
+  chapters: HTMLElement[];
+  finale: HTMLElement;
+  bar: HTMLElement;
+  labels: HTMLElement[];
+  /** Film loading failed, or the machine lost it. */
+  onFail: () => void;
+}
+
+/** Winds the film with the page: reads the scrollbar, and sets the picture and the words to it. */
+export function wind(reel: Reel) {
+  const root = reel.curtain.parentElement!.parentElement!;
+  const distance = reel.bar.querySelector('[data-distance]')!,
+    delay = reel.bar.querySelector('[data-delay]')!,
+    stops = [...reel.bar.querySelectorAll('a[href^="#"]')],
+    star = reel.finale.querySelector('.vm-star')!;
+  let film: Film | undefined,
+    asked = false,
+    gone = false,
+    frame = 0,
+    last = 0,
+    anchors: Anchor[] = [],
+    beat = -1,
+    stop = -1;
+
+  // Styles are only written when they change.
+  const written = new Map<HTMLElement, Record<string, string>>();
+  const put = (element: HTMLElement, name: string, value: number) => {
+    const known = written.get(element) ?? {};
+    written.set(element, known);
+    const text = value.toFixed(4);
+    if (known[name] === text) return;
+    known[name] = text;
+    element.style.setProperty(name, text);
+  };
+
+  function measure() {
+    const top = (element: Element) => element.getBoundingClientRect().top + window.scrollY;
+    const view = window.innerHeight,
+      hero = reel.curtain.parentElement!;
+    const next: Anchor[] = [
+      [0, 0],
+      [Math.max(1, hero.offsetHeight - view), 1],
+    ];
+    reel.chapters.forEach((chapter, i) => {
+      const y = top(chapter);
+      next.push([y, chapters[i].beat], [y + chapter.offsetHeight - view, chapters[i].beat + 1]);
+    });
+    const end = top(reel.finale) + reel.finale.offsetHeight - view;
+    // The badge stands still for a moment before the page ends.
+    next.push([end - view * 0.45, LAST]);
+    anchors = next;
+    film?.resize();
+    wake();
+  }
+
+  function words() {
+    put(reel.curtain, '--lift', smooth(0, 1, beat) * 0.5 + Math.min(1, Math.max(0, beat)) * 0.5);
+    reel.curtain.classList.toggle('vm-away', beat > 0.45);
+    reel.curtain.classList.toggle('vm-gone', beat > 1.02);
+    reel.chapters.forEach((chapter, i) => {
+      const from = chapters[i].beat;
+      const on = smooth(from - 0.22, from + 0.2, beat),
+        off = smooth(from + 0.88, from + 1.06, beat);
+      put(chapter, '--on', on);
+      put(chapter, '--off', off);
+      put(chapter, '--part', Math.min(1, Math.max(0, beat - from)));
+      chapter.classList.toggle('vm-here', on > 0.3 && off < 0.6);
+    });
+    const at = follow(LEGS, beat);
+    put(reel.bar, '--way', at);
+    put(reel.bar, '--burn', Math.min(1, 4 * Math.abs(at - Math.round(at))));
+    reel.bar.classList.toggle('vm-turned', at % 1 > 0.5);
+    reel.bar.classList.toggle('vm-shown', beat > 1.5 && beat < 9.3);
+    const km = homeward(beat);
+    const said = sayDistance(km),
+      late = sayDelay(km);
+    if (distance.textContent !== said) distance.textContent = said;
+    if (delay.textContent !== late) delay.textContent = late;
+    const now = Math.round(at);
+    if (now !== stop) {
+      stop = now;
+      stops.forEach((link, i) =>
+        i === now ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current'),
+      );
+    }
+    put(reel.finale, '--pull', Math.min(1, Math.max(0, beat - 9)));
+    reel.finale.classList.toggle('vm-landed', beat > 9.8);
+  }
+
+  function badge() {
+    if (!film) return;
+    const show = smooth(9.04, 9.26, beat) * (1 - smooth(9.93, 9.99, beat));
+    if (!show) return film.orbits(0, 0, 1, 0, 1);
+    // From one grain of the Belt back to the whole badge.
+    const box = star.getBoundingClientRect(),
+      small = box.width / 244,
+      e = smooth(9, 9.9, beat),
+      scale = small * 90 ** (1 - e);
+    const rock = film.claim();
+    const home = { x: box.left + box.width * STAR.x, y: box.top + box.height * STAR.y };
+    const x = rock.x + (home.x + GRAIN.x * small - rock.x) * e * e,
+      y = rock.y + (home.y + GRAIN.y * small - rock.y) * e * e;
+    film.orbits(x - GRAIN.x * scale, y - GRAIN.y * scale, scale, show, smooth(9.02, 9.72, beat));
+  }
+
+  function pointAt() {
+    const on = smooth(2.36, 2.48, beat) * (1 - smooth(2.86, 2.96, beat));
+    reel.labels.forEach((label, i) => {
+      put(label, '--seen', film ? smooth(i * 0.16, i * 0.16 + 0.5, on) : 0);
+      if (!film || !on) return;
+      const at = film.point(film.points[labels[i].at]);
+      if (at) label.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    });
+  }
+
+  // Slow frames make the picture coarser, unless that turns out not to help.
+  let frames = 0,
+    spent = 0,
+    before = 0,
+    grade = 1,
+    settled = false;
+  function pace(ms: number) {
+    if (settled || ms > 160 || !film) return;
+    spent += ms;
+    if (++frames < 40) return;
+    const mean = spent / frames;
+    frames = spent = 0;
+    if (before && mean > before * 0.9) {
+      grade = Math.min(1, grade / 0.62);
+      settled = true;
+    } else if (mean > 25 && grade > 0.3) {
+      before = mean;
+      grade *= 0.62;
+    } else {
+      before = 0;
+      return;
+    }
+    film.grade(grade);
+  }
+
+  function tick(now: number) {
+    frame = 0;
+    if (gone) return;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    if (last) pace(now - last);
+    last = now;
+    const wanted = beatAt(anchors, window.scrollY);
+    // The film runs after the scrollbar with a little weight.
+    if (beat < 0) beat = wanted;
+    else beat += (wanted - beat) * (1 - Math.exp(-dt * 6.5));
+    if (Math.abs(wanted - beat) < 0.0004) beat = wanted;
+    words();
+    const seen = beat > 0.015;
+    if (film) {
+      put(reel.canvas, '--seen', smooth(0.015, 0.2, beat));
+      if (seen) {
+        badge();
+        film.frame(beat, dt);
+        pointAt();
+      }
+    }
+    if ((seen && film) || beat !== wanted) frame = requestAnimationFrame(tick);
+    else last = 0;
+  }
+  function wake() {
+    if (!frame && !gone && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+
+  async function load() {
+    if (asked || gone) return;
+    asked = true;
+    try {
+      const { createFilm } = await import('./film-scene');
+      const small = Math.min(window.screen.width, window.screen.height) < 700,
+        few = (navigator.hardwareConcurrency ?? 8) <= 4;
+      const made = await createFilm(reel.canvas, { light: small || few, onLost: reel.onFail });
+      if (gone) return made.dispose();
+      film = made;
+      if (import.meta.env.DEV) Object.assign(window, { film: made });
+      measure();
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn('The film did not start', error);
+      if (!gone) reel.onFail();
+    }
+  }
+
+  const onScroll = () => {
+    void load();
+    wake();
+  };
+  const onLean = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse')
+      film?.lean((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
+  };
+  // The keyboard can reach a part of the page whose shot is still to come: wind on to it.
+  const onFocus = (event: FocusEvent) => {
+    const to = event.target as Element;
+    if (!to.matches(':focus-visible')) return;
+    const i = reel.chapters.findIndex((chapter) => chapter.contains(to));
+    if (i >= 0 && !reel.chapters[i].classList.contains('vm-here'))
+      window.scrollTo(0, (anchors[2 + i * 2][0] + anchors[3 + i * 2][0]) / 2);
+    else if (reel.finale.contains(to) && !reel.finale.classList.contains('vm-landed'))
+      window.scrollTo(0, anchors[anchors.length - 1][0] + 2);
+  };
+  const onHide = () => {
+    last = 0;
+    wake();
+  };
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(root);
+  sizes.observe(reel.canvas);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', measure);
+  window.addEventListener('pointermove', onLean, { passive: true });
+  root.addEventListener('focusin', onFocus);
+  document.addEventListener('visibilitychange', onHide);
+  measure();
+  // Nobody has to wait for it: it is ready soon after the dock is.
+  const later = setTimeout(() => void load(), window.scrollY > 0 ? 0 : 2600);
+
+  return {
+    write: (name: string) => film?.write(name),
+    dispose() {
+      gone = true;
+      clearTimeout(later);
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('pointermove', onLean);
+      root.removeEventListener('focusin', onFocus);
+      document.removeEventListener('visibilitychange', onHide);
+      for (const [element, known] of written) for (const name in known) element.style.removeProperty(name);
+      film?.dispose();
+    },
+  };
+}
