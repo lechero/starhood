@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { counted, buyParts, kitPrice, partPrices, partsHold } from '~/lib/uncharted/bases';
+import { counted, buyParts, firstRoom, kitPrice, partPrices, partsHold } from '~/lib/uncharted/bases';
 import { rockUnder } from '~/lib/uncharted/claims';
 import { freePods, goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
@@ -22,7 +22,7 @@ const wanted = (game: Game) => {
   const rock = game.deeds.filter((d) => rockUnder(d)).sort((a, b) => (b.base?.rooms.length ?? 0) - (a.base?.rooms.length ?? 0))[0];
   if (!rock?.outpost) return 'rig';
   if (!rock.base) return 'shaft';
-  return cutting(rock) ? undefined : (kitPods(missing(game, rooms.quarters.kit)) ? 'quarters' : 'vault');
+  return cutting(rock) ? undefined : firstRoom(game);
 };
 
 export function PartsCounter(props: { deck: DeckFrame; ui: Ui; pick?: string }) {

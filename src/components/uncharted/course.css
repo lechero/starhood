@@ -164,6 +164,24 @@
 .uc-time-edit label span {position:absolute;bottom:4px;left:0;right:0;pointer-events:none;line-height:1}
 .uc-phases button[data-phase]:is(:hover,[aria-expanded=true]) {color:var(--tone)}
 .uc-course .uc-cancel-course {min-height:44px}
+/* The flight at a glance. Pressing it brings out the planner. */
+.uc-course .uc-strip {
+  position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0;overflow:hidden;
+  border-radius:12px;border:1px solid #30485e;background:#060f1b;
+}
+.uc-strip span {display:grid;gap:3px;padding:6px 9px 8px;text-align:left;color:var(--tone);font:600 11.5px/1.2 var(--font-sans)}
+.uc-strip span + span {border-left:1px solid #1d3347}
+.uc-strip svg {display:block}
+.uc-strip span svg {width:calc(100% + 18px);height:34px;margin:0 -9px 2px}
+.uc-strip b {font:600 12px/1.2 var(--font-mono);color:#eaf7ff}
+.uc-strip [data-leg=burn] {--tone:#ffc07a}
+.uc-strip [data-leg=coast] {--tone:#89e9ff}
+.uc-strip [data-leg=brake] {--tone:#bca2ff}
+.uc-strip i {
+  position:absolute;right:6px;top:6px;display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;
+  font:600 11.5px/1 var(--font-sans);font-style:normal;color:#bfe8fa;background:#17344aee;
+}
+.uc-first-course {margin:0;padding:1px 4px;font:500 13px/1.4 var(--font-sans);color:#d4e8f6;text-wrap:pretty}
 @media (max-width:950px) and (orientation:portrait),(max-height:690px) {
   .uc-course[data-details]:not(:has(.uc-burn-error)) .uc-burn-plan {display:none}
 }
@@ -172,6 +190,10 @@
   .uc-phases [data-phase] {padding:2px 0 4px;gap:2px}
   .sd[data-hud]:has(> .uc-course) > .uc-course[data-expanded] {gap:3px;padding:5px}
   .uc-burn-plan {gap:3px}
+}
+/* The lowest phones have room for Pip's line or for the strip of burns. Whoever opens the details wants the numbers. */
+@media (max-height:600px) and (orientation:portrait) {
+  .uc-course:not([data-details]) .uc-first-course + .uc-strip,.uc-course[data-details] .uc-first-course {display:none}
 }
 @container course (width < 270px) {
   .uc-time-edit {grid-template-columns:38px repeat(4,minmax(0,1fr)) 38px}

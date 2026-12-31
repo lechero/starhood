@@ -3611,6 +3611,7 @@ export function ShipDeck(props: {
       atMs = now;
       publish();
       if (running && current.paused) store.write(session, atMs);
+      if (running && session.rested) tell('A quiet day at the berth. The clock is paused.');
     }
     // Checkpoint on the deck tick, alongside the other clock saves. This
     // also captures partial skips paused between game ticks.
@@ -4633,6 +4634,8 @@ export function ShipDeck(props: {
     },
     transit: () => (canFrameRoute() ? showTransfer : undefined),
     watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
+    redraw: () => wake(),
+    watchShip: () => { if (!planning() && !preview()) framePhase('Ship'); },
     onRoute: routeLens,
     preview,
     phaseLabel,

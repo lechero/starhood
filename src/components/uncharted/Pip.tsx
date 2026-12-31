@@ -35,33 +35,31 @@ function PipFace(props: { open: boolean; toggle: () => void }) {
   );
 }
 
-export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?: TownId; place?: string; onGuide?: () => void }) {
+/** Pip ashore: one sentence and the one thing to press. On a phone it is a line of the footer, so it never lies over the counter. */
+export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?: TownId; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
-  // In a narrow department Pip shares the card's space. Mark the hint on
-  // the key and let the captain open it without covering the first action.
-  const [compact, setCompact] = createSignal(false);
-  onSettled(() => {
-    const media = matchMedia('(max-width:979px),(max-height:600px)');
-    const update = () => setCompact(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  });
-  const open = () => choice() ?? (!!props.advice && !(props.onGuide && compact()));
+  const open = () => choice() ?? !!props.advice;
   const label = () => {
-    const door = props.advice?.door;
-    if (door === 'aboard') return 'Back aboard';
-    if (door) return door === 'harbour' ? 'Harbour office' : door === 'jobs' ? 'Job board' : props.town ? placeName(towns[props.town], door) : 'Go there';
-    return !props.place || props.place === 'jobs' ? 'Find job' : 'Show me';
+    const tip = props.advice;
+    if (tip?.skip) return 'Skip ahead';
+    if (tip?.course) return 'Plot course';
+    if (tip?.door === 'aboard') return 'Back aboard';
+    if (tip?.door === 'harbour') return 'Harbour office';
+    if (tip?.door === 'jobs') return 'Job board';
+    if (tip?.door) return props.town ? placeName(towns[props.town], tip.door) : 'Go there';
+    return 'Show me';
   };
+  const leads = () => !!(props.advice && (props.advice.door || props.advice.course || props.advice.skip));
   return (
     <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-hint={!!props.advice} data-open={open()}>
       <PipFace open={open()} toggle={() => setChoice(!open())} />
       <Show when={open()}>
         <div class="uc-bubble uc-shore-tip">
           <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
-          <Show when={props.advice?.door || props.advice?.pick}>
-            <button class="uc-pip-action" onClick={() => { if (compact()) setChoice(false); props.onGuide?.(); }}>{label()} <Glyph name="right" size={16} /></button>
+          <Show when={leads() || props.advice?.pick}>
+            <button class="uc-pip-action" data-here={!leads()} data-skip={!!props.advice?.skip} onClick={() => props.onGuide?.()}>
+              {label()} <Glyph name={props.advice?.skip ? 'faster' : 'right'} size={16} />
+            </button>
           </Show>
         </div>
       </Show>
@@ -89,12 +87,11 @@ function FirstWatch(props: { game: Game }) {
   );
 }
 
-/** Reading a page holds the flight keys. A portrait can still open above the page. */
-export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
-  let dialog!: HTMLDialogElement;
+/** One page of the story, without the dialog that holds it. */
+export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
   const page = createMemo(() => {
     const card = props.card;
-    if (card.kind === 'ending') return { intro: false, label: 'The first claim is worked', title: 'What it took', text: card.text };
+    if (card.kind === 'ending') return { intro: false, label: 'Chapter 5 · The first claim is worked', title: 'What it took', text: card.text };
     const chapter = card.chapter;
     const cargo = chapter.n === 3 && phobosFreight(props.game);
     const intro = chapter.n === 1;
@@ -103,27 +100,35 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
       label: 'Chapter ' + chapter.n + ' · ' + (intro ? chapter.title : chapter.where),
       title: intro ? 'Welcome aboard, Captain.' : chapter.title,
       text: cargo && cargo.loaded
-        ? 'All ' + cargo.pods + ' pods of propellant are aboard, Captain. Open Navigation and choose Phobos Yard at Mars. I’ll compare our arrival with the delivery deadline. Check fuel and provisions before you execute the course.'
+        ? 'All ' + cargo.pods + ' pods of propellant are aboard, Captain. Next stop is Phobos Yard, at Mars.\n\nIt’s weeks of coasting, so I’ve packed the cards. Mirela says I cheat. I count.'
         : chapter.card,
     };
   });
+  return (
+    <article class="uc-card uc-story" data-intro={page().intro} data-page={!page().intro}>
+      <header><Pip /><small>{page().label.split(' · ')[0]}<i> · {page().label.split(' · ')[1]}</i></small></header>
+      <h2>{page().title}</h2>
+      <For each={page().text.split('\n\n')}>{part => <p>{part}</p>}</For>
+      <Show when={page().intro}><FirstWatch game={props.game} /></Show>
+      <footer>
+        <button class="uc-go" onClick={() => props.onContinue()}>
+          {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
+        </button>
+      </footer>
+    </article>
+  );
+}
+
+/** Reading a page holds the flight keys. A portrait can still open above the page. */
+export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
+  let dialog!: HTMLDialogElement;
   onSettled(() => {
     dialog.showModal();
     return () => dialog.close();
   });
   return (
     <dialog ref={dialog} class="uc-veil" aria-label="Story" onCancel={(event) => event.preventDefault()}>
-      <article class="uc-card uc-story" data-intro={page().intro}>
-        <header><Pip /><small>{page().label}</small></header>
-        <h2>{page().title}</h2>
-        <p>{page().text}</p>
-        <Show when={page().intro}><FirstWatch game={props.game} /></Show>
-        <footer>
-          <button class="uc-go" onClick={() => props.onContinue()}>
-            {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
-          </button>
-        </footer>
-      </article>
+      <StoryPage game={props.game} card={props.card} onContinue={() => props.onContinue()} />
     </dialog>
   );
 }
@@ -140,7 +145,8 @@ interface AdvisorProps {
   ashore: () => void;
   purse: string;
   ledger: () => void;
-  step: { title: string; label: string; hint?: string; run: () => void };
+  /** `idle` is a look at something, `skip` lets time go by. Anything else is the next thing to do, and lit. */
+  step: { title: string; label: string; hint?: string; idle?: boolean; skip?: boolean; run: () => void };
 }
 
 /** The destination is the helm’s current selection. Pip’s next suggestion may be a stop ashore first. */
@@ -151,7 +157,7 @@ export function Advisor(props: AdvisorProps) {
     <section class="uc-advisor" data-expanded={props.open} data-held={props.held} aria-label="Pip, ship advisor">
       <PipFace open={props.open} toggle={() => props.toggle()} />
       <Show when={props.open}>
-        <div class="uc-bubble uc-ai-brief">
+        <div class="uc-bubble uc-ai-brief" data-over-chart>
           <header>
             <strong>Pip</strong>
             <small>Ship advisor</small>
@@ -163,8 +169,8 @@ export function Advisor(props: AdvisorProps) {
             </button>
           </header>
           <p>{props.step.hint || props.step.title}</p>
-          <button class="uc-pip-action uc-land" title={props.step.title} onClick={() => props.step.run()}>
-            {props.step.label}<Glyph name="right" size={16} />
+          <button class="uc-pip-action uc-land" title={props.step.title} data-idle={!!props.step.idle} data-skip={!!props.step.skip} onClick={() => props.step.run()}>
+            {props.step.label}<Glyph name={props.step.skip ? 'faster' : 'right'} size={16} />
           </button>
         </div>
       </Show>

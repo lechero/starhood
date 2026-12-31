@@ -7,7 +7,6 @@ import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
-import { portStop } from '~/lib/uncharted/port-clock';
 import { core, coreHold, errandHours, errandName, fileFee, findsAt, seenWords, survey, surveyHold, unseen, type FindRow } from '~/lib/uncharted/prospecting';
 import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
@@ -24,13 +23,15 @@ const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 
 /** The mining desk: where to look, what was found, and what stands on the rocks that are hers. */
 export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore: (place: PlaceId) => void }) {
-  const { game, act, now, last, skipAhead } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, now, last, skipOn } = usePlay(() => props.deck, () => props.ui);
   let list!: HTMLDivElement;
-  const [said, setSaid] = createSignal<{ text: string; at: number }>();
-  // An answer is news for ten minutes. A skip makes it history.
+  const [said, setSaid] = createSignal<{ text: string; at: number; made: boolean }>();
+  /** Pip waits for work under way, and skips to its end. */
+  const waiting = (step?: Step) => step?.at === 'aboard' && !step.move;
+  // An answer is news for ten minutes. A skip makes it history. What was set to work, Pip says himself while he waits for it.
   const told = () => {
     const line = said();
-    return line && now() - line.at < 600 ? line.text : '';
+    return line && now() - line.at < 600 && !(line.made && waiting(props.step)) ? line.text : '';
   };
   const world = () => (game().inPort ? game().world : undefined);
   const fields = createMemo(() => regionsOf(world()));
@@ -45,15 +46,14 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   const out = createMemo(() => game().craft.map((craft, i) => ({ craft, i })).filter(({ craft }) => craft.away));
   function run(move: (game: Game) => Did) {
     const made = act(move);
-    setSaid({ text: last(), at: now() });
+    setSaid({ text: last(), at: now(), made });
     if (!made && last()) props.deck.tell(last());
   }
   const runAt = (move: (game: Game, id: string) => Did, id: string) => run((g) => move(g, id));
   function follow(step: Step) {
     if (step.at !== 'aboard') return props.ashore(step.at);
     if (step.move) return run((g) => doStep(g, step));
-    const stop = portStop(game());
-    if (stop) skipAhead(stop.until - now());
+    skipOn();
   }
   // The chart needs the room the board takes. A region picked there opens it again. On a wide screen the outer regions
   // show beside the range that is fitted. A narrow one has to step back, though not so far that the orbits fade.
@@ -80,8 +80,8 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       <Show when={props.step}>{(step) =>
         <section class="uc-belt-pip" aria-label="Pip">
           <img src={pipPortrait} alt="" width="52" height="52" />
-          <p>{step().at === 'aboard' ? step().text : step().lead}</p>
-          <button class="uc-go" onClick={() => follow(step())}>{stepName(game(), step())}</button>
+          <p aria-live="polite">{step().at === 'aboard' ? step().text : step().lead}</p>
+          <button class="uc-go" data-skip={waiting(step())} onClick={() => follow(step())}>{stepName(game(), step())}</button>
         </section>
       }</Show>
       <Show when={told()}><p class="uc-told" aria-live="polite">{told()}</p></Show>

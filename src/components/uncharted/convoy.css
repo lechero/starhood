@@ -97,9 +97,13 @@
 }
 .sd .uc-shine button[aria-pressed=true] {color:#04251c;background:#8bf1c1;border-color:#c5ffe5}
 .sd .uc-shine button:hover {filter:brightness(1.15)}
+@media (max-width:650px),(max-height:510px) {
+  .uc-shine[data-safe] {display:none}
+}
 @media (max-width:650px) {
   /* Looking from one place to another takes the room under the header. */
   .sd:has(> .lb) .uc-shine {display:none}
+  .uc-shine {padding:3px 3px 3px 10px;gap:8px}
   .uc-town[data-street=true] .uc-town-title small {display:none}
   .uc-town[data-street=true] .uc-town-title h2 {font-size:16px}
   .uc-town[data-street=true] .uc-town-tools .uc-back {padding:0 7px;font-size:11px;max-width:67px}

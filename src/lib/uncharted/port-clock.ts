@@ -1,12 +1,18 @@
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, siteOf } from './claims';
+import { paceOf, storeOf } from './outposts';
 import { isRock } from './rocks';
 import { cutting, rooms } from './rooms';
 import { DAY, HOUR, type Game } from './types';
 
-export interface PortStop { until: number; label: string }
-export interface Skip { from: number; until: number; speed: number }
+export interface PortStop {
+  until: number;
+  label: string;
+  /** Work that ends on the way there, and is no reason to stop. */
+  past?: number;
+}
+export interface Skip { from: number; until: number; speed: number; past?: number }
 
 // The port dial tracks the same UTC day as the voyage, wherever she berths.
 // A full turn takes 24 hours, with the moon uppermost at midnight.
@@ -19,12 +25,11 @@ export function portTime(unixSeconds: number, precision: 'minutes' | 'seconds' =
   return { iso, label, turn };
 }
 
-/** Present the nearest event, even when work and a shuttle run overlap. */
-export function portStop(g: Game): PortStop | undefined {
+function portStops(g: Game, past?: number) {
   const stops: PortStop[] = [];
   const convoy = convoyStop(g);
   if (convoy) stops.push(convoy);
-  if (g.busy) stops.push({ until: g.busy.until, label: g.busy.what });
+  if (g.busy && g.busy.until !== past) stops.push({ until: g.busy.until, label: g.busy.what });
   const run = runsOf(g)[0];
   if (run) stops.push({ until: run.until, label: 'Shuttle return' });
   for (const craft of g.craft) {
@@ -40,7 +45,17 @@ export function portStop(g: Game): PortStop | undefined {
     if (room && room.ready > g.at) stops.push({ until: room.ready, label: rooms[room.id].name + ' opens' });
   }
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });
-  return stops.sort((a, b) => a.until - b.until)[0];
+  return stops.sort((a, b) => a.until - b.until);
+}
+
+/** Present the nearest event, even when work and a shuttle run overlap. The work that ends at `past` is passed over. */
+export const portStop = (g: Game, past?: number): PortStop | undefined => portStops(g, past)[0];
+
+/** The crew is paid by the day, and the clock runs on while the page is closed. Left running at a berth,
+ * it stops a day after the last thing under way. A bunker of ours that still fills is under way too. */
+export function restAt(g: Game, from: number) {
+  const full = g.deeds.map((deed) => deed.outpost ? deed.outpost.at + Math.max(0, storeOf(deed) - deed.outpost.pods) / paceOf(deed) * DAY : 0);
+  return Math.max(from, portStops(g).at(-1)?.until ?? 0, ...full) + DAY;
 }
 
 export function skipSeconds(hours: number, minutes: number) {
@@ -53,7 +68,7 @@ export function skipSeconds(hours: number, minutes: number) {
 export function portSkip(now: number, seconds: number, stop?: PortStop): Skip | undefined {
   const until = Math.min(now + seconds, stop?.until ?? Infinity);
   if (!Number.isFinite(until) || !(until > now)) return;
-  return { from: now, until, speed: (until - now) / 3 };
+  return { from: now, until, speed: (until - now) / 3, past: stop?.past };
 }
 
 export function remaining(seconds: number) {

@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { tick } from './game';
 import { accept, firstOffers, load } from './jobs';
-import { portSkip, portStop, portTime, remaining, skipSeconds } from './port-clock';
+import { portSkip, portStop, portTime, remaining, restAt, skipSeconds } from './port-clock';
 import { unchartedProfile } from './profile';
 import { facts, lying, ok } from './test-kit';
-import { HOUR, type Game } from './types';
+import { DAY, HOUR, type Game } from './types';
 import { dig } from './claims';
 import { freePods } from './goods';
 
@@ -80,4 +80,39 @@ it('keeps minutes and seconds when switching to the twelve-hour clock', () => {
   const clock = portTime(Date.UTC(2026, 11, 31, 22, 7, 4) / 1000);
   expect(clock.label).toBe('10:07:04 PM');
   expect(clock.turn).toBeCloseTo(331.77);
+});
+
+it('books every stop it promises, also when the clock was read minutes before', () => {
+  // The skip ends on the second itself. A stop that is not booked then leaves nothing to skip to, and she waits for ever.
+  const g: Game = lying('occator');
+  const deed = { site: 'haulani-rim', day: 0, price: 1_800, taken: 0, state: 'held' as const };
+  const until = g.at + 2 * HOUR;
+  const outpost = { ready: until, at: until, pods: 0, works: [], seen: 0 };
+  const stands = { ...outpost, ready: 0, at: 0 };
+  const waits: Game[] = [
+    { ...g, deeds: [{ ...deed, outpost }] },
+    { ...g, deeds: [{ ...deed, outpost: stands, base: { cut: 0, rooms: [{ id: 'shaft', since: 0, ready: until }] } }] },
+    { ...g, busy: { until, what: 'Loading' } },
+  ];
+  for (const wait of waits) {
+    const stop = portStop(wait)!;
+    expect(stop.until).toBe(until);
+    const before = tick(wait, facts(until - 800, 'ceres', 'parked'));
+    expect(portStop(before)?.until, stop.label).toBe(until);
+    const then = tick(before, facts(until, 'ceres', 'parked'));
+    expect(then.at, stop.label).toBe(until);
+    expect(portStop(then)?.until, stop.label).not.toBe(until);
+  }
+});
+
+it('lets a clock left running at the berth go on for one day after the last thing under way', () => {
+  const g = lying();
+  expect(restAt(g, 5 * DAY)).toBe(6 * DAY);
+  const job = firstOffers.find(o => o.id === 'first-machinery')!;
+  const loading = ok(load(ok(accept(g, job)), job.id));
+  expect(restAt(loading, loading.at)).toBe(loading.busy!.until + DAY);
+  // A mine that brings up six pods a day needs four days for an empty bunker, and nothing more once it is full.
+  const mine = (pods: number): Game => ({ ...g, deeds: [{ site: 'silver-lode', day: 0, price: 800, taken: 0, state: 'held', outpost: { ready: 0, pods, at: 0, works: [], seen: 0 } }] });
+  expect(restAt(mine(0), 0)).toBe(5 * DAY);
+  expect(restAt(mine(24), 0)).toBe(DAY);
 });

@@ -94,6 +94,8 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
     const rating = sheet(game()).drives.at(-1)!;
     act(g => huntOrder(g, order, at => engineHeat(course, rating, at)), true);
   }
+  /** The radiators are the wrong way for what they are doing: open while they listen, or shut on a full bank while they burn. */
+  const wrong = (r: Reading) => r.h.burning === r.h.dark && !(r.h.dark && r.h.bank < 25);
   const hold = (order: HuntOrder) => huntHold(game(), order, engines);
   function begin(crew: boolean) {
     take(game().hunt!.meeting.id);
@@ -165,7 +167,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
                 <ShipKey open={expanded()} toggle={() => setExpanded(v => !v)} controls="ur-orders" hull={hull()} fuel={tank()} />
                 <div id="ur-orders" inert={!expanded()}>
                   <nav class="ur-outer" aria-label="Orders" data-seats={seats()}>
-                    <button class={r().dark ? 'uh-open' : 'ur-quiet'} data-urgent={r().h.burning === r().h.dark && !(r().h.dark && r().h.bank < 25)}
+                    <button class={r().dark ? 'uh-open' : 'ur-quiet'} data-urgent={wrong(r())} data-meant={wrong(r())}
                       disabled={!!hold(r().h.dark ? 'open' : 'seal')} onClick={() => give(r().h.dark ? 'open' : 'seal')}>
                       <EncounterPod instrument={r().h.dark ? 'vent' : 'seal'} />
                       <span>{r().h.dark ? 'Open' : 'Seal'}<small>{hold(r().h.dark ? 'open' : 'seal') ?? 'Radiators'}</small></span>
@@ -220,7 +222,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
           </>}>
             <div class="ur-result uh-brief">
               <header><Pip /><h3>Somebody’s behind us</h3></header>
-              <p>One burn, a long way back, and soon it will go dark. That’s how you follow a ship. They burn to close, and then they cut the drive and listen for our heat.</p>
+              <p>One burn, a long way back. That’s how you follow a ship: burn to close in, then cut the drive and listen for our heat.</p>
               <ul>
                 <li><i data-ink="seal" /><b>They listen</b><span>Seal the radiators. The bank holds {sealedHours(!!game().equipment?.bank)} hours of heat.</span></li>
                 <li><i data-ink="open" /><b>They burn</b><span>Open them. Behind their own plume they can’t see ours.</span></li>

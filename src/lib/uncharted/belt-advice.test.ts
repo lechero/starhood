@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buyParts, cutRoom, raiseRig } from './bases';
-import { bestRock, busyStep, ceresStep, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice } from './belt-advice';
+import { bestRock, busyStep, ceresStep, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice, pipStop } from './belt-advice';
 import { buyClaim, dig, recall } from './claims';
 import { followToFirstRoom } from './follow';
 import { tick } from './game';
 import { stow } from './goods';
 import { payBerth } from './harbour';
 import { board } from './jobs';
+import { portStop } from './port-clock';
 import { core, file, findsAt, survey } from './prospecting';
 import { rockOf, rocksIn } from './rocks';
 import { cutting, RIG } from './rooms';
@@ -62,7 +63,7 @@ describe('Pip at Occator Exchange', () => {
     game = { ...game, craft: [{ ...game.craft[0], pack: 'drill' }] };
     expect(ceresStep(game)).toMatchObject({ at: 'aboard', move: 'dig', pick: claim.pick });
     game = ok(dig(game, 0, claim.pick!));
-    expect(ceresStep(game)?.text).toMatch(/digging at .*Skip ahead/);
+    expect(ceresStep(game)?.text).toMatch(/digging at .*another \d/);
     game = tick(game, facts(game.at + 6 * HOUR, 'ceres', 'parked'));
     expect(game.tally.dug).toBeGreaterThan(0);
     expect(occatorAdvice(game, undefined)).toMatchObject({ door: 'exchange', text: expect.stringContaining('The first we ever dug') });
@@ -108,15 +109,23 @@ describe('Pip at Occator Exchange', () => {
     game = ok(buyParts(game, RIG));
     expect(ceresStep(game)).toMatchObject({ at: 'aboard', move: 'rig', pick: id });
     game = ok(raiseRig(game, id));
-    // The crew are down with the pieces. No next step yet, but the board says for how long.
+    // The crew are down with the pieces, and after that there is only the rig to wait for: one skip takes us to it.
     expect(ceresStep(game)).toBeUndefined();
-    expect(busyStep(game)).toMatchObject({ at: 'aboard', text: expect.stringContaining('Bringing the rig down') });
+    expect(busyStep(game)).toMatchObject({ at: 'aboard', text: expect.stringMatching(/The rig stands on .* in \d+ h/) });
     expect(busyStep(game)!.move).toBeUndefined();
+    expect(pipStop(game)).toEqual({ until: game.deeds[0].outpost!.ready, label: expect.stringContaining('stands'), past: game.busy!.until });
+    // The clock's own key still stops at each thing.
+    expect(portStop(game)?.until).toBe(game.busy!.until);
     game = next();
     expect(ceresStep(game)?.text).toMatch(/The rig stands on .* in \d+ h/);
     game = tick(game, facts(game.at + 20 * HOUR, 'ceres', 'parked'));
     expect(ceresStep(game)).toMatchObject({ at: 'yard', pick: 'parts', lead: expect.stringContaining('For the shaft') });
     game = ok(cutRoom(ok(buyParts(game, { machinery: 1, metals: 2 })), id, 'shaft'));
+    expect(busyStep(game)?.text).toMatch(/The drill is on the shaft/);
+    // Short of money the Wren can dig meanwhile, so the skip ends when she is free.
+    const short = { ...game, purse: 100, craft: game.craft.map((c) => ({ ...c, pack: 'drill' as const })) };
+    expect(pipStop(short)).toEqual(portStop(short));
+    expect(busyStep(short)?.text).toContain('Bringing parts down');
     game = next();
     expect(cutting(game.deeds[0])?.id).toBe('shaft');
     expect(ceresStep(game)?.text).toMatch(/The drill is on the shaft/);

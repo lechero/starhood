@@ -37,20 +37,39 @@
   border-radius:10px;font:650 14px/1.2 var(--font-sans);touch-action:manipulation;
   color:#9feaff;background:linear-gradient(115deg,#183e58,#13344e);border:1px solid #6cc8ff4d;
 }
+.uc-job-keys {display:flex;gap:6px}
+.uc-job-keys .uc-job-more {flex:1;min-width:44px}
+.uc-job-keys .uc-job-more[data-small] {flex:none;padding:0}
+.uc-job-do {
+  position:relative;z-index:1;flex:1;min-width:0;min-height:44px;padding:0 6px;border-radius:10px;
+  color:#052137;background:linear-gradient(115deg,#a1eeff,#5bd1f5);font:670 13.5px/1.15 var(--font-sans);touch-action:manipulation;
+}
+.uc-job-do[data-action=deliver] {color:#072e2c;background:linear-gradient(110deg,#9bf4d3,#5addb7)}
+.uc-load-all {
+  display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border-radius:12px;
+  color:#052137;background:linear-gradient(115deg,#a1eeff,#5bd1f5);font:670 15px/1.2 var(--font-sans);touch-action:manipulation;
+}
+.uc-load-all b {margin-left:auto;font:640 13px/1 var(--font-mono)}
+/* With all of it in one key, the keys on the cards step back. */
+.uc-load-all ~ .uc-office-grid .uc-job-do {color:#9feaff;background:#15364e;box-shadow:inset 0 0 0 1px #6cc8ff4d}
+/* The deck turns the words of a hovered key white, and a phone keeps a tapped key hovered. Pale keys keep their dark words. */
+.sd :is(.uc-job-do,.uc-load-all):enabled:hover {color:#052137}
+.sd .uc-load-all ~ .uc-office-grid .uc-job-do:enabled:hover {color:white}
 .uc-job-more::after {content:"";position:absolute;inset:0;border-radius:16px}
 .uc-contract[data-blocked] .uc-job-more {color:#d1dce7;background:#132638;border-color:#95bbdf35;font-size:12px}
-.uc-contract[data-pick] .uc-job-more,.uc-job-dialog footer button,.uc-job-empty button {
+.uc-contract[data-pick] .uc-job-more:not([data-small]),.uc-job-dialog footer button,.uc-job-empty button {
   color:#052137;background:linear-gradient(115deg,#a1eeff,#5bd1f5);
   box-shadow:inset 0 1px #fffa,0 2px 10px #0e93bf20;
 }
-.uc-contract[data-due] .uc-job-more,.uc-job-dialog footer button[data-action=deliver] {color:#072e2c;background:linear-gradient(110deg,#9bf4d3,#5addb7)}
-.uc-job-more:focus-visible,.uc-job-dialog button:focus-visible {outline:2px solid #d5faff;outline-offset:2px}
+.uc-contract[data-due] .uc-job-more:not([data-small]),.uc-job-dialog footer button[data-action=deliver] {color:#072e2c;background:linear-gradient(110deg,#9bf4d3,#5addb7)}
+:is(.uc-job-more,.uc-job-do,.uc-load-all):focus-visible,.uc-job-dialog button:focus-visible {outline:2px solid #d5faff;outline-offset:2px}
 .uc-job-empty {grid-column:1/-1;display:grid;justify-items:center;gap:16px;padding:6% 0;color:#bdd8f0;text-align:center}
 .uc-job-empty button {padding:0 20px}
 @media (hover:hover) {
   .uc-contract:hover {border-color:#7fdafa9c}
   .sd .uc-contract .uc-job-more:hover {color:#d7faff;border-color:#76deff}
-  .sd .uc-contract:is([data-pick],[data-due]) .uc-job-more:hover,
+  .sd :is(.uc-job-do,.uc-load-all):hover {filter:brightness(1.12)}
+  .sd .uc-contract:is([data-pick],[data-due]) .uc-job-more:not([data-small]):hover,
   .sd .uc-job-dialog footer button:enabled:hover,.sd .uc-job-empty button:hover {box-shadow:inset 0 0 0 2px #c9fcff;color:#052137}
 }
 @container (max-width:440px) {

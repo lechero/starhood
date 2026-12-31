@@ -24,7 +24,7 @@
   }
   @media (max-width:950px) and (min-height:601px) {
     &:not([data-sheet]:not([data-sheet=view]),[data-board],[data-helm],[data-orders],[data-route-lens]):not(:has(.uc-advisor:is([data-expanded],[data-held]),.uc-port-clock)) .am-zoom {
-      --rail-bottom:calc(var(--foot) + 108px)
+      --rail-bottom:calc(var(--foot) + var(--leg-room,108px))
     }
   }
   .am-zoom > .am-scale,.ad-layers > [aria-label=Grid],.am-zoom .ad-ruler .ad-advance {display:none}

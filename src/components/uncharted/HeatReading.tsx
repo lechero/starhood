@@ -1,8 +1,10 @@
 import { Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
+import { AU_KM } from '~/lib/astro/constants';
 import { km } from '~/lib/uncharted/equipment';
 import { daysAboard } from '~/lib/uncharted/harbour';
+import { PATROLLED_AU } from '~/lib/uncharted/raiders';
 import { cruiseBank, runQuiet, shine } from '~/lib/uncharted/hunt';
 import { engineHeat, HOT } from '~/lib/uncharted/thermal';
 import { daysOf, HOUR } from '~/lib/uncharted/types';
@@ -23,10 +25,15 @@ export function HeatReading(props: { deck: DeckFrame; ui: Ui }) {
   const state = () => game().radar ? 'Radar on' : heat() > HOT ? (cooling() ? 'Engines cooling' : 'Engines hot')
     : warm() ? 'Engines warm'
     : game().quiet ? 'Quiet · stores for ' + daysOf(Math.floor(daysAboard(game()))) : 'Radiators open';
+  // Inside the patrol line nobody hunts us. A phone keeps that room for the chart.
+  const patrolled = createMemo(() => {
+    const course = props.deck.status().course;
+    return !!course && course.samples.every(s => Math.hypot(...s.position) <= PATROLLED_AU * AU_KM);
+  });
   // One raider a crossing. Once they have been, there is nobody left to hide from.
   const useful = () => game().quiet || game().raids.met >= 0;
   return (
-    <aside class="uc-shine" aria-label="Our heat" data-hot={heat() > HOT || !!game().radar} data-quiet={!!game().quiet}>
+    <aside class="uc-shine" data-over-chart aria-label="Our heat" data-hot={heat() > HOT || !!game().radar} data-quiet={!!game().quiet} data-safe={patrolled() && !game().quiet && !game().radar}>
       <Glyph name="flame" size={20} />
       <div><b>Seen from {km(Math.round(reach() / 100) * 100)}</b><small>{state()}</small></div>
       <Show when={useful()}>

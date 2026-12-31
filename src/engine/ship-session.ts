@@ -163,6 +163,8 @@ export interface FlightOptions {
   instruments?: (extra: unknown, now: number) => Instruments;
   /** Seconds of flight a second, while her game needs a hand on something. Nothing: the clock runs as it was set. */
   pace?: (extra: unknown) => number | undefined;
+  /** Where a clock left running at the berth since `from` stops by itself. Nothing: it runs on. */
+  rest?: (extra: unknown, from: number) => number | undefined;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -316,6 +318,10 @@ export class ShipSession {
   private readonly navy: boolean;
   private readonly instruments?: FlightOptions['instruments'];
   private readonly pace?: FlightOptions['pace'];
+  private readonly rest?: FlightOptions['rest'];
+  /** Since when the clock has run at this berth, and whether it stopped there by itself. */
+  private idleFrom?: number;
+  rested = false;
   /** What a game that rides on this flight keeps in her save. The session
    * carries it and never reads it. */
   extra: unknown;
@@ -331,12 +337,13 @@ export class ShipSession {
     this.navy = options.navy ?? true;
     this.instruments = options.instruments;
     this.pace = options.pace;
+    this.rest = options.rest;
     if (typeof start !== 'number' && start.hull !== options.hull) throw new Error(OTHER_HULL);
     const saved = typeof start === 'number' ? undefined : start.extra;
     this.extra = options.open ? options.open(saved) : saved;
     const weighs = options.mass && (() => options.mass!(this.extra));
     this.ship =
-      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs);
+      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs, (from) => this.rest?.(this.extra, from));
     if (typeof start === 'number' && weighs) this.ship.weigh(weighs, true);
     if (typeof start === 'number' && options.fuel !== undefined) this.ship.restoreParkedFuel(options.fuel);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
@@ -1930,6 +1937,7 @@ export class ShipSession {
       return;
     if (nav.planning) nav.discard();
     ship.clock.paused = !ship.clock.paused;
+    this.idleFrom = undefined;
   }
 
   /** One render-only instant. Don't seek either clock, settle shore activity
@@ -1959,13 +1967,19 @@ export class ShipSession {
       const rate = ship.clock.rate || 1;
       const cap = this.helmRate();
       const pace = this.pace?.(this.extra);
+      const running = !ship.clock.paused;
+      const moored = running && !ship.freeFlight && (ship.phase === 'parked' || ship.phase === 'arrived');
+      this.idleFrom = moored ? (this.idleFrom ?? before) : undefined;
+      const rest = this.idleFrom === undefined ? undefined : this.rest?.(this.extra, this.idleFrom);
       if (pace) {
         // The rate the captain chose is only lent, and is back when the game lets go.
         const chosen = ship.clock.rate;
         ship.clock.rate = Math.min(pace, cap);
         catchUpShip(ship, seconds, cinematic);
         ship.clock.rate = chosen;
-      } else catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic);
+      } else catchUpShip(ship, rate > cap ? (seconds * cap) / rate : seconds, cinematic, rest);
+      this.rested = running && ship.clock.paused && rest !== undefined && ship.clock.elapsed >= rest;
+      if (ship.clock.paused) this.idleFrom = undefined;
       if (departed) this.checkArrival();
       this.effectiveRate = (ship.clock.elapsed - before) / seconds;
     }

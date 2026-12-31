@@ -140,6 +140,11 @@
 .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::after {
   content:"";width:6px;height:6px;border:solid var(--lamp);border-width:0 1.5px 1.5px 0;rotate:45deg;margin:-3px 1px 0 2px;
 }
+/* The two keys share a thumb's width of height: each takes the room on its own side. */
+.uc-port-clock :is(.uc-time,.uc-skip) {position:relative}
+.uc-port-clock .uc-time::before {content:"";position:absolute;inset:-12px -4px 0}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::before {content:"";position:absolute;inset:-12px -4px -4px}
+.uc-port-clock .uc-skip::before {content:"";position:absolute;inset:0 -4px -8px}
 .uc-time svg {color:var(--lamp);flex:none}
 .uc-skip {
   display:grid;align-content:center;justify-items:center;gap:2px;width:100%;
@@ -149,8 +154,13 @@
 .uc-skip span {display:flex;align-items:center;gap:4px;font:680 13px/1.1 var(--font-sans)}
 .uc-skip b {font:600 12px/1.1 var(--font-mono)}
 .sd .uc-skip:not(:disabled):hover {background:#ffe1ad;color:#231408}
+/* Gold says that something is under way. With nothing to wait for the key is there, and quiet. */
+.uc-skip[data-idle] {background:#10263bd9;color:#cfe6f7;box-shadow:inset 0 0 0 1px #8fc9ee4d}
+.sd .uc-skip[data-idle]:not(:disabled):hover {background:#1a3649;color:white}
 .sd .uc-play:not(:disabled):hover {background:#1a3649}
 .sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#173449;color:white}
+/* While Pip holds the key to skip ahead, the clock need not hold it too. */
+.sd[data-hud]:has(.uc-belt-pip [data-skip],.uc-ai-brief [data-skip]) > .uc-port-clock > .uc-skip {display:none}
 @media (max-width:950px),(max-height:650px) {
   .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,.uc-port-clock {--dial:54px;--readout:12px;width:108px;gap:2px}
   .uc-skip {min-height:44px;padding:4px 0}

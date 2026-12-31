@@ -1,13 +1,17 @@
 import { createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { stoodIn } from '~/lib/uncharted/game';
-import { buyFuel } from '~/lib/uncharted/harbour';
+import { convoyDrive } from '~/lib/uncharted/convoys';
+import { destination } from '~/lib/uncharted/destinations';
+import { buyFuel, settleBill, type Bill } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
-import { advanceStory } from '~/lib/uncharted/story';
+import { advanceStory, unread } from '~/lib/uncharted/story';
 import { isStationDoor, type Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
-import { portSkip, portStop, type Skip } from '~/lib/uncharted/port-clock';
+import { pipStop } from '~/lib/uncharted/belt-advice';
+import { portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import { towns } from '~/lib/uncharted/towns';
 import type { JobTab } from './job-board';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
@@ -84,13 +88,30 @@ export function createUi() {
   const stepAt = () => (typeof history === 'undefined' ? 0 : ((history.state?.unchartedStep as number | undefined) ?? 0));
   let depth = stepAt();
   let queued = false;
+  // A step back lands a moment after it is asked for. Until then nothing else walks the
+  // trail: two quick taps would each walk it, and the second would walk off the page.
+  let walking: { to: number; late: ReturnType<typeof setTimeout> } | undefined;
+  const aboard: (() => void)[] = [];
+  function landed() {
+    clearTimeout(walking?.late);
+    walking = undefined;
+    depth = stepAt();
+    if (depth !== want()) return settle();
+    for (const next of aboard.splice(0)) next();
+  }
   function settle() {
     queued = false;
-    if (typeof history === 'undefined') return;
+    if (walking) return;
     const to = want();
-    for (let step = depth + 1; step <= to; step++) history.pushState({ ...history.state, unchartedStep: step }, '');
-    if (to < depth) history.go(to - depth);
+    if (typeof history !== 'undefined') {
+      for (let step = depth + 1; step <= to; step++) history.pushState({ ...history.state, unchartedStep: step }, '');
+      if (to < depth) {
+        walking = { to, late: setTimeout(landed, 800) };
+        return history.go(to - depth);
+      }
+    }
     depth = to;
+    if (!now.ashore) for (const next of aboard.splice(0)) next();
   }
   // Going ashore and into a room is often two calls in a row: settle once, after both.
   const later = () => {
@@ -106,7 +127,9 @@ export function createUi() {
   onSettled(() => {
     const pop = () => {
       const at = stepAt();
-      // Our own step back landing, or an entry that is not ours.
+      // Our own step back landing. A dialog that closes with it lands first, on the same step.
+      if (walking) return at <= walking.to ? landed() : undefined;
+      // An entry that is not ours.
       if (at === depth) return;
       depth = at;
       if (at >= want()) return;
@@ -146,8 +169,18 @@ export function createUi() {
     later();
     showPlace(next);
   };
+  // A move can turn a page of the story. What it did, and what it paid, is seen before the page comes up.
+  const [settling, setSettling] = createSignal(false);
+  let settled: ReturnType<typeof setTimeout> | undefined;
+  const holdPage = (ms: number) => {
+    clearTimeout(settled);
+    setSettling(true);
+    settled = setTimeout(() => { setSettling(false); }, ms);
+  };
   return {
     board,
+    settling,
+    holdPage,
     aim,
     setAim,
     skip,
@@ -170,6 +203,11 @@ export function createUi() {
     toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
     ashore,
     setAshore,
+    /** Back aboard, then the next thing. A sheet opened before the browser's trail has caught up would be walked away again. */
+    boardThen: (next: () => void) => {
+      aboard.push(next);
+      setAshore(false);
+    },
     dispatch,
     setDispatch: (tab?: DispatchView) => {
       now.dispatch = tab;
@@ -217,7 +255,9 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
       said = d.say;
       made = true;
       // A move can be the very thing the story waited for.
-      return advanceStory(d.game);
+      const next = advanceStory(d.game);
+      if (unread(next) && !unread(state as Game)) ui().holdPage(next.purse > (state as Game).purse ? 2000 : 900);
+      return next;
     });
     lastSaid = said ?? '';
     if (!quiet || !made) ui().setSaid(lastSaid);
@@ -227,13 +267,20 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const change = (move: (game: Game) => Game) => deck().play((state) => advanceStory(move(state as Game)));
   const now = () => deck().status().state.elapsed;
   const fuel = () => deck().status().liveFuel;
-  function skipAhead(seconds: number) {
-    const jump = portSkip(now(), seconds, portStop(game()));
+  function skipAhead(seconds: number, stop: PortStop | undefined = portStop(game())) {
+    const jump = portSkip(now(), seconds, stop);
     if (!jump || deck().preview()) return false;
     deck().pause(true);
     if (runsOf(game()).length) ui().pauseShuttle(true);
+    // Whatever somebody said is hours old by then.
+    ui().setSaid('');
     ui().setSkip(jump);
     return true;
+  }
+  /** Pip’s Skip ahead: to the next thing we can do something about. */
+  function skipOn() {
+    const stop = pipStop(game());
+    return !!stop && skipAhead(stop.until - now(), stop);
   }
   /** What the last move said, at once: the signal it is kept in is read a beat later. */
   const last = () => lastSaid;
@@ -254,7 +301,25 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     });
     return delivery;
   }
-  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead };
+  /** Everything on the bill for a crossing in one go, with the fuel the hose really brought. */
+  function settleUp(bill: Bill) {
+    const before = fuel();
+    return act((g) => {
+      const whole = settleBill(g, bill);
+      if ('no' in whole || !bill.kg) return whole;
+      const taken = deck().bunker(bill.kg);
+      if (!taken) return { no: 'The fuel line is closed.' };
+      const paid = taken === bill.kg ? whole : settleBill(g, bill, taken);
+      return 'no' in paid ? paid : { ...paid, game: { ...paid.game, fuel: Math.round(before + taken) } };
+    });
+  }
+  /** Lay the course to a port, at her convoy's pace where she sails with one. */
+  function plot(to: TownId) {
+    ui().setBoard(undefined);
+    const convoy = game().convoy;
+    deck().course(towns[to].world, destination(to)?.stop, convoy?.to === to ? convoyDrive : undefined);
+  }
+  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead, skipOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';

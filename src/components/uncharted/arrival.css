@@ -45,6 +45,10 @@
   display:flex;flex-direction:column;overflow:hidden;padding:7px;gap:6px;min-height:0;
   background:radial-gradient(ellipse at 10% 12%,#338bb326,transparent 58%),#081524f7;
 }
+/* On a phone a board takes its place. The approach is back when the board closes. */
+@media (max-width:950px),(max-height:600px) {
+  .sd[data-hud][data-board] > .hh.uc-helm-approach {visibility:hidden}
+}
 .uc-helm-approach header {align-items:center;font-size:14px}
 .uc-helm-approach header span {margin-left:auto;color:#ffcb84;font:550 11px var(--font-mono);padding-right:7px}
 .uc-helm-approach .uc-helm-edit {display:grid;min-height:0;gap:6px;overflow:auto;overscroll-behavior:contain}

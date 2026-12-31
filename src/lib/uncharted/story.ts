@@ -32,13 +32,13 @@ export function orders(game: Game): OrderRow[] {
 /** The first unfinished order on the Story board. */
 export const nextOrder = (game: Game) => orders(game).find((o) => !o.done && !o.skipped);
 
-/** Pip’s first report belongs to the gap between taking command and going ashore. */
-export function firstBriefing(game: Game, destination?: string) {
-  if (game.story?.chapter !== 1 || !game.story.read || game.call?.town !== 'highport' ||
-      game.call.berthPaid || game.tally.ashore || game.tally.casts) return;
-  const fee = cr(berthFee(game, game.call.town));
-  if (destination) return `Before we head for ${destination}, let’s go ashore at Highport. We owe the Harbour office ${fee} in docking fees.`;
-  return `We’re at Highport, Captain. Let’s go ashore and pay ${fee} in docking fees at the Harbour office. Then we can check the Job board for Moon runs.`;
+/** Pip’s first report: until the captain has been ashore, or signed for something. With a course laid the fee is what is in the way. */
+export function firstBriefing(game: Game, destination?: string): { hint: string; door: 'jobs' | 'harbour' } | undefined {
+  if (game.story?.chapter !== 1 || !game.story.read || game.call?.town !== 'highport' || game.tally.casts) return;
+  if (destination && !game.call.berthPaid && !game.tally.ashore)
+    return { hint: `Before we head for ${destination}: we owe Highport’s harbour office ${cr(berthFee(game, 'highport'))} in docking fees.`, door: 'harbour' };
+  if (destination || game.jobs.length || game.taken.length) return;
+  return { hint: 'Two jobs for the Moon are waiting on Highport’s board, Captain. We have room for both.', door: 'jobs' };
 }
 
 /** Tick off what the game shows done, and turn the page when a chapter is through. */

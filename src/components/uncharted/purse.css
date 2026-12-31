@@ -1,0 +1,14 @@
+@keyframes uc-paid {0% {opacity:0;translate:0 9px;scale:.9} 10%,74% {opacity:1;translate:0 0;scale:1} to {opacity:0;translate:0 -9px}}
+
+@scope (:root) {
+/* What came in stands beside the purse for as long as it counts up, over the next figure. */
+.uc-purse {position:relative;font:inherit;font-variant-numeric:tabular-nums;transition:color .4s}
+.uc-purse[data-paid] {color:#ffe0a0}
+.uc-purse i {
+  display:block !important;position:absolute;z-index:3;left:calc(100% + 6px);top:50%;margin-top:-13px;padding:6px 10px;border-radius:20px;
+  color:#281809;background:linear-gradient(#ffda98,#ffba6b);box-shadow:0 5px 16px #000a;
+  font:720 13px/1 var(--font-mono);font-style:normal;white-space:nowrap;pointer-events:none;opacity:1;
+}
+:is(.uc-ship-status,.uc-shore-state):has(.uc-purse[data-paid]) {overflow:visible;mask-image:none}
+@media (prefers-reduced-motion:no-preference) {.uc-purse i {animation:uc-paid 2.2s ease-out both}}
+}

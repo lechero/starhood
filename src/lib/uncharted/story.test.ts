@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cameAboard, stoodIn, tick, wentAshore } from './game';
 import { stow } from './goods';
 import { payBerth, payCrew } from './harbour';
+import { accept, firstOffers } from './jobs';
 import { book, LEDGER_ROWS } from './money';
 import { readGame } from './save';
 import { advanceStory, chapterOf, ending, firstBriefing, leaveStory, nextOrder, orders, readCard, unread } from './story';
@@ -12,11 +13,11 @@ import { DAY, type Game } from './types';
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 describe('U13: the story', () => {
-  it('opens with a short introduction, then seven cards of 60 to 90 words and actionable orders', () => {
+  it('opens with a short introduction, then six cards of 35 to 75 words and actionable orders', () => {
     expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     for (const chapter of chapters) {
-      expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(chapter.n === 1 ? 20 : 60);
-      expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(chapter.n === 1 ? 40 : 90);
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(chapter.n <= 2 ? 20 : 35);
+      expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(chapter.n === 1 ? 40 : chapter.n === 2 ? 55 : 75);
       expect(chapter.orders.length).toBeGreaterThan(0);
       for (const order of chapter.orders) {
         expect(order.text.length).toBeGreaterThan(5);
@@ -34,17 +35,20 @@ describe('U13: the story', () => {
     expect(unread(aboard)).toBeUndefined();
     expect(aboard.purse).toBe(start.purse);
     expect(nextOrder(aboard)?.id).toBe('ashore');
-    expect(firstBriefing(aboard)).toContain('30 cr');
-    expect(firstBriefing(aboard, 'Meridian 08')).toMatch(/Meridian 08.*30 cr/);
-    expect(firstBriefing(aboard, 'Defender')).not.toContain('Moon');
-    expect(firstBriefing({ ...aboard, crew: [] })).toContain('60 cr');
-    expect(firstBriefing(readGame(JSON.parse(JSON.stringify(aboard)))!)).toBe(firstBriefing(aboard));
+    // Work first: the fee waits for the one bill, unless a course is laid and it is all that is in the way.
+    expect(firstBriefing(aboard)).toEqual({ door: 'jobs', hint: expect.stringContaining('Two jobs for the Moon') });
+    expect(firstBriefing(aboard, 'Meridian 08')).toEqual({ door: 'harbour', hint: expect.stringMatching(/Meridian 08.*30 cr/) });
+    expect(firstBriefing({ ...aboard, crew: [] }, 'Defender')?.hint).toContain('60 cr');
+    expect(firstBriefing(ok(payBerth(aboard)), 'Defender')).toBeUndefined();
+    expect(firstBriefing(readGame(JSON.parse(JSON.stringify(aboard)))!)).toEqual(firstBriefing(aboard));
     expect(firstBriefing(leaveStory(aboard))).toBeUndefined();
-    expect(firstBriefing(ok(payBerth(aboard)))).toBeUndefined();
     expect(firstBriefing(readCard(lying('shackleton')))).toBeUndefined();
+    // Ashore and back with nothing signed: the two jobs still wait. Once she has signed, the next step is another.
     const shore = wentAshore(aboard);
-    expect(nextOrder(shore)?.id).toBe('harbour');
-    expect(firstBriefing(cameAboard(shore))).toBeUndefined();
+    expect(nextOrder(shore)?.id).toBe('moon-job');
+    expect(firstBriefing(cameAboard(shore))?.door).toBe('jobs');
+    const signed = ok(accept(shore, firstOffers.find((o) => o.id === 'first-machinery')!));
+    expect(firstBriefing(cameAboard(signed))).toBeUndefined();
   });
   it('keeps every card to 100 words, so it reads aloud in under 40 seconds', () => {
     // Why 100: a card is read aloud at 150 words a minute, and 40 seconds of that is 100 words.

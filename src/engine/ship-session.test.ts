@@ -431,3 +431,29 @@ it('strikes her own ore down from the hold into the bunkers, and leaves consignm
     { source: 'tranquility', own: false },
   ]);
 });
+
+it('stops a clock left running at a berth, on the page and while the page was closed', () => {
+  vi.stubGlobal('Worker', Solver);
+  const day = 86400;
+  const options = { rest: (_: unknown, from: number) => from + day };
+  const session = new ShipSession(() => {}, J2000, 1000, options);
+  const { nav, ship } = session;
+  nav.discard();
+  session.toggleOrbit();
+  ship.clock.rate = 3600;
+  const saved = parseShipSave(saveShip(ship, nav, 1000));
+  session.advance(10);
+  expect([ship.clock.elapsed, ship.clock.paused, session.rested]).toEqual([36000, false, false]);
+  session.advance(3600);
+  expect([ship.clock.elapsed, ship.clock.paused, session.rested]).toEqual([day, true, true]);
+  // Started again, it gets another day.
+  session.toggleOrbit();
+  session.advance(3600);
+  expect(ship.clock.elapsed).toBe(2 * day);
+  const night = 1000 + 8 * 3600 * 1000;
+  const away = new ShipSession(() => {}, saved, night, options).ship.clock;
+  expect([away.elapsed, away.paused]).toEqual([day, true]);
+  // Aurora's game sets no such limit.
+  const aurora = new ShipSession(() => {}, saved, night).ship.clock;
+  expect([aurora.elapsed, aurora.paused]).toEqual([8 * 3600 * 3600, false]);
+});

@@ -23,6 +23,7 @@
   padding:6px 12px;border-radius:10px;border:1px solid #69c4ff55;
   background:linear-gradient(115deg,#183e58,#13344e);color:#9feaff;font:640 14px/1.25 var(--font-sans);
 }
+:is(.uc-counter-action,.uc-job-do,.uc-order) {scroll-margin:12px}
 .uc-counter-action[data-quiet] {background:#0b1c2f;color:#c5d5e5;border-color:var(--rim)}
 .uc-counter-action[data-dismiss] {color:#ffd7c3;background:#492f32;border-color:#ffc39e80}
 .uc-topics button,.uc-lot-size button {background:#0a1c2e;color:#b8d5ee;border-color:var(--rim)}

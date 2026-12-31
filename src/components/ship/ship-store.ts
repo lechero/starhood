@@ -22,6 +22,7 @@ export const storeShip = (profile?: DeckProfile): StoreShip | undefined =>
           mass: profile.game?.mass,
           instruments: profile.game?.instruments,
           pace: profile.game?.pace,
+          rest: profile.game?.rest,
           fuel: profile.game?.startFuel,
         },
       }

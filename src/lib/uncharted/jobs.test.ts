@@ -3,7 +3,7 @@ import { sites } from './claims';
 import { castOffHold, START_FUEL_KG, tick } from './game';
 import { stow, usedPods } from './goods';
 import { berthFee, buyFuel, buyProvisions, fuelQuote, payBerth, payCrew } from './harbour';
-import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, handOver, jobHold, lateShare, load, nextStep, settlement, suggestedJob } from './jobs';
+import { MAX_JOBS, WINDOW_DAYS, accept, board, cancel, estimate, firstOffers, forHere, handOver, handOverAll, jobHold, lateShare, load, loadAll, nextStep, settlement, suggestedJob } from './jobs';
 import { OPENING_PURSE } from './money';
 import { ownerTrust } from './procurement';
 import { lay } from './planner';
@@ -282,4 +282,21 @@ describe('T11: what a posting leaves you', () => {
     expect(sums.leaves).toBe(sums.pay - sums.fuel - sums.wages - sums.provisions);
     expect(sums.pay).toBe(Math.round(2_250 * 1.06));
   });
+});
+
+it('hands over everything for this port with one signature, for the same money as one by one', () => {
+  const both = ['first-machinery', 'first-survey'].map((id) => firstOffers.find((o) => o.id === id)!);
+  let game = lying();
+  for (const offer of both) game = ok(accept(game, offer));
+  game = ok(loadAll(game));
+  const there = sailTo(game, 'shackleton', 2);
+  expect(forHere(there)).toHaveLength(2);
+  const one = both.reduce((g, { id }) => ok(handOver(g, id)), there);
+  const made = handOverAll(there);
+  expect('say' in made && made.say).toMatch(/^Paid [\d,]+ cr for both jobs/m);
+  const all = ok(made);
+  expect(all.purse).toBe(one.purse);
+  expect(all.jobs).toEqual([]);
+  expect(all.ledger.filter((r) => r.kind === 'Freight' || r.kind === 'Fare')).toHaveLength(one.ledger.filter((r) => r.kind === 'Freight' || r.kind === 'Fare').length);
+  expect(handOverAll(all)).toEqual({ no: 'Nothing aboard is for this port.' });
 });

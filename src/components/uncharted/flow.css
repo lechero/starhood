@@ -6,8 +6,8 @@
 .uc-board .uc-scroll {overscroll-behavior:contain}
 .uc-board .uc-scroll > * {flex:none;min-width:0}
 .sd[data-hud] .uc-board .bs-tabs button {min-width:0;min-height:44px;padding:4px 2px;justify-items:center;text-align:center;align-content:center}
-.sd[data-hud] .uc-board .bs-tabs button:nth-child(2) {color:#8bf0c9}
-.sd[data-hud] .uc-board .bs-tabs button:nth-child(2)[aria-pressed=true] {background:#0d493e;box-shadow:inset 0 0 0 1px #8bf0c955}
+.sd[data-hud] .uc-board .bs-tabs button[title=Earn] {color:#8bf0c9}
+.sd[data-hud] .uc-board .bs-tabs button[title=Earn][aria-pressed=true] {background:#0d493e;box-shadow:inset 0 0 0 1px #8bf0c955}
 .sd[data-hud] .uc-board > .uc-head > button[aria-label=Close] {width:44px;height:44px;margin:0}
 .sd[data-hud] .uc-board > .uc-head {padding:8px 10px 8px 14px}
 .uc-board .uc-go,.uc-board .uc-busy button {min-height:44px}
@@ -73,7 +73,7 @@
 }
 @media (max-width:360px),(max-height:670px) {
   .uc-status .uc-portcard {min-height:75px;padding:8px}
-  .uc-status .uc-portcard small {font-size:9px}
+  .uc-status .uc-portcard small {font-size:10px}
   .uc-status .uc-portcard b {font-size:16px}
   .uc-balance b {font-size:19px}
   .uc-status .uc-gauges > div {padding:6px 8px}
