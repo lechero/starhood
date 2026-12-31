@@ -1,5 +1,6 @@
 import { EXHAUST_SPEED } from './ranges';
 import { impulse, terminalTime } from './terminal';
+import { arcImpulse } from './maneuvers';
 import type { Course } from './navigation';
 
 // Gameplay parameters for a high-exhaust-velocity drive. Units are kg and km/s.
@@ -34,6 +35,7 @@ export function burnDeltaV(course: Course, elapsed: number) {
   const brake = burned(course.brake, course.arrival);
   const final = burned(course.arrival - capture, course.arrival);
   return (
+    arcImpulse(course.burns, elapsed) +
     impulse(burned(course.departure, course.cutoff), Math.hypot(...course.outbound), release) +
     impulse(brake, Math.hypot(...course.inbound), final)
   );

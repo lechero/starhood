@@ -9,6 +9,12 @@ function schedule(course: Course) {
   const { departure, cutoff, flip, brake, arrival } = course;
   const times = [course.samples[0].elapsed, departure, cutoff, flip, brake, arrival];
   const lengths = [2, 3, 17, 1.5, 3];
+  if (course.burns?.length) {
+    // Keep even a ten-second correction visible on a multi-week flight.
+    times.splice(3, 0, ...course.burns.flatMap(b => [b.start, b.end]));
+    const coast = 17 / (course.burns.length + 1);
+    lengths.splice(2, 1, coast, ...course.burns.flatMap(() => [2, coast]));
+  }
   const rates = lengths.map((duration, i) => (times[i + 1] - times[i]) / duration);
   let total = 0;
   const stages = lengths

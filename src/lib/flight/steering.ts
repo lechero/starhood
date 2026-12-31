@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { TURN } from './maneuvers';
 import { earthFrame, sampleCourse, type Course } from './navigation';
 import { PORT_SECONDS, terminalTime, type PortFrame } from './terminal';
 
@@ -143,6 +144,19 @@ export function coursePose(c: Course, t: number, out: Quaternion) {
     return portPose(c.ports.capture, t - c.arrival, new Vector3(...c.inbound), out, false);
   if (t < c.cutoff) return out.copy(turn.base);
   if (t < c.flip) {
+    if (c.burns?.length) {
+      // Turn from the last commanded attitude to the next before ignition.
+      // Hold the bow steady throughout each powered arc.
+      out.copy(turn.base);
+      for (const burn of c.burns) {
+        if (t <= burn.start - TURN) return out;
+        const pose = level(new Vector3(...burn.thrust).normalize(), new Quaternion());
+        if (t < burn.start) return out.slerp(pose, turnProfile(1 - (burn.start - t) / TURN).fraction);
+        out.copy(pose);
+        if (t < burn.end) return out;
+      }
+      return out.slerp(turn.start, turnProfile(unit(1 - (c.flip - t) / TURN)).fraction);
+    }
     const span = c.flip - c.cutoff;
     const u = unit((t - c.cutoff) / (0.16 * span));
     const track = trackAt(c, t);

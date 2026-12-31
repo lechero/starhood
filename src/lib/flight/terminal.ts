@@ -87,7 +87,8 @@ export interface PortFrames {
 }
 
 export function thrustAt(c: Course, t: number): Vec3 {
-  if (t < c.departure || t >= c.arrival || (t >= c.cutoff && t < c.brake)) return [0, 0, 0];
+  if (t < c.departure || t >= c.arrival) return [0, 0, 0];
+  if (t >= c.cutoff && t < c.brake) return c.burns?.find(b => t >= b.start && t < b.end)?.thrust ?? [0, 0, 0];
   const thrust = t < c.cutoff ? c.outbound : c.inbound;
   if (!portThrust(c, t)) return thrust;
   const port = t < c.cutoff ? c.ports?.release : c.ports?.capture;

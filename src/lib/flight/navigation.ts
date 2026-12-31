@@ -16,9 +16,13 @@ import {
   type PortArcs,
 } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
+import {
+  arcImpulse, clearTurns, companion, flybyPath, FLYBY_APPROACH, maneuverArcs, TURN, validPlan,
+  type BurnPlan, type EngineArc, type Flyby,
+} from './maneuvers';
 
-/** Seconds from release to cutoff, unpowered flight (including the flip),
- * and braking to contact. Terminal thrusters run inside the outer intervals. */
+/** Seconds from release to cutoff, the central interval (including the flip
+ * and any added maneuvers), and braking to contact. Includes port thrusters. */
 export interface TransferTimes {
   burn: number;
   coast: number;
@@ -34,6 +38,7 @@ export function transferTimes(course: Course): TransferTimes {
 }
 
 export interface Order {
+  plan?: BurnPlan;
   /** Fix all three intervals and solve the two thrust vectors up to the drive limit. */
   timing?: TransferTimes;
   /** Solve burn lengths at the selected acceleration instead of throttling. */
@@ -62,6 +67,10 @@ export interface Order {
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
+  plan?: BurnPlan;
+  window?: number;
+  burns?: EngineArc[];
+  flyby?: Flyby;
   portArcs?: PortArcs;
   ports?: PortFrames;
   mass?: MassProfile;
@@ -111,7 +120,7 @@ export function earthFrame(course: Course) {
 }
 
 export type Result = { course: Course } | { error: string };
-export const FLIP_SECONDS = 60;
+export const FLIP_SECONDS = TURN;
 export const norm = (v: Vec3) => Math.hypot(...v);
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
@@ -183,6 +192,7 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
 
 const coastSteps = 360;
 interface Schedule {
+  burns?: EngineArc[];
   portArcs?: PortArcs;
   ports?: PortFrames;
   coastStep?: number;
@@ -223,9 +233,25 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
         tick++;
         if (span < 1e-7) continue;
       }
-      const dt = direction * Math.min(span, Math.abs(end - state.elapsed));
+      let dt = direction * Math.min(span, Math.abs(end - state.elapsed));
+      // Both shooting directions must land exactly on ignition and shutdown.
+      // A short impulse can otherwise disappear within a multi-hour coast step.
+      let extra: Vec3 | undefined;
+      if (!powered && times.burns) {
+        const stepEnd = dt;
+        for (const burn of times.burns) {
+          for (const edge of [burn.start, burn.end]) {
+            const ahead = edge - state.elapsed;
+            if (ahead * direction > 1e-7 && Math.abs(ahead) < Math.abs(dt)) dt = ahead;
+          }
+        }
+        if (tick && stepEnd !== dt) tick--;
+        const t = state.elapsed + dt / 2;
+        extra = times.burns.find(b => b.start <= t && t < b.end)?.thrust;
+      }
       const cache = !times.coastStep || atPort || tick ? times.cache : undefined;
-      if (powered) gravity.step(state, dt, ...acceleration, cache);
+      if (extra) gravity.step(state, dt, ...extra, cache);
+      else if (powered) gravity.step(state, dt, ...acceleration, cache);
       else gravity.step(state, dt, 0, 0, 0, cache);
       if (state.impact) return null;
       samples?.push(copy(state));
@@ -248,7 +274,8 @@ function solve(
   escape: Vec3,
   capture: Vec3,
   local = false,
-  fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames; timed?: boolean },
+  fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames; timed?: boolean;
+    plan?: BurnPlan; direction: Vec3 },
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
@@ -298,7 +325,7 @@ function solve(
       // rendezvous epoch fixed so the station stays on the solved orbit.
       if (!fixed.timed) {
         first = durationAtThrust(outgoing, true);
-        last = durationAtThrust(incoming, false);
+        last = fixed.plan?.brake ?? durationAtThrust(incoming, false);
       }
       const duration = end.elapsed - start.elapsed;
       if (Math.min(first, last) < 1e-4 || (!fixed.timed && first + last > duration * 0.35) || duration - first - last < FLIP_SECONDS)
@@ -307,11 +334,16 @@ function solve(
       times.brake = end.elapsed - last;
       times.middle = (times.cutoff + times.brake) / 2;
       times.coastStep = duration / coastSteps;
+      if (fixed.plan?.nodes.length) {
+        times.burns = maneuverArcs(fixed.plan.nodes, fixed.direction, times.cutoff, times.brake);
+        if (!clearTurns(times.burns, times.cutoff, times.brake, fixed.acceleration / G)) return null;
+      }
     }
     // The port jets have already contributed their impulse. Only the time
     // between clearing the port and cutoff belongs to the main drive.
     const thrust = (v: Vec3, span: number, departing: boolean) => scale(v,
-      fixed && !fixed.timed ? fixed.acceleration / norm(v) : 1 / (span - terminalTime(times.portArcs, departing)));
+      fixed && !fixed.timed && (departing || !fixed.plan?.brake)
+        ? fixed.acceleration / norm(v) : 1 / (span - terminalTime(times.portArcs, departing)));
     const outbound = thrust(outgoing, first, true);
     const inbound = thrust(incoming, last, false);
     const a = halfArc(gravity, start, times, outbound);
@@ -365,20 +397,21 @@ export function interceptArcs(gravity: Propagator, start: State, end: State, dri
   };
 }
 
-function transferPorts(gravity: Propagator, order: Order, start: State, end: State, arcs: PortArcs): PortFrames {
-  const frame = (id: string, state: State) => {
-    const offset = 3 * gravity.layout.indexOf(id);
-    const hostAt = (elapsed: number) => {
-      const velocity = gravity.velocity(offset, elapsed);
-      return { elapsed, velocity, position: gravity.position(offset) };
-    };
-    const host = hostAt(state.elapsed);
-    const edge = hostAt(state.elapsed + (id === order.origin ? PORT_SECONDS : -PORT_SECONDS));
-    return portFrame(subtract(state.position, host.position), subtract(state.velocity, host.velocity), host, edge);
+function berthFrame(gravity: Propagator, id: string, state: State, departing: boolean) {
+  const offset = 3 * gravity.layout.indexOf(id);
+  const hostAt = (elapsed: number) => {
+    const velocity = gravity.velocity(offset, elapsed);
+    return { elapsed, velocity, position: gravity.position(offset) };
   };
+  const host = hostAt(state.elapsed);
+  const edge = hostAt(state.elapsed + (departing ? PORT_SECONDS : -PORT_SECONDS));
+  return portFrame(subtract(state.position, host.position), subtract(state.velocity, host.velocity), host, edge);
+}
+
+function transferPorts(gravity: Propagator, order: Order, start: State, end: State, arcs: PortArcs): PortFrames {
   return {
-    release: arcs === 'both' ? frame(order.origin, start) : undefined,
-    capture: frame(order.target, end),
+    release: arcs === 'both' ? berthFrame(gravity, order.origin, start, true) : undefined,
+    capture: berthFrame(gravity, order.target, end, false),
   };
 }
 
@@ -430,6 +463,8 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
     const arcs = solve(gravity, start, end, timing?.burn ?? first, timing?.brake ?? last, escape, capture, false, {
       acceleration: limit,
       timed: !!timing,
+      direction: localVelocity,
+      plan: order.plan,
       portArcs,
       ports: transferPorts(gravity, order, start, end, portArcs),
     });
@@ -452,12 +487,12 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   return null;
 }
 
-// A saved station flight needs just the two burns. Rebuild the playback
+// A saved station flight needs just the burns. Rebuild the playback
 // samples with the same integrator without repeating the trajectory search.
 export type StationBurns = Pick<
   Course,
-  'portArcs' | 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'
-> & { lateral?: boolean };
+  'portArcs' | 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound' | 'burns'
+> & { lateral?: boolean; swing?: string };
 
 export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
   const { departure } = burns;
@@ -488,6 +523,22 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
   if (!start || start.elapsed !== departure || order.destinationSlot === undefined)
     throw new Error('Invalid departure.');
   const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
+  if (burns.burns && !clearTurns(burns.burns, cutoff, brake, order.drive))
+    throw new Error('Invalid maneuver timing.');
+  if (burns.swing) {
+    const boost = burns.burns?.[0];
+    if (!boost || burns.swing !== companion(order.origin, order.target)) throw new Error('Invalid assist.');
+    const release = berthFrame(gravity, order.origin, start, true);
+    const pass = flybyPath(gravity, start, release, burns.swing, order.drive, burns);
+    if (!pass || boost.start !== pass.end.elapsed) throw new Error('Invalid encounter.');
+    const leg = resumeTransfer(gravity, order, {
+      ...burns, swing: undefined, portArcs: 'arrival', departure: boost.start, cutoff: boost.end,
+      outbound: boost.thrust, burns: burns.burns!.slice(1),
+    }, [...wait, ...pass.samples]);
+    const joined = joinFlyby(leg, release, pass);
+    if (joined.fuelUsed > order.fuel + 1e-5) throw new Error('Insufficient fuel for assist.');
+    return joined;
+  }
   const course = integrateCourse(
     gravity,
     order,
@@ -498,6 +549,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
       cutoff,
       brake,
       middle: (cutoff + brake) / 2,
+      burns: burns.burns,
       cache: new Map(),
       portArcs: burns.portArcs,
       ports:
@@ -552,9 +604,11 @@ function integrateCourse(
     peakSpeed = Math.max(peakSpeed, norm(point.velocity));
   }
   const deltaV =
+    arcImpulse(times.burns) +
     burnImpulse(times.cutoff - start.elapsed, norm(outbound), terminalTime(times.portArcs, true)) +
     burnImpulse(arrival - times.brake, norm(inbound), terminalTime(times.portArcs, false));
   return {
+    ...(times.burns?.length && { burns: times.burns }),
     ...(times.portArcs && { portArcs: times.portArcs }),
     ...(times.ports && { ports: times.ports }),
     origin,
@@ -583,6 +637,30 @@ function integrateCourse(
     fuelUsed: propellant(order.fuel, deltaV, order.mass),
     ...(order.mass ? { mass: { ...order.mass } } : {}),
   };
+}
+
+// The post-pass solve starts in free flight. Preserve its powered departure
+// as a real intermediate arc, then put the original port release back.
+function joinFlyby(leg: Course, release: NonNullable<PortFrames['release']>,
+  pass: NonNullable<ReturnType<typeof flybyPath>>): Course {
+  const boost = { start: leg.departure, end: leg.cutoff, thrust: leg.outbound };
+  const deltaV = leg.deltaV + burnImpulse(pass.cutoff - release.host.elapsed, norm(pass.outbound), PORT_SECONDS);
+  return {
+    ...leg, departure: release.host.elapsed, portArcs: 'both', ports: { release, capture: leg.ports!.capture },
+    outbound: pass.outbound, cutoff: pass.cutoff, burns: [boost, ...(leg.burns ?? [])], flyby: pass.flyby,
+    deltaV, fuelUsed: propellant(leg.startFuel, deltaV, leg.mass),
+  };
+}
+
+function launch(gravity: Propagator, order: Order, start: State, wait: State[]) {
+  if (!order.plan?.assist) return attempt(gravity, order, start, wait);
+  const body = companion(order.origin, order.target)!;
+  const release = berthFrame(gravity, order.origin, start, true);
+  const pass = flybyPath(gravity, start, release, body, order.drive);
+  if (!pass) return null;
+  const leg = attempt(gravity, { ...order, parkingPeriod: undefined, stationSlot: undefined },
+    pass.end, [...wait, ...pass.samples]);
+  return leg && joinFlyby(leg, release, pass);
 }
 
 export class NoCourseError extends Error {}
@@ -642,9 +720,41 @@ export function planCourse(system: StarSystem, order: Order): Course {
   let needed = Infinity;
   let requiredG = Infinity;
   const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
-  for (let window = 0; window < windows; window++) {
-    const course = attempt(gravity, order, start, wait);
-    if (course && order.timing && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
+  const plan = order.plan;
+  if (plan) {
+    if (plan.nodes.some(n => n.g > drive))
+      throw new NoCourseError('A burn exceeds the G limit. Lower its thrust or raise the limit under Brake.');
+    if (plan.nodes.some((n, i) => i > 0 && n.at <= plan.nodes[i - 1].at))
+      throw new NoCourseError('Space the burns apart so the ship can turn.');
+    if (!order.constantDrive || !validPlan(plan, drive) || (plan.window ?? 0) >= windows || (plan.brake && order.timing))
+      throw new NoCourseError('Check the departure point, burn times and G limit.');
+    if (plan.assist && (!companion(origin, target) || windows === 1 || order.timing))
+      throw new NoCourseError('Use automatic timing for an Earth or Moon flyby.');
+    if (plan.nodes.length && order.timing &&
+        !clearTurns(maneuverArcs(plan.nodes, [1, 0, 0], 0, order.timing.coast), 0, order.timing.coast, drive))
+      throw new NoCourseError('Space the burns apart and leave room to turn before braking.');
+  }
+  // Rank release points by the velocity inherited along the predicted
+  // departure direction. Confirm clearance and capture by full propagation.
+  const ranked: { window: number; count: number; score: number }[] = [];
+  let heading: Vec3 | undefined;
+  if (plan && plan.window === undefined && windows > 1) {
+    const to = gravity.layout.indexOf(plan.assist ? companion(origin, target)! : target) * 3;
+    const hostVelocity = gravity.velocity(offset, state.elapsed);
+    const range = norm(subtract(gravity.position(to), state.position));
+    const cruise = range < 1e6 ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
+    const span = plan.assist ? FLYBY_APPROACH : order.timing
+      ? order.timing.burn + order.timing.coast + order.timing.brake : range / cruise;
+    gravity.seek(state.elapsed + span);
+    heading = subtract(scale(subtract(gravity.position(to), state.position), 1 / span), hostVelocity);
+  }
+  const check = (window: number, count: number) => {
+    const course = launch(gravity, order, wait[count - 1], wait.slice(0, count));
+    if (course && plan) {
+      course.window = window;
+      course.plan = plan;
+    }
+    if (course && (order.timing || plan) && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
       requiredG = Math.min(requiredG, Math.max(norm(course.outbound), norm(course.inbound)) / G);
     } else if (course) {
       if (course.deltaV <= budget) return course;
@@ -652,7 +762,18 @@ export function planCourse(system: StarSystem, order: Order): Course {
       // A later window can at best turn both circles round, the one she leaves
       // and the one she meets: twice their speeds, and 2.1 times at most in a
       // sweep of trips. What costs more than that over her budget stays out of reach.
-      if (course.deltaV - WINDOW_SWING * (circling + course.orbitSpeed) > budget) break;
+      if (!plan && course.deltaV - WINDOW_SWING * (circling + course.orbitSpeed) > budget) return null;
+    }
+    return undefined;
+  };
+  for (let window = 0; window < windows; window++) {
+    if (heading) {
+      const velocity = subtract(start.velocity, gravity.velocity(offset, start.elapsed));
+      ranked.push({ window, count: wait.length, score: dot(velocity, heading) });
+    } else if (plan?.window === undefined || plan.window === window) {
+      const course = check(window, wait.length);
+      if (course) return course;
+      if (course === null || plan?.window !== undefined) break;
     }
     if (window + 1 === windows) break;
     gravity.seek(start.elapsed);
@@ -689,12 +810,21 @@ export function planCourse(system: StarSystem, order: Order): Course {
     }
     if (start.impact) break;
   }
+  for (const { window, count } of ranked.sort((a, b) => b.score - a.score)) {
+    const course = check(window, count);
+    if (course) return course;
+  }
   if (Number.isFinite(needed))
     throw new NoCourseError(
       'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.',
     );
+  if (Number.isFinite(requiredG) && plan?.brake)
+    throw new NoCourseError('Braking needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Allow more time.');
   if (Number.isFinite(requiredG))
     throw new NoCourseError('Needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Lengthen the burns or coast.');
+  if (plan) throw new NoCourseError(plan.assist
+    ? 'No safe pass and capture. Try Auto exit or Direct.'
+    : 'No clear exit and speed match. Try Auto exit or spread the burns.');
   throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 

@@ -27,12 +27,19 @@ export function thermalProfile(c: Course, rating: number, elapsed = c.arrival) {
   }
   step(release, 'cold', PORT_ACCEL / G);
   const cutoff = step(c.cutoff, 'main', out);
+  let max = Math.max(out, into);
+  for (const burn of c.burns ?? []) {
+    const g = norm(burn.thrust) / G;
+    max = Math.max(max, g);
+    step(burn.start, 'coast', 0);
+    step(burn.end, 'main', g);
+  }
   const coast = step(c.brake, 'coast', 0);
   step(capture, 'main', into);
   step(c.arrival, 'cold', PORT_ACCEL / G);
   return {
     out, into, cutoff, coast, peak, heat,
-    boost: Math.max(out, into) > rating + 1e-8,
+    boost: max > rating + 1e-8,
     signature: peak < 0.5 ? 'Low' : peak <= 1.05 ? 'Medium' : peak < 4 ? 'High' : 'Very high',
   };
 }
