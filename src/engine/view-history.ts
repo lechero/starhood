@@ -14,6 +14,8 @@ export type ViewMark = {
   route?: string;
   /** The body a Local grid is centred on. */
   center?: string;
+  /** The place the chart is looked from, and what it is turned towards. */
+  look?: string;
   perspective: string;
 };
 
@@ -27,7 +29,8 @@ function samePlace(a: ZoomPlace, b: ZoomPlace) {
 }
 
 export function sameView(a: ViewMark, b: ViewMark) {
-  if (a.name !== b.name || a.world !== b.world || a.ship !== b.ship || a.route !== b.route) return false;
+  if (a.name !== b.name || a.world !== b.world || a.ship !== b.ship || a.route !== b.route || a.look !== b.look)
+    return false;
   // A course is fitted to its length, which changes as she flies it.
   if (a.route) return true;
   return a.center === b.center && a.perspective === b.perspective && samePlace(a.place, b.place);

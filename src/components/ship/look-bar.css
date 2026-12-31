@@ -1,0 +1,39 @@
+@scope (:root) {
+/* What the chart is looked at from, and towards what. It stands in the middle
+   under the header, where the chart keeps its own names clear of it. */
+.lb {
+  position:absolute;z-index:3;left:50%;translate:-50% 0;top:calc(var(--am-top) + 10px);
+  display:flex;align-items:stretch;gap:4px;padding:4px;max-width:calc(100% - 2 * var(--edge-x));
+  border:var(--rim);border-radius:14px;background:var(--glass);box-shadow:var(--shade);
+}
+.lb label {
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-content:center;align-items:center;
+  min-width:104px;max-width:190px;min-height:44px;padding:0 10px;border-radius:10px;color:#eef7ff;cursor:pointer;
+  svg {grid-row:1 / 3;grid-column:2;color:#8fb6cf}
+}
+.lb small {grid-row:1;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#a9c4d8}
+.lb label span {grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:570 14px/1.2 var(--font-sans)}
+.lb select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.lb label:is(:hover,:focus-within) {background:#12304a}
+.lb label:focus-within {outline:2px solid #8ee7ff;outline-offset:-2px}
+.lb button {
+  display:grid;place-items:center;width:44px;min-height:44px;flex:none;padding:0;
+  border:0;border-radius:10px;background:none;color:#a9d6ee;
+}
+.lb button:hover:not(:disabled) {background:#12304a;color:#fff}
+.lb button:disabled {opacity:.4}
+.lb .lb-aim {color:#ffda8b}
+.sd[data-focus] > .lb {display:none}
+/* Beside the card of a picked place where the two would meet. */
+@media(min-width:601px) and (max-width:1040px) and (orientation:landscape) {
+  .sd:has(> .am-pick) > .lb {left:calc(var(--edge-x) + 294px);translate:none;max-width:calc(100% - 2 * var(--edge-x) - 346px)}
+}
+@media(max-width:600px) {
+  /* The zoom rail keeps the edge to itself. */
+  .lb {left:var(--edge-x);right:calc(var(--edge-x) + 52px);translate:none;max-width:none;gap:0}
+  .lb label {flex:1 1 0;min-width:0;padding:0 7px;column-gap:4px}
+  .lb label svg {display:none}
+  .lb label span {font-size:13px}
+  .lb button {width:38px}
+}
+}

@@ -25,6 +25,13 @@ it('never offers the view already on screen', () => {
   expect(lastView([orbit], { ...orbit, place: { km: 9000 } })).toBe(0);
 });
 
+it('takes a look the other way for another view', () => {
+  const look: ViewMark = { ...orbit, look: 'moon>earth' };
+  expect(sameView(look, { ...look })).toBe(true);
+  expect(sameView(look, orbit)).toBe(false);
+  expect(lastView([look], { ...orbit, look: 'moon>sun' })).toBe(0);
+});
+
 it('keeps one mark for a button pressed twice, and a dozen in all', () => {
   expect(leaveView([orbit], orbit)).toHaveLength(1);
   let past: ViewMark[] = [];

@@ -50,10 +50,18 @@ import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { gridOrigin, localPrimary, type GridPin } from './admiral-local';
 import { LOCAL_LIMIT_KM, nearOrbitKm } from './admiral-zoom';
 import { HELM_HORIZON_KM } from '../lib/flight/nav-plot';
+import { lookLens, SUN_RADIUS_KM, type LookLens } from './chart-look';
 import { drawHorizon, drawHelmContacts, drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
 
 type Point = { x: number; y: number };
+/** The eye of a chart in perspective: the place it turns about, in km from the
+ * Sun, the focal length in pixels, and how far it has eased in. What it is
+ * turned towards is named before all else that is far away, or else the world
+ * that it is at. */
+export type ChartLook = { at: Vec3; from?: string; to?: string; toWorld?: string; focal: number; mix: number };
 const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
+// The Sun is drawn at least this large on a chart in perspective, in pixels.
+const FAR_SUN = 9;
 // The magnification at which chart markers stop growing: the Vicinity stop.
 const CLOSEUP_GROWTH = 9;
 // Round distances for the room outside an Admiral chart's ring.
@@ -157,6 +165,8 @@ export function localFrame(
   // The working traffic, for the ships of the fleet that are on a run.
   traffic?: Harbour,
   blocks?: { pin?: GridPin; mix: number },
+  // The place the chart is drawn in perspective about, in km from the Sun.
+  look?: ChartLook,
 ) {
   const seed = localHost(s, selection);
   const span = orbitReach(scale, zoom);
@@ -174,7 +184,9 @@ export function localFrame(
   // By then the Admiral's shows every world: on the view, or marked at its edge.
   const admiral = !!follow?.admiral;
   const overlay = blocks?.pin?.key === 'aurora';
-  const open = admiral && (!blocks || overlay) ? ramp(zoom, 1.35, 1.9) : 0;
+  // One in perspective shows them at any range, along its horizon.
+  const wideOpen = admiral && (!blocks || overlay) ? ramp(zoom, 1.35, 1.9) : 0;
+  const open = look ? Math.max(wideOpen, look.mix) : wideOpen;
   const kin = (world: string) => world === id || world === companion || world === s.target;
   const sites = s.bodies.filter(({ body, position }) =>
     blocks ? norm(subtract(position, ring.position)) <= LOCAL_LIMIT_KM : wide || open > 0 || kin(body.id),
@@ -199,7 +211,8 @@ export function localFrame(
         follow.workArea.y / (Math.abs(fix.y) / radius + extent),
       );
     } else {
-      const fitted = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
+      const share = look ? 1 - look.mix : 1;
+      const fitted = follow.radius ?? orbitRadius(width, height, radius, { x: fix.x * share, y: fix.y * share }, 0.84);
       // The grid can continue under the instruments and out to the sides.
       // Keep the near-orbit globe clear of the command bar.
       const localRadius = Math.min(width * .46, height * (reach < ring.host.radiusKm * 1.6 ? .42 : .5));
@@ -236,16 +249,33 @@ export function localFrame(
       [...ships, ...sailing.filter((p) => unitOf(p.ship) !== followed)],
       facilities,
     );
-  const projection = blocks
+  const flat = blocks
     ? solarProjection(radius, reach, angle, polar)
     : orbitProjection(radius, reach, scale.system, angle, polar);
+  const away = chartDepth(angle, polar);
+  const pivot = look && subtract(look.at, ring.position);
+  const lens: LookLens | undefined = look && pivot && lookLens({
+    plane: solarProjection(radius, reach, angle, polar),
+    depth: (v) => (away(v) * radius) / reach,
+    focal: look.focal,
+    pivot,
+    flat,
+    mix: look.mix,
+  });
+  const projection = lens?.project ?? flat;
+  /** What the distance does to the size of a marker there. */
+  const shrink = (v: Vec3) => (lens ? Math.max(0.5, Math.min(1.5, lens.scale(v))) : 1);
   // A close engagement can be several AU from the reference world.
   // Subtract in km before projecting to avoid huge canvas translations
   // that quantize a 600 km gun ring into steps of several pixels.
   const project = follow?.shipOrigin ? (v: Vec3) => projection(subtract(v, offset)) : projection;
   const fix = project(offset);
+  // Where the axis of the camera meets the chart: at the followed ship, or at
+  // the place looked from. The view can be slid off it.
+  const axis = pivot ? project(pivot) : fix;
+  const pan = follow?.pan;
   // A station time lapse keeps the world still as the fleet moves around it.
-  if (!follow?.centerHost) view.lock(fix);
+  if (!follow?.centerHost) view.lock({ x: axis.x - (pan?.x ?? 0), y: axis.y - (pan?.y ?? 0) });
   if (grid && blocks && !overlay) {
     const center = project(grid.origin);
     view.lock({
@@ -254,11 +284,16 @@ export function localFrame(
     });
   }
   const { centre: viewport } = view;
+  // The host's own disc, at the scale of the orbits.
+  const world = { ...project([0, 0, 0]), size: ((radius * ring.host.radiusKm) / reach) * (lens?.scale([0, 0, 0]) ?? 1) };
+  // On a chart in perspective what is far away can go down behind the world.
+  const setBehind = (offset: Vec3, p: Point) =>
+    !!lens && away(offset) > 0 && Math.hypot(p.x - world.x, p.y - world.y) < world.size;
   const clear = clearBounds(width, height, follow?.fade);
   const inFrame = (p: Point, gap: number) =>
     Math.abs(p.x - viewport.x) < width / 2 - gap && Math.abs(p.y - viewport.y) < height / 2 - gap;
   // A close-up leaves the host's limb across a corner of the chart.
-  const shown = (p: Point, size: number, host: boolean) => inFrame(p, host && (blocks || closeup > 1) ? -size : size);
+  const shown = (p: Point, size: number, host: boolean) => inFrame(p, host && (blocks || lens || closeup > 1) ? -size : size);
   // How fast a world and the host draw apart, in km/s.
   const opening = (offset: Vec3, drift: Vec3) => offset.reduce((sum, x, i) => sum + x * drift[i], 0) / norm(offset);
   const planets = sites.map(({ body, position, velocity }) => {
@@ -268,24 +303,27 @@ export function localFrame(
     const host = body.id === id;
     // The host's marker settles to its smallest as the orbits close in on it.
     const least = admiral ? 13 - 4 * ramp(zoom, LOCAL_SYSTEM, NAV_WIDE) : wide ? 9 : 13;
-    const size = host ? Math.max(least, (radius * body.radiusKm) / reach) : Math.max(5, Math.min(10, radius * 0.05));
+    const drawn = ((radius * body.radiusKm) / reach) * (lens?.scale(offset) ?? 1);
+    const size = host ? Math.max(least, drawn) : Math.max(5, Math.min(10, radius * 0.05), lens ? drawn : 0);
     const at = { x: point.x - viewport.x, y: point.y - viewport.y };
     if (admiral && !host) {
       // Every world stays where the chart's scale puts her, and shrinks away as
       // she leaves the view. They arrive as the system opens up. A moon goes as
       // its orbit closes.
       const share = shareInView(at, clear, size);
-      const ink = grid ? 1 : (kin(body.id) ? 1 : open) * ramp(Math.hypot(point.x, point.y), size + 13, size + 27);
-      const far = Math.max(0.65, Math.min(1, (radius / Math.hypot(at.x, at.y)) ** 0.5));
+      const clearOf = lens ? Math.min(size, 10) : size;
+      const ink = grid ? 1 : (kin(body.id) ? 1 : open) * ramp(Math.hypot(point.x, point.y), clearOf + 13, clearOf + 27);
+      const far = lens ? 1 : Math.max(0.65, Math.min(1, (radius / Math.hypot(at.x, at.y)) ** 0.5));
       const rate = opening(offset, subtract(velocity, ring.velocity));
-      const visible = ink > 0.05 && share > SHOWN && (!grid || km <= reach);
-      return { body, offset, km, ...point, size: size * far * ink * share, ink, rate, away: km > reach, visible };
+      const visible = ink > 0.05 && share > SHOWN && (!grid || km <= reach) && !lens?.behind(offset) && !setBehind(offset, point);
+      return { body, offset, km, ...point, depth: lens?.depth(offset) ?? 0, size: size * far * ink * share, ink, rate, away: km > reach, visible };
     }
     return {
       body,
       offset,
       km,
       ...point,
+      depth: lens?.depth(offset) ?? 0,
       size,
       ink: 1,
       rate: 0,
@@ -294,25 +332,48 @@ export function localFrame(
         (!wide || km <= reach) &&
         (!grid || km <= reach + body.radiusKm) &&
         shown(point, size, body.id === id) &&
+        !lens?.behind(offset) &&
         (body.id === id || Math.hypot(point.x, point.y) > size + 13),
     };
   });
   // The Sun keeps its place among them, on the view or at its edge.
   const toSun = ring.position.map((v) => -v) as Vec3;
   const sunAt = project(toSun);
-  const sunShare = shareInView({ x: sunAt.x - viewport.x, y: sunAt.y - viewport.y }, clear, 7);
+  const sunSize = lens ? Math.max(FAR_SUN, ((radius * SUN_RADIUS_KM) / reach) * lens.scale(toSun)) : 7;
+  const sunShare = shareInView({ x: sunAt.x - viewport.x, y: sunAt.y - viewport.y }, clear, sunSize);
   const sun =
     admiral && open > 0
       ? {
           ...sunAt,
           km: norm(toSun),
-          size: 7 * open * sunShare,
+          size: sunSize * open * sunShare,
           ink: open,
           rate: opening(toSun, ring.velocity.map((v) => -v) as Vec3),
           away: norm(toSun) > reach,
-          visible: sunShare > SHOWN,
+          visible: sunShare > SHOWN && !lens?.behind(toSun) && !setBehind(toSun, sunAt),
         }
       : undefined;
+  // A moon at either end of a look is a globe at its own scale, however far
+  // its orbit reaches past the chart.
+  const globes = moons
+    .filter((moon) => lens && look && (moon.body.id === look.from || moon.body.id === look.to))
+    .map(({ body, relative }) => {
+      const point = project(relative);
+      const drawn = ((radius * body.radiusKm) / reach) * lens!.scale(relative);
+      const km = norm(subtract(relative, pivot!));
+      return {
+        body,
+        ...point,
+        km,
+        rate: 0,
+        away: km > reach,
+        size: Math.max(5, drawn),
+        visible: inFrame(point, -drawn) && !lens!.behind(relative) && !setBehind(relative, point),
+      };
+    });
+  // Where the sunlight on them comes from: across the chart, and from beyond it.
+  const sunward = toSun.map((v) => v / norm(toSun)) as Vec3;
+  const light = { ...solarProjection(1, 1, angle, polar)(sunward), away: away(sunward) };
   const edge = (p: Point, gap: number) => {
     const factor = Math.max(
       1,
@@ -325,6 +386,17 @@ export function localFrame(
       outside: factor > 1,
     };
   };
+  const withinClear = (p: Point, gap: number) => {
+    const [x, y] = [p.x - viewport.x, p.y - viewport.y];
+    const factor = Math.max(
+      1,
+      x / Math.max(1, clear.right - gap),
+      x / Math.min(-1, clear.left + gap),
+      y / Math.max(1, clear.bottom - gap),
+      y / Math.min(-1, clear.top + gap),
+    );
+    return { x: viewport.x + x / factor, y: viewport.y + y / factor, outside: factor > 1 };
+  };
   const ringPixels = (radius * ring.radius) / reach;
   const size =
     grid && follow?.hullSize
@@ -334,7 +406,8 @@ export function localFrame(
           ? chartHull(follow.hullSize, closeup)
           : follow.hullSize
         : Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1)))) * growth;
-  const ship = edge(fix, size * 0.7 + 3);
+  // Looking from elsewhere, she waits inside the instruments until she is on the view.
+  const ship = look ? withinClear(fix, size * 0.7 + 3) : edge(fix, size * 0.7 + 3);
   // A chart about a ship draws her where she is, over her world if she is
   // there. Only the host's own chart moves her marker clear of its disc.
   for (const p of follow && (!grid || grid.reading.center.key === 'aurora') ? [] : planets) {
@@ -375,9 +448,6 @@ export function localFrame(
   const full = Math.min(48, Math.max(28, radius * 0.14)) * (follow?.admiral ? 0.78 : 1);
   const compact = Math.min(24, Math.max(15, Math.min(width, height) * 0.04));
   const hull = (overview ? compact + (full - compact) * ramp(closeup, 1, 2) : full) * growth;
-  // The host's own disc, at the scale of the orbits, and which way is away.
-  const world = { ...project([0, 0, 0]), size: (radius * ring.host.radiusKm) / reach };
-  const away = chartDepth(angle, polar);
   // A hull on the far side of the world is behind it while the line of
   // sight to her passes through it. Her marker thins as it crosses the limb.
   const hidden = (offset: Vec3, point: Point, marker: number) => {
@@ -409,7 +479,7 @@ export function localFrame(
     const p = project(offset);
     const alongside = s.local?.port.id === id && s.local.port.slot === port.slot &&
       Math.hypot(p.x - fix.x, p.y - fix.y) < 2;
-    const span = pierSize * (alongside ? 1.45 : 1);
+    const span = pierSize * (alongside ? 1.45 : 1) * shrink(offset);
     if (!inFrame(p, -span / 2) || (!alongside && hidden(offset, p, span) > 0.5)) return [];
     // The true berth is under our own hull. Show its dock extending
     // inboard, leaving the ship and the orbital rendezvous fix untouched.
@@ -423,8 +493,9 @@ export function localFrame(
   const fleet = ships.map((contact) => {
     const tangent = project(contact.tangent);
     const point = project(contact.offset);
-    const behind = hidden(contact.offset, point, hull);
-    const { within, shown } = room(point, hull);
+    const marker = hull * shrink(contact.offset);
+    const behind = hidden(contact.offset, point, marker);
+    const { within, shown } = room(point, marker);
     return {
       ...contact,
       ...point,
@@ -434,7 +505,7 @@ export function localFrame(
       bearing: Math.atan2(-tangent.y, tangent.x),
       shown,
       behind,
-      size: hull * shown,
+      size: marker * shown,
     };
   });
   // The ships of the fleet on a run of their own are drawn as the hulls of the
@@ -450,7 +521,7 @@ export function localFrame(
       const point = project(contact.offset);
       const heading = project(contact.ahead);
       const open = ramp(norm(contact.offset) / ring.radius, 2, 2.4);
-      const marker = hull + (lone - hull) * open;
+      const marker = (hull + (lone - hull) * open) * shrink(contact.offset);
       const { within, shown } = room(point, marker);
       return {
         ...contact,
@@ -480,11 +551,12 @@ export function localFrame(
         11,
       ).map((mark) => ({ ...mark, x: mark.x + viewport.x, y: mark.y + viewport.y }))
     : [];
-  // The worlds off the view take the places the ships have left.
+  // The worlds off the view take the places the ships have left. One gone down
+  // behind the world in the middle is on the view, and no arrow leads to it.
   const outside = planets
-    .filter((p) => p.body.id !== id && !p.visible && p.ink > 0.05)
+    .filter((p) => p.body.id !== id && !p.visible && p.ink > 0.05 && !setBehind(p.offset, p))
     .map(({ body, x, y, km, rate, ink }) => ({ id: body.id, name: body.name, x, y, km, rate, ink }));
-  if (sun && !sun.visible) outside.push({ ...sun, id: 'sun', name: 'Sun' });
+  if (sun && !sun.visible && !setBehind(toSun, sunAt)) outside.push({ ...sun, id: 'sun', name: 'Sun' });
   const beyond =
     admiral && !blocks && !follow?.centerHost
       ? worldMarks(
@@ -504,11 +576,14 @@ export function localFrame(
   // The orbit through a chart point, in ring radii: where the fleet's plane
   // draws there. Undefined with the plane edge-on, when a point names none.
   function orbitAt(p: Point) {
+    // In perspective a pixel is not the same distance from one place to the next.
+    if (look?.mix) return;
     if (Math.abs(plane) < 0.06 * ringPixels ** 2) return;
     return Math.hypot(p.x * across.y - across.x * p.y, along.x * p.y - p.x * along.y) / Math.abs(plane);
   }
   // The same point as a place: km from the centre of the world, in that plane.
   function planeAt(p: Point) {
+    if (look?.mix) return;
     if (Math.abs(plane) < 0.06 * ringPixels ** 2) return;
     const a = (p.x * across.y - across.x * p.y) / plane;
     const b = (along.x * p.y - p.x * along.y) / plane;
@@ -517,6 +592,8 @@ export function localFrame(
   return {
     id,
     grid,
+    look,
+    axis: follow && !grid && !follow.centerHost ? axis : ship,
     view,
     ring,
     offset,
@@ -545,6 +622,8 @@ export function localFrame(
     planets,
     sun,
     moons,
+    globes,
+    light,
     radius,
     reach,
     closeup,
@@ -665,6 +744,7 @@ export function drawLocal(
     ...runs.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.16 + 6, h: p.size * 1.16 + 6 })),
     ...planets.filter((p) => p.visible).map((p) => ({ ...p, w: p.size * 2, h: p.size * 2, disc: p.size > 24 })),
     ...(frame.sun?.visible ? [{ ...frame.sun, w: 18, h: 18 }] : []),
+    ...frame.globes.filter((p) => p.visible).map((p) => ({ ...p, w: p.size * 2, h: p.size * 2, disc: p.size > 24 })),
     ...frame.beyond.map(({ x, y }) => ({ x, y, w: 26, h: 26 })),
   ];
   const arc = (p: Point, r: number, color: string) => {
@@ -758,6 +838,7 @@ export function drawLocal(
     name: string,
     color: string,
     range: boolean,
+    gap = p.size + 6,
   ) {
     const before = labels.length;
     const says: ({ text: string; color: string } | undefined)[] = [undefined];
@@ -773,7 +854,7 @@ export function drawLocal(
         });
     }
     for (const tag of small ? says.slice(-1) : says) {
-      label(p, name, color, p.size + 6, name, tag);
+      label(p, name, color, gap, name, tag);
       if (labels.length > before) return true;
     }
     return false;
@@ -1078,32 +1159,54 @@ export function drawLocal(
     ctx.restore();
     return hits;
   }
+  // The rim and the distances about the world measure a flat chart. One in
+  // perspective has no single scale for them to give.
+  const flatness = frame.look ? 1 - frame.look.mix : 1;
   // A subtle instrument rim provides scale without flattening tilted orbits.
-  if (!frame.grid && !frame.timeLapse) {
-    arc(viewport, radius, '#77c9ff36');
+  if (!frame.grid && !frame.timeLapse && flatness > 0) {
+    ctx.save();
+    ctx.globalAlpha *= flatness;
+    const rim = { x: viewport.x + (follow?.pan?.x ?? 0), y: viewport.y + (follow?.pan?.y ?? 0) };
+    arc(rim, radius, '#77c9ff36');
     for (let i = 0; i < 120; i++) {
       const a = (TAU * i) / 120;
       const tick = i % 10 === 0 ? 8 : i % 5 === 0 ? 5 : 2;
       ctx.beginPath();
-      ctx.moveTo(viewport.x + Math.cos(a) * radius, viewport.y + Math.sin(a) * radius);
-      ctx.lineTo(viewport.x + Math.cos(a) * (radius + tick), viewport.y + Math.sin(a) * (radius + tick));
+      ctx.moveTo(rim.x + Math.cos(a) * radius, rim.y + Math.sin(a) * radius);
+      ctx.lineTo(rim.x + Math.cos(a) * (radius + tick), rim.y + Math.sin(a) * (radius + tick));
       ctx.strokeStyle = i % 10 === 0 ? '#99d6ff94' : '#7aace34a';
       ctx.stroke();
     }
+    ctx.restore();
   }
   const neighbour = planets.find((p) => p.body.id === frame.companion);
-  if (neighbour && reach > 110000) {
+  if (neighbour && (reach > 110000 || flatness < 1)) {
     const moon = s.bodies.find((site) => site.body.id === 'moon')!.body;
     const lunar = orbit(moon, s.jd);
     ctx.save();
-    if (admiral) ctx.globalAlpha *= ramp(reach, 110000, 190000);
+    if (admiral) ctx.globalAlpha *= Math.max(1 - flatness, ramp(reach, 110000, 190000));
     path(id === 'earth' ? lunar : lunar.map(([x, y, z]) => [-x, -y, -z]), '#93a9d787', 1.2, [4, 5]);
     ctx.restore();
   }
+  // What the chart is turned towards. Her own ship can lie right on top of it,
+  // so its name stands off as far as it takes to clear her mark.
+  const aimed = frame.look?.to === 'sun'
+    ? frame.sun && { ...frame.sun, name: 'Sun' }
+    : [
+        ...frame.globes.filter((p) => p.body.id === frame.look?.to),
+        ...planets.filter((p) => p.body.id !== id && (p.body.id === frame.look?.to || p.body.id === frame.look?.toWorld)),
+      ].map((p) => ({ ...p, name: p.body.name }))[0];
+  let aimedName: MapHit | undefined;
+  if (aimed?.visible)
+    for (const gap of [aimed.size + 6, size * 0.68 + 8, size * 0.68 + 24])
+      if (!aimedName && nameOutlying(aimed, aimed.name, aimed.name === 'Sun' ? '#ffd38d' : '#f2f7ff', false, gap))
+        aimedName = { id: 'host/' + ('body' in aimed ? aimed.body.id : 'sun'), ...labels.at(-1)! };
+  if (aimedName) hits.push(aimedName);
   for (const moon of frame.moons) {
     if (frame.grid ? norm(subtract(moon.relative, frame.grid.origin)) > reach : moon.body.orbit!.a * AU_KM > reach * 2)
       continue;
     path(satellitePath(moon, s.jd), '#8facc573', 1, [3, 5]);
+    if (frame.globes.some((globe) => globe.body.id === moon.body.id)) continue;
     const p = project(moon.relative);
     if (Math.abs(p.x - viewport.x) > width / 2 - 5 || Math.abs(p.y - viewport.y) > height / 2 - 5) continue;
     ctx.beginPath();
@@ -1130,7 +1233,7 @@ export function drawLocal(
     ctx.restore();
   };
   if (frame.wide) {
-    for (const km of admiral ? [...transferDistances, ...outerDistances] : transferDistances) {
+    for (const km of flatness < 1 ? [] : admiral ? [...transferDistances, ...outerDistances] : transferDistances) {
       const guide = project([Math.cos(frame.angle) * km, Math.sin(frame.angle) * km, 0]);
       const d = Math.hypot(guide.x, guide.y);
       if (admiral) {
@@ -1328,6 +1431,29 @@ export function drawLocal(
     ctx.globalAlpha *= p.ink;
     arc(p, p.size + 2, '#83cfff65');
     ctx.restore();
+  }
+  for (const globe of frame.globes) {
+    if (!globe.visible) continue;
+    const { x, y, size: r } = globe;
+    const lit = ctx.createRadialGradient(
+      x + 0.6 * r * frame.light.x, y + 0.6 * r * frame.light.y, 0,
+      x + 0.6 * r * frame.light.x, y + 0.6 * r * frame.light.y, 1.7 * r,
+    );
+    lit.addColorStop(0, globe.body.color);
+    lit.addColorStop(0.45, globe.body.color);
+    lit.addColorStop(1, '#0a1420');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = lit;
+    ctx.fill();
+    // With the Sun beyond it, most of what shows is its night side.
+    ctx.globalAlpha *= 0.7 * Math.max(0, frame.light.away);
+    ctx.fillStyle = '#0a1420';
+    ctx.fill();
+    ctx.restore();
+    arc(globe, r + 2, '#83cfff65');
+    if (aimedName?.id !== 'host/' + globe.body.id) label(globe, globe.body.name, '#d7eaff', r + 9);
   }
   const host = planets.find((p) => p.body.id === id)!;
   if (frame.grid?.reading.center.key && frame.grid.reading.center.key !== id && host.visible)
@@ -1700,7 +1826,7 @@ export function drawLocal(
       const key = selectable ? body.body.id : 'host/' + body.body.id;
       ctx.save();
       ctx.globalAlpha *= body.ink;
-      const named = nameOutlying(body, body.body.name, color, target || body === neighbour);
+      const named = aimedName?.id !== 'host/' + body.body.id && nameOutlying(body, body.body.name, color, target || body === neighbour);
       ctx.restore();
       if (body.ink < 0.5) continue;
       hits.push({ id: key, x: body.x, y: body.y, w: 30, h: 30 });
@@ -1738,7 +1864,9 @@ export function drawLocal(
   if (frame.sun?.visible) {
     ctx.save();
     ctx.globalAlpha *= frame.sun.ink;
-    nameOutlying(frame.sun, 'Sun', '#ffd38d', false);
+    const named = aimedName?.id !== 'host/sun' && nameOutlying(frame.sun, 'Sun', '#ffd38d', false);
+    hits.push({ id: 'host/sun', x: frame.sun.x, y: frame.sun.y, w: 30, h: 30 });
+    if (named) hits.push({ id: 'host/sun', ...labels.at(-1)! });
     ctx.restore();
   }
   // The worlds off the view, each where the way to her crosses its edge.
@@ -1790,7 +1918,7 @@ export function drawLocal(
   const tag = docked
     ? ownName + ' · ' + docked.name
     : ship.outside
-      ? ownName + ' · ' + rangeLabel(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.offset))
+      ? ownName + ' · ' + rangeLabel(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.look ? subtract(s.state.position, frame.look.at) : frame.offset))
       : ownName;
   if (!frame.overview) {
     const id = follow && docked ? facilityKey(docked) : undefined;

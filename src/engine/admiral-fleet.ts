@@ -131,7 +131,8 @@ export function fleetCallout(p: Contact, opacity = 1, picked?: string, units?: D
 }
 
 export type MarkerFrame = {
-  ship: Point;
+  /** Where the camera's axis meets the chart. */
+  axis: Point;
   resolved: boolean;
   view?: Local['view'];
   fleet: (Point & Pick<Local['fleet'][number], 'ship' | 'size' | 'behind' | 'bearing' | 'depth'>)[];
@@ -147,8 +148,8 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
   if (local?.resolved && (local.radius * local.ring.radius) / local.reach > MARKED_RING) {
     for (const p of local.fleet) {
       const at = onRim.get(unitOf(p.ship));
-      const x = p.x - local.ship.x,
-        y = p.y - local.ship.y;
+      const x = p.x - local.axis.x,
+        y = p.y - local.axis.y;
       if (at) {
         const t = p.shown > SHOWN ? ramp(orbital, 0.06, 0.76) : 0;
         // Move this frame's pin and name with the model. The bearing fix stays put.
@@ -175,8 +176,8 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
   // after the station ring has closed. Each unit owns its own model.
   if (local && reveal > 0) {
     for (const p of local.runs)
-      fleet.push({ ...p, x: p.x - local.ship.x, y: p.y - local.ship.y, size: p.size * reveal * p.ink });
+      fleet.push({ ...p, x: p.x - local.axis.x, y: p.y - local.axis.y, size: p.size * reveal * p.ink });
   }
   for (const p of onRim.values()) fleet.push({ ...p, size: p.size * strength, behind: 0, depth: 0 });
-  return { ship: { x: 0, y: 0 }, view: local?.view, fleet, resolved: fleet.length > 0 };
+  return { axis: { x: 0, y: 0 }, view: local?.view, fleet, resolved: fleet.length > 0 };
 }

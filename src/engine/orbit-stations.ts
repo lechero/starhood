@@ -74,7 +74,7 @@ export function orbitStations() {
         mesh.visible = true;
         // The hull is in front of the globe, behind traffic and the captain.
         const depth = 19;
-        mesh.position.set((p.x - local.ship.x) / focal, (local.ship.y - p.y) / focal, -1)
+        mesh.position.set((p.x - local.axis.x) / focal, (local.axis.y - p.y) / focal, -1)
           .applyQuaternion(camera.quaternion).multiplyScalar(depth).add(camera.position);
         mesh.quaternion.copy(camera.quaternion);
         mesh.rotateZ(-0.45 + ((p.slot ?? 0) % 4) * 0.34);

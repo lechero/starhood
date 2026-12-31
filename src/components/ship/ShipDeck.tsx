@@ -14,6 +14,8 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, LOCAL_LIMIT_KM, nearOrbitKm, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
 import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
+import { lookAhead, lookHost, lookName, lookPlace, lookPlaces, OWN_SHIP, SUN, type Look } from '~/engine/chart-look';
+import { LookBar } from './LookBar';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
@@ -617,6 +619,8 @@ export function ShipDeck(props: {
       if (canFrameRoute() || s().course?.passage) camera('course');
       return;
     }
+    // The orbits and the system are read from wherever the chart is about. The rest is about a ship.
+    if (lookingAway() && target.name !== 'Orbit' && target.name !== 'Sol') setHost('');
     setPanel(false);
     setVesselTarget(undefined);
     setRendezvous(false);
@@ -2323,7 +2327,11 @@ export function ShipDeck(props: {
   const [host, pinHost] = createSignal('');
   // The world Aurora lay at when the chart was pinned: `publish` lets the pin go once she has left it behind.
   let pinnedAt = '';
+  // The place the charts are looked from. Without one they are about her ship.
+  const [look, takeLook] = createSignal<Look>();
+  const lookingAway = () => (look()?.from ?? OWN_SHIP) !== OWN_SHIP;
   function setHost(id: string) {
+    takeLook(undefined);
     pinnedAt = id ? (snapshot()?.reference ?? '') : '';
     pinHost(id);
   }
@@ -2334,6 +2342,7 @@ export function ShipDeck(props: {
     /** What the chart is centred on, by name. */
     about?: string;
     host: string;
+    looked?: Look;
     follow?: Capital;
     escort?: string;
     unit?: number;
@@ -2356,11 +2365,12 @@ export function ShipDeck(props: {
       range: ruler.current.range,
       place: ruler.place,
       world,
-      about: center?.name ?? status.bodies.find((p) => p.body.id === world)?.body.name,
+      about: center?.name ?? (lookingAway() ? lookName(look()!.from, her()) : status.bodies.find((p) => p.body.id === world)?.body.name),
       ship: (follow && fleetKey(follow)) ?? escort() ?? focus?.name,
       unit: focus?.id,
       route,
       center: center?.key,
+      look: look() && look()!.from + ' to ' + (look()!.to ?? ''),
       perspective: perspective(),
     };
   };
@@ -2374,7 +2384,7 @@ export function ShipDeck(props: {
   function keepView(): PastView | undefined {
     const now = viewNow();
     const recall = now && view?.keepView();
-    return recall && { ...now, host: host(), follow: followingShip(), escort: escort(), tacticalInk: tacticalSetting(), navigationInk: navigationSetting(), recall };
+    return recall && { ...now, host: host(), looked: look(), follow: followingShip(), escort: escort(), tacticalInk: tacticalSetting(), navigationInk: navigationSetting(), recall };
   }
   function leaving() {
     if (viewsHeld || beforeMap) return;
@@ -2443,6 +2453,7 @@ export function ShipDeck(props: {
       if (unit !== encounter.hud().focus.id) encounter.focus(unit, false, 'follow');
     }
     setHost(left.host);
+    takeLook(left.looked);
     setTacticalInk(left.tacticalInk);
     setNavigationInk(left.navigationInk);
     if (left.route && canFrameRoute()) {
@@ -2662,6 +2673,7 @@ export function ShipDeck(props: {
     if (surface()) return 'Fit globe';
     if (gridOrders.detail()) return 'Fit fleet';
     if (localGrid()) return 'Center heaviest body';
+    if (lookingAway()) return 'Center ' + lookName(look()!.from, her());
     if (navigating()) return 'Fit station ring';
     return solar() ? 'Fit inner planets' : 'Recenter ship';
   };
@@ -2670,11 +2682,77 @@ export function ShipDeck(props: {
     if (panning()) return view?.map?.follow();
     if (localFleet()) return tactical() ? tacticalMode() : encounter.refocus();
     if (routeLens()) return focusRoute('Route');
+    if (lookingAway() && !localGrid()) return openLook(look()!);
     if (tactical()) {
       setLinear(false);
       setPanel(false);
       view?.tacticalOverview();
-    } else view?.reset();
+    } else {
+      view?.slideBack();
+      view?.reset();
+      if (look()) view?.setPerspective('look');
+    }
+  }
+  // A chart can be looked at from another place than her ship, and turned
+  // towards a third. The place in the middle is the one it turns and zooms about.
+  const canLook = () =>
+    !!props.frame && hasDock() && !!scale()?.admiral && !engaged() && !spaceLayer() && !preview() && !surface() &&
+    !inside() && !departure() && !cinematic() && !encounter.hud()?.practice;
+  /** The world she is on her way to. */
+  const boundFor = () => {
+    const course = !s().planning && s().course;
+    return course && !course.passage && course.target !== s().reference ? course.target : undefined;
+  };
+  function openLook(next: Look, above = false) {
+    view?.setPerspective(next.to ? 'look' : above ? 'top' : 'angled');
+    view?.fitLook('near');
+    wake();
+  }
+  function lookFrom(from: string, to?: string) {
+    leaving();
+    letGo();
+    if (sheet()) changeSheet();
+    if (from !== OWN_SHIP && (observer() || escort())) flagship(false);
+    if (localGrid()) view?.gridLayer();
+    setPanel(false);
+    setVesselTarget(undefined);
+    setRendezvous(false);
+    // The charts draw their orbits by themselves. Asked for, they would come up over the ship as well.
+    if (navigationSetting() === false) setNavigationInk(undefined);
+    setHost(lookHost(s(), from) ?? '');
+    const next = { from, to };
+    takeLook(next);
+    openLook(next, perspective() === 'top');
+  }
+  function lookBack() {
+    leaving();
+    setHost('');
+    view?.setPerspective('angled');
+    view?.slideBack();
+    wake();
+  }
+  // What a picked place is looked at from: where the chart already is, unless that is the place itself.
+  const lookTowards = (key: string) => lookFrom(look() && look()!.from !== key ? look()!.from : OWN_SHIP, key);
+  const lookOut = (key: string) =>
+    lookFrom(key, look()?.to && look()!.to !== key ? look()!.to : lookAhead(key, boundFor()));
+  // From above and back. A chart takes the range that suits the view it goes to:
+  // both ends of a look from above, and the place looked from on the way back.
+  function toggleView() {
+    leaving();
+    const above = perspective() === 'top';
+    const charted = canLook() && (navigating() || solar()) && !routeLens() && !localGrid();
+    if (!charted) return view?.setPerspective(above ? 'angled' : 'top');
+    if (above) {
+      const next = look() ?? { from: OWN_SHIP, to: lookAhead(OWN_SHIP, boundFor()) };
+      takeLook(next);
+      return openLook(next);
+    }
+    // Her own chart from above is the flat one, at the range it already suits.
+    const away = lookingAway();
+    if (!away) takeLook(undefined);
+    view?.setPerspective('top');
+    view?.fitLook(away && look()!.to ? 'span' : 'near');
+    wake();
   }
   const overhead = () => (tactical() && !formation()) || navigating() || solar();
   const chartBattle = () => !observer() && tacticalInk() && encounter.enabled() && overhead() && !surface();
@@ -2999,7 +3077,7 @@ export function ShipDeck(props: {
     if (current.onward && current.phase === 'arrived') queueMicrotask(flyOnward);
     else if (atBerth(current.phase) && lastPhase && !atBerth(lastPhase)) queueMicrotask(askNext);
     lastPhase = current.phase;
-    if (pinLapsed(current, host(), pinnedAt)) setHost('');
+    if (lookingAway() ? !lookPlace(current, look()!.from) : pinLapsed(current, host(), pinnedAt)) setHost('');
     updated = false;
     // The boards are read a few times a second, and at once when she arrives
     // somewhere or the clock stops: a held clock publishes nothing more.
@@ -3281,6 +3359,7 @@ export function ShipDeck(props: {
   let returnView: ShipCamera = 'ship';
   function camera(next: ShipCamera | 'course' | 'speed') {
     const chart = props.admiral && (next === 'navigation' || next === 'solar');
+    if (!chart && lookingAway()) setHost('');
     if (!chart && next !== 'ship' && next !== 'tactical') setFollowingShip(undefined);
     if (props.unified && !fallback()) {
       if (next === 'speed') {
@@ -3654,7 +3733,8 @@ export function ShipDeck(props: {
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         smartZoom: current.merchantFleet && (!planning() || inspectingMoment) && followFlight(),
-        host: practice ? scene.reference : sailingFrom() ?? host(),
+        host: practice ? scene.reference : (lookingAway() ? lookHost(scene, look()!.from) : undefined) ?? sailingFrom() ?? host(),
+        look: practice || preview() ? undefined : look(),
         surface: surface(),
         linear: linear(),
         orbits: chartLayers && orbits(),
@@ -3876,6 +3956,9 @@ export function ShipDeck(props: {
     wake();
   }
   function focusHost(id: string) {
+    // A world chosen for the chart is the one it turns about.
+    if (id && id !== OWN_SHIP && canLook()) return lookFrom(id);
+    if (id === SUN) return;
     leaving();
     if (panel() === 'assist') setPanel(false);
     if (id === 'aurora') {
@@ -3937,7 +4020,7 @@ export function ShipDeck(props: {
         !helmShown() && !grid && !preview() && !surface() && !encounter.armed()) {
       if (id === 'flagship' || id === 'aurora') return toggleTray('ship');
       const place = id.startsWith('host/') ? id.slice(5) : id;
-      if ((place.startsWith('station/') && stationOf(place)) || name(place)) {
+      if ((place.startsWith('station/') && stationOf(place)) || name(place) || (place === SUN && canLook())) {
         pinContact(place.startsWith('station/') ? place : undefined);
         setPickedPlace(place);
         return wake();
@@ -4037,6 +4120,7 @@ export function ShipDeck(props: {
   }
   // World and yard actions use the same camera and pilot as the course sheet.
   function lookAtWorld(id: string) {
+    if (canLook()) return lookFrom(id);
     letGo();
     if (observer() || escort()) flagship(false);
     setHost(id);
@@ -6137,6 +6221,16 @@ export function ShipDeck(props: {
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
       <Show when={hasDock() && scale()?.admiral}>{admiralRuler()}</Show>
       <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
+      <Show when={props.frame && hasDock() && scale()?.admiral}>
+        <button
+          class="am-tilt"
+          aria-label={perspective() === 'top' ? 'Switch to perspective' : 'Switch to top down'}
+          title={perspective() === 'top' ? 'Perspective' : 'Top down'}
+          onClick={toggleView}
+        >
+          <DeckIcon name={perspective() === 'top' ? 'tilted' : 'above'} size={21} />
+        </button>
+      </Show>
       <button
         aria-label={centerLabel()}
         title={centerLabel()}
@@ -6165,6 +6259,14 @@ export function ShipDeck(props: {
         open: tray() === 'zoom',
         perspective: perspective(),
         orient: angle => { setTray(undefined); orient(angle); },
+        looking: !!look(),
+        look: canLook() ? () => {
+          setTray(undefined);
+          if (look()) return lookBack();
+          const place = pickedPlace() ?? (picked() && fleetKey(picked()!.ship));
+          if (place) lookOut(place);
+          else lookFrom(OWN_SHIP, lookAhead(OWN_SHIP, boundFor()));
+        } : undefined,
         more: () => changeSheet('view'),
       } : undefined}
       canRoute={canFrameRoute() || !!s().course?.passage}
@@ -6984,8 +7086,12 @@ export function ShipDeck(props: {
             : localGrid()
             ? 'Local grid centered on ' + localGrid()!.center.name + '. Drag to rotate. Shift-drag to select ships. Zoom from near orbit to a radius of 2,000,000 km.'
             : props.admiral && !surface()
-            ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
-              shown(followedContact()) +
+            ? (lookingAway()
+                ? 'Looking from ' + lookName(look()!.from, her()) + (look()!.to ? ' towards ' + lookName(look()!.to!, her()) : '')
+                : (panning() ? 'Free camera. Press F to follow ' : 'Following ') + shown(followedContact())) +
+              (props.frame && !localFleet() && (navigating() || solar())
+                ? '. Drag to turn the chart. Shift-drag or hold Shift with the arrow keys to slide it'
+                : '') +
               (topMap()
                 ? '. Drag to select. Shift-drag or use WASD or arrow keys to pan'
                 : localFleet()
@@ -7324,15 +7430,30 @@ export function ShipDeck(props: {
               />
             )}
           </Show>
+          <Show when={canLook() && !focused() && !sheet() && !panel() && !localGrid() && !routeLens() && look()}>
+            {(at) => (
+              <LookBar
+                look={at()}
+                places={lookPlaces(s(), lookHost(s(), at().from) ?? localHost(s(), host()), followingShip()?.name ?? her(), [at().from, at().to])}
+                ship={followingShip()?.name ?? her()}
+                turned={perspective() !== 'look'}
+                bound={boundFor()}
+                change={(next) => lookFrom(next.from, next.to)}
+                close={lookBack}
+              />
+            )}
+          </Show>
           <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && !helmShown() && pickedPlace()}>
             {(place) => {
               const yard = () => place().startsWith('station/') ? stationOf(place()) : undefined;
               const world = () => yard()?.id ?? place();
               return (
                 <PlaceCard
-                  name={yard()?.name ?? name(world())!}
-                  detail={yard() ? name(world()) + ' orbit' : 'Orbital fleet · ' + orbitalFleet(world(), s()).length}
+                  name={yard()?.name ?? lookName(world(), her())!}
+                  detail={place() === SUN ? 'Star' : yard() ? name(world()) + ' orbit' : 'Orbital fleet · ' + orbitalFleet(world(), s()).length}
                   orbit={() => lookAtWorld(world())}
+                  lookFrom={canLook() ? () => lookOut(place()) : undefined}
+                  lookAt={canLook() ? () => lookTowards(place()) : undefined}
                   jobs={yard() ? () => showJobs(yard(), 'courier') : undefined}
                   inspect={yard() ? () => { letGo(); inspect(yard()); } : undefined}
                   plot={(yard() ? s().offers.some(o => o.to === place()) : canPlotContact(s(), world()))
@@ -7363,6 +7484,7 @@ export function ShipDeck(props: {
                   else hearCourse?.(to);
                 }}
                 follow={() => followFleet(contact().ship)}
+                lookAt={canLook() ? () => lookTowards(fleetKey(contact().ship)) : undefined}
                 move={localGrid() && localShip(fleetKey(contact().ship)) ? () => {
                   const key = fleetKey(contact().ship);
                   letGo();
