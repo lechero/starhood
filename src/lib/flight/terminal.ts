@@ -6,10 +6,10 @@ import type { Course, Waypoint } from './navigation';
 export const PORT_ACCEL = 0.0002;
 export const PORT_SECONDS = 200;
 export const PORT_IMPULSE = PORT_ACCEL * PORT_SECONDS;
-export type PortArcs = 'both' | 'arrival';
+export type PortArcs = 'both' | 'arrival' | 'release' | 'open';
 
 export function terminalTime(arcs: PortArcs | undefined, departing: boolean) {
-  return arcs === 'both' || (arcs === 'arrival' && !departing) ? PORT_SECONDS : 0;
+  return arcs === 'both' || arcs === (departing ? 'release' : 'arrival') ? PORT_SECONDS : 0;
 }
 
 export function portThrust(c: Course, t: number) {
@@ -83,7 +83,7 @@ export function portState(p: PortFrame, elapsed: number) {
 
 export interface PortFrames {
   release?: PortFrame;
-  capture: PortFrame;
+  capture?: PortFrame;
 }
 
 export function thrustAt(c: Course, t: number): Vec3 {

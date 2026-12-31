@@ -1,4 +1,4 @@
-import type { Course } from '~/lib/flight/navigation';
+import type { Course, Order } from '~/lib/flight/navigation';
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
 import type { Capital } from '~/engine/capital-table';
@@ -10,6 +10,13 @@ export interface CourseMark {
   world: string;
   stop?: string;
   name?: string;
+}
+
+export interface HelmApproachProps {
+  deck: DeckFrame;
+  order: Order;
+  execute(course: Course): string | undefined;
+  close(): void;
 }
 
 /** A frame can supply its own review of a plotted transfer. Flight commands stay on the deck. */

@@ -97,7 +97,7 @@ export class Navigation {
   private tuned?: Course;
   private manualBurns = false;
   private tuner?: Pick<Worker, 'terminate'>;
-  private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; error?: string };
+  private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; approach?: Course['approach']; error?: string };
   // Use the same inertial reference as the solar map and job previews.
   rotatingChart = false;
   private readonly sites;
@@ -166,18 +166,20 @@ export class Navigation {
 
   /** Keep the exact destination slot, payload and departure state. A later
    * slider move or destination change invalidates even a queued reply. */
-  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan) {
+  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan, arrival?: Course['approach'] | null) {
     const leg = this.course;
     if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
+    const approach = arrival === null ? undefined : arrival ?? (this.adjustment ? this.adjustment.approach : leg.approach);
     this.cancelTune();
     const order = {
       ...this.sim.order(leg.target, drive),
       constantDrive: true,
       destinationSlot: leg.slot,
+      approach,
       timing,
       plan,
     };
-    const request = { drive, timing, plan };
+    const request = { drive, timing, plan, approach };
     this.adjustment = request;
     const finish = (result: Result) => {
       if (this.adjustment !== request) return;
@@ -240,7 +242,7 @@ export class Navigation {
 
   append() {
     const stop = this.sim.route.at(-1);
-    if (!stop || stop.course.intercept || stop.course.passage || this.sim.phase === 'arrived' || this.planning) return;
+    if (!stop || stop.course.intercept || stop.course.passage || stop.course.approach || this.sim.phase === 'arrived' || this.planning) return;
     this.stop = stop;
     this.plan(stop.course.target === 'earth' ? 'moon' : 'earth', stop.course.drive, stop.course.longCoast);
   }
@@ -465,6 +467,7 @@ export class Navigation {
   /** The last leg of the plotted course, where the transfer does not end at
    * the place picked. */
   get ahead(): Onward | undefined {
+    if (this.tuned?.approach) return;
     const { call, slot, chosen } = this;
     if (!call || (slot !== undefined && !(chosen && 'course' in chosen && chosen.course.slot !== slot))) return;
     return { world: this.draft.target, to: call, name: this.nameOf(call) ?? 'her' };
@@ -596,7 +599,7 @@ export class Navigation {
       course,
       // The place picked at the world she is plotted to, and the leg left to
       // it after the berth: of the plot, or of the course she is on.
-      call: this.call,
+      call: course?.approach ? undefined : this.call,
       onward: this.planning ? this.ahead : this.onward,
       options: this.routes,
       // The ships and stations in reach round this world, and the flights

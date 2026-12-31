@@ -1,5 +1,6 @@
 import { J2000, SECONDS_PER_DAY, TAU } from '../astro/constants';
 import { equatorBasis } from '../astro/frames';
+import { approachAt, TRAIL_KM, type Approach } from './approach';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, MAX_THRUST, launchable } from './controls';
@@ -38,6 +39,10 @@ export function transferTimes(course: Course): TransferTimes {
 }
 
 export interface Order {
+  /** Omit to rendezvous with the selected station. */
+  approach?: Approach;
+  /** Helm can retarget from the current inertial state around the same body. */
+  localApproach?: boolean;
   plan?: BurnPlan;
   /** Fix all three intervals and solve the two thrust vectors up to the drive limit. */
   timing?: TransferTimes;
@@ -67,6 +72,7 @@ export interface Order {
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
+  approach?: Approach;
   plan?: BurnPlan;
   window?: number;
   burns?: EngineArc[];
@@ -143,7 +149,7 @@ export function holdAt(course: Pick<Course, 'arrival' | 'intercept'>, elapsed: n
 
 /** Eight circular equatorial ports. The pole already encodes retrograde
  * rotation. Longitude is measured relative to the spinning surface. */
-export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
+export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number, trail = 0) {
   const index = gravity.layout.indexOf(id);
   const { body, axis } = gravity.layout.nodes[index];
   const [x, y] = equatorBasis(axis);
@@ -170,7 +176,7 @@ export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number,
   const step = TAU / 8;
   const closest = Math.round((Math.atan2(dot(approach, y), dot(approach, x)) - phase) / step);
   const slot = fixedSlot ?? ((closest % 8) + 8) % 8;
-  const angle = phase + slot * step;
+  const angle = phase + slot * step - trail / radius;
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   const position = add(centre, add(scale(x, c * radius), scale(y, s * radius)));
@@ -184,10 +190,17 @@ export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number,
   };
 }
 
-export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
-  const { position, orbitalVelocity, ...station } = stationOrbitAt(gravity, id, elapsed, from, fixedSlot);
+export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number, trail = 0) {
+  const { position, orbitalVelocity, ...station } = stationOrbitAt(gravity, id, elapsed, from, fixedSlot, trail);
   const velocity = add(gravity.velocity(3 * gravity.layout.indexOf(id), elapsed), orbitalVelocity);
   return { ...station, state: { elapsed, position, velocity, impact: null } satisfies State };
+}
+
+function arrivalAt(g: Propagator, order: Order, start: State, elapsed: number, slot: number) {
+  const { target, approach } = order;
+  if (!approach || approach.kind === 'match')
+    return stationAt(g, target, elapsed, start.position, slot, approach ? TRAIL_KM : 0);
+  return { ...approachAt(g, target, approach, start, elapsed, order.origin === target), slot };
 }
 
 const coastSteps = 360;
@@ -315,7 +328,7 @@ function solve(
       // the independent RCS vector before choosing the main engine's
       // direction and on-time. Scalar propellant cost still includes both.
       if (fixed.ports.release) outgoing = subtract(outgoing, scale(fixed.ports.release.outward, PORT_IMPULSE));
-      incoming = subtract(incoming, scale(fixed.ports.capture.outward, PORT_IMPULSE));
+      if (fixed.ports.capture) incoming = subtract(incoming, scale(fixed.ports.capture.outward, PORT_IMPULSE));
       const durationAtThrust = (v: Vec3, departing: boolean) => {
         const terminal = terminalTime(fixed.portArcs, departing);
         const main = norm(v) / fixed.acceleration;
@@ -410,8 +423,8 @@ function berthFrame(gravity: Propagator, id: string, state: State, departing: bo
 
 function transferPorts(gravity: Propagator, order: Order, start: State, end: State, arcs: PortArcs): PortFrames {
   return {
-    release: arcs === 'both' ? berthFrame(gravity, order.origin, start, true) : undefined,
-    capture: berthFrame(gravity, order.target, end, false),
+    release: terminalTime(arcs, true) ? berthFrame(gravity, order.origin, start, true) : undefined,
+    capture: terminalTime(arcs, false) ? berthFrame(gravity, order.target, end, false) : undefined,
   };
 }
 
@@ -435,12 +448,8 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const targetVelocity = gravity.velocity(offset, arrival);
   const approach = add(start.position, scale(targetVelocity, duration));
   const near = stationAt(gravity, target, arrival, approach);
-  const port =
-    order.destinationSlot !== undefined
-      ? stationAt(gravity, target, arrival, approach, order.destinationSlot)
-      : local
-        ? stationAt(gravity, target, arrival, approach, (near.slot + 1) % 8)
-        : near;
+  const slot = order.destinationSlot ?? (local ? (near.slot + 1) % 8 : near.slot);
+  const port = !order.approach && slot === near.slot ? near : arrivalAt(gravity, order, start, arrival, slot);
   const end = port.state;
   const mean = scale(subtract(end.position, start.position), 1 / duration);
   const departureVelocity = gravity.velocity(source, start.elapsed);
@@ -452,14 +461,15 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   );
   let first = Math.max(15, (norm(subtract(add(mean, escape), start.velocity)) + 1) / limit);
   const arrivalVelocity = subtract(mean, targetVelocity);
-  const captureSquared = (2 * gravity.mu[offset / 3]) / stationRadius(gravity.layout.nodes[offset / 3].body);
+  const captureSquared = (2 * gravity.mu[offset / 3]) / (port.altitude + gravity.layout.nodes[offset / 3].body.radiusKm);
   const capture = scale(
     arrivalVelocity,
     Math.sqrt(1 + captureSquared / Math.max(1e-8, dot(arrivalVelocity, arrivalVelocity))) - 1,
   );
   let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
   if (order.constantDrive) {
-    const portArcs = order.parkingPeriod || order.stationSlot !== undefined ? 'both' : 'arrival';
+    const release = order.parkingPeriod || order.stationSlot !== undefined;
+    const portArcs = order.approach ? (release ? 'release' : 'open') : (release ? 'both' : 'arrival');
     const arcs = solve(gravity, start, end, timing?.burn ?? first, timing?.brake ?? last, escape, capture, false, {
       acceleration: limit,
       timed: !!timing,
@@ -522,7 +532,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
   const start = wait.at(-1);
   if (!start || start.elapsed !== departure || order.destinationSlot === undefined)
     throw new Error('Invalid departure.');
-  const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
+  const port = arrivalAt(gravity, order, start, arrival, order.destinationSlot);
   if (burns.burns && !clearTurns(burns.burns, cutoff, brake, order.drive))
     throw new Error('Invalid maneuver timing.');
   if (burns.swing) {
@@ -532,7 +542,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
     const pass = flybyPath(gravity, start, release, burns.swing, order.drive, burns);
     if (!pass || boost.start !== pass.end.elapsed) throw new Error('Invalid encounter.');
     const leg = resumeTransfer(gravity, order, {
-      ...burns, swing: undefined, portArcs: 'arrival', departure: boost.start, cutoff: boost.end,
+      ...burns, swing: undefined, portArcs: order.approach ? 'open' : 'arrival', departure: boost.start, cutoff: boost.end,
       outbound: boost.thrust, burns: burns.burns!.slice(1),
     }, [...wait, ...pass.samples]);
     const joined = joinFlyby(leg, release, pass);
@@ -549,6 +559,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
       cutoff,
       brake,
       middle: (cutoff + brake) / 2,
+      local: order.origin === order.target,
       burns: burns.burns,
       cache: new Map(),
       portArcs: burns.portArcs,
@@ -608,6 +619,7 @@ function integrateCourse(
     burnImpulse(times.cutoff - start.elapsed, norm(outbound), terminalTime(times.portArcs, true)) +
     burnImpulse(arrival - times.brake, norm(inbound), terminalTime(times.portArcs, false));
   return {
+    ...(order.approach && { approach: order.approach }),
     ...(times.burns?.length && { burns: times.burns }),
     ...(times.portArcs && { portArcs: times.portArcs }),
     ...(times.ports && { ports: times.ports }),
@@ -646,7 +658,7 @@ function joinFlyby(leg: Course, release: NonNullable<PortFrames['release']>,
   const boost = { start: leg.departure, end: leg.cutoff, thrust: leg.outbound };
   const deltaV = leg.deltaV + burnImpulse(pass.cutoff - release.host.elapsed, norm(pass.outbound), PORT_SECONDS);
   return {
-    ...leg, departure: release.host.elapsed, portArcs: 'both', ports: { release, capture: leg.ports!.capture },
+    ...leg, departure: release.host.elapsed, portArcs: leg.approach ? 'release' : 'both', ports: { release, capture: leg.ports!.capture },
     outbound: pass.outbound, cutoff: pass.cutoff, burns: [boost, ...(leg.burns ?? [])], flyby: pass.flyby,
     deltaV, fuelUsed: propellant(leg.startFuel, deltaV, leg.mass),
   };
@@ -669,6 +681,48 @@ export class NoCourseError extends Error {}
  * circular speeds at both ends. With a margin over the 2.1 ever seen. */
 const WINDOW_SWING = 3;
 
+/** A change of orbit starts where Helm actually has the ship. Try longer
+ * intercepts when the first shot exceeds the drive or crosses the surface.
+ * Both arcs include gravity, and a berth uses the real moving collar. */
+function changeOrbit(g: Propagator, order: Order, budget: number): Course {
+  const { state, target, destinationSlot: slot, approach } = order;
+  if (slot === undefined || !order.constantDrive || order.timing || order.plan)
+    throw new NoCourseError('Choose an orbit or a station.');
+  if (!approach && order.stationSlot === slot) throw new NoCourseError('Already docked here.');
+  const release = order.stationSlot !== undefined || !!order.parkingPeriod;
+  const arcs = approach ? (release ? 'release' : 'open') : (release ? 'both' : 'arrival');
+  const limit = order.drive * G;
+  const i = g.layout.indexOf(target);
+  g.seek(state.elapsed);
+  const range = norm(subtract(state.position, g.position(3 * i)));
+  const host = g.layout.nodes[i].body;
+  const radius = approach && approach.kind !== 'match' ? approach.altitude + host.radiusKm : stationRadius(host);
+  const floor = Math.max(720, Math.sqrt(4 * Math.abs(range - radius) / limit));
+  let best: Course | undefined;
+  let needed = Infinity;
+  for (let j = 0; j < 26; j++) {
+    const duration = Math.ceil(floor * 1.14 ** j);
+    const arrival = state.elapsed + duration;
+    const port = arrivalAt(g, order, state, arrival, slot);
+    const thrustTime = (duration - terminalTime(arcs, true) - terminalTime(arcs, false) - TURN) * .42;
+    const zero: Vec3 = [0, 0, 0];
+    const result = solve(g, state, port.state, thrustTime + terminalTime(arcs, true),
+      thrustTime + terminalTime(arcs, false), zero, zero, true, {
+        timed: true, acceleration: limit, direction: zero, portArcs: arcs,
+        ports: transferPorts(g, order, state, port.state, arcs),
+      });
+    if (!result || Math.max(norm(result.outbound), norm(result.inbound)) > limit) continue;
+    const leg = integrateCourse(g, order, state, [copy(state)], port, result.times, result.outbound, result.inbound);
+    if (!leg) continue;
+    needed = Math.min(needed, leg.deltaV);
+    if (leg.deltaV <= budget && (!best || leg.deltaV < best.deltaV)) best = leg;
+    if (best && duration > (best.arrival - state.elapsed) * 1.5) break;
+  }
+  if (best) return best;
+  if (Number.isFinite(needed)) throw new NoCourseError('Insufficient fuel for this approach.');
+  throw new NoCourseError('No clear approach. Try a higher orbit, more thrust or another station.');
+}
+
 export function planCourse(system: StarSystem, order: Order): Course {
   const { epoch, state, target, drive, origin, parkingPeriod } = order;
   const destination = system.bodies.find((body) => body.id === target);
@@ -676,13 +730,14 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const beltPort = destination?.kind === 'dwarf-planet' && destination.massKg && order.destinationSlot !== undefined;
   const claim =
     order.alongside && destination?.kind === 'dwarf-planet' && !destination.massKg && order.destinationSlot === 0;
-  if (!destination || (!launchable(destination) && !beltPort && !claim) || origin === target || state.impact)
+  if (!destination || (!launchable(destination) && !beltPort && !claim) ||
+      (origin === target) !== !!order.localApproach || state.impact || (order.approach && !order.constantDrive))
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
   if (order.timing) {
     const { burn, coast, brake } = order.timing;
     const release = order.parkingPeriod || order.stationSlot !== undefined ? PORT_SECONDS : 0;
-    if (!order.constantDrive || !(burn > release && brake > PORT_SECONDS && coast >= FLIP_SECONDS) ||
+    if (!order.constantDrive || !(burn > release && brake > (order.approach ? 0 : PORT_SECONDS) && coast >= FLIP_SECONDS) ||
         !(burn + coast + brake <= 3650 * SECONDS_PER_DAY))
       throw new NoCourseError('Allow time for port thrusters and at least one minute to turn during coast.');
   }
@@ -705,6 +760,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (!(order.fuel >= 0 && order.fuel <= (mass?.tankKg ?? TANK_CAPACITY))) throw new Error('Invalid fuel load.');
   const budget = availableDeltaV(order.fuel, mass);
   const gravity = new Propagator(system, epoch);
+  if (order.localApproach) return changeOrbit(gravity, order, budget);
   const start = copy(state);
   const wait = [copy(start)];
   // The launch yard is a maintained ecliptic orbit, just like the live

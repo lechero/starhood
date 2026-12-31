@@ -38,7 +38,7 @@ Check **Standing** for the owner’s other ports. Every pod supplied and every o
 
 ### Planning a transfer
 
-The course ends at the **Arrival** ring, where the assigned berth will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
+The course ends at the **Arrival** ring, where the assigned berth or orbital entry point will be when you arrive. With orbits on, a dashed line runs from the planet’s current position to its position at arrival. The job preview and the helm both open in the Sun frame. Tap the route heading to switch to the Sun–Earth rotating chart. Lunar trips use an Earth-centred chart.
 
 Follow the same colours on the chart and flight controls. Amber marks departure and correction burns, cyan the coast and gravity pass, violet the flip and braking burn, and mint the docking approach. At long range several manoeuvres can fall within one pixel. Their labels share a pin at that scale. Zoom in to separate them.
 
@@ -62,7 +62,17 @@ Open **Advanced** in course review. Read **Profile** from your home world at the
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
 - Set the drive limit in **Profile**. Tap **Counter burn** to check braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the burn or choose **Auto**.
 
-**Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the advanced maneuvers.
+**Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the extra burns and keeps your arrival choice.
+
+### Orbit and approach
+
+Choose **Advanced → Arrival** on a transfer. The little diagram looks down on the destination’s equator. The dotted circle marks the station ring.
+
+- **Station → Dock** matches the selected berth’s position and velocity. Use this for deliveries. **Match orbit** joins the same orbit 10 km astern. The ship then coasts freely and can drift relative to the station.
+- **Orbit** sets the low point above the surface. The speed slider starts at circular speed. Raising it raises the far side of the ellipse. Tap **Prograde** to reverse direction. Both directions use the equatorial plane.
+- **Slingshot** sets the low point and speed for an open pass. The clock stops at flyby entry, 60° before closest approach. Resume with the drive off to let gravity bend the flight. The displayed full turn is the ideal two-body estimate. Nearby bodies and any burns you make can change the pass.
+
+From the ship menu, **Helm → Orbit & approach** changes your orbit or brings you to a numbered station. Midflight, **Change approach** pauses the clock and recalculates from your current position, velocity and fuel. Check the duration and fuel before committing. Going back keeps the existing flight and leaves the clock paused. Your new approach replaces the remaining burns only when you confirm. A blocked intercept leaves the ship on her existing course.
 
 ### From the Moon to three claims
 

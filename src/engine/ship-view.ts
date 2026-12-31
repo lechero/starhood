@@ -1001,7 +1001,7 @@ export function shipView(
       const bounds = geometry.boundingSphere!;
       const scale = (12 * map.station.r) / (bounds.radius * focal);
       station.mesh.scale.setScalar(scale);
-      const tangent = map.path.course.ports?.capture.tangent;
+      const tangent = map.path.course.ports?.capture?.tangent;
       const yaw = tangent ? Math.atan2(tangent[1], tangent[0]) : map.path.bearing;
       const pitch = tangent ? Math.atan2(tangent[2], Math.hypot(tangent[0], tangent[1])) : 0;
       hullPose(yaw, pitch, station.mesh.quaternion);
@@ -1892,8 +1892,9 @@ export function shipView(
         ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
         : [];
       // A focused orbital fit blends into the same local camera as its range crosses the ring.
-      const onCourse = !action && !spectator && chartTarget && course && s.destination && next === 'navigation' && !following;
-      const glide = admiral && alone && course && !course.passage && s.destination && !layers.surface && !layers.escort;
+      const endpoint = s.destination || course?.approach;
+      const onCourse = !action && !spectator && chartTarget && course && endpoint && next === 'navigation' && !following;
+      const glide = admiral && alone && course && !course.passage && endpoint && !layers.surface && !layers.escort;
       // Preserve the chart behind the transfer until the whole track is in
       // view. Only then can another chart replace it without a visible cut.
       const lens = following ? 'tactical' : next;

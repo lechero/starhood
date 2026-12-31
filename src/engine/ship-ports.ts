@@ -117,6 +117,7 @@ export class OrbitalPorts {
     // A leg that ends on a hold ends at no berth either.
     if (flight?.passage ? phase !== 'arrived' || !!flight.intercept : s.keeping) return null;
     const arriving = phase === 'braking' || phase === 'arrived';
+    if (arriving && flight?.approach) return null;
     const port =
       from !== undefined
         ? orbitalPort(s.reference, from)
@@ -157,7 +158,7 @@ export class OrbitalPorts {
     const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
     const meeting = s.course?.intercept ? this.meeting(s, s.course) : null;
     const destination =
-      s.course && !meeting ? this.station(s, s.course, orbitalPort(s.course.target, s.course.slot)) : null;
+      s.course && !meeting && !s.course.approach ? this.station(s, s.course, orbitalPort(s.course.target, s.course.slot)) : null;
     const local = this.local(s, flight, s.preview || s.phase);
     if (local && dockFor) local.dock = dockFor(local.port);
     const origin = s.course && this.origin(s.course);

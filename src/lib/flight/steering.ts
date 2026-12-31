@@ -140,7 +140,7 @@ export function coursePose(c: Course, t: number, out: Quaternion) {
   const turn = courseTurn(c);
   if (c.ports?.release && t < c.departure + PORT_SECONDS)
     return portPose(c.ports.release, t - c.departure, turn.outbound, out, true);
-  if (c.ports && t >= c.arrival - PORT_SECONDS)
+  if (c.ports?.capture && t >= c.arrival - PORT_SECONDS)
     return portPose(c.ports.capture, t - c.arrival, new Vector3(...c.inbound), out, false);
   if (t < c.cutoff) return out.copy(turn.base);
   if (t < c.flip) {

@@ -236,7 +236,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   });
   const crossing = createMemo(() => {
     const status = props.deck.status();
-    if (status.planning || status.course?.target !== 'moon' || status.course.passage || props.deck.preview()) return;
+    if (status.planning || status.course?.target !== 'moon' || status.course.passage || status.course.approach || props.deck.preview()) return;
     return moonFlight(game(), status.phase, status.destination?.port.name);
   });
   createEffect(

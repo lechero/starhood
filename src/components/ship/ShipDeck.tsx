@@ -1,3 +1,4 @@
+import { approachNames } from '~/lib/flight/approach';
 import { Title } from '@solidjs/meta';
 import { admiralRange, distanceKey, distanceUnit } from '~/lib/astro/admiral-distance';
 import { orbitTrack } from '~/engine/orbit-track';
@@ -166,7 +167,7 @@ import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import { burnLabel } from '~/lib/flight/maneuvers';
-import { norm, type Course } from '~/lib/flight/navigation';
+import { norm, type Course, type Order } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 import { routePlayhead } from '~/lib/flight/playback';
 import { shipRates, stepRate } from '~/lib/flight/ship-playback';
@@ -236,10 +237,11 @@ import { duration, FlightTime, RateSelect } from './FlightTime';
 import { FlightLeg, StationOrbits } from './FlightLeg';
 import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
+import { helmApproachOrder } from '~/lib/flight/helm-approach';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
-import type { CourseReviewProps, DeckFrame } from './deck-frame';
+import type { CourseReviewProps, DeckFrame, HelmApproachProps } from './deck-frame';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
@@ -337,6 +339,7 @@ export function ShipDeck(props: {
   // Her own dock, drawn where Admiral's is, and her own boards beside the chart.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
   review?: (props: CourseReviewProps) => JSX.Element;
+  approach?: (props: HelmApproachProps) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
   frameBoard?: string;
   // Her own hull for the main view.
@@ -446,6 +449,7 @@ export function ShipDeck(props: {
   // The helm in the captain's own hand, over the main view: whether it is
   // open, the ship or station she is flown at, and how the drive is set.
   const [helmOpen, setHelmOpen] = createSignal(false);
+  const [approachOrder, setApproachOrder] = createSignal<Order>();
   // A contact belongs to the chart, independently of follow, weapons and orders.
   const [helmAim, setHelmAim] = createSignal<string>();
   const bearing = (degrees?: number) => degrees === undefined ? undefined : String(degrees).padStart(3, '0') + '°';
@@ -2262,7 +2266,7 @@ export function ShipDeck(props: {
     return !!course && !course.passage;
   };
   const canFrameRoute = () =>
-    !!hasDock() && transfer() && !!snapshot()?.destination && !docked() && !observer() && !escort() &&
+    !!hasDock() && transfer() && !!(snapshot()?.destination || snapshot()?.course?.approach) && !docked() && !observer() && !escort() &&
     !departure() && !encounter.sharedClock() && !encounter.remote();
   // Admiral opens close up without navigation tracks, and her open space
   // plots no worlds. Under way she still shows the port she is bound for.
@@ -2742,7 +2746,8 @@ export function ShipDeck(props: {
     const { course, plot, call, onward, target } = s();
     const world = name(target) ?? '';
     const flight = course && trip(course);
-    const berth = course && !course.passage ? orbitalPort(course.target, course.slot).name : '';
+    const berth = course?.approach ? approachNames[course.approach.kind]
+      : course && !course.passage ? orbitalPort(course.target, course.slot).name : '';
     return {
       title: plot ? plot.name : onward ? onward.name + ' · ' + world : world + (berth && ' · ' + berth),
       via: plot
@@ -2804,6 +2809,9 @@ export function ShipDeck(props: {
   };
   const station = () => {
     const { course, destination, drive, meeting, plot } = s();
+    if (course?.approach?.kind === 'match') return 'Pace ' + orbitalPort(course.target, course.slot).name;
+    if (course?.approach) return (course.approach.kind === 'orbit' ? 'Orbit' : 'Slingshot') +
+      ' · ' + Math.round(course.approach.altitude).toLocaleString('en-US') + ' km';
     // A plotted passage says how she gets there: straight, or round the world.
     if (plot) {
       const how = plot.legs.length > 1 ? plot.legs.length + ' legs round ' + name(s().reference) : plotted()?.note;
@@ -2839,6 +2847,10 @@ export function ShipDeck(props: {
     return phases[phase()];
   };
   const phaseLabel = () => {
+    // Outside preview, the draft may be overlaid on a real docked ship.
+    const arrival = preview() && s().course?.approach;
+    if (arrival && phase() === 'arrived')
+      return arrival.kind === 'match' ? 'Orbit matched' : arrival.kind === 'orbit' ? 'In orbit' : 'Flyby entry';
     const local = free() && s().freeFlight?.waypoint;
     if (local) return local.returning ? 'Returning to yard' : s().state.elapsed >= local.end ? 'Holding position' : 'Local transfer';
     if (free()) return s().state.impact ? 'Impact' : s().burn > 0 ? 'Under thrust' : 'Coasting';
@@ -4102,6 +4114,7 @@ export function ShipDeck(props: {
     refresh();
   }
   function pause() {
+    if (approachOrder()) setApproachOrder(undefined);
     if (encounter.sharedClock() && !s().planning) return encounter.toggle();
     if (s().planning) {
       if (!preview()) {
@@ -5294,13 +5307,13 @@ export function ShipDeck(props: {
     if (text) helmFade = window.setTimeout(() => setHelmSays(undefined), 6000);
   }
   // Why the helm cannot be worked by hand just now, whatever is asked of it.
-  function helmHold(g = helmThrottles[helmThrottle()].g) {
+  function helmHold(g: number = helmThrottles[helmThrottle()].g, course?: Course) {
     if (preview()) return 'Leave the course preview first';
     if (departure()) return 'Finish the recovery first';
     if (onRun()) return 'Recover the cargo shuttles first';
     if (encounter.patrol()) return 'Stand down in CAC before taking the helm';
     if (encounter.sharedClock()) return 'Not while the battle clock runs';
-    return gameHold() ?? preflight(g)?.reason;
+    return gameHold(course) ?? preflight(g)?.reason;
   }
   // The ships and stations she could be flown at, and what the flight to the one picked would take.
   function readHelm(to = helmAim()) {
@@ -5317,6 +5330,7 @@ export function ShipDeck(props: {
   }
   function openHelm(to?: string) {
     if (!props.admiral) return;
+    setApproachOrder(undefined);
     if (showOrders()) dismissOrders();
     if (sheet() || panel() || open() || tray()) changeSheet();
     letGo();
@@ -5327,6 +5341,7 @@ export function ShipDeck(props: {
     wake();
   }
   function closeHelm() {
+    setApproachOrder(undefined);
     helmBurn();
     putSwingBy();
     setHelmOpen(false);
@@ -5358,6 +5373,33 @@ export function ShipDeck(props: {
     refresh();
     readHelm();
   }
+  // Freeze the actual state. The original course is still live until a
+  // validated replacement is explicitly flown, even halfway through a burn.
+  function editApproach() {
+    const { ship } = session;
+    if (ship.freeFlight?.waypoint || encounter.sharedClock()) return sayHelm('Finish the local order first.');
+    settle();
+    helmBurn();
+    ship.clock.paused = true;
+    setApproachOrder(helmApproachOrder(ship));
+    refresh();
+  }
+  function flyApproach(course: Course) {
+    const { ship, nav } = session;
+    const hold = helmHold(course.drive, course);
+    if (hold) return hold;
+    if (!ship.clock.paused || !ship.execute(course)) return 'Ship moved. Reopen Approach to calculate again.';
+    nav.clear();
+    nav.onward = undefined;
+    carrierClock.release(session);
+    encounter.reset();
+    setOrdersOpen(false);
+    setRendezvous(false);
+    setOpen(false);
+    aimHelm();
+    closeHelm();
+    refresh();
+  }
   // Light the drive along a direction of her orbit, or with nothing, cut it.
   function helmBurn(axis?: BurnAxis) {
     helmKeyHeld = axis && helmKeyHeld;
@@ -5376,6 +5418,7 @@ export function ShipDeck(props: {
     refresh(false);
   }
   function helmKey(event: KeyboardEvent) {
+    if (approachOrder()) return false;
     if (event.code === 'KeyX') {
       event.preventDefault();
       if (!event.repeat) helmBurn();
@@ -5646,7 +5689,7 @@ export function ShipDeck(props: {
               ? going.state === 'keeping'
                 ? 'In company'
                 : 'Under way to her'
-              : 'She answers the helm again when she arrives'
+              : props.approach ? 'Change approach to revise this flight.' : 'She answers the helm again when she arrives'
             : target.far
               ? plotted
                 ? plotted.course
@@ -5720,7 +5763,7 @@ export function ShipDeck(props: {
               'Cast off to fly her by hand, or pick a ship or a station to fly to')
             : status.paused
               ? 'Clock held'
-              : 'She answers the helm again when she arrives'),
+              : props.approach ? 'Change approach to revise this flight.' : 'She answers the helm again when she arrives'),
       };
     const { orbit, path, host, ahead } = picture;
     const burn = flight!.burn;
@@ -7161,11 +7204,16 @@ export function ShipDeck(props: {
               </Show>
             </section>
           </Show>
-          <Show when={helmView()}>
+          <Show when={helmShown() && props.approach && approachOrder()}>{order =>
+            <Dynamic component={props.approach!} deck={deckFrame} order={order()}
+              execute={flyApproach} close={() => setApproachOrder(undefined)} />
+          }</Show>
+          <Show when={!approachOrder() && helmView()}>
             {(helm) => (
               <HelmHud
                 view={helm()}
                 castOff={helmCastOff}
+                approach={props.approach ? editApproach : undefined}
                 burn={helmBurn}
                 consider={helmConsider}
                 leg={helmLeg}

@@ -1,5 +1,5 @@
-@keyframes uc-view-open {from {translate:0 0;opacity:0;scale:.35}}
-@keyframes uc-reveal {from {opacity:0}}
+@keyframes uc-view-open {from {opacity:0;scale:.55}}
+@keyframes uc-camera-key {from {opacity:0;scale:.4;translate:var(--from-x) var(--from-y)}}
 
 @scope (:root) {
 /* Leave the vertical scale the space between Fullscreen and the clock.
@@ -27,18 +27,28 @@
     .ad-back {border:var(--rim);border-radius:50%;background:var(--key-glass)}
   }
   &[data-tray=zoom] .am-zoom {
-    --rail-top:calc(var(--edge-y) + 56px);z-index:7;--tray-row:258px;
+    --rail-top:calc(var(--edge-y) + 56px);z-index:7;
     .ad-views,.ad-layers > [aria-label=Grid],.ad-ruler .ad-advance {display:none}
-    .ad-presets,.ad-layers {
-      position:absolute;bottom:auto;top:var(--tray-row);right:calc(100% + 12px);
-      width:auto;height:44px;flex-wrap:nowrap;white-space:nowrap;animation:uc-reveal .23s ease-out both
+    /* Keep the native range and unit pickers in the same shell as the
+       camera shortcuts. Fit route can come and go without moving them. */
+    .ad-options {
+      --disc:46px;--bend:15px;
+      position:absolute;right:calc(100% + 9px);top:0;display:flex;flex-direction:column;align-items:stretch;
+      width:224px;padding:10px 6px 6px;
+      border:1px solid #88f7df55;border-radius:50% 50% 26px 26px / 82px 82px 26px 26px;
+      background:radial-gradient(ellipse at 86% 12%,#0b2939fc,#041120f7 70%,#0a2737f5);
+      box-shadow:inset 0 0 18px #65ebd412,0 10px 30px #0008;
+      transform-origin:calc(100% - 22px) -30px;animation:uc-view-open .27s cubic-bezier(.2,1.1,.36,1)
     }
-    .ad-presets {background:#081b2dfc}
-    .ad-units {min-width:82px;padding-inline:12px 19px;display:grid;align-content:center;border-radius:0 22px 22px 0}
+    .ad-presets,.ad-layers {position:static;width:auto;flex-wrap:nowrap;white-space:nowrap}
+    .ad-presets {height:44px;background:#061422ba}
+    .ad-reading {flex:1;min-width:0;width:auto;padding-left:9px}
+    .ad-units {min-width:66px;padding-inline:8px 19px;display:grid;align-content:center;border-radius:0 22px 22px 0}
     .ad-units svg {position:absolute;right:8px;top:50%;translate:0 -50%}
     .ad-units::before {content:"Units";color:#adc9dd;font:500 10px var(--font-mono)}
-    .ad-layers {top:calc(var(--tray-row) + 52px);gap:10px}
-    .ad-layers small {position:static;order:-1;white-space:nowrap}
+    .ad-layers {order:1;justify-content:center;gap:6px;margin-top:6px}
+    .ad-layers small {position:static;order:-1;white-space:normal;text-align:center;font-size:10px}
+    .ad-layers button {min-width:88px;padding:0 7px;flex:none}
   }
 }
 /* Orbital controls live with the other overlays in More. */
@@ -50,84 +60,64 @@
   .so-tools button {flex:1}
 }
 
+/* Two short arcs fan out from View. Each caption is part of the button. */
 .ad-camera {
-  --outer:244px;--inner:140px;--disc:78px;
-  position:absolute;top:-34px;right:calc(100% + 31px);width:0;height:0;
-}
-.ad-camera::before,.ad-camera::after {
-  content:"";position:absolute;top:32px;right:-20px;pointer-events:none;
-  width:390px;height:380px;border-radius:45% 12px 12px 65%;
-  background:radial-gradient(ellipse 96% 98% at 92% 5%,#061726ed 34%,#020b19e8 78%,transparent);
-  filter:blur(8px);
-  animation:uc-reveal .2s ease-out both
-}
-.ad-camera::after {
-  right:0;top:0;width:var(--outer);height:var(--outer);background:none;
-  filter:none;border:solid #83ddff50;border-width:0 0 1px 1px;border-radius:0 0 0 100%;clip-path:inset(34px 0 0 0)
+  display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;
+  row-gap:16px;padding-bottom:calc(18px + var(--bend))
 }
 .sd[data-hud] .ad-camera button {
-  --r:var(--outer);--angle:calc(18deg + var(--i) * 21deg);--ink:#96eaff;
-  position:absolute;z-index:1;left:0;top:0;margin:calc(var(--disc) / -2);
-  width:var(--disc);height:var(--disc);padding:0;display:flex;align-items:center;justify-content:center;
-  flex-direction:column;gap:4px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 52%,transparent);
+  --ink:#96eaff;--from-y:-50px;--from-x:0px;
+  position:relative;display:grid;place-items:center;top:var(--bend);width:var(--disc);height:var(--disc);
+  padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 52%,transparent);
   background:radial-gradient(circle at 50% 18%,color-mix(in srgb,var(--ink) 23%,#102237),#06121f 74%);
-  color:#e7f5ff;box-shadow:0 5px 16px #0009,inset 0 1px #ffffff18;
-  font:570 11px/1.1 var(--font-sans);letter-spacing:-.02em;touch-action:manipulation;
-  translate:calc(-1 * var(--r) * cos(var(--angle))) calc(var(--r) * sin(var(--angle)));
-  transition:scale .18s,border-color .2s,box-shadow .2s;
-  animation:uc-view-open .36s cubic-bezier(.2,1.12,.36,1) calc(var(--i) * 22ms) both
-}
-.ad-camera svg {color:var(--ink)}
-.sd[data-hud] .ad-camera {
-  button:nth-child(1) {--i:0}
-  button:nth-child(2) {--i:1}
-  button:nth-child(3) {--i:2;--ink:#ffda8b}
-  button:nth-child(4) {--i:3;--ink:#ffda8b}
-  button:nth-child(5) {--i:4;--r:var(--inner);--angle:34deg;--ink:#87efcd}
-  button:nth-child(6) {--i:5;--r:var(--inner);--angle:72deg;--ink:#c6aeff}
-  button[aria-disabled=true] {filter:saturate(.25);color:#aac0d5}
-  button[aria-pressed=true],button:hover {border-color:var(--ink);box-shadow:0 0 15px #8cd8ff55,inset 0 0 20px #97eeff26}
-  button:hover {scale:1.06}
-}
-@media (max-width:420px) {
-  .ad-camera {--outer:clamp(182px,56vw,227px);--disc:clamp(60px,18vw,72px);--inner:calc(.56 * var(--outer));right:calc(100% + 24px)}
-  .sd[data-hud] .ad-camera button {font-size:10px;--angle:calc(20deg + var(--i) * 21deg)}
-  .sd[data-hud] .ad-camera button:nth-child(5) {--angle:38deg}
-  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom {--tray-row:232px}
+  color:#e7f5ff;box-shadow:0 5px 16px #0009,inset 0 1px #ffffff18;touch-action:manipulation;
+  transition:scale .16s,border-color .2s,box-shadow .2s;
+  animation:uc-camera-key .32s cubic-bezier(.2,1.12,.36,1) var(--delay,0ms) backwards;
+  &:nth-child(3n+1) {--from-x:145px;--delay:50ms}
+  &:nth-child(3n+2) {top:0;--from-x:72px;--delay:25ms}
+  &:nth-child(n+4) {--from-y:-110px}
+  &:nth-child(3),&:nth-child(4) {--ink:#ffda8b}
+  &:nth-child(4) {left:9px}
+  &:nth-child(5) {--ink:#87efcd}
+  &:nth-child(6) {--ink:#c6aeff;right:9px}
+  &[aria-disabled=true] {filter:saturate(.25);color:#aac0d5}
+  &[aria-pressed=true],&:hover {border-color:var(--ink);box-shadow:0 0 15px #8cd8ff55,inset 0 0 16px #97eeff26}
+  &:hover {scale:1.06}
+  svg {color:var(--ink);margin-bottom:4px}
+  span {
+    position:absolute;bottom:-9px;left:50%;translate:-50% 0;white-space:nowrap;min-width:0;width:max-content;
+    padding:3px 4px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ink) 32%,transparent);
+    background:#081c2c;font:570 10px/1.1 var(--font-sans);letter-spacing:-.02em
+  }
 }
 @media (max-height:490px) {
-  .sd[data-hud] .ad-camera {
-    top:8px;right:calc(100% + 12px);width:auto;height:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
-    --disc:68px
+  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom {
+    .ad-options {--disc:44px;--bend:8px;border-top-left-radius:50% 62px;border-top-right-radius:50% 62px}
+    .ad-camera {row-gap:14px;padding-bottom:24px}
+    .ad-layers {display:none}
+    /* A fitted course adds one shortcut. Keep it on the same row as
+       the distance controls above the clock on a short phone. */
+    .ad-options:has(.ad-layers button + button) {
+      display:grid;grid-template-columns:1fr 44px;column-gap:4px;width:268px;
+      .ad-camera {grid-column:1/-1;width:210px;justify-self:center}
+      .ad-layers {display:flex;margin:0}
+      .ad-layers small {display:none}
+      .ad-layers button {min-width:44px;padding:0;gap:0;font-size:0}
+    }
+    & > button:last-of-type {visibility:hidden}
   }
-  .ad-camera::before {top:-8px;height:234px;border-radius:20px}
-  .ad-camera::after {display:none}
-  .sd[data-hud] .ad-camera button {position:relative;translate:none;margin:0;font-size:10px}
-  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom {--tray-row:162px}
 }
 @media (max-height:365px) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
     &::before {bottom:0}
     & > button:last-of-type {position:absolute;right:calc(100% + 8px);bottom:0}
     .ad-presets {right:calc(100% + 58px)}
-  }
-}
-@media (max-height:490px) {
-  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] {
-    .am-zoom:has(.ad-ruler) .ad-presets {right:calc(100% + 12px)}
-    .am-zoom .ad-layers {top:8px;right:calc(100% + 244px)}
-    .am-zoom .ad-layers small {display:none}
-    .am-zoom > button:last-of-type,.uc-berth {visibility:hidden}
-  }
-}
-@media (max-height:365px) {
-  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom {
-    &:has(.ad-ruler) .ad-presets {right:calc(100% + 66px);top:144px}
-    .ad-camera {top:0;--disc:62px}
+    .ad-options:has(.ad-camera) {right:calc(100% + 66px)}
   }
 }
 @media (prefers-reduced-motion:reduce) {
-  .sd[data-hud] .ad-camera button,.ad-camera::before,.ad-camera::after,
-  .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom :is(.ad-presets,.ad-layers) {animation:none;transition:none}
+  .sd[data-hud] .ad-camera button,.sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom .ad-options {
+    animation:none;transition:none
+  }
 }
 }
