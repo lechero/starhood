@@ -189,11 +189,11 @@ On exposed lanes the two named cutters screen two thirds of the distance used fo
 
 ## The exchange
 
-Each port sells what it makes and buys what it lacks. The table under Goods has every price with its reason.
+Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**, then pick 1, 5, 10 or 20 pods per deal. Each card shows why the port trades that good, the first pod’s price and the total for the quantity that fits. The button completes the trade.
 
 - You pay 5% over the list price and are paid 5% under it. Operations improves both by 1.5% a skill point.
 - Each pod you sell lowers the price of the next, and each pod you buy raises it. Forty-eight pods move a price by a third, and it never moves further. A full hold of 20 pods moves it by a seventh. The port forgets in ten days.
-- The exchange shows the prices of every port she has seen, with the day she saw them.
+- **Port prices** compares recorded prices at the ports she has seen, with the day she saw them. The current port comes first.
 - Goods that belong to a job are not yours to sell.
 - Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
 - Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
@@ -214,7 +214,7 @@ Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator
 - **Buy a round** costs 20 cr and tells one thing you have not heard. **Buy the good bottle** costs 60 cr and lets you choose what it is about: prices, a posting, a raider, somebody looking for a berth, or a claim.
 - Three rounds a call. A bar with nothing new to tell says so and takes no money.
 - Everything told is true on the day it is told, and each note carries the day it stops being true. Nothing is told twice.
-- The bar is also where crew are found: **Sign on** and **Let go**.
+- Open **Hiring** to see who is looking for a berth. **Sign on** shows whom an officer would replace. **Crew** shows daily wages and what each person is owed. Choose **Let go** and confirm to pay someone off.
 
 ## The claims office
 

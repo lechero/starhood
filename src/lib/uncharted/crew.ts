@@ -198,11 +198,17 @@ export function looking(game: Game, town: TownId): Person[] {
   return [...new Set([...back, ...shown])].slice(0, 3);
 }
 
+/** A watch officer takes over a desk. Other hires need a free bunk. */
+export function berthFor(game: Game, person: Person) {
+  const replaces = stations.includes(person.station as (typeof stations)[number]) ? mateAt(game, person.station) : undefined;
+  return { replaces, full: !replaces && game.crew.length >= magpie.bunks };
+}
+
 export function hire(game: Game, town: TownId, id: string): Did {
   const person = looking(game, town).find((p) => p.id === id);
   if (!person) return no('Nobody of that name is looking for a berth here.');
-  const replaces = stations.includes(person.station as (typeof stations)[number]) ? mateAt(game, person.station) : undefined;
-  if (!replaces && game.crew.length >= magpie.bunks)
+  const { replaces, full } = berthFor(game, person);
+  if (full)
     return no(answer(game, town, 'bar', 'noBunk', 'All ' + magpie.bunks + ' bunks are taken. Let somebody go first.'));
   let next: Game = { ...game, ashore: { ...game.ashore, [town]: (game.ashore[town] ?? []).filter((x) => x !== id) } };
   if (replaces) next = letGo(next, town, replaces.id);
@@ -223,13 +229,17 @@ function letGo(game: Game, town: TownId, id: string): Game {
     ashore: { ...game.ashore, [town]: [...(game.ashore[town] ?? []), id] },
   };
 }
+export function payOff(game: Game, mate: Mate) {
+  return game.crew.length ? Math.round((game.owed * mate.wage) / wagesPerDay(game)) : 0;
+}
+
 /** Let somebody go. What they are owed is paid on the spot. */
 export function dismiss(game: Game, town: TownId, id: string): Did {
   const mate = game.crew.find((m) => m.id === id);
   if (!mate) return no('They are not aboard.');
   if (game.shuttle?.runs.some((run) => run.pilot === id)) return no(mate.name + ' is flying a shuttle. Wait for the return.');
   if (game.craft.some((c) => c.away?.pilot === id)) return no(mate.name + ' is mining. Recall the craft first.');
-  const share = game.crew.length ? Math.round((game.owed * mate.wage) / wagesPerDay(game)) : 0;
+  const share = payOff(game, mate);
   const paid = share ? pay(game, 'Wages', say.booking('paidOff', { name: mate.name }), share) : did(game);
   if ('no' in paid) return no(answer(game, town, 'bar', 'short', 'Pay ' + mate.name + ' the ' + cr(share) + ' owed first. ' + paid.no));
   return did(

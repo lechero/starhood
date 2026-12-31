@@ -65,7 +65,7 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
           </div>
         </div>
       </Show>
-      <div class="uc-contract-grid">
+      <div class="uc-office-grid">
         <For each={list()} keyed={row => row.id} fallback={
           <div class="uc-job-empty">
             <Icon name="jobs" size={32} />
@@ -109,7 +109,7 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
     return info().job?.loaded ? 'Aboard' : 'Awaiting pickup';
   };
   return (
-    <article class="uc-contract" data-pick={props.counter.pick === props.row.id}
+    <article class="uc-office-card uc-contract" data-pick={props.counter.pick === props.row.id}
       data-due={!!info().due} data-blocked={!!info().blocked}>
       <div class="uc-job-preview">
         <img src={freightOf(props.row.goods ?? 'luggage').small} alt="" />
