@@ -102,130 +102,132 @@ export function AdmiralRuler(props: {
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
-      <Show when={props.vertical}>
-        <Show when={props.camera?.open}>
-          <div class="ad-camera" role="group" aria-label="View shortcuts">
-            <button title="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
-              onClick={() => props.camera?.orient('top')}>
-              <DeckIcon name="above" size={23} /> Top down
-            </button>
-            <button title="Perspective" aria-pressed={props.camera?.perspective === 'angled' ? 'true' : 'false'}
-              onClick={() => props.camera?.orient('angled')}>
-              <DeckIcon name="tilted" size={23} /> Perspective
-            </button>
-            <button title="Close up on the selected ship" disabled={!closeUp()}
-              onClick={() => { const ship = closeUp(); if (ship) props.frame(ship); }}>
-              <DeckIcon name="ship" size={23} /> Close up
-            </button>
-            <button title={advance()} aria-label={advance()} onClick={() => props.frame(nextView())}>
-              <Glyph name="forward" size={22} /> Smart zoom
-            </button>
-            <button title={props.gridHold ?? 'Toggle grid at this range'} aria-pressed={active() === 'Local' ? 'true' : 'false'}
+      <div class="ad-options">
+        <Show when={props.vertical}>
+          <Show when={props.camera?.open}>
+            <div class="ad-camera" role="group" aria-label="View shortcuts">
+              <button title="Top down" aria-pressed={props.camera?.perspective === 'top' ? 'true' : 'false'}
+                onClick={() => props.camera?.orient('top')}>
+                <DeckIcon name="above" size={20} /> <span>Top down</span>
+              </button>
+              <button title="Perspective" aria-pressed={props.camera?.perspective === 'angled' ? 'true' : 'false'}
+                onClick={() => props.camera?.orient('angled')}>
+                <DeckIcon name="tilted" size={20} /> <span>Perspective</span>
+              </button>
+              <button title="Close up on the selected ship" disabled={!closeUp()}
+                onClick={() => { const ship = closeUp(); if (ship) props.frame(ship); }}>
+                <DeckIcon name="ship" size={20} /> <span>Close up</span>
+              </button>
+              <button title={advance()} aria-label={advance()} onClick={() => props.frame(nextView())}>
+                <Glyph name="forward" size={20} /> <span>Smart zoom</span>
+              </button>
+              <button title={props.gridHold ?? 'Toggle grid at this range'} aria-pressed={active() === 'Local' ? 'true' : 'false'}
+                aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
+                <Glyph name="cube" size={20} /> <span>Grid</span>
+              </button>
+              <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
+                <DeckIcon name="layers" size={20} /> <span>More</span>
+              </button>
+            </div>
+          </Show>
+          <div class="ad-layers">
+            <button title={props.gridHold ?? 'Toggle grid at this range'} aria-label="Grid"
+              aria-pressed={active() === 'Local' ? 'true' : 'false'}
               aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
-              <Glyph name="cube" size={22} /> Grid
+              <Glyph name="cube" size={16}/> Grid
             </button>
-            <button title="More camera and overlay controls" onClick={() => props.camera?.more()}>
-              <DeckIcon name="layers" size={22} /> More
-            </button>
+            <Show when={routeFit()}>{fit => (
+              <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
+                <Glyph name="route" size={16}/> Fit route
+              </button>
+            )}</Show>
+            <small>{level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged'}</small>
           </div>
         </Show>
-        <div class="ad-layers">
-          <button title={props.gridHold ?? 'Toggle grid at this range'} aria-label="Grid"
-            aria-pressed={active() === 'Local' ? 'true' : 'false'}
-            aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
-            <Glyph name="cube" size={16}/> Grid
-          </button>
-          <Show when={routeFit()}>{fit => (
-            <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
-              <Glyph name="route" size={16}/> Fit route
+        <div class="ad-presets">
+          <Show when={props.back}>
+            <button
+              class="ad-back"
+              aria-label={props.back}
+              aria-keyshortcuts="Backspace"
+              title={props.back + ' · Backspace'}
+              onClick={() => props.goBack?.()}
+            >
+              <Glyph name="back" size={16} />
             </button>
-          )}</Show>
-          <small>{level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged'}</small>
-        </div>
-      </Show>
-      <div class="ad-presets">
-        <Show when={props.back}>
-          <button
-            class="ad-back"
-            aria-label={props.back}
-            aria-keyshortcuts="Backspace"
-            title={props.back + ' · Backspace'}
-            onClick={() => props.goBack?.()}
-          >
-            <Glyph name="back" size={16} />
-          </button>
-        </Show>
-        <label class="ad-reading" title="Choose a zoom level">
-          <b>
-            {name()}
-            {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
-          </b>
-          <em>{range()}</em>
-          <Glyph name="down" size={13} />
-          <select
-            aria-label="Zoom level"
-            value={selection()}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              const fit = value === 'Local' ? scale().localFit : fits().find((item) => item.name === value);
-              if (fit) return props.frame(fit);
-              props.leave?.();
-              if (value.startsWith('km:')) {
-                const km = Number(value.slice(3));
-                const log = admiralTick(scale(), 'log') + Math.log(km / scale().place.km);
-                props.seek(admiralPosition(scale().levels, log, 'log'));
-              } else props.seek(Number(value));
-            }}
-          >
-            <option value="" disabled hidden>
-              {reading()}
-            </option>
-            <Show when={props.vertical} fallback={<option value="Local">Local · 3D grid</option>}>
-              <optgroup label="Views">
-                <For each={fits()} keyed={false}>
-                  {(fit) => (
-                    <option value={fit().name}>
-                      {fit().name} · {fit().range}
+          </Show>
+          <label class="ad-reading" title="Choose a zoom level">
+            <b>
+              {name()}
+              {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
+            </b>
+            <em>{range()}</em>
+            <Glyph name="down" size={13} />
+            <select
+              aria-label="Zoom level"
+              value={selection()}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                const fit = value === 'Local' ? scale().localFit : fits().find((item) => item.name === value);
+                if (fit) return props.frame(fit);
+                props.leave?.();
+                if (value.startsWith('km:')) {
+                  const km = Number(value.slice(3));
+                  const log = admiralTick(scale(), 'log') + Math.log(km / scale().place.km);
+                  props.seek(admiralPosition(scale().levels, log, 'log'));
+                } else props.seek(Number(value));
+              }}
+            >
+              <option value="" disabled hidden>
+                {reading()}
+              </option>
+              <Show when={props.vertical} fallback={<option value="Local">Local · 3D grid</option>}>
+                <optgroup label="Views">
+                  <For each={fits()} keyed={false}>
+                    {(fit) => (
+                      <option value={fit().name}>
+                        {fit().name} · {fit().range}
+                      </option>
+                    )}
+                  </For>
+                </optgroup>
+              </Show>
+              <optgroup label="Detailed ranges">
+                <For each={scale().levels.filter(item => !item.name.startsWith('Light-'))} keyed={false}>
+                  {(item, i) => (
+                    <option value={String(i)}>
+                      {item().name} · {item().range}
                     </option>
                   )}
                 </For>
               </optgroup>
-            </Show>
-            <optgroup label="Detailed ranges">
-              <For each={scale().levels.filter(item => !item.name.startsWith('Light-'))} keyed={false}>
-                {(item, i) => (
-                  <option value={String(i)}>
-                    {item().name} · {item().range}
-                  </option>
-                )}
-              </For>
-            </optgroup>
-            <optgroup label="Light travel">
-              <For each={lightRanges}>{item => (
-                <option value={'km:' + item.km}>{item.name} · {admiralRange(item.km, props.units)}</option>
-              )}</For>
-            </optgroup>
-          </select>
-        </label>
-        <label class="ad-units" title="Distance units · A light-month is one twelfth of a light-year">
-          {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
-          <Glyph name="down" size={11} />
-          <select aria-label="Distance units" value={props.units} onChange={event => props.changeUnits(distanceUnit(event.currentTarget.value))}>
-            <option value="auto">Auto · metric and AU</option>
-            <option value="light">Auto · light travel</option>
-            <option value="km">Kilometres</option>
-            <option value="au">Astronomical units</option>
-            <For each={lightRanges}>{item => <option value={item.unit}>{item.name}s · {item.unit}</option>}</For>
-          </select>
-        </label>
-        <button
-          class="ad-advance"
-          aria-label={advance()}
-          title={advance()}
-          onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
-        >
-          <Glyph name="forward" size={16} />
-        </button>
+              <optgroup label="Light travel">
+                <For each={lightRanges}>{item => (
+                  <option value={'km:' + item.km}>{item.name} · {admiralRange(item.km, props.units)}</option>
+                )}</For>
+              </optgroup>
+            </select>
+          </label>
+          <label class="ad-units" title="Distance units · A light-month is one twelfth of a light-year">
+            {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
+            <Glyph name="down" size={11} />
+            <select aria-label="Distance units" value={props.units} onChange={event => props.changeUnits(distanceUnit(event.currentTarget.value))}>
+              <option value="auto">Auto · metric and AU</option>
+              <option value="light">Auto · light travel</option>
+              <option value="km">Kilometres</option>
+              <option value="au">Astronomical units</option>
+              <For each={lightRanges}>{item => <option value={item.unit}>{item.name}s · {item.unit}</option>}</For>
+            </select>
+          </label>
+          <button
+            class="ad-advance"
+            aria-label={advance()}
+            title={advance()}
+            onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
+          >
+            <Glyph name="forward" size={16} />
+          </button>
+        </div>
       </div>
       <div class="ad-track" ref={(el) => (track = el)}>
         <div
