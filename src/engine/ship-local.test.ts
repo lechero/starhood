@@ -4,7 +4,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { chartDepth, solarFrame, solarProjection } from './ship-solar';
-import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
+import { NAV_WIDE, LOCAL_RING, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { sol } from '../data/sol';
@@ -65,6 +65,27 @@ it('keeps projected orbits shrinking all the way from station scale to a wide tr
     expect(rim.y).toBeCloseTo(0, 7);
     expect(view.planets.filter((p) => p.visible && view.wide).every((p) => p.km <= view.reach)).toBe(true);
   }
+});
+
+it.each([[390, 844], [1366, 850]])('keeps the berth world centred and traffic live during a skip at %i × %i', (w, h) => {
+  const { at } = setup();
+  const frame = (time: number, centerHost: boolean) => {
+    const s = at(time);
+    return localFrame(s, w, h, LOCAL_RING, 0, 'earth', 0.42, orbitScale(s, 'earth'), { admiral: true, centerHost });
+  };
+  const first = frame(0, true);
+  const later = frame(first.ring.period / 4, true);
+  for (const scene of [first, later]) {
+    expect(scene.view.centre).toEqual({ x: 0, y: 0 });
+    expect(scene.ship.outside).toBe(false);
+    expect(scene.view.screen(scene.ship)).toMatchObject(scene.fix);
+    expect(scene.fleet.some(p => p.shown > 0)).toBe(true);
+    expect(scene.facilities.length).toBeGreaterThan(0);
+  }
+  expect(later.ship.x).not.toBeCloseTo(first.ship.x);
+  expect(later.fleet[0].x).not.toBeCloseTo(first.fleet[0].x);
+  const restored = frame(first.ring.period / 4, false);
+  expect(restored.view.screen(restored.ship)).toMatchObject({ x: 0, y: 0 });
 });
 
 it('plots the launch yard in the ecliptic and the eight lunar stations in the lunar equator', () => {

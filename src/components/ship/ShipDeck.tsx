@@ -3543,6 +3543,7 @@ export function ShipDeck(props: {
       active !== 'speed' &&
       !battleMap() &&
       view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+        berthOrbit: !!shuttleView?.finishSkip && !preview(),
         tender: props.hull && !preview() ? {
           game: session.extra, focus: shuttleView?.focus !== undefined, cradle: shuttleView?.focus,
         } : undefined,

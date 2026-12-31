@@ -1430,6 +1430,7 @@ export function shipView(
       dt: number,
       cameraMode: ShipCamera,
       layers: {
+        berthOrbit?: boolean;
         tender?: { game: unknown; focus: boolean; cradle?: number };
         operations?: OperationsLayer;
         localTools?: LocalTools;
@@ -1491,6 +1492,16 @@ export function shipView(
         inkChosen?: boolean;
       },
     ) {
+      // Borrow the station chart for the skip. The ship, contacts and time
+      // stay live, while the pilot's camera and layer settings stay intact.
+      const berthOrbit = layers.berthOrbit;
+      if (berthOrbit) {
+        layers = {
+          ...layers, host: s.local?.port.id ?? s.reference,
+          tender: undefined, observer: undefined, escort: undefined, vesselTarget: undefined,
+          surface: false, orbits: true, labels: true, navigationInk: true, tacticalInk: false, inkChosen: true,
+        };
+      }
       const { linear, orbits, labels, watch } = layers;
       operations = !!layers.operations;
       localTools = layers.localTools;
@@ -1882,9 +1893,10 @@ export function shipView(
         glide && !reduced.matches &&
         (onCourse || (routePhase && lens !== 'navigation' && lens !== 'solar'));
       const motion = travel.update(
-        backdrop ? routeSource : lens,
+        berthOrbit ? 'navigation' : backdrop ? routeSource : lens,
         dt,
-        reduced.matches || (admiral && routePhase === 1),
+        // The room itself shrinks away. Have the station ring ready behind it.
+        berthOrbit || reduced.matches || (admiral && routePhase === 1),
         admiral && !gliding && !battle,
       );
       const route = routeBlend(routePhase, !!onCourse, motion.navigation === 1 ? dt : 0, !glide || reduced.matches);
@@ -1915,6 +1927,7 @@ export function shipView(
       const locked = admiral && next !== 'cinematic' && !watch && !layers.exercise && !layers.strike && !inspectingBays;
       const pinned = locked && !battleOverview && battle && battle.focus !== battle.game.flag ? battle.focus : undefined;
       const hullSize = admiralHullSize(Math.min(fw, fh));
+      if (berthOrbit) controlBoxes = measureOverlays(scope, '[data-orbit-control]');
       const focus = locked
         ? {
             name: blockView && !observer && !remote ? undefined :
@@ -1924,13 +1937,14 @@ export function shipView(
             admiral,
             picked,
             hullSize,
+            centerHost: berthOrbit,
             radius: battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
             workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
             controls: blend > 0 ? chartOverlays() : [],
           }
         : undefined;
-      if (admiral && focus && blend > 0 && !observer && !pinned && !layers.escort && !blockView)
+      if (admiral && focus && blend > 0 && !observer && !pinned && !layers.escort && !blockView && !berthOrbit)
         focus.controls.push(flagshipBadge(middle, chartHull(hullSize)));
       const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
       reportFormation(next === 'tactical' && formation.blend < 0.5);
@@ -1946,7 +1960,7 @@ export function shipView(
       linearMix = toward(linearMix, scaleGoal, reduced.matches ? 1 : dt / 0.4);
       // A fitted route borrows the bearing. Hold the underlying chart
       // steady and turn the sky once, with the travel of the models.
-      const chartEye = onCourse && routeEye && inFlight < 1 ? routeEye : input;
+      const chartEye = berthOrbit ? { azimuth: 0, polar: 0.42 } : onCourse && routeEye && inFlight < 1 ? routeEye : input;
       const { azimuth, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
       const rig = next === 'cinematic' ? input : cinema;
       const filmDistance = next === 'cinematic' ? displayed : cinema.distance;
@@ -1958,7 +1972,7 @@ export function shipView(
         polar,
       );
       let reach = next === 'solar' ? displayed : solarDistance;
-      let orbit = next === 'navigation' ? displayed : navigationDistance;
+      let orbit = berthOrbit ? LOCAL_RING : next === 'navigation' ? displayed : navigationDistance;
       if (glide && onCourse) orbit = routeOrbit;
       const behind = inFlight < 1;
       const flying = locked && !gliding && systemMix > 0 && systemMix < 1 && !surfaceId && behind;
@@ -1978,7 +1992,7 @@ export function shipView(
               orbitalScale,
               focus,
               working,
-              gridMix && !systemMix && !onCourse && !operations ? { pin: gridPin, mix: smooth(gridMix) } : undefined,
+              gridMix && !berthOrbit && !systemMix && !onCourse && !operations ? { pin: gridPin, mix: smooth(gridMix) } : undefined,
             )
           : null;
       const reading = local?.grid?.reading;
@@ -2030,7 +2044,7 @@ export function shipView(
       const chartFrame = local && solar ? blendCharts(local, solar, systemMix) : (local ?? solar);
       // The WebGL camera places the followed hull on its chart fix. In
       // Local that fix can travel anywhere relative to the grid origin.
-      const chartShip = local?.grid ? local.view.screen(local.ship) : middle;
+      const chartShip = local && (local.grid || berthOrbit) ? local.view.screen(local.ship) : middle;
       if (course && inFlight > 0) {
         chartRadius = localDistance = localLens = undefined;
         if (chartPath?.course !== course) chartPath = courseTracks(course, rotating);

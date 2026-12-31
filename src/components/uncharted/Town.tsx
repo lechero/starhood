@@ -96,6 +96,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     return props.station && door ? conversation(props.station, door, !!props.ui.said()) : undefined;
   });
   const map = () => !place() && plan();
+  const title = () => place() ? placeName(town(), place()!) : plan()?.name ?? town().name;
   const street = () => !place() && !plan() && painted.includes(props.town) && unavailable() !== props.town;
   let dialog!: HTMLElement;
   let lastDoor: PlaceId | undefined;
@@ -247,7 +248,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
           <small>
             <i class="uc-emblem" /> {map() ? town().name : props.station?.name ?? town().owner} · {town().worldName}
           </small>
-          <h2>{place() ? placeName(town(), place()!) : map() ? props.station?.name : town().name}</h2>
+          <h2>{title()}</h2>
           <Show when={!office()}><p>{place() ? placeLines[place()!] : map() ? props.station?.role : town().line}</p></Show>
         </div>
         <Show when={place()}>
@@ -535,7 +536,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       <Show when={convoys()}>
         <ConvoyOffice deck={props.deck} ui={props.ui} town={props.town} close={() => showConvoys(false)} />
       </Show>
-      <PortFooter deck={props.deck} ui={props.ui} advice={advice()} onGuide={guide}
+      <PortFooter deck={props.deck} ui={props.ui} room={title()} advice={advice()} onGuide={guide}
         fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>
         <div class="uc-state uc-shore-state" aria-label="The ship">
           <button class="uc-fleet-key" aria-haspopup="dialog" aria-label="Shuttles" title="Shuttles"

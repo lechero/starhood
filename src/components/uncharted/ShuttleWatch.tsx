@@ -93,7 +93,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       {(leg) => (
         <section class="uc-watch" aria-label="Shuttle flight" data-phase={leg().phase} data-focus={focus()} data-cradle={trip().cradle}>
           <ShorePip fallback={'I’m tracking ' + game().craft[trip().cradle].name + '. Skip ahead to the next event or follow the flight here.'} />
-          <PortClock deck={props.deck} ui={props.ui} />
+          <PortClock deck={props.deck} ui={props.ui} room="Shuttle flight" />
           <div class="uc-watch-panel">
             <Show when={game().call && !props.ui.ashore()}>
               <button class="uc-watch-ashore" onClick={() => props.ashore()}>Go ashore <span>›</span></button>

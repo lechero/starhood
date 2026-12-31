@@ -138,7 +138,7 @@ export function localFrame(
   selection: string,
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
-  follow?: ChartFocus,
+  follow?: ChartFocus & { centerHost?: boolean },
   // The working traffic, for the ships of the fleet that are on a run.
   traffic?: Harbour,
   blocks?: { pin?: GridPin; mix: number },
@@ -165,7 +165,7 @@ export function localFrame(
   let radius = Math.max(30, Math.min(width, height) / 2 - margin);
   // Inside the station fit the chart is a close-up around the followed ship.
   const closeup = blocks && !overlay ? 1 : Math.max(1, scale.stations / reach);
-  if (follow) {
+  if (follow && !follow.centerHost) {
     // Fit the whole ring once. A close-up magnifies that chart about the
     // ship, so the rim keeps its place and reads the range from her.
     const fix = orbitProjection(radius, Math.max(reach, scale.stations), scale.system, angle, polar)(offset);
@@ -219,7 +219,8 @@ export function localFrame(
     ? solarProjection(radius, reach, angle, polar)
     : orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
-  view.lock(fix);
+  // A station time lapse keeps the world still as the fleet moves around it.
+  if (!follow?.centerHost) view.lock(fix);
   if (grid && blocks && !overlay) {
     const center = project(grid.origin);
     view.lock({

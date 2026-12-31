@@ -3,7 +3,7 @@ import { runsOf } from './shuttle-roster';
 import { DAY, HOUR, type Game } from './types';
 
 export interface PortStop { until: number; label: string }
-export interface Skip { until: number; speed: number }
+export interface Skip { from: number; until: number; speed: number }
 
 // The port dial tracks the same UTC day as the voyage, wherever she berths.
 // A full turn takes 24 hours, with the moon uppermost at midnight.
@@ -41,7 +41,7 @@ export function skipSeconds(hours: number, minutes: number) {
 export function portSkip(now: number, seconds: number, stop?: PortStop): Skip | undefined {
   const until = Math.min(now + seconds, stop?.until ?? Infinity);
   if (!Number.isFinite(until) || !(until > now)) return;
-  return { until, speed: (until - now) / 3 };
+  return { from: now, until, speed: (until - now) / 3 };
 }
 
 export function remaining(seconds: number) {

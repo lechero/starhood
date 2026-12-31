@@ -663,7 +663,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
           </div>
         </Show>
       </div>
-      <PortFooter deck={props.deck} ui={props.ui} fallback={'We’re hard docked with ' + ship().name + '. Check the captain’s offers before we undock.'}>
+      <PortFooter deck={props.deck} ui={props.ui} room={ship().name} fallback={'We’re hard docked with ' + ship().name + '. Check the captain’s offers before we undock.'}>
         <div class="uc-state">
           <span><i class="uc-emblem" />Hard docked</span>
           <span><Icon name="purse" size={18} /> {cr(game().purse)}</span>
