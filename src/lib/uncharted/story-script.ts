@@ -91,7 +91,7 @@ export const chapters: Chapter[] = [
     title: 'The long leg',
     where: 'Mars to Ceres',
     card:
-      'Dov has counted the rounds twice. I checked his arithmetic both times. The patrols stop at 1.9 AU, and a full hold is worth following out there. Fit an upgrade at Phobos Yard, load food for Occator and check our stores against the crossing time. If we pick up a shadow on the way to Ceres, I’ll show you the odds. You decide whether we run, fight or pay.',
+      'Dov has counted the rounds twice. I checked his arithmetic both times. The patrols stop at 1.9 AU, and a full hold is worth following out there. Fit an upgrade at Phobos Yard, load food for Occator and check our stores against the crossing time. If we pick up a shadow on the way to Ceres, I’ll put the bearing on our chart. You decide whether we run, fight or pay.',
     orders: [
       { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0 },
       {
@@ -99,7 +99,7 @@ export const chapters: Chapter[] = [
         met: (g) => g.hold.some((l) => l.goods === 'food'),
         moot: (g) => been(g, 'occator'),
       },
-      { id: 'shadow', text: 'Answer the shadow astern', hint: 'Run, fight or pay. The card shows the odds of each before you choose.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
+      { id: 'shadow', text: 'Answer the shadow astern', hint: 'Run, pay or fight in Orbit. Use radar for a fix or wait for infrared.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
       { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Buy stores for every day of it.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },
     ],
   },

@@ -148,7 +148,14 @@ export const gameSchema = v.object({
     ),
   ),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
-  meeting: v.optional(v.object({ id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id) })),
+  meeting: v.optional(v.object({
+    id, raider: text, at: n, toll: count, hull: count, dropped: v.optional(count), site: v.optional(id),
+    skirmish: v.optional(v.object({
+      turn: v.pipe(count, v.integer()), elapsed: count, distance: count, hull: count, startedHull: count,
+      droneAt: v.optional(count), pulseUntil: v.optional(count), shot: v.boolean(),
+      volley: v.picklist(['ready', 'incoming', 'spent']), log: v.array(text),
+    })),
+  })),
   towed: v.optional(v.boolean()),
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),

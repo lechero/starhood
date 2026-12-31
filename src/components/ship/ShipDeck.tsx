@@ -2892,6 +2892,7 @@ export function ShipDeck(props: {
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
   let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
+  let orbitAction: Parameters<DeckFrame['watchAction']>[0];
   let shuttleSave = 0;
   let saveBerth = false;
   let frameShuttle = false;
@@ -3436,6 +3437,15 @@ export function ShipDeck(props: {
         fleetSave = atMs + 2000;
       }
       if (elapsed || updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
+    } else if (orbitAction) {
+      // The first encounter frame also checkpoints the pause, just as
+      // the normal flight tick does. Combat has a separate local clock.
+      atMs = Date.now();
+      if (updated) {
+        const running = !current.paused;
+        publish();
+        if (running && current.paused) store.write(session, atMs);
+      }
     } else if (shuttleView && !preview()) {
       if (frameShuttle) {
         frameShuttle = false;
@@ -3541,15 +3551,17 @@ export function ShipDeck(props: {
       helmDue = time + 1500;
       readHelm();
     }
-    const chart = !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    const action = orbitAction?.(time);
+    const chart = !action && !practice && !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
     const scene = simulator?.chart ?? current;
     const moving =
-      active !== 'speed' &&
+      (action || active !== 'speed') &&
       !battleMap() &&
-      view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+      view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' || active === 'speed' ? 'ship' : active, {
+        action,
         berthOrbit: !!shuttleView?.finishSkip && !preview(),
         tender: props.hull && !preview() ? {
           game: session.extra, focus: shuttleView?.focus !== undefined, cradle: shuttleView?.focus,
@@ -3634,6 +3646,7 @@ export function ShipDeck(props: {
       (!game?.deck && flying) ||
       (!shared && runningShuttle) ||
       encounter.running() ||
+      action?.moving ||
       chart?.moving ||
       patrolRun() ||
       moving ||
@@ -4359,6 +4372,11 @@ export function ShipDeck(props: {
       else refresh();
     },
     toggleOrbit,
+    watchAction(draw) {
+      orbitAction = draw;
+      atMs = Date.now();
+      wake();
+    },
     watchBerth(next) {
       // The watch sends orders from an effect. Frame the camera and
       // publish the new deck state on the same tick as the shuttle.
@@ -4562,6 +4580,7 @@ export function ShipDeck(props: {
         }
       });
     const key = (event: KeyboardEvent) => {
+      if (orbitAction) return;
       if (event.target instanceof Element && event.target.closest('dialog.bc')) return;
       if (engaged() && (event.code === 'Comma' || event.code === 'Period')) return clockKey(event);
       if (freeView()) {

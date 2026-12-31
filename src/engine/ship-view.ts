@@ -1435,6 +1435,7 @@ export function shipView(
       cameraMode: ShipCamera,
       layers: {
         berthOrbit?: boolean;
+        action?: import('./ship-local').OrbitalAction;
         tender?: { game: unknown; focus: boolean; cradle?: number };
         operations?: OperationsLayer;
         localTools?: LocalTools;
@@ -1499,11 +1500,14 @@ export function shipView(
       // Borrow the station chart for the skip. The ship, contacts and time
       // stay live, while the pilot's camera and layer settings stay intact.
       const berthOrbit = layers.berthOrbit;
-      if (berthOrbit) {
+      const action = layers.action;
+      const borrowed = berthOrbit || !!action;
+      if (borrowed) {
         layers = {
           ...layers, host: s.local?.port.id ?? s.reference,
           tender: undefined, observer: undefined, escort: undefined, vesselTarget: undefined,
-          surface: false, orbits: true, labels: true, tracks: false, vectors: false, navigationInk: true, tacticalInk: false, inkChosen: true,
+          surface: false, orbits: true, labels: true, tracks: false, vectors: false, navigationInk: true, tacticalInk: !!action, inkChosen: true,
+          ...(action && { watch: undefined, course: undefined, helm: undefined, operations: undefined, localTools: undefined }),
         };
       }
       const { linear, orbits, labels, watch } = layers;
@@ -1810,8 +1814,8 @@ export function shipView(
             ? 'navigation'
             : 'tactical'
           : undefined;
-      const next = handoffMode ?? view ?? cameraMode;
-      if (next !== cameraMode) {
+      const next = action ? 'navigation' : handoffMode ?? view ?? cameraMode;
+      if (!action && next !== cameraMode) {
         const chart = next === 'navigation' && view;
         switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fitKm), following: false } : undefined);
         changeCamera(next);
@@ -1888,7 +1892,7 @@ export function shipView(
         ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
         : [];
       // A focused orbital fit blends into the same local camera as its range crosses the ring.
-      const onCourse = !spectator && chartTarget && course && s.destination && next === 'navigation' && !following;
+      const onCourse = !action && !spectator && chartTarget && course && s.destination && next === 'navigation' && !following;
       const glide = admiral && alone && course && !course.passage && s.destination && !layers.surface && !layers.escort;
       // Preserve the chart behind the transfer until the whole track is in
       // view. Only then can another chart replace it without a visible cut.
@@ -1897,13 +1901,13 @@ export function shipView(
         glide && !reduced.matches &&
         (onCourse || (routePhase && lens !== 'navigation' && lens !== 'solar'));
       const motion = travel.update(
-        berthOrbit ? 'navigation' : backdrop ? routeSource : lens,
+        borrowed ? 'navigation' : backdrop ? routeSource : lens,
         dt,
         // The room itself shrinks away. Have the station ring ready behind it.
-        berthOrbit || reduced.matches || (admiral && routePhase === 1),
+        borrowed || reduced.matches || (admiral && routePhase === 1),
         admiral && !gliding && !battle,
       );
-      const route = routeBlend(routePhase, !!onCourse, motion.navigation === 1 ? dt : 0, !glide || reduced.matches);
+      const route = routeBlend(routePhase, !!onCourse, motion.navigation === 1 ? dt : 0, !!action || !glide || reduced.matches);
       routePhase = route.phase;
       const { chartInk, courseInk, models: inFlight } = route;
       const transferGoal = following ? 1 : 0;
@@ -1942,8 +1946,9 @@ export function shipView(
             picked,
             hullSize,
             centerHost: berthOrbit,
+            shipOrigin: !!action,
             portTraffic: !!layers.tender && navigationInk && !operations && !battle && !surfaceId && chartWeight === 1,
-            radius: battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
+            radius: action ? Math.min(scope.clientWidth, scope.clientHeight) * 0.43 : battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
             workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
             controls: blend > 0 ? chartOverlays() : [],
@@ -1965,7 +1970,7 @@ export function shipView(
       linearMix = toward(linearMix, scaleGoal, reduced.matches ? 1 : dt / 0.4);
       // A fitted route borrows the bearing. Hold the underlying chart
       // steady and turn the sky once, with the travel of the models.
-      const chartEye = berthOrbit
+      const chartEye = action ? { azimuth: 0, polar: 0.32 } : berthOrbit
         ? { azimuth: 0, polar: w < h ? 0.16 : 0.52 }
         : onCourse && routeEye && inFlight < 1 ? routeEye : input;
       const { azimuth, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
@@ -1979,7 +1984,7 @@ export function shipView(
         polar,
       );
       let reach = next === 'solar' ? displayed : solarDistance;
-      let orbit = berthOrbit ? LOCAL_RING : next === 'navigation' ? displayed : navigationDistance;
+      let orbit = action ? chartZoom(orbitalScale, action.km) : berthOrbit ? LOCAL_RING : next === 'navigation' ? displayed : navigationDistance;
       if (glide && onCourse) orbit = routeOrbit;
       const behind = inFlight < 1;
       const flying = locked && !gliding && systemMix > 0 && systemMix < 1 && !surfaceId && behind;
@@ -1999,7 +2004,7 @@ export function shipView(
               orbitalScale,
               focus,
               working,
-              gridMix && !berthOrbit && !systemMix && !onCourse && !operations ? { pin: gridPin, mix: smooth(gridMix) } : undefined,
+              gridMix && !borrowed && !systemMix && !onCourse && !operations ? { pin: gridPin, mix: smooth(gridMix) } : undefined,
             )
           : null;
       const reading = local?.grid?.reading;
@@ -2724,7 +2729,7 @@ export function shipView(
       aimFrame = chartPlace = undefined;
       const plot = engagement && framing && combat && blend < (locked ? 0.8 : 0.5);
       const showFlag =
-        admiral &&
+        !action && admiral &&
         !observer &&
         (!(pinned || escort) || blend === 0) &&
         (!battle || battle.game.flag.hp > 0) &&
@@ -2910,7 +2915,7 @@ export function shipView(
         // Reserve space for the local contacts before placing chart labels.
         // Keep their pick targets in screen coordinates across both charts.
         let bearings: MapHit[] = [];
-        if (locked && tacticalInk && !battle && !local?.grid && (localAlpha || solarAlpha)) {
+        if (!action && locked && tacticalInk && !battle && !local?.grid && (localAlpha || solarAlpha)) {
           // At Sol the orbital fleet has a single, selectable census by
           // its world. Keep the compass when the planet layer is off.
           const weight =
@@ -2935,12 +2940,12 @@ export function shipView(
             }
             const ranges = admiral && !local.grid ? rangeInk(ink.tactical, ink.navigation, !!layers.inkChosen) : 0;
             ctx.globalAlpha = localAlpha * ranges;
-            if (ranges > 0 && trackInk.ranges !== false) {
+            if (ranges > 0 && (action || trackInk.ranges !== false)) {
               const keepOff = battle ? [...blocked, ...contactBoxes(local, battle.game)] : blocked;
               const ship = battle && battle.game.shooters[0];
               const position = battle && ship ? battle.game.space.state(ship, battle.game.origin).position : undefined;
               blocked.push(...orbitalRanges(ctx, local, s, keepOff,
-                battle ? battleRings(battle.game) : layers.armament, layers.units, position));
+                battle ? battleRings(battle.game) : action?.bands ?? layers.armament, layers.units, position));
             }
             // The Admiral reads open space by its ranges: with the tactical
             // ink, and in any close-up, where little else gives the scale.
@@ -2948,6 +2953,12 @@ export function shipView(
             ctx.globalAlpha = localAlpha * scale * local.resolve;
             if (scale > 0 && local.resolved) blocked.push(...rangeScale(ctx, local, blocked, layers.units));
             ctx.globalAlpha = localAlpha;
+            // Keep navigation callouts and off-chart fleet bearings out of
+            // the encounter. The tactical plot supplies its own contacts.
+            if (action) {
+              action.draw(ctx, local);
+              return [];
+            }
             const marks = drawLocal(
               ctx,
               local,

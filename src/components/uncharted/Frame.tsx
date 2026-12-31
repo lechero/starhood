@@ -23,6 +23,7 @@ import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { RaiderOrbit } from './RaiderOrbit';
 import { OrbitSensors } from './OrbitSensors';
 import { installedParts } from '~/lib/uncharted/equipment';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
@@ -616,7 +617,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   createEffect(
     () => ({
       pods: usedPods(game()),
-      escorts: inFormation(game()) ? escort(game().convoy!) : undefined,
+      // The intercept chart positions and names the two escorts itself.
+      escorts: !game().meeting && inFormation(game()) ? escort(game().convoy!) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
@@ -1188,11 +1190,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         {(card) => <StoryCard card={card()} game={game()} onContinue={carryOn} />}
       </Show>
 
-      <Show when={answers(game(), drop())}>
+      <Show when={game().meeting && !game().meeting?.site}>
+        <RaiderOrbit deck={props.deck} ui={props.ui} answer={answerRaider} />
+      </Show>
+      <Show when={!!game().meeting?.site && answers(game(), drop())}>
         {(a) => (
           <div class="uc-veil">
-            <article class="uc-card uc-meeting" role="alertdialog" aria-modal="true" aria-label={a().meeting.site ? 'Jumpers at your claim' : 'A shadow astern'}>
-              <small><Icon name="raider" size={16} /> {a().meeting.site ? 'Jumpers at ' + siteOf(a().meeting.site!)?.name + ': win or pay and the bunker is untouched' : 'A shadow astern'}</small>
+            <article class="uc-card uc-meeting" role="alertdialog" aria-modal="true" aria-label="Jumpers at your claim">
+              <small><Icon name="raider" size={16} /> Jumpers at {siteOf(a().meeting.site!)?.name} · Win or pay to protect the bunker</small>
               <h2>{a().raider.name}</h2>
               <p>
                 {a().raider.word} Hull {a().raider.hull}, {a().raider.guns} guns, {a().raider.drive} g. Yours: hull {game().hull}, 2 guns, {s().drives.at(-1)} g, {usedPods(game())} pods in the hold.
