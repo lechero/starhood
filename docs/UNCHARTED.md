@@ -325,6 +325,26 @@ Highport and Phobos Yard are yards of tier 3, Shackleton Port of tier 2. Occator
 - Everything told is true on the day it is told, and each note carries the day it stops being true. Nothing is told twice.
 - Open **Hiring** to see who is looking for a berth. **Sign on** shows whom an officer would replace. **Crew** shows daily wages and what each person is owed. Choose **Let go** and confirm to pay someone off.
 
+## The Lounge
+
+Every station has a **Lounge**, where the captains of the ships at her small berths meet. Press **8**, choose its pod on the berth ring or its room on the deck plan. **Status** lists the same ships under **Docked here**.
+
+- On the chart each station carries the number of ships docked there. A station without a number has empty berths. Up close the station’s label says how many are in port.
+- The ships at the pier, the number and the Lounge follow one timetable. A captain who casts off for Mars docks at Mars, and is back when the round trip is done.
+- Every captain flies for a **government**, a **corporation** or **independent**. The flag shows on the card. It decides what they hear about first and whom they will work with.
+- Choose a captain to see the ship, her cargo and where she is bound. **Any news?** tells one true thing for free, once in a stay. **Buy a drink** costs 20 cr and earns 1 trust, once in a stay.
+- Some captains have a run they cannot make. **Take it over** and it is yours on the client’s terms: it pays 40% over the usual rate, less the captain’s cut. The cut is 25% at first and falls to 18%, 12% and 6% as trust rises through the ranks of [captain reputation](#captain-reputation). An on-time delivery earns 3 trust, a late one 1. Giving it back costs 2.
+
+### Joint contracts
+
+The second page of the Lounge has loads that need more than one ship. New ones come every three days.
+
+- A contract names the whole price, the pods, the days and, on wild lanes or for sealed cargo, the guns the client wants to see.
+- Pick who comes along, or choose **Pick the best team**. Each captain names a share. It is lower for captains who know you, for a house of the same flag and for a ship bound there anyway. Rival houses do not sign for each other until the captain trusts you, and then they ask for more. A courier runs ahead to book the berth, which gives you four more days.
+- What is left of the price is yours. You carry 4 pods at least, and you pay a bond when you sign. It comes back with the hand-over.
+- Your partners wait at their berths, cast off when you do and fly beside you. Those with guns cover you against raiders the way a booked convoy does.
+- One joint contract at a time. On time earns 3 trust with every partner, late 1. Breaking it costs the bond and 2 trust with each of them.
+
 ## The claims office
 
 Open **Sites** to compare prices, grades, reserves and the risk on each lane. Choose **Details** to read the paper or buy an assay. For a local dig the office shows what the deed, any drill pack you need and your outstanding bills would leave in your purse.
@@ -714,6 +734,10 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
 | Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts`, `distress.ts` and `raider-crews.ts` |
 | Rumours | `bar.ts` |
+| Who is docked where and when, their flags, hulls and names | `visitors.ts` |
+| What a captain in the Lounge offers, and what they say | `lounge.ts` and `lounge-words.ts` |
+| Joint contracts, shares and partners under way | `joint.ts` and `partners.ts` |
+| Faces of the Lounge | `captain-art.ts` draws them from the captain’s id |
 | Sites, assays and digging | `claims.ts` |
 | Outposts, their works, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |

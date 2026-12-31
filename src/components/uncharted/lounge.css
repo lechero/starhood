@@ -1,0 +1,173 @@
+@scope (:root) {
+/* The captains stand along the bar, clear of the name of the room. */
+.uc-crowd {
+  position:absolute;z-index:1;inset:0 44px 0 56%;display:flex;justify-content:flex-end;align-items:flex-start;
+}
+.uc-crowd button {position:relative;height:118%;top:9%;flex:0 1 74px;min-width:0;margin:0 -2.5%;padding:0;background:none;border:0;cursor:pointer;transition:translate .2s,filter .2s}
+.uc-crowd button:nth-child(even) {top:17%}
+.uc-crowd button {display:flex;justify-content:center}
+.uc-crowd img {display:block;height:100%;width:auto;max-width:none;filter:drop-shadow(0 3px 7px #020914b0)}
+.uc-crowd[data-talking] button[aria-pressed=false] {filter:brightness(.55) saturate(.7)}
+.uc-crowd button[aria-pressed=true] {z-index:1}
+.uc-crowd button:is(:hover,:focus-visible) {translate:0 -3%;filter:brightness(1.1)}
+.uc-crowd button:focus-visible {outline:2px solid #99edff;outline-offset:-4px;border-radius:12px}
+
+.uc-station-doors {display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px;padding:4px 12px 8px;flex:none}
+.uc-station-doors .uc-owner-door {width:100%;margin:0;padding-inline:8px;gap:9px}
+/* Side by side there is room for the name alone. A lamp says that something waits. */
+.uc-station-doors .uc-owner-door:not(:only-child) {
+  > :is(kbd,svg:last-child) {display:none}
+  > b {position:absolute;top:8px;right:8px;width:9px;height:9px;overflow:hidden;font-size:0;border-radius:50%;background:#ffce70;box-shadow:0 0 8px #ffbf46}
+}
+.uc-owner-door .uc-lounge-mark {flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;color:var(--charter);background:color-mix(in srgb,var(--charter) 14%,transparent)}
+
+.uc-town .uc-lounge {gap:10px;--muted:#aac4d9}
+.uc-lounge > nav b {font:620 13px/1 var(--font-mono);color:#ffd681}
+.uc-lounge :is(h3,p,dl,dd,dt) {margin:0}
+.uc-lounge :is(small,p,dt,dd) {font:500 13px/1.4 var(--font-sans);color:var(--muted)}
+.uc-lounge :is(h3,strong) {font:640 16px/1.2 var(--font-sans);letter-spacing:-.02em;color:#eef8ff}
+.uc-lounge h3 {font-size:19px}
+.uc-lounge button {font-family:var(--font-sans)}
+.uc-lounge button:focus-visible {outline:2px solid #99edff;outline-offset:2px}
+.uc-lounge-lead,.uc-lounge-empty {text-wrap:pretty}
+.uc-lounge-empty {padding:18px;text-align:center;border:1px dashed #88b7df42;border-radius:12px}
+
+.uc-docked-list {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+.uc-docked {
+  display:flex;align-items:center;gap:12px;min-width:0;width:100%;padding:0 12px 0 0;text-align:left;overflow:hidden;color:#eef8ff;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--flag) 20%,#0c1d2f),#0b1b2c 46%);
+  border:1px solid color-mix(in srgb,var(--flag) 38%,transparent);border-radius:14px;cursor:pointer;
+}
+.uc-docked:hover {border-color:var(--flag);background-color:#16304a}
+.uc-docked > img {flex:none;align-self:flex-end;width:72px;height:auto;margin-top:6px}
+.uc-docked > span {display:grid;gap:4px;min-width:0;justify-items:start}
+.uc-docked > span:first-of-type {flex:1;padding:9px 0}
+.uc-docked strong {font:640 16px/1.2 var(--font-sans);letter-spacing:-.02em}
+.uc-docked small {font:500 13px/1.3 var(--font-sans);color:#aac4d9}
+.uc-docked .uc-docked-end {justify-items:end;text-align:right;flex:none;max-width:42%}
+.uc-docked-hull {width:92px;height:auto;filter:drop-shadow(0 2px 4px #0009)}
+.uc-docked b {font:640 12.5px/1.25 var(--font-sans);color:#ffdc94}
+.uc-docked-here {display:grid;gap:7px}
+.uc-docked-here h3 {margin:0}
+.uc-docked-here > div {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+.uc-docked-here button {
+  position:relative;display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:5px 5px 8px;overflow:hidden;text-align:center;cursor:pointer;color:#eef8ff;
+  background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--flag) 30%,#0d2034),#0b1b2c 72%);border:1px solid color-mix(in srgb,var(--flag) 40%,transparent);border-radius:12px;
+}
+.uc-docked-here button:hover {border-color:var(--flag);background-color:#16304a}
+.uc-docked-here button:focus-visible {outline:2px solid #99edff;outline-offset:2px}
+.uc-docked-here img {display:block;width:58px;height:auto;margin-bottom:3px}
+.uc-docked-here strong {font:640 13px/1.15 var(--font-sans);letter-spacing:-.01em}
+.uc-docked-here span {font:560 11.5px/1.25 var(--font-sans);color:#aac4d9}
+.uc-docked-here [data-offers]::after {content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#ffce70;box-shadow:0 0 8px #ffbf46}
+.uc-flag {
+  display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 8px 3px 6px;border-radius:999px;
+  font:620 12px/1.2 var(--font-sans);color:var(--flag);background:color-mix(in srgb,var(--flag) 13%,#081625);border:1px solid color-mix(in srgb,var(--flag) 36%,transparent);
+}
+.uc-flag svg {flex:none}
+.uc-due {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:4px 2px}
+.uc-due strong {font-size:13px}
+.uc-due span {display:flex;align-items:baseline;gap:6px;font:600 13px/1.3 var(--font-sans);color:#dcecf8}
+.uc-due i {width:8px;height:8px;border-radius:50%;align-self:center}
+
+.uc-captain {display:grid;gap:10px}
+.uc-speech {
+  display:grid;grid-template-columns:minmax(104px,32%) minmax(0,1fr);align-items:end;overflow:hidden;border-radius:16px;
+  background:radial-gradient(circle at 15% 40%,color-mix(in srgb,var(--flag) 34%,#10243a),#0c1d30 62%);border:1px solid color-mix(in srgb,var(--flag) 45%,transparent);
+}
+.uc-speech > img {display:block;width:112%;height:auto;margin:8px 0 0 -4%;max-width:none}
+.uc-speech > div {display:grid;justify-items:start;align-content:start;align-self:stretch;gap:4px;padding:13px 14px 13px 12px}
+.uc-speech p {margin-top:6px;font:500 15.5px/1.42 var(--font-sans);color:#f3f9ff;text-wrap:pretty}
+.uc-ship-card header {display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.uc-ask {display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.uc-ask button {
+  display:flex;align-items:center;justify-content:center;gap:6px;grid-column:span 2;min-height:44px;padding:0 5px;border-radius:12px;
+  background:#17344d;border:1px solid #78bcdf4d;color:#e0f4ff;font-weight:620;font-size:14px;line-height:1.15;cursor:pointer;
+}
+.uc-ask button:nth-child(n + 4) {grid-column:span 3}
+.uc-ask button:enabled:hover {background:#24506f}
+.uc-ask button:disabled {opacity:.6;cursor:default}
+.uc-trust {display:flex;align-items:center;gap:10px;padding:2px 4px}
+.uc-trust strong {font-size:14px;color:#ffd681}
+.uc-trust span {display:flex;gap:4px}
+.uc-trust i {width:18px;height:5px;border-radius:4px;background:#2a445c}
+.uc-trust i[data-on] {background:#ffcf6b}
+.uc-trust small {margin-left:auto}
+
+.uc-relay,.uc-ship-card,.uc-joint {display:grid;gap:10px;padding:14px;border-radius:14px;background:linear-gradient(110deg,#10273c,#0b1c2d);border:1px solid #88b7df42}
+.uc-relay {border-color:#ffc2688c;background:linear-gradient(110deg,#33291a,#101f30 62%)}
+.uc-relay header,.uc-joint > header {display:flex;align-items:center;gap:11px}
+.uc-relay header > div,.uc-joint > header > div {display:grid;gap:2px;flex:1;min-width:0}
+.uc-relay header svg {color:#ffcf80;flex:none}
+.uc-relay header b,.uc-joint-head > b {font:680 18px/1.1 var(--font-mono);color:#ffdc94;white-space:nowrap}
+.uc-relay p {color:#dbe8f3;font-size:14px}
+.uc-relay-facts {display:flex;flex-wrap:wrap;gap:4px 12px}
+.uc-relay-facts span {display:flex;align-items:center;gap:5px;font:560 13px/1.3 var(--font-sans);color:#b8d2e6}
+.uc-lounge .uc-go {min-height:48px;justify-content:center;font-size:15px;line-height:1.25;white-space:normal}
+.uc-lounge .uc-go:disabled {background:#1b344b;color:#c0d3e2;opacity:1}
+.uc-along {
+  display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:13px;text-align:left;cursor:pointer;
+  color:#ffd9ee;font-weight:620;font-size:15px;background:#3a2140;border:1px solid #ff9ed270;
+}
+.uc-along svg:last-child {margin-left:auto}
+.uc-along:hover {background:#53305a}
+
+.uc-ship-card header small:last-child {white-space:nowrap}
+.uc-ship-view {position:relative;border-radius:11px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--flag) 18%,#0a1c30),#050f1b 74%)}
+.uc-ship-view .ship-profile {display:block;width:100%;height:auto;max-height:250px;object-fit:contain;touch-action:pan-y;cursor:grab}
+.uc-ship-view .model-angles {display:none}
+.uc-ship-card dl {display:grid;grid-template-columns:repeat(4,1fr);gap:8px 12px}
+.uc-ship-card dl > div:nth-child(-n + 2) {grid-column:span 2}
+.uc-ship-card dt {font-size:12px}
+.uc-ship-card dd {font-weight:620;font-size:14.5px;color:#eef8ff}
+.uc-lounge-back {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:#cfe8f8;background:none;border:1px solid #78bcdf4d;border-radius:12px;font-weight:600;font-size:14px;cursor:pointer}
+
+.uc-joint {padding:0;gap:0;overflow:hidden;border-color:color-mix(in srgb,var(--charter,#ff9ed2) 40%,transparent)}
+.uc-joint[data-signed] {padding:14px;gap:11px;--charter:#74edc0;background:linear-gradient(110deg,#123a35,#0c1f31 70%)}
+.uc-joint[data-signed] header svg {color:#74edc0}
+.uc-joint-head {display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:100%;padding:13px 14px;text-align:left;background:linear-gradient(110deg,color-mix(in srgb,var(--charter) 13%,#0c1d2f),#0b1b2c 60%);border:0;cursor:pointer}
+.uc-joint-head:hover {background-color:#1a3552}
+.uc-joint-head .uc-seal {flex:none;width:42px;height:42px}
+.uc-joint-head > span {display:grid;gap:3px;flex:1;min-width:0}
+.uc-joint-head > .uc-relay-facts {display:flex;gap:4px 14px;flex:1 0 100%;padding-left:54px}
+.uc-joint-head > b {display:grid;gap:3px;justify-items:end}
+.uc-joint-head > b small {font-size:11.5px}
+.uc-team {display:grid;gap:8px;padding:12px 14px 14px;border-top:1px solid #88b7df30}
+.uc-team-top {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.uc-team-top button {min-height:44px;padding:0 14px;border-radius:11px;background:#1a3b55;border:1px solid #78bcdf56;color:#dcf4ff;font-weight:620;font-size:14px;cursor:pointer}
+.uc-ally {
+  display:flex;align-items:center;gap:11px;width:100%;min-height:64px;padding:0 13px 0 6px;overflow:hidden;text-align:left;cursor:pointer;
+  background:#0d2034;border:1.5px solid #6c93b540;border-radius:12px;
+}
+.uc-ally > img {align-self:flex-end;flex:none;width:58px;height:auto;margin-top:4px}
+.uc-ally > span {display:grid;gap:3px;flex:1;min-width:0;padding:8px 0}
+.uc-ally > b {font:650 15px/1.1 var(--font-mono);color:#ffdc94;white-space:nowrap}
+.uc-ally strong {font-size:15px}
+.uc-ally:enabled:hover {border-color:var(--flag)}
+.uc-ally[aria-pressed=true] {border-color:#74edc0;background:#12392f}
+.uc-ally:disabled {cursor:default}
+.uc-ally:disabled > img {filter:grayscale(.7);opacity:.6}
+.uc-needs {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:6px 0}
+.uc-need > span {display:flex;justify-content:space-between;font:600 13px/1.4 var(--font-sans);color:#dcecf8}
+.uc-need b {font:640 13px/1.4 var(--font-mono);color:#ffb48c}
+.uc-need[data-met] b {color:#74edc0}
+.uc-need > div {position:relative;height:9px;margin-top:4px;border-radius:6px;overflow:hidden;background:#20384f}
+.uc-need i {position:absolute;inset:0 auto 0 0;border-radius:6px;background:#ff9ed2;transition:width .25s}
+.uc-need i:first-child {z-index:1;background:#8ee8ff}
+.uc-sums {display:grid;grid-template-columns:1fr auto;gap:5px 12px}
+.uc-sums dd {font:620 14px/1.4 var(--font-mono);color:#e3f1fb;text-align:right}
+.uc-sums [data-total] {font-size:16px;color:#ffdc94;border-top:1px solid #88b7df30;padding-top:6px}
+.uc-crew-row {display:flex;flex-wrap:wrap;gap:8px}
+.uc-crew-row span {display:flex;align-items:center;gap:8px;padding:0 12px 0 4px;overflow:hidden;height:50px;border-radius:11px;background:#0d2034;font:620 14px/1.2 var(--font-sans);color:#eef8ff}
+.uc-crew-row img {height:46px;align-self:flex-end}
+@container (width < 400px) {
+  .uc-docked {gap:8px;padding-right:9px}
+  .uc-docked > img {width:58px}
+  .uc-docked-hull {width:66px}
+  .uc-joint-head {gap:7px 9px;padding:11px}
+  .uc-joint-head > .uc-relay-facts {padding-left:41px}
+  .uc-joint-head .uc-seal {width:32px;height:32px}
+  .uc-joint-head > b,.uc-relay header b {font-size:15.5px}
+}
+@media (prefers-reduced-motion:reduce) {.uc-crowd button,.uc-need i {transition:none}}
+}

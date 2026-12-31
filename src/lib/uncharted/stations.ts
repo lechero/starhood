@@ -4,9 +4,12 @@ import { ownerAt, type StationOwner } from './owners';
 import { townOn, towns, type KeeperId } from './towns';
 import { pick, roll, townIds, type PlaceId, type TownId } from './types';
 
-/** The owner's office belongs to the individual station. The painted
+/** The owner's office and the captains' lounge belong to the individual station. The painted
  * storefronts and their keyboard shortcuts belong to the town. */
-export type Door = PlaceId | 'office';
+export type StationDoor = 'office' | 'lounge';
+export type Door = PlaceId | StationDoor;
+export const isStationDoor = (door: string | undefined): door is StationDoor => door === 'office' || door === 'lounge';
+export const LOUNGE = 'Lounge';
 export type Bay = Door | 'airlock';
 export interface StationFloor {
   number: number;
@@ -43,7 +46,7 @@ export function composeStation(port: Port, count?: number): StationScene {
   const seed = [layoutVersion, key];
   const design = designFor(port);
   const primary = specialty[design];
-  const rooms: Bay[] = [...town.places, 'office', 'airlock'];
+  const rooms: Bay[] = [...town.places, 'office', 'lounge', 'airlock'];
   // Shuffle only this berth. Put the specialist at the shuttle entrance on
   // some stations and leave the other facilities free to use either side.
   for (let i = rooms.length - 1; i > 0; i--) {
@@ -113,6 +116,9 @@ export function moduleArt(station: StationScene, bay: Bay): string {
     // Use the other kit’s desk so it remains distinct from both the job board and claims.
     return moduleArt(station, 'jobs').includes('moon-') ? '/uncharted/modules/earth-jobs.webp' : '/uncharted/modules/moon-jobs.webp';
   }
+  // The bar of the same station, which the deck plan turns round and lights in
+  // violet. The largest stations have no room left in their budget for one more.
+  if (bay === 'lounge') return moduleArt(station, 'bar');
   if (bay === 'claims') return '/uncharted/modules/belt-claims.webp';
   const kit = station.world === 'moon' || dress === 'works' ? 'moon'
     : dress === 'frontier' ? pick(['earth', 'moon'], station.key, bay) : 'earth';
@@ -131,6 +137,8 @@ export interface Conversation {
 /** Keep the same host whichever way the player entered the room. Beyond
  * Earth and the Moon use the local room painting and the doorway figure. */
 export function conversation(station: StationScene, door: Door, answered = false): Conversation | undefined {
+  // In the lounge whoever is in port does the talking.
+  if (door === 'lounge') return;
   const place = door === 'office' ? representative(station.owner) : door;
   const speaker = towns[station.town].keepers[place];
   if (!speaker) return;
@@ -154,7 +162,7 @@ export function stationFiles() {
     files.add(station.vista.small);
     for (const bay of station.floors.flatMap((f) => f.rooms)) {
       files.add(moduleArt(station, bay));
-      if (bay === 'airlock') continue;
+      if (bay === 'airlock' || bay === 'lounge') continue;
       const contact = conversation(station, bay)!;
       if (contact.background) files.add(contact.background);
       files.add(contact.portrait);

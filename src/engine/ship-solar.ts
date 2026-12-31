@@ -22,7 +22,7 @@ import type { ProspectPicture } from '../lib/flight/ship-industry';
 import { subtract } from '../lib/flight/propagator';
 import { norm } from '../lib/flight/navigation';
 import { formatDistance } from '../lib/astro/format';
-import { edgeArrow, takeTurns, worldMarks } from './chart-outskirts';
+import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { orbit } from './orbit-path';
 import { drawProspects } from './prospect-chart';
 import { drawSecurity } from './security-chart';
@@ -30,6 +30,7 @@ import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 import { musterAt, type Harbour } from './harbour';
+import { SOLAR_FIT } from './ship-zoom';
 import { solarHarbour } from './harbour-chart';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
@@ -82,6 +83,62 @@ function overviewProjection(radius: number, reach: number, angle: number, polar:
   };
 }
 
+type SolarCourse = NonNullable<ShipStatus['course']>;
+type ChartBounds = ReturnType<typeof clearBounds>;
+
+// A wheel gesture only changes scale. Reuse the projected extrema until
+// the course or camera angle changes, even when the ship itself moves.
+const legBounds = new WeakMap<SolarCourse, ChartBounds & { angle: number; polar: number }>();
+function projectedLeg(course: SolarCourse, angle: number, polar: number) {
+  const cached = legBounds.get(course);
+  if (cached?.angle === angle && cached.polar === polar) return cached;
+  const plane = overviewProjection(1, AU_KM, angle, polar);
+  const bounds = { angle, polar, left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  function include(position: Vec3) {
+    const p = plane(position);
+    bounds.left = Math.min(bounds.left, p.x);
+    bounds.right = Math.max(bounds.right, p.x);
+    bounds.top = Math.min(bounds.top, p.y);
+    bounds.bottom = Math.max(bounds.bottom, p.y);
+  }
+  for (const sample of course.samples) include(sample.position);
+  for (const position of course.targetPath) include(position);
+  legBounds.set(course, bounds);
+  return bounds;
+}
+
+// Approaching Leg, trade the Sun's framing for the projected course.
+// Stay locked to the ship. Past Leg, the same projection can magnify freely.
+function legRadius(
+  bounds: ChartBounds,
+  origin: Point,
+  clear: ChartBounds,
+  width: number,
+  height: number,
+  radius: number,
+  reach: number,
+  legKm: number,
+) {
+  const leg = solarRadius(legKm) / AU_KM;
+  const span = solarRadius(reach) / AU_KM;
+  const room = (px: number, extent: number) => extent > 0 ? Math.max(24, px - 36) / extent : Infinity;
+  const fit = Math.min(
+    radius * 1.5 / leg,
+    room(-clear.left, origin.x - bounds.left),
+    room(clear.right, bounds.right - origin.x),
+    room(-clear.top, origin.y - bounds.top),
+    room(clear.bottom, bounds.bottom - origin.y),
+  );
+  if (span <= leg) return leg * fit;
+  // Express both ends in pixels per projected AU. In a narrow viewport a
+  // sidebar can leave less room than the ordinary solar framing assumes.
+  const wide = Math.max(span, solarRadius(Math.max(SOLAR_FIT, legKm * 1.6)) / AU_KM);
+  const fix = { x: origin.x * radius / wide, y: origin.y * radius / wide };
+  const base = Math.min(orbitRadius(width, height, radius, fix, 0.94) / wide, fit * (leg / wide) ** 0.25);
+  const mix = Math.log(wide / span) / Math.log(wide / leg);
+  return span * base * (fit / base) ** mix;
+}
+
 export function solarFrame(
   s: ShipStatus & Pick<DeckStatus, 'escortFix' | 'escortHost'>,
   width: number,
@@ -91,9 +148,23 @@ export function solarFrame(
   belt = true,
   polar = 0,
   follow?: ChartFocus,
+  legKm = 0,
 ) {
   const view = chartViewport(follow);
+  const clear = clearBounds(width, height, follow?.fade);
   const overview = !!follow?.admiral;
+  if (overview && legKm) {
+    // Tall side panels (including Destinations) and the rail can occupy
+    // either edge. A bottom sheet in portrait leaves the upper sky clear.
+    for (const box of follow?.controls ?? []) {
+      if (box.h > height * 0.4 && box.w < width / 2) {
+        if (box.x < -width / 4) clear.left = Math.max(clear.left, box.x + box.w / 2);
+        if (box.x > width / 4) clear.right = Math.min(clear.right, box.x - box.w / 2);
+      } else if (box.w > width * 0.75 && box.y - box.h / 2 > 48) {
+        clear.bottom = Math.min(clear.bottom, box.y - box.h / 2);
+      }
+    }
+  }
   const projection = overview ? overviewProjection : solarProjection;
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   if (follow) {
@@ -103,6 +174,10 @@ export function solarFrame(
         follow.workArea.x / (1 + Math.abs(fix.x) / radius),
         follow.workArea.y / (Math.abs(Math.cos(polar)) + 0.05 + Math.abs(fix.y) / radius),
       );
+    } else if (overview && !follow.radius && legKm && s.course) {
+      const bounds = projectedLeg(s.course, angle, polar);
+      const here = overviewProjection(1, AU_KM, angle, polar)(s.state.position);
+      radius = legRadius(bounds, here, clear, width, height, radius, reach, legKm);
     } else radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
   }
   // Give the four inner planets room to separate as Jupiter comes into
@@ -125,7 +200,6 @@ export function solarFrame(
   const project = projection(radius, reach, angle, polar);
   const fix = project(s.state.position);
   view.lock(fix);
-  const clear = clearBounds(width, height, follow?.fade);
   const planets = s.bodies
     .filter(({ body }) => {
       if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
@@ -205,6 +279,7 @@ export function solarFrame(
     edges,
     clear,
     overview,
+    legKm,
     fix,
     ship,
     size,
@@ -556,6 +631,36 @@ export function drawSolar(
     const over = Math.hypot(ship.x - p.x, ship.y - p.y);
     return over < room * 0.3 ? Math.max(own, over + room / 2) : own;
   };
+  // Projected arrival can be far from the planet's present-day bearing.
+  // Keep its arrow on the clear chart even when the close zoom crops the leg.
+  const arrival = berth && frame.legKm && frame.overview ? frame.view.screen(berth) : undefined;
+  if (arrival && shareInView(arrival, frame.clear, 6) < 1) {
+    const [mark] = edgeMarks([{ ...arrival, km: 0 }], frame.clear, blocked.map(frame.view.screen), 12);
+    if (mark) {
+      const p = { x: mark.x + frame.view.centre.x, y: mark.y + frame.view.centre.y, bearing: mark.bearing };
+      edgeArrow(ctx, p, '#8beaff');
+      blocked.push({ ...p, w: 18, h: 18 });
+      if (labels) label(p, 10, 'Arrival', '#8beaff');
+    }
+  } else if (berth && frame.boundary(berth) > 1 && !frame.overview) {
+    const p = frame.edge(berth);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.y - frame.view.centre.y, p.x - frame.view.centre.x));
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-5, 5);
+    ctx.lineTo(-5, -5);
+    ctx.closePath();
+    ctx.fillStyle = '#8beaff';
+    ctx.fill();
+    ctx.restore();
+    if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#8beaff');
+  } else if (berth && (arrival || onChart(berth)) && !worlds.some((p) => Math.hypot(berth.x - p.x, berth.y - p.y) < p.size + 8)) {
+    circle(ctx, berth, 5, '#a2f6ff');
+    if (arrival) blocked.push({ ...berth, w: 14, h: 14 });
+    if (labels && (arrival || (!small && (!frame.overview || halfW >= 300)))) label(berth, 6, 'Arrival', '#a2f6ff');
+  }
   if (labels && frame.overview) {
     for (const p of worlds) {
       if (!p.ships) continue;
@@ -585,26 +690,6 @@ export function drawSolar(
       '#8beaff',
       frame.outside ? admiralRange(Math.hypot(...s.state.position), units) : '',
     );
-  if (berth && frame.boundary(berth) > 1 && frame.overview) {
-    // The world she is bound for is already at the edge, on the same bearing.
-  } else if (berth && frame.boundary(berth) > 1) {
-    const p = frame.edge(berth);
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(Math.atan2(p.y - frame.view.centre.y, p.x - frame.view.centre.x));
-    ctx.beginPath();
-    ctx.moveTo(6, 0);
-    ctx.lineTo(-5, 5);
-    ctx.lineTo(-5, -5);
-    ctx.closePath();
-    ctx.fillStyle = '#8beaff';
-    ctx.fill();
-    ctx.restore();
-    if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#8beaff');
-  } else if (berth && !worlds.some((p) => Math.hypot(berth.x - p.x, berth.y - p.y) < p.size + 8)) {
-    circle(ctx, berth, 5, '#a2f6ff');
-    if (labels && !small && (!frame.overview || halfW >= 300)) label(berth, 6, 'Arrival', '#a2f6ff');
-  }
   if (labels) {
     const priority = (p: (typeof worlds)[number]) =>
       p.body.id === target ? 0 : frame.overview && beltSite(p.body.id) ? 2 : 1;

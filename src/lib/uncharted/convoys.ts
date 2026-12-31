@@ -1,6 +1,7 @@
 import type { CourseAsk, GameFacts } from '../flight/deck-profile';
 import { runsOf } from './shuttle-roster';
 import { book, note } from './money';
+import { partnerCover } from './partners';
 import { unixMsFromJd } from '../astro/time';
 import { towns, USUAL_JD } from './towns';
 import { DAY, HOUR, cr, did, no, type Did, type Game, type TownId } from './types';
@@ -55,6 +56,11 @@ export const sameSailing = (a: Sailing | undefined, b: Sailing) =>
 export const accepting = (s: Sailing, at: number) => at < s.depart - musterLead;
 export const launching = (s: Sailing, at: number) => at >= s.depart && at < s.depart + launchWindow;
 export const inFormation = (game: Game) => game.convoy?.arrival !== undefined ? game.convoy : undefined;
+/** The guns that fly beside us: a booked escort, or a partner's cutter on a joint contract. */
+export function cover(game: Game): Pick<ReturnType<typeof escort>, 'captain' | 'lead' | 'wing' | 'faction'> | undefined {
+  const sailing = inFormation(game);
+  return sailing ? escort(sailing) : partnerCover(game);
+}
 
 export function bookingHold(game: Game, s: Sailing) {
   if (game.convoy) return 'Withdraw your current reservation first.';

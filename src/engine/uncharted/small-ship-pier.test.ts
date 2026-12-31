@@ -4,7 +4,9 @@ import { approachMetres, enclosed, merchantArms } from '../../lib/flight/ship-do
 import { dockPose, dockingOptions } from '../docking';
 import { stationGeometry } from '../orbital-station';
 import { orbitalPort } from '../ship-ports';
+import { facilityKey } from '../../lib/flight/ship-stations';
 import { windfallHull } from './windfall';
+import { showPier } from './windfall-look';
 
 const highport = orbitalPort('earth', null);
 const pier = windfallHull.pier!;
@@ -73,4 +75,30 @@ it('keeps working traffic and moored ships clear of every Windfall approach thro
   expect(ships.visible).toBe(false);
   berths.dispose();
   material.dispose();
+});
+
+it('shows only the ships that lie here, in their own paint', () => {
+  const material = new ShaderMaterial();
+  const berths = pier.make(material);
+  const [, ships] = berths.root.children;
+  const [trader, lighter, courier, cutter] = ships.children as Mesh[];
+  const seen = () => [trader, lighter, courier, cutter].map((ship) => ship.visible);
+  const usual = trader.geometry;
+  showPier((station) => (station === facilityKey(highport) ? { trader: '#40c0ff', cutter: '#ff5080' } : {}));
+  try {
+    berths.update(highport, 'arm-a', 1);
+    expect(seen()).toEqual([true, false, false, true]);
+    expect(trader.geometry).not.toBe(usual);
+    // The same hull in another coat: her berth and her clamps still fit.
+    expect(trader.geometry.attributes.position.count).toBe(usual.attributes.position.count);
+    const painted = trader.geometry;
+    berths.update(orbitalPort('moon', 0), 'arm-a', 2);
+    expect(seen()).toEqual([false, false, false, false]);
+    berths.update(highport, 'arm-a', 3);
+    expect(trader.geometry).toBe(painted);
+  } finally {
+    showPier(undefined);
+    berths.dispose();
+    material.dispose();
+  }
 });

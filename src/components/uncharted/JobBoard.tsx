@@ -10,6 +10,7 @@ import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
+import { visitorOf } from '~/lib/uncharted/visitors';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ConvoyOffice } from './ConvoyOffice';
 import { CourseKey } from './CourseKey';
@@ -156,6 +157,14 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
   );
 }
 
+/** What giving a job back costs. */
+function returnTerms(job: Job) {
+  if (job.joint) return 'Break the contract? You lose the ' + cr(job.bond ?? 0) + ' bond and some of your partners’ trust.';
+  if (job.advance) return 'Return the ' + cr(job.advance) + ' advance?';
+  const passed = job.passedOn && visitorOf(job.passedOn);
+  return 'Return this job without pay?' + (passed ? ' Capt. ' + passed.name + ' will trust you less.' : '');
+}
+
 function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () => void }) {
   let dialog!: HTMLDialogElement;
   const [comparing, compare] = createSignal(false);
@@ -225,6 +234,12 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
         <Show when={row().advance}>{advance =>
           <div class="uc-job-note"><Icon name="purse" />{cr(advance())} {props.info.job ? 'already paid' : 'paid upfront'}</div>
         }</Show>
+        <Show when={row().joint}>{joint =>
+          <div class="uc-job-note"><Icon name="convoy" />In company with {joint().partners.map(p => p.ship).join(' and ')}. Their shares are already off your pay.</div>
+        }</Show>
+        <Show when={row().bond}>{bond =>
+          <div class="uc-job-note"><Icon name="purse" />{cr(bond())} bond {props.info.job ? 'paid' : 'now'} · Comes back on delivery</div>
+        }</Show>
         <Show when={props.info.fare?.tip && !props.info.due}>
           <div class="uc-job-note"><Icon name="reputation" /><span><b>{Math.round(props.info.fare!.tip * 100)}% tip</b> · {props.info.fare!.asks}</span></div>
         </Show>
@@ -242,7 +257,7 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
           </Show>
           <Show when={returning()} fallback={<button class="uc-return-job" onClick={() => setReturning(true)}>Give it back</button>}>
             <div class="uc-confirm-return">
-              {job().advance ? 'Return the ' + cr(job().advance!) + ' advance?' : 'Return this job without pay?'}
+              {returnTerms(job())}
               <button onClick={() => setReturning(false)}>Keep job</button>
               <button onClick={giveBack}>Return job</button>
             </div>

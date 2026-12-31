@@ -4,7 +4,7 @@ import { stoodIn } from '~/lib/uncharted/game';
 import { buyFuel } from '~/lib/uncharted/harbour';
 import { seePrices } from '~/lib/uncharted/goods';
 import { advanceStory } from '~/lib/uncharted/story';
-import type { Door } from '~/lib/uncharted/stations';
+import { isStationDoor, type Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
 import { portSkip, portStop, type Skip } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -34,7 +34,7 @@ function stood(): { ashore: boolean; place?: Door; street?: boolean; decks?: Dec
     const [room, key, floor, desk, tab, view] = kept.split('|');
     return {
       street: !key && view === 'street',
-      ashore: true, place: room === 'office' ? room : placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
+      ashore: true, place: isStationDoor(room) ? room : placeIds.find((id) => id === room), decks: key ? { key, floor: Number(floor) } : undefined,
       jobView: room === 'jobs' && tab === 'local' ? tab : undefined,
       dispatch: desk === 'dispatch' || desk === 'activity' ? desk : undefined,
     };
@@ -58,6 +58,8 @@ export function createUi() {
   const [dispatch, showDispatch] = createSignal(first.dispatch);
   const [jobView, showJobView] = createSignal(first.jobView);
   const [said, setSaid] = createSignal('');
+  // The captain across the table in the Lounge, by id.
+  const [guest, setGuest] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
@@ -136,6 +138,7 @@ export function createUi() {
   const setPlace = (next?: Door) => {
     setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
+    if (next !== 'lounge') setGuest(undefined);
     now.place = next;
     later();
     showPlace(next);
@@ -186,6 +189,8 @@ export function createUi() {
     },
     said,
     setSaid,
+    guest,
+    setGuest,
   };
 }
 export type Ui = ReturnType<typeof createUi>;

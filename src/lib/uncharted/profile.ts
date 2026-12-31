@@ -6,6 +6,7 @@ import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
+import { dockedAt } from './lounge';
 import { portTime } from './port-clock';
 import { magpie } from './ship';
 import { townOn } from './towns';
@@ -75,6 +76,7 @@ export const unchartedGame: DeckGame<Game> = {
   open,
   place,
   flags,
+  docked: dockedAt,
   mass: massOf,
   instruments,
   drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],

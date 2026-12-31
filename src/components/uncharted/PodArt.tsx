@@ -1,4 +1,4 @@
-import { Match, Show, Switch, createMemo } from 'solid-js';
+import { For, Match, Show, Switch, createMemo } from 'solid-js';
 import type { StationOwner } from '~/lib/uncharted/owners';
 import { podArt, type Door, type StationScene } from '~/lib/uncharted/stations';
 import type { Town } from '~/lib/uncharted/towns';
@@ -8,9 +8,11 @@ import { podHost } from './station-pods';
 const signals = {
   harbour: ['#63edff', 'docking'], exchange: ['#6bffc1', 'exchange'], yard: ['#ffb170', 'yard'],
   bar: ['#ff8b76', 'bar'], jobs: ['#ffd974', 'jobs'], claims: ['#d3a2ff', 'claim'],
+  lounge: ['#ff9ed2', 'lounge'],
 } as const satisfies Record<Exclude<Door, 'office'>, [string, IconName]>;
 
-export function PodArt(props: { door: Door; town: Town; station?: StationScene; owner: StationOwner }) {
+/** `faces`: who sits in the lounge, as pictures. */
+export function PodArt(props: { door: Door; town: Town; station?: StationScene; owner: StationOwner; faces?: readonly string[] }) {
   const host = createMemo(() => podHost(props.town, props.station, props.door));
   const color = () => props.door === 'office' ? props.owner.ink : signals[props.door][0];
   const icon = () => props.door === 'office' ? (props.owner.kind === 'government' ? 'reputation' : 'decks') : signals[props.door][1];
@@ -22,6 +24,11 @@ export function PodArt(props: { door: Door; town: Town; station?: StationScene; 
           <img src={actor().portrait} data-standing={actor().standing} alt="" draggable="false" />
         </div>
       )}</Show>
+      <Show when={props.door === 'lounge' && props.faces?.length}>
+        <div class="uc-pod-host uc-pod-guests" data-count={Math.min(2, props.faces!.length)}>
+          <For each={props.faces!.slice(0, 2)}>{face => <img src={face} alt="" draggable="false" />}</For>
+        </div>
+      </Show>
       <div class="uc-pod-sign"><Icon name={icon()} /></div>
     </div>
   );
@@ -29,7 +36,7 @@ export function PodArt(props: { door: Door; town: Town; station?: StationScene; 
 
 /** The other three counters share an ivory shell, different instruments and light. */
 function PodRoom(props: { door: Door }) {
-  const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : '#cda1ff';
+  const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : props.door === 'lounge' ? '#ff9ed2' : '#cda1ff';
   return (
     <Show when={podArt[props.door]} fallback={
       <svg viewBox="0 0 420 420" fill="#263951" stroke="#091324" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
@@ -67,6 +74,19 @@ function PodRoom(props: { door: Door }) {
             <path fill="#c86425" d="M128 280h149v56H128z"/>
             <path fill="#ffb745" d="m128 280 21-23h104l24 23Z"/>
             <path fill="#ffdd8a" d="M158 280h18v56h-18zm71 0h18v56h-18z"/>
+          </Match>
+          <Match when={props.door === 'lounge'}>
+            <path fill="#0b1c33" d="M112 190v-52l98-50 98 50v52z"/>
+            <path fill="#2f6fb0" stroke="none" d="M116 187q94-58 188 0z"/>
+            <path fill="#bfe9ff" stroke="none" d="m170 134 34-12 26 12-30 2zM250 128l3 3-3 3-3-3zM146 150l3 3-3 3-3-3z"/>
+            <path fill="#ffd6a0" d="M203 66h14v26h-14z"/>
+            <path fill="#ff9ed2" d="M186 92h48l10 20h-68z"/>
+            <path fill="#7d3f78" d="M88 214q0-20 20-20h204q20 0 20 20v54H88z"/>
+            <path fill="#b0609f" d="M104 232q0-14 14-14h82v52h-96zm112-14h86q14 0 14 14v38H216z"/>
+            <path fill="#8f4a87" d="M72 240q0-16 17-16t17 16v52H72zm242 0q0-16 17-16t17 16v52h-34z"/>
+            <path fill="#e9c08a" d="M150 296a60 17 0 0 1 120 0l-6 12H156z"/>
+            <path fill="#c98f58" d="M200 308h20v36h-20z"/>
+            <path fill="#fff4e2" d="M176 276h18v16h-18zm46-4h18v20h-18z"/>
           </Match>
           <Match when={props.door === 'claims'}>
             <path fill="#c5a6ff" d="m199 113 20-7 69 114-20 8z"/>

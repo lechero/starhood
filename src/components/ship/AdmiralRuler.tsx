@@ -21,6 +21,7 @@ const views = {
   Fleet: { icon: 'fleet', zone: 'tactical', title: 'Frame the formation or engagement' },
   Orbit: { icon: 'orbit', zone: 'navigation', title: 'Show the station ring or local system' },
   Local: { icon: 'cube', zone: 'local', title: 'Center the heaviest body on a 3D grid' },
+  Leg: { icon: 'route', zone: 'solar', title: 'Frame this leg on the solar chart' },
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
@@ -87,7 +88,7 @@ export function AdmiralRuler(props: {
   const level = () => scale().current;
   const active = () => smartBand(scale(), props.route);
   const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
-  const nextView = () => nextSmartFit(fits(), index(), false);
+  const nextView = () => nextSmartFit(fits(), index(), props.route && !!props.camera);
   const closeUp = () => fits().find(fit => fit.name === 'Ship');
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
   const name = () => (props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);

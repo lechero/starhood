@@ -466,11 +466,13 @@ export function shipView(
     setRuler(scale);
     // Admiral's ruler reaches metres on the scope and a close-up on the chart.
     const near =
-      scale === 'tactical' && scaleFits
-        ? scaleFits.nearKm
-        : scale === 'navigation' && scaleFits
-          ? Math.min(bounds.min, scaleFits.chartNear)
-          : bounds.min;
+      scale === 'solar' && scaleFits
+        ? scaleFits.solarNear
+        : scale === 'tactical' && scaleFits
+          ? scaleFits.nearKm
+          : scale === 'navigation' && scaleFits
+            ? Math.min(bounds.min, scaleFits.chartNear)
+            : bounds.min;
     input.minDistance = Math.min(start, near);
     input.maxDistance = Math.max(start, scaleFits && scale === 'solar' ? lightYearKm : bounds.max);
     input.setDistance(start);
@@ -570,7 +572,7 @@ export function shipView(
         const position = stepAdmiral(reading, delta, discrete);
         const step = blockView && gridReading
           ? scaleFits.localStep(reading.position, position, fresh, gridReading.radius)
-          : position;
+          : scale === 'solar' ? scaleFits.solarStep(reading.position, position, fresh) : position;
         seekVessel(step, true);
         return;
       }
@@ -824,7 +826,7 @@ export function shipView(
       h: ((max.y - min.y) * h) / 2,
     };
   }
-  function closeContacts(s: DeckStatus, focal: number, followed?: string) {
+  function closeContacts(s: DeckStatus, focal: number, docked?: (station: string) => number, followed?: string) {
     const tracks: ProximityMark[] = [];
     const project = (position: Vector3, mark: Omit<ProximityMark, 'x' | 'y'>, span?: number) => {
       const depth = span && -to.copy(position).applyMatrix4(camera.matrixWorldInverse).z;
@@ -852,10 +854,12 @@ export function shipView(
     };
     if (s.local && station.mesh.visible) {
       const { range, port } = s.local;
+      const others = docked?.(facilityKey(port));
+      const away = range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km';
       project(anchor.copy(station.mesh.position), {
         name: port.name,
         station: true,
-        distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
+        distance: range === 0 ? 'Docked' + (others ? ' · ' + others + ' in port' : '') : away + (others ? ' · ' + others + ' docked' : ''),
       });
     }
     for (const { ship: hull, model, at } of consorts.values()) {
@@ -925,7 +929,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale,.sd-nav[data-open]), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-watch, .am-courier, .am-pin, .ad-layers, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-back, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-leg, .am-fleet, .am-shortcuts, .am-battle, .hh, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), [data-route-lens] :is(.vc-id,.am-tools,.am-scale), .sd-nav[data-open], .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1460,6 +1464,8 @@ export function shipView(
         security?: boolean;
         // The worlds where the player holds a place of their own, flagged on the charts.
         flags?: import('./chart-flags').ChartFlags;
+        // How many other ships lie docked at a station, for the orbital chart.
+        docked?: (station: string) => number;
         // The Manage board's books, inked over the stations of the orbital chart.
         economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
@@ -1712,7 +1718,9 @@ export function shipView(
           // Use assigned posts so the tick stays still as the ships turn.
           const fleetKm = formationRange(companyShips);
           if (!scaleFits || scaleFits.units !== (layers.units ?? 'auto') || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm, localKm, fleetKm, overviewKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units);
+            const plot = !!s.merchantFleet && !!course && !course.passage && !battle;
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm, courseKm, localKm, fleetKm, overviewKm, layers.units, plot);
+            if (mode === 'solar') input.minDistance = scaleFits.solarNear;
             rulerDistance = 0;
           }
         } else if (
@@ -1996,7 +2004,7 @@ export function shipView(
       if (glide && onCourse) orbit = routeOrbit;
       const behind = inFlight < 1;
       const flying = locked && !gliding && systemMix > 0 && systemMix < 1 && !surfaceId && behind;
-      if (flying) ({ orbit, solar: reach } = chartFlight(orbitalScale, orbit, reach, systemMix));
+      if (flying) ({ orbit, solar: reach } = chartFlight(orbitalScale, orbit, reach, systemMix, scaleFits?.solarNear));
       const gridGoal = Number(blockView && locked && !surfaceId);
       gridMix = toward(gridMix, gridGoal, reduced.matches ? 1 : dt / 0.38);
       const local =
@@ -2057,6 +2065,7 @@ export function shipView(
               layers.belt,
               polar,
               focus,
+              scaleFits?.legKm,
             )
           : null;
       if (focus && local && solar) morphCharts(local, solar, systemMix);
@@ -2778,7 +2787,7 @@ export function shipView(
         locked && !battle && !atWorld(s, compassHost)
           ? { ink: rangeInk(closeInk.navigation, closeInk.tactical, !!layers.inkChosen), flag }
           : undefined;
-      const nearby = compassStrength && !observer ? closeContacts(s, focal) : [];
+      const nearby = compassStrength && !observer ? closeContacts(s, focal, battle ? undefined : layers.docked) : [];
       const rim = compassStrength ? chartOverlays() : [];
       // The yard fills the screen at Ship. Let the formation settle
       // before its docking arms can displace an entire side of the dial.
@@ -2896,7 +2905,7 @@ export function shipView(
             next === 'ship' || labels,
             compassStrength > 0
               ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked, layers.units))]
-              : tacticalInk && !observer ? closeContacts(s, focal, aircraft?.root.name) : [],
+              : tacticalInk && !observer ? closeContacts(s, focal, battle ? undefined : layers.docked, aircraft?.root.name) : [],
             !!vectors,
             { ...closeInk, open },
             flagship && small ? least * 0.56 : 0,
@@ -2989,6 +2998,7 @@ export function shipView(
                 units: layers.units,
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
+                docked: battle ? undefined : layers.docked,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,

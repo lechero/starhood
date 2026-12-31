@@ -297,34 +297,38 @@ function make(dot: Texture): PlayerHull {
   // The escort screen travels with Windfall in the ship view. Keep it
   // off the distant chart symbol and reuse its geometry on the next crossing.
   let formation: Group | undefined;
+  let formed = '';
+  // Where each of them flies, in metres from Windfall: ahead and above first.
+  const slots: [x: number, y: number, z: number][] = [[135, 115, 30], [-110, -115, -25], [85, -235, 95], [-190, 150, 60]];
+  const convoy = (lead: string, wing: string): NonNullable<NonNullable<ReturnType<typeof windfallLook>['escorts']>['hulls']> => [
+    { name: lead, hull: 'Cutter', paint: registry.Cutter.paint },
+    { name: wing, hull: 'Cutter', paint: registry.Cutter.paint },
+    { name: 'Convoy freighter', hull: 'Hauler', paint: registry.Hauler.paint },
+  ];
+  const lengths = { Cutter: 100, Hauler: 225, Magpie: metres, Courier: 106 };
   function formUp(escorts: ReturnType<typeof windfallLook>['escorts']) {
-    if (!escorts) {
-      if (formation) formation.visible = false;
-      return;
-    }
-    if (!formation) {
-      formation = new Group();
-      for (const [type, x, y, z] of [['Cutter', 135, 115, 30], ['Cutter', -110, -115, -25], ['Hauler', 85, -235, 95]] as const) {
-        const key = 'formation/' + type;
-        let geometry = shapes.get(key);
-        if (!geometry) {
-          const model = shipModel(displayDesign(type, 0.8), registry[type].paint, 'display');
-          geometry = hullGeometry(model);
-          geometry.computeBoundingBox();
-          shapes.set(key, geometry);
-        }
-        const length = geometry.boundingBox!.getSize(new Vector3()).x;
-        const vessel = new Mesh(geometry, material);
-        vessel.scale.setScalar((type === 'Cutter' ? 100 : 225) / length);
-        vessel.position.set(x, y, z);
-        formation.add(vessel);
+    formation ??= hull.add(new Group()).children.at(-1) as Group;
+    formation.visible = !!escorts;
+    if (!escorts) return;
+    const ships = escorts.hulls ?? convoy(escorts.lead, escorts.wing);
+    const word = ships.map((s) => s.name + s.hull + s.paint).join();
+    if (word === formed) return;
+    formed = word;
+    formation.clear();
+    ships.slice(0, slots.length).forEach(({ name, hull: type, paint }, i) => {
+      const key = 'formation/' + type + paint;
+      let geometry = shapes.get(key);
+      if (!geometry) {
+        geometry = hullGeometry(shipModel(displayDesign(type, 0.8), paint, 'display'));
+        geometry.computeBoundingBox();
+        shapes.set(key, geometry);
       }
-      hull.add(formation);
-    }
-    formation.visible = true;
-    formation.children[0].name = escorts.lead;
-    formation.children[1].name = escorts.wing;
-    formation.children[2].name = 'Convoy freighter';
+      const vessel = new Mesh(geometry, material);
+      vessel.name = name;
+      vessel.scale.setScalar(lengths[type] / geometry.boundingBox!.getSize(new Vector3()).x);
+      vessel.position.set(...slots[i]);
+      formation!.add(vessel);
+    });
   }
   function dressed() {
     if (shown === windfallLookVersion()) return;
