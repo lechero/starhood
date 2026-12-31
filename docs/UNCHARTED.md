@@ -20,7 +20,9 @@ During a skip, your room shrinks to the lower left. The camera closes in on the 
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
-While berthed, tap the ship button to fan out the station’s departments. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. Tap the port name or **Go ashore** for the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
+Tap the ship button to open your ship controls. The ring around × shows your hull on the left and your fuel on the right, and either turns red when it runs low. Tap anywhere in the ring to close.
+
+While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The harbour button beside Pip, or **Go ashore** in **Status**, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
 Tap **View** at the top of the chart for the same kind of fan. **Top**, **Tilt**, **Ship**, **Smart** and **Grid** sit on the inner ring, with the current range above them. **Zoom**, **Units**, **More** and, with a route to show, **Fit route** sit on the outer one. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the outer ring forward. The chart stays as it is until you tap a control. With a keyboard, the divider is the first stop in the fan and answers **Enter** or **Space**.
 

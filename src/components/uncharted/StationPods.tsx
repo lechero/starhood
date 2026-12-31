@@ -7,6 +7,7 @@ import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
+import './berth-menu.css';
 
 const short: Record<Door, string> = {
   harbour: 'Harbour', exchange: 'Exchange', yard: 'Shipyard', bar: 'Bar', jobs: 'Jobs', claims: 'Claims', office: 'Owner',

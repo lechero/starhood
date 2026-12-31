@@ -1,33 +1,104 @@
+/* The size of the ship key’s disc. Registered, so that it can glide. */
+@property --uc-hub {syntax:"<number>";inherits:true;initial-value:1}
 @scope (:root) {
+/* Aboard, the ship's key opens in place: the disc and its cross shrink about
+   their own centre while the gauges spread to a ring with the readings in it.
+   --uc-hub is the size of the disc, 1 while folded. The gauges are inside the
+   shrinking key, so they divide it out again. */
+.uc-fan {
+  --hub-open:.37;
+  /* The ring's radius. It never drops under the edge of the screen. */
+  --ring:min(var(--dock) * .4 + 12px,var(--dock) / 2 + var(--foot) - 1px);
+}
+.sd[data-hud] .uc-fan > button[aria-expanded]:not(:disabled) {
+  --uc-hub:1;scale:var(--uc-hub);
+  transition:--uc-hub .34s cubic-bezier(.3,1.15,.5,1),background-color .16s,color .16s,box-shadow .3s;
+  &:active {--uc-hub:.94}
+  &[aria-expanded=true] {
+    --uc-hub:var(--hub-open);outline-width:calc(2px / var(--uc-hub));outline-offset:calc(3px / var(--uc-hub));
+    /* A press anywhere in the ring closes the fan. */
+    &::after {
+      content:"";position:absolute;border-radius:50%;
+      inset:calc(50% - (var(--ring) + 1px) / var(--uc-hub))
+    }
+    &:active {--uc-hub:calc(var(--hub-open) * .92)}
+  }
+  /* The drawing is square: left to itself it would take the taps of the icons at its corners. */
+  > svg {pointer-events:none}
+  > svg:first-child {
+    --grown:calc((1 - var(--uc-hub)) / (1 - var(--hub-open)));
+    --across:calc((100% + var(--grown) * (var(--ring) / .45 - 100%)) / var(--uc-hub));
+    inset:50% auto auto 50%;translate:-50% -50%;width:var(--across);height:var(--across)
+  }
+  &[aria-expanded=true] > svg[data-icon=close] {scale:1.5}
+}
+/* Hull stands inside the left gauge and fuel inside the right one. They keep
+   to the ring where a narrow deck lifts the icons over its corner buttons. */
+.sd[data-hud] #uc-stations .am-vitals {
+  display:block;top:var(--lift,0px);width:0;height:0;translate:none;
+  span {
+    position:absolute;left:calc(6px - .76 * var(--ring));top:1px;translate:-50% -50%;
+    display:grid;justify-items:center;gap:1px
+  }
+  span + span {left:calc(.76 * var(--ring) - 6px)}
+  .dk {display:block;width:12px;height:12px}
+  i {display:block;position:absolute;clip-path:inset(50%)}
+  b {font-size:11px;letter-spacing:-.05em}
+}
+/* Under way no enclosure stands behind the ring, only the view. */
+.sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {
+  --size:calc(.64 * var(--reach));
+  .am-vitals::before {
+    content:"";position:absolute;translate:-50% -50%;border-radius:50%;
+    width:calc(2 * var(--ring) + 12px);aspect-ratio:1;
+    background:radial-gradient(closest-side,#061524f5 78%,#061524a8 90%,transparent)
+  }
+}
+
 /* A single station light on the rim while folded. The rim itself is
-   part of the ship key, so pressing it works just like the centre. */
+   part of the ship key, so pressing it works just like the centre.
+   --divide is the dome between the rings while the inner one has focus and
+   --near its share when the pods have it. Both rings hang from the dome, and
+   all three move by translate and scale on one curve: they stay together
+   when the captain turns the motion around halfway. */
 [data-berthed] {
-  --rim-width:min(9px,var(--foot));--span:min(448px,100vw - 8px);
+  --rim-width:min(9px,var(--foot));--span:min(448px,100vw - 8px);--heel:0px;
   --wing:calc((var(--span) - var(--dock) - 16px) / 2);
   --canopy:calc(var(--span) * .49 + var(--dock) / 2 + 8px);
   --arc:50% 50% 40px 40px / 82% 82% 40px 40px;
-  --radius:calc(var(--span) * .394);--face:calc(var(--span) * .175);
-  --inner:max(75px,var(--span) * .205);--inner-size:max(42px,var(--span) * .122);
-  --inside:.72;--outside:1;
-  /* Keep the grip clear of the tallest control at every fan size. */
-  --divider:calc(var(--inner) + var(--inner-size) * var(--inside) / 2 + 10px);
+  --divide:calc(var(--span) * .3315);--near:.82;--zoom:var(--near);--gap:10px;--sill:0px;
+  --inner-size:max(42px,var(--span) * .122);--inside:.72;
+  --inner:calc(var(--divide) * var(--zoom) - var(--gap) - var(--inner-size) * var(--inside) / 2);
+  --face:calc(var(--span) * .175);--radius:calc(var(--span) * .394);
+  --outside:1;--label:1;--lean:6px;--fan:136deg;--fan-inner:120deg;
 }
 /* View's fan under the chart tools trades its rings in the same sweep. */
 [data-berthed],.ad-options {--sweep:.4s cubic-bezier(.22,1.08,.32,1)}
 [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {
-  --radius:calc(var(--span) * .418);--inner:max(84px,var(--span) * .248);
-  --inside:1;--outside:.71;
+  --zoom:1;--inside:1;--outside:.71;--label:1.26;--radius:calc(var(--span) * .418)
+}
+/* Aboard nothing stands at the foot, so both rings run right down to it
+   inside a half-round enclosure, with more room for every key. */
+.uc-fan[data-berthed] {
+  --span:min(412px,100vw - 8px);--heel:min(9px,var(--foot));--floor:calc(var(--dock) / 2 + var(--heel));
+  --canopy:calc(var(--span) / 2 + var(--floor));
+  --arc:calc(var(--span) / 2) calc(var(--span) / 2) var(--floor) var(--floor);
+  --divide:calc(var(--span) * .343);--near:.77;--gap:7px;--sill:calc(var(--floor) * 1.4);
+  --inner-size:calc(var(--span) * .172);--inside:.7;--face:calc(var(--span) * .2);--fan:162deg;--fan-inner:174deg;
+  --rim-pods:calc((var(--span) - var(--face) * var(--outside)) / 2 - var(--rim-gap));--radius:var(--rim-pods);--rim-gap:5px;
+  &:has(.uc-ring-toggle[aria-pressed=true]) {--outside:.6;--label:1.29;--lean:11px;--radius:var(--rim-pods)}
 }
 .sd[data-hud] [data-berthed] > button::before {
   content:"";position:absolute;inset:calc(-1 * var(--rim-width));border-radius:50%;
   border:1px solid #78f3d9aa;box-shadow:inset 0 0 8px #51ffd34a;
   background:repeating-conic-gradient(#83efda66 0deg 1deg,transparent 1deg 10deg);
   mask:radial-gradient(closest-side,transparent calc(100% - var(--rim-width) + 2px),black calc(100% - var(--rim-width) + 3px));
-  transition:rotate .38s,box-shadow .3s
+  transition:rotate .38s,box-shadow .3s,opacity .2s
 }
 .sd[data-hud] [data-berthed] > button:is(:hover,[aria-expanded=true])::before {
   rotate:30deg;box-shadow:inset 0 0 12px #61ffdb80
 }
+.sd[data-hud] .uc-fan > button[aria-expanded=true]::before {opacity:0}
 .am-berth {
   position:absolute;top:-8px;right:-6px;width:30px;height:30px;display:grid;place-items:center;
   color:#9bffe3;background:#0b303c;border:1px solid #78f3d9ba;border-radius:50%;
@@ -37,7 +108,7 @@
 
 /* The original fan and the port share one enclosure at a berth. */
 [data-berthed]::before {
-  content:"";position:absolute;z-index:-1;left:50%;bottom:0;translate:-50% 0;pointer-events:none;
+  content:"";position:absolute;z-index:-1;left:50%;bottom:calc(-1 * var(--heel));translate:-50% 0;pointer-events:none;
   width:var(--span);height:var(--canopy);
   border:1px solid #88f7df55;border-radius:var(--arc);
   background:radial-gradient(ellipse at 50% 80%,#091e2dfc 15%,#041120f7 65%,#0a2737f5);
@@ -68,6 +139,16 @@
   mask-image:linear-gradient(black 68%,transparent 99%);
   transition:width var(--sweep),height var(--sweep),box-shadow .25s,border-color .25s;
 }
+/* A station's divider keeps its drawn size and scales, like the icons and pods
+   on either side of it. */
+[data-berthed] .uc-rings {bottom:calc(-1 * var(--heel))}
+[data-berthed] .uc-ring-toggle {
+  bottom:calc(var(--dock) / 2 + var(--heel) - var(--sill));
+  width:calc(2 * var(--divide));height:calc(var(--divide) + var(--sill));
+  scale:var(--zoom);transform-origin:50% calc(100% - var(--sill));
+  border-width:1.2px 1.2px 0;border-radius:var(--divide) var(--divide) 0 0;
+  transition:scale var(--sweep),box-shadow .25s,border-color .25s;
+}
 .uc-rings[data-open] button {pointer-events:auto}
 .uc-ring-toggle::before {content:"";position:absolute;inset:-4px;border-radius:inherit}
 .uc-ring-toggle[aria-pressed=true]::before {inset:-60% -55% 0}
@@ -82,24 +163,16 @@
   border-color:#83ffe5;box-shadow:inset 0 7px 25px #58ede333,0 -2px 12px #72ebe832;
 }
 .sd[data-hud] [data-berthed] #uc-stations {
-  --reach:var(--inner);--size:var(--inner-size);--spread:120deg;translate:none;
+  --lift:0px;--reach:var(--inner);--size:var(--inner-size);--spread:var(--fan-inner);translate:none;
   &::before,&::after {display:none}
-  .am-vitals {
-    gap:7px;translate:-50% calc(-50% - (var(--dock) / 2 + var(--reach) - var(--size) * var(--inside) / 2 - 5px) / 2);
-    transition:opacity .2s,translate var(--sweep)
-  }
-  .am-vitals span {display:flex;align-items:center;gap:2px}
-  .am-vitals .dk {display:block;width:12px;height:12px}
-  .am-vitals i {position:absolute;clip-path:inset(50%);display:block}
-  .am-vitals b {font-size:11px}
-  button {gap:0;font-size:9.5px;letter-spacing:-.03em}
+  button {gap:0;font-size:11px;letter-spacing:-.03em}
   button span {display:block;position:absolute;bottom:17%;opacity:0;transition:opacity .16s;pointer-events:none}
   button svg {width:48%;height:48%;transition:translate var(--sweep),scale var(--sweep)}
   &[data-open] button {
     scale:var(--inside);
     transition:translate var(--sweep),scale var(--sweep),opacity .2s,border-color .2s,box-shadow .2s
   }
-  &[data-open] button::before {content:"";position:absolute;inset:-5px;border-radius:50%}
+  &[data-open] button::before {content:"";position:absolute;inset:-1px;border-radius:50%}
   &[data-open] button[data-station=ship]::before {top:0}
 }
 [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) #uc-stations[data-open] button {
@@ -107,27 +180,7 @@
   span {opacity:1;transition-delay:.12s}
   svg {translate:0 -20%;scale:.8}
 }
-.uc-berth {
-  position:absolute;bottom:6px;left:50%;translate:-50% 0;display:flex;align-items:center;
-  gap:calc(var(--dock) + 8px);opacity:0;visibility:hidden;scale:.65;
-  transition:opacity .15s,visibility .15s,scale .2s
-}
-.uc-berth[data-open] {opacity:1;visibility:visible;scale:1;transition-delay:.12s}
-.sd[data-hud] .uc-berth button {
-  display:flex;align-items:center;justify-content:center;gap:5px;color:#edfbff;border-radius:18px;
-  font:600 13px/1.2 var(--font-sans);white-space:nowrap;touch-action:manipulation
-}
-.sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {
-  display:flex;flex-direction:column;justify-content:center;flex:none;width:var(--wing);height:54px;gap:3px;padding:0 4px
-}
-.uc-berth-port small {display:flex;align-items:center;gap:4px;color:#86efd1;font:550 10px var(--font-mono);text-transform:uppercase;letter-spacing:.04em}
-.uc-berth-port strong {font-size:15px}
-.sd[data-hud] .uc-berth-book button {min-height:0;flex:1;color:#9be7ff;font-size:12px}
-.sd[data-hud] .uc-berth-book button:first-child {color:#ffd995;font:600 13px var(--font-mono)}
-.uc-berth-book span,.uc-berth-port strong {max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.sd[data-hud] .uc-berth button:hover {background:#123a4d;color:white}
-
-/* Both sides of the airlock share the same two concentric tracks. */
+/* Ashore the same two rings carry the station: departments outside, services inside. */
 .uc-hub {
   position:absolute;pointer-events:auto;
   visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .25s
@@ -145,9 +198,13 @@
 #uc-keepers,#uc-lift {
   position:absolute;left:50%;top:50%;width:0;height:0;
   visibility:hidden;transition:visibility 0s .32s;
-  --spread:136deg;--reach:var(--radius);--size:var(--face)
+  --spread:var(--fan);--reach:var(--radius);--size:var(--face)
 }
 #uc-keepers:has(button:nth-child(7)) {--size:calc(var(--face) * .84)}
+/* Seven smaller pods still stand right up to the rim, which spreads them. */
+.uc-fan #uc-keepers:has(button:nth-child(7)) {
+  --reach:calc(var(--radius) + var(--face) * (var(--outside) - .35) * .12);--lean:5px
+}
 #uc-keepers::before {
   content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
   width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
@@ -202,12 +259,16 @@
 #uc-keepers span {
   position:absolute;bottom:-4px;left:50%;translate:-50% 0;padding:2px 6px;border-radius:6px;white-space:nowrap;
   background:#061425;border:1px solid #77c4d681;box-shadow:0 2px 5px #0009;font:640 12px/1.15 var(--font-sans);color:#e4fffa;
-  transition:scale var(--sweep)
+  scale:var(--label);transition:scale var(--sweep),translate var(--sweep)
 }
-[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) #uc-keepers {
-  span {scale:1.26}
-  .uc-pod-sign {translate:-5% -14%}
+/* A pod answers over its whole portrait, not only the circle inside it.
+   Its name leans away from the divider, most on the diagonals where the two
+   come closest. */
+.uc-fan #uc-keepers {
+  button {border-radius:24%}
+  span {translate:calc(-50% + sin(2 * var(--angle)) * var(--lean)) calc(var(--lean) * -.6)}
 }
+[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) .uc-pod-sign {translate:-5% -14%}
 #uc-keepers [data-waits] span {color:#ffdc91;border-color:#ffc268bb}
 #uc-keepers [data-waits]::after {
   content:"";position:absolute;top:12%;right:7%;width:9px;height:9px;border-radius:50%;
@@ -220,20 +281,28 @@
 @media (max-width:940px) {
   .sd[data-tray=ship]:has([data-berthed]) > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
 }
+@media (max-width:950px),(max-height:600px) {
+  .sd[data-hud] #uc-stations .am-vitals b {font-size:10px}
+}
+@media (max-width:950px) {
+  .sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {--size:calc(.585 * var(--reach))}
+}
 @media (max-width:490px),(max-height:600px) {
-  [data-berthed] {--span:min(408px,100vw - 8px);--radius:calc(var(--span) * .413);--inside:.78}
-  [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {--outside:.76;--radius:calc(var(--span) * .426)}
-  .sd[data-hud] [data-berthed] #uc-stations {
-    .am-vitals b {font-size:10px}
-    button span {font-size:8.5px}
-    button[data-station=navigation] span {font-size:0}
-    button[data-station=navigation] span::after {content:"Nav";font-size:8.5px}
+  [data-berthed] {
+    --span:min(408px,100vw - 8px);--divide:max(115px,var(--span) * .335);--near:.83;
+    --inside:.78;--radius:calc(var(--span) * .413)
   }
-  .sd[data-hud] .uc-berth {bottom:1px}
-  .sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {gap:0;height:49px}
-  .uc-berth-port strong,.uc-hub-location span {font-size:12px}
-  .uc-berth-port small {letter-spacing:0;font-size:9px}
-  .sd[data-hud] .uc-berth-book button:first-child {font-size:11.5px}
+  [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {--inside:1;--outside:.76;--radius:calc(var(--span) * .426)}
+  .uc-fan[data-berthed] {
+    --span:min(400px,100vw - 8px);--divide:calc(var(--span) * .35);--near:.8;--gap:6px;--inside:.78;--face:calc(var(--span) * .185);--rim-gap:3px;
+    &:has(.uc-ring-toggle[aria-pressed=true]) {--outside:.6;--label:1.48}
+  }
+  .sd[data-hud] [data-berthed] #uc-stations {
+    button span {font-size:10px}
+    button[data-station=navigation] span {font-size:0}
+    button[data-station=navigation] span::after {content:"Nav";font-size:10px}
+  }
+  .uc-hub-location span {font-size:12px}
   #uc-keepers span {font-size:10px;padding:1px 4px}
   .uc-pod-sign {bottom:26%;border-width:1px;box-shadow:0 0 0 1px #03101c}
   #uc-keepers [data-waits]::after {width:7px;height:7px;right:5%}
@@ -241,26 +310,30 @@
   .am-berth {height:26px;width:26px;right:-5px}
 }
 @media (max-width:370px) {
-  .uc-berth-port strong,.uc-hub-location span {font-size:11px;line-height:1.1;white-space:normal}
-  .sd[data-hud] .uc-berth-book button:first-child {font-size:11.5px}
+  [data-berthed] {--near:.88}
+  .uc-fan {--hub-open:.35}
+  .uc-fan[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {--label:1.36}
+  .uc-hub-location span {font-size:11px;line-height:1.1;white-space:normal}
   #uc-keepers span {font-size:9px;padding:1px 3px}
+  .uc-fan #uc-keepers span {font-size:9.5px}
 }
 /* Move just the fan to the left on short landscape displays. */
 @media (min-width:540px) and (max-height:510px) {
+  .uc-fan {--hub-open:.3}
+  .sd[data-hud] #uc-stations .am-vitals b {font-size:9.3px}
   .sd[data-hud]:has(> [data-berthed]) {
-    --station-width:clamp(314px,46vw,390px);
-    .uc-berth-port strong {font-size:11px}
     & > [data-berthed] {
-      --span:var(--station-width);
+      --span:clamp(314px,46vw,372px);
       @media (prefers-reduced-motion:no-preference) {transition:left .28s ease-out}
     }
     &[data-tray=ship] > [data-berthed] {left:calc(var(--span) / 2 + var(--edge-x))}
   }
 }
 @media (prefers-reduced-motion:reduce) {
+  .sd[data-hud] .uc-fan > button[aria-expanded]:not(:disabled) {&, svg {transition:none}}
   .sd[data-hud] [data-berthed] {
     --sweep:0s;
-    &, &::before, & > button::before, .am-berth, .uc-berth, .uc-rings, .uc-ring-toggle,
+    &, &::before, & > button::before, .am-berth, .uc-rings, .uc-ring-toggle,
     :is(#uc-keepers,#uc-lift,#uc-stations)[data-open] button,
     :is(#uc-keepers,#uc-lift,#uc-stations) :is(button,button span,button svg,.am-vitals),
     #uc-keepers::before, #uc-keepers, #uc-lift {transition:none}

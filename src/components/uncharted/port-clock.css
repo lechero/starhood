@@ -88,9 +88,13 @@
 
 /* The five ship controls open above the corner buttons on a narrow deck. */
 @media (max-width:950px) {
-  #uc-stations {--spread:140deg;translate:0 -42px}
-  #uc-stations::before {bottom:0}
-  .sd:has(> .uc-port-clock) #uc-stations {translate:0 -100px}
+  #uc-stations {--spread:140deg;--lift:42px;translate:0 calc(-1 * var(--lift))}
+  #uc-stations::before {bottom:0;mask-image:linear-gradient(black 76%,transparent)}
+  .sd:has(> .uc-port-clock) #uc-stations {--lift:100px}
+}
+/* On a phone the last of them stands right over the clock's readout. */
+@media (max-width:600px) {
+  #uc-stations {--lift:58px}
 }
 
 /* Both clocks read from the top down. In port, Skip ahead fits between
