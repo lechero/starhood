@@ -4,6 +4,8 @@ import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
 import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
+import { rockOf, type Rock } from './rocks';
+import { hasRoom } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId, type TownId } from './types';
 import { answer, say } from './words';
@@ -11,6 +13,9 @@ import { answer, say } from './words';
 // Sixteen places in the belt that can be bought, in three rings. The paper
 // gives a range. The true reserve is drawn once for a save and lies inside
 // it, except at two sites that are better than their paper.
+//
+// A rock her own crew found is a site too, once a core says what is in it.
+// It is read from its id (`rocks.ts`), so everything below works on both.
 
 export type Ring = 'ground' | 'drift' | 'deep';
 export type Grade = 'A' | 'B' | 'C' | 'D';
@@ -58,7 +63,9 @@ export const sites: Site[] = [
   site('panthia-lode', 'Panthia Lode', 'deep', 'psyche', 'pgm', 'A', [800, 1_100], 58_000, 'raided', [4, 0], 'Platinum group in a metal wall. The richest paper in this cabinet.'),
   site('the-long-pour', 'The Long Pour', 'deep', 'psyche', 'iron-nickel', 'A', [1_000, 1_500], 42_000, 'watched', [5, 0], 'A frozen river of metal. It will outlast whoever buys it.'),
 ];
-export const siteOf = (id: string) => sites.find((s) => s.id === id);
+export const siteOf = (id: string): Site | undefined => sites.find((s) => s.id === id) ?? rockOf(id)?.site;
+/** The rock under a deed her own crew filed, or nothing for a paper from the cabinet. */
+export const rockUnder = (deed: Pick<Deed, 'site'>): Rock | undefined => rockOf(deed.site);
 export const MAX_DEEDS = 8;
 export const ASSAY_SHARE = 0.05;
 export const ASSAY_HOURS = 6;
@@ -202,7 +209,9 @@ export function buyClaim(game: Game, id: string): Did {
 export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(game)) {
   const s = siteOf(deed.site)!;
   const worth = leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
-  return Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
+  const value = Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
+  // The office gives back part of a filing fee and no more: a rock is not found to be sold on.
+  return rockUnder(deed) ? Math.min(value, Math.round((deed.price * 0.6) / 10) * 10) : value;
 }
 export function sellBackHold(game: Game, deed: Deed) {
   const id = deed.site;
@@ -231,25 +240,42 @@ export function sellBack(game: Game, id: string): Did {
 export function trip(game: Game, craft: Craft, s: Site) {
   const pilot = pilotSkill(game, craft.away ? craft.away.pilot : roster(game).pilot?.id);
   const base = craft.kind === 'harvester' ? 3.2 : 3 / (1 + 0.1 * pilot);
-  const hours = base * (s.ring === 'ground' ? 1 : 1.5);
+  // A dock cut into the rock loads a craft while it waits. The trip is the one it sets out on.
+  const docked = hasRoom(game.deeds.find((d) => d.site === s.id), 'dock', craft.away?.since ?? game.at);
+  const hours = base * (s.ring === 'ground' ? 1 : 1.5) * (docked ? 2 / 3 : 1);
   const pods = (craft.kind === 'harvester' ? 4 : 2) * (mateAt(game, 'prospector') ? 1.25 : 1);
   return { hours: Math.round(hours * 100) / 100, pods, aDay: Math.round((24 / hours) * pods) };
 }
-/** Why a craft cannot be sent to a site now, or nothing. */
-export function digHold(game: Game, index: number, id: string) {
+/** When a craft at work has filled the hold or emptied the site: the return worth waiting for. */
+export function lastTrip(game: Game, craft: Craft) {
+  const away = craft.away!;
+  const s = siteOf(away.site);
+  const deed = game.deeds.find((d) => d.site === away.site);
+  if (away.task || !s || !deed || !game.tally.dug) return away.until;
+  const t = trip(game, craft, s);
+  const trips = Math.ceil((Math.min(freePods(game), leftIn(game, deed)) - away.pods) / t.pods);
+  return away.until + Math.max(0, trips - 1) * t.hours * HOUR;
+}
+/** Why a craft cannot leave its cradle for work round a world now, or nothing. Digging, looking and coring all ask this. */
+export function craftHold(game: Game, index: number, near: Site['near'], drill: boolean, to: string) {
   const craft = game.craft[index];
-  const s = siteOf(id);
-  const deed = game.deeds.find((d) => d.site === id);
-  if (!craft || !s) return 'No such craft or site.';
-  if (!deed) return 'You hold no deed of ' + s.name + '.';
+  if (!craft) return 'No such craft.';
   if (craft.away) return craft.name + ' is out already.';
   if (flying(game, index)) return 'Wait for this shuttle to return first.';
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
-  if (craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for ' + cr(DRILL_PACK) + '.';
-  if (!game.inPort || game.world !== s.near)
-    return s.ring === 'deep' ? 'She must lie at ' + s.near[0].toUpperCase() + s.near.slice(1) + ' to work it.' : 'She must lie at Ceres to work it.';
+  if (drill && craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for ' + cr(DRILL_PACK) + '.';
+  if (!game.inPort || game.world !== near) return 'She must lie at ' + near[0].toUpperCase() + near.slice(1) + ' to ' + to + '.';
   if (runsOf(game).length >= roster(game).seats)
     return mateAt(game, 'pilot') ? 'All pilots are busy. Recall a craft or hire another shuttle pilot.' : 'One craft out at a time without a shuttle pilot.';
+}
+/** Why a craft cannot be sent to a site now, or nothing. */
+export function digHold(game: Game, index: number, id: string) {
+  const s = siteOf(id);
+  const deed = game.deeds.find((d) => d.site === id);
+  if (!game.craft[index] || !s) return 'No such craft or site.';
+  if (!deed) return 'You hold no deed of ' + s.name + '.';
+  const hold = craftHold(game, index, s.near, true, 'work it');
+  if (hold) return hold;
   if (leftIn(game, deed) <= 0) return s.name + ' is empty.';
   if (freePods(game) < 1) return 'The hold is full.';
 }
@@ -280,6 +306,8 @@ export function recall(game: Game, index: number): Did {
 export function settleDigs(game: Game): Game {
   let next = game;
   for (let i = 0; i < next.craft.length; i++) {
+    // An errand is not a dig: `prospecting.ts` settles it.
+    if (next.craft[i].away?.task) continue;
     let guard = 0;
     while (next.craft[i].away && next.craft[i].away!.until <= next.at && guard++ < 400) {
       const craft = next.craft[i];

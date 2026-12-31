@@ -238,7 +238,8 @@ export function dismiss(game: Game, town: TownId, id: string): Did {
   const mate = game.crew.find((m) => m.id === id);
   if (!mate) return no('They are not aboard.');
   if (game.shuttle?.runs.some((run) => run.pilot === id)) return no(mate.name + ' is flying a shuttle. Wait for the return.');
-  if (game.craft.some((c) => c.away?.pilot === id)) return no(mate.name + ' is mining. Recall the craft first.');
+  const flown = game.craft.find((c) => c.away?.pilot === id)?.away;
+  if (flown) return no(mate.name + ' is ' + (flown.task === 'survey' ? 'out on a survey' : flown.task === 'core' ? 'out for a core' : 'mining') + '. Recall the craft first.');
   const share = payOff(game, mate);
   const paid = share ? pay(game, 'Wages', say.booking('paidOff', { name: mate.name }), share) : did(game);
   if ('no' in paid) return no(answer(game, town, 'bar', 'short', 'Pay ' + mate.name + ' the ' + cr(share) + ' owed first. ' + paid.no));

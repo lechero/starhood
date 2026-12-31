@@ -1,7 +1,16 @@
 import { berthFee } from './harbour';
 import { LEDGER_ROWS, note } from './money';
 import { chapters, type Chapter, type Order } from './story-script';
-import { cr, dayOf, daysOf, type Game } from './types';
+import { cr, dayOf, daysOf, type Game, type StoryState } from './types';
+
+/** The telling the chapter numbers belong to. The first had six chapters: prospecting and the base came in between with the second. */
+export const SCRIPT = 2;
+/** A story begun under the first telling, carried over: its last chapter is the eighth now, and the sixth is new to it. */
+export function retold(story: StoryState): StoryState {
+  if (story.script === SCRIPT) return story;
+  if (story.chapter < 6) return { ...story, script: SCRIPT };
+  return { ...story, script: SCRIPT, chapter: 6, read: Math.min(story.read, 5), done: story.done.map((id) => (id.startsWith('6:') ? '8:' + id.slice(2) : id)) };
+}
 
 /** The chapter the story stands at, or nothing once it is left. */
 export const chapterOf = (game: Game): Chapter | undefined =>

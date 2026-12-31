@@ -4,7 +4,9 @@ import { accept, firstOffers, load } from './jobs';
 import { portSkip, portStop, portTime, remaining, skipSeconds } from './port-clock';
 import { unchartedProfile } from './profile';
 import { facts, lying, ok } from './test-kit';
-import { HOUR } from './types';
+import { HOUR, type Game } from './types';
+import { dig } from './claims';
+import { freePods } from './goods';
 
 it('allows a partial wait and stops precisely when the loaders finish', () => {
   const g = lying();
@@ -25,6 +27,24 @@ it('allows a partial wait and stops precisely when the loaders finish', () => {
   expect(done.busy).toBeUndefined();
   expect(done.owed).toBeGreaterThan(part.owed);
   expect(done.jobs[0].loaded).toBe(true);
+});
+
+it('waits for a full hold once she has dug before, and for the rig and the room at a base', () => {
+  const g: Game = { ...lying('occator'), craft: [{ kind: 'wren', name: 'Wren One', pack: 'drill' }], deeds: [{ site: 'haulani-rim', day: 0, price: 1_800, taken: 0, state: 'held' }] };
+  const first = ok(dig(g, 0, 'haulani-rim'));
+  expect(portStop(first)).toEqual({ until: first.craft[0].away!.until, label: 'Wren One returns' });
+  const again = { ...first, tally: { ...first.tally, dug: 2 } };
+  const stop = portStop(again)!;
+  expect(stop.label).toBe('Wren One fills the hold');
+  const full = tick(again, facts(stop.until, 'ceres', 'parked'));
+  expect(full.craft[0].away).toBeUndefined();
+  expect(freePods(full)).toBe(0);
+  expect(freePods(tick(again, facts(stop.until - 60, 'ceres', 'parked')))).toBeGreaterThan(0);
+  const outpost = { ready: 9 * HOUR, pods: 0, at: 9 * HOUR, works: [], seen: 0 };
+  const deed = { ...g.deeds[0], outpost };
+  expect(portStop({ ...g, deeds: [deed] })).toEqual({ until: 9 * HOUR, label: 'Haulani Rim opens' });
+  const base = { cut: 0, rooms: [{ id: 'shaft' as const, since: 0, ready: 5 * HOUR }] };
+  expect(portStop({ ...g, deeds: [{ ...deed, outpost: { ...outpost, ready: 0 }, base }] })).toEqual({ until: 5 * HOUR, label: 'Shaft opens' });
 });
 
 it('keeps an earlier event ahead of queued work', () => {

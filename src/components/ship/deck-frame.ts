@@ -84,6 +84,8 @@ export interface DeckFrame {
   /** Say who answers when the deck is asked for a board that is Aurora's.
    * `toggle` is a key or a button: asked twice, it closes. Otherwise it opens. */
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
+  /** Say who answers when a mark her game put on the orbital chart is picked, by the id the game gave it. */
+  marks: (answer: (id: string) => void) => void;
   /** Plot a world and optionally a specific local berth or fleet rendezvous. */
   course: (to: string, stop?: string, drive?: number) => void;
   /** Hold the clock without changing orders. Insets leave the deck canvas visible. */

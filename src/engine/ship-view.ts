@@ -131,6 +131,7 @@ import { harbour } from './harbour';
 import { dialHarbour } from './harbour-chart';
 import { harbourCraft } from './harbour-craft';
 import { fleetKey, unitOf } from './capitals';
+import { furthestWork } from './field-chart';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
 import type { Capital } from './capital-table';
@@ -1466,6 +1467,8 @@ export function shipView(
         flags?: import('./chart-flags').ChartFlags;
         // How many other ships lie docked at a station, for the orbital chart.
         docked?: (station: string) => number;
+        // The loose rock a game draws round a world, and what is held there.
+        field?: (world: string) => import('../lib/flight/chart-field').FieldPicture | undefined;
         // The Manage board's books, inked over the stations of the orbital chart.
         economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
@@ -1962,6 +1965,7 @@ export function shipView(
             picked,
             hullSize,
             centerHost: berthOrbit,
+            outKm: berthOrbit && layers.field ? furthestWork(layers.field(center)) : undefined,
             shipOrigin: !!action,
             portTraffic: !!layers.tender && navigationInk && !operations && !battle && !surfaceId && chartWeight === 1,
             radius: action ? Math.min(scope.clientWidth, scope.clientHeight) * 0.43 : battleOverview ? Math.min(fw, fh) * 0.39 : held?.radius,
@@ -2999,6 +3003,7 @@ export function shipView(
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
                 docked: battle ? undefined : layers.docked,
+                field: battle ? undefined : layers.field,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,

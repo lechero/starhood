@@ -1,6 +1,6 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { buy, freePods, goodsNames, prices, sell } from '~/lib/uncharted/goods';
+import { buy, freePods, goodsNames, ownPods, prices, sell } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, goodsIds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
@@ -16,10 +16,24 @@ const tabs = [
   { id: 'prices', label: 'Port prices', icon: 'ledger' },
 ] as const;
 
-export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
+export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: string }) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [view, setView] = createSignal<typeof tabs[number]['id']>('buy');
   const [amount, setAmount] = createSignal(5);
+  // Pip means one pod of goods: open the side of the counter it is on, with enough pods to a deal.
+  createEffect(
+    () => {
+      const goods = goodsIds.find(id => id === props.ui.aim());
+      if (!goods) return;
+      const own = towns[props.town].wants.includes(goods) ? ownPods(game(), goods) : 0;
+      return { view: own ? 'sell' as const : 'buy' as const, pods: own || Math.min(8, freePods(game())) };
+    },
+    (aim, before) => {
+      if (!aim || before) return;
+      setView(aim.view);
+      setAmount([1, 5, 10, 20].find(n => n >= aim.pods) ?? 20);
+    },
+  );
   const selling = () => view() === 'sell';
   const lots = () => selling() ? towns[props.town].wants : towns[props.town].sells;
   const trade = (goods: GoodsId, pods: number) => {
@@ -44,7 +58,7 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
         </div>
         <div class="uc-office-grid">
           <For each={lots()}>{goods =>
-            <Lot game={game()} town={props.town} goods={goods} selling={selling()} amount={amount()} onTrade={trade} />
+            <Lot game={game()} town={props.town} goods={goods} selling={selling()} amount={amount()} pick={props.pick === goods} onTrade={trade} />
           }</For>
         </div>
       </Show>
@@ -53,7 +67,7 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId }) {
 }
 
 function Lot(props: {
-  game: Game; town: TownId; goods: GoodsId; selling: boolean; amount: number;
+  game: Game; town: TownId; goods: GoodsId; selling: boolean; amount: number; pick?: boolean;
   onTrade: (goods: GoodsId, pods: number) => void;
 }) {
   const quote = createMemo(() => dealQuote(props.game, props.town, props.goods, props.amount, props.selling));
@@ -64,7 +78,7 @@ function Lot(props: {
     action() + ' ' + name(), quote().pods ? quantity() + ' for ' + cr(quote().total) : undefined, quote().off,
   ].filter(Boolean).join(' · ');
   return (
-    <article class="uc-office-card uc-lot" data-sell={props.selling} aria-label={name()}>
+    <article class="uc-office-card uc-lot" data-pick={props.pick} data-sell={props.selling} aria-label={name()}>
       <header>
         <img src={freightOf(props.goods).small} alt="" />
         <div><b>{cr(quote().unit)}</b><small>First pod</small></div>

@@ -1,5 +1,8 @@
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
+import { lastTrip, siteOf } from './claims';
+import { isRock } from './rocks';
+import { cutting, rooms } from './rooms';
 import { DAY, HOUR, type Game } from './types';
 
 export interface PortStop { until: number; label: string }
@@ -25,7 +28,16 @@ export function portStop(g: Game): PortStop | undefined {
   const run = runsOf(g)[0];
   if (run) stops.push({ until: run.until, label: 'Shuttle return' });
   for (const craft of g.craft) {
-    if (craft.away) stops.push({ until: craft.away.until, label: craft.name + ' returns' });
+    if (!craft.away) continue;
+    // After the first load the trips run into each other: stop when the hold is full, not at every pod.
+    const until = lastTrip(g, craft);
+    stops.push({ until, label: craft.name + (until > craft.away.until ? ' fills the hold' : ' returns') });
+  }
+  for (const deed of g.deeds) {
+    // A rig going up, or the room under the drill.
+    if (deed.outpost && deed.outpost.ready > g.at) stops.push({ until: deed.outpost.ready, label: isRock(deed.site) ? 'Rig on ' + siteOf(deed.site)?.name + ' stands' : siteOf(deed.site)?.name + ' opens' });
+    const room = cutting(deed);
+    if (room && room.ready > g.at) stops.push({ until: room.ready, label: rooms[room.id].name + ' opens' });
   }
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });
   return stops.sort((a, b) => a.until - b.until)[0];

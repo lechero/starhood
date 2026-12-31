@@ -43,6 +43,7 @@ import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
 import { drawStarports, surfaceFlights } from './starport-traffic';
+import { drawField } from './field-chart';
 import { chartHarbour } from './harbour-chart';
 import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
@@ -152,7 +153,7 @@ export function localFrame(
   selection: string,
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
-  follow?: ChartFocus & { centerHost?: boolean; portTraffic?: boolean; shipOrigin?: boolean },
+  follow?: ChartFocus & { centerHost?: boolean; outKm?: number; portTraffic?: boolean; shipOrigin?: boolean },
   // The working traffic, for the ships of the fleet that are on a run.
   traffic?: Harbour,
   blocks?: { pin?: GridPin; mix: number },
@@ -164,7 +165,8 @@ export function localFrame(
   // Fit the inner docking ring during a skip. Leave enough room for
   // the docked ship at the narrowest edge of a phone.
   const reach = follow?.centerHost
-    ? ring.radius * (Math.min(width, height) < 510 ? 1.18 : 1.09)
+    // A craft out past the berths stays in sight until she is back.
+    ? Math.max(ring.radius * (Math.min(width, height) < 510 ? 1.18 : 1.09), (follow.outKm ?? 0) * 1.14)
     : blocks ? Math.min(LOCAL_LIMIT_KM, Math.max(nearOrbitKm(ring.host.radiusKm), span)) : span;
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const wide = !blocks && zoom > NAV_WIDE;
@@ -612,6 +614,8 @@ export function drawLocal(
       economy?: EconomyInk;
       // How many other ships lie docked at a station.
       docked?: (station: string) => number;
+      // The loose rock a game draws round a world, and what is held there.
+      field?: (world: string) => import('../lib/flight/chart-field').FieldPicture | undefined;
       // The way ahead of her and what she is flown at, while the helm is in hand.
       helm?: HelmInk;
     },
@@ -1462,6 +1466,20 @@ export function drawLocal(
           if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
         }
       }
+    }
+    const field = layers.field?.(id);
+    if (field) {
+      hits.push(...drawField(ctx, field, {
+        ring, elapsed: s.state.elapsed, ship: subtract(s.state.position, ring.position), project, onChart, small,
+        reserve: (p, w) => labels.push({ ...p, w, h: w }),
+        label(p, text, color, gap, key, tag) {
+          const before = labels.length;
+          label(p, text, color, gap, key, tag);
+          if (labels.length === before) return false;
+          hits.push({ id: key, ...labels.at(-1)! });
+          return true;
+        },
+      }));
     }
     const ports = frame.piers ?? frame.facilities
       .map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot, span: 0, alongside: false }))

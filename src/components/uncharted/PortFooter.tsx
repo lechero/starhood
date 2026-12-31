@@ -37,7 +37,7 @@ export function PortFooter(props: {
   });
   return (
     <footer class="uc-port-foot">
-      <ShorePip advice={advice()} fallback={props.fallback} onGuide={props.onGuide} />
+      <ShorePip advice={advice()} fallback={props.fallback} town={game().call?.town} place={props.ui.place()} onGuide={props.onGuide} />
       {props.children}
       <PortClock deck={props.deck} ui={props.ui} room={props.room} />
     </footer>

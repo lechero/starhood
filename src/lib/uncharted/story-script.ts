@@ -1,7 +1,9 @@
+import { isRock, rockOf } from './rocks';
+import { hasRoom, kitPods, missing, RIG, roomFor } from './rooms';
 import { magpie } from './ship';
 import type { Game, Job, PlaceId, TownId } from './types';
 
-// The story "Uncharted": six chapters, each a card to read and orders that
+// The story "Uncharted": eight chapters, each a card to read and orders that
 // tick themselves off from what the game shows. They can be met in any
 // order, and the story can be left without losing the flight.
 
@@ -10,7 +12,7 @@ export interface Order {
   text: string;
   hint: string;
   /** Where it is done: a place of a town, the town itself, the course sheet or a board aboard. */
-  go?: PlaceId | 'town' | 'course' | 'ship';
+  go?: PlaceId | 'town' | 'course' | 'ship' | 'belt';
   at?: TownId;
   /** For the course sheet: the world to lay the course to. */
   to?: string;
@@ -33,6 +35,8 @@ const earned = (game: Game) => game.ledger.some((r) => (r.kind === 'Fare' || r.k
 export const moonDelivery = (j: Job) => j.first && j.loaded && !j.recipient && j.from === 'highport' && j.to === 'shackleton';
 /** She has left a port since the story began. */
 const sailed = (game: Game) => game.tally.casts > 0;
+/** The rocks she found and filed herself. */
+const rocks = (game: Game) => game.deeds.filter((d) => isRock(d.site));
 
 export const chapters: Chapter[] = [
   {
@@ -84,6 +88,11 @@ export const chapters: Chapter[] = [
       },
       { id: 'shuttle', text: 'Launch and recover the shuttle', hint: 'Every trip ashore is flown in the Wren. Go ashore and come back aboard.', go: 'town', met: (g) => g.tally.shuttleRuns > 0 },
       { id: 'reach-mars', text: 'Reach Phobos Yard', hint: 'Lay a course for Mars. Count the days against her stores.', go: 'course', to: 'mars', met: (g) => been(g, 'phobos-yard') },
+      {
+        id: 'mars-paid', text: 'Hand over the Mars cargo', hint: 'Choose Hand over at Phobos Yard’s Job board. The next leg is paid for with this one.', go: 'jobs', at: 'phobos-yard',
+        met: (g) => been(g, 'phobos-yard') && !g.jobs.some((j) => j.to === 'phobos-yard'),
+        moot: (g) => been(g, 'occator'),
+      },
     ],
   },
   {
@@ -108,21 +117,47 @@ export const chapters: Chapter[] = [
     title: 'First claim',
     where: 'Ceres',
     card:
-      'I found the claims office at Occator Exchange. They still keep the deeds on paper, Captain. I’ll need you to go in. An assay costs extra, but it tells us what we’re buying. Pick a claim, fit the Wren with a drill and send her out from the Ship board. When she brings the first ore home, we can sell a cargo we dug ourselves.',
+      'I found the claims office at Occator Exchange. They still keep the deeds on paper, Captain. I’ll need you to go in. An assay costs extra, but it tells us what we’re buying. Pick a claim, fit the Wren with a drill and send her out from the Belt board. When she brings the first ore home, we can sell a cargo we dug ourselves.',
     orders: [
       { id: 'office', text: 'Visit the claims office', hint: 'Occator Exchange has the registrar’s office.', go: 'claims', at: 'occator', met: (g) => seenPlace(g, 'claims') },
       { id: 'deed', text: 'Buy a claim', hint: 'The cheapest paper in the cabinet is ground on Ceres itself.', go: 'claims', at: 'occator', met: (g) => g.deeds.length > 0 || g.tally.dug > 0 },
-      { id: 'ore', text: 'Bring the first ore aboard', hint: 'The outfitter fits a drill pack to the Wren. Send her out from the Ship board.', go: 'ship', met: (g) => g.tally.dug > 0 },
+      { id: 'ore', text: 'Bring the first ore aboard', hint: 'The outfitter fits a drill pack to the Wren. Send her out from the Belt board.', go: 'belt', met: (g) => g.tally.dug > 0 },
       { id: 'sold', text: 'Sell it', hint: 'The exchange hall buys ice and ore. Mars and Earth pay more.', go: 'exchange', met: (g) => g.tally.oreSold > 0 },
     ],
   },
   {
     n: 6,
+    title: 'Off the paper',
+    where: 'The Ceres drift',
+    card:
+      'Everyone at the claims office buys from the same cabinet, Captain. The rocks that aren’t in it cost less, because nobody has looked. Three regions round Ceres are close enough for the Wren. A survey gives us size, colour and spin. A core tells us what’s inside. If it’s worth having, we file it and it’s ours. Some of them will be plain rock. I’ve left room in the log for those too.',
+    orders: [
+      { id: 'survey', text: 'Survey a region round Ceres', hint: 'Open the Belt board and send the Wren to The Shallows. She needs no drill to look.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.length },
+      { id: 'core', text: 'Bring back a core', hint: 'Pick a rock that turns fast: it is one solid piece. The Wren needs her drill pack for this.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.some((f) => f.cored) },
+      { id: 'file', text: 'Put your own rock on paper', hint: 'When a core shows ore, the registrar at Occator Exchange files the rock in your name.', go: 'claims', at: 'occator', met: (g) => rocks(g).length > 0 },
+    ],
+  },
+  {
+    n: 7,
+    title: 'A roof of stone',
+    where: 'A rock with your name on it',
+    card:
+      'The office won’t send builders to a rock it has never heard of, so we’ll raise the rig ourselves. The outfitter at Occator Exchange has every part and knows it. Once the rig stands, we can cut a shaft and open rooms off it. A few metres of stone stop as much radiation as all the air over Earth. Nobody has lived in that rock before. I’d like to be the one who logs the first door.',
+    orders: [
+      { id: 'parts', text: 'Get the parts for a rig', hint: 'Three machinery, three metals and one power cell. The outfitter at Occator Exchange sells what we lack.', go: 'yard', at: 'occator', met: (g) => !kitPods(missing(g, RIG)) || rocks(g).some((d) => d.outpost) },
+      { id: 'rig', text: 'Raise the rig on your rock', hint: 'Open the Belt board, pick your rock and choose Raise the rig. It digs by itself once it stands.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => d.outpost) },
+      { id: 'shaft', text: 'Cut a shaft', hint: 'One machinery and two metals. Only a solid rock takes a shaft.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => hasRoom(d, 'shaft')) },
+      { id: 'room', text: 'Open the first room', hint: 'A vault keeps ore from jumpers. Quarters let miners live in and dig more.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => (d.base?.cut ?? 0) > 1) },
+    ],
+  },
+  {
+    n: 8,
     title: 'Your own account',
     where: 'Anywhere',
     card:
-      `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has bought you a mine. I have three suggestions for the log. Own three claims, fit a faster drive and call at Rheasilvia Works on Vesta. The crew have their own ideas, of course. Where do you want to go, Captain?`,
+      `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has found you one of your own, with a roof and a door. I have four suggestions for the log. Fill every room your rock will hold, own three claims, fit a faster drive and call at Rheasilvia Works on Vesta. The crew have their own ideas, of course. Where do you want to go, Captain?`,
     orders: [
+      { id: 'full', text: 'Open every room a rock will hold', hint: 'The bigger the rock, the more rooms it takes. One is cut at a time, and the drill goes on while we fly.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => (d.base?.cut ?? 0) > roomFor(rockOf(d.site)?.metres ?? Infinity)) },
       { id: 'three', text: 'Own three claims', hint: 'The office changes its list every six days.', go: 'claims', at: 'occator', met: (g) => g.deeds.length >= 3 },
       { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
       { id: 'vesta', text: 'Reach Vesta', hint: 'Lay a course for Vesta. Rheasilvia Works sells fuel and stores for the way back.', go: 'course', to: 'vesta', met: (g) => been(g, 'rheasilvia') || g.tally.far.includes('vesta') },

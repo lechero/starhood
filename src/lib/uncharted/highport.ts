@@ -7,7 +7,9 @@ export const openingCall = (g: Game) =>
 
 export interface ShoreAdvice {
   text: string;
-  door?: 'harbour' | 'jobs';
+  /** Where the button leads: a counter, or back aboard. */
+  door?: PlaceId | 'aboard';
+  /** The job, site, part or craft at the counter that Pip means. */
   pick?: string;
 }
 

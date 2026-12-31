@@ -4,6 +4,7 @@ import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
+import { beltField } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
 import { dockedAt } from './lounge';
@@ -69,7 +70,12 @@ function flags(game: Game) {
   }
   const worlds = Object.entries(held);
   if (!worlds.length) return;
-  return Object.fromEntries(worlds.map(([world, names]) => [world, names.length > 1 ? names.length + ' claims of yours' : 'Your claim · ' + names[0]]));
+  return Object.fromEntries(worlds.map(([world, names]) => {
+    // A base cut into a rock is home: its name goes first.
+    const base = game.deeds.find((deed) => deed.base?.cut && siteOf(deed.site)?.near === world);
+    if (base) return [world, 'Your base · ' + siteOf(base.site)!.name + (names.length > 1 ? ' and ' + (names.length - 1) + ' more' : '')];
+    return [world, names.length > 1 ? names.length + ' claims of yours' : 'Your claim · ' + names[0]];
+  }));
 }
 
 export const unchartedGame: DeckGame<Game> = {
@@ -77,6 +83,7 @@ export const unchartedGame: DeckGame<Game> = {
   place,
   flags,
   docked: dockedAt,
+  field: beltField,
   mass: massOf,
   instruments,
   drives: (game, passage) => passage ? sheet(game).drives : [...LOW_DRIVES, ...sheet(game).drives],

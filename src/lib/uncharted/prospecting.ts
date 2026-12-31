@@ -1,0 +1,180 @@
+import { craftHold, MAX_DEEDS, officeOf, siteOf, trueReserve } from './claims';
+import { credit, mateAt } from './crew';
+import { note, pay } from './money';
+import { regions, regionsOf, rockOf, rocksIn, spinWords, type Region, type RegionId, type Rock } from './rocks';
+import { pilotSkill, roster } from './shuttle-roster';
+import { towns } from './towns';
+import { cr, dayOf, did, no, HOUR, type Did, type Errand, type Find, type Game, type Prospects } from './types';
+
+// Looking for a rock of her own. A Wren goes out from the berth to a region
+// and comes back with a few rocks on the plot. It goes out again with a drill
+// and brings a core of one. What the core says decides whether the rock is
+// worth a filing fee. Both trips cost hours and nothing else.
+
+/** Rocks one survey looks at. The survey sensor suite sees one more. */
+export const LOOK = 3;
+export const CORE_HOURS = 4;
+/** What a filing costs, as a share of what the registrar would ask for the paper. */
+export const FILE_SHARE = 0.2;
+export const FILE_LEAST = 200;
+
+const nothing: Prospects = { seen: {}, finds: [] };
+export const prospectsOf = (game: Pick<Game, 'prospects'>) => game.prospects ?? nothing;
+export const regionsHere = (game: Pick<Game, 'world' | 'inPort'>) => (game.inPort ? regionsOf(game.world) : []);
+export const unseen = (game: Game, region: RegionId) => regions[region].rocks - Math.min(regions[region].rocks, prospectsOf(game).seen[region] ?? 0);
+const errandId = (region: RegionId) => 'region/' + region;
+/** The region a craft is surveying, or the rock it is coring. */
+export const errandName = (away: { site: string }) =>
+  away.site.startsWith('region/') ? (regions[away.site.slice(7) as RegionId]?.name ?? 'the drift') : (rockOf(away.site)?.name ?? siteOf(away.site)?.name ?? 'a claim');
+
+export interface FindRow extends Find {
+  rock: Rock;
+  region: Region;
+  /** She holds the deed. */
+  filed: boolean;
+}
+/** What has been found round a world, the newest first. */
+export function findsAt(game: Game, world?: string): FindRow[] {
+  return prospectsOf(game).finds.flatMap((find) => {
+    const rock = rockOf(find.id);
+    if (!rock || (world && regions[rock.region].near !== world)) return [];
+    return [{ ...find, rock, region: regions[rock.region], filed: game.deeds.some((d) => d.site === find.id) }];
+  }).reverse();
+}
+
+const pilotOf = (game: Game) => roster(game).pilot?.id;
+/** Hours a craft is gone. A pilot who knows the drift is quicker about it. */
+export const errandHours = (game: Game, task: Errand, region: Region) =>
+  Math.round(((task === 'survey' ? region.hours : CORE_HOURS) / (1 + 0.1 * pilotSkill(game, pilotOf(game)))) * 10) / 10;
+/** The first craft that could go, or the reason none can. */
+export function craftFor(game: Game, near: Region['near'], drill: boolean): { index: number; hold?: string } {
+  let hold: string | undefined;
+  for (let index = 0; index < game.craft.length; index++) {
+    const why = craftHold(game, index, near, drill, drill ? 'core a rock there' : 'survey there');
+    if (!why) return { index };
+    // A fighter that cannot dig is no answer while a Wren has a better one.
+    if (!hold || game.craft[index].kind !== 'fighter') hold ??= why;
+  }
+  return { index: -1, hold: hold ?? 'She carries no craft.' };
+}
+
+function send(game: Game, index: number, site: string, task: Errand, hours: number): Game {
+  const away = { site, since: game.at, until: game.at + hours * HOUR, pods: 0, goods: siteOf(site)?.ore ?? ('basalt' as const), pilot: pilotOf(game), task };
+  return { ...game, craft: game.craft.map((c, i) => (i === index ? { ...c, away } : c)) };
+}
+
+export function surveyHold(game: Game, id: RegionId) {
+  const region = regions[id];
+  if (!unseen(game, id)) return 'Every rock in ' + region.name + ' is on the plot already.';
+  if (game.craft.some((c) => c.away?.site === errandId(id))) return 'A craft is out there now.';
+  return craftFor(game, region.near, false).hold;
+}
+/** Send a craft to look at the next few rocks of a region. */
+export function survey(game: Game, id: RegionId): Did {
+  const hold = surveyHold(game, id);
+  if (hold) return no(hold);
+  const region = regions[id];
+  const { index } = craftFor(game, region.near, false);
+  const hours = errandHours(game, 'survey', region);
+  return did(send(game, index, errandId(id), 'survey', hours), game.craft[index].name + ' is away to ' + region.name + '. Back in ' + hours + ' h with ' + Math.min(looks(game), unseen(game, id)) + ' rocks on the plot.');
+}
+export const looks = (game: Pick<Game, 'equipment'>) => LOOK + (game.equipment?.suite ? 1 : 0);
+
+export function coreHold(game: Game, id: string) {
+  const find = prospectsOf(game).finds.find((f) => f.id === id);
+  const rock = rockOf(id);
+  if (!find || !rock) return 'That rock is not on the plot.';
+  if (find.cored) return rock.name + ' has been cored.';
+  if (game.craft.some((c) => c.away?.site === id)) return 'A craft is drilling it now.';
+  return craftFor(game, regions[rock.region].near, true).hold;
+}
+/** Send a craft with a drill for a core. */
+export function core(game: Game, id: string): Did {
+  const hold = coreHold(game, id);
+  if (hold) return no(hold);
+  const rock = rockOf(id)!;
+  const region = regions[rock.region];
+  const { index } = craftFor(game, region.near, true);
+  const hours = errandHours(game, 'core', region);
+  return did(send(game, index, id, 'core', hours), game.craft[index].name + ' is away to ' + rock.name + ' with the drill. The core is back in ' + hours + ' h.');
+}
+
+const list = (names: string[]) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+/** Bring home the craft whose errand is done, and write down what it saw. */
+export function settleErrands(game: Game): Game {
+  let next = game;
+  game.craft.forEach((craft, i) => {
+    const away = craft.away;
+    if (!away?.task || away.until > next.at) return;
+    next = { ...next, craft: next.craft.map((c, j) => (j === i ? { ...c, away: undefined } : c)), tally: { ...next.tally, shuttleRuns: next.tally.shuttleRuns + 1 } };
+    if (away.pilot) next = credit(next, 'pilot', 1, away.pilot);
+    next = away.task === 'survey' ? plotted(next, craft.name, away.site.slice(7) as RegionId) : cored(next, craft.name, away.site);
+  });
+  return next;
+}
+function plotted(game: Game, craft: string, id: RegionId): Game {
+  const region = regions[id];
+  if (!region) return game;
+  const before = prospectsOf(game);
+  const from = before.seen[id] ?? 0;
+  const fresh = rocksIn(game, id).slice(from, from + looks(game));
+  const names = fresh.map((rock) => rockOf(rock)!.name);
+  const day = dayOf(game.at);
+  return note(
+    { ...game, prospects: { seen: { ...before.seen, [id]: from + fresh.length }, finds: [...before.finds, ...fresh.map((rock) => ({ id: rock, day }))] } },
+    craft + ' is back from ' + region.name + ' with ' + (names.length === 1 ? 'one more rock' : names.length + ' rocks') + ' on the plot: ' + list(names) + '.',
+  );
+}
+/** How far from the truth a core may be: a prospector reads it closer. */
+export const coreSpread = (game: Pick<Game, 'crew'>) => (mateAt(game, 'prospector') ? 0.1 : 0.3);
+function cored(game: Game, craft: string, id: string): Game {
+  const rock = rockOf(id);
+  if (!rock) return game;
+  const before = prospectsOf(game);
+  let next: Game = { ...game, prospects: { ...before, finds: before.finds.map((f) => (f.id === id ? { ...f, cored: true } : f)) } };
+  next = credit(next, 'prospector', 5);
+  if (!rock.site) return note(next, craft + ' is back with a core of ' + rock.name + '. Nothing in it but rock.');
+  const real = trueReserve(next, rock.site);
+  const spread = coreSpread(next);
+  const low = Math.max(1, Math.round(real * (1 - spread)));
+  const high = Math.round(real * (1 + spread));
+  next = { ...next, assays: { ...next.assays, [id]: { day: dayOf(next.at), low, high } } };
+  return note(
+    next,
+    craft + ' is back with a core of ' + rock.name + ': ' + oreWords[rock.site.ore] + ', ' + low + ' to ' + high + ' pods. ' +
+      (rock.solid ? 'The core is one piece all through. A base could stand in it.' : 'The core came up in crumbs. It will take a rig, but no rooms.'),
+  );
+}
+const oreWords: Partial<Record<string, string>> = { hydrate: 'hydrated ore', ice: 'water ice', 'iron-nickel': 'iron-nickel', basalt: 'basalt', pgm: 'platinum group metal' };
+
+/** What the office asks to put a rock on paper. */
+export const fileFee = (rock: Rock) => (rock.site ? Math.max(FILE_LEAST, Math.round((rock.site.price * FILE_SHARE) / 50) * 50) : 0);
+export function fileHold(game: Game, id: string) {
+  const rock = rockOf(id);
+  const find = prospectsOf(game).finds.find((f) => f.id === id);
+  if (!rock || !find) return 'That rock is not on the plot.';
+  if (game.deeds.some((d) => d.site === id)) return rock.name + ' is yours already.';
+  if (!find.cored) return 'The office wants to see a core first.';
+  if (!rock.site) return 'There is nothing in ' + rock.name + ' to file.';
+  const { cabinet } = towns[officeOf(game)];
+  if (!game.call || !towns[game.call.town].cabinet) return 'A rock is filed at a claims office. Occator Exchange has one.';
+  if (cabinet?.unchecked) return 'This table keeps no record. File it at Occator Exchange or Rheasilvia Works.';
+  if (cabinet?.rings && !cabinet.rings.includes(rock.site.ring)) return 'This registrar keeps the deep belt. Rocks round Ceres are filed at Occator Exchange.';
+  if (game.deeds.length >= MAX_DEEDS) return 'Eight deeds is the limit. Hand one back first.';
+}
+/** Put a rock on paper: from then on it is a claim like any other. */
+export function file(game: Game, id: string): Did {
+  const hold = fileHold(game, id);
+  if (hold) return no(hold);
+  const rock = rockOf(id)!;
+  const fee = fileFee(rock);
+  const paid = pay(game, 'Claim', 'Filed ' + rock.name, fee);
+  if ('no' in paid) return paid;
+  return did(
+    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price: fee, taken: 0, state: 'held' }] },
+    rock.name + ' is on paper in your name for ' + cr(fee) + '. Nobody has ever owned it before.',
+  );
+}
+
+/** What can be read off a rock before anyone has touched it. */
+export const seenWords = (rock: Rock) => rock.metres + ' m, one turn in ' + spinWords(rock.spin);

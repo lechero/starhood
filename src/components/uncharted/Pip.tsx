@@ -8,7 +8,8 @@ import { phobosFreight } from '~/lib/uncharted/shakedown';
 import { Icon } from './icons';
 import { people, stationNames } from '~/lib/uncharted/crew';
 import type { unread } from '~/lib/uncharted/story';
-import type { Game } from '~/lib/uncharted/types';
+import { placeName, towns } from '~/lib/uncharted/towns';
+import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { Destination } from './CourseReview';
@@ -34,7 +35,7 @@ function PipFace(props: { open: boolean; toggle: () => void }) {
   );
 }
 
-export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuide?: () => void }) {
+export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?: TownId; place?: string; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
   // In a narrow department Pip shares the card's space. Mark the hint on
   // the key and let the captain open it without covering the first action.
@@ -47,7 +48,12 @@ export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; onGuid
     return () => media.removeEventListener('change', update);
   });
   const open = () => choice() ?? (!!props.advice && !(props.onGuide && compact()));
-  const label = () => props.advice?.door === 'harbour' ? 'Harbour office' : props.advice?.door === 'jobs' ? 'Job board' : 'Find job';
+  const label = () => {
+    const door = props.advice?.door;
+    if (door === 'aboard') return 'Back aboard';
+    if (door) return door === 'harbour' ? 'Harbour office' : door === 'jobs' ? 'Job board' : props.town ? placeName(towns[props.town], door) : 'Go there';
+    return !props.place || props.place === 'jobs' ? 'Find job' : 'Show me';
+  };
   return (
     <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-hint={!!props.advice} data-open={open()}>
       <PipFace open={open()} toggle={() => setChoice(!open())} />

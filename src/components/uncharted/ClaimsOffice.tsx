@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
@@ -14,6 +14,7 @@ import {
   collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
 } from '~/lib/uncharted/outposts';
 import { freightOf } from '~/lib/uncharted/port-kit';
+import { isRock } from '~/lib/uncharted/rocks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
@@ -21,11 +22,13 @@ import { BeltMap } from './BeltMap';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { Deed } from './Deed';
+import { Finds } from './Finds';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 
 const tabs = [
   { id: 'sites', label: 'Sites', icon: 'claim' },
+  { id: 'finds', label: 'Finds', icon: 'bench' },
   { id: 'deeds', label: 'Deeds', icon: 'deed' },
   { id: 'map', label: 'Map', icon: 'decks' },
 ] as const;
@@ -39,6 +42,7 @@ interface OfficeProps {
   ui: Ui;
   town: TownId;
   handed: HandedBack[];
+  pick?: string;
   onHandBack: (deed: Claim) => void;
   onLeave: () => void;
 }
@@ -54,6 +58,15 @@ export function ClaimsOffice(props: OfficeProps) {
   const alerts = createMemo(() => warnings(game()));
   const selected = createMemo(() => game().deeds.find(d => d.site === chosen()) ?? game().deeds[0]);
   const mapped = createMemo(() => sites().find(s => s.id === pin()));
+  // What Pip means: a paper in the cabinet, a rock on the plot, or a deed of hers.
+  createEffect(
+    () => props.ui.aim(),
+    aim => {
+      if (!aim) return;
+      if (isRock(aim)) setView('finds');
+      else if (siteOf(aim)) setView('sites');
+    },
+  );
   const onTab = (next: View) => {
     pick(undefined);
     setView(next);
@@ -94,7 +107,7 @@ export function ClaimsOffice(props: OfficeProps) {
           {towns[props.town].cabinet?.unchecked && ' Deeds here are unregistered. Only this table takes them back.'}</p>
         <div class="uc-office-grid">
           <For each={sites()} fallback={<p class="uc-counter-note">No sites for sale today.</p>}>{site =>
-            <article class="uc-office-card uc-contract uc-site" aria-label={site.name}>
+            <article class="uc-office-card uc-contract uc-site" data-pick={props.pick === site.id} aria-label={site.name}>
               <div class="uc-job-preview">
                 <img src={freightOf(site.ore).small} alt="" />
                 <div class="uc-job-pay"><b>{cr(priceOf(game(), site))}</b><small>Grade {site.grade}</small></div>
@@ -115,6 +128,7 @@ export function ClaimsOffice(props: OfficeProps) {
           }</For>
         </div>
       </Show>
+      <Show when={view() === 'finds'}><Finds deck={props.deck} ui={props.ui} pick={props.pick} onFiled={showDeed} onBrowse={() => onTab('sites')} /></Show>
       <Show when={view() === 'map'}>
         <OfficeDrawing title="Table map"><BeltMap game={game()} onPick={pick} /></OfficeDrawing>
         <Show when={mapped()}>{site =>
@@ -233,9 +247,11 @@ function Holding(props: { office: OfficeProps; deed: Claim; site: Site }) {
     <>
       <Deed game={game()} deed={props.deed} onChart={chart} />
       <Show when={store()} fallback={
+        <Show when={!isRock(id())} fallback={<p class="uc-counter-note">Builders don’t go out to a rock this new. Buy the parts of a rig at the outfitter, then raise it from the Belt board.</p>}>
         <CounterOrder icon="yard" label="Build an outpost" price={outpostPrice(props.site)} purse={game().purse}
           note={OUTPOST_RATE + ' pods a day · Ready in ' + OUTPOST_HOURS + ' h'} off={outpostHold(game(), id())}
           onOrder={() => order(buildOutpost)} />
+        </Show>
       }>{b => <>
         <section class="uc-supply">
           <header><Icon name="pod" size={25} />

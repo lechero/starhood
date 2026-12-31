@@ -7,7 +7,10 @@ import { goodsNames, prices, sellsHere, wantsHere } from './goods';
 import { craftKinds, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
-import { fareIds, firstTownIds, goodsIds, lineIds, outpostWorks, townIds, type TownId } from './types';
+import { classes, regionIds, regions } from './rocks';
+import { kitPrice, kitWords } from './bases';
+import { RIG, RIG_HOURS, rooms } from './rooms';
+import { fareIds, firstTownIds, goodsIds, lineIds, outpostWorks, roomIds, townIds, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -107,3 +110,12 @@ export const craftRows = () =>
 /** What an outpost costs, by the grade of the ground, and the three works. */
 export const outpostRows = () => (['D', 'C', 'B', 'A'] as const).map((grade) => row(grade, n(OUTPOST_PRICE[grade]) + ' cr'));
 export const workRows = () => outpostWorks.map((work) => row(works[work].name, n(works[work].price) + ' cr', works[work].does));
+
+/** Where a craft can look for rocks nobody has filed, what the surface of a rock says, and what a rig and the rooms are made of. */
+export const regionRows = () =>
+  regionIds.map((id) => regions[id]).map((r) => row(r.name, r.near[0].toUpperCase() + r.near.slice(1), n(r.far * 1_000) + ' km', r.risk, r.rocks, r.hours + ' h'));
+export const classRows = () => Object.values(classes).map((c) => row(c.name, c.does));
+export const kitRows = () => [
+  row('Mining rig', kitWords(RIG), n(kitPrice(RIG)) + ' cr', RIG_HOURS + ' h', 'Digs by itself once it stands.'),
+  ...roomIds.map((id) => rooms[id]).map((r) => row(r.name, kitWords(r.kit), n(kitPrice(r.kit)) + ' cr', r.hours + ' h', r.does)),
+];

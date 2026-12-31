@@ -42,7 +42,8 @@ import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades'
 import { TradeExchange } from './TradeExchange';
 import type { IndustryTab } from './IndustryBoard';
 import { openFleetBook, useFleetBook } from '~/lib/vessel/fleet-book';
-import { profileFor, type DeckProfile } from '~/lib/flight/deck-profile';
+import { FIELD_MARK, type FieldPicture } from '~/lib/flight/chart-field';
+import { profileFor, type DeckGame, type DeckProfile } from '~/lib/flight/deck-profile';
 import type { PlayerHullSpec } from '~/engine/player-hull';
 import { dispatchIntercept, escortRoster, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
 import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
@@ -342,6 +343,15 @@ function dockedCount(docked: (state: unknown, station: string) => number, state:
   };
 }
 
+/** The marks of one reading of the game, made once for each world and not on every frame. */
+function fieldOnce(field: NonNullable<DeckGame['field']>, state: unknown) {
+  const worlds = new Map<string, FieldPicture | undefined>();
+  return (world: string) => {
+    if (!worlds.has(world)) worlds.set(world, field(state, world));
+    return worlds.get(world);
+  };
+}
+
 export function ShipDeck(props: {
   unified?: boolean;
   admiral?: boolean;
@@ -407,6 +417,11 @@ export function ShipDeck(props: {
   const chartDocked = createMemo(() => {
     const state = played(), game = profile().game;
     return state === undefined || !game?.docked ? undefined : dockedCount(game.docked, state);
+  });
+  // The loose rock round the worlds, for the marks the orbital chart puts there.
+  const chartField = createMemo(() => {
+    const state = played(), game = profile().game;
+    return state === undefined || !game?.field ? undefined : fieldOnce(game.field, state);
   });
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
@@ -1676,6 +1691,7 @@ export function ShipDeck(props: {
     holdViews();
   }
   // Her own frame answers for the boards that are Aurora's.
+  let frameMark: ((id: string) => void) | undefined;
   let frameBoard: ((asked: AdmiralSheet, toggle: boolean) => void) | undefined;
   function changeSheet(next?: AdmiralSheet) {
     if (next && frameBoard && next !== 'course' && next !== 'view') return frameBoard(next, false);
@@ -3683,6 +3699,7 @@ export function ShipDeck(props: {
         security: !practice,
         flags: chartFlags(),
         docked: practice ? undefined : chartDocked(),
+        field: practice ? undefined : chartField(),
         economy: practice ? undefined : economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the
@@ -3877,6 +3894,8 @@ export function ShipDeck(props: {
       return;
     }
     if (spaceLayer()) return;
+    // A mark her own game put on the chart: the game answers for it.
+    if (id.startsWith(FIELD_MARK)) return frameMark?.(id.slice(FIELD_MARK.length));
     // With the helm in hand, a ship or a station picked in the view is what
     // she is flown at. One of another world needs a course, not the helm.
     if ((helmShown() || (hasDock() && sheet() === 'course' && !preview() && !observer())) &&
@@ -4465,6 +4484,9 @@ export function ShipDeck(props: {
     change: changeSheet,
     boards(answer) {
       frameBoard = answer;
+    },
+    marks(answer) {
+      frameMark = answer;
     },
     course(to, stop, drive) {
       // The picker's filter may hide worlds: a course asked for by name shows them all.

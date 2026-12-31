@@ -1,6 +1,8 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { sellsParts } from '~/lib/uncharted/bases';
 import { detailOf } from '~/lib/uncharted/port-kit';
+import { errandName } from '~/lib/uncharted/prospecting';
 import { craftKinds } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
@@ -11,6 +13,7 @@ import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft,
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { DeckPlan } from './DeckPlan';
+import { PartsCounter } from './PartsCounter';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
 
@@ -19,6 +22,7 @@ const tabs = [
   { id: 'upgrades', label: 'Upgrades', icon: 'yard' },
   { id: 'systems', label: 'Systems', icon: 'raider' },
   { id: 'craft', label: 'Craft', icon: 'wren' },
+  { id: 'parts', label: 'Parts', icon: 'pod' },
 ] as const;
 const symbols: Record<LineId, IconName> = {
   drive: 'wren', tanks: 'fuel', provisions: 'provisions', frame: 'hull', mounts: 'raider', reactor: 'settings',
@@ -26,13 +30,21 @@ const symbols: Record<LineId, IconName> = {
 };
 const departments = depts.map(name => ({ name, parts: Object.values(lines).filter(line => line.dept === name) }));
 
-interface YardProps { deck: DeckFrame; ui: Ui; town: TownId }
+interface YardProps { deck: DeckFrame; ui: Ui; town: TownId; pick?: string }
 
 export function Shipyard(props: YardProps) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [tab, setView] = createSignal<typeof tabs[number]['id']>();
   const view = () => tab() ?? (props.ui.openSystems() && yard().yard >= 2 ? 'systems' : 'repairs');
   const yard = () => towns[props.town];
+  // Pip means a tab, or a refit by its name.
+  createEffect(
+    () => props.ui.aim(),
+    aim => {
+      if (aim === 'craft' || aim === 'parts') setView(aim);
+      else if (aim && aim in lines) setView('upgrades');
+    },
+  );
   const quote = createMemo(() => repairQuote(game(), props.town));
   function mend() {
     const town = props.town;
@@ -44,7 +56,7 @@ export function Shipyard(props: YardProps) {
   }
   return (
     <div class="uc-office uc-counter uc-shipyard">
-      <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' ? yard().yard >= 2 : t.id !== 'upgrades' || yard().yard > 0)}
+      <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' ? yard().yard >= 2 : t.id === 'parts' ? sellsParts(props.town) : t.id !== 'upgrades' || yard().yard > 0)}
         active={view()} onTab={setView} ui={props.ui} />
       <div class="uc-takings">
         <span><Icon name="yard" /> {yard().yard ? 'Tier ' + yard().yard + (yard().yard === 1 ? ' outfitter' : ' shipyard') : 'Repair dock'}</span>
@@ -80,7 +92,7 @@ export function Shipyard(props: YardProps) {
             <h3 class="uc-notes-title">{dept.name}</h3>
             <div class="uc-office-grid uc-refits">
               <For each={dept.parts}>{part =>
-                <Refit game={game()} town={props.town} part={part} onFit={() => fit(part.id)} />
+                <Refit game={game()} town={props.town} part={part} pick={props.pick === part.id} onFit={() => fit(part.id)} />
               }</For>
             </div>
           </>}
@@ -117,16 +129,17 @@ export function Shipyard(props: YardProps) {
         </div>
       </Show>
       <Show when={view() === 'craft'}><CraftBay {...props} /></Show>
+      <Show when={view() === 'parts'}><PartsCounter {...props} /></Show>
     </div>
   );
 }
 
-function Refit(props: { game: Game; town: TownId; part: Line; onFit: () => void }) {
+function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; onFit: () => void }) {
   const offer = createMemo(() => offerOf(props.game, props.town, props.part.id));
   const price = () => offer().price ?? 0;
   const missing = () => price() - props.game.purse;
   return (
-    <article class="uc-office-card uc-refit" aria-label={props.part.name}>
+    <article class="uc-office-card uc-refit" data-pick={props.pick} aria-label={props.part.name}>
       <header><Icon name={symbols[props.part.id]} size={23} /><strong>{props.part.name}</strong></header>
       <div class="uc-tier-step">
         Tier {offer().tier}
@@ -171,9 +184,9 @@ function CraftBay(props: YardProps) {
       </div>
       <For each={game().craft} keyed={craft => craft.name}>{(craft, index) => {
         const sale = createMemo(() => craftSale(game(), props.town, index()));
-        const away = () => craft().away ? 'Out mining' : flying(game(), index()) ? 'In flight' : undefined;
+        const away = () => craft().away ? 'Out at ' + errandName(craft().away!) : flying(game(), index()) ? 'In flight' : undefined;
         return (
-          <section class="uc-supply uc-bay">
+          <section class="uc-supply uc-bay" data-pick={props.pick === 'craft' && craft().kind === 'wren' && !craft().pack}>
             <header><Icon name="wren" size={26} />
               <div><h3>{craft().name}</h3><small>{craftKinds[craft().kind].name} · {away() ?? 'In port'}</small></div>
               <Show when={craft().pack}><span class="uc-sound"><Icon name="paid" /> Drill fitted</span></Show>

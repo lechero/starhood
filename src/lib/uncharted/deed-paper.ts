@@ -2,6 +2,7 @@ import { siteOf, type Site } from './claims';
 import { circle, line, path, shape, text, type Drawing, type Part } from './drawing';
 import { goodsNames } from './goods';
 import { magpie } from './ship';
+import { regions, rockOf } from './rocks';
 import { cr, type Deed, type Game } from './types';
 
 // A deed of claim as a card, 640 by 400: one drawing for every site, filled
@@ -39,6 +40,9 @@ const degrees = (v: number, plus: string, minus: string) => Math.abs(v).toFixed(
 const worlds = { ceres: 'Ceres', vesta: 'Vesta', pallas: 'Pallas', psyche: 'Psyche' } as const;
 /** Where a site lies, in the words of its ring. */
 export function whereOf(s: Site): string {
+  // A rock she found lies in a region with a name.
+  const rock = rockOf(s.id);
+  if (rock) return regions[rock.region].name + ' · ' + regions[rock.region].far.toLocaleString('en-US') + ' km out';
   if (s.ring === 'ground') return 'Ceres ground · ' + degrees(s.at[0], 'N', 'S') + ' ' + s.at[1].toFixed(1) + '° E';
   if (s.ring === 'drift') return 'Ceres drift · ' + Math.round(s.at[1] * 1000) + ' km out';
   return 'Deep belt · beside ' + worlds[s.near];
@@ -72,7 +76,7 @@ export function deedFacts(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
 
 /** The deed in words, for a screen reader. */
 export const deedWords = (f: DeedFacts) =>
-  f.where + '. ' + f.ore + ', grade ' + f.site.grade + '. Reserve as listed ' + pods(f.listed) + '. ' +
+  f.where + '. ' + f.ore + ', grade ' + f.site.grade + '. Reserve ' + (rockOf(f.site.id) ? 'by its size ' : 'as listed ') + pods(f.listed) + '. ' +
   (f.assay ? 'Assay ' + pods(f.assay) + '. ' : 'No assay made. ') +
   'Paid ' + cr(f.price) + ' on day ' + f.day + '. ' + f.taken + ' pods taken out. ' +
   (f.back ? 'Handed back on day ' + f.back.day + ' for ' + cr(f.back.paid) + '.' : 'Held by ' + f.holder + '.');
@@ -103,7 +107,7 @@ export function deedPaper(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
       circle(576, 138, 28, 'seal thin'),
       text(576, 153, f.site.grade, 'grade', 'middle'),
       ...field(28, 190, 'Ore · grade ' + f.site.grade, f.ore),
-      ...field(336, 190, 'Reserve as listed', pods(f.listed)),
+      ...field(336, 190, rockOf(f.site.id) ? 'Reserve, by its size' : 'Reserve as listed', pods(f.listed)),
       ...field(28, 252, 'Paid', cr(f.price)),
       ...field(336, 252, 'Assay', f.assay ? pods(f.assay) : 'None made'),
       ...field(28, 314, 'Bought', 'Day ' + f.day),

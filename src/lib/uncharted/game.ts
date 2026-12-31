@@ -10,12 +10,14 @@ import { hailEnd, receiveHail } from './hails';
 import { berthFee } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts } from './outposts';
+import { errandName, settleErrands } from './prospecting';
 import { moorPartners, partnersCastOff, partnersDue } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
 import { HEAD_KG, POD_KG, magpie } from './ship';
+import { cutting } from './rooms';
 import { settleShuttle } from './shuttle';
 import { runsOf } from './shuttle-roster';
-import { advanceStory } from './story';
+import { advanceStory, SCRIPT } from './story';
 import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type TownId } from './types';
 import { townOn, towns } from './towns';
@@ -64,7 +66,7 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: numb
     deeds: [],
     assays: {},
     raids: { day: -1, met: 0 },
-    story: { chapter: 1, done: [], began: 0, read: 0, purse: OPENING_PURSE },
+    story: { chapter: 1, done: [], began: 0, read: 0, purse: OPENING_PURSE, script: SCRIPT },
     rumours: [],
     log: [],
     favours: [],
@@ -110,7 +112,8 @@ export function castOffHold(game: Game): string | undefined {
   // Where nobody can mend her she may limp on: the next port with a dock will hold her.
   if (call && game.hull <= LIMP_HULL && towns[call.town].places.includes('yard'))
     return 'Her hull is at ' + game.hull + ' points. A yard must see her before she casts off.';
-  if (game.craft.some((c) => c.away)) return game.craft.find((c) => c.away)!.name + ' is out at a claim. Recall it first.';
+  const away = game.craft.find((c) => c.away);
+  if (away) return away.name + ' is out at ' + (away.away!.task ? errandName(away.away!) : 'a claim') + '. Recall it first.';
 }
 export const hoursLeft = (seconds: number) => {
   const hours = Math.max(0, seconds) / HOUR;
@@ -280,6 +283,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
+    game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station);
   // A short final approach can end inside STEP. Settle the arrival time
@@ -310,7 +314,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);
   next = settleShuttle(next);
-  next = settleDigs(next);
+  next = settleErrands(settleDigs(next));
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);

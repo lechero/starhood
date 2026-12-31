@@ -169,8 +169,21 @@ export interface Craft {
   kind: CraftKind;
   name: string;
   pack?: 'drill';
-  /** Out at a site until then, digging. */
-  away?: { site: string; since: number; until: number; pods: number; goods: GoodsId; pilot?: string };
+  /** Out until then: digging at a site, or on an errand. A survey is of a region, a core is of a rock. */
+  away?: { site: string; since: number; until: number; pods: number; goods: GoodsId; pilot?: string; task?: Errand };
+}
+export const errands = ['survey', 'core'] as const;
+export type Errand = (typeof errands)[number];
+/** A rock her own crew found: when, and whether it has been cored. */
+export interface Find {
+  id: string;
+  day: number;
+  cored?: boolean;
+}
+export interface Prospects {
+  /** Rocks looked at so far, by region. */
+  seen: Record<string, number>;
+  finds: Find[];
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
@@ -213,6 +226,14 @@ export interface Jump {
   end?: 'guarded' | 'driven' | 'paid' | 'lost' | 'nothing';
   lost?: number;
 }
+export const roomIds = ['shaft', 'vault', 'quarters', 'dock', 'watch'] as const;
+export type RoomId = (typeof roomIds)[number];
+/** Rooms cut into a rock under its rig, in the order they were begun. */
+export interface Base {
+  rooms: { id: RoomId; since: number; ready: number }[];
+  /** How many of them are open and reckoned with. */
+  cut: number;
+}
 export interface Deed {
   site: string;
   day: number;
@@ -223,6 +244,7 @@ export interface Deed {
   /** Bought where nobody checks a paper: no registrar has a record of it. */
   loose?: boolean;
   outpost?: Outpost;
+  base?: Base;
 }
 export interface Assay {
   day: number;
@@ -347,6 +369,8 @@ export interface StoryState {
   purse: number;
   /** The ending card has been shown. */
   ended?: boolean;
+  /** Which telling of the story the chapter numbers belong to: the second has eight chapters. */
+  script?: number;
 }
 export interface Note {
   at: number;
@@ -431,6 +455,8 @@ export interface Game {
   bench: { queue: Work[]; stock: Partial<Record<GoodsId, number>>; patches: number; decoys: number; belts: number };
   deeds: Deed[];
   assays: Record<string, Assay>;
+  /** What her own crew has found round the worlds of the belt. */
+  prospects?: Prospects;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */
   jumps?: Jump[];
   meeting?: Meeting;
