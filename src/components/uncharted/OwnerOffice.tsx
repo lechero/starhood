@@ -26,7 +26,7 @@ const seals: Record<OwnerId, string> = {
   freehold: 'm4 7 13 13 3-3L7 4H4ZM4 17 17 4h3v3L7 20Z',
 };
 
-function Seal(props: { owner: StationOwner }) {
+export function Seal(props: { owner: StationOwner }) {
   return (
     <svg class="uc-seal" style={{ color: props.owner.ink }} viewBox="0 0 32 32" fill="none" stroke="currentColor"
       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

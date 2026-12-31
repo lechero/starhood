@@ -9,7 +9,11 @@
   .am-zoom:has(.ad-ruler) {height:auto}
   &:not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
   @media (min-width:951px) and (min-height:601px) {
-    &:not([data-sheet],[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--foot) + 144px)}
+    --clock-space:136px;
+    &:has(> .uc-port-clock) {--clock-space:182px}
+    .sd-window .sn-legend {bottom:max(12px,var(--clock-space) - var(--frame-clearance))}
+    &:not([data-sheet],[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 38px)}
+    &:has(.sn-closure):not([data-sheet],[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 56px)}
   }
   @media (max-width:950px) and (min-height:601px) {
     &:not([data-sheet],[data-board],[data-helm],[data-orders],[data-route-lens]):not(:has(.uc-advisor[data-expanded],.uc-port-clock)) .am-zoom {
@@ -118,7 +122,7 @@
 }
 @media (max-height:365px) {
   .sd[data-hud]:has(> .uc-shortcuts)[data-tray=zoom] .am-zoom {
-    .ad-presets {right:calc(100% + 12px);top:144px}
+    &:has(.ad-ruler) .ad-presets {right:calc(100% + 66px);top:144px}
     .ad-camera {top:0;--disc:62px}
   }
 }

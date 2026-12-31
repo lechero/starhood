@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
 import { DeckIcon, type DeckIconName } from './deck-icons';
 import type { CommandSection } from './VesselCommand';
 
@@ -34,12 +35,13 @@ const percent = (value: number) => Math.round(value) + '%';
 const readings = (hull: number, fuel: number) => 'Hull ' + percent(hull) + ' · Fuel ' + percent(fuel);
 
 /** The ship's key: her hull up the left of its rim, her fuel up the right. */
-export function ShipKey(props: { open: boolean; toggle: () => void; controls: string; hull: number; fuel: number }) {
+export function ShipKey(props: { open: boolean; toggle: () => void; controls: string; hull: number; fuel: number; berth?: string }) {
   return (
     <button
       class="am-ship"
       aria-label="Ship controls"
-      title={'Ship controls · ' + readings(props.hull, props.fuel)}
+      aria-description={props.berth}
+      title={(props.berth ? props.berth + ' · Ship and station controls' : 'Ship controls') + ' · ' + readings(props.hull, props.fuel)}
       aria-expanded={props.open ? 'true' : 'false'}
       aria-controls={props.controls}
       onClick={() => props.toggle()}
@@ -54,6 +56,9 @@ export function ShipKey(props: { open: boolean; toggle: () => void; controls: st
       </svg>
       <DeckIcon name="ship" size={32} />
       <DeckIcon name="close" size={26} />
+      <Show when={props.berth}>
+        <span class="am-berth" aria-hidden="true"><Glyph name="station" size={19} /></span>
+      </Show>
     </button>
   );
 }

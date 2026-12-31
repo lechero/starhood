@@ -273,6 +273,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (props.deck.sheet() || props.deck.fan.open() || props.deck.camera.open()) props.deck.change();
     setChoice({ seed: game().seed, ashore: game().tally.ashore, view: view(), open: !expanded() });
   };
+  const toggleCourse = () => {
+    props.ui.setBoard(undefined);
+    props.deck.change(props.deck.sheet() === 'course' ? undefined : 'course');
+  };
   const advice = createMemo(() => {
     if (props.deck.preview()) return {
       label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
@@ -327,10 +331,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const boardTitle = () => {
     const key = props.ui.board();
     return !key ? 'Flight deck' : key === 'port' ? 'Status' : key[0].toUpperCase() + key.slice(1);
-  };
-  const toggleCourse = () => {
-    props.ui.setBoard(undefined);
-    props.deck.change(props.deck.sheet() === 'course' ? undefined : 'course');
   };
   return (
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
@@ -453,6 +453,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         {props.deck.leg()}
         <ShipKey
           open={props.deck.fan.open()} toggle={props.deck.fan.toggle}
+          berth={berth() ? [ways.where(), day(now()), cr(game().purse), shuttleSummary()].filter(Boolean).join(' · ') : undefined}
           controls={berth() ? 'uc-stations uc-keepers' : 'uc-stations'}
           hull={hull()} fuel={tank()}
         />
@@ -472,7 +473,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         <Show when={berth()}>
           {port => (
             <BerthMenu
-              town={towns[port()]} open={props.deck.fan.open()} day={day(now())} purse={cr(game().purse)}
+              town={towns[port()]} owner={stationAt(port(), props.deck.status())?.owner ?? ownerAt(port())}
+              open={props.deck.fan.open()} day={day(now())} purse={cr(game().purse)}
               flights={shuttleSummary()} order={trackOrder()} word={ways.goWord}
               status={() => board('port', false)} ledger={() => board('ledger')}
               enter={place => {

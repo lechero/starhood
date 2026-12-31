@@ -1,130 +1,112 @@
 @scope (:root) {
-/* The new rim is part of the existing key's hit area, including its glow. */
-[data-berthed] {--rim-width:min(12px,var(--foot))}
+/* A single station light on the rim while folded. The rim itself is
+   part of the ship key, so pressing it works just like the centre. */
+[data-berthed] {
+  --rim-width:min(9px,var(--foot));--radius:168px;--face:54px;
+  --span:min(408px,100vw - 8px);--wing:calc((var(--span) - var(--dock) - 16px) / 2)
+}
 .sd[data-hud] [data-berthed] > button::before {
   content:"";position:absolute;inset:calc(-1 * var(--rim-width));border-radius:50%;
-  border:1px solid #78f3d9aa;box-shadow:0 0 16px #47e6bd25,inset 0 0 8px #51ffd34a;
+  border:1px solid #78f3d9aa;box-shadow:inset 0 0 8px #51ffd34a;
   background:repeating-conic-gradient(#83efda66 0deg 1deg,transparent 1deg 10deg);
-  mask:radial-gradient(closest-side,transparent calc(100% - var(--rim-width) + 3px),black calc(100% - var(--rim-width) + 4px));
+  mask:radial-gradient(closest-side,transparent calc(100% - var(--rim-width) + 2px),black calc(100% - var(--rim-width) + 3px));
   transition:rotate .38s,box-shadow .3s
 }
 .sd[data-hud] [data-berthed] > button:is(:hover,[aria-expanded=true])::before {
-  rotate:30deg;box-shadow:0 0 20px #5effda55,inset 0 0 12px #61ffdb80
+  rotate:30deg;box-shadow:inset 0 0 12px #61ffdb80
+}
+.am-berth {
+  position:absolute;top:-8px;right:-6px;width:30px;height:30px;display:grid;place-items:center;
+  color:#9bffe3;background:#0b303c;border:1px solid #78f3d9ba;border-radius:50%;
+  box-shadow:0 0 10px #62ffdc45,0 2px 6px #000b;transition:opacity .15s,scale .25s
+}
+[aria-expanded=true] .am-berth {opacity:0;scale:.4}
+
+/* The original fan and the port share one enclosure at a berth. */
+[data-berthed]::before {
+  content:"";position:absolute;z-index:-1;left:50%;bottom:0;translate:-50% 0;pointer-events:none;
+  width:var(--span);height:calc(var(--radius) + var(--face) / 2 + var(--dock) / 2 + 12px);
+  border:1px solid #88f7df55;border-radius:50% 50% 42px 42px / 82% 82% 42px 42px;
+  background:radial-gradient(ellipse at 50% 80%,#091e2dfc 15%,#041120f7 65%,#0a2737f5);
+  box-shadow:inset 0 0 18px #65ebd412,0 10px 30px #0008;
+  opacity:0;scale:.4;transform-origin:50% 100%;transition:opacity .18s,scale .28s
+}
+[data-tray=ship] [data-berthed]::before {opacity:1;scale:1}
+.sd[data-hud] [data-berthed] #uc-stations {
+  --reach:98px;--size:46px;--spread:112deg;translate:none;
+  &::before {display:none}
+  &::after {clip-path:inset(0 0 40% 0)}
+  button span {display:none}
+  button svg {width:21px;height:21px}
 }
 .uc-berth {
-  --wing:158px;position:absolute;top:50%;left:50%;translate:-50% -50%;display:flex;align-items:center;
-  gap:calc(var(--dock) - 6px);transition:opacity .15s,visibility .15s,scale .2s
+  position:absolute;bottom:6px;left:50%;translate:-50% 0;display:flex;align-items:center;
+  gap:calc(var(--dock) + 8px);opacity:0;visibility:hidden;scale:.65;
+  transition:opacity .15s,visibility .15s,scale .2s
 }
-.uc-berth[data-open] {opacity:0;visibility:hidden;scale:.7}
+.uc-berth[data-open] {opacity:1;visibility:visible;scale:1;transition-delay:.12s}
 .sd[data-hud] .uc-berth button {
-  display:flex;align-items:center;justify-content:center;gap:6px;color:#edfbff;
+  display:flex;align-items:center;justify-content:center;gap:5px;color:#edfbff;border-radius:18px;
   font:600 13px/1.2 var(--font-sans);white-space:nowrap;touch-action:manipulation
 }
 .sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {
-  flex:none;width:var(--wing);min-height:60px;border:1px solid #75d4d74d;border-radius:32px 0 0 32px;
-  box-shadow:0 4px 16px #0006;background:linear-gradient(110deg,#0d2536f5,#061724f7);
-  flex-direction:column;gap:3px;padding:5px 16px 5px 6px
-}
-.sd[data-hud] .uc-berth .uc-berth-book {
-  display:flex;justify-content:center;border-radius:0 32px 32px 0;padding:0 0 0 16px;gap:0;overflow:hidden
+  display:flex;flex-direction:column;justify-content:center;flex:none;width:var(--wing);height:54px;gap:3px;padding:0 4px
 }
 .uc-berth-port small {display:flex;align-items:center;gap:4px;color:#86efd1;font:550 10px var(--font-mono);text-transform:uppercase;letter-spacing:.04em}
 .uc-berth-port strong {font-size:15px}
-.sd[data-hud] .uc-berth-book button {min-height:30px;flex:1;color:#9be7ff;font-size:12px}
+.sd[data-hud] .uc-berth-book button {min-height:0;flex:1;color:#9be7ff;font-size:12px}
 .sd[data-hud] .uc-berth-book button:first-child {color:#ffd995;font:600 13px var(--font-mono)}
-.uc-berth-book button + button {border-top:1px solid #9de5ff20}
 .uc-berth-book span,.uc-berth-port strong {max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.sd[data-hud] .uc-berth .uc-berth-flights {
-  position:absolute;bottom:calc(100% + 5px);left:0;min-height:30px;width:var(--wing);
-  border:var(--rim);border-radius:16px;background:#071e2bf7;color:#9ce3ff;font-size:12px
-}
 .sd[data-hud] .uc-berth button:hover {background:#123a4d;color:white}
 
 #uc-keepers {
-  --radius:224px;--face:70px;position:absolute;left:50%;top:50%;width:0;height:0;
+  position:absolute;left:50%;top:50%;width:0;height:0;
   visibility:hidden;transition:visibility 0s .35s
 }
-#uc-keepers::before,#uc-keepers::after {
-  content:"";position:absolute;left:0;bottom:0;translate:-50% 0;pointer-events:none;
-  width:calc(2 * var(--radius));height:var(--radius);border:1px solid #78f3d959;border-bottom:0;
-  border-radius:var(--radius) var(--radius) 0 0;opacity:0;scale:.5;transform-origin:50% 100%;transition:.3s
-}
-#uc-keepers::before {
-  z-index:-1;width:min(100vw,640px);height:335px;border:none;
-  background:radial-gradient(ellipse 50% 100% at 50% 100%,#020918fc 56%,#061223bf 80%,transparent)
-}
 #uc-keepers[data-open] {visibility:visible;transition-delay:0s}
-#uc-keepers[data-open]::before,#uc-keepers[data-open]::after {opacity:1;scale:1}
 #uc-keepers button {
-  --angle:calc((var(--seat) / (var(--seats) - 1) - .5) * 144deg);
-  position:absolute;z-index:1;top:0;left:0;margin:calc(var(--face) / -2);width:var(--face);height:var(--face);
-  border:1px solid #89eed3b5;border-radius:50%;padding:2px;box-shadow:0 5px 20px #000c;
+  --angle:calc((var(--seat) / (var(--seats) - 1) - .5) * 128deg);
+  position:absolute;top:0;left:0;margin:calc(var(--face) / -2);width:var(--face);height:var(--face);
+  border:1px solid #89eed3b5;border-radius:50%;padding:2px;box-shadow:0 5px 16px #000a;
   background:#0c2532;opacity:0;scale:.4;touch-action:manipulation;
-  transition:scale .25s,opacity .2s,translate .28s,box-shadow .15s
+  transition:scale .22s,opacity .18s,translate .25s,box-shadow .15s
 }
 #uc-keepers[data-open] button {
   translate:calc(sin(var(--angle)) * var(--radius)) calc(-1 * cos(var(--angle)) * var(--radius));
-  transition:translate .46s cubic-bezier(.2,1.22,.36,1),scale .4s,opacity .2s,box-shadow .15s;
-  transition-delay:calc(50ms + var(--seat) * 25ms);opacity:1;scale:1
+  transition:translate .4s cubic-bezier(.2,1.15,.36,1),scale .35s,opacity .2s,box-shadow .15s;
+  transition-delay:calc(40ms + var(--seat) * 20ms);opacity:1;scale:1
 }
 #uc-keepers img {display:block;width:100%;height:100%;border-radius:50%}
+#uc-keepers .uc-seal {
+  position:absolute;right:-3px;top:-3px;background:#051424;width:44%;border-radius:50%;box-shadow:0 2px 6px #000b
+}
 #uc-keepers span {
-  position:absolute;bottom:-12px;left:50%;translate:-50% 0;padding:4px 8px;border-radius:14px;
-  background:#081c2c;border:1px solid #74d9c35e;font:600 12px/1.15 var(--font-sans);color:#e4fffa
+  position:absolute;bottom:-10px;left:50%;translate:-50% 0;padding:3px 6px;border-radius:14px;
+  background:#081c2c;border:1px solid #74d9c35e;font:600 11px/1.15 var(--font-sans);color:#e4fffa
 }
 #uc-keepers[data-open] button:is(:hover,:focus-visible) {
-  scale:1.08;box-shadow:0 0 20px #55e7d388;border-color:#96ffe3;transition-delay:0s
+  z-index:1;scale:1.08;box-shadow:0 0 16px #55e7d388;border-color:#96ffe3;transition-delay:0s
 }
-@media (max-width:950px) {
-  #uc-keepers {top:calc(50% - 42px);--radius:205px;--face:62px}
-  .sd:has(> .uc-port-clock) #uc-keepers {top:calc(50% - 100px)}
+@media (max-width:860px) {
+  .sd[data-tray=ship]:has([data-berthed]) > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
 }
-@media (max-width:900px),(max-height:600px) {
-  .uc-berth {--wing:140px}
+@media (max-width:420px),(max-height:600px) {
+  [data-berthed] {--face:clamp(44px,13vw,50px);--radius:clamp(138px,42vw,158px);--span:min(380px,100vw - 8px)}
+  .sd[data-hud] [data-berthed] #uc-stations {--reach:89px;--size:44px;--spread:120deg}
+  .sd[data-hud] .uc-berth {bottom:1px}
+  .sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {gap:0;height:49px}
   .uc-berth-port strong {font-size:13px}
-}
-@media (max-width:820px) {
-  .uc-berth {
-    top:auto;bottom:calc(100% + 15px);translate:-50% 0;--wing:min(144px,43vw);gap:0;
-    --rise:326px
-  }
-  .sd[data-hud] .uc-berth :is(.uc-berth-port,.uc-berth-book) {padding:0 4px;min-height:50px}
-  .sd[data-hud] .uc-berth-book button {min-height:26px}
-  .sd[data-hud] .uc-berth:not([data-open]) .uc-berth-port {
-    min-height:32px;padding:4px 12px;border-radius:16px;width:auto
-  }
-  .sd[data-hud] .uc-berth:not([data-open]) :is(.uc-berth-book,small,.uc-berth-flights) {display:none}
-  .uc-berth[data-open] {visibility:visible;opacity:1;scale:1;bottom:var(--rise)}
-  .sd:has(> .uc-port-clock) .uc-berth[data-open] {bottom:calc(var(--rise) + 58px)}
-  .sd:is([data-board],[data-sheet],:has(.uc-advisor[data-expanded],.am-leg)) .uc-berth:not([data-open]) {display:none}
-}
-@media (max-width:620px) {
-  #uc-keepers {--face:min(52px,14vw);--radius:183px}
-  #uc-keepers::after {display:none}
-  #uc-keepers[data-open] button {
-    translate:calc((var(--seat) - (var(--seats) - 1) / 2) * min(16vw,72px)) calc(-1 * var(--radius))
-  }
+  .uc-berth-port small {letter-spacing:0;font-size:9px}
+  .sd[data-hud] .uc-berth-book button {font-size:11px}
   #uc-keepers span {font-size:10px;padding:3px 4px}
-  #uc-keepers::before {height:268px}
-  .uc-berth {--rise:302px}
+  .am-berth {height:26px;width:26px;right:-5px}
 }
-@media (max-height:460px) {
-  .sd:has([data-berthed]) #uc-stations {translate:0 0}
-  .sd:has([data-berthed]) #uc-keepers {top:50%}
-  #uc-keepers {--face:54px;--radius:188px}
-  #uc-keepers::before {height:278px}
-  .sd:has([data-berthed]) .uc-berth[data-open] {bottom:258px}
-}
-@media (max-width:620px) and (max-height:460px) {
-  .sd:has([data-berthed]) #uc-keepers {--radius:164px;--face:48px}
-  .sd:has([data-berthed]) .uc-berth[data-open] {bottom:230px}
-}
-@media (max-width:820px) and (max-height:365px) {
-  .sd[data-tray=ship]:has([data-berthed]) > :is(.sd-menu,.sd-name,.sd-expand,[aria-label="Chart tools"]) {visibility:hidden}
-  .sd[data-hud] .uc-berth .uc-berth-flights {bottom:0;left:auto;right:calc(100% + 6px);width:auto;padding:0 6px}
+@media (max-width:370px) {
+  .uc-berth-port strong {font-size:11.5px;line-height:1.1;white-space:normal}
+  .sd[data-hud] .uc-berth-book button:first-child {font-size:11.5px}
 }
 @media (prefers-reduced-motion:reduce) {
-  .sd[data-hud] [data-berthed] > button::before,.uc-berth,#uc-keepers,#uc-keepers::before,#uc-keepers::after,
+  .sd[data-hud] [data-berthed] > button::before,[data-berthed]::before,.am-berth,.uc-berth,#uc-keepers,
   #uc-keepers[data-open] button,#uc-keepers button {transition:none}
 }
 }
