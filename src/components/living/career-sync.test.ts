@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { CareerStore, fetchSession, readGuest } from './career-sync';
+import { CareerStore, readGuest } from './career-sync';
+import { fetchSession } from '~/lib/session';
 import { newCareer } from '~/lib/world/career';
 
 afterEach(() => vi.unstubAllGlobals());

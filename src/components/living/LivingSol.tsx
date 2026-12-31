@@ -45,14 +45,14 @@ import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { type PortSecurity, SecurityMap } from '~/lib/world/security';
 import { livingSol } from '~/lib/world/system';
 import {
-  CareerStore,
-  type SaveState,
+  SIGN_OUT_EVENT,
   type SessionInfo,
   fetchSession,
   signInAsTestCaptain,
+  signInFailure,
   signOut,
-  writeGuest,
-} from './career-sync';
+} from '~/lib/session';
+import { CareerStore, type SaveState, writeGuest } from './career-sync';
 import { LivingForces } from './living-forces';
 import { LentSection } from './LentShipCard';
 import { saveText, CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
@@ -71,13 +71,6 @@ const AUTOSAVE_MS = 30_000;
 /** A sensor contact drops the clock to an hour a second, so the choice can be made in time. */
 const CONTACT_RATE = 2;
 const LAYERS: Layers = { ...DEFAULT_LAYERS, minor: true, stars: false };
-
-const SIGN_IN_FAILED: Record<string, string> = {
-  cancelled: 'Sign-in was cancelled. Your career is still here, in this browser.',
-  expired: 'That sign-in took too long or was opened twice. Try again.',
-  unavailable: 'Sign-in with Google is not set up on this server.',
-  failed: 'Sign-in with Google did not go through. Try again in a moment.',
-};
 
 /** The control in an open panel that a step of the guide asks for. */
 const IN_PANEL: Partial<Record<GuideStep, string>> = {
@@ -476,7 +469,7 @@ export function LivingSol(props: { commissioned?: boolean }) {
     const url = new URL(location.href);
     const reason = url.searchParams.get('signin');
     if (reason) {
-      setNotice(SIGN_IN_FAILED[reason] ?? SIGN_IN_FAILED.failed);
+      setNotice(signInFailure(reason));
       url.searchParams.delete('signin');
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
@@ -845,6 +838,15 @@ export function LivingSol(props: { commissioned?: boolean }) {
     await signOut();
     location.reload();
   };
+  // Sign out in the top bar goes the same way, so the career is saved first.
+  onSettled(() => {
+    const leave = (event: Event) => {
+      event.preventDefault();
+      void leaveAccount();
+    };
+    window.addEventListener(SIGN_OUT_EVENT, leave);
+    return () => window.removeEventListener(SIGN_OUT_EVENT, leave);
+  });
 
   return (
     <main

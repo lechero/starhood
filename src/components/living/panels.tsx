@@ -2,7 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 
 import { Glyph } from '~/components/ui/icons';
 import { formatJd, formatNumber, formatRate } from '~/lib/astro/format';
-import { CAREER_RATES, type Career, formatDays } from '~/lib/world/career';
+import { CAREER_PAGE, CAREER_RATES, type Career, formatDays } from '~/lib/world/career';
 import {
   FACTIONS,
   FACTION_IDS,
@@ -40,7 +40,8 @@ import { marketsFor, terminalIndex, type TradeSave } from '~/lib/world/trading';
 import { price } from '~/lib/economy/traffic';
 import { EntryLink } from '~/components/ui/EntryLink';
 import { forcePages, portPage, powerPage } from '~/engine/encyclopedia-links';
-import { type SaveState, type SessionInfo, signInHref } from './career-sync';
+import { type SessionInfo, signInFrom } from '~/lib/session';
+import type { SaveState } from './career-sync';
 
 const LEVEL: Record<SecurityLevel, { label: string; bars: number }> = {
   high: { label: 'High', bars: 3 },
@@ -351,7 +352,7 @@ export function CaptainCard(props: {
                 </p>
               }
             >
-              <a class="lv-button lv-primary" href={signInHref()}>
+              <a class="lv-button lv-primary" href={signInFrom(CAREER_PAGE)} rel="external">
                 Sign in with Google to keep it
               </a>
             </Show>

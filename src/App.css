@@ -821,6 +821,8 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 .sh-admiral span {white-space:pre}
 .sh-admiral:hover {filter:brightness(1.09)}
 .sh-places {position:relative;pointer-events:auto}
+/* An open menu goes over what a page keeps on top: sticky rows, the explorer's controls. */
+.sh-header:has(details[open]) {z-index:60}
 .sh-places summary {height:40px;color:#c7d7e8;list-style:none}
 .sh-places summary::-webkit-details-marker {display:none}
 .sh-places[open] summary,.sh-places summary:hover {color:white}
@@ -844,11 +846,69 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
   .sh-header .sh-link,.sh-places summary {min-width:32px;justify-content:center}
   .sh-header nav {margin-left:14px;gap:9px}
 }
+/* Signing in, and who is signed in. */
+.sh-signin {
+  display:flex; align-items:center; gap:7px; height:34px; padding:0 13px 0 11px; border-radius:17px;
+  border:1px solid #3d6f8c; color:#d9f3ff; font-size:13px; font-weight:600; white-space:nowrap;
+}
+.sh-signin:hover {border-color:#89f1db;color:white}
+.sh-signin svg {color:#89f1db}
+.sh-account summary {justify-content:center}
+.sh-account summary i {
+  display:grid; place-items:center; width:32px; height:32px; border-radius:50%;
+  border:1px solid #3d6f8c; background:#0c2032; color:#89f1db; font:650 14px var(--font-sans);
+}
+.sh-account[open] summary i,.sh-account summary:hover i {border-color:#89f1db}
+.sh-who {margin:0 12px 6px;font-size:14px;line-height:1.45;color:#eff8ff}
+.sh-who :is(b,span) {display:block;overflow-wrap:anywhere}
+.sh-who b {font-weight:600}
+.sh-who span {font-size:12px;color:#9fbbce}
+.sh-who span:last-child {margin-top:6px}
+.sh-places>div button {
+  display:flex; align-items:center; gap:12px; width:100%; padding:11px 12px; border-radius:8px;
+  font-size:14px; font-weight:550; text-align:left; color:#eff8ff;
+}
+.sh-places>div button:is(:hover,:focus-visible) {background:#193149}
+.sh-places>div button svg {color:#81dffa}
+.sh-account-rows {display:none}
+/* The explorer's Ship simulator button has the bar's right end, so there the
+   links and Sign in keep only their icons until the screen is wide. */
+@media (951px <= width <= 1320px) {
+  body:has(.sh-mode) .sh-header nav {gap:12px;margin-left:16px}
+  body:has(.sh-mode) .sh-header nav .sh-link span {display:none}
+  body:has(.sh-mode) .sh-header .sh-link {min-width:32px;justify-content:center}
+}
+@media (951px <= width <= 1010px) {
+  body:has(.sh-mode) .sh-header .sh-brand {font-size:0;gap:0}
+}
+@media (max-width:1320px) {
+  body:has(.sh-mode) .sh-signin {width:34px;padding:0;justify-content:center}
+  body:has(.sh-mode) .sh-signin span {display:none}
+}
+@media (max-width:640px) {
+  .sh-signin {width:34px;padding:0;justify-content:center}
+  .sh-signin span {display:none}
+}
+.sh-note {
+  position:fixed; z-index:9; top:calc(env(safe-area-inset-top) + 76px); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:10px; width:max-content; max-width:calc(100vw - 24px);
+  padding:10px 8px 10px 14px; border-radius:10px; font-size:14px; line-height:1.4;
+  color:#eff8ff; background:#0b1929; border:1px solid #2b435c; box-shadow:0 16px 48px #020711aa;
+}
+.sh-note button {display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:7px;color:#9fbbce}
+.sh-note button:hover {background:#193149;color:white}
 @media (max-width:530px) {
   .sh-header nav .sh-admiral {padding:0 9px}
   .sh-header nav .sh-admiral svg {display:none}
   /* A phone's bar has no room beside the explorer's Fly button: Uncharted is in More there. */
   .sh-header nav .sh-uncharted {display:none}
+  /* No room for an account either: it is in More. */
+  .sh-header nav :is(.sh-signin,.sh-account) {display:none}
+  .sh-account-rows {display:block}
+}
+@media (max-width:600px) {
+  body:has(.sh-mode) .sh-header nav :is(.sh-signin,.sh-account) {display:none}
+  body:has(.sh-mode) .sh-account-rows {display:block}
 }
 @media (max-width:359px) {
   .sh-header nav a[aria-label=Explorer] {display:none}
