@@ -692,6 +692,9 @@
   .sd[data-hud] .am-zoom > .am-scale svg {width:13px;height:13px}
   .sd[data-hud] [data-tool=course] {padding-inline:11px;gap:6px}
 }
+@media(max-width:660px) {
+  .sd[data-hud][data-tray=clock]:has(> .sd-time[data-speed-fan]) .am-dock {visibility:hidden}
+}
 @media(max-width:490px) {
   .sd[data-hud][data-tray=clock] .am-zoom,
   .sd[data-hud]:has(.am-pick) :is(.ad-presets,.am-scale,.sn-legend,.sn-vector) {visibility:hidden}

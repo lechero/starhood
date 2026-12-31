@@ -108,13 +108,10 @@
   position:absolute;inset:auto var(--edge-x) max(4px,env(safe-area-inset-bottom)) auto;
   z-index:6;pointer-events:auto;
 }
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .sd-clock-settings {
-  max-height:calc(100dvh - 144px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow-y:auto;
-}
 .sd[data-hud]:has(> .uc-shortcuts)[data-tray=clock] > .sd-time {z-index:25}
 .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time[data-running],
 .uc-port-clock[data-running] {--lamp:#84f1ca}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time :is(.am-step,.am-gauge,.am-clock b,.am-clock small) {display:none}
+.sd[data-hud]:has(> .uc-shortcuts) > .sd-time :is(.am-step,.am-clock .am-gauge,.am-clock b,.am-clock small) {display:none}
 .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial,
 .uc-play {
   position:relative;display:grid;place-items:center;flex:none;width:var(--dial);height:var(--dial);

@@ -7,6 +7,7 @@ import { HelmApproach } from './HelmApproach';
 import { createUi } from './play';
 import './deck-fit.css';
 import './chart-view.css';
+import './speed-fan.css';
 
 // The Uncharted page: the Admiral deck flying another ship, with her own
 // save, her own dock and boards, and a game of trade and claims on top.

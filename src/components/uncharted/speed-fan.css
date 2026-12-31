@@ -1,0 +1,117 @@
+@scope (:root) {
+/* The dial stays under the pointer. Everything else orbits its centre,
+   including the two arcs and the minute marks on the rim. */
+.sd[data-hud] > .sd-time[data-speed-fan] {
+  --slow:140px;--fast:214px;--key:56px;
+  --hub:calc(var(--dial) * .67);--bleed:6px;
+  --rim-size:calc(var(--fast) + var(--key) / 2 + 14px);
+  --split:calc((var(--slow) + var(--fast)) / 2);
+  --origin:var(--rim-size) var(--rim-size);
+  --sweep:.4s cubic-bezier(.22,1.08,.32,1);
+
+  .am-clock,.am-dial {position:relative;z-index:1}
+  .am-clock::after {transition:rotate .28s}
+  .am-clock[aria-expanded=true] {
+    color:var(--lamp);background:#05121fe6;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lamp) 32%,transparent);
+    &::after {rotate:225deg;margin-top:3px}
+  }
+  .sd-clock-settings {
+    display:block;position:absolute;inset:auto calc(-1 * var(--bleed)) 0 auto;
+    width:calc(var(--rim-size) + 50% + var(--bleed));
+    height:calc(var(--rim-size) + var(--hub));padding:0;
+    border-radius:var(--rim-size) 44px 44px 44px;border:0;
+    background:radial-gradient(circle at var(--origin),#091929 38%,#0e293c calc(var(--split) - 1px),#548299 var(--split),#071523 calc(var(--split) + 1px),#0a1f30);
+    box-shadow:inset 0 0 0 1px #85d9ff65,inset 0 0 20px #55bfff0a,0 6px 28px #0008;
+    animation:none;transform-origin:var(--origin);
+    transition:opacity .2s,scale var(--sweep),visibility .2s;
+    &::before {
+      content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+      background:repeating-conic-gradient(from 270deg at var(--origin),#a1e2ff70 0deg .32deg,transparent .32deg 3deg);
+      mask:radial-gradient(circle at var(--origin),transparent calc(var(--rim-size) - 9px),black calc(var(--rim-size) - 8px),black calc(var(--rim-size) - 4px),transparent calc(var(--rim-size) - 3px));
+    }
+    &[inert] {visibility:hidden;opacity:0;scale:.4;pointer-events:none;transition-duration:.2s}
+    time,.am-rate-state {transition:opacity .15s .1s}
+    &[inert] :is(time,.am-rate-state) {opacity:0;transition-delay:0s}
+    time {
+      position:absolute;bottom:calc(2 * var(--hub) + 38px);
+      left:var(--rim-size);translate:-50% 0;
+      small {display:inline;color:#b6d2e7;font:500 10px/1 var(--font-mono);white-space:nowrap;letter-spacing:0}
+    }
+    .am-rate-state {
+      position:absolute;bottom:var(--hub);right:calc(100% - var(--rim-size) + var(--hub) + 3px);
+      translate:0 50%;display:grid;justify-items:end;gap:4px;text-align:right;
+      margin:0;padding:0;border:0;
+      small {color:#aac9df;white-space:pre;font:550 10.5px/1.35 var(--font-mono);letter-spacing:.04em;text-transform:uppercase}
+      b {font:600 12px/1.1 var(--font-mono);white-space:nowrap;color:var(--lamp)}
+    }
+  }
+
+  .am-rates {
+    position:absolute;top:var(--rim-size);left:var(--rim-size);display:block;
+    button {
+      --radius:var(--fast);--ink:#b6cbff;
+      position:absolute;bottom:0;right:0;width:var(--key);height:var(--key);padding:0;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+      border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 48%,transparent);
+      background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 17%,#0b1c2b),#061525 90%);
+      box-shadow:inset 0 1px 5px #fff1,0 3px 8px #0006;color:#edfaff;
+      --reach:var(--radius);--turn:var(--angle);--wait:calc(var(--index) * 10ms);
+      translate:calc(50% - var(--reach) * cos(var(--turn))) calc(50% - var(--reach) * sin(var(--turn)));
+      transition:translate var(--sweep) var(--wait),opacity .18s ease-out var(--wait),scale .2s,border-color .2s,box-shadow .2s;
+      &:not([data-unit]) {--radius:var(--slow);--ink:#83e5ff;width:calc(var(--key) + 8px);height:calc(var(--key) + 8px)}
+      &[data-auto] {--ink:#80f4cb}
+      &[data-unit="min/s"] {--ink:#9bdcff}
+      &[data-unit="d/s"] {--ink:#ffd299}
+      strong {font:650 17px/1 var(--font-mono)}
+      span {color:var(--ink);font:580 11px/1.1 var(--font-sans)}
+      svg {color:var(--ink);display:block}
+      &[aria-checked=true] {
+        background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 35%,#072231),#072133);
+        border-color:var(--ink);box-shadow:0 0 0 2px #071725,0 0 0 3px var(--ink),0 0 18px color-mix(in srgb,var(--ink) 38%,transparent);
+      }
+      @media (hover:hover) {
+        &:hover {scale:1.07;border-color:var(--ink);color:white}
+      }
+      &:active {scale:.94}
+      &:focus-visible {outline:2px solid white;outline-offset:4px}
+    }
+  }
+  /* Keep the two arcs apart throughout the sweep, even mid-reversal. */
+  .sd-clock-settings[inert] button {
+    --reach:calc(.74 * var(--radius));--turn:calc(var(--angle) - 9deg);
+    opacity:0;scale:.45;transition-delay:0s;transition-duration:.18s
+  }
+  @media (max-width:950px),(max-height:650px) {
+    --slow:120px;--fast:184px;--key:48px;
+    .sd-clock-settings time {bottom:calc(2 * var(--hub) + 35px);small {font-size:9.5px}}
+    .am-rates button {
+      strong {font-size:15px}
+      span {font-size:10px}
+    }
+    .sd-clock-settings .am-rate-state {
+      small {font-size:9px}
+      b {font-size:11px}
+    }
+  }
+  @media (max-width:360px),(max-height:500px) {
+    --bleed:3px;
+    .sd-clock-settings time small {font-size:9px}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .am-clock::after,.sd-clock-settings,.sd-clock-settings :is(time,.am-rate-state,button) {transition:none}
+  }
+}
+
+.sd[data-hud][data-tray=clock]:has(> .sd-time[data-speed-fan]) {
+  .sn-legend {visibility:hidden}
+  @media (min-height:720px) and (min-width:951px) {
+    .am-zoom:has(.ad-ruler) {--rail-bottom:calc(316px + env(safe-area-inset-bottom))}
+  }
+  @media (max-height:719px),(max-width:950px) {
+    .am-zoom {visibility:hidden}
+  }
+  @media (max-width:660px) {
+    :is(.uc-shortcuts,.sn-vector,.am-pick) {visibility:hidden}
+  }
+}
+}
