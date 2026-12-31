@@ -96,6 +96,19 @@ it('shows the parking ring above the Earth icon without moving the burn or the n
     expect(orbit.enlarged).toBe(true);
     expect(orbit.wait.at(-1)).toEqual(orbit.exit);
     expect(orbit.wait[0]).toEqual(orbit.ring[72]);
+    expect(orbit.current).toEqual(orbit.wait[0]);
+    expect(parkingOrbit(f, c.departure - 2.5 * Math.PI / release.rate)!.current.x)
+      .toBeCloseTo(orbit.current.x);
+    const link = orbit.link!;
+    expect(link.points[0]).toEqual(orbit.exit);
+    expect(link.points.at(-1)).toEqual(link.join);
+    expect(link.points.every(p => Math.hypot(p.x - earth.x, p.y - earth.y) > earth.r)).toBe(true);
+    const i = c.samples.findIndex(sample => sample.elapsed >= link.time);
+    const a = f.trackPoint(i - 1), b = f.trackPoint(i);
+    const fraction = (link.time - c.samples[i - 1].elapsed) / (c.samples[i].elapsed - c.samples[i - 1].elapsed);
+    expect(link.join.x).toBeCloseTo(a.x + fraction * (b.x - a.x), 5);
+    expect(link.join.y).toBeCloseTo(a.y + fraction * (b.y - a.y), 5);
+    expect(parkingOrbit(f, c.departure)!.current).toEqual(orbit.exit);
     expect(Math.max(...orbit.ring.map(p => Math.hypot(p.x - earth.x, p.y - earth.y)))).toBeGreaterThan(earth.r + 9);
     expect(Math.hypot(f.ship.x - earth.x, f.ship.y - earth.y)).toBeGreaterThan(f.ship.r + earth.r);
     expect(f.fix).toEqual(f.trackPoint(0));

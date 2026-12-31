@@ -21,6 +21,7 @@ export interface EditorProps {
   body: Body;
   mu: number;
   approach?: Course['approach'];
+  inspect: (course: Course, elapsed: number) => () => void;
   arrive: (approach?: Course['approach']) => void;
   tune: (drive: number, timing?: TransferTimes, plan?: BurnPlan) => void;
 }

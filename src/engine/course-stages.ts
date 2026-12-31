@@ -57,11 +57,11 @@ const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y)
 
 /** Group nearby labels only. The underlying strokes stay at their real fixes.
  * In particular, flip, braking and docking can occupy a single pixel. */
-export function stagePins(stages: Stage[]) {
+export function stagePins(stages: Stage[], visibleFix: (p: CoursePoint) => CoursePoint = p => p) {
   const pins: (CoursePoint & { color: string; labels: string[]; short: string })[] = [];
   for (const { phase, points, label } of stages) {
     if (phase === 'wait' || phase === 'coast') continue;
-    const p = points[0];
+    const p = visibleFix(points[0]);
     const last = pins.at(-1);
     const color = stageInk[phase];
     if (last && gap(last, p) < 20) {

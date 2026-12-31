@@ -49,18 +49,23 @@ describe('navigation orders', () => {
     expect(nav.execute()).toBe(false);
     Planner.instances.at(-1)!.finish();
     const later = nav.course!;
+    const warm = Planner.instances.at(-1)!;
+    expect(warm.terminate).not.toHaveBeenCalled();
     expect(later.departure).toBeGreaterThanOrEqual(86400);
     expect(later.schedule?.delay).toBe(86400);
     expect(sim.state.elapsed).toBe(0);
     nav.schedule(first, 3600);
     expect(nav.snapshot().solvingBurns).toBe(false);
     nav.tune(1.5);
+    expect(Planner.instances.at(-1)).toBe(warm);
     expect(Planner.instances.at(-1)!.order.delay).toBe(86400);
     Planner.instances.at(-1)!.finish();
     nav.schedule(nav.course!, 0);
     Planner.instances.at(-1)!.finish();
     expect(nav.course?.schedule).toBeUndefined();
     expect(sim.clock.elapsed).toBe(0);
+    nav.stopWorker();
+    expect(warm.terminate).toHaveBeenCalledOnce();
   });
 
   it('locks launch while dragging and only submits the final maneuver configuration', () => {
@@ -144,6 +149,21 @@ describe('navigation orders', () => {
     expect(nav.course).toMatchObject({ target: 'venus', drive: 2 });
     nav.plan('mars', 2);
     expect(nav.course).toMatchObject({ target: 'mars', drive: 2 });
+  });
+
+  it('inspects individual sidebar moments without entering playback or advancing the live clock', () => {
+    const { nav, sim } = launch();
+    Planner.instances[0].finish();
+    const before = structuredClone(sim.state);
+    const jd = sim.gravity.layout.jd;
+    const course = nav.course!;
+    expect(nav.snapshot(undefined, undefined, course.brake).preview).toBe('braking');
+    expect(nav.snapshot(undefined, undefined, course.arrival).preview).toBe('arrived');
+    expect(nav.snapshot(undefined, undefined, course.samples[0].elapsed).preview).toBeTruthy();
+    expect(nav.forecasting).toBe(false);
+    expect(nav.snapshot().preview).toBeNull();
+    expect(sim.gravity.layout.jd).toBe(jd);
+    expect(sim.state).toEqual(before);
   });
 
   it('previews the flip and arrival without changing the execution state or clock', () => {

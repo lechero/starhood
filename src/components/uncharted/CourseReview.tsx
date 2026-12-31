@@ -46,13 +46,13 @@ export function CourseReview(props: CourseReviewProps) {
   const blocked = () => status().solvingBurns || !!status().tuning?.error;
   const adjust = () => !status().appending && !course().passage && !props.recovering;
   const caution = createMemo(() => adjust() && !blocked() && (props.deck.hold() ?? props.deck.warning()));
-  const [scan, setScan] = createSignal<{ leg: Course; order: Order }>();
+  const [scan, setScan] = createSignal<{ leg: Course; order: Order; workers: number }>();
   const windows = () => adjust() && !sailing() && !!course().ports?.release && !status().onward &&
     !props.deck.session().ship.order(course().target, course().drive).holding;
   const compare = () => {
     const leg = course();
     const order = props.deck.session().nav.windowOrder(leg);
-    if (order) setScan({ leg, order });
+    if (order) setScan({ leg, order, workers: props.deck.session().nav.scanConcurrency });
   };
   const apply = (delay: number) => {
     const leg = scan()?.leg ?? course();
@@ -115,7 +115,7 @@ export function CourseReview(props: CourseReviewProps) {
                 <p>Each curve shows speed relative to the arrival velocity on its own time scale. Use Simple to enter exact times. The drive throttles under your G limit.</p>
                 <p>Choose Arrival to dock, enter orbit or swing past. Speed is set at the low point. Circular speed holds altitude. A faster orbit raises the high point. Slingshot enters before the low point so gravity can turn the ship.</p>
                 <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. <Show when={terminalTime(course().portArcs, false)}>Cold jets handle the last {terminalTime(course().portArcs, false)} s of docking.</Show></p>
-                <p>Read Profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
+                <p>Read Profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the left rail to preview the journey. T+ shows elapsed time. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
                 <p>Windows compares departure dates at your current thrust and burn settings. Tap a departure to preview it on the chart. The clock stays paused until Execute. Exit ranks eight points after any scheduled wait. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
                 <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
               </details>
@@ -154,7 +154,7 @@ export function CourseReview(props: CourseReviewProps) {
         </button>
       </div>
       </>}>{search =>
-        <LaunchWindows game={game()} course={search().leg} order={search().order}
+        <LaunchWindows game={game()} course={search().leg} order={search().order} workers={search().workers}
           origin={props.origin} target={props.target} due={delivery()?.due}
           inspect={candidate => props.deck.inspectWindow(search().leg, candidate)}
           close={() => setScan(undefined)} apply={apply} />

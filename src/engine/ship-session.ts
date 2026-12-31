@@ -1928,6 +1928,13 @@ export class ShipSession {
     ship.clock.paused = !ship.clock.paused;
   }
 
+  /** One render-only instant. Don't seek either clock, settle shore activity
+   * or switch the editor into playback while the pilot drags the profile. */
+  inspectCourse(elapsed: number) {
+    return this.ports.snapshot(this.nav.snapshot(undefined, undefined, elapsed),
+      port => assignedDock(port, this.docks, !this.navy));
+  }
+
   seek(fraction: number) {
     const legs = this.nav.flown;
     if (!legs || !this.nav.planning) return;

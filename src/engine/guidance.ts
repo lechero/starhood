@@ -97,6 +97,10 @@ export class Navigation {
   private tuned?: Course;
   private manualBurns = false;
   private tuner?: Pick<Worker, 'terminate'>;
+  private readyTuner?: Worker;
+  get scanConcurrency() {
+    return Math.max(1, Math.min(3, plannerCount() - this.workers.size));
+  }
   private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; approach?: Course['approach']; error?: string };
   // Use the same inertial reference as the solar map and job previews.
   rotatingChart = false;
@@ -219,10 +223,19 @@ export class Navigation {
     const failed = () => finish({ error: 'Could not calculate this transfer. Try again.' });
     const solve = () => {
       try {
-        const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
+        const worker = this.readyTuner ?? new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
+        this.readyTuner = undefined;
         this.tuner = worker;
-        worker.onmessage = ({ data }: MessageEvent<Result>) => finish(data);
-        worker.onerror = failed;
+        worker.onmessage = ({ data }: MessageEvent<Result>) => {
+          if (this.adjustment !== request) return;
+          // Keep the loaded solver only after a complete reply. An obsolete
+          // calculation must still be interrupted immediately on a new edit.
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+          this.tuner = undefined;
+          this.readyTuner = worker;
+          finish(data);
+        };
+        worker.onerror = worker.onmessageerror = failed;
         worker.postMessage(order);
       } catch {
         failed();
@@ -426,6 +439,8 @@ export class Navigation {
 
   stopWorker() {
     if (this.tuner) this.cancelTune();
+    this.readyTuner?.terminate();
+    this.readyTuner = undefined;
     for (const worker of this.workers.keys()) worker.terminate();
     this.workers.clear();
   }
@@ -540,7 +555,7 @@ export class Navigation {
     this.clear();
   }
 
-  snapshot(state = this.sim.state, station?: Station) {
+  snapshot(state = this.sim.state, station?: Station, inspectAt?: number) {
     const {
       reference,
       phase,
@@ -553,8 +568,8 @@ export class Navigation {
     const fuel = this.stop ? afterStop(this.stop) : this.sim.fuel;
     let preview = null;
     // Inspect a future instant without advancing the live clock or its ephemeris.
-    if (this.planning && course && this.progress > 0) {
-      const elapsed = legs ? this.previewElapsed : now + this.progress * (course.arrival - now);
+    if (this.planning && course && (this.progress > 0 || inspectAt !== undefined)) {
+      const elapsed = inspectAt ?? (legs ? this.previewElapsed : now + this.progress * (course.arrival - now));
       state = sampleCourse(course, elapsed);
       gravity = this.previewGravity;
       gravity.seek(state.elapsed);

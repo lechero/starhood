@@ -143,7 +143,8 @@ export function CoursePlot(props: {
       width = w;
       height = h;
       const moving = input.update(reduced.matches ? 10 : dt);
-      const goal = props.smartZoom && focus() === 'Route' ? flightZoom(s.course, s.state.elapsed) : 1;
+      const goal = props.smartZoom && (!s.planning || s.preview || s.previewPlaying) && focus() === 'Route'
+        ? flightZoom(s.course, s.state.elapsed) : 1;
       followZoom = settleZoom(followZoom, goal, dt, reduced.matches);
       const power = followZoom / input.requestedDistance;
       if (power !== magnification()) setMagnification(power);
