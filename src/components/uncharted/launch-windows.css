@@ -94,6 +94,19 @@
   .uc-launch-scan,.uc-scan-detail {gap:4px}
   .uc-course .uc-launch-scan button {min-height:36px}
 }
+@media (max-width:950px) and (orientation:portrait) {
+  .uc-scan-title,.uc-window-axis {display:none}
+  .uc-course .uc-launch-scan {
+    grid-template-rows:auto auto minmax(82px,1fr) auto;
+    overflow-anchor:none;
+    gap:3px;
+  }
+  .uc-course .uc-launch-scan .uc-goals button {min-height:38px;gap:1px}
+  .uc-course .uc-launch-scan .uc-timeline button {min-height:40px}
+  .uc-scan-detail summary {padding-block:4px}
+  .uc-window-pick {padding-block:3px}
+  .uc-window-dates b {margin-top:0}
+}
 @media (max-height:500px),(max-height:730px) and (orientation:portrait) {
   .uc-course .uc-launch-scan,.uc-scan-detail {gap:3px}
   .uc-scan-title {display:none}
