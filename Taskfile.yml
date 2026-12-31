@@ -225,7 +225,7 @@ tasks:
           k3s kubectl -n starhood rollout status deploy/starhood --timeout=300s"
 
   deploy:verify:
-    desc: Ask the live site which build it runs, and fail unless it is this one (WANT=<commit> for another)
+    desc: Ask both addresses which build they run, and fail unless it is this one (WANT=<commit> for another)
     silent: true
     vars:
       WANT: '{{.WANT | default .GIT_COMMIT}}'
@@ -234,16 +234,23 @@ tasks:
         set -u
         # The pod being Ready proves the cluster is happy; only the public URL
         # answering with the stamped commit proves DNS, TLS, the ingress and the
-        # new image all line up.
-        for i in $(seq 1 30); do
-          GOT="$(curl -fsS --max-time 10 {{.APP_URL}}/api/version 2>/dev/null \
-                 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commit??""))}catch{}})' || true)"
-          [ "$GOT" = "{{.WANT}}" ] && { echo "  {{.APP_URL}} is running $GOT"; exit 0; }
-          sleep 4
+        # new image all line up. Both addresses, because players use both.
+        FAILED=0
+        for H in {{.HOST}} {{.OLD_HOST}}; do
+          for i in $(seq 1 30); do
+            GOT="$(curl -fsS --max-time 10 "https://$H/api/version" 2>/dev/null \
+                   | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commit??""))}catch{}})' || true)"
+            [ "$GOT" = "{{.WANT}}" ] && break
+            sleep 4
+          done
+          if [ "$GOT" = "{{.WANT}}" ]; then
+            echo "  https://$H is running $GOT"
+          else
+            echo "  https://$H reports '${GOT:-nothing}', expected '{{.WANT}}'." >&2
+            FAILED=1
+          fi
         done
-        echo "  {{.APP_URL}} reports '${GOT:-nothing}', expected '{{.WANT}}'." >&2
-        echo "  task deploy:status shows the pods, the certificate and DNS." >&2
-        exit 1
+        [ "$FAILED" = 0 ] || { echo "  task deploy:status shows the pods, the certificates and DNS." >&2; exit 1; }
 
   deploy:status:
     desc: The pods, volume, certificates and DNS on the cluster, and which commit each address runs

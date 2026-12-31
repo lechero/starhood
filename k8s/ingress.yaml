@@ -17,10 +17,15 @@
 # (46.225.170.143) with www as a CNAME to it. The old host only resolves
 # through the `*.hardlysimple.com` wildcard, so it follows the wildcard if that
 # ever moves. `task deploy:status` checks all three.
+#
+# ONE INGRESS PER HOST. Traefik stops reading an ingress's `tls` list at the
+# first secret that does not exist, and serves its own untrusted certificate
+# for every host after it. A host still waiting for its first certificate would
+# take a working one down with it, as voidmogul.com did on its first rollout.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: starhood
+  name: voidmogul
   namespace: starhood
   annotations:
     # The cluster-wide issuers are installed by hardlysimple's
@@ -30,15 +35,10 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
-  # A certificate per host, so trouble with one host's DNS can never hold up
-  # another's renewal.
   tls:
     - hosts:
         - voidmogul.com
-      secretName: voidmogul-tls
-    - hosts:
-        - starhood.hardlysimple.com
-      secretName: starhood-tls
+      secretName: voidmogul-com-tls
   rules:
     - host: voidmogul.com
       http:
@@ -50,6 +50,22 @@ spec:
                 name: starhood
                 port:
                   name: http
+---
+# The first address.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starhood
+  namespace: starhood
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - starhood.hardlysimple.com
+      secretName: starhood-tls
+  rules:
     - host: starhood.hardlysimple.com
       http:
         paths:
