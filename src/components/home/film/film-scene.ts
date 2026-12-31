@@ -3,10 +3,12 @@ import {
   Camera,
   CustomBlending,
   DataTexture,
+  DataUtils,
   DepthTexture,
   DoubleSide,
   GLSL3,
   Group,
+  HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
@@ -22,6 +24,7 @@ import {
   OneMinusSrcAlphaFactor,
   PlaneGeometry,
   Quaternion,
+  RGBAFormat,
   RawShaderMaterial,
   RepeatWrapping,
   Scene,
@@ -39,8 +42,7 @@ import {
 
 import { nextTurn } from '~/engine/turns';
 import { shuttleShape } from '../highport/shuttle-model';
-import { carving } from './carving';
-import { claimPlates, FOOT, MIDDLE, PLAQUE } from './claim-plate';
+import { beamsOf, etcher, plan, SHEET, sheetOf, worldsAt } from './etch';
 import {
   BELT_VERTEX,
   CLOUD_FRAGMENT,
@@ -114,13 +116,36 @@ function swarm(count: number, parts: Record<string, number>) {
   return { shape, data };
 }
 
-const image = (src: string) =>
-  new Promise<HTMLImageElement>((loaded, failed) => {
-    const picture = new Image();
-    picture.onload = () => loaded(picture);
-    picture.onerror = failed;
-    picture.src = src;
-  });
+/** Upside down, as the graphics card wants it, and with its colours as they are. */
+const TURNED: ImageBitmapOptions = {
+  imageOrientation: 'flipY',
+  premultiplyAlpha: 'none',
+  colorSpaceConversion: 'none',
+};
+/** Whether this browser can turn a picture while it unpacks it. Some say they can, and do not. */
+const turns = async () => {
+  try {
+    const dots = new ImageData(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 255]), 1, 2);
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.drawImage(await createImageBitmap(dots, TURNED), 0, 0);
+    return ctx.getImageData(0, 0, 1, 2).data[4] > 200;
+  } catch {
+    return false;
+  }
+};
+let turning: Promise<boolean> | undefined;
+/** A picture, unpacked away from the page. That takes a phone longer than a whole picture of the film may. */
+async function image(src: string): Promise<ImageBitmap | HTMLImageElement> {
+  if (await (turning ??= turns())) {
+    const answer = await fetch(src);
+    if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
+    return createImageBitmap(await answer.blob(), TURNED);
+  }
+  const picture = new Image();
+  picture.src = src;
+  await picture.decode();
+  return picture;
+}
 
 export interface FilmOptions {
   /** A small or slow machine gets fewer rocks and a plainer hull. */
@@ -135,6 +160,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   renderer.autoClear = false;
   renderer.setClearColor(0, 0);
   const bin: { dispose(): void }[] = [];
+  let gone = false;
   const keep = <T extends { dispose(): void }>(thing: T) => (bin.push(thing), thing);
 
   const quad = keep(new PlaneGeometry(2, 2));
@@ -244,13 +270,28 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   });
   const load = async (one: (typeof worlds)[number]) => {
     one.asked = true;
-    const texture = new Texture(await image(one.world.map));
+    const picture = await image(one.world.map),
+      texture = new Texture(picture);
+    texture.flipY = picture instanceof HTMLImageElement;
     texture.colorSpace = NoColorSpace;
     texture.wrapS = RepeatWrapping;
     texture.minFilter = LinearMipmapLinearFilter;
     texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     texture.needsUpdate = true;
+    // It goes to the graphics card now, between two pictures of the film, and not when it is first seen.
+    await nextTurn();
+    if (gone) return texture.dispose();
+    renderer.initTexture(texture);
+    if (picture instanceof ImageBitmap) picture.close();
     one.uniforms.map.value = keep(texture);
+  };
+  /** The other worlds, one after another from the moment the film is wound on, and the nearest one first. */
+  let others: Promise<void> | undefined,
+    shown = 0;
+  const loadOthers = async () => {
+    const off = ({ world }: (typeof worlds)[number]) => Math.abs((world.from + world.to) / 2 - shown);
+    for (let left = worlds; (left = left.filter((one) => !one.asked)).length && !gone;)
+      await load(left.reduce((a, b) => (off(b) < off(a) ? b : a))).catch(() => {});
   };
 
   // Everything built, and every rock, in a buffer of its own for the ink.
@@ -351,29 +392,33 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     place(belt, field(shape, mine, k + 3), gravel);
     await nextTurn();
   }
-  const plates = claimPlates(options.light);
-  plates.textures.forEach(keep);
-  let line = plates.layOut('');
-  plates.draw(line);
-  const work = carving(line);
+  // The logo on the rock: a sheet that says where its edges are, and when a beam gets there.
+  const pieces = plan(),
+    beamAt = beamsOf(pieces),
+    etching = etcher();
+  const marks = await sheetOf(pieces, options.light ? 34 : 50, nextTurn);
+  const half = new Uint16Array(marks.wide * marks.high * 4);
+  for (let i = 0; i < marks.off.length; i++) {
+    half[i * 4] = DataUtils.toHalfFloat(marks.off[i]);
+    half[i * 4 + 1] = DataUtils.toHalfFloat(marks.when[i]);
+    half[i * 4 + 2] = DataUtils.toHalfFloat(marks.tone[i]);
+  }
+  const etched = keep(new DataTexture(half, marks.wide, marks.high, RGBAFormat, HalfFloatType));
+  etched.minFilter = etched.magFilter = LinearFilter;
+  etched.needsUpdate = true;
+  await nextTurn();
   const carved = steelOf(
     { STONE: '', GRAIN: '0.3', CARVED: '' },
     {
-      words: { value: plates.now() },
-      before: { value: plates.old() },
-      lineNow: { value: new Vector2() },
-      lineOld: { value: new Vector2() },
-      frame: { value: new Vector2() },
-      rub: { value: new Vector2() },
-      cut: { value: 0 },
-      foot: { value: 0 },
-      hot: { value: 0 },
-      rubHot: { value: 0 },
-      shine: { value: 2 },
-      middle: { value: MIDDLE },
-      under: { value: FOOT },
+      etched: { value: etched },
+      sheet: { value: new Vector2(...SHEET) },
       face: { value: CLAIM.face },
-      plaque: { value: new Vector2(...PLAQUE) },
+      now: { value: 0 },
+      power: { value: 0 },
+      wave: { value: 99 },
+      torch2: { value: new Vector4() },
+      world1: { value: new Vector4() },
+      world2: { value: new Vector4() },
     },
   );
   place(stand(CLAIM.at, 6.85, LAST + 1), rockShape(77, options.light ? 18 : 30, CLAIM.r, CLAIM.face), carved);
@@ -509,14 +554,13 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     leanY = 0,
     toX = 0,
     toY = 0,
-    // How strong the beam is, and which way the shuttle looks.
-    power = 0,
-    heed = 0,
     // How far the rock is up out of the way of the words.
     raised = 0,
     moved = false;
-  // Where the beam meets the rock, from the middle of its face.
-  const hit = { x: 0, y: 0 };
+  // The two beams: where they meet the rock, from the middle of its face, and how strong they are.
+  const beams = ([0, 1] as const).map((side) => ({ side, x: 0, y: 0, power: 0 }));
+  // Which way the shuttle looks. It follows them with more weight.
+  const heed = { x: 0, y: 0 };
   const sparks: { at: Vector3; go: Vector3; age: number; life: number }[] = [];
   const luck = dice(5);
 
@@ -551,7 +595,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     // A tall window would cut her off at both ends, so there the view gets wider.
     const open = Math.tan((shot.lens * Math.PI) / 360) * Math.max(1, (1.25 * high) / wide) ** 0.76;
     // On a short phone the words come up to the rock, so it goes up as well.
-    raised = tall ? Math.min(0.26, Math.max(0, (1.65 * (760 - high)) / high)) : 0;
+    raised = tall ? Math.min(0.26, Math.max(0, (1.65 * (640 - high)) / high)) : 0;
     raised *= smooth(7.7, 8.1, beat) * (1 - smooth(8.9, 9.1, beat));
     const sx = tall ? 0 : shot.shift * 0.36,
       sy = tall ? Math.abs(shot.shift) * 0.34 + raised : 0;
@@ -654,51 +698,42 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       }
     }
 
-    // The name goes on: a shuttle holds the beam, and the cut throws sparks.
+    // The logo goes on: a shuttle holds two beams, and the cut throws sparks.
     const face = carved.uniforms,
-      goal = smooth(8.12, 8.62, beat);
-    const now = work.step(belt.visible ? dt : 0, goal);
-    face.words.value = plates.now();
-    face.before.value = plates.old();
-    face.lineNow.value.set(now.now.edges[0], now.now.size);
-    face.lineOld.value.set(now.old?.edges[0] ?? 0, now.old?.size ?? 1);
-    face.frame.value.set(now.frame.x, now.frame.size);
-    face.rub.value.set(now.kept, now.left);
-    face.cut.value = now.cut;
-    face.foot.value = goal * 1.02 - 0.01;
-    face.shine.value = now.shine;
-    // The beam swings up and down the letter it is at, and is off on the way to the next.
-    const swing = now.work && now.swing(Math.abs(((time * (now.work === 'rub' ? 9 : 6.5)) % 2) - 1));
-    const busy = goal > 0.004 && now.work !== undefined && belt.visible;
-    power += ((busy && swing !== undefined ? 1 : 0) - power) * Math.min(1, dt * 26);
-    // What was cut cools down slowly. What is rubbed out glows at its end only.
-    const cuts = busy && now.work === 'cut',
-      rubs = busy && now.work === 'rub';
-    face.hot.value += ((cuts ? 1 : 0) - face.hot.value) * Math.min(1, dt * (cuts ? 9 : 1.6));
-    face.rubHot.value += ((rubs ? 1 : 0) - face.rubHot.value) * Math.min(1, dt * 14);
-    if (busy) {
-      // It crosses the rock at once when it starts, and then keeps to its line.
-      const jump = power < 0.04;
-      hit.x += ((now.x - 0.5) * PLAQUE[0] - hit.x) * (jump ? 1 : 1 - Math.exp(-dt * 80));
-      if (swing !== undefined)
-        hit.y += ((MIDDLE - 0.5 + swing) * PLAQUE[1] - hit.y) * (jump ? 1 : 1 - Math.exp(-dt * 30));
-    }
-    // The shuttle follows with more weight than the beam has.
-    const rest = busy ? hit.x : 0;
-    heed += (rest - heed) * (1 - Math.exp(-dt * (busy ? 4 : 1.6)));
-    const point = from(CLAIM.at, c).add(b.set(hit.x, hit.y, CLAIM.face + 0.05));
+      work = etching.step(belt.visible ? dt : 0, beat);
+    face.now.value = work.now;
+    // Once it is whole it lights up from the middle out, and then keeps a calm light.
+    face.power.value += ((work.done > 0 ? 1 : 0) - face.power.value) * (1 - Math.exp(-dt * 2.4));
+    face.wave.value = work.done > 0 ? work.done * 11 - 1.5 : 99;
+    worldsAt(time).forEach(({ at, front }, i) =>
+      (i ? face.world2 : face.world1).value.set(at[0], at[1], face.power.value ** 2, front ? 1 : 0),
+    );
     if (belt.visible) {
+      let x = 0,
+        y = 0;
+      for (const beam of beams) {
+        const to = beamAt(beam.side, work.now),
+          on = work.cuts && to.on;
+        beam.power += ((on ? 1 : 0) - beam.power) * (1 - Math.exp(-dt * 60));
+        beam.x = to.x;
+        beam.y = to.y;
+        x += to.x / 2;
+        y += to.y / 2;
+      }
+      const busy = work.cuts ? 1 : 0;
+      heed.x += (x * busy - heed.x) * (1 - Math.exp(-dt * 2.2));
+      heed.y += (y * busy - heed.y) * (1 - Math.exp(-dt * 2.2));
       const far = smooth(7.9, 8.1, beat) * (1 - smooth(8.75, 9.2, beat));
       shuttle.position.set(
-        6.2 + raised * 10 + heed * (0.42 - raised) + Math.sin(time * 0.53) * 0.2 + (1 - far) * 30,
+        6.2 + raised * 10 + heed.x * (0.42 - raised) + Math.sin(time * 0.53) * 0.2 + (1 - far) * 30,
         8.6 - raised * 13 + Math.sin(time * 0.9) * 0.25 + (1 - far) * 9,
         CLAIM.face + 8 + (1 - far) * 5,
       );
       // Its nose is along +x. Point that at the cut.
-      a.set(heed, 0, CLAIM.face).sub(shuttle.position).normalize();
+      a.set(heed.x, heed.y, CLAIM.face).sub(shuttle.position).normalize();
       b.crossVectors(a, forward.set(-0.35, 1, 0.1)).normalize();
       spin.setFromRotationMatrix(basis.makeBasis(a, forward.crossVectors(b, a), b));
-      shuttle.quaternion.slerp(spin, Math.min(1, dt * 6 + (moved ? 0 : 1)));
+      shuttle.quaternion.slerp(spin, 1 - Math.exp(-dt * 6 - (moved ? 0 : 9)));
       shuttle.scale.setScalar(0.066);
       shuttle.updateWorldMatrix(true, false);
       for (const s of [1, -1]) {
@@ -706,27 +741,31 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
         glow(a, b.set(-62, 0, s * 19).applyMatrix4(shuttle.matrixWorld), 0.3, CYAN, 0.7, 1);
         glow(a, a, 0.7, CYAN, 0.6);
       }
-      if (power > 0.02) {
-        a.set(31, -2, 0).applyMatrix4(shuttle.matrixWorld);
-        glow(a, point, 0.09, WHITE, power, 2, 1.1);
-        glow(a, point, 0.34, CYAN, 0.5 * power, 2);
-        glow(a, a, 0.5, WHITE, 0.8 * power);
-        glow(point, point, 2.5, CYAN, (0.6 + 0.15 * Math.sin(time * 53)) * power);
-        glow(point, point, 1.7, WHITE, power, 3);
-        if (dt > 0)
-          for (let n = Math.floor(dt * 130 * power + luck()); n > 0; n--) {
-            const t = luck() * Math.PI * 2,
-              v = 1.4 + luck() ** 2 * 9;
-            sparks.push({
-              at: new Vector3(hit.x, hit.y, CLAIM.face + 0.1),
-              go: new Vector3(Math.cos(t) * v, Math.sin(t) * v + 1, 2 + luck() * 8),
-              age: 0,
-              life: 0.3 + luck() * 0.9,
-            });
-          }
-      }
     }
-    face.torch.value.set(point.x, point.y, point.z + 0.8, 1.5 * power);
+    const rock = from(CLAIM.at, new Vector3());
+    for (const beam of beams) {
+      const { side, x, y, power } = beam;
+      const point = c.set(x, y, CLAIM.face + 0.05).add(rock);
+      (side ? face.torch2 : face.torch).value.set(point.x, point.y, point.z + 0.8, belt.visible ? 1.3 * power : 0);
+      if (power < 0.02 || !belt.visible) continue;
+      a.set(12, -3, side ? 12 : -12).applyMatrix4(shuttle.matrixWorld);
+      glow(a, point, 0.08, WHITE, power, 2, 1.1);
+      glow(a, point, 0.3, CYAN, 0.45 * power, 2);
+      glow(a, a, 0.45, WHITE, 0.8 * power);
+      glow(point, point, 1.5, CYAN, (0.46 + 0.1 * Math.sin(time * 53 + side)) * power);
+      glow(point, point, 1.2, WHITE, power, 3);
+      if (dt > 0)
+        for (let n = Math.floor(dt * 80 * power + luck()); n > 0; n--) {
+          const t = luck() * Math.PI * 2,
+            v = 1.4 + luck() ** 2 * 9;
+          sparks.push({
+            at: new Vector3(x, y, CLAIM.face + 0.1),
+            go: new Vector3(Math.cos(t) * v, Math.sin(t) * v + 1, 2 + luck() * 8),
+            age: 0,
+            life: 0.3 + luck() * 0.9,
+          });
+        }
+    }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
       s.age += dt;
@@ -802,13 +841,14 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     dustUniforms.blur.value.copy(b.clampLength(0, 26));
     dustMesh.visible = ending > 0;
 
+    shown = beat;
+    others ??= loadOthers();
     // On the way back she looks past the Moon at the Earth, so which one is in front changes.
     const order = backToFront([here.x, here.y, here.z], WORLDS);
     for (const one of worlds) {
       const { world, uniforms, mesh, spin: turn } = one;
       mesh.renderOrder = 2 + order.indexOf(world);
       mesh.visible = beat > world.from && beat < world.to;
-      if (!one.asked && beat > world.from - 1.7) void load(one).catch(() => {});
       if (!mesh.visible) continue;
       from(world.at, uniforms.at.value);
       one.distance = uniforms.at.value.length();
@@ -853,7 +893,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   renderer.setRenderTarget(null);
   ready.push(renderer.compileAsync(back, eye), renderer.compileAsync(front, eye));
   await Promise.all(ready);
-  for (const picture of [worlds[0].uniforms.map.value, ...plates.textures]) renderer.initTexture(picture);
+  renderer.initTexture(etched);
   await nextTurn();
   warm();
 
@@ -866,14 +906,6 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     lean(x: number, y: number) {
       toX = x;
       toY = y;
-    },
-    /** Puts another name on the rock. The letters it shares with the last one stay. */
-    write(name: string) {
-      const next = plates.layOut(name);
-      if (next.letters.join() === line.letters.join()) return;
-      line = next;
-      if (work.write(line)) plates.turn();
-      plates.draw(line);
     },
     /** Where a place on the ship is on the page, or nothing when it is behind the eye. */
     point(at: readonly number[]) {
@@ -899,6 +931,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       resize();
     },
     dispose() {
+      gone = true;
       canvas.removeEventListener('webglcontextlost', lost);
       for (const thing of bin) thing.dispose();
       renderer.dispose();

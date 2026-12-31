@@ -184,7 +184,7 @@
 .vm-story h3 { font-weight: 620; font-size: clamp(30px, 3.7vw, 58px); margin-block: 14px 18px; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
 .vm-word { display: inline-block; }
 .vm-tale { max-width: 34em; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; color: #c3d1e2; text-wrap: pretty; }
-.vm-name { display: none; }
+.vm-shade { display: none; }
 .vm-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 40px; color: #b7c8dd; }
 .vm-label b { display: block; font-size: 22px; font-weight: 620; color: var(--color-fg); }
 
@@ -218,6 +218,9 @@
   background: none;
 }
 .vm-filming .vm-curtain:not(.vm-away) :is(.vm-launch, .vm-horizon) { pointer-events: auto; }
+/* How far the dock is out of the way. Whatever moves with it is told by itself, so that nothing under it is worked out again. */
+@property --lift { syntax: '<number>'; inherits: false; initial-value: 0; }
+.vm-filming .vm-curtain::before, .vm-filming .vm-curtain::after { --lift: inherit; }
 /* The dock sinks, and comes nearer as it does. */
 .vm-filming .vm-highport {
   bottom: 0;
@@ -256,10 +259,10 @@
 .vm-filming .vm-chapter:nth-of-type(even) .vm-panel { margin: 0 max(5vw, 24px) 0 auto; }
 .vm-filming .vm-chapter:nth-of-type(even) .vm-view { order: 0; }
 .vm-filming .vm-here .vm-panel { pointer-events: auto; }
-/* --on brings a chapter in, --off takes it away again. */
-.vm-filming .vm-panel > * { translate: 0 calc(var(--off, 0) * -9svh); opacity: calc(1 - var(--off, 0)); }
+/* The scene code says how far each part of a chapter has come in. While it moves, it is drawn once and only shifted. */
+.vm-filming .vm-moving :is(.vm-word, .vm-kicker, .vm-tale, .vm-story, .vm-shade) { will-change: opacity, translate; }
 .vm-filming .vm-view {
-  --open: clamp(0, var(--on, 1) * 2 - .7, 1);
+  --open: 1;
   width: min(100%, 38svh * 16 / 9);
   clip-path: polygon(
     calc(50% - var(--open) * (50% - 14px)) 0, calc(50% + var(--open) * 50%) 0,
@@ -268,40 +271,20 @@
   );
   object-position: calc(30% + var(--part, 0) * 40%) 50%;
 }
-.vm-filming .vm-word { --k: clamp(0, var(--on, 1) * 2.6 - var(--w) * .2 - .3, 1); opacity: var(--k); translate: 0 calc((1 - var(--k)) * .7em); rotate: calc((1 - var(--k)) * 5deg); transform-origin: 0 100%; }
-.vm-filming .vm-story > :is(.vm-kicker, .vm-tale, .vm-name) { --k: clamp(0, var(--on, 1) * 2.4 - 1.2, 1); opacity: var(--k); translate: 0 calc((1 - var(--k)) * 26px); }
-.vm-filming .vm-story > .vm-kicker { --k: clamp(0, var(--on, 1) * 2.4 - .2, 1); }
+.vm-filming .vm-word { opacity: var(--k, 1); translate: 0 calc((1 - var(--k, 1)) * .7em); rotate: calc((1 - var(--k, 1)) * 5deg); transform-origin: 0 100%; }
+.vm-filming .vm-story > :is(.vm-kicker, .vm-tale) { opacity: var(--k, 1); translate: 0 calc((1 - var(--k, 1)) * 26px); }
 .vm-filming :is(.vm-story, .vm-badge) { text-shadow: 0 0 22px #020a19, 0 1px 5px #020a19cc; }
-.vm-filming :is(.vm-play, .vm-name input) { text-shadow: none; }
-.vm-filming .vm-chapter::before {
-  content: '';
+.vm-filming .vm-play { text-shadow: none; }
+.vm-filming .vm-shade {
   position: sticky;
   z-index: -1;
   display: block;
   top: 0;
   height: 100lvh;
   margin-bottom: -100lvh;
-  opacity: calc(clamp(0, var(--on, 1) * 1.6 - .4, 1) - var(--off, 0));
   background: linear-gradient(90deg, #020a19d9, #020a1994 30%, transparent 54%);
 }
-.vm-filming .vm-chapter:nth-of-type(even)::before { background: linear-gradient(-90deg, #020a19d9, #020a1994 30%, transparent 54%); }
-
-.vm-filming .vm-name { display: block; margin-top: 24px; font-size: 14px; color: #c3d1e2; }
-.vm-name span { display: block; margin-bottom: 8px; }
-.vm-name input {
-  width: min(100%, 340px);
-  height: 52px;
-  padding: 0 18px;
-  font: 650 19px/1 var(--font-sans);
-  text-transform: uppercase;
-  letter-spacing: .05em;
-  color: var(--color-fg);
-  background: #06162bd9;
-  border: 1.5px solid var(--color-accent);
-  clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
-}
-.vm-name input::placeholder { color: #8fa3bd; }
-.vm-name input:focus-visible { outline: none; background: #0a2444; box-shadow: inset 0 0 0 2px var(--color-accent); }
+.vm-filming .vm-chapter:nth-of-type(even) .vm-shade { background: linear-gradient(-90deg, #020a19d9, #020a1994 30%, transparent 54%); }
 
 /* Labels that point at parts of the ship. */
 .vm-filming .vm-labels { position: sticky; top: 0; display: block; height: 100lvh; margin: -100svh 0 0; }
@@ -358,7 +341,7 @@
 }
 .vm-filming .vm-bar.vm-shown { visibility: visible; opacity: 1; translate: 0 0; transition-delay: 0s; }
 .vm-route { --globe: 34px; position: relative; display: flex; flex: 1; max-width: 620px; }
-.vm-route::before, .vm-route::after {
+.vm-route::before, .vm-sailed {
   content: '';
   position: absolute;
   top: calc(var(--globe) / 2);
@@ -367,7 +350,7 @@
   height: 1px;
   background: repeating-linear-gradient(90deg, #5d7391 0 5px, transparent 5px 12px);
 }
-.vm-route::after { height: 2px; background: var(--color-accent); box-shadow: 0 0 12px var(--color-accent); transform: scaleX(calc(var(--way, 0) / 3)); transform-origin: left; }
+.vm-sailed { height: 2px; background: var(--color-accent); box-shadow: 0 0 12px var(--color-accent); transform: scaleX(0); transform-origin: left; }
 .vm-route a {
   position: relative;
   z-index: 1;
@@ -386,7 +369,7 @@
 .vm-globe::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 27% 34%, transparent 34%, #030b18a8 66%, #030b18f0 92%); }
 .vm-route a:hover .vm-globe { box-shadow: 0 0 0 4px #030b18, 0 0 0 5px var(--color-accent); }
 .vm-route a[aria-current=step] .vm-globe { box-shadow: 0 0 0 4px #030b18, 0 0 0 6px var(--color-accent), 0 0 22px #8be4ff70; }
-.vm-courier { position: absolute; z-index: 2; top: -25px; left: 0; width: 25%; display: flex; justify-content: center; pointer-events: none; transform: translateX(calc(var(--way, 0) * 100%)); }
+.vm-courier { position: absolute; z-index: 2; top: -25px; left: 0; width: 25%; display: flex; justify-content: center; pointer-events: none; }
 .vm-courier svg { overflow: visible; filter: drop-shadow(0 0 6px #8be4ff66); transition: rotate .7s ease-in-out; }
 .vm-turned .vm-courier svg { rotate: 180deg; }
 .vm-plume { opacity: var(--burn, 0); transform-origin: -15px 0; scale: calc(.4 + var(--burn, 0)) 1; }
@@ -458,20 +441,13 @@
 @media (max-aspect-ratio: 19/20) {
   .vm-filming .vm-panel, .vm-filming .vm-chapter:nth-of-type(even) .vm-panel { width: auto; max-width: 620px; margin: 0; padding: 0 max(5vw, 20px) 122px; justify-content: flex-end; }
   .vm-filming .vm-view { display: none; }
-  .vm-filming .vm-chapter::before, .vm-filming .vm-chapter:nth-of-type(even)::before { background: linear-gradient(transparent 42%, #020a19b8 60%, #020a19e8); }
+  .vm-filming .vm-shade, .vm-filming .vm-chapter:nth-of-type(even) .vm-shade { background: linear-gradient(transparent 42%, #020a19b8 60%, #020a19e8); }
   .vm-filming .vm-story h3 { font-size: clamp(31px, 8.6vw, 52px); margin-block: 10px 12px; }
-  /* The field stands right under the rock: with a keyboard on the screen, both are still in view. */
-  .vm-filming #ceres .vm-story { display: flex; flex-direction: column; }
-  .vm-filming .vm-name { order: -1; margin: 0 0 20px; }
   /* A thumb winds the film on, so it is a sixth shorter. */
   .vm-filming .vm-sky { height: 150lvh; }
   .vm-filming .vm-voyage { margin-top: 10lvh; }
   .vm-filming .vm-chapter { height: 170lvh; margin-bottom: 42lvh; scroll-margin-top: -31lvh; }
   .vm-filming .vm-finale { height: 225lvh; }
-}
-/* The smallest phones have room for the rock or for the tale. The rock is what the field writes on. */
-@media (max-aspect-ratio: 19/20) and (max-height: 610px) {
-  .vm-filming #ceres .vm-tale { display: none; }
 }
 @media (max-aspect-ratio: 19/20), (max-width: 1080px), (max-height: 620px) {
   .vm-filming .vm-labels { display: none; }
@@ -493,8 +469,6 @@
   .vm-filming .vm-panel { padding-bottom: 76px; width: 46vw; }
   .vm-filming .vm-story h3 { font-size: 27px; margin-block: 6px 8px; }
   .vm-filming .vm-tale { font-size: 14px; line-height: 1.45; }
-  .vm-filming .vm-name { margin-top: 10px; }
-  .vm-name input { height: 44px; }
   .vm-filming .vm-bar { padding-top: 22px; }
   .vm-finale h2 { font-size: 34px; }
   .vm-finale .vm-star { width: 150px; }
@@ -544,6 +518,9 @@
     transform: translateX(-120%);
     animation: vm-sheen 6s ease-in-out 3.4s infinite;
   }
+
+  /* Nothing turns or shines where the dock has gone out of sight. */
+  .vm-filming .vm-away :is(.vm-star *, .vm-sheen, .vm-go, .vm-play, .vm-sheen::before, .vm-go::before, .vm-play::before) { animation-play-state: paused; }
 
   .vm-globe i { animation: vm-spin 38s linear infinite; }
   .vm-courier svg { animation: vm-float 4s ease-in-out infinite alternate; }

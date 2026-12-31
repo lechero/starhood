@@ -133,7 +133,7 @@ export function backToFront<T extends { at: V3; r: number }>(eye: V3, globes: re
   return [...globes].sort((a, b) => reach(b) - reach(a));
 }
 
-/** The rock that gets a name on it. Its cut face looks back along the way. */
+/** The rock that gets the logo on it. Its cut face looks back along the way. */
 export const CLAIM = { at: [0, 0, -5620] as V3, r: 13, face: 9.4 };
 
 /** Phobos, with the yard on it. */
@@ -435,11 +435,13 @@ export function sayDelay(km: number) {
 export type Anchor = readonly [scroll: number, beat: number];
 /** The beat for a place on the page. It runs evenly from one anchor to the next. */
 export function beatAt(anchors: readonly Anchor[], scroll: number): number {
-  if (!anchors.length || scroll <= anchors[0][0]) return anchors[0]?.[1] ?? 0;
-  for (let i = 1; i < anchors.length; i++) {
-    const [from, a] = anchors[i - 1],
-      [to, b] = anchors[i];
-    if (scroll < to) return a + ((b - a) * (scroll - from)) / Math.max(1, to - from);
-  }
-  return anchors[anchors.length - 1][1];
+  const way = anchors.filter(([y], i) => i === anchors.length - 1 || y < anchors[i + 1][0]),
+    n = way.length;
+  if (n < 2) return way[0]?.[1] ?? 0;
+  if (scroll <= way[0][0]) return way[0][1];
+  if (scroll >= way[n - 1][0]) return way[n - 1][1];
+  // A chapter lasts longer than the way to the next one, and the change from one pace to the other is
+  // a gentle one. At both ends the way goes on in thought, so that it does not begin or stop slowly.
+  const past = ([y, a]: Anchor, [z, b]: Anchor): Anchor => [2 * y - z, 2 * a - b];
+  return follow([past(way[0], way[1]), ...way, past(way[n - 1], way[n - 2])], scroll);
 }

@@ -218,21 +218,17 @@ export const STEEL_FRAGMENT = /* glsl */ `
   // Something that burns near by: where, and how bright.
   uniform vec4 torch;
 #ifdef CARVED
-  // The words on the rock, and those that are being rubbed out. Each line begins
-  // somewhere (x) at some size (y), and is shown at the place and size of 'frame'.
-  uniform sampler2D words, before;
-  uniform vec2 lineNow, lineOld, frame, plaque, rub;
-  uniform float cut, foot, hot, rubHot, face, shine, middle, under;
-  vec2 onLine(vec2 uv, vec2 line) {
-    return vec2(line.x, middle) + (uv - vec2(frame.x, middle)) * line.y / frame.y;
-  }
-  // How much of a letter there is, and how much of one up and to the left of it.
-  // How fast the place changes comes along (dx, dy): beside the plate a pixel cannot tell by itself.
-  vec2 ink2(sampler2D sheet, vec2 at, vec2 dx, vec2 dy) {
-    return vec2(textureGrad(sheet, at, dx, dy).r, textureGrad(sheet, at + vec2(-.0022, .009), dx, dy).r);
-  }
-  vec2 letters(sampler2D sheet, vec2 at, vec2 dx, vec2 dy) {
-    return ink2(sheet, at, dx, dy) * step(under, at.y) * step(at.y, .998) * step(.002, at.x) * step(at.x, .998);
+  // The logo, for every place on the face: how far from an edge, when a beam comes by, and its tone.
+  uniform sampler2D etched;
+  uniform vec2 sheet;
+  uniform float face, now, power, wave;
+  // The other beam, and the two worlds on their orbits: where, how bright, and whether in front of the star.
+  uniform vec4 torch2, world1, world2;
+  const vec3 IVORY = vec3(1., .93, .8), GOLD = vec3(1., .7, .27), PALE = vec3(.9, .95, 1.), BLUE = vec3(.42, .84, 1.);
+  vec3 toned(float tone) { return tone < .5 ? IVORY : tone < 1.5 ? GOLD : tone < 2.5 ? PALE : BLUE; }
+  vec3 orb(vec2 at, vec4 world, vec3 tone, float soft, float star) {
+    float off = distance(at, world.xy);
+    return (tone * exp(-off * 5.) * .8 + mix(tone, vec3(1.), .3) * (1. - smoothstep(-soft, soft, off - .19))) * world.z * (1. - star * (1. - world.w));
   }
 #endif
   layout(location = 0) out vec4 color;
@@ -249,28 +245,39 @@ export const STEEL_FRAGMENT = /* glsl */ `
 #endif
     vec3 light = vec3(0.);
 #ifdef CARVED
-    vec2 dx = dFdx(vHere.xy) / plaque, dy = dFdy(vHere.xy) / plaque;
-    if (vHere.z > face - .06) {
+    // How big a pixel is on the rock. Beside the sheet a pixel cannot tell by itself.
+    float soft = max(.012, .5 * length(fwidth(vHere.xy)));
+    vec2 at = vHere.xy, uv = at / sheet + .5;
+    // A smooth face was cut into the stone, with a rim that is lit on the side away from the sun.
+    float round = (length(at / vec2(9.15, 5.95)) - 1.) * 6. + (noise3(vec3(at * .45, 3.)) - .5) * .5;
+    if (vHere.z > face - .06 && round < .16) {
       n = normalize(vNormal);
-      vec2 uv = vHere.xy / plaque + .5;
       base = vec3(.2, .27, .36) * (.93 + .14 * noise3(vHere * vec3(1.3, 14., 1.)));
+      float rim = smoothstep(-soft, soft, round), side = dot(normalize(at), normalize(sun.xy));
+      base = mix(base * (1. - .3 * smoothstep(-.9, 0., round) * smoothstep(-.2, .8, side)), mix(vec3(.06, .09, .15), vec3(.62, .68, .78), (1. - smoothstep(-.35, .25, side))), rim);
       if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) {
-        vec2 at = onLine(uv, lineNow), was = onLine(uv, lineOld);
-        float now = lineNow.y / frame.y, then = lineOld.y / frame.y;
-        vec2 ink = letters(words, at, dx * now, dy * now) * (1. - smoothstep(cut - .002, cut + .002, at.x));
-        float heat = ink.x * exp(-max(0., cut - at.x) * 9.) * hot;
-        if (rub.y > rub.x) {
-          vec2 gone = letters(before, was, dx * then, dy * then) * smoothstep(rub.x - .001, rub.x + .001, was.x) * (1. - smoothstep(rub.y - .012, rub.y + .012, was.x));
-          heat = max(heat, gone.x * exp(-max(0., rub.y - was.x) * 14.) * rubHot);
-          ink = max(ink, gone);
-        }
-        // The small print stays where it is.
-        ink = max(ink, ink2(words, uv, dx, dy) * step(uv.y, under) * (1. - smoothstep(foot - .002, foot + .002, uv.x)));
-        // A groove: its upper wall lies in the shade, its lower lip catches the light.
-        float wall = max(0., ink.x - ink.y), lip = max(0., ink.y - ink.x);
-        float off = (uv.x + (uv.y - .5) * .12 - shine * 1.2 + .1) * 15., glint = exp(-off * off);
-        base = mix(base + lip * .34, vec3(.03, .09, .15), ink.x);
-        light += vec3(.36, .8, 1.) * ink.x * (.92 - .42 * wall) + vec3(1.1, .7, .5) * heat * 1.4 + vec3(.6, .42, .34) * ink.x * glint;
+        vec4 mark = textureLod(etched, uv, 0.);
+        float d = mark.x, since = now - mark.y;
+        vec3 tone = toned(mark.z);
+        // Which way the edge faces: towards the outside.
+        vec2 out1 = vec2(textureLod(etched, uv + vec2(.03, 0.) / sheet, 0.).x, textureLod(etched, uv + vec2(0., .03) / sheet, 0.).x) - d;
+        out1 /= max(length(out1), .004);
+        // First a thin line where the beam goes. What it encloses burns in after it.
+        float inside = (1. - smoothstep(-soft, soft, d)), deep = inside * smoothstep(.008, .06, since);
+        float thin = (1. - smoothstep(-soft, soft, abs(d) - .02)) * step(0., since);
+        float ink = max(deep, thin) * min(1., .1 / soft + .25);
+        float heat = step(0., since) * exp(-since * 15.);
+        // A groove: the wall that faces the sun is lit, the other one lies in the shade.
+        float wall = deep * smoothstep(-.1, -.02, d), lip = (1. - inside) * (1. - smoothstep(.015, .055, d)) * step(0., since);
+        side = dot(out1, normalize(sun.xy));
+        float ring = (length(at - vec2(0., .8)) - wave) * 1.5, flash = exp(-ring * ring);
+        base = mix(base * (1. + lip * side * .9), tone * .16, ink);
+        light += tone * ink * (.5 + .34 * power - wall * side * .3 + flash * .55);
+        light += mix(tone, vec3(1.), .6) * (ink * heat * .75 + thin * heat);
+        // It shines on the stone round it, and more so while it is hot.
+        light += tone * (1. - inside) * exp(-max(0., d) * 7.) * (1. - smoothstep(.1, .5, d)) * step(0., since) * (.1 + .14 * power + heat * .3 + flash * .3);
+        float star = (1. - smoothstep(1.4, 1.5, mark.z)) * inside;
+        light += orb(at, world1, GOLD, soft, star) + orb(at, world2, IVORY, soft, star);
       }
     }
 #endif
@@ -283,6 +290,10 @@ export const STEEL_FRAGMENT = /* glsl */ `
     c += (base * .6 + vec3(.12, .2, .3)) * step(.66, edge) * step(-.3, key) * .55;
     vec3 to = torch.xyz - vAt; float off = length(to);
     c += vec3(.5, .85, 1.) * (base + .1) * max(0., dot(n, to / max(off, .01))) * exp(-off / 3.4) * torch.w * 1.6;
+#ifdef CARVED
+    to = torch2.xyz - vAt; off = length(to);
+    c += vec3(.5, .85, 1.) * (base + .1) * max(0., dot(n, to / max(off, .01))) * exp(-off / 3.4) * torch2.w * 1.6;
+#endif
     c = mix(c, base * 1.12, glow) * dim + light;
     float gone = 1. - exp(-pow(vFar * haze, 2.));
     color = vec4(mix(c, vec3(.012, .045, .105), gone), glow > .5 ? .5 : 1.);

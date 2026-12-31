@@ -16,6 +16,9 @@ const LEGS = [
   [8.1, 3],
 ] as const;
 
+/** How stiff the spring between the scrollbar and the film is. The film is about 2 / STIFF seconds behind. */
+const STIFF = 13;
+
 export interface Reel {
   canvas: HTMLCanvasElement;
   curtain: HTMLElement;
@@ -30,8 +33,9 @@ export interface Reel {
 /** Winds the film with the page: reads the scrollbar, and sets the picture and the words to it. */
 export function wind(reel: Reel) {
   const root = reel.curtain.parentElement!.parentElement!;
-  const distance = reel.bar.querySelector('[data-distance]')!,
-    delay = reel.bar.querySelector('[data-delay]')!,
+  // The texts themselves: a new one in its place would have the browser look over the whole page.
+  const distance = reel.bar.querySelector('[data-distance]')!.firstChild as Text,
+    delay = reel.bar.querySelector('[data-delay]')!.firstChild as Text,
     stops = [...reel.bar.querySelectorAll('a[href^="#"]')],
     star = reel.finale.querySelector('.vm-star')!;
   let film: Film | undefined,
@@ -41,15 +45,38 @@ export function wind(reel: Reel) {
     last = 0,
     anchors: Anchor[] = [],
     beat = -1,
-    stop = -1,
-    corp = '';
+    speed = 0,
+    stop = -1;
+
+  // Everything that moves on its own gets its own values. One on the whole chapter would have the
+  // browser work out every word in it again for every picture, and a phone has no time for that.
+  const pages = reel.chapters.map((chapter) => {
+    const part = (name: string) => chapter.querySelector<HTMLElement>(name)!;
+    return {
+      chapter,
+      shade: part('.vm-shade'),
+      view: part('.vm-view'),
+      story: part('.vm-story'),
+      kicker: part('.vm-kicker'),
+      tale: part('.vm-tale'),
+      words: [...chapter.querySelectorAll<HTMLElement>('.vm-word')],
+    };
+  });
+  const lifted = [
+    reel.curtain,
+    ...reel.curtain.querySelectorAll<HTMLElement>('.vm-highport, .vm-horizon, .vm-star, .vm-launch > *, .vm-letter'),
+  ];
+  const sailed = reel.bar.querySelector<HTMLElement>('.vm-sailed')!,
+    courier = reel.bar.querySelector<HTMLElement>('.vm-courier')!,
+    plume = reel.bar.querySelector<SVGElement>('.vm-plume')!;
+  const part = (x: number) => Math.min(1, Math.max(0, x));
 
   // Styles are only written when they change.
-  const written = new Map<HTMLElement, Record<string, string>>();
-  const put = (element: HTMLElement, name: string, value: number) => {
+  const written = new Map<HTMLElement | SVGElement, Record<string, string>>();
+  const put = (element: HTMLElement | SVGElement, name: string, value: number | string) => {
     const known = written.get(element) ?? {};
     written.set(element, known);
-    const text = value.toFixed(4);
+    const text = typeof value === 'number' ? value.toFixed(4) : value;
     if (known[name] === text) return;
     known[name] = text;
     element.style.setProperty(name, text);
@@ -76,28 +103,39 @@ export function wind(reel: Reel) {
   }
 
   function words() {
-    put(reel.curtain, '--lift', smooth(0, 1, beat) * 0.5 + Math.min(1, Math.max(0, beat)) * 0.5);
+    const lift = smooth(0, 1, beat) * 0.5 + part(beat) * 0.5;
+    for (const piece of lifted) put(piece, '--lift', lift);
     reel.curtain.classList.toggle('vm-away', beat > 0.45);
     reel.curtain.classList.toggle('vm-gone', beat > 1.02);
-    reel.chapters.forEach((chapter, i) => {
+    pages.forEach(({ chapter, shade, view, story, kicker, tale, words }, i) => {
       const from = chapters[i].beat;
       const on = smooth(from - 0.22, from + 0.2, beat),
         off = smooth(from + 0.88, from + 1.06, beat);
-      put(chapter, '--on', on);
-      put(chapter, '--off', off);
-      put(chapter, '--part', Math.min(1, Math.max(0, beat - from)));
       chapter.classList.toggle('vm-here', on > 0.3 && off < 0.6);
+      // What moves lies on a sheet of its own for as long as it does.
+      chapter.classList.toggle('vm-moving', (on > 0 && on < 1) || (off > 0 && off < 1));
+      put(shade, 'opacity', part(on * 1.6 - 0.4) * (1 - off));
+      put(kicker, '--k', part(on * 2.4 - 0.2));
+      words.forEach((word, n) => put(word, '--k', part(on * 2.6 - n * 0.2 - 0.3)));
+      put(tale, '--k', part(on * 2.4 - 1.2));
+      put(view, '--open', part(on * 2 - 0.7));
+      put(view, '--part', on && off < 1 ? part(beat - from) : 0);
+      for (const piece of [view, story]) {
+        put(piece, 'opacity', 1 - off);
+        put(piece, 'translate', `0 ${(off * -9).toFixed(3)}svh`);
+      }
     });
     const at = follow(LEGS, beat);
-    put(reel.bar, '--way', at);
-    put(reel.bar, '--burn', Math.min(1, 4 * Math.abs(at - Math.round(at))));
+    put(sailed, 'transform', `scaleX(${(at / 3).toFixed(4)})`);
+    put(courier, 'transform', `translateX(${(at * 100).toFixed(2)}%)`);
+    put(plume, '--burn', Math.min(1, 4 * Math.abs(at - Math.round(at))));
     reel.bar.classList.toggle('vm-turned', at % 1 > 0.5);
     reel.bar.classList.toggle('vm-shown', beat > 1.5 && beat < 9.3);
     const km = homeward(beat);
     const said = sayDistance(km),
       late = sayDelay(km);
-    if (distance.textContent !== said) distance.textContent = said;
-    if (delay.textContent !== late) delay.textContent = late;
+    if (distance.data !== said) distance.data = said;
+    if (delay.data !== late) delay.data = late;
     const now = Math.round(at);
     if (now !== stop) {
       stop = now;
@@ -105,7 +143,6 @@ export function wind(reel: Reel) {
         i === now ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current'),
       );
     }
-    put(reel.finale, '--pull', Math.min(1, Math.max(0, beat - 9)));
     reel.finale.classList.toggle('vm-landed', beat > 9.8);
   }
 
@@ -167,10 +204,19 @@ export function wind(reel: Reel) {
     if (last) pace(now - last);
     last = now;
     const wanted = beatAt(anchors, window.scrollY);
-    // The film runs after the scrollbar with a little weight.
+    // The film hangs from the scrollbar by a spring: it sets off and comes to rest without a jolt.
     if (beat < 0) beat = wanted;
-    else beat += (wanted - beat) * (1 - Math.exp(-dt * 6.5));
-    if (Math.abs(wanted - beat) < 0.0004) beat = wanted;
+    else {
+      const off = beat - wanted,
+        pull = (speed + STIFF * off) * dt,
+        left = Math.exp(-STIFF * dt);
+      beat = wanted + (off + pull) * left;
+      speed = (speed - STIFF * pull) * left;
+    }
+    if (Math.abs(wanted - beat) < 0.0003 && Math.abs(speed) < 0.004) {
+      beat = wanted;
+      speed = 0;
+    }
     words();
     const seen = beat > 0.015;
     if (film) {
@@ -198,7 +244,6 @@ export function wind(reel: Reel) {
       const made = await createFilm(reel.canvas, { light: small || few, onLost: reel.onFail });
       if (gone) return made.dispose();
       film = made;
-      if (corp) film.write(corp);
       if (import.meta.env.DEV) Object.assign(window, { film: made });
       measure();
     } catch (error) {
@@ -247,11 +292,6 @@ export function wind(reel: Reel) {
   const later = setTimeout(() => void load(), window.scrollY > 0 ? 0 : 2600);
 
   return {
-    /** The name for the rock. It may be there before the film is. */
-    write(name: string) {
-      corp = name;
-      film?.write(name);
-    },
     dispose() {
       gone = true;
       clearTimeout(later);

@@ -62,10 +62,10 @@ export function rockShape(seed: number, fine: number, size = 1, cut = Infinity) 
     const l = Math.hypot(x, y, z);
     let r = (out([x / l, y / l, z / l]) * size) / l;
     if (cut < Infinity && z > 0) {
-      // The face is as wide as the words need, whatever the rock was like there.
+      // The face is as wide as the logo needs, whatever the rock was like there.
       const k = cut / z,
-        e = Math.hypot((x * k) / 9.4, (y * k) / 5.6);
-      if (e < 1.5) r = Math.max(r, k * (1.0001 - Math.max(0, e - 1) * 0.5));
+        e = Math.hypot((x * k) / 9.4, (y * k) / 6.2);
+      if (e < 1.6) r = Math.max(r, k * (1.0001 - Math.max(0, e - 1.1) * 0.5));
     }
     return [x * r, y * r, Math.min(cut, z * r)];
   };

@@ -1,10 +1,6 @@
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { magpie } from '~/lib/uncharted/ship';
 
-/** What the rock says until somebody gives it a name, and how many letters go on it. */
-export const UNNAMED = 'YOUR CORP';
-export const LONGEST = 18;
-
 /** The four ports of the first voyage. Each is a chapter of the film, and begins at an even beat. */
 export const chapters = [
   {
@@ -50,7 +46,7 @@ export const chapters = [
     image: 'rooms/frontier-claims',
     widths: [640, 1280],
     alt: 'A holographic survey of asteroids at the claims office',
-    title: 'Put your corp on a rock.',
+    title: 'Make your mark on the Belt.',
     story:
       'Buy a claim, send your shuttle out to drill and find a market for the ore. For once, the cargo coming through the airlock is yours from the start.',
   },
