@@ -6,7 +6,7 @@ import type { Station } from '../lib/flight/formation';
 import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, matchesDeparture, onwardOrder, type Leg } from '../lib/flight/route';
-import { type Course, type Result, type TransferTimes, norm, sampleCourse } from '../lib/flight/navigation';
+import { type Course, type Result, type TransferTimes, canSchedule, norm, sampleCourse, transferTimes } from '../lib/flight/navigation';
 import type { BurnPlan } from '../lib/flight/maneuvers';
 import type { PassageOffer, PassagePlan } from '../lib/flight/passage';
 import { Propagator, subtract } from '../lib/flight/propagator';
@@ -164,15 +164,38 @@ export class Navigation {
     return own && 'error' in own ? nearest : own;
   }
 
+  /** Scan the same order the editor will submit. Never infer the berth from
+   * the target name or treat a free-falling ship as a parking orbit. */
+  windowOrder(leg: Course) {
+    if (!this.planning || this.forecasting || this.bound || this.tuner || this.adjustment?.error ||
+        leg !== this.course || !this.constantDrive) return;
+    const order = {
+      ...this.sim.order(leg.target, leg.drive, leg.longCoast),
+      constantDrive: true,
+      destinationSlot: leg.slot,
+      approach: leg.approach,
+      timing: this.manualBurns ? this.adjustment?.timing ?? transferTimes(leg) : undefined,
+      plan: leg.plan,
+    };
+    if (canSchedule(order) && matchesDeparture(leg, order)) return order;
+  }
+
+  schedule(leg: Course, delay: number) {
+    const order = this.windowOrder(leg);
+    if (!order) return;
+    this.tune(order.drive, order.timing, order.plan, order.approach, delay);
+  }
+
   /** Keep the exact destination slot, payload and departure state. A later
    * slider move or destination change invalidates even a queued reply. */
-  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan, arrival?: Course['approach'] | null) {
+  tune(drive: number, timing?: TransferTimes, plan?: BurnPlan, arrival?: Course['approach'] | null, delay?: number) {
     const leg = this.course;
     if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
     const approach = arrival === null ? undefined : arrival ?? (this.adjustment ? this.adjustment.approach : leg.approach);
     this.cancelTune();
     const order = {
-      ...this.sim.order(leg.target, drive),
+      ...this.sim.order(leg.target, drive, leg.longCoast),
+      delay: delay ?? leg.schedule?.delay,
       constantDrive: true,
       destinationSlot: leg.slot,
       approach,

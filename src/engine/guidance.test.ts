@@ -37,6 +37,32 @@ afterEach(() => {
 });
 
 describe('navigation orders', () => {
+  it('schedules a checked slot without advancing time, keeps it while editing, and rejects stale choices', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, true, 'moon', true);
+    Planner.instances[0].finish();
+    const first = nav.course!;
+    expect(nav.windowOrder(first)?.destinationSlot).toBe(first.slot);
+    nav.schedule(first, 86400);
+    expect(nav.execute()).toBe(false);
+    Planner.instances.at(-1)!.finish();
+    const later = nav.course!;
+    expect(later.departure).toBeGreaterThanOrEqual(86400);
+    expect(later.schedule?.delay).toBe(86400);
+    expect(sim.state.elapsed).toBe(0);
+    nav.schedule(first, 3600);
+    expect(nav.snapshot().solvingBurns).toBe(false);
+    nav.tune(1.5);
+    expect(Planner.instances.at(-1)!.order.delay).toBe(86400);
+    Planner.instances.at(-1)!.finish();
+    nav.schedule(nav.course!, 0);
+    Planner.instances.at(-1)!.finish();
+    expect(nav.course?.schedule).toBeUndefined();
+    expect(sim.clock.elapsed).toBe(0);
+  });
+
   it('locks launch while dragging and only submits the final maneuver configuration', () => {
     vi.stubGlobal('Worker', Planner);
     vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
