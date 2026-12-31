@@ -16,6 +16,10 @@ export interface BurnPlan {
   /** Eighths of the initial orbit to wait. Omit for automatic alignment. */
   window?: number;
   assist?: boolean;
+  /** Requested time from departure to arrival. Unset legs are solved at the drive limit. */
+  duration?: number;
+  /** Departure interval, including the port jets. Coast absorbs a moved cutoff. */
+  burn?: number;
   /** Total braking time, including port jets. Omit for automatic capture. */
   brake?: number;
   nodes: Maneuver[];
@@ -56,6 +60,8 @@ export function companion(origin: string, target: string) {
 export function validPlan(plan: BurnPlan, drive: number) {
   const w = plan.window;
   return (w === undefined || (Number.isInteger(w) && w >= 0 && w < 8)) &&
+    (plan.duration === undefined || (plan.duration >= 600 && plan.duration <= 3650 * 86400)) &&
+    (plan.burn === undefined || (plan.burn > 0 && plan.burn <= 86400)) &&
     (plan.brake === undefined || (plan.brake > PORT_SECONDS && plan.brake <= 86400)) &&
     plan.nodes.length <= MAX_NODES && plan.nodes.every(n =>
       n.at >= 0.01 && n.at <= 0.99 && n.seconds >= 10 && n.seconds <= 1200 &&

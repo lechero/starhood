@@ -50,11 +50,17 @@ Tap **Burn**, **Coast** or **Brake** to set its duration. Each graph has its own
 
 ### Advanced burns
 
-Open **Advanced** in course review. **Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
+Open **Advanced** in course review. Read **Profile** from your home world at the bottom to the destination at the top. The curve shows speed relative to the berth’s arrival velocity. Short phases are enlarged so you can grab the handles on a long crossing.
+
+- Drag the amber point up to **burn longer** or the violet point down to start the **counter burn** earlier. A longer burn takes time from the coast. Tap either stage for smaller adjustments with **−** and **+**, or use the arrow keys on its handle.
+- Tap **Coast** and use the double arrows to request 5% more or less flight time. The planner checks the moving berth again. At the same G limit, a faster flight may need longer burns. Keep an eye on fuel and heat.
+- **Auto** restores automatic timing and keeps the selected exit and correction burns. During a flyby the planner controls the initial burn and coast. You can still adjust braking.
+
+**Exit** shows one orbit with your current position at the top. Each point adds an eighth of an orbit counterclockwise. Cyan follows your orbital velocity and amber shows the burn projected into that plane. **Auto exit** tries points that carry you toward the transfer first. The best side depends on the destination and departure time.
 
 - **Swing by Moon** is available when heading beyond the Earth–Moon system from Earth. From the Moon, try **Swing by Earth**. The drive cuts out before closest approach and lights again after the pass. Check altitude, turn angle, arrival and fuel against a direct flight. The detour can cost more than it saves.
 - **+ Burn** adds up to three corrections. Select a number to adjust it. **Position** places its midpoint between the initial cutoff and final braking, or between boost cutoff and braking after a flyby. **Off course** turns the thrust away from the planned transfer direction. At 180° it points back along that line.
-- **Brake** sets the drive limit and time available to match the berth. Check the braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the brake or choose **Auto timing**.
+- Set the drive limit in **Profile**. Tap **Counter burn** to check braking Δv and the reserve after docking. If you need more thrust than the ship can give, lengthen the burn or choose **Auto**.
 
 **Preview** lets you jump to the pass, boost, individual burns and final brake. While the planner recalculates or reports an unsafe flight, **Execute** stays locked. **Simple** removes the advanced maneuvers.
 

@@ -69,8 +69,7 @@ export function CourseReview(props: CourseReviewProps) {
         <Show when={sailing()}>{s => <p class="uc-launch-note">
           {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
         </p>}</Show>
-        <Show when={adjust()}><BurnPlan deck={props.deck} /></Show>
-        <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
+        <Show when={adjust()}><BurnPlan deck={props.deck} origin={props.origin} target={props.target} station={props.station} /></Show>
         <Show when={more()}>
           <div class="uc-course-data">
             <strong>{props.station}</strong>
@@ -92,7 +91,8 @@ export function CourseReview(props: CourseReviewProps) {
                 <summary>Burns &amp; visibility</summary>
                 <p>Each curve shows speed relative to the arrival velocity on its own time scale. Edit a phase to set exact times. The drive throttles under your G limit to match the berth.</p>
                 <p>Amber settings boost above the drive rating. More heat raises infrared visibility. Coasting sheds heat. Cold jets handle the last {terminalTime(course().portArcs, false)} s of approach.</p>
-                <p>Advanced ranks eight exits by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
+                <p>Read the advanced profile upwards. Width shows speed relative to the berth. Short burns are enlarged. Drag the amber point up to burn longer, or the violet point down to brake earlier. Coast adjusts flight time in 5% steps.</p>
+                <p>Exit ranks eight points by inherited speed. The top point is now. Cyan follows the orbit, amber shows the projected burn. A flyby resets timing and can cost more fuel than going direct.</p>
                 <p>Place up to three burns between engine cutoff and final braking. Position is a fraction of that interval, after the flyby boost if any. Zero degrees follows the transfer direction relative to the departure world. Simple removes these maneuvers.</p>
               </details>
             </Show>
@@ -104,6 +104,15 @@ export function CourseReview(props: CourseReviewProps) {
           <button class="uc-cancel-course" onClick={() => props.cancel?.()}>Cancel course</button>
         </Show>
       </div>
+      <Show when={adjust() && blocked()}>
+        <div class="uc-burn-error" role="status" data-error={!!status().tuning?.error}>
+          <span>{status().tuning?.error ?? 'Matching station velocity…'}
+            <Show when={status().tuning?.error}><small>Chart holds last valid route.</small></Show>
+          </span>
+          <button onClick={() => props.deck.session().nav.keepLastCourse()}>{status().tuning?.error ? 'Undo' : 'Stop'}</button>
+        </div>
+      </Show>
+      <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
       <div class="uc-course-keys">
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>

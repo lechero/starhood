@@ -3,19 +3,18 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
-import { norm, sampleCourse, transferTimes, type Course, type TransferTimes } from '~/lib/flight/navigation';
-import { subtract } from '~/lib/flight/propagator';
+import { transferTimes } from '~/lib/flight/navigation';
 import { thermalProfile } from '~/lib/uncharted/thermal';
 import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ManeuverEditor } from './ManeuverEditor';
+import { speedProfile, type Phase } from './burn-profile';
 
 const phases = [
   { key: 'burn', label: 'Burn' },
   { key: 'coast', label: 'Coast' },
   { key: 'brake', label: 'Brake' },
 ] as const;
-type Phase = keyof TransferTimes;
 const parts = [
   { label: 'days', unit: 'd', seconds: 86400, max: 3650 },
   { label: 'hours', unit: 'h', seconds: 3600, max: 23 },
@@ -23,24 +22,15 @@ const parts = [
   { label: 'seconds', unit: 's', seconds: 1, max: 59 },
 ];
 
-/** Separate time axes leave the short burns legible on a multi-week flight.
- * The reference is the inertial velocity the ship must match at contact. */
-function speedProfile(c: Course) {
-  const end = c.samples.at(-1)!.velocity;
-  const knots = [c.departure, c.cutoff, c.brake, c.arrival];
-  const series = phases.map((_, i) => Array.from({ length: 41 }, (__, j) => {
-    const time = knots[i] + (knots[i + 1] - knots[i]) * j / 40;
-    return norm(subtract(sampleCourse(c, time).velocity, end));
-  }));
-  const peak = Math.max(0.001, ...series.flat());
-  return series.map(row => row.map((speed, i) => (i ? 'L' : 'M') + (2.5 * i) + ' ' + (26 - 23 * speed / peak).toFixed(2)).join(''));
-}
-
-export function BurnPlan(props: { deck: DeckFrame }) {
+export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: string; station: string }) {
   const status = () => props.deck.status();
   const nav = () => props.deck.session().nav;
   const course = createMemo(() => status().course!);
-  const graph = createMemo(() => speedProfile(course()));
+  const graph = createMemo(() => {
+    const { lines, peak } = speedProfile(course());
+    return phases.map(({ key }) => lines[key].map(({ fraction, speed }, i) =>
+      (i ? 'L' : 'M') + (100 * fraction) + ' ' + (26 - 23 * speed / peak).toFixed(2)).join(''));
+  });
   const rating = createMemo(() => sheet(props.deck.played() as Game).drives.at(-1)!);
   const heat = createMemo(() => thermalProfile(course(), rating()));
   const timing = createMemo(() => status().tuning?.timing ?? transferTimes(course()));
@@ -66,6 +56,7 @@ export function BurnPlan(props: { deck: DeckFrame }) {
     <div class="uc-burn-plan" aria-label="Flight profile" role="group">
       <Show when={plan()}>{p =>
         <ManeuverEditor course={course()} plan={p()} drive={drive()} timing={manual() ? timing() : undefined}
+          origin={props.origin} target={props.target} station={props.station} rating={rating()}
           blocked={invalid() || status().solvingBurns} tune={(g, times, plan) => nav().tune(g, times, plan)} />
       }</Show>
       <Show when={!plan()}>
@@ -112,7 +103,7 @@ export function BurnPlan(props: { deck: DeckFrame }) {
         }</For>
       </div>
       </Show>
-      <Show when={status().solvingBurns || invalid()} fallback={
+      <Show when={!status().solvingBurns && !invalid()}>
         <div class="uc-burn-cost" data-boost={heat().boost}>
           <span title="Peak heat and infrared visibility">
             <Glyph name="flame" size={15} />
@@ -125,13 +116,6 @@ export function BurnPlan(props: { deck: DeckFrame }) {
           <button class="uc-mode" onClick={toggle} aria-pressed={plan() ? 'true' : 'false'}>
             <Glyph name="orbit" size={14} />{plan() ? 'Simple' : 'Advanced'}
           </button>
-        </div>
-      }>
-        <div class="uc-burn-error" role="status" data-error={invalid()}>
-          <span>{status().tuning?.error ?? 'Matching station velocity…'}
-            <Show when={plan()}> <small>Chart holds last valid route.</small></Show>
-          </span>
-          <button onClick={() => nav().keepLastCourse()}>{invalid() ? 'Undo' : 'Stop'}</button>
         </div>
       </Show>
       <Show when={!plan() && (selected() || manual())}>

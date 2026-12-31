@@ -324,7 +324,7 @@ function solve(
       // The impulse determines both direction and burn time. Keep the
       // rendezvous epoch fixed so the station stays on the solved orbit.
       if (!fixed.timed) {
-        first = durationAtThrust(outgoing, true);
+        first = fixed.plan?.burn ?? durationAtThrust(outgoing, true);
         last = fixed.plan?.brake ?? durationAtThrust(incoming, false);
       }
       const duration = end.elapsed - start.elapsed;
@@ -342,7 +342,7 @@ function solve(
     // The port jets have already contributed their impulse. Only the time
     // between clearing the port and cutoff belongs to the main drive.
     const thrust = (v: Vec3, span: number, departing: boolean) => scale(v,
-      fixed && !fixed.timed && (departing || !fixed.plan?.brake)
+      fixed && !fixed.timed && !(departing ? fixed.plan?.burn : fixed.plan?.brake)
         ? fixed.acceleration / norm(v) : 1 / (span - terminalTime(times.portArcs, departing)));
     const outbound = thrust(outgoing, first, true);
     const inbound = thrust(incoming, last, false);
@@ -428,7 +428,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   // three components of the inherited departure and orbital arrival speeds.
   const cruise = order.cruiseKmS ?? (local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1));
   const timing = order.timing;
-  const duration = timing ? timing.burn + timing.coast + timing.brake :
+  const duration = timing ? timing.burn + timing.coast + timing.brake : order.plan?.duration ??
     Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600) *
     (order.longCoast ? (local ? 1.5 : 2) : 1);
   const arrival = start.elapsed + duration;
@@ -723,12 +723,15 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const plan = order.plan;
   if (plan) {
     if (plan.nodes.some(n => n.g > drive))
-      throw new NoCourseError('A burn exceeds the G limit. Lower its thrust or raise the limit under Brake.');
+      throw new NoCourseError('A burn exceeds the G limit. Lower its thrust or raise the limit in Profile.');
     if (plan.nodes.some((n, i) => i > 0 && n.at <= plan.nodes[i - 1].at))
       throw new NoCourseError('Space the burns apart so the ship can turn.');
-    if (!order.constantDrive || !validPlan(plan, drive) || (plan.window ?? 0) >= windows || (plan.brake && order.timing))
+    const release = order.parkingPeriod || order.stationSlot !== undefined ? PORT_SECONDS : 0;
+    if (!order.constantDrive || !validPlan(plan, drive) || (plan.window ?? 0) >= windows ||
+        (plan.burn !== undefined && plan.burn <= release) ||
+        ((plan.brake || plan.burn || plan.duration) && order.timing))
       throw new NoCourseError('Check the departure point, burn times and G limit.');
-    if (plan.assist && (!companion(origin, target) || windows === 1 || order.timing))
+    if (plan.assist && (!companion(origin, target) || windows === 1 || order.timing || plan.burn || plan.duration))
       throw new NoCourseError('Use automatic timing for an Earth or Moon flyby.');
     if (plan.nodes.length && order.timing &&
         !clearTurns(maneuverArcs(plan.nodes, [1, 0, 0], 0, order.timing.coast), 0, order.timing.coast, drive))
@@ -744,7 +747,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     const range = norm(subtract(gravity.position(to), state.position));
     const cruise = range < 1e6 ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
     const span = plan.assist ? FLYBY_APPROACH : order.timing
-      ? order.timing.burn + order.timing.coast + order.timing.brake : range / cruise;
+      ? order.timing.burn + order.timing.coast + order.timing.brake : plan.duration ?? range / cruise;
     gravity.seek(state.elapsed + span);
     heading = subtract(scale(subtract(gravity.position(to), state.position), 1 / span), hostVelocity);
   }
@@ -818,7 +821,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     throw new NoCourseError(
       'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.',
     );
-  if (Number.isFinite(requiredG) && plan?.brake)
+  if (Number.isFinite(requiredG) && plan?.brake && !plan.burn)
     throw new NoCourseError('Braking needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Allow more time.');
   if (Number.isFinite(requiredG))
     throw new NoCourseError('Needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Lengthen the burns or coast.');

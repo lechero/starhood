@@ -16,10 +16,9 @@
 }
 .uc-burn-tabs {display:flex;align-items:center;gap:6px}
 .uc-burn-tabs button {flex:1 1 36px;min-height:40px}
-.uc-burn-tabs button:first-child,.uc-burn-tabs button:last-child {flex-basis:54px}
-.uc-burn-tabs button:last-child {color:#d5beff}
+.uc-burn-tabs button:first-child {flex-basis:60px}
 .uc-burn-tabs .uc-node-add {color:#8de9ff;border-style:dashed}
-.uc-exit,.uc-node,.uc-capture {
+.uc-exit,.uc-node {
   background:radial-gradient(ellipse at 20% 45%,#11304c,#061421 68%);
   border:1px solid #254158;border-radius:12px;min-width:0;
 }
@@ -43,27 +42,24 @@
 .uc-exit-info i,.uc-exit-info em {color:#ffc57b;font-style:normal}
 .uc-exit-info em {color:#8feaff}
 .uc-exit-info span {font-size:11px}
-.uc-pass,.uc-match,.uc-capture > div:not(.uc-thrust) {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.uc-pass,.uc-match {display:flex;align-items:center;justify-content:space-between;gap:4px}
 .uc-pass {grid-column:1/-1;padding:5px 6px 1px;color:#ffd69e}
 .uc-match {color:#97f0c3;padding-inline:4px;height:18px}
 .uc-match b {color:#d7c6ff}
-.uc-node,.uc-capture {padding:2px 8px 5px}
+.uc-node {padding:2px 8px 5px}
 .uc-node-head {display:flex;align-items:center;justify-content:space-between;gap:4px}
 .uc-node-head button {background:none;border:none;color:#ffbc9b;font-size:11px}
-.uc-capture {padding:6px 9px;display:grid;gap:4px}
-.uc-capture button {padding-inline:7px}
-.uc-capture .uc-thrust button {border-radius:0;border:0}
 .uc-burn-slider {
   display:grid;grid-template-columns:60px minmax(0,1fr) 59px;gap:6px;align-items:center;min-height:35px;
 }
 .uc-burn-slider input {margin:0;width:100%;height:32px;cursor:pointer;accent-color:#7be4ff;touch-action:pan-y}
 .uc-burn-slider b {text-align:right}
 .uc-burn-error small {display:block;color:#a7c7dd;font-size:10px}
-.uc-burn-plan:has(.uc-maneuvers) .uc-burn-error {min-height:57px}
+.uc-burn-error {flex:none;min-height:44px}
 @media (max-width:950px) and (orientation:portrait) {
   .uc-maneuvers,.uc-burn-plan:has(.uc-maneuvers) {gap:3px}
   .uc-course .uc-burn-tabs button,.uc-course .uc-exit-info button {min-height:38px}
-  .uc-course .uc-node-head button,.uc-course .uc-capture button {min-height:34px}
+  .uc-course .uc-node-head button {min-height:34px}
   .uc-node {padding-block:0 3px}
 }
 @container course (width < 270px) {
