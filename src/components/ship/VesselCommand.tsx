@@ -73,7 +73,6 @@ import {
   type Ring,
   type Standing,
 } from '~/lib/vessel/orders';
-import './vessel-command.css';
 
 type GlyphName = Parameters<typeof Glyph>[0]['name'];
 // One thing the flagship can be told to do from a station.

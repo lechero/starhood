@@ -1,7 +1,7 @@
 import type { Object3D, PerspectiveCamera, Texture, Vector3 } from 'three';
 import type { makeAurora } from './aurora';
 import type { StationPier } from './orbital-station';
-import type { DeckStatus } from './ship-ports';
+import type { DeckStatus, Port } from './ship-ports';
 
 /** A small boat in the same foreground and metre scale as the player hull. */
 export interface TenderFrame {
@@ -58,6 +58,9 @@ export interface PlayerHullSpec {
   /** Half her beam at the docking arm, in metres. */
   halfBeam: number;
   make: (dot: Texture) => PlayerHull;
+  /** The shapes she and her berths are made of, one at a time, for a page that builds them before it needs them.
+   * Moored, the ships beside her come in their own paint. */
+  parts?: (moored?: Port) => Generator<void>;
   tender?: (dot: Texture) => Tender;
   pier?: StationPier;
 }

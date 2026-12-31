@@ -13,12 +13,18 @@ import { Propagator, subtract } from '../lib/flight/propagator';
 import { type FlightSimulation, driveAt, orient, phaseAt } from '../lib/flight/simulation';
 import { Attitude } from '../lib/flight/attitude';
 import { Solvers } from './solvers';
+import { handheld } from './turns';
 
 export type FlightCamera = 'map' | 'orbit' | 'chase';
 
 /** Solve routes side by side, but leave a core each for the page and its 3D
- * view. Beyond four workers the selected route itself starts to slow down. */
-const plannerCount = () => Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2));
+ * view. Beyond four workers the selected route itself starts to slow down.
+ * A phone has two fast cores, and they are for the page and what it draws. */
+const plannerCount = () => Math.min(handheld() ? 2 : 4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2));
+
+/** Every answer has the page lay itself out again. A phone takes those nobody
+ * asked for by name together, this often. */
+const GATHER_MS = 350;
 
 const noOffers: PassageOffer[] = [];
 const noLegs: Course[] = [];
@@ -103,6 +109,8 @@ export class Navigation {
   get scanConcurrency() {
     return Math.max(1, Math.min(3, plannerCount() - this.workers.size));
   }
+  /** Whether the flights to every other place are solved beside the one picked. */
+  private comparing = true;
   private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; approach?: Course['approach']; error?: string };
   // Use the same inertial reference as the solar map and job previews.
   rotatingChart = false;
@@ -244,12 +252,22 @@ export class Navigation {
   compare(leg: Course, plans: BurnPlan[], publish: (rows: (Result | undefined)[]) => void) {
     if (!this.constantDrive || !this.planning || this.forecasting || this.bound) return () => {};
     const rows: (Result | undefined)[] = plans.map(() => undefined);
+    let telling: ReturnType<typeof setTimeout> | undefined;
+    const tell = () => {
+      clearTimeout(telling);
+      telling = undefined;
+      publish(rows.slice());
+    };
     const stops = plans.map((plan, i) =>
       this.solvers.solve(this.adjusted(leg, leg.drive, { plan, approach: leg.approach }), 1, (result) => {
         rows[i] = result;
-        publish(rows.slice());
+        if (rows.includes(undefined) && handheld()) telling ??= setTimeout(tell, GATHER_MS);
+        else tell();
       }));
-    return () => stops.forEach((stop) => stop());
+    return () => {
+      clearTimeout(telling);
+      stops.forEach((stop) => stop());
+    };
   }
 
   private cancelTune() {
@@ -330,6 +348,15 @@ export class Navigation {
     return true;
   }
 
+  /** The other flights are there to compare with, and to pick from on a chart.
+   * While neither is on screen they can wait: they take many times the work of
+   * the one picked, and are solved all over whenever her load or fuel changes. */
+  compareAll(on: boolean) {
+    if (on === this.comparing) return;
+    this.comparing = on;
+    if (on && this.planning) this.solve();
+  }
+
   private solve() {
     const stop = this.stop;
     const origin = stop?.course.target ?? this.sim.reference.id;
@@ -344,7 +371,6 @@ export class Navigation {
     const offered = this.asked;
     if (this.bound && !offered.some((offer) => offer.to === this.bound))
       this.flights = { ...this.flights, [this.bound]: { error: 'Nothing there to fly to.' } };
-    if (this.workers.size) return;
     const busy = (id: string) => [...this.workers.values()].includes(id);
     const open = (id: string) => id !== origin && !this.routes[id] && !busy(id);
     const unflown = (to: string) => !this.flights[to] && !busy(to);
@@ -368,6 +394,7 @@ export class Navigation {
       const call = berth();
       if (call) return call;
       if (this.bound ? unflown(this.bound) : open(this.target)) return this.bound || this.target;
+      if (!this.comparing) return;
       const world = this.sites.find(({ body }) => open(body.id))?.body.id;
       const flight = offered.find((offer) => unflown(offer.to))?.to;
       return passagesFirst ? (flight ?? world) : (world ?? flight);
@@ -394,6 +421,7 @@ export class Navigation {
         destinationSlot: atBerth(id) ? berthAt(world, id) : this.constantDrive ? beltSite(world)?.slot : undefined,
       });
     };
+    const wanted = (id: string) => this.comparing || id === (this.bound || this.target);
     // A worker can fail while solving a background alternative. Preserve
     // completed flights and let the other workers carry on. Without any left,
     // settle every remaining row in the comparison.
@@ -401,16 +429,18 @@ export class Navigation {
       if (this.workers.size) return;
       const call = berth();
       if (call) settle(call);
-      for (const { body } of this.sites) if (open(body.id)) settle(body.id);
-      for (const offer of offered) if (unflown(offer.to)) settle(offer.to);
+      for (const { body } of this.sites) if (open(body.id) && wanted(body.id)) settle(body.id);
+      for (const offer of offered) if (unflown(offer.to) && wanted(offer.to)) settle(offer.to);
     };
     const waiting =
-      this.sites.filter(({ body }) => open(body.id)).length +
-      offered.filter((offer) => unflown(offer.to)).length +
+      this.sites.filter(({ body }) => open(body.id) && wanted(body.id)).length +
+      offered.filter((offer) => unflown(offer.to) && wanted(offer.to)).length +
       (berth() ? 1 : 0);
-    const count = Math.min(plannerCount(), waiting);
+    // The workers already out take the next flight when they are done with theirs.
+    const out = this.workers.size;
+    const count = Math.min(plannerCount(), out + waiting);
     try {
-      for (let i = 0; i < count; i++) {
+      for (let i = out; i < count; i++) {
         const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
         const passagesFirst = i > 0;
         const assign = (next: Worker) => hand(next, passagesFirst);
@@ -421,7 +451,7 @@ export class Navigation {
           else if (atBerth(id)) this.berths = { ...this.berths, [id]: data as Result };
           else this.routes = { ...this.routes, [id]: data as Result };
           assign(worker);
-          this.wake();
+          this.tell(atBerth(id) || id === (this.bound || this.target));
         };
         worker.onerror = () => {
           const id = this.workers.get(worker);
@@ -437,6 +467,21 @@ export class Navigation {
     } catch {
       settleRest();
     }
+  }
+
+  private telling: ReturnType<typeof setTimeout> | undefined;
+  /** The flight picked, and the last of the comparison, are told at once. */
+  private tell(picked: boolean) {
+    if (!picked && this.workers.size && handheld()) {
+      this.telling ??= setTimeout(() => {
+        this.telling = undefined;
+        this.wake();
+      }, GATHER_MS);
+      return;
+    }
+    clearTimeout(this.telling);
+    this.telling = undefined;
+    this.wake();
   }
 
   stopWorker() {

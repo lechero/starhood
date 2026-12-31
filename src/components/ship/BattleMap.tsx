@@ -14,7 +14,6 @@ import { formatNumber } from '~/lib/astro/format';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { countdown } from './FreightPanel';
-import './battle.css';
 
 const km = (n: number) => formatNumber(n) + ' km';
 const speed = (n?: number) => (n === undefined ? '—' : n.toFixed(2) + ' km/s');

@@ -29,11 +29,26 @@ import {
   type IUniform,
 } from 'three';
 
+import { nextTurn } from '~/engine/turns';
 import { armMaterial, createArm } from './arm-model';
 import { poseAt, solve } from './arm-motion';
 import { along, FLIGHTS, LAUNCH, POSTER, ROUND, STATIONS } from './dock-plan';
 import { GLOW_FRAGMENT, GLOW_VERTEX, INK_FRAGMENT, INK_VERTEX, PICTURE_FRAGMENT, PICTURE_VERTEX } from './dock-shaders';
-import { BEACONS, BUILT, coverCrop, JETS, LIGHTS, LIMB, OUTLINES, PLATE, RING, SUN, type Point } from './plate';
+import {
+  BEACONS,
+  BUILT,
+  coverCrop,
+  JETS,
+  LIGHTS,
+  LIMB,
+  OUTLINES,
+  PHONE,
+  PLATE,
+  RING,
+  SUN,
+  UPRIGHT,
+  type Point,
+} from './plate';
 import { shuttleShape } from './shuttle-model';
 
 /** How far the eye is from the picture, in pixels of the picture. */
@@ -137,19 +152,38 @@ const CYAN = [0.55, 0.9, 1],
 export interface DockOptions {
   /** Where the crop of the picture sits, as `object-position` gives it. */
   focus: () => { x: number; y: number };
+  /** The whole painting, also on an upright phone. */
+  whole?: boolean;
   /** Called once the first frame stands. */
   onReady?: () => void;
   onLost?: () => void;
 }
 
-/** The living picture of the Highport dock. */
-export async function createDock(canvas: HTMLCanvasElement, options: DockOptions) {
+async function loadPlate(whole: boolean) {
   const image = new Image();
   await new Promise((loaded, failed) => {
     image.onload = loaded;
     image.onerror = failed;
-    image.src = '/highport-plate.webp';
+    image.src = whole ? '/highport-plate.webp' : '/highport-plate-phone.webp';
   });
+  return image;
+}
+
+function plateMap(image: HTMLImageElement) {
+  const map = new Texture(image);
+  map.flipY = false;
+  map.colorSpace = NoColorSpace;
+  map.generateMipmaps = false;
+  map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+/** The living picture of the Highport dock. */
+export async function createDock(canvas: HTMLCanvasElement, options: DockOptions) {
+  const upright = matchMedia(UPRIGHT);
+  let whole = options.whole || !upright.matches;
+  const image = await loadPlate(whole);
 
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace;
@@ -157,12 +191,12 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   renderer.setClearColor(0, 0);
 
   const crop = new Vector4(0, 0, PLATE.width, PLATE.height);
-  const plate = new Texture(image);
-  plate.flipY = false;
-  plate.colorSpace = NoColorSpace;
-  plate.generateMipmaps = false;
-  plate.minFilter = LinearFilter;
-  plate.needsUpdate = true;
+  const plate = { value: plateMap(image) };
+  const held = new Vector4();
+  const hold = () =>
+    whole ? held.set(0, 0, PLATE.width, PLATE.height) : held.set(PHONE.x, PHONE.y, PHONE.width, PHONE.height);
+  hold();
+  await nextTurn();
   const built = builtMap();
 
   // The picture.
@@ -170,7 +204,8 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   const torches = [new Vector4(), new Vector4(), new Vector4()];
   const pictureMaterial = raw(PICTURE_VERTEX, PICTURE_FRAGMENT, {
     crop: { value: crop },
-    plate: { value: plate },
+    plate,
+    held: { value: held },
     built: { value: built },
     size: { value: new Vector2(PLATE.width, PLATE.height) },
     limb: { value: new Vector3(LIMB.x, LIMB.y, LIMB.r) },
@@ -188,8 +223,13 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   const eye = new Camera();
   const machines = new Scene();
   const steel = armMaterial();
-  const arms = STATIONS.map((plan) => createArm(plan, steel));
-  for (const arm of arms) machines.add(arm.root);
+  const arms: ReturnType<typeof createArm>[] = [];
+  for (const plan of STATIONS) {
+    const arm = createArm(plan, steel);
+    arms.push(arm);
+    machines.add(arm.root);
+    await nextTurn();
+  }
   const craft = shuttleShape();
   const shuttles = FLIGHTS.map(() => {
     const mesh = new Mesh(craft, steel);
@@ -610,6 +650,19 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     options.onLost?.();
   };
   canvas.addEventListener('webglcontextlost', lost);
+  // A phone that is laid on its side shows more than the copy for phones has.
+  const turned = async () => {
+    if (whole || upright.matches) return;
+    const wider = await loadPlate(true).catch(() => undefined);
+    if (gone || whole || !wider) return;
+    plate.value.dispose();
+    plate.value = plateMap(wider);
+    whole = true;
+    hold();
+    if (ready && !frame) step(0);
+  };
+  upright.addEventListener('change', turned);
+  turned();
   resize();
 
   return {
@@ -649,7 +702,8 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       inkMaterial.dispose();
       under.dispose();
       over.dispose();
-      plate.dispose();
+      upright.removeEventListener('change', turned);
+      plate.value.dispose();
       built.dispose();
       target.dispose();
       renderer.dispose();
@@ -659,12 +713,13 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
 export type Dock = Awaited<ReturnType<typeof createDock>>;
 
 /** Makes public/highport.webp again, the still that stands before the scene
- * does. Call it from the console of the dev server when the arms have changed. */
+ * does. Call it from the console of the dev server when the arms have changed, and
+ * run scripts/homepage-phone-pictures.ts after it. */
 export async function stillPicture() {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = `position:fixed;inset:0 auto auto 0;width:${PLATE.width}px;height:${PLATE.height}px;opacity:0`;
   document.body.append(canvas);
-  const dock = await createDock(canvas, { focus: () => ({ x: 0.5, y: 0.5 }) });
+  const dock = await createDock(canvas, { whole: true, focus: () => ({ x: 0.5, y: 0.5 }) });
   dock.show(POSTER, 4, DAWN);
   const still = new OffscreenCanvas(PLATE.width, PLATE.height),
     ctx = still.getContext('2d')!;

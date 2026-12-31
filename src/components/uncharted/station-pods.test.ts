@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { payBerth } from '~/lib/uncharted/harbour';
 import { accept, firstOffers, load } from '~/lib/uncharted/jobs';
-import { conversation, stations } from '~/lib/uncharted/stations';
+import { conversation, smallOf, stations } from '~/lib/uncharted/stations';
 import { lying, ok } from '~/lib/uncharted/test-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { podDeck, podHost, workWaiting } from './station-pods';
@@ -25,7 +25,9 @@ it('uses the local counter art without duplicating the same host on the ring', (
       if (door === 'yard' && town.keepers.yard === town.keepers.harbour) {
         expect(host).toBeUndefined();
       } else {
-        expect(host?.portrait).toBe(conversation(station, door)?.portrait);
+        const counter = conversation(station, door);
+        // The same picture, at the size of a pod.
+        expect(host?.portrait).toBe(counter && (counter.standing ? counter.portrait : smallOf(counter.portrait)));
         expect(visible.has(host!.portrait)).toBe(false);
         visible.add(host!.portrait);
       }

@@ -1,3 +1,4 @@
+import { LEAVING } from '../launch';
 import type { Film } from './film-scene';
 import { beatAt, follow, homeward, LAST, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
 import { chapters, labels } from './chapters';
@@ -234,6 +235,11 @@ export function wind(reel: Reel) {
   window.addEventListener('pointermove', onLean, { passive: true });
   root.addEventListener('focusin', onFocus);
   document.addEventListener('visibilitychange', onHide);
+  const rest = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  window.addEventListener(LEAVING, rest);
   measure();
   // Nobody has to wait for it: it is ready soon after the dock is.
   const later = setTimeout(() => void load(), window.scrollY > 0 ? 0 : 2600);
@@ -250,6 +256,7 @@ export function wind(reel: Reel) {
       window.removeEventListener('pointermove', onLean);
       root.removeEventListener('focusin', onFocus);
       document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener(LEAVING, rest);
       for (const [element, known] of written) for (const name in known) element.style.removeProperty(name);
       film?.dispose();
     },

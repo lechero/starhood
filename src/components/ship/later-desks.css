@@ -1,0 +1,6 @@
+/* A board of the fleet that is still on its way, or did not arrive. */
+.sd .sd-late-desk {position:absolute;z-index:60;top:50%;left:50%;display:grid;justify-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);padding:16px 20px;border:1px solid #8fd4ff40;border-radius:14px;background:#081527f2;color:#dcecf8;font:500 14px/1.4 var(--font-sans);text-align:center;translate:-50% -50%}
+.sd .sd-late-desk[data-waiting] {animation:sd-late-desk .2s .35s ease-out backwards}
+.sd .sd-late-desk > span {display:flex;gap:8px}
+.sd .sd-late-desk button {min-height:44px;padding:0 16px;border-radius:10px;background:#17344c;color:#e9f4ff}
+@keyframes sd-late-desk {from {opacity:0}}

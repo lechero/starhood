@@ -163,6 +163,8 @@ export interface FlightOptions {
   instruments?: (extra: unknown, now: number) => Instruments;
   /** Seconds of flight a second, while her game needs a hand on something. Nothing: the clock runs as it was set. */
   pace?: (extra: unknown) => number | undefined;
+  /** False if only the flight picked is solved, until a chart or a list asks for the others. */
+  compare?: boolean;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -361,6 +363,7 @@ export class ShipSession {
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
     this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !this.fleet.shuttles.some(away));
+    if (options.compare === false) this.nav.compareAll(false);
     this.nav.offers = () => this.passageOffers();
     this.nav.nameOf = (to) => stationOf(to)?.name ?? shipOf(to)?.name;
     this.nav.onward = (typeof start !== 'number' && start.onward) || undefined;

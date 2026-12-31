@@ -20,7 +20,6 @@ import {
 } from '~/lib/vessel/threat';
 import { reportLine } from '~/lib/vessel/raid-report';
 import { cr } from './FreightPanel';
-import './threat-board.css';
 
 // The scope is a hundred units out. Ranges run on a logarithm, from a hundred
 // kilometres at the hub to forty AU at the rim, so a fight alongside and a

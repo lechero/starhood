@@ -25,7 +25,6 @@ import {
 import { assign, drill, orderRepair, teamOn, teamReport } from '~/engine/aurora/damage';
 import { AuroraLore } from './AuroraLore';
 import { SystemsMap } from './SystemsMap';
-import './systems.css';
 
 type Props = {
   start: SystemId;

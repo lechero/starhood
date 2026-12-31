@@ -13,6 +13,7 @@ import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { Destination } from './CourseReview';
+import { pressed } from './first-tap';
 import './pip.css';
 
 /** Windfall’s magpie, shared by the ship’s reports and the story log. */
@@ -89,9 +90,8 @@ function FirstWatch(props: { game: Game }) {
   );
 }
 
-/** Reading a page holds the flight keys. A portrait can still open above the page. */
-export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
-  let dialog!: HTMLDialogElement;
+/** One page of the story. The first one is also on the screen before the deck stands. */
+export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
   const page = createMemo(() => {
     const card = props.card;
     if (card.kind === 'ending') return { intro: false, label: 'The first claim is worked', title: 'What it took', text: card.text };
@@ -107,23 +107,38 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
         : chapter.card,
     };
   });
+  return (
+    <article class="uc-card uc-story" data-intro={page().intro} tabindex="-1" autofocus>
+      <header>
+        <Pip />
+        <small>{page().label}</small>
+      </header>
+      <h2>{page().title}</h2>
+      <p>{page().text}</p>
+      <Show when={page().intro}>
+        <FirstWatch game={props.game} />
+      </Show>
+      <footer>
+        <button class="uc-go" onClick={() => props.onContinue()}>
+          {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
+        </button>
+      </footer>
+    </article>
+  );
+}
+
+/** Reading a page holds the flight keys. A portrait can still open above the page. */
+export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
+  let dialog!: HTMLDialogElement;
   onSettled(() => {
+    // Command was taken on the same card before the deck stood.
+    if (pressed()) return props.onContinue();
     dialog.showModal();
     return () => dialog.close();
   });
   return (
     <dialog ref={dialog} class="uc-veil" aria-label="Story" onCancel={(event) => event.preventDefault()}>
-      <article class="uc-card uc-story" data-intro={page().intro}>
-        <header><Pip /><small>{page().label}</small></header>
-        <h2>{page().title}</h2>
-        <p>{page().text}</p>
-        <Show when={page().intro}><FirstWatch game={props.game} /></Show>
-        <footer>
-          <button class="uc-go" onClick={() => props.onContinue()}>
-            {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
-          </button>
-        </footer>
-      </article>
+      <StoryPage game={props.game} card={props.card} onContinue={() => props.onContinue()} />
     </dialog>
   );
 }

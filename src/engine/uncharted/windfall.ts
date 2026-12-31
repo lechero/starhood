@@ -30,9 +30,10 @@ import { magpie } from '../../lib/uncharted/ship';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
-import { makeWren } from './wren';
+import { makeWren, wrenParts } from './wren';
 import { makeShuttleFlight } from './shuttle-flight';
 import { radiatorHeat } from './windfall-heat';
+import { stock, taken } from '../shelf';
 import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
@@ -68,6 +69,7 @@ const fit = 236 / (size.fore - size.aft);
 const metres = (size.fore - size.aft) * magpieMetresPerUnit;
 
 /** The parts on her mounts as one mesh, in the 400-unit frame a fitting screen draws her in. */
+const gunsKey = (parts: Readonly<Record<string, string>>) => 'Guns/' + JSON.stringify(parts);
 function gunsOf(parts: Readonly<Record<string, string>>) {
   const ship = classShip('Magpie');
   return partsGeometry(ship.frame, loadoutOf(ship, { fit: { ...parts } }), { caps: false });
@@ -355,7 +357,7 @@ function make(dot: Texture): PlayerHull {
     wear(
       'Fitted parts',
       fitted,
-      () => gunsOf(parts as Record<string, string>),
+      () => taken(gunsKey(parts as Record<string, string>), () => gunsOf(parts as Record<string, string>)),
       (guns) => {
         // A fitting screen draws her 400 units long about her middle.
         guns.scale.setScalar((size.fore - size.aft) / 400);
@@ -477,5 +479,18 @@ export const windfallHull: PlayerHullSpec = {
   pier,
   tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
+  *parts(moored) {
+    const { pods, fit } = windfallLook();
+    mesh(pods, 'display');
+    yield;
+    mesh(pods, 'symbol');
+    const parts = (fit ?? magpieStart.fit) as Record<string, string>;
+    const guns = gunsOf(parts);
+    if (guns) stock(gunsKey(parts), () => guns);
+    yield;
+    // One to each cradle, and one that flies around the pier.
+    yield* wrenParts(windfallCradles.length + 1);
+    if (pier.parts) yield* pier.parts(moored);
+  },
 };
 export default windfallHull;

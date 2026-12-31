@@ -4,6 +4,7 @@ import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import solid from '@solidjs/vite-plugin';
+import { keepPictures } from './scripts/keep-pictures.ts';
 import { leaveOut } from './scripts/waiting-universes.ts';
 import { settingOf, universes, type Universe } from './src/lib/encyclopedia/universes.ts';
 
@@ -42,6 +43,8 @@ export default defineConfig({
     // `httpMethods` scans route modules for GET/POST exports (API routes).
     fileRoutes({ httpMethods: true, types: true }),
     tailwindcss(),
+    // A visitor who comes back does not download the pictures again.
+    keepPictures(),
   ],
   resolve: {
     alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) },

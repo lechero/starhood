@@ -1,15 +1,19 @@
 import { Title } from '@solidjs/meta';
+import { onSettled } from 'solid-js';
 
 import { EARLY, mayFilm } from '~/components/home/film/motion';
 import { HighportDock } from '~/components/home/HighportDock';
+import { readyToLaunch } from '~/components/home/launch';
 import { Star, Wordmark } from '~/components/home/Masthead';
 import { Voyage } from '~/components/home/Voyage';
+import { Greeting } from '~/components/uncharted/Greeting';
 import { Glyph } from '~/components/ui/icons';
 import { paths } from '~/router';
 import '../home.css';
 
 export default function Home() {
-  let curtain!: HTMLDivElement;
+  let curtain!: HTMLDivElement, cover!: HTMLDivElement;
+  onSettled(() => readyToLaunch(paths.uncharted(), cover));
   return (
     <main ref={(main) => mayFilm() && main.classList.add('vm-filming')} class="vm-home">
       <script>{EARLY}</script>
@@ -40,6 +44,9 @@ export default function Home() {
         </div>
       </section>
       <Voyage curtain={() => curtain} />
+      <div ref={cover} class="uc-boot vm-cover" aria-hidden="true">
+        <Greeting later />
+      </div>
     </main>
   );
 }

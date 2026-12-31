@@ -14,11 +14,10 @@ import {
   type WebGLRenderer,
 } from 'three';
 
+import { handheld } from '../turns';
+
 // Sunlight in space, for one ship. The sun keeps to the shoulder of whoever
 // looks, so a ship turns in the light and is never seen from her dark side.
-
-/** A phone or a tablet. It gets a smaller shadow and fewer things on a hull. */
-export const handheld = () => matchMedia('(pointer: coarse)').matches;
 
 export function daylight(renderer: WebGLRenderer, scene: Scene) {
   const sky = new Scene();

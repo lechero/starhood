@@ -2,7 +2,6 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   Color,
   Group,
   Mesh,
@@ -14,15 +13,34 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three';
+import { pictureOf } from './textures';
 
-/**
- * An illustrative distant sky. It turns with the camera, with no parallax,
- * and fades out as the real, selectable neighbourhood comes into view.
- */
-export function createSky(dot: Texture, pixelRatio: number) {
+interface Painted {
+  dust: ImageData;
+  stars: { size: number; positions: Float32Array; colors: Float32Array }[];
+}
+let painted: Painted | undefined;
+let painting: Generator<void> | undefined;
+
+/** The sky is one picture, whoever looks at it. It is painted once and kept, in
+ * parts, so that a page which is still opening can answer in between. */
+export function* paintSky(): Generator<void> {
+  painting ??= paint();
+  // Another view may finish it while this one waits its turn.
+  while (!painted) {
+    try {
+      painting.next();
+    } catch (error) {
+      painting = undefined;
+      throw error;
+    }
+    yield;
+  }
+}
+
+function* paint(): Generator<void> {
   let seed = 793;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  const group = new Group();
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
@@ -31,6 +49,7 @@ export function createSky(dot: Texture, pixelRatio: number) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   // Overlapping wisps along a tilted dust band. Generate once, outside the frame loop.
   for (let i = 0; i < 5400; i++) {
+    if (i && i % 1350 === 0) yield;
     const x = random() * canvas.width;
     const t = (x * Math.PI) / 1024;
     const band = 480 + 162 * Math.sin(t * 2) + 40 * Math.sin(6 * t);
@@ -48,6 +67,7 @@ export function createSky(dot: Texture, pixelRatio: number) {
     if (x < r) paint(x + canvas.width);
     if (x + r > canvas.width) paint(x - canvas.width);
   }
+  yield;
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < image.data.length; i += 4) {
     const grain = 0.18 + random() * 0.1;
@@ -55,19 +75,10 @@ export function createSky(dot: Texture, pixelRatio: number) {
     image.data[i + 1] = 3 + image.data[i + 1] * grain;
     image.data[i + 2] = 7 + image.data[i + 2] * grain;
   }
-  ctx.putImageData(image, 0, 0);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  const dome = new Mesh(
-    new SphereGeometry(80, 48, 32),
-    new MeshBasicMaterial({ map: texture, side: BackSide, depthWrite: false, depthTest: false }),
-  );
-  dome.renderOrder = -10;
-  group.add(dome);
+  yield;
 
   const palette = ['#e1edff', '#adc6ff', '#fff0d9', '#b6dfff'].map((hex) => new Color(hex));
-  const fields = [1.65, 2.9, 5].map((size, layer) => {
+  const stars = [1.65, 2.9, 5].map((size, layer) => {
     const count = [22000, 5100, 600][layer];
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
@@ -82,6 +93,30 @@ export function createSky(dot: Texture, pixelRatio: number) {
         .multiplyScalar(0.18 + 0.82 * random())
         .toArray(colors, i * 3);
     }
+    return { size, positions, colors };
+  });
+  painted = { dust: image, stars };
+}
+
+/**
+ * An illustrative distant sky. It turns with the camera, with no parallax,
+ * and fades out as the real, selectable neighbourhood comes into view.
+ */
+export function createSky(dot: Texture, pixelRatio: number) {
+  if (!painted) for (const _ of paintSky());
+  const { dust, stars } = painted!;
+  const group = new Group();
+  const texture = pictureOf(dust);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  const dome = new Mesh(
+    new SphereGeometry(80, 48, 32),
+    new MeshBasicMaterial({ map: texture, side: BackSide, depthWrite: false, depthTest: false }),
+  );
+  dome.renderOrder = -10;
+  group.add(dome);
+
+  const fields = stars.map(({ size, positions, colors }) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(positions, 3));
     geometry.setAttribute('color', new BufferAttribute(colors, 3));

@@ -74,7 +74,7 @@ export function orbitTrack(field: BattleField, contact?: Contact, zero = origin)
     point.copy(radial).multiplyScalar(Math.cos(angle)).addScaledVector(tangent, Math.sin(angle));
     point.multiplyScalar(p / (1 + e.dot(point)));
     points.push(point.clone().multiplyScalar(0.001).toArray());
-    path.push((point.dot(horizontal) * scale).toFixed(2) + ',' + (-point.dot(vertical) * scale).toFixed(2));
+    path.push((point.dot(horizontal) * scale).toFixed(1) + ',' + (-point.dot(vertical) * scale).toFixed(1));
   }
   return {
     id: host.id,

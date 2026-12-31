@@ -7,7 +7,7 @@ import { nothing, type Offer } from '../exhibit';
 import { backdrop } from '../exforce/backdrop';
 import type { Pose } from '../exforce/model';
 import { clutter } from '../finish/clutter';
-import { handheld } from '../finish/daylight';
+import { handheld } from '../turns';
 import { hollows, type Hollows } from '../finish/hollows';
 import { yardstick, yardstickNames } from '../library-hulls';
 import { keepOf } from './bay-room';
