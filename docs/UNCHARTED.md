@@ -60,6 +60,10 @@ Tap the purse for **Ledger**. Use **Navigation** beside **Helm** or on the **Sta
 
 Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. Pip recommends a next step based on your berth, jobs and supplies. Tap the report to act on it. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
+At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a Wren and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
+
+Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Earn**, **Local** and **Shuttles** share the same daily work.
+
 While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 
 Each of the nine ports shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.

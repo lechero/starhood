@@ -118,7 +118,6 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const keeper = () => keepers[town().keepers[place() ?? 'harbour'] ?? 'agent'];
   const office = () => place() === 'harbour' || place() === 'jobs' || place() === 'bar' || place() === 'exchange';
   const [convoys, showConvoys] = createSignal(false);
-  const [jobView, setJobView] = createSignal<JobTab>();
   const [receipt, setReceipt] = createSignal<{ jobs: number; total: number }>();
   // Deeds handed back on this visit: the save drops them, the counter keeps the cancelled paper until she leaves.
   const [handed, setHanded] = createSignal<HandedBack[]>([]);
@@ -130,7 +129,6 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const s = () => sheet(game());
 
   function open(next?: PlaceId) {
-    setJobView(undefined);
     setReceipt(undefined);
     props.ui.setSaid('');
     props.ui.setPlace(next);
@@ -169,7 +167,13 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     return 'We’re stocked for ' + trip.to + '. Back aboard, choose Navigation to plan the crossing.';
   };
   const offers = createMemo(() => board(game(), props.town, fuel()));
+  const localJobs = () => place() === 'jobs' && props.ui.jobView() === 'local';
   const advice = createMemo(() => {
+    if (localJobs()) return {
+      text: runsOf(game()).length
+        ? 'Watch the flight or use Skip ahead. We’ll get paid when the shuttle docks.'
+        : 'Local runs use a Wren. They leave our hold and freight contracts untouched.',
+    };
     const tip = highportAdvice(game(), place(), offers) ?? shackletonAdvice(game(), place()) ?? phobosAdvice(game(), place(), fuel());
     if (tip) return tip;
     const paid = receipt();
@@ -178,7 +182,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     };
   });
   function showJobs(view?: JobTab) {
-    setJobView(view);
+    props.ui.setJobView(view);
     dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
   }
   function deliver(id: string) {
@@ -257,7 +261,10 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             <div>
               <b>{keeper().name}</b>
               <Show when={keeper().id !== 'agent'}><small>{keeper().role}</small></Show>
-              <Show when={props.ui.said()} fallback={<p>“{greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>}>
+              <Show when={!localJobs() && props.ui.said()} fallback={
+                <p>“{localJobs() ? 'A quick run around the orbit? I’ll take fuel out of the pay when your shuttle gets back.'
+                  : greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>
+              }>
                 <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
                 <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
                   <p class="uc-figure">{apart(props.ui.said()).figure}</p>
@@ -288,7 +295,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       </header>
 
       <div class="uc-town-body">
-        <Show when={game().shuttle?.runs[0]}>
+        <Show when={!localJobs() && game().shuttle?.runs[0]}>
           {(trip) => (
             <p class="uc-busy uc-town-busy uc-flight-bar">
               <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
@@ -406,7 +413,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
 
         <Show when={place() === 'jobs'}>
           <JobBoard game={game()} town={props.town} offers={offers()} pick={advice()?.pick}
-            tab={jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
+            tab={props.ui.jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
             deck={props.deck} ui={props.ui} onLeave={aboard} />
         </Show>
 
@@ -536,7 +543,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       <Show when={convoys()}>
         <ConvoyOffice deck={props.deck} ui={props.ui} town={props.town} close={() => showConvoys(false)} />
       </Show>
-      <PortFooter deck={props.deck} ui={props.ui} room={title()} advice={advice()} onGuide={guide}
+      <PortFooter deck={props.deck} ui={props.ui} room={localJobs() ? 'Local jobs' : title()} advice={advice()} onGuide={guide}
         fallback={place() === 'harbour' ? matters() : place() ? placeLines[place()!] : town().line}>
         <div class="uc-state uc-shore-state" aria-label="The ship">
           <button class="uc-fleet-key" aria-haspopup="dialog" aria-label="Shuttles" title="Shuttles"

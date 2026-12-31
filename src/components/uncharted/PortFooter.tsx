@@ -5,7 +5,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
-import { portSkip, portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
+import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
 import { ShorePip } from './Pip';
@@ -65,7 +65,7 @@ function DayMarkers(props: { turn: number }) {
 
 /** Skip to the next event or pick a duration. The readout always opens the picker. */
 export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
-  const { game, now } = usePlay(() => props.deck, () => props.ui);
+  const { game, now, skipAhead } = usePlay(() => props.deck, () => props.ui);
   const stop = createMemo(() => portStop(game()));
   const shuttle = () => runsOf(game()).length > 0;
   const skip = () => props.ui.skip();
@@ -119,12 +119,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
     </button>
   );
   function start(seconds: number) {
-    const jump = portSkip(now(), seconds, stop());
-    if (!jump || props.deck.preview()) return;
-    menu.close();
-    props.deck.pause(true);
-    if (shuttle()) props.ui.pauseShuttle(true);
-    props.ui.setSkip(jump);
+    if (skipAhead(seconds)) menu.close();
   }
   const finish = () => {
     const next = stop();
