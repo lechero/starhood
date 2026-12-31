@@ -4371,8 +4371,8 @@ export function ShipDeck(props: {
         navigation(true);
       }
     },
-    previewRoute(canvas, course) {
-      routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake);
+    previewRoute(canvas, course, layout) {
+      routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout);
       wake();
       return () => {
         routeInspection?.dispose();

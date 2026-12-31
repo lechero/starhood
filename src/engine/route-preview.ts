@@ -18,7 +18,10 @@ export function previewSky(course: Course, epoch: number, shipName: string): Dec
   return { ...new OrbitalPorts(epoch).snapshot(nav.snapshot()), shipName, merchantFleet: true };
 }
 
-export function routePreview(canvas: HTMLCanvasElement, course: Course | undefined, epoch: number, name: string, wake: () => void) {
+export function routePreview(
+  canvas: HTMLCanvasElement, course: Course | undefined, epoch: number, name: string, wake: () => void,
+  layout: 'full' | 'inset' = 'full',
+) {
   const sky = course && previewSky(course, epoch, name);
   const path = course && courseTracks(course);
   const resize = new ResizeObserver(wake);
@@ -27,7 +30,10 @@ export function routePreview(canvas: HTMLCanvasElement, course: Course | undefin
   let loading = false;
   let disposed = false;
   return {
-    paint(models?: (ctx: CanvasRenderingContext2D, sky: DeckStatus, map: CourseFrame) => void) {
+    paint(renderDeck?: (ctx: CanvasRenderingContext2D, sky: DeckStatus, map: CourseFrame) => void) {
+      // The WebGL pass resizes and repaints the flight deck itself. For a
+      // small chart over the deck, draw the models on the chart alone.
+      const models = layout === 'full' ? renderDeck : undefined;
       const w = canvas.clientWidth, h = canvas.clientHeight;
       const ctx = scopeContext(canvas, Math.min(2, window.devicePixelRatio));
       if (!w || !h || !sky || !path) return;

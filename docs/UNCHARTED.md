@@ -66,7 +66,7 @@ At the **Job board**, open **Local** for passenger and freight runs in the curre
 
 Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Earn**, **Local** and **Shuttles** share the same daily work.
 
-While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
+While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 
 Each of the nine ports shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
@@ -207,7 +207,7 @@ Unsigned quotes assume you sign now. Waiting to sign risks losing a rotating pos
 
 ## The convoy office
 
-Open **Convoy office** on the station map or street. The office lists the next two weekly sailings on each regular freight lane. In Job details, **Compare convoys** puts the solo flight beside departures for that job. A posting off the regular lanes may have only a solo flight.
+Open **Convoy office** on the station map or street. On desktop it opens above Pip, with the station still in view. Choose a **Destination** to compare the next two weekly sailings on that lane. Select a departure to see its route, muster time and escort terms. The booking button stays beside the selected convoy and departure time as you scroll. In Job details, **Compare convoys** puts the solo flight beside departures for that job. A posting off the regular lanes may have only a solo flight.
 
 The chart uses the same loaded ship and course planner as **Preview route**. Waiting costs wages. Food comes out of stores only under way. Each estimate includes the flight’s fuel, wages and food, any escort fee and any reduction in pay for arriving late. The time for local work leaves room for loading and a return two hours before departure.
 

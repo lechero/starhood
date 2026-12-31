@@ -120,14 +120,16 @@
 }
 
 /* Details replace the panel in place. Keep native dialog focus and Back. */
-.uc-town[data-panel] .uc-job-dialog {
+.uc-town[data-panel] :is(.uc-job-dialog,.uc-port-desk) {
   --gutter:16px;inset:auto auto 170px var(--port-left);margin:0;
   width:var(--port-width);max-height:calc(100dvh - var(--port-top) - 170px);
   @supports (position-anchor:--port) {
-    position-anchor:--port;inset:anchor(top) auto auto anchor(left);
-    width:anchor-size(width);height:anchor-size(height);max-height:none;
+    position-anchor:--port;width:anchor-size(width);
+    &.uc-job-dialog {inset:anchor(top) auto auto anchor(left);height:anchor-size(height);max-height:none}
+    /* Use the space above even a short room without resizing its scroll area. */
+    &.uc-port-desk {inset:var(--port-top) auto anchor(bottom) anchor(left);margin-top:auto;height:auto;max-height:750px}
   }
 }
 .uc-town[data-panel] .uc-job-body {grid-auto-rows:max-content;align-content:start}
-.uc-town[data-panel] .uc-job-dialog::backdrop {background:#020a1624;backdrop-filter:none}
+.uc-town[data-panel] :is(.uc-job-dialog,.uc-port-desk)::backdrop {background:#020a1624;backdrop-filter:none}
 }

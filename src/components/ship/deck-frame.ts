@@ -71,8 +71,8 @@ export interface DeckFrame {
   boards: (answer: (asked: AdmiralSheet, toggle: boolean) => void) => void;
   /** Plot a world and optionally a specific local berth or fleet rendezvous. */
   course: (to: string, stop?: string, drive?: number) => void;
-  /** Borrow the Navigation view without changing orders. Release it to resume the deck. */
-  previewRoute(canvas: HTMLCanvasElement, course?: Course): () => void;
+  /** Hold the clock without changing orders. Insets leave the deck canvas visible. */
+  previewRoute(canvas: HTMLCanvasElement, course?: Course, layout?: 'full' | 'inset'): () => void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   /** Follow the destination on the live chart without moving the clock. */
