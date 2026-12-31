@@ -19,7 +19,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
-import type { Course } from '../lib/flight/navigation';
+import { earthFrame, type Course } from '../lib/flight/navigation';
 import type { Changes } from '../lib/fitting/locker';
 import type { ProspectPicture } from '../lib/flight/ship-industry';
 import {
@@ -987,7 +987,7 @@ export function shipView(
     jets.fire(s.motion, 1, 42 + 36 * s.burn, reduced.matches);
     for (const lamp of lamps) lamp.scale.setScalar((9 + 22 * s.motion.drive) * (aurora.bells?.(s.motion.drive) ?? 1));
 
-    station.mesh.visible = map.visible(map.station, map.station.r);
+    station.mesh.visible = !map.combined && map.visible(map.station, map.station.r);
     if (station.mesh.visible) {
       const port = s.destination!.port;
       const berth = assignedDock(port, s.docks);
@@ -1030,7 +1030,8 @@ export function shipView(
       world.pole.visible = true;
       place(p, 24, world.pole.position);
       world.pole.scale.setScalar((24 * p.r) / Math.hypot(p.r, focal));
-      world.rotate(s.jd, p.r > 54, position, earth, camera, 1);
+      world.rotate(p.forecast ? map.arrivalJd : s.jd, p.r > 54, position,
+        p.forecast ? map.path.course.earthPath.at(-1)! : earth, camera, 1);
     }
     renderer.render(scene, camera);
     ship.position.set(0, 0, 0);
@@ -1624,7 +1625,9 @@ export function shipView(
       const flown = flightLegs(s);
       const course = flown[0];
       const center = localHost(s, remote?.ship.id ?? layers.host);
-      const changedCourse = fitted !== course;
+      const rotating = !!(course && s.merchantFleet && s.rotatingChart && !earthFrame(course) && !layers.assist);
+      const changedCourse = fitted !== course || (chartPath?.course === course && !!chartPath && chartPath.rotating !== rotating);
+      if (changedCourse) chartPath = undefined;
       if (changedCourse || center !== orbitId) {
         fitted = course;
         orbitId = center;
@@ -1706,6 +1709,9 @@ export function shipView(
         course &&
         s.state.elapsed < course.arrival;
       if (enteringRoute) {
+        // The worker can finish while the destination board is still
+        // closing. Fit the solved leg as the camera actually enters Route.
+        if (s.merchantFleet && course) fitRequested = true;
         routeSource = mode === 'solar' ? 'solar' : 'navigation';
         routeOrbit = mode === 'navigation' && !following ? input.distance : LOCAL_RING;
       }
@@ -1732,7 +1738,7 @@ export function shipView(
           // throughout the approach, even on an interplanetary flight.
           if (enteringRoute && !routePhase && !following) input.setDistance(orbitZoom(orbitalScale, radius * 1.18));
           fitOrbit(orbitZoom(orbitalScale, radius));
-          if (chartPath?.course !== course) chartPath = courseTracks(course);
+          if (chartPath?.course !== course) chartPath = courseTracks(course, rotating);
           if (perspective === 'free' && chartTarget === 'Route') {
             if (admiral) {
               routeEye ??= {
@@ -2028,7 +2034,7 @@ export function shipView(
       const chartShip = local?.grid ? local.view.screen(local.ship) : middle;
       if (course && inFlight > 0) {
         chartRadius = localDistance = localLens = undefined;
-        if (chartPath?.course !== course) chartPath = courseTracks(course);
+        if (chartPath?.course !== course) chartPath = courseTracks(course, rotating);
         if (onCourse && chartTarget) {
           routeFocus = chartTarget;
           routePose = {

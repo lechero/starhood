@@ -147,6 +147,7 @@ export function morphCourse(
       map.planets.push({
         site,
         primary: false,
+        forecast: false,
         x: q.x - chart.ship.x,
         y: q.y - chart.ship.y,
         r: q.size * (1 - t),
