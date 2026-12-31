@@ -208,7 +208,22 @@ export interface Assay {
   /** The price went up with the news. Buy before this day to pay the old one. */
   graceUntil?: number;
 }
+/** One saved tactical turn. The crossing clock stays held while orders are given. */
+export interface Skirmish {
+  turn: number;
+  elapsed: number;
+  distance: number;
+  hull: number;
+  startedHull: number;
+  droneAt?: number;
+  pulseUntil?: number;
+  volley: 'ready' | 'incoming' | 'spent';
+  shot: boolean;
+  log: string[];
+}
+
 export interface Meeting {
+  skirmish?: Skirmish;
   id: string;
   raider: string;
   at: number;

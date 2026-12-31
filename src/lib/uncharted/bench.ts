@@ -26,8 +26,8 @@ export interface Recipe {
 export const recipes: Record<ItemId, Recipe> = {
   patch: { id: 'patch', name: 'Patch plate', does: 'Mends 5 hull points under way, or puts a breakdown right on the spot', metal: 30, hours: 2 },
   decoy: { id: 'decoy', name: 'Decoys', does: '6 points better at getting clear, once', metal: 20, hours: 1.5 },
-  belt: { id: 'belt', name: 'Gun ammunition', does: '5 points better in a fight, once', metal: 25, hours: 1 },
-  missiles: { id: 'missiles', name: 'Four missiles', does: '10 points better in a fight, once', metal: 80, basalt: 20, hours: 3, mounts: 4 },
+  belt: { id: 'belt', name: 'Gun ammunition', does: '5 extra damage on the next gun hit if the shot lands', metal: 25, hours: 1 },
+  missiles: { id: 'missiles', name: 'Four missiles', does: 'One salvo for the missile cells', metal: 80, basalt: 20, hours: 3, mounts: 4 },
   plating: { id: 'plating', name: 'Light plating', does: 'A medium part for the armor belt', metal: 200, basalt: 60, hours: 12, tooling: 2 },
   harvester: { id: 'harvester', name: 'Harvester', does: 'A craft that digs alone and brings 4 pods', metal: 400, basalt: 120, pgm: 5, hours: 24, lines: 2 },
 };

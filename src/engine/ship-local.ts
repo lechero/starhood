@@ -133,6 +133,16 @@ export function orbitProjection(radius: number, reach: number, system: number, a
   };
 }
 
+/** A ship's game can temporarily borrow the flight chart. All layers share
+ * the same flight snapshot, local projection and true ship position. */
+export interface OrbitalAction {
+  km: number;
+  bands: import('../lib/flight/orbit-sensors').RangeBand[];
+  moving: boolean;
+  reserve(frame: ReturnType<typeof localFrame>, width: number, height: number): Omit<MapHit, 'id'>[];
+  draw(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>): void;
+}
+
 export function localFrame(
   s: DeckStatus,
   width: number,
@@ -142,7 +152,7 @@ export function localFrame(
   selection: string,
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
-  follow?: ChartFocus & { centerHost?: boolean; portTraffic?: boolean },
+  follow?: ChartFocus & { centerHost?: boolean; portTraffic?: boolean; shipOrigin?: boolean },
   // The working traffic, for the ships of the fleet that are on a run.
   traffic?: Harbour,
   blocks?: { pin?: GridPin; mix: number },
@@ -224,9 +234,13 @@ export function localFrame(
       [...ships, ...sailing.filter((p) => unitOf(p.ship) !== followed)],
       facilities,
     );
-  const project = blocks
+  const projection = blocks
     ? solarProjection(radius, reach, angle, polar)
     : orbitProjection(radius, reach, scale.system, angle, polar);
+  // A close engagement can be several AU from the reference world.
+  // Subtract in km before projecting to avoid huge canvas translations
+  // that quantize a 600 km gun ring into steps of several pixels.
+  const project = follow?.shipOrigin ? (v: Vec3) => projection(subtract(v, offset)) : projection;
   const fix = project(offset);
   // A station time lapse keeps the world still as the fleet moves around it.
   if (!follow?.centerHost) view.lock(fix);

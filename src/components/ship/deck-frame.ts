@@ -50,6 +50,7 @@ export interface DeckFrame {
   mark: () => CourseMark | undefined;
   status: () => DeckStatus;
   orbitView: () => boolean;
+  watchAction: (draw?: (time: number) => import('~/engine/ship-local').OrbitalAction) => void;
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
   session: () => ShipSession;

@@ -17,6 +17,7 @@ const gun = (id: string) => {
 };
 const chain = gun(magpieStart.fit.chin!);
 const rail = gun('rail-s');
+export const chinGun = (g: Game) => g.equipment?.rail ? rail : chain;
 export const km = (distance: number) => Math.round(distance).toLocaleString('en-US') + ' km';
 export const sweepSeconds = 120;
 export const droneReach = QUIET_RANGE * reconCraft.Sensor.passive;
@@ -26,11 +27,11 @@ export const equipment = {
     performance: km(QUIET_RANGE) + ' → ' + km(QUIET_RANGE * (1 + boost)) },
   pulse: { name: 'Pulse scanner', price: 1650, hours: 4, mass: 70, detail: 'Active search for two minutes. Six hours to recharge. Raises raider risk for a day.',
     performance: 'Helm limit · ' + km(HELM_HORIZON_KM) },
-  drone: { name: 'Sensor drone', price: 1250, hours: 3, mass: 90, detail: 'Launch from a berth. The drone scouts around the limb and returns after three station orbits.',
+  drone: { name: 'Sensor drone', price: 1250, hours: 3, mass: 90, detail: 'Scout for three station orbits from a berth, or launch during an intercept to spot targets and guide point defense.',
     performance: km(droneReach) + ' passive' },
-  rail: { name: rail.label, price: 1900, hours: 6, mass: 110, detail: 'Replaces the chin chain gun. Adds 7 points to the fight roll against raiders.',
+  rail: { name: rail.label, price: 1900, hours: 6, mass: 110, detail: 'Replaces the chin chain gun. Hit harder and open fire before a raider can bring her guns to bear.',
     performance: km(chain.km) + ' → ' + km(rail.km) },
-  rack: { name: 'Missile cells', price: 3200, hours: 12, mass: 260, detail: 'Includes one salvo. Adds 10 points in a fight. Fabricate replacements at the bench.',
+  rack: { name: 'Missile cells', price: 3200, hours: 12, mass: 260, detail: 'Includes one salvo. Fire on a tracked ship with clear line of sight. Fabricate replacements at the bench.',
     performance: km(tacticalReach.missile) + ' effective' },
 };
 
@@ -74,7 +75,7 @@ export const loaded = (g: Game) => !!g.equipment?.rack && !!g.salvos;
 export function instruments(g: Game, now: number): Instruments {
   const gain = g.equipment?.suite ? 1 + boost : 1;
   const radar = !!g.radar, sweeping = !!g.equipment?.pulse && sweepLeft(g, now) > 0;
-  const gun = g.equipment?.rail ? rail : chain;
+  const gun = chinGun(g);
   const bands: RangeBand[] = [
     { label: 'Passive infrared', short: 'Infrared', km: QUIET_RANGE * gain, color: sourceInk.Infrared, dash: [6, 4] },
     { label: 'Passive radio', short: 'Radio', km: LINK_RANGE * gain, color: '#80dec8', dash: [2, 4] },

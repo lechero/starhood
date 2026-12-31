@@ -268,7 +268,7 @@ Open **Repairs** to see how much of the hull you can mend with the money in your
 
 **Systems** at Highport, Shackleton Port and Phobos Yard fits an improved sensor suite, an active pulse scanner, a sensor drone, a light rail turret or missile cells. Purchases add mass and time on the slip. Start a two-minute sweep from Orbit, then allow six hours to recharge. Launch the drone from a berth. It flies a separate orbit and needs clear sight to both Windfall and the contact. It returns after three station orbits.
 
-The rail turret replaces the chin chain gun and adds seven points in a fight. Missile cells require tier 2 gun mounts. They come with one salvo, worth ten points in a fight. Each fight spends one available salvo. The missile ring disappears when empty. Make four missiles at the bench to reload it.
+The rail turret replaces the chin chain gun and can reach a raider before her guns reach you. Missile cells require tier 2 gun mounts. They come with one salvo. On the lane you decide when to fire. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
 **Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown.
 
@@ -465,8 +465,8 @@ Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, ba
 | --- | --- | --- | --- | --- |
 | Patch plate | 30 kg metal | 2 h | nothing more | Mends 5 hull points under way, or puts a breakdown right on the spot |
 | Decoys | 20 kg metal | 1.5 h | nothing more | 6 points better at getting clear, once |
-| Gun ammunition | 25 kg metal | 1 h | nothing more | 5 points better in a fight, once |
-| Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | 10 points better in a fight, once |
+| Gun ammunition | 25 kg metal | 1 h | nothing more | 5 extra damage on the next gun hit if the shot lands |
+| Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | One salvo for the missile cells |
 | Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
 | Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
 
@@ -616,11 +616,13 @@ The patrols stop at 1.9 AU. Inside that line nobody meets her. Outside it, on th
 
 - The chance grows with what the hold is worth: 0.15 for each AU she moves outside the line with an empty hold, 0.8 with 3,000 cr of goods aboard. A full hold from Mars to Ceres meets one in about half the crossings.
 - Which raider works the lane changes every eight days, and the bar knows her name. The meeting is drawn from the save, so a reload does not change it.
-- The card shows three answers with the odds and what makes them.
-  - **Run**: her drive against theirs, Helm, and her load. Dropping pods of your own astern helps. Caught, she loses 12 to 21 hull points and a third of your own goods.
-  - **Fight**: her hull and guns against theirs, Tactical and a gunner. With her starting fit and an officer of skill 2 at Tactical the card reads 65% against Cold Tithe, and 95% with 100 hull points and a third mount: what 40 fights of each fit gave when flown without a screen (`scripts/uncharted-battle.ts`). Won, it costs 8 to 28 hull points and the wreck pays 150 to 400 cr. Lost, it costs 40 to 54 points and half your own goods.
-  - **Pay**: a quarter of what she carries is worth, 200 cr at least. A purse too small pays what it holds and half your own goods.
-- Goods that belong to a job are never taken. No answer in six hours counts as paying.
+- **Orbit** holds the crossing while you give orders. The timer shows time since the demand. Advance one step or choose **Auto advance** to stop on a new contact, incoming missiles or a firing opportunity. Each order is saved. The log shows the last eight events.
+- **Get a fix.** A toll demand gives a bearing. The courier runs silent, so the traffic network cannot identify her. Wait for infrared, turn on radar or use a two-minute pulse. Active search can draw missiles. A ready sensor drone can fly out on the bearing, spot for your gunner and help point defense. A world between you and the raider blocks direct fire even with a drone fix.
+- **Fight.** The range rings follow your ship’s equipment. Each weapon shows what keeps it from firing or your chance to hit. Firing spends one available gun belt or one missile salvo, even on a miss. Tactical, a gunner, active tracking and a scout improve aim. Drive the raider down to 65% hull or less to claim 150 to 400 cr in salvage. A defeat costs half your personal cargo.
+- **Defend.** The laser stops the first missile. Evade the second, rely on a spotting drone or take 8 hull damage. In a convoy the wing stops the second missile and the lead returns fire at close range. Evading also helps against guns. An available decoy covers a turn under fire.
+- **Run** weighs your drive, Helm and load against the raider. Dropping personal pods helps. If caught, you lose 12 to 21 hull points and a third of your remaining goods.
+- **Pay** costs a quarter of what she carries, 200 cr at least. A purse too small pays what it holds and half your own goods. Job cargo is safe in every outcome. The six-hour unanswered toll rule applies when the simulation advances without a captain. A paused chart can wait.
+- **Resume crossing** settles the outcome and returns to your course. Claim jumpers at a berth still use the claim card.
 - **She cannot be lost.** Her hull never falls below 10 points. At 10 a tug brings her in to the next port for 120 cr, booked once, and a yard must mend her before she casts off.
 
 ## How the numbers were set
@@ -666,7 +668,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
-| Raiders, the odds and the tow | `raiders.ts`, and `raider-crews.ts` for who they are |
+| Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts` and `raider-crews.ts` |
 | Rumours | `bar.ts` |
 | Sites, assays and digging | `claims.ts` |
 | Outposts, their works, claim jumpers and the guard | `outposts.ts` |

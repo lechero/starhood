@@ -118,8 +118,9 @@ export function answers(game: Game, drop = 0) {
   return { meeting: m, raider, run, runParts, fight, fightParts, toll: m.toll, canPay: game.purse >= m.toll };
 }
 
-function hurt(game: Game, points: number): Game {
+export function hurt(game: Game, points: number): Game {
   const hull = Math.max(LIMP_HULL, game.hull - points);
+  if (hull === game.hull) return game;
   const next = { ...game, hull };
   return hull === LIMP_HULL && game.hull > LIMP_HULL
     ? note({ ...next, towed: true }, say.log('limping', { hull: LIMP_HULL, fee: cr(TOW_FEE) }))
@@ -149,7 +150,7 @@ function close(game: Game, fought: boolean, held = false): Game {
     ...game,
     meeting: undefined,
     raids: { ...game.raids, met },
-    jobs: fought ? game.jobs.map((j) => (j.loaded ? { ...j, fought: true } : j)) : game.jobs,
+    jobs: fought || game.meeting?.skirmish?.shot ? game.jobs.map((j) => (j.loaded ? { ...j, fought: true } : j)) : game.jobs,
     tally: { ...game.tally, meetings: game.tally.meetings + 1 },
   };
   next = credit(credit(next, 'tactical', 1), 'gunner', 1);
@@ -199,13 +200,25 @@ export function fight(game: Game): Did {
   const won = roll(game.seed, a.meeting.id, 'fight') < a.fight;
   if (won) {
     const points = WON_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'scratch') * (WON_HULL[1] - WON_HULL[0] + 1));
-    const salvage = 150 + Math.round(roll(game.seed, a.meeting.id, 'salvage') * 5) * 50;
-    next = book(hurt(next, points), 'Toll', say.booking('salvage', { raider: a.raider.name }), salvage);
+    return settleFight(hurt(next, points), true, points);
+  }
+  const points = LOST_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'hit') * (LOST_HULL[1] - LOST_HULL[0] + 1));
+  return settleFight(hurt(next, points), false, points);
+}
+
+export const salvageFor = (g: Game, id: string) => 150 + Math.round(roll(g.seed, id, 'salvage') * 5) * 50;
+
+/** A tactical fight has already applied damage and spent ammunition turn by turn. */
+export function settleFight(game: Game, won: boolean, points: number): Did {
+  const a = answers(game);
+  if (!a) return no('Nobody is astern.');
+  if (won) {
+    const salvage = salvageFor(game, a.meeting.id);
+    const next = book(game, 'Toll', say.booking('salvage', { raider: a.raider.name }), salvage);
     const held = note(close(next, true, true), say.log('drivenOff', { raider: a.raider.name }));
     return did(held, a.raider.name + ' breaks off. It cost ' + points + ' hull points, and what she left behind sold for ' + cr(salvage) + '.' + bunkerWord(game, held));
   }
-  const points = LOST_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'hit') * (LOST_HULL[1] - LOST_HULL[0] + 1));
-  const taken = plunder(hurt(next, points), 0.5);
+  const taken = plunder(game, 0.5);
   const beaten = note(close(taken.game, true), say.log('beaten', { raider: a.raider.name }));
   return did(beaten, 'They have the better of it. ' + points + ' hull points and ' + taken.lost + ' pods are lost.' + bunkerWord(game, beaten));
 }
