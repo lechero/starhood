@@ -21,6 +21,8 @@ import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { moonArrival, moonFlight, phobosFreight } from '~/lib/uncharted/shakedown';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
+import { OrbitSensors } from './OrbitSensors';
+import { installedParts } from '~/lib/uncharted/equipment';
 import { showWindfall } from '~/engine/uncharted/windfall-look';
 import { cradleLooks } from './cradle-look';
 import { cr, daysOf, ledgerKinds, townIds, type Game, type GoodsId, type PlaceId, type TownId } from '~/lib/uncharted/types';
@@ -404,6 +406,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </div>
           </Show>
         </Show>
+        <Show when={props.deck.orbitView() && !props.ui.board() && !props.ui.skip() && props.deck.status().watch}>
+          {watch => <OrbitSensors deck={props.deck} ui={props.ui} watch={watch()} yard={() => {
+            ways.ashore('yard');
+            props.ui.setOpenSystems(true);
+          }} />}
+        </Show>
         <Show when={!props.ui.board() && !props.deck.sheet() && inFormation(game())}>
           {s => (
             <aside class="uc-screen" aria-label="Convoy in formation">
@@ -559,6 +567,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
       flying: runsOf(game()).map((r) => r.cradle),
       upgrades: game().upgrades,
+      fit: installedParts(game()),
       hull: game().hull / sheet(game()).hullPoints,
     }),
     (look) => {
@@ -916,7 +925,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <h3>Bench fabricator · {s().lines} line{s().lines > 1 ? 's' : ''} · tooling {s().tooling}</h3>
               <p class="uc-hint">
                 The simplest there is: one line and hand tools. Bunker {Math.round(stockKg(game()))} of {s().bunkerKg} kg, {Math.round(metalKg(game()))} kg of it metal. Aboard: {some(game().bench.patches, 'patch plate')},{' '}
-                {some(game().bench.decoys, 'decoy')}, {some(game().bench.belts, 'spare belt')}.
+                {some(game().bench.decoys, 'decoy')}, {some(game().bench.belts, 'ammo pack')}, {some(game().salvos ?? 0, 'missile salvo')}.
               </p>
               <div class="uc-feed">
                 <For each={[...metals, 'basalt', 'pgm'] as GoodsId[]}>

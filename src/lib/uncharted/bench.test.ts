@@ -31,7 +31,7 @@ describe('H10: the bench', () => {
       harvester: 'Needs a second fabricator line.',
     });
     // Fitted for it, each of them can be made from the same 600 kg.
-    const fitted: Game = { ...game, upgrades: { mounts: 2, tooling: 2, lines: 1 } };
+    const fitted: Game = { ...game, equipment: { rack: true }, upgrades: { mounts: 2, tooling: 2, lines: 1 } };
     for (const id of Object.keys(recipes) as ItemId[]) expect(benchHold(fitted, id), id).toBeUndefined();
     expect(refusal(make(game, 'harvester'))).toContain('Needs a second fabricator line.');
   });

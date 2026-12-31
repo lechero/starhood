@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { ProbeFlight } from '../flight/orbit-sensors';
+import { LINK_RANGE, QUIET_RANGE, tacticalReach } from '../flight/ranges';
+import { finishWork, make } from './bench';
+import { deploy, equipment, fitEquipment, installedParts, instruments, pulse, rechargeIn, sweepSeconds } from './equipment';
+import { answers, fight, meetingChance } from './raiders';
+import { readGame } from './save';
+import { balance, lying, ok, refusal } from './test-kit';
+import { HOUR, type Game } from './types';
+import { sheet } from './upgrades';
+
+const fixture = (): Game => ({ ...lying(), purse: 20000, upgrades: { mounts: 2 } });
+const band = (g: Game, short: string) => instruments(g, g.at).bands.find(b => b.short === short)?.km;
+
+describe('Windfall systems', () => {
+  it('opens the original save with the starter guns, then charges time, mass and money exactly once', () => {
+    const start = readGame(lying())!;
+    expect(band(start, 'Missiles')).toBeUndefined();
+    expect(band(start, 'Chain gun')).toBeGreaterThan(0);
+    expect(band(start, 'Radio')).toBe(LINK_RANGE);
+    const fitted = ok(fitEquipment(start, 'highport', 'suite'));
+    expect(band(fitted, 'Infrared')).toBeGreaterThan(QUIET_RANGE);
+    expect(fitted.purse).toBe(balance(fitted));
+    expect(fitted.purse).toBe(start.purse - equipment.suite.price);
+    expect(sheet(fitted).dryKg).toBe(sheet(start).dryKg + equipment.suite.mass);
+    expect(fitted.busy?.until).toBe(equipment.suite.hours * HOUR);
+    expect(refusal(fitEquipment(fitted, 'highport', 'suite'))).toBe('Installed');
+    expect(refusal(fitEquipment({ ...start, purse: 0 }, 'highport', 'rail'))).toContain('short');
+    expect(refusal(fitEquipment({ ...start, inPort: false }, 'highport', 'rail'))).toContain('shipyard');
+    expect(refusal(fitEquipment(start, 'highport', 'rack'))).toContain('tier 2');
+  });
+  it('replaces the chin gun, expends the salvo in combat and restores its ring after fabrication', () => {
+    const start = fixture();
+    const rail = ok(fitEquipment(start, 'highport', 'rail'));
+    expect(band(rail, 'Chain gun')).toBeUndefined();
+    expect(band(rail, 'Rail gun')).toBeGreaterThan(band(start, 'Chain gun')!);
+    expect(refusal(make(rail, 'missiles'))).toContain('cells');
+    const armed = ok(fitEquipment(rail, 'highport', 'rack'));
+    expect(installedParts(armed)).toMatchObject({ chin: 'rail-s', bay: 'cells-m' });
+    expect(armed.busy?.until).toBe((equipment.rail.hours + equipment.rack.hours) * HOUR);
+    expect(band(armed, 'Missiles')).toBe(tacticalReach.missile);
+    const attack = { ...armed, meeting: { id: 'attack', raider: 'Test', at: 1, toll: 200, hull: 80 } };
+    expect(answers(attack)?.fightParts).toContainEqual(['Missile salvo', 10]);
+    expect(answers(attack)?.fightParts).toContainEqual(['Light rail turret', 7]);
+    const empty = ok(fight(attack));
+    expect(empty.salvos).toBe(0);
+    expect(band(empty, 'Missiles')).toBeUndefined();
+    const work = ok(make({ ...empty, bench: { ...empty.bench, stock: { metals: 80, basalt: 20 } } }, 'missiles'));
+    const ready = finishWork({ ...work, at: work.bench.queue[0].until });
+    expect(band(ready, 'Missiles')).toBe(tacticalReach.missile);
+    expect(ready.bench.belts).toBe(0);
+  });
+  it('retains the radar, pulse cooldown and drone orbit across saves', () => {
+    const start = fixture();
+    const probe: ProbeFlight = { world: 'earth', since: 0, period: 15000, u: [10000, 0, 0], v: [0, 10000, 0] };
+    expect(refusal(pulse(start, 0))).toBeTruthy();
+    const g = ok(fitEquipment(ok(fitEquipment(start, 'highport', 'pulse')), 'highport', 'drone'));
+    const active = ok(pulse({ ...g, radar: true }, 0));
+    const flying = ok(deploy(active, probe));
+    expect(refusal(deploy(flying, probe))).toBeTruthy();
+    const saved = readGame(JSON.parse(JSON.stringify(flying)))!;
+    expect(instruments(saved, 0)).toMatchObject({ radar: true, sweeping: true, probe });
+    const base = meetingChance(start);
+    expect(meetingChance({ ...saved, at: HOUR })).toBeCloseTo(base + 0.3);
+    expect(meetingChance({ ...saved, at: 24 * HOUR })).toBeCloseTo(base + 0.1);
+    expect(instruments(saved, sweepSeconds).sweeping).toBe(false);
+    expect(refusal(pulse(saved, 300))).toBeTruthy();
+    expect(rechargeIn(saved, 6 * HOUR)).toBe(0);
+    expect(instruments(saved, 3 * probe.period).probe).toBeUndefined();
+  });
+});

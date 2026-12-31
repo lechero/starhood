@@ -76,6 +76,8 @@ import { OrbitalPorts, orbitalPort, type Passage, type Port } from './ship-ports
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { patrolPicture } from './fleet-intercepts';
 import { compassDegrees, relativeMotion } from './ship-speed';
+import { receiver, probeOffset, type Instruments, type OrbitWatch, type Relay } from '../lib/flight/orbit-sensors';
+import { sightRadius } from '../lib/flight/sight';
 import { sensorPicture } from './vessel-signature';
 import { authorityFor } from './vessel-roster';
 import { harbour, quietRaiders } from './harbour';
@@ -158,6 +160,7 @@ export interface FlightOptions {
   fuel?: number;
   /** False for a ship with no fleet: nobody sails with her or reports to her. */
   navy?: boolean;
+  instruments?: (extra: unknown, now: number) => Instruments;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -309,6 +312,7 @@ export class ShipSession {
   name: string;
   readonly hull?: string;
   private readonly navy: boolean;
+  private readonly instruments?: FlightOptions['instruments'];
   /** What a game that rides on this flight keeps in her save. The session
    * carries it and never reads it. */
   extra: unknown;
@@ -322,6 +326,7 @@ export class ShipSession {
     this.name = options.name ?? 'Aurora';
     this.hull = options.hull;
     this.navy = options.navy ?? true;
+    this.instruments = options.instruments;
     if (typeof start !== 'number' && start.hull !== options.hull) throw new Error(OTHER_HULL);
     const saved = typeof start === 'number' ? undefined : start.extra;
     this.extra = options.open ? options.open(saved) : saved;
@@ -380,7 +385,7 @@ export class ShipSession {
   // A known orbit is not a sensor fix. In particular a silent hostile behind
   // a planet cannot be located from the navigation picker or the pinned line.
   private tracked(hull: Capital, ring: ReturnType<OrbitalPorts['ringAt']>) {
-    if (authorityFor(hull) !== 'hostile') return true;
+    if (this.instruments || authorityFor(hull) !== 'hostile') return true;
     return !!sensorPicture(this.sky, ring).held.get(hull.hull);
   }
 
@@ -419,6 +424,7 @@ export class ShipSession {
   private passageTo(to: string, collarKm?: number): { order: PassageOrder; target: State; gravity: Propagator } | string {
     const { ship } = this;
     const host = ship.reference.id;
+    if (!this.visibleShip(to)) return 'Ship contact lost';
     if (this.company?.hardDock && this.passage()?.hardDock) return 'Undock before setting a course';
     if (ship.course && ship.phase !== 'arrived') return this.name + ' is under way. Wait for her to arrive';
     if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
@@ -503,7 +509,7 @@ export class ShipSession {
       ),
       ...fleetPositions(this.sky, ring)
         // The ships in formation go where Aurora goes. There is no flying to them.
-        .filter(({ ship: hull }) => !sailsWith(this.force, hull) && this.tracked(hull, ring))
+        .filter(({ ship: hull }) => !sailsWith(this.force, hull) && this.tracked(hull, ring) && this.visibleShip(fleetKey(hull)))
         .filter(({ ship: hull }) => hull.unit || !openFleetBook().intercept(hull.hull, ship.state.elapsed))
         .map(({ ship: hull }) =>
           offer({
@@ -684,7 +690,18 @@ export class ShipSession {
   }
 
   // Every ship and station in the helm's horizon, as it was last looked for.
-  private sighted?: { state: State; escort?: State; contacts: NavContact[] };
+  private sighted?: { state: State; escort?: State; extra: unknown; contacts: NavContact[]; watch?: OrbitWatch };
+
+  private visibleShip(to: string) {
+    if (!this.instruments || !to.startsWith('fleet/') || this.company?.to === to) return true;
+    return this.watch()!.tracks.has(to);
+  }
+
+  private watch() {
+    if (!this.instruments) return;
+    this.navContacts();
+    return this.sighted?.watch;
+  }
 
   /** Every ship and station within the helm's horizon of her, nearest first,
    * whichever world it circles. The ships that sail with her are not listed,
@@ -693,16 +710,20 @@ export class ShipSession {
     const { state, reference } = this.ship;
     const kept = this.sighted;
     const escort = this.ship.escort?.state;
-    if (kept && kept.state === state && kept.escort === escort) return kept.contacts;
+    if (kept && kept.state === state && kept.escort === escort && kept.extra === this.extra) return kept.contacts;
     const here = this.berth ? facilityKey(this.berth) : this.company?.to;
     const contacts: NavContact[] = [];
+    const hulls = new Map<string, Capital>();
+    const relays: Relay[] = [];
     const home = this.ports.ringAt(reference.id, state.elapsed, state.position).position;
     const add = (
       ring: ReturnType<OrbitalPorts['ringAt']>,
       item: Pick<NavContact, 'to' | 'name' | 'kind' | 'note' | 'color'>,
       fix: ReturnType<ShipSession['navFix']>,
+      hull?: Capital,
     ) => {
       if (!fix || item.to === here) return;
+      if (hull && this.instruments) hulls.set(item.to, hull);
       contacts.push({
         ...item,
         world: ring.host.id,
@@ -719,7 +740,12 @@ export class ShipSession {
       for (const port of facilitiesFor(world)) {
         const to = facilityKey(port);
         const place = this.contact(to, ring, state);
-        if (place) add(ring, { to, name: port.name, kind: 'station', note: place.note, color: ink(port.color) }, this.navFix(ring, place));
+        if (!place) continue;
+        const fix = this.navFix(ring, place);
+        if (fix && this.instruments) relays.push({
+          name: port.name, network: ring.family, at: subtract(fix.position, state.position),
+        });
+        add(ring, { to, name: port.name, kind: 'station', note: place.note, color: ink(port.color) }, fix);
       }
       for (const place of fleetPositions(this.sky, ring)) {
         const hull = place.ship;
@@ -734,7 +760,7 @@ export class ShipSession {
             note: hull.faction + ' ' + hull.kind,
             color: ink(hull.color),
           },
-          this.navFix(ring, place),
+          this.navFix(ring, place), hull,
         );
       }
     }
@@ -744,11 +770,38 @@ export class ShipSession {
       const ring = this.ports.ringAt(run.host, state.elapsed, state.position);
       add(ring, {
         to: fleetKey(hull), name: hull.name, kind: 'ship', note: run.seen.label, color: ink(hull.color),
-      }, this.navFix(ring, run));
+      }, this.navFix(ring, run), hull);
     }
     contacts.sort((a, b) => a.range - b.range);
-    this.sighted = { state, contacts, escort };
-    return contacts;
+    let watch: OrbitWatch | undefined;
+    if (this.instruments) {
+      const fit = this.instruments(this.extra, state.elapsed);
+      const live = this.ship.gravity;
+      live.seek(state.elapsed);
+      const masks = live.layout.nodes.flatMap(({ body }, i) => {
+        const at = subtract(live.position(3 * i), state.position);
+        const radius = sightRadius(body);
+        return radius > 0 && norm(at) <= HELM_HORIZON_KM + radius ? [{ name: body.name, radius, at }] : [];
+      });
+      const probe = fit.probe;
+      const offset = probe && probeOffset(probe, state.elapsed);
+      const i = probe ? live.layout.indexOf(probe.world) : -1;
+      const drone = offset && i >= 0 ? subtract(offset, subtract(state.position, live.position(3 * i))) : undefined;
+      const radio = receiver(fit, masks, relays, drone);
+      const tracks: OrbitWatch['tracks'] = new Map();
+      const own = subtract(state.position, home);
+      for (const contact of contacts) {
+        const { to, name, range, kind } = contact;
+        const hull = hulls.get(to);
+        const report = radio.read(subtract(contact.at, own), hull?.span ?? 0, !!hull && authorityFor(hull) === 'hostile');
+        // A station remains a charted destination even in radio silence.
+        if (report || kind === 'station') tracks.set(to, { key: to, name, kind, range, ...(report ?? { source: 'Chart' }) });
+      }
+      watch = { ...radio, tracks, origin: state.position };
+    }
+    const seen = watch ? contacts.filter(c => watch.tracks.has(c.to)) : contacts;
+    this.sighted = { state, contacts: seen, escort, watch, extra: this.extra };
+    return seen;
   }
 
   /** A ship or a station within the helm's horizon, as the helm sees it from
@@ -757,6 +810,7 @@ export class ShipSession {
   helmTarget(to: string): HelmTarget | undefined {
     const { ship } = this;
     const { state, reference } = ship;
+    if (!this.visibleShip(to)) return;
     const found = this.navPlace(to, state);
     if (!found) return;
     const { ring: world, contact, traffic } = found;
@@ -921,6 +975,7 @@ export class ShipSession {
     }
     const nav: NavInk = {
       horizon: HELM_HORIZON_KM,
+      watch: this.watch(),
       contacts: (showContacts ? this.navContacts() : []).map(({ to: key, name, kind, color, worldName, near, at }) => ({
         to: key,
         name,
@@ -1816,6 +1871,7 @@ export class ShipSession {
     const status = {
       // What the charts write beside her.
       shipName: this.name,
+      watch: this.nav.forecasting ? undefined : this.watch(),
       merchantFleet: !this.navy,
       mass: this.ship.mass,
       jobs: this.jobs,

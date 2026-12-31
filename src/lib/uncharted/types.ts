@@ -292,7 +292,15 @@ export interface ShuttleTrip {
   manifest?: { captain: string; inbound: boolean; heads: number; pods: number };
 }
 
+export const equipmentIds = ['suite', 'pulse', 'drone', 'rail', 'rack'] as const;
+export type EquipmentId = (typeof equipmentIds)[number];
+
 export interface Game {
+  equipment?: Partial<Record<EquipmentId, boolean>>;
+  radar?: boolean;
+  lastSweep?: number;
+  probe?: import('../flight/orbit-sensors').ProbeFlight;
+  salvos?: number;
   v: 1;
   seed: number;
   name: string;

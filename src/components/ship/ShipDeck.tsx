@@ -401,10 +401,10 @@ export function ShipDeck(props: {
   // Battle plot layers beyond the history that `tracks` already switches.
   const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true, sources: true, coverage: true });
   const fitted = createMemo(() => snapshot()?.industry.locker.fits);
-  // Aurora's own fit. Another ship's deck keeps the plain rings.
-  const armament = createMemo(() =>
-    props.admiral && !profile().ship.hull ? fittedRings(batteryFor('aurora', fitted())) : rings,
-  );
+  const armament = createMemo(() => {
+    if (profile().game?.instruments) return snapshot()?.watch?.fit.bands ?? [];
+    return props.admiral && !profile().ship.hull ? fittedRings(batteryFor('aurora', fitted())) : rings;
+  });
   const trackInk = () => ({ history: tracks(), ...plotLayers() });
   // Start with scale-aware defaults. The first manual change pins the pair
   // so zoom and follow commands can't silently change either switch.
@@ -424,6 +424,7 @@ export function ShipDeck(props: {
   const observer = createMemo(() => {
     const ship = followingShip();
     const status = snapshot();
+    if (ship && status?.watch && !status.watch.tracks.has(fleetKey(ship))) return;
     return ship && status && fleetObserver(status, ship);
   });
   // A ship followed on a run of her own lies at one world, then at the other.
@@ -941,6 +942,7 @@ export function ShipDeck(props: {
     const following = followingShip();
     if (!props.admiral || !ship || !status || engaged() || (following && fleetKey(following) === fleetKey(ship)))
       return;
+    if (status.watch && !status.watch.tracks.has(fleetKey(ship))) return;
     if (authorityFor(ship) === 'hostile' && !session.helmTarget(fleetKey(ship))) return;
     return fleetObserver(status, ship);
   });
@@ -2929,6 +2931,11 @@ export function ShipDeck(props: {
     if (carrierClock.active && !preview()) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
+    const following = followingShip();
+    if (following && current.watch && !current.watch.tracks.has(fleetKey(following))) {
+      setFollowingShip(undefined);
+      setHost('');
+    }
     setSnapshot(current);
     if (props.admiral) readStory(current.story);
     // The story moves on the voyage clock, with nobody giving an order.
@@ -4285,6 +4292,19 @@ export function ShipDeck(props: {
     fan: { open: () => tray() === 'ship', toggle: () => toggleTray('ship') },
     mark: courseMark,
     status: s,
+    orbitView: () => navigating() && !observer() && !localGrid() && !routeLens() && !surface() &&
+      !preview() && !focused() && !sheet() && !panel() && !tray() && !engaged() && !spaceLayer(),
+    pickTrack: (key) => pickContact(key, false),
+    fitBand(km) {
+      leaving();
+      setHost('');
+      setVesselTarget(undefined);
+      setPlotLayers(now => ({ ...now, ranges: true }));
+      setTacticalInk(true);
+      setNavigationInk(true);
+      view?.zoomKm(km * 1.2);
+      wake();
+    },
     session: () => session,
     played,
     play(move) {
@@ -5260,7 +5280,7 @@ export function ShipDeck(props: {
     // Everything within the helm's horizon, nearest first: her own world's, then the worlds beyond.
     setHelmTargets(
       session.navContacts().map(({ to, name, kind, near, worldName, range }) => ({
-        to, name, kind, range: helmDistance(range),
+        to, name, kind, range: [s().watch?.tracks.get(to)?.source, helmDistance(range)].filter(Boolean).join(' · '),
         group: near ? (kind === 'ship' ? 'Ships' : 'Stations') : 'Around ' + spoken(worldName),
       })),
     );
@@ -6826,7 +6846,7 @@ export function ShipDeck(props: {
             <OrbitalPicker
               status={s()}
               world={observer()?.ship.id ?? localHost(s(), host())}
-              current={sailingFrom() ? undefined : observer()?.ship.hull}
+              current={observer() && !sailingFrom() ? fleetKey(observer()!.ship) : undefined}
               follow={followFleet}
             />
           </div>
@@ -7141,6 +7161,7 @@ export function ShipDeck(props: {
             {(contact) => (
               <ShipCard
                 contact={contact()}
+                report={s().watch?.tracks.get(fleetKey(contact().ship))}
                 from={s().state.position}
                 passage={s().passage?.to === fleetKey(contact().ship) ? (s().passage!.state === 'keeping' ? 'keeping' : 'flying') : undefined}
                 intercept={canMap(true) ? pickedIntercept() : undefined}

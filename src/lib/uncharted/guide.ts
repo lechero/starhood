@@ -79,7 +79,7 @@ export const benchRows = () =>
       r.name,
       [r.metal + ' kg metal', r.basalt ? r.basalt + ' kg basalt' : '', r.pgm ? r.pgm + ' kg platinum group' : ''].filter(Boolean).join(', '),
       r.hours + ' h',
-      r.lines ? 'a second line' : r.tooling ? 'tooling ' + r.tooling : r.mounts ? 'gun mounts at tier 2' : 'nothing more',
+      r.lines ? 'a second line' : r.tooling ? 'tooling ' + r.tooling : r.mounts ? 'tier 2 gun mounts and missile cells' : 'nothing more',
       r.does,
     ),
   );

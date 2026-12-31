@@ -55,6 +55,7 @@ export interface DeckGame<State = unknown> {
   mass(state: State): MassProfile;
   /** The drive settings her helm offers now, in g. */
   drives(state: State): readonly number[];
+  instruments?(state: State, now: number): import('./orbit-sensors').Instruments;
   /** Fuel in the tank when a flight begins, in kg. */
   startFuel?: number;
   /** Why a course cannot be flown, or nothing. With no course: why she cannot cast off at all. */

@@ -40,6 +40,9 @@ export interface DeckFrame {
   /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
   mark: () => CourseMark | undefined;
   status: () => DeckStatus;
+  orbitView: () => boolean;
+  pickTrack: (key: string) => void;
+  fitBand: (km: number) => void;
   session: () => ShipSession;
   /** What her game keeps, as of the deck's last reading. */
   played: () => unknown;

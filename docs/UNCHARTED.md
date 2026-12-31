@@ -228,9 +228,21 @@ Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**
 
 A full hold of the best goods between two ports earns about half to as much as a job for the same crossing. Food from Mars to Ceres and ice back is the best loop.
 
+## Sensors in Orbit
+
+Open **Sensors** below the status strip. Solid marks are local returns. Dashed violet marks come from the traffic network. The header names your network and the station you're linked to. Pick a contact to see what detected it, which station identified it and whether a world blocks direct sight.
+
+Windfall needs a clear link within 9,000 km of a station. Stations in the same orbital family share transponder reports out to the helm limit of 1,000,000 km. A second station can see around a world, but a silent ship never reports an ID. Known stations stay on the chart even when the network is offline.
+
+In **Ship systems**, select a range to frame it on the chart. Passive radio listens for nearby broadcasts. Infrared sees heat and has a shorter reach against silent ships. Search radar can find quiet hulls, with larger ships easier to detect. Radar increases raider risk on exposed lanes while switched on. A pulse leaves a bearing for a day.
+
 ## The shipyard
 
 Open **Repairs** to see how much of the hull you can mend with the money in your purse and how long it will take. The deck plan below the quote shows what is fitted. Choose **Enlarge** and pick a room to inspect it.
+
+**Systems** at Highport, Shackleton Port and Phobos Yard fits an improved sensor suite, an active pulse scanner, a sensor drone, a light rail turret or missile cells. Purchases add mass and time on the slip. Start a two-minute sweep from Orbit, then allow six hours to recharge. Launch the drone from a berth. It flies a separate orbit and needs clear sight to both Windfall and the contact. It returns after three station orbits.
+
+The rail turret replaces the chin chain gun and adds seven points in a fight. Missile cells require tier 2 gun mounts. They come with one salvo, worth ten points in a fight. Each fight spends one available salvo. The missile ring disappears when empty. Make four missiles at the bench to reload it.
 
 **Upgrades** groups the work by department. Each offer shows the change in rating, the added mass, hours on the slip and the price. **Craft** lists the occupied cradles first. You can fit a drill pack there, buy a craft for a free cradle or confirm a sale at the price shown.
 
@@ -427,8 +439,8 @@ Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, ba
 | --- | --- | --- | --- | --- |
 | Patch plate | 30 kg metal | 2 h | nothing more | Mends 5 hull points under way, or puts a breakdown right on the spot |
 | Decoys | 20 kg metal | 1.5 h | nothing more | 6 points better at getting clear, once |
-| Chain gun belts | 25 kg metal | 1 h | nothing more | 5 points better in a fight, once |
-| Four missiles | 80 kg metal, 20 kg basalt | 3 h | gun mounts at tier 2 | 10 points better in a fight, once |
+| Gun ammunition | 25 kg metal | 1 h | nothing more | 5 points better in a fight, once |
+| Four missiles | 80 kg metal, 20 kg basalt | 3 h | tier 2 gun mounts and missile cells | 10 points better in a fight, once |
 | Light plating | 200 kg metal, 60 kg basalt | 12 h | tooling 2 | A medium part for the armor belt |
 | Harvester | 400 kg metal, 120 kg basalt, 5 kg platinum group | 24 h | a second line | A craft that digs alone and brings 4 pods |
 

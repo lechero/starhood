@@ -12,6 +12,8 @@ import {
 import { labelSlots } from './label-slots';
 import { fleetPositions, fleetKey, fleetFor, unitOf, type Capital } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
+import { sensorTag as reportTag, horizon, sourceInk } from '../lib/flight/orbit-sensors';
+import { QUIET_RANGE, reconCraft } from '../lib/flight/ranges';
 import { drawSensors, sensorPicture, sensorTag } from './vessel-signature';
 import { authorityFor, commandable, fleetHost, rosterFor } from './vessel-roster';
 import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
@@ -46,7 +48,8 @@ import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart'
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { gridOrigin, localPrimary, type GridPin } from './admiral-local';
 import { LOCAL_LIMIT_KM, nearOrbitKm } from './admiral-zoom';
-import { drawHelmContacts, drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
+import { HELM_HORIZON_KM } from '../lib/flight/nav-plot';
+import { drawHorizon, drawHelmContacts, drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
 
 type Point = { x: number; y: number };
 const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
@@ -203,12 +206,13 @@ export function localFrame(
   let tracks: ReturnType<typeof sensorPicture> | undefined;
   const ships = fleetPositions(s, ring).filter(({ ship }) => {
     if (unitOf(ship) === followed) return false;
+    if (s.watch) return s.watch.tracks.has(fleetKey(ship));
     if (!admiral || followed || authorityFor(ship) !== 'hostile') return true;
     tracks ??= sensorPicture(s, ring);
     return !!tracks.held.get(ship.hull);
   });
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
-  const sailing = traffic?.fleet(id) ?? [];
+  const sailing = (traffic?.fleet(id) ?? []).filter(p => !s.watch || s.watch.tracks.has(fleetKey(p.ship)));
   const grid =
     blocks &&
     gridOrigin(
@@ -784,7 +788,7 @@ export function drawLocal(
   // markers, tags over them. The command column switches them on.
   const sensors = (() => {
     const shown = sensorLayers();
-    if (layers.engaged || !fleet.length || (!shown.heat && !shown.signals)) return;
+    if (s.watch || layers.engaged || !fleet.length || (!shown.heat && !shown.signals)) return;
     const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
     return { shown, marks, focus: hand, picture: sensorPicture(s, ring) };
   })();
@@ -816,7 +820,8 @@ export function drawLocal(
       const name = lead.ship.name + (more ? ' +' + more : '');
       const away = fixed ? rangeLabel(lead.km) : (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
       const key = 'edge/' + unitOf(mark.members[0].ship);
-      label(mark, name, color, 15, key, { text: away, color: '#c3d8ea' }, true);
+      const report = s.watch?.tracks.get(fleetKey(lead.ship));
+      label(mark, name, color, 15, key, report ? reportTag(report) : { text: away, color: '#c3d8ea' }, true);
       if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
       if (labels.length > before)
         for (const p of mark.members) hits.push({ id: fleetKey(p.ship), ...labels.at(-1)! });
@@ -866,8 +871,9 @@ export function drawLocal(
       ctx.restore();
       // Whose she is, before her name is read: a whole ring under your flag,
       // a broken one for anyone else and the corners of a diamond on a raider.
-      ctx.setLineDash(vessel && commandable(vessel) ? [] : frame.overview ? [2, 4] : [3, 5]);
-      arc(p, p.size * 0.58, color + 'bc');
+      const source = s.watch?.tracks.get(key)?.source;
+      ctx.setLineDash(source ? (source === 'IFF' ? [3, 4] : []) : vessel && commandable(vessel) ? [] : frame.overview ? [2, 4] : [3, 5]);
+      arc(p, p.size * 0.58, source ? sourceInk[source] : color + 'bc');
       ctx.setLineDash([]);
       if (frame.overview && vessel?.authority === 'hostile') {
         ctx.strokeStyle = hostileInk;
@@ -926,7 +932,8 @@ export function drawLocal(
     for (const p of shown.toSorted((a, b) => rank(a.ship) - rank(b.ship) || a.km - b.km)) {
       ctx.globalAlpha = names * thin(p);
       const hull = sighted.get(p.ship.hull);
-      const tag = hull && sensorTag(sensors!.picture, hull);
+      const report = s.watch?.tracks.get(fleetKey(p.ship));
+      const tag = report ? reportTag(report) : hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
       // Up close the gaps are worth reading. Whole tens keep a running clock calm.
       const range = !frame.timeLapse && frame.closeup > 1.5
@@ -970,8 +977,9 @@ export function drawLocal(
       ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
       ctx.fill();
       ctx.restore();
-      ctx.setLineDash([3, 5]);
-      arc(p, p.size * 0.58, '#' + p.ship.color.toString(16) + 'bc');
+      const source = s.watch?.tracks.get(fleetKey(p.ship))?.source;
+      ctx.setLineDash(source && source !== 'IFF' ? [] : [3, 5]);
+      arc(p, p.size * 0.58, source ? sourceInk[source] : '#' + p.ship.color.toString(16) + 'bc');
       ctx.setLineDash([]);
       // She is picked as a hull of the ring is: by her marker.
       if (!admiral || p.shown <= SHOWN || p.ink < 0.5) continue;
@@ -1209,9 +1217,11 @@ export function drawLocal(
       : world === 'sun'
         ? (ring.position.map((v) => -v) as Vec3)
         : planets.find((p) => p.body.id === world)?.offset;
-  const helmChart: HelmChart | undefined = helm && {
+  const limit = !helm && !follow?.hull && !frame.grid && !frame.timeLapse &&
+    reach > HELM_HORIZON_KM / 5 && s.watch;
+  const helmChart: HelmChart | undefined = (helm || limit) ? {
     project,
-    origin: worldAt(helm.host),
+    origin: helm && worldAt(helm.host),
     about: id,
     world: worldAt,
     box: {
@@ -1232,7 +1242,8 @@ export function drawLocal(
       label(p, text, color, gap, key, tag, true);
       return labels.length > before;
     },
-  };
+  } : undefined;
+  if (limit && helmChart) drawHorizon(ctx, { horizon: HELM_HORIZON_KM, watch: limit }, helmChart);
   if (helm && helmChart) drawHelmPath(ctx, helm, helmChart);
   else if (layers.tracks && coast && coast.id === id) {
     path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);
@@ -1318,6 +1329,26 @@ export function drawLocal(
 
   // The helm's marks are named before the traffic, which gives way to them.
   if (helm && helmChart) drawHelmMarks(ctx, helm, helmChart);
+  const watch = s.watch;
+  const drone = watch?.drone;
+  if (drone && !follow?.hull && !frame.timeLapse) {
+    const center = drone.map((x, i) => frame.offset[i] + x) as Vec3;
+    const p = project(center);
+    const color = watch.droneLinked ? sourceInk.Drone : '#97a3b8';
+    if (watch.droneLinked) {
+      const masks = watch.masks.map(m => ({ ...m, at: subtract(m.at, drone) }));
+      const reach = QUIET_RANGE * reconCraft.Sensor.passive;
+      const edge = horizon(masks, reach).map(({ distance, angle }) => [
+        center[0] + distance * Math.cos(angle), center[1] + distance * Math.sin(angle), center[2],
+      ] as Vec3);
+      path(edge, color + '99', 1.2, [3, 5]);
+    }
+    if (inView(p)) {
+      arc(p, 6, color);
+      arc(p, 2, color);
+      label(p, watch.droneLinked ? 'Sensor drone' : 'Drone · link lost', color, 10, 'probe');
+    }
+  }
   const active = frame.piers && berth ? s.local!.port :
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
   // Ships on their own business: under the fleet's markers, and named last.
@@ -1325,6 +1356,8 @@ export function drawLocal(
     layers.harbour &&
     chartHarbour(ctx, layers.harbour, {
       host: id,
+      report: watch && ((seen, offset) => seen.hull ? watch.tracks.get(seen.id)
+        : watch.read(subtract(offset, subtract(watch.origin, ring.position)), 100, seen.kind === 'pirate')),
       project,
       onChart,
       reserve: frame.overview ? reserveTraffic(labels) : undefined,
@@ -1683,11 +1716,12 @@ export function drawLocal(
   ctx.globalAlpha *= 1 - (1 - GHOST_INK) * frame.behind;
   arc(ship, size * 0.66, cyan);
   const docked = berth && s.local?.range === 0 && resolved ? s.local.port : undefined;
+  const ownName = (s.shipName ?? 'Aurora').toUpperCase();
   const tag = docked
-    ? 'AURORA · ' + docked.name
+    ? ownName + ' · ' + docked.name
     : ship.outside
-      ? 'AURORA · ' + rangeLabel(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.offset))
-      : 'AURORA';
+      ? ownName + ' · ' + rangeLabel(norm(frame.grid ? subtract(frame.offset, frame.grid.origin) : frame.offset))
+      : ownName;
   if (!frame.overview) {
     const id = follow && docked ? facilityKey(docked) : undefined;
     nameFollowed(follow?.name ?? tag, follow?.name ?? 'aurora', size * 0.68 + 2, [0], id);

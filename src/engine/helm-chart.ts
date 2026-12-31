@@ -1,3 +1,4 @@
+import { horizon, sensorTag, type OrbitWatch } from '../lib/flight/orbit-sensors';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { pathAhead, type OrbitKind, type PathMark, type Prediction } from '../lib/flight/hand-helm';
@@ -64,6 +65,7 @@ export interface WhatIfInk {
 export interface NavInk {
   /** How far the helm looks, in km. */
   horizon: number;
+  watch?: OrbitWatch;
   contacts: {
     to: string;
     name: string;
@@ -487,6 +489,57 @@ function navShown(lines: NonNullable<NavInk['lines']>, at: (v: Vec3) => Point) {
 /** Signed, as a height off a plane is read. */
 export const helmHeight = (km: number) => (km >= 0 ? '+' : '−') + helmDistance(Math.abs(km));
 
+export function drawHorizon(ctx: CanvasRenderingContext2D, nav: Pick<NavInk, 'horizon' | 'watch'>, chart: HelmChart) {
+  // The horizon is a ring about her, in the plane of the chart.
+  const samples = horizon(nav.watch?.masks ?? [], nav.horizon);
+  const at = (angle: number, distance: number) => chart.project([
+    chart.at[0] + Math.cos(angle) * distance,
+    chart.at[1] + Math.sin(angle) * distance,
+    chart.at[2],
+  ]);
+  const ring = samples.map(p => at(p.angle, p.distance));
+  const wide = Math.max(...ring.map((p) => Math.hypot(p.x - chart.fix.x, p.y - chart.fix.y)));
+  // Drawn where the chart is wide enough to hold a good part of it.
+  const outer = ring.filter((p, i) => !samples[i].masked && chart.inView(p));
+  if (wide < 60 || !outer.length) return;
+  ctx.save();
+  ctx.beginPath();
+  for (const p of ring) ctx.lineTo(p.x, p.y);
+  if (samples.some(p => p.masked)) {
+    // Tint only the missing sectors, between the near limb and the limit.
+    ctx.closePath();
+    for (const { angle } of samples) {
+      const p = at(angle, nav.horizon);
+      if (angle === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.fillStyle = '#9374ce17';
+    ctx.fill('evenodd');
+    for (const { name, at: [x, y, z], radius } of nav.watch?.masks ?? []) {
+      const d = Math.hypot(x, y);
+      if (d >= nav.horizon * 0.65 || radius ** 2 - z ** 2 < (0.1 * d) ** 2) continue;
+      const p = at(Math.atan2(y, x), nav.horizon * 0.68);
+      if (chart.inView(p)) chart.label(p, name + ' shadow', '#c5adff', 5, 'helm/shadow/' + name);
+    }
+  }
+  if (!nav.watch?.fit.sweeping) {
+    ctx.beginPath();
+    for (const p of ring) ctx.lineTo(p.x, p.y);
+    ctx.strokeStyle = navInks.ring + '88';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 7]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const top = outer.reduce((a, b) => (b.y < a.y ? b : a));
+    if (chart.inView(top))
+      chart.label(top, 'Helm horizon', navInks.ring, 6, 'helm/horizon', {
+        text: Math.round(nav.horizon).toLocaleString('en-US') + ' km',
+        color: '#9fc3d9',
+      });
+  }
+  ctx.restore();
+}
+
 // Navigation's lines, under every marker: the horizon, the circle of what is
 // picked, where the two orbits cross, the drop to her plane, and the course.
 function drawNavLines(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmChart, origin: Vec3) {
@@ -504,26 +557,7 @@ function drawNavLines(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  // The horizon is a ring about her, in the plane of the chart.
-  const ring = Array.from({ length: 97 }, (_, i) => {
-    const a = (TAU * i) / 96;
-    return chart.project([
-      chart.at[0] + Math.cos(a) * nav.horizon,
-      chart.at[1] + Math.sin(a) * nav.horizon,
-      chart.at[2],
-    ]);
-  });
-  const wide = Math.max(...ring.map((p) => Math.hypot(p.x - chart.fix.x, p.y - chart.fix.y)));
-  // Drawn where the chart is wide enough to hold a good part of it.
-  if (wide > 60 && ring.some((p) => chart.inView(p))) {
-    line(ring, navInks.ring + '66', 1.2, [3, 7]);
-    const top = ring.reduce((a, b) => (b.y < a.y ? b : a));
-    if (chart.inView(top))
-      chart.label(top, 'Helm horizon', navInks.ring, 6, 'helm/horizon', {
-        text: Math.round(nav.horizon).toLocaleString('en-US') + ' km',
-        color: '#9fc3d9',
-      });
-  }
+  drawHorizon(ctx, nav, chart);
   const { lines, course } = nav;
   const shown = lines && navShown(lines, at);
   if (lines?.circle && shown?.circle) line(lines.circle.map(at), '#ffca8066', 1.2, [5, 6]);
@@ -711,7 +745,9 @@ export function drawHelmContacts(ctx: CanvasRenderingContext2D, ink: HelmInk, ch
       if (chart.marked?.(contact.to)) continue;
       glyph(p, contact.kind, contact.color);
       chart.hit?.(contact.to, p, 22);
-      if (contact.to !== aimed) name(chart, p, contact.name, contact.color, clear(p), 'helm/contact/' + contact.to);
+      const report = nav.watch?.tracks.get(contact.to);
+      if (contact.to !== aimed) name(chart, p, contact.name, contact.color, clear(p), 'helm/contact/' + contact.to,
+        report && sensorTag(report));
     }
   }
   ctx.restore();
@@ -863,7 +899,8 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
     const p = chart.project(add(target.at, origin));
     const color = target.ready ? '#7dffc4' : '#ffca80';
     const gap = Math.hypot(p.x - fix.x, p.y - fix.y);
-    if (gap > chart.size * 0.9 + 16) {
+    const report = target.to && ink.nav?.watch?.tracks.get(target.to);
+    if (gap > chart.size * 0.9 + 16 && (!report || (!report.blockedBy && report.source !== 'Chart'))) {
       // A line of sight from her to it, clear of both markers.
       const ux = (p.x - fix.x) / gap,
         uy = (p.y - fix.y) / gap;

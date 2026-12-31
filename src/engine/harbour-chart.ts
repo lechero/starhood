@@ -1,5 +1,6 @@
 // The working traffic on the charts: a glyph for each ship, the run she has
 // left to fly, a short wake, and a name that says what she is doing.
+import { type Report, sensorTag } from '../lib/flight/orbit-sensors';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { stageSaid, type CraftKind, type Sighting, type Stage } from '../lib/vessel/traffic';
@@ -9,6 +10,7 @@ type Point = { x: number; y: number };
 
 // What the orbital chart lends: its projection and its label plates.
 export interface HarbourTools {
+  report?(ship: Sighting, offset: Vec3): Report | undefined;
   host: string;
   project(v: Vec3): Point;
   onChart(p: Point, gap: number): boolean;
@@ -170,6 +172,7 @@ export function drawCraft(
 }
 
 interface Contact {
+  report?: Report;
   seen: Sighting;
   p: Point;
   heading: number;
@@ -190,6 +193,8 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
     const hulled = tools.hulls?.get(seen.id);
     if (tools.hulls && seen.hull && !hulled) continue;
     const offset = harbour.from(seen, host);
+    const report = tools.report?.(seen, offset);
+    if (tools.report && !report) continue;
     const deep = Math.hypot(...offset) > 2.4 * tools.ringKm;
     if (!hulled && !tools.resolved && !deep) continue;
     const p = project(offset);
@@ -213,7 +218,7 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
             ? inward + Math.PI / 2
             : inward;
     }
-    list.push({ seen, p, heading, legs, deep, hulled });
+    list.push({ seen, report, p, heading, legs, deep, hulled });
   }
   return list;
 }
@@ -249,7 +254,7 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
         })
         .sort((a, b) => stageRank(a.seen.stage) - stageRank(b.seen.stage));
       let named = 0;
-      for (const { seen, p, hulled } of shown) {
+      for (const { seen, report, p, hulled } of shown) {
         // A crowded ring keeps room for its own names. A ship of the fleet is always named.
         if (!tools.close && !hulled && named >= 7) continue;
         const color = stageInk[seen.stage];
@@ -259,6 +264,7 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
           stageSaid(seen.kind, seen.stage),
         ].map((text) => ({ text: text.toUpperCase(), color }));
         // A hull drawn on the chart is not left without a name: on a small chart her name alone will do.
+        if (report) says.unshift(sensorTag(report));
         if (hulled) says.push(undefined);
         const ink = hulled?.color ?? kindInk[seen.kind];
         const gap = hulled ? hulled.size * 0.61 + 6 : 9;

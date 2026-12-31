@@ -20,6 +20,7 @@ export const storeShip = (profile?: DeckProfile): StoreShip | undefined =>
           navy: profile.fleet === 'navy',
           open: profile.game?.open,
           mass: profile.game?.mass,
+          instruments: profile.game?.instruments,
           fuel: profile.game?.startFuel,
         },
       }

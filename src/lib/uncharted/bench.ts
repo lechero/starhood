@@ -26,7 +26,7 @@ export interface Recipe {
 export const recipes: Record<ItemId, Recipe> = {
   patch: { id: 'patch', name: 'Patch plate', does: 'Mends 5 hull points under way, or puts a breakdown right on the spot', metal: 30, hours: 2 },
   decoy: { id: 'decoy', name: 'Decoys', does: '6 points better at getting clear, once', metal: 20, hours: 1.5 },
-  belt: { id: 'belt', name: 'Chain gun belts', does: '5 points better in a fight, once', metal: 25, hours: 1 },
+  belt: { id: 'belt', name: 'Gun ammunition', does: '5 points better in a fight, once', metal: 25, hours: 1 },
   missiles: { id: 'missiles', name: 'Four missiles', does: '10 points better in a fight, once', metal: 80, basalt: 20, hours: 3, mounts: 4 },
   plating: { id: 'plating', name: 'Light plating', does: 'A medium part for the armor belt', metal: 200, basalt: 60, hours: 12, tooling: 2 },
   harvester: { id: 'harvester', name: 'Harvester', does: 'A craft that digs alone and brings 4 pods', metal: 400, basalt: 120, pgm: 5, hours: 24, lines: 2 },
@@ -47,6 +47,7 @@ export function benchHold(game: Game, id: ItemId) {
   if (r.lines && s.lines < r.lines) return 'Needs a second fabricator line.';
   if (r.tooling && s.tooling < r.tooling) return 'Needs tooling ' + r.tooling + '. A medium part is past hand tools.';
   if (r.mounts && s.mounts < r.mounts) return 'Needs the weapon bay fitted: gun mounts at tier 2.';
+  if (id === 'missiles' && !game.equipment?.rack) return 'Fit missile cells at a shipyard first.';
   if (game.bench.queue.length >= s.lines) return s.lines === 1 ? 'The line is busy.' : 'All ' + s.lines + ' lines are busy.';
   if (id === 'harvester' && game.craft.length >= s.cradles) return 'Needs an empty cradle.';
   if (metalKg(game) < r.metal) return 'Needs ' + r.metal + ' kg of metal in the bunker. There is ' + Math.floor(metalKg(game)) + ' kg.';
@@ -106,7 +107,7 @@ export function finishWork(game: Game): Game {
     if (r.id === 'patch') next = { ...next, bench: { ...bench, patches: bench.patches + 1 } };
     else if (r.id === 'decoy') next = { ...next, bench: { ...bench, decoys: bench.decoys + 1 } };
     else if (r.id === 'belt') next = { ...next, bench: { ...bench, belts: bench.belts + 1 } };
-    else if (r.id === 'missiles') next = { ...next, bench: { ...bench, belts: bench.belts + 2 } };
+    else if (r.id === 'missiles') next = { ...next, salvos: (next.salvos ?? 0) + 1 };
     else if (r.id === 'harvester' && next.craft.length < sheet(next).cradles)
       next = { ...next, craft: [...next.craft, { kind: 'harvester', name: 'Harvester ' + (next.craft.filter((c) => c.kind === 'harvester').length ? 'Two' : 'One') }] };
     next = { ...next, tally: { ...next.tally, made: next.tally.made + r.metal + (r.basalt ?? 0) } };

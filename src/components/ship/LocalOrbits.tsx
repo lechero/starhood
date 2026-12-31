@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from 'solid-js';
 import { atWorld, type Site } from '~/engine/outposts/catalog';
-import { orbitalFleet, type Capital } from '~/engine/capitals';
+import { fleetKey, orbitalFleet, type Capital } from '~/engine/capitals';
 import { authorityFor, authorityNames } from '~/engine/vessel-roster';
 import { localHost } from '~/engine/ship-local';
 import type { DeckStatus } from '~/engine/ship-ports';
@@ -29,14 +29,14 @@ export function LocalOrbits(props: {
       <div class="so-frame">
         <label>
           <Glyph name="orbit" size={16} />
-          {props.following ? 'Aurora' : props.host ? ring().host.name : 'Auto · ' + ring().host.name}
+          {props.following ? (s().shipName ?? 'Aurora') : props.host ? ring().host.name : 'Auto · ' + ring().host.name}
           <Glyph name="down" size={12} />
           <select
             aria-label="Navigation center"
             value={props.following ? 'aurora' : props.host}
             onChange={(e) => props.focus(e.currentTarget.value)}
           >
-            <option value="aurora">Follow Aurora</option>
+            <option value="aurora">Follow {s().shipName ?? 'Aurora'}</option>
             <option value="">Nearest system</option>
             <For each={s().bodies.map((p) => p.body)}>{(body) => <option value={body.id}>{body.name}</option>}</For>
           </select>
@@ -106,10 +106,14 @@ export function OrbitalPicker(props: {
   follow: (ship: Capital) => void;
   current?: string;
 }) {
-  const fleet = createMemo(() => orbitalFleet(props.world, props.status));
+  const fleet = createMemo(() => orbitalFleet(props.world, props.status)
+    .filter(ship => !props.status.watch || props.status.watch.tracks.has(fleetKey(ship))));
   const groups = createMemo(() =>
     (['command', 'allied', 'hostile'] as const)
-      .map((flag) => ({ name: authorityNames[flag], ships: fleet().filter((ship) => authorityFor(ship) === flag) }))
+      .map((flag) => ({
+        name: props.status.watch && flag === 'command' ? 'Fleet' : authorityNames[flag],
+        ships: fleet().filter((ship) => authorityFor(ship) === flag),
+      }))
       .filter((group) => group.ships.length),
   );
   return (
@@ -120,7 +124,7 @@ export function OrbitalPicker(props: {
           aria-label="Follow orbital ship"
           value={props.current ?? ''}
           onChange={(event) => {
-            const ship = fleet().find((c) => c.hull === event.currentTarget.value);
+            const ship = fleet().find((c) => fleetKey(c) === event.currentTarget.value);
             if (ship) props.follow(ship);
           }}
         >
@@ -132,8 +136,8 @@ export function OrbitalPicker(props: {
               <optgroup label={group().name + ' · ' + group().ships.length}>
                 <For each={group().ships}>
                   {(ship) => (
-                    <option value={ship.hull} selected={props.current === ship.hull}>
-                      {ship.name}
+                    <option value={fleetKey(ship)} selected={props.current === fleetKey(ship)}>
+                      {ship.name}{props.status.watch && ' · ' + props.status.watch.tracks.get(fleetKey(ship))?.source}
                     </option>
                   )}
                 </For>

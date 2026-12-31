@@ -4,7 +4,8 @@ import { detailOf } from '~/lib/uncharted/port-kit';
 import { craftKinds } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
-import { cr, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
+import { equipment, fitEquipment, fitHold, instruments, km } from '~/lib/uncharted/equipment';
+import { cr, equipmentIds, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, offerOf, sheet, type Line } from '~/lib/uncharted/upgrades';
 import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
@@ -16,6 +17,7 @@ import { usePlay, type Ui } from './play';
 const tabs = [
   { id: 'repairs', label: 'Repairs', icon: 'hull' },
   { id: 'upgrades', label: 'Upgrades', icon: 'yard' },
+  { id: 'systems', label: 'Systems', icon: 'raider' },
   { id: 'craft', label: 'Craft', icon: 'wren' },
 ] as const;
 const symbols: Record<LineId, IconName> = {
@@ -28,7 +30,8 @@ interface YardProps { deck: DeckFrame; ui: Ui; town: TownId }
 
 export function Shipyard(props: YardProps) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
-  const [view, setView] = createSignal<typeof tabs[number]['id']>('repairs');
+  const [tab, setView] = createSignal<typeof tabs[number]['id']>();
+  const view = () => tab() ?? (props.ui.openSystems() && yard().yard >= 2 ? 'systems' : 'repairs');
   const yard = () => towns[props.town];
   const quote = createMemo(() => repairQuote(game(), props.town));
   function mend() {
@@ -41,7 +44,7 @@ export function Shipyard(props: YardProps) {
   }
   return (
     <div class="uc-office uc-counter uc-shipyard">
-      <CounterTabs label={placeName(yard(), 'yard')} tabs={yard().yard ? tabs : tabs.filter(t => t.id !== 'upgrades')}
+      <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' ? yard().yard >= 2 : t.id !== 'upgrades' || yard().yard > 0)}
         active={view()} onTab={setView} ui={props.ui} />
       <div class="uc-takings">
         <span><Icon name="yard" /> {yard().yard ? 'Tier ' + yard().yard + (yard().yard === 1 ? ' outfitter' : ' shipyard') : 'Repair dock'}</span>
@@ -82,6 +85,36 @@ export function Shipyard(props: YardProps) {
             </div>
           </>}
         </For>
+      </Show>
+      <Show when={view() === 'systems'}>
+        <h3 class="uc-notes-title">Current ranges · {game().name}</h3>
+        <div class="uc-band-list">
+          <For each={instruments(game(), game().at).bands} keyed={band => band.label}>{band =>
+            <span style={{ color: band().color }}>{band().short} <b>{km(band().km)}</b></span>
+          }</For>
+        </div>
+        <p class="uc-counter-note">Open Sensors in Orbit to operate the radar, start a sweep or launch a drone.</p>
+        <div class="uc-office-grid uc-refits">
+          <For each={equipmentIds}>{id => {
+            const item = equipment[id];
+            const hold = () => fitHold(game(), props.town, id);
+            return (
+              <article class="uc-office-card uc-refit" aria-label={item.name}>
+                <header><Icon name={id === 'rail' || id === 'rack' ? 'raider' : 'settings'} size={23} /><strong>{item.name}</strong></header>
+                <div class="uc-rating">{item.performance}</div>
+                <p>{item.detail}</p>
+                <Show when={!game().equipment?.[id]} fallback={<span class="uc-sound"><Icon name="paid" /> Installed</span>}>
+                  <small>{item.hours} h on slip · +{item.mass} kg</small>
+                  <button class="uc-counter-action" disabled={!!hold()}
+                    onClick={() => act(g => fitEquipment(g, props.town, id))}>
+                    <span>Fit <b>{cr(item.price)}</b></span>
+                    <Show when={hold()}>{reason => <small>{reason()}</small>}</Show>
+                  </button>
+                </Show>
+              </article>
+            );
+          }}</For>
+        </div>
       </Show>
       <Show when={view() === 'craft'}><CraftBay {...props} /></Show>
     </div>

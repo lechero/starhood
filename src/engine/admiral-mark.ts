@@ -8,6 +8,7 @@ import { labelSlots } from './label-slots';
 import { bearing } from './scope';
 import type { localFrame } from './ship-local';
 import type { DeckStatus } from './ship-ports';
+import { blocker, horizon } from '../lib/flight/orbit-sensors';
 import { rings, tacticalContacts, type Projection } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 
@@ -196,9 +197,9 @@ export function orbitalRanges(
   frame: ReturnType<typeof localFrame>,
   status: DeckStatus,
   blocked: Box[] = [],
-  set: readonly Ring[] = rings,
+  set: readonly Ring[] = status.watch?.fit.bands ?? rings,
   units?: DistanceUnit,
-  position = status.state.position,
+  position = status.watch?.origin ?? status.state.position,
 ) {
   const taken: Box[] = [];
   const [x, y, z] = subtract(position, frame.ring.position);
@@ -223,9 +224,12 @@ export function orbitalRanges(
     p.y - centre.y > frame.clear.top &&
     p.y - centre.y < frame.clear.bottom;
   for (const ring of set) {
-    const round = Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
+    const masks = status.watch?.masks;
+    const samples = masks && horizon(masks, ring.km);
+    const round = samples ? samples.map(({ distance, angle }) => around(distance, angle))
+      : Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
     const d = Math.max(...round.map((p) => Math.hypot(p.x - origin.x, p.y - origin.y)));
-    if (d < 9 || !round.some(onView)) continue;
+    if (d < 9 || !round.some((p, i) => !samples?.[i].masked && onView(p))) continue;
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = opacity * 0.73;
     ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
@@ -238,7 +242,9 @@ export function orbitalRanges(
       h = 14;
     // The diagonals first: the round ranges write their figures on the axes.
     place(ring.km, RING_TURNS, (turn) => {
-      const p = around(ring.km, turn * TAU);
+      const angle = turn * TAU;
+      if (masks && blocker(masks, [0, 0, 0], [ring.km * Math.cos(angle), ring.km * Math.sin(angle), 0])) return false;
+      const p = around(ring.km, angle);
       const box = { x: p.x, y: p.y, w, h };
       if (!inside(p, w, h) || [...marks, ...taken].some((other) => overlaps(box, other))) return false;
       taken.push(box);
@@ -301,7 +307,8 @@ export function fleetBearings(
     const x = origin.x + point.x,
       y = origin.y + point.y;
     if (Math.abs(x) > width / 2 - 6 || Math.abs(y) > height / 2 - 6) continue;
-    const caption = body.name + ' · ' + (units === 'auto' ? formatDistance(p.km / AU_KM) : admiralRange(p.km, units));
+    const report = id && status.watch?.tracks.get(id);
+    const caption = body.name + (report ? ' · ' + report.source : '') + ' · ' + (units === 'auto' ? formatDistance(p.km / AU_KM) : admiralRange(p.km, units));
     const w = ctx.measureText(caption).width + 16;
     ctx.fillStyle = '#7ff5cc';
     ctx.fillRect(x - 3, y - 3, 6, 6);

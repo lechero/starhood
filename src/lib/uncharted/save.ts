@@ -4,7 +4,7 @@ import { mateAt } from './crew';
 import { newGame } from './game';
 import { tradeCap } from './reputation';
 import { craftKinds } from './ship';
-import { fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
+import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, outpostWorks, placeIds, stations, berths, townIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -90,6 +90,14 @@ export const gameSchema = v.object({
   glut: partial(townIds, partial(goodsIds, v.object({ pods: n, at: n }))),
   crew: v.array(v.object({ id, name: text, station: v.picklist([...stations, ...berths]), skill: count, wage: count, work: count })),
   ashore: partial(townIds, v.array(id)),
+  equipment: v.optional(partial(equipmentIds, v.boolean())),
+  radar: v.optional(v.boolean()),
+  lastSweep: v.optional(count),
+  salvos: v.optional(v.pipe(count, v.integer())),
+  probe: v.optional(v.object({
+    world: id, since: count, period: v.pipe(n, v.gtValue(0)),
+    u: v.tuple([n, n, n]), v: v.tuple([n, n, n]),
+  })),
   upgrades: partial(lineIds, v.picklist([0, 1, 2, 3])),
   craft: v.array(
     v.object({

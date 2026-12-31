@@ -47,6 +47,7 @@ export function createUi() {
   let choice: WindowChoice | undefined;
   const [board, setBoard] = createSignal<BoardId>();
   const [selected, watch] = createSignal<number>();
+  const [openSystems, setOpenSystems] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
   const [place, showPlace] = createSignal<PlaceId | undefined>(first.place);
@@ -128,6 +129,7 @@ export function createUi() {
     showAshore(on);
   };
   const setPlace = (next?: PlaceId) => {
+    setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
     now.place = next;
     later();
@@ -163,6 +165,8 @@ export function createUi() {
     },
     place,
     setPlace,
+    openSystems,
+    setOpenSystems,
     decks,
     setDecks: (next?: DeckView) => {
       showDecks((now.decks = next));
