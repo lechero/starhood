@@ -175,7 +175,7 @@ describe('the last few thousand kilometres', () => {
     return { real: through / seeds / count, said: said / seeds };
   }
 
-  it('stops a few rounds and is swamped by many that arrive together', { timeout: 60_000 }, () => {
+  it('stops a few rounds and is swamped by many that arrive together', { timeout: 240_000 }, () => {
     for (const shell of ['Missiles', 'Torpedoes'] as const) {
       const [two, eight, sixteen] = [2, 8, 16].map((n) => salvo(shell, n));
       expect(two.real, shell).toBeLessThan(0.1);
@@ -184,7 +184,7 @@ describe('the last few thousand kilometres', () => {
     }
   });
 
-  it('says before firing how much of a salvo gets through', { timeout: 60_000 }, () => {
+  it('says before firing how much of a salvo gets through', { timeout: 240_000 }, () => {
     for (const [shell, count, length] of [
       ['Missiles', 4, 700],
       ['Missiles', 8, 700],

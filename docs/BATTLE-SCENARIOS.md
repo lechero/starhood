@@ -109,4 +109,4 @@ A battle also ends when the last raiders have broken off without the fuel to lea
 1. Add an entry to `exercises` in [battle-scenarios.ts](../src/engine/battle-scenarios.ts). Up to six ships against her and up to four beside her. Give each a name no other ship on the chart has. For an independent exercise, set `location.world` and `location.radius` in km. Add `location.approach` for radial and transverse speeds in km/s, or omit it to start in a circular orbit.
 2. A class that has not fought in a scenario yet needs a row in `fits`, and her thrust in `src/lib/flight/ranges.ts`.
 3. Run `node --import tsx scripts/battle-scenarios.ts 20 <id>` and set the level by what it prints.
-4. `battle-scenarios.test.ts` checks the ships, and `battle-simulation.test.ts` plays each scenario to its end.
+4. `battle-scenarios.test.ts` checks the ships, and `battle-simulation-easy.test.ts`, `-even` and `-hard` play each scenario of their level to its end.

@@ -28,7 +28,7 @@ const assign = (shipId = 'ship-2', schedule = defaultRoute('shackleton', 'Courie
 });
 beforeAll(() => {
   opening = new LivingMarket(newCareer(Date.UTC(2026, 11, 19, 12), 'fleet')).advance(0).career;
-}, 15000);
+});
 
 describe('the captain’s shipyard', () => {
   it('only sells at an occupied shipyard, charges the yard price and validates ship names and funds', () => {
@@ -79,7 +79,7 @@ describe('the captain’s shipyard', () => {
     const complete = reload.advance(DAY * 1.5, second);
     expect(complete.career.ships).toHaveLength(3);
     expect(complete.career.credits).toBe(sale.credits - second.price);
-  }, 20000);
+  });
 
   it('supports independent manual orders on larger holds and rejects inconsistent saves', () => {
     const m = restore({ ...opening, credits: 60000 });
@@ -135,7 +135,7 @@ describe('the captain’s shipyard', () => {
     if (!parsed.ok) throw Error(parsed.error);
     expect(parsed.career.trade!.fleet[0]).toEqual(fleet[0]);
     expect(restore(parsed.career).advance(fleet[0].trip!.arrival).career.ships[0].dockedAt).toBe('highport');
-  }, 15000);
+  });
 });
 
 describe('repeating routes', () => {
@@ -202,7 +202,7 @@ describe('repeating routes', () => {
     const end = restore(resumed.career).advance(4 * DAY);
     expect(end.career.trade!.fleet.every((s) => s.delivered >= 10)).toBe(true);
     expect(parseCareer(end.career).ok).toBe(true);
-  }, 30000);
+  });
 
   it('flies an empty positioning leg, then loads a specified commodity for an interplanetary third stop', () => {
     const m = restore({ ...opening, credits: 60000 });
@@ -229,7 +229,7 @@ describe('repeating routes', () => {
     expect(state.cargo[0].tonnes).toBeLessThanOrEqual(16);
     const replay = restore(second).advance(launch);
     expect(replay.changes.at(-1)!.course!.mass!.cargoKg).toBe(state.cargo[0].tonnes * 1000);
-  }, 20000);
+  });
 
   it('releases the inbound reservation on cancellation and keeps the cargo and ongoing flight', () => {
     const m = restore(opening);
@@ -244,5 +244,5 @@ describe('repeating routes', () => {
     expect(dock.career.trade!.fleet[1].cargo).toEqual(before.cargo);
     expect(dock.career.trade!.fleet[1].service).toBeNull();
     expect(dock.arrivals).toContain('ship-2');
-  }, 12000);
+  });
 });

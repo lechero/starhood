@@ -58,6 +58,8 @@ tasks:
 
   install:
     desc: Install dependencies (skipped when nothing changed)
+    # The tasks of `check` start together and all need this: one install, not three.
+    run: once
     preconditions:
       - sh: command -v node
         msg: 'Node.js is not installed. Starhood needs Node 24 or newer: https://nodejs.org'
@@ -106,11 +108,10 @@ tasks:
       - pnpm lint
 
   check:
-    desc: Type-check, lint and test, as before a commit
-    cmds:
-      - task: typecheck
-      - task: lint
-      - task: test
+    desc: Type-check, lint and test side by side, as before a commit
+    # A type error stops the tests too, instead of waiting minutes for them.
+    failfast: true
+    deps: [typecheck, lint, test]
 
   build:
     desc: Build for production into dist/
