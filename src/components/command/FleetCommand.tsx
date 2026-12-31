@@ -300,7 +300,7 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
     <main class="fleet-command">
       <header class="cmd-header">
         <a
-          href={paths()}
+          href={paths.universe()}
           aria-label="Exit fleet command"
           title="Return to the map"
           onClick={(e) => {

@@ -1,5 +1,5 @@
 /**
- * Sol, curated and bundled so the home view renders without a request.
+ * Sol, curated and bundled so Explorer renders without a request.
  * The database is seeded from this same object (see src/server/db/client.ts).
  *
  * See docs/sol-orbits.md for epochs, fits, references and limitations.

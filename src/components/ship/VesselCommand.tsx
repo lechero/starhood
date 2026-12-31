@@ -1447,7 +1447,7 @@ export function VesselCommand(props: {
     >
       {/* The tab names the vessel in hand. */}
       <Title>
-        {(props.admiral ? 'Admiral · ' : 'Vessel · ') + (selected().capital ? selected().name : 'UES Aurora') + ' · Starhood'}
+        {(props.admiral ? 'Admiral · ' : 'Vessel · ') + (selected().capital ? selected().name : 'UES Aurora') + ' · Void Mogul'}
       </Title>
       <header class="vc-id">
         <Show when={!props.onSection}>{identity()}</Show>

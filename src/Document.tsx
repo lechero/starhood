@@ -9,13 +9,13 @@ export default function Document(props: ParentProps) {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#000000" />
+        <meta name="theme-color" content="#030b18" />
         <meta
           name="description"
-          content="A 3D map of the known universe, starting from our own solar system."
+          content="Captain a freighter in Void Mogul. Trade cargo, plot orbits and stake a claim in the asteroid belt. Play Uncharted in your browser."
         />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <title>Starhood</title>
+        <title>Void Mogul</title>
         <HydrationScript />
       </head>
       <body>{props.children}</body>

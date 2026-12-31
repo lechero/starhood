@@ -77,8 +77,8 @@ export function nearest(field: StarField, limit: number): Neighbour[] {
   return out.sort((a, b) => a.distanceLy - b.distanceLy);
 }
 
-/** Where a system's page lives. Sol is the home page. */
-export const systemHref = (id: string) => (id === 'sol' ? '/' : `/systems/${id}`);
+/** Where a system's page lives. Sol opens the bundled Explorer. */
+export const systemHref = (id: string) => (id === 'sol' ? '/universe' : `/systems/${id}`);
 
 export interface ViewSettings {
   distance: DistanceMode;

@@ -6920,14 +6920,14 @@ export function ShipDeck(props: {
       </Show>
       <button
         class="sd-menu"
-        aria-label="Starhood navigation"
+        aria-label="Void Mogul navigation"
         aria-expanded={menuOpen() ? 'true' : 'false'}
         onClick={() => setMenuOpen(!menuOpen())}
       >
         <Glyph name="orbit" size={23} />
       </button>
       <Show when={menuOpen()}>
-        <button class="sd-menu-shade" aria-label="Close Starhood navigation" onClick={() => setMenuOpen(false)} />
+        <button class="sd-menu-shade" aria-label="Close Void Mogul navigation" onClick={() => setMenuOpen(false)} />
       </Show>
       <canvas
         ref={(el) => (canvas = el)}
@@ -7170,7 +7170,7 @@ export function ShipDeck(props: {
         <Show when={props.unified}>
           <Show when={profile().ship.hull}>
             {/* Another ship than Aurora commands no fleet: her card names her, and that is all. */}
-            <Title>{profile().id.charAt(0).toUpperCase() + profile().id.slice(1) + ' · ' + her() + ' · Starhood'}</Title>
+            <Title>{profile().id.charAt(0).toUpperCase() + profile().id.slice(1) + ' · ' + her() + ' · Void Mogul'}</Title>
             <section class="vc" aria-label="Ship">
               <header class="vc-id">
                 <h1 class="vc-heading">{her()}</h1>

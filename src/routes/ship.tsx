@@ -4,7 +4,7 @@ import { FlightRoute } from '~/components/ship/FlightRoute';
 export default function ShipPage() {
   return (
     <>
-      <Title>UES Aurora · Starhood</Title>
+      <Title>UES Aurora · Void Mogul</Title>
       <FlightRoute />
     </>
   );

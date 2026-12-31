@@ -5,7 +5,7 @@ import { magpie } from '~/lib/uncharted/ship';
 export default function UnchartedPage() {
   return (
     <>
-      <Title>{`Uncharted · ${magpie.name} · Starhood`}</Title>
+      <Title>{`Uncharted · ${magpie.name} · Void Mogul`}</Title>
       <UnchartedDeck />
     </>
   );

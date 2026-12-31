@@ -11,7 +11,7 @@ export default function Living() {
   });
   return (
     <>
-      <Title>The living Sol · Starhood</Title>
+      <Title>The living Sol · Void Mogul</Title>
       <Show
         when={ready()}
         fallback={

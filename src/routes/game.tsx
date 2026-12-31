@@ -10,7 +10,7 @@ export default function GamePage() {
   });
   return (
     <>
-      <Title>Starhood · Courier</Title>
+      <Title>Void Mogul · Courier</Title>
       <Show
         when={mounted()}
         fallback={

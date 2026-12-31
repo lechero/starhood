@@ -409,8 +409,8 @@ button:disabled { opacity: 0.5; }
   display: flex;
   align-items: center;
 }
-.sh-brand { font-size: 21px; font-weight: 650; letter-spacing: -0.8px; gap: 9px; }
-.sh-brand svg, .sh-nearby, .sh-icon[aria-pressed=true], .sh-tool[aria-pressed=true] { color: var(--color-accent); }
+.sh-brand { font-size: 21px; font-weight: 650; letter-spacing: -0.8px; gap: 9px; white-space: nowrap; }
+.sh-nearby, .sh-icon[aria-pressed=true], .sh-tool[aria-pressed=true] { color: var(--color-accent); }
 .sh-header nav { height: 100%; gap: 26px; margin-left: 46px; }
 .sh-link {
   height: 100%;
@@ -597,7 +597,7 @@ button:disabled { opacity: 0.5; }
   .sh-header nav { margin-left: 18px; gap: 12px; }
   .sh-link { font-size: 12px; }
   .sh-brand { font-size: 17px; gap: 6px; }
-  .sh-brand svg { width: 27px; }
+  .sh-brand img { width: 36px; }
   .sh-hud { inset: 69px 12px max(14px, env(safe-area-inset-bottom)); }
   .sh-list:not(.is-open) { display: none; }
   .sh-list:not(.is-open) + .sh-list-open { display: flex; }
@@ -691,15 +691,15 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 }
 
 /* Sol's simulator launch button shares the top row with the route links. */
-@media (max-width: 950px) {
+@media (max-width: 1079px) {
   body:has(.sh-mode) .sh-header .sh-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   body:has(.sh-mode) .sh-header nav { margin-left: 12px; gap: 6px; }
   body:has(.sh-mode) .sh-header .sh-link { min-width: 32px; justify-content: center; }
 }
-@media (max-width: 490px) {
-  body:has(.sh-mode) .sh-brand { font-size: 0; gap: 0; }
+@media (max-width: 575px) {
+  body:has(.sh-mode) .sh-admiral span { display: none; }
 }
-@media (max-width: 360px) {
+@media (max-width: 410px) {
   body:has(.sh-mode) .sh-header nav { gap: 2px; margin-left: 6px; }
   body:has(.sh-mode) .sh-header .sh-link { min-width: 26px; }
 }
@@ -707,11 +707,6 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 @media (max-width: 860px) {
   .sh-mode-long { display: none; }
   .sh-mode-short { display: inline; }
-}
-/* Wider tablets only need to collapse the last two links. */
-@media (950px < width <= 1079px) {
-  body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
-  body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) { min-width: 32px; justify-content: center; }
 }
 
 /* The Layers, Details and star panels. On a phone held upright they become a
