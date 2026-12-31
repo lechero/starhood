@@ -2847,7 +2847,8 @@ export function ShipDeck(props: {
     return phases[phase()];
   };
   const phaseLabel = () => {
-    const arrival = s().course?.approach;
+    // Outside preview, the draft may be overlaid on a real docked ship.
+    const arrival = preview() && s().course?.approach;
     if (arrival && phase() === 'arrived')
       return arrival.kind === 'match' ? 'Orbit matched' : arrival.kind === 'orbit' ? 'In orbit' : 'Flyby entry';
     const local = free() && s().freeFlight?.waypoint;
