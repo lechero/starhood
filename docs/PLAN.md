@@ -210,7 +210,7 @@ task setup   # install dependencies and fill the star catalog (needs Node 24+ an
 task dev     # run the app at http://localhost:3000
 ```
 
-`task` on its own lists the rest: `check` (type-check, lint, test), `ingest`, `build`, `start`, `db:generate`,
+`task` on its own lists the rest: `check` (type-check, lint and test, side by side), `ingest`, `build`, `start`, `db:generate`,
 `db:reset` and `clean`. Any task that needs dependencies installs them first, and re-installs only when
 `package.json` or the lockfile changed. The tasks wrap these pnpm scripts, which also work directly:
 
