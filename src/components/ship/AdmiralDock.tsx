@@ -71,6 +71,7 @@ export function StationFan<Key extends string>(props: {
   stations: readonly FanStation<Key>[];
   disabled?: (key: Key) => boolean;
   pick: (key: Key) => void;
+  reading?: (percent: number) => string;
   hull: number;
   fuel: number;
 }) {
@@ -78,8 +79,16 @@ export function StationFan<Key extends string>(props: {
     <nav id={props.id} class="am-fan" aria-label="Ship stations" data-open={props.open} inert={!props.open}
       style={{ '--count': props.stations.length }}>
       <p class="am-vitals">
-        <span data-low={props.hull < 30}><DeckIcon name="hull" size={14} /><i>Hull</i> <b>{percent(props.hull)}</b></span>
-        <span data-low={props.fuel < 15}><DeckIcon name="fuel" size={14} /><i>Fuel</i> <b>{percent(props.fuel)}</b></span>
+        <span data-low={props.hull < 30}>
+          <DeckIcon name="hull" size={14} />
+          <i>Hull{props.reading ? ' ' + percent(props.hull) : ''}</i>
+          <b aria-hidden={props.reading ? 'true' : undefined}>{(props.reading ?? percent)(props.hull)}</b>
+        </span>
+        <span data-low={props.fuel < 15}>
+          <DeckIcon name="fuel" size={14} />
+          <i>Fuel{props.reading ? ' ' + percent(props.fuel) : ''}</i>
+          <b aria-hidden={props.reading ? 'true' : undefined}>{(props.reading ?? percent)(props.fuel)}</b>
+        </span>
       </p>
       <For each={props.stations}>
         {(station, i) => (

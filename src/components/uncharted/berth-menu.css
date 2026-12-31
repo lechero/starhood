@@ -6,9 +6,9 @@
    --uc-hub is the size of the disc, 1 while folded. The gauges are inside the
    shrinking key, so they divide it out again. */
 .uc-fan {
-  --hub-open:.37;
+  --hub-open:.24;
   /* The ring's radius. It never drops under the edge of the screen. */
-  --ring:min(var(--dock) * .4 + 12px,var(--dock) / 2 + var(--foot) - 1px);
+  --ring:min(32px,var(--dock) / 2 + var(--foot) - 4px);
 }
 .sd[data-hud] .uc-fan > button[aria-expanded]:not(:disabled) {
   --uc-hub:1;scale:var(--uc-hub);
@@ -30,20 +30,25 @@
     --across:calc((100% + var(--grown) * (var(--ring) / .45 - 100%)) / var(--uc-hub));
     inset:50% auto auto 50%;translate:-50% -50%;width:var(--across);height:var(--across)
   }
-  &[aria-expanded=true] > svg[data-icon=close] {scale:1.5}
+  &[aria-expanded=true] > svg[data-icon=close] {scale:calc(.54 / var(--uc-hub))}
 }
-/* Hull stands inside the left gauge and fuel inside the right one. They keep
-   to the ring where a narrow deck lifts the icons over its corner buttons. */
+/* Put the badges on opposite arcs, leaving the full centre as a single
+   close target. The two readings line up with their badges. */
 .sd[data-hud] #uc-stations .am-vitals {
   display:block;top:var(--lift,0px);width:0;height:0;translate:none;
+  z-index:2;
   span {
-    position:absolute;left:calc(6px - .76 * var(--ring));top:1px;translate:-50% -50%;
-    display:grid;justify-items:center;gap:1px
+    --side:-1;position:absolute;left:0;top:calc(var(--side) * var(--ring) * .57);
+    display:grid;place-items:center
   }
-  span + span {left:calc(.76 * var(--ring) - 6px)}
-  .dk {display:block;width:12px;height:12px}
+  span + span {--side:1}
+  .dk {
+    display:block;position:absolute;left:calc(var(--side) * var(--ring) * .82);translate:-50% 0;
+    width:17px;height:17px;padding:2px;box-sizing:border-box;
+    background:#061624;border-radius:50%;border:1px solid currentColor
+  }
   i {display:block;position:absolute;clip-path:inset(50%)}
-  b {font-size:11px;letter-spacing:-.05em}
+  b {position:absolute;font-size:11px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 }
 /* Under way no enclosure stands behind the ring, only the view. */
 .sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {
@@ -282,6 +287,7 @@
   .sd[data-tray=ship]:has([data-berthed]) > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
 }
 @media (max-width:950px),(max-height:600px) {
+  .uc-fan {--hub-open:.28}
   .sd[data-hud] #uc-stations .am-vitals b {font-size:10px}
 }
 @media (max-width:950px) {
@@ -311,7 +317,6 @@
 }
 @media (max-width:370px) {
   [data-berthed] {--near:.88}
-  .uc-fan {--hub-open:.35}
   .uc-fan[data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {--label:1.36}
   .uc-hub-location span {font-size:11px;line-height:1.1;white-space:normal}
   #uc-keepers span {font-size:9px;padding:1px 3px}

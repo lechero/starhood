@@ -39,7 +39,7 @@ export const CHART_CLOSEUPS = [
 const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Sol';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Sol';
 export type SmartFit = { name: SmartView; position: number; log: number; range: string };
 // Where a zoom stands, on any ruler: its range, and for a close-up the distance
 // of the hull lens, which is measured in lengths of the ship and not in km.
@@ -56,7 +56,7 @@ export type AdmiralScale = {
 // The physical position, not the current instrument, determines the next
 // wider fit. For example, a 1 km tactical view still has Fleet ahead of it.
 export function nextSmartFit(fits: SmartFit[], position: number, route: boolean) {
-  if (route) return fits[fits.length - 1];
+  if (route) return fits.find(fit => fit.name === 'Leg') ?? fits[fits.length - 1];
   return fits.find((fit) => fit.position > position + 1e-6) ?? fits[0];
 }
 
@@ -81,6 +81,10 @@ export function smartBand(scale: AdmiralScale, route: boolean): SmartView {
   if (route) return 'Route';
   const zone = scale.current.zone;
   if (zone === 'local') return 'Local';
+  if (zone === 'solar') {
+    const leg = scale.fits.find(fit => fit.name === 'Leg');
+    if (leg && (scale.current.name.startsWith('Leg') || Math.abs(scale.position - leg.position) < 1e-6)) return 'Leg';
+  }
   return zone === 'ship' ? 'Ship' : zone === 'tactical' ? 'Fleet' : zone === 'solar' ? 'Sol' : 'Orbit';
 }
 
@@ -131,7 +135,13 @@ export function admiralZoom(
   fleetKm = ADMIRAL_FORMATION,
   overviewKm = 0,
   units: DistanceUnit = 'auto',
+  plot = false,
 ) {
+  // At interplanetary distances a plotted leg is a useful scale between
+  // the station system and all of Sol. Leave moon hops on the local chart.
+  const leg = Math.min(0.8 * SOLAR_MAX, courseKm * 0.75);
+  const legKm = plot && courseKm > 0.09 * AU_KM && leg > orbit.system * 3 ? leg : 0;
+  const solarNear = legKm ? Math.min(0.75 * AU_KM, legKm * 0.55) : SOLAR_MIN;
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
   const rangeText = (zone: Zone, span: number) =>
@@ -142,7 +152,11 @@ export function admiralZoom(
     const previous = levels.at(-1);
     const handoff = previous?.zone === 'tactical' && zone !== 'tactical';
     const closeup = zone === 'navigation' && span <= orbit.stations;
-    const tick = previous ? previous.tick + subdivisions(spans.at(-1)!, span, closeup, handoff) : 0;
+    const fine = !!legKm && previous?.zone === 'solar' && span <= Math.max(SOLAR_FIT, legKm);
+    const steps = previous && (fine
+      ? Math.ceil(Math.log(span / spans.at(-1)!) / Math.log(1.13))
+      : subdivisions(spans.at(-1)!, span, closeup, handoff));
+    const tick = (previous?.tick ?? 0) + (steps ?? 0);
     const log = previous ? Math.log(span / spans[0]) : 0;
     levels.push({ name, zone, range: rangeText(zone, span), tick, log });
     spans.push(span);
@@ -165,9 +179,9 @@ export function admiralZoom(
   if (hostDistance <= orbit.system) charts.push(['Local system', 'navigation', orbit.system]);
   // A transfer should frame actual course geometry when it spans systems.
   // Never insert a nearly identical stop next to a system or planet fit.
-  if (routeKm > Math.max(local, orbit.system) * 1.35 && routeKm < SOLAR_MIN)
+  if (routeKm > Math.max(local, orbit.system) * 1.35 && routeKm < solarNear)
     charts.push(['Transfer', 'navigation', routeKm]);
-  if (wide && engagementKm < SOLAR_MIN) {
+  if (wide && engagementKm < solarNear) {
     // One stop for one range: the station and system fits stand in for a fight
     // of their size, and any other fit gives way to it.
     const twin = charts.findIndex(([, , span]) => Math.abs(Math.log(span / engagementKm)) < BATTLE_TWIN);
@@ -178,15 +192,22 @@ export function admiralZoom(
       charts.splice(after < 0 ? charts.length : after, 0, ['Battle', 'navigation', engagementKm]);
     }
   }
-  if (overviewKm > ADMIRAL_THEATER && overviewKm < SOLAR_MIN) {
+  if (overviewKm > ADMIRAL_THEATER && overviewKm < solarNear) {
     // At sensor distances the two fits can coincide. Keep one stable tick.
     const twin = charts.findIndex(([, , km]) => Math.abs(Math.log(km / overviewKm)) < BATTLE_TWIN);
     if (twin >= 0) charts.splice(twin, 1);
     const after = charts.findIndex(([, , km]) => km > overviewKm);
     charts.splice(after < 0 ? charts.length : after, 0, ['Overview', 'navigation', overviewKm]);
   }
+  if (legKm) charts.push(['Leg detail', 'solar', solarNear]);
   charts.push(['Inner Sol', 'solar', SOLAR_FIT], ['Belt', 'solar', BELT_FIT]);
   charts.push(['Giants', 'solar', 11 * AU_KM], ['Outer Sol', 'solar', SOLAR_MAX]);
+  // A leg to an outer world can fall beyond the Belt or Giants stops.
+  // Its shortcut works between ticks too, so avoid near-duplicate menu rows.
+  if (legKm && !charts.some(([, , km]) => Math.abs(Math.log(km / legKm)) < 0.04)) {
+    const index = charts.findIndex(([, , km]) => km > legKm);
+    charts.splice(index, 0, ['Leg', 'solar', legKm]);
+  }
   for (const range of lightRanges)
     if (range.km > SOLAR_MAX) charts.push([range.name, 'solar', range.km]);
   // The station ring of a small asteroid is closer than the theater edge.
@@ -215,6 +236,7 @@ export function admiralZoom(
     return { name, position, log, range };
   }
   fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || fleetKm), fit('Orbit', orbitKm));
+  if (legKm) fits.push(fit('Leg', legKm));
   if (courseKm > 0) fits.push(fit('Route', Math.max(orbit.stations, courseKm)));
   fits.push(fit('Sol', SOLAR_MAX));
   // Local is an explicit alternate projection, never a stop in the existing
@@ -288,9 +310,17 @@ export function admiralZoom(
   function lens(position: number) {
     const span = range(position);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
-    if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
+    if (span >= solarNear) return { mode: 'solar', distance: span, following: false } as const;
     if (position > edge) return { mode: 'navigation', distance: chartZoom(orbit, span), following: false } as const;
     return { mode: 'tactical', distance: span, following: false } as const;
+  }
+  // One gesture can reach the last solar tick. Crossing into the orbital
+  // chart takes a new notch, key press or pinch, never leftover momentum.
+  function solarStep(from: number, to: number, fresh: boolean) {
+    if (!legKm) return to;
+    const end = stopPosition(spans, solarNear);
+    if (to < end && (from > end + 1e-6 || (!fresh && from >= end - 1e-6))) return end;
+    return to;
   }
   const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
   function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION, overview = 0) {
@@ -301,6 +331,9 @@ export function admiralZoom(
     units,
     nearKm,
     chartNear,
+    solarNear,
+    legKm,
+    solarStep,
     edge,
     read,
     range,

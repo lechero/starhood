@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { gaugeReading } from './gauge-reading';
 import { ShipKey, StationFan, type AdmiralSheet, type FanStation } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
@@ -470,6 +471,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         />
         <StationFan
           id="uc-stations"
+          reading={gaugeReading}
           open={props.deck.fan.open()}
           stations={stations}
           disabled={(key) => key === 'helm' && !props.deck.helm.ready()}

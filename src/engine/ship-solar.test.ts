@@ -1,3 +1,4 @@
+import { planCourse } from '../lib/flight/navigation';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { beltSite } from '../lib/flight/ship-belt';
@@ -126,4 +127,47 @@ it('projects the four belt landmarks at the same scale and bearing as the planet
   }
   expect([...seen].sort()).toEqual(['Ceres', 'Pallas', 'Psyche', 'Vesta']);
   expect(beltLandmarks(solarFrame(s, 500, 500, SOLAR_MIN, 0))).toHaveLength(0);
+});
+
+it('enlarges the solar leg around the ship and frames the moving target before close inspection', () => {
+  const sim = new FlightSimulation(livingSol, 'earth', J2000);
+  const course = planCourse(sim.gravity.layout.system, { ...sim.order('mars', 1), constantDrive: true });
+  const s = { ...snapshot(), course };
+  const leg = 1.1 * AU_KM;
+  for (const [w, h] of [[1366, 820], [390, 844], [844, 390]]) {
+    const frame = (reach: number) => solarFrame(s, w, h, reach, 0.08, false, 0.75, { admiral: true }, leg);
+    const wide = frame(SOLAR_FIT);
+    const fitted = frame(leg);
+    const near = frame(leg * 0.55);
+    const trace = (chart: typeof wide) => chart.view.screen(chart.project(course.samples.at(-1)!.position));
+    const distance = (chart: typeof wide) => Math.hypot(trace(chart).x, trace(chart).y);
+    expect(distance(frame(SOLAR_FIT - 1))).toBeCloseTo(distance(wide), 3);
+    expect(distance(fitted)).toBeGreaterThan(distance(wide));
+    expect(distance(near)).toBeGreaterThan(distance(fitted) * 1.6);
+    expect(near.view.screen(near.fix)).toMatchObject({ x: 0, y: 0 });
+    for (const v of [...course.samples.map(sample => sample.position), ...course.targetPath]) {
+      const p = fitted.view.screen(fitted.project(v));
+      expect(Math.abs(p.x)).toBeLessThan(w / 2);
+      expect(Math.abs(p.y)).toBeLessThan(h / 2);
+    }
+  }
+});
+
+it('keeps an outer transfer and the future orbit clear of the destinations drawer', () => {
+  const sim = new FlightSimulation(livingSol, 'earth', J2000);
+  const course = planCourse(sim.gravity.layout.system, { ...sim.order('jupiter', 1), constantDrive: true });
+  const s = { ...snapshot(), course };
+  const leg = 4 * AU_KM;
+  const focus = { admiral: true, controls: [{ x: -450, y: 0, w: 420, h: 620 }] };
+  for (const angle of [0, Math.PI / 2, Math.PI]) {
+    const chart = solarFrame(s, 1366, 800, leg, angle, false, 0.5, focus, leg);
+    expect(chart.clear.left).toBe(-240);
+    const projected = course.samples.map(sample => chart.view.screen(chart.project(sample.position)));
+    const orbit = course.targetPath.map(position => chart.view.screen(chart.project(position)));
+    for (const p of [...projected, ...orbit]) {
+      expect(p.x).toBeGreaterThan(chart.clear.left + 30);
+      expect(p.x).toBeLessThan(chart.clear.right - 30);
+      expect(Math.abs(p.y)).toBeLessThan(370);
+    }
+  }
 });
