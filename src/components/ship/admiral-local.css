@@ -1,31 +1,31 @@
 .am-command,.am-battle-range {
   z-index:5;pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);
   display:flex;gap:6px;max-width:calc(100% - 24px);align-items:center;
-  border:1px solid #75c4e247;background:#071525f2;border-radius:12px;padding:5px;
-  color:#cee7f4;font:500 12px var(--font-sans);box-shadow:0 6px 24px #02061463;
+  border:1px solid #b4b8bf47;background:#111317f2;border-radius:12px;padding:5px;
+  color:#e4e2de;font:500 12px var(--font-sans);box-shadow:0 6px 24px #05060963;
 }
 .am-command {bottom:calc(var(--shelf,80px) + 10px);width:max-content;flex-direction:column;align-items:stretch}
 .am-command-row,.am-height {display:flex;align-items:center;gap:5px}
 .am-command button,.am-command label,.am-battle-range button,.am-battle-range label {
   display:flex;min-height:32px;align-items:center;justify-content:center;gap:5px;
-  border-radius:7px;background:#193048;color:#cbe9ff;min-width:30px;padding:0 8px;
+  border-radius:7px;background:#292c33;color:#e6e4de;min-width:30px;padding:0 8px;
   font:550 12px var(--font-sans);white-space:nowrap;position:relative;
 }
 .am-battle-range {top:92px;white-space:nowrap;}
-.am-command .am-unit,.am-battle-range label {color:#81ffdc;background:#113738}
+.am-command .am-unit,.am-battle-range label {color:#81ffdc;background:#2c2e33}
 .am-command select,.am-battle-range select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .am-command .am-unit:focus-within,.am-battle-range label:focus-within {outline:2px solid #8ef7ed}
-.am-command button:hover,.am-battle-range button:hover {background:#235276}
-.am-command .am-send {background:#79edce;color:#041c26;padding-inline:14px}
+.am-command button:hover,.am-battle-range button:hover {background:#474a52}
+.am-command .am-send {background:#79edce;color:#211708;padding-inline:14px}
 .am-command .am-send:hover {background:#a2ffe4}
 .am-command button:disabled {opacity:.45}
 .am-command button[aria-pressed=true] {background:#783d3e;color:#ffe1b8}
-.am-message {flex:1;padding:0 6px;color:#c8dff1;font-size:12px;min-width:74px;max-width:208px;line-height:1.35}
+.am-message {flex:1;padding:0 6px;color:#dddbd7;font-size:12px;min-width:74px;max-width:208px;line-height:1.35}
 .am-message[data-error]{color:#ffb896}
 .am-command[data-aiming] {width:min(360px,calc(100% - 18px))}
 .am-height {display:grid;grid-template-columns:minmax(57px,1fr) 32px minmax(110px,1.55fr) 32px 32px;width:100%}
 .am-height strong {white-space:nowrap;font:550 11px var(--font-mono);padding:4px 7px;color:#8ffeea}
-.am-height label {color:#cabaff;background:#262746}
+.am-height label {color:#cabaff;background:#262930}
 .am-height input[type=number] {appearance:textfield;width:78px;min-width:0;color:white;background:transparent;font:550 12px var(--font-mono);text-align:right}
 .am-height input[type=number]::-webkit-inner-spin-button {display:none}
 .am-height input[type=range] {width:100%;grid-column:1/-1;accent-color:#b0a2ff;cursor:pointer;margin:0}
@@ -152,16 +152,16 @@
   }
 }
 /* A single drag selects the group, then the chart returns to rotation. */
-.am-command .am-box {background:#132d40;color:#a6eaff}
-.am-command .am-box[aria-pressed=true] {background:#79edce;color:#051b26}
+.am-command .am-box {background:#26282e;color:#e1ddd6}
+.am-command .am-box[aria-pressed=true] {background:#79edce;color:#201708}
 .am-command[data-group] {width:min(380px,calc(100% - 14px))}
 .am-formation {display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,1.28fr) 32px;gap:5px}
-.am-command .am-formation label {background:#122c41;color:#acdff6;font-weight:550;padding:0 6px}
+.am-command .am-formation label {background:#25282e;color:#d9d6ce;font-weight:550;padding:0 6px}
 .am-command .am-formation label:first-child {justify-content:space-between;color:#91f9dc}
-.am-formation input {width:75px;flex:1;min-width:0;background:#061724;box-shadow:inset 0 0 0 1px #6eaaca47;color:#e5fff8;border-radius:4px;padding:4px;text-align:right;font:550 12px var(--font-mono)}
+.am-formation input {width:75px;flex:1;min-width:0;background:#121418;box-shadow:inset 0 0 0 1px #9da1a847;color:#e5fff8;border-radius:4px;padding:4px;text-align:right;font:550 12px var(--font-mono)}
 .am-formation input::-webkit-inner-spin-button {display:none}
 .am-group-list {display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:thin}
-.am-command .am-group-list button {background:#173737;min-height:26px;font-size:11px;color:#99f8d7}
+.am-command .am-group-list button {background:#2d2f33;min-height:26px;font-size:11px;color:#99f8d7}
 .am-command .am-group-list button:hover {background:#66323b;color:#ffddd7}
 @media (max-width:950px),(max-height:600px){
   .sd[data-local-grid]:has(.am-command[data-group]) .am-grid-scale {display:none}
@@ -176,10 +176,10 @@
 @media(max-width:365px){
   .am-command-row .am-unit svg:first-child,.am-command-row .am-box svg,.am-formation label:first-child svg:first-child {display:none}
 }
-.am-command .am-group {background:#132d40;color:#a6eaff}
+.am-command .am-group {background:#26282e;color:#e1ddd6}
 .am-roster {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:38dvh;overflow-y:auto}
-.am-command .am-roster label {justify-content:flex-start;background:#11263d;cursor:pointer;min-height:36px}
-.am-command .am-roster label:has(:checked) {background:#153d3d;color:#93ffe1}
+.am-command .am-roster label {justify-content:flex-start;background:#202329;cursor:pointer;min-height:36px}
+.am-command .am-roster label:has(:checked) {background:#3d3120;color:#93ffe1}
 .am-roster input {appearance:auto;accent-color:#79edce;width:14px;height:14px;margin:0 4px}
 .am-command .am-group-list {flex-wrap:wrap;max-height:62px;overflow-y:auto}
 .am-command[data-group] .am-group span {display:none}

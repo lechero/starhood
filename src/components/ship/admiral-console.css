@@ -5,25 +5,25 @@
   transition:background-color .16s,border-color .16s,color .16s,box-shadow .2s,scale .12s ease-out;
 }
 .sd[data-hud] :is([data-tool],.am-ship,.am-dial,.am-step,.sd-expand):not(:disabled):active {scale:.94}
-.sd[data-hud] [data-tool] .dk {color:#96eaff;flex:none}
+.sd[data-hud] [data-tool] .dk {color:#dedbd3;flex:none}
 /* A second tap on a key is a second press, never a zoom of the page. */
 .sd[data-hud] :is([data-tool],.am-ship,.am-dial,.am-step,.am-clock,.am-scale,.am-fan button,.am-rates button) {touch-action:manipulation}
 
 /* The ship's key. Her hull climbs the left of its rim and her fuel the right. */
 .sd[data-hud] .am-ship {
   display:grid;place-items:center;position:relative;z-index:1;width:100%;height:100%;border-radius:50%;
-  color:#c3f4ff;background:radial-gradient(circle at 50% 32%,#1f546e,#0a2236 56%,#041321 58%);
-  border:1px solid #95dff451;box-shadow:0 0 32px #4bd7ff21,0 6px 20px #0009;
+  color:#edeae3;background:radial-gradient(circle at 50% 32%,#474a52,#1c1e24 56%,#0f1115 58%);
+  border:1px solid #d5d1ca51;box-shadow:0 0 32px #c7c4bc21,0 6px 20px #0009;
 }
-.sd[data-hud] .am-ship:is(:hover,[aria-expanded=true]) {color:#fff;box-shadow:0 0 34px #50d7ff59,0 6px 20px #0009}
+.sd[data-hud] .am-ship:is(:hover,[aria-expanded=true]) {color:#fff;box-shadow:0 0 34px #eeb54e59,0 6px 20px #0009}
 .am-gauges {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:3;stroke-linecap:round}
 .am-gauges circle {transition:stroke-dasharray .5s ease-out,stroke .3s}
-.am-gauges circle:nth-child(-n+2) {stroke:#2b455b}
+.am-gauges circle:nth-child(-n+2) {stroke:#3c3f46}
 .am-ship .dk {
   grid-area:1/1;
   transition:opacity .2s,rotate .34s cubic-bezier(.3,1.3,.5,1),scale .34s cubic-bezier(.3,1.3,.5,1);
 }
-.am-ship .dk[data-icon=ship] {translate:0 -1px;filter:drop-shadow(0 0 5px #4bd7ff66)}
+.am-ship .dk[data-icon=ship] {translate:0 -1px;filter:drop-shadow(0 0 5px #c7c4bc66)}
 .am-ship .dk[data-icon=close],.am-ship[aria-expanded=true] .dk[data-icon=ship] {opacity:0;scale:.5}
 .am-ship .dk[data-icon=close] {rotate:-90deg}
 .am-ship[aria-expanded=true] .dk[data-icon=ship] {rotate:90deg}
@@ -44,12 +44,12 @@
 .am-fan::before {
   content:"";position:absolute;z-index:-1;left:0;bottom:calc(var(--dock) / -2 - var(--foot));translate:-50% 0;pointer-events:none;
   width:min(2 * var(--reach) + 190px,100vw);height:calc(var(--reach) + var(--size) + var(--dock) / 2 + var(--foot) + 46px);
-  background:radial-gradient(ellipse 50% 100% at 50% 100%,#020918f5 44%,#061223d6 68%,transparent);
+  background:radial-gradient(ellipse 50% 100% at 50% 100%,#07080cf5 44%,#0f1115d6 68%,transparent);
   opacity:0;transition:opacity .26s;
 }
 .am-fan::after {
   content:"";position:absolute;z-index:-1;left:0;bottom:0;translate:-50% 0;pointer-events:none;transform-origin:50% 100%;
-  width:calc(2 * var(--reach));height:var(--reach);border:1px solid #8fd6f540;border-bottom:0;
+  width:calc(2 * var(--reach));height:var(--reach);border:1px solid #cdcac340;border-bottom:0;
   border-radius:var(--reach) var(--reach) 0 0;
   opacity:0;scale:.4;transition:opacity .2s,scale .26s ease-in;
 }
@@ -60,8 +60,8 @@
   --wait:calc((var(--count) - 1 - var(--i)) * 16ms);
   position:absolute;left:calc(-.5 * var(--size));top:calc(-.5 * var(--size));width:var(--size);height:var(--size);
   display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0;border-radius:50%;
-  border:1px solid color-mix(in srgb,var(--ink) 46%,transparent);color:#f1f8ff;
-  background:radial-gradient(circle at 50% 26%,color-mix(in srgb,var(--ink) 25%,#0d1b2b),#06121f 74%);
+  border:1px solid color-mix(in srgb,var(--ink) 46%,transparent);color:#f8f7f5;
+  background:radial-gradient(circle at 50% 26%,color-mix(in srgb,var(--ink) 25%,#17191d),#0f1014 74%);
   box-shadow:0 6px 16px #0008,inset 0 1px #ffffff14;font:570 11px/1.15 var(--font-sans);letter-spacing:-.015em;
   opacity:0;scale:.35;
   transition:translate .24s cubic-bezier(.5,0,.75,.4) var(--wait),scale .24s ease-in var(--wait),
@@ -77,7 +77,7 @@
 .am-fan button svg {color:var(--ink);flex:none;transition:scale .2s cubic-bezier(.3,1.5,.5,1),translate .2s}
 .am-fan button span {max-width:calc(100% - 6px);text-align:center}
 .sd[data-hud] .am-fan button:not(:disabled):hover {
-  border-color:var(--ink);background:radial-gradient(circle at 50% 26%,color-mix(in srgb,var(--ink) 36%,#0d1b2b),#0a1b2c 74%);
+  border-color:var(--ink);background:radial-gradient(circle at 50% 26%,color-mix(in srgb,var(--ink) 36%,#17191d),#16181d 74%);
   box-shadow:0 0 24px color-mix(in srgb,var(--ink) 38%,transparent),0 6px 16px #0008,inset 0 1px #ffffff1f;
 }
 .am-fan button:not(:disabled):hover svg {scale:1.14;translate:0 -1px}
@@ -87,17 +87,17 @@
 .am-vitals {
   position:absolute;left:0;top:0;margin:0;display:flex;gap:12px;pointer-events:none;white-space:nowrap;
   translate:-50% calc(-50% - (var(--dock) / 2 + var(--reach) - var(--size) / 2) / 2);
-  color:#9fb9cc;font:600 8.5px/1.2 var(--font-mono);letter-spacing:.13em;text-transform:uppercase;
+  color:#b2b5ba;font:600 8.5px/1.2 var(--font-mono);letter-spacing:.13em;text-transform:uppercase;
   text-shadow:0 1px 4px #000;opacity:0;transition:opacity .14s;
 }
 .am-fan[data-open] .am-vitals {opacity:1;transition:opacity .3s .22s}
 .am-vitals span {display:grid;justify-items:center;gap:2px}
 .am-vitals i {font-style:normal}
 .am-vitals .dk {display:none;color:#81f0c4}
-.am-vitals span + span .dk {color:#70dfff}
+.am-vitals span + span .dk {color:#d1cdc6}
 .am-vitals span[data-low] .dk {color:#ff9c7c}
 .am-vitals b {color:#81f0c4;font:600 12px/1 var(--font-mono);letter-spacing:0}
-.am-vitals span + span b {color:#70dfff}
+.am-vitals span + span b {color:#d1cdc6}
 .am-vitals span[data-low] b {color:#ff9c7c}
 
 /* The chronometer. The dial holds and runs the clock, its hands show flight
@@ -108,16 +108,16 @@
   position:absolute;inset:auto var(--edge-x) calc(var(--foot) + (var(--dock) - var(--clock)) / 2) auto;
   margin:0;transform:none;width:auto;height:var(--clock);max-width:none;display:flex;flex-direction:row;align-items:center;gap:3px;
   padding:0 7px 0 0;border:1px solid color-mix(in srgb,var(--lamp) 50%,transparent);border-radius:calc(var(--clock) / 2);
-  background:linear-gradient(115deg,#112739fa,#0a1726fa 62%,color-mix(in srgb,var(--lamp) 26%,#0a1726));
+  background:linear-gradient(115deg,#212328fa,#131519fa 62%,color-mix(in srgb,var(--lamp) 26%,#131519));
   box-shadow:0 6px 24px #0006;z-index:5;transition:border-color .3s;
 }
 .sd[data-hud]:not([data-focus]) > .sd-time[data-running] {--lamp:#84f1ca}
 .sd[data-hud] .sd-time .am-clock {
   display:grid;gap:2px;align-content:center;justify-items:end;align-self:stretch;min-height:44px;
-  padding:0 9px 0 18px;color:#edfbff;font:550 16px/1.15 var(--font-mono);font-variant-numeric:tabular-nums;
+  padding:0 9px 0 18px;color:#f9f8f6;font:550 16px/1.15 var(--font-mono);font-variant-numeric:tabular-nums;
   border-radius:calc(var(--clock) / 2) 14px 14px calc(var(--clock) / 2);
 }
-.am-clock b {color:#b4d7e9;text-transform:uppercase;font:600 10px var(--font-mono);letter-spacing:.1em}
+.am-clock b {color:#d3d1cb;text-transform:uppercase;font:600 10px var(--font-mono);letter-spacing:.1em}
 .sd[data-hud] .am-clock small {
   display:flex;gap:3px;margin:0;align-items:center;color:var(--lamp);font:540 11px/1.15 var(--font-sans);
   letter-spacing:0;text-transform:none;white-space:nowrap;
@@ -131,29 +131,29 @@
 .am-gauge circle {fill:var(--lamp);stroke:none;transition:fill .3s}
 .sd[data-hud] .sd-time .am-step {
   display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border-radius:50%;
-  color:#a9e9ff;background:#ffffff0b;
+  color:#e0ddd5;background:#ffffff0b;
 }
-.sd[data-hud] .sd-time .am-step:not(:disabled):hover {color:#fff;background:#1c4560}
+.sd[data-hud] .sd-time .am-step:not(:disabled):hover {color:#fff;background:#3b3e46}
 .sd[data-hud] .sd-time .am-step:disabled {opacity:.3;cursor:default}
 .sd[data-hud] .sd-time .am-dial {
   position:relative;display:grid;place-items:center;flex:none;min-width:0;min-height:0;padding:0;border:0;
   width:calc(var(--clock) - 10px);height:calc(var(--clock) - 10px);border-radius:50%;color:#eafff8;
-  background:radial-gradient(circle at 50% 28%,#1a4459,#0a1d2d 58%,#04121f);
-  box-shadow:inset 0 0 0 1px #9fd8ee24,0 3px 12px #0008;
+  background:radial-gradient(circle at 50% 28%,#393c44,#181a1f 58%,#0e1013);
+  box-shadow:inset 0 0 0 1px #d1cec624,0 3px 12px #0008;
 }
 .sd[data-hud] .sd-time .am-dial:not(:disabled):hover {
-  background:radial-gradient(circle at 50% 28%,#22566f,#0c2438 58%,#051624);
-  box-shadow:inset 0 0 0 1px #9fd8ee24,0 3px 12px #0008,0 0 22px color-mix(in srgb,var(--lamp) 34%,transparent);
+  background:radial-gradient(circle at 50% 28%,#494c54,#1e2026 58%,#121317);
+  box-shadow:inset 0 0 0 1px #d1cec624,0 3px 12px #0008,0 0 22px color-mix(in srgb,var(--lamp) 34%,transparent);
 }
-.sd[data-hud] .sd-time[data-held] .am-dial {color:#231503;background:radial-gradient(circle at 50% 28%,#3f3423,#1b1a1d 58%,#0b1119)}
-.sd[data-hud] .sd-time[data-held] .am-dial:not(:disabled):hover {color:#231503;background:radial-gradient(circle at 50% 28%,#54432a,#221f20 58%,#0b1119)}
+.sd[data-hud] .sd-time[data-held] .am-dial {color:#231503;background:radial-gradient(circle at 50% 28%,#3f3423,#1b1a1d 58%,#0f0f12)}
+.sd[data-hud] .sd-time[data-held] .am-dial:not(:disabled):hover {color:#231503;background:radial-gradient(circle at 50% 28%,#54432a,#221f20 58%,#0f0f12)}
 .sd[data-hud] .sd-time .am-dial:disabled {cursor:default}
 .sd[data-hud] .sd-time .am-face {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
-.am-notch {stroke:#6f8ea3;stroke-opacity:.42;stroke-width:2.4;transition:stroke .25s,stroke-opacity .25s}
+.am-notch {stroke:#86898f;stroke-opacity:.42;stroke-width:2.4;transition:stroke .25s,stroke-opacity .25s}
 .am-notch[data-lit] {stroke:var(--lamp);stroke-opacity:1}
-.am-ticks {stroke:#a9cbdd;stroke-opacity:.5;stroke-width:1.1}
+.am-ticks {stroke:#c7c5bf;stroke-opacity:.5;stroke-width:1.1}
 .am-ticks[data-major] {stroke-opacity:.95;stroke-width:1.8}
-.am-hand {stroke:#f0fcff;stroke-width:2.1;transition:opacity .3s}
+.am-hand {stroke:#faf9f8;stroke-width:2.1;transition:opacity .3s}
 .am-hand[data-hand=hour] {stroke-width:3.4}
 .am-hand[data-hand=second] {stroke:#ffb37a;stroke-width:1.1}
 .sd-time[data-held] .am-hand[data-hand=second] {opacity:.55}
@@ -171,11 +171,11 @@
 .sd-time[data-blur="3"] .am-smear[data-hand=hour] {opacity:1}
 .am-hub {
   position:absolute;inset:27.5%;display:grid;place-items:center;border-radius:50%;
-  background:radial-gradient(circle at 50% 30%,#2b6c80,#103648);box-shadow:0 0 0 1px #a6f0e04d,0 2px 7px #0009;
+  background:radial-gradient(circle at 50% 30%,#5b5e67,#2c2f36);box-shadow:0 0 0 1px #a6f0e04d,0 2px 7px #0009;
   transition:background-color .2s,box-shadow .2s;
 }
 .sd-time[data-held] .am-hub {background:#ffc079;box-shadow:0 0 0 1px #ffe2bd,0 0 16px #ffc07966}
-.am-dial:disabled .am-hub {background:#2b3642;box-shadow:0 0 0 1px #ffffff1f;color:#c9b08d}
+.am-dial:disabled .am-hub {background:#313236;box-shadow:0 0 0 1px #ffffff1f;color:#c9b08d}
 .sd[data-hud] .sd-time .am-hub svg {width:54%;height:54%}
 .sd[data-hud] .sd-clock-settings {
   position:absolute;right:0;bottom:calc(100% + 12px);display:grid;gap:11px;width:min(292px,100vw - 2 * var(--edge-x));
@@ -184,16 +184,16 @@
 .sd[data-hud] .sd-clock-settings time,.am-rate-state {display:flex;gap:8px;align-items:baseline;justify-content:space-between;margin:0;order:0}
 .sd[data-hud] .sd-clock-settings time {color:var(--lamp);font:550 19px/1 var(--font-mono);font-variant-numeric:tabular-nums}
 .sd[data-hud] .sd-clock-settings small {display:inline;margin:0;font-size:10px}
-.am-rate-state {padding-top:10px;border-top:1px solid #a7d6ff1f}
-.am-rate-state b {color:#eafaff;font:560 13px var(--font-sans)}
+.am-rate-state {padding-top:10px;border-top:1px solid #d3d0c81f}
+.am-rate-state b {color:#f7f7f4;font:560 13px var(--font-sans)}
 .sd[data-hud] .sd-time[data-slowed] .am-rate-state small {color:#ffc079}
 .am-rates {display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:6px}
 .sd[data-hud] .am-rates button {
-  min-height:40px;padding:0 2px;border:1px solid #a7d6ff24;border-radius:12px;background:#11283b;color:#cfe6f5;
+  min-height:40px;padding:0 2px;border:1px solid #d3d0c824;border-radius:12px;background:#22242a;color:#e4e2de;
   font:560 12px/1.1 var(--font-sans);white-space:nowrap;transition:background-color .16s,border-color .16s,color .16s;
 }
-.sd[data-hud] .am-rates button:hover {background:#1a3d57;color:#fff}
-.sd[data-hud] .am-rates button[aria-checked=true] {background:#1d4a63;border-color:#86e5ff;color:#fff}
+.sd[data-hud] .am-rates button:hover {background:#34373f;color:#fff}
+.sd[data-hud] .am-rates button[aria-checked=true] {background:#503f26;border-color:#fbc76e;color:#fff}
 .sd[data-hud] .am-rates button[data-auto] {color:#9af3d2}
 .sd[data-hud] .am-rates button[data-auto][aria-checked=true] {background:#15463f;border-color:#84f1ca;color:#eafff8}
 
@@ -242,9 +242,9 @@
   }
   .sd[data-hud] .sd-time .am-clock {
     display:grid;place-items:center;flex:none;align-self:center;width:44px;height:44px;min-height:0;padding:0;
-    border:var(--key-rim);border-radius:50%;color:#a9e9ff;background:var(--key-glass);box-shadow:0 6px 24px #0003;
+    border:var(--key-rim);border-radius:50%;color:#e0ddd5;background:var(--key-glass);box-shadow:0 6px 24px #0003;
   }
-  .sd[data-hud] .sd-time .am-clock[aria-expanded=true] {background:#113c53;border-color:#76dbfc;color:#fff}
+  .sd[data-hud] .sd-time .am-clock[aria-expanded=true] {background:#423219;border-color:#f3bc5c;color:#fff}
   .sd[data-hud] .sd-time .am-clock:active {scale:.94}
   .sd[data-hud] .sd-time .am-clock > :not(.am-gauge) {display:none}
   .sd[data-hud] .sd-time .am-clock .am-gauge {display:block}
@@ -266,7 +266,7 @@
   .sd[data-hud] .am-zoom > .am-scale {width:var(--key);padding:0}
   .sd[data-hud] .am-scale i {display:grid}
   .sd[data-hud] .am-scale span {display:none}
-  .sd[data-hud] .am-zoom > .am-scale i svg {width:19px;height:19px;color:#96eaff}
+  .sd[data-hud] .am-zoom > .am-scale i svg {width:19px;height:19px;color:#dedbd3}
   .sd[data-hud]:not([data-tray=zoom]) .ad-presets {right:calc(100% + 56px)}
 }
 @media(max-width:370px) {

@@ -3,7 +3,7 @@ import type { IndustryFilter, IndustryReport, StationReport } from '../lib/world
 import { PORTS, type PortId } from '../lib/world/ports';
 
 export const cargoColor: Record<Good, string> = {
-  Water: '#65caff',
+  Water: '#babec5',
   Propellant: '#b7a2ff',
   Metals: '#ff9d67',
   Machinery: '#ffd270',
@@ -18,7 +18,7 @@ export interface IndustryView {
 
 type Point = [number, number];
 type Tag = { x: number; y: number; w: number; h: number; id: PortId };
-const cyan = '#86e8ff',
+const silver = '#dad7cf',
   amber = '#ffb176';
 
 export function dailyOutput(s: StationReport, good: IndustryFilter) {
@@ -50,7 +50,7 @@ export class IndustryLayer {
     const small = w < 560;
     const points = new Map(report.stations.map((s) => [s.id, project(s.index)]));
     c.save();
-    c.fillStyle = '#06112148';
+    c.fillStyle = '#0e101448';
     c.fillRect(0, 0, w, h);
     // Earth and the Moon can share a pixel at system scale. Offset the
     // lunar symbol with a dotted leader so short hauls still have direction.
@@ -67,12 +67,12 @@ export class IndustryLayer {
       c.beginPath();
       c.moveTo(...moon);
       c.lineTo(...p);
-      c.strokeStyle = '#89b4d48c';
+      c.strokeStyle = '#aaaeb58c';
       c.lineWidth = 1;
       c.stroke();
       c.setLineDash([]);
       points.set('shackleton', p);
-      c.fillStyle = '#cef1ff';
+      c.fillStyle = '#eceae5';
       c.beginPath();
       c.arc(...p, 3, 0, Math.PI * 2);
       c.fill();
@@ -132,7 +132,7 @@ export class IndustryLayer {
         c.lineTo(3, 0);
         c.lineTo(-5, 4);
         c.lineWidth = 4;
-        c.strokeStyle = '#0a1526';
+        c.strokeStyle = '#121418';
         c.stroke();
         c.lineWidth = 2;
         c.strokeStyle = color;
@@ -194,11 +194,11 @@ export class IndustryLayer {
       c.moveTo(x, y);
       c.lineTo(tag.x, tag.y);
       c.lineWidth = 1;
-      c.strokeStyle = focus ? cyan : '#90bdd490';
+      c.strokeStyle = focus ? silver : '#b2b6bc90';
       c.stroke();
       c.beginPath();
       c.arc(x, y, focus ? 10 : 7, 0, Math.PI * 2);
-      c.strokeStyle = focus ? cyan : '#b2cfe7';
+      c.strokeStyle = focus ? silver : '#cdcbc5';
       c.stroke();
       return { tag, focus, name, text, need };
     });
@@ -210,16 +210,16 @@ export class IndustryLayer {
         y = tag.y - tag.h / 2;
       c.beginPath();
       c.roundRect(x, y, tag.w, tag.h, 7);
-      c.fillStyle = focus ? '#133751f8' : '#091727ef';
+      c.fillStyle = focus ? '#2e3139f8' : '#131519ef';
       c.fill();
-      c.strokeStyle = focus ? cyan : '#42637f';
+      c.strokeStyle = focus ? silver : '#585b63';
       c.lineWidth = focus ? 1.7 : 1;
       c.stroke();
       c.font = '600 ' + (small ? 11 : 12) + 'px "Geist Variable", sans-serif';
-      c.fillStyle = focus ? cyan : '#edf6ff';
+      c.fillStyle = focus ? silver : '#f5f5f3';
       c.fillText(name, x + 7, y + 11);
       c.font = '500 ' + (small ? 9 : 10) + 'px "Geist Mono Variable",monospace';
-      c.fillStyle = cyan;
+      c.fillStyle = silver;
       c.fillText(text || (!need ? 'Balanced' : ''), x + 7, y + tag.h - 9);
       if (need) {
         c.fillStyle = amber;

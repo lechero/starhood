@@ -122,8 +122,8 @@ export function transferMilestones(
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#061425';
-    ctx.strokeStyle = '#abf1ff';
+    ctx.fillStyle = '#101217';
+    ctx.strokeStyle = '#e6e3db';
     ctx.fillRect(-3, -3, 6, 6);
     ctx.strokeRect(-3, -3, 6, 6);
     ctx.restore();
@@ -172,7 +172,7 @@ export function drawAssist(
     ctx.stroke();
     ctx.restore();
   };
-  vector(trial.excess, true, '#e5f4ff');
+  vector(trial.excess, true, '#f2f1ef');
   vector(trial.passes[settings.side].outbound, false, settings.side === 0 ? '#77f8ca' : '#ffb56f');
   ctx.restore();
 }

@@ -690,13 +690,13 @@ function markDocked(ctx: CanvasRenderingContext2D, berths: readonly (Point & { c
   for (const { x, y, count } of berths) {
     ctx.beginPath();
     ctx.arc(x, y, 7.5, 0, TAU);
-    ctx.fillStyle = '#041120';
+    ctx.fillStyle = '#0d0f13';
     ctx.fill();
     ctx.beginPath();
     ctx.arc(x, y, 6.4, 0, TAU);
     ctx.fillStyle = '#ffd27a';
     ctx.fill();
-    ctx.fillStyle = '#06111e';
+    ctx.fillStyle = '#0e0f13';
     ctx.fillText(String(count), x, y + 0.5);
   }
   ctx.restore();
@@ -751,7 +751,7 @@ export function drawLocal(
   };
   const hits: MapHit[] = [];
   const mint = '#70ffcb',
-    cyan = '#88e7ff',
+    silver = '#dad6cf',
     amber = '#ffc078',
     hostileInk = '#ff8287';
   const labels: (Point & { w: number; h: number; disc?: boolean; tagged?: number })[] = [
@@ -839,7 +839,7 @@ export function drawLocal(
       if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) return false;
       if (labels.some((o) => !(over && o.disc) && touches(o, x, y, w, h))) return false;
       labels.push({ x, y, w, h, tagged: extra });
-      ctx.fillStyle = '#041120eb';
+      ctx.fillStyle = '#0d0f13eb';
       ctx.beginPath();
       ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
       ctx.fill();
@@ -873,11 +873,11 @@ export function drawLocal(
       const distance = rangeLabel(p.km).toUpperCase();
       const speed = Math.abs(p.rate).toFixed(1);
       const closing = p.rate < 0;
-      says.unshift({ text: distance, color: '#c3d8ea' });
+      says.unshift({ text: distance, color: '#d6d5d0' });
       if (p.away && speed !== '0.0')
         says.unshift({
           text: distance + ' · ' + (closing ? 'CLOSING ' : 'OPENING ') + speed + ' KM/S',
-          color: closing ? '#8ff0cf' : '#c3d8ea',
+          color: closing ? '#8ff0cf' : '#d6d5d0',
         });
     }
     for (const tag of small ? says.slice(-1) : says) {
@@ -898,7 +898,11 @@ export function drawLocal(
     ctx.save();
     ctx.globalAlpha *= inner * beside * (d > radius ? 0.75 : 1);
     ctx.setLineDash([2, 5]);
+
     roundGlobe(ctx, mask.disc, () => arc({ x: 0, y: 0 }, d, '#739ec34d'));
+
+    arc({ x: 0, y: 0 }, d, '#9599a04d');
+
     ctx.setLineDash([]);
     ctx.restore();
     if (small) return;
@@ -920,11 +924,11 @@ export function drawLocal(
         if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 4 && Math.abs(y - o.y) < (h + o.h) / 2 + 4))
           return false;
         labels.push({ x, y, w, h });
-        ctx.fillStyle = '#041120d8';
+        ctx.fillStyle = '#0d0f13d8';
         ctx.beginPath();
         ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
         ctx.fill();
-        ctx.fillStyle = '#98b2ca';
+        ctx.fillStyle = '#acafb4';
         ctx.fillText(text, x, y);
         return true;
       });
@@ -973,7 +977,7 @@ export function drawLocal(
       const away = fixed ? rangeLabel(lead.km) : (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
       const key = 'edge/' + unitOf(mark.members[0].ship);
       const report = s.watch?.tracks.get(fleetKey(lead.ship));
-      label(mark, name, color, 15, key, report ? reportTag(report) : { text: away, color: '#c3d8ea' }, true);
+      label(mark, name, color, 15, key, report ? reportTag(report) : { text: away, color: '#d6d5d0' }, true);
       if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
       if (labels.length > before)
         for (const p of mark.members) hits.push({ id: fleetKey(p.ship), ...labels.at(-1)! });
@@ -992,7 +996,7 @@ export function drawLocal(
     const before = labels.length;
     for (const step of steps)
       for (const said of tag ? [tag, undefined] : [undefined])
-        if (labels.length === before) label(ship, text, cyan, gap + step, key + (said ? '/with' : ''), said, !!follow);
+        if (labels.length === before) label(ship, text, silver, gap + step, key + (said ? '/with' : ''), said, !!follow);
     if (labels.length === before) return;
     const { x, y, w, h, tagged = 0 } = labels.at(-1)!;
     if (id) hits.push({ id, x: x - tagged / 2, y, w: w - tagged, h });
@@ -1104,7 +1108,7 @@ export function drawLocal(
         const at = { x: p.x + Math.cos(inward) * p.size * 0.58, y: p.y + Math.sin(inward) * p.size * 0.58 };
         ctx.beginPath();
         ctx.arc(at.x, at.y, 5, 0, TAU);
-        ctx.fillStyle = '#041120';
+        ctx.fillStyle = '#0d0f13';
         ctx.fill();
         ctx.beginPath();
         ctx.arc(at.x, at.y, 3, 0, TAU);
@@ -1148,7 +1152,7 @@ export function drawLocal(
     // The order book is kept by class and a sister has no page in it.
     const hull = draft && fleetFor(id).find((ship) => !ship.unit && ship.hull === draft.hull);
     if (!draft || !hull) return;
-    const pale = '#f3fbff';
+    const pale = '#faf9f8';
     ctx.save();
     ctx.globalAlpha = opacity * resolve * Math.max(layers.navigation, layers.tactical);
     path(circularTrack(draft.orbit[0], draft.orbit[1], 1), pale + 'b0', 1.3, [2, 5]);
@@ -1163,7 +1167,7 @@ export function drawLocal(
       const p = project(burn);
       ctx.beginPath();
       ctx.arc(p.x, p.y, 8, 0, TAU);
-      ctx.fillStyle = '#061426';
+      ctx.fillStyle = '#101217';
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = pale;
@@ -1196,18 +1200,16 @@ export function drawLocal(
     ctx.save();
     ctx.globalAlpha *= flatness;
     const rim = { x: viewport.x + (follow?.pan?.x ?? 0), y: viewport.y + (follow?.pan?.y ?? 0) };
-    roundGlobe(ctx, mask.disc, () => {
-      arc(rim, radius, '#77c9ff36');
-      for (let i = 0; i < 120; i++) {
-        const a = (TAU * i) / 120;
-        const tick = i % 10 === 0 ? 8 : i % 5 === 0 ? 5 : 2;
-        ctx.beginPath();
-        ctx.moveTo(rim.x + Math.cos(a) * radius, rim.y + Math.sin(a) * radius);
-        ctx.lineTo(rim.x + Math.cos(a) * (radius + tick), rim.y + Math.sin(a) * (radius + tick));
-        ctx.strokeStyle = i % 10 === 0 ? '#99d6ff94' : '#7aace34a';
-        ctx.stroke();
-      }
-    });
+    arc(rim, radius, '#c2bfb736');
+    for (let i = 0; i < 120; i++) {
+      const a = (TAU * i) / 120;
+      const tick = i % 10 === 0 ? 8 : i % 5 === 0 ? 5 : 2;
+      ctx.beginPath();
+      ctx.moveTo(rim.x + Math.cos(a) * radius, rim.y + Math.sin(a) * radius);
+      ctx.lineTo(rim.x + Math.cos(a) * (radius + tick), rim.y + Math.sin(a) * (radius + tick));
+      ctx.strokeStyle = i % 10 === 0 ? '#d0cdc694' : '#a4a8af4a';
+      ctx.stroke();
+    }
     ctx.restore();
   }
   const neighbour = planets.find((p) => p.body.id === frame.companion);
@@ -1216,7 +1218,7 @@ export function drawLocal(
     const lunar = orbit(moon, s.jd);
     ctx.save();
     if (admiral) ctx.globalAlpha *= Math.max(1 - flatness, ramp(reach, 110000, 190000));
-    path(id === 'earth' ? lunar : lunar.map(([x, y, z]) => [-x, -y, -z]), '#93a9d787', 1.2, [4, 5]);
+    path(id === 'earth' ? lunar : lunar.map(([x, y, z]) => [-x, -y, -z]), '#a5a9b087', 1.2, [4, 5]);
     ctx.restore();
   }
   // What the chart is turned towards. Her own ship can lie right on top of it,
@@ -1230,23 +1232,23 @@ export function drawLocal(
   let aimedName: MapHit | undefined;
   if (aimed?.visible)
     for (const gap of [aimed.size + 6, size * 0.68 + 8, size * 0.68 + 24])
-      if (!aimedName && nameOutlying(aimed, aimed.name, aimed.name === 'Sun' ? '#ffd38d' : '#f2f7ff', false, gap))
+      if (!aimedName && nameOutlying(aimed, aimed.name, aimed.name === 'Sun' ? '#ffd38d' : '#f7f6f5', false, gap))
         aimedName = { id: 'host/' + ('body' in aimed ? aimed.body.id : 'sun'), ...labels.at(-1)! };
   if (aimedName) hits.push(aimedName);
   for (const moon of frame.moons) {
     if (frame.grid ? norm(subtract(moon.relative, frame.grid.origin)) > reach : moon.body.orbit!.a * AU_KM > reach * 2)
       continue;
-    path(satellitePath(moon, s.jd), '#8facc573', 1, [3, 5]);
-    if (frame.globes.some((globe) => globe.body.id === moon.body.id) || mask.hides(moon.relative)) continue;
+    path(satellitePath(moon, s.jd), '#a5a8ae73', 1, [3, 5]);
+    if (frame.globes.some((globe) => globe.body.id === moon.body.id)) continue;
     const p = project(moon.relative);
     if (Math.abs(p.x - viewport.x) > width / 2 - 5 || Math.abs(p.y - viewport.y) > height / 2 - 5) continue;
     ctx.beginPath();
     ctx.arc(p.x, p.y, small ? 3 : 4, 0, TAU);
     ctx.fillStyle = moon.body.color;
     ctx.fill();
-    arc(p, small ? 5 : 7, '#b3d4ff70');
+    arc(p, small ? 5 : 7, '#d4d1c970');
     if (frame.grid) hits.push({ id: 'grid/' + moon.body.id, ...p, w: 18, h: 18 });
-    label(p, moon.body.name, '#d7eaff', 9);
+    label(p, moon.body.name, '#e9e7e3', 9);
   }
   const { past, future } = layers.tracks ? bodyTrack(s, id) : { past: [], future: [] };
   const c = s.course;
@@ -1273,9 +1275,9 @@ export function drawLocal(
       }
       if (d < radius * 0.18 || d > radius * 0.9) continue;
       ctx.setLineDash([2, 5]);
-      arc(centre, d, '#739ec34d');
+      arc(centre, d, '#9599a04d');
       ctx.setLineDash([]);
-      if (!small) label({ x: 0, y: d }, rangeLabel(km), '#98b2ca', 2);
+      if (!small) label({ x: 0, y: d }, rangeLabel(km), '#acafb4', 2);
     }
     if (!admiral) {
       const sun = project(ring.position.map((v) => -v) as Vec3);
@@ -1342,10 +1344,10 @@ export function drawLocal(
   if (resolved) {
     ctx.save();
     ctx.globalAlpha *= resolve;
-    path(circularTrack(ring.slots[0], ring.slots[2], 1), '#a6cbf582', 1.4);
+    path(circularTrack(ring.slots[0], ring.slots[2], 1), '#cac7bf82', 1.4);
     if (frame.outer) {
       const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
-      path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
+      path(circularTrack(basis(0), basis(2), 1), '#a5a8ae82', 1, [4, 6]);
     }
     if (id === 'earth') path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
     for (const contact of fleet) {
@@ -1428,7 +1430,7 @@ export function drawLocal(
     path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);
     path(coast.points.slice(0, 10), '#dfccff', 2.2);
   }
-  path(future, cyan, 1.7, [5, 5]);
+  path(future, silver, 1.7, [5, 5]);
   ctx.shadowColor = '#45ffd2';
   ctx.shadowBlur = 6;
   ctx.save();
@@ -1466,7 +1468,7 @@ export function drawLocal(
     }
     ctx.save();
     ctx.globalAlpha *= p.ink;
-    arc(p, p.size + 2, '#83cfff65');
+    arc(p, p.size + 2, '#c8c5bd65');
     ctx.restore();
   }
   for (const globe of frame.globes) {
@@ -1478,7 +1480,7 @@ export function drawLocal(
     );
     lit.addColorStop(0, globe.body.color);
     lit.addColorStop(0.45, globe.body.color);
-    lit.addColorStop(1, '#0a1420');
+    lit.addColorStop(1, '#111215');
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
@@ -1486,11 +1488,11 @@ export function drawLocal(
     ctx.fill();
     // With the Sun beyond it, most of what shows is its night side.
     ctx.globalAlpha *= 0.7 * Math.max(0, frame.light.away);
-    ctx.fillStyle = '#0a1420';
+    ctx.fillStyle = '#111215';
     ctx.fill();
     ctx.restore();
-    arc(globe, r + 2, '#83cfff65');
-    if (aimedName?.id !== 'host/' + globe.body.id) label(globe, globe.body.name, '#d7eaff', r + 9);
+    arc(globe, r + 2, '#c8c5bd65');
+    if (aimedName?.id !== 'host/' + globe.body.id) label(globe, globe.body.name, '#e9e7e3', r + 9);
   }
   const host = planets.find((p) => p.body.id === id)!;
   if (frame.grid?.reading.center.key && frame.grid.reading.center.key !== id && host.visible)
@@ -1526,8 +1528,8 @@ export function drawLocal(
     }
     if (at && !frame.timeLapse) {
       labels.push({ ...at, w: ctx.measureText(ring.host.name).width + 8, h: 16 });
-      ctx.fillStyle = '#ecf8ff';
-      ctx.shadowColor = '#001023';
+      ctx.fillStyle = '#f7f6f4';
+      ctx.shadowColor = '#0c0e13';
       ctx.shadowBlur = 5;
       ctx.fillText(ring.host.name.toUpperCase(), at.x, at.y);
       ctx.shadowBlur = 0;
@@ -1536,7 +1538,7 @@ export function drawLocal(
     // A ship over a small world covers it. Its name goes clear of her marker.
     const off = Math.hypot(ship.x - host.x, ship.y - host.y);
     const covered = follow && off < host.size + size * 0.66;
-    label(host, ring.host.name, '#d7eaff', (covered ? Math.max(host.size, off + size * 0.66) : host.size) + 5);
+    label(host, ring.host.name, '#e9e7e3', (covered ? Math.max(host.size, off + size * 0.66) : host.size) + 5);
   }
 
   // The helm's marks are named before the traffic, which gives way to them.
@@ -1546,7 +1548,7 @@ export function drawLocal(
   if (drone && !follow?.hull && !frame.timeLapse) {
     const center = drone.map((x, i) => frame.offset[i] + x) as Vec3;
     const p = project(center);
-    const color = watch.droneLinked ? sourceInk.Drone : '#97a3b8';
+    const color = watch.droneLinked ? sourceInk.Drone : '#a0a2a6';
     if (watch.droneLinked) {
       const masks = watch.masks.map(m => ({ ...m, at: subtract(m.at, drone) }));
       const reach = QUIET_RANGE * reconCraft.Sensor.passive;
@@ -1615,7 +1617,7 @@ export function drawLocal(
           tangent = point(a + Math.PI / 2),
           p = project(pos),
           v = project(tangent);
-        const color = ['#ffb96a', '#60e5e3', '#ffde76'][i];
+        const color = ['#ffb96a', '#d0cdc5', '#ffde76'][i];
         path(circularTrack(pos, tangent, -0.049), color + '94', 1.45);
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -1700,7 +1702,7 @@ export function drawLocal(
                   ? '#d8afff'
                   : design === 'depot'
                     ? '#75e5c2'
-                    : '#c8ddf5';
+                    : '#dcdad5';
       // Keep the solar wings and the station's role legible at Orbit. Shrink
       // the ink in dense rings, never the pick area.
       hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 24, h: 24 });
@@ -1711,12 +1713,12 @@ export function drawLocal(
         ctx.scale(scale, scale);
         ctx.translate(-p.x, -p.y);
         ctx.lineWidth = 1.5;
-        ctx.fillStyle = '#041120dd';
+        ctx.fillStyle = '#0d0f13dd';
         ctx.beginPath();
         ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = '#081526';
+      ctx.fillStyle = '#121318';
       ctx.strokeStyle = color;
       ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
       ctx.strokeRect(p.x - 3, p.y - 3, 6, 6);
@@ -1760,7 +1762,7 @@ export function drawLocal(
         if (!onChart(at, 6)) continue;
         ctx.beginPath();
         ctx.arc(at.x, at.y, 4, 0, TAU);
-        ctx.fillStyle = haul.loaded ? economyInks.lane : '#06111e';
+        ctx.fillStyle = haul.loaded ? economyInks.lane : '#0e0f13';
         ctx.fill();
         ctx.lineWidth = 1.6;
         arc(at, 4, economyInks.lane);
@@ -1804,7 +1806,7 @@ export function drawLocal(
       ctx.strokeRect(-6, -6, 12, 12);
       ctx.restore();
       if (!plate) continue;
-      ctx.fillStyle = '#041120eb';
+      ctx.fillStyle = '#0d0f13eb';
       ctx.beginPath();
       ctx.roundRect(plate.x - plate.w / 2, plate.y - plate.h / 2, plate.w, plate.h, 4);
       ctx.fill();
@@ -1837,7 +1839,7 @@ export function drawLocal(
                 : selected || share || inHand || p.slot === null || p.slot >= 8 || (p.span && r > 230)
                   ? name
                   : name.split(' ').at(-1)!,
-              inHand ? '#ffffff' : selected ? mint : '#c8ddf5',
+              inHand ? '#ffffff' : selected ? mint : '#dcdad5',
               gap,
               economy || frame.overview ? key : undefined,
               share || undefined,
@@ -1864,7 +1866,7 @@ export function drawLocal(
   for (const body of targets) {
     const target = body.body.id === s.target;
     const selectable = layers.assist ? !beltSite(body.body.id) : canPlotContact(s, body.body.id);
-    const color = target ? amber : selectable ? cyan : '#aec5d9';
+    const color = target ? amber : selectable ? silver : '#c3c1bd';
     let point: Point = body;
     if (admiral) {
       if (!body.visible) continue;
@@ -1919,7 +1921,7 @@ export function drawLocal(
     const { lead, bearing, next, more } = takeTurns(mark, s.target);
     const plots = (body: string) => (layers.assist ? !beltSite(body) : canPlotContact(s, body));
     const color =
-      lead.id === 'sun' ? '#ffd38d' : lead.id === s.target ? amber : plots(lead.id) ? cyan : '#aec5d9';
+      lead.id === 'sun' ? '#ffd38d' : lead.id === s.target ? amber : plots(lead.id) ? silver : '#c3c1bd';
     ctx.save();
     ctx.globalAlpha *= lead.ink;
     edgeArrow(ctx, { ...mark, bearing }, color);
@@ -1946,18 +1948,18 @@ export function drawLocal(
       s,
       (i) => subtract(c.samples[i].position, route[i]),
     );
-    for (const mark of marks) if (!small || mark.text === 'Flip') label(mark, mark.text, cyan, 8);
+    for (const mark of marks) if (!small || mark.text === 'Flip') label(mark, mark.text, silver, 8);
   }
   if (!ship.outside && Math.hypot(ship.x - frame.fix.x, ship.y - frame.fix.y) > 1) {
-    ctx.strokeStyle = cyan;
+    ctx.strokeStyle = silver;
     ctx.beginPath();
     ctx.moveTo(ship.x, ship.y);
     ctx.lineTo(frame.fix.x, frame.fix.y);
     ctx.stroke();
-    arc(frame.fix, 2, cyan);
+    arc(frame.fix, 2, silver);
   }
   ctx.globalAlpha *= 1 - (1 - GHOST_INK) * frame.behind;
-  arc(ship, size * 0.66, cyan);
+  arc(ship, size * 0.66, silver);
   const docked = berth && s.local?.range === 0 && resolved ? s.local.port : undefined;
   const ownName = (s.shipName ?? 'Aurora').toUpperCase();
   const tag = docked

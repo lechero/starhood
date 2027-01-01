@@ -222,7 +222,7 @@ Switch **Navigation** off to leave the plot alone on the chart: the fleet, the t
 
 ### Commanding the fleet on `/admiral`
 
-**Fleet** opens **Your command** on both desktop and mobile. Each row gives the ship’s current task, altitude and remaining Δv. An amber edge marks a ship waiting for her first burn and a cyan edge marks one between burns. Select a row to follow her at your current zoom.
+**Fleet** opens **Your command** on both desktop and mobile. Each row gives the ship’s current task, altitude and remaining Δv. An amber edge marks a ship waiting for her first burn and a silver edge marks one between burns. Select a row to follow her at your current zoom.
 
 **Vessels** (**V**) opens the roster. **Orders** (**O**) shows the orders log and **Signals** what the fleet has reported. When a ship has a burn coming up, **Run to *vessel*’s burn** below the rows advances the clock to it. The station keys and roster shortcuts from **Commanding vessels on `/vessel`** work here too.
 
@@ -243,7 +243,7 @@ The card quotes the flight before she moves: when the burn starts, what it burns
 
 The flight is powered all the way, at up to 1 G: a burn, a turn, and a burn to stop. Earth is in the way of about half of all runs. Then the card reads **2 legs round Earth** (up to four), and she flies round in straight runs with a short stop to turn between them. A later start is the other answer, and the card then gives the wait and reads **Earth is in the way until then**.
 
-Under way her status reads **Bound for *name*** with the phase and the time left. On the chart a cyan dashed line is her course, an amber diamond marks where the leg ends (**Turn**, **Meet *name*** or **Dock fix**), and a dotted amber arc is the way her target still has to come, ringed where the target is now. **Pause** and the time scale work as on any flight.
+Under way her status reads **Bound for *name*** with the phase and the time left. On the chart a silver dashed line is her course, an amber diamond marks where the leg ends (**Turn**, **Meet *name*** or **Dock fix**), and a dotted amber arc is the way her target still has to come, ringed where the target is now. **Pause** and the time scale work as on any flight.
 
 At a station she docks: the berth, **Refuel** and **Plot next course** are there as after any arrival. At a ship she takes station astern of her on the same orbit, three of that ship’s lengths back and never nearer than 5 km, and stays. Her status reads **Astern of *name*** and **In company with *name* · *n* km astern**, and the console gives the orbit she now holds. She has no berth there, so freight and the dock wait for a station. If the ship is ordered away, Aurora holds the orbit alone. From either place she can be sent on to another ship or station, or plot a course to another world.
 
@@ -412,7 +412,7 @@ Open **Course** on the bridge to see the transfer in the main view. Drag or use 
 
 The flight clock leads with **Pause**, which turns amber and reads **Resume** while the clock is held. **Space** does the same. The arrows either side of the rate step it slower and faster, as do **,** and **.**, and the rate itself opens the whole list. **Auto** plays a whole flight in about half a minute, so a long one passes at days a second: the rate shows how fast that is, and one step slower from Auto lands on the next fixed rate below it. On a narrow phone Auto is picked from the list, and on `/admiral` the arrows give way to the list too.
 
-Choose **Preview** to follow a rehearsal without advancing the flight clock. The cyan line shows the remaining course. Dashes trail Aurora and the amber arc tracks the destination to the rendezvous. Earth–Moon transfers move with Earth. Other transfers use the Sun as their origin. The scale bar applies to the projected paths. The models are enlarged for visibility and dotted lines connect separated models to their positions.
+Choose **Preview** to follow a rehearsal without advancing the flight clock. The silver line shows the remaining course. Dashes trail Aurora and the amber arc tracks the destination to the rendezvous. Earth–Moon transfers move with Earth. Other transfers use the Sun as their origin. The scale bar applies to the projected paths. The models are enlarged for visibility and dotted lines connect separated models to their positions.
 
 With WebGL, select the arrival station to inspect its docks. On devices without WebGL the chart uses the lightweight Aurora mesh and a rendered station thumbnail. The route and camera controls use the same projection in both modes.
 

@@ -2,24 +2,24 @@
 /* Yard and claims orders share the same quote and the same reason when unavailable. */
 .uc-order {
   display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:54px;width:100%;
-  border-radius:12px;background:linear-gradient(112deg,#183b54,#10283e);color:#eaf7ff;
-  border:1px solid #85cefa55;text-align:left;font:640 14px/1.25 var(--font-sans);touch-action:manipulation;
+  border-radius:12px;background:linear-gradient(112deg,#32353d,#22242b);color:#f5f5f2;
+  border:1px solid #c7c4bc55;text-align:left;font:640 14px/1.25 var(--font-sans);touch-action:manipulation;
 }
-.uc-order svg {color:#8fe5ff}
+.uc-order svg {color:#d9d6ce}
 /* The one Pip means. */
 .sd .uc-order[data-pick]:enabled {color:var(--go-ink);background:var(--go);border-color:var(--go-lit);box-shadow:none}
 .uc-order[data-pick]:enabled :is(svg,small,b) {color:var(--go-ink)}
 .uc-order b {flex:none;margin-left:auto;color:#ffdc89;font:650 14px/1.25 var(--font-mono)}
 .uc-order small,.uc-return-order small,.uc-refit p,.uc-refit small,.uc-jump-alert p {
-  display:block;margin:3px 0 0;color:#b9d1e4;font:510 13px/1.36 var(--font-sans);
+  display:block;margin:3px 0 0;color:#cfcdc8;font:510 13px/1.36 var(--font-sans);
 }
 .uc-order small[data-warn] {color:#ffcca0}
 /* The one Pip means. */
 .uc-bay[data-pick] .uc-order:enabled {color:var(--go-ink);background:var(--go);border-color:var(--go-lit)}
-.uc-bay[data-pick] .uc-order:enabled :is(svg,b,small) {color:#0b3047}
-.uc-order:disabled {background:#0b1c2cc9;color:#b1c9df;border-color:var(--rim);opacity:1}
-.uc-order:disabled :is(b,svg) {color:#96b5ce}
-.uc-order:enabled:is(:hover,:focus-visible) {background:#1d4663;border-color:#94e6ff}
+.uc-bay[data-pick] .uc-order:enabled :is(svg,b,small) {color:#271d0e}
+.uc-order:disabled {background:#17191ec9;color:#c8c5c0;border-color:var(--rim);opacity:1}
+.uc-order:disabled :is(b,svg) {color:#adb1b6}
+.uc-order:enabled:is(:hover,:focus-visible) {background:#3c3f47;border-color:#dbd7d0}
 .uc-return-order {
   display:flex;align-items:center;justify-content:end;flex-wrap:wrap;gap:6px 12px;
   padding-top:10px;border-top:1px solid var(--rim);
@@ -31,11 +31,11 @@
 .uc-office-drawing .uc-counter-action {font-size:13px}
 .uc-office-drawing:not([data-zoom]) .pp-box > .pp {min-width:0}
 .uc-office-drawing[data-zoom] .pp-box > .pp {min-width:1200px}
-.uc-office-drawing .pp-caption {font:510 13px/1.4 var(--font-sans);color:#b5cfe3}
-.uc-office-drawing .pp-caption b {color:#88e0ff}
+.uc-office-drawing .pp-caption {font:510 13px/1.4 var(--font-sans);color:#cdcbc6}
+.uc-office-drawing .pp-caption b {color:#d5d1ca}
 
 /* Shipyard */
-.uc-repairs header img {width:clamp(42px,10cqw,68px);filter:drop-shadow(0 3px 5px #01081199)}
+.uc-repairs header img {width:clamp(42px,10cqw,68px);filter:drop-shadow(0 3px 5px #06070999)}
 .uc-repairs .uc-level {--light:#7eeec2}
 .uc-sound {display:flex;align-items:center;gap:6px;color:#84efc3;font:610 14px/1.2 var(--font-sans)}
 .uc-bay .uc-sound {margin-left:auto}
@@ -43,18 +43,18 @@
 .uc-refits .uc-refit {container-type:normal;padding:var(--pad);gap:10px}
 .uc-refit header,.uc-refit .uc-tier-step,.uc-refit small {display:flex;align-items:center;gap:6px}
 .uc-refit header {font:670 16px/1.2 var(--font-sans);color:white;letter-spacing:-.015em}
-.uc-refit svg {color:#85dfff}
-.uc-refit .uc-tier-step {color:#afd3ee;font:560 12px/1.2 var(--font-mono)}
-.uc-tier-step i {flex:1;height:6px;border-radius:2px;background:#28435b}
+.uc-refit svg {color:#d3d0c9}
+.uc-refit .uc-tier-step {color:#d0cdc7;font:560 12px/1.2 var(--font-mono)}
+.uc-tier-step i {flex:1;height:6px;border-radius:2px;background:#3a3d44}
 .uc-tier-step i[data-fitted] {background:#77edbd}
-.uc-tier-step i[data-next] {background:#175573;box-shadow:inset 0 0 0 1px #7ce5ff}
-.uc-rating {font:620 14px/1.25 var(--font-mono);color:#9ce8ff}
+.uc-tier-step i[data-next] {background:#484b53;box-shadow:inset 0 0 0 1px #d6d3cc}
+.uc-rating {font:620 14px/1.25 var(--font-mono);color:#dddad2}
 .uc-refit p {margin:0 0 auto}
 .uc-refit small {margin-top:0;font-size:12px}
 .uc-refit .uc-counter-action {flex-direction:column;padding:8px;gap:3px}
 .uc-refit .uc-counter-action span {display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}
 .uc-refit .uc-counter-action small {color:#ffcca0}
-.uc-refit .uc-fit-limit {min-height:44px;color:#afcde5;border-top:1px solid var(--rim);padding-top:6px}
+.uc-refit .uc-fit-limit {min-height:44px;color:#cbc8c3;border-top:1px solid var(--rim);padding-top:6px}
 @container (max-width:629px) {
   .uc-office-grid.uc-refits {grid-template-columns:minmax(0,1fr)}
   .uc-refits .uc-refit {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;padding:12px}
@@ -73,8 +73,8 @@
 }
 
 /* Claims office */
-.uc-site-yield {display:grid;gap:3px;font:540 13px/1.3 var(--font-sans);color:#c3d9ee}
-.uc-site-yield b {color:#f3faff;font:620 13px/1.3 var(--font-mono)}
+.uc-site-yield {display:grid;gap:3px;font:540 13px/1.3 var(--font-sans);color:#d8d6d1}
+.uc-site-yield b {color:#f9f9f7;font:620 13px/1.3 var(--font-mono)}
 .uc-site-yield small {color:#8cebc4;font:570 12px/1.3 var(--font-sans)}
 .uc-site-yield [data-risk=watched] {color:#ffdc89}
 .uc-site-yield [data-risk=raided] {color:#ffa68d}
@@ -84,11 +84,11 @@
 .uc-site-details p {margin:0}
 .uc-site-details .uc-order {min-height:50px}
 .uc-deed-select {
-  display:flex;align-items:center;gap:14px;color:#bfdaef;font-weight:600;
+  display:flex;align-items:center;gap:14px;color:#d8d6d0;font-weight:600;
 }
 .uc-deed-select select {
-  min-width:0;flex:1;min-height:44px;cursor:pointer;background:#122e44;color:#eaf7ff;
-  padding:0 12px;font:610 16px/1.2 var(--font-sans);border-radius:10px;border:1px solid #91dfff55;
+  min-width:0;flex:1;min-height:44px;cursor:pointer;background:#272930;color:#f5f5f2;
+  padding:0 12px;font:610 16px/1.2 var(--font-sans);border-radius:10px;border:1px solid #d5d2ca55;
 }
 .uc-claims .pp-deed-card {grid-template-columns:minmax(0,1fr);justify-items:center}
 .uc-claims .pp-deed-card > .pp {max-width:500px}

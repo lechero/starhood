@@ -126,7 +126,7 @@ export interface HelmChart {
   ): boolean;
 }
 
-const inks: Record<OrbitKind, string> = { orbit: '#7fe9ff', impact: '#ff8f7a', escape: '#ffd27a' };
+const inks: Record<OrbitKind, string> = { orbit: '#dad7cf', impact: '#ff8f7a', escape: '#ffd27a' };
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 // A name goes as near its mark as there is room for.
@@ -394,10 +394,10 @@ function drawAhead(
     const r = Math.max(5, Math.hypot(rim.x - p.x, rim.y - p.y));
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, TAU);
-    ctx.fillStyle = '#9fb9d02e';
+    ctx.fillStyle = '#b3b5bb2e';
     ctx.fill();
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = '#cfe2f2b0';
+    ctx.strokeStyle = '#e0dfdbb0';
     ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -457,7 +457,7 @@ function drawPlanMarks(ctx: CanvasRenderingContext2D, plan: PlanInk, elapsed: nu
       ctx.moveTo(p.x + 10, p.y);
       ctx.arc(p.x, p.y, 10, 0, TAU);
       ctx.stroke();
-      name(chart, p, plan.burn.text, color, 14, 'helm/plan/burn', { text: plan.burn.note, color: '#cfe6f5' }, [0, 16, 34, 56]);
+      name(chart, p, plan.burn.text, color, 14, 'helm/plan/burn', { text: plan.burn.note, color: '#e4e2de' }, [0, 16, 34, 56]);
     }
   }
   for (const leg of plan.ahead.legs) {
@@ -467,7 +467,7 @@ function drawPlanMarks(ctx: CanvasRenderingContext2D, plan: PlanInk, elapsed: nu
     const p = line?.at(mark!);
     if (!p || !chart.inView(p)) continue;
     ctx.lineWidth = 1.6;
-    ctx.fillStyle = '#04111fd9';
+    ctx.fillStyle = '#0d0f13d9';
     ctx.beginPath();
     ctx.moveTo(p.x, p.y - 6);
     ctx.lineTo(p.x + 6, p.y);
@@ -478,12 +478,12 @@ function drawPlanMarks(ctx: CanvasRenderingContext2D, plan: PlanInk, elapsed: nu
     ctx.stroke();
     name(
       chart, p, 'Plan · past ' + spoken(leg.name) + ' ' + helmDistance(flyby!.altitude), color, 13, 'helm/plan/pass',
-      { text: 'in ' + helmTime(flyby!.elapsed - elapsed) + ' · ' + flybyWords(flyby!), color: '#cfe6f5' }, [0, 16, 34, 56, 84],
+      { text: 'in ' + helmTime(flyby!.elapsed - elapsed) + ' · ' + flybyWords(flyby!), color: '#e4e2de' }, [0, 16, 34, 56, 84],
     );
   }
 }
 
-const navInks = { course: '#8dffd0', plane: '#c9b6ff', pass: '#ffe08a', ring: '#5fb8d8' };
+const navInks = { course: '#8dffd0', plane: '#c9b6ff', pass: '#ffe08a', ring: '#a7abb2' };
 
 // The lines to what she is flown at are drawn where the chart is close enough
 // to tell them apart. Wider than that they would be a knot of ink at a world.
@@ -546,7 +546,7 @@ export function drawHorizon(ctx: CanvasRenderingContext2D, nav: Pick<NavInk, 'ho
     if (chart.inView(top))
       chart.label(top, 'Helm horizon', navInks.ring, 6, 'helm/horizon', {
         text: Math.round(nav.horizon).toLocaleString('en-US') + ' km',
-        color: '#9fc3d9',
+        color: '#babdc3',
       });
   }
   ctx.restore();
@@ -619,7 +619,7 @@ function drawNavMarks(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
     if (ends.length)
       name(chart, ends[0], 'Planes cross', navInks.plane, 9, 'helm/node', {
         text: lines.nodes.inclination.toFixed(1) + '° apart',
-        color: '#cfe6f5',
+        color: '#e4e2de',
       });
   }
   if (lines?.drop && shown?.drop) {
@@ -627,7 +627,7 @@ function drawNavMarks(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
     if (chart.inView(foot))
       name(chart, foot, 'Off her plane', navInks.plane, 8, 'helm/drop', {
         text: helmHeight(lines.drop.height),
-        color: '#cfe6f5',
+        color: '#e4e2de',
       });
   }
   if (lines?.approach && shown?.approach) {
@@ -642,14 +642,14 @@ function drawNavMarks(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
     for (const p of [mine, theirs]) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4, 0, TAU);
-      ctx.fillStyle = '#04111fd9';
+      ctx.fillStyle = '#0d0f13d9';
       ctx.fill();
       ctx.stroke();
     }
     if (chart.inView(mine))
       name(chart, mine, 'Nearest ' + helmDistance(lines.approach.range), navInks.pass, 9, 'helm/pass', {
         text: 'in ' + helmTime(lines.approach.seconds),
-        color: '#9fc3d9',
+        color: '#babdc3',
       });
   }
   if (course) {
@@ -665,7 +665,7 @@ function drawNavMarks(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
       ctx.lineTo(p.x + 5, p.y - 5);
       ctx.stroke();
       if (chart.inView(p))
-        name(chart, p, 'Burn', navInks.course, 9, 'helm/burn', { text: 'drive lit', color: '#9fc3d9' });
+        name(chart, p, 'Burn', navInks.course, 9, 'helm/burn', { text: 'drive lit', color: '#babdc3' });
     }
     ctx.beginPath();
     ctx.arc(end.x, end.y, 7, 0, TAU);
@@ -673,7 +673,7 @@ function drawNavMarks(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmCha
     if (chart.inView(end))
       name(chart, end, 'Arrive', navInks.course, 11, 'helm/arrive', {
         text: 'in ' + helmTime(course.seconds),
-        color: '#9fc3d9',
+        color: '#babdc3',
       });
   }
   ctx.restore();
@@ -698,7 +698,7 @@ export function drawHelmContacts(ctx: CanvasRenderingContext2D, ink: HelmInk, ch
   const glyph = (p: Point, kind: 'ship' | 'station' | 'many', color: string) => {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = color;
-    ctx.fillStyle = '#04111fd9';
+    ctx.fillStyle = '#0d0f13d9';
     ctx.beginPath();
     if (kind === 'many') {
       // Several at one place: a ring about a point.
@@ -736,7 +736,7 @@ export function drawHelmContacts(ctx: CanvasRenderingContext2D, ink: HelmInk, ch
           chart,
           first.p,
           world + ' · ' + here.length + ' in reach',
-          '#a8e6ff',
+          '#dedbd3',
           clear(first.p),
           'helm/knot/' + world,
           undefined,
@@ -760,7 +760,7 @@ export function drawHelmContacts(ctx: CanvasRenderingContext2D, ink: HelmInk, ch
 // The low and the high points of the legs to come, where they end, and the
 // worlds she passes with what each pass does to her.
 function drawAheadMarks(ctx: CanvasRenderingContext2D, ahead: CourseInk, elapsed: number, chart: HelmChart) {
-  const tag = (seconds: number, more = '') => ({ text: 'in ' + helmTime(seconds) + more, color: '#9fc3d9' });
+  const tag = (seconds: number, more = '') => ({ text: 'in ' + helmTime(seconds) + more, color: '#babdc3' });
   for (const leg of ahead.legs) {
     const line = framed(leg, chart);
     if (!line || across(line.points) < 18) continue;
@@ -772,7 +772,7 @@ function drawAheadMarks(ctx: CanvasRenderingContext2D, ahead: CourseInk, elapsed
       // Within a pass the low point is the one that counts.
       if (leg.flyby && !pass) continue;
       ctx.strokeStyle = color;
-      ctx.fillStyle = '#04111fd9';
+      ctx.fillStyle = '#0d0f13d9';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       if (mark.kind === 'impact') {
@@ -817,7 +817,7 @@ function drawAheadMarks(ctx: CanvasRenderingContext2D, ahead: CourseInk, elapsed
     const origin = chart.world?.(ghost.host);
     const p = origin && chart.project(add(ghost.at, origin));
     if (p && chart.inView(p))
-      name(chart, p, ghost.name + ' by then', '#cfe2f2', 10, 'helm/ghost/' + ghost.leg, tag(ghost.elapsed - elapsed));
+      name(chart, p, ghost.name + ' by then', '#e0dfdb', 10, 'helm/ghost/' + ghost.leg, tag(ghost.elapsed - elapsed));
   }
 }
 
@@ -834,9 +834,9 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
       if (ink.round && (mark.kind === 'periapsis' || mark.kind === 'apoapsis')) continue;
       const p = chart.project(add(mark.at, origin));
       if (!chart.inView(p)) continue;
-      const color = mark.kind === 'impact' ? inks.impact : mark.kind === 'escape' ? inks.escape : '#e9fbff';
+      const color = mark.kind === 'impact' ? inks.impact : mark.kind === 'escape' ? inks.escape : '#f8f7f4';
       ctx.strokeStyle = color;
-      ctx.fillStyle = '#04111fd9';
+      ctx.fillStyle = '#0d0f13d9';
       ctx.beginPath();
       if (mark.kind === 'impact') {
         for (const turn of [1, -1]) {
@@ -873,7 +873,7 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
       seen[mark.kind] = (seen[mark.kind] ?? 0) + 1;
       name(chart, p, what, color, 11, 'helm/' + mark.kind + '/' + seen[mark.kind], {
         text: 'in ' + helmTime(mark.elapsed - ink.elapsed),
-        color: '#9fc3d9',
+        color: '#babdc3',
       });
     }
   }
@@ -931,7 +931,7 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
         }
       ctx.stroke();
       ctx.lineWidth = 1.5;
-      name(chart, p, target.name, color, 19, 'helm/target', { text: target.note, color: '#cfe6f5' });
+      name(chart, p, target.name, color, 19, 'helm/target', { text: target.note, color: '#e4e2de' });
     }
   }
   const { thrust } = ink;
@@ -947,7 +947,7 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
         uy = dy / length;
       const start = chart.size * 0.62 + 5;
       const reach = start + (thrust.lit ? 34 : 22);
-      const color = thrust.lit ? '#ffb84d' : '#b9d4e8';
+      const color = thrust.lit ? '#ffb84d' : '#d2d0cb';
       const tip = { x: fix.x + ux * reach, y: fix.y + uy * reach };
       ctx.save();
       if (thrust.lit) {

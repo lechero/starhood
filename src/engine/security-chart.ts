@@ -27,7 +27,7 @@ export interface WatchedWorld {
 export const standingInk: Record<Standing, string> = {
   secure: zones.core.ink,
   watched: zones.core.ink,
-  unwatched: '#8fa5ba',
+  unwatched: '#a0a2a7',
   contested: zones.frontier.ink,
   lawless: zones.reaches.ink,
   hostile: zones.deep.ink,

@@ -1,12 +1,12 @@
 /* One scale from hull detail to the edge of Sol. */
 .sd[data-admiral] .ad-ruler {
-  --scale:#7ddffd;
+  --scale:#d2cfc7;
   display:flex;align-items:center;gap:12px;padding:0 12px 0 0;
   min-width:0;flex:1;min-height:36px;
 }
 .sd[data-admiral] [data-zone=ship] {--scale:#ffda8b}
 .sd[data-admiral] [data-zone=tactical] {--scale:#71efc7}
-.sd[data-admiral] [data-zone=navigation] {--scale:#7ddffd}
+.sd[data-admiral] [data-zone=navigation] {--scale:#d2cfc7}
 .sd[data-admiral] [data-zone=local] {--scale:#66eedf}
 .sd[data-admiral] [data-zone=solar] {--scale:#c0b5ff}
 .ad-options,.ad-presets {display:contents}
@@ -14,10 +14,10 @@
   position:relative;display:grid;align-content:center;gap:1px;
   min-height:34px;width:119px;flex-shrink:0;
   border-radius:6px;padding:1px 19px 1px 9px;
-  color:var(--scale);background:color-mix(in srgb,var(--scale) 10%,#061020);
+  color:var(--scale);background:color-mix(in srgb,var(--scale) 10%,#0d0f13);
 }
 .sd[data-admiral] .ad-reading b {font:560 12px/1.2 var(--font-sans);letter-spacing:-.01em}
-.sd[data-admiral] .ad-reading em {font:500 10px/1.2 var(--font-mono);color:#c6d9e7}
+.sd[data-admiral] .ad-reading em {font:500 10px/1.2 var(--font-mono);color:#d7d6d2}
 .sd[data-admiral] .ad-reading svg {position:absolute;right:6px;top:11px;color:inherit}
 /* Deck selects have a minimum width. This invisible one must not outgrow
    its label, or the whole deck scrolls sideways. */
@@ -25,9 +25,9 @@
 .sd[data-admiral] :is(.ad-reading,.ad-angle,.ad-units):is(:hover,:focus-within) {outline:1px solid var(--scale)}
 .sd[data-admiral] .ad-ruler button.ad-advance {
   width:24px;min-width:24px;min-height:34px;flex:0 0 24px;padding:0;
-  color:var(--scale);background:color-mix(in srgb,var(--scale) 8%,#061020);margin-left:-9px;
+  color:var(--scale);background:color-mix(in srgb,var(--scale) 8%,#0d0f13);margin-left:-9px;
 }
-.sd[data-admiral] .ad-ruler button.ad-advance:is(:hover,:focus-visible) {background:#244865;color:white}
+.sd[data-admiral] .ad-ruler button.ad-advance:is(:hover,:focus-visible) {background:#3e4149;color:white}
 .sd[data-admiral] .ad-track {position:relative;container-type:inline-size;flex:1;min-width:0;height:35px}
 .sd[data-admiral] .ad-track input {
   position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0 0 12px;
@@ -39,11 +39,11 @@
 .sd[data-admiral] .ad-track input::-moz-range-thumb {border-radius:50%;width:12px;height:12px;background:var(--scale)}
 .sd[data-admiral] .ad-ticks {
   position:absolute;top:11px;left:7px;right:7px;height:1px;
-  background:linear-gradient(to right,var(--scale) var(--progress),#456078 var(--progress));
+  background:linear-gradient(to right,var(--scale) var(--progress),#565960 var(--progress));
 }
 .sd[data-admiral] .ad-ticks::before {
   content:"";position:absolute;inset:-1.5px 0;
-  background:linear-gradient(to right,#a7cfe55c 1px,transparent 1px) left center / var(--tick) 100% repeat-x;
+  background:linear-gradient(to right,#cbc8c15c 1px,transparent 1px) left center / var(--tick) 100% repeat-x;
 }
 @container(max-width:240px){
   .sd[data-admiral] .ad-ticks::before {background-size:calc(2 * var(--tick)) 100%}
@@ -68,7 +68,7 @@
   .sd[data-admiral] .ad-reading b{font-size:11px}
   .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {min-width:27px;flex-basis:30px}
 }
-.sd[data-admiral] .ad-angle {display:none;position:relative;align-items:center;justify-content:center;gap:3px;flex:0 0 42px;border-radius:6px;--scale:#7ddffd}
+.sd[data-admiral] .ad-angle {display:none;position:relative;align-items:center;justify-content:center;gap:3px;flex:0 0 42px;border-radius:6px;--scale:#d2cfc7}
 @media(max-width:460px){
   .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {display:none}
   .sd[data-admiral] .ad-angle {display:flex}
@@ -85,9 +85,9 @@
 .sd[data-admiral] .am-local svg {flex:none}
 .am-grid-scale {
   display:flex;align-items:center;gap:7px;position:absolute;left:var(--edge-x,16px);bottom:14px;
-  pointer-events:none;color:#95efe9;text-shadow:0 1px 5px #000;font:550 12px var(--font-mono);
+  pointer-events:none;color:#dfdcd4;text-shadow:0 1px 5px #000;font:550 12px var(--font-mono);
 }
-.am-grid-scale small {font:500 11px var(--font-mono);color:#aec8d7}
+.am-grid-scale small {font:500 11px var(--font-mono);color:#c5c3bf}
 .sd[data-focus] .am-grid-scale {display:none}
 @media(max-width:950px),(max-height:600px){
   .sd[data-hud] .am-grid-scale {bottom:max(12px,var(--shelf) + 60px - var(--frame-clearance))}
@@ -100,7 +100,7 @@
 .sd[data-admiral] .ad-units {
   position:relative;display:flex;align-items:center;justify-content:center;flex:none;
   width:54px;gap:3px;min-height:34px;color:var(--scale);font:550 11px var(--font-sans);
-  background:color-mix(in srgb,var(--scale) 8%,#061020);border-radius:6px;margin-left:-9px;
+  background:color-mix(in srgb,var(--scale) 8%,#0d0f13);border-radius:6px;margin-left:-9px;
 }
 .sd[data-hud] .am-zoom .ad-units {margin:0;border-left:var(--rim);border-radius:0;background:none}
 @media (max-width:1050px) {

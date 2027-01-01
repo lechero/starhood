@@ -71,6 +71,9 @@ import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
 import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
 import { Moments } from './Moments';
+import { ProspectDesk } from './ProspectDesk';
+import { deskRocks } from '~/lib/uncharted/prospect-desk';
+import { dronesOut } from '~/lib/uncharted/soundings';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayCard, WayServices } from './WayStation';
@@ -87,9 +90,9 @@ import './flow.css';
 
 /** The stations of the fan, left to right along its arc. Navigation sits beside Helm. */
 const stations: FanStation<BoardId | 'helm' | 'navigation'>[] = [
-  { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#85e6ff', icon: 'helm', shortcut: 'H' },
+  { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#d8d5ce', icon: 'helm', shortcut: 'H' },
   { key: 'navigation', label: 'Navigation', title: 'Plot a course', ink: '#87f0c4', icon: () => <Glyph name="compass" size={24} /> },
-  { key: 'ship', label: 'Ship', title: 'Ship status, papers, decks and equipment', ink: '#dcefff', icon: () => <Icon name="wren" size={24} /> },
+  { key: 'ship', label: 'Ship', title: 'Ship status, papers, decks and equipment', ink: '#edece8', icon: () => <Icon name="wren" size={24} /> },
   { key: 'crew', label: 'Crew', title: 'Officers, hands and wages', ink: '#c3abff', icon: () => <Icon name="crew" size={24} /> },
   { key: 'story', label: 'Story', title: 'The story so far', ink: '#ffd28a', icon: () => <Icon name="story" size={24} />, shortcut: 'M' },
 ];
@@ -111,7 +114,7 @@ const worldName = (world: string) => townOn(world)?.name ?? spotName(world);
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
-  const { game, act, change, now, fuel, skipOn, watchOn, plot, workOn, last } = usePlay(deck, ui);
+  const { game, act, change, now, fuel, skipOn, watchOn, listen, plot, workOn, last } = usePlay(deck, ui);
   const town = () => game().call?.town;
   function ashore(place?: Door) {
     const here = town();
@@ -267,6 +270,9 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
+        // The drones are sent from the desk, and heard there.
+        if (ask.move === 'sound') return void ui().setProspect(ask.pick);
+        if (!ask.move && dronesOut(g)?.rock === ask.pick && listen()) return;
         // Waiting for something on a rock in sight is done on the rock.
         if (!ask.move && (ask.pick && !visitHold(g, ask.pick) ? watchOn(ask.pick) : skipOn())) return;
         // On a rock in sight the work begins at once, and the main view goes there.
@@ -913,7 +919,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
   // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
   const storyPage = createMemo(() => {
-    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.watching() || props.ui.dispatch()) return;
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.watching() || props.ui.dispatch()) return;
     const page = unread(game());
     // Nor does one stand in front of the way out, or of the way in.
     if (page && !quiet(game(), props.deck.status().phase)) return;
@@ -958,15 +964,21 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** The mining desk stands among the boards in the belt, and wherever she is once she owns or found something there. */
   const beltOpen = () => props.ui.board() === 'belt' || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length;
   /** Work is found at a port or beside another ship. On the way there is none, and nothing that points to it. */
+  /** The rock on the prospecting desk, for as long as it lies near the berth and nobody has filed it. */
+  const prospected = createMemo(() => {
+    const id = props.ui.prospect();
+    return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && deskRocks(game()).some((find) => find.id === id) ? id : undefined;
+  });
+  createEffect(() => !!props.ui.prospect() && !prospected(), (gone) => { if (gone) props.ui.setProspect(undefined); });
   const work = createMemo(() => !!town() || !!runsOf(game()).length || !!alongside(props.deck, false) || props.ui.board() === 'earn');
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
-    { key: 'port', name: 'Status', word: day(now()), ink: '#8fe3ff' },
+    { key: 'port', name: 'Status', word: day(now()), ink: '#d8d5cd' },
     ...(mooredAt(game()) ? [{ key: 'way' as const, name: 'Buoy', word: 'Fuel', ink: mooredAt(game())!.point.color }] : []),
     ...(work() ? [{ key: 'earn' as const, name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' }] : []),
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
-    ...(beltOpen() ? [{ key: 'belt' as const, name: 'Belt', word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#9fd8ff' }] : []),
+    ...(beltOpen() ? [{ key: 'belt' as const, name: 'Belt', word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#d3d0c8' }] : []),
     { key: 'crew', name: 'Crew', word: game().crew.length + ' hands' },
     { key: 'ledger', name: 'Ledger', word: game().purse.toLocaleString('en-US') },
   ];
@@ -975,6 +987,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
       <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
+      <Show when={prospected()}>{(id) =>
+        <ProspectDesk deck={props.deck} ui={props.ui} id={id()} office={!!town() && towns[town()!].places.includes('claims')} onFile={(rock) => {
+          ashore('claims');
+          props.ui.setAim(rock);
+        }} />
+      }</Show>
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>

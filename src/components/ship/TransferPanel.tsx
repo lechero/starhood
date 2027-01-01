@@ -110,12 +110,12 @@ export function SlingshotPanel(props: {
       <Show when={trial()} fallback={<p>Choose a crossing approach for this encounter.</p>}>
         <div class="sn-deflection">
           <svg viewBox="-5.5 -5.3 11 10.6" role="img" aria-label="Two unpowered paths around the selected body">
-            <circle r="1" fill="none" stroke="#7195be88" stroke-width=".06" stroke-dasharray=".16 .2" />
+            <circle r="1" fill="none" stroke="#8e929988" stroke-width=".06" stroke-dasharray=".16 .2" />
             <defs>
               <radialGradient id="slingshot-globe" cx="30%" cy="28%" r="73%">
-                <stop offset="0%" stop-color="#f0f9ff" />
+                <stop offset="0%" stop-color="#f8f7f6" />
                 <stop offset="45%" stop-color={model().host.color} />
-                <stop offset="100%" stop-color="#0b182a" />
+                <stop offset="100%" stop-color="#14161b" />
               </radialGradient>
             </defs>
             <circle r={1 / (1 + props.settings.height)} fill="url(#slingshot-globe)" />

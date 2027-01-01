@@ -13,10 +13,10 @@ type Box = Point & { w: number; h: number };
 export type ProspectLabel = (p: Point, gap: number, name: string, color: string, detail: string, id: string) => unknown;
 
 // Her craft fly in her own ink, so they are not taken for the working traffic.
-const craftInk = '#8beaff';
+const craftInk = '#dcd9d1';
 // A field with nothing to tell, or nothing left.
-const quiet = '#8fa5ba';
-const shade = '#071424';
+const quiet = '#a0a2a7';
+const shade = '#101216';
 // How far each mark's ink reaches from its centre, in pixels at full size.
 const reach: Record<FieldStatus, number> = { unknown: 5, scouting: 9, barren: 4, found: 9, working: 12.5, spent: 5 };
 // The fields in hand, in the order their names claim room.

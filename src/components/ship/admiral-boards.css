@@ -1,17 +1,17 @@
 /* The boards are one desk. Each carries the same switch at its head. Five
    names share it, so each takes the room its own name needs. */
 .bs {flex:none;display:grid;gap:8px;padding:10px 10px 0}
-.bs > .bs-tabs {display:flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:11px;background:#04101cb8;border:1px solid #a7d6ff1f}
+.bs > .bs-tabs {display:flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:11px;background:#0c0e11b8;border:1px solid #d3d0c81f}
 .sd[data-hud] .bs-tabs button {
-  flex:1 1 auto;display:grid;gap:1px;width:min-content;min-width:min-content;min-height:42px;padding:5px 7px;border-radius:8px;text-align:left;color:#a9c0d4;
+  flex:1 1 auto;display:grid;gap:1px;width:min-content;min-width:min-content;min-height:42px;padding:5px 7px;border-radius:8px;text-align:left;color:#babdc1;
   transition:background .15s,color .15s;
 }
-.sd[data-hud] .bs-tabs button:hover {background:#12304a99;color:#eaf6ff}
-.sd[data-hud] .bs-tabs button[aria-pressed=true] {background:#16405ce6;color:#fff;box-shadow:inset 0 0 0 1px #8fd4ff59}
+.sd[data-hud] .bs-tabs button:hover {background:#292c3399;color:#f5f4f2}
+.sd[data-hud] .bs-tabs button[aria-pressed=true] {background:#47361ee6;color:#fff;box-shadow:inset 0 0 0 1px #efbc6759}
 .bs-tabs b {font:600 12px/1.2 var(--font-sans);letter-spacing:-.01em;white-space:nowrap}
 .am-board .bs-tabs small {
   /* What the tab says never widens it. */
-  display:block;width:0;min-width:max(100%,6.4ch);font:550 9.5px/1.3 var(--font-mono);letter-spacing:0;text-transform:none;color:var(--ink,#93adc4);
+  display:block;width:0;min-width:max(100%,6.4ch);font:550 9.5px/1.3 var(--font-mono);letter-spacing:0;text-transform:none;color:var(--ink,#a7aaaf);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 /* The contract in hand, said on the boards that are not about it. */
@@ -31,65 +31,65 @@
 
 /* Contracts: the bounty on each world's raiders, and where the hunt stands. */
 .cb {--ink:#ffd277}
-.cb-card {--ink:#8fa5ba}
+.cb-card {--ink:#a0a2a7}
 .cb-card[data-state=hand] {--ink:#ffd277}
-.cb-card[data-state=offer] {--ink:#7fe8ff}
+.cb-card[data-state=offer] {--ink:#d9d6ce}
 .cb .tb-row > code {min-width:54px;text-align:center;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase}
 .cb-detail dl {grid-template-columns:repeat(2,minmax(0,1fr))}
 .cb-detail dd {white-space:normal}
-.cb-say {margin:0 0 10px;font:450 12.5px/1.5 var(--font-sans);color:#c5d8e8}
+.cb-say {margin:0 0 10px;font:450 12.5px/1.5 var(--font-sans);color:#d6d5d1}
 .cb-crews {margin-bottom:10px!important}
-.cb-crews li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:6px 0;border-top:1px solid #a7d6ff14}
-.cb-crews strong {font:550 12.5px/1.25 var(--font-sans);color:#e6f2fc}
-.cb .cb-crews small {grid-column:1;font:450 10.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#93adc4}
+.cb-crews li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:6px 0;border-top:1px solid #d3d0c814}
+.cb-crews strong {font:550 12.5px/1.25 var(--font-sans);color:#f1f0ee}
+.cb .cb-crews small {grid-column:1;font:450 10.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#a7aaaf}
 .cb-crews em {grid-column:2;grid-row:1/3;font:550 10px/1 var(--font-mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#ff9d6c}
-.cb-crews li[data-in] strong {color:#9fb5c8;text-decoration:line-through}
+.cb-crews li[data-in] strong {color:#afb2b6;text-decoration:line-through}
 .cb-crews li[data-in] em {color:#7dffcf}
 .cb-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;list-style:none;margin:2px 0 10px;padding:0}
-.cb-steps li {display:grid;gap:4px;padding-top:7px;border-top:3px solid #1c3950;font:500 10.5px/1.3 var(--font-sans);color:#7f9bb3}
+.cb-steps li {display:grid;gap:4px;padding-top:7px;border-top:3px solid #31343b;font:500 10.5px/1.3 var(--font-sans);color:#94979d}
 .cb-steps i {font:600 9.5px/1 var(--font-mono);font-style:normal;color:inherit}
 .cb-steps li[data-done] {border-color:#7dffcf;color:#a8e9d2}
 .cb-steps li[aria-current] {border-color:var(--ink);color:#fff1d2}
 .cb-sweep {display:grid;gap:5px;margin:0 0 10px}
-.cb-sweep i {display:block;height:6px;border-radius:3px;background:#13283a;overflow:hidden}
+.cb-sweep i {display:block;height:6px;border-radius:3px;background:#222429;overflow:hidden}
 .cb-sweep b {display:block;height:100%;border-radius:3px;background:var(--ink)}
 .cb-sweep span {font:550 11px/1.2 var(--font-mono);color:#ffe3b0}
 .cb-does {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .sd[data-hud] .cb-does button {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 12px;
-  border:var(--rim);border-radius:9px;background:#102536;color:#d6ebfa;font:550 12.5px var(--font-sans);white-space:nowrap;
+  border:var(--rim);border-radius:9px;background:#1f2126;color:#e9e7e3;font:550 12.5px var(--font-sans);white-space:nowrap;
 }
-.sd[data-hud] .cb-does button:not(:disabled):hover {background:#1b3c54;color:#fff}
+.sd[data-hud] .cb-does button:not(:disabled):hover {background:#33363d;color:#fff}
 .sd[data-hud] .cb-does button:disabled {opacity:.5}
-.sd[data-hud] .cb-does .cb-go {flex:1 1 auto;border-color:color-mix(in srgb,var(--ink) 60%,transparent);background:color-mix(in srgb,var(--ink) 16%,#0b1c2b);color:#fff}
-.sd[data-hud] .cb-does .cb-go:not(:disabled):hover {background:color-mix(in srgb,var(--ink) 28%,#0b1c2b)}
+.sd[data-hud] .cb-does .cb-go {flex:1 1 auto;border-color:color-mix(in srgb,var(--ink) 60%,transparent);background:color-mix(in srgb,var(--ink) 16%,#17191d);color:#fff}
+.sd[data-hud] .cb-does .cb-go:not(:disabled):hover {background:color-mix(in srgb,var(--ink) 28%,#17191d)}
 .sd[data-hud] .cb-does .cb-battle {border-color:#ff6f61;background:#5a2326;color:#ffe2dc}
 .sd[data-hud] .cb-does .cb-battle:not(:disabled):hover {background:#74292c}
-.cb-note {margin:-2px 0 10px;font:450 11.5px/1.45 var(--font-sans);color:#93adc4}
-.cb-work {display:grid;gap:5px;margin:2px 0 8px;padding:10px;border-radius:11px;background:#06111e8f;border:1px solid #a7d6ff1f}
-.cb-work h4 {margin:0 0 3px;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4}
+.cb-note {margin:-2px 0 10px;font:450 11.5px/1.45 var(--font-sans);color:#a7aaaf}
+.cb-work {display:grid;gap:5px;margin:2px 0 8px;padding:10px;border-radius:11px;background:#0e0f138f;border:1px solid #d3d0c81f}
+.cb-work h4 {margin:0 0 3px;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#a7aaaf}
 .sd[data-hud] .cb-work button {
   display:grid;grid-template-columns:auto 84px minmax(0,1fr);align-items:center;gap:9px;width:100%;min-height:38px;
-  padding:5px 9px;border-radius:8px;text-align:left;color:#cfe3f3;background:#0d2233;
+  padding:5px 9px;border-radius:8px;text-align:left;color:#e1e0dc;background:#1c1e23;
 }
-.sd[data-hud] .cb-work button:not(:disabled):hover {background:#1b3c54;color:#fff}
-.sd[data-hud] .cb-work button:disabled {background:none;color:#a9c0d4}
-.cb-work button > svg {color:#7fe8ff}
+.sd[data-hud] .cb-work button:not(:disabled):hover {background:#33363d;color:#fff}
+.sd[data-hud] .cb-work button:disabled {background:none;color:#babdc1}
+.cb-work button > svg {color:#d9d6ce}
 .cb-work button b {font:580 12.5px/1.2 var(--font-sans)}
-.cb-work button span {font:450 11.5px/1.35 var(--font-sans);color:#a9c0d4}
-.cb-work p {margin:3px 0 0;font:450 11px/1.4 var(--font-sans);color:#7f9bb3}
+.cb-work button span {font:450 11.5px/1.35 var(--font-sans);color:#babdc1}
+.cb-work p {margin:3px 0 0;font:450 11px/1.4 var(--font-sans);color:#94979d}
 .sd[data-hud] .cb-drop {
-  display:block;margin:2px 0 0;padding:6px 2px;font:500 11.5px/1.3 var(--font-sans);color:#93adc4;text-decoration:underline;
+  display:block;margin:2px 0 0;padding:6px 2px;font:500 11.5px/1.3 var(--font-sans);color:#a7aaaf;text-decoration:underline;
   text-underline-offset:3px;border-radius:6px;
 }
 .sd[data-hud] .cb-drop:hover,.sd[data-hud] .cb-drop[data-sure] {color:#ffb3a6}
 
 /* On the threat board, raiders known by report: who says so, and what is on their heads. */
 .tb-group[data-away] {border-left-style:dashed}
-.tb-mark[data-away] path {fill:#04101c;stroke:var(--ink);stroke-width:1.3}
-.tb-key [data-key=report]::before {border-color:#8fa5ba;border-top-style:dotted}
+.tb-mark[data-away] path {fill:#0c0e11;stroke:var(--ink);stroke-width:1.3}
+.tb-key [data-key=report]::before {border-color:#a0a2a7;border-top-style:dotted}
 .tb-bounty {display:grid;gap:8px;margin:0 0 10px;padding:10px;border-radius:11px;background:#2d220f8f;border:1px solid #ffd27747}
-.tb-bounty[data-state=quiet] {background:#06111e8f;border-color:#a7d6ff1f}
+.tb-bounty[data-state=quiet] {background:#0e0f138f;border-color:#d3d0c81f}
 .tb-bounty p {margin:0;font:450 12px/1.45 var(--font-sans);color:#e9dcbf}
 .sd[data-hud] .tb-bounty button {
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:6px 11px;
@@ -144,7 +144,7 @@
   .sd[data-hud] .am-board :is(.sb-pages,nav[aria-label=Manage]) > button {font-size:11.5px;padding:0 6px}
   .sd[data-hud] .am-board .ib-content,.sd[data-hud] .op-body {padding:8px;gap:8px}
   .sd[data-hud] .op-next {padding:10px}
-  .sd[data-hud] .mg-dock footer[data-notice] {position:sticky;bottom:0;background:#0a1a2a}
+  .sd[data-hud] .mg-dock footer[data-notice] {position:sticky;bottom:0;background:#16171c}
 }
 
 @media(max-width:370px) {

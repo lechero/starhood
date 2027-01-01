@@ -67,10 +67,10 @@ export function freightOverlay(
         for (const p of terminals.slice(5)) {
           const point = project(gravity.position(3 * gravity.layout.indexOf(p.body)));
           if (!point) continue;
-          c.strokeStyle = '#8cbed7';
+          c.strokeStyle = '#b2b6bd';
           c.lineWidth = 1;
           c.strokeRect(point[0] - 3, point[1] - 3, 6, 6);
-          c.fillStyle = '#badbf2';
+          c.fillStyle = '#d8d6d0';
           c.font = '11px "Geist Variable",sans-serif';
           c.fillText(p.name, point[0] + 7, point[1] + 4);
         }
@@ -87,10 +87,10 @@ export function freightOverlay(
         c.beginPath();
         c.moveTo(...point);
         c.lineTo(x, y);
-        c.strokeStyle = '#89e3ff';
+        c.strokeStyle = '#d7d4cc';
         c.stroke();
         const active = s.id === session.selected;
-        c.fillStyle = '#061322ec';
+        c.fillStyle = '#0f1115ec';
         c.beginPath();
         c.arc(x, y, active ? 18 : 13, 0, Math.PI * 2);
         c.fill();
@@ -113,7 +113,7 @@ export function freightOverlay(
           else c.moveTo(...p);
           pen = true;
         }
-        c.strokeStyle = selected ? '#7deaff' : s.owned ? '#52c9ebbc' : '#80caff73';
+        c.strokeStyle = selected ? '#ffc76f' : s.owned ? '#b4b8bfbc' : '#c4c1b973';
         c.lineWidth = selected ? 1.7 : 1;
         c.stroke();
       }
@@ -125,9 +125,9 @@ export function freightOverlay(
         const [x, y] = p;
         hits.push({ x, y, id: s.id });
         const active = s.id === session.selected;
-        const color = s.owned ? '#89e3ff' : registry[s.hull].paint;
-        c.fillStyle = '#061322ec';
-        c.strokeStyle = active ? '#87eaff' : color;
+        const color = s.owned ? '#d7d4cc' : registry[s.hull].paint;
+        c.fillStyle = '#0f1115ec';
+        c.strokeStyle = active ? '#ffc76f' : color;
         c.lineWidth = 1;
         c.beginPath();
         c.arc(x, y, active ? 17 : 11, 0, 2 * Math.PI);

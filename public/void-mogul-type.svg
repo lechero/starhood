@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 60" aria-label="Void Mogul">
-  <g fill="#EFF5FC" fill-rule="evenodd" transform="translate(0 1) scale(0.86420 0.875)">
+  <g fill="#E9EAEC" fill-rule="evenodd" transform="translate(0 1) scale(0.86420 0.875)">
     <path d="M0 0H18L37 44L56 0H73L40 66H33Z"/>
     <path transform="translate(80)" d="M14 0H54L68 14V50L54 64H14L0 50V14ZM23 11L16 18V46L23 53H45L52 46V18L45 11Z"/>
     <path transform="translate(155)" d="M0 0H16V64H0Z"/>
     <path transform="translate(178)" d="M0 0H45L65 19V45L45 64H0ZM16 11V53H37L49 41V23L37 11Z"/>
   </g>
-  <g fill="#8BE4FF" fill-rule="evenodd" transform="translate(229 1) scale(0.82880 0.875)">
+  <g fill="#FFBE5C" fill-rule="evenodd" transform="translate(229 1) scale(0.82880 0.875)">
     <path d="M0 64V0H15L41 40L67 0H82V64H66V25L42 61H40L16 25V64Z"/>
     <path transform="translate(89)" d="M14 0H54L68 14V50L54 64H14L0 50V14ZM23 11L16 18V46L23 53H45L52 46V18L45 11Z"/>
     <path transform="translate(164)" d="M14 0H64L55 11H23L16 18V46L23 53H50V38H33L40 27H66V64H14L0 50V14Z"/>

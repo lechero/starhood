@@ -57,7 +57,7 @@ export function surfaceFlights(ring: Ring, jd: number, elapsed: number, earth?: 
   });
 }
 
-const ascent = '#72f1ed', descent = '#ffbe6d';
+const ascent = '#dcd9d1', descent = '#ffbe6d';
 
 export function drawStarports(
   ctx: CanvasRenderingContext2D,
@@ -105,7 +105,7 @@ export function drawStarports(
     ctx.fillStyle = plume;
     ctx.fillRect(-18, -1.5, 15, 3);
     ctx.fillStyle = color;
-    ctx.strokeStyle = '#04152c';
+    ctx.strokeStyle = '#11141a';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(8, 0);
@@ -118,7 +118,7 @@ export function drawStarports(
     ctx.restore();
   }
   for (const { p, name } of pads) {
-    ctx.fillStyle = '#06172b';
+    ctx.fillStyle = '#13151a';
     ctx.strokeStyle = '#ffeabb';
     ctx.lineWidth = 1.5;
     ctx.beginPath();

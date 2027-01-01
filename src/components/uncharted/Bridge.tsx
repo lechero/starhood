@@ -472,7 +472,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
 
   return (
     <section ref={(el) => (screen = el)} class="uc-town uc-bridge" data-street="false" data-orbit="ship" data-service={service()}
-      role="dialog" aria-modal="true" aria-label={'Aboard ' + ship().name} tabindex={-1} style={{ '--ink': '#8ee4ff' }}>
+      role="dialog" aria-modal="true" aria-label={'Aboard ' + ship().name} tabindex={-1} style={{ '--ink': '#d8d5cd' }}>
       <header class="uc-town-head">
         <div class="uc-town-art" data-conversation="true">
           <ContactArt name={who().name} contact={who()} room={who().room + ' aboard ' + ship().name} />

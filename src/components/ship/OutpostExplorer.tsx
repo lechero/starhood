@@ -139,7 +139,7 @@ export function OutpostExplorer(props: {
       class="ai-shell ai-facility ai-outposts"
       aria-label="Bases and ports"
       data-pilot={pilot()}
-      style={{ '--deck-accent': pilot() ? '#73e8ff' : accent(site()) }}
+      style={{ '--deck-accent': pilot() ? '#d8d4cd' : accent(site()) }}
     >
       <header class="ai-header">
         <nav aria-label="Outpost directory">

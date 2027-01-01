@@ -1,10 +1,11 @@
 @keyframes uc-speak {from {opacity:0;translate:0 5px}}
+@keyframes uc-sheen {0% {transform:translateX(-120%)} 24%,100% {transform:translateX(480%)}}
 /* Pip speaks on the deck, ashore, on Status and in the chapter log. */
 @scope (:root) {
-.sd .uc-pip {display:inline-flex;align-items:center;gap:8px;color:#91c8dc;font:550 10.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap}
-.uc-pip img {flex:none;filter:drop-shadow(0 1px 5px #43cbff45)}
-.uc-pip strong {font:680 16px/1 var(--font-sans);letter-spacing:0;text-transform:none;color:#b1faff}
-.uc-next small {color:#aff7ff;font:600 10.5px var(--font-mono);text-transform:uppercase;letter-spacing:.1em}
+.sd .uc-pip {display:inline-flex;align-items:center;gap:8px;color:#c1beb6;font:550 10.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap}
+.uc-pip img {flex:none;filter:drop-shadow(0 1px 5px #b7bbc245)}
+.uc-pip strong {font:680 16px/1 var(--font-sans);letter-spacing:0;text-transform:none;color:#ffd086}
+.uc-next small {color:#ffd086;font:600 10.5px var(--font-mono);text-transform:uppercase;letter-spacing:.1em}
 .uc-scroll > .uc-pip img {width:36px;height:36px}
 .uc-scroll > .uc-pip strong {font-size:14px}
 
@@ -13,23 +14,23 @@
 .sd > dialog.uc-veil:not([open]) {display:none}
 .sd > dialog.uc-veil::backdrop {background:transparent}
 .uc-card.uc-story {overscroll-behavior:contain;outline:0}
-.uc-card.uc-story[data-intro] {width:min(800px,100%);padding:22px 26px 0;gap:9px;background:linear-gradient(145deg,#102c41,#0a1a2c 60%,#0a1a2c)}
+.uc-card.uc-story[data-intro] {width:min(800px,100%);padding:22px 26px 0;gap:9px;background:linear-gradient(145deg,#25272e,#16181d 60%,#16181d)}
 .uc-story header,.uc-roster h3 {display:flex;align-items:center;justify-content:space-between;gap:10px}
-.uc-story header small,.uc-roster li small {color:#81dffa;font:600 10.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase}
-.uc-story header small {display:block;text-align:right;white-space:nowrap;color:#a6c4df}
+.uc-story header small,.uc-roster li small {color:#f2c98b;font:600 10.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase}
+.uc-story header small {display:block;text-align:right;white-space:nowrap;color:#c2c0ba}
 .uc-story header i {font-style:normal}
 .uc-story[data-intro] h2 {margin-top:5px;font-size:clamp(22px,3vw,30px)}
 .uc-story[data-intro] p {max-width:76ch;font-size:15px;line-height:1.5;text-wrap:pretty}
 .uc-roster h3 {margin:12px 0;font:650 18px/1.2 var(--font-sans);color:white}
-.uc-roster h3 small {color:#a8c1d6;font:500 12px/1.25 var(--font-sans)}
+.uc-roster h3 small {color:#bbbdc2;font:500 12px/1.25 var(--font-sans)}
 .uc-roster ul {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;list-style:none;padding:0;margin:0}
 .uc-roster li {display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .uc-roster .uc-face {width:100%;border-radius:11px;margin-bottom:7px;overflow:hidden}
-.uc-roster .uc-face:hover,.uc-roster .uc-face:focus-visible {outline:2px solid #93e8ff;outline-offset:2px}
+.uc-roster .uc-face:hover,.uc-roster .uc-face:focus-visible {outline:2px solid #dcd9d1;outline-offset:2px}
 .uc-roster .uc-portrait {width:100%;height:clamp(126px,24dvh,210px);object-fit:cover;object-position:50% 25%}
 .uc-roster b {font:650 15px/1.25 var(--font-sans);color:white}
-.uc-roster q {color:#bdd1e3;font:450 13px/1.4 var(--font-sans);text-wrap:pretty}
-.uc-story[data-intro] footer {position:sticky;bottom:0;padding:12px 0 22px;background:linear-gradient(transparent,#0a1a2c 12px)}
+.uc-roster q {color:#d0ceca;font:450 13px/1.4 var(--font-sans);text-wrap:pretty}
+.uc-story[data-intro] footer {position:sticky;bottom:0;padding:12px 0 22px;background:linear-gradient(transparent,#16181d 12px)}
 .uc-story footer .uc-go {gap:14px;min-height:44px}
 .uc-story footer .uc-go span {font-size:18px}
 .uc-story[data-intro] .uc-go {width:100%;margin:0;min-height:48px;font-size:15px}
@@ -37,9 +38,9 @@
 /* Later pages are read with the flight still in view. */
 .sd > .uc-veil:has(> [data-page]) {
   place-items:end center;padding:16px 16px max(24px,env(safe-area-inset-bottom));backdrop-filter:none;
-  background:linear-gradient(transparent 30%,#03070d99 62%,#03070de6);
+  background:linear-gradient(transparent 30%,#05060799 62%,#050607e6);
 }
-.uc-card.uc-story[data-page] {width:min(560px,100%);gap:9px;padding:16px 18px;background:linear-gradient(160deg,#10273bf2,#081524f5)}
+.uc-card.uc-story[data-page] {width:min(560px,100%);gap:9px;padding:16px 18px;background:linear-gradient(160deg,#212329f2,#111317f5)}
 .uc-story[data-page] h2 {font-size:22px}
 .uc-story[data-page] p {font-size:14.5px;line-height:1.5;text-wrap:pretty}
 .uc-story[data-page] .uc-go {width:100%;margin:3px 0 0;min-height:48px;font-size:15px}
@@ -66,9 +67,9 @@
 @media (min-width:681px) and (min-height:511px) {
   .sd > .uc-veil:has(.uc-roster) {
     place-items:center start;padding:20px 20px 20px clamp(20px,5vw,84px);backdrop-filter:none;
-    background:linear-gradient(90deg,#03070dd9,#03070d80 42%,transparent 66%);
+    background:linear-gradient(90deg,#050607d9,#05060780 42%,transparent 66%);
   }
-  .uc-card.uc-story[data-intro] {width:min(430px,48vw);padding:18px 22px 0;gap:8px;background:linear-gradient(160deg,#10293df0,#0a1a2cf7)}
+  .uc-card.uc-story[data-intro] {width:min(430px,48vw);padding:18px 22px 0;gap:8px;background:linear-gradient(160deg,#22252bf0,#16181df7)}
   .uc-story[data-intro] footer {background:none}
   .uc-roster h3 {margin:10px 0 8px;font-size:16px}
   .uc-roster ul {grid-template-columns:1fr;gap:8px}
@@ -81,9 +82,9 @@
 @media (max-width:640px) and (orientation:portrait) {
   .sd > .uc-veil:has(.uc-roster) {
     place-items:end center;padding:10px 10px max(12px,env(safe-area-inset-bottom));backdrop-filter:none;
-    background:linear-gradient(transparent 26%,#03070d99 60%,#03070de6);
+    background:linear-gradient(transparent 26%,#05060799 60%,#050607e6);
   }
-  .uc-card.uc-story[data-intro] {background:linear-gradient(160deg,#10293df0,#0a1a2cf7)}
+  .uc-card.uc-story[data-intro] {background:linear-gradient(160deg,#22252bf0,#16181df7)}
   .uc-story[data-intro] footer {background:none;padding-top:10px}
   .uc-story[data-intro] .uc-go {min-height:50px;font-size:16px}
   .uc-roster h3 {margin:6px 0 9px}
@@ -98,9 +99,9 @@
 @media (min-width:550px) and (max-height:510px) {
   .sd > .uc-veil:has(.uc-roster) {
     place-items:center start;padding:8px 8px 8px max(10px,env(safe-area-inset-left));backdrop-filter:none;
-    background:linear-gradient(90deg,#03070dd9,#03070d80 48%,transparent 70%);
+    background:linear-gradient(90deg,#050607d9,#05060780 48%,transparent 70%);
   }
-  .uc-card.uc-story[data-intro] {width:min(440px,54vw);padding:12px 16px 14px;gap:6px;background:linear-gradient(160deg,#10293df0,#0a1a2cf7)}
+  .uc-card.uc-story[data-intro] {width:min(440px,54vw);padding:12px 16px 14px;gap:6px;background:linear-gradient(160deg,#22252bf0,#16181df7)}
   .uc-story[data-intro] header i {display:none}
   .uc-story[data-intro] footer {position:static;padding:4px 0 0;background:none}
   .uc-roster h3 {margin:2px 0 6px;font-size:14px}
@@ -124,19 +125,19 @@
 /* Pip stays on the baseline. Only the speech bubble opens and closes. */
 .uc-pip-toggle {
   position:relative;display:grid;place-items:end center;flex:none;width:var(--pip-size);height:var(--pip-size);
-  border-radius:50%;background:radial-gradient(closest-side,#64dcff4a,#269fee14 74%,transparent);
+  border-radius:50%;background:radial-gradient(closest-side,#cdcac24a,#93979e14 74%,transparent);
 }
 .uc-pip-toggle img {
   display:block;width:100%;height:auto;mask-image:linear-gradient(black 88%,transparent);
-  filter:drop-shadow(0 2px 3px #010811) drop-shadow(0 0 7px #3ddcff40);
+  filter:drop-shadow(0 2px 3px #060709) drop-shadow(0 0 7px #cac7bf40);
 }
-.sd .uc-pip-toggle:not(:disabled):hover {background:radial-gradient(closest-side,#68e5ff83,transparent)}
+.sd .uc-pip-toggle:not(:disabled):hover {background:radial-gradient(closest-side,#d4d1c983,transparent)}
 .uc-bubble {
-  --pip-rim:#438ba7;--pip-base:#0b2235;
+  --pip-rim:#a07c43;--pip-base:#17181d;
   position:relative;min-width:0;width:fit-content;max-width:100%;
-  color:#e7f6ff;background:linear-gradient(160deg,#14364c,var(--pip-base) 70%);
+  color:#f4f3f1;background:radial-gradient(120% 90% at 0 0,#3a2d1a,transparent 62%),linear-gradient(160deg,#272a31,var(--pip-base) 70%);
   border:1px solid var(--pip-rim);border-radius:19px 19px 19px 9px;
-  box-shadow:inset 0 1px #e1fbff0d,0 6px 20px #0005;
+  box-shadow:inset 0 1px #ffe9c238,0 8px 28px #0008;
 }
 .uc-bubble::after {
   content:"";position:absolute;bottom:-8px;left:25px;width:14px;height:14px;
@@ -144,37 +145,45 @@
   transform:skewX(-24deg) rotate(45deg);border-bottom-right-radius:3px;pointer-events:none;
 }
 .uc-bubble p {margin:0;font:480 14px/1.42 var(--font-sans);text-wrap:pretty;overflow-wrap:anywhere}
-.uc-bubble strong {font:700 16px/1.1 var(--font-sans);color:#94efff;letter-spacing:-.02em}
+.uc-bubble strong {font:700 16px/1.1 var(--font-sans);color:#ffd086;letter-spacing:-.02em}
 :is(.uc-bubble,.uc-next,.uc-belt-pip) .uc-pip-action {
   display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;
   padding:0 13px 0 6px;border-radius:14px;background:var(--go);color:var(--go-ink);font:680 14px/1.15 var(--font-sans);
-  box-shadow:0 4px 16px #35b8e438,inset 0 1px #fff8;
+  box-shadow:0 4px 18px #ffb5472e,inset 0 1px #fff8,inset 0 -1px #a8640f59;
 }
 .uc-pip-action > i {
   display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;
-  background:#06304a;color:#a9f1ff;box-shadow:inset 0 0 0 1px #ffffff26;
+  background:#2a1e0d;color:#ffd58f;box-shadow:inset 0 0 0 1px #fff3d626;
 }
 .uc-pip-action > i svg {width:19px;height:19px}
 .uc-pip-action > span {flex:1;text-align:left}
 .uc-pip-action > svg {transition:translate .16s ease-out}
 .uc-pip-action:hover > svg {translate:3px}
-.uc-pip-action[data-skip] > i {background:#4a2f0a;color:#ffdc9a}
+.uc-pip-action[data-skip] > i {background:#24262c;color:#f1f2f4}
 /* The rest of what he has to say. */
 .uc-read-on {
   display:inline-grid;place-items:center;position:relative;width:28px;height:18px;margin-left:3px;border-radius:9px;vertical-align:-4px;
-  color:#a5e9ff;background:#71ccee24;
+  color:#e0dcd5;background:#c1beb624;
 }
 .uc-read-on::after {content:"";position:absolute;inset:-13px -8px}
-.uc-read-on:hover {background:#71ccee48;color:#fff}
+.uc-read-on:hover {background:#c1beb648;color:#fff}
 .sd :is(.uc-bubble,.uc-next,.uc-belt-pip) .uc-pip-action:not(:disabled):hover {background:var(--go-lit);color:var(--go-ink)}
 :is(.uc-bubble,.uc-next,.uc-belt-pip) .uc-pip-action[data-skip] {color:var(--skip-ink);background:var(--skip)}
 /* Nothing has to be done: only a look at something. */
-:is(.uc-bubble,.uc-next,.uc-belt-pip) .uc-pip-action:is([data-idle],[data-here]) {color:#bfe9fb;background:#12314a;box-shadow:inset 0 0 0 1px #6cc8ff40}
+:is(.uc-bubble,.uc-next,.uc-belt-pip) .uc-pip-action:is([data-idle],[data-here]) {color:#e4e1db;background:#292c34;box-shadow:inset 0 0 0 1px #b9bdc440}
 .uc-pip-action svg {flex:none}
 @media (prefers-reduced-motion:no-preference) {
   .uc-bubble,.uc-skip {animation:uc-speak .19s ease-out}
   .uc-pip-toggle img {transition:transform .2s ease-out}
   .uc-pip-toggle:hover img {transform:translateY(-2px)}
+  /* The light over the letters of the title screen, over the one key that goes on. */
+  .uc-pip-action:not([data-skip],[data-idle],[data-here]),.uc-story .uc-go {
+    position:relative;isolation:isolate;overflow:clip;
+    &::before {
+      content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:24%;pointer-events:none;
+      background:linear-gradient(105deg,transparent,#ffffff9e,transparent);animation:uc-sheen 7s ease-in-out 1.4s both infinite;
+    }
+  }
 }
 @media (max-width:700px),(max-height:600px) {
   .uc-bubble p {font-size:13px;line-height:1.35}
@@ -193,26 +202,26 @@
   width:312px;max-width:calc(100vw - var(--edge-x) * 2 - 64px);
 }
 .uc-ai-brief p {margin-right:28px}
-.uc-pip-hide {position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;color:#afd2e7;border-radius:50%}
+.uc-pip-hide {position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;color:#ceccc6;border-radius:50%}
 /* One dash for each order of the chapter, lit when it is done. */
 .sd .uc-ai-brief .uc-pip-chapter {
   position:relative;display:flex;align-items:center;gap:8px;max-width:calc(100% - 34px);height:18px;margin:0 0 5px;border-radius:6px;
   &::after {content:"";position:absolute;inset:-13px -8px}
   small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   span {display:flex;gap:3px;flex:none}
-  i {width:11px;height:3px;border-radius:2px;background:#5a8ba64d;transition:background .5s}
-  i[data-done] {background:#79eaff;box-shadow:0 0 6px #43d5ff80}
-  &:hover i:not([data-done]) {background:#5a8ba6a0}
+  i {width:11px;height:3px;border-radius:2px;background:#80848b4d;transition:background .5s}
+  i[data-done] {background:#ffc86b;box-shadow:0 0 6px #c5c2ba80}
+  &:hover i:not([data-done]) {background:#9e7835a0}
 }
 /* With a keyboard at hand the key says so, where its arrow was. */
 .uc-pip-action kbd {
-  display:none;place-items:center;flex:none;width:24px;height:22px;border-radius:6px;color:#1b4a63;background:#ffffff52;font:700 13px/1 var(--font-sans);
+  display:none;place-items:center;flex:none;width:24px;height:22px;border-radius:6px;color:#271d0e;background:#ffffff52;font:700 13px/1 var(--font-sans);
 }
 @media (hover:hover) and (min-width:900px) {
   .uc-ai-brief .uc-pip-action kbd {display:grid}
   .uc-ai-brief .uc-pip-action kbd + svg {display:none}
 }
-.uc-pip-hide:hover {color:#fff;background:#71ccee22}
+.uc-pip-hide:hover {color:#fff;background:#c1beb622}
 .uc-brief-keys {display:flex;gap:7px;margin:10px -2px 0 -3px}
 .uc-brief-keys .uc-pip-action {flex:1;min-width:0}
 .uc-pip-purse {

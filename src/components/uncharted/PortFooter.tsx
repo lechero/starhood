@@ -95,7 +95,8 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   let orbit!: HTMLDialogElement;
   // A transparent modal leaves the room mounted at its current scroll position.
   // Its controls take focus until the clock stops or the captain returns.
-  createEffect(() => !!skip(), active => {
+  // The prospecting desk plays its own hours, and lies over all of this.
+  createEffect(() => !!skip() && !props.ui.prospect(), active => {
     if (active) orbit.showModal();
     else orbit.close();
   });

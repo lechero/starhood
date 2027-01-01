@@ -2,6 +2,7 @@ import { classmates, type Fact, type Link } from '~/data/encyclopedia/page';
 import type { Organisation } from '~/data/encyclopedia/organisation';
 import { classArticles, classLengths, larkArticle, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
+import { navyArticles } from '~/data/starhood/navy';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
 import type { Body } from '../lib/astro/types';
@@ -12,6 +13,7 @@ import { portFamily } from '../lib/flight/ship-stations';
 import { operatorOf } from '../lib/vessel/raid-report';
 import { FACTIONS, FACTION_IDS, initialRelations, relation, type FactionId } from '../lib/world/factions';
 import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
+import { navy, navyIds } from '../lib/world/navy';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
 import { livingSol } from '../lib/world/system';
@@ -296,6 +298,36 @@ const lark = fromArticle(larkArticle, {
   source: { model: 'lark' },
 });
 
+// The ships at Norfolk, the harbor of the Earth Navy on the Ring.
+const navyShips = navyIds.map((id) => {
+  const ship = navy[id],
+    fighter = id === 'yellowjacket';
+  const length: Fact = { label: 'Length', value: ship.metres, unit: 'm' };
+  return fromArticle(navyArticles[id], {
+    id,
+    name: ship.class,
+    category: fighter ? 'Small craft' : 'Ships',
+    type: ship.role,
+    origin: 'Earth Navy',
+    universe: 'starhood',
+    color: '#9fb0bd',
+    ...sized(length),
+    metres: ship.metres,
+    facts: [
+      length,
+      { label: 'Crew', value: ship.crew },
+      { label: 'Carries', value: ship.carries },
+      { label: 'Weapons', value: ship.armament },
+      ...(ship.ship ? [{ label: 'At Norfolk', value: `${ship.ship}, number ${ship.number}` }] : []),
+    ],
+    links: [
+      { to: 'org/earth-navy', as: 'operated by' },
+      ...(fighter ? [{ to: 'yorktown', as: 'carried by' } as Link] : []),
+    ],
+    source: { model: id },
+  });
+});
+
 const round = (n: number, digits = 3) => Number(n.toPrecision(digits));
 function worldFacts(body: Body): Fact[] {
   const hours = body.rotationHours && Math.abs(body.rotationHours);
@@ -339,6 +371,7 @@ export const starhoodEntries: Entry[] = [
   ...boats,
   wren,
   lark,
+  ...navyShips,
   ...stations,
   ...outposts,
   ...portEntries,

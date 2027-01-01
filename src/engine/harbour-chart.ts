@@ -46,13 +46,13 @@ const stageInk: Record<Stage, string> = {
   'lining-up': '#70ffcb',
   undocking: '#ffc078',
   departing: '#ffc078',
-  approaching: '#88e7ff',
-  'en-route': '#b9cee0',
+  approaching: '#dad6cf',
+  'en-route': '#cccbc6',
   patrol: '#7dffcf',
   escorting: '#7dffcf',
   holding: '#7dffcf',
   working: '#ffe27a',
-  berthed: '#8fa5ba',
+  berthed: '#a0a2a7',
 };
 // A wake is this long on any chart, however long the run.
 const wakePixels = 46;
@@ -165,10 +165,10 @@ export function drawCraft(
   ctx.rotate(heading);
   ctx.scale(scale, scale);
   hull(ctx, seen.kind, seen.count);
-  ctx.fillStyle = '#071424';
+  ctx.fillStyle = '#101216';
   ctx.fill();
   ctx.lineWidth = 3 / scale;
-  ctx.strokeStyle = '#071424';
+  ctx.strokeStyle = '#101216';
   ctx.stroke();
   ctx.fillStyle = color;
   ctx.fill();
@@ -381,7 +381,7 @@ export function dialHarbour(
       .find((p) => !taken.some((o) => Math.abs(p.x - o.x) < (p.w + o.w) / 2 && Math.abs(p.y - o.y) < (p.h + o.h) / 2));
     if (!spot) continue;
     taken.push(spot);
-    ctx.fillStyle = '#041120e0';
+    ctx.fillStyle = '#0d0f13e0';
     ctx.beginPath();
     ctx.roundRect(spot.x - w / 2, spot.y - h / 2, w, h, 4);
     ctx.fill();

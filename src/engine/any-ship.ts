@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { classLengths } from '../data/starhood/classes';
 import { displayDesign, registry } from '../lib/flight/registry';
 import { shipModel } from '../lib/flight/ship-model';
+import { navy, type NavyId } from '../lib/world/navy';
 import { petrelMetres } from './aurora/airframes';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
@@ -33,6 +34,7 @@ import { libraryHull } from './library-hulls';
 import { isJungShip } from './jung-fleet';
 import { jungCoat } from './station-view';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
+import { navyGeometry } from './uncharted/navy-ships';
 
 // Any ship of any universe, ready to stand beside another or to dock with her.
 // Every fleet builds its hulls in its own way. Here they all come out alike:
@@ -91,6 +93,8 @@ function ours(model: Specimen): { mesh: BufferGeometry; metres: number } | undef
     petrel.rig(0, 0);
     return { mesh: baked(petrel.root), metres: 400 * petrelMetres };
   }
+  // The Navy's are in metres already.
+  if (model in navy) return { mesh: navyGeometry(model as NavyId), metres: 400 };
   const mesh =
     model === 'Cutter'
       ? kestrelGeometry()

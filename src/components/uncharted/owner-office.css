@@ -2,50 +2,50 @@
 /* The charter belongs to the dock. Its door has a place of its own under
    the six painted storefronts, even at ports with a claims office. */
 .uc-owner-door,.uc-charter-rank {
-  display:flex;align-items:center;text-align:left;gap:10px;min-width:0;color:#ebf6ff;
-  background:linear-gradient(112deg,color-mix(in srgb,var(--charter) 12%,#091522),#081727 78%);
+  display:flex;align-items:center;text-align:left;gap:10px;min-width:0;color:#f5f4f2;
+  background:linear-gradient(112deg,color-mix(in srgb,var(--charter) 12%,#111316),#131519 78%);
   border:1px solid color-mix(in srgb,var(--charter) 34%,transparent);
   border-radius:12px;padding:10px 12px;
 }
 .uc-owner-door {
   position:relative;align-self:center;flex:none;width:min(410px,100% - 24px);
-  margin:4px auto 8px;min-height:44px;padding:6px 12px;box-shadow:0 6px 16px #02081490;
+  margin:4px auto 8px;min-height:44px;padding:6px 12px;box-shadow:0 6px 16px #06070a90;
 }
 .uc-owner-door .uc-seal,.uc-charter-rank .uc-seal {flex:none;width:36px;height:36px}
 :is(.uc-owner-door,.uc-charter-rank,.uc-supply-item) > span {min-width:0;display:grid;gap:3px;flex:1}
-:is(.uc-owner-door,.uc-charter-rank,.uc-supply-item) strong {font:640 15px/1.16 var(--font-sans);letter-spacing:-.02em;color:#eef8ff}
+:is(.uc-owner-door,.uc-charter-rank,.uc-supply-item) strong {font:640 15px/1.16 var(--font-sans);letter-spacing:-.02em;color:#f7f6f4}
 .uc-town .uc-owner-door small {font:620 10px/1.1 var(--font-mono);text-transform:uppercase;letter-spacing:.11em;color:var(--charter)}
 .uc-owner-door b,.uc-charter-rank b,.uc-order-line b {
   display:flex;align-items:center;gap:5px;font:620 13px/1.2 var(--font-mono);color:#89eaca;
 }
 .uc-owner-door > svg:last-child,.uc-charter-rank > svg:last-child {color:var(--charter)}
 .uc-charter-rank b {color:#ffd681}
-.uc-charter-rank[data-home],.uc-town :is(.uc-owner-door,button.uc-charter-rank):hover {border-color:var(--charter);background:#193149}
-.uc-town :is(.uc-owner-door,.uc-charter button):focus-visible {outline:2px solid #99edff;outline-offset:-2px}
-.uc-town .uc-charter {gap:10px;--muted:#aac4d9}
+.uc-charter-rank[data-home],.uc-town :is(.uc-owner-door,button.uc-charter-rank):hover {border-color:var(--charter);background:#2a2d34}
+.uc-town :is(.uc-owner-door,.uc-charter button):focus-visible {outline:2px solid #e0ddd6;outline-offset:-2px}
+.uc-town .uc-charter {gap:10px;--muted:#c2c0bb}
 .uc-charter p,.uc-charter small,.uc-order-line {font:500 12.5px/1.4 var(--font-sans);color:var(--muted);margin:0}
 .uc-supply {
-  display:grid;gap:9px;padding:12px;background:linear-gradient(110deg,#10273c,#0b1c2d);
-  border:1px solid #88b7df42;border-radius:12px;
+  display:grid;gap:9px;padding:12px;background:linear-gradient(110deg,#212329,#17191e);
+  border:1px solid #adb1b842;border-radius:12px;
 }
 .uc-supply-item,.uc-order-line,.uc-supply-actions {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .uc-supply-item img {width:44px;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 4px #0007)}
 .uc-supply-item .uc-bid {flex:none;justify-items:end}
 .uc-supply-item .uc-bid strong {font:620 13px/1.3 var(--font-mono);color:#ffdc94}
 .uc-supply-item .uc-bid small {color:#85ebbd;font-weight:600}
-.uc-order-line > strong {font-weight:620;font-size:14px;color:#e5f4ff}
+.uc-order-line > strong {font-weight:620;font-size:14px;color:#f2f1ef}
 .uc-order-line > span {display:flex;align-items:center;gap:5px}
 .uc-supply[data-locked] .uc-supply-item img {filter:grayscale(.4);opacity:.72}
 .uc-supply[data-locked] > small {color:#ffcf88}
 .uc-supply[data-filled] {border-color:#69dabb90}
 .uc-supply-actions {flex-wrap:wrap}
 .uc-supply-actions button {
-  flex:auto;padding:0 10px;min-height:44px;background:#1a3b55;color:#dcf4ff;
-  font:650 13px/1.2 var(--font-sans);border:1px solid #78bcdf56;border-radius:10px;
+  flex:auto;padding:0 10px;min-height:44px;background:#32353d;color:#f1efeb;
+  font:650 13px/1.2 var(--font-sans);border:1px solid #aeb2b956;border-radius:10px;
 }
-.uc-supply-actions button:last-child {background:#8ee8ff;color:#041c30}
-.uc-supply-actions button:disabled {background:#273c51;color:#acbdd2;cursor:default}
-.uc-supply-actions button:enabled:hover {color:#031829;background:#c5f8ff}
+.uc-supply-actions button:last-child {background:#fdca76;color:#22190a}
+.uc-supply-actions button:disabled {background:#35373d;color:#b9bbbf;cursor:default}
+.uc-supply-actions button:enabled:hover {color:#1e1506;background:#f6edd7}
 @container (width < 380px) {
   .uc-charter > nav {gap:2px}
   .uc-town .uc-charter > nav button {gap:4px;padding:0 3px;font-size:13px}

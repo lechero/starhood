@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, createUniqueId } from 'solid-js';
 
 import { MOGUL, ORBITS, STAR, VOID } from '~/components/home/logo';
 
@@ -27,13 +27,27 @@ export function BrandStar() {
   );
 }
 
-/** The drawn letters. */
+/** The metal a word is cast in. Every letter of it has the same sky and the same horizon. */
+export function Plate(props: { id: string; of: typeof VOID | typeof MOGUL }) {
+  return (
+    <linearGradient id={props.id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="66">
+      <For each={props.of.plate}>{([at, ink]) => <stop offset={at} stop-color={ink} />}</For>
+    </linearGradient>
+  );
+}
+
+/** The drawn letters, in silver and gold. */
 export function BrandName() {
+  const id = createUniqueId();
   return (
     <svg class="mogul-name" viewBox="0 0 534 60" fill-rule="evenodd" role="img" aria-label="Void Mogul">
+      <defs>
+        <Plate id={id + 'silver'} of={VOID} />
+        <Plate id={id + 'gold'} of={MOGUL} />
+      </defs>
       <For each={[VOID, MOGUL]}>
         {(word) => (
-          <g fill={word.ink} transform={`translate(${word.from} 1) scale(${word.scale.join(' ')})`}>
+          <g fill={`url(#${id}${word === VOID ? 'silver' : 'gold'}) ${word.ink}`} transform={`translate(${word.from} 1) scale(${word.scale.join(' ')})`}>
             <For each={word.letters}>{([x, d]) => <path transform={`translate(${x})`} d={d} />}</For>
           </g>
         )}

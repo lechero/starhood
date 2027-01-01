@@ -4,6 +4,7 @@ import { lastTrip, leftIn, siteOf } from './claims';
 import { firstGone, firstLoad, paceOf, storeOf, tugName } from './outposts';
 import { isRock } from './rocks';
 import { cutting, rooms } from './rooms';
+import { dronesOut } from './soundings';
 import { DAY, HOUR, type Game } from './types';
 
 export interface PortStop {
@@ -40,6 +41,8 @@ function portStops(g: Game, past?: number) {
     const until = lastTrip(g, craft);
     stops.push({ until, label: craft.name + (until > craft.away.until ? ' fills the hold' : ' returns') });
   }
+  const drones = dronesOut(g);
+  if (drones) stops.push({ until: drones.until, label: 'The drones report' });
   for (const deed of g.deeds) {
     // A rig going up, or the room under the drill.
     if (deed.outpost && deed.outpost.ready > g.at) stops.push({ until: deed.outpost.ready, label: isRock(deed.site) ? 'Rig on ' + siteOf(deed.site)?.name + ' stands' : siteOf(deed.site)?.name + ' opens' });

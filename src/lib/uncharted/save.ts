@@ -17,6 +17,8 @@ const n = v.pipe(v.number(), v.finite());
 const count = v.pipe(n, v.minValue(0));
 const text = v.pipe(v.string(), v.maxLength(400));
 const id = v.pipe(v.string(), v.maxLength(80));
+/** Signs on a rock, by their place in its list. */
+const signs = v.pipe(v.array(v.pipe(count, v.integer(), v.maxValue(20))), v.maxLength(20));
 const town = v.picklist(townIds);
 const goods = v.picklist(goodsIds);
 const partial = <K extends string, S extends v.GenericSchema>(keys: readonly K[], schema: S) =>
@@ -189,7 +191,8 @@ export const gameSchema = v.object({
   ),
   prospects: v.optional(v.object({
     seen: v.record(id, v.pipe(count, v.integer(), v.maxValue(99))),
-    finds: v.pipe(v.array(v.object({ id, day: n, cored: v.optional(v.boolean()) })), v.maxLength(200)),
+    finds: v.pipe(v.array(v.object({ id, day: n, cored: v.optional(v.boolean()), sounded: v.optional(signs) })), v.maxLength(200)),
+    drones: v.optional(v.object({ rock: id, spots: signs, since: n, until: n })),
   })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(meeting),
