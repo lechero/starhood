@@ -13,6 +13,8 @@ export type AdmiralTray = 'ship' | 'clock' | 'zoom';
 export type FanStation<Key extends string = string> = {
   key: Key;
   label: string;
+  /** What the label is short for. */
+  name?: string;
   title: string;
   /** The colour of its icon and rim. */
   ink: string;
@@ -93,7 +95,7 @@ export function StationFan<Key extends string>(props: {
       <For each={props.stations}>
         {(station, i) => (
           <button data-station={station.key} title={station.title + (station.shortcut ? ' · ' + station.shortcut : '')}
-            aria-label={station.label} aria-keyshortcuts={station.shortcut} style={{ '--i': i(), '--ink': station.ink }}
+            aria-label={station.name ?? station.label} aria-keyshortcuts={station.shortcut} style={{ '--i': i(), '--ink': station.ink }}
             disabled={props.disabled?.(station.key)} onClick={() => props.pick(station.key)}>
             {typeof station.icon === 'string' ? <DeckIcon name={station.icon} size={24} /> : station.icon()}
             <span>{station.label}</span>

@@ -3114,6 +3114,7 @@ export function ShipDeck(props: {
               origin: ship.course.origin, target: ship.course.target, drive: ship.course.drive,
               start: ship.course.samples[0].elapsed, arrival: ship.course.arrival, course: ship.course,
             } : undefined,
+            leaves: ship.phase === 'waiting' ? ship.course?.departure : undefined,
             fuel: ship.fuel,
             au: Math.hypot(...ship.state.position) / AU_KM,
             jd: ship.epoch + ship.clock.elapsed / 86400,
@@ -4264,7 +4265,7 @@ export function ShipDeck(props: {
       ? {
           from: course.origin, to: course.target, seconds: course.arrival - course.departure,
           fuelKg: course.fuelUsed, start: course.samples[0].elapsed, drive: course.drive,
-          wait: course.schedule ? course.departure - course.samples[0].elapsed : undefined,
+          wait: course.schedule ? course.departure - course.samples[0].elapsed : undefined, burn: course.departure,
         }
       : { from: here, to: here, seconds: 0, fuelKg: 0 };
   }
@@ -4754,8 +4755,10 @@ export function ShipDeck(props: {
       if (!next?.watching) frameShuttle = false;
       else if (!shuttleView?.watching) frameShuttle = true;
       if (shuttleView?.finishSkip && !next?.finishSkip) saveBerth = true;
+      // A clock that stops under a laid course has moved on since it was laid.
+      const stopped = !!shuttleView?.speed && !next?.speed;
       shuttleView = next;
-      if (!next) session.nav.replan();
+      if (!next || stopped) session.nav.replan();
       navigationUpdated();
     },
     wait(seconds) {

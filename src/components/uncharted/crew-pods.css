@@ -1,0 +1,40 @@
+/* The inner ring of the ship's key: her own rooms, with her crew in them.
+   They are drawn as the station's pods are (berth-menu.css) and in metal
+   where those are ivory. Ashore the same ring has services instead, which
+   are nobody's room: those stay the round keys they were. */
+@scope (:root) {
+.sd[data-hud] .uc-crew-fan #uc-stations {
+  button,button:not(:disabled):hover {border:0;border-radius:24%;background:none;box-shadow:none;font:inherit}
+  button .uc-pod-sign svg {width:82%;height:82%;color:inherit;translate:none;scale:1}
+  /* The name stands on the sill. */
+  button > span {
+    position:absolute;display:block;bottom:-5px;left:50%;translate:-50% 0;max-width:none;padding:2px 5px;border-radius:6px;white-space:nowrap;
+    opacity:1;background:#101217;border:1px solid #b3b7be66;box-shadow:0 2px 5px #0009;font:640 11.5px/1.15 var(--font-sans);letter-spacing:-.01em;color:#f4f1ea;
+    transition:scale var(--sweep),translate var(--sweep)
+  }
+  /* On the way down the right side each name lies over the next room, as it does on the left. */
+  button[data-station=engineer] {z-index:3}
+  button[data-station=operations] {z-index:2}
+  button[data-station=crew] {z-index:1}
+  button:is([data-station=operations],[data-station=crew]) .uc-pod-sign {left:auto;right:-4%}
+  button:is(:hover,:focus-visible) {
+    z-index:4;filter:drop-shadow(0 0 7px #d6d3cc70);outline:none;
+    > span {border-color:#ffd48a;color:#ffe3ab}
+    .uc-pod-host img {translate:-50% -2%;scale:1.05}
+  }
+}
+.uc-crew-pod .uc-pod-host {
+  inset:-12% 8% 11%;background:none;
+  img {position:absolute;left:52%;top:0;height:112%}
+  img[data-pip] {height:88%;top:14%}
+}
+.uc-crew-pod .uc-pod-host[data-count="2"] img {height:92%;&:first-child {left:32%;top:12%} &:last-child {left:70%;top:5%}}
+.uc-crew-pod .uc-pod-sign {width:36%;bottom:21%}
+.uc-crew-pod[data-waits]::after {
+  content:"";position:absolute;top:10%;right:7%;width:9px;height:9px;border-radius:50%;
+  background:#ffce70;box-shadow:0 0 0 2px #38261a,0 0 10px #ffbf46
+}
+@media (max-width:360px) {
+  .sd[data-hud] .uc-crew-fan #uc-stations button > span {padding:2px 4px;font-size:10px}
+}
+}

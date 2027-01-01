@@ -20,6 +20,8 @@ const moves: Record<string, () => JSX.Element> = {
   'Turn her round': () => <Glyph name="clockwise" size={18} />,
   'Earn credits': () => <Icon name="purse" />,
   'Local runs': () => <Icon name="wren" />,
+  Shuttles: () => <Icon name="wren" />,
+  'Rush call': () => <Icon name="wren" />,
   'Back aboard': () => <Glyph name="ship" size={18} />,
   'Go ashore': () => <Icon name="street" />,
   Jobs: places.jobs,

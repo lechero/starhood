@@ -1,5 +1,5 @@
 import { AdditiveBlending, Group, Mesh, Quaternion, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
-import { enclosed } from '../../lib/flight/ship-docking';
+import { enclosed, type Berth } from '../../lib/flight/ship-docking';
 import { hullPose } from '../../lib/flight/steering';
 import { captainOf, returnPort } from '../../lib/uncharted/captains';
 import { manifestOf, shuttleFlight, type ShuttleFlight, type Trip } from '../../lib/uncharted/shuttle-flight';
@@ -10,7 +10,7 @@ import { fleetKey, fleetPositions } from '../capitals';
 import { amber, ice, navy, silver } from '../classes/kit';
 import { magpieMetresPerUnit } from '../classes/magpie';
 import { armContacts, assignedDock } from '../docking';
-import { facilityPositions, orbitQuarter } from '../facilities';
+import { facilityKey, facilityPositions, orbitQuarter, stationOf } from '../facilities';
 import { hullMaterial } from '../hull-material';
 import { makeStation, type StationPier } from '../orbital-station';
 import type { Tender, TenderFrame } from '../player-hull';
@@ -83,30 +83,141 @@ function arm(length: number) {
   return b.geometry();
 }
 
-function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: boolean, pier?: StationPier) {
-  const manifest = manifestOf(trip);
-  const client = captainOf(manifest.captain ?? '');
+interface Scene {
+  frame: TenderFrame;
+  ring: ReturnType<TenderFrame['status']['orbitFor']>;
+  centre: Vector3;
+  /** From the camera's own space to metres about the formation. */
+  local: (v: Vector3) => Vector3;
+}
+/** One end of a run. Its landing stage hangs on a ship, or below the arm of a station. */
+interface Stop {
+  landing: ReturnType<typeof makeLanding>;
+  /** Put the stage in its place for this moment. False when there is no such place in this orbit. */
+  place(scene: Scene): boolean;
+  /** Draw what it hangs on, if nobody else does. */
+  show(scene: Scene, boat: Vector3): void;
+  dispose(): void;
+}
+
+function shipStop(root: Group, dot: Texture, skin: ReturnType<typeof hullMaterial>, key: string, lane: number, fare: boolean): Stop | undefined {
+  const client = captainOf(key);
   if (!client) return;
-  const root = new Group();
-  root.name = 'Shuttle ' + (trip.cradle + 1);
-  formation.add(root);
-  // Separate approach lanes, even if two bookings use the same captain.
-  const lane = [0, -1, 1, -2][trip.cradle];
-  const skin = hullMaterial();
-  const wren = makeShuttle(skin);
-  const fare = trip.kind === 'Fare';
-  const span = client.ship.span;
-  const berth = makeLanding(skin, fare, 0x219aa4);
-  const ship = makeLanding(skin, fare, 0xe18032);
+  const { span } = client.ship;
+  const landing = makeLanding(skin, fare, 0xe18032);
   const offset = Math.max(34, span * .29);
-  ship.root.add(new Mesh(arm(offset - 8), skin));
-  berth.root.add(new Mesh(arm(56), skin));
+  landing.root.add(new Mesh(arm(offset - 8), skin));
+  root.add(landing.root);
+  let hull: ReturnType<typeof makeCapital> | undefined;
+  let pose = new Quaternion(), at = new Vector3(), here = false;
+  return {
+    landing,
+    place({ frame, ring, centre, local }) {
+      const fleet = fleetPositions(frame.status, ring).find((p) => fleetKey(p.ship) === key);
+      if (!fleet) return false;
+      here = frame.company?.name === fleet.ship.name;
+      const [x, y, z] = fleet.tangent;
+      pose = hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), new Quaternion());
+      at = here ? local(frame.company!.position) : new Vector3(...fleet.offset).multiplyScalar(1000).add(centre);
+      landing.root.quaternion.copy(pose);
+      landing.root.position.set(32 * lane, -offset, 0).applyQuaternion(pose).add(at);
+      return true;
+    },
+    // Reuse the hull at a local rendezvous. Draw the distant contact only
+    // when the shuttle is close enough to resolve it in the foreground.
+    show({ frame }, boat) {
+      const near = boat.distanceToSquared(landing.root.position) < (span + 9000) ** 2;
+      if (!here && near && frame.focus) {
+        if (!hull) {
+          hull = makeCapital(client.ship, dot);
+          root.add(hull.root);
+        }
+        hull.root.visible = true;
+        hull.root.position.copy(at);
+        hull.root.quaternion.copy(pose);
+        hull.root.scale.setScalar(hull.metresPerModelUnit);
+        hull.update('Hull', frame.dt, false);
+      } else if (hull) hull.root.visible = false;
+      landing.root.visible = here || near;
+    },
+    dispose() {
+      hull?.dispose();
+      landing.dispose();
+    },
+  };
+}
+
+/** Without a key it is the port itself: the berth she lies at, or the one this orbit returns to. */
+function stationStop(root: Group, skin: ReturnType<typeof hullMaterial>, key: string | undefined, cradle: number, fare: boolean, pier?: StationPier): Stop {
+  const landing = makeLanding(skin, fare, 0x219aa4);
+  landing.root.add(new Mesh(arm(56), skin));
   const post = new HullBuilder();
   post.box(-2, 63, 31, 3.8, 3.8, 68, silver);
   post.box(-2, 61, 31, .75, .4, 66, ice, .45);
   post.box(-22, 63, 63, 41, 3.8, 3.8, silver);
-  berth.root.add(new Mesh(post.geometry(), skin));
-  root.add(wren.root, berth.root, ship.root);
+  landing.root.add(new Mesh(post.geometry(), skin));
+  root.add(landing.root);
+  let yard: ReturnType<typeof makeStation> | undefined;
+  let pose = new Quaternion(), hub = new Vector3(), here = false;
+  let port: ReturnType<typeof returnPort>, dock: Berth;
+  return {
+    landing,
+    place({ frame: { status, station }, ring, centre, local }) {
+      const mine = status.local?.port;
+      port = (key ? stationOf(key) : undefined) ?? mine ?? returnPort(status.reference);
+      const site = facilityPositions(status, ring).find((p) => p.port.slot === port.slot);
+      if (!site) return false;
+      // The station she is docked at stands in the scene already.
+      const docked = !key || (!!mine && facilityKey(mine) === key);
+      here = docked && !!station;
+      const [x, y, z] = orbitQuarter(ring, site.offset);
+      pose = here ? station!.quaternion.clone() : hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), new Quaternion());
+      hub = here ? local(station!.position) : new Vector3(...site.offset).multiplyScalar(1000).add(centre);
+      // The Wren pads hang below the booked arm, clear of the other ships.
+      dock = (docked ? status.local?.dock : undefined) ?? assignedDock(port, status.docks, true);
+      const [ax, ay, az] = armContacts[enclosed(dock) ? 'arm-a' : dock];
+      landing.root.quaternion.copy(pose);
+      landing.root.position.set(ax + 42 + 32 * cradle, ay - 51, az - 65).applyQuaternion(pose).add(hub);
+      return true;
+    },
+    show({ frame }, boat) {
+      const near = boat.distanceToSquared(landing.root.position) < 9000 ** 2;
+      if (!here && near && frame.focus) {
+        if (!yard) {
+          yard = makeStation({ twinArms: true, pier });
+          root.add(yard.mesh);
+        }
+        yard.show(port, dock, frame.status.state.elapsed);
+        yard.mesh.visible = true;
+        yard.mesh.quaternion.copy(pose);
+        yard.mesh.position.copy(hub);
+      } else if (yard) yard.mesh.visible = false;
+      landing.root.visible = here || near;
+    },
+    dispose() {
+      yard?.dispose();
+      landing.dispose();
+    },
+  };
+}
+
+function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: boolean, pier?: StationPier) {
+  const manifest = manifestOf(trip);
+  const root = new Group();
+  // Separate approach lanes, even if two bookings use the same captain.
+  const lane = [0, -1, 1, -2][trip.cradle];
+  const skin = hullMaterial();
+  const fare = trip.kind === 'Fare';
+  /** A run of the port goes between it and the client. Any other names both of its ends. */
+  const stop = (key: string | undefined) => captainOf(key) ? shipStop(root, dot, skin, key!, lane, fare) : stationStop(root, skin, key, trip.cradle, fare, pier);
+  const named = !!manifest.from && !!manifest.to;
+  if (!named && !captainOf(manifest.captain)) return;
+  const pickup = stop(named ? manifest.from : manifest.inbound ? manifest.captain : undefined)!;
+  const delivery = stop(named ? manifest.to : manifest.inbound ? undefined : manifest.captain)!;
+  root.name = 'Shuttle ' + (trip.cradle + 1);
+  formation.add(root);
+  const wren = makeShuttle(skin);
+  root.add(wren.root);
 
   const plume = new SpriteMaterial({ map: dot, color: 0x72e7ff, blending: AdditiveBlending, depthWrite: false });
   const jets = new Group();
@@ -118,8 +229,6 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: 
   }
   root.add(jets);
 
-  let visitor: ReturnType<typeof makeCapital> | undefined;
-  let yard: ReturnType<typeof makeStation> | undefined;
   let eye: TenderFrame['input'] | undefined;
   let zoom = 1;
   function follow(frame: TenderFrame, flight: ShuttleFlight) {
@@ -151,34 +260,16 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: 
   }
 
   function update(frame: TenderFrame) {
-    const { status, company, station, dt } = frame;
+    const { status } = frame;
     const ring = status.orbitFor(status.reference);
     const centre = new Vector3(...ring.position).sub(new Vector3(...status.state.position)).multiplyScalar(1000);
-    const fleet = fleetPositions(status, ring).find((p) => fleetKey(p.ship) === manifest.captain);
-    const port = status.local?.port ?? returnPort(status.reference);
-    const site = facilityPositions(status, ring).find((p) => p.port.slot === port.slot);
-    if (!fleet || !site) return false;
     const local = (v: Vector3) => v.clone().sub(formation.position).divideScalar(formation.scale.x);
-    const clientHere = company?.name === fleet.ship.name;
-    const [x, y, z] = fleet.tangent;
-    const pose = hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), new Quaternion());
-    const at = clientHere ? local(company.position) : new Vector3(...fleet.offset).multiplyScalar(1000).add(centre);
-    ship.root.quaternion.copy(pose);
-    ship.root.position.set(32 * lane, -offset, 0).applyQuaternion(pose).add(at);
-    const [tx, ty, tz] = orbitQuarter(ring, site.offset);
-    const yardPose = station?.quaternion ?? hullPose(Math.atan2(ty, tx), Math.atan2(tz, Math.hypot(tx, ty)), new Quaternion());
-    const hub = station ? local(station.position) : new Vector3(...site.offset).multiplyScalar(1000).add(centre);
-    berth.root.quaternion.copy(yardPose);
-    // The Wren pads hang below the booked arm, clear of the other ships.
-    const dock = status.local?.dock ?? assignedDock(port, status.docks, true);
-    const [ax, ay, az] = armContacts[enclosed(dock) ? 'arm-a' : dock];
-    berth.root.position.set(ax + 42 + 32 * trip.cradle, ay - 51, az - 65).applyQuaternion(yardPose).add(hub);
+    const scene: Scene = { frame, ring, centre, local };
+    if (!pickup.place(scene) || !delivery.place(scene)) return false;
     const flight = shuttleFlight(trip, status.state.elapsed);
     const { phase, t } = flight;
     const home = cradle(trip.cradle, phase === 'launch' ? t : phase === 'recovery' ? 1 - t : 1, frame.ship, keel);
-    const pickup = flight.inbound ? ship : berth;
-    const delivery = flight.inbound ? berth : ship;
-    const fix = route(flight, home, pickup.root, delivery.root, centre);
+    const fix = route(flight, home, pickup.landing.root, delivery.landing.root, centre);
     wren.root.position.copy(fix.position);
     wren.root.quaternion.copy(fix.quaternion);
     wren.load(lark ? 'lark' : fare ? 'cabin' : phase === 'loaded' ? flight.pods === 2 ? 'two' : 'one' : 'empty');
@@ -186,39 +277,13 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: 
       pod.position.set(0, 0, 0);
       pod.quaternion.identity();
     }
-    pickup.service(flight, wren, true);
-    delivery.service(flight, wren, false);
+    pickup.landing.service(flight, wren, true);
+    delivery.landing.service(flight, wren, false);
     jets.visible = phase !== 'pickup' && phase !== 'delivery';
     jets.position.copy(fix.position);
     jets.quaternion.copy(fix.quaternion);
 
-    // Reuse the hull at a local rendezvous. Draw the distant contact only
-    // when the shuttle is close enough to resolve it in the foreground.
-    const nearShip = fix.position.distanceToSquared(ship.root.position) < (span + 9000) ** 2;
-    const nearPort = fix.position.distanceToSquared(berth.root.position) < 9000 ** 2;
-    if (!clientHere && nearShip && frame.focus) {
-      if (!visitor) {
-        visitor = makeCapital(fleet.ship, dot);
-        root.add(visitor.root);
-      }
-      visitor.root.visible = true;
-      visitor.root.position.copy(at);
-      visitor.root.quaternion.copy(pose);
-      visitor.root.scale.setScalar(visitor.metresPerModelUnit);
-      visitor.update('Hull', dt, false);
-    } else if (visitor) visitor.root.visible = false;
-    if (!station && nearPort && frame.focus) {
-      if (!yard) {
-        yard = makeStation({ twinArms: true, pier });
-        root.add(yard.mesh);
-      }
-      yard.show(port, dock, status.state.elapsed);
-      yard.mesh.visible = true;
-      yard.mesh.quaternion.copy(yardPose);
-      yard.mesh.position.copy(hub);
-    } else if (yard) yard.mesh.visible = false;
-    ship.root.visible = clientHere || nearShip;
-    berth.root.visible = !!station || nearPort;
+    for (const end of [pickup, delivery]) end.show(scene, fix.position);
     if (frame.focus) follow(frame, flight);
     else {
       eye = undefined;
@@ -235,11 +300,9 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: 
     },
     dispose() {
       root.removeFromParent();
-      visitor?.dispose();
-      yard?.dispose();
+      pickup.dispose();
+      delivery.dispose();
       wren.dispose();
-      ship.dispose();
-      berth.dispose();
       skin.dispose();
       plume.dispose();
     },
