@@ -489,6 +489,32 @@ it('reads range and bearing from the followed ship to a hull, a station or a poi
   expect(rangeProbe(ctx, frame, own)).toBeUndefined();
 });
 
+it('draws each distance circle about the world once, and round its globe', () => {
+  const { ship, status } = follow();
+  const scale = orbitScale(status, 'earth');
+  const follower = { ...ship, admiral: true };
+  const frame = localFrame(status, 1200, 680, chartZoom(scale, 2_500_000), 0.4, 'earth', 0.6, scale, follower);
+  const { ctx } = scope();
+  const clips: boolean[] = [];
+  let [dash, clipped, circle] = ['', false, NaN];
+  const circles: { r: number; clipped: boolean }[] = [];
+  Object.assign(ctx, {
+    save: () => void clips.push(clipped),
+    restore: () => void (clipped = clips.pop()!),
+    clip: () => void (clipped = true),
+    setLineDash: (to: number[]) => void (dash = to.join()),
+    beginPath: () => void (circle = NaN),
+    arc: (x: number, y: number, r: number) => void (circle = x || y ? NaN : r),
+    stroke: () => void (dash === '2,5' && circle > 0 && circles.push({ r: circle, clipped })),
+  });
+  frame.view.paint(ctx, [], (blocked) =>
+    drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+  );
+  expect(circles.length).toBeGreaterThan(0);
+  expect(new Set(circles.map(({ r }) => r)).size).toBe(circles.length);
+  expect(circles.every((one) => one.clipped)).toBe(true);
+});
+
 it('lays every ring about a ship in one level plane, whichever way she looks and however her orbit is tilted', () => {
   const { ship, status } = follow();
   const scale = orbitScale(status, 'earth');

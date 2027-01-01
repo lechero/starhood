@@ -898,11 +898,7 @@ export function drawLocal(
     ctx.save();
     ctx.globalAlpha *= inner * beside * (d > radius ? 0.75 : 1);
     ctx.setLineDash([2, 5]);
-
-    roundGlobe(ctx, mask.disc, () => arc({ x: 0, y: 0 }, d, '#739ec34d'));
-
-    arc({ x: 0, y: 0 }, d, '#9599a04d');
-
+    roundGlobe(ctx, mask.disc, () => arc({ x: 0, y: 0 }, d, '#9599a04d'));
     ctx.setLineDash([]);
     ctx.restore();
     if (small) return;
