@@ -899,6 +899,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
+| The Δv star and the drawn letters in the header, on the welcome and over the opening card | `src/components/ui/brand.tsx`, drawn from `src/components/home/logo.ts`, and `brand.css`. Gold is for the star and its orbits alone |
 | The street, its lots, dresses and keepers | `port-kit.ts`, `street.ts`, `Street.tsx` and `street.css`. See [Orbital Blue Hour](UNCHARTED-ART.md) for the templates, palette and export command |
 | Painted stations and services | `scripts/uncharted-kit.ts` fills `public/uncharted/grounds`, `posts`, `keepers`, `props`, `rooms`, `freight` and `details`. Its review sheets come from `scripts/uncharted-review.ts` |
 | Station plans and room layers | `stations.ts`, `StationMap.tsx`, `station.css` and `CounterArt` in `art.tsx` use `public/uncharted/stations`, `modules`, `interiors` and `speakers`. Export the plans with `scripts/uncharted-stations.ts` |

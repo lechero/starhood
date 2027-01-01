@@ -7,6 +7,7 @@ import { SIGN_OUT_EVENT, type SessionInfo, fetchSession, signInFrom, signOut } f
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '../router';
 import { Account, AccountRows } from './Account';
+import { BrandName } from './ui/brand';
 import { Glyph } from './ui/icons';
 
 export function TopBar() {
@@ -82,7 +83,7 @@ export function TopBar() {
     <header ref={header} class="sh-header" data-home={location.pathname === '/' ? '' : undefined} aria-busy={routing() ? 'true' : 'false'}>
       <a href={paths()} class="sh-brand" aria-label="Void Mogul home">
         <img src="/void-mogul.svg" alt="" width="48" height="34" />
-        Void Mogul
+        {location.pathname === '/uncharted' ? <BrandName quiet /> : 'Void Mogul'}
       </a>
       <nav aria-label="Main">
         <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral()} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
