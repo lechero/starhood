@@ -46,7 +46,7 @@ A shaft leads to a **gallery**, and a gallery has bays. A rock under 180 m has r
 | Sun field | 2 metals, 1 power cells | 2 days | +3 | · | · |
 | Reactor | 2 machinery, 2 metals, 1 electronics | 6 days | +8 | −1 | uses 0.1 power cells |
 | Habitat | 2 food, 2 metals, 2 air filters | 5 days | −1 | +6 | uses 0.14 food, 0.03 air filters |
-| Greenhouse | 1 machinery, 3 metals, 1 air filters, 1 power cells | 5 days | −2 | −1 | 0.5 water ice or hydrated ore → 0.4 food |
+| Greenhouse | 1 machinery, 3 metals, 1 air filters, 1 power cells | 5 days | −2 | −1 | 0.5 water ice or hydrated ore → 0.5 food |
 | Deep drill | 2 machinery, 3 metals | 5 days | −3 | −2 | · |
 | Still | 1 machinery, 2 metals | 4 days | −1 | −1 | 3 water ice or hydrated ore → 2 propellant |
 | Smelter | 2 machinery, 3 metals | 6 days | −3 | −2 | 4 iron-nickel → 4 metals |

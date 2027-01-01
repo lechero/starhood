@@ -43,6 +43,8 @@ export interface Line {
   from: string;
   left: number;
   cargo: Cargo[];
+  /** What this trip costs. Her crew and the fuel are paid when she comes in. */
+  bill?: { wages: number; fuel: number };
   since: number;
   /** Times round the loop, what this one has brought in so far, and when it began. */
   loops: number;

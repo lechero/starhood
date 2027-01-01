@@ -13,8 +13,8 @@ import { DAY, type Game } from './types';
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 describe('U13: the story', () => {
-  it('opens with a short introduction, then six cards of 35 to 75 words and actionable orders', () => {
-    expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  it('opens with a short introduction, then cards of 35 to 75 words and actionable orders', () => {
+    expect(chapters.map((c) => c.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     for (const chapter of chapters) {
       expect(words(chapter.card), 'chapter ' + chapter.n).toBeGreaterThanOrEqual(chapter.n <= 2 ? 20 : 35);
       expect(words(chapter.card), 'chapter ' + chapter.n).toBeLessThanOrEqual(chapter.n === 1 ? 40 : chapter.n === 2 ? 55 : 75);

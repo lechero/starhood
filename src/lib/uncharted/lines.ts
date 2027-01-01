@@ -1,4 +1,4 @@
-import { begin, baseName, deedAt, flows, hasBay, inStore, lacking, makes, needs, podWords, put, STORES_DEAR, swap } from './bays';
+import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, STORES_DEAR, swap } from './bays';
 import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
@@ -127,6 +127,10 @@ export function coming(game: Game, site: string): Stock {
   return on;
 }
 
+/** What a plant of ours made, and ore that was sold, each on its own count. */
+const made = (game: Game, goods: GoodsId, pods: number): Game => (isMade(goods)
+  ? { ...game, company: { ...game.company!, made: game.company!.made + pods } }
+  : { ...game, tally: { ...game.tally, oreSold: game.tally.oreSold + pods } });
 function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Game {
   let next = game;
   const line = lineOf(game, id)!;
@@ -138,7 +142,7 @@ function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Ga
     if (stop.ring !== false && town === RING_TOWN && !lot.cost) {
       const ring = supply(next, lot.goods, pods);
       if (ring.taken) {
-        next = enterFor(ring.game, id, 'ring', ring.cr, t);
+        next = made(enterFor(ring.game, id, 'ring', ring.cr, t), lot.goods, ring.taken);
         if (ring.done) next = tell(next, ring.done.name + ' of the Ring is closed, with our metal.', t, id);
         pods -= ring.taken;
       }
@@ -148,7 +152,7 @@ function sellAt(game: Game, id: string, town: TownId, stop: Stop, t: number): Ga
       got = laneSale({ ...next, at: t }, town, lot.goods, pods);
       next = { ...next, glut: push({ ...next, at: t }, town, lot.goods, pods * PUSH) };
       next = enterFor(next, id, 'sold', got, t);
-      if (!lot.cost) next = { ...next, company: { ...next.company!, made: next.company!.made + pods }, tally: { ...next.tally, oreSold: next.tally.oreSold + pods } };
+      if (!lot.cost) next = made(next, lot.goods, pods);
       pods = 0;
     }
     const now = lineOf(next, id)!;
@@ -281,18 +285,27 @@ export function pick(game: Game, line: Pick<Line, 'cargo' | 'stops'>, stop: Stop
     return { t, rate: cr > 0 ? cr / days : cr - days };
   }).sort((a, b) => b.rate - a.rate)[0]?.t;
 }
-/** She casts off for her next stop, and the company pays for the trip. */
-export function sail(game: Game, id: string, from: string, at: number, stay: number): Game {
+/** Her crew and the fuel of the trip, paid when it is over. */
+export function settleTrip(game: Game, id: string, t: number): Game {
+  const line = lineOf(game, id)!;
+  if (!line.bill) return game;
+  return enterFor(enterFor(putLine(game, { ...line, bill: undefined }), id, 'wages', -line.bill.wages, t), id, 'fuel', -line.bill.fuel, t);
+}
+/** Where a loop begins for a ship that lies somewhere: at the stop that is nearest on the day. */
+export function firstStop(game: Game, stops: Stop[], from: string, at: number) {
+  const days = stops.map((s) => (s.at === BEST ? Infinity : daysBetween(game, from, s.at, at)));
+  return days.indexOf(Math.min(...days));
+}
+/** She casts off for her next stop. */
+export function sail(game: Game, id: string, from: string, at: number, stay: number, begin?: number): Game {
   const line = lineOf(game, id)!, ship = shipOf(game, id)!, n = line.stops.length;
   for (let i = 1; i <= n; i++) {
-    const next = (line.next + i + n) % n, to = pick(game, line, line.stops[next], from, at);
+    const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at);
     if (!to || to === from) continue;
     const left = at + stay * DAY, days = daysBetween(game, from, to, left), cost = legCost(game, ship, line, from, days, stay, at);
     // Round once more: what the last loop brought is settled when she leaves its first stop.
     const round = next <= line.next && line.next >= 0;
-    let out = putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, ...(round ? { loops: line.loops + 1, last: { cr: line.sum, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0, began: at } : {}) });
-    out = enterFor(out, id, 'wages', -cost.wages, at);
-    return enterFor(out, id, 'fuel', -cost.fuel, at);
+    return putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0, began: at } : {}) });
   }
   return tell(putLine(game, { ...line, laid: true, rest: true }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
 }
@@ -310,8 +323,10 @@ export function arrive(game: Game, id: string, dry = false): Game {
     }
   }
   const stop = line.stops[line.next] ?? { at: line.to, loads: [] }, town = asTown(line.to);
-  if (stands(next, line.to)) {
-    next = town ? sellAt(next, id, town, stop, t) : leaveHere(next, id, line.to, t);
+  const calls = stands(next, line.to);
+  if (calls) next = town ? sellAt(next, id, town, stop, t) : leaveHere(next, id, line.to, t);
+  next = settleTrip(next, id, t);
+  if (calls) {
     for (const what of stop.loads) next = load(next, id, ship, line.to, stop, what, t);
   }
   const now = lineOf(next, id)!;

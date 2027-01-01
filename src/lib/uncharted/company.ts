@@ -1,12 +1,12 @@
 import { wayStations } from './anchorages';
-import { bays, baseName, bayWorth, isTown, lacking, needs, peopleIn, storeWorth } from './bays';
+import { bays, baseName, bayWorth, isTown, lacking, makes, needs, peopleIn, shelf, storeWorth } from './bays';
 import { siteOf } from './claims';
 import { enter, lineOf, tell } from './company-books';
 import { BEST, type Line, type Stop } from './company-types';
-import { aboard, canFly, freeShips, placeName, sail, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
+import { aboard, canFly, firstStop, freeShips, placeName, sail, settleTrip, shipOf, sourcesOf, stands, asTown, STOPS_MOST, worldAt } from './lines';
 import { book, note, pay } from './money';
 import { hullClasses, working, type OldShip } from './old-hulls';
-import { goodsNames, listPrice } from './goods';
+import { goodsNames, listPrice, wantsHere } from './goods';
 import { earnings, outpostPrice } from './outposts';
 import { fleetPay, perDay } from './old-ships';
 import { goodsIn, hasRoom, kitPods, rooms, RIG } from './rooms';
@@ -25,7 +25,8 @@ export const COMPANY_TOWN = 'occator';
 const FLOAT = 200;
 /** An old ore carrier that flew for the mine of the captain's aunt. */
 export const VI = { id: 'ship/auntie-vi', name: 'Auntie Vi', price: 3_600, sound: 71 } as const;
-/** What a hull off our own slip counts for. */
+/** What a hull off our own slip counts for, and how its papers begin. */
+export const OWN_HULL = 'ship/own/';
 export const HULL_WORTH = 16_000;
 
 export const ranks = [
@@ -124,11 +125,7 @@ export function startLine(game: Game, id: string, stops: Stop[]): Did {
   let next = enter({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, paid: game.at } : s)) }, 'hire', owing);
   const line: Line = { ship: id, stops, next: -1, to: from, due: game.at, from, left: game.at, cargo: [], since: game.at, loops: 0, sum: 0, began: game.at };
   next = opensStores({ ...next, company: { ...next.company!, lines: [...next.company!.lines, line] } }, stops);
-  // A ship that lies at her first port begins there.
-  const first = stops[0].at;
-  next = first !== BEST && worldAt(first) === worldAt(from)
-    ? { ...next, company: { ...next.company!, lines: next.company!.lines.map((l) => (l.ship === id ? { ...l, next: 0, to: first } : l)) } }
-    : sail(next, id, from, game.at, 0);
+  next = sail(next, id, from, game.at, 0, firstStop(game, stops, from, game.at));
   return did(tell(next, ship.name + ' has a line: ' + stops.map((s) => placeName(game, s.at)).join(', ') + '.', game.at, id), ship.name + ' has her orders.');
 }
 /** A base a line calls at keeps its ore in store from then on, and no longer in the bunker. */
@@ -157,7 +154,7 @@ export function endLine(game: Game, id: string): Did {
   const line = lineOf(game, id), ship = shipOf(game, id);
   if (!line || !ship) return no('She flies no line.');
   const back = Math.round(line.cargo.reduce((n, c) => n + c.pods * (listPrice('occator', c.goods) ?? 100), 0) / 2);
-  const next = enter({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, paid: game.at, berth: worldAt(line.to) } : s)) }, 'sold', back);
+  const next = enter(settleTrip({ ...game, oldShips: game.oldShips!.map((s) => (s === ship ? { ...s, paid: game.at, berth: worldAt(line.to) } : s)) }, id, game.at), 'sold', back);
   return did({ ...next, company: { ...next.company!, lines: next.company!.lines.filter((l) => l !== line && l.ship !== id) } },
     ship.name + ' is for hire again, at ' + cr(perDay(ship)) + ' a day.' + (aboard(line) ? ' Her cargo went for ' + cr(back) + '.' : ''));
 }
@@ -204,6 +201,18 @@ export function alerts(game: Game): Alert[] {
     const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site)), from = sourcesOf(goods);
     if (!calls.length || calls.some((l) => l.stops.some((s) => s.at === BEST || from.some((f) => f.town === s.at)))) continue;
     list.push({ id: 'source/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: baseName(deed) + ' waits for ' + goodsNames[goods].toLowerCase() + '. They are sold at ' + from.slice(0, 2).map((f) => towns[f.town].name).join(' and ') + ', and no ship on this line calls there.' });
+  }
+  // A shelf that is full of something none of her ports buys: the plant has stopped.
+  for (const deed of game.deeds) {
+    if (!deed.gallery || !served.has(deed.site)) continue;
+    const calls = c.lines.filter((l) => l.stops.some((s) => s.at === deed.site));
+    for (const { goods } of makes(game, deed)) {
+      if ((deed.gallery.store[goods] ?? 0) < shelf(deed) - 1) continue;
+      const buys = (at: string) => at === BEST || !!asTown(at) && wantsHere(asTown(at)!, goods);
+      if (calls.some((l) => l.stops.some((s) => buys(s.at)))) continue;
+      const ports = (Object.keys(towns) as (keyof typeof towns)[]).filter((t) => wantsHere(t, goods)).slice(0, 2);
+      if (ports.length) list.push({ id: 'unsold/' + deed.site + '/' + goods, about: deed.site, kind: 'base', text: 'The store at ' + baseName(deed) + ' is full of ' + goodsNames[goods].toLowerCase() + '. ' + ports.map((t) => towns[t].name).join(' and ') + (ports.length > 1 ? ' buy' : ' buys') + ' it, and no ship on this line calls there.' });
+    }
   }
   for (const line of c.lines) if (line.laid) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
   const free = freeShips(game)[0];

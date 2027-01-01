@@ -1,6 +1,6 @@
 import { wayStations } from './anchorages';
 import { bays, baseName, dayAt, isTown, swap } from './bays';
-import { HULL_WORTH, payIn } from './company';
+import { HULL_WORTH, OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
 import { siteOf } from './claims';
@@ -21,9 +21,8 @@ function daily(game: Game, t: number, dry: boolean): Game {
   let next: Game = { ...game, company: { ...game.company!, day: game.company!.day + 1 } };
   for (const old of game.deeds) {
     if (!old.gallery) continue;
-    const { deed, docking, made } = dayAt(next, old, t);
+    const { deed, docking } = dayAt(next, old, t);
     next = enter(swap(next, deed), 'docking', docking, t);
-    if (made) next = { ...next, company: { ...next.company! } };
     if (dry) continue;
     const name = baseName(deed);
     for (const bay of deed.gallery!.bays) if (bay.ready !== undefined && bay.ready > t - DAY && bay.ready <= t) next = tell(next, bays[bay.id].name + ' at ' + name + ' is open.' + (bay.id === 'habitat' ? ' Six people move in.' : ''), t, deed.site);
@@ -31,7 +30,7 @@ function daily(game: Game, t: number, dry: boolean): Game {
     if (deed.gallery!.short && !old.gallery.short) next = tell(next, name + ' runs short, and works at a slower pace.', t, deed.site);
     const hull = deed.gallery!.hull;
     if (hull && hull.ready <= t) {
-      const ship: OldShip = { id: 'ship/own/' + Math.round(hull.ready), hull: 'ox', name: hull.name, sound: 100, cost: HULL_WORTH, works: wayStations.find((w) => w.works)!.id, due: t, use: 'freighter', ready: t, paid: t, berth: siteOf(deed.site)!.near };
+      const ship: OldShip = { id: OWN_HULL + Math.round(hull.ready), hull: 'ox', name: hull.name, sound: 100, cost: HULL_WORTH, works: wayStations.find((w) => w.works)!.id, due: t, use: 'freighter', ready: t, paid: t, berth: siteOf(deed.site)!.near };
       next = tell(swap({ ...next, oldShips: [...(next.oldShips ?? []), ship] }, { ...deed, gallery: { ...deed.gallery!, hull: undefined } }), hull.name + ' left the slip at ' + name + '. We built her ourselves.', t, ship.id);
     }
   }

@@ -464,9 +464,11 @@ export interface StoryState {
   read: number;
   /** Purse when the story began, for the ending card. */
   purse: number;
-  /** The ending card has been shown. */
+  /** The sum after the first claim has been shown. */
   ended?: boolean;
-  /** Which telling of the story the chapter numbers belong to: the second has eight chapters. */
+  /** The last page has been read. */
+  whole?: boolean;
+  /** Which telling of the story the chapter numbers belong to: in the second the base is the seventh. */
   script?: number;
 }
 export interface Note {

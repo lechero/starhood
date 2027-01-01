@@ -84,7 +84,8 @@ function counter(from: Ship, place: PlaceId, advice: { text: string; pick?: stri
 }
 /** Do aboard what the Belt board says, or wait for what is under way. */
 function aboard(ship: Ship, step: Step): Ship | string {
-  if (step.move) return next(ship, doStep(ship.game, step), step.move);
+  if (step.company && !step.company.move) return 'Takes a choice: ' + step.text;
+  if (step.move || step.company) return next(ship, doStep(ship.game, step), step.move ?? step.company!.label);
   const stop = pipStop(ship.game);
   return stop ? wait(ship, stop.until - ship.game.at + 1) : 'Nothing to wait for: ' + step.text;
 }
