@@ -1,3 +1,4 @@
+import { sheet } from './upgrades';
 import { captainOf } from './captains';
 import { siteOf, sites, trueReserve } from './claims';
 import { hires, has, looking, stationNames } from './crew';
@@ -109,6 +110,6 @@ export function holdsTrue(game: Game, rumour: Rumour) {
   // A posting is on that board today, and nobody has taken it.
   if (kind === 'job') return townIds.some((t) => board(game, t).some((o) => o.id === key));
   // She is the one working the lane, and a full hold does draw her.
-  const full: Game = { ...game, hold: [{ goods: 'machinery', pods: 20 }] };
+  const full: Game = { ...game, hold: [{ goods: 'machinery', pods: sheet(game).pods }] };
   return abroad(game, dayOf(game.at)).name === key && meetingChance(full) > meetingChance({ ...game, hold: [], cabins: [] });
 }

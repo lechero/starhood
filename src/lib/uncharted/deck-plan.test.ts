@@ -1,3 +1,4 @@
+import { stowage } from './pods';
 import { describe, expect, it } from 'vitest';
 import { officers } from './crew';
 import { deckPlan, hitRooms, planKeys, rooms, told, PLAN_HEIGHT, PLAN_WIDTH, type PlanGame } from './deck-plan';
@@ -70,7 +71,9 @@ describe('the rooms of the deck plan', () => {
     expect(bare.filter((r) => r.state === 'dashed').map((r) => r.id).sort()).toEqual([...added].sort());
     expect(rooms(all(3)).every((r) => r.state === 'fitted')).toBe(true);
     expect(room(one('hold', 1), 'racks-upper').state).toBe('fitted');
-    expect(room(one('hold', 2), 'racks-outboard').state).toBe('dashed');
+    expect(room(one('hold', 1), 'racks-outboard').state).toBe('dashed');
+    expect(room(one('hold', 2), 'racks-outboard')).toMatchObject({ state: 'fitted', count: 12 });
+    expect(room(one('hold', 3), 'racks-outboard').count).toBe(24);
     expect(room(one('cabins', 1), 'cabin-ring').state).toBe('dashed');
     expect(room(one('cabins', 1), 'cabins').count).toBe(6);
   });
@@ -107,10 +110,13 @@ describe('the rooms of the deck plan', () => {
   });
 
   it('shows what is loaded, who is aboard and which craft hang in the cradles', () => {
-    const game = { ...all(3), hold: [{ goods: 'food' as const, pods: 31 }] };
-    expect(room(game, 'racks').used).toBe(20);
-    expect(room(game, 'racks-upper').used).toBe(11);
-    expect(room(game, 'racks-outboard').used).toBe(0);
+    for (const pods of [0, 9, 31, 47, 64]) {
+      const game = { ...all(3), hold: [{ goods: 'machinery' as const, pods }] };
+      const used = ['racks', 'racks-upper', 'racks-outboard'].map((id) => room(game, id).used!);
+      expect(used.reduce((n, v) => n + v, 0)).toBe(pods);
+      used.forEach((n, i) => expect(n).toBeLessThanOrEqual([32, 8, 24][i]));
+    }
+    expect(room({ ...all(0), hold: [{ goods: 'machinery' as const, pods: 7 }] }, 'racks').line).toContain('She carries a quad, a double and a single.');
     expect(room(newGame(7), 'bunks').used).toBe(newGame(7).crew.length);
     expect(room(newGame(7), 'cradles').used).toBe(newGame(7).craft.length);
   });
@@ -137,6 +143,16 @@ describe('the deck plan as a drawing', () => {
       expect(svg.match(/<svg /g)).toHaveLength(1);
       expect(svg).toContain('viewBox="0 0 1200 520"');
     }
+  });
+
+  it('draws every pod once from above, as long as it is', () => {
+    const game = { ...all(3), hold: [{ goods: 'machinery' as const, pods: 11 }, { goods: 'food' as const, pods: 5 }] };
+    const above = deckPlan(game).parts.filter((p) => p.id.startsWith('dp-racks')).flatMap((p) => p.marks)
+      .filter((m) => m.is === 'rect' && m.k === 'cell on' && m.y > 380) as { w: number; y: number }[];
+    const pods = stowage(game.hold, 3).flat();
+    expect(above).toHaveLength(pods.length);
+    // A quad covers the gaps between its four places too.
+    expect(above.map((m) => Math.round((m.w + 4) / 19.18)).sort()).toEqual(pods.map((pod) => pod.size).sort());
   });
 
   it('keeps every mark on the sheet', () => {

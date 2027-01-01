@@ -50,7 +50,7 @@ describe('T8: goods and prices', () => {
     expect(game.purse - bought.purse).toBe(quoteBuy(game, 'highport', 'machinery', 5));
     expect(usedPods(bought)).toBe(5);
     expect(bought.purse).toBe(balance(bought));
-    expect(refusal(buy(game, 'highport', 'machinery', 21))).toMatch(/room for 20 more pods/);
+    expect(refusal(buy(game, 'highport', 'machinery', 33))).toMatch(/room for 32 more pods/);
     expect(refusal(buy({ ...game, purse: 100 }, 'highport', 'machinery', 5))).toMatch(/cr short for 5 pods/);
     expect(refusal(buy(game, 'highport', 'ice', 1))).toMatch(/does not sell water ice/);
     const there = sailTo(ok(payBerth(bought)), 'shackleton', 1.1);
@@ -68,9 +68,12 @@ describe('T8: goods and prices', () => {
       const last = quoteSell(game, 'phobos-yard', 'propellant', pods)! - quoteSell(game, 'phobos-yard', 'propellant', pods - 1)!;
       expect(last / first, pods + ' pods').toBeGreaterThanOrEqual(2 / 3 - 0.01);
     }
-    // A full hold of 20 pods moves it by a seventh.
+    // Twenty pods move it by a seventh, and the thirty-two of a full hold by a fifth.
     const twenty = quoteSell(game, 'phobos-yard', 'propellant', 20)! - quoteSell(game, 'phobos-yard', 'propellant', 19)!;
     expect(twenty / first).toBeGreaterThan(0.85);
+    const full = quoteSell(game, 'phobos-yard', 'propellant', 32)! - quoteSell(game, 'phobos-yard', 'propellant', 31)!;
+    expect(full / first).toBeGreaterThan(0.76);
+    expect(full / first).toBeLessThan(0.84);
     // Bought, it rises by a third at most. Ten pods are compared with ten, so the rounding to whole credits does not show.
     const dear = quoteBuy(at('shackleton'), 'shackleton', 'propellant', 200)! - quoteBuy(at('shackleton'), 'shackleton', 'propellant', 190)!;
     expect(dear / (10 * quoteBuy(at('shackleton'), 'shackleton', 'propellant', 1)!)).toBeLessThanOrEqual(4 / 3 + 0.02);

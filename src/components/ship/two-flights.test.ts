@@ -77,7 +77,7 @@ it('gives Windfall a ship, a save and an orders book of her own, and no word of 
   expect(unchartedProfile.ordersKey).toBe('starhood:uncharted-orders');
   expect(UNCHARTED_KEY).not.toBe(SHIP_KEY);
   expect(UNCHARTED_ORDERS_KEY).not.toBe(ORDERS_KEY);
-  expect(unchartedProfile.ship).toMatchObject({ hull: 'magpie', name: 'Windfall', class: 'Magpie', lengthM: 140, dryKg: 8_000, tankKg: 12_000, pods: 20, shuttles: 1 });
+  expect(unchartedProfile.ship).toMatchObject({ hull: 'magpie', name: 'Windfall', class: 'Magpie', lengthM: 140, dryKg: 8_000, tankKg: 12_000, pods: 32, shuttles: 1 });
   expect([...unchartedProfile.ship.drives]).toEqual([1, 1.5]);
   expect(unchartedProfile.fleet).toBe('none');
   expect(unchartedProfile.freeFuel).toBe(false);

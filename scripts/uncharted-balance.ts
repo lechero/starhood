@@ -67,7 +67,7 @@ function play(captain: Captain, seed: number, fleet: boolean): Played {
       const fitted = upgrade(ship.game, 'phobos-yard', 'hold');
       if (!('no' in fitted)) {
         ship = { ...ship, game: fitted.game };
-        out.refit = 'Hold to 28 pods at Phobos Yard';
+        out.refit = 'Hold to 40 pods at Phobos Yard';
       }
     }
     let run = voyage(ship, captain, to, fly);

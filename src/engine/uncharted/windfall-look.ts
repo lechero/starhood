@@ -1,3 +1,4 @@
+import type { Load } from '../../lib/uncharted/pods';
 import type { LineId, Tier } from '../../lib/uncharted/types';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
 
@@ -9,8 +10,10 @@ import type { VisitorBerth } from '../../lib/uncharted/visitors';
 /** What a Wren carries, or that she is away from her cradle. */
 export type CradleLook = 'empty' | 'one' | 'two' | 'cabin' | 'drill' | 'away';
 export interface WindfallLook {
-  /** Pods in the hold: twenty on her first racks, up to forty-eight with every rack row. */
+  /** Pods in the hold: thirty-two in the racks she is built with, up to sixty-four with every rack a yard adds. */
   pods: number;
+  /** What those pods hold, lot by lot. Left out: a mixed load of as many. */
+  cargo?: readonly Load[];
   /** The ships in company, by name. `hulls` when they are not the two cutters of a booked escort. */
   escorts?: { lead: string; wing: string; hulls?: readonly { name: string; hull: 'Magpie' | 'Courier' | 'Cutter' | 'Hauler'; paint: string }[] };
   /** Port cradle, then starboard, then the two a yard adds ahead of them. Nothing: no craft is kept there. */
@@ -63,6 +66,7 @@ export function lookKey(look: WindfallLook) {
     : '';
   return [
     Math.max(0, Math.round(look.pods)),
+    look.cargo?.map(({ goods, pods }) => goods + '=' + pods).join(','),
     look.cradles.map((cradle) => cradle ?? '-').join(','),
     look.escorts?.lead, look.escorts?.wing,
     look.escorts?.hulls?.map(({ name, hull, paint }) => name + '=' + hull + paint).join(','),

@@ -26,9 +26,11 @@ import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
 import { displayDesign, registry } from '../../lib/flight/registry';
 import { shipModel } from '../../lib/flight/ship-model';
+import { mixedLoad } from '../../lib/uncharted/pods';
 import { magpie } from '../../lib/uncharted/ship';
+import { cargoDeck } from './cargo-handling';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
-import { bellShutters, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
+import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
 import { makeWren, wrenParts } from './wren';
 import { makeShuttleFlight } from './shuttle-flight';
@@ -38,20 +40,23 @@ import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } f
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
 // frame the view flies Aurora in. On it ride what her game says of her: the
-// pods on her racks, her Wrens in the cradles with a lamp to each, the guns on
-// her mounts, what the yards have added, what a fight has left and the shell
+// pods in her racks and the arm that lifts them, her Wrens in the cradles with
+// a lamp to each, the guns on her mounts, what the yards have added, what a fight has left and the shell
 // of a shield once she has one. She carries no flight deck and no drill
 // battery, so those answers are empty.
 
-const PODS = 20;
+/** What her first racks hold. On the chart a fuller ship looks as full as that. */
+const PODS = magpie.pods;
 const paint = registry.Magpie.paint,
   teal = parseInt(paint.slice(1), 16);
-const mesh = (pods: number, detail: 'display' | 'symbol') =>
-  shipModel(displayDesign('Magpie', Math.min(pods, PODS) / PODS), paint, detail);
+/** Her hull without the pods and the arm, which are parts that move. */
+const bare = () => shipModel({ ...displayDesign('Magpie', 0), live: true }, paint, 'display');
+/** Her sign on the chart, with her load drawn on it. */
+const sign = (pods: number) => shipModel(displayDesign('Magpie', registry.Magpie.hold * Math.min(1, pods / PODS)), paint, 'symbol');
 
 /** Her hull from stern to bow and across, in the units of her own frame. */
 function extent() {
-  const { vertices } = mesh(0, 'display');
+  const { vertices } = bare();
   let aft = Infinity,
     fore = -Infinity,
     beam = 0;
@@ -196,16 +201,15 @@ function make(dot: Texture): PlayerHull {
   ship.add(frame);
 
   const shapes = new Map<string, BufferGeometry>();
-  const shape = (pods: number, detail: 'display' | 'symbol') => {
-    const model = mesh(pods, detail);
-    const key = detail + '/' + model.vertices.length + '/' + Math.round((8 * Math.min(pods, PODS)) / PODS);
+  const shape = (key: string, model: () => ReturnType<typeof bare>) => {
     let made = shapes.get(key);
-    if (!made) shapes.set(key, (made = hullGeometry(model)));
+    if (!made) shapes.set(key, (made = hullGeometry(model())));
     return made;
   };
-  const hull = new Mesh(shape(0, 'display'), material);
+  const charted = (pods: number) => shape('sign/' + Math.round((8 * Math.min(pods, PODS)) / PODS), () => sign(pods));
+  const hull = new Mesh(shape('hull', bare), material);
   hull.name = magpie.name + ' · ' + magpie.registry;
-  const symbol = new Mesh(shape(0, 'symbol'), material);
+  const symbol = new Mesh(charted(0), material);
   symbol.visible = false;
   frame.add(hull, symbol);
 
@@ -264,6 +268,13 @@ function make(dot: Texture): PlayerHull {
   const radiators = radiatorHeat();
   hull.add(radiators.root);
 
+  const boards = new Mesh(nameBoards(magpie.name), material);
+  boards.name = 'Name boards';
+  hull.add(boards);
+
+  const deck = cargoDeck(material);
+  hull.add(deck.root);
+
   // Shutters across her bells. They stay open until a view says what her drive is doing.
   const shutters = new Mesh(bellShutters(), material);
   shutters.name = 'Bell shutters';
@@ -272,7 +283,11 @@ function make(dot: Texture): PlayerHull {
 
   let shown = -1,
     hurt = 0,
-    shielded = false;
+    shielded = false,
+    // The arm works for whoever watches: once a view keeps time for her, her drive is out and her game has said what she carries.
+    timed = false,
+    burning = false,
+    found = false;
   // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
   const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
   let before: readonly (CradleLook | undefined)[] | undefined;
@@ -341,12 +356,12 @@ function make(dot: Texture): PlayerHull {
     shown = windfallLookVersion();
     const look = windfallLook(),
       dress = dressOf(look),
-      pods = Math.max(0, Math.round(look.pods)),
-      extra = Math.max(0, pods - PODS);
+      pods = Math.max(0, Math.round(look.pods));
     formUp(look.escorts);
-    hull.geometry = shape(pods, 'display');
-    symbol.geometry = shape(pods, 'symbol');
-    wear('Yard work', Object.values(dress).join('') + '/' + extra, () => windfallDress(dress, extra, teal));
+    symbol.geometry = charted(pods);
+    deck.show(look.cargo ?? mixedLoad(pods), dress.hold, timed && found && !burning && hull.visible);
+    found = shown > 0;
+    wear('Yard work', Object.values(dress).join(''), () => windfallDress(dress, teal));
 
     const parts = look.fit ?? magpieStart.fit,
       fitted = Object.keys(parts)
@@ -366,7 +381,7 @@ function make(dot: Texture): PlayerHull {
     );
 
     hurt = hurtOf(look.hull);
-    wear('Battle damage', hurt ? String(hurt) : '', () => windfallDamage(hurt as 1 | 2 | 3, mesh(0, 'display').lights, teal));
+    wear('Battle damage', hurt ? String(hurt) : '', () => windfallDamage(hurt as 1 | 2 | 3, bare().lights, teal));
     vent.root.visible = hurt >= 3;
     shielded = !!look.shield;
 
@@ -407,7 +422,7 @@ function make(dot: Texture): PlayerHull {
   return {
     ship,
     hull: hull as unknown as { material: ShaderMaterial } as PlayerHull['hull'],
-    engines: mesh(0, 'display').engines.map((y) => y * fit),
+    engines: bare().engines.map((y) => y * fit),
     craft: { root: boats, tracked: [], update: () => {} } as unknown as PlayerHull['craft'],
     drill: { battery: nothing, update: () => {} },
     shields: {
@@ -429,7 +444,12 @@ function make(dot: Texture): PlayerHull {
       // Her own hurt comes with her look, not with the grid of the ship the view was built for.
       update(_damage: unknown, dt: number, _viewport: number, still = false) {
         dressed();
-        const flying = [fly(dt, still), hull.visible && radiators.tick(dt, still)].some(Boolean);
+        timed = true;
+        const flying = [
+          fly(dt, still),
+          deck.tick(dt, still || burning || !hull.visible),
+          hull.visible && radiators.tick(dt, still),
+        ].some(Boolean);
         vent.root.visible = hurt >= 3;
         if (hurt < 3 || still || !hull.visible) return flying;
         vent.tick(dt);
@@ -449,7 +469,8 @@ function make(dot: Texture): PlayerHull {
     dress: () => dressed(),
     // Her bells are dark while she is not burning: the shutters close, and the view's drive lamps go out with them.
     bells(drive: number) {
-      shutters.visible = !(drive > 0.001);
+      burning = drive > 0.001;
+      shutters.visible = !burning;
       return Math.min(1, Math.max(0, drive) / 0.04);
     },
     dispose() {
@@ -462,6 +483,8 @@ function make(dot: Texture): PlayerHull {
       shield.material.dispose();
       vent.dispose();
       radiators.dispose();
+      boards.geometry.dispose();
+      deck.dispose();
       shutters.geometry.dispose();
       material.dispose();
     },
@@ -481,9 +504,9 @@ export const windfallHull: PlayerHullSpec = {
   make,
   *parts(moored) {
     const { pods, fit } = windfallLook();
-    mesh(pods, 'display');
+    bare();
     yield;
-    mesh(pods, 'symbol');
+    sign(pods);
     const parts = (fit ?? magpieStart.fit) as Record<string, string>;
     const guns = gunsOf(parts);
     if (guns) stock(gunsKey(parts), () => guns);

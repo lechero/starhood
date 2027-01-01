@@ -13,17 +13,17 @@ it('follows Pip from the first two postings to loading, reserving each space onl
   const [survey, machinery] = firstOffers;
   expect(view()).toBe('postings');
   game = ok(accept(game, machinery));
-  expect(jobSpace(game)).toEqual({ pods: 8, cabins: 4 });
-  expect(jobHold(game, { ...machinery, pods: 9 })).toContain('you have 8');
+  expect(jobSpace(game)).toEqual({ pods: 20, cabins: 4 });
+  expect(jobHold(game, { ...machinery, pods: 21 })).toContain('you have 20');
   expect(view()).toBe('postings');
   game = ok(accept(game, survey));
   expect(view()).toBe('hand');
   expect(counterAction(game.jobs[0], 'highport')).toBe('load');
-  expect(jobSpace(game)).toEqual({ pods: 8, cabins: 0 });
+  expect(jobSpace(game)).toEqual({ pods: 20, cabins: 0 });
   game = ok(load(game, machinery.id));
-  expect(jobSpace(game)).toEqual({ pods: 8, cabins: 0 });
+  expect(jobSpace(game)).toEqual({ pods: 20, cabins: 0 });
   game = ok(cancel(game, survey.id));
-  expect(jobSpace(game)).toEqual({ pods: 8, cabins: 4 });
+  expect(jobSpace(game)).toEqual({ pods: 20, cabins: 4 });
 });
 
 it('offers delivery at the right port and keeps ship contracts for hard docking', () => {

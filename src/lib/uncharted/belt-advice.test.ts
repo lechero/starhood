@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { buyParts, cutRoom, raiseRig } from './bases';
 import { bestRock, busyStep, ceresStep, craftOut, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice, pipStop, rockWork, stepKit } from './belt-advice';
@@ -105,7 +106,7 @@ describe('Pip at Occator Exchange', () => {
     let game: Game = { ...paid(at(7, 'occator', 9_000)), deeds: [{ site: id, day: 0, price: 800, taken: 0, state: 'held' }] };
     const next = () => tick(game, facts(game.busy!.until + 1, 'ceres', 'parked'));
     expect(occatorAdvice(game, 'yard')).toMatchObject({ pick: 'parts', text: expect.stringContaining('3 machinery, 3 metals, 1 power cell') });
-    expect(occatorAdvice({ ...game, hold: stow([], 'ice', 18, 0) }, undefined)).toMatchObject({ door: 'exchange', text: expect.stringContaining('We need the room') });
+    expect(occatorAdvice({ ...game, hold: stow([], 'ice', magpie.pods - 2, 0) }, undefined)).toMatchObject({ door: 'exchange', text: expect.stringContaining('We need the room') });
     game = ok(buyParts(game, RIG));
     expect(ceresStep(game)).toMatchObject({ at: 'aboard', move: 'rig', pick: id });
     game = ok(raiseRig(game, id));
@@ -177,7 +178,7 @@ describe('Pip with a base to look after', () => {
     expect(ceresStep(base(10))).toBeUndefined();
     expect(ceresStep({ ...base(10), hold: stow([], 'hydrate', 12, 0) })).toMatchObject({ at: 'exchange', pick: 'hydrate' });
     // No room in the hold: nothing to bring it up in.
-    expect(ceresStep({ ...base(24), hold: stow([], 'ice', 28, 0) })?.move).not.toBe('fetch');
+    expect(ceresStep({ ...base(24), hold: stow([], 'ice', magpie.pods, 0) })?.move).not.toBe('fetch');
   });
 });
 

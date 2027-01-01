@@ -1,3 +1,4 @@
+import { magpie } from '~/lib/uncharted/ship';
 import { expect, it } from 'vitest';
 import { berthFor, dismiss, hire, hires, payOff } from '~/lib/uncharted/crew';
 import { buy, quoteSell, sell, stow } from '~/lib/uncharted/goods';
@@ -8,7 +9,7 @@ import { dealQuote } from './deal-quote';
 
 it('quotes the actual purchase at every exchange, including partial loads and the next price', () => {
   for (const town of townIds) {
-    const game = { ...lying(town), hold: stow([], 'food', 13), purse: 50000 };
+    const game = { ...lying(town), hold: stow([], 'food', magpie.pods - 7), purse: 50000 };
     for (const goods of towns[town].sells) {
       const offer = dealQuote(game, town, goods, 10, false);
       expect(offer.pods).toBe(7);

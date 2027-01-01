@@ -129,7 +129,7 @@ describe('the way out of a cradle and back', () => {
   it('keeps the craft clear of the ship all the way, whatever the yards have added', () => {
     const full = Object.fromEntries(dressLines.map((line) => [line, 3])) as Dress;
     const hull = classHull(displayDesign('Magpie', registry.Magpie.hold), paint, 'display', 8).vertices,
-      dress = windfallDress(full, 28, paint)!.attributes.position.array;
+      dress = windfallDress(full, paint)!.attributes.position.array;
     // A Wren with any load, as a box about her middle: half her length, her width and her height.
     const boat = makeWren();
     let [long, wide, high] = [0, 0, 0];

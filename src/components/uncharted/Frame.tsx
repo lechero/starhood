@@ -40,6 +40,7 @@ import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
 import { cr, DAY, daysOf, ledgerKinds, townIds, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { podWords, stowage } from '~/lib/uncharted/pods';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
 import { Advisor, Pip, StoryCard, tipWord } from './Pip';
@@ -664,6 +665,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, change, now, fuel, ui, last, passTime } = usePlay(() => props.deck, () => props.ui);
   const reports = createMemo(() => game().rumours.filter((r) => rumourTarget(r, game().at)));
   const s = () => sheet(game());
+  const stowed = createMemo(() => stowage(game().hold, tierOf(game(), 'hold')));
   const town = () => game().call?.town;
   const station = createMemo(() => {
     const here = town();
@@ -803,6 +805,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   createEffect(
     () => ({
       pods: usedPods(game()),
+      cargo: game().hold.map(({ goods, pods }) => ({ goods, pods })),
       // The intercept chart positions and names the two escorts itself.
       escorts: game().meeting ? undefined : inFormation(game()) ? escort(game().convoy!) : crossing() ? partnerHulls(game()) : undefined,
       cradles: cradleLooks(game(), sheet(game()).cradles, props.ui.ashore()),
@@ -1191,10 +1194,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <h3>In the hold · {usedPods(game())} of {s().pods} pods</h3>
               <ul class="uc-list">
                 <For each={game().hold} fallback={<li>Empty.</li>}>
-                  {(lot) => (
+                  {(lot, i) => (
                     <li>
                       <small>{lot.job ? 'For a job: not yours to sell' : lot.cost ? 'Yours · cost ' + cr(lot.cost) : 'Yours · dug'}</small>
-                      {lot.pods} pods of {goodsNames[lot.goods].toLowerCase()}
+                      {lot.pods} pods of {goodsNames[lot.goods].toLowerCase()} <small>{podWords(stowed()[i()] ?? [])}</small>
                     </li>
                   )}
                 </For>

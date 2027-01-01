@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { baseOf, buyParts, cutRoom, kitPrice, partPrices, partTowns, raiseRig, rigHold, roomHold } from './bases';
@@ -47,7 +48,7 @@ describe('parts', () => {
     expect(some.purse - bought.purse).toBe(kitPrice({ machinery: 2, cells: 1 }));
     expect(refusal(buyParts(bought, RIG))).toMatch(/in the hold/);
     expect(refusal(buyParts({ ...some, purse: 100 }, RIG))).toMatch(/short/);
-    expect(refusal(buyParts(stock(some, { ice: 15 }), RIG))).toMatch(/has room for/);
+    expect(refusal(buyParts(stock(some, { ice: magpie.pods - 5 }), RIG))).toMatch(/has room for/);
     expect(refusal(buyParts({ ...some, call: { ...some.call!, town: 'highport' } }, RIG))).toMatch(/Occator Exchange and Rheasilvia Works/);
   });
   it('cost more than any exchange in Sol pays, so nobody can live off carrying them', () => {

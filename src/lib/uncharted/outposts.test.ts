@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MIN_TOLL } from '../world/encounters';
@@ -131,10 +132,11 @@ describe('B6: an outpost on a claim', () => {
   });
   it('is collected when she lies at the world of the site: into free pods, her own goods at no cost, with loading time', () => {
     const site = 'dantu-flats';
-    const full = later(standing(owner('occator', 4, site), site), 10);
+    // Twelve pods of food are in the way, so the hold takes twenty of the twenty-four.
+    const filled = later(standing(owner('occator', 4, site), site), 10),
+      full = { ...filled, hold: stow([], 'food', magpie.pods - 20, 300) };
     expect(collectHold(full, site)).toBeUndefined();
     const taken = ok(collect(full, site));
-    // The hold takes twenty of the twenty-four.
     expect(ownPods(taken, 'hydrate')).toBe(20);
     expect(ownCost(taken, 'hydrate')).toBe(0);
     expect(deedOf(taken, site).outpost!.pods).toBe(4);
@@ -149,7 +151,7 @@ describe('B6: an outpost on a claim', () => {
     // They sell like anything she dug herself.
     const sold = ok(sell(taken, 'occator', 'hydrate', 20));
     expect(sold.purse).toBeGreaterThan(taken.purse);
-    expect(ok(collect(sold, site)).hold).toEqual(stow([], 'hydrate', 4));
+    expect(ok(collect(sold, site)).hold).toEqual(stow(full.hold, 'hydrate', 4));
     // And the outpost goes on digging what the ground still holds.
     expect(deedOf(later(ok(collect(sold, site)), 2), site).outpost!.pods).toBe(12);
   });
@@ -173,7 +175,7 @@ describe('B6: an outpost on a claim', () => {
     expect(deedOf(mars, site).outpost!.pods).toBe(BUNKER);
     const back = sailTo({ ...mars, call: { ...mars.call!, berthPaid: true } }, 'occator', 34);
     expect(deedOf(back, site).outpost!.pods).toBe(BUNKER);
-    expect(ownPods(ok(collect(back, site)), 'hydrate')).toBe(20);
+    expect(ownPods(ok(collect(back, site)), 'hydrate')).toBe(BUNKER);
   });
   it('changes nothing between two tellings of the clock when nothing happened, so no screen is drawn again for it', () => {
     const full = later(standing(owner('occator', 4, 'dantu-flats'), 'dantu-flats'), 10);
@@ -186,7 +188,7 @@ describe('B6: an outpost on a claim', () => {
   });
   it('starts the drill again from the hour room is made, not from the day the bunker filled', () => {
     const site = 'dantu-flats';
-    const full = later(standing(owner('occator', 4, site), site), 30);
+    const full = { ...later(standing(owner('occator', 4, site), site), 30), hold: stow([], 'food', magpie.pods - 20) };
     const emptied = ok(collect(full, site));
     expect(deedOf(emptied, site).outpost!.pods).toBe(4);
     expect(deedOf(later(emptied, 0.1), site).outpost!.pods).toBe(4);
@@ -201,7 +203,7 @@ describe('B6: an outpost on a claim', () => {
     const hold = sellBackHold(full, deedOf(full, site));
     expect(hold).toBe('The bunker at Dantu Flats holds 24 pods. Bring them up first.');
     expect(refusal(sellBack(full, site))).toBe(hold);
-    const emptied = ok(collect(ok(collect(full, site)).hold.length ? { ...ok(collect(full, site)), hold: [] } : full, site));
+    const emptied = ok(collect(full, site));
     expect(deedOf(emptied, site).outpost!.pods).toBe(0);
     expect(sellBackHold(emptied, deedOf(emptied, site))).toBeUndefined();
     const back = ok(sellBack(emptied, site));

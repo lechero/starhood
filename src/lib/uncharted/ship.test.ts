@@ -51,7 +51,7 @@ describe('H1: the ship is one record', () => {
     for (const row of [...shipRows(), ...craftRows()]) expect(guide, row).toContain(row);
   });
   it('makes the trips the guide lists, by the real planner', () => {
-    const loaded = { ...newGame(1), hold: stow([], 'food', 20, 0) };
+    const loaded = { ...newGame(1), hold: stow([], 'food', magpie.pods, 0) };
     for (const [from, to] of tripPairs) {
       const row = tripRow(from, to, DEC_2026, loaded, [...magpie.drive]);
       expect(row).not.toContain('no course');

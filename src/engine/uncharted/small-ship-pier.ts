@@ -116,8 +116,8 @@ function lighterAt(time: number, out: Vector3) {
 
 // Who can lie at the pier, and with how much on board.
 const berthed = {
-  trader: { hull: 'Magpie', paint: '#efa631', load: 1 },
-  lighter: { hull: 'Magpie', paint: '#ee6244', load: 0.75 },
+  trader: { hull: 'Magpie', paint: '#efa631', load: registry.Magpie.hold },
+  lighter: { hull: 'Magpie', paint: '#ee6244', load: 0.75 * registry.Magpie.hold },
   courier: { hull: 'Courier', paint: registry.Courier.paint, load: 4 },
   cutter: { hull: 'Cutter', paint: registry.Cutter.paint, load: 0 },
 } as const satisfies Record<VisitorBerth, { hull: 'Magpie' | 'Courier' | 'Cutter'; paint: string; load: number }>;

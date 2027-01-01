@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import type { GameFacts } from '../flight/deck-profile';
 import { holdsTrue, round, rumoursAt, ROUNDS_A_CALL } from './bar';
@@ -35,7 +36,7 @@ describe('the opening', () => {
     expect(wagesPerDay(game)).toBe(34);
     expect(game.craft).toEqual([{ kind: 'wren', name: 'Wren One' }]);
     expect(chapterOf(game)?.title).toBe('Papers');
-    expect(sheet(game)).toMatchObject({ pods: 20, cabins: 4, tankKg: 12_000, drives: [1, 1.5], provisionsDays: 120, cradles: 2, hullPoints: 60 });
+    expect(sheet(game)).toMatchObject({ pods: 32, cabins: 4, tankKg: 12_000, drives: [1, 1.5], provisionsDays: 120, cradles: 2, hullPoints: 60 });
   });
   it('weighs her frame, her load and the heads aboard', () => {
     const game = newGame(1);
@@ -119,7 +120,7 @@ describe('the exchange', () => {
     expect(sold.hold).toEqual([{ goods: 'machinery', pods: 5, job: 'job-1' }]);
     expect(sold.purse).toBeGreaterThan(OPENING_PURSE);
     expect(sold.purse).toBe(balance(sold));
-    expect(refusal(buy(game, 'highport', 'food', 99))).toMatch(/room for 5 more/);
+    expect(refusal(buy(game, 'highport', 'food', 99))).toMatch(/room for 17 more/);
   });
   it('makes every listed run pay for itself in one direction', () => {
     const game = lying();
@@ -171,7 +172,7 @@ describe('jobs', () => {
   });
   it('says the one reason a job cannot be taken', () => {
     const game = lying();
-    const full = { ...game, hold: stow([], 'food', 15, 0) };
+    const full = { ...game, hold: stow([], 'food', magpie.pods - 5, 0) };
     expect(jobHold(full, firstOffers[1])).toMatch(/needs 12 free pods and you have 5/);
     const cabins = { ...game, cabins: [{ job: 'x', kind: 'miners' as const, heads: 3 }] };
     expect(jobHold(cabins, firstOffers[0])).toMatch(/No cabin free/);
@@ -194,7 +195,7 @@ describe('jobs', () => {
     game = tick(tick(game, at(HOUR, 'earth', 'accelerating')), at(DAY, 'moon'));
     const sum = settlement(game, game.jobs[0]);
     expect(sum.tip).toBe(Math.round(sum.base * 0.15));
-    const cramped = { ...game, hold: stow([], 'food', 19, 0) };
+    const cramped = { ...game, hold: stow([], 'food', magpie.pods - 1, 0) };
     expect(settlement(cramped, cramped.jobs[0]).tip).toBe(0);
   });
   it('gives a job back at its port for nothing either way', () => {
@@ -406,8 +407,8 @@ describe('claims', () => {
     game = settleDigs({ ...game, at: game.at + 10 * DAY });
     expect(freePods(game)).toBe(0);
     expect(game.craft[0].away).toBeUndefined();
-    expect(game.deeds[0].taken).toBe(20);
-    expect(game.tally.dug).toBe(20);
+    expect(game.deeds[0].taken).toBe(magpie.pods);
+    expect(game.tally.dug).toBe(magpie.pods);
     const sold = ok(sell(game, 'occator', 'ice', 20));
     expect(sold.tally.oreSold).toBe(20);
     expect(sold.ledger[0].kind).toBe('Ore');

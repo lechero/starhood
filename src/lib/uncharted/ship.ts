@@ -13,7 +13,7 @@ export const magpie = {
   metres: 140,
   dryKg: 8_000,
   tankKg: 12_000,
-  pods: 20,
+  pods: 32,
   cabins: 4,
   bunks: 6,
   drive: [1, 1.5],

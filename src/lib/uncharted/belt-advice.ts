@@ -180,7 +180,7 @@ export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg:
   if (!game.tally.refits && racks.next === 1 && racks.price! <= spare) {
     return shoreSay({
       at: 'yard', pick: 'hold',
-      text: 'Under Upgrades, fit Hold tier 1 for ' + cr(racks.price!) + '. Eight more pods means food of our own on top of the freight.',
+      text: 'Under Upgrades, fit Hold tier 1 for ' + cr(racks.price!) + '. Eight more pods means more food of our own on top of the freight.',
       lead: 'We can spare ' + cr(spare) + ' after fuel and stores. More racks pay for themselves at Ceres. Let’s see the yard.',
     }, place);
   }

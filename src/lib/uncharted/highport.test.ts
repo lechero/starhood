@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { expect, it } from 'vitest';
 import { castOffHold, tick, wentAshore } from './game';
 import { stow } from './goods';
@@ -73,7 +74,7 @@ it('gets from the berth to a ship ready for the Moon in two counters, one load a
 
 it('skips unavailable work and stays out of other counters, ports and free play', () => {
   const paid = ok(payBerth(start()));
-  const full = { ...paid, hold: stow([], 'food', 20, 0) };
+  const full = { ...paid, hold: stow([], 'food', magpie.pods, 0) };
   expect(tip(full, 'jobs')?.pick).toBe('first-survey');
   expect(tip(full, 'jobs')?.text).not.toContain('both');
   expect(tip(paid, 'bar')).toBeUndefined();

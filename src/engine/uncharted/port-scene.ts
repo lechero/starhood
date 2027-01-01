@@ -82,7 +82,7 @@ interface Spec {
   sparks?: XYZ[];
   /** A dark moon under the yard: its middle in metres and its size. */
   moon?: { at: XYZ; radius: number };
-  /** Pods on her racks, of twenty. */
+  /** Pods on her racks, of thirty-two. */
   pods?: number;
   stars?: number;
   /** The colour of the sky, where the port rides in one. */

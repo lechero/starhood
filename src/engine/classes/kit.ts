@@ -44,8 +44,9 @@ export const quality = (detail: Detail): Q =>
       ? { detail, step: 9, k: 2, seg: 12, fine: false, mid: true }
       : { detail, step: 30, k: 1, seg: 8, fine: false, mid: false };
 
-// What a builder is handed: the mesh, the quality and the visible fit.
-export type Ctx = Q & { b: HullBuilder; paint: number; battery?: Battery; module?: Module; racks: number };
+// What a builder is handed: the mesh, the quality and the visible fit. A live
+// hull is drawn without the parts her own model moves.
+export type Ctx = Q & { b: HullBuilder; paint: number; battery?: Battery; module?: Module; racks: number; live?: boolean };
 // What it hands back: the drive axes across the stern and the running lights.
 export type Built = { engines: number[]; lights: Vec3[] };
 
@@ -697,17 +698,25 @@ const font: Record<string, string> = {
   B: '110101110101110',
   C: '111100100100111',
   D: '110101101101110',
+  E: '111100110100111',
   F: '111100110100100',
   G: '111100101101111',
   H: '101101111101101',
+  I: '111010010010111',
   K: '101101110101101',
   L: '100100100100111',
   M: '101111101101101',
+  N: '110101101101101',
+  O: '111101101101111',
   P: '111101111100100',
+  R: '111101110101101',
   S: '111100111001111',
   T: '111010010010010',
+  U: '101101101101111',
   V: '101101101101010',
+  W: '101101101111101',
   X: '101101010101101',
+  Y: '101101010010010',
 };
 export function stencil(c: Ctx, text: string, s: number, y: number, z: number, size: number, tone = white) {
   if (!c.fine) return;
@@ -727,5 +736,19 @@ export function stencil(c: Ctx, text: string, s: number, y: number, z: number, s
           0.12,
           tone,
         );
+  });
+}
+// The same letters on an upright wall, read from outside it: side 1 is the
+// port wall and -1 the starboard one.
+export function wallStencil(c: Ctx, text: string, s: number, y: number, z: number, size: number, side: number, tone = white) {
+  const cell = size / 5;
+  [...text.toUpperCase()].forEach((letter, i) => {
+    const rows = font[letter];
+    if (!rows) return;
+    // From port the bow is on the left, so the word runs aft.
+    const middle = (i - (text.length - 1) / 2) * 4;
+    for (let j = 0; j < 15; j++)
+      if (rows[j] === '1')
+        c.b.box(at(s) - side * (middle + (j % 3) - 1) * cell, y, z + (2 - Math.floor(j / 3)) * cell, cell * 1.02, 0.12, cell * 1.02, tone);
   });
 }

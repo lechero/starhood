@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { sites } from './claims';
 import { castOffHold, START_FUEL_KG, tick } from './game';
@@ -176,10 +177,10 @@ describe('U9: a job is carried step by step, and paid once', () => {
     const unloaded = ok(accept(game, cargo));
     expect(refusal(handOver(sailTo(ok(payBerth(unloaded)), 'shackleton', 1), cargo.id))).toMatch(/never loaded. It is still at Highport/);
     expect(refusal(load(sailTo(ok(payBerth(unloaded)), 'shackleton', 1), cargo.id))).toMatch(/loaded at Highport/);
-    expect(jobHold({ ...game, hold: stow([], 'food', 15, 0) }, cargo)).toBe('Hold too small: it needs 12 free pods and you have 5.');
+    expect(jobHold({ ...game, hold: stow([], 'food', magpie.pods - 5, 0) }, cargo)).toBe('Hold too small: it needs 12 free pods and you have 5.');
     expect(jobHold({ ...game, cabins: [{ job: 'x', kind: 'miners', heads: 2 }] }, firstOffers[0])).toBe('No cabin free: it needs 4 and you have 2.');
     // A job taken and not yet loaded keeps its room.
-    expect(jobHold(ok(accept(game, cargo)), { ...cargo, id: 'other', pods: 9 })).toBe('Hold too small: it needs 9 free pods and you have 8.');
+    expect(jobHold(ok(accept(game, cargo)), { ...cargo, id: 'other', pods: 21 })).toBe('Hold too small: it needs 21 free pods and you have 20.');
   });
   it('takes three jobs and no fourth', () => {
     expect(MAX_JOBS).toBe(3);

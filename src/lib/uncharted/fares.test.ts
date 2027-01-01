@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fares } from './fares';
@@ -41,7 +42,7 @@ describe('C6: six kinds of fare, and the engineers of the first assignment', () 
   });
   it('checks each wish without a judgement call: met, it tips. Missed, the fare is still paid', () => {
     const cases: [FareId, (g: Game) => Game, string][] = [
-      ['survey', (g) => ({ ...g, hold: stow([], 'food', 19, 0) }), 'fewer than 2 free pods'],
+      ['survey', (g) => ({ ...g, hold: stow([], 'food', magpie.pods - 1, 0) }), 'fewer than 2 free pods'],
       ['clerk', (g) => ({ ...g, at: 7 * DAY }), 'a day late'],
       ['family', (g) => withJob(g, { fought: true }), 'a fight on the way'],
       ['officer', (g) => withJob(g, { called: true }), 'a stop on the way'],
