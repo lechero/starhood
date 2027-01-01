@@ -5,7 +5,7 @@ import { facilitiesFor, facilityKey, orbitalPort, stationWorlds } from '~/lib/fl
 import { destination } from '~/lib/uncharted/destinations';
 import { firstOffers } from '~/lib/uncharted/jobs';
 import { DAY, HOUR } from '~/lib/uncharted/types';
-import { deliveryTiming, previewDestination, reviewingOrder, stationPicture, voyageMark } from './course';
+import { deliveryTiming, markLabel, previewDestination, reviewingOrder, stationPicture, voyageMark } from './course';
 
 const epoch = jdFromIso('2027-01-01T00:00:00Z');
 const propellant = { ...firstOffers.find(o => o.id === 'first-propellant')!, taken: 2 * HOUR + 39 * 60 + 30, loaded: true };
@@ -17,6 +17,14 @@ it('names the preview stop without mistaking another station, ship or world for 
   expect(previewDestination({ world: 'mars', stop: 'station/mars/1', name: 'Ares 02' })).toBe('Ares 02');
   expect(previewDestination({ world: 'mars', stop: 'fleet/courier', name: 'Courier' })).toBe('Courier');
   expect(previewDestination({ world: 'mars', name: 'Mars' })).toBe('Mars');
+});
+
+it('calls a place on the course key what its pod in the ring is called', () => {
+  expect(markLabel({ ...phobos, name: 'Ares 01' })).toBe('Mars');
+  expect(markLabel({ ...destination('occator')!, name: 'Occator 01' })).toBe('Ceres');
+  expect(markLabel({ world: 'moon', name: 'Moon' })).toBe('Moon');
+  expect(markLabel({ world: 'mars', stop: 'station/mars/1', name: 'Ares 02' })).toBe('Ares 02');
+  expect(markLabel({ world: 'mars', stop: 'fleet/courier', name: 'Courier' })).toBe('Courier');
 });
 
 it('keeps the original deadline through loading and compares the absolute planned arrival', () => {

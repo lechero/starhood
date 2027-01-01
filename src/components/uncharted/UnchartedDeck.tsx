@@ -9,6 +9,7 @@ import { CourseReview } from './CourseReview';
 import { HelmApproach } from './HelmApproach';
 import { mindPictures } from './picture-care';
 import { createUi } from './play';
+import './motion.css';
 import './brand.css';
 import './deck-fit.css';
 import './chart-bar.css';

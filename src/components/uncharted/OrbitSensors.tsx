@@ -37,7 +37,7 @@ export function OrbitSensors(props: { deck: DeckFrame; ui: Ui; watch: OrbitWatch
   }
   return (
     <>
-      <button class="uc-sensors" aria-haspopup="dialog" aria-label="Sensors and IFF" onClick={() => dialog.showModal()}>
+      <button class="uc-sensors" data-over-chart aria-haspopup="dialog" aria-label="Sensors and IFF" onClick={() => dialog.showModal()}>
         <Glyph name="radar" size={21} />
         <span><b>Sensors · {ships().length - relayed() - probes()}</b>
           <small>{sweep() ? 'Pulse ' + remaining(sweep()) : radar() ? 'Radar on' : 'Passive'}{drone() ? (props.watch.droneLinked ? ' + drone' : ' · link lost') : ''}</small>

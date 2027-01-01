@@ -20,7 +20,7 @@
 .sd[data-hud] .uc-bar button[data-tool]:hover::before,.sd[data-hud]:has(> .uc-bar) .sd-modes button.sd-expand:hover::before {background:#40434b99}
 .sd[data-hud] .uc-bar button[data-tool][aria-expanded=true]::before {background:#54432a;box-shadow:inset 0 0 0 1px #f3bc5c99}
 .sd[data-hud] .uc-bar button + button::after,.sd[data-hud]:not([data-focus]):has(> .uc-bar) .sd-modes button.sd-expand::after {content:"";position:absolute;left:0;top:13px;bottom:13px;width:1px;background:#c3c0b82e}
-.sd[data-hud] .uc-bar button[data-tool] svg {transition:rotate .32s cubic-bezier(.2,1.18,.36,1)}
+.sd[data-hud] .uc-bar button[data-tool] svg {transition:rotate var(--pace-open)}
 .sd[data-hud] .uc-bar [data-tool=settings]:is(:hover,[aria-expanded=true]) svg {rotate:45deg}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud] .uc-bar button[data-tool] {width:44px;height:100%;padding:0}

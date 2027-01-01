@@ -201,6 +201,7 @@ export function StationHub(props: Pods & {
   const pick = (service: Service) => ({ street: props.street, decks: props.decks, convoy: props.convoy, shuttles: props.dispatch })[service]();
   return (
     <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open} data-ring={props.open && props.turned}>
+      <i class="uc-fan-ground" aria-hidden="true" data-over-chart={props.open && !props.turned} />
       <ShipKey open={props.open && !props.turned} toggle={props.toggle} hull={props.hull} fuel={props.fuel}
         label={props.turned ? 'Back to the departments' : props.open ? 'Back aboard' : 'Station departments'} controls="uc-keepers uc-stations" berth={props.town.name} />
       <BackMark on={props.open && props.turned} />

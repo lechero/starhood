@@ -78,7 +78,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   const answer = (choice: HumChoice) => {
     if (run((g) => answerHum(g, choice)) && choice !== 'later') { setPick(undefined); setLook({}); }
   };
-  const close = () => props.ui.leaveBoard('engine');
+  const close = () => { if (props.ui.board() === 'engine') props.ui.leaveDesk(); };
   // What was heard at the desk does not come up again outside. The captain has been aft.
   createEffect(() => !!humNews(game()), (news) => { if (news) change(heardHum); });
   // What was said of the last move goes when the next thing happens.

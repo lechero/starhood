@@ -16,6 +16,7 @@ import { placeName, towns } from '~/lib/uncharted/towns';
 import type { Game, TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
+import { markLabel, previewDestination } from './course';
 import { Destination } from './CourseReview';
 import { pressed } from './first-tap';
 import { holdDialog } from './held-dialog';
@@ -191,7 +192,8 @@ interface AdvisorProps {
 /** The destination is the helm’s current selection. Pip’s next suggestion may be a stop ashore first. */
 export function Advisor(props: AdvisorProps) {
   const mark = createMemo(() => props.mark);
-  const target = () => mark()?.name;
+  const target = () => { const to = mark(); return to && previewDestination(to); };
+  const label = () => { const to = mark(); return to && markLabel(to); };
   return (
     <section class="uc-advisor" data-expanded={props.open} data-held={props.held} aria-label="Pip, ship advisor">
       <PipFace open={props.open} toggle={() => props.toggle()} />
@@ -223,7 +225,7 @@ export function Advisor(props: AdvisorProps) {
         <Show when={mark()} fallback={<DeckIcon name="course" size={22} />}>
           {(to) => <Destination mark={to()} />}
         </Show>
-        <b id="uc-destination-label">{target() ?? 'Set course'}</b>
+        <b id="uc-destination-label">{label() ?? 'Set course'}</b>
       </button>
       <Show when={!props.open && props.port}>
         <button data-tool="ashore" aria-label={'Go ashore at ' + props.port} title={'Go ashore at ' + props.port} onClick={() => props.ashore()}>

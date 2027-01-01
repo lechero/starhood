@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, type Accessor } from
 import { Icon, type IconName } from './icons';
 import { RingPod, type RingItem } from './PodArt';
 import { leafOf, seatsFor, sideSeat, type Seat } from './ring-seats';
+import { focusNext, lostFocus } from './focus';
 import './ring-menu.css';
 
 // The second turn of the fan. A key or a pod picked on the fan folds it into
@@ -73,9 +74,11 @@ export function RingMenu<V extends RingView>(props: {
   createEffect(
     () => open() && shown(),
     (now) => {
-      const at = document.activeElement;
-      if (!now || (at && at !== document.body && !at.closest('[inert],.uc-fan,.uc-circle'))) return;
-      pods()[Math.max(0, pods().findIndex((pod) => pod.getAttribute('aria-pressed') === 'true'))]?.focus({ preventScroll: true });
+      if (!now) return;
+      return focusNext(() => {
+        if (!lostFocus() && !document.activeElement?.closest('.uc-fan,.uc-circle')) return;
+        return pods()[Math.max(0, pods().findIndex((pod) => pod.getAttribute('aria-pressed') === 'true'))];
+      });
     },
   );
   const pods = () => [...ring.querySelectorAll<HTMLButtonElement>('.uc-circle-pods button:enabled')];
@@ -97,7 +100,8 @@ export function RingMenu<V extends RingView>(props: {
   };
   const press = (key: string) => (key === MORE ? setLeaf((turn() + 1) % part().leaves) : props.pick(key));
   return (
-    <section ref={ring} class="uc-circle" aria-label={props.label} data-open={open()} data-few={seats().length < 6} inert={!open()} data-over-chart={open()} onKeyDown={keys}>
+    <section ref={ring} class="uc-circle" aria-label={props.label} data-open={open()} data-few={seats().length < 6} inert={!open()} onKeyDown={keys}>
+      <i class="uc-circle-dial" aria-hidden="true" data-over-chart={open()} />
       <Show when={view()}>
         <Show when={shown()} keyed>
           {/* A new page is a new set of pods: each of them comes out of the key. */}

@@ -8,7 +8,7 @@ import { debtAdvice, marsOffer, moonArrival, officeAdvice, phobosAdvice, phobosF
 import { ceresStep, occatorAdvice, phobosYardAdvice } from '~/lib/uncharted/belt-advice';
 import { portStep } from '~/lib/uncharted/port-step';
 import { PortFooter, ShipState } from './PortFooter';
-import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
+import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
 import { berthFee, crossingSupplies } from '~/lib/uncharted/harbour';
 import { board, handOver, handOverAll, loadHours, settlement } from '~/lib/uncharted/jobs';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
@@ -47,6 +47,7 @@ import { ShoreDispatch } from './ShoreDispatch';
 import { Shipyard } from './Shipyard';
 import { Icon } from './icons';
 import { stepInside, usePlay, type Ui } from './play';
+import { useBack } from './step-back';
 import './port-panel.css';
 
 // A town, the way a harbour town is in an old trading game: a picture of the
@@ -55,6 +56,7 @@ import './port-panel.css';
 
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
   const { game, act, change, now, fuel, plot, passTime, watchLoad } = usePlay(() => props.deck, () => props.ui);
+  const stepBack = useBack(() => props.deck, () => props.ui);
   const town = (): TownData => towns[props.town];
   const place = () => {
     const door = props.ui.place();
@@ -83,12 +85,14 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   });
   const map = () => !place() && plan();
   const hub = () => !place() && !plan() && !props.ui.street();
+  // From a ring aboard the way leads straight to a counter. The station's own fan is built when she first stands in it.
+  const landed = createMemo<boolean>((was) => !!was || hub());
   const street = () => props.ui.street() && !place() && painted.includes(props.town) && unavailable() !== props.town;
   const dispatch = () => props.ui.setDispatch(runsOf(game()).length && shuttleHold(game()) ? 'activity' : 'dispatch');
   const title = () => lounge() ? LOUNGE : office() ? officeName(owner()) : counter() ? placeName(town(), counter()!) : plan()?.name ?? town().name;
   /** A captain across the table: the way back leads to the others first. */
   const talking = () => !!lounge() && guests().some(g => g.visitor.id === props.ui.guest());
-  const backLabel = () => talking() ? 'Back to all captains' : place() ? 'Back to ' + (plan() ? 'decks' : props.ui.street() ? 'street' : town().name) : 'Back to pods';
+  const backLabel = () => talking() ? 'Back to all captains' : place() && props.ui.from() ? 'Back to the ring' : place() ? 'Back to ' + (plan() ? 'decks' : props.ui.street() ? 'street' : town().name) : 'Back to pods';
   const label = () => place() ? title() + ' · ' + town().name : town().name;
   let dialog!: HTMLElement;
   let lastDoor: Door | undefined;
@@ -102,14 +106,16 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       const row = level && decks?.floors.find((f) => f.rooms.includes(inside));
       if (row && decks && row.number !== level) props.ui.setDecks({ key: decks.key, floor: row.number });
     }
-    const scope = landing ? '#uc-keepers' : decks ? '.uc-tier:not([hidden])' : '.uc-port-panel';
-    const buttons = landing ? '#uc-keepers button' : decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
-    // In a room Pip's key comes first, where he has one and it is on the screen: on a phone his advice is words alone. Escape is the way back.
-    const target = inside ? (dialog.querySelector('.uc-pip-action')?.checkVisibility() ? '.uc-pip-action' : '.uc-back') : scope + ' [data-' + (decks ? 'room' : 'place') + '="' + lastDoor + '"]';
-    (dialog.querySelector<HTMLElement>(target) ?? dialog.querySelector<HTMLElement>(buttons))?.focus({ preventScroll: true });
-    dialog.scrollTo(0, 0);
-    dialog.querySelector('.uc-town-head')?.scrollTo(0, 0);
-    dialog.querySelector('.uc-town-body')?.scrollTo(0, 0);
+    // All of this measures the page, so it waits until the room is there: a tap answers with the room first.
+    const later = requestAnimationFrame(() => {
+      const scope = landing ? '#uc-keepers' : decks ? '.uc-tier:not([hidden])' : '.uc-port-panel';
+      const buttons = landing ? '#uc-keepers button' : decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
+      // In a room Pip's key comes first, where he has one and it is on the screen: on a phone his advice is words alone. Escape is the way back.
+      const target = inside ? (dialog.querySelector('.uc-pip-action')?.checkVisibility() ? '.uc-pip-action' : '.uc-back') : scope + ' [data-' + (decks ? 'room' : 'place') + '="' + lastDoor + '"]';
+      (dialog.querySelector<HTMLElement>(target) ?? dialog.querySelector<HTMLElement>(buttons))?.focus({ preventScroll: true });
+      for (const part of [dialog, dialog.querySelector('.uc-town-head'), dialog.querySelector('.uc-town-body')]) part?.scrollTo(0, 0);
+    });
+    return () => cancelAnimationFrame(later);
   });
   const keeper = () => keepers[town().keepers[counter() ?? 'harbour'] ?? 'agent'];
   /** Under the name of the room. The two clerks are called by what they do, so an office of theirs names its owner instead. */
@@ -137,23 +143,17 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   }
   /** A pod of the ring: the counter, at what the pod stood for. */
   function visit(door: Door, part?: string) {
-    props.ui.setRing(undefined);
-    open(door);
-    atPart(props.ui, door, part);
+    props.ui.through(door, () => {
+      open(door);
+      atPart(props.ui, door, part);
+    });
   }
   createEffect(() => (place() ? props.ui.part() : undefined), (part) => { if (part) showPart(() => dialog, part); });
   function toggleHub() {
     if (props.ui.ring()) return void props.ui.setRing(undefined);
-    if (hub()) return aboard();
+    if (hub()) return props.ui.goAboard();
     props.ui.setDecks();
     open();
-  }
-  function aboard() {
-    props.ui.setRing(undefined);
-    props.ui.setPlace(undefined);
-    props.ui.setAshore(false);
-    props.ui.setSaid('');
-    change(cameAboard);
   }
   /** What waits behind a door: a small mark on its button. */
   const waits = (p: Door) => workWaiting(game(), props.town, p, requests().orders.some(order => !order.hold), props.station?.key);
@@ -264,13 +264,13 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   createEffect(
     () => {
       const here = place();
-      return { here, view: props.ui.jobView(), pick: here && !localJobs() && !advice()?.door ? advice()?.pick : undefined };
+      return { here, asked: !!props.ui.part(), view: props.ui.jobView(), pick: here && !localJobs() && !advice()?.door ? advice()?.pick : undefined };
     },
     (now, before) => {
       // Turning to another tab is the captain's own doing.
       if (before && now.here === before.here && now.pick === before.pick) return;
       // Through a pod of the ring she asked for that very thing, whatever Pip thinks of.
-      if (now.here !== before?.here && props.ui.part()) return void (meant = now.pick);
+      if (now.here !== before?.here && now.asked) return void (meant = now.pick);
       if (now.here !== 'jobs') meant = undefined;
       // The job board moves on by itself, from one job to the next, and to the tab it is on.
       if (now.pick && now.here === 'jobs') {
@@ -293,11 +293,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       return showJobs('local');
     }
     if (course) {
-      aboard();
+      props.ui.goAboard();
       return props.ui.boardThen(() => plot(course));
     }
     if (door === 'aboard') {
-      aboard();
+      props.ui.goAboard();
       if (tip?.board === 'navigation') return props.ui.boardThen(props.deck.destinations);
       // What is left to do from the ship is on the Belt board, except the course itself.
       props.ui.setBoard(tip?.board ?? (ceresStep(game()) ? 'belt' : undefined));
@@ -356,12 +356,14 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   return (
     <section ref={dialog} class="uc-town" data-office={!!place()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
       data-panel data-hub={hub()} style={{ '--ink': town().ink }} aria-label={label()}>
-      <StationHub town={town()} station={props.station} owner={owner()} open={hub()} waits={waits} guests={captains()} enter={props.ui.setRing} turned={!!props.ui.ring()}
-        hull={100 * game().hull / s().hullPoints} fuel={100 * fuel() / s().tankKg} toggle={toggleHub}
-        street={() => props.ui.showStreet()} decks={() => select(0)} reserved={!!game().convoy} convoy={() => showConvoys(true)} dispatch={dispatch}>
-        <StationRing station={hub() ? props.ui.ring() : undefined} game={game()} port={{ town: town(), station: props.station, owner: owner(), guests: guests() }}
-          aboard={{ fuel: fuel(), stick: false, work: true, belt: false, ships: [] }} offers={offers().length} turn={props.ui.setRing} enter={visit} board={() => {}} />
-      </StationHub>
+      <Show when={landed()}>
+        <StationHub town={town()} station={props.station} owner={owner()} open={hub()} waits={waits} guests={captains()} enter={props.ui.setRing} turned={!!props.ui.ring()}
+          hull={100 * game().hull / s().hullPoints} fuel={100 * fuel() / s().tankKg} toggle={toggleHub}
+          street={() => props.ui.showStreet()} decks={() => select(0)} reserved={!!game().convoy} convoy={() => showConvoys(true)} dispatch={dispatch}>
+          <StationRing ready={hub()} station={hub() ? props.ui.ring() : undefined} game={game()} port={{ town: town(), station: props.station, owner: owner(), guests: guests() }}
+            aboard={{ fuel: fuel(), stick: false, work: true, belt: false, ships: [] }} offers={offers().length} turn={props.ui.setRing} enter={visit} board={() => {}} />
+        </StationHub>
+      </Show>
       <Show when={!hub()}>
         <div class="uc-port-panel" role="dialog" aria-label={label()}>
           <header class="uc-town-head">
@@ -401,17 +403,14 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
               </Show>
               <button class="uc-back" aria-label={backLabel()} title={backLabel()} aria-keyshortcuts="Escape"
                 onClick={() => {
-                  if (talking()) {
-                    props.ui.setSaid('');
-                    props.ui.setGuest(undefined);
-                  } else if (place()) open();
-                  else props.ui.setDecks();
+                  setReceipt(undefined);
+                  stepBack();
                 }}>
                 <Show when={place()} fallback="Pods"><Glyph name="left" size={18} /></Show>
               </button>
               <Show when={place()}>
                 <button class="uc-port-close" aria-label="Back aboard" title="Back aboard"
-                  onClick={() => { aboard(); props.ui.setBoard(undefined); }}>
+                  onClick={() => { props.ui.goAboard(); props.ui.setBoard(undefined); }}>
                   <Glyph name="close" size={19} />
                 </button>
               </Show>
@@ -446,7 +445,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
             <Show when={map()}>
               {(station) => <StationMap station={station()} town={town()} floor={floor()} select={select}
-                waits={waits} visit={open} aboard={aboard} notice={notice} />}
+                waits={waits} visit={open} aboard={props.ui.goAboard} notice={notice} />}
             </Show>
             <Show when={street()}>
               <Street town={props.town} game={game()} berth={props.station?.key ?? town().world}
@@ -501,18 +500,18 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
 
             <Show when={place() === 'bar'}>
-              <Bar deck={props.deck} ui={props.ui} town={props.town} onLeave={aboard} />
+              <Bar deck={props.deck} ui={props.ui} town={props.town} onLeave={props.ui.goAboard} />
             </Show>
 
             <Show when={place() === 'jobs'}>
               <JobBoard game={game()} town={props.town} offers={offers()} pick={advice()?.pick}
                 tab={props.ui.jobView()} onTab={showJobs} onMove={jobAction} onDeliver={deliver}
-                deck={props.deck} ui={props.ui} onLeave={aboard} />
+                deck={props.deck} ui={props.ui} onLeave={props.ui.goAboard} />
             </Show>
 
             <Show when={place() === 'claims'}>
               <ClaimsOffice deck={props.deck} ui={props.ui} town={props.town} handed={handed()} pick={advice()?.pick}
-                onHandBack={handBack} onLeave={aboard} />
+                onHandBack={handBack} onLeave={props.ui.goAboard} />
             </Show>
           </div>
         </div>

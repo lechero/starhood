@@ -50,24 +50,25 @@ export function Street(props: {
               style={{ left: percent(detail().x), top: percent(detail().y), width: percent(detail().width) }} />
           )}
         </For>
-        <For each={posts()}>
+        {/* A door stays the same key when the street turns from wide to tall, so the keyboard stays on it. */}
+        <For each={posts()} keyed={(post) => post.place}>
           {(post, i) => {
             const town = () => towns[props.town];
-            const name = () => placeName(town(), post.place);
-            const keeper = () => keepers[town().keepers[post.place] ?? 'agent'];
-            const top = () => solidOn(frame(), post)[1];
-            const height = () => post.y + frame().plate - top();
+            const name = () => placeName(town(), post().place);
+            const keeper = () => keepers[town().keepers[post().place] ?? 'agent'];
+            const top = () => solidOn(frame(), post())[1];
+            const height = () => post().y + frame().plate - top();
             return (
-              <button class="uc-post" data-place={post.place} aria-keyshortcuts={String(i() + 1)}
-                title={keeper().name + ' · ' + placeLines[post.place]}
-                aria-label={name() + ' · ' + keeper().name + (props.waits(post.place) ? ' · Something waits here' : '')}
-                onClick={() => props.enter(post.place)}
-                style={{ left: percent(post.x), top: percent(top()), width: percent(frame().post * post.size), height: percent(height()) }}>
+              <button class="uc-post" data-place={post().place} aria-keyshortcuts={String(i() + 1)}
+                title={keeper().name + ' · ' + placeLines[post().place]}
+                aria-label={name() + ' · ' + keeper().name + (props.waits(post().place) ? ' · Something waits here' : '')}
+                onClick={() => props.enter(post().place)}
+                style={{ left: percent(post().x), top: percent(top()), width: percent(frame().post * post().size), height: percent(height()) }}>
                 <span class="uc-plate" style={{ height: percent(100 * frame().plate / height()) }}>
                   <span class="uc-threshold">
-                    <img alt="" class="uc-building" src={src(postOf(dressOf[props.town], post.place))} onError={() => props.failed()}
+                    <img alt="" class="uc-building" src={src(postOf(dressOf[props.town], post().place))} onError={() => props.failed()}
                       style={{ bottom: percent(100 * postCanvas.ground / postCanvas.side - 100) }} />
-                    <Show when={post.keeper}>
+                    <Show when={post().keeper}>
                       {(id) => (
                         <img alt="" class="uc-standing" src={src(figureOf(id()))} onError={() => props.failed()}
                           style={{ height: percent(100 * personHeight / postCanvas.side), left: percent(100 * (postCanvas.door + postCanvas.keeper) / postCanvas.side),
@@ -76,7 +77,7 @@ export function Street(props: {
                     </Show>
                   </span>
                   <span class="uc-name"><kbd>{i() + 1}</kbd><span>{name()}</span>
-                    <Show when={props.waits(post.place)}><i class="uc-mark" title="Something waits here" /></Show>
+                    <Show when={props.waits(post().place)}><i class="uc-mark" title="Something waits here" /></Show>
                   </span>
                 </span>
               </button>

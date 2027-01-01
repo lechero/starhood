@@ -1758,8 +1758,8 @@ export function ShipDeck(props: {
   function startHere() {
     if (hasDock() && mission()?.kind !== 'courier' && window.matchMedia('(min-width:951px) and (min-height:601px)').matches) changeSheet('operations');
   }
-  // The tap on the chart that puts View away does nothing else. On the grid
-  // the pick under it would move the camera. Keys have no pointer to forgive.
+  // The tap on the chart that puts a menu away does nothing else: View, and on her own frame the fan and the
+  // places to fly to. The pick under it would move the camera. Keys have no pointer to forgive.
   let dismissing = false;
   function shieldChart(event: MouseEvent) {
     if (dismissing && event.detail) event.stopPropagation();
@@ -6795,7 +6795,7 @@ export function ShipDeck(props: {
       data-route-lens={routeLens()}
       aria-label={profile().ship.hull ? her() + ' flight deck' : props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
-        dismissing = !!props.frame && tray() === 'zoom' && (event.target === canvas || frame.contains(event.target));
+        dismissing = !!props.frame && (tray() === 'zoom' || tray() === 'ship' || (planning() && open())) && (event.target === canvas || frame.contains(event.target));
         // Let the keys switch trays in one click. Folding the old fan on
         // pointerdown can replace the icon under the pointer before click.
         if (tray() && !(props.frame && event.target.closest('.am-ship,[data-tool=view]'))) {

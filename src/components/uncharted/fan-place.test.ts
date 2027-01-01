@@ -1,38 +1,11 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { sheets } from './sheet-rules';
 
 // The ship's key stands in the middle of the lower edge, and the rings open
 // around it, aboard and ashore, on every screen. On a low window the rings once
 // slid to the left corner and the key with them, which reads as a menu that
 // runs away. So no sheet may place the key or its fan anywhere else.
-
-interface Rule { file: string; selector: string; body: string }
-
-/** Every block of a sheet with its own declarations, and the selectors it is nested in. */
-function rules(file: string, css: string): Rule[] {
-  const found: Rule[] = [];
-  const open: { head: string; body: string }[] = [];
-  let text = '';
-  for (const sign of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
-    if (sign === '{') {
-      const from = text.lastIndexOf(';') + 1;
-      if (open.length) open.at(-1)!.body += text.slice(0, from);
-      open.push({ head: text.slice(from).trim(), body: '' });
-      text = '';
-    } else if (sign === '}') {
-      const block = open.pop()!;
-      block.body += text;
-      text = '';
-      const heads = [...open.map((one) => one.head), block.head].filter((head) => !head.startsWith('@'));
-      if (heads.length) found.push({ file, selector: heads.join(' ⟩ '), body: block.body });
-    } else text += sign;
-  }
-  return found;
-}
-
-const sheets = (folder: string) =>
-  readdirSync(folder).filter((name) => name.endsWith('.css')).flatMap((name) => rules(name, readFileSync(join(folder, name), 'utf8')));
 
 /** The last thing a selector names is the key's own box: not something inside it, before it or after it. */
 const isFan = (selector: string) =>

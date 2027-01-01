@@ -155,7 +155,7 @@ const counters: Record<Door, (game: Game, port: Port) => RingItem[]> = {
 export function counterPage(game: Game, door: Door, port: Port): RingPage {
   const items = counters[door](game, port);
   if (door === 'lounge') return {
-    page: door, title: LOUNGE, sub: port.guests.length ? count(port.guests.length, 'captain') + ' in port' : 'No other ship in port', word: 'Take a seat', lamp: podSigns.lounge[0], icon: 'lounge', items,
+    page: door, title: LOUNGE, sub: port.guests.length ? count(port.guests.length, 'captain') + ' in port' : 'No other ship in port', word: 'Step in', lamp: podSigns.lounge[0], icon: 'lounge', items,
   };
   const keeper = keepers[port.town.keepers[door === 'office' ? representative(port.owner) : door] ?? 'agent'];
   // The two clerks are called by what they do.
@@ -274,6 +274,6 @@ export function deskPage(game: Game, key: DeskKey, aboard: Aboard): RingPage {
     page: key, title: deskNames[key], lamp, icon, items: pods[key](game, aboard),
     sub: key === 'near' ? (aboard.ships.length ? count(aboard.ships.length, 'ship') + ' in this orbit' : 'No other ship in this orbit')
       : key === 'crew' ? game.crew.length + ' of ' + sheet(game).bunks + ' bunks' : who.name,
-    word: key === 'near' ? 'See them all' : key === 'crew' ? 'Go in' : 'To the desk',
+    word: key === 'near' ? 'See them all' : 'Step in',
   };
 }

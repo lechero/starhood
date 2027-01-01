@@ -1,4 +1,3 @@
-@keyframes ur-open {from {opacity:0;translate:0 8px;scale:.98} to {opacity:1;translate:0 0;scale:1}}
 @scope (:root) {
 /* Leave the flight renderer mounted. Reserve the same clear plot throughout
    the approach so the camera stays put when the orders change. */
@@ -305,10 +304,9 @@
 @media (prefers-reduced-motion:no-preference) {
   .uc-raid button:enabled:active {scale:.96}
   .ur-track i {transition:left .7s ease}
-  .ur-panel,.ur-confirm[open],.ur-result {animation:ur-open .31s cubic-bezier(.2,1.18,.36,1) both}
   #ur-orders {transition:opacity .2s,visibility .26s}
   .ur-hub nav button {
-    transition:translate .34s cubic-bezier(.2,1.15,.36,1),scale .25s,opacity .18s,filter .16s;
+    transition:translate var(--pace-open),scale .25s,opacity .18s,filter .16s;
     transition-delay:calc(var(--seat) * 18ms);
     @starting-style {translate:0 0;opacity:0;scale:.4}
   }

@@ -7,7 +7,6 @@
    (style-scope.test.ts holds it to that), and at-rules that name things for
    the whole page, such as @keyframes, stay outside.
    See "Her style sheets" in docs/UNCHARTED.md. */
-@keyframes uc-in {from {opacity:0;scale:1.015}}
 /* How much of the lower edge of a list fades out. There is more below it until its end is in view. */
 @property --uc-more {syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes uc-more {from,90% {--uc-more:30px} to {--uc-more:0px}}
@@ -179,9 +178,8 @@ button.uc-next:hover {background:radial-gradient(120% 120% at 0 0,#4a3920,transp
 /* The town: a screen of its own */
 .sd > .uc-town {
   position:absolute;inset:0;z-index:90;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
-  background:#090a0cf7;color:#f3f2f0;backdrop-filter:blur(14px);animation:uc-in .22s ease-out;
+  background:#090a0cf7;color:#f3f2f0;backdrop-filter:blur(14px);animation:uc-open var(--pace-panel);
 }
-@media (prefers-reduced-motion:reduce) {.sd > .uc-town,.uc-card {animation:none}}
 .uc-town-head {position:relative;display:grid;gap:10px;padding-bottom:4px}
 .uc-town-art {position:relative;width:100%;aspect-ratio:16/7;max-height:30dvh;overflow:hidden}
 .uc-art {display:block;width:100%;height:100%}
@@ -241,7 +239,7 @@ button.uc-next:hover {background:radial-gradient(120% 120% at 0 0,#4a3920,transp
 
 /* Cards that ask for an answer */
 .sd > .uc-veil {position:absolute;inset:0;z-index:95;display:grid;place-items:center;padding:16px;background:#050607cc;backdrop-filter:blur(6px)}
-.uc-card {width:min(640px,100%);max-height:100%;overflow-y:auto;display:grid;gap:10px;padding:22px 24px;border-radius:18px;background:linear-gradient(160deg,#212329,#111317);box-shadow:0 24px 80px #000c,inset 0 0 0 1px #d3d0c83d;color:#f3f2f0;animation:uc-in .25s ease-out}
+.uc-card {width:min(640px,100%);max-height:100%;overflow-y:auto;display:grid;gap:10px;padding:22px 24px;border-radius:18px;background:linear-gradient(160deg,#212329,#111317);box-shadow:0 24px 80px #000c,inset 0 0 0 1px #d3d0c83d;color:#f3f2f0}
 .uc-card > small {display:flex;align-items:center;gap:6px;font:600 10.5px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#cdcac2}
 .uc-card h2 {margin:0;font:680 26px/1.1 var(--font-sans);letter-spacing:-.02em;color:#fff}
 .uc-card p {margin:0;font:500 14.5px/1.6 var(--font-sans);color:#e9e8e6}

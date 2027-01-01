@@ -58,6 +58,7 @@ import { ShipDesk, type DeskTab } from './ShipDesk';
 import { BenchPage, CrewPage, HelmPage, HoldPage, JobsPage, NewsPage, ShipPage, StoryPage, TacticalPage } from './ShipPages';
 import { Icon } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
+import { useBack } from './step-back';
 import { Town } from './Town';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { callers, captainOf, orbitName } from '~/lib/uncharted/captains';
@@ -68,6 +69,7 @@ import { BackMark, BuoyPods, OrbitPods, ReachPods, StationPods } from './Station
 import { StationRing } from './StationRing';
 import { showPart } from './RingMenu';
 import { atPart, isDesk, orders as ringOrders } from './ring-options';
+import { focusNext, lostFocus } from './focus';
 import { BeltBoard } from './BeltBoard';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
 import { boardFaces } from './BoardHead';
@@ -631,27 +633,66 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const nearby = createMemo(() => callers.filter((c) => c.to !== props.deck.status().passage?.to && c.ship.id === orbit()));
   // A station picked on the fan folds it in, and fans out again as that station.
   const ring = () => props.deck.fan.open() ? props.ui.ring() : undefined;
+  // The chart keeps its names clear of the fan and of a ring, which stand still on a stopped clock as well. They are in their place by then.
+  createEffect(
+    () => [props.deck.fan.open(), ring(), props.deck.picking()].join(),
+    () => {
+      const late = setTimeout(() => props.deck.redraw(), 200);
+      return () => clearTimeout(late);
+    },
+  );
   const posted = createMemo(() => {
     const here = berth();
     return here && ring() === 'jobs' ? jobsAt(game(), here, fuel()).length : 0;
   });
-  createEffect(() => props.deck.fan.open(), (open) => { if (!open && !props.ui.ashore()) props.ui.setRing(undefined); });
+  createEffect(() => !props.deck.fan.open() && !props.ui.ashore(), (folded) => { if (folded) props.ui.setRing(undefined); });
   createEffect(
-    () => ring(),
-    (now, before) => {
+    () => ({ now: ring() ?? (props.deck.picking() ? 'navigation' : undefined), fan: props.deck.fan.open() }),
+    ({ now, fan }, last) => {
       // Back on the fan the keyboard is on the key it came from.
-      if (now || !before || !props.deck.fan.open()) return;
-      const key = isDesk(before) && before !== 'near' ? '#uc-stations [data-station="' + before + '"]' : '#uc-keepers [data-place="' + before + '"]';
-      document.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
+      const before = last?.now;
+      if (now || !before || !fan) return;
+      const key = before === 'navigation' || (isDesk(before) && before !== 'near') ? '#uc-stations [data-station="' + before + '"]' : '#uc-keepers [data-place="' + before + '"]';
+      focusNext(() => document.querySelector(key));
     },
   );
-  /** The ship's key: one step back, to the fan and then to the deck. */
+  const stepBack = useBack(() => props.deck, () => props.ui);
+  const back = () => !!ring() || props.deck.picking();
+  /** The ship's key: one step back from a ring, and otherwise the fan with every desk on it. The board in front goes. */
   const turnKey = () => {
-    if (ring()) return void props.ui.setRing(undefined);
-    if (props.deck.picking()) props.deck.change();
+    if (back()) return void stepBack();
+    if (props.ui.board()) props.ui.setBoard(undefined);
     props.deck.fan.toggle();
   };
-  const back = () => !!ring() || props.deck.picking();
+  createEffect(
+    () => ({ picking: props.deck.picking(), course: props.deck.sheet() === 'course' }),
+    ({ picking }, before) => { if (picking && !before?.picking) props.ui.setOverCourse(!!before?.course); },
+  );
+  // A tap beside the ring of places puts it away, as it does the fan. What was looked at stays on the course key.
+  onSettled(() => {
+    const beside = (event: MouseEvent) => {
+      if (!props.deck.picking() || !(event.target as Element | null)?.closest?.('canvas,.sd-window')) return;
+      props.deck.change(props.ui.overCourse() ? 'course' : undefined);
+    };
+    window.addEventListener('click', beside, true);
+    return () => window.removeEventListener('click', beside, true);
+  });
+  // What opens takes the keyboard where its key has gone, and what closes gives it back to the key it was opened with.
+  let opener: Element | null = null;
+  createEffect(
+    () => ({ front: props.ui.ashore() ? 'town' : props.ui.board() ? 'board' : undefined, fan: props.deck.fan.open() }),
+    ({ front, fan }, last) => {
+      const before = last?.front;
+      if (front === before) return;
+      const lost = lostFocus();
+      if (front && !before) opener = lost ? null : document.activeElement;
+      // The key may only go with the next picture, such as the tab for jobs under its own board.
+      if (front === 'board') focusNext(() => (lostFocus() || !document.activeElement?.checkVisibility({ visibilityProperty: true }) ? document.querySelector('.uc-board') : undefined));
+      if (front || !before || !lost || fan) return;
+      const key = opener;
+      focusNext(() => key?.isConnected && key.checkVisibility({ visibilityProperty: true }) ? key : document.querySelector(before === 'town' ? '[data-tool=ashore],.am-ship' : '.am-ship'));
+    },
+  );
   const calling = () => game().inPort ? game().hail && incomingHail(game()) : undefined;
   const seats = shipSeats(game);
   return (
@@ -779,6 +820,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>
       </div>
       <div class="am-dock uc-fan uc-crew-fan" data-berthed={ringed()} data-ring={back()}>
+        <i class="uc-fan-ground" aria-hidden="true" data-over-chart={props.deck.fan.open() && !back()} />
         {props.deck.leg()}
         <ShipKey
           open={props.deck.fan.open() && !ring()} toggle={turnKey} label={back() ? 'Back to the ship’s stations' : undefined}
@@ -822,7 +864,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           )}
         </Show>
         <StationRing
-          station={ring()} game={game()} offers={posted()}
+          ready={props.deck.fan.open()} station={ring()} game={game()} offers={posted()}
           aboard={{
             fuel: fuel(), stick: props.deck.helm.ready(), ships: nearby().map(c => c.to), calling: calling()?.captain.to,
             bound: !game().inPort ? props.deck.status().course?.target : undefined,
@@ -834,23 +876,25 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             guests: portStation() ? guestsAt(game(), portStation()!.key) : [],
           } : undefined}
           turn={props.ui.setRing}
-          enter={(place, part) => {
+          enter={(place, part) => props.ui.through(place, () => {
             props.deck.change();
             props.ui.setBoard(undefined);
             ways.ashore(place);
             atPart(props.ui, place, part);
-          }}
+          })}
           board={(key) => {
             if (key === ringOrders.stick || key === ringOrders.course) {
               props.ui.setBoard(undefined);
               if (key === ringOrders.stick) return props.deck.helm.take();
               return game().inPort || !props.deck.status().course ? props.deck.destinations() : props.deck.change('course');
             }
-            if (key === ringOrders.aft) return board('engine', false);
-            const cut = key.indexOf('/'), part = key.slice(cut + 1), page = key.slice(0, cut);
-            board(isDesk(page) ? pagesOf[page][0] : page as BoardId, false);
-            if (key.startsWith('near/')) props.ui.setAim(part || undefined);
-            else props.ui.setPart(part || undefined);
+            props.ui.through(ring()!, () => {
+              if (key === ringOrders.aft) return board('engine', false);
+              const cut = key.indexOf('/'), part = key.slice(cut + 1), page = key.slice(0, cut);
+              board(isDesk(page) ? pagesOf[page][0] : page as BoardId, false);
+              if (key.startsWith('near/')) props.ui.setAim(part || undefined);
+              else props.ui.setPart(part || undefined);
+            });
           }}
         />
       </div>
@@ -887,8 +931,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** A course asked for from a berth that the tanks cannot fly: the planner has only a figure for it, so Pip has the way out. */
   const dry = createMemo(() => {
     const { planning, course, error, needed, drive } = props.deck.status();
-    // On the list of places the figures say so themselves, and another is a press away.
-    if (!town() || !planning || course || props.deck.picking() || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
+    // On the list of places the figures say so themselves, and another is a press away. A place that was only looked at is no course yet.
+    if (!town() || !planning || course || props.deck.sheet() !== 'course' || props.deck.picking() || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
     if (!/^Insufficient fuel\b/.test(error)) return;
     const to = townOn(props.deck.mark()?.world ?? '')?.id;
     const trip = to && to !== town() ? 'The trip to ' + towns[to].name : 'The crossing';
@@ -922,7 +966,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     { key: 'favour', icon: () => <Glyph name="signal" size={18} />, title: 'No charge', note: 'They owe us one.', run: () => reply('favour') },
   ];
 
+  const stepBack = useBack(() => props.deck, () => props.ui);
   onSettled(() => {
+    props.ui.returns({
+      unfold: (ring) => {
+        if (!props.deck.fan.open()) props.deck.fan.toggle();
+        props.ui.setRing(ring);
+      },
+      aboard: () => { change(cameAboard); },
+    });
     props.deck.boards((asked, toggle) => {
       const board = answer[asked] ?? 'near';
       // Between two worlds nothing is near. The ship herself answers then.
@@ -937,7 +989,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       flush();
       ui().setAim(id.replace(/^region\//, ''));
     });
-    // In a town the keys are the town's: a number is a door, Escape is the way back.
+    // In a town a number is a door. Escape is one step back, aboard and ashore.
     const keys = (event: KeyboardEvent) => {
       if (props.ui.watching() || props.ui.dispatch() || document.querySelector('.uc-veil, dialog[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
@@ -956,34 +1008,16 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         launch?.focus({ preventScroll: true });
         return pips?.click();
       }
-      // A ring that is open folds back into the fan, one step at a time. Its own keys are its own.
-      if (props.ui.ring()) {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        return void props.ui.setRing(undefined);
-      }
-      if (!props.ui.ashore()) {
-        // Aboard, Escape closes the board in front. Every other key is the deck's, or another ship's on her bridge.
-        if (event.key !== 'Escape' || !props.ui.board() || bridge()) return;
-        event.preventDefault();
-        event.stopPropagation();
-        return props.ui.setBoard(undefined);
-      }
-      const here = town();
       if (event.key === 'Escape') {
+        // On the bridge of another ship Escape is hers, and with nothing open it is the deck's.
+        if (bridge() || !stepBack()) return;
         event.preventDefault();
-        event.stopPropagation();
-        if (props.ui.place() === 'lounge' && props.ui.guest()) {
-          props.ui.setSaid('');
-          props.ui.setGuest(undefined);
-        } else if (props.ui.place()) props.ui.setPlace(undefined);
-        else if (props.ui.decks() || props.ui.street()) props.ui.setDecks();
-        else {
-          props.ui.setAshore(false);
-          change(cameAboard);
-        }
-      } else if (here && (event.key === '7' || (event.key === '8' && station()))) {
+        return event.stopPropagation();
+      }
+      // A ring that is open has its own keys. Aboard, every other key is the deck's.
+      if (props.ui.ring() || !props.ui.ashore()) return;
+      const here = town();
+      if (here && (event.key === '7' || (event.key === '8' && station()))) {
         event.preventDefault();
         event.stopPropagation();
         props.ui.setSaid('');
@@ -1216,13 +1250,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   });
   // An answer belongs to the page it was given on.
   createEffect(() => props.ui.board(), () => { setTold(''); props.ui.setSaid(''); });
-  const open = (to: PageId) => { props.ui.setBoard(to); };
+  const open = (to: PageId) => { props.ui.turnPage(to); };
   const desk = { get deck() { return props.deck; }, get ui() { return props.ui; }, run: (move: Parameters<typeof act>[0]) => say(act(move)), open, ashore };
-  /** From a desk back to the ring with all of them. */
-  const allDesks = () => {
-    props.ui.setBoard(undefined);
-    if (!props.deck.fan.open()) props.deck.fan.toggle();
-  };
 
   return (
     <>
@@ -1244,7 +1273,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : undefined}
           place={page() === 'way' ? stop()?.point.designation : undefined}
           room={page() === 'way' && stop() ? wayPicture(stop()!.id) : undefined}
-          open={open} back={allDesks} close={() => props.ui.setBoard(undefined)}>
+          open={open} back={props.ui.from() && stepBack} close={() => props.ui.setBoard(undefined)}>
           <Switch>
             <Match when={page() === 'near'}>
               <NearBoard deck={props.deck} ui={props.ui} station={station()} ashore={ashore} plot={plot} />
