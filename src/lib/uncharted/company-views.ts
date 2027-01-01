@@ -42,8 +42,10 @@ export function companyWord(game: Game, page: CompanyPageId): string {
   }
   const list = alerts(game), bad = pressing(list);
   if (page === 'lines') {
-    const laid = c.lines.filter((l) => l.laid), free = list.find((a) => a.id.startsWith('free/'));
+    const laid = c.lines.filter((l) => l.laid), loss = bad.find((a) => a.kind === 'ship'), free = list.find((a) => a.id.startsWith('free/'));
     if (laid.length) return laid.length === 1 ? shipOf(game, laid[0].ship)?.name + ' waits for orders at ' + placeName(game, laid[0].to) + '.' : laid.length + ' of our ships wait for orders.';
+    // What needs an answer comes before what could be better.
+    if (loss) return loss.text;
     if (free) return free.text;
     if (!c.lines.length) return 'No ship of ours flies a line yet.';
     const next = c.lines.reduce((a, b) => (b.due < a.due ? b : a));

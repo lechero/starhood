@@ -40,7 +40,7 @@
 }
 .uc-co-vi {
   overflow:hidden;
-  > img {width:calc(100% + 26px);margin:-13px -13px 0;height:132px;object-fit:cover;object-position:50% 55%;border-radius:16px 16px 0 0}
+  > img {width:calc(100% + 26px);max-width:none;margin:-13px -13px 0;height:132px;object-fit:cover;object-position:50% 55%;border-radius:16px 16px 0 0}
 }
 
 /* ── What waits for an answer ── */

@@ -61,6 +61,9 @@ describe('the desk of the company', () => {
     }
     expect(companyWord(laid, 'lines')).toContain('waits for orders');
     expect(companyWord(enter(game, 'wages', -20_000), 'company')).toContain('short');
+    // A line that pays nothing is named before a ship that could have one.
+    const poor = { ...line, oldShips: [...line.oldShips!, { ...line.oldShips![0], id: 'ship/free' }], company: { ...line.company!, lines: line.company!.lines.map((one) => ({ ...one, loops: 3, last: { cr: -900, days: 30 } })) } };
+    expect(companyWord(poor, 'lines')).toContain('next to nothing');
   });
   test('lists what the charter takes, and all of it done is what the registrar asks for', () => {
     const { game } = captain();
