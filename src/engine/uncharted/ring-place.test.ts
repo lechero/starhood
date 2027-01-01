@@ -73,7 +73,7 @@ describe('the Ring round the Earth', () => {
     }
   });
 
-  // Of 1,404 flights between the Earth and seven ports, over two years, 18 came through it: one of the 763 for the Moon.
+  // Departures look for an exit that is clear of it: see clear-of-ring.test.ts.
   it.each([
     ['highport', 'shackleton', null],
     ['highport', 'shackleton', 3],

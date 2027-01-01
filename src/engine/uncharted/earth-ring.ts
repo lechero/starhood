@@ -14,8 +14,9 @@ import {
 } from 'three';
 import { stock, taken } from '../shelf';
 import { paneLights, StationKit, type P } from '../station-kit';
-import { navyWing } from './navy-ships';
-import { HARBOR, lap, patrols } from './navy-patrol';
+import { HARBOR } from './navy-patrol';
+import { flames } from './navy-ships';
+import { squads } from './navy-work';
 import { navyShapes } from './navy-yard';
 import {
   JOINT,
@@ -633,8 +634,9 @@ const standing = `
   }`;
 const vertexShader = `
   attribute float glow;
-  // For a ship: where she is, how large, and her turn.
+  // For a ship: where she is, how large, her turn, and how long her flames are.
   attribute vec4 spot, turn;
+  attribute float burn;
   uniform float thin, reach, bridge, ship, grey;
   uniform vec2 foot;
   ${standing}
@@ -651,9 +653,18 @@ const vertexShader = `
     vec3 facing=normal;
     // Paint on a deck: a few coats, each lifted by more than the view can tell two depths apart over there.
     float coats=glow>0.&&glow<.01?floor(glow*1000.+.5):0.;
-    shape+=normal*coats*1.1e-7*off*off;
+    // A lamp that flashes never gets much smaller than a dot, and neither do the engines of a fighter.
+    float glare=0., engine=abs(glow-${flames.light.toFixed(2)})<.02?burn:-1.;
+    if((glow>2.95&&glow<5.)||engine>0.){
+      vec3 lamp=ship>0.?spot.xyz:position;
+      glare=min(8.,.8*pixel*length(middle+lamp.x*on+lamp.y*down+lamp.z*pole))*(engine>0.?.6+.8*engine:1.);
+    }
+    shape+=normal*(coats*1.1e-7*off*off+glare*sunk);
     if(ship>0.){
-      vec3 p=(position*spot.w+normal*coats*1.1e-7*off*off)*sunk;
+      vec3 p=position;
+      if(abs(glow-${flames.glow})<.004)p.x=mix(${flames.from.toFixed(1)},p.x,burn);
+      if(engine==0.)p=vec3(${flames.from.toFixed(1)},0.,3.2);
+      p=(p*spot.w+normal*(coats*1.1e-7*off*off+glare*spot.w))*sunk;
       shape=p+2.*cross(turn.xyz,cross(turn.xyz,p)+turn.w*p)+vec3(spot.x,spot.yz*sunk);
       facing=normal+2.*cross(turn.xyz,cross(turn.xyz,normal)+turn.w*normal);
     }
@@ -741,6 +752,11 @@ const fragmentShader = `
       float way=emissive>10.5?-1.:1., w=grid.x*4./${PANES.toFixed(1)}-way*clock*.055, px=fwidth(w), f=fract(w);
       float tram=mix(smoothstep(-px,px,f)*(1.-smoothstep(.042-px,.042+px,f)),.05,smoothstep(.1,.5,px));
       lamps=vec3(1.,.86,.6)*tram*1.5+vec3(.1,.28,.34);
+    }else if(emissive>2.95){
+      // A lamp that flashes in its turn, or somebody who welds for a while and then looks at it.
+      float p=emissive<3.95?fract(clock*.7+(emissive-3.)/.9):hash(vec2(floor(clock*7.),floor(emissive*100.)));
+      float flash=emissive<3.95?smoothstep(0.,.06,p)*(1.-smoothstep(.12,.45,p)):step(.45,p)*p*step(.45,fract(clock*.09+emissive*7.));
+      lamps=paint*(.3+2.7*flash);
     }else if(emissive==0.){
       vec2 tile=grid/vec2(128.,64.), seam=abs(fract(tile+.5)-.5), px=max(fwidth(tile),vec2(.0001));
       vec2 lines=1.-smoothstep(vec2(0.),px+.01,seam);
@@ -889,24 +905,28 @@ export function makeEarthRing() {
     .rotateX(Math.PI / 2)
     .translate(HARBOR.x, HARBOR.y, HARBOR.z);
   const harbor = part(row(harborShape, 1), { reach: HARBOR_FAR * JOINT, grey: true });
-  const hulls = [taken('Navy/patrol', shapeOf('Navy/patrol')), navyWing()];
-  const fleets = patrols.map((patrol, i) => {
-    const mesh = part(row(hulls[i], patrol.ships.length), { reach: HARBOR_FAR * JOINT, grey: true, ship: true });
-    for (const name of ['spot', 'turn'])
-      mesh.geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(4 * patrol.ships.length), 4));
+  const hulls = squads.map(({ name, build }) => taken(name, build));
+  const fleets = squads.map(({ movers }, i) => {
+    const mesh = part(row(hulls[i], movers.length), { reach: HARBOR_FAR * JOINT, grey: true, ship: true });
+    for (const [name, size] of [
+      ['spot', 4],
+      ['turn', 4],
+      ['burn', 1],
+    ] as const)
+      mesh.geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(size * movers.length), size));
     return mesh;
   });
   const navy = [harbor, ...fleets];
-  /** Seconds since she came to the Ring, for the ships on patrol. */
+  /** Seconds since she came to the Ring, for all that moves about the harbor. */
   let watch = 0,
     sailed = NaN;
   function sail() {
     if (sailed === watch) return;
     sailed = watch;
     fleets.forEach(({ geometry }, i) => {
-      const { spot, turn } = geometry.attributes as Record<string, InstancedBufferAttribute>;
-      patrols[i].ships.forEach((ship, n) => lap(patrols[i], ship, watch, spot, turn, n));
-      spot.needsUpdate = turn.needsUpdate = true;
+      const { spot, turn, burn } = geometry.attributes as Record<string, InstancedBufferAttribute>;
+      squads[i].movers.forEach((move, n) => move(watch, { spot, turn, burn }, n));
+      spot.needsUpdate = turn.needsUpdate = burn.needsUpdate = true;
     });
   }
   let hung = NaN,
@@ -1031,7 +1051,7 @@ export function* ringParts(): Generator<void> {
     stock('Ring/' + name, build);
     yield;
   }
-  for (const [name, build] of navyShapes) {
+  for (const [name, build] of [...navyShapes, ...squads.map(({ name, build }) => [name, build] as const)]) {
     stock(name, build);
     yield;
   }

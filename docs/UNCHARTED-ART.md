@@ -223,7 +223,7 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 | Great towers | One at each of the eight berths, under a saucer. A bridge leads from its foot to the station |
 | Beside a berth | It passes 3.45 km on the side of the Earth and 2.9 km to the north, so it arches over the station with the Earth behind, as in the painting |
 | The band | 300 m tall and 520 m deep, with a small tower every 10.5 km, and saucers and masts between them |
-| Flights | Of 1,404 flights checked between the Earth and seven ports over two years, at 5 to 100% of her engine, 18 pass through it, and one of the 763 to and from the Moon. Each is through within a few seconds of the flight |
+| Flights | A ship that leaves a berth of the Earth takes an exit whose way is clear of the band, the great tower and the harbour, mostly the next one, 33 minutes later (`throughRing` in `src/lib/flight/clear-of-ring.ts`). An exit that the captain chose is kept. Before that 1 in 14 departures for Mars and 1 in 8 for the balance point behind it went through, and of more than 700 checked since then none does. A ship that comes home from a balance point has only one exit, so fewer than 1 in 100 of those still pass through the band |
 
 **The launch yard.** A new captain starts at the yard, whose orbit lies in the ecliptic and not over the equator like the berths. Until the captain comes to another berth the Ring is drawn through the yard, and from then on through the berths. No course leads back to the yard, so nobody sees it change.
 
@@ -231,12 +231,15 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 
 **Near and far.** The band is one shape from the berth to about 200 km, where it turns into a line with soft edges that never gets thinner than 2.2 pixels. What stands on it is drawn only as far as it can be seen: houses to 16 km, ribs and saucers to 21 km, small towers to 95 km. Each sinks into the band over the second half of that distance and is gone before it is left out, so nothing jumps. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows and the Navy's lamps are left.
 
-**Norfolk, the harbour of the Navy.** Three kilometres from the great tower the Earth Navy has a grey quay on the side of the band that faces the berths, with three piers, a dry dock under two cranes and a tower. Every berth has one, and it is drawn within 52 km.
+**Norfolk, the harbour of the Navy.** Three kilometres from the great tower the Earth Navy has a grey quay on the side of the band that faces the berths, with three piers, a dry dock under two cranes and a tower. Every berth has one, and it is drawn within 52 km. It works all the time: wait at the berth and something takes off every minute.
 
 | What | Where |
 | --- | --- |
 | At the piers | The carrier Yorktown (10), the assault ship Tarawa (4), two destroyers (73 and 61) and two attack boats (21 and 24). A third destroyer (88) is in the dock |
-| Under way | A destroyer (105) at 46 m/s, and four Yellowjackets at 210 m/s. Both stay clear of the station, the bridge and the way in and out: of 489 flights to and from the Moon none came within 1 km |
+| Under way | A destroyer (105) at 46 m/s, and four Yellowjackets at 210 m/s. Both stay clear of the station and the bridge. Of 489 flights to and from the Moon none came within 1 km of them |
+| Flying | Four Yellowjackets from the Yorktown, one every 58 seconds: up on a lift, off the bow over the quay, round by the great tower, back over the stern into the lane and down on another lift. Two landers fly between the Tarawa and the quay |
+| At work | Seven harbour boats in the channels, 14 carts on the quay and the piers, two cranes that go to and fro over the dock, and somebody who welds on the 88 |
+| Lamps | `blink(when)` is a lamp that flashes in its turn, down the landing lane one after the other. `weld(n)` is a welder. Both grow with the distance, so they stay a dot of light from the berth. With reduced motion everything keeps still |
 | Look | The US Navy of the sea: haze grey, red under the waterline, white numbers with a black shadow, yellow and white lines on dark decks, and the star on a blue disc |
 | Paint | Painted lines lie in coats (`coat(n)`), and the shader lifts each coat by just more than the depth buffer can tell apart at that distance. Without it the letters flicker into the deck |
 
@@ -259,6 +262,8 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | The ships of the Navy | `src/engine/uncharted/navy-ships.ts`, their sizes in `src/lib/world/navy.ts`, their pages in `src/data/starhood/navy.ts` |
 | The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
 | Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
+| What moves about the harbour, and its ways | `src/engine/uncharted/navy-work.ts`: a list of stops for each, checked by `navy-work.test.ts` against everything that stands there. `navy-routes.ts` turns the list into a way |
+| What no flight may pass through | `ringWorks` in `src/lib/flight/clear-of-ring.ts` |
 | The Ring in Highport's arrival picture | `ring` in `src/engine/uncharted/port-scene.ts`, then `node --import tsx scripts/uncharted-pictures.ts --only=highport` |
 | A port's places, names and keepers | `src/lib/uncharted/towns.ts` |
 | Local freight and work on the quay | `src/lib/uncharted/street.ts` |
