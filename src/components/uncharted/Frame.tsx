@@ -4,6 +4,9 @@ import { ShipKey, StationFan, type AdmiralSheet } from '~/components/ship/Admira
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
+import { built } from '~/lib/uncharted/engine-room';
+import { waitsAft } from '~/lib/uncharted/engine-desk';
+import { answerHum, heardHum, humCard, humNews, type HumChoice } from '~/lib/uncharted/hum';
 import { busyStep, ceresStep, craftOut, doStep, longLeg, payday, phobosYardAdvice, pipStop, rockWork, stepKit, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { findsAt, regionsHere, survey } from '~/lib/uncharted/prospecting';
 import { accepting, convoyReminder, escort, inFormation, launching } from '~/lib/uncharted/convoys';
@@ -77,6 +80,7 @@ import { PortWork } from './Earnings';
 import { ShuttleRuns, aheadName, useOutlook } from './ShuttleRuns';
 import { Moments } from './Moments';
 import { ProspectDesk } from './ProspectDesk';
+import { EngineeringDesk, HumPage } from './EngineeringDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { BeltView } from './BeltView';
@@ -135,8 +139,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       ui().setBoard(undefined);
       return target ? deck().course(target) : deck().change('course');
     }
-    if (order.go === 'ship') return ui().setBoard('ship');
-    if (order.go === 'belt') return ui().setBoard('belt');
+    if (order.go === 'ship' || order.go === 'engine' || order.go === 'belt') return ui().setBoard(order.go);
     if (!order.go) return deck().tell(order.hint);
     if (order.at && order.at !== town()) return deck().tell(order.hint + ' That is at ' + towns[order.at].name + '.');
     ashore(order.go === 'town' ? undefined : order.go);
@@ -145,6 +148,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   function goWord(order: Order) {
     if (order.go === 'course') return order.to && game().inPort && order.to !== game().world ? 'Plot ' + worldName(order.to) : 'Course';
     if (order.go === 'ship') return 'Ship';
+    if (order.go === 'engine') return 'Go aft';
     if (order.go === 'belt') return 'Belt';
     const here = town();
     if (!order.go) return 'Hint';
@@ -539,6 +543,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Watch docking', title: 'Follow the approach', hint: flight.text,
       run: () => { props.deck.watchArrival(); togglePip(); },
     };
+    // A long crossing is when there is time for what waits aft: a question first, and what is badly worn after the work ahead.
+    const aft = flight && !flight.docking ? waitsAft(game()) : undefined;
+    const goAft = aft && { label: 'Go aft', title: aft.title, hint: aft.hint, run: () => board('engine', false) };
+    if (goAft && humCard(game())) return goAft;
     const next = outlook.ahead();
     if (flight && next && !game().plan?.length && !flight.docking) {
       const runs = bestPlan(game(), next);
@@ -546,6 +554,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         hint: flight.text + ' There is shuttle work where we’re going: ' + runs.length + (runs.length === 1 ? ' run' : ' runs') + ' for ' + cr(runs.reduce((n, run) => n + netOf(run), 0)) + '.',
         idle: true, run: () => { props.ui.setBound(true); board('earn', false); } };
     }
+    if (goAft) return goAft;
     if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, idle: true, run: toggleCourse };
     const call = outlook.rush();
     if (call && call.slot !== heard() && !led(game())) return { label: 'Rush call', title: 'Answer the rush call',
@@ -837,6 +846,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               if (key === ringOrders.stick) return props.deck.helm.take();
               return game().inPort || !props.deck.status().course ? props.deck.destinations() : props.deck.change('course');
             }
+            if (key === ringOrders.aft) return board('engine', false);
             const cut = key.indexOf('/'), part = key.slice(cut + 1), page = key.slice(0, cut);
             board(isDesk(page) ? pagesOf[page][0] : page as BoardId, false);
             if (key.startsWith('near/')) props.ui.setAim(part || undefined);
@@ -1071,6 +1081,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       upgrades: game().upgrades,
       fit: installedParts(game()),
       hull: game().hull / sheet(game()).hullPoints,
+      // It goes round her, one place a day.
+      crawler: built(game(), 'crawler') ? Math.floor(now() / DAY) % 5 : undefined,
     }),
     (look) => {
       showWindfall(look);
@@ -1088,19 +1100,36 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     () => game(),
     (now) => showPier((station) => Object.fromEntries(guestsAt(now, station).map((g) => [g.berth, g.visitor.paint]))),
   );
+  /** The captain is in the engine room. Whoever calls, hunts or hails brings them forward again. */
+  const aft = createMemo(() => props.ui.board() === 'engine' && !props.ui.ashore() && !bridge() && !game().meeting && !hunted(game()) && !game().signal && !props.deck.preview());
+  createEffect(() => props.ui.board() === 'engine' && !aft(), (called) => { if (called) props.ui.setBoard(undefined); });
   // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
   // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
   const storyPage = createMemo(() => {
-    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || props.ui.watching() || props.ui.dispatch()) return;
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch()) return;
     const page = unread(game());
     // Nor does one stand in front of the way out, or of the way in.
     if (page && !quiet(game(), props.deck.status().phase)) return;
     return page?.kind === 'chapter' && page.chapter.n === 6 && props.ui.ashore() ? undefined : page;
   });
+  // The engineer comes forward with a part of the tale when it is new, and after a page of the story, never on top of it.
+  const humPage = createMemo(() => {
+    if (storyPage() || unread(game()) || bridge() || game().meeting || hunted(game()) || game().signal || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.prospect() || aft() || props.ui.watching() || props.ui.dispatch() || props.ui.ashore() || props.deck.preview()) return;
+    const card = humNews(game());
+    return card && quiet(game(), props.deck.status().phase) ? card : undefined;
+  });
+  const answerTale = (choice: HumChoice) => {
+    act((g) => choice === 'later' ? { game: heardHum(g) } : answerHum(g, choice), true);
+    if (last()) props.deck.tell(last());
+    // What she takes apart or builds is worth a look.
+    if (choice === 'open' || choice === 'collar') props.ui.setBoard('engine');
+    if (heldForCard) props.deck.pause(false);
+    heldForCard = false;
+  };
   // A page of the story stops a clock that was running, and Carry on starts it again.
   let heldForCard = false;
   createEffect(
-    () => (storyPage() && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')),
+    () => (storyPage() && 'page ' + game().story?.chapter + (game().story?.ended ? ' end' : '')) || (humPage() && 'hum ' + humPage()!.part),
     (page) => {
       if (!page || props.deck.session().ship.clock.paused) return;
       heldForCard = true;
@@ -1118,6 +1147,21 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     if (heldForCard) props.deck.pause(false);
     heldForCard = false;
   };
+  // While the engineer asks something at the desk the clock waits too, and runs on with the answer, or when the desk closes.
+  let heldAft = false;
+  createEffect(
+    () => aft() && !!humCard(game()),
+    (asks) => {
+      if (asks) {
+        if (props.deck.session().ship.clock.paused) return;
+        heldAft = true;
+        props.deck.pause(true);
+      } else if (heldAft) {
+        heldAft = false;
+        props.deck.pause(false);
+      }
+    },
+  );
   // Somebody astern stops the clock until she is answered. Being hunted, being
   // caught and having got away each stop it once, and a hunt then runs on.
   const caller = createMemo(() => game().meeting?.id ?? hunted(game()) ?? game().signal?.id);
@@ -1149,16 +1193,18 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** A port, other ships or a booked convoy. */
   const near = createMemo(() => !!town() || !!orbitOf(props.deck) || !!local() || !!game().convoy || props.ui.board() === 'near');
   const page = () => props.ui.board() as PageId;
+  /** A page of a desk is open, and not the settings or the engine room. */
+  const paged = () => !!props.ui.board() && props.ui.board() !== 'settings' && props.ui.board() !== 'engine';
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
-    if (!props.ui.board() || props.ui.board() === 'settings') return [];
+    if (!paged()) return [];
     const there: Partial<Record<PageId, boolean>> = { earn: work(), belt: beltOpen(), near: near(), way: !!stop() };
     return pagesOf[deskOf(page())].filter((id) => there[id] !== false || id === page()).map((id) => ({
       id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : undefined, alarm: id === 'belt' && !!warnings(game()).length,
     }));
   });
   const word = createMemo(() => {
-    if (!props.ui.board() || props.ui.board() === 'settings') return '';
+    if (!paged()) return '';
     const { course } = props.deck.status();
     return deskWord(game(), page(), {
       now: now(), fuelKg: fuel(), calling: !!game().inPort && !!game().hail && !!incomingHail(game()), leads: reports().length,
@@ -1169,7 +1215,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     });
   });
   // An answer belongs to the page it was given on.
-  createEffect(() => props.ui.board(), () => { setTold(''); });
+  createEffect(() => props.ui.board(), () => { setTold(''); props.ui.setSaid(''); });
   const open = (to: PageId) => { props.ui.setBoard(to); };
   const desk = { get deck() { return props.deck; }, get ui() { return props.ui; }, run: (move: Parameters<typeof act>[0]) => say(act(move)), open, ashore };
   /** From a desk back to the ring with all of them. */
@@ -1191,7 +1237,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       }</Show>
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
-      <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>
+      <Show when={aft()}><EngineeringDesk deck={props.deck} ui={props.ui} /></Show>
+      <Show when={!props.ui.watching() && props.ui.board() && props.ui.board() !== 'engine' && !props.ui.ashore() && !bridge()}>
         <Show when={props.ui.board() !== 'settings'} fallback={<Settings deck={props.deck} ui={props.ui} />}>
         <ShipDesk game={game()} page={page()} tabs={tabs()} word={word()} said={page() === 'way' ? props.ui.said() : told()}
           title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : undefined}
@@ -1247,6 +1294,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={storyPage()}>
         {(card) => <StoryCard card={card()} game={game()} onContinue={carryOn} />}
       </Show>
+      <Show when={humPage()}>{(card) => <HumPage card={card()} answer={answerTale} />}</Show>
 
       <Show when={!game().meeting && hunted(game())}>
         <HuntOrbit deck={props.deck} ui={props.ui} />

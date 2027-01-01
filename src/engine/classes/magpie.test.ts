@@ -11,7 +11,7 @@ import { makeLark } from '../uncharted/lark';
 import { SCOUTS } from '../uncharted/scouts';
 import { makeWren } from '../uncharted/wren';
 import { classHull } from './index';
-import { magpieCollar, magpieCradles, magpieGrip, magpieMetresPerUnit, magpiePassage, magpiePodMetres, magpieRacks, magpieScouts, passageWindows } from './magpie';
+import { magpieBodies, magpieCollar, magpieCradles, magpieEngineHouse, magpieGrip, magpieMetresPerUnit, magpiePassage, magpiePodMetres, magpieRacks, magpieScouts, passageWindows } from './magpie';
 
 const paint = parseInt(registry.Magpie.paint.slice(1), 16);
 const corners = (load: number) => {
@@ -113,6 +113,18 @@ describe('the Magpie', () => {
     expect(stations).toHaveLength(SCOUTS);
     for (const s of stations) expect(nearest([s - 120, y, deck + 1.58]), 'scout at ' + s).toBeLessThan(0.1);
     expect(stations[1] - stations[0]).toBeGreaterThan(3);
+  });
+
+  it('has an engine house on the after deck, clear of the scouts and under the sweep of the arm', () => {
+    const { from, to, half, deck, roof } = magpieEngineHouse, { stations, y } = magpieScouts;
+    const [[aft], , [fore]] = [magpieBodies.stern[1], 0, magpieBodies.stern[2]] as [number[], number, number[]];
+    expect(from).toBeGreaterThan(aft);
+    expect(to).toBeLessThan(fore);
+    expect(Math.abs(y) - 2.5).toBeGreaterThan(half + 1);
+    expect(stations).toHaveLength(SCOUTS);
+    // Somebody can stand in it, and it is drawn as high as it says.
+    expect((roof - deck) * magpieMetresPerUnit).toBeGreaterThan(2.2);
+    expect(nearest([(from + to) / 2 - 120, 0, roof])).toBeLessThan(5);
   });
 
   const loaded = () => {

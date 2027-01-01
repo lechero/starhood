@@ -31,8 +31,8 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-/** The pages of the ship's desks, and the settings, which are nobody's. */
-export type BoardId = PageId | 'settings';
+/** The pages of the ship's desks, the engine room aft, and the settings, which are nobody's. */
+export type BoardId = PageId | 'engine' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.

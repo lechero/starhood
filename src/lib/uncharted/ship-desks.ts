@@ -1,8 +1,10 @@
 import { metalKg, recipes, type ItemId } from './bench';
 import { hires, mateAt, officers, people, stationNames } from './crew';
 import { cutOut } from './faces';
+import { engineerSays } from './engine-desk';
 import { hoursLeft } from './game';
 import { freePods } from './goods';
+import { humCard } from './hum';
 import { mooredAt } from './anchorages';
 import { forHere, payOf } from './jobs';
 import { warnings } from './outposts';
@@ -95,13 +97,15 @@ export function seatTitle(game: Pick<Game, 'crew'>, seat: SeatId): string {
   if (seat === 'navigation') return 'Navigation · Pip · Plot a course';
   if (seat === 'crew') return 'Crew quarters · ' + (game.crew.length || 'Nobody') + ' aboard · Story and news';
   const does: Record<Exclude<SeatId, 'navigation' | 'crew'>, string> = {
-    helm: 'Fuel, course and the stick', tactical: 'Hull, guns and heat', engineer: 'Ship, decks and bench', operations: 'Purse, hold and jobs',
+    helm: 'Fuel, course and the stick', tactical: 'Hull, guns and heat', engineer: 'Ship, engine room and bench', operations: 'Purse, hold and jobs',
   };
   return deskNames[seat] + ' · ' + (mateAt(game, seat)?.name ?? 'Empty desk') + ' · ' + does[seat];
 }
 
+/** Half the hull is gone. That waits for nobody. */
+export const holed = (game: Game) => game.hull < sheet(game).hullPoints / 2;
 /** A desk with something that will not wait: the pod on the ring carries the same lamp as a counter's. */
-export const waitsAt = (game: Game, seat: SeatId): boolean => seat === 'engineer' ? game.hull < sheet(game).hullPoints / 2
+export const waitsAt = (game: Game, seat: SeatId): boolean => seat === 'engineer' ? holed(game) || !!humCard(game)
   : seat === 'operations' ? forHere(game).length > 0 || warnings(game).length > 0
   : seat === 'crew' && !!game.short;
 
@@ -144,6 +148,7 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
       return own();
     case 'ship':
       if (game.busy) return game.busy.what + '. ' + hoursLeft(game.busy.until - sight.now) + ' to go, Captain.';
+      if (humCard(game)) return engineerSays(game);
       if (game.hull < s.hullPoints) return 'The hull is at ' + game.hull + ' of ' + s.hullPoints + '. ' + (game.bench.patches ? 'I have a plate ready to weld on.' : 'A yard can make it whole.');
       return own();
     case 'bench': {

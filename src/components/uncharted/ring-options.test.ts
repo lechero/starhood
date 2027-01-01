@@ -77,6 +77,16 @@ it('leaves no page of a desk without a pod', () => {
   }
 });
 
+it('leads aft from the engineer’s ring, and lights that pod alone while the hum waits for an answer', () => {
+  const game = lying(), heard = { ...game, engineering: { wear: {}, built: [], hum: { part: 'heard' as const, at: game.at, read: true } } };
+  const lit = (at: typeof game) => deskPage(at, 'engineer', aboard).items.filter((item) => item.waits).map((item) => item.key);
+  expect(deskPage(game, 'engineer', aboard).items[0].key).toBe(orders.aft);
+  expect([lit(game), lit(heard), lit({ ...game, hull: 1 })]).toEqual([[], [orders.aft], ['ship/status']]);
+  // Every order that is not a page has its own answer in the frame.
+  const frame = read('Frame');
+  for (const order of Object.keys(orders)) expect(frame, order).toContain('ringOrders.' + order);
+});
+
 it('shows an empty desk as empty, and what will not wait with a light', () => {
   const game = lying(), alone = { ...game, crew: [], hull: 1 };
   expect(deskPage(alone, 'helm', aboard).sub).toBe('Nobody here');

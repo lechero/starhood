@@ -6,7 +6,7 @@ import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { huntLook, huntPlot } from '~/engine/uncharted/hunt-chart';
 import { mateAt } from '~/lib/uncharted/crew';
-import { km, rechargeIn, sealedHours } from '~/lib/uncharted/equipment';
+import { km, rechargeIn, sealedFor } from '~/lib/uncharted/equipment';
 import { huntCounsel, huntHold, huntOrder, live, reading, type HuntOrder, type Reading } from '~/lib/uncharted/hunt';
 import { remaining } from '~/lib/uncharted/port-clock';
 import { raiders } from '~/lib/uncharted/raider-crews';
@@ -226,7 +226,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
               <header><Pip /><h3>Somebody’s behind us</h3></header>
               <p>One burn, a long way back. That’s how you follow a ship: burn to close in, then cut the drive and listen for our heat.</p>
               <ul>
-                <li><i data-ink="seal" /><b>They listen</b><span>Seal the radiators. The bank holds {sealedHours(!!game().equipment?.bank)} hours of heat.</span></li>
+                <li><i data-ink="seal" /><b>They listen</b><span>Seal the radiators. The bank holds {sealedFor(game())} hours of heat.</span></li>
                 <li><i data-ink="open" /><b>They burn</b><span>Open them. Behind their own plume they can’t see ours.</span></li>
               </ul>
               <button class="ur-primary" onClick={() => begin(false)}>Take the watch <Glyph name="right" /></button>

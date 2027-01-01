@@ -9,9 +9,11 @@ import { fightPoints, growthUnit, mateAt, nextStep as nextGrowth, people, runPoi
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { desk, desks } from '~/lib/uncharted/desks';
 import { chinGun, equipment, km } from '~/lib/uncharted/equipment';
+import { engineWord, roundsWord } from '~/lib/uncharted/engine-desk';
 import { fares } from '~/lib/uncharted/fares';
 import { hoursLeft, massOf } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
+import { humCard } from '~/lib/uncharted/hum';
 import { cruiseBank, runQuiet, shine } from '~/lib/uncharted/hunt';
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
 import { podWords, stowage } from '~/lib/uncharted/pods';
@@ -203,9 +205,10 @@ export function TacticalPage(props: PageProps) {
 // ── Engineering ────────────────────────────────────────────────────────
 
 export function ShipPage(props: PageProps) {
-  const { game } = usePlay(() => props.deck, () => props.ui);
+  const { game, now } = usePlay(() => props.deck, () => props.ui);
   return (
     <Page>
+      <CounterOrder icon="engine" meant={!!humCard(game())} label={'Go aft · ' + engineWord(game(), now())} note={roundsWord(game())} onOrder={() => props.ui.setBoard('engine')} />
       <ShipStatus deck={props.deck} ui={props.ui} />
       <Show when={game().bench.patches && game().hull < sheet(game()).hullPoints}>
         <CounterOrder icon="hull" meant label="Fit a patch plate" note={game().bench.patches + ' aboard'} onOrder={() => props.run(patch)} />

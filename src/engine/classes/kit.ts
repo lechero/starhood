@@ -718,24 +718,39 @@ const font: Record<string, string> = {
   X: '101101010101101',
   Y: '101101010010010',
 };
+/** A letter as few bars: cells in a row or a column are one, whichever asks for fewer. Each is a column, a row, a width and a height. */
+export function strokes(rows: string): [number, number, number, number][] {
+  const lay = (down: boolean) => {
+    const left = [...rows].map((v) => v === '1'), bars: [number, number, number, number][] = [];
+    // The long runs first, so that what is left over is short.
+    for (let long = down ? 5 : 3; long; long--)
+      for (let j = 0; j < 15; j++) {
+        const x = j % 3, y = Math.floor(j / 3), run = Array.from({ length: long }, (_, k) => (down ? j + 3 * k : j + k));
+        if ((down ? y : x) + long > (down ? 5 : 3) || !run.every((k) => left[k])) continue;
+        for (const k of run) left[k] = false;
+        bars.push([x, y, down ? 1 : long, down ? long : 1]);
+      }
+    return bars;
+  };
+  const across = lay(false), down = lay(true);
+  return down.length < across.length ? down : across;
+}
 export function stencil(c: Ctx, text: string, s: number, y: number, z: number, size: number, tone = white) {
   if (!c.fine) return;
   const cell = size / 5;
   [...text].forEach((letter, i) => {
-    const rows = font[letter];
-    if (!rows) return;
-    for (let j = 0; j < 15; j++)
-      if (rows[j] === '1')
-        // Read from astern to the bow, with the heads of the letters to port.
-        c.b.box(
-          at(s) + ((i - (text.length - 1) / 2) * 4 + (j % 3) - 1) * cell,
-          y + (2 - Math.floor(j / 3)) * cell,
-          z,
-          cell * 1.02,
-          cell * 1.02,
-          0.12,
-          tone,
-        );
+    if (!font[letter]) return;
+    for (const [col, row, w, h] of strokes(font[letter]))
+      // Read from astern to the bow, with the heads of the letters to port.
+      c.b.box(
+        at(s) + ((i - (text.length - 1) / 2) * 4 + col + (w - 1) / 2 - 1) * cell,
+        y + (2 - row - (h - 1) / 2) * cell,
+        z,
+        cell * (w + 0.02),
+        cell * (h + 0.02),
+        0.12,
+        tone,
+      );
   });
 }
 // The same letters on an upright wall, read from outside it: side 1 is the

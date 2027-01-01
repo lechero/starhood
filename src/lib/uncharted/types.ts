@@ -48,6 +48,16 @@ export const stations = ['helm', 'tactical', 'operations', 'engineer'] as const;
 export const berths = ['pilot', 'prospector', 'steward', 'gunner'] as const;
 export type Station = (typeof stations)[number] | (typeof berths)[number];
 
+/** What the engineer looks after, from the bells forward. */
+export const systemIds = ['drive', 'reactor', 'radiators', 'pumps', 'arm', 'air'] as const;
+export type SystemId = (typeof systemIds)[number];
+/** What she can build into the ship herself, in the order of her list. */
+export const workIds = ['collar', 'jigs', 'crawler', 'trolley', 'store', 'loop', 'mounts'] as const;
+export type WorkId = (typeof workIds)[number];
+/** How far the tale of the hum has come. A part that ends in a question waits for the captain. */
+export const humParts = ['heard', 'opening', 'crack', 'quiet', 'sent', 'answer', 'told'] as const;
+export type HumPart = (typeof humParts)[number];
+
 export const lineIds = [
   'drive',
   'tanks',
@@ -413,6 +423,32 @@ export interface VisitorMemory {
   relay?: number;
 }
 
+/** What Engineering has in hand: one system put right, something built, or the coupling opened up. */
+export interface EngineJob {
+  kind: 'service' | 'work' | 'look';
+  of: SystemId | WorkId;
+  since: number;
+  until: number;
+  /** What it took out of the bunker, given back if it is set down. */
+  took?: Partial<Record<GoodsId, number>>;
+}
+export interface Engineering {
+  /** How worn each system is, 0 to 100. Left out: as new. */
+  wear: Partial<Record<SystemId, number>>;
+  /** Systems that gave way and are only lashed up, until the hours are worked off. */
+  lashed?: SystemId[];
+  job?: EngineJob;
+  built: WorkId[];
+  /** `read`: the captain has heard this part of it. */
+  hum?: { part: HumPart; at: number; way?: 'open' | 'sold'; read?: boolean };
+  /** When she last left a berth. */
+  left?: number;
+  /** Pods aboard when last counted: every one that came or went was lifted by the arm. */
+  pods?: number;
+  /** The captain has been aft. */
+  seen?: boolean;
+}
+
 export interface StoryState {
   chapter: number;
   /** Orders met, by id. */
@@ -599,6 +635,8 @@ export interface Game {
   /** What her own crew has found round the worlds of the belt. */
   prospects?: Prospects;
   belt?: BeltLog;
+  /** The engine room: what is worn, what is in hand and what has been built. Left out: nobody has wanted anything of it yet. */
+  engineering?: Engineering;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */
   jumps?: Jump[];
   meeting?: Meeting;

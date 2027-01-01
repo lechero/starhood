@@ -1,3 +1,4 @@
+import { built, TROLLEY_PACE, wornChance, type WithEngine } from './engine-room';
 import { pay, note } from './money';
 import { magpie } from './ship';
 import { did, no, roll, dayOf, cr, stations, type Did, type Game, type LineId, type Mate, type Station, type TownId } from './types';
@@ -120,10 +121,10 @@ export const haggle = (game: Pick<Game, 'crew' | 'short'>) => 0.015 * skill(game
 /** A job pays 2% more a point. A steward adds 4% a point to a fare. */
 export const jobBonus = (game: Pick<Game, 'crew' | 'short'>, fare = false) =>
   0.02 * skill(game, 'operations') + (fare ? 0.04 * skill(game, 'steward') : 0);
-/** Loading is 10% faster a point, and slow with nobody at the desk. */
-export const loadingPace = (game: Pick<Game, 'crew' | 'short'>) => {
+/** Loading is 10% faster a point, and slow with nobody at the desk. A second trolley under the arm takes a fifth off. */
+export const loadingPace = (game: Pick<Game, 'crew' | 'short'> & WithEngine) => {
   const s = skill(game, 'operations');
-  return s ? 1 / (1 + 0.1 * s) : 1.5;
+  return (s ? 1 / (1 + 0.1 * s) : 1.5) * (built(game, 'trolley') ? TROLLEY_PACE : 1);
 };
 /** Repairs and the bench are 10% faster a point. */
 export const workPace = (game: Pick<Game, 'crew' | 'short'>, inYard = false) =>
@@ -142,8 +143,8 @@ export function fightPoints(game: Pick<Game, 'crew' | 'short' | 'hull' | 'upgrad
 }
 /** Points on the odds of getting clear. */
 export const runPoints = (game: Pick<Game, 'crew' | 'short'>) => 4 * skill(game, 'helm');
-/** The chance in a day under way that something small fails. */
-export const breakdownChance = (game: Pick<Game, 'crew' | 'short'>) => (skill(game, 'engineer') >= 3 ? 0.0075 : 0.015);
+/** The chance in a day under way that something small fails: less with a good engineer, more with every worn system. */
+export const breakdownChance = (game: Pick<Game, 'crew' | 'short'> & WithEngine) => (skill(game, 'engineer') >= 3 ? 0.0075 : 0.015) + wornChance(game);
 
 // ── Growth ─────────────────────────────────────────────────────────────
 

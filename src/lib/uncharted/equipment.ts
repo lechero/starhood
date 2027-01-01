@@ -4,6 +4,7 @@ import { HELM_HORIZON_KM } from '../flight/nav-plot';
 import { type Instruments, type ProbeFlight, type RangeBand, sourceInk } from '../flight/orbit-sensors';
 import { frigateMetres, gunReach, LINK_RANGE, partReach, QUIET_RANGE, radarReach, reconCraft, tacticalReach } from '../flight/ranges';
 import { PULSE_COOLDOWN } from '../flight/sensors';
+import { built, MOUNTS_GAIN, STORE_HOURS } from './engine-room';
 import { pay } from './money';
 import { towns } from './towns';
 import { cr, did, equipmentIds, HOUR, no, type Did, type EquipmentId, type Game, type TownId } from './types';
@@ -21,7 +22,9 @@ export const chinGun = (g: Game) => g.equipment?.rail ? rail : chain;
 export const km = (distance: number) => Math.round(distance).toLocaleString('en-US') + ' km';
 export const sweepSeconds = 120;
 /** Hours from a cold bank to a full one with the radiators sealed. */
-export const sealedHours = (bank = false) => bank ? 22 : 14;
+export const sealedHours = (bank = false, store = false) => (bank ? 22 : 14) + (store ? STORE_HOURS : 0);
+/** The same for her, with what she has fitted and what Engineering has built. */
+export const sealedFor = (g: Pick<Game, 'equipment' | 'engineering'>) => sealedHours(!!g.equipment?.bank, built(g, 'store'));
 export const droneReach = QUIET_RANGE * reconCraft.Sensor.passive;
 export const radarKm = radarReach(frigateMetres);
 export const equipment = {
@@ -77,7 +80,7 @@ export const probeLeft = (g: Game, now: number) => g.probe ? Math.max(0, g.probe
 export const loaded = (g: Game) => !!g.equipment?.rack && !!g.salvos;
 
 export function instruments(g: Game, now: number): Instruments {
-  const gain = g.equipment?.suite ? 1 + boost : 1;
+  const gain = (g.equipment?.suite ? 1 + boost : 1) + (built(g, 'mounts') ? MOUNTS_GAIN : 0);
   const radar = !!g.radar, sweeping = !!g.equipment?.pulse && sweepLeft(g, now) > 0;
   const gun = chinGun(g);
   const bands: RangeBand[] = [

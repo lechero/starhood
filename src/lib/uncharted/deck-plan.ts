@@ -123,6 +123,11 @@ export function rooms(game: PlanGame): Room[] {
       line: (t('tanks') >= 1 ? 'Saddle tanks on the top of the spine: ' : 'A yard adds a pair of saddle tanks on the top of the spine: ') + saddle + ' t more.',
       count: saddle, unit: 't',
     },
+    {
+      id: 'engine-house', deck: 'upper', state: 'fitted', name: 'Engine house', label: 'Engine house',
+      line: 'A glazed house on the after deck, over the reactor. A ladder goes down to the bench and the engines. There is always a light on.',
+      who: mateAt(game, 'engineer')?.name,
+    },
     // Main deck
     {
       id: 'bunks', deck: 'main', state: 'fitted', name: 'Bunks', label: 'Bunks',
@@ -436,6 +441,14 @@ export function deckPlan(game: PlanGame): Drawing {
     rect(tx(51.6), 490.4, tx(30.2) - tx(51.6), 8, at('lines', 3), 3),
     line(tx(30.2) + 3, 369.6, 510, 369.6, 'lead'),
     text(514, 374, by.workshop.label, 'name'),
+  ];
+  marks['engine-house'] = [
+    shape([[sx(55), 137.5], [sx(55), 119], [sx(53.8), 114], [sx(47.2), 114], [sx(46), 119], [sx(46), 137.5]], 'room'),
+    rect(sx(53.6), 120, sx(47.4) - sx(53.6), 7, 'glass', 1.5),
+    line(sx(50.5), 137.5, sx(50.5), 142, 'hull'),
+    line(sx(50.5), 114, 905, 103, 'lead'),
+    text(934, 99, by['engine-house'].label, 'name', 'end'),
+    rect(tx(55), 432 - 4.4 * K, tx(46) - tx(55), 8.8 * K, 'room', 3),
   ];
   marks.bunker = [
     shape([[950, 142], [1045, 142], [1062, 148], [1062, 196], [950, 196]], 'room'),

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { hires, officers, people } from './crew';
 import { cutOut } from './faces';
 import { newGame } from './game';
-import { PIP, companyAt, deskNames, deskOf, deskWord, facesAt, pagesOf, podAt, roomAt, seatIds, seatTitle, speakerAt, waitsAt, type DeskId, type PageId } from './ship-desks';
+import { engineerSays } from './engine-desk';
+import { PIP, companyAt, deskNames, deskOf, deskWord, facesAt, holed, pagesOf, podAt, roomAt, seatIds, seatTitle, speakerAt, waitsAt, type DeskId, type PageId } from './ship-desks';
 import { HOUR, type Game, type Mate } from './types';
 import { sheet } from './upgrades';
 
@@ -79,6 +80,15 @@ describe('the desks of the ship', () => {
     expect(seats.filter((seat) => waitsAt(game, seat))).toEqual([]);
     expect(waitsAt({ ...game, hull: 5 }, 'engineer')).toBe(true);
     expect(waitsAt({ ...game, short: true }, 'crew')).toBe(true);
+  });
+
+  it('light the engineer’s lamp while something aft waits for the captain, and say so on the ship’s page', () => {
+    const heard = { ...game, engineering: { wear: {}, built: [], hum: { part: 'heard' as const, at: game.at, read: true } } };
+    expect(seats.filter((seat) => waitsAt(heard, seat))).toEqual(['engineer']);
+    expect(holed(heard)).toBe(false);
+    expect(deskWord(heard, 'ship', sight)).toBe(engineerSays(heard));
+    const quiet = { ...heard, engineering: { ...heard.engineering, hum: { part: 'told' as const, at: game.at, read: true } } };
+    expect(waitsAt(quiet, 'engineer')).toBe(false);
   });
 });
 

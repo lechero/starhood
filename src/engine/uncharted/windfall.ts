@@ -31,6 +31,7 @@ import { shipModel } from '../../lib/flight/ship-model';
 import { mixedLoad } from '../../lib/uncharted/pods';
 import { magpie } from '../../lib/uncharted/ship';
 import { cargoDeck } from './cargo-handling';
+import { crawlerAt } from './engine-parts';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
@@ -382,6 +383,7 @@ function make(dot: Texture): PlayerHull {
       },
     );
 
+    wear('Hull crawler', look.crawler === undefined ? '' : String(look.crawler), () => crawlerAt(look.crawler!, teal));
     hurt = hurtOf(look.hull);
     wear('Battle damage', hurt ? String(hurt) : '', () => windfallDamage(hurt as 1 | 2 | 3, bare().lights, teal));
     vent.root.visible = hurt >= 3;

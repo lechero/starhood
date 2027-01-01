@@ -1,4 +1,5 @@
 import { credit, workPace } from './crew';
+import { built, JIGS_PACE } from './engine-room';
 import { goodsNames, unstow, ownPods } from './goods';
 import { note } from './money';
 import { POD_KG } from './ship';
@@ -36,8 +37,8 @@ export const metals: GoodsId[] = ['metals', 'iron-nickel'];
 
 export const stockKg = (game: Pick<Game, 'bench'>) => Object.values(game.bench.stock).reduce((n, kg) => n + (kg ?? 0), 0);
 export const metalKg = (game: Pick<Game, 'bench'>) => metals.reduce((n, g) => n + (game.bench.stock[g] ?? 0), 0);
-/** The bench works a quarter faster for each level of tooling. */
-export const benchPace = (game: Game) => workPace(game) / (1 + 0.25 * sheet(game).tooling);
+/** The bench works a quarter faster for each level of tooling, and a fifth faster with jigs on it. */
+export const benchPace = (game: Game) => (workPace(game) / (1 + 0.25 * sheet(game).tooling)) * (built(game, 'jigs') ? JIGS_PACE : 1);
 export const hoursFor = (game: Game, id: ItemId) => Math.round(recipes[id].hours * benchPace(game) * 10) / 10;
 
 /** Why the bench cannot make an item now, or nothing. */
@@ -71,7 +72,8 @@ export function feed(game: Game, goods: GoodsId, pods: number): Did {
   );
 }
 
-function take(stock: Game['bench']['stock'], metal: number, basalt = 0, pgm = 0) {
+/** What is left of a stock when so much is taken out of it. Ask first whether it is there. */
+export function take(stock: Game['bench']['stock'], metal: number, basalt = 0, pgm = 0) {
   const next = { ...stock };
   let left = metal;
   for (const g of metals) {

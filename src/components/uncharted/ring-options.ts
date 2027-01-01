@@ -1,6 +1,8 @@
 import { fresh, rumoursAt } from '~/lib/uncharted/bar';
 import { sellsParts } from '~/lib/uncharted/bases';
 import { metalKg } from '~/lib/uncharted/bench';
+import { engineWord, roundsWord } from '~/lib/uncharted/engine-desk';
+import { humCard } from '~/lib/uncharted/hum';
 import { captainOf } from '~/lib/uncharted/captains';
 import { listing } from '~/lib/uncharted/claims';
 import { looking, stationNames } from '~/lib/uncharted/crew';
@@ -17,7 +19,7 @@ import { WORN_HULL } from '~/lib/uncharted/port-step';
 import { procurement } from '~/lib/uncharted/procurement';
 import { findsAt } from '~/lib/uncharted/prospecting';
 import { rumourTarget } from '~/lib/uncharted/destinations';
-import { deskNames, pagesOf, roomAt, seatIds, speakerAt, waitsAt, type DeskId, type PageId } from '~/lib/uncharted/ship-desks';
+import { deskNames, pagesOf, roomAt, seatIds, holed, speakerAt, type DeskId, type PageId } from '~/lib/uncharted/ship-desks';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { LOUNGE, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { chapterOf } from '~/lib/uncharted/story';
@@ -183,8 +185,8 @@ export interface Aboard {
 }
 
 // A pod of a desk is called by its page and the section on it: `hold/craft`.
-// Two of the helm's are orders in place of a page.
-export const orders = { course: 'go/course', stick: 'go/stick' } as const;
+// Two of the helm's and one of the engineer's are orders in place of a page.
+export const orders = { course: 'go/course', stick: 'go/stick', aft: 'go/aft' } as const;
 
 /** Whoever has the desk, and the refits of the department at the foot of the page. */
 function officer(game: Game, page: PageId): RingItem {
@@ -207,13 +209,14 @@ const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
     officer(game, 'helm'), refits(game, 'helm', 'Helm'),
   ],
   tactical: (game) => [
-    { key: 'tactical/hull', label: 'Hull', note: percent(game), title: 'Hull · ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: waitsAt(game, 'engineer') },
+    { key: 'tactical/hull', label: 'Hull', note: percent(game), title: 'Hull · ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: holed(game) },
     { key: 'tactical/fight', label: 'Arms', note: count(game.bench.belts, 'pack'), title: 'In a fight · ' + count(game.bench.belts, 'ammo pack') + ', ' + count(game.bench.decoys, 'decoy'), icon: 'rounds', lamp: '#ff8b76', thing: freightOf('cells').small },
     { key: 'tactical/heat', label: 'Our heat', note: game.quiet ? 'Quiet' : 'Normal', title: 'How far off a stranger sees us' + (game.quiet ? ' · Running quiet' : ''), icon: 'unseen', lamp: '#ffa48e', scene: roomAt('tactical') },
     officer(game, 'tactical'), refits(game, 'tactical', 'Tactical'),
   ],
   engineer: (game) => [
-    { key: 'ship/status', label: 'Our ship', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: waitsAt(game, 'engineer') },
+    { key: orders.aft, label: 'Engine room', note: engineWord(game), title: 'Go aft to the engine room · ' + roundsWord(game), icon: 'engine', lamp: '#ffc79a', scene: roomAt('ship'), waits: !!humCard(game) },
+    { key: 'ship/status', label: 'Our ship', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture, waits: holed(game) },
     { key: 'bench/bunker', label: 'Bunker', note: Math.round(metalKg(game)) + ' kg metal', title: 'The bunker · ' + Math.round(metalKg(game)) + ' kg of metal', icon: 'metal', lamp: '#d8d5cd', thing: freightOf('iron-nickel').small },
     { key: 'bench/bench', label: 'Bench', note: game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free', title: 'The bench · ' + (game.bench.queue.length ? game.bench.queue.length + ' in work' : 'Free'), icon: 'bench', lamp: '#ffd974', thing: detailOf('repairs').small },
     officer(game, 'ship'), refits(game, 'bench', 'Engineering'),

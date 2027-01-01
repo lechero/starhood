@@ -2,6 +2,7 @@ import { recipes } from './bench';
 import { DRIVE_SETTINGS } from '../flight/controls';
 import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
+import { systems, works as aftWorks } from './engine-room';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
 import { beltReaches } from '../flight/belt-reaches';
@@ -15,7 +16,7 @@ import { OUTPOST_PRICE, works } from './outposts';
 import { classes, homeIds, nearName, regions, regionsOf } from './rocks';
 import { kitPrice, kitWords } from './bases';
 import { RIG, RIG_HOURS, rooms } from './rooms';
-import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, townIds, type GoodsId, type TownId } from './types';
+import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, systemIds, townIds, workIds, type GoodsId, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -119,6 +120,16 @@ export const benchRows = () =>
       r.hours + ' h',
       r.lines ? 'a second line' : r.tooling ? 'tooling ' + r.tooling : r.mounts ? 'tier 2 gun mounts and missile cells' : 'nothing more',
       r.does,
+    ),
+  );
+
+/** Engineering: what wears, and what can be built into her. */
+export const systemRows = () => systemIds.map((id) => systems[id]).map((s) => row(s.name, s.where, s.wears, s.part));
+export const aftRows = () =>
+  workIds.map((id) => aftWorks[id]).map((w) =>
+    row(
+      w.name, [w.metal + ' kg metal', w.basalt ? w.basalt + ' kg basalt' : '', w.pgm ? w.pgm + ' kg platinum group' : ''].filter(Boolean).join(', '),
+      w.days + ' days', w.skill ? 'skill ' + w.skill : 'nobody', w.does,
     ),
   );
 

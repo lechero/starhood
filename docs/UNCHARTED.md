@@ -33,7 +33,7 @@ On the inner ring your crew sit at their desks, each in a room of the ship. Tap 
 | **Helm** | the pilot | Fuel, the drive and your mass, **Plot a course** and **Take the helm** (**H**) |
 | **Nav** | Pip | Opens the ring of **Navigation** |
 | **Tactical** | the gunnery officer | Hull, ammunition and decoys, the odds in a fight, how far our heat shows, **Run quiet** |
-| **Engineer** | the engineer | **Ship**: supplies, space aboard, papers and the deck plan. **Bench**: the bunker and what can be made |
+| **Engineer** | the engineer | **Engine room**: what wears in her, and what can be built into her. **Ship**: supplies, space aboard, papers and the deck plan. **Bench**: the bunker and what can be made |
 | **Ops** | the operations officer | **Purse** (**E**), **Hold** with the cradles, **Jobs**, **Shuttles** and **Belt** |
 | **Crew** | two of the crew | **Crew**, **Story** (**M**) and **News** with the ship’s log |
 
@@ -741,9 +741,54 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 
 Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
 
+## Engineering
+
+Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. To go there, choose **Engineer** on the ship button and then **Engine room**, or **Go aft** on the **Ship** page of that desk, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again.
+
+Three lists stand beside her: **Systems**, **To build** and **Bench**.
+
+### The rounds
+
+Six things wear with use:
+
+| System | Where | What wears it | What lets go first |
+| --- | --- | --- | --- |
+| Drives | The stern, ahead of the two bells | Wears by the tonne burned | An injector valve |
+| Reactor | The middle of the stern quarter | Wears by the day under way | A breaker |
+| Radiators | The panels off both shoulders | Wear by the day under way, and ten times as fast while sealed | A coolant pump |
+| Tanks and pumps | The two spheres behind the cabin, and the line aft | Wear by the tonne pumped | A feed pump |
+| Cargo arm | The rail along the starboard racks | Wears by the pod lifted | A winch brake |
+| Air and water | Under the cabin floor | Wears by the head and the day | A scrubber fan |
+
+The engineer walks the rounds every day and mends the most worn one first: 1.0 point a day at skill 2 and 0.35 more for each point. From 50 points a system is **Worn**, and something small fails on 0.5% more of the days under way. From 80 it is **Badly worn**, and that is 1.5%. A worn system costs no speed, no fuel and no hull, and never strands her. With nobody at Engineering there are no rounds.
+
+**Take it apart** makes one system as new. It takes some hours and some metal from the bunker. Without the metal the old parts are cleaned and go back in, in twice the time.
+
+What fails is named in the log and lashed up. The hours it asks at the next berth are fewer for every hour the rounds come by. A patch plate still puts it right on the spot.
+
+### Something to build
+
+The engineer also has a list. Everything on it comes out of the bunker, stays in the ship and counts as her own mass. There is one job at a time, and while it lasts the engineer is off the rounds. It goes on in flight and in port. **Set it down** gives the material back.
+
+| To build | Takes | Time | Asks for | Does |
+| --- | --- | --- | --- | --- |
+| Coupling collar | 60 kg metal | 2 days | nobody | The hum stops, and the drive gives 2% more for the same fuel |
+| Jigs for the bench | 70 kg metal | 2 days | nobody | The bench works a fifth faster |
+| Hull crawler | 110 kg metal | 4 days | skill 2 | Walks the rounds by itself, also while the engineer builds |
+| Second arm trolley | 120 kg metal | 4 days | skill 2 | Loading takes a fifth less time |
+| Basalt heat store | 60 kg metal, 100 kg basalt | 4 days | skill 2 | The radiators can stay sealed 4 hours longer |
+| Second water loop | 80 kg metal, 2 kg platinum group | 5 days | skill 3 | Stores last a tenth longer under way |
+| Cold sensor mounts | 30 kg metal, 3 kg platinum group | 3 days | skill 3 | The sensors reach 5% farther |
+
+An engineer is 10% faster for each skill point. With nobody at the desk you and Pip do it by the manual, and it takes half as long again. The crawler is out on the hull every day, at another place each time.
+
+### The hum in the stern
+
+On the way to Mars, four days out, the engineer hears something in the port coupling. What it is, and what you do about it, is told in parts. Each part comes to you once and then waits in the engine room, with a light on the engineer’s pod. The clock stands still while you read it. Nothing bad happens if you leave it. The collar is not on the list before you know what hums. Outside the story it starts on any long crossing after your first.
+
 ## The bench
 
-Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+The bench is a page of the engineer’s desk, and a list in the engine room. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
 
 | Item | Takes | Hours | Needs | Does |
 | --- | --- | --- | --- | --- |
@@ -784,7 +829,7 @@ What a skill point does:
 | Helm | 2% more from the drive for the same fuel, and 4 points at getting clear of a raider | crossings: 5, 15, 40, 100 |
 | Tactical | 5 points in a fight, 3 more at skill 3 and 6 more at skill 5 | meetings: 2, 6, 15, 40 |
 | Operations | 1.5% on every price, 2% on every job, loading 10% faster | cr of deals: 10,000, 40,000, 150,000, 500,000 |
-| Engineer | repairs and the bench 10% faster. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
+| Engineer | repairs, the bench and everything built aft 10% faster, and 0.35 points more wear mended a day. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
 | Gunner | a second gun in a fight: 4 points and 2 a skill point | meetings: 2, 6, 15, 40 |
 | Shuttle pilot | 10% more speed per skill point on their own trips and one more craft out per pilot | shuttle runs: 10, 30, 80, 200 |
 | Prospector | a quarter more ore a trip, and a free look at a site's ground | pods dug: 50, 200, 600, 2,000 |
@@ -792,7 +837,7 @@ What a skill point does:
 
 A skill stops at 5. An empty desk works at skill 0 and the deck says what that costs: the drive gives 5% less, guns fire at half rate, loading takes half as long again.
 
-On 1.5% of days under way something small fails. It costs one patch plate if the bench has made one. Without a plate it costs 4 to 8 hours of mending at the next berth, 12 at most for a crossing. It never costs hull points.
+On 1.5% of days under way something small fails, and on more of them once a system is worn: see [Engineering](#engineering). It costs one patch plate if the bench has made one. Without a plate it costs 4 to 8 hours of mending at the next berth, 12 at most for a crossing. It never costs hull points.
 
 ## Fares
 
@@ -1127,21 +1172,21 @@ Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three cros
 
 | Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Careful | 4,462 | 7,283 | 8,773 | 7,062–11,186 | 8,743 | 6,100 | 17,293 |
-| Fleet | 4,462 | 8,371 | 10,035 | 8,132–12,607 | 10,005 | 7,727 | 18,510 |
-| Greedy | 6,539 | 10,244 | 13,752 | 11,335–15,636 | 13,722 | 11,422 | 22,179 |
-| Careless | 4,829 | 5,847 | 5,786 | 5,720–6,788 | 5,756 | 3,808 | 15,005 |
+| Careful | 6,120 | 8,940 | 10,439 | 8,719–12,843 | 10,409 | 7,757 | 18,969 |
+| Fleet | 6,120 | 10,066 | 11,729 | 9,789–14,141 | 11,699 | 9,388 | 20,227 |
+| Greedy | 8,140 | 11,800 | 15,232 | 12,882–17,272 | 15,202 | 12,902 | 23,956 |
+| Careless | 6,686 | 7,704 | 7,643 | 7,588–8,645 | 7,613 | 5,665 | 16,891 |
 
 - **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 40-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
 - **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
 - **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
 - **Careless** takes the first job, buys no stores and pays every toll.
 
-The Moon stop earned a median 1,098 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,203 cr. Time spent in orbit also changes departures, prices and encounters.
+The Moon stop earned a median 1,092 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,242 cr. Time spent in orbit also changes departures, prices and encounters.
 
 All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 10,591 cr, with 8,988 cr available after docking fees and unpaid wages. The fleet route had 10,233 cr available.
+The careful route took 65 days. Starting 400 days later it took 171. The median purse at that later arrival was 10,675 cr, with 10,645 cr available after docking fees and unpaid wages. The fleet route had 11,940 cr available.
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
@@ -1172,6 +1217,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Upgrade lines, prices and hours | `upgrades.ts` |
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
+| Engineering | `engine-room.ts` has the six systems, what wears them and the list to build. `engineering.ts` has the rounds, the services and the jobs, `engine-desk.ts` what the engineer and the keys say, `EngineeringDesk.tsx` shows it, and `src/engine/uncharted/engineering-view.ts` draws the glass ship with `engine-parts.ts` |
+| The hum in the stern | `hum.ts` has the parts of the tale, once for each engineer and once for Pip |
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
 | Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts`, `distress.ts` and `raider-crews.ts` |
 | The hunt before an encounter | `hunt.ts` for the rules and the advice, `raider-crews.ts` for how each raider hunts, `src/engine/uncharted/hunt-chart.ts` and `HuntOrbit.tsx` for the view. A test plays 120 hunts a raider and holds the odds |
