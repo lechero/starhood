@@ -5,7 +5,7 @@
 //   0  the dock sinks away       4  the Moon       8  a rock in the Belt
 //   1  Windfall comes overhead   5  she burns      9  the camera draws back
 //   2  Highport and the Earth    6  Mars          10  the orbits are the badge
-//   3  she burns                 7  the Belt
+//   3  she burns                 7  the Belt       11  Windfall lies under it
 //
 // Out is along -z, up is y. Windfall is 24 units long, and the worlds stand
 // far closer together than they are.
@@ -13,7 +13,7 @@
 export type V3 = readonly [number, number, number];
 type Marks<T> = readonly (readonly [beat: number, value: T])[];
 
-export const LAST = 10;
+export const LAST = 11;
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export const smooth = (a: number, b: number, x: number) => {
@@ -122,6 +122,8 @@ export const WORLDS: readonly World[] = [
     to: 10,
   },
 ];
+/** How far out the ring of ports runs round the Earth. */
+export const RING = WORLDS[0].r * 1.075;
 
 /**
  * Globes in the order to paint them in: whatever another one can cover comes

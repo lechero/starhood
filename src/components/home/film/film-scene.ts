@@ -3,9 +3,9 @@ import {
   Camera,
   CustomBlending,
   DataTexture,
-  DataUtils,
   DepthTexture,
   DoubleSide,
+  Euler,
   GLSL3,
   Group,
   HalfFloatType,
@@ -41,8 +41,8 @@ import {
 } from 'three';
 
 import { nextTurn } from '~/engine/turns';
-import { shuttleShape } from '../highport/shuttle-model';
-import { beamsOf, etcher, plan, SHEET, sheetOf, worldsAt } from './etch';
+import { shapeOf, shapesFor } from './built';
+import { beamsOf, etcher, plan, SHEET, worldsAt } from './etch';
 import {
   BELT_VERTEX,
   CLOUD_FRAGMENT,
@@ -60,16 +60,18 @@ import {
   STEEL_VERTEX,
   WORLD_FRAGMENT,
 } from './film-shaders';
-import { backToFront, CLAIM, filmAt, LAST, PHOBOS, PORT, smooth, type V3, WORLDS } from './flight-plan';
-import { portShape, ringShape, yardShape } from './port-shapes';
-import { dice, field, rockShape, strewn } from './rock-shapes';
-import { BELLS, POINTS, windfallShape } from './windfall-shape';
+import { backToFront, CLAIM, filmAt, LAST, PHOBOS, PORT, RING, smooth, WORLDS, type V3 } from './flight-plan';
+import { homecoming, RIM, type Homecoming, type Stage } from './homecoming';
+import { dice } from './rock-shapes';
+import { BELLS, POINTS } from './windfall-points';
 
 const CYAN = [0.5, 0.86, 1],
   WHITE = [0.92, 0.98, 1],
   RED = [1, 0.24, 0.2],
   GREEN = [0.27, 1, 0.75],
   WARM = [1, 0.74, 0.5];
+/** When the Earth comes up under the badge. */
+const RISES = 10;
 const FAR = 60_000,
   NEAR = 0.3,
   ROOM = 150;
@@ -159,6 +161,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   renderer.outputColorSpace = LinearSRGBColorSpace;
   renderer.autoClear = false;
   renderer.setClearColor(0, 0);
+  // Asking a phone whether a program is in order holds up the page.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  const making = shapesFor(options.light);
   const bin: { dispose(): void }[] = [];
   let gone = false;
   const keep = <T extends { dispose(): void }>(thing: T) => (bin.push(thing), thing);
@@ -348,65 +353,47 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   );
   hide.depthTest = hide.depthWrite = true;
   const ball = keep(new SphereGeometry(1, 96, 64));
-  for (const { at, r, from, to } of WORLDS) {
-    const cover = place(stand(at, from, to), ball, hide);
+  const covers = WORLDS.map(({ at, r, from, to }) => {
+    const root = stand(at, from, to),
+      cover = place(root, ball, hide);
     cover.scale.setScalar(r * 0.9985);
     cover.renderOrder = -1;
-  }
+    return root;
+  });
+  const globe = covers[0];
 
-  const windfall = windfallShape(!options.light);
+  // The ship, the ports and the rocks have been under way since the start.
+  const built = await making;
   const ship = new Group();
-  place(ship, windfall.shape);
+  place(ship, shapeOf(built.ship));
   machines.add(ship);
-  await nextTurn();
 
   const earth = WORLDS[0];
   const ring = stand(earth.at, 1.6, 5);
-  const RING = earth.r * 1.075;
-  ring.rotation.set(0.1, 0, -0.2);
-  place(ring, ringShape(RING, 240));
+  const level = new Quaternion().setFromEuler(new Euler(0.1, 0, -0.2)),
+    risen = new Quaternion().setFromEuler(new Euler(0.52, 0, 0.05));
+  place(ring, shapeOf(built.ring));
   const port = stand(PORT.at, 3.4, 5.6);
   port.rotation.set(0.1, 2.6, 0.06);
-  const hub = place(port, portShape());
-  await nextTurn();
+  const hub = place(port, shapeOf(built.port));
 
   const boulder = steelOf({ STONE: '', GRAIN: '0.16' });
   const phobos = stand(PHOBOS.at, 5, 7.7);
-  const moonlet = place(phobos, rockShape(305, 22, PHOBOS.r), boulder);
+  const moonlet = place(phobos, shapeOf(built.moonlet), boulder);
   moonlet.rotation.set(0.4, 1.1, 0.2);
-  await nextTurn();
-  const yard = place(phobos, yardShape());
+  const yard = place(phobos, shapeOf(built.yard));
   yard.scale.setScalar(1.7);
   yard.position.set(-6, PHOBOS.r * 0.83, 6);
   yard.rotation.set(0.16, 0.75, 0.12);
-  await nextTurn();
 
   const belt = stand(CLAIM.at, 6.85, LAST + 1);
   const gravel = steelOf({ FIELD: '', STONE: '', GRAIN: '1.7' });
-  const strewnRocks = strewn(options.light ? 150 : 300);
-  const kinds = 5;
-  for (let k = 0; k < kinds; k++) {
-    const mine = strewnRocks.filter((_, i) => i % kinds === k);
-    const shape = rockShape(60 + k * 13, options.light ? 4 : 7);
-    keep(shape);
-    place(belt, field(shape, mine, k + 3), gravel);
-    await nextTurn();
-  }
-  // The logo on the rock: a sheet that says where its edges are, and when a beam gets there.
-  const pieces = plan(),
-    beamAt = beamsOf(pieces),
+  for (const rocks of built.belt) place(belt, shapeOf(rocks), gravel);
+  const beamAt = beamsOf(plan()),
     etching = etcher();
-  const marks = await sheetOf(pieces, options.light ? 34 : 50, nextTurn);
-  const half = new Uint16Array(marks.wide * marks.high * 4);
-  for (let i = 0; i < marks.off.length; i++) {
-    half[i * 4] = DataUtils.toHalfFloat(marks.off[i]);
-    half[i * 4 + 1] = DataUtils.toHalfFloat(marks.when[i]);
-    half[i * 4 + 2] = DataUtils.toHalfFloat(marks.tone[i]);
-  }
-  const etched = keep(new DataTexture(half, marks.wide, marks.high, RGBAFormat, HalfFloatType));
+  const etched = keep(new DataTexture(built.logo.sheet, built.logo.wide, built.logo.high, RGBAFormat, HalfFloatType));
   etched.minFilter = etched.magFilter = LinearFilter;
   etched.needsUpdate = true;
-  await nextTurn();
   const carved = steelOf(
     { STONE: '', GRAIN: '0.3', CARVED: '' },
     {
@@ -421,10 +408,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       world2: { value: new Vector4() },
     },
   );
-  place(stand(CLAIM.at, 6.85, LAST + 1), rockShape(77, options.light ? 18 : 30, CLAIM.r, CLAIM.face), carved);
-  await nextTurn();
+  place(stand(CLAIM.at, 6.85, LAST + 1), shapeOf(built.claim), carved);
   const cutter = stand(CLAIM.at, 7.2, LAST + 1);
-  const shuttle = place(cutter, shuttleShape());
+  const shuttle = place(cutter, shapeOf(built.shuttle));
   await nextTurn();
 
   const target = keep(new WebGLRenderTarget(4, 4, { count: 2, colorSpace: NoColorSpace }));
@@ -545,6 +531,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     speed = new Vector3(),
     drift = new Vector3();
   const basis = new Matrix4(),
+    upright = new Matrix4(),
+    // The side of the Earth that is under her at the end: the sea between Iceland and Norway.
+    atlantic = new Matrix4().makeRotationX(-0.6),
     spin = new Quaternion(),
     a = new Vector3(),
     b = new Vector3(),
@@ -617,12 +606,47 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
 
   /** A place on the ship, seen from the eye. */
   const onShip = (at: readonly number[], to: Vector3) => to.set(at[0], at[1], at[2]).applyMatrix4(ship.matrixWorld);
+  /** The last picture: where the page has the badge, and where it keeps room for her. */
+  let stage: Omit<Stage, 'half' | 'side' | 'focal'> | undefined,
+    home: Homecoming | undefined,
+    // How far she has come on her way into it, from 0 to 1.
+    come = 0,
+    keen = 0,
+    asked = false;
+  /** A place in the last picture, seen from the eye. */
+  const inView = (at: V3, to: Vector3) => to.set(...at).applyQuaternion(eye.quaternion);
+  function comeHome(beat: number, dt: number) {
+    come = 0;
+    if (!stage || beat < 9.5) return void (home = undefined);
+    home ??= homecoming({ ...stage, half: high / 2, side: wide / 2, focal: focal.value / dots });
+    // The sun stays where it was, but now it counts from the picture.
+    sun.lerp(inView([-0.62, 0.6, 0.5], b).normalize(), smooth(9.6, 9.95, beat)).normalize();
+    come = home.along(beat);
+    ship.visible = come > 0;
+    if (!come) return;
+    keen += ((asked && come > 0.9 ? 1 : 0) - keen) * (1 - Math.exp(-dt * 4));
+    const still = smooth(0.8, 1, come);
+    const { nose, up: roof } = home.pose(come);
+    inView(home.at(come), ship.position);
+    // Her nose is along -z. At rest she floats a little, and looks after the pointer.
+    inView([-nose[0], -nose[1], -nose[2]], a);
+    inView(roof, b);
+    ship.quaternion.setFromRotationMatrix(basis.makeBasis(c.crossVectors(b, a), b, a));
+    ship.rotateY((leanX * -0.1 + Math.sin(time * 0.31) * 0.02) * still);
+    ship.rotateX((leanY * 0.05 + Math.sin(time * 0.43 + 1) * 0.012) * still - keen * 0.02);
+    ship.rotateZ(Math.sin(time * 0.37) * 0.03 * still);
+    ship.position.addScaledVector(b, Math.sin(time * 0.6) * 0.22 * still);
+    ship.position.addScaledVector(a, -keen * 1.1);
+    ship.updateMatrixWorld();
+  }
+
   const from = (at: V3, to: Vector3) => to.set(at[0] - here.x, at[1] - here.y, at[2] - here.z);
 
   function lightUp(shot: ReturnType<typeof filmAt>, beat: number, dt: number) {
     lit = 0;
     // The drive: a hard white heart in a long blue plume, with knots in it.
-    const push = shot.thrust * (0.94 + 0.04 * Math.sin(time * 41) + 0.03 * Math.sin(time * 67));
+    const burn = home && come ? home.thrust(come) + keen * 0.62 : shot.thrust;
+    const push = burn * (0.94 + 0.04 * Math.sin(time * 41) + 0.03 * Math.sin(time * 67));
     for (const bell of BELLS) {
       onShip(bell, a);
       const [x, y, z] = bell;
@@ -641,12 +665,31 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     const facing = Math.max(0, onShip([0, 0.1, 40], b).sub(stern).normalize().dot(c.copy(stern).normalize().negate()));
     glow(stern, stern, 7 + 4 * push, CYAN, push * facing ** 3 * 0.4);
     glow(stern, stern, 13, WHITE, push * facing ** 6 * 0.42, 3);
-    windfall.lamps.forEach((lamp, i) => {
+    built.lamps.forEach((lamp, i) => {
       const wink = 0.3 + 0.9 * Math.max(0, Math.sin(time * 2.6)) ** 8;
       onShip(lamp, b);
       glow(b, b, 1.1, i ? GREEN : RED, wink);
       glow(b, b, 0.24, WHITE, wink);
     });
+    // The way she came glows behind her for a while.
+    if (home && come > 0 && come < 1) {
+      const fade = 1 - smooth(0.72, 0.98, come),
+        far = 1 - smooth(0.4, 0.62, come);
+      // Far off, her drive is all that can be seen of her.
+      onShip([0, 0.1, 13], a);
+      glow(a, a, 26, CYAN, far * 0.5);
+      glow(a, a, 52, WHITE, far * 0.6, 3);
+      inView(home.at(come), a);
+      for (let i = 1; i <= 36; i++) {
+        const back = come - i * 0.0085;
+        if (back < 0) break;
+        inView(home.at(back), b);
+        const left = (1 - i / 37) ** 2 * fade;
+        glow(b, a, 0.9, WHITE, left * 0.6, 2, 1.1);
+        glow(b, a, 3.6, CYAN, left * 0.24, 2, 2.6);
+        a.copy(b);
+      }
+    }
     // Small jets turn her over.
     const turning = beat > 5.35 && beat < 5.67 ? Math.cos(((beat - 5.36) / 0.3) * Math.PI) : 0;
     const again = beat > 7.01 && beat < 7.25 ? Math.cos(((beat - 7.02) / 0.22) * Math.PI) : 0;
@@ -860,9 +903,29 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       from(at, root.position);
     }
     ship.visible = beat < 9.7;
+    ring.quaternion.copy(level);
     from(shot.ship, ship.position);
     ship.rotation.set(Math.sin(time * 0.47) * 0.012, shot.yaw, shot.bank + Math.sin(time * 0.36) * 0.028, 'YXZ');
     ship.updateMatrixWorld();
+    comeHome(beat, dt);
+    if (home && beat > RISES) {
+      // The Earth once more, under her. Its map turns with the picture, so that the same side is up on every screen.
+      const { uniforms, mesh } = worlds[0];
+      mesh.visible = ring.visible = globe.visible = true;
+      inView(home.earth(beat), uniforms.at.value);
+      worlds[0].distance = RIM.off;
+      uniforms.seen.value = 1;
+      basis.makeRotationFromQuaternion(spin.copy(eye.quaternion).invert());
+      uniforms.turn.value.setFromMatrix4(
+        upright
+          .makeRotationY(4.8 + time * 0.003)
+          .multiply(atlantic)
+          .multiply(basis),
+      );
+      ring.position.copy(uniforms.at.value);
+      globe.position.copy(uniforms.at.value);
+      ring.quaternion.copy(eye.quaternion).multiply(risen);
+    }
     hub.rotation.z = time * 0.05;
     for (const material of steels) material.uniforms.dots.value = focal.value / dots;
     gravel.uniforms.haze.value = 0.0021 * ending;
@@ -872,12 +935,27 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     draw();
   }
 
-  /** Everything once, so that nothing has to be built in the middle of a shot. */
-  function warm() {
+  /** Everything once, so that nothing has to be built in the middle of a shot. One thing at a time: a finger may be on the page. */
+  async function warm() {
     if (!resize()) return;
-    const all = [...machines.children, ...back.children, ...front.children];
-    for (const thing of all) thing.visible = true;
     look(filmAt(2.5), 2.5);
+    for (const [scene, onto] of [
+      [machines, target],
+      [back, null],
+      [front, null],
+    ] as const) {
+      const all = [...scene.children];
+      for (const thing of all) thing.visible = false;
+      for (const thing of all) {
+        thing.visible = true;
+        renderer.setRenderTarget(onto);
+        renderer.render(scene, eye);
+        thing.visible = false;
+        await nextTurn();
+      }
+      for (const thing of all) thing.visible = true;
+    }
+    renderer.setRenderTarget(null);
     draw();
   }
 
@@ -895,7 +973,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   await Promise.all(ready);
   renderer.initTexture(etched);
   await nextTurn();
-  warm();
+  await warm();
 
   return {
     frame,
@@ -924,6 +1002,15 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       badge.show.value = show;
       badge.drawn.value = drawn;
       orbits.visible = grainMesh.visible = show > 0;
+    },
+    /** Where the page has the badge now, and the room it keeps for her: pixels from the middle of the picture. */
+    stage(at: Omit<Stage, 'half' | 'side' | 'focal'>) {
+      stage = at;
+      home = undefined;
+    },
+    /** Somebody is about to press Play: she wants to go. */
+    eager(on: boolean) {
+      asked = on;
     },
     /** Draws more coarsely from now on, or finely again. */
     grade(by: number) {

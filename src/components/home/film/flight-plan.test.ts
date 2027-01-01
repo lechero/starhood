@@ -17,7 +17,7 @@ import {
   type V3,
   WORLDS,
 } from './flight-plan';
-import { POINTS } from './windfall-shape';
+import { POINTS } from './windfall-points';
 
 const STEPS = 2000;
 const beats = Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * LAST);
