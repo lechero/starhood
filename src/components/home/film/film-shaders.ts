@@ -237,6 +237,14 @@ export const STEEL_FRAGMENT = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal), eye = normalize(-vAt), base = vTint;
     float part = vPart, glow = vGlow;
+#ifdef PLATED
+    // The seams between her plates, where the game has them too: staggered strakes.
+    vec2 st = vec2(vHere.z + .21 * abs(vHere.x), abs(vHere.x) - vHere.y * .82) / vec2(.9, .42);
+    st.x += floor(st.y) * .413;
+    vec2 in1 = (.5 - abs(fract(st) - .5)) * vec2(.9, .42);
+    float wide = clamp(length(fwidth(vHere)), .002, .2), near = (1. - smoothstep(.03, .1, wide)) * (1. - step(.3, glow));
+    base *= 1. + near * ((fract(sin(dot(floor(st), vec2(12.99, 78.23))) * 43758.5) - .5) * .12 - .3 * (1. - smoothstep(0., .008 + wide * .7, min(in1.x, in1.y))));
+#endif
 #ifdef STONE
     float patch1 = noise3(vHere * GRAIN + part), patch2 = noise3(vHere * GRAIN * 3.1 + 11.);
     base *= mix(.86, 1.06, smoothstep(.36, .5, patch1 * .6 + patch2 * .4));

@@ -1,39 +1,18 @@
-import { type BufferAttribute, BufferGeometry, DataUtils } from 'three';
+import { DataUtils } from 'three';
 
 import { shuttleShape } from '../highport/shuttle-model';
+import { buffersOf, plain, type Shape } from '../plain-shape';
 import { plan, sheetOf } from './etch';
 import { CLAIM, PHOBOS, RING } from './flight-plan';
 import { portShape, ringShape, yardShape } from './port-shapes';
 import { field, rockShape, strewn } from './rock-shapes';
-import { windfallShape } from './windfall-shape';
 
-// Everything in the film that has to be built: a ship, a few ports and some
+// Everything in the film that has to be built: a few ports and some
 // hundred rocks. A phone needs half a second for it, so it is done in a worker,
 // and comes back as plain numbers.
 
-export interface Shape {
-  parts: { name: string; size: number; array: Float32Array; each: boolean }[];
-  index?: Uint16Array | Uint32Array;
-  /** How many times it is drawn, for the rocks of the Belt. */
-  count?: number;
-}
-
-const plain = (shape: BufferGeometry): Shape => ({
-  parts: Object.entries(shape.attributes).map(([name, part]) => ({
-    name,
-    size: part.itemSize,
-    array: (part as BufferAttribute).array as Float32Array,
-    each: 'isInstancedBufferAttribute' in part,
-  })),
-  index: shape.index?.array as Shape['index'],
-  count: 'instanceCount' in shape ? (shape.instanceCount as number) : undefined,
-});
-
-/** All of it. A small machine gets fewer rocks and a plainer hull. */
+/** All of it. A small machine gets fewer rocks. */
 export async function build(light: boolean, rest: () => unknown = () => {}) {
-  const { shape, lamps } = windfallShape(!light);
-  const ship = plain(shape);
-  await rest();
   const ring = plain(ringShape(RING, 240)),
     port = plain(portShape());
   await rest();
@@ -60,17 +39,12 @@ export async function build(light: boolean, rest: () => unknown = () => {}) {
     sheet[i * 4 + 1] = DataUtils.toHalfFloat(when[i]);
     sheet[i * 4 + 2] = DataUtils.toHalfFloat(tone[i]);
   }
-  return { ship, lamps, ring, port, moonlet, yard, shuttle, belt, claim, logo: { wide, high, sheet } };
+  return { ring, port, moonlet, yard, shuttle, belt, claim, logo: { wide, high, sheet } };
 }
 export type Built = Awaited<ReturnType<typeof build>>;
 
 /** What a worker can hand over without a copy. */
-export const buffers = ({ ship, ring, port, moonlet, yard, shuttle, belt, claim, logo }: Built) => [
-  ...new Set([
-    logo.sheet.buffer,
-    ...[ship, ring, port, moonlet, yard, shuttle, claim, ...belt].flatMap(({ parts, index }) => [
-      ...parts.map((part) => part.array.buffer),
-      ...(index ? [index.buffer] : []),
-    ]),
-  ]),
+export const buffers = ({ ring, port, moonlet, yard, shuttle, belt, claim, logo }: Built) => [
+  logo.sheet.buffer,
+  ...buffersOf([ring, port, moonlet, yard, shuttle, claim, ...belt]),
 ];

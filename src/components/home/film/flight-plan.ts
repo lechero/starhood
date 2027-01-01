@@ -2,8 +2,8 @@
 // scrollbar. `beat` counts through it. At every even beat from 2 a chapter of
 // the page begins, and the odd one after ends it:
 //
-//   0  the dock sinks away       4  the Moon       8  a rock in the Belt
-//   1  Windfall comes overhead   5  she burns      9  the camera draws back
+//   0  Windfall leaves the dock  4  the Moon       8  a rock in the Belt
+//   1  she lights her drives     5  she burns      9  the camera draws back
 //   2  Highport and the Earth    6  Mars          10  the orbits are the badge
 //   3  she burns                 7  the Belt       11  Windfall lies under it
 //
@@ -82,7 +82,7 @@ export const WORLDS: readonly World[] = [
     tip: 0.35,
     air: [0.3, 0.68, 1],
     thick: 0.045,
-    from: 1.2,
+    from: -1,
     to: 5.6,
   },
   {
@@ -123,7 +123,7 @@ export const WORLDS: readonly World[] = [
   },
 ];
 /** How far out the ring of ports runs round the Earth. */
-export const RING = WORLDS[0].r * 1.075;
+export const RING = WORLDS[0].r * 1.72;
 
 /**
  * Globes in the order to paint them in: whatever another one can cover comes
@@ -143,12 +143,14 @@ export const PHOBOS = { at: [104, 30, -3610] as V3, r: 30 };
 /** Shackleton Port, over the Moon. */
 export const PORT = { at: [58, 13, -1588] as V3 };
 
+/** Where she is when the dock lets her go: over the Earth, as in the painting. */
+const OUTSET: V3 = [286, 138, 427];
 const ship = way([
-  [0, [1.5, 9, 66]],
-  [0.45, [1.2, 7.2, 22]],
-  [0.8, [0.8, 6.4, -2]],
-  [1.15, [0.4, 5.8, -24]],
-  [1.5, [0, 4.4, -56]],
+  [0, OUTSET],
+  [0.45, [284, 137, 424]],
+  [0.8, [266, 128, 392]],
+  [1.2, [204, 97, 282]],
+  [1.6, [96, 45, 82]],
   [2, [0, 1, -112]],
   [2.5, [0, 0, -140]],
   [3, [0, 0, -176]],
@@ -173,7 +175,9 @@ const yaw = [
   [7.24, 2 * Math.PI],
 ] as const;
 const bank = [
-  [1, 0],
+  [0.45, 0],
+  [1, 0.2],
+  [1.6, -0.1],
   [2.3, -0.16],
   [3.2, 0],
   [4.4, 0.24],
@@ -184,8 +188,11 @@ const bank = [
   [8.1, -0.1],
 ] as const;
 const thrust = [
-  [0, 1],
-  [1.7, 1],
+  [0.2, 0.05],
+  [0.5, 0.16],
+  [0.86, 0.62],
+  [1.2, 0.74],
+  [1.7, 0.7],
   [2.2, 0.3],
   [3, 0.35],
   [3.12, 1],
@@ -207,10 +214,16 @@ const thrust = [
 ] as const;
 
 // The camera hangs by the ship: how far round from her stern to port, how
-// high and how far off. Away from her it stands by itself.
+// high and how far off. Away from her it stands by itself. At first it sees
+// her just as the picture of the dock does, so she can go from one to the other.
+/** How long that lasts. */
+export const ALIKE = 0.45;
 const round = [
-  [1.2, 0],
-  [2, 0.25],
+  [0, Math.PI / 2 + 0.13],
+  [ALIKE, Math.PI / 2 + 0.13],
+  [1.1, 1.16],
+  [1.5, 1.3],
+  [2, 1.84],
   [2.45, 2.2],
   [3, 2.55],
   [3.3, 0.9],
@@ -227,6 +240,10 @@ const round = [
   [7.7, 0],
 ] as const;
 const height = [
+  [0, 0.2915],
+  [ALIKE, 0.2915],
+  [1.1, 0.2],
+  [1.6, 0.19],
   [2, 0.14],
   [2.5, 0.17],
   [3, 0.1],
@@ -240,7 +257,11 @@ const height = [
   [7.4, 0.2],
 ] as const;
 const away = [
-  [2, 46],
+  [0, 74],
+  [ALIKE, 74],
+  [1.1, 31],
+  [1.6, 30],
+  [2, 32],
   [2.5, 31],
   [3, 27],
   [3.3, 62],
@@ -254,32 +275,28 @@ const away = [
   [7, 40],
   [7.4, 44],
 ] as const;
+/** She hangs a little under the middle of the picture at first. */
+const under = [
+  [0, 2.2],
+  [ALIKE, 2.2],
+  [1.2, 0],
+] as const;
 const held = [
-  [1.25, 0],
-  [2, 1],
   [7.62, 1],
   [8, 0],
 ] as const;
 const stand = way([
-  [0, [0, 0, 0]],
-  [2, [0, 0, 0]],
   [7.6, [-6, 10, -5470]],
   [8, [-9, 5, -5561]],
   [8.5, [-3, 2.4, -5567]],
   [9, [3, 1.4, -5570]],
 ]);
-const mark = way([
-  [0, [0, 2, -10]],
-  [0.55, [0, 5.4, -10]],
-  [0.95, [0, 3.6, -10]],
-  [1.5, [0, 0.8, -10]],
-  [7.6, [0, 0, -5620]],
-  [10, [0, 0, -5620]],
-]);
 // The height of the view in degrees. Wide is fast.
 const lens = [
-  [0, 62],
-  [1, 64],
+  [0, 19.9],
+  [ALIKE, 19.9],
+  [1.1, 48],
+  [1.5, 48],
   [2, 40],
   [3, 38],
   [3.4, 66],
@@ -294,8 +311,8 @@ const lens = [
   [8.1, 40],
 ] as const;
 const roll = [
-  [0, 0],
-  [1.4, 0.05],
+  [ALIKE, 0],
+  [1.2, 0.07],
   [2.4, -0.1],
   [3.2, 0.06],
   [4.4, -0.08],
@@ -326,8 +343,10 @@ const shift = [
   [9.3, 0],
 ] as const;
 const sun = way([
-  [0, [-0.75, 0.5, -0.3]],
-  [1.6, [-0.7, 0.45, 0.1]],
+  // Where the lamps of the dock are, seen from the camera.
+  [0, [-0.39, 0.74, -0.555]],
+  [ALIKE, [-0.39, 0.74, -0.555]],
+  [1.2, [-0.86, 0.42, 0.06]],
   [2.2, [-0.86, 0.42, -0.12]],
   [3.2, [-0.86, 0.4, -0.06]],
   [4, [-0.82, 0.34, 0.12]],
@@ -340,8 +359,10 @@ const sun = way([
 ]);
 /** How fast the dust goes by between the ports. */
 const cruise = [
-  [0, 0.5],
-  [1.4, 0.8],
+  [0.3, 0],
+  [0.6, 0.06],
+  [1.2, 0.8],
+  [1.5, 0.7],
   [2.1, 0.06],
   [3, 0.06],
   [3.3, 1],
@@ -376,8 +397,7 @@ export function filmAt(beat: number) {
     by = follow(held, beat);
   const near = plus(at, [-Math.sin(a) * Math.cos(h) * d, Math.sin(h) * d, Math.cos(a) * Math.cos(h) * d]);
   let eye = mix(stand(beat), near, by);
-  const own = mark(beat),
-    aim = mix(beat < 4 ? plus(eye, own) : own, at, by);
+  const aim = mix([0, 0, CLAIM.at[2]], plus(at, [0, follow(under, beat), 0]), by);
   // The last shot backs away from the rock, up over the plane the Belt lies in.
   const back = smooth(9, 10, beat);
   if (back > 0) {
@@ -406,6 +426,28 @@ export function filmAt(beat: number) {
   };
 }
 export type Shot = ReturnType<typeof filmAt>;
+
+/** Half the height of the picture at a distance of one. A tall window would cut her off at both ends, so there the view gets wider. */
+export const opening = (lens: number, wide: number, high: number) =>
+  Math.tan((lens * Math.PI) / 360) * Math.max(1, (1.25 * high) / wide) ** 0.76;
+
+/** When she is where the film has her, and when the dock has faded away round her. */
+export const OVER = 0.25,
+  FADED = 0.42;
+/** Where she is in a picture of this size while she leaves the dock: her middle, and the size of one unit of her shape. */
+export function outsetIn(wide: number, high: number) {
+  const { ship: at, eye, aim, lens } = filmAt(0),
+    focal = high / 2 / opening(lens, wide, high);
+  const far = length(plus(aim, eye, -1)),
+    ahead = plus([0, 0, 0], plus(aim, eye, -1), 1 / far),
+    to = plus(at, eye, -1);
+  const deep = to[0] * ahead[0] + to[1] * ahead[1] + to[2] * ahead[2],
+    level = Math.hypot(ahead[0], ahead[2]);
+  // Up in the picture, for a camera that is not tilted to a side.
+  const up: V3 = [(-ahead[0] * ahead[1]) / level, level, (-ahead[2] * ahead[1]) / level];
+  const rise = to[0] * up[0] + to[1] * up[1] + to[2] * up[2];
+  return { x: wide / 2, y: high / 2 - (rise / deep) * focal, size: focal / deep };
+}
 
 /** Kilometres home at a beat. These are the mean distances from the Earth. */
 const KM = [
@@ -442,9 +484,10 @@ export type Anchor = readonly [scroll: number, beat: number];
  * Each mark says how much of that way lies behind at a beat.
  */
 const PACE: Marks<number> = [
-  // She comes over our heads.
-  [0.62, 0.5],
-  [1.15, 0.22],
+  // The dock lets her go, and then she is off.
+  [0.3, 0.36],
+  [0.62, 0.7],
+  [1.5, 0.48],
   // Away from the Earth, and down to the Moon.
   [3.15, 0.23],
   [3.72, 0.52],

@@ -114,11 +114,14 @@ export function yardShape() {
 
 /** A short piece of the ring round the Earth, laid along x. The scene bends a row of them into the ring. */
 export function ringShape(radius: number, pieces: number) {
-  const kit = new Kit(1.6);
+  const size = 1.6,
+    kit = new Kit(size);
+  // The kit makes everything larger by its size, how far out the pieces are as well.
   const step = TAU / pieces,
-    long = radius * step;
+    out = radius / size,
+    long = out * step;
   for (let i = 0; i < pieces; i++) {
-    const frame = new Matrix4().makeRotationY(i * step).multiply(new Matrix4().makeTranslation(0, 0, radius));
+    const frame = new Matrix4().makeRotationY(i * step).multiply(new Matrix4().makeTranslation(0, 0, out));
     kit.in(frame, () => {
       kit.box([0, 0, 0], [long * 1.01, 1, 1.5], i % 3 ? white : slate);
       kit.box([0, 0.2, 0.9], [long * 0.86, 0.26, 0.5], i % 4 ? paint.ice : navy, i % 4 ? 0.9 : 0);

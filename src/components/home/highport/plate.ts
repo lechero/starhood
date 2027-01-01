@@ -46,21 +46,13 @@ export const BEACONS: Point[] = [
   [65, 880],
 ];
 
-/** The blue jets under the ship. */
-export const JETS: Point[] = [
-  [730, 806],
-  [789, 802],
-];
-
-/** Running lights, along the back of the ship and along the pier. */
+/** Running lights along the pier. */
 export const LIGHTS: Point[][] = [
   [
-    [478, 688],
-    [524, 671],
-    [604, 671],
-    [690, 675],
-    [790, 702],
-    [826, 702],
+    [604, 872],
+    [760, 862],
+    [960, 850],
+    [1140, 842],
   ],
   [
     [386, 862],
@@ -69,51 +61,13 @@ export const LIGHTS: Point[][] = [
 ];
 
 export interface Outline {
-  /** How far in front of the middle of the ship it stands. */
+  /** How far to the front it stands. */
   z: number;
   points: Point[];
 }
 
 // Loads and tools behind one of these are hidden by it.
 export const OUTLINES = {
-  ship: {
-    z: 12,
-    points: [
-      [462, 692],
-      [520, 672],
-      [690, 676],
-      [790, 703],
-      [826, 703],
-      [827, 698],
-      [862, 697],
-      [864, 704],
-      [912, 710],
-      [913, 704],
-      [934, 704],
-      [937, 692],
-      [949, 690],
-      [944, 686],
-      [900, 684],
-      [900, 676],
-      [915, 672],
-      [965, 676],
-      [966, 680],
-      [1000, 684],
-      [1010, 690],
-      [1012, 698],
-      [1055, 702],
-      [1058, 711],
-      [1090, 714],
-      [1150, 722],
-      [1300, 762],
-      [1300, 848],
-      [1150, 860],
-      [830, 836],
-      [700, 800],
-      [590, 768],
-      [500, 722],
-    ],
-  },
   aft: {
     z: 12,
     points: [
@@ -142,8 +96,8 @@ export const OUTLINES = {
       [1097, 622],
       [1146, 622],
       [1156, 690],
-      [1160, 740],
-      [1090, 740],
+      [1158, 834],
+      [1092, 834],
       [1096, 690],
     ],
   },
@@ -186,7 +140,6 @@ export const OUTLINES = {
 
 // Everything built, loosely: the clouds drift behind it and the lamps are on it.
 export const BUILT: Point[][] = [
-  OUTLINES.ship.points,
   [
     [0, 905],
     [60, 874],
@@ -202,9 +155,9 @@ export const BUILT: Point[][] = [
     [518, 854],
     [520, 796],
     [596, 796],
-    [596, 760],
-    [830, 836],
-    [1150, 850],
+    [602, 858],
+    [1000, 826],
+    [1150, 826],
     [1150, 941],
     [0, 941],
   ],
