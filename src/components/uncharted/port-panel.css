@@ -172,6 +172,13 @@
     .uc-fleet-key {padding-inline:9px}
   }
 }
+/* Between a phone and a wide screen the key beside Pip's words left them a column of one word a line. */
+@media (min-width:980px) and (max-width:1180px) and (min-height:601px) {
+  .sd[data-hud] > .uc-town[data-panel]:not([data-hub]) .uc-shore-tip {
+    display:block;max-width:min(100%,322px);
+    .uc-pip-action {width:100%;margin-top:8px;justify-content:space-between}
+  }
+}
 /* Keep the circle in the same position as the ship key. */
 .sd[data-hud] > .uc-town[data-hub] {
   .uc-shore-state {display:none}
