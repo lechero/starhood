@@ -32,18 +32,30 @@ import {
 
 import { nextTurn } from '~/engine/turns';
 import { armMaterial, createArm } from './arm-model';
-import { createTrestle } from './berth-model';
-import { poseAt, solve } from './arm-motion';
-import { FADED, OVER, smooth } from '../film/flight-plan';
-import { assemble, calledAway } from '../windfall/deck';
-import { BELLS } from '../windfall/points';
-import { windfall } from '../windfall/yard';
-import { along, BERTH, FLIGHTS, HELD_AT, KEEL, LAUNCH, onBerth, POSTER, ROUND, STATIONS } from './dock-plan';
+import { createCarriage, createHead, createRunway, GAUGE } from './mount-model';
+import { poseAt, solve, type Pose } from './arm-motion';
+import { smooth } from '../film/flight-plan';
+import {
+  along,
+  FLIGHTS,
+  HATCH,
+  LAUNCH,
+  onRails,
+  POSTER,
+  rollAt,
+  ROUND,
+  RUNWAY,
+  RUNWAY_MID,
+  STATIONS,
+} from './dock-plan';
 import { GLOW_FRAGMENT, GLOW_VERTEX, INK_FRAGMENT, INK_VERTEX, PICTURE_FRAGMENT, PICTURE_VERTEX } from './dock-shaders';
 import {
   BEACONS,
   BUILT,
   coverCrop,
+  EYE,
+  inScene,
+  JETS,
   LIGHTS,
   LIMB,
   OUTLINES,
@@ -51,17 +63,19 @@ import {
   PLATE,
   RING,
   SUN,
+  TILT,
   UPRIGHT,
+  VENTS,
   type Point,
 } from './plate';
 import { shuttleShape } from './shuttle-model';
 
-/** How far the eye is from the picture, in pixels of the picture. */
-const EYE = 2600;
-/** How much lower a thing stands for each step towards the viewer. */
-const TILT = 0.3;
 /** The strength of the sun in the still picture. From there it swells. */
 export const DAWN = 0.55;
+/** How far behind the dock the traffic passes. */
+const FAR = -420;
+/** When the sun throws off an arc, in seconds of the scene: the first time soon after the page has opened. */
+const ERUPTS = { first: POSTER + 8.5, every: 25 };
 const MID = { x: PLATE.width / 2, y: PLATE.height / 2 };
 
 const raw = (vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>) =>
@@ -152,7 +166,6 @@ type Point3 = [x: number, y: number, size: number];
 const CYAN = [0.55, 0.9, 1],
   AMBER = [1, 0.62, 0.24],
   RED = [1, 0.2, 0.16],
-  GREEN = [0.27, 1, 0.75],
   WHITE = [0.9, 0.97, 1];
 
 export interface DockOptions {
@@ -187,17 +200,8 @@ function plateMap(image: HTMLImageElement) {
   return map;
 }
 
-/** How far she is on her way out of the dock, and where the film has her: a place on the page, and the size of one unit of her shape. */
-export interface Departure {
-  beat: number;
-  x: number;
-  y: number;
-  size: number;
-}
-
 /** The living picture of the Highport dock. */
 export async function createDock(canvas: HTMLCanvasElement, options: DockOptions) {
-  const yard = windfall();
   const upright = matchMedia(UPRIGHT);
   let whole = options.whole || !upright.matches;
   const image = await loadPlate(whole);
@@ -228,6 +232,8 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     size: { value: new Vector2(PLATE.width, PLATE.height) },
     limb: { value: new Vector3(LIMB.x, LIMB.y, LIMB.r) },
     sun: { value: new Vector2(...SUN) },
+    star: { value: new Vector3(...SUN, 36) },
+    burst: { value: new Vector4() },
     time: { value: 0 },
     bloom: { value: DAWN },
     torches: { value: torches },
@@ -242,9 +248,13 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   const machines = new Scene();
   const steel = armMaterial();
   const arms: ReturnType<typeof createArm>[] = [];
+  const mounts: { dispose(): void }[] = [];
   for (const plan of STATIONS) {
     const arm = createArm(plan, steel);
     arms.push(arm);
+    const mount = plan.head ? createHead(plan.head, arm.radius, steel) : createCarriage(arm.radius, RUNWAY.yaw, steel);
+    mounts.push(mount);
+    arm.root.add(mount.root);
     machines.add(arm.root);
     await nextTurn();
   }
@@ -257,22 +267,17 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     return mesh;
   });
   const place = (x: number, y: number, z: number, to = new Vector3()) => {
-    const w = 1 - z / EYE;
-    return to.set(MID.x + (x - MID.x) * w, -(MID.y + (y - MID.y) * w - TILT * z), z);
+    const at = inScene(x, y, z);
+    return to.set(at[0], -at[1], z);
   };
-  const ship = assemble(await yard, steel);
-  machines.add(ship.root);
-  const trestles = HELD_AT.map((along) => {
-    const [x, y, z] = onBerth([0, KEEL, along]),
-      // The pier runs up to the right a little.
-      foot = place(x, 862 - (x - 650) * 0.04, z).y;
-    const trestle = createTrestle(-y - foot, steel);
-    trestle.root.position.set(x, foot, z);
-    trestle.root.rotation.y = BERTH.yaw;
-    machines.add(trestle.root);
-    return trestle;
-  });
-  // The painted docks hide what is behind them.
+  const sunAt = place(SUN[0], SUN[1], 0);
+  place(SUN[0], SUN[1] - 10, FAR, steel.uniforms.behind.value);
+  const rails = place(RUNWAY.x, RUNWAY.y, RUNWAY.z),
+    runway = createRunway(rails.y - place(RUNWAY.x, 846, RUNWAY.z).y, RUNWAY.run, steel);
+  runway.root.rotation.y = -RUNWAY.yaw;
+  machines.add(runway.root);
+  await nextTurn();
+  // The painted ship and docks hide what is behind them.
   const hide = new RawShaderMaterial({
     glslVersion: GLSL3,
     side: DoubleSide,
@@ -378,67 +383,88 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     }
   }
 
-  let out: Departure | undefined;
-  const berth = new Vector3(BERTH.x, -BERTH.y, BERTH.z);
-  /** Puts her in her berth, or on her way from there to where the film takes over. */
-  function setShip(time: number, deck: number) {
-    const { root } = ship;
-    root.position.copy(berth);
-    let { size } = BERTH as { size: number };
-    if (out) {
-      const box = canvas.getBoundingClientRect(),
-        fine = crop.z / (box.width || 1),
-        k = smooth(0.02, OVER, out.beat);
-      place(crop.x + (out.x - box.left) * fine, crop.y + (out.y - box.top) * fine, BERTH.z, at);
-      root.position.lerp(at, k);
-      size += (out.size * fine * (1 - BERTH.z / EYE) - size) * k;
+  /** When the view leans, everything turns about its own foot. That keeps it where it stands in the painting. */
+  const stays = (x: number, z: number) => x - sway * z;
+
+  /** The bridge with its lift and its lights. `roll` is where the carriage is, and `speed` how fast it goes. */
+  function setRunway(time: number, roll: number, speed: number) {
+    runway.root.position.set(stays(rails.x, RUNWAY_MID), rails.y, rails.z);
+    const ride = (time / 19) % 2,
+      up = smooth(0.12, 0.88, ride < 1 ? ride : 2 - ride);
+    runway.set(roll * RUNWAY.run, up);
+    runway.root.updateMatrixWorld();
+    const spot = (x: number, y: number, z: number) => project(runway.root.localToWorld(at.set(x, y, z)));
+    // The lamps along the rails run ahead of the carriage while it rolls.
+    const moves = Math.min(1, Math.abs(speed) * 7),
+      way = Math.sign(speed);
+    for (let i = 0; i < 13; i++) {
+      const [x, y] = spot(-52 + i * 17.6, -8, 25),
+        pulse = Math.max(0, Math.sin(time * 5.5 - way * i * 0.9)) ** 3 * moves;
+      over.add(x, y, 3.2 + 7 * pulse, 3.2 + 7 * pulse, moves > 0.1 ? AMBER : CYAN, 0.4 + 0.6 * pulse);
     }
-    root.scale.setScalar(size);
-    root.rotation.y = Math.PI / 2 + BERTH.yaw;
-    root.updateMatrixWorld();
-    const away = out?.beat ?? 0;
-    for (const trestle of trestles) trestle.open(smooth(0, 0.12, away));
-    ship.work(calledAway(deck, smooth(0, 0.09, away)), root.worldToLocal(at.copy(arms[0].tip())));
-    const onShip = (p: readonly [number, number, number]) => project(root.localToWorld(at.set(...p)));
-    const big = size / BERTH.size;
-    ship.lamps.forEach((lamp, i) => {
-      const [x, y] = onShip(lamp),
-        wink = 0.3 + 0.9 * Math.max(0, Math.sin(time * 2.6)) ** 8;
-      over.add(x, y, 15 * big, 15 * big, i ? GREEN : RED, wink);
-      over.add(x, y, 3.2 * big, 3.2 * big, WHITE, wink);
-    });
-    // Her drives are warm. Small jets lift her off.
-    const lift = smooth(0.01, 0.05, away) * (1 - smooth(0.12, OVER, away));
-    for (const bell of BELLS) {
-      const [x, y] = onShip(bell);
-      over.add(x + 3 * big, y, 26 * big, 30 * big, CYAN, 0.24 + 0.05 * Math.sin(time * 2.1));
+    const [x, y] = spot(roll * RUNWAY.run + 40, -14, 20);
+    over.add(x, y, 22, 22, AMBER, moves * (0.35 + 0.65 * Math.max(0, Math.sin(time * 7)) ** 2));
+    for (const [u, v] of [
+      [-62, 16],
+      [168, 16],
+    ]) {
+      const [lx, ly] = spot(u, v, GAUGE),
+        wink = 0.2 + Math.max(0, Math.sin(time * 1.9 + u)) ** 5;
+      over.add(lx, ly, 13, 13, RED, wink * 0.9);
+      over.add(lx, ly, 3, 3, [1, 0.75, 0.7], wink);
     }
-    if (lift > 0)
-      for (const z of [-8, -5.6, 6, 9]) {
-        const [x, y] = onShip([-1.6, -1.2, z]),
-          push = lift * (0.8 + 0.2 * Math.sin(time * 31 + z * 2));
-        over.add(x, y + 34 * big * push, 36 * big, 15 * big, CYAN, push * 0.8, 2, Math.PI / 2);
-        over.add(x, y, 13 * big, 13 * big, WHITE, push * 0.6);
-      }
   }
 
-  /** `deck` is the time for the gantry and the work on her deck. */
-  function pose(time: number, dt: number, deck: number) {
+  /** How high the sun has climbed since the page was opened, from 0 to 1. */
+  let climbed = 0;
+  /** The sun climbs, and every so often it erupts. */
+  function setSun(time: number) {
+    const { star, burst, bloom } = pictureMaterial.uniforms;
+    const k = smooth(0, 1, climbed);
+    star.value.set(SUN[0] + 2 * k, SUN[1] + 2 - 13 * k, 35 + 8 * k);
+    const since = time - ERUPTS.first,
+      n = Math.floor(since / ERUPTS.every),
+      age = since - n * ERUPTS.every,
+      power = smooth(0, 0.7, age) * Math.exp(-Math.max(0, age - 0.5) / 1.7) * (age < 9 ? 1 : 0);
+    // The light that runs out from it lives longer, or it would not get to the far side of the dock.
+    const light = smooth(0, 0.7, age) * (1 - smooth(2.6, 5, age));
+    burst.value.set(age, power, [0.5, -0.35, 0.95, 0.1][((n % 4) + 4) % 4], light * 0.8);
+    steel.uniforms.wave.value.set(sunAt.x, sunAt.y, age * 430, light);
+    steel.uniforms.dawn.value = 0.94 + 0.14 * k;
+    const glare = bloom.value * (0.9 + 0.1 * Math.sin(time * 0.7)) * (1 + power * 0.9),
+      [x, y] = [star.value.x, star.value.y];
+    // A flare lies across it. The face itself stays readable.
+    under.add(x, y, 330 + 300 * power, 90, [1, 0.6, 0.26], glare * 0.3, 3);
+    over.add(x, y, 210, 210, [1, 0.46, 0.14], glare * 0.13);
+  }
+
+  /** The big arm works over the painted hatch, so it has to follow that when the view leans. */
+  function follow(pose: Pose) {
+    const x = Math.cos(pose.yaw) * pose.out + sway * (RUNWAY_MID - HATCH[2]),
+      z = Math.sin(pose.yaw) * pose.out;
+    const yaw = Math.atan2(z, x);
+    pose.yaw = yaw < -Math.PI / 2 ? yaw + Math.PI * 2 : yaw;
+    pose.out = Math.hypot(x, z);
+  }
+
+  function pose(time: number, dt: number) {
     under.clear();
     over.clear();
     let torch = 0;
-    // The arms that are in her way swing out of it.
-    const clear = smooth(0, 0.13, out?.beat ?? 0);
+    const roll = rollAt(time);
+    setRunway(time, roll, (rollAt(time + 0.1) - roll) * 10);
     arms.forEach((arm, k) => {
-      const plan = STATIONS[k];
-      const now = plan.round ? poseAt(plan.marks, plan.round, deck) : poseAt(plan.marks, ROUND, time);
-      if (clear && plan.clear)
-        for (const key of ['yaw', 'out', 'up', 'tool'] as const) now[key] += (plan.clear[key] - now[key]) * clear;
-      if (clear && plan.tool === 'torch') now.grip *= 1 - clear;
+      const plan = STATIONS[k],
+        foot = plan.head ? plan.foot : onRails(roll);
+      arm.root.position.set(stays(foot.x, plan.head ? foot.z : RUNWAY_MID), -foot.y, foot.z);
+      const now = poseAt(plan.marks, ROUND, time);
+      if (!plan.head) follow(now);
       const joints = solve(plan.build, now, now.tool);
       const clock = ((time % ROUND) + ROUND) % ROUND;
       const holds = plan.carries?.some(([a, b]) => clock >= a && clock < b);
-      arm.set(joints, now.grip, holds ? (Math.floor(time / ROUND) + k) % 3 : -1);
+      // Over the ship a box takes the slope of her deck.
+      const near = 1 - smooth(980, 1260, foot.x + Math.cos(now.yaw) * now.out);
+      arm.set(joints, now.grip, holds ? (Math.floor(time / ROUND) + k) % 3 : -1, (plan.lies?.fall ?? 0) * near);
       const tip = arm.tip(),
         [x, y] = project(tip);
       if (plan.tool === 'torch') {
@@ -493,8 +519,6 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       over.add(wx, wy, 26 * s, 26 * s, AMBER, 0.28);
     });
 
-    setShip(time, deck);
-
     FLIGHTS.forEach((flight, k) => {
       const craftMesh = shuttles[k];
       const t = (((time - flight.start) % flight.period) + flight.period) % flight.period;
@@ -505,7 +529,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       const [x, y, size] = along(flight.way, ease(u)),
         [x2, y2, size2] = along(flight.way, ease(Math.min(1, u + 0.012)));
       // Far craft pass behind the arms.
-      const z = -420 + Math.min(1, size) * 60;
+      const z = FAR + Math.min(1, size) * 60;
       const w = 1 - z / EYE;
       place(x, y, z, at);
       ahead.set(x2 - x, y - y2, (size2 - size) * 420).normalize();
@@ -573,14 +597,37 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     }
     if (sparks.length > 260) sparks.splice(0, sparks.length - 260);
 
+    // Steam from the valves: a hiss, a plume that widens, and it is gone.
+    VENTS.forEach(([x, y, way], k) => {
+      const t = (((time + k * 3.7) % 11) + 11) % 11;
+      for (let i = 0; i < 9; i++) {
+        const age = (t - i * 0.13) / 2.1;
+        if (age <= 0 || age >= 1) continue;
+        const far = 46 * (1 - (1 - age) ** 2),
+          r = 2.5 + 15 * age;
+        under.add(
+          x + way * far + Math.sin(i * 2.4 + k) * 5 * age,
+          y - far * 0.34 - age * age * 9,
+          r * 1.25,
+          r,
+          [0.62, 0.76, 0.95],
+          0.3 * (1 - age) ** 1.5 * Math.min(1, age * 8),
+        );
+      }
+    });
     BEACONS.forEach(([x, y], i) => {
       const wink = 0.18 + Math.max(0, Math.sin(time * 1.9 + i * 2.3)) ** 5;
       under.add(x, y, 15, 15, RED, wink * 0.95);
       under.add(x, y, 3.4, 3.4, [1, 0.75, 0.7], wink);
     });
+    JETS.forEach(([x, y], i) => {
+      const push = 0.72 + 0.16 * Math.sin(time * 23 + i * 2) + 0.12 * Math.sin(time * 9.1 + i);
+      under.add(x - 7, y + 26, 30, 17, CYAN, push * 0.85, 2, Math.PI / 2 + 0.28);
+      under.add(x, y, 17, 17, CYAN, push * 0.7);
+    });
     // A pulse runs down each row of lights.
     rows.forEach((spot, k) => {
-      const n = k ? 7 : 15;
+      const n = k > 1 ? 7 : 15;
       for (let i = 0; i <= n; i++) {
         const [x, y] = spot((i / n) * 0.999),
           pulse = Math.max(0, 1 - Math.abs((((time * 0.42 + k * 0.3) % 1) * 1.5 - 0.25 - i / n) * 5));
@@ -607,9 +654,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
         0.16 + 0.16 * Math.sin(time * 0.9 + d.p * 5),
       );
     }
-    const glare = pictureMaterial.uniforms.bloom.value * (0.9 + 0.1 * Math.sin(time * 0.7));
-    over.add(SUN[0], SUN[1], 330, 90, [1, 0.6, 0.26], glare * 0.6, 3);
-    over.add(SUN[0], SUN[1], 120, 120, [1, 0.72, 0.4], glare * 0.34);
+    setSun(time);
     under.ready();
     over.ready();
   }
@@ -661,8 +706,6 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   }
 
   let time = POSTER,
-    // How long the work on her deck has stood still, because she was away.
-    idle = 0,
     last = 0,
     frame = 0,
     running = false,
@@ -698,24 +741,19 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
 
   function step(dt: number, show = true) {
     time += dt;
-    if (out) idle += dt;
-    sway += (lean - sway) * Math.min(1, dt * 2.4);
+    // The view never quite stands still.
+    sway += (lean + 0.02 * Math.sin(time * 0.24) - sway) * Math.min(1, dt * 2.4);
     const { uniforms } = pictureMaterial;
     uniforms.time.value = time;
     uniforms.bloom.value = Math.min(1, uniforms.bloom.value + dt / 9);
-    pose(time, dt, time - idle);
+    climbed = Math.min(1, climbed + dt / 24);
+    pose(time, dt);
     if (show) draw();
   }
 
-  /** Somebody else says when to draw, as long as she leaves with the scrollbar. */
-  let led = 0;
   function tick(now: number) {
     frame = 0;
-    if (!running || gone || (out && out.beat >= FADED)) return;
-    if (now - led > 120) advance(now);
-    frame = requestAnimationFrame(tick);
-  }
-  function advance(now: number) {
+    if (!running || gone) return;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     if (last) pace(now - last);
     last = now;
@@ -726,6 +764,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       ready = true;
       options.onReady?.();
     }
+    frame = requestAnimationFrame(tick);
   }
 
   const observer = new ResizeObserver(() => {
@@ -761,32 +800,19 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       last = 0;
       if (on && !frame) frame = requestAnimationFrame(tick);
     },
-    /** She leaves, as far as the page is wound on. */
-    depart(now: number, next?: Departure) {
-      const hidden = (out?.beat ?? 0) >= FADED;
-      out = next;
-      if (!running || gone || !ready || (out && out.beat >= FADED)) return;
-      if (hidden) last = 0;
-      if (out) {
-        led = now;
-        advance(now);
-      }
-      if (!frame) frame = requestAnimationFrame(tick);
-    },
-    /** The time on her deck. It stands still while she is away. */
-    deck: () => time - idle,
     /** The pointer, from -1 at the left to 1 at the right. The machines lean with it. */
     lean(x: number) {
-      lean = x * 0.05;
+      lean = x * 0.08;
     },
     /** One given moment, for the still picture and for looking at the work. */
     show(moment: number, lead = 2.5, bloom = 1) {
       sparks.length = 0;
       seed = 7;
       time = moment - lead;
-      idle = 0;
+      sway = 0;
       for (let i = 0; i < lead * 30; i++) step(1 / 30, false);
       pictureMaterial.uniforms.bloom.value = bloom;
+      climbed = bloom > DAWN ? 1 : 0;
       step(0);
     },
     dispose() {
@@ -795,7 +821,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
-      for (const thing of [...arms, ...trestles, ship]) thing.dispose();
+      for (const thing of [...arms, ...mounts, runway]) thing.dispose();
       for (const cover of covers) cover.geometry.dispose();
       craft.dispose();
       hide.dispose();

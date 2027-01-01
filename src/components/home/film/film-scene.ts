@@ -63,13 +63,14 @@ import {
   WORLD_FRAGMENT,
 } from './film-shaders';
 import {
-  ALIKE,
   backToFront,
+  beside,
   CLAIM,
   filmAt,
   LAST,
+  MOONRISE,
+  moonrise,
   opening,
-  OVER,
   PHOBOS,
   PORT,
   RING,
@@ -91,8 +92,9 @@ const RISES = 10;
 /** How fast the Earth turns in the last picture, in radians a second: once round in three and a half minutes, and to the east. */
 const TURNS = 0.03;
 const POLE = new Vector3(0, 1, 0);
-/** How far the ring leans away from the camera at first. It shows just above the rim then. */
-const LEANS = 0.115;
+/** What the sun does to white paint, by day and when it has only just come up. */
+const DAY = new Vector3(1.04, 1.02, 0.98),
+  DAWN = new Vector3(1.5, 0.96, 0.78);
 const FAR = 60_000,
   NEAR = 0.3,
   ROOM = 150;
@@ -223,8 +225,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   const sun = new Vector3(0, 1, 0),
     clock = { value: 0 },
     rush = { value: 0 };
-  // On the Earth under the dock the sun has just come up, on the left of the picture.
-  const morning = new Vector3();
+  // When she comes over the camera the sun has not come up yet. The Earth under her has its first light all the same.
+  const morning = new Vector3(),
+    moonlight = new Vector3();
   const ahead = new Vector3(),
     across = new Vector3(),
     over = new Vector3();
@@ -273,11 +276,12 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     const uniforms = {
       ...rays,
       at: { value: new Vector3() },
-      sun: { value: i ? sun : morning },
+      sun: { value: [morning, moonlight][i] ?? sun },
       air: { value: new Vector3(...world.air) },
       r: { value: world.r },
       thick: { value: world.thick },
       seen: { value: 1 },
+      dawn: { value: 0 },
       time: clock,
       turn: { value: new Matrix3().setFromMatrix4(turn) },
       map: { value: first[world.name] as Texture },
@@ -312,6 +316,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     machines = new Scene();
   const steelUniforms = () => ({
     sun: { value: sun },
+    warm: { value: DAY.clone() },
     fill: { value: new Vector3(0.16, 0.3, 0.62) },
     dim: { value: 1 },
     haze: { value: 0 },
@@ -375,25 +380,14 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   const hull = steelOf({ PLATED: '' });
   const windfall = keep(assemble(await options.stores.ship, hull)),
     ship = windfall.root;
-  windfall.stow();
   machines.add(ship);
 
   const earth = WORLDS[0];
   const ring = stand(earth.at, -1, 5);
-  const level = new Quaternion().setFromEuler(new Euler(0.1, 0, -0.2)),
-    arched = new Quaternion(),
+  // From low over the Earth it stands in an arch over the rim, as it does in the painting of the dock.
+  const level = new Quaternion().setFromUnitVectors(POLE, new Vector3(0.17, 0.95, 0.24).normalize()),
     risen = new Quaternion().setFromEuler(new Euler(0.52, 0, 0.05));
   place(ring, shapeOf(built.ring));
-  // While she leaves, the ring stands over the rim of the Earth behind her, as it does in the painting.
-  {
-    const { eye: from, aim } = filmAt(0),
-      to = new Vector3(...earth.at).sub(new Vector3(...from)).normalize(),
-      // To the left, so that the towers on it stand up.
-      aside = new Vector3(from[0] - aim[0], 0, from[2] - aim[2]).cross(POLE).normalize(),
-      top = new Vector3().crossVectors(to, aside).multiplyScalar(Math.cos(LEANS)).addScaledVector(to, Math.sin(LEANS)),
-      pole = new Vector3().crossVectors(top, aside);
-    arched.setFromRotationMatrix(new Matrix4().makeBasis(aside, pole, top));
-  }
   const port = stand(PORT.at, 3.4, 5.6);
   port.rotation.set(0.1, 2.6, 0.06);
   const hub = place(port, shapeOf(built.port));
@@ -596,8 +590,8 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     forward.normalize();
     right.crossVectors(forward, up.set(0, 1, 0)).normalize();
     up.crossVectors(right, forward);
-    // The pointer moves the camera a little way round what it looks at, but not while she goes from one picture to the other.
-    const calm = smooth(ALIKE, 1, beat) * (1 - smooth(9, 9.6, beat));
+    // The pointer moves the camera a little way round what it looks at.
+    const calm = 1 - smooth(9, 9.6, beat);
     here.addScaledVector(right, leanX * Math.min(far, 60) * 0.07 * calm);
     here.addScaledVector(up, -leanY * Math.min(far, 60) * 0.045 * calm);
     // A hand holds it.
@@ -614,11 +608,12 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     right.multiplyScalar(Math.cos(lean)).addScaledVector(up, Math.sin(lean));
     up.multiplyScalar(Math.cos(lean)).addScaledVector(a, -Math.sin(lean));
 
-    const open = opening(shot.lens, wide, high);
+    const room = beside(wide, high),
+      open = opening(shot.lens, wide, high) * (tall ? 1 : 1 + (room.off - 1) * Math.abs(shot.shift));
     // On a short phone the words come up to the rock, so it goes up as well.
     raised = tall ? Math.min(0.26, Math.max(0, (1.65 * (640 - high)) / high)) : 0;
     raised *= smooth(7.7, 8.1, beat) * (1 - smooth(8.9, 9.1, beat));
-    const sx = tall ? 0 : shot.shift * 0.36,
+    const sx = tall ? 0 : shot.shift * room.aside,
       sy = tall ? Math.abs(shot.shift) * 0.34 + raised : 0;
     const e = 1 / open,
       m = eye.projectionMatrix;
@@ -866,10 +861,10 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
 
     // The sun, as far as no world stands before it.
     let open = 1;
-    for (const { uniforms, mesh, distance, world } of worlds) {
+    for (const { uniforms, mesh, distance } of worlds) {
       if (!mesh.visible) continue;
       const off = Math.acos(Math.min(1, Math.max(-1, b.copy(uniforms.at.value).normalize().dot(sun))));
-      open = Math.min(open, smooth(-0.006, 0.03, off - Math.asin(Math.min(1, world.r / distance))));
+      open = Math.min(open, smooth(-0.006, 0.03, off - Math.asin(Math.min(1, uniforms.r.value / distance))));
     }
     const strength = open * (1 - smooth(9, 9.4, beat));
     glare.value = strength;
@@ -890,6 +885,25 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     renderer.render(front, eye);
   }
 
+  /** The Moon on its way up behind the Earth, with the side to us that it always has to us. */
+  function riseMoon(moon: (typeof worlds)[number], beat: number) {
+    const { uniforms, mesh } = moon;
+    mesh.visible = beat > MOONRISE.from;
+    if (!mesh.visible) return;
+    mesh.renderOrder = 1.5;
+    a.set(...moonrise(beat));
+    uniforms.at.value.copy(a).multiplyScalar(MOONRISE.off);
+    uniforms.r.value = MOONRISE.r;
+    uniforms.seen.value = 1;
+    moon.distance = MOONRISE.off;
+    // Its own axes: x to us, y north, z to its west.
+    b.crossVectors(POLE, a).normalize();
+    c.crossVectors(a, b);
+    uniforms.turn.value.setFromMatrix4(basis.makeBasis(a.negate(), c, b).transpose());
+    // The sun is on the left, and a little behind us.
+    moonlight.copy(b).multiplyScalar(0.8).addScaledVector(a, 0.5).addScaledVector(c, 0.3).normalize();
+  }
+
   function frame(beat: number, dt: number) {
     if (!wide || !high) return;
     time += dt;
@@ -897,12 +911,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     const shot = filmAt(beat);
     sun.set(...shot.sun).normalize();
     look(shot, beat);
-
-    morning
-      .set(0.3, 0.3, -0.9)
-      .normalize()
-      .lerp(sun, smooth(0.5, 1.4, beat))
-      .normalize();
+    // Later on she turns over to brake, and the dust still goes by the same way.
+    const way = beat < 3 ? shot.yaw : 0;
+    course.set(-Math.sin(way), 0, -Math.cos(way));
 
     // How fast she goes by: what the page is wound on, and what she does herself.
     speed.copy(here).sub(last);
@@ -926,6 +937,14 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     const order = backToFront([here.x, here.y, here.z], WORLDS);
     for (const one of worlds) {
       const { world, uniforms, mesh, spin: turn } = one;
+      if (world.name === 'moon') {
+        uniforms.r.value = world.r;
+        moonlight.copy(sun);
+        if (beat < MOONRISE.to) {
+          riseMoon(one, beat);
+          continue;
+        }
+      }
       mesh.renderOrder = 2 + order.indexOf(world);
       mesh.visible = beat > world.from && beat < world.to;
       if (!mesh.visible) continue;
@@ -938,19 +957,20 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       root.visible = beat > starts && beat < to;
       from(at, root.position);
     }
-    // Until then she is still in the picture of the dock.
-    ship.visible = beat > OVER && beat < 9.7;
-    ring.quaternion.copy(arched).slerp(level, smooth(0.6, 1.5, beat));
+    ship.visible = beat < 9.7;
+    ring.quaternion.copy(level);
     from(shot.ship, ship.position);
-    const loose = smooth(ALIKE, 1, beat);
-    ship.rotation.set(
-      Math.sin(time * 0.47) * 0.012 * loose,
-      shot.yaw,
-      shot.bank + Math.sin(time * 0.36) * 0.028 * loose,
-      'YXZ',
-    );
+    ship.rotation.set(Math.sin(time * 0.47) * 0.012, shot.yaw, shot.bank + Math.sin(time * 0.36) * 0.028, 'YXZ');
     ship.updateMatrixWorld();
     comeHome(beat, dt);
+    // Not before this: at the end of the film the sun moves with the picture.
+    const early = 1 - smooth(1, 1.5, beat);
+    morning
+      .set(-0.93, 0.24, -0.18)
+      .normalize()
+      .lerp(sun, smooth(1.02, 1.45, beat))
+      .normalize();
+    worlds[0].uniforms.dawn.value = early;
     if (!home) turned = 0;
     if (home && beat > RISES) {
       turned += dt * TURNS;
@@ -963,7 +983,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       basis.makeRotationFromQuaternion(spin.copy(eye.quaternion).invert());
       uniforms.turn.value.setFromMatrix4(
         upright
-          .makeRotationY(4.8 + turned)
+          .makeRotationY(Math.PI - 4.8 - turned)
           .multiply(atlantic)
           .multiply(basis),
       );
@@ -978,8 +998,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     hub.rotation.z = time * 0.05;
     for (const material of steels) material.uniforms.dots.value = focal.value / dots;
     gravel.uniforms.haze.value = 0.0021 * ending;
-    for (const { uniforms } of [steel, hull])
-      uniforms.fill.value.set(0.16, 0.3, 0.62).multiplyScalar(1 + 0.5 * (1 - smooth(0.5, 1.4, beat)));
+    for (const { uniforms } of [steel, hull]) uniforms.warm.value.lerpVectors(DAY, DAWN, early);
     machines.updateMatrixWorld();
     lightUp(shot, beat, dt);
     draw();
@@ -1057,8 +1076,6 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     eager(on: boolean) {
       asked = on;
     },
-    /** She flies with what she had aboard when she left the dock. */
-    stow: windfall.stow,
     /** Draws more coarsely from now on, or finely again. */
     grade(by: number) {
       quality = by;

@@ -2,19 +2,21 @@ import { describe, expect, it } from 'vitest';
 
 import { chapters, labels } from './chapters';
 import {
-  ALIKE,
   backToFront,
+  beside,
   beatAt,
   CLAIM,
-  FADED,
   filmAt,
   follow,
   homeward,
+  HEADING,
   LAST,
   length,
-  outsetIn,
-  OVER,
+  MOONRISE,
+  moonrise,
+  opening,
   paced,
+  OUTSET,
   PHOBOS,
   PORT,
   sayDelay,
@@ -22,7 +24,6 @@ import {
   type V3,
   WORLDS,
 } from './flight-plan';
-import { BERTH } from '../highport/dock-plan';
 import { POINTS } from '../windfall/points';
 
 const STEPS = 2000;
@@ -95,37 +96,153 @@ describe('the film of the first voyage', () => {
     }
   });
 
-  it('sees Windfall just as the dock does until the dock has faded away', () => {
-    expect(OVER).toBeLessThan(FADED);
-    expect(FADED).toBeLessThanOrEqual(ALIKE);
-    const side = (beat: number) => {
-      const { eye, ship, aim, yaw, bank, lens, roll } = filmAt(beat);
-      return [...ship.map((v, i) => v - eye[i]), ...aim.map((v, i) => v - eye[i]), yaw, bank, lens, roll];
+  it('has her come over the camera from behind, close by', () => {
+    const over = beats.filter((beat) => beat < 1).map(filmAt);
+    // Nothing of her is in the picture while the dock is still there.
+    const ahead = ({ ship, eye, aim }: (typeof over)[number]) => {
+      const to = aim.map((v, i) => v - eye[i]);
+      return ship.reduce((sum, v, i) => sum + (v - eye[i]) * to[i], 0) / Math.hypot(...to);
     };
-    const first = side(0);
-    for (const beat of beats.filter((b) => b <= FADED))
-      side(beat).forEach((v, i) => expect(v, `${i} at ${beat}`).toBeCloseTo(first[i], 3));
-    // The camera is on her port side, turned as far as she lies in her berth.
-    const { eye, ship } = filmAt(0);
-    expect(Math.atan2(ship[0] - eye[0], eye[2] - ship[2])).toBeCloseTo(Math.PI / 2 + BERTH.yaw, 5);
+    expect(ahead(over[0])).toBeLessThan(-HALF * 3);
+    expect(ahead(over.at(-1)!)).toBeGreaterThan(HALF);
+    expect(over[0].eye).toEqual([...OUTSET]);
+    // She goes by within a ship's height or two.
+    const nearest = Math.min(...over.map(({ ship, eye }) => apart(ship, eye)));
+    expect(nearest).toBeGreaterThan(4);
+    expect(nearest).toBeLessThan(10);
   });
 
-  it.each([
-    [320, 568],
-    [390, 664],
-    [844, 390],
-    [1024, 768],
-    [1440, 900],
-    [2560, 1080],
-  ])('has all of her in the picture when she leaves: %i × %i', (wide, high) => {
-    const { x, y, size } = outsetIn(wide, high);
-    expect(x).toBeCloseTo(wide / 2, 3);
-    // A little under the middle, clear of the title.
-    expect(y / high).toBeGreaterThan(0.5);
-    expect(y / high).toBeLessThan(0.66);
-    const long = (2 * HALF * size) / wide;
-    expect(long).toBeLessThan(0.97);
-    expect(long * wide).toBeGreaterThan(Math.min(wide * 0.5, high * 0.5));
+  it('flies the way her nose points', () => {
+    for (const beat of beats.filter((b) => b > 0 && b < 1.1)) {
+      const { ship, yaw } = filmAt(beat),
+        next = filmAt(beat + 0.01).ship;
+      const way = Math.atan2(ship[0] - next[0], ship[2] - next[2]);
+      expect(Math.abs(way - yaw), `at ${beat}`).toBeLessThan(0.16);
+    }
+  });
+
+  it('stays behind her while she flies away from the Earth', () => {
+    for (const beat of beats.filter((b) => b > 1.1 && b < 1.5)) {
+      const { eye, ship, yaw } = filmAt(beat);
+      const course = [-Math.sin(yaw), 0, -Math.cos(yaw)],
+        to = ship.map((v, i) => v - eye[i]),
+        along = to.reduce((sum, v, i) => sum + v * course[i], 0);
+      expect(yaw).toBe(HEADING);
+      expect(along / Math.hypot(...to), `at ${beat}`).toBeGreaterThan(Math.cos(0.6));
+    }
+  });
+
+  it('flies straight until the words are there, and then goes round her in one movement', () => {
+    /** How far round her stern the camera is, as she sees it. */
+    const side = (beat: number) => {
+      const { eye, ship, yaw } = filmAt(beat);
+      return Math.atan2(-(eye[0] - ship[0]), eye[2] - ship[2]) + yaw;
+    };
+    for (const beat of beats.filter((b) => b >= 1.3 && b <= 1.92)) {
+      const { yaw, bank, roll } = filmAt(beat);
+      expect(yaw).toBe(HEADING);
+      expect(Math.abs(bank), `bank at ${beat}`).toBeLessThan(0.01);
+      expect(Math.abs(roll), `roll at ${beat}`).toBeLessThan(0.08);
+      expect(Math.abs(side(beat) - side(1.92)), `turned at ${beat}`).toBeLessThan(0.12);
+    }
+    // Only one way round, with no swing of the horizon in it.
+    for (let beat = 1.92; beat < 2.98; beat += 0.01) {
+      expect(side(beat + 0.01), `at ${beat}`).toBeGreaterThanOrEqual(side(beat) - 1e-3);
+      expect(Math.abs(filmAt(beat).roll)).toBeLessThan(0.12);
+    }
+    // Never more than 32 degrees of sky for a turn of the wheel. Before, it was 36.
+    const page = paced([
+      [900, 1],
+      [3400, 2],
+      [4300, 3],
+    ]);
+    const look = (y: number) => {
+      const { eye, aim } = filmAt(beatAt(page, y)),
+        way = aim.map((v, i) => v - eye[i]),
+        far = Math.hypot(...way);
+      return way.map((v) => v / far);
+    };
+    for (let y = 2400; y < 4200; y += 20) {
+      const to = look(y + 100);
+      const turn = Math.acos(
+        Math.min(
+          1,
+          look(y).reduce((sum, v, i) => sum + v * to[i], 0),
+        ),
+      );
+      expect((turn * 180) / Math.PI, `at ${y}`).toBeLessThan(32);
+    }
+  });
+
+  it('has the Moon come up over the rim of the Earth, next to her', () => {
+    const { at, r } = WORLDS[0],
+      size = Math.asin(MOONRISE.r / MOONRISE.off);
+    /** How far the middle of the Moon stands over the rim, in radians. */
+    const over = (beat: number) => {
+      const to = at.map((v, i) => v - filmAt(beat).eye[i]),
+        way = moonrise(beat);
+      const off = Math.acos(to.reduce((sum, v, i) => sum + v * way[i], 0) / Math.hypot(...to));
+      return off - Math.asin(r / Math.hypot(...to));
+    };
+    // All of it is behind the Earth at first, and nothing of it shows up by itself.
+    expect(over(MOONRISE.from)).toBeLessThan(-size);
+    expect(over(1.05)).toBeLessThan(-size);
+    expect(over(1.4)).toBeGreaterThan(size);
+    for (let beat = MOONRISE.from; beat < 1.5; beat += 0.01) expect(over(beat + 0.01)).toBeGreaterThan(over(beat));
+    // Where it stands in the picture when it is up, and that it has left that before it goes.
+    const seen = (beat: number, wide: number, high: number) => {
+      const { eye, aim, lens } = filmAt(beat),
+        look = aim.map((v, i) => v - eye[i]),
+        far = Math.hypot(...look),
+        flat = Math.hypot(look[0], look[2]),
+        way = moonrise(beat);
+      const ahead = look.reduce((sum, v, i) => sum + (v / far) * way[i], 0),
+        aside = (way[0] * -look[2] + way[2] * look[0]) / flat;
+      return ahead < 0 ? Infinity : aside / ahead / ((opening(lens, wide, high) * wide) / high);
+    };
+    for (const [wide, high] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      expect(seen(1.5, wide, high)).toBeGreaterThan(0.2);
+      expect(seen(1.5, wide, high)).toBeLessThan(0.85);
+      expect(Math.abs(seen(MOONRISE.to, wide, high))).toBeGreaterThan(1.5);
+    }
+  });
+
+  it('keeps her nose clear of the words in the first chapter', () => {
+    for (const [wide, high] of [
+      [1228, 922],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      const words = Math.max(wide * 0.05, 24) + Math.min(wide * 0.38, 520),
+        room = beside(wide, high);
+      const { eye, aim, ship, lens, shift } = filmAt(2.3),
+        look = aim.map((v, i) => v - eye[i]),
+        far = Math.hypot(...look),
+        flat = Math.hypot(look[0], look[2]);
+      const nose = [ship[0] - eye[0], ship[1] - eye[1], ship[2] - HALF - eye[2]];
+      const ahead = look.reduce((sum, v, i) => sum + (v / far) * nose[i], 0),
+        aside = (nose[0] * -look[2] + nose[2] * look[0]) / flat;
+      const half = (opening(lens, wide, high) * room.off * wide) / high;
+      const x = ((aside / ahead / half + shift * room.aside + 1) * wide) / 2;
+      expect(x, `${wide} × ${high}`).toBeGreaterThan(words - 4);
+    }
+  });
+
+  it('has the Earth under her while the Moon comes up, and behind her once the camera is round', () => {
+    const { at, r } = WORLDS[0];
+    for (const beat of beats.filter((b) => (b > 1 && b < 1.6) || (b > 2.45 && b < 2.9))) {
+      const { eye, aim, lens } = filmAt(beat);
+      const to = at.map((v, i) => v - eye[i]),
+        look = aim.map((v, i) => v - eye[i]);
+      const off = Math.acos(to.reduce((sum, v, i) => sum + v * look[i], 0) / Math.hypot(...to) / Math.hypot(...look));
+      // Its rim is nearer to the middle of the picture than a corner is.
+      const rim = off - Math.asin(r / Math.hypot(...to)),
+        corner = Math.atan(Math.tan((lens * Math.PI) / 360) * Math.hypot(1, 1.6));
+      expect(rim, `at ${beat}`).toBeLessThan(corner);
+    }
   });
 
   it('never cuts: the view turns and moves without a jump', () => {
@@ -222,16 +339,16 @@ describe('winding the film', () => {
     const page = paced([
       [0, 0],
       [900, 1],
-      [2060, 2],
-      [2960, 3],
-      [4700, 4],
-      [5600, 5],
-      [7340, 6],
-      [8240, 7],
-      [9980, 8],
-      [10880, 9],
-      [13800, 10],
-      [15000, LAST],
+      [3400, 2],
+      [4300, 3],
+      [6040, 4],
+      [6940, 5],
+      [8680, 6],
+      [9580, 7],
+      [11320, 8],
+      [12220, 9],
+      [15140, 10],
+      [16340, LAST],
     ]);
     const where = (beat: number) => {
       let y = 0;
@@ -240,10 +357,12 @@ describe('winding the film', () => {
     };
     // The camera goes by the whole ship, and a hand can follow.
     expect(where(7.76) - where(7.62)).toBeGreaterThan(420);
+    // She leaves the Earth slowly: the Moon has more than a whole window to come up in.
+    expect(where(1.5) - where(1.1)).toBeGreaterThan(1000);
     // Nothing else is moved: the chapters stand where the page has them.
-    expect(beatAt(page, 2060)).toBe(2);
-    expect(beatAt(page, 9980)).toBe(8);
-    for (let y = 1; y < 15000; y += 1) {
+    expect(beatAt(page, 3400)).toBe(2);
+    expect(beatAt(page, 11320)).toBe(8);
+    for (let y = 1; y < 16340; y += 1) {
       const pace = (beatAt(page, y + 1) - beatAt(page, y)) * 1000;
       expect(pace, `at ${y}`).toBeGreaterThan(0.15);
       expect(pace, `at ${y}`).toBeLessThan(1.9);

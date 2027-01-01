@@ -1,4 +1,3 @@
-import type { Dock } from './highport/dock-scene';
 import { ALONE, FIRST, LOCKED, PATIENCE } from './film/motion';
 
 // The page comes in two steps. First the first screen, with the line to
@@ -54,8 +53,6 @@ export function createArrival() {
   };
 
   return {
-    /** The living picture of the dock. The film winds it too, while she leaves. */
-    dock: undefined as Dock | undefined,
     /** The first screen stands: now the rest of the page is laid out, and holds the scrollbar back until it is ready. */
     begin() {
       const page = document.documentElement.classList;
