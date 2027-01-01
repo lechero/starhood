@@ -15,7 +15,8 @@ it('gives the rail one place on a roomy screen, aboard and ashore', () => {
   const roomy = all.filter((rule) => !small(rule.media));
   expect(new Set(roomy.map((rule) => rule.file))).toEqual(new Set(['chart-view.css']));
   const bottoms = roomy.flatMap((rule) => [...rule.body.matchAll(/--rail-bottom:([^;]+)/g)].map((one) => one[1].trim()));
-  expect(bottoms).toEqual(['220px']);
+  // What hangs on the rail asks for its place with `inherit`, and gives it no other.
+  expect(bottoms.filter((at) => at !== 'inherit')).toEqual(['220px']);
   // Only what hangs under Fullscreen moves its upper end.
   for (const rule of roomy) expect(rule.selector).not.toMatch(/data-(sheet|route-lens|list|board|tray)/);
 });
