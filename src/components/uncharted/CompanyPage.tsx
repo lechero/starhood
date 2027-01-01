@@ -98,10 +98,10 @@ const H = 74, W = 20;
 /** The weeks as bars. One slider lies over all of them, so a thumb need not meet a bar, and the arrow keys go from week to week. */
 function Weeks(props: { weeks: WeekBar[]; picked: number; pick: (i: number) => void; game: Game }) {
   const scale = createMemo(() => {
-    const up = Math.max(0, ...props.weeks.map((w) => w.net)), down = Math.max(0, ...props.weeks.map((w) => -w.net)), all = up + down || 1;
+    const up = Math.max(0, ...props.weeks.map((w) => w.net)), down = Math.max(0, ...props.weeks.map((w) => -w.net)), all = up + down;
     // Each side keeps enough room for a bar that can be seen.
-    const zero = 5 + (H - 10) * (up / all);
-    return { zero, per: (H - 10) / all };
+    const zero = 5 + (H - 10) * (all ? up / all : 1);
+    return { zero, per: (H - 10) / (all || 1) };
   });
   const tall = (week: WeekBar) => (week.net ? Math.max(2.5, Math.abs(week.net) * scale().per) : 1.5);
   return (

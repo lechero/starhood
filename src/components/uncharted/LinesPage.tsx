@@ -4,7 +4,7 @@ import { endLine, escortLine, hullName, lineHold, restLine, startLine, VI, viFor
 import { lineOf } from '~/lib/uncharted/company-books';
 import type { Plan } from '~/lib/uncharted/company-plans';
 import type { Line, Stop } from '~/lib/uncharted/company-types';
-import { bestPlans, firstLoop, fleetOf, loadName, loopOf, loopsToTry, shipState, standing, stopNames } from '~/lib/uncharted/company-views';
+import { bestPlans, firstLoop, fleetOf, loadsWords, loopOf, loopsToTry, shipState, standing, stopNames } from '~/lib/uncharted/company-views';
 import { aboard, cargoWords, carries, ESCORT, placeName, shipOf } from '~/lib/uncharted/lines';
 import { hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import { perDay, shipWord } from '~/lib/uncharted/old-ships';
@@ -124,7 +124,7 @@ function OnLine(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip;
         </dl>
         <ol class="uc-co-stops" aria-label="Her stops">
           <For each={props.line.stops} keyed={false}>{(stop, i) =>
-            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + stop().loads.map(loadName).join(', ').toLowerCase() : 'Loads nothing'}</small></span></li>
+            <li><b>{i + 1}</b><span>{stopNames(game(), [stop()])[0]}<small>{stop().loads.length ? 'Loads: ' + loadsWords(stop().loads) : 'Loads nothing'}</small></span></li>
           }</For>
         </ol>
         <div class="uc-co-orders">
@@ -163,7 +163,7 @@ function ForHire(props: Pick<PageProps, 'deck' | 'ui' | 'run'> & { ship: OldShip
           <div class="uc-co-plans">
             <For each={plans()} fallback={<p class="uc-hint">None of the ports we know makes a line that pays today. A base with something to sell would.</p>}>{(plan) =>
               <button onClick={() => { const { id } = props.ship, { stops } = plan; props.run((game) => startLine(game, id, stops)); props.ui.setAim(id); }}>
-                <span>{stopNames(game(), plan.stops).join(' – ')}<small>{daysOf(plan.said.days)} a loop</small></span>
+                <span>{stopNames(game(), plan.stops).join(' – ')}<small>{daysOf(plan.said.days)} a loop{plan.said.there > 4 ? ', and ' + daysOf(plan.said.there) + ' to get there' : ''}</small></span>
                 <b>{cr(plan.said.perDay)}<small>a day</small></b>
                 <Glyph name="right" size={16} />
               </button>

@@ -29,7 +29,7 @@ import { norm } from '../lib/flight/navigation';
 import { formatDistance } from '../lib/astro/format';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { orbit } from './orbit-path';
-import { haulInk } from './field-chart';
+import { craftInk } from './field-chart';
 import { drawLanes, laneMarks } from './lanes-chart';
 import { drawProspects } from './prospect-chart';
 import { drawSecurity } from './security-chart';
@@ -791,7 +791,7 @@ export function drawSolar(
     if (frame.overview) {
       if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d', '', 'host/sun');
     } else if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
-    for (const { ship: lane, p } of small ? [] : (lanes?.marks ?? [])) if (onChart(p)) label(p, 8, lane.name, haulInk, '', FIELD_MARK + 'line/' + lane.id);
+    for (const { ship: lane, p } of small ? [] : (lanes?.marks ?? [])) if (onChart(p)) label(p, 8, lane.name, craftInk, '', FIELD_MARK + 'line/' + lane.id);
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.

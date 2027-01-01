@@ -4,7 +4,7 @@ import { bays, balance, deedAt, galleryFor, lacking, leaveAt, makes, nameBase, n
 import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lineHold, register, startLine, stopsHold, transfer, VI, worth } from './company';
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
-import { forecast, suggestLines } from './company-plans';
+import { bySoon, forecast, suggestLines } from './company-plans';
 import { bayRows, payRow, rankRows, stageRows } from './company-tables';
 import { BEST, bayIds, type Stop } from './company-types';
 import { newGame } from './game';
@@ -120,13 +120,34 @@ describe('a line', () => {
     expect(now.company!.weeks.reduce((n, w) => n + (w.sold ?? 0) + (w.bought ?? 0), 0)).toBeGreaterThan(0);
     expect(now.company!.account).toBeGreaterThan(game.company!.account);
   });
-  test('the loops that are suggested beat hire, the best one first', () => {
+  test('the loops that are suggested beat hire, and one that begins far away stands behind one that pays at once', () => {
     const { game } = company();
     const plans = suggestLines(game, VI.id);
     expect(plans).toHaveLength(3);
     expect(plans[0].said.perDay).toBeGreaterThan(80);
-    expect(plans.map((p) => p.said.perDay)).toEqual(plans.map((p) => p.said.perDay).sort((a, b) => b - a));
+    expect([...plans].sort(bySoon)).toEqual(plans);
+    const near = { stops: [], said: { days: 5, cr: 950, perDay: 190, loops: 9, there: 1 } }, far = { stops: [], said: { days: 6, cr: 1_218, perDay: 203, loops: 9, there: 70 } };
+    expect([far, near].sort(bySoon)).toEqual([near, far]);
     for (const plan of plans) expect(stopsHold(game, plan.stops)).toBeUndefined();
+  });
+  test('a ship on a long loop leaves enough to last until she is back', () => {
+    const { game, site } = company();
+    let now = ok(startLine(ok(orderBay(ok(orderBay(game, site, 'sun')), site, 'habitat')), VI.id, [{ at: 'highport', loads: ['needs'] }, { at: 'occator', loads: ['needs'] }, { at: site, loads: ['makes'] }]));
+    while (now.company!.lines[0].loops < 2) now = run(now, 5);
+    expect(now.company!.lines[0].last!.days).toBeGreaterThan(90);
+    expect(peopleIn(deedAt(now, site)!, now.at)).toBe(6);
+    for (let day = 0; day < 400; day += 5) {
+      now = run(now, 5);
+      expect(now.deeds[0].gallery!.short ?? []).not.toContain('food');
+      expect(now.deeds[0].gallery!.short ?? []).not.toContain('filters');
+    }
+  });
+  test('says so when a ship brings in next to nothing, and not in her first loops', () => {
+    const { game } = company();
+    let now = ok(startLine(game, VI.id, [{ at: 'highport', loads: [] }, { at: 'shackleton', loads: [] }]));
+    expect(alerts(now).map((a) => a.id)).not.toContain('loss/' + VI.id);
+    while (now.company!.lines[0].loops < 3) now = run(now, 5);
+    expect(alerts(now).map((a) => a.id)).toContain('loss/' + VI.id);
   });
   test('refuses what cannot be flown', () => {
     const { game, site } = company();

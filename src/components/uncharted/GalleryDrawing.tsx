@@ -70,7 +70,7 @@ export function GalleryCut(props: { game: Game; deed: Deed; rock: Rock }) {
         <Show when={rig() === 'stands'}><circle cx="0" cy="-35" r="2.6" /></Show>
       </g>
       <text class="uc-cut-size" x="9" y="18">{classes[props.rock.cls].name} · {props.rock.metres} m</text>
-      <text class="uc-cut-size uc-co-count" x={w - 9} y="18">{view().taken} of {view().of} bays</text>
+      <text class="uc-cut-size" x={w - 9} y="18" style={{ 'text-anchor': 'end' }}>{view().taken + ' of ' + view().of + ' bays'}</text>
     </svg>
   );
 }
