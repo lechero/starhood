@@ -101,6 +101,15 @@ export function formatJd(jd: number): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 }
 
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The same moment short, as people say it: `17 Dec 22:40`, without the year. */
+export function formatMoment(jd: number): string {
+  const long = formatJd(jd);
+  if (!/^\d{4}-/.test(long)) return long;
+  return Number(long.slice(8, 10)) + ' ' + months[Number(long.slice(5, 7)) - 1] + ' ' + long.slice(11, 16);
+}
+
 /** Time-rate label for a multiplier of real time, e.g. `1 day/s`. */
 export function formatRate(secondsPerSecond: number): string {
   const s = Math.abs(secondsPerSecond);

@@ -13,11 +13,11 @@ import { fares } from '~/lib/uncharted/fares';
 import { hoursLeft, massOf } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { cruiseBank, runQuiet, shine } from '~/lib/uncharted/hunt';
-import { forHere, freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
+import { board as jobsAt, forHere, freeCabins, nextStep, payOf } from '~/lib/uncharted/jobs';
 import { podWords, stowage } from '~/lib/uncharted/pods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { errandName } from '~/lib/uncharted/prospecting';
-import { deskOf, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
+import { deskOf, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { chapterOf, leaveStory, orders } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
@@ -26,6 +26,7 @@ import { placeName, towns } from '~/lib/uncharted/towns';
 import { cr, equipmentIds, type Did, type Game, type GoodsId, type PlaceId, type Station } from '~/lib/uncharted/types';
 import { figure, lines, sheet, tierOf, valueOf, type Dept } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
+import { BoardBlank } from './BoardHead';
 import { CounterOrder } from './CounterTools';
 import { CourseKey } from './CourseKey';
 import { HailCard } from './Hails';
@@ -333,20 +334,28 @@ export function HoldPage(props: PageProps & { work: boolean }) {
 export function JobsPage(props: PageProps & { work: boolean }) {
   const { game } = usePlay(() => props.deck, () => props.ui);
   const town = () => game().call?.town;
+  const postings = createMemo(() => town() ? jobsAt(game(), town()!).length : 0);
   const s = () => sheet(game());
   return (
     <Page>
       <HailCard deck={props.deck} ui={props.ui} />
-      <Cells cells={[
-        ['jobs', 'Jobs', game().jobs.length + ' / 3'],
-        ['cabins', 'Cabins', s().cabins - freeCabins(game()) + ' / ' + s().cabins],
-        ['purse', 'Worth', cr(game().jobs.reduce((sum, job) => sum + payOf(game(), job), 0))],
-      ]} />
+      <Show when={game().jobs.length}>
+        <Cells cells={[
+          ['jobs', 'Jobs', game().jobs.length + ' / 3'],
+          ['cabins', 'Cabins', s().cabins - freeCabins(game()) + ' / ' + s().cabins],
+          ['purse', 'Worth', cr(game().jobs.reduce((sum, job) => sum + payOf(game(), job), 0))],
+        ]} />
+      </Show>
       <div class="uc-jobs">
         <For each={game().jobs} fallback={
-          <Show when={props.work} fallback={<p class="uc-empty">We’ll look for work at the next port.</p>}>
-            <button class="uc-earn" onClick={() => props.open('earn')}>Find paying work <span>Earn ›</span></button>
-          </Show>
+          <BoardBlank icon="jobs" title="No jobs in hand" text={town() ? many(postings(), 'job') + ' posted at ' + towns[town()!].name + '. Each pays when you deliver.' : 'Each job pays when you deliver. We’ll look for work at the next port.'}>
+            <Show when={town()}>{(here) =>
+              <button class="uc-go" onClick={() => props.ashore('jobs')}><Icon name="jobs" size={20} />{placeName(towns[here()], 'jobs')}</button>
+            }</Show>
+            <Show when={props.work}>
+              <button class="uc-go" data-quiet onClick={() => props.open('earn')}><Icon name="wren" size={18} />Shuttle runs</button>
+            </Show>
+          </BoardBlank>
         }>
           {(job) => (
             <article>
@@ -363,7 +372,7 @@ export function JobsPage(props: PageProps & { work: boolean }) {
           )}
         </For>
       </div>
-      <Show when={town()}>
+      <Show when={game().jobs.length ? town() : undefined}>
         {(here) => (
           <button class="uc-go" onClick={() => props.ashore('jobs')}>
             <Icon name="jobs" size={20} /> {forHere(game()).length ? 'Hand over at ' + towns[here()].name : placeName(towns[here()], 'jobs') + ' at ' + towns[here()].name}

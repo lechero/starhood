@@ -51,6 +51,8 @@ The round key below the zoom rail switches between top down and perspective. Its
 
 On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. The boards aboard open as a low sheet too, with the ship in view above them. Pip’s advice stands under every counter, with a key when the next step is somewhere else. The bottom strip shows your credits, fuel and days of food. Tap the corners icon for a closer look at the room.
 
+The ship button stays at the bottom center on every screen, aboard, ashore and over an open counter, and its menu opens around it. While a desk is open the button shows a **×** that closes the desk. A list fades out at its edge while there is more to scroll to.
+
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
 Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Aboard, **Esc** closes the open board. **Enter** is Pip’s key there as well. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
@@ -176,7 +178,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 ## Earning in orbit
 
-Tap **Purse** (**E**) for what came in and what went out. Use **Nav** on the ship’s key to compare ports. Job destinations appear first.
+Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Nav** on the ship’s key to compare ports. Job destinations appear first.
 
 There is no separate status page. What belongs to the ship is at the desks on the inner ring of the ship’s key. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The line under the ship’s name shows your credits.
 

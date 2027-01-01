@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
+import { Match, Show, Switch, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { gaugeReading } from './gauge-reading';
 import { ShipKey, StationFan, type AdmiralSheet } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
@@ -37,7 +37,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
-import { cr, DAY, daysOf, ledgerKinds, type Game } from '~/lib/uncharted/types';
+import { cr, DAY, daysOf, type Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Advisor, StoryCard, tipWord } from './Pip';
 import { portStep } from '~/lib/uncharted/port-step';
@@ -61,6 +61,7 @@ import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
 import { boardFaces } from './BoardHead';
 import { shipSeats } from './CrewPods';
 import { NearBoard } from './NearBoard';
+import { PurseBoard } from './PurseBoard';
 import { RestartCard, Settings } from './Settings';
 import './uncharted.css';
 import { PortWork, ShuttleWork } from './Earnings';
@@ -92,8 +93,6 @@ const answer: Partial<Record<AdmiralSheet, BoardId>> = {
   contracts: 'jobs',
   helm: 'ship',
 };
-// Keep the saved ledger kind compatible with voyages already in progress.
-const accountName = (kind: typeof ledgerKinds[number]) => kind === 'Berth' ? 'Docking fees' : kind;
 const worldName = (world: string) => townOn(world)?.name ?? spotName(world);
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
@@ -1014,32 +1013,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 office={(site) => { ashore('claims'); props.ui.setAim(site); }} />
             </Match>
             <Match when={page() === 'ledger'}>
-              <div class="uc-scroll">
-                <dl class="uc-gauges">
-                  <For each={ledgerKinds.filter((k) => game().ledger.some((r) => r.kind === k))}>
-                    {(kind) => (
-                      <div>
-                        <dt>{accountName(kind)}</dt>
-                        <dd>{cr(game().ledger.filter((r) => r.kind === kind).reduce((n, r) => n + r.amount, 0))}</dd>
-                      </div>
-                    )}
-                  </For>
-                </dl>
-                <table class="uc-table uc-ledger">
-                  <tbody>
-                    <For each={game().ledger.slice(0, 80)} fallback={<tr><td>Nothing booked yet.</td></tr>}>
-                      {(row) => (
-                        <tr>
-                          <td>{day(row.at)}</td>
-                          <th>{accountName(row.kind)}</th>
-                          <td>{row.kind === 'Berth' ? row.text.replace(/^Berth at /, 'Docking fees at ') : row.text}</td>
-                          <td data-sign={row.amount < 0 ? 'out' : 'in'}>{row.amount < 0 ? '−' + cr(-row.amount) : '+' + cr(row.amount)}</td>
-                        </tr>
-                      )}
-                    </For>
-                  </tbody>
-                </table>
-              </div>
+              <PurseBoard deck={props.deck} ui={props.ui} earn={work() ? () => open('earn') : undefined} />
             </Match>
           </Switch>
         </ShipDesk>

@@ -117,7 +117,8 @@ export interface Sight {
   leads?: number;
 }
 
-const many = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more);
+/** A count with its noun: 1 job, 2 jobs. */
+export const many = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? one : more);
 
 /** What they have to say about the page that is open. With nothing to report they say something of their own. */
 export function deskWord(game: Game, page: PageId, sight: Sight): string {
@@ -146,7 +147,7 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
     }
     case 'ledger':
       if (Math.round(game.owed) > game.purse) return 'We owe the crew ' + cr(game.owed) + ', and the purse doesn’t cover it. We need a paying job.';
-      return Math.round(game.owed) ? 'We owe the crew ' + cr(game.owed) + ' in wages. We settle that in port.' : own();
+      return Math.round(game.owed) ? 'We owe the crew ' + cr(game.owed) + ' in wages. We settle that in port.' : 'We have ' + cr(game.purse) + ' in the purse, Captain.';
     case 'hold': {
       const free = freePods(game);
       if (free <= 0) return 'The hold is full. Let’s sell or deliver something.';
