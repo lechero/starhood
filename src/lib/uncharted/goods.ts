@@ -251,7 +251,7 @@ export function unstow(hold: Lot[], goods: GoodsId, pods: number): Lot[] {
     })
     .filter((lot) => lot.pods > 0);
 }
-function push(game: Game, town: TownId, goods: GoodsId, pods: number): Game['glut'] {
+export function push(game: Game, town: TownId, goods: GoodsId, pods: number): Game['glut'] {
   return { ...game.glut, [town]: { ...game.glut[town], [goods]: { pods: glut(game, town, goods) + pods, at: game.at } } };
 }
 

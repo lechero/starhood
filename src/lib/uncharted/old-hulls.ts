@@ -194,6 +194,8 @@ export interface OldShip {
   ready?: number;
   /** What she earned is paid up to this second. */
   paid?: number;
+  /** The world she lies at, once she has flown for the company or came off a slip of ours. */
+  berth?: string;
 }
 
 /** What she is made into, in a sentence: a freighter, an excursion liner. */

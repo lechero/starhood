@@ -7,6 +7,7 @@ import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
+import { companyDue, settleCompany } from './company-clock';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
 import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
@@ -368,6 +369,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed ||
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     tugDue(game, facts.elapsed) ||
+    companyDue(game, facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station) ||
     facts.leaves !== game.leaves;
@@ -406,6 +408,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   }, came ? next.at : Math.max(game.at, Math.min(next.at, game.busy?.until ?? 0)));
   next = settleShuttle(next);
   next = settleLook(settleDrones(settleErrands(settleDigs(next))));
+  // The company first: it reckons its own bunkers, ship by ship and day by day.
+  next = settleCompany(next);
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);

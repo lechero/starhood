@@ -1,3 +1,4 @@
+import type { Company, Gallery, RingBook } from './company-types';
 import type { Reservation } from './convoys';
 import type { Trial } from './labs';
 import type { OldShip } from './old-hulls';
@@ -309,6 +310,8 @@ export interface Deed {
   loose?: boolean;
   outpost?: Outpost;
   base?: Base;
+  /** Bays off the shaft, and what lies in store there. */
+  gallery?: Gallery;
 }
 export interface Assay {
   day: number;
@@ -607,6 +610,9 @@ export interface Game {
   science?: { done: number; prize?: boolean };
   /** Old ships bought from a dealer, in tow, in the works or at work. */
   oldShips?: OldShip[];
+  /** The company, from the day it is registered. */
+  company?: Company;
+  ring?: RingBook;
   shuttle?: {
     day: number;
     served: string[];

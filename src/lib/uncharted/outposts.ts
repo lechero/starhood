@@ -241,7 +241,7 @@ export function collectPay(game: Game): Did {
 }
 
 /** The bunker as it is at a moment: the deed after the outpost has dug to it, with every room opened and every load sent on the second it was due. */
-function digTo(game: Game, deed: Deed, t: number): Deed {
+export function digTo(game: Game, deed: Deed, t: number): Deed {
   let next = deed;
   for (;;) {
     const opens = cutting(next)?.ready ?? Infinity;
