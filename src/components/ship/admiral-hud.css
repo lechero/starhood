@@ -117,6 +117,12 @@
 .sd[data-hud] .sd-route > i {display:block;width:40px;flex-shrink:0}
 .sd[data-hud] .sd-route .sd-details svg {width:18px}
 
+/* How tall a sheet stands on a phone, and where the zoom rail begins and ends. They change with whatever opens.
+   Inherited they would have every part of the deck styled again, so the few that read them ask for them. */
+@property --sheet-size {syntax:"*";inherits:false}
+@property --rail-top {syntax:"*";inherits:false}
+@property --rail-bottom {syntax:"*";inherits:false}
+.sd[data-hud] > :is(.sd-window,.sd-nav,.sd-console,.am-zoom,.hh,.vc),.sd[data-hud] > .vc > .vc-panel {--sheet-size:inherit}
 /* Only the rail and preset strip own hit areas. The space beside the
    scale stays available for orbiting, selecting contacts and aiming. */
 .sd[data-hud] .am-zoom {
