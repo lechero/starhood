@@ -15,6 +15,7 @@ import { led, paySlip, type PaySlip } from '~/lib/uncharted/moments';
 import { loadingSeconds, portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import type { PageId } from '~/lib/uncharted/ship-desks';
 import { towns } from '~/lib/uncharted/towns';
 import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
@@ -28,7 +29,8 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'ship' | 'crew' | 'ledger' | 'log' | 'near' | 'way' | 'earn' | 'jobs' | 'belt' | 'settings';
+/** The pages of the ship's desks, and the settings, which are nobody's. */
+export type BoardId = PageId | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.

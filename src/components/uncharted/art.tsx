@@ -187,9 +187,10 @@ export function CounterArt(props: { contact: Conversation; town: TownId; place: 
   );
 }
 
-/** Bridges and station counters use the same picture viewer and focus rules. */
+/** Bridges, station counters and our own desks use the same picture viewer and focus rules.
+ * `company` stands behind whoever speaks. An empty desk has no portrait. */
 export function ContactArt(props: {
-  contact: { portrait: string; background?: string; standing?: boolean };
+  contact: { portrait: string; background?: string; standing?: boolean; company?: readonly string[] };
   name: string;
   room: string;
   counter?: { town: TownId; place: PlaceId };
@@ -200,12 +201,13 @@ export function ContactArt(props: {
   const fallback = () => props.counter && roomPicture(props.counter.town, props.counter.place)?.file;
   const interior = () => props.contact.background !== failedRoom() && props.contact.background;
   let detail!: HTMLDialogElement;
-  const speaker = () => (
-    <Show when={props.contact.portrait !== failedHost()}>
+  const speaker = () => <>
+    <For each={props.contact.company}>{(file, i) => <img class="uc-host" data-company={i() + 1} src={file} alt="" draggable="false" />}</For>
+    <Show when={props.contact.portrait && props.contact.portrait !== failedHost()}>
       <img class="uc-host" data-standing={props.contact.standing || undefined} src={props.contact.portrait}
         alt={props.name} draggable="false" onError={() => failHost(props.contact.portrait)} />
     </Show>
-  );
+  </>;
   return (
     <>
       <Show when={interior()} fallback={

@@ -19,7 +19,7 @@ import './way-station.css';
 
 interface WayProps { deck: DeckFrame; ui: Ui; stop: WayStation }
 
-/** The station with its name, for Nearby and the head of its own board. */
+/** The station with its name, for Nearby. */
 export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: boolean }) {
   return (
     <article class="uc-portcard uc-waycard" style={{ '--ink': props.stop.point.color }}>
@@ -60,8 +60,6 @@ export function WayServices(props: WayProps) {
   };
   return (
     <div class="uc-office uc-way">
-      <WayCard stop={props.stop} />
-      <p class="uc-way-word">{props.stop.word}</p>
       <section class="uc-supply">
         <Supply name="Fuel" rate={cr(props.stop.fuelPerTonne) + ' / tonne'} value={fuel()} max={limit()}
           reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
