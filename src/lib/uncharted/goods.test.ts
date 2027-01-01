@@ -36,6 +36,15 @@ describe('T8: goods and prices', () => {
     }
     for (const goods of goodsIds) expect(goodsNames[goods].length).toBeGreaterThan(2);
   });
+  it('sells electronics at Highport alone, and pays more for them the farther out they go', () => {
+    expect(townIds.filter((town) => towns[town].sells.includes('electronics'))).toEqual(['highport']);
+    const out = (['highport', 'shackleton', 'phobos-yard', 'occator'] as const).map((town) => listPrice(town, 'electronics')!);
+    expect(out).toEqual([...out].sort((a, b) => a - b));
+    for (const town of ['occator', 'rheasilvia', 'psyche-deep', 'pallas-freehold'] as const) expect(towns[town].wants, town).toContain('electronics');
+    // The rock hunters take optics as well. Nobody buys either back where it is made.
+    expect(towns.occator.wants).toContain('optics');
+    expect(towns.highport.wants).not.toContain('electronics');
+  });
   it('asks 5% over the list and pays 5% under it, so a pod bought and sold at one port loses money', () => {
     const plain = { ...at('occator'), crew: [] };
     expect(quoteBuy(plain, 'occator', 'ice', 1)).toBe(cost(60));

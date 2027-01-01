@@ -13,8 +13,10 @@ export function retold(story: StoryState): StoryState {
 }
 
 /** The chapter the story stands at, or nothing once it is left. */
-export const chapterOf = (game: Game): Chapter | undefined =>
-  game.story ? chapters[Math.min(game.story.chapter, chapters.length) - 1] : undefined;
+export function chapterOf(game: Game): Chapter | undefined {
+  const chapter = game.story ? chapters[Math.min(game.story.chapter, chapters.length) - 1] : undefined;
+  return chapter?.other?.when(game) ? { ...chapter, where: chapter.other.where, card: chapter.other.card } : chapter;
+}
 
 export interface OrderRow extends Order {
   done: boolean;
@@ -41,8 +43,18 @@ export function firstBriefing(game: Game, destination?: string): { hint: string;
   return { hint: 'Two jobs for the Moon are waiting on Highport’s board, Captain. We have room for both.', door: 'jobs' };
 }
 
-/** Tick off what the game shows done, and turn the page when a chapter is through. */
-export function advanceStory(game: Game): Game {
+/**
+ * Tick off what the game shows done, and turn the page when a chapter is
+ * through. `bound` is the world she is under way to: a captain who flies
+ * straight to Mars or the belt goes on with the chapter of that crossing, and
+ * is not held to the ports she left out.
+ */
+export function advanceStory(game: Game, bound?: string): Game {
+  const next = turnPages(game, bound);
+  const n = next.story?.chapter;
+  return n && n !== game.story?.chapter ? note(next, 'Chapter ' + n + ': ' + chapters[n - 1].title + '.') : next;
+}
+function turnPages(game: Game, bound?: string): Game {
   let next = game;
   for (let guard = 0; guard < chapters.length; guard++) {
     const story = next.story;
@@ -50,10 +62,10 @@ export function advanceStory(game: Game): Game {
     if (!story || !chapter) return next;
     const met = chapter.orders.filter((o) => !story.done.includes(chapter.n + ':' + o.id) && o.met(next)).map((o) => chapter.n + ':' + o.id);
     if (met.length) next = { ...next, story: { ...story, done: [...story.done, ...met] } };
-    const through = chapter.orders.every((o) => next.story!.done.includes(chapter.n + ':' + o.id) || o.moot?.(next));
+    const through = chapter.orders.every((o) => next.story!.done.includes(chapter.n + ':' + o.id) || o.moot?.(next, bound));
     // The last chapter has no end.
     if (!through || chapter.n >= chapters.length) return next;
-    next = note({ ...next, story: { ...next.story!, chapter: chapter.n + 1 } }, 'Chapter ' + (chapter.n + 1) + ': ' + chapters[chapter.n].title + '.');
+    next = { ...next, story: { ...next.story!, chapter: chapter.n + 1 } };
   }
   return next;
 }

@@ -85,9 +85,19 @@ The gauge shows peak heat. At low thrust, **IR** also gives the total time detec
 
 ### Choosing where to go
 
-**Nav**, where Pip sits beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **Too far** that the food aboard runs out first. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Stops** for the way stations and the reaches of the belt, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
+**Nav**, where Pip sits beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **44d · 5.4 t** in orange gives the days and the fuel the trip needs while the tank is too low for it, and **Too far** means that the food aboard runs out first. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Stops** for the way stations and the reaches of the belt, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
 
-Tap a pod and the middle shows the place, the time, the fuel and the day you arrive. The band around it is your tank: silver is the fuel aboard, gold the part the trip burns, and red what you lack. Tap the pod again, or the key with the number, for the stations and ships at that world. Then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
+Tap a pod and the middle shows the place, the time, the fuel and the day you arrive. Under the name of a world whose distance changes stands its window, such as **Good window until 5 Mar** or **Next good window Mar 2028**. For a belt port seen from Earth the days by way of Mars stand beside it. The band around it is your tank: silver is the fuel aboard, gold the part the trip burns, and red what you lack. Tap the pod again, or the key with the number, for the stations and ships at that world. Then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
+
+On the way out past 1.9 AU the middle also says what may follow you, such as **Past it a raider finds our trail on 6 trips in 10**. The same line stands in the planner over **Execute**.
+
+### Good windows
+
+The worlds go round the Sun at their own pace, so the same crossing takes 44 days in one month and 107 in another. A window is good while the crossing takes at most a fifth longer than the shortest one around that time. For Ceres one comes about every fifteen months and lasts from six weeks to three months. The game works it out from the places of the worlds on your date. Nothing is set by the calendar.
+
+You can fly from Highport straight to Occator Exchange, or by way of Phobos Yard. Straight is quicker. By way of Mars you sell twice and buy food on the way, and the board there has work. For most of an open window a hold of your own goods earns more a day flown straight. In its last weeks and for some months after it Mars is the better way, and while Ceres is far off neither pays without a job. **Runs** at the exchange has the sums for today.
+
+The story goes on either way. A captain who flies past the Moon or Mars is not held to what she would have done there, and a chapter card of its own tells the crossing.
 
 ### Pip’s flight paths
 
@@ -375,6 +385,9 @@ Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**
 
 - You pay 5% over the list price and are paid 5% under it. Operations improves both by 1.5% a skill point.
 - Each pod you sell lowers the price of the next, and each pod you buy raises it. Forty-eight pods move a price by a third, and it never moves further. Twenty pods move it by a seventh, a full hold of 32 by about a fifth. The port forgets in ten days.
+- While you buy, each card lists the ports in reach that want that good, what the first pod fetches there today and how many days away they are.
+- **Runs** compares every port in reach for a hold of your own goods: the days, the window, the cargo that makes most for your purse and your free pods, what it earns, what fuel, food, wages and fees take, the raider, and what is left for each day. The belt by way of Mars is a run of its own. **Load** buys that cargo with one signature, and leaves the money for fuel, food and fees in the purse. Jobs are not in these sums, they come on top.
+- At Highport Pip says which of the two ways to Ceres is better today, and why. After the first voyages he also suggests the better run as the next step, when no job on the board leaves more a day. With goods to sell aboard, he points to the exchange first.
 - **Port prices** compares recorded prices at the ports she has seen, with the day she saw them. The current port comes first.
 - Goods that belong to a job are not yours to sell.
 - The pods come in three lengths. A single takes one place in the racks, a double two and a quad four. All are equally wide and high, so any of them stacks on any other. Bulk goods travel in quads, stores and metals in doubles, small and costly goods in singles. Prices, mass and the count of the hold go by the place: 50 kg each.
@@ -382,7 +395,7 @@ Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**
 - Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
 - Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
 
-A full hold of the best goods between two ports earns about half to as much as a job for the same crossing. Food from Mars to Ceres and ice back is the best loop.
+A full hold of the best goods between two ports earns about half to as much as a job for the same crossing. Food from Mars to Ceres and ice back is the best loop. **Electronics** are made at Highport alone. They cost 588 cr a pod, and the belt pays best for them, so they are the cargo for the long way. Their price moves as fast as any other, so a mixed hold of electronics and food leaves more than a full one of either.
 
 ## Sensors in Orbit
 
@@ -536,7 +549,7 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 
 | Port | World | Under | Yard | Fuel a tonne | Docking fees | Stores, a head a day | Sells | Claims office |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Highport | Earth | Earth Accord | yard, tier 3 | 90 cr | 60 cr | 2 cr | machinery, food, optics | no |
+| Highport | Earth | Earth Accord | yard, tier 3 | 90 cr | 60 cr | 2 cr | machinery, food, optics, electronics | no |
 | Shackleton Port | the Moon | Selene Combine | yard, tier 2 | 60 cr | 40 cr | 3 cr | propellant, metals, power cells | no |
 | Phobos Yard | Mars | Mars Commonwealth | yard, tier 3 | 83 cr | 50 cr | 2 cr | food, air filters | no |
 | Occator Exchange | Ceres | Occator Water Company | outfitter | 68 cr | 30 cr | 4 cr | water ice, hydrated ore | yes |
@@ -687,7 +700,8 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Iron-nickel | pays 304 (the yards) | · | pays 266 (the slips) | pays 143 (for the trip in) |
 | Basalt | · | pays 81 (the builders) | · | pays 38 (ballast) |
 | Platinum group | pays 2,280 (the electronics works) | · | · | pays 1,045 (for the trip in) |
-| Optics | costs 189 (precision glassworks) | pays 196 (polar observatories) | pays 238 (the survey office) | · |
+| Optics | costs 189 (precision glassworks) | pays 196 (polar observatories) | pays 238 (the survey office) | pays 295 (rock hunters want eyes) |
+| Electronics | costs 588 (chips cut on the ring) | pays 599 (the slips’ controls) | pays 675 (the farms steer themselves) | pays 784 (every rig needs a brain) |
 | Heat tiles | pays 188 (reentry shields) | · | pays 197 (atmospheric landers) | · |
 | Air filters | pays 139 (the ring breathes) | pays 161 (dust in the locks) | costs 92 (grown fibre membranes) | pays 201 (ice dust) |
 | Power cells | · | costs 134 (solar farms) | pays 187 (yard cranes) | pays 217 (the freezer banks) |
@@ -711,6 +725,7 @@ The five further ports:
 | Basalt | · | pays 95 (furnace lining) | costs 32, pays 29 (spoil from the shafts) | · | pays 67 (no questions) |
 | Platinum group | · | pays 2,375 (refined here) | pays 1,140 (for the trip in) | pays 1,093 (for the trip in) | pays 1,425 (no questions) |
 | Optics | pays 239 (weather cameras) | costs 164 (annealed in shadow) | · | pays 306 (shaft alignment) | costs 275 (salvaged lenses) |
+| Electronics | pays 656 (acid eats the boards) | pays 637 (heat cooks the boards) | pays 798 (the refinery runs itself) | pays 846 (the last spares on the lane) | pays 827 (no questions) |
 | Heat tiles | pays 219 (skimmer shields) | costs 107 (solar kilns) | costs 122 (fired basalt) | · | pays 233 (no questions) |
 | Air filters | costs 100 (scrubber workshops) | pays 178 (foundry fumes) | pays 203 (the crushers) | pays 230 (metal dust) | · |
 | Power cells | · | pays 203 (night shifts) | pays 220 (the quarry winches) | costs 149 (nickel electrodes) | pays 242 (no questions) |
@@ -1109,6 +1124,7 @@ Work on a rock takes you there by itself. Take a core, raise a rig, cut a room o
 Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
 
 - The chance grows with what the hold is worth: 0.15 for each AU she moves outside the line with an empty hold, 0.8 with 3,000 cr of goods aboard. A full hold from Mars to Ceres meets one in about half the crossings.
+- The ring of destinations, the planner and **Runs** tell the chance before you leave. In the story the first raider is sure to come on the first trip to Ceres, and they say so.
 - Which raider works the lane changes every eight days, and the bar knows her name. The meeting is drawn from the save, so a reload does not change it.
 
 ### The hunt
@@ -1172,23 +1188,31 @@ Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three cros
 
 | Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Careful | 6,120 | 8,940 | 10,439 | 8,719–12,843 | 10,409 | 7,757 | 18,969 |
-| Fleet | 6,120 | 10,066 | 11,729 | 9,789–14,141 | 11,699 | 9,388 | 20,227 |
-| Greedy | 8,140 | 11,800 | 15,232 | 12,882–17,272 | 15,202 | 12,902 | 23,956 |
+| Careful | 5,984 | 8,804 | 10,303 | 8,583–12,707 | 10,273 | 7,621 | 18,826 |
+| Fleet | 5,984 | 9,930 | 11,284 | 9,856–14,198 | 11,254 | 9,254 | 19,404 |
+| Greedy | 8,057 | 11,769 | 15,368 | 12,860–17,239 | 15,338 | 13,038 | 23,975 |
 | Careless | 6,686 | 7,704 | 7,643 | 7,588–8,645 | 7,613 | 5,665 | 16,891 |
+| By Mars | 6,245 | 9,095 | 11,511 | 10,341–14,225 | 11,481 | 8,829 | 20,002 |
+| Direct | · | · | 8,670 | 5,195–11,672 | 7,639 | 5,479 | 15,656 |
+| Moon+direct | 6,245 | · | 10,967 | 6,630–14,663 | 10,234 | 7,914 | 18,364 |
 
 - **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 40-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
 - **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
 - **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
 - **Careless** takes the first job, buys no stores and pays every toll.
+- **By Mars** flies as Careful does, and fills her spare pods with the two goods that make most together.
+- **Direct** is the same captain straight from Highport to Ceres. She is there after 45 days where the others take 55 to 65, with less money, for she has sold once and not three times.
+- **Moon+direct** does the first Moon jobs, comes back to Highport and then flies straight. That takes 47 days.
 
-The Moon stop earned a median 1,092 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,242 cr. Time spent in orbit also changes departures, prices and encounters.
+So the straight way buys time. In the good window Moon+direct comes to Ceres 17 days before By Mars with about 500 cr less. Starting 80 days later, with the window shut, both bring about 11,750 cr, after 60 days and after 69. Jobs are part of these figures. Pip’s comparison at the exchange counts only your own goods.
 
-All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
+The Moon stop earned a median 1,092 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,298 cr. Time spent in orbit also changes departures, prices and encounters.
 
-The careful route took 65 days. Starting 400 days later it took 171. The median purse at that later arrival was 10,675 cr, with 10,645 cr available after docking fees and unpaid wages. The fleet route had 11,940 cr available.
+All 63 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator, and day 12 for Direct. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
+The careful route took 65 days. Starting 400 days later it took 171. The median purse at that later arrival was 10,591 cr, with 10,509 cr available after docking fees and unpaid wages. The fleet route had 11,781 cr available.
+
+Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run, `--only=direct,careful` for some of the captains or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
 ## Where to edit
 
@@ -1208,6 +1232,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The runs between the worlds | `roster` in `src/engine/harbour.ts`. A new ship goes last, or the others get another berth and another hour |
 | The great ring at Carousel | `src/engine/uncharted/loop-place.ts` for where it runs, `collider-loop.ts` for how it looks |
 | Prices and how far a sale moves them | `goods.ts` |
+| Windows, runs with your own cargo and what Pip makes of them | `straight-run.ts`, and `Runs.tsx` shows them. `port-step.ts` says when Pip suggests one |
 | Captain portraits, rooms and dialogue | `captains.ts` |
 | Captain memory, trust and rank perks | `reputation.ts` |
 | Incoming calls, reserved orders and rescues | `hails.ts` |

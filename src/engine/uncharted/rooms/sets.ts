@@ -176,6 +176,7 @@ export const cargo: Record<GoodsId, number> = {
   basalt: 0x5a5f6a,
   pgm: 0xf2e9c4,
   optics: 0x629fff,
+  electronics: 0x3fc98a,
   ceramics: 0xffddaa,
   filters: 0x6bb993,
   cells: 0xe6b535,

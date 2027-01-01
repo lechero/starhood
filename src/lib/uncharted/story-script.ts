@@ -1,8 +1,10 @@
 import { built } from './engine-room';
 import { listed } from './engineering';
+import { PATROLLED_AU } from './raiders';
 import { isRock, rockOf } from './rocks';
 import { hasRoom, kitPods, missing, RIG, roomFor } from './rooms';
 import { magpie } from './ship';
+import { townOn, towns } from './towns';
 import { workIds, type Game, type Job, type PlaceId, type TownId } from './types';
 
 // The story "Uncharted": eight chapters, each a card to read and orders that
@@ -20,8 +22,8 @@ export interface Order {
   to?: string;
   /** True once the game shows it done. */
   met: (game: Game) => boolean;
-  /** True when it can no longer be done: it is not asked for then. */
-  moot?: (game: Game) => boolean;
+  /** True when it can no longer be done: it is not asked for then. `bound` is the world she is under way to. */
+  moot?: (game: Game, bound?: string) => boolean;
 }
 export interface Chapter {
   n: number;
@@ -29,6 +31,8 @@ export interface Chapter {
   where: string;
   card: string;
   orders: Order[];
+  /** Where and card for a captain who came to it another way. */
+  other?: { when: (game: Game) => boolean; where: string; card: string };
 }
 
 const been = (game: Game, town: TownId) => game.tally.visited.includes(town);
@@ -37,6 +41,13 @@ const earned = (game: Game) => game.ledger.some((r) => (r.kind === 'Fare' || r.k
 export const moonDelivery = (j: Job) => j.first && j.loaded && !j.recipient && j.from === 'highport' && j.to === 'shackleton';
 /** She has left a port since the story began. */
 const sailed = (game: Game) => game.tally.casts > 0;
+const inBelt = (town: TownId) => towns[town].au > PATROLLED_AU;
+/** She is past the Moon, or on her way there: nobody asks for the first Moon jobs any more. */
+const pastMoon = (game: Game, bound?: string) =>
+  [...game.tally.visited, townOn(bound ?? '')?.id].some((town) => town === 'phobos-yard' || (town && inBelt(town)));
+/** She went to the belt without calling at Mars, or is on her way there. */
+const pastMars = (game: Game, bound?: string) =>
+  !been(game, 'phobos-yard') && [...game.tally.visited, townOn(bound ?? '')?.id].some((town) => town && inBelt(town));
 /** The rocks she found and filed herself. */
 const rocks = (game: Game) => game.deeds.filter((d) => isRock(d.site));
 
@@ -48,13 +59,13 @@ export const chapters: Chapter[] = [
     card:
       `You bought ${magpie.name} with the money from your aunt’s mine. She’s a second-hand ${magpie.class} freighter, ${magpie.metres} metres long, with a workshop and two shuttles. I’m Pip. I came with the ship, and so did two big containers nobody claimed.`,
     orders: [
-      { id: 'ashore', text: 'Go ashore at Highport', hint: 'The Job board has work for the Moon. You can also send a shuttle on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
+      { id: 'ashore', text: 'Go ashore at Highport', hint: 'The Job board has work for the Moon. You can also send a shuttle on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0, moot: pastMoon },
       {
         id: 'moon-job', text: 'Take a job for the Moon', hint: 'I found two jobs for Shackleton Port. We can carry the machinery and the survey team together.', go: 'jobs',
         met: (g) => g.jobs.some((j) => j.to === 'shackleton') || g.taken.some((id) => id === 'first-survey' || id === 'first-machinery'),
-        moot: (g) => been(g, 'shackleton'),
+        moot: (g, bound) => been(g, 'shackleton') || pastMoon(g, bound),
       },
-      { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office puts docking fees, wages, fuel and food on one bill.', go: 'harbour', met: (g) => seenPlace(g, 'harbour') },
+      { id: 'harbour', text: 'See the harbour master', hint: 'The harbour office puts docking fees, wages, fuel and food on one bill.', go: 'harbour', met: (g) => seenPlace(g, 'harbour'), moot: pastMoon },
       {
         id: 'stores', text: 'Fill tanks and provisions', hint: 'The Moon is a day away: about a tonne of fuel and three days of stores is plenty.', go: 'harbour',
         met: (g) => (g.fuel ?? 0) >= 900 && g.provisions >= 3 * (g.crew.length + 1),
@@ -70,12 +81,12 @@ export const chapters: Chapter[] = [
     card:
       'I’ve flown to the Moon before, Captain. This is the first time I’ve written your name in the log.\n\nJunia flies and docks the ship. I count the crates. You can sit back until Shackleton Port, or skip ahead when the view gets old.',
     orders: [
-      { id: 'reach-moon', text: 'Reach Shackleton Port', hint: 'Lay a course for the Moon.', go: 'course', to: 'moon', met: (g) => been(g, 'shackleton') },
+      { id: 'reach-moon', text: 'Reach Shackleton Port', hint: 'Lay a course for the Moon.', go: 'course', to: 'moon', met: (g) => been(g, 'shackleton'), moot: pastMoon },
       { id: 'paid', text: 'Hand over the Moon jobs', hint: 'Choose Hand over at Shackleton Port’s Job board.', go: 'jobs', at: 'shackleton',
-        met: (g) => earned(g) && !g.jobs.some(moonDelivery) },
-      { id: 'wages', text: 'Pay the crew', hint: 'Wages are settled when she comes in, if the purse allows. The harbour office pays what is still owed.', go: 'harbour', met: (g) => g.ledger.some((r) => r.kind === 'Wages') },
+        met: (g) => earned(g) && !g.jobs.some(moonDelivery), moot: pastMoon },
+      { id: 'wages', text: 'Pay the crew', hint: 'Wages are settled when she comes in, if the purse allows. The harbour office pays what is still owed.', go: 'harbour', met: (g) => g.ledger.some((r) => r.kind === 'Wages'), moot: pastMoon },
       { id: 'engineer', text: 'Look in on Engineering', hint: 'Our engineer keeps the drives, and has a list of things to build. Go aft while we coast, and see what keeps us going.', go: 'engine',
-        met: (g) => !!g.engineering?.seen, moot: (g) => been(g, 'shackleton') },
+        met: (g) => !!g.engineering?.seen, moot: (g, bound) => been(g, 'shackleton') || pastMoon(g, bound) },
     ],
   },
   {
@@ -84,21 +95,27 @@ export const chapters: Chapter[] = [
     where: 'The Moon to Mars',
     card:
       'Our first freight is paid for, Captain. The crew has stopped asking whether I’ve done this before.\n\nMars is next: weeks of fuel, food and wages before we see a credit. Sefa likes propellant for Phobos Yard. We can take a contract, or buy our own at the exchange.',
+    other: {
+      when: (g) => !been(g, 'shackleton'),
+      where: 'Earth to Mars',
+      card:
+        'We’ve left the Moon for later, Captain. It isn’t going anywhere, and I checked.\n\nMars is weeks of fuel, food and wages before we see a credit. Phobos Yard buys machinery, electronics and propellant, and its job board has work for the belt.',
+    },
     orders: [
       {
         id: 'mars-cargo', text: 'Take a cargo for Mars', hint: 'A job for Phobos Yard, or propellant of your own from the exchange.', go: 'jobs', at: 'shackleton',
         met: (g) => g.jobs.some((j) => j.to === 'phobos-yard') || g.hold.some((l) => l.goods === 'propellant' && !l.job),
-        moot: (g) => been(g, 'phobos-yard'),
+        moot: (g, bound) => been(g, 'phobos-yard') || !been(g, 'shackleton') || pastMars(g, bound),
       },
-      { id: 'shuttle', text: 'Launch and recover the shuttle', hint: 'Every trip ashore is flown by shuttle. Go ashore and come back aboard.', go: 'town', met: (g) => g.tally.shuttleRuns > 0 },
-      { id: 'reach-mars', text: 'Reach Phobos Yard', hint: 'Lay a course for Mars. Count the days against her stores.', go: 'course', to: 'mars', met: (g) => been(g, 'phobos-yard') },
+      { id: 'shuttle', text: 'Launch and recover the shuttle', hint: 'Every trip ashore is flown by shuttle. Go ashore and come back aboard.', go: 'town', met: (g) => g.tally.shuttleRuns > 0, moot: pastMars },
+      { id: 'reach-mars', text: 'Reach Phobos Yard', hint: 'Lay a course for Mars. Count the days against her stores.', go: 'course', to: 'mars', met: (g) => been(g, 'phobos-yard'), moot: pastMars },
       {
         id: 'mars-paid', text: 'Hand over the Mars cargo', hint: 'Choose Hand over at Phobos Yard’s Job board. The next leg is paid for with this one.', go: 'jobs', at: 'phobos-yard',
         met: (g) => been(g, 'phobos-yard') && !g.jobs.some((j) => j.to === 'phobos-yard'),
-        moot: (g) => been(g, 'occator'),
+        moot: (g, bound) => been(g, 'occator') || pastMars(g, bound),
       },
       { id: 'hum', text: 'Hear what Engineering hears', hint: 'The crossing is long and quiet. If something in the stern sounds wrong, we’ll hear of it a few days out.', go: 'engine',
-        met: (g) => listed(g, 'collar'), moot: (g) => been(g, 'phobos-yard') },
+        met: (g) => listed(g, 'collar'), moot: (g, bound) => been(g, 'phobos-yard') || pastMars(g, bound) },
     ],
   },
   {
@@ -107,12 +124,19 @@ export const chapters: Chapter[] = [
     where: 'Mars to Ceres',
     card:
       'Dov has counted the rounds twice. I checked his arithmetic both times.\n\nCeres is next. The patrols stop at 1.9 AU, and a full hold is worth following out there. They hunt by heat: seal the radiators while they listen, open them while they burn. First an upgrade here, and food for the belt.',
+    // Nobody comes to this chapter without Phobos Yard but by flying past it.
+    other: {
+      when: (g) => !been(g, 'phobos-yard'),
+      where: 'Straight to Ceres',
+      card:
+        'We’re going straight past Mars, Captain. I’ve drawn a line through it in the log, very neatly.\n\nCeres is next, and nobody sells fuel or food on the way. The patrols stop at 1.9 AU, and a full hold is worth following out there. They hunt by heat: seal the radiators while they listen, open them while they burn.',
+    },
     orders: [
-      { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0 },
+      { id: 'upgrade', text: 'Fit one upgrade', hint: 'Phobos Yard fits any line. Tier 1 takes six hours on the slip.', go: 'yard', met: (g) => g.tally.refits > 0, moot: (g) => !been(g, 'phobos-yard') },
       {
         id: 'food', text: 'Load food for the belt', hint: 'The job board has a cargo of food for Occator, and the exchange sells it by the pod.', go: 'jobs', at: 'phobos-yard',
         met: (g) => g.hold.some((l) => l.goods === 'food'),
-        moot: (g) => been(g, 'occator'),
+        moot: (g) => been(g, 'occator') || !been(g, 'phobos-yard'),
       },
       { id: 'shadow', text: 'Answer the shadow astern', hint: 'Somebody may pick up our trail past 1.9 AU. Seal the radiators while they listen, and let the heat out while they burn.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
       { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Buy stores for every day of it.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },

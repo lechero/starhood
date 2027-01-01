@@ -16,7 +16,8 @@ import { openingCall } from '~/lib/uncharted/highport';
 import { burnOf, leg } from '~/lib/uncharted/legs';
 import { portPictures } from '~/lib/uncharted/pictures';
 import { detailOf } from '~/lib/uncharted/port-kit';
-import { townOn } from '~/lib/uncharted/towns';
+import { daysBy, halfway, windowOn, windowWords } from '~/lib/uncharted/straight-run';
+import { townOn, towns } from '~/lib/uncharted/towns';
 import { DAY, type Game } from '~/lib/uncharted/types';
 import { awaits } from '~/lib/uncharted/old-ships';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -116,10 +117,12 @@ export function CoursePicker(props: CoursePickerProps) {
 
   const rowPod = (row: Row): RingItem => {
     const trip = row.trip ?? row.rough, far = beyond(trip);
-    const cost = row.reason ? 'No way' : row.short ? 'Needs ' + (row.short < 1e4 ? tonnes(row.short) : Math.ceil(row.short / 1000) + ' t') : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
+    // Short of fuel, the days are still worth knowing: fuel can be bought.
+    const needs = row.short && (row.short < 1e4 ? tonnes(row.short) : Math.ceil(row.short / 1000) + ' t');
+    const cost = row.reason ? 'No way' : needs ? (row.rough ? Math.round(row.rough.seconds / DAY) + 'd · ' : 'Needs ') + needs : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
     return {
       key: row.id, label: row.world || row.name, note: cost,
-      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? cost].filter(Boolean).join(' · '),
+      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? (needs ? 'About ' + Math.round((row.rough?.seconds ?? 0) / DAY) + ' days. Needs ' + needs + ' of fuel' : cost)].filter(Boolean).join(' · '),
       icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : row.dark ? 'belt' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
       ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : row.dark ? { thing: detailOf('pallas-freehold').small } : { globe: row.id }),
       bare: !row.job, waits: !!row.job, dim: !!row.reason || !!row.short || far,
@@ -185,6 +188,17 @@ export function CoursePicker(props: CoursePickerProps) {
     if (!atPort()) return stop()?.about ?? (row.world || row.name);
     return [row.world || (row.way ? row.way.role : row.dark ? 'No fuel · ' + row.dark : 'No port'), row.job && waitsFor[row.job]].filter(Boolean).join(' · ');
   };
+  /** How the worlds stand for the crossing that is picked, and what the way by Mars would take. */
+  const season = createMemo(() => {
+    const row = picked(), from = status().reference;
+    if (!row || row.here || !atPort()) return;
+    const window = windowOn(from, row.id, day());
+    if (!window) return;
+    const here = townOn(from), there = townOn(row.id), via = here && there && halfway(here.id, there.id);
+    const round = via && via !== here.id && via !== there.id ? towns[via] : undefined;
+    return { open: window.open, words: windowWords(game(), window), turn: window.turn,
+      round: round && 'By way of ' + round.worldName + ' ' + Math.round(daysBy(from, round.world, row.id, day())) + ' days' };
+  });
   const trouble = () => {
     const { needed, drive } = status();
     if (!needed) return props.pick?.error;
@@ -211,6 +225,9 @@ export function CoursePicker(props: CoursePickerProps) {
             <div class="uc-nav-pick" aria-live="polite">
               <h2>{title()}</h2>
               <p>{about()}</p>
+              <Show when={season()}>{(s) => (
+                <p class="uc-nav-window" data-open={s().open}>{s().words}<Show when={s().round}>{(round) => <span>{round()}</span>}</Show></p>
+              )}</Show>
               <Show when={props.pick}>{(course) => (
                 <Show when={!course().error} fallback={<p data-error>{trouble()}</p>}>
                   <Show when={course().trip} fallback={<p class="uc-working">Pip is working it out…</p>}>{(trip) => (

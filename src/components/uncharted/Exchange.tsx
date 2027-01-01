@@ -2,16 +2,19 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { buy, freePods, goodsNames, ownPods, prices, sell } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
+import { buyLoad, fetches, type Load } from '~/lib/uncharted/straight-run';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, goodsIds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
 import { CounterTabs } from './CounterTabs';
 import { dealQuote } from './deal-quote';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { Runs } from './Runs';
 
 const tabs = [
   { id: 'buy', label: 'Buy', icon: 'pod' },
   { id: 'sell', label: 'Sell', icon: 'purse' },
+  { id: 'runs', label: 'Runs', icon: 'route' },
   { id: 'prices', label: 'Port prices', icon: 'ledger' },
 ] as const;
 
@@ -33,6 +36,8 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
       setAmount([1, 5, 10, 20].find(n => n >= aim.pods) ?? 20);
     },
   );
+  // Pip's whole cargo for a run lies on a side of its own.
+  createEffect(() => props.pick === 'runs', (runs) => { if (runs) setView('runs'); });
   const selling = () => view() === 'sell';
   const lots = () => selling() ? towns[props.town].wants : towns[props.town].sells;
   const trade = (goods: GoodsId, pods: number) => {
@@ -40,10 +45,18 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
     const town = props.town;
     act(g => move(g, town, goods, pods));
   };
+  const loadUp = (load: Load[]) => {
+    const town = props.town;
+    act(g => buyLoad(g, town, load));
+  };
   return (
     <div class="uc-office uc-counter">
       <CounterTabs label="Exchange" tabs={tabs} active={view()} onTab={setView} ui={props.ui} />
-      <Show when={view() !== 'prices'} fallback={<PortPrices game={game()} town={props.town} />}>
+      <Show when={view() === 'runs'}>
+        <Runs game={game()} town={props.town} fuel={props.deck.status().liveFuel} pick={props.pick === 'runs'} onLoad={loadUp} />
+      </Show>
+      <Show when={view() === 'prices'}><PortPrices game={game()} town={props.town} /></Show>
+      <Show when={view() === 'buy' || selling()}>
         <div class="uc-lot-size" role="group" aria-label="Pods per deal">
           Pods per deal
           <For each={[1, 5, 10, 20]}>{n =>
@@ -67,6 +80,7 @@ function Lot(props: {
   const quote = createMemo(() => dealQuote(props.game, props.town, props.goods, props.amount, props.selling));
   const name = () => goodsNames[props.goods];
   const action = () => props.selling ? 'Sell' : 'Buy';
+  const elsewhere = createMemo(() => props.selling ? [] : fetches(props.game, props.town, props.goods));
   const quantity = () => quote().pods + (quote().pods === 1 ? ' pod' : ' pods');
   const label = () => [
     action() + ' ' + name(), quote().pods ? quantity() + ' for ' + cr(quote().total) : undefined, quote().off,
@@ -87,6 +101,13 @@ function Lot(props: {
           <span title="Compared with the purchase cost" data-loss={quote().margin! < 0}>{quote().margin! >= 0 ? '+' : ''}{cr(quote().margin!)}</span>
         </Show>
       </div>
+      <Show when={elsewhere().length}>
+        <ul class="uc-lot-far" aria-label="What a pod fetches in the ports we can reach">
+          <For each={elsewhere()}>{(port) =>
+            <li data-gain={port.price > quote().unit}>{port.world}<b>{cr(port.price)}</b><i title="Days under way">{port.days} d</i></li>
+          }</For>
+        </ul>
+      </Show>
       <button class="uc-counter-action" disabled={!!quote().off}
         aria-label={label()}
         onClick={() => props.onTrade(props.goods, quote().pods)}>

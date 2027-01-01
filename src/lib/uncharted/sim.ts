@@ -6,6 +6,7 @@ import { buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew } from
 import { accept, board, estimate, handOver, jobHold, load, payOf } from './jobs';
 import { burnOf, leg } from './legs';
 import { fight, payToll, run } from './raiders';
+import { buyLoad, cargoFor } from './straight-run';
 import { dateOf, towns } from './towns';
 import { DAY, goodsIds, type Did, type Game, type Offer, type TownId } from './types';
 import { sheet } from './upgrades';
@@ -39,6 +40,8 @@ export interface Captain {
   stores: 'margin' | 'exact' | 'none';
   /** Buys goods of her own for the pods the jobs leave free. */
   trades: boolean;
+  /** Mixes her cargo as Pip does on the exchange, instead of one kind of goods. */
+  mixes?: boolean;
   /** The job that leaves most, every job that fits with the best paid first, or the first on the board. */
   jobs: 'leaves' | 'all' | 'first';
   answer: 'run' | 'fight' | 'pay';
@@ -47,10 +50,12 @@ export interface Captain {
   /** Flies at her top setting. */
   fast: boolean;
 }
-export const captains: Record<'careful' | 'greedy' | 'careless', Captain> = {
+export const captains: Record<'careful' | 'greedy' | 'careless' | 'direct', Captain> = {
   careful: { name: 'Careful', tanks: 'full', stores: 'margin', trades: true, jobs: 'leaves', answer: 'run', mends: true, fast: false },
   greedy: { name: 'Greedy', tanks: 'need', stores: 'exact', trades: true, jobs: 'all', answer: 'fight', mends: false, fast: true },
   careless: { name: 'Careless', tanks: 'need', stores: 'none', trades: false, jobs: 'first', answer: 'pay', mends: false, fast: false },
+  // Careful in everything, and flies from Highport straight to Ceres with the cargo Pip picks.
+  direct: { name: 'Direct', tanks: 'full', stores: 'margin', trades: true, mixes: true, jobs: 'leaves', answer: 'run', mends: true, fast: false },
 };
 
 export interface Ship {
@@ -149,6 +154,10 @@ export function provision(ship: Ship, captain: Captain, to: TownId, fly: Fly): {
   if (captain.trades) {
     // Keep what the berth and the wages at the other end will ask, and put the rest in the hold.
     const keep = towns[to].berthFee + 60;
+    if (captain.mixes) {
+      const load = cargoFor(next.game, town, to, next.game.purse - keep, freePods(next.game));
+      return { ship: load.length ? done(next, buyLoad(next.game, town, load), 'Buy') : next, flight };
+    }
     const picks = goodsIds
       .map((goods) => ({ goods, each: (quoteSell(next.game, to, goods, 1) ?? 0) - (quoteBuy(next.game, town, goods, 1) ?? Infinity) }))
       .filter((p) => p.each > 0)

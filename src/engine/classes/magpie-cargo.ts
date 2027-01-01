@@ -54,6 +54,7 @@ export const podPaint: Record<GoodsId, number> = {
   basalt: 0x59606b,
   pgm: 0xd8bd6a,
   optics: pearl,
+  electronics: 0x2f8f63,
   ceramics: 0xc96b4b,
   filters: 0x2fb5a8,
   cells: 0xe39a3c,

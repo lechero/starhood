@@ -1,0 +1,57 @@
+/* What a run with our own cargo leaves, one card for every port in reach. */
+@scope (:root) {
+.uc-run-word {
+  display:flex;align-items:center;gap:12px;margin:0;padding:10px 14px 10px 10px;border-radius:14px;border:1px solid #d9c38a59;
+  background:linear-gradient(108deg,#3a352a8c,#17191d);color:#f1eee6;line-height:1.45;
+  img {flex:none;border-radius:50%}
+}
+.uc-runs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:clamp(8px,2.4cqw,16px)}
+.uc-run {
+  display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--rim);border-radius:16px;scroll-margin-top:54px;
+  background:radial-gradient(ellipse at 12% 0%,#787c823b,transparent 58%),var(--panel);box-shadow:0 6px 18px #0002,inset 0 1px #f6f5f208;
+  p {margin:0}
+  header {display:flex;align-items:center;gap:10px}
+  header img {flex:none;width:52px;height:52px;border-radius:12px;object-fit:cover}
+  header div {min-width:0;flex:1}
+  strong {display:block;font:670 17px/1.2 var(--font-sans);color:#fff;letter-spacing:-.015em}
+  small {display:block;margin-top:3px;color:#cdcbc5;font:520 13px/1.25 var(--font-sans);text-transform:none}
+  header > b {flex:none;color:#ffdc89;font:650 17px/1.2 var(--font-mono)}
+  .uc-counter-action {margin-top:auto;justify-content:space-between;min-height:46px;padding-inline:14px}
+  .uc-counter-action:disabled {justify-content:center}
+}
+.uc-run[data-better] {border-color:#d9c38a8c}
+.uc-run[data-pick] {border-color:#cfccc5;box-shadow:inset 0 2px #cfccc5,0 0 18px #aaadb422}
+.uc-run[data-pick] .uc-counter-action:enabled {background:linear-gradient(115deg,#6a5226,#4c3b22);border-color:#ffdc89;color:#fff3d6}
+.uc-run-window {
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;color:#cccac5;font-size:13px;
+  svg {color:#a9aaab}
+  span {color:#b3b2ae}
+}
+.uc-run-window[data-open] {color:#ffe2a8;svg {color:#ffdc89}}
+.uc-run-load {
+  display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;color:#edeae3;font-weight:580;
+  li {display:flex;align-items:center;gap:6px;min-height:34px}
+  img {width:34px;height:34px;object-fit:contain}
+  [data-aboard] {color:#cccac5;font-weight:530;svg {color:#d4d1c9}}
+  &:empty {display:none}
+}
+.uc-run-sum {
+  display:flex;flex-wrap:wrap;gap:3px 14px;color:#cccac5;font-size:13px;
+  b {color:#eceae4;font:600 13px/1.25 var(--font-mono)}
+  [data-raider] {color:#ffc894}
+}
+.uc-run-left {
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid #babec52b;
+  b {color:#ffdc89;font:680 17px/1.2 var(--font-mono);letter-spacing:-.03em}
+  span {color:#d8d5cd;font:600 14px/1.2 var(--font-mono)}
+}
+.uc-run-left[data-loss] :is(b,span) {color:#ffa489}
+/* What the goods fetch elsewhere, on the card that sells them here. */
+.uc-lot-far {
+  display:grid;gap:2px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.35;
+  li {display:flex;align-items:baseline;gap:6px;color:#d3d1cb}
+  b {margin-left:auto;color:#eceae4;font:600 13px/1.25 var(--font-mono)}
+  i {min-width:3ch;text-align:right;color:#b3b2ae;font:500 12px/1.25 var(--font-mono)}
+  [data-gain] b {color:#8bf4c9}
+}
+}

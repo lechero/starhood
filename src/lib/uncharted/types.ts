@@ -30,6 +30,7 @@ export const goodsIds = [
   'basalt',
   'pgm',
   'optics',
+  'electronics',
   'ceramics',
   'filters',
   'cells',

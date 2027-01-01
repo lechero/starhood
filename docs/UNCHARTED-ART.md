@@ -135,7 +135,7 @@ The twelve props are `pods`, `crates`, `lamp`, `bench`, `planter`, `drum`, `cart
 
 ### What changes between calls
 
-The 97 paintings in 194 files above form the base kit. Another 26 cutouts bring the total to 123 paintings in 246 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
+The 97 paintings in 194 files above form the base kit. Another 32 cutouts, 20 kinds of freight and 12 details, bring the total to 129 paintings in 258 files. Each extra uses the 384 × 384 prop canvas and a 192 × 192 small copy, with limits of 30 kB and 10 kB respectively.
 
 | Folder | Pictures | What chooses them |
 | --- | --- | --- |

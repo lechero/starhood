@@ -29,6 +29,7 @@ export const usualPod: Record<GoodsId, PodSize> = {
   filters: 2,
   pgm: 1,
   optics: 1,
+  electronics: 1,
   cells: 1,
   ammonia: 4,
   tar: 2,
