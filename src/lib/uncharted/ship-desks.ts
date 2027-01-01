@@ -1,5 +1,6 @@
 import { metalKg, recipes, type ItemId } from './bench';
-import { mateAt, people, stationNames } from './crew';
+import { hires, mateAt, officers, people, stationNames } from './crew';
+import { cutOut } from './faces';
 import { hoursLeft } from './game';
 import { freePods } from './goods';
 import { mooredAt } from './anchorages';
@@ -19,7 +20,8 @@ import { sheet } from './upgrades';
 export type PageId = 'helm' | 'tactical' | 'ship' | 'bench' | 'ledger' | 'hold' | 'jobs' | 'earn' | 'belt' | 'crew' | 'log' | 'news' | 'near' | 'way';
 export type DeskId = 'helm' | 'tactical' | 'engineer' | 'operations' | 'crew' | 'near';
 /** The places of the inner ring. Navigation is Pip's, and opens the list of destinations. */
-export type SeatId = Exclude<DeskId, 'near'> | 'navigation';
+export const seatIds = ['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew'] as const satisfies readonly (Exclude<DeskId, 'near'> | 'navigation')[];
+export type SeatId = (typeof seatIds)[number];
 
 export const pagesOf: Record<DeskId, readonly PageId[]> = {
   helm: ['helm'],
@@ -39,6 +41,11 @@ const bridge = (room: string) => '/uncharted/bridges/' + room + '.webp';
 export const roomAt = (page: PageId) => bridge(page === 'belt' ? 'mining' : ({
   helm: 'scout', tactical: 'watch', engineer: 'tender', operations: 'salvage', crew: 'garden', near: 'command',
 } satisfies Record<DeskId, string>)[deskOf(page)]);
+
+/** The room as a pod of the ring. */
+export const podAt = (seat: SeatId) => '/uncharted/desks/' + seat + '.webp';
+/** The pictures of the desks: a pod for each seat, and everybody who can serve aboard cut out in two sizes. */
+export const deskPictures = (): string[] => [...seatIds.map(podAt), ...[...officers, ...hires].flatMap(({ id }) => [cutOut(id), cutOut(id, true)])];
 
 /** Whose work a page is. A hire who came aboard for it does it in place of the officer. */
 const workOf: Partial<Record<PageId, readonly Station[]>> = {

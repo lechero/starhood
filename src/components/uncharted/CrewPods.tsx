@@ -4,7 +4,7 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import type { FanStation } from '~/components/ship/AdmiralDock';
 import { Glyph } from '~/components/ui/icons';
 import { cutOut } from '~/lib/uncharted/faces';
-import { PIP, facesAt, seatTitle, waitsAt, type SeatId } from '~/lib/uncharted/ship-desks';
+import { PIP, facesAt, podAt, seatTitle, waitsAt, type SeatId } from '~/lib/uncharted/ship-desks';
 import type { Game } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import './crew-pods.css';
@@ -28,7 +28,7 @@ function CrewPod(props: { seat: SeatId; game: Game; lamp: string; children: JSX.
   const faces = createMemo(() => aboard().split(' ').filter(Boolean));
   return (
     <div class="uc-pod uc-crew-pod" aria-hidden="true" data-waits={waitsAt(props.game, props.seat)} style={{ '--lamp': props.lamp }}>
-      <img src={'/uncharted/desks/' + props.seat + '.webp'} alt="" width="240" height="240" draggable="false" fetchpriority="low" />
+      <img src={podAt(props.seat)} alt="" width="240" height="240" draggable="false" fetchpriority="low" />
       <div class="uc-pod-host" data-count={faces().length}>
         <For each={faces()}>{(id) => <img src={cutOut(id, true)} data-pip={id === PIP} alt="" draggable="false" fetchpriority="low" />}</For>
       </div>

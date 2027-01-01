@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { hires, officers, people } from './crew';
 import { cutOut } from './faces';
 import { newGame } from './game';
-import { PIP, companyAt, deskNames, deskOf, deskWord, facesAt, pagesOf, roomAt, seatTitle, speakerAt, waitsAt, type DeskId, type PageId, type SeatId } from './ship-desks';
+import { PIP, companyAt, deskNames, deskOf, deskWord, facesAt, pagesOf, podAt, roomAt, seatIds, seatTitle, speakerAt, waitsAt, type DeskId, type PageId } from './ship-desks';
 import type { Game, Mate } from './types';
 import { sheet } from './upgrades';
 
 const pages = Object.values(pagesOf).flat();
-const seats: SeatId[] = ['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew'];
+const seats = seatIds;
 const game = newGame(7);
 const sight = { now: game.at, fuelKg: 9000 };
 const hire = (id: string): Mate => {
@@ -99,7 +99,7 @@ describe('what they say', () => {
 describe('their pictures', () => {
   it('are on disk: a pod for each seat and a room for each page', () => {
     for (const seat of seats) {
-      const file = onDisk('/uncharted/desks/' + seat + '.webp');
+      const file = onDisk(podAt(seat));
       expect(existsSync(file), file).toBe(true);
       expect(statSync(file).size, file).toBeLessThan(20_000);
     }
