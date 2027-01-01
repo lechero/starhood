@@ -11,4 +11,23 @@
 }
 :is(.uc-ship-status,.uc-shore-state):has(.uc-purse[data-paid]) {overflow:visible;mask-image:none}
 @media (prefers-reduced-motion:no-preference) {.uc-purse i {animation:uc-paid 2.2s ease-out both}}
+.uc-gauges.uc-purse-state {grid-template-columns:repeat(3,minmax(0,1fr))}
+.uc-gauges.uc-purse-state > div {padding:9px 10px}
+.uc-gauges.uc-purse-state dt {font-size:11px;color:#c3c2bf}
+.uc-gauges.uc-purse-state dd {font-size:15px;font-variant-numeric:tabular-nums}
+.uc-accounts {
+  display:grid;gap:9px;padding:11px 12px 12px;border-radius:12px;background:#181a1f;box-shadow:inset 0 0 0 1px #d3d0c81f;
+  --in:#a8ecc6;--out:#ffb9a0;
+  p {margin:0;font:520 13px/1.4 var(--font-sans);color:#d5d2ca}
+  p span {font-weight:660;font-variant-numeric:tabular-nums}
+  ul {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 18px}
+  li {display:flex;justify-content:space-between;gap:10px;position:relative;padding-bottom:7px;font:560 13px/1.25 var(--font-sans);color:#f3f2f0}
+  li b {font-weight:640;font-variant-numeric:tabular-nums}
+  li::before,li::after {content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:3px}
+  li::before {width:100%;background:#34363d}
+  li::after {width:max(3px,100% * var(--share));background:currentColor;color:var(--out)}
+  [data-sign=in] b,p [data-sign=in] {color:var(--in)}
+  [data-sign=out] b,p [data-sign=out] {color:var(--out)}
+  li[data-sign=in]::after {color:var(--in)}
+}
 }

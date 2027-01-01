@@ -41,7 +41,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
-import { cr, DAY, daysOf, ledgerKinds, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { cr, DAY, daysOf, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { podWords, stowage } from '~/lib/uncharted/pods';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
@@ -64,8 +64,9 @@ import { BuoyPod, OrbitPods, StationPods } from './StationPods';
 import { BeltBoard } from './BeltBoard';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
-import { BoardHead, boardFaces } from './BoardHead';
+import { BoardBlank, BoardHead, boardFaces } from './BoardHead';
 import { NearBoard } from './NearBoard';
+import { PurseBoard } from './PurseBoard';
 import { RestartCard, Settings } from './Settings';
 import './uncharted.css';
 import { PortWork, ShuttleWork } from './Earnings';
@@ -112,8 +113,6 @@ const answer: Partial<Record<AdmiralSheet, BoardId>> = {
 interface Tab { key: BoardId; word: string; ink: string; count?: number; first?: boolean }
 /** A count with its noun: 1 patch plate, 2 patch plates. */
 const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
-// Keep the saved ledger kind compatible with voyages already in progress.
-const accountName = (kind: typeof ledgerKinds[number]) => kind === 'Berth' ? 'Docking fees' : kind;
 const worldName = (world: string) => townOn(world)?.name ?? spotName(world);
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
@@ -973,6 +972,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** A port, other ships or a booked convoy. */
   const near = createMemo(() => !!town() || !!orbitOf(props.deck) || !!local() || !!game().convoy || props.ui.board() === 'near');
   /** The boards are one desk, and each carries the same switch at its head: first the ship’s own, then what lies within reach, as on the two rings of the fan. */
+  const postings = createMemo(() => props.ui.board() === 'jobs' && town() ? some(jobsAt(game(), town()!).length, 'job') + ' posted' : '');
   const tabs = (): Tab[] => [
     { key: 'ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : '#edece8' },
     { key: 'crew', word: game().crew.length + ' hands', ink: '#c3abff' },
@@ -1179,9 +1179,15 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <HailCard deck={props.deck} ui={props.ui} />
               <div class="uc-jobs">
                 <For each={game().jobs} fallback={
-                  <Show when={work()} fallback={<p class="uc-empty">No jobs in hand. We’ll look for work at the next port.</p>}>
-                    <button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>Find paying work <span>Earn ›</span></button>
-                  </Show>
+                  <BoardBlank icon="jobs" title="No jobs in hand" text={town() ? postings() + ' at ' + towns[town()!].name + '. You can hold three jobs at a time, and each pays when you deliver.' :
+                    'You can hold three jobs at a time, and each pays when you deliver. We’ll look for work at the next port.'}>
+                    <Show when={town()}>
+                      <button class="uc-go" onClick={() => ashore('jobs')}><Icon name="jobs" size={20} />{placeName(towns[town()!], 'jobs')}</button>
+                    </Show>
+                    <Show when={work()}>
+                      <button class="uc-go" data-quiet onClick={() => props.ui.setBoard('earn')}><Icon name="wren" size={18} />Shuttle runs</button>
+                    </Show>
+                  </BoardBlank>
                 }>
                   {(job) => (
                     <article>
@@ -1205,7 +1211,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   )}
                 </For>
               </div>
-              <Show when={town()}>
+              <Show when={town() && game().jobs.length}>
                 <button class="uc-go" onClick={() => ashore('jobs')}>
                   <Icon name="jobs" size={20} /> {forHere(game()).length ? 'Hand over at ' + towns[town()!].name : placeName(towns[town()!], 'jobs') + ' at ' + towns[town()!].name}
                 </button>
@@ -1246,33 +1252,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           </Show>
 
           <Show when={props.ui.board() === 'ledger'}>
-            <BoardHead board="ledger" title={'Purse ' + cr(game().purse)} sub={cr(wagesPerDay(game())) + ' a day in wages · ' + cr(game().owed) + ' owed'} onClose={() => props.ui.setBoard(undefined)} />
-            <div class="uc-scroll">
-              <dl class="uc-gauges">
-                <For each={ledgerKinds.filter((k) => game().ledger.some((r) => r.kind === k))}>
-                  {(kind) => (
-                    <div>
-                      <dt>{accountName(kind)}</dt>
-                      <dd>{cr(game().ledger.filter((r) => r.kind === kind).reduce((n, r) => n + r.amount, 0))}</dd>
-                    </div>
-                  )}
-                </For>
-              </dl>
-              <table class="uc-table uc-ledger">
-                <tbody>
-                  <For each={game().ledger.slice(0, 80)} fallback={<tr><td>Nothing booked yet.</td></tr>}>
-                    {(row) => (
-                      <tr>
-                        <td>{day(row.at)}</td>
-                        <th>{accountName(row.kind)}</th>
-                        <td>{row.kind === 'Berth' ? row.text.replace(/^Berth at /, 'Docking fees at ') : row.text}</td>
-                        <td data-sign={row.amount < 0 ? 'out' : 'in'}>{row.amount < 0 ? '−' + cr(-row.amount) : '+' + cr(row.amount)}</td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </div>
+            <PurseBoard deck={props.deck} ui={props.ui} earn={work() ? () => props.ui.setBoard('earn') : undefined} />
           </Show>
 
           <Show when={props.ui.board() === 'log'}>

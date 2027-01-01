@@ -9,6 +9,7 @@ import { LINK_RANGE } from '~/lib/flight/ranges';
 import { deploy, droneReach, km, probeLeft, pulse, radarKm, rechargeIn, sweepLeft } from '~/lib/uncharted/equipment';
 import { towns } from '~/lib/uncharted/towns';
 import { remaining } from '~/lib/uncharted/port-clock';
+import { beside } from './held-dialog';
 import { usePlay, type Ui } from './play';
 import './orbit-sensors.css';
 
@@ -46,7 +47,8 @@ export function OrbitSensors(props: { deck: DeckFrame; ui: Ui; watch: OrbitWatch
         </span>
         <Glyph name="down" size={12} />
       </button>
-      <dialog class="uc-receiver" ref={dialog} aria-label="Sensors and identification" onKeyDown={e => e.stopPropagation()}>
+      <dialog class="uc-receiver" ref={dialog} aria-label="Sensors and identification" onKeyDown={e => e.stopPropagation()}
+        onClick={e => { if (beside(dialog, e)) dialog.close(); }}>
         <header><Glyph name="radar" size={25} /><div><small>{game().name} · Orbit</small><h2>Sensors &amp; IFF</h2></div>
           <button aria-label="Close sensors" onClick={() => dialog.close()}><Glyph name="close" /></button>
         </header>

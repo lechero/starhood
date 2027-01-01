@@ -50,6 +50,11 @@ export class ShipStore {
     private readonly other: () => StoreShip | undefined = () => undefined,
   ) {}
 
+  /** Another tab has the flight by now. Only a reload brings this one up to date. */
+  get overtaken() {
+    return this.stopped;
+  }
+
   private get key() {
     return this.other()?.key ?? SHIP_KEY;
   }
@@ -100,7 +105,7 @@ export class ShipStore {
       const storage = this.storage();
       if (storage.getItem(this.key) !== this.last) {
         this.stopped = true;
-        this.report('Flight changed in another tab. Reload to continue from its save.');
+        this.report('Your flight went on in another tab. This one no longer saves.');
         return false;
       }
       const raw = saveShip(

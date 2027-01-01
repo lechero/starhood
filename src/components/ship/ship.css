@@ -432,18 +432,36 @@
 }
 
 .sd .sd-save-error {
-  z-index: 5;
-  top: 50%;
+  /* Under the head of the page: clear of the ship's key and of what opens over it, and above any board. */
+  z-index: 60;
+  top: var(--am-top, 84px);
   left: 50%;
-  translate: -50% -50%;
-  width: min(90%, 400px);
-  padding: 10px 16px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(460px, 100% - 20px);
+  padding: 10px 12px 10px 16px;
   border: 1px solid #ffcc8960;
-  border-radius: 8px;
-  background: #171615ef;
-  color: #ffdaab;
-  text-align: center;
-  pointer-events: none;
+  border-radius: 13px;
+  background: #171615f7;
+  box-shadow: 0 10px 30px #000a;
+  color: #ffe6c4;
+  font: 560 14px/1.35 var(--font-sans);
+  pointer-events: auto;
+}
+.sd .sd-save-error button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #ffe3a8, #ffbe5c);
+  color: #231503;
+  font-weight: 680;
 }
 
 /* The scope uses the same optical centre as the Three.js camera. */
