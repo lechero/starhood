@@ -4,7 +4,8 @@ import { registry, type Class } from './registry';
 import type { Design } from './shipyard';
 
 // Sensors identify a class, never unobserved weapons or countermeasures.
-export type VisibleDesign = { hull: Class; load?: number } & Partial<Omit<Design, 'hull'>>;
+// A live hull leaves out the parts that her own model draws and moves.
+export type VisibleDesign = { hull: Class; load?: number; live?: boolean } & Partial<Omit<Design, 'hull'>>;
 export type Detail = 'symbol' | 'flight' | 'display';
 export function racks(d: VisibleDesign) {
   const capacity = registry[d.hull].hold;
@@ -21,7 +22,7 @@ export interface HullMesh {
   lights: Vec3[];
 }
 export const hullKey = (d: VisibleDesign, accent: string, detail: Detail = 'flight') =>
-  [d.hull, d.battery, d.module, racks(d), accent, detail].join('/');
+  [d.hull, d.battery, d.module, racks(d), accent, detail, d.live ? 'live' : ''].join('/');
 
 const cache = new Map<string, HullMesh>();
 

@@ -445,7 +445,7 @@ describe('through the rules', () => {
     expect('game' in onePoint && onePoint.game.ledger[0].text).toBe('Hull points mended at Highport: 1');
     expect(whoSpoke(mended, 'repair')).toBeDefined();
     answered(upgrade({ ...game, purse: 0 }, 'highport', 'hold'), 'highport', 'yard', 'short', /short/);
-    const fitted = answered(upgrade({ ...game, purse: 50_000 }, 'highport', 'hold'), 'highport', 'yard', 'upgraded', /^Hold: 20 to 28 pods for [\d,]+ cr\./)!;
+    const fitted = answered(upgrade({ ...game, purse: 50_000 }, 'highport', 'hold'), 'highport', 'yard', 'upgraded', /^Hold: 32 to 40 pods for [\d,]+ cr\./)!;
     expect(fitted.ledger[0].text).toBe('Hold to tier 1 at Highport');
     // Sefa wanted the hold, and thanks for it in her own way.
     expect(fitted.log[0]).toMatchObject({ who: 'Sefa Lindqvist', text: officerVoices['sefa-lindqvist'].wanted[0] });

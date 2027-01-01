@@ -1,4 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
+import { mixedLoad, stowage } from '../../lib/uncharted/pods';
+import { magpie as sheet } from '../../lib/uncharted/ship';
 import { magpieGuns } from '../gun-points';
 import {
   amber,
@@ -19,6 +21,7 @@ import {
   outline,
   pearl,
   pit,
+  plate,
   point,
   red,
   shade,
@@ -36,18 +39,20 @@ import {
   type Built,
   type Ctx,
 } from './kit';
+import { drawParkedArm, drawRail } from './magpie-arm';
+import { drawCargo, drawRacks, magpieMetresPerUnit, magpiePodMetres, magpieRacks } from './magpie-cargo';
 
 // The Magpie, a free captain's light armed trader, bought second-hand. A
 // short wedge cabin stands forward under a band of bridge windows. Behind it
-// an open keel beam carries a rack of pods down each side, so the load shows
-// as it is carried: port before starboard, the after bays first. The wide
-// stern quarter holds twin drives and a pair of radiators, and two cradles
-// hang under it side by side, open below, for the small craft she works with.
-// Her guns are parts on her mounts (src/lib/fitting/class-frames.ts), so this
-// hull draws none.
+// an open keel beam carries racks of pods down each side, two high over the
+// after bays, so the load shows as it is carried. An arm on a rail along the
+// starboard racks lifts pods in and out (magpie-cargo.ts, magpie-arm.ts). The
+// wide stern quarter holds twin drives and a pair of radiators, and two
+// cradles hang under it side by side, open below, for the small craft she
+// works with. Her guns are parts on her mounts
+// (src/lib/fitting/class-frames.ts), so this hull draws none.
 
-/** Metres to one unit of her frame: 140 m over the 240 stations of a class hull. */
-export const magpieMetresPerUnit = 140 / 240;
+export { magpieMetresPerUnit, magpiePodMetres, magpieRacks };
 /**
  * The radiator pair for whoever draws on it: a place so far out along a panel (0 at
  * the root), at a station from after edge to fore, so far off its face. Hull units.
@@ -57,8 +62,6 @@ export function onRadiator(side: number, reach: number, s: number, lift = 0): Ve
   const { cant, span } = magpieRadiator, run = Math.cos(cant), climb = Math.sin(cant);
   return point(s, side * (21 + span * reach * run - climb * lift), 7.6 + span * reach * climb + run * lift);
 }
-/** One freight pod in metres: long, wide and high. Her shuttle carries the same pod. */
-export const magpiePodMetres: Vec3 = [4.6, 3.6, 3.4];
 /**
  * Where a cradle's four clamps take a small craft, in metres from her middle:
  * so far fore and aft, so far abeam, and so far above. Her lifting lugs stand there.
@@ -148,40 +151,13 @@ const beamAft = 66,
   chord = 4,
   low = -3.5,
   apex = 7.6;
-// Ten bays of pods a side, and where a pod sits in its rack.
-const bays = 10,
-  firstBay = 72,
-  pitch = 9.2,
-  rackY = 8.4,
-  podZ = -1;
-/** Her pod racks, in hull units: so many bays a side from this station at this pitch, and where a pod sits abeam and above. */
-export const magpieRacks = { bays, firstBay, pitch, y: rackY, z: podZ };
-const [podLong, podWide, podHigh] = magpiePodMetres.map((m) => m / magpieMetresPerUnit);
+const { bays, firstBay, pitch } = magpieRacks;
 const drive = 15;
 // The gun tub on the beam with the level of its floor, and the ring under
 // the cabin.
 const [[tubX, , tubZ], [chinX, , chinZ]] = magpieGuns,
   tub = tubX + 120,
   chin = chinX + 120;
-
-function pod(c: Ctx, s0: number, side: number, tone: number) {
-  const y = side * rackY,
-    s1 = s0 + podLong,
-    mid = at((s0 + s1) / 2);
-  // On the chart a pod is a plain box, so twenty of them stay cheap.
-  if (!c.mid) return c.b.box(mid, y, podZ, podLong, podWide, podHigh, tone);
-  slab(c, s0, s1, y, podWide, podZ - podHigh / 2, podZ + podHigh / 2, tone, {
-    round: 0.9,
-    bevel: 0.6,
-    ends: shade(tone, -0.2),
-  });
-  // Two lashing bands, a label on the lid and the seal lamp on the outer wall.
-  for (const s of [s0 + 1.5, s1 - 1.5])
-    c.b.box(at(s), y, podZ, 0.9, podWide + 0.4, podHigh + 0.4, shade(tone, -0.42));
-  if (!c.fine) return;
-  c.b.box(mid, y, podZ + podHigh / 2 + 0.06, 2.6, podWide * 0.5, 0.2, tone === white ? slate : white);
-  c.b.box(mid, y + side * (podWide / 2 + 0.06), podZ + 1.3, 1.1, 0.2, 0.6, green, 1.2);
-}
 
 /** Her two drive bells: how far off the keel line each is, the radius of its lip and the station of its root. */
 export const magpieBells = { y: [-drive, drive], r: 9.4, root: 21.5 };
@@ -192,7 +168,6 @@ export function magpie(c: Ctx): Built {
   const k = c.fine ? 4 : c.mid ? 2 : 1,
     shape = section(k),
     round = c.fine ? 20 : c.mid ? 12 : 8;
-  const cargo = [white, paint, silver, white, shade(amber, -0.2), pearl, paint, steel];
 
   // The stern quarter: white over slate bilges, closed aft by the thrust
   // bulkhead the two bells hang on.
@@ -204,18 +179,32 @@ export function magpie(c: Ctx): Built {
       const [, half, top, bottom] = ease(stern, s),
         f = (z - bottom) / (top - bottom);
       if (s < 24 || f < 0.26) return slate;
-      if (Math.abs(y) > half * 0.97 && f > 0.46 && f < 0.58) return silver;
+      if (Math.abs(y) > half * 0.97 && f > 0.46 && f < 0.58) return paint;
       return f > 0.95 ? pearl : white;
     },
     { step: c.fine ? 3 : c.step },
   );
   cap(c, quarter[0], carbon);
   cap(c, quarter.at(-1)!, steel);
-  for (const y of engines) bell(c, y, magpieBells.r, { root: magpieBells.root });
+  for (const y of engines) {
+    bell(c, y, magpieBells.r, { root: magpieBells.root });
+    // A fairing where each bell comes out of the bulkhead, with a ring of her paint on it.
+    if (c.fine)
+      turn(c, y, 0, [[19.4, 7.9], [18, 7.7], [16.9, 7], [16.9, 5.6]], slate, {
+        seg: 20,
+        coat: (s, i) => (s > 18 ? paint : i % 5 === 2 ? steel : slate),
+      });
+  }
   if (c.fine) {
     // The service hatch between the bells.
     b.box(at(18.9), 0, 1, 0.5, 5, 7, slate);
     for (const z of [-1.6, 3.6]) b.box(at(18.7), 0, z, 0.5, 3.6, 0.6, amber);
+    // The heat of each drive goes up to its radiator through a pair of pipes, over the edge of the deck.
+    for (const side of sides)
+      for (const s of [30.5, 33.5]) {
+        tube(c, point(s, side * 9.4, 9.3), point(s, side * 18.6, 9.3), 0.5, silver, { seg: 5 });
+        b.box(at(s), side * 9.4, 9.1, 1.6, 1.6, 0.9, slate);
+      }
   }
 
   // The radiator pair: a square panel canted up from each shoulder, ribbed
@@ -239,9 +228,9 @@ export function magpie(c: Ctx): Built {
       // Heat pipes down both faces, and the headers they run between.
       for (const face of sides) {
         for (const s of [32, 36, 40, 44, 48])
-          tube(c, out(0.04, s, face * 0.75), out(0.96, s, face * 0.45), 0.28, amber, { glow: 0.6, seg: 4 });
+          tube(c, out(0.04, s, face * 0.75), out(0.96, s, face * 0.45), 0.28, amber, { glow: 0.6, seg: 4, open: true });
         for (const reach of [0.04, 0.96])
-          tube(c, out(reach, 30.5, face * 0.7), out(reach, 49.5, face * 0.7), 0.4, steel, { seg: 5 });
+          tube(c, out(reach, 30.5, face * 0.7), out(reach, 49.5, face * 0.7), 0.4, steel, { seg: 5, open: true });
       }
   }
   const lights = sides.map((side) =>
@@ -300,33 +289,17 @@ export function magpie(c: Ctx): Built {
       }
   }
 
-  // The pod racks: two bearers under each seat, a rail along their ends and
-  // a post at every frame. A seat is filled where the hold is.
-  const laden = Math.round((c.racks * 2 * bays) / 8);
-  for (let n = 0; n < 2 * bays; n++) {
-    const bay = n >> 1,
-      side = n % 2 ? -1 : 1,
-      s0 = firstBay + bay * pitch + (pitch - podLong) / 2;
-    if (c.mid)
-      for (const s of [s0 + 1.5, s0 + podLong - 1.5]) b.box(at(s), side * 8.3, -4.45, 1, 8.6, 0.9, steel);
-    if (n < laden) pod(c, s0, side, cargo[(bay * 3 + (side > 0 ? 0 : 5)) % cargo.length]);
-    else if (c.fine)
-      // An empty seat shows its four locks.
-      for (const s of [s0 + 0.6, s0 + podLong - 0.6])
-        for (const edge of sides) b.box(at(s), side * rackY + edge * (podWide / 2 - 0.5), -3.6, 0.9, 0.9, 0.9, amber);
+  // Her cargo deck: the racks she is built with, the rail of her arm and, in
+  // eighths, a mixed load of pods. Her own ship draws the pods and the arm as
+  // parts that move.
+  if (c.mid) {
+    drawRacks(c, 0);
+    drawRail(c);
   }
-  if (c.mid)
-    for (const side of sides) {
-      tube(c, point(firstBay, side * 12.5, -4.45), point(firstBay + bays * pitch, side * 12.5, -4.45), 0.5, slate, {
-        seg: 5,
-      });
-      if (c.fine)
-        for (let i = 0; i <= bays; i++) {
-          const s = firstBay + i * pitch;
-          b.box(at(s), side * 12.5, -3.2, 0.8, 0.8, 2.6, slate);
-          b.box(at(s), side * 12.5, -1.7, 0.9, 0.9, 0.5, i % 5 ? silver : amber);
-        }
-    }
+  if (!c.live) {
+    drawCargo(c, stowage(mixedLoad(Math.round((c.racks * sheet.pods) / 8)), 0).flat());
+    if (c.mid) drawParkedArm(c);
+  }
 
   // Reaction mass: a sphere either side of the beam, hard against the cabin.
   for (const side of sides) {
@@ -414,6 +387,9 @@ export function magpie(c: Ctx): Built {
   );
   cap(c, house[0], steel);
   cap(c, house.at(-1)!, slate, 0, 2);
+  // A raised collar over the roof behind the bridge windows, in her paint.
+  // It runs from the corner of one chamfer to the corner of the other.
+  if (c.mid) plate(c, cabin, shape, 195.6, 199.9, [3 * k + 4, 5 * k + 7], paint, { lift: 0.55, rim: slate, step: 3 });
   if (c.fine) {
     // Frames across the glazing: five over the brow and two down each wall.
     const brow = [200.2, 204, 208, 211.8];
@@ -501,12 +477,24 @@ export function magpie(c: Ctx): Built {
   }
   beacon(c, 235, 0, roof(235) + 0.5, ice, 0.8);
   if (c.fine) {
-    // Two whips and a small dish on the after corners of the roof.
+    // The cargo booth on the starboard after corner of the roof: whoever works
+    // the arm sits here and looks aft over the racks.
+    slab(c, 177.4, 183.4, -7.2, 4.8, 11.6, 15.5, white, { round: 0.9, bevel: 0.7, ends: slate });
+    b.box(at(177.35), -7.2, 14.1, 0.3, 3.7, 1.8, glass, 0.9);
+    for (const side of sides) b.box(at(179.4), -7.2 + side * 2.42, 14.1, 2.8, 0.2, 1.6, glass, 0.7);
+    b.box(at(177.2), -7.2, 14.1, 0.3, 0.3, 1.9, white);
+    b.box(at(180.4), -7.2, 15.6, 3.4, 2.6, 0.3, paint);
+    // Two lamps under it and two on the port side light the racks at night.
+    for (const y of [-10.2, -4.2, 4.2, 10.2]) {
+      b.box(at(175.6), y, 10.6, 1.4, 1.7, 1.2, slate);
+      b.box(at(174.85), y, 10.5, 0.3, 1.3, 0.8, lamp, 1.8);
+    }
+    // Two whips and a small dish on the roof.
     tube(c, point(181, 9, 12.9), point(180, 9.4, 21), 0.14, silver, { seg: 4 });
     spin(
       c,
-      181.8,
-      -8.6,
+      188.6,
+      -8,
       13,
       [
         [0.4, 0],
@@ -563,30 +551,17 @@ export function magpie(c: Ctx): Built {
         // The winch between the clamps, and the line to each.
         slab(c, berth - 2.4, berth + 2.4, y, 3.4, level + 0.5, level + 2.2, steel, { round: 0.6, bevel: 0.5 });
         for (const end of sides)
-          tube(c, point(berth, y, level + 1.2), point(berth + end * reach, y, level + 0.7), 0.22, silver, { seg: 4 });
+          tube(c, point(berth, y, level + 1.2), point(berth + end * reach, y, level + 0.7), 0.22, silver, { seg: 4, open: true });
       }
     }
 
-  // The pod crane on the starboard shoulder, its jib stowed forward along
-  // the beam.
-  if (c.mid) {
-    const foot = point(61, -13.5, 8.4),
-      head = point(61, -13.5, 15.6),
-      tip = point(101, -2.2, 10.4);
-    tube(c, foot, head, 1.1, slate, { r2: 0.8 });
-    slab(c, 58.6, 63.4, -13.5, 3.6, 14.6, 16.8, steel, { round: 0.6, bevel: 0.6 });
-    tube(c, point(62.6, -13.1, 15.8), tip, 0.62, white, { r2: 0.42 });
-    b.box(at(101.4), -2.1, 9.6, 2.2, 1.6, 1.4, amber);
-    if (c.fine) {
-      tube(c, point(60, -13.5, 16.6), point(92, -4.7, 12.2), 0.16, silver, { seg: 4 });
-      for (const t of [0.3, 0.6]) {
-        const s = 62.6 + (101 - 62.6) * t;
-        b.box(at(s), -13.1 + 10.9 * t, 15.8 - 5.4 * t, 1.4, 1.5, 1.5, amber);
-      }
-      b.box(at(100), -2.4, 8.9, 1.2, 3, 0.8, slate);
+  if (c.fine)
+    // A grab rail along each edge of the roof, and one round the fore end of the after deck.
+    for (const side of sides) {
+      tube(c, point(185.4, side * 10.3, 13.3), point(194.6, side * 10.3, 13.3), 0.2, amber, { seg: 4 });
+      tube(c, point(53.5, side * 17.4, 9.7), point(63, side * 11.4, 8.9), 0.2, amber, { seg: 4 });
+      for (const [s, y, z] of [[186, 10.3, 13], [194, 10.3, 13], [54, 17, 9.3], [62.4, 11.8, 8.6]]) b.box(at(s), side * y, z, 0.5, 0.5, 0.9, slate);
     }
-  }
-
   if (c.mid)
     // Slate lockers along the walls of the stern quarter.
     for (const side of sides) slab(c, 31, 50, side * 28.5, 2.2, -1.6, 4.6, slate, { round: 0.6, bevel: 1.2 });

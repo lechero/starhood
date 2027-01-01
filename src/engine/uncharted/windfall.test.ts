@@ -2,14 +2,17 @@ import { Mesh, Texture, type BufferGeometry, type Object3D } from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { displayDesign, registry } from '../../lib/flight/registry';
+import { seats } from '../../lib/uncharted/pods';
 import { lines } from '../../lib/uncharted/upgrades';
 import { classHull } from '../classes/index';
 import { ease } from '../classes/kit';
+import { podHalf, podMiddle } from '../classes/magpie-cargo';
 import { magpieBells, magpieBodies, magpieMetresPerUnit } from '../classes/magpie';
 import { magpieGuns } from '../gun-points';
+import { hullGeometry } from '../hull-material';
 import { flightSeconds, runOut, windfallCradles } from './cradles';
 import windfallHull from './windfall';
-import { bellShutter, dressLine, extraSeats, gunRings, seatBox, windfallDamage, windfallDress } from './windfall-dress';
+import { bellShutter, dressLine, gunRings, nameBoards, windfallDamage, windfallDress } from './windfall-dress';
 import {
   dressLines,
   dressOf,
@@ -50,7 +53,7 @@ describe('what Windfall wears', () => {
   it('has a place on her for every line a yard sells but the tooling', () => {
     expect([...dressLines, 'tooling'].sort()).toEqual(Object.keys(lines).sort());
     expect(lines.tooling.seen.every((seen) => seen.startsWith('nothing outside'))).toBe(true);
-    expect(windfallDress(bare, 0, paint)).toBeUndefined();
+    expect(windfallDress(bare, paint)).toBeUndefined();
     expect(dressOf({ ...start, upgrades: { drive: 2, tooling: 3 } })).toEqual({ ...bare, drive: 2 });
   });
 
@@ -76,7 +79,7 @@ describe('what Windfall wears', () => {
 
   it('keeps every tier of every line clear of her glass, her gun rings and her cradles', () => {
     for (const tier of [1, 2, 3]) {
-      const drawn = windfallDress(all(tier), 0, paint)!;
+      const drawn = windfallDress(all(tier), paint)!;
       for (const [x, y, z] of points(drawn)) {
         const s = station(x);
         // The bridge glazing, from the paint band up and over the roof.
@@ -94,26 +97,36 @@ describe('what Windfall wears', () => {
     }
   });
 
-  it('seats 8, 16 and 28 pods beyond her first twenty, each in a place of its own', () => {
-    expect([0, 1, 2, 3].map((tier) => extraSeats(tier).length)).toEqual(lines.hold.steps.map((pods) => pods - 20));
-    const seats = extraSeats(3).map(seatBox);
-    for (const [i, [lo, hi]] of seats.entries()) {
-      for (const [other, hers] of seats.slice(i + 1)) {
-        const apart = [0, 1, 2].some((k) => lo[k] >= hers[k] - 1e-9 || hi[k] <= other[k] + 1e-9);
-        expect(apart, `seat ${i}`).toBe(true);
+  it('has a rack round every place her hold is sold with, and nothing standing in one', () => {
+    expect([0, 1, 2, 3].map((tier) => seats(tier).length)).toEqual(lines.hold.steps);
+    const places = seats(3).map((seat) => podMiddle({ ...seat, size: 1 })),
+      [long, wide, high] = podHalf(1);
+    for (const [i, at] of places.entries())
+      for (const other of places.slice(i + 1)) {
+        const apart = [2 * long, 2 * wide, 2 * high].some((size, k) => Math.abs(at[k] - other[k]) >= size - 0.05);
+        expect(apart, `place ${i}`).toBe(true);
       }
-      // No seat stands in a pod of her first racks, in her frames or in her plating.
-      const [cx, cy, cz] = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
-      for (const [x, y, z] of hull)
-        expect(Math.abs(x - cx) < 1.5 && Math.abs(y - cy) < 2 && Math.abs(z - cz) < 2, `seat ${i} is taken`).toBe(false);
+    // Her plating, her spine, her frames and all that a yard adds stay out of the middle of each.
+    const built = [...points(hullGeometry(classHull({ ...displayDesign('Magpie', 0), live: true }, paint, 'display', 0))), ...points(windfallDress(all(3), paint)!)];
+    for (const [i, [cx, cy, cz]] of places.entries())
+      expect(built.filter(([x, y, z]) => Math.abs(x - cx) < long - 0.6 && Math.abs(y - cy) < wide - 0.6 && Math.abs(z - cz) < high - 0.5), `place ${i} is taken`).toEqual([]);
+    // Each tier of the racks has its bearers or its latches under the places it adds.
+    for (const tier of [1, 2, 3] as const) {
+      const drawn = points(dressLine('hold', tier, paint));
+      for (const seat of seats(tier).slice(seats(tier - 1).length)) {
+        const [cx, cy, cz] = podMiddle({ ...seat, size: 1 });
+        expect(drawn.some(([x, y, z]) => Math.abs(x - cx) < 5 && Math.abs(y - cy) < 5 && z < cz - high + 0.2 && z > cz - high - 2), `tier ${tier}`).toBe(true);
+      }
     }
-    // The pods fill them in order, and each one shows.
-    const none = triangles(windfallDress({ ...bare, hold: 3 }, 0, paint)),
-      one = triangles(windfallDress({ ...bare, hold: 3 }, 1, paint)),
-      full = triangles(windfallDress({ ...bare, hold: 3 }, 28, paint));
-    expect(one).toBeGreaterThan(none);
-    expect(full - none).toBe(28 * (one - none));
-    expect(triangles(windfallDress({ ...bare, hold: 3 }, 99, paint))).toBe(full);
+  });
+
+  it('carries her name on both sides of her racks, no wider than she is amidships', () => {
+    const boards = points(nameBoards('Windfall'));
+    for (const side of [1, -1]) expect(boards.filter((p) => p[1] * side > 12).length).toBeGreaterThan(200);
+    for (const [x, y] of boards) {
+      expect(Math.abs(x)).toBeLessThan(14);
+      expect(Math.abs(y)).toBeLessThan(13.3);
+    }
   });
 
   it('stands her new gun rings on the foredeck, under the cabin and at the fore end of the after deck', () => {
@@ -139,9 +152,9 @@ describe('what Windfall wears', () => {
   });
 
   it('keeps the full dress within what a flight hull may cost', () => {
-    const dress = windfallDress(all(3), 28, paint)!;
+    const dress = windfallDress(all(3), paint)!;
     expect(triangles(dress)).toBeLessThan(13_000);
-    expect(triangles(dress)).toBeGreaterThan(8_000);
+    expect(triangles(dress)).toBeGreaterThan(6_000);
     dress.dispose();
   });
 });
@@ -270,6 +283,40 @@ describe('Windfall on the main view', () => {
     showWindfall(start);
     she.chart(false);
     expect(formation.visible).toBe(false);
+    she.dispose();
+  });
+
+  it('sets the arm to work when her load changes under somebody’s eyes, and not before, nor with her drive lit', () => {
+    const load = (pods: number): WindfallLook => ({ ...start, pods, cargo: [{ goods: 'food', pods }] });
+    showWindfall(load(2));
+    const she = windfallHull.make(new Texture());
+    const damage = she.damage as unknown as { update(d: unknown, dt: number, v: number, still?: boolean): boolean };
+    const moving = () => she.ship.getObjectByName('Cargo deck')!.children.filter((part) => part.name === 'Pod on the move').length;
+    const size = () => triangles(named(she.ship, 'Cargo')!.geometry);
+    const two = size();
+    // Nobody has kept time for her yet: a picture shows her as she is.
+    showWindfall(load(4));
+    she.chart(false);
+    expect(moving()).toBe(0);
+    expect(size()).toBe(2 * two);
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    showWindfall(load(6));
+    expect(damage.update(undefined, 0.016, 800)).toBe(true);
+    expect(moving()).toBe(1);
+    // She lights her drive: whatever was under way is stowed.
+    she.bells!(0.5);
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(moving()).toBe(0);
+    expect(size()).toBe(3 * two);
+    showWindfall(load(8));
+    expect(damage.update(undefined, 0.016, 800)).toBe(false);
+    expect(size()).toBe(4 * two);
+    // Who asks for less motion sees it done.
+    she.bells!(0);
+    showWindfall(load(2));
+    expect(damage.update(undefined, 0.016, 800, true)).toBe(false);
+    expect(size()).toBe(two);
+    showWindfall(start);
     she.dispose();
   });
 

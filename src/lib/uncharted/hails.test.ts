@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { callers, captainOf } from './captains';
 import { tick } from './game';
@@ -114,7 +115,7 @@ describe('incoming captain hails', () => {
   it('checks hold space and loads an urgent charter, then pays through the ordinary handover', () => {
     const g = hailed(5);
     const call = incomingHail(g)!;
-    expect(refusal(answerHail({ ...g, hold: stow([], 'food', 20) }, call.id, true))).toMatch(/hold/i);
+    expect(refusal(answerHail({ ...g, hold: stow([], 'food', magpie.pods) }, call.id, true))).toMatch(/hold/i);
     expect(refusal(answerHail(aboard(g), call.id, true))).toBeTruthy();
     const signed = reload(ok(answerHail(g, call.id, true)));
     expect(signed.hail).toBeUndefined();

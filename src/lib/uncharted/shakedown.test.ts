@@ -26,9 +26,9 @@ it('guides the signed Phobos load through the port clock, fees, wages, fuel, sto
   const bill = departureBill(g, 'phobos-yard', 11000)!;
   expect(bill.rows.map(row => row.what)).toEqual(['berth', 'wages', 'fuel', 'stores']);
   expect(office()).toMatchObject({ pick: 'bill', text: expect.stringMatching(/fees, wages, fuel and food/) });
-  // Not a credit for the fees: two pods are free, and the job paid in advance is cut to fit them.
+  // Not a credit for the fees: fourteen pods are free, and the job paid in advance fits them.
   expect(phobosAdvice({ ...g, purse: 0 }, 'harbour', 11000)).toMatchObject({ door: 'jobs', text: expect.stringContaining('pays up front') });
-  expect(board({ ...g, purse: 0 }, 'shackleton').find(o => o.advance)?.pods).toBe(2);
+  expect(board({ ...g, purse: 0 }, 'shackleton').find(o => o.advance)?.pods).toBe(10);
   const before = g;
   g = ok(settleBill(g, bill));
   expect(before.purse - g.purse).toBe(bill.total);

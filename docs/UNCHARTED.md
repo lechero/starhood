@@ -124,7 +124,7 @@ From the ship menu, **Helm → Orbit & approach** changes your orbit or brings y
 Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he names the next step, and his button takes you there. Inside a department **Show me** opens the right tab and marks what he means. The story has eight chapters. The last one leaves the choice to you.
 
 1. **Shackleton Port.** Take **Propellant for Phobos** and load it. At the Harbour office **Pay it all** settles fees and wages and fills the ship for **Phobos Yard**. **Plot course** opens the crossing and shows how early or late you’ll arrive. The clock starts when you sign, so loading and waiting count. Leave time to hand over the cargo. Choose **Execute** when ready. A signal or a chapter card pauses the crossing until you answer.
-2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. With the new racks you can buy up to eight more pods of food at the exchange to sell on your own account. Settle the one bill for Occator before spending the rest.
+2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. The rest of the hold is yours: buy up to eight pods of food at the exchange to sell on your own account. Settle the one bill for Occator before spending the rest.
 3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
 5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
@@ -298,9 +298,11 @@ On exposed lanes the two named cutters screen two thirds of the distance used fo
 Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**, then pick 1, 5, 10 or 20 pods per deal. Each card shows why the port trades that good, the first pod’s price and the total for the quantity that fits. The button completes the trade.
 
 - You pay 5% over the list price and are paid 5% under it. Operations improves both by 1.5% a skill point.
-- Each pod you sell lowers the price of the next, and each pod you buy raises it. Forty-eight pods move a price by a third, and it never moves further. A full hold of 20 pods moves it by a seventh. The port forgets in ten days.
+- Each pod you sell lowers the price of the next, and each pod you buy raises it. Forty-eight pods move a price by a third, and it never moves further. Twenty pods move it by a seventh, a full hold of 32 by about a fifth. The port forgets in ten days.
 - **Port prices** compares recorded prices at the ports she has seen, with the day she saw them. The current port comes first.
 - Goods that belong to a job are not yours to sell.
+- The pods come in three lengths. A single takes one place in the racks, a double two and a quad four. All are equally wide and high, so any of them stacks on any other. Bulk goods travel in quads, stores and metals in doubles, small and costly goods in singles. Prices, mass and the count of the hold go by the place: 50 kg each.
+- At a berth you can watch the cargo arm at work. It rides a rail along the racks, lifts each pod you sell out to a tug and sets each one you buy in its place. **In the hold**, under **Ship**, lists the pods of every lot.
 - Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
 - Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
 
@@ -388,7 +390,7 @@ Three ports have a claims office. See Claims below for the sites and a worked ex
 | Length | 140 m |
 | Dry mass | 8 t |
 | Tank | 12 t |
-| Hold | 20 pods of 50 kg |
+| Hold | 32 pods of 50 kg |
 | Cabins | 4 |
 | Bunks for crew | 6 |
 | Drive | 1 G standard, 1.5 G rated, up to 3 G with transfer boost |
@@ -411,21 +413,21 @@ Her trips on 26 December 2026 with a full hold, from the planner the deck uses:
 | Crossing | At 1 g | At 1.5 g |
 | --- | --- | --- |
 | Earth to the Moon | 1.0 days, 0.9 t | 0.8 days, 1.0 t |
-| The Moon to Mars | 26.1 days, 7.5 t | 22.5 days, 8.5 t |
-| Mars to Ceres | 34.0 days, 8.7 t | 29.4 days, 9.4 t |
-| Earth to Ceres | 44.9 days, 8.2 t | 38.8 days, 9.1 t |
-| Ceres to Vesta | 76.8 days, 8.3 t | 66.4 days, 9.3 t |
+| The Moon to Mars | 26.1 days, 7.7 t | 22.5 days, 8.7 t |
+| Mars to Ceres | 34.0 days, 8.9 t | 29.4 days, 9.7 t |
+| Earth to Ceres | 44.9 days, 8.4 t | 38.8 days, 9.3 t |
+| Ceres to Vesta | 76.8 days, 8.6 t | 66.4 days, 9.5 t |
 
 The days change with the date. Over three years of departures, with a full hold at 1 g:
 
 | Crossing | Shortest | Median | Longest | Share of her tank |
 | --- | --- | --- | --- | --- |
 | Earth to the Moon | 1.0 days | 1.1 days | 1.2 days | 6% |
-| The Moon to Mars | 17.5 days | 46.8 days | 65.4 days | 75% |
-| Mars to Ceres | 34.0 days | 84.7 days | 116.0 days | 72% |
-| Earth to Ceres | 44.1 days | 76.9 days | 104.4 days | 76% |
-| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 68% |
-| Earth to Jupiter | 118.0 days | 148.6 days | 174.7 days | 87% |
+| The Moon to Mars | 17.5 days | 46.8 days | 65.4 days | 77% |
+| Mars to Ceres | 34.0 days | 84.7 days | 116.0 days | 74% |
+| Earth to Ceres | 44.1 days | 76.9 days | 104.4 days | 78% |
+| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 69% |
+| Earth to Jupiter | 118.0 days | 148.6 days | 174.7 days | 90% |
 
 Every crossing between the first four ports fits her 120 days of stores. Jupiter has no port, so she must carry the way back: that needs a larger store room and bigger tanks, and Jupiter is not part of this game yet.
 
@@ -433,21 +435,21 @@ The five further ports, over the same three years with a full hold at 1 g:
 
 | Crossing | Shortest | Median | Longest | Share of her tank | Dates with no course |
 | --- | --- | --- | --- | --- | --- |
-| Earth to Venus | 7.8 days | 33.6 days | 46.9 days | 73% | 5 in 100 |
-| Earth to Mercury | 14.9 days | 28.5 days | 39.1 days | 71% | 4 in 100 |
-| Venus to Mercury | 7.2 days | 23.4 days | 31.8 days | 73% | none |
-| Mercury to Earth | 14.9 days | 28.4 days | 39.1 days | 81% | 4 in 100 |
-| Mars to Venus | 19.4 days | 44.5 days | 64.2 days | 74% | 3 in 100 |
-| Mars to Vesta | 25.9 days | 82.9 days | 106.9 days | 67% | 1 in 100 |
-| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 68% | none |
-| Ceres to Psyche | 11.7 days | 16.6 days | 64.8 days | 67% | none |
-| Ceres to Pallas | 46.8 days | 71.2 days | 88.6 days | 69% | none |
-| Vesta to Pallas | 21.8 days | 38.6 days | 67.7 days | 70% | none |
-| Mars to Psyche | 34.7 days | 87.0 days | 127.5 days | 67% | 3 in 100 |
-| Vesta to Psyche | 13.9 days | 87.2 days | 129.1 days | 66% | none |
-| Psyche to Pallas | 55.0 days | 65.9 days | 135.2 days | 68% | none |
+| Earth to Venus | 7.8 days | 33.6 days | 46.9 days | 75% | 5 in 100 |
+| Earth to Mercury | 14.9 days | 28.5 days | 39.1 days | 73% | 4 in 100 |
+| Venus to Mercury | 7.2 days | 22.1 days | 31.8 days | 73% | 3 in 100 |
+| Mercury to Earth | 14.9 days | 28.4 days | 39.1 days | 83% | 4 in 100 |
+| Mars to Venus | 19.4 days | 44.5 days | 64.2 days | 76% | 3 in 100 |
+| Mars to Vesta | 25.9 days | 82.9 days | 106.9 days | 69% | 1 in 100 |
+| Ceres to Vesta | 20.2 days | 76.8 days | 82.2 days | 69% | none |
+| Ceres to Psyche | 11.7 days | 16.6 days | 64.8 days | 69% | none |
+| Ceres to Pallas | 46.8 days | 71.2 days | 88.6 days | 71% | none |
+| Vesta to Pallas | 21.8 days | 38.6 days | 67.7 days | 72% | none |
+| Mars to Psyche | 34.7 days | 87.0 days | 127.5 days | 69% | 3 in 100 |
+| Vesta to Psyche | 13.9 days | 87.2 days | 129.1 days | 67% | none |
+| Psyche to Pallas | 55.0 days | 65.9 days | 135.2 days | 70% | none |
 
-A new captain reaches all five as she is built. Each sells fuel and stores, so nothing is asked for the way back. Her 12 t tank is enough for every one of these crossings, except from Earth to Mercury on two dates in three years.
+A new captain reaches all five as she is built. Each sells fuel and stores, so nothing is asked for the way back. Her 12 t tank is enough for every one of these crossings, except to Mercury on a few dates in three years: two from Earth and two from Venus. With 20 pods or fewer she makes the Venus crossing on those dates too.
 
 Three crossings can be longer than her 120 days of stores: Mars to Psyche and Vesta to Psyche on about one date in five, and Psyche to Pallas on one in eight. On those dates the course is refused and so is a posting for it. A second store module (160 days) covers every one of them, or she takes the other way round: Psyche by way of Ceres is never more than 65 days.
 
@@ -529,7 +531,7 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 | Frame | Tactical | 60 hull points | 80 hull points · 1,700 cr · +400 kg · 6 h | 100 hull points · 5,200 cr · +800 kg · 24 h | 130 hull points · 17,000 cr · +1400 kg · 72 h | a yard |
 | Gun mounts | Tactical | 2 mounts | 3 mounts · 1,600 cr · +120 kg · 6 h | 4 mounts · 5,500 cr · +300 kg · 24 h | 5 mounts · 16,000 cr · +480 kg · 72 h | a yard |
 | Reactor | Tactical | 100 % power | 125 % power · 2,000 cr · +150 kg · 6 h | 150 % power · 6,000 cr · +350 kg · 24 h | 200 % power · 20,000 cr · +600 kg · 72 h | a yard |
-| Hold | Operations | 20 pods | 28 pods · 1,950 cr · +250 kg · 6 h | 36 pods · 4,500 cr · +500 kg · 24 h | 48 pods · 15,000 cr · +900 kg · 72 h | a yard |
+| Hold | Operations | 32 pods | 40 pods · 1,950 cr · +250 kg · 6 h | 52 pods · 4,500 cr · +500 kg · 24 h | 64 pods · 15,000 cr · +900 kg · 72 h | a yard |
 | Cabins | Operations | 4 cabins | 6 cabins · 1,200 cr · +200 kg · 6 h | 8 cabins · 4,000 cr · +400 kg · 24 h | 12 cabins · 13,000 cr · +800 kg · 72 h | a yard |
 | Cradles | Operations | 2 cradles | 3 cradles · 1,800 cr · +200 kg · 6 h | 4 cradles · 5,400 cr · +400 kg · 24 h | 4 cradles · 18,000 cr · +700 kg · 72 h | a yard |
 | Fabricator lines | Engineering | 1 line | 2 lines · 1,800 cr · +180 kg · 6 h | 3 lines · 5,600 cr · +360 kg · 24 h | 4 lines · 18,000 cr · +540 kg · 72 h | a yard |
@@ -816,21 +818,21 @@ Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three cros
 
 | Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Careful | 4,299 | 5,583 | 5,401 | 4,551–8,219 | 5,371 | 2,723 | 14,164 |
-| Fleet | 4,299 | 6,682 | 6,658 | 5,673–9,631 | 6,628 | 4,630 | 15,288 |
-| Greedy | 6,320 | 7,303 | 9,459 | 7,998–12,062 | 9,429 | 6,729 | 19,120 |
+| Careful | 4,462 | 7,283 | 8,773 | 7,062–11,186 | 8,743 | 6,100 | 17,293 |
+| Fleet | 4,462 | 8,371 | 10,035 | 8,132–12,607 | 10,005 | 7,727 | 18,510 |
+| Greedy | 6,539 | 10,244 | 13,752 | 11,335–15,636 | 13,722 | 11,422 | 22,179 |
 | Careless | 4,829 | 5,847 | 5,786 | 5,720–6,788 | 5,756 | 3,808 | 15,005 |
 
-- **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 28-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
+- **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 40-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
 - **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
 - **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
 - **Careless** takes the first job, buys no stores and pays every toll.
 
-The Moon stop earned a median 1,098 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,154 cr. Time spent in orbit also changes departures, prices and encounters.
+The Moon stop earned a median 1,098 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,203 cr. Time spent in orbit also changes departures, prices and encounters.
 
 All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 7,956 cr, with 5,551 cr available after docking fees and unpaid wages. The fleet route had 6,833 cr available.
+The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 10,591 cr, with 8,988 cr available after docking fees and unpaid wages. The fleet route had 10,233 cr available.
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 

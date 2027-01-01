@@ -1,8 +1,8 @@
 import { stockKg } from './bench';
 import { mateAt } from './crew';
 import { circle, ellipse, line, path, rect, shape, text, type Drawing, type Mark, type Part } from './drawing';
-import { usedPods } from './goods';
 import { usedCabins } from './jobs';
+import { podWords, seats, stowage, type PodSize, type Seat, type Stowed } from './pods';
 import { magpie } from './ship';
 import { roll, stations, type Game, type LineId } from './types';
 import { lines, sheet, tierOf } from './upgrades';
@@ -16,7 +16,8 @@ import { lines, sheet, tierOf } from './upgrades';
 // What a yard adds is drawn where the hull wears it (src/engine/uncharted/
 // windfall-dress.ts), station for station: saddle tanks on the top chord,
 // store modules under the keel behind the cabin, a band of cabins round the
-// cabin, a rack row over each of the first two, frames ahead of the cradles.
+// cabin, racks on to the cabin and outboard at both ends, frames ahead of the
+// cradles. Every pod is drawn in the place it stands in, as long as it is.
 
 export type Deck = 'upper' | 'main' | 'lower';
 /** Fitted, or a room a yard can add (drawn dashed), or fitted and hit (drawn amber). */
@@ -61,21 +62,29 @@ export function hitRooms(game: Pick<Game, 'seed' | 'hull' | 'upgrades'>): string
   return [...sure.slice(0, looks), ...drawn.slice(0, looks)];
 }
 
+/** Which room a place in her racks belongs to. */
+const rackOf = ({ outer, level, bay }: Pick<Seat, 'outer' | 'level' | 'bay'>) =>
+  outer ? 'racks-outboard' : level && bay > 5 ? 'racks-upper' : 'racks';
+const podsIn = (game: Pick<Game, 'hold' | 'upgrades'>) => stowage(game.hold, tierOf(game, 'hold')).flat();
+
 /** Every room of the plan, deck by deck. */
 export function rooms(game: PlanGame): Room[] {
   const s = sheet(game);
   const t = (id: LineId) => tierOf(game, id);
   const step = (id: LineId, tier: number) => lines[id].steps[clamp(tier, 0, 3)];
   const added = (id: LineId, from: number): RoomState => (t(id) >= from ? 'fitted' : 'dashed');
-  const loaded = usedPods(game);
+  const stowed = podsIn(game);
+  /** Places taken in a room of racks, counted one by one: a long pod may stand in two rooms. */
+  const taken = (room: string) =>
+    stowed.reduce((n, pod) => n + Array.from({ length: pod.size }, (_, i) => rackOf({ ...pod, bay: pod.bay + i })).filter((id) => id === room).length, 0);
   const fares = usedCabins(game);
   const aboard = game.craft.filter((c) => !c.away);
   const pilot = mateAt(game, 'pilot');
   const steward = mateAt(game, 'steward');
   const gunner = mateAt(game, 'gunner');
   const first = step('hold', 0);
-  const upper = step('hold', clamp(t('hold'), 1, 2)) - first;
-  const outboard = step('hold', 3) - step('hold', 2);
+  const upper = step('hold', 1) - first;
+  const outboard = step('hold', Math.max(2, t('hold'))) - step('hold', 1);
   const forward = step('cabins', Math.min(t('cabins'), 1));
   const ring = step('cabins', Math.max(2, t('cabins'))) - step('cabins', 1);
   const modules = step('provisions', clamp(t('provisions'), 1, 2)) - step('provisions', 0);
@@ -195,21 +204,27 @@ export function rooms(game: PlanGame): Room[] {
     },
     {
       id: 'racks', deck: 'lower', state: 'fitted', name: 'Pod racks', label: 'Pod racks',
-      line: 'Two rows of ten along the spine: ' + first + ' pods, ' + Math.min(first, loaded) + ' loaded.',
-      count: first, unit: 'pods', used: Math.min(first, loaded),
-    },
-    {
-      id: 'racks-upper', deck: 'lower', state: added('hold', 1), name: 'Upper rack rows', label: 'Upper rows',
       line:
-        t('hold') >= 2 ? 'A rack row over each of the first two: ' + upper + ' pods more.'
-        : t('hold') === 1 ? 'A third rack row, over the port one: ' + upper + ' pods more. A fourth fits over the starboard one.'
-        : 'A yard adds a third rack row, over the port one: ' + upper + ' pods more.',
-      count: upper, unit: 'pods', used: t('hold') >= 1 ? clamp(loaded - first, 0, upper) : 0,
+        'Ten places a side along the spine and six over them: ' + first + ' in all, ' + taken('racks') + ' taken. ' +
+        'A pod is one, two or four places long. ' + (stowed.length ? 'She carries ' + podWords(stowed) + '.' : 'She carries none.'),
+      count: first, unit: 'pods', used: taken('racks'),
     },
     {
-      id: 'racks-outboard', deck: 'lower', state: added('hold', 3), name: 'Outboard seats', label: 'Outboard seats',
-      line: (t('hold') >= 3 ? 'Seats outboard of the rows at both ends of the spine: ' : 'The third tier of the Hold is seats outboard of the rows: ') + outboard + ' pods more.',
-      count: outboard, unit: 'pods', used: t('hold') >= 3 ? clamp(loaded - step('hold', 2), 0, outboard) : 0,
+      id: 'arm', deck: 'lower', state: 'fitted', name: 'Cargo arm', label: 'Cargo arm',
+      line: 'It rides a rail along the starboard racks and reaches both sides. It lifts pods in and out when the load changes. It is worked from the booth on the roof.',
+    },
+    {
+      id: 'racks-upper', deck: 'lower', state: added('hold', 1), name: 'Forward upper racks', label: 'Upper racks',
+      line: (t('hold') >= 1 ? 'The upper racks run on to the cabin: ' : 'A yard runs the upper racks on to the cabin: ') + upper + ' pods more.',
+      count: upper, unit: 'pods', used: taken('racks-upper'),
+    },
+    {
+      id: 'racks-outboard', deck: 'lower', state: added('hold', 2), name: 'Outboard racks', label: 'Outboard racks',
+      line:
+        t('hold') >= 3 ? 'Racks outboard at both ends of the spine, two high: ' + outboard + ' pods more.'
+        : t('hold') === 2 ? 'Racks outboard at both ends of the spine: ' + outboard + ' pods more. A second row fits over them.'
+        : 'The second tier of the Hold is racks outboard at both ends of the spine: ' + outboard + ' pods more.',
+      count: outboard, unit: 'pods', used: taken('racks-outboard'),
     },
     {
       id: 'reactor', deck: 'lower', state: 'fitted', name: 'Reactor room', label: 'Reactor',
@@ -252,9 +267,6 @@ const tx = (station: number) => 44 + (240 - station) * K;
 const ty = (abeam: number) => 432 + abeam * K;
 // Her racks: ten bays a side from station 72, 9.2 stations each. Bay 0 is the aftermost and fills first.
 const bayAt = (bay: number) => 72 + bay * 9.2;
-const bays = Array.from({ length: 10 }, (_, bay) => bay);
-// The seats a yard adds outboard, in the order they fill.
-const outboardSeats = [0, 1, 2, 7, 8, 9].flatMap((bay) => [1, -1].map((side) => ({ bay, side })));
 const cell = (x: number, y: number, w: number, h: number, on: boolean, fitted = true) => rect(x, y, w, h, fitted ? (on ? 'cell on' : 'cell') : 'more', 2);
 
 /** The plan as a drawing: one part for each room, and the sheet round them. */
@@ -433,8 +445,6 @@ export function deckPlan(game: PlanGame): Drawing {
     circle(tx(169), ty(8.4), 10, 'room'),
     circle(tx(169), ty(-8.4), 10, 'room'),
   ];
-  const loaded = usedPods(game);
-  const extra = loaded - (by.racks.count ?? 20);
   marks.cradles = [
     line(890, 257.5, 890, 288, 'hull'),
     line(1042, 257.5, 1042, 288, 'hull'),
@@ -463,27 +473,50 @@ export function deckPlan(game: PlanGame): Drawing {
     ...(t('cradles') >= 1 ? craftAbove(tx(105) + 6, ty(15), craftAt(2)) : []),
     ...(t('cradles') >= 2 ? craftAbove(tx(105) + 6, ty(-15), craftAt(3)) : []),
   ];
+  const stowed = podsIn(game);
+  const same = (a: Seat, b: Seat) => a.side === b.side && a.level === b.level && a.outer === b.outer;
+  const under = (pod: Stowed, seat: Seat) => same(pod, seat) && seat.bay >= pod.bay && seat.bay < pod.bay + pod.size;
+  /** The racks of one room: a box for each pod, as long as the pod is, one for each empty place, and a faint one where a yard can add a place. */
+  const boxes = (room: string, draw: (seat: Seat, size: PodSize, on: boolean, fitted: boolean) => Mark | undefined): Mark[] => [
+    ...stowed.filter((pod) => rackOf(pod) === room).map((pod) => draw(pod, pod.size, true, true)),
+    ...seats(3)
+      .filter((seat) => rackOf(seat) === room && !stowed.some((pod) => under(pod, seat)))
+      .map((seat) => draw(seat, 1, false, seats(t('hold')).some((has) => same(has, seat) && has.bay === seat.bay))),
+  ].filter((mark): mark is Mark => !!mark);
+  const fore = (seat: Seat, size: number) => bayAt(seat.bay + size);
+  // From the port side: her port rows. From above: both, and what stands on top drawn smaller.
+  const fromPort = (seat: Seat, size: PodSize, on: boolean, fitted: boolean) =>
+    seat.side < 0 ? undefined : cell(sx(fore(seat, size)) + 4, seat.level ? 153 : 195, size * 42.63 - 8, seat.level ? 38 : 40, on, fitted);
+  const fromAbove = (seat: Seat, size: PodSize, on: boolean, fitted: boolean) => {
+    const y = seat.outer ? (seat.side > 0 ? 458 : 394) : seat.side > 0 ? 443.5 : 408.5,
+      inset = seat.level ? 3 : 0;
+    return cell(tx(fore(seat, size)) + 2 + inset, y + inset, size * 19.18 - 4 - 2 * inset, 12 - 2 * inset, on, fitted);
+  };
   marks.racks = [
-    // From the port side: her port row, the after bays first.
-    ...bays.map((bay) => cell(sx(bayAt(bay + 1)) + 4, 195, 34.6, 40, bay < loaded)),
-    text(636, 139, by.racks.label + ' · ' + by.racks.count, 'name'),
-    // From above: port row, then starboard.
-    ...bays.map((bay) => cell(tx(bayAt(bay + 1)) + 2, 443.5, 15.2, 12, bay < loaded)),
-    ...bays.map((bay) => cell(tx(bayAt(bay + 1)) + 2, 408.5, 15.2, 12, bay < loaded - 10)),
+    ...boxes('racks', fromPort),
+    text(700, 259, by.racks.label + ' · ' + by.racks.count, 'name'),
+    ...boxes('racks', fromAbove),
   ];
-  const upperBays = bays.slice(0, 8);
   marks['racks-upper'] = [
-    // The row over the port one, and behind it the row over the starboard one.
-    ...upperBays.map((bay) => cell(sx(bayAt(bay + 1)) + 4, 153, 34.6, 38, bay < extra, t('hold') >= 1)),
-    ...upperBays.map((bay) => cell(sx(bayAt(bay + 1)) + 10, 159, 22.6, 26, bay < extra - 8, t('hold') >= 2)),
-    text(636, 118, by['racks-upper'].label + ' · ' + by['racks-upper'].count, 'name'),
-    ...upperBays.map((bay) => cell(tx(bayAt(bay + 1)) + 5, 446.5, 9.2, 6, bay < extra, t('hold') >= 1)),
-    ...upperBays.map((bay) => cell(tx(bayAt(bay + 1)) + 5, 411.5, 9.2, 6, bay < extra - 8, t('hold') >= 2)),
+    ...boxes('racks-upper', fromPort),
+    text(700, 279, by['racks-upper'].label + ' · ' + by['racks-upper'].count, 'name'),
+    ...boxes('racks-upper', fromAbove),
   ];
   marks['racks-outboard'] = [
-    ...outboardSeats.map(({ bay, side }, n) => cell(tx(bayAt(bay + 1)) + 2, side > 0 ? 458 : 394, 15.2, 12, n < extra - 16, t('hold') >= 3)),
+    ...boxes('racks-outboard', fromAbove),
     line(231, 472, 231, 486, 'lead'),
-    text(200, 500, by['racks-outboard'].label, 'name'),
+    text(200, 500, by['racks-outboard'].label + ' · ' + by['racks-outboard'].count, 'name'),
+  ];
+  marks.arm = [
+    // Her rail, and the arm folded over the after racks as it is for a flight.
+    line(sx(164.5), 149, sx(71.5), 149, 'hull'),
+    rect(sx(81.9), 142, sx(72.1) - sx(81.9), 6, 'room', 2),
+    line(sx(77), 142, sx(93), 116, 'hull'),
+    line(sx(93), 116, sx(108.8), 144, 'hull'),
+    circle(sx(77), 140, 3.5, 'room'),
+    circle(sx(93), 116, 3.5, 'room'),
+    rect(sx(108.8) - 7, 143, 14, 4, 'room', 1),
+    text(sx(93), 97, by.arm.label, 'name', 'middle'),
   ];
   marks.reactor = [
     shape([[838, 200], [940, 200], [940, 253], [861, 253], [838, 240]], 'room'),

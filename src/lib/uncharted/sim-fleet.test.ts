@@ -67,9 +67,10 @@ it('keeps the first drill affordable on paired crossings and reaches three diffe
   }
   const [direct, fleet] = routes.map((route) => route.sort((a, b) => a - b)[2]);
   // Cheaper fuel puts the working stop about 1,200 cr ahead at Ceres.
-  expect(direct).toBeGreaterThanOrEqual(5_000);
-  expect(direct).toBeLessThanOrEqual(6_000);
+  // With 32 pods from the start she brings about 3,400 cr more there than she did with 20.
+  expect(direct).toBeGreaterThanOrEqual(8_000);
+  expect(direct).toBeLessThanOrEqual(9_500);
   expect(fleet).toBeGreaterThan(direct);
-  expect(fleet).toBeGreaterThanOrEqual(6_000);
-  expect(fleet).toBeLessThanOrEqual(7_000);
+  expect(fleet).toBeGreaterThanOrEqual(9_000);
+  expect(fleet).toBeLessThanOrEqual(11_000);
 });

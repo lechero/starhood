@@ -66,10 +66,10 @@ export const lines: Record<LineId, Line> = {
     seen: ['a wider reactor housing', 'a third radiator', 'a reactor housing with its own radiators'],
   },
   hold: {
-    id: 'hold', dept: 'Operations', name: 'Hold', unit: 'pods', steps: [20, 28, 36, 48], mass: [250, 500, 900],
+    id: 'hold', dept: 'Operations', name: 'Hold', unit: 'pods', steps: [32, 40, 52, 64], mass: [250, 500, 900],
     price: [1_950, 4_500, 15_000],
-    word: 'Another row of racks. More to carry, more to lose, and she is heavier empty.',
-    seen: ['a third rack row', 'a fourth rack row', 'racks two deep'],
+    word: 'More racks for the arm to fill. More to carry, more to lose, and she is heavier empty.',
+    seen: ['racks two high to the cabin', 'racks two deep at both ends', 'racks two deep and two high'],
   },
   cabins: {
     id: 'cabins', dept: 'Operations', name: 'Cabins', unit: 'cabins', steps: [4, 6, 8, 12], mass: [200, 400, 800],

@@ -113,7 +113,7 @@ describe('Job Details · route preview', () => {
     const offer: Offer = { ...mars, id: 'later', first: false, from: 'highport', pods: 8 };
     const trip = jobTrip(game, offer, null);
     expect(trip.rotation).toBe(3 * DAY);
-    expect(trip.free).toEqual({ pods: 12, cabins: 4, slots: 2 });
+    expect(trip.free).toEqual({ pods: 24, cabins: 4, slots: 2 });
     const jobs = localWork(trip);
     const cargo = jobs.find(w => w.title === moon.title)!;
     expect(cargo.back).toBeGreaterThan(0);
@@ -121,7 +121,7 @@ describe('Job Details · route preview', () => {
     expect(shoreTime(trip, later, jobs).work).toContain(cargo);
     const tooShort = shoreTime(trip, { ...later, at: trip.ready + SAFETY + cargo.out + cargo.back - 1 }, jobs);
     expect(tooShort.work).not.toContain(cargo);
-    const full = jobTrip(game, { ...offer, pods: 20, heads: 4, party: 'survey' });
+    const full = jobTrip(game, { ...offer, pods: 32, heads: 4, party: 'survey' });
     expect(localWork(full).every(w => w.shuttle)).toBe(true);
     const signed = ok(accept(game, offer));
     expect(jobTrip(signed, signed.jobs[0]).rotation).toBeUndefined();

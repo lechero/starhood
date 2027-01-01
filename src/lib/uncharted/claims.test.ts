@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -170,7 +171,7 @@ describe('B5: digging', () => {
     expect(digHold(game, 0, 'dantu-flats')).toBe('You hold no deed of Dantu Flats.');
     expect(digHold({ ...game, craft: [{ kind: 'wren', name: 'Wren One' }] }, 0, 'haulani-rim')).toMatch(/needs a drill pack/);
     expect(digHold({ ...game, world: 'mars' }, 0, 'haulani-rim')).toBe('She must lie at Ceres to work it.');
-    expect(digHold({ ...game, hold: stow([], 'food', 20, 0) }, 0, 'haulani-rim')).toBe('The hold is full.');
+    expect(digHold({ ...game, hold: stow([], 'food', magpie.pods, 0) }, 0, 'haulani-rim')).toBe('The hold is full.');
     expect(digHold({ ...game, craft: [{ kind: 'fighter', name: 'Fighter One' }] }, 0, 'haulani-rim')).toBe('A fighter does not dig.');
     const deep = { ...game, deeds: [{ site: 'vestalia-ledge', day: 0, price: 12_000, taken: 0, state: 'held' as const }] };
     expect(digHold(deep, 0, 'vestalia-ledge')).toBe('She must lie at Vesta to work it.');
@@ -188,7 +189,7 @@ describe('B5: digging', () => {
   });
   it('stops when the hold is full, and says so', () => {
     const full = later(ok(dig(held(), 0, 'haulani-rim')), 3 * DAY);
-    expect(usedPods(full)).toBe(20);
+    expect(usedPods(full)).toBe(magpie.pods);
     expect(full.craft[0].away).toBeUndefined();
     expect(full.log.some((n) => /hold is full/.test(n.text))).toBe(true);
     expect(refusal(dig(full, 0, 'haulani-rim'))).toMatch(/The hold is full/);

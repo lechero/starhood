@@ -1,3 +1,4 @@
+import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { holdsTrue } from './bar';
 import { callers, captainOf } from './captains';
@@ -131,10 +132,10 @@ describe('shipboard trade', () => {
     for (const n of [-1, 0, 0.1, NaN, Infinity, 42]) expect(refusal(tradePods(start, tender, 'ice', n))).toBeTruthy();
     expect(refusal(tradePods(start, tender, 'pgm', 1))).toBeTruthy();
     expect(refusal(tradePods({ ...start, purse: 0 }, tender, 'ice', 1))).toBeTruthy();
-    const game = { ...start, hold: stow([], 'food', 20, 0, 'charter') };
+    const game = { ...start, hold: stow([], 'food', magpie.pods, 0, 'charter') };
     expect(refusal(tradePods(game, tender, 'food', 1))).toBeTruthy();
     expect(refusal(tradePods(game, tender, 'propellant', 1))).toBeTruthy();
-    expect(game.hold[0].pods).toBe(20);
+    expect(game.hold[0].pods).toBe(magpie.pods);
   });
 
   it('credits mined ore only for the player’s own production', () => {

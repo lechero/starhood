@@ -11,6 +11,7 @@ import {
   green,
   ice,
   lamp,
+  navy,
   outlet,
   pearl,
   pit,
@@ -26,10 +27,12 @@ import {
   steel,
   tube,
   turn,
+  wallStencil,
   white,
   type Ctx,
 } from '../classes/kit';
-import { magpieBells, magpieBodies, magpieCradleRig, magpieMetresPerUnit, magpiePodMetres, magpieRacks } from '../classes/magpie';
+import { magpieBells, magpieBodies, magpieCradleRig, magpieRacks } from '../classes/magpie';
+import { drawRacks } from '../classes/magpie-cargo';
 import { forwardCradle } from './cradles';
 import type { Dress, Hurt } from './windfall-look';
 
@@ -44,13 +47,12 @@ import type { Dress, Hurt } from './windfall-look';
 //   frame       ribs along the spine, doubled plates on the brow, a belt round the stern
 //   gun mounts  a ring on the foredeck, one under the cabin, one at the fore end of the after deck
 //   reactor     a housing under the stern between the cradles, then its radiators
-//   hold        a rack row over each of the first two, then seats outboard at both ends
+//   hold        the upper racks on to the cabin, then racks outboard at both ends, then a second row on those
 //   cabins      two more windows, then a band of cabins round the cabin, then a second
 //   cradles     a third and a fourth frame ahead of the first two, then one long one
 //   lines       a workshop blister on the starboard wall, longer, then one to port
 //   bunker      bins on the after deck to starboard, a second row, then to port
 
-const [podLong, podWide, podHigh] = magpiePodMetres.map((m) => m / magpieMetresPerUnit);
 const { cabin, stern, section } = magpieBodies;
 const rig = magpieCradleRig;
 const { firstBay, pitch } = magpieRacks;
@@ -62,52 +64,6 @@ const starboard = (i: number) => 43 - i;
 const half = (s: number) => ease(cabin, s)[1],
   roof = (s: number) => ease(cabin, s)[2],
   keel = (s: number) => ease(cabin, s)[3];
-
-/** A seat for a pod beyond her first twenty: its after end, and its middle abeam and above. Hull units. */
-export interface Seat {
-  s0: number;
-  y: number;
-  z: number;
-}
-// The rack rows over the first two, and the seats outboard of them at both ends of the spine.
-const upperY = 8.8,
-  upperZ = 5.67,
-  bearerZ = 2.5,
-  outerY = 15.5;
-// Amidships stays as narrow as she was built: a station's arm lies there.
-const outerBays = [0, 1, 2, 7, 8, 9];
-/** The seats a tier of the hold adds, in the order they fill: 8, 16 and 28 of them. */
-export function extraSeats(hold: number): Seat[] {
-  const seat = (bay: number, side: number, y: number, z: number): Seat => ({
-    s0: firstBay + bay * pitch + (pitch - podLong) / 2,
-    y: side * y,
-    z,
-  });
-  const seats: Seat[] = [];
-  const row = (side: number) => {
-    for (let bay = 0; bay < 8; bay++) seats.push(seat(bay, side, upperY, upperZ));
-  };
-  if (hold >= 1) row(1);
-  if (hold >= 2) row(-1);
-  if (hold >= 3) for (const bay of outerBays) for (const side of [1, -1]) seats.push(seat(bay, side, outerY, magpieRacks.z));
-  return seats;
-}
-/** The box a pod fills in its seat: least and greatest corner. Hull units. */
-export const seatBox = ({ s0, y, z }: Seat): [Vec3, Vec3] => [
-  [at(s0), y - podWide / 2, z - podHigh / 2],
-  [at(s0 + podLong), y + podWide / 2, z + podHigh / 2],
-];
-
-function pod(c: Ctx, { s0, y, z }: Seat, tone: number) {
-  slab(c, s0, s0 + podLong, y, podWide, z - podHigh / 2, z + podHigh / 2, tone, {
-    round: 0.9,
-    bevel: 0,
-    ends: shade(tone, -0.2),
-  });
-  for (const s of [s0 + 1.5, s0 + podLong - 1.5])
-    c.b.box(at(s), y, z, 0.9, podWide + 0.4, podHigh + 0.4, shade(tone, -0.42));
-  c.b.box(at(s0 + podLong / 2), y + Math.sign(y) * (podWide / 2 + 0.06), z + 1.3, 1.1, 0.2, 0.6, green, 1.2);
-}
 
 function drive(c: Ctx, tier: number) {
   if (!tier) return;
@@ -188,9 +144,10 @@ function drive(c: Ctx, tier: number) {
   }
 }
 
+const saddle = { y: 3.1, z: 12.2, r: 2.4 };
 function tanks(c: Ctx, tier: number) {
   // Saddle tanks ride the top chord in pairs: forward of the gun tub first, and aft of it last.
-  // The crane's jib lies over the starboard chord there, so that tank is the shorter.
+  // They are slim and stand high, so the carriage of the cargo arm passes beside them on its rail.
   const pairs = [
     [],
     [[146, 166]],
@@ -200,35 +157,32 @@ function tanks(c: Ctx, tier: number) {
     ],
     [
       [126, 166],
-      [73, 85.5],
-      [88, 111, 104],
+      [73, 90.5],
+      [92.5, 111],
     ],
   ][tier];
-  for (const [s0, s1, short] of pairs) {
+  const { y, z, r } = saddle;
+  for (const [s0, s1] of pairs) {
     for (const side of sides) {
-      if (short && side < 0) {
-        drum(c, short, s1, side * 3.4, 11.4, 2.8, white, { seg: 12, head: 2.6 });
-        continue;
-      }
-      drum(c, s0, s1, side * 3.4, 11.4, 2.8, white, { seg: 12, head: 2.6 });
+      drum(c, s0, s1, side * y, z, r, white, { seg: 12, head: 2.2 });
       for (const [i, s] of [s0 + 3.2, (s0 + s1) / 2, s1 - 3.2].entries())
         turn(
           c,
-          side * 3.4,
-          11.4,
+          side * y,
+          z,
           [
-            [s - 0.7, 2.76],
-            [s - 0.7, 3.02],
-            [s + 0.7, 3.02],
-            [s + 0.7, 2.76],
+            [s - 0.7, r - 0.04],
+            [s - 0.7, r + 0.16],
+            [s + 0.7, r + 0.16],
+            [s + 0.7, r - 0.04],
           ],
           i === 1 ? c.paint : slate,
           { seg: 12 },
         );
     }
     // The saddles they lie in, and the feed down to the chord.
-    for (const s of [s0 + 3.2, s1 - 3.2]) c.b.box(at(s), 0, 8.95, 1.3, 9.2, 1, steel);
-    tube(c, point(s1 - 1.4, 0, 11.4), point(s1 - 1.4, 0, 8.3), 0.36, silver, { seg: 5 });
+    for (const s of [s0 + 3.2, s1 - 3.2]) c.b.box(at(s), 0, 9.3, 1.3, 8, 1.7, steel);
+    tube(c, point(s1 - 1.4, 0, z), point(s1 - 1.4, 0, 8.3), 0.36, silver, { seg: 5 });
   }
 }
 
@@ -371,36 +325,6 @@ function reactor(c: Ctx, tier: number) {
     );
 }
 
-function racks(c: Ctx, tier: number) {
-  // A rack row over each of her first two: posts on the rail, a rail and a stringer, and two bearers to a seat.
-  const upper = (side: number) => {
-    const from = firstBay,
-      to = firstBay + 8 * pitch;
-    for (let i = 0; i <= 8; i++) c.b.box(at(from + i * pitch), side * 12.6, 0.65, 0.8, 0.8, 4.2, slate);
-    tube(c, point(from, side * 12.6, bearerZ), point(to, side * 12.6, bearerZ), 0.45, slate, { seg: 5 });
-    tube(c, point(from, side * 2, bearerZ), point(to, side * 2, bearerZ), 0.4, steel, { seg: 5 });
-    for (let bay = 0; bay < 8; bay++) {
-      const s0 = from + bay * pitch + (pitch - podLong) / 2;
-      for (const s of [s0 + 1.5, s0 + podLong - 1.5]) c.b.box(at(s), side * 7.3, bearerZ, 1, 10.6, 0.5, steel);
-    }
-  };
-  if (tier >= 1) upper(1);
-  if (tier >= 2) upper(-1);
-  if (tier < 3) return;
-  // Seats outboard of the first rows, at both ends of the spine: bearers out from the rail and a rail along their ends.
-  for (const side of sides)
-    for (const first of [0, 7]) {
-      const from = firstBay + first * pitch,
-        to = from + 3 * pitch;
-      tube(c, point(from, side * 19.2, -4.45), point(to, side * 19.2, -4.45), 0.5, slate, { seg: 5 });
-      for (let i = 0; i <= 3; i++) c.b.box(at(from + i * pitch), side * 19.2, -3.2, 0.8, 0.8, 2.6, slate);
-      for (let bay = 0; bay < 3; bay++) {
-        const s0 = from + bay * pitch + (pitch - podLong) / 2;
-        for (const s of [s0 + 1.5, s0 + podLong - 1.5]) c.b.box(at(s), side * 15.9, -4.45, 1, 6.9, 0.9, steel);
-      }
-    }
-}
-
 function cabins(c: Ctx, tier: number) {
   // A band of cabins round the cabin, from one shoulder under the keel to the other. The roof stays clear.
   const band = (from: number, to: number) => {
@@ -500,8 +424,6 @@ function bunker(c: Ctx, tier: number) {
   if (tier >= 3) for (const y of [12.7, 16.1]) row(y, [34.3, 37.5]);
 }
 
-// The liveries pods come in, as on her first racks.
-const liveries = (paint: number) => [white, paint, silver, white, shade(amber, -0.2), pearl, paint, steel];
 const context = (paint: number): Ctx => ({ ...quality('flight'), b: new HullBuilder(), paint, racks: 0 });
 
 /**
@@ -547,6 +469,18 @@ export function bellShutters(): BufferGeometry {
   return c.b.geometry();
 }
 
+/** Her name on a board on each side, hung amidships from the top rail of the racks. */
+export function nameBoards(name: string): BufferGeometry {
+  const c = context(0),
+    middle = firstBay + 5 * pitch,
+    { post } = magpieRacks;
+  for (const side of sides) {
+    c.b.box(at(middle), side * (post + 0.38), 6.9, 2 * pitch - 0.9, 0.16, 3, navy);
+    wallStencil(c, name, middle, side * (post + 0.47), 6.9, 2.1, side);
+  }
+  return c.b.geometry();
+}
+
 /** One line of the dress alone at a tier, for a test or a picture. */
 export function dressLine(line: keyof Dress, tier: number, paint: number): BufferGeometry {
   const c = context(paint);
@@ -573,25 +507,18 @@ function draw(c: Ctx, dress: Dress) {
   frame(c, dress.frame, dress.mounts >= 1);
   mounts(c, dress.mounts);
   reactor(c, dress.reactor);
-  racks(c, dress.hold);
+  // Her racks are the class's own, so the yard's match them. What stands in them is drawn apart: cargo-handling.ts.
+  for (let tier = 1; tier <= dress.hold; tier++) drawRacks({ ...c, ...quality('display') }, tier);
   cabins(c, dress.cabins);
   cradles(c, dress.cradles);
   workshop(c, dress.lines);
   bunker(c, dress.bunker);
 }
 
-/**
- * Everything the yards have added, with the pods beyond her first twenty in
- * their seats, as one mesh in the units of her class hull. Nothing: she is as
- * she was built.
- */
-export function windfallDress(dress: Dress, extraPods: number, paint: number): BufferGeometry | undefined {
+/** Everything the yards have added, as one mesh in the units of her class hull. Nothing: she is as she was built. */
+export function windfallDress(dress: Dress, paint: number): BufferGeometry | undefined {
   const c = context(paint);
   draw(c, dress);
-  const tones = liveries(paint);
-  extraSeats(dress.hold)
-    .slice(0, Math.max(0, extraPods))
-    .forEach((seat, n) => pod(c, seat, tones[(n * 3 + (seat.y > 0 ? 0 : 5)) % tones.length]));
   const geometry = c.b.geometry();
   if (geometry.index!.count) return geometry;
   geometry.dispose();

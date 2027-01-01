@@ -44,6 +44,7 @@ export function classHull(design: VisibleDesign, paint: number, detail: Detail, 
     battery: design.battery,
     module: design.module,
     racks: load,
+    live: design.live,
   });
   const geometry = b.geometry();
   const position = geometry.attributes.position.array,
