@@ -75,6 +75,14 @@ it('moves the divider and both rings of a berth on one clock', () => {
   expect(rule('.sd[data-hud] [data-berthed] #uc-stations {')).toMatch(/translate var\(--sweep\),scale var\(--sweep\)/);
 });
 
+it('lays the higher pod of a station on top, so no picture covers a name', () => {
+  // The names hang under the pods. In the order of the page the right side would lie the wrong way round.
+  const sheet = read(join(__dirname, 'berth-menu.css'));
+  expect(sheet).toMatch(/\n#uc-keepers button \{[^}]*z-index:min\(var\(--seat\),var\(--seats\) - 1 - var\(--seat\)\)/);
+  // Nor does the pod under the pointer come up over it.
+  expect(sheet.match(/#uc-keepers[^{}]*:hover[^{}]*\{[^}]*\}/g)?.join('')).not.toMatch(/z-index/);
+});
+
 it('opens View over the flight view, without the layout of Admiral’s zoom tray', () => {
   // Under a name of its own, none of the deck's rules for that tray can move the rail or lay out its presets.
   expect(read(join(ship, 'ShipDeck.tsx'))).toMatch(/data-tray=\{[^}]*props\.frame && tray\(\) === 'zoom' \? 'view' : tray\(\)/);
