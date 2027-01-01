@@ -46,7 +46,9 @@
 /* In the first chapter Pip leads, and a small screen shows the ship and what he says. The keys for the chart come with
    the first crossing. Two fingers zoom from the start. */
 @media (max-width: 680px), (max-height: 510px) {
-  .sd[data-hud][data-has-dock][data-has-first] :is(.am-zoom,.uc-view-key,[data-tool=jobs],.uc-view-key + button::after) {display:none}
+  .sd[data-hud][data-has-dock][data-has-first] :is(.am-zoom,[data-tool=jobs]) {display:none}
+  /* The bar stands ashore as well, and so does this. */
+  .sd[data-hud][data-has-bar][data-has-first] .uc-view-key,.sd[data-hud][data-has-bar][data-has-first] .uc-view-key + button::after {display:none}
 }
 
 /* A plotted route has no station picker. Keep status above the transfer

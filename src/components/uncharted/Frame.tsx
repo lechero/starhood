@@ -702,6 +702,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     {/* The bar of the chart stands in its place ashore as well: nobody goes back aboard to set a clock. */}
     <Show when={!props.ui.watching() && !alongside(props.deck, true)}>
       <Says word="bar" />
+      <Says word="first" when={chapterOf(game())?.n === 1} />
       <nav class="am-tools uc-bar" aria-label="Chart tools">
         <button
           data-tool="view"
@@ -732,7 +733,6 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     </Show>
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
       <Says word="dock" />
-      <Says word="first" when={chapterOf(game())?.n === 1} />
       <button
         class="am-fleet"
         data-tool="jobs"
