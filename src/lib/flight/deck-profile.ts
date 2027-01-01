@@ -85,6 +85,10 @@ export interface DeckGame<State = unknown> {
   docked?(state: State, station: string): number;
   /** What she is called now, when the game lets her be renamed. */
   name?(state: State): string;
+  /** What the line under her name begins with, in place of her class. */
+  line?(state: State): string;
+  /** She lies at a berth from the start, before any crossing has ended at one. */
+  berthed?(state: State): boolean;
   /** Let the game see the clock and where she is. The same state back means nothing changed. */
   tick?(state: State, facts: GameFacts): State;
 }

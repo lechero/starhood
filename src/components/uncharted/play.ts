@@ -16,6 +16,7 @@ import { loadingSeconds, portSkip, portStop, type PortStop, type Skip } from '~/
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { towns } from '~/lib/uncharted/towns';
+import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
@@ -27,7 +28,7 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'port' | 'way' | 'earn' | 'ship' | 'belt' | 'jobs' | 'crew' | 'ledger' | 'story' | 'settings';
+export type BoardId = 'ship' | 'crew' | 'ledger' | 'log' | 'near' | 'way' | 'earn' | 'jobs' | 'belt' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
@@ -57,6 +58,8 @@ export function createUi() {
   // Only a date to compare on the next visit. Never part of flight orders or the save.
   let choice: WindowChoice | undefined;
   const [board, setBoard] = createSignal<BoardId>();
+  const { prefs, keep: keepPrefs, chosen } = createPrefs();
+  const [restarting, setRestarting] = createSignal(false);
   const [selected, watch] = createSignal<number>();
   // A rock near the port that the main view shows in place of the ship.
   const [site, visit] = createSignal<string>();
@@ -190,6 +193,11 @@ export function createUi() {
   };
   return {
     board,
+    prefs,
+    keep: keepPrefs,
+    chosen,
+    restarting,
+    setRestarting,
     settling,
     holdPage,
     aim,

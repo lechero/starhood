@@ -1,6 +1,6 @@
 @keyframes uc-speak {from {opacity:0;translate:0 5px}}
 @keyframes uc-sheen {0% {transform:translateX(-120%)} 24%,100% {transform:translateX(480%)}}
-/* Pip speaks on the deck, ashore, on Status and in the chapter log. */
+/* Pip speaks on the deck, ashore and in the chapter log. */
 @scope (:root) {
 .sd .uc-pip {display:inline-flex;align-items:center;gap:8px;color:#c1beb6;font:550 10.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap}
 .uc-pip img {flex:none;filter:drop-shadow(0 1px 5px #b7bbc245)}

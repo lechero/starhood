@@ -14,7 +14,7 @@ export const WORN_HULL = 0.6;
 export const LOW_STORES = 7;
 
 export interface PortStep extends ShoreAdvice {
-  /** The same step in a few words, for the key on Status. */
+  /** The same step in a few words, for the key on the deck. */
   title: string;
 }
 

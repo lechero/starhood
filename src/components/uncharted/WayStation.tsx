@@ -19,7 +19,7 @@ import './way-station.css';
 
 interface WayProps { deck: DeckFrame; ui: Ui; stop: WayStation }
 
-/** The station with its name, for the Status board and the head of its own. */
+/** The station with its name, for Nearby and the head of its own board. */
 export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: boolean }) {
   return (
     <article class="uc-portcard uc-waycard" style={{ '--ink': props.stop.point.color }}>

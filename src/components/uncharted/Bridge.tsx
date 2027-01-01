@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { PortFooter, ShipState } from './PortFooter';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { PassageQuote } from '~/engine/ship-session';
@@ -64,19 +64,31 @@ export function DockKey(props: Frame & { compact?: boolean }) {
   );
 }
 
+/** The world she circles, where other ships keep the same orbit. */
+export function orbitOf(deck: DeckFrame) {
+  const status = deck.status();
+  if (deck.preview() || status.freeFlight) return;
+  if (status.phase !== 'parked' && status.phase !== 'arrived') return;
+  const world = deck.session().ship.reference.id;
+  if (townOn(world)) return world;
+}
+
+/** Where she can fly in that orbit: back to port from beside another ship, and to every ship she is not beside. */
+export function localStops(deck: DeckFrame, world: string) {
+  const held = deck.status().passage?.to;
+  return [
+    ...(held?.startsWith('fleet/') ? [facilityKey(returnPort(world))] : []),
+    ...callers.filter((c) => c.ship.id === world && c.to !== held).map((c) => c.to),
+  ];
+}
+
 /** Local traffic is a second way into the chart's ordinary Fly to order.
  * Solve only on selection. A quote never advances the ship or opens a room. */
-export function LocalFleet(props: Frame) {
-  const orbit = createMemo(() => {
-    const status = props.deck.status();
-    if (props.deck.preview() || status.freeFlight) return;
-    if (status.phase !== 'parked' && status.phase !== 'arrived') return;
-    const world = props.deck.session().ship.reference.id;
-    if (townOn(world)) return world;
-  });
+export function LocalFleet(props: Frame & { open?: boolean }) {
+  const orbit = createMemo(() => orbitOf(props.deck));
   const held = () => props.deck.status().passage;
   const [expanded, setExpanded] = createSignal<boolean>();
-  const open = () => expanded() ?? !!held()?.to.startsWith('fleet/');
+  const open = () => expanded() ?? (props.open || !!held()?.to.startsWith('fleet/'));
   const game = () => props.deck.played() as Game;
   const hold = () => castOffHold(game());
   const wanted = (captain: Captain) => {
@@ -89,6 +101,16 @@ export function LocalFleet(props: Frame) {
     setError('');
     setQuote(quote()?.to === to ? undefined : props.deck.session().quotePassage(to));
   };
+  // A pod of the ring, or Pip, points at one of them: her quote is open when the board comes up.
+  createEffect(() => {
+    const world = orbit();
+    const to = props.ui.aim();
+    return world && to && localStops(props.deck, world).includes(to) ? to : undefined;
+  }, (to) => {
+    if (!to) return;
+    setExpanded(true);
+    setQuote(props.deck.session().quotePassage(to));
+  });
   const fly = (to: string) => {
     const reason = props.deck.flyTo(to);
     if (reason) return setError(reason);
@@ -106,10 +128,7 @@ export function LocalFleet(props: Frame) {
             </button>
             <Show when={open()}>
               <p>Fly alongside and choose Hard dock to trade, ask for repairs, take a mission or hear rumours.</p>
-              <For each={[
-                ...(held()?.to.startsWith('fleet/') ? [facilityKey(returnPort(world()))] : []),
-                ...callers.filter((c) => c.ship.id === world() && c.to !== held()?.to).map((c) => c.to),
-              ]}>
+              <For each={localStops(props.deck, world())}>
                 {(to) => (
                   <div class="uc-vessel">
                     <button aria-expanded={quote()?.to === to ? 'true' : 'false'} onClick={() => review(to)}>
@@ -389,7 +408,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
         : offer().recipient ? dispatchBrief(offer()) : briefing(game(), who());
       case 'rumours': return bond().privateLead
         ? 'I can put in a word with a buyer for you. Ask for a private lead and I’ll make the call.'
-        : 'Which would you like to hear about? I’ll send the details to Status.';
+        : 'Which would you like to hear about? I’ll put the details in your log.';
       case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your shuttles can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : greeting(game(), who());
@@ -551,7 +570,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
             </Show>
             <Show when={service() === 'repairs'}>
               <Show when={shop()} fallback={
-                <p class="uc-brief">Undock and open Status → Ships in orbit → {tender().ship.name}. Repairs cost {cr(duty(tender()).workshop!.rate)} per point.</p>
+                <p class="uc-brief">Undock and open Nearby → {tender().ship.name}. Repairs cost {cr(duty(tender()).workshop!.rate)} per point.</p>
               }>
                 {(q) => (
                   <>
@@ -638,7 +657,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <Show when={lead()}>
                 {(report) => <CourseKey target={rumourTarget(report(), game().at)} deck={props.deck} ui={props.ui} onLeave={leave} />}
               </Show>
-              <p class="uc-brief">Check Status for your notes. Fresh reports on {day(nextSupply(game()))}.</p>
+              <p class="uc-brief">Your notes are in the log. Fresh reports on {day(nextSupply(game()))}.</p>
             </Show>
             <Show when={service() === 'fuel'}>
               <p class="uc-brief">{cr(delivery().perTonne)} per tonne · {Math.floor(delivery().room).toLocaleString('en-US')} kg space left</p>

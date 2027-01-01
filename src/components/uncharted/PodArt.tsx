@@ -34,6 +34,21 @@ export function PodArt(props: { door: Door; town: Town; station?: StationScene; 
   );
 }
 
+/** A pod of the same ring that is no counter: the ships of this orbit, one of them, or the way back to port. */
+export function OrbitPod(props: { faces: readonly string[]; lamp: string; icon: IconName; port?: boolean }) {
+  return (
+    <div class="uc-pod" aria-hidden="true" style={{ '--lamp': props.lamp }}>
+      <PodRoom door={props.port ? 'harbour' : 'lounge'} />
+      <Show when={props.faces.length}>
+        <div class="uc-pod-host uc-pod-captains" data-count={Math.min(2, props.faces.length)}>
+          <For each={props.faces.slice(0, 2)}>{face => <img src={face} alt="" draggable="false" />}</For>
+        </div>
+      </Show>
+      <div class="uc-pod-sign"><Icon name={props.icon} /></div>
+    </div>
+  );
+}
+
 /** The other three counters share an ivory shell, different instruments and light. */
 function PodRoom(props: { door: Door }) {
   const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : props.door === 'lounge' ? '#ff9ed2' : '#cda1ff';

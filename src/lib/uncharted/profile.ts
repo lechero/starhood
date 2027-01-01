@@ -105,6 +105,8 @@ export const unchartedGame: DeckGame<Game> = {
   warn: courseWarning,
   tick,
   name: (game) => game.name,
+  line: (game) => cr(game.purse),
+  berthed: (game) => !!game.inPort,
 };
 
 export const unchartedProfile: DeckProfile = {
@@ -123,8 +125,8 @@ export const unchartedProfile: DeckProfile = {
   reset: {
     title: 'Restart the game?',
     note:
-      'Her purse, her crew, her upgrades and every deed are lost, and you begin again at Highport with ' + cr(OPENING_PURSE) +
-      '. This can’t be undone. Aurora’s flight on the Admiral page is not touched.',
+      'Her purse, crew, upgrades and deeds are lost, and you begin again at Highport with ' + cr(OPENING_PURSE) +
+      '. This can’t be undone.',
     keep: 'Keep playing',
     go: 'Restart',
   },

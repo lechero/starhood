@@ -6,7 +6,9 @@ import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { Capital } from '~/engine/capital-table';
 import type { SidePath } from '~/engine/course-ink';
 import type { AdmiralSheet } from './AdmiralDock';
+import type { DistanceUnit } from '~/lib/astro/admiral-distance';
 import type { DestinationsProps } from './Destinations';
+import type { ViewTools } from './view-tools';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -51,8 +53,19 @@ export interface DeckFrame {
   helm: { ready(): boolean; shown(): boolean; inHand(): boolean; take(): void };
   /** The fan of stations over the ship's key. The deck keeps it, so it closes when a tray or a sheet opens. */
   fan: { open(): boolean; toggle(): void };
-  /** The View key opens the shortcuts on the chart, or the full camera sheet in other views. */
+  /** The View key opens the captain's own menu on the chart, or her view settings where there is no chart. */
   camera: { open(): boolean; toggle(): void };
+  /** How the chart is looked at, for the settings of the frame. */
+  view: {
+    tools(): ViewTools;
+    units(): DistanceUnit;
+    measure(unit: DistanceUnit): void;
+    /** The place on the zoom rail that the chart shows now. */
+    place(): string | undefined;
+    show(place: string): void;
+    /** From straight above, or tilted. */
+    lie(above: boolean): void;
+  };
   /** Where the course in hand leads, for the course key: its name and its mark. Nothing with no course. */
   mark: () => CourseMark | undefined;
   status: () => DeckStatus;
@@ -133,6 +146,6 @@ export interface DeckFrame {
   /** The strip that reads the leg she is flying. */
   leg: () => JSX.Element;
   tell: (text: string) => void;
-  /** Ask whether to begin again. */
+  /** Begin again. The frame asks first. */
   reset: () => void;
 }

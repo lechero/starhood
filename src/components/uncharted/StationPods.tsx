@@ -3,11 +3,13 @@ import { ShipKey, StationFan, type FanStation } from '~/components/ship/AdmiralD
 import { RingSwitch } from '~/components/ship/RingSwitch';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { LOUNGE, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
+import { captainOf, type Captain } from '~/lib/uncharted/captains';
+import type { WayStation } from '~/lib/uncharted/anchorages';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { captainPicture } from './captain-art';
 import { gaugeReading } from './gauge-reading';
-import { PodArt } from './PodArt';
+import { OrbitPod, PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
 import './berth-menu.css';
@@ -31,8 +33,60 @@ interface Pods {
   enter: (door: Door) => void;
 }
 
+/** The ships in the same orbit, as the last pod of the ring. Ashore there is no such pod. */
+export interface Near {
+  ships: readonly Captain[];
+  /** Somebody there waits for an answer. */
+  waits: boolean;
+  open: () => void;
+}
+
+const nearby = (near: Near) => 'Nearby · ' + (near.ships.length === 1 ? '1 ship' : near.ships.length + ' ships') + ' in this orbit' + (near.waits ? ' · A captain is calling' : '');
+
+/** Off a berth the outer ring holds what lies in the same orbit: the way back to port, and the other ships. */
+export function OrbitPods(props: { open: boolean; stops: readonly string[]; waits?: string; pick: (to: string) => void; all: () => void }) {
+  const seats = createMemo(() => props.stops.slice(0, 6));
+  return (
+    <>
+      <RingSwitch open={props.open} inner="ship controls" outer="ships in this orbit" controls="uc-stations uc-keepers" />
+      <nav id="uc-keepers" aria-label="Ships in this orbit" inert={!props.open} data-open={props.open} style={{ '--seats': seats().length + 1 }}>
+        <For each={seats()}>{(to, i) => {
+          const captain = captainOf(to);
+          const title = captain ? captain.ship.name + ' · Captain ' + captain.name : 'Return to port';
+          return (
+            <button style={{ '--seat': i() }} data-place={captain ? 'ship' : 'port'} data-waits={props.waits === to} aria-label={title} title={title} onClick={() => props.pick(to)}>
+              <OrbitPod faces={captain ? [captain.portrait] : []} lamp={captain ? '#ddd9d2' : '#fec45e'} icon={captain ? 'wren' : 'docking'} port={!captain} />
+              <span>{captain ? captain.ship.name : 'Port'}</span>
+            </button>
+          );
+        }}</For>
+        <button style={{ '--seat': seats().length }} data-place="near" aria-label="Nearby" title="Everything in this orbit" onClick={() => props.all()}>
+          <OrbitPod faces={[]} lamp="#ffd98a" icon="convoy" />
+          <span>Nearby</span>
+        </button>
+      </nav>
+    </>
+  );
+}
+
+/** Moored at a way station the ring has one pod: there is one counter, and nobody else to call on. */
+export function BuoyPod(props: { stop: WayStation; open: boolean; enter: () => void }) {
+  const title = () => props.stop.name + ' · ' + props.stop.role + ' · Fuel, stores and services';
+  return (
+    <>
+      <RingSwitch open={props.open} inner="ship controls" outer="the way station" controls="uc-stations uc-keepers" />
+      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': 2 }}>
+        <button style={{ '--seat': 0.5 }} data-place="way" aria-label={title()} title={title()} onClick={() => props.enter()}>
+          <OrbitPod faces={[]} lamp={props.stop.point.color} icon="fuel" port />
+          <span>{props.stop.name}</span>
+        </button>
+      </nav>
+    </>
+  );
+}
+
 /** The ship and the lift use the same outer ring, down to the room order. */
-export function StationPods(props: Pods & { ashore?: boolean }) {
+export function StationPods(props: Pods & { ashore?: boolean; near?: Near }) {
   const doors = createMemo<Door[]>(() => [...props.town.places, 'office', ...(props.station ? ['lounge' as const] : [])]);
   const faces = createMemo(() => props.open ? props.guests.map(captainPicture) : []);
   const label = (door: Door, waiting: boolean) => {
@@ -48,7 +102,7 @@ export function StationPods(props: Pods & { ashore?: boolean }) {
       <RingSwitch open={props.open} inner={props.ashore ? 'station services' : 'ship controls'} outer="departments"
         controls="uc-stations uc-keepers" />
       <nav id="uc-keepers" aria-label={props.town.name + ' stations'} inert={!props.open}
-        data-open={props.open} style={{ '--seats': doors().length }}>
+        data-open={props.open} style={{ '--seats': doors().length + (props.near ? 1 : 0) }}>
         <For each={doors()}>{(door, i) => {
           const waiting = createMemo(() => props.open && props.waits(door));
           const title = createMemo(() => label(door, waiting()));
@@ -61,6 +115,12 @@ export function StationPods(props: Pods & { ashore?: boolean }) {
             </button>
           );
         }}</For>
+        <Show when={props.near}>{near => (
+          <button style={{ '--seat': doors().length }} data-place="near" data-waits={near().waits} title={nearby(near())} aria-label={nearby(near())} onClick={() => near().open()}>
+            <OrbitPod faces={props.open ? near().ships.map(c => c.portrait) : []} lamp="#ddd9d2" icon="wren" />
+            <span>Nearby<Show when={near().ships.length}>{n => <b> · {n()}</b>}</Show></span>
+          </button>
+        )}</Show>
       </nav>
     </>
   );

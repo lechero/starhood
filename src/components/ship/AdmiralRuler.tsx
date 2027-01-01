@@ -10,8 +10,8 @@ import {
   type AdmiralScale,
   type SmartFit,
 } from '~/engine/admiral-zoom';
-import { AngleIcon, DeckIcon } from './deck-icons';
-import { RingSwitch } from './RingSwitch';
+import { DeckIcon } from './deck-icons';
+import { viewFace, type ViewKey, type ViewTools } from './view-tools';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
 
@@ -33,16 +33,13 @@ export function AdmiralRuler(props: {
   changeUnits: (unit: DistanceUnit) => void;
   battleRadius?: number;
   vertical?: boolean;
+  /** The View menu of a frame: a fan of the captain's own keys round the exact zoom level. */
   camera?: {
     open: boolean;
-    /** The chart is seen from straight above. */
-    above: boolean;
-    /** Go between top down and perspective. */
-    turn: () => void;
+    menu: readonly ViewKey[];
+    tools: ViewTools;
+    /** All of them, and the choice of these. */
     more: () => void;
-    /** Looking from one place towards another. Without `look` this view has no room for it. */
-    looking?: boolean;
-    look?: () => void;
   };
   canRoute: boolean;
   toggleGrid?: () => void;
@@ -93,11 +90,6 @@ export function AdmiralRuler(props: {
   const active = () => smartBand(scale(), props.route);
   const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
   const nextView = () => nextSmartFit(fits(), index(), props.route && !!props.camera);
-  // View's fan names every place the chart can go to, from the ship out to the Sun.
-  const stops = () => {
-    const route = routeFit();
-    return route ? [...fits(), route] : fits();
-  };
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
   const name = () => (props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);
   const selection = () => {
@@ -111,16 +103,10 @@ export function AdmiralRuler(props: {
   const scaleNote = () => level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
-  // In View's fan a name keeps its size while its key shrinks. Elsewhere it is plain text.
-  const Name = (label: { children: string }) => (
-    <Show when={props.camera} fallback={label.children}><span class="ring-name">{label.children}</span></Show>
-  );
   const unitsKey = () => (
     <label class="ad-units" title="Distance units · A light-month is one twelfth of a light-year">
-      <Show when={!props.camera} fallback={<><DeckIcon name="ruler" size={20} /> Units</>}>
-        {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
-        <Glyph name="down" size={11} />
-      </Show>
+      {props.units === 'auto' ? 'Auto' : props.units === 'light' ? 'Light' : props.units === 'au' ? 'AU' : props.units}
+      <Glyph name="down" size={11} />
       <select aria-label="Distance units" value={props.units} onChange={event => props.changeUnits(distanceUnit(event.currentTarget.value))}>
         <option value="auto">Auto · metric and AU</option>
         <option value="light">Auto · light travel</option>
@@ -133,10 +119,7 @@ export function AdmiralRuler(props: {
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-options" data-open={props.camera?.open}
-        style={props.camera && { '--stops': stops().length }} data-stops={props.camera && stops().length}>
-        <Show when={props.camera}>
-          <RingSwitch open={!!props.camera?.open} inner="view tools" outer="places to go" controls="ad-camera" />
-        </Show>
+        style={props.camera && { '--keys': props.camera.menu.length + 1 }}>
         <Show when={props.vertical && !props.camera}>
           <div class="ad-layers">
             <button title={props.gridHold ?? 'Toggle grid at this range'} aria-label="Grid"
@@ -176,7 +159,7 @@ export function AdmiralRuler(props: {
               value={selection()}
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                const fit = value === 'Local' ? scale().localFit : fits().find((item) => item.name === value);
+                const fit = value === 'Local' ? scale().localFit : value === 'Route' ? routeFit() : fits().find((item) => item.name === value);
                 if (fit) return props.frame(fit);
                 props.leave?.();
                 if (value.startsWith('km:')) {
@@ -198,6 +181,7 @@ export function AdmiralRuler(props: {
                       </option>
                     )}
                   </For>
+                  <Show when={props.camera && routeFit()}>{fit => <option value="Route">Route · {fit().range}</option>}</Show>
                 </optgroup>
               </Show>
               <optgroup label="Detailed ranges">
@@ -227,35 +211,29 @@ export function AdmiralRuler(props: {
           </button>
         </div>
         <Show when={props.camera}>
-          <div id="ad-camera" class="ad-camera" role="group" aria-label="View shortcuts" inert={!props.camera?.open}>
-            <For each={stops()} keyed={false}>
-              {(fit, i) => (
-                <button class="ad-stop" style={{ '--i': i }} data-zone={views[fit().name].zone}
-                  title={views[fit().name].title + ' · ' + fit().range}
-                  aria-pressed={active() === fit().name ? 'true' : 'false'} onClick={() => props.frame(fit())}>
-                  <Glyph name={views[fit().name].icon} size={20} /> <Name>{fit().name}</Name>
-                </button>
-              )}
-            </For>
-            <button class="ad-look" title={props.camera?.looking ? 'Back to her own chart' : 'Look from one place towards another'}
-              aria-pressed={props.camera?.looking ? 'true' : 'false'} disabled={!props.camera?.look && !props.camera?.looking}
-              onClick={() => props.camera?.look?.()}>
-              <DeckIcon name="look" size={20} /> Look
-            </button>
-            <button class="ad-grid-key" title={props.gridHold ?? 'Toggle grid at this range'} aria-pressed={active() === 'Local' ? 'true' : 'false'}
-              aria-disabled={props.gridHold ? 'true' : 'false'} onClick={() => props.toggleGrid?.()}>
-              <Glyph name="cube" size={20} /> Grid
-            </button>
-            <button class="ad-angle-key" title={props.camera?.above ? 'Switch to perspective' : 'Switch to top down'}
-              aria-label={props.camera?.above ? 'Top down · Switch to perspective' : 'Tilted · Switch to top down'}
-              onClick={() => props.camera?.turn()}>
-              <AngleIcon above={!!props.camera?.above} size={22} /> {props.camera?.above ? 'Top' : 'Tilt'}
-            </button>
-            {unitsKey()}
-            <button class="ad-more" title="More camera and overlay controls" onClick={() => props.camera?.more()}>
-              <DeckIcon name="layers" size={20} /> More
-            </button>
-          </div>
+          {(camera) => (
+            <div id="ad-camera" class="ad-camera" role="group" aria-label="View menu" inert={!camera().open}>
+              <For each={camera().menu}>
+                {(key, i) => {
+                  const face = viewFace(key);
+                  const tool = () => camera().tools[key];
+                  return (
+                    <button class="ad-tool" data-view={key} style={{ '--i': i(), '--ink': face.ink }}
+                      title={tool().hold ?? face.word} aria-label={key === 'angle' ? (tool().on ? 'Top down · Switch to perspective' : 'Tilted · Switch to top down') : face.name(tool().on)}
+                      aria-pressed={face.once ? undefined : tool().on ? 'true' : 'false'}
+                      aria-disabled={tool().hold ? 'true' : 'false'} onClick={() => tool().press()}>
+                      {face.icon(() => tool().on, 20)}
+                      <span>{face.name(tool().on)}</span>
+                    </button>
+                  );
+                }}
+              </For>
+              <button class="ad-tool ad-more" style={{ '--i': camera().menu.length }} title="Every view setting, and the choice of these keys" onClick={() => camera().more()}>
+                <DeckIcon name="layers" size={20} />
+                <span>More</span>
+              </button>
+            </div>
+          )}
         </Show>
       </div>
       <div class="ad-track" ref={(el) => (track = el)}>

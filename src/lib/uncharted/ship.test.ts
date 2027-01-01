@@ -4,12 +4,19 @@ import { massOf, newGame } from './game';
 import { stow } from './goods';
 import { craftRows, shipRows } from './guide';
 import { tripPairs, tripRow } from './planner';
-import { windfall } from './profile';
+import { unchartedGame, windfall } from './profile';
 import { craftKinds, HEAD_KG, lark, magpie, POD_KG, wren } from './ship';
 import { DEC_2026 } from './test-kit';
 import { sheet } from './upgrades';
 
 const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
+
+it('has her purse under her name, and says when she is docked', () => {
+  const game = newGame(1), deck = unchartedGame;
+  expect(deck.line!(game)).toBe('4,000 cr');
+  expect(deck.berthed!({ ...game, inPort: true })).toBe(true);
+  expect(deck.berthed!({ ...game, inPort: false })).toBe(false);
+});
 
 describe('H1: the ship is one record', () => {
   it('is the ship the game opens with and the ship the deck flies', () => {
