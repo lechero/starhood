@@ -89,7 +89,7 @@ export interface Gallery {
 
 // ── The company ────────────────────────────────────────────────────────
 
-export const sums = ['sold', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'works', 'lost'] as const;
+export const sums = ['sold', 'tugs', 'hire', 'docking', 'ring', 'bought', 'wages', 'fuel', 'lost'] as const;
 export type Sum = (typeof sums)[number];
 export interface Week extends Partial<Record<Sum, number>> {
   n: number;

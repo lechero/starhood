@@ -1,6 +1,7 @@
 import { kitWords } from './bases';
 import { bayIds, type Bay, type BayId, type Gallery, type Stock, type Want } from './company-types';
 import { leftIn, rockUnder, siteOf } from './claims';
+import { papersFor } from './company';
 import { freePods, goodsNames, listPrice, ownPods, stow, unstow } from './goods';
 import { digTo, isDeep, paceOf } from './outposts';
 import { shareOf } from './rocks';
@@ -145,6 +146,7 @@ export function hullHold(game: Game, site: string): string | undefined {
   const deed = deedAt(game, site);
   if (!deed || !hasBay(deed, 'slip', game.at)) return 'A hull is built on a slip.';
   if (deed.gallery!.hull) return deed.gallery!.hull.name + ' is on the slip.';
+  if ((game.oldShips ?? []).length + game.deeds.filter((d) => d.gallery?.hull).length >= papersFor(game)) return 'We have papers for no more ships. A higher rank brings more.';
   const short = goodsIn(HULL_KIT).filter((goods) => inStore(deed.gallery, goods) < HULL_KIT[goods]!);
   if (short.length) return 'The store lacks ' + kitWords(Object.fromEntries(short.map((goods) => [goods, Math.ceil(HULL_KIT[goods]! - inStore(deed.gallery, goods))]))) + '.';
 }

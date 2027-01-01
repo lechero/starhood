@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { bays, balance, deedAt, galleryFor, lacking, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, takeAt, TOWN } from './bays';
-import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lineHold, register, startLine, stopsHold, transfer, VI, worth } from './company';
+import { bays, balance, deedAt, galleryFor, HULL_DAYS, HULL_KIT, lacking, layHull, leaveAt, makes, nameBase, needs, orderBay, peopleIn, restBay, takeAt, TOWN } from './bays';
+import { alerts, basesOf, buyVi, changeStops, charterHold, CHARTER, endLine, lineHold, papersFor, register, startLine, stopsHold, transfer, VI, worth } from './company';
 import { weekNet } from './company-books';
 import { settleCompany } from './company-clock';
 import { bySoon, forecast, suggestLines } from './company-plans';
@@ -148,6 +148,19 @@ describe('a line', () => {
     expect(alerts(now).map((a) => a.id)).not.toContain('loss/' + VI.id);
     while (now.company!.lines[0].loops < 3) now = run(now, 5);
     expect(alerts(now).map((a) => a.id)).toContain('loss/' + VI.id);
+  });
+  test('a hull is built on a slip, for as many ships as there are papers', () => {
+    const { game, site } = company();
+    const deed = deedAt(game, site)!, ready: Game = { ...game, deeds: [{ ...deed, gallery: { bays: [{ id: 'slip', since: START, ready: START }], store: { ...HULL_KIT } } }] };
+    expect(layHull(game, site, 'First')).toHaveProperty('no');
+    const laid = ok(layHull(ready, site, 'First'));
+    expect(deedAt(laid, site)!.gallery!.store).toEqual({});
+    expect(again(laid)).toEqual(laid);
+    const built = run(laid, HULL_DAYS + 1);
+    expect(built.oldShips!.map((s) => s.name)).toContain('First');
+    expect(ok(startLine(built, built.oldShips!.at(-1)!.id, needsThenHome(site))).company!.lines).toHaveLength(1);
+    const many: Game = { ...ready, oldShips: Array.from({ length: papersFor(ready) }, (_, i) => ({ ...ready.oldShips![0], id: 'ship/' + i })) };
+    expect(layHull(many, site, 'One too many')).toEqual({ no: expect.stringContaining('papers') });
   });
   test('refuses what cannot be flown', () => {
     const { game, site } = company();

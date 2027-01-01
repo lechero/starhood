@@ -432,7 +432,9 @@ function develop(game: Game, deed: Deed, list: RoomId[]): Step | 'later' | undef
     return work(game, deed, RIG, 'rig', rigHold(game, deed.site), 'rig', 'Everything is aboard. Raise the rig on ' + name + (count ? ' and we have a ' + (nth[count] ?? 'new') + ' rock at work.' : ' and it digs by itself.'));
   }
   const { price } = works.tug;
-  const wantsTug = !deed.outpost.tug && tugPrice(site) > 0 && weekly(game, deed) > 0;
+  // A ship of ours that calls there brings the ore in, and no tug has to.
+  const called = !!game.company?.lines.some((l) => l.stops.some((s) => s.at === deed.site));
+  const wantsTug = !called && !deed.outpost.tug && tugPrice(site) > 0 && weekly(game, deed) > 0;
   if (deed.outpost.ready > game.at) {
     // Her tug can be ordered as soon as it stands, so that is worth staying for.
     if (!wantsTug || price > spare) return;
