@@ -40,10 +40,10 @@
 .uc-star:active svg {scale:.8}
 .uc-card .uc-ways .uc-go[data-way=restart] {--badge:#4a222b;--badge-ink:#ffb9ab}
 @media (min-width:951px) and (min-height:601px) {
-  /* Under its own key, clear of the zoom rail and the names beside it. */
+  /* Under its own key, clear of the zoom rail, the names beside it and the ship's key. */
   .sd[data-hud] > .am-board.uc-settings {
     left:auto;right:calc(var(--edge-x) + 142px);top:calc(var(--edge-y) + 56px);bottom:auto;
-    width:432px;height:auto;max-height:calc(100dvh - 2 * var(--edge-y) - 76px);
+    width:clamp(400px,50vw - var(--edge-x) - 204px,432px);height:auto;max-height:calc(100dvh - 2 * var(--edge-y) - 76px);
   }
   .uc-tools {grid-template-columns:repeat(3,minmax(0,1fr))}
   .sd[data-hud] .uc-tool > button {min-height:44px}
@@ -51,8 +51,13 @@
   .sd[data-hud] .uc-tool > button:first-child {gap:8px;padding-left:6px}
   .uc-tool i {width:31px;height:31px}
 }
+@media (min-width:951px) and (max-width:1279px) and (min-height:601px) {
+  .sd[data-hud] > .am-board.uc-settings {max-height:calc(100dvh - 2 * var(--edge-y) - 164px)}
+}
 @media (min-width:951px) and (max-width:1179px) and (min-height:601px) {
   .sd[data-hud] > .am-board.uc-settings {right:calc(var(--edge-x) + 60px)}
+  /* It stands where the names of the rail do. */
+  .sd[data-hud]:has(> .uc-settings) .ad-views {visibility:hidden}
 }
 @media (min-width:640px) and (max-height:480px) {
   .sd[data-hud][data-board] > .am-board.uc-settings {grid-template-columns:auto minmax(0,1fr) auto}
