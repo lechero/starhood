@@ -9,8 +9,9 @@ card says why.
 
 Players sign in from the top bar (`src/components/Account.tsx`; in **More** on
 a phone) and come back to the page they left, or from the Captain card in
-Living Sol, `/living?captain`. The flight decks and the encyclopedia hide the
-top bar; a deck's menu brings it back.
+Living Sol, `/living?captain`. The title screen and Uncharted have no top bar
+(`src/components/TopBar.tsx`), and no save that an account would keep. The
+other flight decks and the encyclopedia hide it; a deck's menu brings it back.
 
 ## Switching it on
 

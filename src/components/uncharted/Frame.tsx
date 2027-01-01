@@ -1072,9 +1072,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <div class="uc-scroll">
               <Show when={told()}><p class="uc-told">{told()}</p></Show>
               <ShipStatus deck={props.deck} ui={props.ui} />
-              <p class="uc-more">
-                <a href="/encyclopedia?object=class-magpie">The Magpie in the encyclopedia: her hull from every side, and parts to try</a>
-              </p>
               <For each={depts}>
                 {(dept) => (
                   <details class="uc-reports">
