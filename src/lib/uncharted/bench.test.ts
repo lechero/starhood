@@ -12,6 +12,9 @@ const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
 /** A full bunker at the start: 600 kg, with the stone and the platinum a harvester asks for. */
 const stocked = (game: Game): Game => ({ ...game, bench: { ...game.bench, stock: { metals: 475, basalt: 120, pgm: 5 } } });
 
+/** Her Lark sold, so that one cradle is empty. */
+const room = (game: Game): Game => ({ ...game, craft: game.craft.slice(0, 1) });
+
 describe('H10: the bench', () => {
   it('holds 600 kg, and that is enough material for every item on its list', () => {
     const game = stocked(lying('highport'));
@@ -31,14 +34,14 @@ describe('H10: the bench', () => {
       harvester: 'Needs a second fabricator line.',
     });
     // Fitted for it, each of them can be made from the same 600 kg.
-    const fitted: Game = { ...game, equipment: { rack: true }, upgrades: { mounts: 2, tooling: 2, lines: 1 } };
+    const fitted: Game = { ...room(game), equipment: { rack: true }, upgrades: { mounts: 2, tooling: 2, lines: 1 } };
     for (const id of Object.keys(recipes) as ItemId[]) expect(benchHold(fitted, id), id).toBeUndefined();
     expect(refusal(make(game, 'harvester'))).toContain('Needs a second fabricator line.');
   });
   it('says what material is missing, in kilograms', () => {
     const game = lying('highport');
     expect(benchHold(game, 'patch')).toBe('Needs 30 kg of metal in the bunker. There is 0 kg.');
-    const fitted: Game = { ...game, upgrades: { lines: 1 }, bench: { ...game.bench, stock: { metals: 400 } } };
+    const fitted: Game = { ...room(game), upgrades: { lines: 1 }, bench: { ...game.bench, stock: { metals: 400 } } };
     expect(benchHold(fitted, 'harvester')).toBe('Needs 120 kg of basalt in the bunker.');
     expect(benchHold({ ...fitted, bench: { ...fitted.bench, stock: { metals: 400, basalt: 120 } } }, 'harvester')).toBe('Needs 5 kg of platinum group in the bunker.');
   });
@@ -70,8 +73,9 @@ describe('H10: the bench', () => {
     expect(hoursFor({ ...game, upgrades: { tooling: 2 } }, 'patch')).toBe(1.1);
   });
   it('builds a harvester into an empty cradle once she has two lines', () => {
-    const game: Game = { ...stocked(lying('highport')), upgrades: { lines: 1 } };
-    const made = ok(make(game, 'harvester'));
+    const full: Game = { ...stocked(lying('highport')), upgrades: { lines: 1 } };
+    expect(benchHold(full, 'harvester')).toBe('Needs an empty cradle.');
+    const made = ok(make(room(full), 'harvester'));
     const done = tick(made, facts(24 * HOUR, 'earth', 'parked'));
     expect(done.craft.map((c) => c.kind)).toEqual(['wren', 'harvester']);
     expect(done.craft[1].name).toBe('Harvester One');

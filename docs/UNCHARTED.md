@@ -1,6 +1,6 @@
 # Flying Uncharted
 
-Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 4,000 cr, four officers, a shuttle, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
+Open [Uncharted](/uncharted). You are the captain and owner of one small freighter, a Magpie. She starts at Highport over Earth with 4,000 cr, four officers, two shuttles, two large containers of machinery, 400 kg of fuel and stores for two days. Nobody gives you orders. You carry cargo and passengers between the ports of Sol, buy what she needs with what she earns, and work out to Ceres, where a claim in the belt can be bought and dug. Four ports make the first run: Highport, Shackleton Port, Phobos Yard and Occator Exchange. Five more lie further off, from Mercury to Psyche.
 
 The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the clock work as they do there. What is different is who pays.
 
@@ -8,7 +8,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Wherever a wait can be cut short, the key has this name and is amber. The key for the next step is always the light blue one. With nothing under way the key is dim and opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
 
-During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your Wrens. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
+During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your own. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
 1. In **Papers**, choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left, with one key for the next step. Tap his portrait to fold his advice, and again to bring it back. On a phone the deck starts with the ship, Pip and the clock. The keys for the chart arrive with the first crossing, and two fingers zoom from the start.
 2. Choose **Job board**. Pip has found two jobs for the Moon and lights up the one he means. Choose **Take job** for **Machinery for the slips**, then for **Survey team to the Moon**. They fit together. The round key beside **Take job** opens the details if you want to read them first. You decide whether to sign.
@@ -153,7 +153,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
 5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
-6. **Off the paper.** On the Belt board send the Wren to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
+6. **Off the paper.** On the Belt board send a shuttle to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
 7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
 8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The story leaves five suggestions: the tug, every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
 
@@ -163,27 +163,27 @@ Tap the purse for **Ledger**. Use **Destinations** beside **Helm** or on the **S
 
 Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. The first card is Pip’s next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
-At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a Wren and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
+At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a shuttle and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
 
 Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Earn**, **Local** and **Shuttles** share the same daily work.
 
-While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free Wren and pilot. The fastest available pilot is selected first. Change the pilot to see the new round-trip time. You can also send Wrens from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
+While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free shuttle and pilot. The craft that suits the run and the fastest available pilot are selected first. Change the pilot to see the new round-trip time. You can also send shuttles from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 
-Each of the nine ports shares a daily passenger run and a freight run across its fleet. A Wren carries up to four people or two pods. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
+Each of the nine ports shares a daily passenger run and a freight run across its fleet. You start with two shuttles. The Wren is for cargo: two pods, or up to four people in a cabin module. The Lark is for people: four seats in a cabin of her own, and a round trip a fifth quicker. She takes no pods and no drill pack. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
-The ship’s watch can fly one Wren. Each hired shuttle pilot can fly another. Buy a second Wren at a yard and look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange. With both pilots, a **Cradles** upgrade and three Wrens, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
+The ship’s watch can fly one shuttle. Each hired shuttle pilot can fly another. Look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange, and both your shuttles can be out at once. Both cradles are full from the start, so a third craft needs a **Cradles** upgrade first, or the sale of one you have. With both pilots and three shuttles, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
 
-Compare the captains’ offers. **Send Wren** shows your pay after fuel. Each completed run earns **+1 trust** with the named captain. When other Wrens are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
+Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named captain. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
 
-You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, less with a shuttle pilot. The clock still counts wages and deadlines. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Ledger** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
 
-Sending a Wren from shore keeps the desk open for your next assignment. **In flight** lists your crews, progress and earnings. Choose **Focus** to watch one or **Wait** to advance to its return. **Runs** takes you back to the desk. When the fleet is home, **Returns** shows your receipts. Close the desk to pick up where you left off.
+Sending a shuttle from shore keeps the desk open for your next assignment. **In flight** lists your crews, progress and earnings. Choose **Focus** to watch one or **Wait** to advance to its return. **Runs** takes you back to the desk. When the fleet is home, **Returns** shows your receipts. Close the desk to pick up where you left off.
 
-Sending a Wren from aboard follows it in the flight view. Choose **+ Run** to send the next available Wren. Tap a Wren’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus Wren** follows the shuttle again.
+Sending a shuttle from aboard follows it in the flight view. Choose **+ Run** to send the next one free. Tap a shuttle’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus shuttle** follows the shuttle again.
 
-All the Wrens use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected Wren’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Status**, **Earn** or the captain’s shuttle desk.
+All the shuttles use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected shuttle’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Status**, **Earn** or the captain’s shuttle desk.
 
-At a berth, **Go ashore** takes the port launch while your Wrens are out. If you send a Wren from shore, the port launch takes you back aboard, even if you own just one Wren. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a Wren, then **Ashore** to return to the same room. The ship can cast off once the last Wren is home.
+At a berth, **Go ashore** takes the port launch while your shuttles are out. If you send a shuttle from shore, the port launch takes you back aboard, even if you own just one. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a shuttle, then **Ashore** to return to the same room. The ship can cast off once the last one is home.
 
 **Earn** is among the boards while there is work to find: in port, beside another ship or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 
@@ -304,7 +304,7 @@ In **Postings** or **In hand**, open **Details → Preview route**. The clock st
 
 Highport and Shackleton Port have a direct transfer. For longer trips, **Leave now** means as soon as current work, loading and the launch orbit allow. Navigation checks the fitted drive settings on eight dates, starting today. **Earliest** and **Cheapest** compare the on-time options it found. The prices use the ship’s current load plus this job, the fuel it will burn and the stores it will use. Waiting costs crew wages. Net includes any advance once and allows for late pay, before tips.
 
-Choose a later window to see the local runs that fit. Allow for the trip back, loading and two hours of spare time. Each suggestion stands alone. Wren runs use the shuttle’s own space. The preview sets aside pods, cabins and job slots for work in hand and the proposed job. Reopen the preview after a run or a time skip to check the selected date again.
+Choose a later window to see the local runs that fit. Allow for the trip back, loading and two hours of spare time. Each suggestion stands alone. Shuttle runs use the shuttle’s own space. The preview sets aside pods, cabins and job slots for work in hand and the proposed job. Reopen the preview after a run or a time skip to check the selected date again.
 
 Unsigned quotes assume you sign now. Waiting to sign risks losing a rotating posting. A signed deadline stays fixed. Choosing a window makes no reservation and starts no flight.
 
@@ -327,7 +327,7 @@ Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**
 - **Port prices** compares recorded prices at the ports she has seen, with the day she saw them. The current port comes first.
 - Goods that belong to a job are not yours to sell.
 - The pods come in three lengths. A single takes one place in the racks, a double two and a quad four. All are equally wide and high, so any of them stacks on any other. Bulk goods travel in quads, stores and metals in doubles, small and costly goods in singles. Prices, mass and the count of the hold go by the place: 50 kg each.
-- At a berth you can watch the cargo arm at work. It rides a rail along the racks, lifts each pod you sell out to a tug and sets each one you buy in its place. **In the hold**, under **Ship**, lists the pods of every lot.
+- At a berth you can watch the cargo arm at work. It rides a rail along the racks, lifts each pod you sell out to a tug and sets each one you buy in its place. Under the rail, between the two rows of containers, a lit passage runs the length of the racks. That is how the crew get from the cabins to aft engineering. It is the **Spine passage** on the deck plan. **In the hold**, under **Ship**, lists the pods of every lot.
 - Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
 - Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
 
@@ -423,13 +423,14 @@ Three ports have a claims office. See Claims below for the sites and a worked ex
 | Cradles | 2, for craft up to 25 m |
 | Fabricator | 1 line, tooling 0, a 600 kg bunker |
 | Hull | 60 points |
-| Small craft | One Wren shuttle: 19 m, 4 seats, 2 pods |
+| Small craft | A Wren for cargo: 19 m, 2 pods. A Lark for people: 19 m, 4 seats |
 
 Small craft a yard sells:
 
 | Craft | Length | Price | Yard | |
 | --- | --- | --- | --- | --- |
-| Wren shuttle | 19 m | 1,400 cr | tier 1 | Four seats and two pods. Takes a drill pack. |
+| Wren shuttle | 19 m | 1,400 cr | tier 1 | Two pods, or four seats in a cabin module. Takes a drill pack. |
+| Lark shuttle | 19 m | 1,600 cr | tier 1 | Four seats in a cabin of her own. Flies passengers a fifth quicker. No pods, no drill. |
 | Harvester | 24 m | 3,800 cr | tier 2 | Digs alone and brings four pods a trip. |
 | Light fighter | 21 m | 9,500 cr | tier 3 | One seat and two guns. Raiders count it before they close. |
 
@@ -747,7 +748,7 @@ The registrar’s cabinet holds sixteen sites. Four worlds of the belt also have
 | The Tilt | Pallas | 1,800 km | watched | 6 | 7 h |
 | The Filings | Psyche | 800 km | raided | 7 | 6 h |
 
-1. **Survey** a region. Any Wren can go, with or without a drill. It puts three rocks on the plot each time, or four with the improved sensor suite, and shows the surface, the size and how fast each one turns.
+1. **Survey** a region. Any shuttle can go, with or without a drill. The Lark goes first if she is free, so the Wren stays at hand for the drill. A survey puts three rocks on the plot each time, or four with the improved sensor suite, and shows the surface, the size and how fast each one turns.
 2. **Core** a rock. The Wren needs its drill pack and is gone for four hours. The core says what is inside and how much, to within 30%, or 10% with a prospector aboard.
 3. **File it** under **Finds** at a claims office. The fee is a fifth of what a listed claim like it would cost, 200 cr at least. Rocks round Ceres are filed at Occator Exchange. Rocks round Vesta, Pallas and Psyche can also be filed at Rheasilvia Works. The table at Pallas Freehold keeps no record and files nothing.
 
@@ -789,7 +790,7 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 
 #### See it from outside
 
-Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. With more than one rock round this world, the key with **1 / 3** on it goes to the next. On a keyboard the arrows turn it, **1** to **7** pick what to look at, **N** goes to the next rock and **Esc** goes back to the ship.
+Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Three scout drones come out with you. They circle the rock just above its ground and sweep it with light, and every sweep leaves a line of contours behind. Choose **Scouts** to fly along with the first of them. They are there to look at: what you know about a rock still comes from **Survey** and **Core**. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. With more than one rock round this world, the key with **1 / 3** on it goes to the next. On a keyboard the arrows turn it, **1** to **8** pick what to look at, **N** goes to the next rock and **Esc** goes back to the ship.
 
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 

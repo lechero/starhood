@@ -4,7 +4,7 @@ import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
-import { craftKinds, magpie, wren, POD_KG } from './ship';
+import { craftKinds, lark, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
 import { classes, regionIds, regions } from './rocks';
@@ -39,7 +39,7 @@ export const shipRows = () => [
   row('Cradles', magpie.cradles + ', for craft up to ' + magpie.cradleMetres + ' m'),
   row('Fabricator', magpie.fabricator.lines + ' line, tooling ' + magpie.fabricator.tooling + ', a ' + magpie.fabricator.bunkerKg + ' kg bunker'),
   row('Hull', magpie.hullPoints + ' points'),
-  row('Small craft', 'One ' + wren.class + ' shuttle: ' + wren.metres + ' m, ' + wren.seats + ' seats, ' + wren.pods + ' pods'),
+  row('Small craft', 'A ' + wren.class + ' for cargo: ' + wren.metres + ' m, ' + wren.pods + ' pods. A ' + lark.class + ' for people: ' + lark.metres + ' m, ' + lark.seats + ' seats'),
 ];
 
 export const portRows = () =>

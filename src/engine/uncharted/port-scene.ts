@@ -567,7 +567,7 @@ export function portScene(town: TownId, name: string, ink: string, wake: () => v
   station.sunlight.copy(KEY);
   near.add(station.mesh);
 
-  showWindfall({ pods: spec.pods ?? 12, cradles: ['one', undefined] });
+  showWindfall({ pods: spec.pods ?? 12, cradles: ['one', 'lark'] });
   const she = windfallHull.make(dot);
   she.chart(false);
   she.bells?.(0);

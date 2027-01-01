@@ -8,9 +8,19 @@ import { fitDrill } from '~/lib/uncharted/yard';
 import { cradleLooks } from './cradle-look';
 
 describe('what hangs in her cradles', () => {
-  const game = newGame(1);
+  const full = newGame(1);
+  /** A ship of an older save, with a Wren and no Lark. */
+  const game = { ...full, craft: full.craft.slice(0, 1) };
   const drilling = { ...game, craft: [{ ...game.craft[0], pack: 'drill' as const }] };
 
+  it('shows a Wren and a Lark at the start, and the Lark gone while the captain is ashore', () => {
+    expect(cradleLooks(full, 2, false)).toEqual(['empty', 'lark']);
+    expect(cradleLooks(full, 2, true)).toEqual(['empty', 'away']);
+    // Nobody hangs a cabin on the Wren while there is a Lark to fetch them.
+    const cabins = [{ job: 'x', kind: 'clerk' as const, heads: 1 }];
+    expect(cradleLooks({ ...full, cabins }, 2, false)).toEqual(['empty', 'lark']);
+    expect(cradleLooks({ ...game, cabins }, 2, false)).toEqual(['cabin', undefined]);
+  });
   it('shows the Wren in the first cradle and nothing in the second', () => {
     expect(cradleLooks(game, 2, false)).toEqual(['empty', undefined]);
     expect(cradleLooks(drilling, 2, false)).toEqual(['drill', undefined]);
@@ -21,7 +31,7 @@ describe('what hangs in her cradles', () => {
     expect(cradleLooks(drilling, 2, true)).toEqual(['away', undefined]);
   });
   it('leaves the Wren in her cradle when she returns while the captain is ashore by port launch', () => {
-    const port = lying('shackleton');
+    const port = { ...lying('shackleton'), craft: game.craft };
     const captainAshore = { ...port, call: { ...port.call!, portLaunch: true } };
     expect(cradleLooks(captainAshore, 2, true)).toEqual(['empty', undefined]);
   });
@@ -34,7 +44,7 @@ describe('what hangs in her cradles', () => {
   });
   it('follows a real dig: out of her cradle when she is sent, home when she is recalled or the hold is full', () => {
     // The game's own commands, not a craft marked by hand: a deed bought at Occator, a drill fitted, a dig begun.
-    const rich: Game = { ...lying('occator', 7), purse: 200_000 };
+    const rich: Game = { ...lying('occator', 7), craft: game.craft, purse: 200_000 };
     const id = listing(rich)[0].id;
     const held = ok(fitDrill(ok(payBerth(ok(buyClaim(rich, id)))), 'occator', 0));
     expect(cradleLooks(held, 2, false)).toEqual(['drill', undefined]);

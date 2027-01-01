@@ -80,7 +80,7 @@ const bayX = [0.15, -4.85],
 const lugs = magpieGrip;
 
 // A straight member between two points, square in section.
-function rod(b: HullBuilder, a: Vec3, c: Vec3, r: number, paint: number) {
+export function rod(b: HullBuilder, a: Vec3, c: Vec3, r: number, paint: number) {
   const axis = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
     length = Math.hypot(...axis) || 1,
     [ax, ay, az] = axis.map((v) => v / length);
@@ -100,6 +100,37 @@ function rod(b: HullBuilder, a: Vec3, c: Vec3, r: number, paint: number) {
       p[2] + (u[2] * i + v[2] * j) * r,
     ]);
   b.loft([ring(a), ring(c)], paint);
+}
+
+/** One of a shuttle's four thrusters: a pod with its jet aft, and a running light on the two by the cabin. */
+export function thruster(b: HullBuilder, x: number, y: number, z: number) {
+  spin(
+    b,
+    [x, y, z],
+    [
+      [0, 0.95],
+      [0.3, 0.8],
+      [0.46, 0.4],
+      [0.46, 0.1],
+      [0.46, -0.15],
+      [0.4, -0.78],
+      [0.5, -1.1],
+    ],
+    (k) => (k === 3 ? teal : k > 3 ? slate : pearl),
+    { n: 8 },
+  );
+  spin(
+    b,
+    [x, y, z],
+    [
+      [0.5, -1.1],
+      [0.34, -0.76],
+      [0, -0.72],
+    ],
+    (k) => (k < 1 ? pit : plasma),
+    { n: 8, glow: (k) => (k < 1 ? 0 : 1.7) },
+  );
+  if (x > 0) b.box(x + 0.3, y + Math.sign(y) * 0.48, z, 0.3, 0.1, 0.2, y > 0 ? red : green, 2.2);
 }
 
 function hull() {
@@ -155,9 +186,11 @@ function hull() {
     b.box(x, 0, railTop, 0.2, 2 * railY, 0.2, silver);
     b.box(x, 0, railLow, 0.2, 2 * railY, 0.2, silver);
   }
-  // The after end: a slate tank between the rails and the lamp over it.
+  // The after end: a slate tank on two bearers between the rails, and a lamp on the beam over it.
   block(b, frameAft + 0.75, 0, -0.9, 1, 2.6, 1.3, slate, { n: 8 });
-  b.box(frameAft - 0.02, 0, 1.2, 0.1, 0.8, 0.24, amber, 1.3);
+  for (const z of [-1.3, -0.5]) b.box(frameAft + 0.5, 0, z, 0.24, 2 * railY, 0.16, steel);
+  for (const side of sides) b.box(frameAft + 0.3, side * railY, -0.9, 0.6, 0.18, 1, steel);
+  b.box(frameAft - 0.02, 0, railTop, 0.1, 0.8, 0.16, amber, 1.3);
 
   // The pod clamps, one over each bay: a yoke across the rails and a jaw
   // down each side.
@@ -186,33 +219,7 @@ function hull() {
         z = 0.1;
       b.box(x + 0.1, side * 2.9, z, 0.5, 2.1, 0.2, steel);
       rod(b, [x + 0.1, side * railY, x > 0 ? -1.1 : railLow], [x + 0.1, side * 3.6, z - 0.1], 0.06, slate);
-      spin(
-        b,
-        [x, y, z],
-        [
-          [0, 0.95],
-          [0.3, 0.8],
-          [0.46, 0.4],
-          [0.46, 0.1],
-          [0.46, -0.15],
-          [0.4, -0.78],
-          [0.5, -1.1],
-        ],
-        (k) => (k === 3 ? teal : k > 3 ? slate : pearl),
-        { n: 8 },
-      );
-      spin(
-        b,
-        [x, y, z],
-        [
-          [0.5, -1.1],
-          [0.34, -0.76],
-          [0, -0.72],
-        ],
-        (k) => (k < 1 ? pit : plasma),
-        { n: 8, glow: (k) => (k < 1 ? 0 : 1.7) },
-      );
-      if (x > 0) b.box(x + 0.3, side * 4.53, z, 0.3, 0.1, 0.2, side > 0 ? red : green, 2.2);
+      thruster(b, x, y, z);
     }
 
   // The skids: a runner each side on three legs.

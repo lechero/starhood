@@ -3,7 +3,7 @@ import type { ShuttleFlight } from '../../lib/uncharted/shuttle-flight';
 import { HullBuilder } from '../aurora/mesh';
 import { block, spin } from '../aurora/surfaces';
 import { amber, green, ice, navy, pearl, pit, sides, silver, slate, steel, white } from '../classes/kit';
-import type { makeWren } from './wren';
+import type { ShuttleModel } from './lark';
 
 export function ease(t: number) {
   const x = Math.max(0, Math.min(1, t));
@@ -115,7 +115,7 @@ export function makeLanding(skin: Material, fare: boolean, paint: number) {
     root.add(lift, ram);
     return { lift, ram };
   });
-  function service(flight: ShuttleFlight, wren: ReturnType<typeof makeWren>, pickup: boolean) {
+  function service(flight: ShuttleFlight, wren: Pick<ShuttleModel, 'root' | 'pods'>, pickup: boolean) {
     const active = flight.phase === (pickup ? 'pickup' : 'delivery');
     const t = !active ? 0 : pickup ? flight.t : 1 - flight.t;
     opening.visible = fare && active && t > .04 && t < .97;

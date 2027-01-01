@@ -8,8 +8,10 @@ import { readGame } from './save';
 import { facts, lying, ok, refusal } from './test-kit';
 import { DAY, HOUR, type Game } from './types';
 
-const drilled = (game: Game): Game => ({ ...game, craft: game.craft.map((c) => ({ ...c, pack: 'drill' as const })) });
+const drilled = (game: Game): Game => ({ ...game, craft: game.craft.map((c) => (c.kind === 'wren' ? { ...c, pack: 'drill' as const } : c)) });
 const at = (town: 'occator' | 'rheasilvia' | 'highport' = 'occator', seed = 7) => drilled(ok(payBerth({ ...lying(town, seed), purse: 9_000 })));
+/** What the craft that is out is out for. */
+const errand = (game: Game) => game.craft.find((c) => c.away)?.away;
 /** Let the clock run while she lies where she is. */
 const wait = (game: Game, hours: number, steps = 1) => {
   let next = game;
@@ -19,12 +21,12 @@ const wait = (game: Game, hours: number, steps = 1) => {
 };
 const surveyed = (seed = 7) => {
   const out = ok(survey(at('occator', seed), 'shallows'));
-  return wait(out, (out.craft[0].away!.until - out.at) / HOUR + 0.01);
+  return wait(out, (errand(out)!.until - out.at) / HOUR + 0.01);
 };
 const keeperOf = (game: Game, region: 'shallows' | 'splinters' = 'shallows') => rocksIn(game, region).find((id) => rockOf(id)!.n === 1)!;
 const coredKeeper = (seed = 7) => {
   const out = ok(core(surveyed(seed), keeperOf(surveyed(seed))));
-  return wait(out, (out.craft[0].away!.until - out.at) / HOUR + 0.01);
+  return wait(out, (errand(out)!.until - out.at) / HOUR + 0.01);
 };
 
 describe('surveying a region', () => {
@@ -32,12 +34,14 @@ describe('surveying a region', () => {
     const game = at();
     const out = ok(survey(game, 'shallows'));
     expect(out.purse).toBe(game.purse);
-    expect(out.craft[0].away).toMatchObject({ site: 'region/shallows', task: 'survey', until: game.at + errandHours(game, 'survey', regions.shallows) * HOUR });
+    // The Lark goes to look, and the Wren stays home with the drill.
+    expect(out.craft[0].away).toBeUndefined();
+    expect(out.craft[1].away).toMatchObject({ site: 'region/shallows', task: 'survey', until: game.at + errandHours(game, 'survey', regions.shallows) * HOUR });
     expect(prospectsOf(wait(out, 1)).finds).toEqual([]);
     const back = surveyed();
-    expect(back.craft[0].away).toBeUndefined();
+    expect(errand(back)).toBeUndefined();
     expect(findsAt(back, 'ceres').map((f) => f.id).reverse()).toEqual(rocksIn(back, 'shallows').slice(0, 3));
-    expect(back.log[0].text).toMatch(/^Wren One is back from The Shallows with 3 rocks on the plot: /);
+    expect(back.log[0].text).toMatch(/^Lark One is back from The Shallows with 3 rocks on the plot: /);
     expect(back.tally.shuttleRuns).toBe(game.tally.shuttleRuns + 1);
     expect(back.tally.dug).toBe(0);
   });
@@ -66,14 +70,17 @@ describe('surveying a region', () => {
     expect(surveyHold(at('highport'), 'shallows')).toMatch(/must lie at Ceres/);
     expect(surveyHold(at(), 'splinters')).toMatch(/must lie at Vesta/);
     const out = ok(survey(at(), 'shallows'));
-    expect(surveyHold(out, 'long-drift')).toMatch(/out already/);
+    expect(surveyHold(out, 'long-drift')).toMatch(/One craft out at a time/);
+    const wren = { ...at(), craft: at().craft.slice(0, 1) };
+    expect(ok(survey(wren, 'shallows')).craft[0].away?.task).toBe('survey');
+    expect(surveyHold(ok(survey(wren, 'shallows')), 'long-drift')).toBe('Wren One is out already.');
     expect(craftFor({ ...at(), craft: [] }, 'ceres', false)).toEqual({ index: -1, hold: 'She carries no craft.' });
-    expect(castOffHold(out)).toBe('Wren One is out at The Shallows. Recall it first.');
+    expect(castOffHold(out)).toBe('Lark One is out at The Shallows. Recall it first.');
   });
   it('is called off when she casts off, and nothing is put on the plot', () => {
     const out = ok(survey(at(), 'shallows'));
     const gone = tick(out, facts(out.at + 60, 'ceres', 'burning'));
-    expect(gone.craft[0].away).toBeUndefined();
+    expect(errand(gone)).toBeUndefined();
     expect(prospectsOf(tick(gone, facts(gone.at + 2 * DAY, 'ceres', 'arrived'))).finds).toEqual([]);
   });
 });
@@ -83,6 +90,7 @@ describe('coring a rock', () => {
     const game = surveyed();
     const id = keeperOf(game);
     expect(refusal(core({ ...game, craft: [{ kind: 'wren', name: 'Wren One' }] }, id))).toMatch(/needs a drill pack/);
+    expect(refusal(core({ ...game, craft: game.craft.slice(1) }, id))).toBe('Lark One takes no drill. Send a Wren.');
     expect(refusal(core(game, rocksIn(game, 'long-drift')[0]))).toMatch(/not on the plot/);
     const back = coredKeeper();
     const site = siteOf(id)!;

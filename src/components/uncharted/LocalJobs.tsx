@@ -13,13 +13,15 @@ import type { Ui } from './play';
 import './local-jobs.css';
 
 /** One set of daily clients, whether the captain works from Earn, the
- * shuttle desk, or this counter. Sending a Wren keeps the board open. */
+ * shuttle desk, or this counter. Sending a shuttle keeps the board open. */
 export function LocalJobs(props: { deck: DeckFrame; ui: Ui; pick?: string }) {
   const desk = useShuttleDesk(props);
-  const { game, now, runs, hold, craft, ready, choice } = desk;
+  const { game, now, runs, hold, craft, blocked, ready, choice } = desk;
   const active = createMemo(() => runsOf(game()));
   const selectable = () => ready().freeCradles.length > 1 || ready().freePilots.length > 1;
-  const duration = () => runs()[0]?.seconds ?? 0;
+  /** The longest of them, so a convoy is never missed for the sake of a quicker boat. */
+  const duration = () => Math.max(0, ...runs().map((run) => run.seconds));
+  const chosen = () => { const { cradle } = choice(); return cradle === undefined ? undefined : game().craft[cradle]?.name; };
   const eta = createMemo(() => localWindow(game(), now(), unixMsFromJd(props.deck.status().jd) / 1000, duration()));
   const refresh = () => DAY - now() % DAY;
   const canWait = () => (portStop(game())?.until ?? Infinity) > now() + refresh();
@@ -51,11 +53,11 @@ export function LocalJobs(props: { deck: DeckFrame; ui: Ui; pick?: string }) {
               <img src="/encyclopedia/index/wren.webp" alt="" />
               <div>
                 <small>Orbital shuttle</small>
-                <strong>{craft()}</strong>
+                <strong>{chosen() ?? (ready().freeCradles.length > 1 ? 'Best for the run' : game().craft[ready().cradle]?.name)}</strong>
                 <span>{pilotName(game(), choice().pilot)}</span>
               </div>
               <div>
-                <small>{eta().tomorrow ? 'Back tomorrow' : 'Back at'}</small>
+                <small>{eta().tomorrow ? 'Back tomorrow by' : 'Back by'}</small>
                 <strong>{eta().time}</strong>
                 <span>{remaining(duration())} round trip</span>
               </div>
@@ -90,10 +92,10 @@ export function LocalJobs(props: { deck: DeckFrame; ui: Ui; pick?: string }) {
                   </div>
                 </div>
                 <div class="uc-local-route"><Icon name="docking" size={16} />{run().route}</div>
-                <p>{cr(run().gross)} pay − {cr(run().fuel)} fuel</p>
-                <button disabled={!!hold()} onClick={() => send(run().id)}
-                  aria-label={hold() ? 'Shuttle unavailable' : 'Send ' + craft() + ' for ' + run().load + ' · +' + cr(run().net) + ' after fuel'}>
-                  <Icon name="wren" size={19} />{hold() ? 'Shuttle unavailable' : 'Send ' + craft()}
+                <p>{cr(run().gross)} pay − {cr(run().fuel)} fuel · {remaining(run().seconds)} round trip</p>
+                <button disabled={!!hold() || !!blocked(run())} onClick={() => send(run().id)}
+                  aria-label={hold() ? 'Shuttle unavailable' : blocked(run()) ?? 'Send ' + craft(run()) + ' for ' + run().load + ' · +' + cr(run().net) + ' after fuel'}>
+                  <Icon name="wren" size={19} />{hold() ? 'Shuttle unavailable' : blocked(run()) ?? 'Send ' + craft(run())}
                 </button>
               </article>
             )}</For>

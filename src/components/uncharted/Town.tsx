@@ -25,7 +25,7 @@ import { procurement } from '~/lib/uncharted/procurement';
 import { OfficeDoor, OwnerOffice } from './OwnerOffice';
 import { exchangeNotice } from '~/lib/uncharted/street';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
-import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import { runsOf, shoreBoat } from '~/lib/uncharted/shuttle-roster';
 import { painted } from '~/lib/uncharted/port-kit';
 import { Street } from './Street';
 import { Lounge, LoungeArt, LoungeDoor } from './Lounge';
@@ -164,8 +164,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
     if (!localJobs()) return asked(counter());
     if (runsOf(game()).length) return { text: 'We get paid when the shuttle docks. Until then it’s the pilot’s problem.', skip: true };
-    const runs = shuttleHold(game()) ? [] : shuttleOffers(game());
-    if (runs.length) return { text: 'Local runs use a Wren. They leave our hold and freight contracts untouched.', pick: runs.reduce((a, b) => b.net > a.net ? b : a).id };
+    const runs = shuttleHold(game()) ? [] : shuttleOffers(game()).filter((run) => run.cradle >= 0);
+    if (runs.length) return { text: 'Local runs go by shuttle. They leave our hold and freight contracts untouched.', pick: runs.reduce((a, b) => b.net > a.net ? b : a).id };
   };
   const advice = createMemo((): ShoreAdvice | undefined => {
     const tip = here();
@@ -426,7 +426,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 </For>
               </nav>
               <p class="uc-shuttle">
-                <Icon name="wren" size={18} /> {game().call?.portLaunch ? 'The port launch' : game().craft[0]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
+                <Icon name="wren" size={18} /> {game().call?.portLaunch ? 'The port launch' : game().craft[shoreBoat(game())]?.name ?? 'The shuttle'} is at the lock. {game().name} lies off {town().worldName}.
               </p>
             </Show>
 

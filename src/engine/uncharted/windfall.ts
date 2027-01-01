@@ -33,7 +33,7 @@ import { cargoDeck } from './cargo-handling';
 import { cradleCount, flightSeconds, onCradleFlight, windfallCradles } from './cradles';
 import { bellShutters, nameBoards, ventAt, ventWay, windfallDamage, windfallDress } from './windfall-dress';
 import { smallShipPier } from './small-ship-pier';
-import { makeWren, wrenParts } from './wren';
+import { makeShuttle, shuttleParts } from './lark';
 import { makeShuttleFlight } from './shuttle-flight';
 import { radiatorHeat } from './windfall-heat';
 import { stock, taken } from '../shelf';
@@ -41,7 +41,7 @@ import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } f
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
 // frame the view flies Aurora in. On it ride what her game says of her: the
-// pods in her racks and the arm that lifts them, her Wrens in the cradles with
+// pods in her racks and the arm that lifts them, her shuttles in the cradles with
 // a lamp to each, the guns on her mounts, what the yards have added, what a fight has left and the shell
 // of a shield once she has one. She carries no flight deck and no drill
 // battery, so those answers are empty.
@@ -234,16 +234,16 @@ function make(dot: Texture): PlayerHull {
     worn.set(name, { key, mesh: part });
   }
 
-  // A Wren to each cradle, in metres about her own middle, and a glow for the lamp on its rail.
+  // A shuttle to each cradle, in metres about her own middle, and a glow for the lamp on its rail.
   const boats = new Group();
   boats.name = 'Cradles';
-  const wrens = windfallCradles.map((at) => {
-    const wren = makeWren(material);
-    wren.root.scale.setScalar(1 / magpieMetresPerUnit);
-    wren.root.position.set(...at);
-    wren.root.visible = false;
-    boats.add(wren.root);
-    return wren;
+  const fleet = windfallCradles.map((at) => {
+    const boat = makeShuttle(material);
+    boat.root.scale.setScalar(1 / magpieMetresPerUnit);
+    boat.root.position.set(...at);
+    boat.root.visible = false;
+    boats.add(boat.root);
+    return boat;
   });
   const lampGlow = new SpriteMaterial({ map: dot, color: green, blending: AdditiveBlending, depthWrite: false });
   const glows = windfallCradles.map((_, i) => {
@@ -289,16 +289,16 @@ function make(dot: Texture): PlayerHull {
     timed = false,
     burning = false,
     found = false;
-  // A Wren between her cradle and where she is lost to sight: which way she flies and how far she has come.
-  const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = wrens.map(() => undefined);
+  // A shuttle between her cradle and where she is lost to sight: which way she flies and how far she has come.
+  const flights: ({ way: 'launch' | 'recovery'; t: number } | undefined)[] = fleet.map(() => undefined);
   let before: readonly (CradleLook | undefined)[] | undefined;
   let paidFlights: readonly number[] | undefined;
   const place = (i: number, way: 'launch' | 'recovery', t: number) => {
     const { at, heading } = onCradleFlight(i, way, t);
-    wrens[i].root.position.set(...at);
-    wrens[i].root.rotation.set(0, 0, heading);
+    fleet[i].root.position.set(...at);
+    fleet[i].root.rotation.set(0, 0, heading);
   };
-  /** Move every Wren that is under way. True while one still flies. */
+  /** Move every shuttle that is under way. True while one still flies. */
   function fly(dt: number, still: boolean) {
     let flying = false;
     flights.forEach((flight, i) => {
@@ -312,7 +312,7 @@ function make(dot: Texture): PlayerHull {
       // Out of sight, or home in her clamps.
       flights[i] = undefined;
       place(i, 'launch', 0);
-      wrens[i].root.visible = flight.way === 'recovery';
+      fleet[i].root.visible = flight.way === 'recovery';
     });
     return flying;
   }
@@ -387,9 +387,9 @@ function make(dot: Texture): PlayerHull {
     shielded = !!look.shield;
 
     const cradles = cradleCount[dress.cradles],
-      states = wrens.map((_, i) => (i < cradles ? look.cradles[i] : undefined)),
+      states = fleet.map((_, i) => (i < cradles ? look.cradles[i] : undefined)),
       held = states.map((state) => (state && state !== 'away' ? state : undefined));
-    wrens.forEach((wren, i) => {
+    fleet.forEach((boat, i) => {
       const load = held[i],
         was = before?.[i],
         flown = flights[i];
@@ -406,8 +406,8 @@ function make(dot: Texture): PlayerHull {
       }
       const flight = flights[i];
       if (flight) place(i, flight.way, flight.t);
-      wren.root.visible = !!load || !!flight;
-      if (load) wren.load(load);
+      boat.root.visible = !!load || !!flight;
+      if (load) boat.load(load);
       glows[i].visible = !!load;
     });
     before = states;
@@ -478,7 +478,7 @@ function make(dot: Texture): PlayerHull {
       for (const made of shapes.values()) made.dispose();
       for (const { mesh: part } of worn.values()) part.geometry.dispose();
       worn.clear();
-      for (const wren of wrens) wren.dispose();
+      for (const boat of fleet) boat.dispose();
       lampGlow.dispose();
       shield.geometry.dispose();
       shield.material.dispose();
@@ -514,7 +514,7 @@ export const windfallHull: PlayerHullSpec = {
     if (guns) stock(gunsKey(parts), () => guns);
     yield;
     // One to each cradle, and one that flies around the pier.
-    yield* wrenParts(windfallCradles.length + 1);
+    yield* shuttleParts(windfallCradles.length + 1);
     if (pier.parts) yield* pier.parts(moored);
     yield* ringParts();
   },

@@ -48,7 +48,7 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
     const status = session.snapshot();
     scene.update({ ...frame, status, focus, origin: new Vector3() });
     expect(scene.root.visible).toBe(true);
-    const craft = scene.root.getObjectByName('Wren')!;
+    const craft = scene.root.getObjectByName('Shuttle')!;
     const { phase } = shuttleFlight(trip, status.state.elapsed);
     if (focus) {
       camera.updateMatrixWorld();
@@ -62,8 +62,8 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
     }
     return {
       position: craft.position.clone(), phase,
-      pods: craft.children.filter((m) => m.name.startsWith('Pod') && m.visible).length,
-      cabin: craft.getObjectByName('Passenger cabin')!.visible,
+      pods: craft.getObjectByName('Wren')!.children.filter((m) => m.name.startsWith('Pod') && m.visible).length,
+      cabin: craft.getObjectByName('Lark')!.visible,
     };
   };
   const start = at(0);
@@ -94,7 +94,7 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
 it('switches the camera between two live craft and retires only the returning Wren', () => {
   const game = lying();
   game.crew.push({ id: 'pavo-lindahl', name: 'Pavo Lindahl', station: 'pilot', skill: 2, wage: 9, work: 0 });
-  game.craft.push({ kind: 'wren', name: 'Wren Two' });
+  game.craft = ['Wren One', 'Wren Two'].map((name) => ({ kind: 'wren', name }));
   const [fare, freight] = shuttleOffers(game);
   const first = ok(launchShuttle(game, fare.id, 0));
   const both = ok(launchShuttle(first, freight.id, 0));
@@ -113,7 +113,7 @@ it('switches the camera between two live craft and retires only the returning Wr
     session.ship.sync();
     scene.update({ ...frame, game: tick(both, facts(elapsed, 'earth')), cradle, status: session.snapshot() });
     camera.updateMatrixWorld();
-    const craft = scene.root.getObjectByName('Shuttle ' + (cradle + 1))!.getObjectByName('Wren')!;
+    const craft = scene.root.getObjectByName('Shuttle ' + (cradle + 1))!.getObjectByName('Shuttle')!;
     const point = craft.localToWorld(new Vector3()).project(camera);
     expect(Math.abs(point.x)).toBeLessThan(.01);
     expect(Math.abs(point.y)).toBeLessThan(1);

@@ -897,7 +897,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
-    return Math.max(0, ...shuttleOffers(game(), bridge() ?? local()).map((r) => r.net));
+    return Math.max(0, ...shuttleOffers(game(), bridge() ?? local()).filter((r) => r.cradle >= 0).map((r) => r.net));
   });
   /** The mining desk stands among the boards in the belt, and wherever she is once she owns or found something there. */
   const beltOpen = () => props.ui.board() === 'belt' || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length;
@@ -988,7 +988,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               </button>
               <Show when={work() && (!runsOf(game()).length || earnings())}>
                 <button class="uc-earn" onClick={() => props.ui.setBoard('earn')}>
-                  <Icon name="wren" size={22} /> {runsOf(game()).length ? 'Send another Wren' : 'Earn credits'} <span>{earnings() ? 'Shuttle +' + cr(earnings()) : 'Find work'} ›</span>
+                  <Icon name="wren" size={22} /> {runsOf(game()).length ? 'Send another shuttle' : 'Earn credits'} <span>{earnings() ? 'Shuttle +' + cr(earnings()) : 'Find work'} ›</span>
                 </button>
               </Show>
               <ShuttleReturn deck={props.deck} ui={props.ui} />

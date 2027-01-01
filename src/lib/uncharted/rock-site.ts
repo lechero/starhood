@@ -94,8 +94,8 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
 
 /** A craft that digs loads at the dock, where there is one. */
 export const docks = (look: SiteLook) => look.craft?.task === 'dig' && look.open.includes('dock');
-/** What the camera is turned to: the ground where the work is, or a room on the face of the rock. */
-export type SiteShot = 'rock' | 'works' | RoomId;
+/** What the camera is turned to: one of the scouts that go round the rock, the ground where the work is, or a room on its face. */
+export type SiteShot = 'rock' | 'scouts' | 'works' | RoomId;
 export const siteShot = (look: SiteLook): SiteShot =>
   look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.rig > 0 || look.craft ? 'works' : 'rock';
 
@@ -122,6 +122,7 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
 export function siteAlt(look: SiteLook) {
   const names = look.open.map((id) => rooms[id].name.toLowerCase());
   return look.rock.name + ', ' + look.rock.metres + ' metres of rock over ' + (regions[look.rock.region].near === 'ceres' ? 'Ceres' : siteOf(look.rock.id)?.near ?? 'its world') + '. ' +
+    'Three scout drones go round it and sweep it with light. ' +
     (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
     (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +

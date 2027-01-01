@@ -44,9 +44,9 @@ export const chapters: Chapter[] = [
     title: 'Papers',
     where: 'Highport',
     card:
-      `You bought ${magpie.name} with the money from your aunt’s mine. She’s a second-hand ${magpie.class} freighter, ${magpie.metres} metres long, with a workshop and a Wren shuttle. I’m Pip. I came with the ship.`,
+      `You bought ${magpie.name} with the money from your aunt’s mine. She’s a second-hand ${magpie.class} freighter, ${magpie.metres} metres long, with a workshop and two shuttles. I’m Pip. I came with the ship, and so did two big containers nobody claimed.`,
     orders: [
-      { id: 'ashore', text: 'Go ashore at Highport', hint: 'The Job board has work for the Moon. You can also send the Wren on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
+      { id: 'ashore', text: 'Go ashore at Highport', hint: 'The Job board has work for the Moon. You can also send a shuttle on paid runs from Earn.', go: 'town', met: (g) => g.tally.ashore > 0 },
       {
         id: 'moon-job', text: 'Take a job for the Moon', hint: 'I found two jobs for Shackleton Port. We can carry the machinery and the survey team together.', go: 'jobs',
         met: (g) => g.jobs.some((j) => j.to === 'shackleton') || g.taken.some((id) => id === 'first-survey' || id === 'first-machinery'),
@@ -86,7 +86,7 @@ export const chapters: Chapter[] = [
         met: (g) => g.jobs.some((j) => j.to === 'phobos-yard') || g.hold.some((l) => l.goods === 'propellant' && !l.job),
         moot: (g) => been(g, 'phobos-yard'),
       },
-      { id: 'shuttle', text: 'Launch and recover the shuttle', hint: 'Every trip ashore is flown in the Wren. Go ashore and come back aboard.', go: 'town', met: (g) => g.tally.shuttleRuns > 0 },
+      { id: 'shuttle', text: 'Launch and recover the shuttle', hint: 'Every trip ashore is flown by shuttle. Go ashore and come back aboard.', go: 'town', met: (g) => g.tally.shuttleRuns > 0 },
       { id: 'reach-mars', text: 'Reach Phobos Yard', hint: 'Lay a course for Mars. Count the days against her stores.', go: 'course', to: 'mars', met: (g) => been(g, 'phobos-yard') },
       {
         id: 'mars-paid', text: 'Hand over the Mars cargo', hint: 'Choose Hand over at Phobos Yard’s Job board. The next leg is paid for with this one.', go: 'jobs', at: 'phobos-yard',
@@ -130,9 +130,9 @@ export const chapters: Chapter[] = [
     title: 'Off the paper',
     where: 'The Ceres drift',
     card:
-      'Everyone at the claims office buys from the same cabinet, Captain. The rocks that aren’t in it cost less, because nobody has looked.\n\nThree regions round Ceres are close enough for the Wren. A survey gives us size, colour and spin. A core tells us what’s inside. If it’s worth having, we file it and it’s ours.',
+      'Everyone at the claims office buys from the same cabinet, Captain. The rocks that aren’t in it cost less, because nobody has looked.\n\nThree regions round Ceres are close enough for a shuttle. A survey gives us size, colour and spin. A core tells us what’s inside. If it’s worth having, we file it and it’s ours.',
     orders: [
-      { id: 'survey', text: 'Survey a region round Ceres', hint: 'Open the Belt board and send the Wren to The Shallows. She needs no drill to look.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.length },
+      { id: 'survey', text: 'Survey a region round Ceres', hint: 'Open the Belt board and send a shuttle to The Shallows. She needs no drill to look.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.length },
       { id: 'core', text: 'Bring back a core', hint: 'Pick a rock that turns fast: it is one solid piece. The Wren needs her drill pack for this.', go: 'belt', at: 'occator', met: (g) => !!g.prospects?.finds.some((f) => f.cored) },
       { id: 'file', text: 'Put your own rock on paper', hint: 'When a core shows ore, the registrar at Occator Exchange files the rock in your name.', go: 'claims', at: 'occator', met: (g) => rocks(g).length > 0 },
     ],

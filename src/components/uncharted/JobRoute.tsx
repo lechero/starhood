@@ -173,7 +173,7 @@ export function JobRoute(props: { trip: Trip; deck: DeckFrame; remember: (choice
               <For each={time().work} fallback={<p>{work() ? 'No local runs fit.' : 'Checking local runs…'}</p>}>{item =>
                 <div>
                   <span>{item.title}<b>{cr(item.pay)} {item.shuttle ? 'net' : 'pay'}</b></span>
-                  <small>{item.shuttle ? 'Wren · ' + item.route + ' · ' + span(item.out) + ' round trip'
+                  <small>{item.shuttle ? item.shuttle + ' · ' + item.route + ' · ' + span(item.out) + ' round trip'
                     : item.route + ' · ' + span(item.out) + ' out + ' + span(item.back) + ' back · ' +
                       span(time().usable - item.back) + ' before return'}</small>
                 </div>

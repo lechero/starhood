@@ -5,8 +5,8 @@ import { cameAboard, castOffHold, tick, wentAshore } from './game';
 import { greeting, standing } from './reputation';
 import { readGame } from './save';
 import { tradePods, tradeQuote } from './shipboard';
-import { launchShuttle, shuttleHold, shuttleOffers } from './shuttle';
-import { roster, runsOf } from './shuttle-roster';
+import { launchShuttle, runHold, shuttleHold, shuttleOffers } from './shuttle';
+import { roster, runsOf, shoreBoat } from './shuttle-roster';
 import { balance, facts, lying, ok, refusal } from './test-kit';
 import { DAY, HOUR, townIds, type Game, type TownId } from './types';
 import { buyCraft, craftSale, sellCraft } from './yard';
@@ -141,7 +141,8 @@ it('migrates the single-run book and rejects conflicting reservations', () => {
 });
 
 it('keeps the names on the camera controls unique after a sale', () => {
-  const start = ok(buyCraft(lying(), 'highport', 'wren'));
+  const port = lying();
+  const start = ok(buyCraft({ ...port, craft: port.craft.slice(0, 1) }, 'highport', 'wren'));
   const replaced = ok(buyCraft(ok(sellCraft(start, 'highport', 0)), 'highport', 'wren'));
   expect(replaced.craft.map((c) => c.name)).toEqual(['Wren Two', 'Wren One']);
 });
@@ -189,13 +190,13 @@ it('keeps the ship’s watch selectable and refuses busy, invalid or mining assi
   const out = ok(launchShuttle(shore, first.id, 0, undefined, watch));
   expect(runsOf(out)[0].pilot).toBeUndefined();
   const book = (cradle: number, pilot?: string) => launchShuttle(out, second.id, out.at, undefined, { cradle, pilot, ashore: true });
-  expect(refusal(book(1, 'pavo-lindahl'))).toMatch(/Wren/);
-  expect(refusal(book(-1, 'pavo-lindahl'))).toMatch(/Wren/);
+  expect(refusal(book(1, 'pavo-lindahl'))).toMatch(/shuttle/);
+  expect(refusal(book(-1, 'pavo-lindahl'))).toMatch(/shuttle/);
   expect(refusal(book(2))).toMatch(/pilot/);
   expect(refusal(book(0, 'junia-vale'))).toMatch(/pilot/);
   const mining = restore(out);
   mining.craft[0].away = { site: 'haulani-rim', since: 0, until: DAY, pods: 0, goods: 'ice', pilot: 'ezekiel-moto' };
-  expect(shuttleHold(mining, { cradle: 0, pilot: 'pavo-lindahl' })).toMatch(/Wren/);
+  expect(shuttleHold(mining, { cradle: 0, pilot: 'pavo-lindahl' })).toMatch(/shuttle/);
   expect(shuttleHold(mining, { cradle: 2, pilot: 'ezekiel-moto' })).toMatch(/pilot/);
   const paid = ok(book(2, 'pavo-lindahl'));
   expect(refusal(launchShuttle(paid, first.id, 0, undefined, { cradle: 0, pilot: 'pavo-lindahl' }))).toMatch(/pilot/);
@@ -219,4 +220,58 @@ it('shows only this captain’s pending trust and pays the quoted amount when th
   expect(standing(home, captain).points).toBe(6);
   expect(home.purse).toBe(credits);
   expect(home.crew.slice(-2).map((mate) => mate.work)).toEqual([1, 1]);
+});
+
+it('sends a Lark with people and a Wren with pods, unless the captain says otherwise', () => {
+  const pavo = hires.find((p) => p.id === 'pavo-lindahl')!;
+  const port = lying('shackleton');
+  const start: Game = { ...port, crew: [...port.crew, { id: pavo.id, name: pavo.name, station: 'pilot', wage: 9, skill: 2, work: 0 }] };
+  const [wren, lark] = [0, 1];
+  expect(start.craft.map((c) => c.kind)).toEqual(['wren', 'lark']);
+  const [fare, freight] = shuttleOffers(start);
+  expect([fare.kind, fare.cradle, freight.kind, freight.cradle]).toEqual(['Fare', lark, 'Freight', wren]);
+  // With a cabin of her own she is back a fifth sooner.
+  expect(fare.seconds / freight.seconds).toBeCloseTo(0.8, 3);
+  // Both at once: two boats, the watch and one pilot.
+  const both = restore(ok(launchShuttle(ok(launchShuttle(start, fare.id, 0)), freight.id, 0)));
+  expect(runsOf(both).map((r) => r.cradle).sort()).toEqual([wren, lark]);
+  // A captain may hang a cabin on the Wren, but nobody can hang a pod on a Lark.
+  const byWren = { cradle: wren }, byLark = { cradle: lark };
+  expect(shuttleOffers(start, undefined, byWren).map((r) => r.cradle)).toEqual([wren, wren]);
+  const offers = shuttleOffers(start, undefined, byLark);
+  expect(offers.map((r) => r.cradle)).toEqual([lark, -1]);
+  expect(runHold(start, offers[0], byLark)).toBeUndefined();
+  expect(runHold(start, offers[1], byLark)).toBe('Lark One takes no pods. Choose a Wren.');
+  expect(refusal(launchShuttle(start, freight.id, 0, undefined, byLark))).toBe('Lark One takes no pods. Choose a Wren.');
+  // With the Wren out there is nobody for the pods, and the board still shows them.
+  const out = ok(launchShuttle(start, fare.id, 0, undefined, byWren));
+  const left = shuttleOffers(out);
+  expect(left.map((r) => [r.kind, r.cradle])).toEqual([['Freight', -1]]);
+  expect(runHold(out, left[0])).toBe('Freight needs a Wren. Ours is out.');
+  // No save puts pods on a Lark.
+  const { day, served, runs } = both.shuttle!;
+  const swapped = runs.map((r) => ({ ...r, cradle: r.cradle === wren ? lark : wren }));
+  expect(readGame({ ...both, shuttle: { day, served, runs: swapped } })).toBeUndefined();
+});
+
+it('takes the captain ashore in the Lark, and leaves the Wren in her cradle', () => {
+  const port = lying('shackleton');
+  expect(shoreBoat(port)).toBe(1);
+  expect(shoreBoat({ craft: port.craft.slice(0, 1) })).toBe(0);
+  expect(shoreBoat({ craft: [] })).toBe(-1);
+  const away = { site: 'region/shallows', since: 0, until: 9, pods: 0, goods: 'ice' as const, task: 'survey' as const };
+  const out = (i: number) => ({ ...port, craft: port.craft.map((c, j) => (i === j ? { ...c, away } : c)) });
+  expect(wentAshore(port).call?.portLaunch).toBe(false);
+  expect(wentAshore(out(0)).call?.portLaunch).toBe(false);
+  expect(wentAshore(out(1)).call?.portLaunch).toBe(true);
+});
+
+it('opens a save from before the Lark as it was: one Wren for every run', () => {
+  const port = lying('highport');
+  const old = restore({ ...port, hold: [], craft: [{ kind: 'wren', name: 'Wren One' }] });
+  expect(old.craft).toHaveLength(1);
+  expect(shuttleOffers(old).map((r) => r.cradle)).toEqual([0, 0]);
+  const run = shuttleOffers(old)[0];
+  const home = tick(ok(launchShuttle(old, run.id, 0)), facts(run.seconds, 'earth'));
+  expect(home.purse).toBe(old.purse + run.net);
 });

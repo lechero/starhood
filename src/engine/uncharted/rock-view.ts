@@ -18,6 +18,7 @@ import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
 import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
+import { makeScouts, scanShader, type ScanUniforms } from './scouts';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -27,6 +28,8 @@ import { makeWren } from './wren';
 /** Where the sun and the world stand when the light is good, and what the sky turns about. */
 const SUN = new Vector3(-0.84, -0.34, 0.42).normalize(),
   WORLD = new Vector3(0.2, 0.95, 0.19).normalize(),
+  // Where she lies with us aboard: behind whoever looks at the rock first.
+  SHIP = new Vector3(-0.5, -0.82, 0.28).normalize(),
   AXLE = new Vector3(0.12, 0.74, 0.66).normalize();
 const FOV = 42;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -34,7 +37,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 // ── The ground ─────────────────────────────────────────────────────────
 
-function groundMesh(rock: Rock, form: RockForm, detail: number) {
+function groundMesh(rock: Rock, form: RockForm, detail: number, scan: ScanUniforms) {
   // One ball of triangles, its corners shared, and closer together on top where people work.
   const ball = new IcosahedronGeometry(1, detail).attributes.position;
   const index: number[] = [], known = new Map<string, number>(), xyz: number[] = [], rgb: number[] = [];
@@ -60,17 +63,20 @@ function groundMesh(rock: Rock, form: RockForm, detail: number) {
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(rgb), 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  return new Mesh(geometry, stone(rock));
+  return new Mesh(geometry, stone(rock, scan));
 }
 /** Rock with grit, pits and veins down to a hand’s breadth, so the corners of the mesh never show. */
-function stone(rock: Pick<Rock, 'cls'>) {
+function stone(rock: Pick<Rock, 'cls'>, scan: ScanUniforms) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: rock.cls === 'M' ? 0.62 : 0.96, metalness: rock.cls === 'M' ? 0.34 : 0.02 });
   const vein = { C: '0.10', S: '0.16', M: '0.22', V: '0.30' }[rock.cls];
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
+    Object.assign(shader.uniforms, scan);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;' + scanShader.vertexHead)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;' + scanShader.vertex);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vRock;
+        ${scanShader.head}
         float rHash(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
         float rNoise(vec3 p){
           vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 d=vec2(1.,0.);
@@ -83,6 +89,7 @@ function stone(rock: Pick<Rock, 'cls'>) {
         float seam=smoothstep(.06,.0,abs(rNoise(vRock*.034+31.)-.5));
         diffuseColor.rgb*=.5+.72*broad+.3*mid+.26*fine+.2*grit;
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.9+.02,seam*${vein}*2.);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + scanShader.light)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           float far=length(vViewPosition);
@@ -198,12 +205,15 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
 
   let host: { world: ReturnType<typeof planet>; id: string } | undefined;
   let site: ReturnType<typeof build> | undefined;
-  let shot = '', range = 0, turned = 0, clock = 0, run = 0, skipping: { turns: number } | undefined, last = 0;
-  const pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
+  let shot = '', range = 0, swing = 0, turned = 0, clock = 0, run = 0, skipping: { turns: number } | undefined, last = 0;
+  /** The way a camera looks at a place from outside. */
+  const bearing = (p: Vector3) => Math.atan2(p.x, -p.y);
+  const was = new Vector3(), pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
 
   function build(rock: Rock) {
     const form = rockForm(rock), root = new Group();
-    const ground = groundMesh(rock, form, light ? 34 : 54);
+    const scouts = makeScouts(form, dot);
+    const ground = groundMesh(rock, form, light ? 34 : 54, scouts.scan);
     ground.receiveShadow = ground.castShadow = true;
     const loose = stones(form, rock, ground.material);
     const top = new Group();
@@ -216,16 +226,17 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const dust = makeDust(light ? 260 : 620, rockInks[rock.cls].edge), spray = makeDust(light ? 220 : 480, rockInks[rock.cls].edge);
     top.add(rig.root, pods, dust.points);
     cut.root.add(spray.points);
-    root.add(ground, loose, top, cut.root, wren.root);
+    root.add(ground, loose, top, cut.root, wren.root, scouts.root);
     scene.add(root);
     const scale = roomScale(rock.metres);
     return {
-      rock, form, root, rig, pods, cut, wren, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, rig, pods, cut, wren, scouts, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
         wren.dispose();
         skin.dispose();
+        scouts.dispose();
         this.tug?.flare.material.dispose();
         pods.dispose();
         loose.dispose();
@@ -240,6 +251,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   /** What the camera looks at, from where and from how far. */
   function frame(s: NonNullable<typeof site>, to: SiteShot, bare: boolean) {
     if (to === 'rock') return { at: target.set(0, 0, s.form.half[2] * 0.12), az: -0.42, polar: 1.3, range: s.rock.metres * 1.5 };
+    // Beside a scout and a little behind her, with the ground she scans beyond.
+    if (to === 'scouts') return { at: target.copy(s.scouts.first), az: bearing(s.scouts.first) + 0.62, polar: 1.16, range: 21 };
     // A Wren on bare ground is smaller than a rig.
     if (bare && to === 'works') return { at: target.set(0, 0, s.form.top + 7), az: -0.45, polar: 1.4, range: 62 };
     if (to === 'works' || to === 'shaft') return { at: target.set(0, 0, s.form.top + 17), az: to === 'works' ? -0.3 : 0.34, polar: 1.43, range: to === 'works' ? 92 : 78 };
@@ -376,11 +389,24 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       d.uniforms.wide.value = 0.55;
     }
 
+    // ── The scouts: out from the ship when we come to a rock, and round it for as long as we look ──
+    was.copy(s.scouts.first);
+    s.scouts.fly(clock - s.out, SHIP, reduced);
+
     // ── The camera ──
     const to = frame(s, picture.shot, !look.rig);
     // A rock one may look at from below. Where people stand, one stays over the ground.
-    input.maxPolar = picture.shot === 'rock' ? 2.5 : 1.56;
+    input.maxPolar = picture.shot === 'rock' || picture.shot === 'scouts' ? 2.5 : 1.56;
     input.maxDistance = Math.max(1.6, (s.rock.metres * 2.1) / to.range);
+    if (shot === 'scouts' && picture.shot === shot) {
+      // Along with her, and round the rock as she goes round it.
+      pivot.add(w.copy(s.scouts.first).sub(was));
+      const turn = bearing(s.scouts.first) - bearing(was);
+      swing += Math.atan2(Math.sin(turn), Math.cos(turn));
+    } else if (swing) {
+      input.setAngles(input.azimuth + swing, input.polar);
+      swing = 0;
+    }
     if (shot !== picture.shot) {
       if (!shot || reduced) {
         input.setAngles(to.az, to.polar);
@@ -405,7 +431,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     camera.aspect = aspect;
     const fit = Math.max(tall, (picture.shot === 'rock' ? 0.96 : 0.86) / aspect);
     const distance = range * input.distance * fit;
-    shipOrbit(input.azimuth, input.polar, camera.quaternion);
+    shipOrbit(input.azimuth + swing, input.polar, camera.quaternion);
     camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
     // Never inside the rock.
     const out = camera.position.length(), ground = Math.hypot(...form.at(camera.position.x, camera.position.y, camera.position.z));
@@ -416,6 +442,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    s.scouts.shine(camera.position, (2 * Math.tan((FOV * Math.PI) / 360)) / rect.height);
     heavens.position.copy(camera.position);
     heavens.updateMatrixWorld();
     w.copy(toSun).negate();
@@ -433,7 +460,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const dark = 1 - day;
     lamps[0].position.set(3, -13, form.top + 17);
     lamps[0].intensity = look.rig >= 1 ? 260 + 1100 * dark : raising ? 1300 * dark : craft ? 620 * dark : 0;
-    const beside: RoomId | undefined = cut?.id ?? (picture.shot !== 'rock' && picture.shot !== 'works' ? picture.shot : look.open.at(-1));
+    const beside: RoomId | undefined = cut?.id ?? (picture.shot !== 'rock' && picture.shot !== 'works' && picture.shot !== 'scouts' ? picture.shot : look.open.at(-1));
     if (beside) {
       const { at, out: way } = form.door(beside);
       lamps[1].position.set(at[0] + way[0] * 13, at[1] + way[1] * 13, at[2] + way[2] * 13 + 4);
@@ -455,7 +482,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     }
     if (moving || settling || lighting || skip) return true;
-    return !reduced && (working || !!cut || raising || !!craft || (!!tug && tug.does !== 'loads') || look.open.includes('watch')) && 'ambient';
+    // The scouts are never still.
+    return !reduced && 'ambient';
   };
   return {
     render,

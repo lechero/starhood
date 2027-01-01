@@ -381,6 +381,9 @@ function cradles(c: Ctx, tier: number) {
       }
     }
     c.b.box(at(berth), y, level, 2.4, 2.4, 1, slate);
+    // The winch that works the clamps, on the beam that carries it from end to end of the frame.
+    c.b.box(at(berth), y, level + 0.75, to - from - 1, 0.9, 0.6, steel);
+    slab(c, berth - 2.4, berth + 2.4, y, 3.4, level + 0.5, level + 2.2, steel, { round: 0.6, bevel: 0.5 });
   };
   if (tier >= 1) forward(1);
   if (tier >= 2) forward(-1);

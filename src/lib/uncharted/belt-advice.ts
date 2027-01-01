@@ -15,6 +15,7 @@ import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './room
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
 import { placeName, towns, townOn } from './towns';
+import { isShuttle, shuttles } from './ship';
 import { cr, daysOf, HOUR, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
 import { offerOf } from './upgrades';
 import { DRILL_PACK } from './yard';
@@ -155,7 +156,7 @@ function earn(game: Game, price: number, what: string): Step {
     const text = 'We’re ' + lack + ' short for the ' + what + '. Send ' + game.craft[index].name + ' to dig at ' + siteOf(claim.site)!.name + ' and we’ll sell the ore.';
     return { at: 'aboard', move: 'dig', pick: claim.site, text, lead: text };
   }
-  const text = 'We’re ' + lack + ' short for the ' + what + '. Look for a job here, or send the Wren on a paid run from Shuttles.';
+  const text = 'We’re ' + lack + ' short for the ' + what + '. Look for a job here, or send a shuttle on a paid run from Shuttles.';
   return { at: 'jobs', text, lead: text };
 }
 
@@ -296,7 +297,8 @@ function prospect(game: Game, more?: More): Step | undefined {
   if (!open) return more ? undefined : { at: 'aboard', text: 'Every region here is on the plot. Core what we have not cored yet, or try Vesta.', lead: 'I’d like another look at the plot, Captain. Back aboard, open Belt.' };
   const region = regions[open];
   const again = findsAt(game, game.world).length > 0;
-  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with the Wren. ' + region.word + ' She’s back in ' + errandHours(game, 'survey', region) + ' h.';
+  const goes = game.craft[craftFor(game, region.near, false).index]?.kind, scout = goes && isShuttle(goes) ? goes : undefined;
+  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with ' + (scout ? 'the ' + shuttles[scout].class : 'a shuttle') + '. ' + region.word + ' She’s back in ' + errandHours(game, 'survey', region) + ' h.';
   return { at: 'aboard', move: 'survey', pick: open, text, lead: more ? more.why + 'Back aboard, open Belt and we’ll look for it.' : again ? 'Nothing on the plot is worth a base yet. Let’s look at another region.' : 'The best rocks aren’t in the cabinet, Captain. Back aboard, open Belt and we’ll look for our own.' };
 }
 /** Parts for the next piece of work, or the work itself once they are in the hold. */

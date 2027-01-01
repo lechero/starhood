@@ -66,7 +66,7 @@ export function workOrbit(arrival: Ship) {
   let ship = idle(arrival);
   const income = { shuttle: 0, mission: 0, distress: 0, urgent: 0, trade: 0, costs: 0, net: 0 };
   // One posting, with the station's fuel charge already deducted on return.
-  const run = shuttleOffers(ship.game).sort((a, b) => b.net - a.net)[0];
+  const run = shuttleOffers(ship.game).filter((r) => r.cradle >= 0).sort((a, b) => b.net - a.net)[0];
   ship = applyMove(ship, launchShuttle(ship.game, run.id, ship.game.at));
   ship = wait(ship, run.seconds);
   income.shuttle = ship.game.purse - arrival.game.purse;

@@ -10,6 +10,7 @@ import { buy, freePods, quoteBuy, quoteSell, sell, stow, usedPods } from './good
 import { berthFee, buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, rename } from './harbour';
 import { accept, board, cancel, estimate, firstOffers, handOver, jobHold, load, settlement } from './jobs';
 import { OPENING_PURSE } from './money';
+import { stowage } from './pods';
 import { answers, drawMeeting, fight, payToll, run } from './raiders';
 import { readGame } from './save';
 import { chapterOf, firstBriefing, orders, unread, readCard, leaveStory } from './story';
@@ -29,18 +30,25 @@ const lying = (world = 'earth', seed = 7) => tick(newGame(seed), at(0, world, 'p
 const balance = (game: Game) => OPENING_PURSE + game.ledger.reduce((n, r) => n + r.amount, 0);
 
 describe('the opening', () => {
-  it('starts with the purse, four officers, one Wren and the story at chapter 1', () => {
+  it('starts with the purse, four officers, a shuttle for cargo and one for people, two big containers and the story at chapter 1', () => {
     const game = newGame(1);
     expect(game.purse).toBe(OPENING_PURSE);
     expect(game.crew.map((m) => m.station)).toEqual(['helm', 'tactical', 'operations', 'engineer']);
     expect(wagesPerDay(game)).toBe(34);
-    expect(game.craft).toEqual([{ kind: 'wren', name: 'Wren One' }]);
+    expect(game.craft).toEqual([{ kind: 'wren', name: 'Wren One' }, { kind: 'lark', name: 'Lark One' }]);
+    // Her own to sell, for nothing paid: each fills one container of four places.
+    expect(game.hold).toEqual([{ goods: 'machinery', pods: 8 }]);
+    expect(stowage(game.hold, 0).flat().map((pod) => pod.size)).toEqual([4, 4]);
+    // Selling them is a trade, and not the first ore we ever dug.
+    const sold = ok(sell(lying('moon'), 'shackleton', 'machinery', 8));
+    expect(sold.tally.oreSold).toBe(0);
+    expect(sold.ledger[0].kind).toBe('Trade');
     expect(chapterOf(game)?.title).toBe('Papers');
     expect(sheet(game)).toMatchObject({ pods: 32, cabins: 4, tankKg: 12_000, drives: [1, 1.5], provisionsDays: 120, cradles: 2, hullPoints: 60 });
   });
   it('weighs her frame, her load and the heads aboard', () => {
     const game = newGame(1);
-    expect(massOf(game)).toEqual({ dryKg: 8_000, tankKg: 12_000, cargoKg: 5 * 110, trim: 1.07 });
+    expect(massOf(game)).toEqual({ dryKg: 8_000, tankKg: 12_000, cargoKg: 5 * 110 + 8 * 50, trim: 1.07 });
     const loaded = { ...game, hold: stow([], 'food', 10, 800) };
     expect(massOf(loaded).cargoKg).toBe(5 * 110 + 10 * 50);
   });
@@ -110,7 +118,7 @@ describe('the exchange', () => {
     expect(quoteSell(game, 'highport', 'machinery', 1)).toBeUndefined();
   });
   it('books a deal once, keeps the cost, and never sells a job’s goods', () => {
-    let game = lying();
+    let game: Game = { ...lying(), hold: [] };
     game = ok(buy(game, 'highport', 'machinery', 10));
     expect(usedPods(game)).toBe(10);
     expect(game.purse).toBe(balance(game));
@@ -151,7 +159,7 @@ describe('jobs', () => {
     expect(board(game, 'highport')).toEqual(board(game, 'highport'));
   });
   it('is accepted, loaded, carried and paid once', () => {
-    let game = lying();
+    let game: Game = { ...lying(), hold: [] };
     const offer = firstOffers[1];
     game = ok(accept(game, offer));
     expect(refusal(accept(game, offer))).toMatch(/taken/);
@@ -202,7 +210,8 @@ describe('jobs', () => {
     let game = lying();
     game = ok(load(ok(accept(game, firstOffers[1])), 'first-machinery'));
     game = ok(cancel(game, 'first-machinery'));
-    expect(usedPods(game)).toBe(0);
+    // Only its own pods go back. The machinery she began with is hers.
+    expect(game.hold).toEqual(newGame().hold);
     expect(game.purse).toBe(OPENING_PURSE);
     expect(board(game, 'highport').map((o) => o.id)).toContain('first-machinery');
   });
@@ -315,8 +324,10 @@ describe('the yard and the bench', () => {
     expect(game.purse - mended.purse).toBe(160);
     expect(refusal(repair(mended, 'highport'))).toMatch(/sound/);
   });
-  it('sells a second craft where there is a cradle, and a drill pack for the Wren', () => {
-    const game = { ...lying('moon'), purse: 20_000 };
+  it('sells a craft where there is a cradle, and a drill pack for the Wren', () => {
+    const full = { ...lying('moon'), purse: 20_000 };
+    expect(refusal(buyCraft(full, 'shackleton', 'wren'))).toMatch(/where would you hang her/);
+    const game = { ...full, craft: full.craft.slice(0, 1) };
     const two = ok(buyCraft(game, 'shackleton', 'wren'));
     expect(two.craft).toHaveLength(2);
     expect(game.purse - two.purse).toBe(1_260);
@@ -400,7 +411,7 @@ describe('claims', () => {
     expect(game.purse).toBe(30_000 + game.ledger.reduce((n, r) => n + r.amount, 0));
   });
   it('digs with a drill pack until the hold is full, and never more than is there', () => {
-    let game = { ...lying('ceres'), purse: 30_000 };
+    let game: Game = { ...lying('ceres'), purse: 30_000, hold: [] };
     const s = siteOf('haulani-rim')!;
     game = { ...game, deeds: [{ site: s.id, day: 0, price: s.price, taken: 0, state: 'held' }] };
     expect(refusal(dig(game, 0, s.id))).toMatch(/needs a drill pack/);

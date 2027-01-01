@@ -145,6 +145,21 @@ describe('the deck plan as a drawing', () => {
     }
   });
 
+  it('leads the crew aft between the pods, from the cabin to the stern quarter', () => {
+    const { parts } = deckPlan({ ...all(3), hold: [{ goods: 'machinery', pods: 64 }] });
+    const boxes = (id: string) => parts.find((p) => p.id === id)!.marks.filter((m) => m.is === 'rect');
+    const [side, above] = [boxes('dp-passage').find((m) => m.y < 380 && m.w > 400)!, boxes('dp-passage').find((m) => m.y > 380)!];
+    // The walls of the cabin and of the stern quarter, as the hull is drawn.
+    expect([side.x, side.x + side.w]).toEqual([345, 832]);
+    expect(above.x).toBeLessThan(180);
+    expect(above.x + above.w).toBeGreaterThan(398);
+    const pods = ['dp-racks', 'dp-racks-upper', 'dp-racks-outboard'].flatMap(boxes);
+    expect(pods.length).toBeGreaterThan(20);
+    for (const pod of pods)
+      for (const tube of [side, above])
+        expect(pod.y >= tube.y + tube.h || pod.y + pod.h <= tube.y || pod.x >= tube.x + tube.w || pod.x + pod.w <= tube.x).toBe(true);
+  });
+
   it('draws every pod once from above, as long as it is', () => {
     const game = { ...all(3), hold: [{ goods: 'machinery' as const, pods: 11 }, { goods: 'food' as const, pods: 5 }] };
     const above = deckPlan(game).parts.filter((p) => p.id.startsWith('dp-racks')).flatMap((p) => p.marks)

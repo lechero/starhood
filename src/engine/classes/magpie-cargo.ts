@@ -84,12 +84,16 @@ export function drawPod(c: Ctx, [x, y, z]: Vec3, size: PodSize, goods: GoodsId) 
   // A lettered panel on each long wall, and a seal lamp on the one that looks outboard.
   if (goods !== 'propellant')
     for (const side of sides) c.b.box(at(s0 + 3.5), y + side * (podWide / 2 + 0.06), z + 0.5, 2.4, 0.16, 1.7, tone === white || tone === pearl ? slate : white);
-  c.b.box(at(s1 - 2.6), y + Math.sign(y) * (podWide / 2 + 0.06), z + 1.5, 1, 0.24, 0.6, green, 1.3);
+  // A tank has no wall there: its lamp is on the frame at the end.
+  const tank = goods === 'propellant';
+  c.b.box(at(s1 - (tank ? 1.1 : 2.6)), y + Math.sign(y) * (podWide / 2 + (tank ? 0.3 : 0.06)), z + 1.5, 1, 0.24, 0.6, green, 1.3);
 }
 export const drawCargo = (c: Ctx, pods: readonly Stowed[]) => {
   for (const pod of pods) drawPod(c, podMiddle(pod), pod.size, pod.goods);
 };
 
+/** Where the long rails of the inboard rows end, inside her plating: under the stern quarter, on its deck, and in the cabin. Stations. */
+const moored = { aft: 62, deck: 59, fore: 179 };
 /** The racks a tier of her hold brings. Tier 0 is what the class is built with. */
 export function drawRacks(c: Ctx, tier: number) {
   const frame = (i: number) => firstBay + i * pitch;
@@ -106,7 +110,10 @@ export function drawRacks(c: Ctx, tier: number) {
         // An empty place shows the two bars that lock a pod down.
         if (c.fine) for (const s of [s0 + 0.6, s0 + single - 0.6]) c.b.box(at(s), side * row, -3.9, 0.7, podWide - 0.6, 0.4, amber);
       }
-      tube(c, point(frame(from), side * wall, -4.45), point(frame(to), side * wall, -4.45), 0.5, slate, { seg: 5 });
+      // The inboard rows run on into her: the stern quarter aft, and the corner of the cabin forward.
+      const aft = outer ? frame(from) : moored.aft,
+        fore = outer ? frame(to) : moored.fore;
+      tube(c, point(aft, side * wall, -4.45), point(fore, side * wall, -4.45), 0.5, slate, { seg: 5 });
       // Where no tall post stands from the first there is a stub, with a cap on it.
       for (let i = from; i <= to; i++) {
         if (!outer && (side > 0 ? i <= 6 : true)) continue;
@@ -129,7 +136,11 @@ export function drawRacks(c: Ctx, tier: number) {
         for (const [y, inward] of [[wall, -1], [near, 1]] as const)
           c.b.box(at(s), side * (y + inward * 0.75), upper - podHigh / 2 - 0.3, wide, 1, 0.5, amber);
     }
-    if (side > 0 || outer) tube(c, point(frame(from), side * wall, top), point(frame(to), side * wall, top), 0.42, slate, { seg: 5 });
+    if (side > 0 || outer) {
+      const aft = !outer && !from ? moored.deck : frame(from),
+        fore = !outer && to === bays ? moored.fore : frame(to);
+      tube(c, point(aft, side * wall, top), point(fore, side * wall, top), 0.42, slate, { seg: 5 });
+    }
     if (!outer && side > 0) tube(c, point(frame(from), side * near, top), point(frame(to), side * near, top), 0.34, steel, { seg: 5 });
   }
   if (tier) return;
@@ -141,5 +152,5 @@ export function drawRacks(c: Ctx, tier: number) {
     c.b.box(at(frame(i)), post - 0.55, top + 0.75, 1.2, 0.24, 0.6, lamp, 1.7);
   }
   // A strip of working light under the spine's top chord, seen between the pods.
-  for (let i = 0; i < bays; i += 2) for (const side of sides) c.b.box(at(frame(i) + pitch / 2), side * 0.9, 6.5, 3.4, 0.3, 0.3, ice, 1.1);
+  for (let i = 0; i < bays; i += 2) for (const side of sides) c.b.box(at(frame(i) + pitch / 2), side * 0.5, 6.8, 3.4, 0.4, 0.3, ice, 1.1);
 }

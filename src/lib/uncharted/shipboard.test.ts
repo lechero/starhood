@@ -2,12 +2,12 @@ import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { holdsTrue } from './bar';
 import { callers, captainOf } from './captains';
-import { massOf, newGame, tick } from './game';
+import { massOf, tick } from './game';
 import { buy, freePods, goodsNames, ownCost, ownPods, quoteSell, sell, stow } from './goods';
 import { accept, cancel, estimate, firstOffers, handOver, jobHold, payOf, settlement, WINDOW_DAYS } from './jobs';
 import { readGame } from './save';
 import { askAround, briefing, duty, heardAboard, homePort, localTender, mission, nextSupply, shipGoods, shipRepair, signMission, tradePods, tradeQuote, workshopQuote } from './shipboard';
-import { balance, DEC_2026, facts, ok, refusal, sailTo } from './test-kit';
+import { balance, DEC_2026, facts, ok, refusal, sailTo, unladen } from './test-kit';
 import { towns, typicalBurn, typicalDays } from './towns';
 import { cr, DAY, townIds, type Game } from './types';
 
@@ -33,7 +33,7 @@ describe('local fleets', () => {
       expect(towns[destination].wants).toContain(goods);
       const other = here.find((c) => c !== captain)!;
       const trade = stock.find(([id]) => duty(other).wants.some(([want]) => want === id))!;
-      const game = newGame(99);
+      const game = unladen(99);
       const bought = reload(ok(tradePods(game, captain, trade[0], 1)));
       const sold = ok(tradePods(bought, other, trade[0], 1));
       expect(sold.purse).toBeGreaterThan(game.purse);
@@ -47,7 +47,7 @@ describe('local fleets', () => {
   it('keeps long jobs in range over three years of changing distances and switches to local work in bad windows', () => {
     let diverted = 0;
     for (const captain of callers.filter((c) => duty(c).destination)) {
-      const game = { ...newGame(12, DEC_2026), world: captain.ship.id };
+      const game = { ...unladen(12, DEC_2026), world: captain.ship.id };
       const lane = duty(captain).destination!;
       let crossings = 0;
       for (let day = 0; day < 1095; day += 17) {
@@ -74,7 +74,7 @@ describe('local fleets', () => {
     const to = townIds.find((town) => towns[town].wants.includes(goods))!;
     const seller = callers.find((c) => duty(c).stock.some(([id]) => id === goods))!;
     const buyer = callers.find((c) => duty(c).wants.some(([id]) => id === goods))!;
-    const game = newGame(123);
+    const game = unladen(123);
     const aboard = reload(ok(buy(game, from, goods, 2)));
     const sold = ok(tradePods(aboard, buyer, goods, 2));
     const restocked = reload(ok(tradePods(sold, seller, goods, 1)));
@@ -82,7 +82,7 @@ describe('local fleets', () => {
   });
 
   it('follows scarcity at home while keeping the ship’s own order book', () => {
-    const game = newGame(6);
+    const game = unladen(6);
     const gardener = captainOf('fleet/verdancy')!;
     const price = (g: Game) => tradeQuote(g, gardener, 'filters')!;
     const bought = ok(buy(game, 'phobos-yard', 'filters', 14));
@@ -95,7 +95,7 @@ describe('local fleets', () => {
 
 describe('shipboard trade', () => {
   it('reads legacy saves and rejects fractional or negative order counts', () => {
-    const game = reload(newGame(55));
+    const game = reload(unladen(55));
     expect(game.shipOrders).toBeUndefined();
     const { key, left } = tradeQuote(game, tender, 'ice')!;
     expect(left).toBe(9);
@@ -105,7 +105,7 @@ describe('shipboard trade', () => {
   });
 
   it('settles real pods, mass, margin and stock separately on sister ships', () => {
-    const start = newGame(55);
+    const start = unladen(55);
     const q = tradeQuote(start, tender, 'propellant')!;
     const bought = reload(ok(tradePods(start, tender, 'propellant', q.limit)));
     expect(ownPods(bought, 'propellant')).toBe(q.limit);
@@ -128,7 +128,7 @@ describe('shipboard trade', () => {
   });
 
   it('refuses invalid cargo, short funds, overfilling and another client’s freight', () => {
-    const start = newGame(8);
+    const start = unladen(8);
     for (const n of [-1, 0, 0.1, NaN, Infinity, 42]) expect(refusal(tradePods(start, tender, 'ice', n))).toBeTruthy();
     expect(refusal(tradePods(start, tender, 'pgm', 1))).toBeTruthy();
     expect(refusal(tradePods({ ...start, purse: 0 }, tender, 'ice', 1))).toBeTruthy();
@@ -139,7 +139,7 @@ describe('shipboard trade', () => {
   });
 
   it('credits mined ore only for the player’s own production', () => {
-    const start = newGame(7);
+    const start = unladen(7);
     const game = ok(tradePods({ ...start, hold: stow([], 'ice', 2) }, scout, 'ice', 2));
     expect(game.ledger[0].kind).toBe('Ore');
     expect(game.tally.oreSold).toBe(2);
@@ -150,7 +150,7 @@ describe('shipboard trade', () => {
 
 describe('shipboard repairs', () => {
   it('keeps the hull ceiling, charges, time and credit for the engineer', () => {
-    const start = { ...newGame(3), hull: 24 };
+    const start = { ...unladen(3), hull: 24 };
     expect(workshopQuote(start, scout)).toBeUndefined();
     expect(refusal(shipRepair(start, scout))).toBeTruthy();
     const command = captainOf('fleet/defender')!;
@@ -176,7 +176,7 @@ describe('shipboard repairs', () => {
 
 describe('orders across the docking collar', () => {
   it('settles a short approach with unchanged rounded fuel before taking timed work', () => {
-    const start = { ...newGame(9), inPort: false, world: 'earth', fuel: 400 };
+    const start = { ...unladen(9), inPort: false, world: 'earth', fuel: 400 };
     const parked = { ...facts(70, 'earth', 'parked', 1, 399.7), withShip: true };
     const locked = tick(start, parked);
     expect(locked.at).toBe(70);
@@ -193,7 +193,7 @@ describe('orders across the docking collar', () => {
   });
 
   it('keeps contracted pods separate even when selling the same goods after a reload', () => {
-    const start = newGame(17);
+    const start = unladen(17);
     const job = mission(start, tender);
     const bought = ok(tradePods(start, tender, 'propellant', 2));
     const loaded = reload(finish(ok(signMission(bought, tender, job.id))));
@@ -216,7 +216,7 @@ describe('orders across the docking collar', () => {
       expect(localTender(captain).ship.id).toBe(captain.ship.id);
       const [[goods], [other]] = duty(captain).stock;
       for (let seed = 0; seed < 32; seed++) {
-        const start = { ...newGame(seed), purse: 50000 };
+        const start = { ...unladen(seed), purse: 50000 };
         const bought = ok(tradePods(start, captain, goods, tradeQuote(start, captain, goods)!.left));
         const report = ok(askAround(bought, captain, 'port')).rumours[0];
         const town = townIds.find((id) => report.text.startsWith(towns[id].name + ' '))!;
@@ -230,7 +230,7 @@ describe('orders across the docking collar', () => {
 
   for (const captain of callers) {
     it(captain.ship.name + ' offers both local work and a crossing, pays once and gives two dated leads', () => {
-      const first = newGame(12);
+      const first = unladen(12);
       const destinations = new Set<string>();
       const stories = new Set<string>();
       const market = shipGoods(captain);
@@ -275,7 +275,7 @@ describe('orders across the docking collar', () => {
   }
 
   it('refers a damaged scout visitor to the local slip and quotes its rate', () => {
-    const start = { ...newGame(1), hull: 38 };
+    const start = { ...unladen(1), hull: 38 };
     const contact = captainOf('fleet/clavius')!;
     const report = ok(askAround(start, contact, 'ship')).rumours[0];
     expect(report.text).toContain('Tranquility');
@@ -284,7 +284,7 @@ describe('orders across the docking collar', () => {
   });
 
   it('respects promised space and rejects expired offers', () => {
-    const g = newGame(2);
+    const g = unladen(2);
     const offer = mission(g, tender);
     const booked = ok(accept(g, firstOffers[1]));
     const filled = { ...booked, hold: stow([], 'food', freePods(booked) - 12) };

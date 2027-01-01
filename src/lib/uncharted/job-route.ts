@@ -8,7 +8,7 @@ import { heads, wagesPerDay } from './crew';
 import { castOffHold, massOf } from './game';
 import { fuelCost, portDues } from './harbour';
 import { board, jobHold, jobSpace, lateShare, loadHours, MAX_JOBS, passageExpenses, payOf, WINDOW_DAYS } from './jobs';
-import { HEAD_KG, POD_KG } from './ship';
+import { HEAD_KG, isShuttle, POD_KG, shuttles, type ShuttleKind } from './ship';
 import { shuttleHold, shuttleOffers } from './shuttle';
 import { runsOf } from './shuttle-roster';
 import { towns, USUAL_JD } from './towns';
@@ -47,7 +47,7 @@ export function jobTrip(game: Game, row: Offer | Job, slot?: number | null, driv
   };
   const limits = sheet(game);
   const blocked = here !== from ? 'Return to ' + towns[from].name + ' to load first.'
-    : !signed && jobHold(game, job) || (!job.loaded && job.heads && !game.craft.some(c => c.kind === 'wren' && !c.away)
+    : !signed && jobHold(game, job) || (!job.loaded && job.heads && !game.craft.some(c => isShuttle(c.kind) && !c.away)
       ? 'A shuttle is needed to board passengers.' : undefined);
   const drives = local ? [drive] : [...new Set([drive, ...limits.drives])];
   const days = [0];
@@ -147,25 +147,26 @@ export interface LocalWork {
   title: string;
   route: string;
   pay: number;
-  shuttle: boolean;
+  /** The class of shuttle that flies it. None: she goes herself. */
+  shuttle?: string;
   out: number;
   back: number;
 }
 
-/** One job at a time. A Wren's own seats and pods are independent of the
+/** One job at a time. A shuttle's own seats and pods are independent of the
  * hold. Its quoted time already includes the return to the cradle. */
 export function localWork(trip: Trip): LocalWork[] {
   const { game, from, free, slot, epoch } = trip;
   if (trip.local || trip.blocked || game.call?.town !== from) return [];
-  const work: LocalWork[] = shuttleHold(game) ? [] : shuttleOffers(game).map(run => ({
-    title: run.load, route: run.route, pay: run.net, shuttle: true, out: run.seconds, back: 0,
+  const work: LocalWork[] = shuttleHold(game) ? [] : shuttleOffers(game).filter(run => run.cradle >= 0).map(run => ({
+    title: run.load, route: run.route, pay: run.net, shuttle: shuttles[game.craft[run.cradle].kind as ShuttleKind].class, out: run.seconds, back: 0,
   }));
   const posted = free.slots > 0 ? board(game, from).filter(o => o.pods <= free.pods && o.heads <= free.cabins && !jobHold(game, o)) : [];
   const candidates: (Offer | Job)[] = [...game.jobs, ...posted];
   for (const other of candidates) {
     if (other.id === trip.job.id || other.recipient || !lunar(from, other.to)) continue;
     const loaded = 'loaded' in other && other.loaded;
-    if (!loaded && (other.from !== from || (other.heads && !game.craft.some(c => c.kind === 'wren' && !c.away)))) continue;
+    if (!loaded && (other.from !== from || (other.heads && !game.craft.some(c => isShuttle(c.kind) && !c.away)))) continue;
     const at = trip.occupied + (loaded ? 0 : loadHours(game, other) * HOUR);
     const due = ('taken' in other ? other.taken : game.at) + other.days * DAY;
     try {
@@ -175,7 +176,7 @@ export function localWork(trip: Trip): LocalWork[] {
       if (loaded) home.cargoKg -= other.pods * POD_KG + other.heads * HEAD_KG;
       const back = crossing(epoch, other.to, from, out.slot, { at: out.arrival, drive: 1 }, home, out.startFuel - out.fuelUsed);
       work.push({
-        title: other.title, route: towns[other.to].name, pay: payOf(game, other), shuttle: false,
+        title: other.title, route: towns[other.to].name, pay: payOf(game, other), shuttle: undefined,
         out: out.arrival - trip.occupied, back: back.arrival - out.arrival,
       });
     } catch {

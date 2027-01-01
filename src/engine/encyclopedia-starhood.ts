@@ -1,6 +1,6 @@
 import { classmates, type Fact, type Link } from '~/data/encyclopedia/page';
 import type { Organisation } from '~/data/encyclopedia/organisation';
-import { classArticles, classLengths, wrenArticle } from '~/data/starhood/classes';
+import { classArticles, classLengths, larkArticle, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
@@ -15,7 +15,7 @@ import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
 import { livingSol } from '../lib/world/system';
-import { wren as wrenSheet } from '../lib/uncharted/ship';
+import { lark as larkSheet, wren as wrenSheet } from '../lib/uncharted/ship';
 import { entry, fromArticle, hex, sized, type Entry } from './encyclopedia-entry';
 import { classPage, forcePages, powerPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
@@ -258,12 +258,12 @@ const boats = (Object.keys(workboats) as (keyof typeof workboats)[]).map((id) =>
   });
 });
 
-// The Magpie's own boat. The stage has no model of her yet, so her page is words and her outline.
+// The Magpie's own boats: one for cargo and one for people.
 const wren = fromArticle(wrenArticle, {
   id: 'wren',
   name: wrenSheet.class,
   category: 'Small craft',
-  type: 'Utility shuttle',
+  type: 'Cargo shuttle',
   origin: registry.Magpie.operator,
   universe: 'starhood',
   color: registry.Magpie.paint,
@@ -276,6 +276,24 @@ const wren = fromArticle(wrenArticle, {
   ],
   links: [{ to: classPage('Magpie'), as: 'carried by' }],
   source: { model: 'wren' },
+});
+const lark = fromArticle(larkArticle, {
+  id: 'lark',
+  name: larkSheet.class,
+  category: 'Small craft',
+  type: 'Personnel shuttle',
+  origin: registry.Magpie.operator,
+  universe: 'starhood',
+  color: registry.Magpie.paint,
+  ...sized({ label: 'Length', value: larkSheet.metres, unit: 'm' }),
+  metres: larkSheet.metres,
+  facts: [
+    { label: 'Length', value: larkSheet.metres, unit: 'm' },
+    { label: 'Carries', value: `${larkSheet.seats} passengers` },
+    { label: 'A second one', value: larkSheet.price, unit: 'cr' },
+  ],
+  links: [{ to: classPage('Magpie'), as: 'carried by' }],
+  source: { model: 'lark' },
 });
 
 const round = (n: number, digits = 3) => Number(n.toPrecision(digits));
@@ -320,6 +338,7 @@ export const starhoodEntries: Entry[] = [
   ...classEntries,
   ...boats,
   wren,
+  lark,
   ...stations,
   ...outposts,
   ...portEntries,

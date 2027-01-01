@@ -78,7 +78,7 @@ export function buyCraft(game: Game, town: TownId, kind: CraftKind): Did {
   if (game.craft.length >= sheet(game).cradles) return no(answer(game, town, 'yard', 'cradles', 'Both cradles are taken. A cradle upgrade adds one.'));
   const paid = pay(game, 'Craft', say.booking('craft', { craft: offer.name, town: towns[town].name }), offer.price);
   if ('no' in paid) return no(answer(game, town, 'yard', 'short', paid.no));
-  const prefix = kind === 'wren' ? 'Wren ' : kind === 'harvester' ? 'Harvester ' : 'Fighter ';
+  const prefix = { wren: 'Wren ', lark: 'Lark ', harvester: 'Harvester ', fighter: 'Fighter ' }[kind];
   const name = prefix + names.find((suffix) => !game.craft.some((c) => c.name === prefix + suffix));
   return did({ ...paid.game, craft: [...game.craft, { kind, name }] }, answer(game, town, 'yard', 'craft', name + ' is in the cradle for ' + cr(offer.price) + '.'));
 }

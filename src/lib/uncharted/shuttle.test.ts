@@ -9,11 +9,17 @@ import { homePort, tradeQuote } from './shipboard';
 import { launchShuttle, shuttleOffers } from './shuttle';
 import { manifestOf, shuttleFlight } from './shuttle-flight';
 import { balance, facts, lying, ok, refusal } from './test-kit';
-import { DAY, townIds } from './types';
+import { DAY, townIds, type Game, type TownId } from './types';
 import { fitDrill, sellCraft } from './yard';
 
+/** With one Wren and no Lark, as captains of older saves have it. */
+const solo = (town?: TownId): Game => {
+  const game = lying(town);
+  return { ...game, craft: game.craft.slice(0, 1) };
+};
+
 it.each(townIds)('serves local passenger and freight demand at %s with one Wren', (town) => {
-  let game = lying(town);
+  let game = solo(town);
   const orbit = (at: number) => facts(at, game.world!, 'parked');
   const offers = shuttleOffers(game);
   expect(offers.map((r) => r.kind)).toEqual(['Fare', 'Freight']);
@@ -95,11 +101,11 @@ it('reserves the same daily slots alongside every captain and at the berth', () 
 });
 
 it('guards the craft, launch time and quote, and allows a broke captain to earn the berth', () => {
-  const game = { ...lying(), purse: 0 };
+  const game = { ...solo(), purse: 0 };
   const run = shuttleOffers(game)[0];
   expect(refusal(launchShuttle(game, 'stale', 0))).toBeTruthy();
   expect(refusal(launchShuttle(game, run.id, DAY))).toBeTruthy();
-  expect(refusal(launchShuttle({ ...game, craft: [] }, run.id, 0))).toMatch(/Wren/);
+  expect(refusal(launchShuttle({ ...game, craft: [] }, run.id, 0))).toMatch(/Buy a shuttle/);
   const away = { site: 'claim', since: 0, until: DAY, pods: 0, goods: 'ice' as const };
   expect(refusal(launchShuttle({ ...game, craft: [{ ...game.craft[0], away }] }, run.id, 0))).toMatch(/Recall/);
   const start = ok(launchShuttle(game, run.id, 600));
