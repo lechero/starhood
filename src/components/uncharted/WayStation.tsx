@@ -23,7 +23,7 @@ import './way-station.css';
 
 interface WayProps { deck: DeckFrame; ui: Ui; stop: WayStation }
 
-/** The station with its name, for Nearby and the head of its own board. */
+/** The station with its name, for Nearby. */
 export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: boolean }) {
   return (
     <article class="uc-portcard uc-waycard" style={{ '--ink': props.stop.point.color }}>
@@ -44,8 +44,6 @@ export function WayServices(props: WayProps) {
   const page = createMemo(() => tabs().find((tab) => tab.id === props.ui.wayPage())?.id ?? tabs()[0].id);
   return (
     <div class="uc-office uc-way">
-      <WayCard stop={props.stop} />
-      <p class="uc-way-word">{props.stop.word}</p>
       <Show when={tabs().length > 1}>
         <CounterTabs label={props.stop.name} tabs={tabs()} active={page()} ui={props.ui} onTab={(tab) => { props.ui.setWayPage(tab); }} />
       </Show>
@@ -58,7 +56,6 @@ export function WayServices(props: WayProps) {
       <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.deck.destinations(); }}>
         <Glyph name="compass" size={20} /> Navigation <span>Plot a course <Glyph name="right" /></span>
       </button>
-      <Show when={props.ui.said()}><p class="uc-told uc-way-told" aria-live="polite">{props.ui.said()}</p></Show>
     </div>
   );
 }

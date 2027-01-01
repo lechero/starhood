@@ -23,10 +23,14 @@ import {
   nextSmartFit,
   smartBand,
 } from './admiral-zoom';
+import { PLOT_LIMIT_KM } from './plot-ruler';
 import { rings } from './ship-tactical';
 
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
+// The ruler while the helm is in hand: the chart comes all the way in to the flight scene.
+const charted = (orbit: typeof earth, distance: number, fit = 0) =>
+  admiralZoom(orbit, distance, 0, fit, 1, 0, 0, ADMIRAL_FORMATION, 0, 'auto', false, true);
 
 it('reopens the Local course beyond the ring at the size of the move and returns to ordinary fits on recall', () => {
   const zoom = admiralZoom(earth, 42000, 0, 0, 1, 0, 48000);
@@ -51,7 +55,7 @@ it('keeps the flagship overview on the ruler beside a close battle and coalesces
 
 it('runs the ruler through the handoff around a ring: the chart picks up at the range the flight scene ends on', () => {
   for (const fit of [0, 4, 17.5, 32]) {
-    const zoom = admiralZoom(earth, altitude, 0, fit);
+    const zoom = charted(earth, altitude, fit);
     const first = zoom.levels.findIndex((level) => level.name === 'Vicinity');
     const edge = first - 1;
     expect(zoom.edge).toBe(edge);
@@ -105,7 +109,7 @@ it('keeps gestures and fine steps continuous when a distant ship loses its local
     [1e8, 'Inner Sol'],
   ] as const) {
     for (const fit of [0, 4, 17.5, 32]) {
-      const zoom = admiralZoom(earth, distance, 0, fit);
+      const zoom = charted(earth, distance, fit);
       const i = zoom.levels.findIndex((level) => level.name === chart);
       const sector = i - 1;
       expect(zoom.levels[sector].name).toBe('Theater');
@@ -402,7 +406,7 @@ it('gives every weapon and sensor range to the chart: the flight scene ends insi
   const nearest = Math.min(...rings.map((ring) => ring.km));
   expect(ADMIRAL_THEATER).toBeLessThan(nearest);
   for (const hostDistance of [altitude, 180_000]) {
-    const scale = admiralZoom(earth, hostDistance, 0);
+    const scale = charted(earth, hostDistance);
     // The last stop of the flight scene, at the ring and in free flight alike.
     expect(scale.levels[scale.edge]).toMatchObject({ name: 'Theater', zone: 'tactical' });
     expect(scale.range(scale.edge)).toBe(ADMIRAL_THEATER);
@@ -445,7 +449,7 @@ it('exposes metre distances for small craft without changing the hull and format
 });
 
 it('closes on the followed ship through Quadrant and Vicinity before the chart gives way to the flight scene', () => {
-  const zoom = admiralZoom(earth, altitude, 0);
+  const zoom = charted(earth, altitude);
   const names = zoom.levels.map((l) => l.name);
   const ring = names.indexOf('Stations');
   expect(names.slice(ring - 3, ring + 1)).toEqual(['Theater', 'Vicinity', 'Quadrant', 'Stations']);
@@ -492,7 +496,7 @@ it('closes on the followed ship through Quadrant and Vicinity before the chart g
 });
 
 it('names every notch after the nearest stop of its own instrument', () => {
-  const zoom = admiralZoom(earth, altitude, 0);
+  const zoom = charted(earth, altitude);
   const name = (mode: Parameters<typeof zoom.read>[0], distance: number) => zoom.read(mode, distance).current.name;
   expect(name('ship', 0.575)).toBe('Hull');
   expect(name('ship', 0.85)).toBe('Ship');
@@ -518,19 +522,19 @@ it('names every notch after the nearest stop of its own instrument', () => {
 });
 
 it('offers a close-up only inside the ring and only where it stays clear of the flight scene', () => {
-  const outside = admiralZoom(earth, earth.stations + 1, 0);
+  const outside = charted(earth, earth.stations + 1);
   expect(outside.levels.map((l) => l.name)).not.toEqual(expect.arrayContaining(['Vicinity', 'Quadrant', 'Stations']));
   expect(outside.chartNear).toBeCloseTo(chartZoom(earth, ADMIRAL_THEATER));
   // Luna's ring is tight: a third of it clears the theater, a ninth would not.
   const luna = { stations: 4800, system: 505000, limit: 12 * AU_KM };
-  const moon = admiralZoom(luna, 2400, 0).levels.map((l) => l.name);
+  const moon = charted(luna, 2400).levels.map((l) => l.name);
   expect(moon.slice(moon.indexOf('Theater'), moon.indexOf('Stations') + 1)).toEqual([
     'Theater',
     'Quadrant',
     'Stations',
   ]);
   const rock = { stations: 410, system: 4100, limit: AU_KM };
-  const psyche = admiralZoom(rock, 180, 0);
+  const psyche = charted(rock, 180);
   expect(psyche.levels.map((l) => l.name)).not.toEqual(expect.arrayContaining(['Vicinity', 'Quadrant']));
   // No named close-up fits, and the chart still closes to where the flight scene ends.
   expect(psyche.levels[psyche.edge].name).toBe('Approach');
@@ -554,6 +558,79 @@ it('offers a close-up only inside the ring and only where it stays clear of the 
       last = span;
     }
   }
+});
+
+it('carries the Fleet view on to the first chart while there is no fight', () => {
+  const zoom = admiralZoom(earth, altitude, 0);
+  const names = zoom.levels.map((l) => l.name);
+  const edge = names.indexOf('Perimeter');
+  expect(zoom.edge).toBe(edge);
+  expect(names.slice(edge - 3, edge + 2)).toEqual(['Theater', 'Vicinity', 'Quadrant', 'Perimeter', 'Stations']);
+  expect(zoom.range(edge)).toBeCloseTo(PLOT_LIMIT_KM, 6);
+  // Every notch on the way out is the Fleet view, and the last one is the chart at nearly the same range.
+  let reading = zoom.read('tactical', ADMIRAL_THEATER);
+  for (let notches = 0; reading.position < edge - 1e-6; notches++) {
+    expect(notches).toBeLessThan(40);
+    const pose = zoom.lens(stepAdmiral(reading, 1, true));
+    expect(pose.mode).toBe('tactical');
+    expect(pose.distance / zoom.range(reading.position)).toBeLessThan(1.5);
+    reading = zoom.read(pose.mode, pose.distance);
+    expect(smartBand(reading, false)).toBe('Fleet');
+  }
+  const over = zoom.lens(stepAdmiral(reading, 1, true));
+  expect(over.mode).toBe('navigation');
+  expect(orbitReach(earth, over.distance) / PLOT_LIMIT_KM).toBeLessThan(1.1);
+  const back = stepAdmiral(zoom.read('navigation', over.distance), -1, true);
+  expect(zoom.lens(back).mode).toBe('tactical');
+  expect(zoom.lens(back).distance).toBeCloseTo(PLOT_LIMIT_KM, 6);
+  // In a fight, or with the helm in hand, the flight scene ends where it always did.
+  for (const other of [admiralZoom(earth, altitude, 0, 18), charted(earth, altitude)])
+    expect(other.range(other.edge)).toBe(ADMIRAL_THEATER);
+});
+
+it('never lets the Fleet view reach past the first chart of a small world', () => {
+  for (const stations of [410, 1500, 3100, 4800, 9300, 27121, 160000]) {
+    const scale = { stations, system: stations * 12, limit: 12 * AU_KM };
+    const zoom = admiralZoom(scale, stations / 2, 0);
+    const reach = zoom.range(zoom.edge);
+    expect(reach, String(stations)).toBeLessThan(stations);
+    expect(reach, String(stations)).toBeLessThanOrEqual(PLOT_LIMIT_KM + 1e-6);
+    if (stations > 1500 && stations <= 27121) expect(stations / reach, String(stations)).toBeLessThan(1.2);
+    for (let i = 1; i < zoom.levels.length; i++) {
+      expect(zoom.range(i), stations + ' ' + zoom.levels[i].name).toBeGreaterThan(zoom.range(i - 1));
+      expect(zoom.levels[i].tick, stations + ' ' + zoom.levels[i].name).toBeGreaterThan(zoom.levels[i - 1].tick);
+    }
+  }
+});
+
+it('opens the Fleet view wider in open space, up to the next chart or a whole astronomical unit', () => {
+  const between = admiralZoom(earth, 200_000, 0);
+  expect(between.adrift).toBe(true);
+  expect(between.range(between.edge)).toBeGreaterThan(400_000);
+  expect(between.range(between.edge)).toBeLessThan(earth.system);
+  const deep = admiralZoom({ ...earth, system: 3 * AU_KM }, 2 * AU_KM, 0);
+  expect(deep.range(deep.edge)).toBeLessThanOrEqual(AU_KM);
+  expect(deep.range(deep.edge)).toBeGreaterThan(10_000_000);
+  // The same distance from a world she is at keeps the closer limit.
+  const held = admiralZoom(earth, 200_000, 0, 0, 1, 0, 0, ADMIRAL_FORMATION, 0, 'auto', false, false, false);
+  expect(held.range(held.edge)).toBeCloseTo(PLOT_LIMIT_KM, 6);
+});
+
+it('opens the chart for the Orbit button where the Fleet view has the same range', () => {
+  const luna = { stations: 7396, system: 505000, limit: 12 * AU_KM };
+  const zoom = admiralZoom(luna, 178_000, 0, 0, 1, 15_000);
+  const orbit = zoom.read('tactical', 4).fits.find((fit) => fit.name === 'Orbit')!;
+  if (orbit.position > zoom.edge) return expect(zoom.lens(orbit.position).mode).toBe('navigation');
+  expect(zoom.framed(orbit.position)).toBe(true);
+  expect(zoom.framed(orbit.position + 0.2)).toBe(false);
+  expect(zoom.lens(orbit.position).mode).toBe('tactical');
+  const pose = zoom.lens(orbit.position, true);
+  expect(pose.mode).toBe('navigation');
+  // Going back in the history of views finds the chart again, not the Fleet view.
+  const reading = zoom.read(pose.mode, pose.distance);
+  expect(reading.place.chart).toBe(true);
+  expect(smartBand(reading, false)).toBe('Orbit');
+  expect(zoom.read('tactical', zoom.range(orbit.position)).place.chart).toBeUndefined();
 });
 
 it('gives a fight wider than the flight scene a stop among the charts', () => {

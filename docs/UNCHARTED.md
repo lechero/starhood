@@ -26,11 +26,26 @@ The story card on the deck names the next step and takes you to the right desk. 
 
 Tap the ship button to open your ship controls. The ring around × shows your hull on the left and your fuel on the right, and either turns red when it runs low. Tap anywhere in the ring to close.
 
-While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The last pod, **Nearby**, lists everyone at the berths and in the same orbit. The harbour button beside Pip, or **Go ashore** on that board, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
+On the inner ring your crew sit at their desks, each in a room of the ship. Tap one and the fan folds in, then opens again as the ring of that desk, with whoever works there in the middle. Its pods lead straight to what lies on the desk:
+
+| Desk | Who is there | What lies on it |
+| --- | --- | --- |
+| **Helm** | the pilot | Fuel, the drive and your mass, **Plot a course** and **Take the helm** (**H**) |
+| **Nav** | Pip | Opens the ring of **Navigation** |
+| **Tactical** | the gunnery officer | Hull, ammunition and decoys, the odds in a fight, how far our heat shows, **Run quiet** |
+| **Engineer** | the engineer | **Ship**: supplies, space aboard, papers and the deck plan. **Bench**: the bunker and what can be made |
+| **Ops** | the operations officer | **Purse** (**E**), **Hold** with the cradles, **Jobs**, **Shuttles** and **Belt** |
+| **Crew** | two of the crew | **Crew**, **Story** (**M**) and **News** with the ship’s log |
+
+A desk looks like a counter ashore. Whoever works there says what matters on the page you are on, and answers when you give an order. The dots show their skill. At the foot of each officer’s page stand what they bring to the ship and the refits of their department. Somebody you hired for the work does it in place of the officer: a shuttle pilot has the shuttles, a prospector the belt, a steward the quarters. A desk without anybody shows an empty room, and the page says what that costs you. A gold light on a pod means something there will not wait. The arrow at the top left goes back to the ring.
+
+While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. A gold light marks work waiting for you. Tap a pod or a key and the fan folds in, then opens again as a full ring for that place alone. Its pods are what you can do there, each with the figure that matters, such as the fuel aboard or the jobs posted. Tap one to go straight to it, or the gold key in the middle to walk in at the front. The round keys at the foot of the ring go to the next department on either side, or to the next desk of your own. The ship button, now an arrow, and **Esc** lead back to the fan. On a keyboard the arrow keys go round the ring, and **1** to **9** pick a pod. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The last pod, **Nearby**, lists everyone at the berths and in the same orbit. The harbour button beside Pip, or **Go ashore** on that board, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
 Three keys at the top right belong to the chart: **View**, **Settings** and the full view. **View** opens your own tools on one arc, up to five of them, and **More** for the rest. It starts with **Look**, the view angle, **Paths**, **Names** and **Grid**. The angle reads **Tilt** or **Top**. Tap it to change between them. What is switched on stays lit, and the menu stays open so you can compare. A dim tool cannot be used from here. Tap it to hear why. The reading in the middle names the zoom level and its range. Tap it to choose an exact one, or a place such as **Orbit** or **Route**. The places themselves stand on the zoom rail beside the menu. With a keyboard, **Tab** goes from **View** to the zoom level, along the tools and on to **Settings**.
 
 **Look** turns the view from one place towards another, such as from the Moon towards Earth or from Earth towards the Sun. The bar under the header names both ends. Choose either one from its list, or tap the arrows to look back the other way. The place you look from stays in the middle, so the view turns and zooms about it. The place you look at rests on the horizon in front of the stars, however far away it is. Drag to look around, then tap the eye to turn back. **×** returns to your own ship. A raider encounter takes over the view, and the look is back once it is over. You can also tap a world, station, ship or the Sun on the chart and choose **Look at** on its card. **Look from** puts a place in the middle and looks out from there, and **Orbit** centres the chart on a world.
+
+**Fleet** on the zoom rail is your tactical view. It starts with the ships at your side and zooms out to 25,000 km, where the chart of **Orbit** takes over at almost the same range. Between worlds it goes on, to the Moon and the Earth on one view and up to 1 AU in deep space. Distances near you are true and grow tighter farther out, and each ring carries its range. Ships, stations and worlds stand at their real bearing and height over or under your own level. A broken line means below. Tap one for the triangle between it and you: the level range, the height, and the straight line with how fast you close. The coloured rings are the reach of your weapons and sensors. [The Fleet plot](SHIP-ART.md#the-fleet-plot) has the details.
 
 On a phone or tablet the zoom rail runs all the way from the tools down to the clock, or to the strip of the crossing under way. Pip’s card opens beside it, and the rail keeps its length while you zoom.
 
@@ -64,15 +79,15 @@ Worlds keep moving while you fly. Small marks such as **+6h** and **+12h** stand
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
-Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G and Pip says so. **Destinations** does the same for each port by itself, so its days and tonnes are always those of a flight you can make. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
+Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G and Pip says so. **Navigation** does the same for each port by itself, so its days and tonnes are always those of a flight you can make. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
 
 The gauge shows peak heat. At low thrust, **IR** also gives the total time detectable, including cooling after each burn. A small plume can keep you visible for days. Only time exposed outside the **1.9 AU** patrol line adds raider risk. The Earth–Moon and Mars lanes are patrolled. Cold thrusters handle the final approach.
 
 ### Choosing where to go
 
-**Destinations** opens from the compass beside **Helm**, from **Navigation** at a station and from **Choose another port**. Each row shows the days and the tonnes a trip takes, and a small tank: silver is the fuel aboard, amber the part the trip burns. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **beyond our stores** that the food aboard runs out first. Ports with a job of yours carry a gold **Job** mark. **All**, **Stations** and **Ships** narrow the list. Open a world with more than one berth to pick a station or a ship there.
+**Nav**, where Pip sits beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **Too far** that the food aboard runs out first. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Fuel** for the way stations, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
 
-Pick a row, then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
+Tap a pod and the middle shows the place, the time, the fuel and the day you arrive. The band around it is your tank: silver is the fuel aboard, gold the part the trip burns, and red what you lack. Tap the pod again, or the key with the number, for the stations and ships at that world. Then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
 
 ### Pip’s flight paths
 
@@ -148,7 +163,7 @@ Choose **Arrival** on a transfer. The little diagram looks down on the destinati
 - **Orbit** sets the low point above the surface. The speed slider starts at circular speed. Raising it raises the far side of the ellipse. Tap **Prograde** to reverse direction. Both directions use the equatorial plane.
 - **Slingshot** sets the low point and speed for an open pass. The clock stops at flyby entry, 60° before closest approach. Resume with the drive off to let gravity bend the flight. The displayed full turn is the ideal two-body estimate. Nearby bodies and any burns you make can change the pass.
 
-From the ship menu, **Helm → Orbit & approach** changes your orbit or brings you to a numbered station. Midflight, **Change approach** pauses the clock and recalculates from your current position, velocity and fuel. Check the duration and fuel before committing. Going back keeps the existing flight and leaves the clock paused. Your new approach replaces the remaining burns only when you confirm. A blocked intercept leaves the ship on her existing course.
+At the helm, **Orbit & approach** changes your orbit or brings you to a numbered station. Midflight, **Change approach** pauses the clock and recalculates from your current position, velocity and fuel. Check the duration and fuel before committing. Going back keeps the existing flight and leaves the clock paused. Your new approach replaces the remaining burns only when you confirm. A blocked intercept leaves the ship on her existing course.
 
 ### From the Moon to your own rock
 
@@ -158,42 +173,63 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 2. **Phobos Yard.** Hand over the propellant. The next chapter starts when it is paid. If you can spare 1,950 cr after setting aside fuel and stores, Pip suggests **Hold** tier 1 at the shipyard. **Food for the belt** fills 20 pods. The rest of the hold is yours: buy up to eight pods of food at the exchange to sell on your own account. Settle the one bill for Occator before spending the rest.
 3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
-5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
+5. **The Belt board.** Back aboard, open **Ops → Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
 6. **Off the paper.** On the Belt board send a shuttle to survey **The Shallows**. It needs no drill to look. Pip picks a rock that turns fast and opens the **prospecting desk** on it. Land the three drones on its signs, watch them listen, and send the drill to the vein they hear. When the core shows ore, file the rock under **Finds** at the claims office.
 7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
 8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The story leaves five suggestions: the tug, every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
 
 ## Earning in orbit
 
-Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Navigation** beside **Helm** to compare ports. Job destinations appear first.
+Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Nav** on the ship’s key to compare ports. Those with a job of yours carry a gold light.
 
-There is no separate status page. What belongs to the ship is on the inner ring of the ship’s key, and each key opens its board: **Ship** for supplies, hull, space aboard and refits, **Crew**, **Purse** and **Log**, with **Helm** and **Navigation** beside them. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The tabs over each board stand in the same two groups. The line under the ship’s name shows your credits.
+There is no separate status page. What belongs to the ship is at the desks on the inner ring of the ship’s key. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The line under the ship’s name shows your credits.
 
-Pip gives the next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Log** (**M**) to reread the current chapter and check its orders. Below it are what you heard on the way and the ship’s log.
+Pip gives the next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Story** (**M**) in the crew quarters to reread the current chapter and check its orders. **News** beside it has what you heard on the way and the ship’s log.
 
-At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a shuttle and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
+At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the client, load, route, pay after fuel and trust earned on return. Choose a shuttle and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. With every shuttle out the key reads **Book**, and the run leaves with the first one back. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
 
-Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Earn**, **Local** and **Shuttles** share the same daily work.
+Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Local** and **Shuttles** share the same daily work.
 
-While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free shuttle and pilot. The craft that suits the run and the fastest available pilot are selected first. Change the pilot to see the new round-trip time. You can also send shuttles from **Earn** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
+While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free shuttle and pilot. The craft that suits the run and the fastest available pilot are selected first. Change the pilot to see the new round-trip time. You can also send shuttles from **Ops → Shuttles** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
+
+The list has two parts. **From the port** holds the daily runs between the port and its fleet. **Other ships and stations** holds work for those who have people or pods to move and no boat for it: a ship in the same orbit, a captain at one of the berths, or a station. The card says what they lack, such as “No clamps” or “Ferry full”, and why. These runs go from ship to ship, from station to station, or between the two. A port posts four to six of them, more where more ships call, and posts afresh every three days. A load too big for one shuttle is flown in parts: the card says “Flight 1 of 2”, each flight pays, and the trust comes with the last. A station’s thanks go to whoever owns it. Their round trips take a little longer than the port’s own, and pay for it.
+
+**Regular clients** pay more for that work: 10% once you are Familiar with them, 20% when they trust you and 30% as a Confidant. The card says so beside their name.
+
+**A rush call** comes in once a day at every port, some time before the afternoon. It pays double and stands for eight hours. Pip tells you once, the card is at the top of the list, and a booked rush call goes before everything else you booked. Nobody hears of a call before it comes in, so it cannot be booked for a port you will reach later in the day.
+
+**Nearby** shows a row of everybody in reach who needs a shuttle. Tap one to open that card.
+
+### Planning shuttle runs
+
+The same list plans ahead. Booked runs leave by themselves, one after another, each with the boat and pilot who have it home first. A bar for each boat shows what is flying and what follows. Up to 12 runs can be booked. Tap **×** to give one back, or **Give all back**. Nothing is paid or lost until a run leaves. An offer that ends before its turn goes back by itself. Pip’s key books the best set he can find, by what each pays for the hour.
+
+**Runs link.** When one run ends where another begins, the shuttle goes straight on with the next load and is spared half a round trip. The card of such a run says how much time it saves, and a gold seam joins the two on the bar. You need not book them in order. The plan puts linked runs together by itself, unless that would cost another booked run its place before the burn. Each run is paid when its load is off the boat. Pip’s key looks for links too.
+
+- **Before you leave.** With a course laid, the course sheet says how long it is to the burn and how many runs fit before it. Tap it to send or book them. The clock waits while the course is on the table, and **Back to the course** returns to it. A shuttle has to be home a quarter of an hour before the burn. **Execute** works with shuttles out as long as they all make that. Work goes on while she waits at the berth, and a run that no longer fits is given back when she leaves.
+- **Before you arrive.** The second key of the course sheet names the next port, or the ship you are flying to, and opens its list. Under way it is in **Ops → Shuttles**. Book there, and the shuttles leave as soon as she is in. With both places in reach, the keys at the top switch between here and there.
+- **Both at once.** Pip’s key on the course sheet books the best runs before the burn and the best ones for your arrival in one press.
+- **Skip ahead** runs on to the last of the booked flights, and stops at the burn if that comes first.
+
+### Shuttles and pilots
 
 Each of the nine ports shares a daily passenger run and a freight run across its fleet. You start with two shuttles. The Wren is for cargo: two pods, or up to four people in a cabin module. The Lark is for people: four seats in a cabin of her own, and a round trip a fifth quicker. She takes no pods and no drill pack. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
 The ship’s watch can fly one shuttle. Each hired shuttle pilot can fly another. Look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange, and both your shuttles can be out at once. Both cradles are full from the start, so a third craft needs a **Cradles** upgrade first, or the sale of one you have. With both pilots and three shuttles, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
 
-Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named captain. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
+Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named client. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
 
-You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Purse** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Purse** shows the shuttle payment and the fuel charge separately. The port’s own runs are posted afresh at the start of each game day.
 
 Sending a shuttle from shore keeps the desk open for your next assignment. **In flight** lists your crews, progress and earnings. Choose **Focus** to watch one or **Wait** to advance to its return. **Runs** takes you back to the desk. When the fleet is home, **Returns** shows your receipts. Close the desk to pick up where you left off.
 
 Sending a shuttle from aboard follows it in the flight view. Choose **+ Run** to send the next one free. Tap a shuttle’s name or press its number in the list to follow it. Drag to look around or pinch to zoom. Watch the gangway or cargo lifts at each stop. **View ship** returns the camera to your ship. **Focus shuttle** follows the shuttle again.
 
-All the shuttles use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected shuttle’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Earn** or the captain’s shuttle desk.
+All the shuttles use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected shuttle’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Ops → Shuttles** or the captain’s shuttle desk.
 
-At a berth, **Go ashore** takes the port launch while your shuttles are out. If you send a shuttle from shore, the port launch takes you back aboard, even if you own just one. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a shuttle, then **Ashore** to return to the same room. The ship can cast off once the last one is home.
+At a berth, **Go ashore** takes the port launch while your shuttles are out. If you send a shuttle from shore, the port launch takes you back aboard, even if you own just one. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a shuttle, then **Ashore** to return to the same room. The ship can cast off once the last one is home, or with a burn far enough ahead for all of them to be back.
 
-**Earn** is among the boards while there is work to find: in port, beside another ship or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
+**Shuttles** is among the pages of **Ops** while there is work to find: in port, beside another ship, on the way to either or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 
 ## Visiting another ship
 
@@ -261,7 +297,7 @@ For a short trade, buy food from Verdancy and sell it to Riveter while the tug�
 
 The deck says the first of these that holds, with the number:
 
-- A shuttle is out on a paid run. **Skip ahead** in Pip’s bubble or on the course sheet runs to its return.
+- A shuttle is out on a paid run and is not home a quarter of an hour before the burn. **Skip ahead** in Pip’s bubble or on the course sheet runs to its return.
 - A raider is astern, or at your claim, and has not been answered.
 - Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
 - Docking fees are unpaid.
@@ -269,7 +305,7 @@ The deck says the first of these that holds, with the number:
 - Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
 - A craft is out at a claim. Recall it.
 
-When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Destinations**, and **Stay here** or **Esc** drops the course. Destinations shows what such ports need in orange.
+When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Navigation**, and **Stay here** or **Esc** drops the course. The ring shows what such ports need in orange.
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
@@ -292,7 +328,7 @@ A course is refused when it is longer in days than her store room, when she has 
 - **Fuel** is sold by the tonne at the port's price. **Fill the tanks** buys what the tank has room for, or what the purse allows.
 - **Stores** are bought by the day for everybody aboard, crew and passengers. One day for one head costs 2 to 4 cr. She carries 120 days of them as built.
 - **Wages** run by the day, in port and under way. They are settled when she berths if the purse allows. What is left stays owed.
-- **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
+- **Ship status** opens a separate view of live gauges, ship’s papers and the deck plan. You can also find it aboard under **Engineer → Ship**. While docked at a port, choose **Rename** to change the ship’s name. The first change is free and later changes cost 50 cr.
 - **The ledger** keeps the last 200 rows. Every cost is booked once, and the purse always equals the opening 4,000 cr and the sum of the ledger.
 
 When stores run out under way the crew goes on short rations: every desk works one skill point lower until she berths. A steward aboard prevents that.
@@ -342,7 +378,7 @@ Each port sells what it makes and buys what it lacks. Choose **Buy** or **Sell**
 - **Port prices** compares recorded prices at the ports she has seen, with the day she saw them. The current port comes first.
 - Goods that belong to a job are not yours to sell.
 - The pods come in three lengths. A single takes one place in the racks, a double two and a quad four. All are equally wide and high, so any of them stacks on any other. Bulk goods travel in quads, stores and metals in doubles, small and costly goods in singles. Prices, mass and the count of the hold go by the place: 50 kg each.
-- At a berth you can watch the cargo arm at work. It rides a rail along the racks, lifts each pod you sell out to a tug and sets each one you buy in its place. Under the rail, between the two rows of containers, a lit passage runs the length of the racks. That is how the crew get from the cabins to aft engineering. It is the **Spine passage** on the deck plan. **In the hold**, under **Ship**, lists the pods of every lot.
+- At a berth you can watch the cargo arm at work. It rides a rail along the racks, lifts each pod you sell out to a tug and sets each one you buy in its place. Under the rail, between the two rows of containers, a lit passage runs the length of the racks. That is how the crew get from the cabins to aft engineering. It is the **Spine passage** on the deck plan. **Hold**, under **Ops**, lists the pods of every lot.
 - Terminator Foundry is a steady buyer: it takes 144 pods before its price has moved by a third.
 - Pallas Freehold asks for no papers. Everything costs more there than at any port that sells the same, and ore fetches more than at Occator: twice as much for ice and hydrated ore, half as much again for iron-nickel, a third more for platinum group.
 
@@ -544,9 +580,9 @@ There are places where the pull of a world and of what it circles balance, so th
 
 L1 is between the two bodies, L2 behind the smaller one and L3 on the far side of the larger one. L4 runs 60 degrees ahead and L5 follows 60 degrees behind.
 
-**Destinations** lists them under **Lagrange**, with the time and the fuel like any port. **Lab** marks a place that waits for an experiment you carry, and **Ship** one where an old ship of yours waits for an order. Both stand on top of the list. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
+**Navigation** shows them under **Fuel**, with the time and the fuel like any port. A pod with a flask is a place that waits for an experiment you carry, and one with a hull is where an old ship of yours waits for an order. Both stand first. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
 
-Mooring is free, for as long as you like. Nobody lives there, so there is no job board and no crew to hire. The board named **Buoy** opens on what the place is known for. While you are moored its pages are the pods on the outer ring around the ship controls, with a gold light where something of yours waits, and the **G** key opens the board. Its page **Supplies** sells fuel and stores. A yard also mends the hull and fits upgrades up to its tier.
+Mooring is free, for as long as you like. Nobody lives there, so there is no job board and no crew to hire. The board with the buoy’s name opens on what the place is known for. While you are moored its pages are the pods on the outer ring around the ship controls, with a gold light where something of yours waits, and the **G** key opens the board. Its page **Supplies** sells fuel and stores. A yard also mends the hull and fits upgrades up to its tier.
 
 - **On the way.** You do not need fuel for the way back to fly to a point, only the money to buy it there.
 - **Fuel first.** The credits for the fuel to a port stay in the purse until the tank holds it. Pip counts with the port that takes the least. Everything else is paid from the rest.
@@ -706,7 +742,7 @@ Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, ba
 
 ## Crew
 
-She has four desks and six bunks. Four officers come with her. Twelve more people look for a berth, three at each port. Two or three of them are in the bar on a given day, drawn from the save, so a reload shows the same faces. Somebody let go is paid what they are owed and waits at that port. On the **Crew** board each card says first what that officer does for the ship. **More about** opens the rest.
+She has four desks and six bunks. Four officers come with her. Twelve more people look for a berth, three at each port. Two or three of them are in the bar on a given day, drawn from the save, so a reload shows the same faces. Somebody let go is paid what they are owed and waits at that port. Under **Crew** each card says first what that officer does for the ship, and **Desk** takes you to theirs. **More about** opens the rest.
 
 | Name | Desk | Skill | Wage a day | Found at | |
 | --- | --- | --- | --- | --- | --- |
@@ -1053,7 +1089,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Who is docked where and when, their flags, hulls and names | `visitors.ts` |
 | What a captain in the Lounge offers, and what they say | `lounge.ts` and `lounge-words.ts` |
 | Joint contracts, shares and partners under way | `joint.ts` and `partners.ts` |
-| Faces of the Lounge | `captain-art.ts` draws them from the captain’s id |
+| Faces of the Lounge | `captain-art.ts` picks a painted figure by berth and id, and never the same one twice in a room |
 | Sites, assays and digging | `claims.ts` |
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |

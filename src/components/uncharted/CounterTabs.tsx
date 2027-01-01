@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, createEffect } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import type { Ui } from './play';
 import './counters.css';
@@ -11,6 +11,14 @@ export function CounterTabs<T extends string>(props: {
   ui: Ui;
 }) {
   let nav!: HTMLElement;
+  // A pod of the ring opens the counter at its own tab.
+  createEffect(
+    () => props.ui.part(),
+    (part) => {
+      const tab = props.tabs.find((one) => one.id === part);
+      if (tab && tab.id !== props.active) props.onTab(tab.id);
+    },
+  );
   function select(id: T) {
     if (props.active === id) return;
     nav.closest('.uc-town-body')?.scrollTo(0, 0);

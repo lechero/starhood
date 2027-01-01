@@ -1,4 +1,6 @@
 import { For, Show, createMemo } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Glyph } from '~/components/ui/icons';
 import { ShipKey, StationFan, type FanStation } from '~/components/ship/AdmiralDock';
 import { RingSwitch } from '~/components/ship/RingSwitch';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
@@ -7,7 +9,7 @@ import { captainOf, type Captain } from '~/lib/uncharted/captains';
 import type { WayStation } from '~/lib/uncharted/anchorages';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
-import { captainPicture } from './captain-art';
+import { captainFace } from './captain-art';
 import { gaugeReading } from './gauge-reading';
 import { OrbitPod, PodArt } from './PodArt';
 import { Icon } from './icons';
@@ -94,7 +96,7 @@ export function BuoyPods(props: { stop: WayStation; open: boolean; waits: (tab: 
 /** The ship and the lift use the same outer ring, down to the room order. */
 export function StationPods(props: Pods & { ashore?: boolean; near?: Near }) {
   const doors = createMemo<Door[]>(() => [...props.town.places, 'office', ...(props.station ? ['lounge' as const] : [])]);
-  const faces = createMemo(() => props.open ? props.guests.map(captainPicture) : []);
+  const faces = createMemo(() => props.open ? props.guests.map(captainFace) : []);
   const label = (door: Door, waiting: boolean) => {
     if (door === 'lounge') return LOUNGE + ' · ' + inPort(props.guests.length) + (waiting ? ' · Something waits here' : '');
     const place = door === 'office' ? representative(props.owner) : door;
@@ -142,6 +144,9 @@ export function StationHub(props: Pods & {
   reserved: boolean;
   convoy: () => void;
   dispatch: () => void;
+  /** A department is open as a ring of its own, which folds the two rings away. */
+  turned: boolean;
+  children: JSX.Element;
 }) {
   const services = createMemo<FanStation<Service>[]>(() => [
     { key: 'street', label: 'Street', title: 'Street', ink: '#dfdcd4', icon: () => <Icon name="street" size={24} /> },
@@ -152,13 +157,20 @@ export function StationHub(props: Pods & {
   ]);
   const pick = (service: Service) => ({ street: props.street, decks: props.decks, convoy: props.convoy, shuttles: props.dispatch })[service]();
   return (
-    <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open}>
-      <ShipKey open={props.open} toggle={props.toggle} hull={props.hull} fuel={props.fuel}
-        label={props.open ? 'Back aboard' : 'Station departments'} controls="uc-keepers uc-stations" berth={props.town.name} />
-      <StationFan id="uc-stations" open={props.open} stations={services()} pick={pick}
+    <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open} data-ring={props.open && props.turned}>
+      <ShipKey open={props.open && !props.turned} toggle={props.toggle} hull={props.hull} fuel={props.fuel}
+        label={props.turned ? 'Back to the departments' : props.open ? 'Back aboard' : 'Station departments'} controls="uc-keepers uc-stations" berth={props.town.name} />
+      <BackMark on={props.open && props.turned} />
+      <StationFan id="uc-stations" open={props.open && !props.turned} stations={services()} pick={pick}
         reading={gaugeReading} hull={props.hull} fuel={props.fuel} />
       <StationPods ashore town={props.town} station={props.station} owner={props.owner}
-        open={props.open} waits={props.waits} guests={props.guests} enter={props.enter} />
+        open={props.open && !props.turned} waits={props.waits} guests={props.guests} enter={props.enter} />
+      {props.children}
     </div>
   );
+}
+
+/** While a ring is open the ship's key is the way back to the fan. */
+export function BackMark(props: { on: boolean }) {
+  return <Show when={props.on}><i class="uc-ring-back" aria-hidden="true"><Glyph name="left" size={30} /></i></Show>;
 }
