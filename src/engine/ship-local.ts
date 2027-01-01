@@ -9,7 +9,10 @@ import {
   shareInView,
   type ChartFocus,
 } from './chart-viewport';
+import { drawPlate, hostileCorners, nameFont, ringDash, SIGN_WIDTH, tagRoom, type Plate } from './contact-plate';
+import type { LabelGlide } from './label-glide';
 import { labelSlots } from './label-slots';
+import { standingOf, type Standing } from './plot-priority';
 import { fleetPositions, fleetKey, fleetFor, unitOf, type Capital } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
 import { sensorTag as reportTag, horizon, sourceInk } from '../lib/flight/orbit-sensors';
@@ -724,6 +727,8 @@ export function drawLocal(
       field?: (world: string) => import('../lib/flight/chart-field').FieldPicture | undefined;
       // The way ahead of her and what she is flown at, while the helm is in hand.
       helm?: HelmInk;
+      // The names on their way to their places, from one picture to the next.
+      glide?: LabelGlide<Plate>;
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
@@ -799,12 +804,11 @@ export function drawLocal(
     ctx.lineWidth = 1;
   };
   ctx.font = frame.overview
-    ? '550 ' + (small ? 11 : 12) + 'px "Geist Variable",sans-serif'
+    ? nameFont(small)
     : (small ? '10' : '12') + 'px ui-monospace,monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const place = localAngles(ctx);
-  const tagFont = '600 9px ui-monospace,monospace';
   // A tag rides in the name's own plate, so it can never cover a neighbour.
   // The followed ship and its port, surface sites and holdings can label the disc.
   function label(
@@ -815,15 +819,10 @@ export function drawLocal(
     key = text,
     tag?: { text: string; color: string },
     over = false,
+    standing?: Standing,
   ) {
-    let extra = 0;
-    if (tag) {
-      const font = ctx.font;
-      ctx.font = tagFont;
-      extra = ctx.measureText(tag.text).width + 9;
-      ctx.font = font;
-    }
-    const w = ctx.measureText(text).width + 10 + extra,
+    const extra = tagRoom(ctx, tag);
+    const w = ctx.measureText(text).width + 10 + extra + (standing ? SIGN_WIDTH : 0),
       h = frame.overview ? 20 : small ? 15 : 19;
     // A name keeps to the clear part of the chart, where it can be read.
     const within = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
@@ -839,22 +838,13 @@ export function drawLocal(
       if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) return false;
       if (labels.some((o) => !(over && o.disc) && touches(o, x, y, w, h))) return false;
       labels.push({ x, y, w, h, tagged: extra });
-      ctx.fillStyle = '#0d0f13eb';
-      ctx.beginPath();
-      ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
-      ctx.fill();
-      ctx.fillStyle = color;
-      ctx.fillText(text, x - extra / 2, y);
-      if (tag) {
-        const edge = x + w / 2 - extra;
-        const font = ctx.font;
-        ctx.font = tagFont;
-        ctx.fillStyle = tag.color;
-        ctx.fillText(tag.text, edge + extra / 2 - 0.5, y + 0.5);
-        ctx.font = font;
-        ctx.fillStyle = tag.color + '66';
-        ctx.fillRect(edge - 0.5, y - h / 2 + 4, 1, h - 8);
-      }
+      const plate = { w, h, text, color, font: ctx.font, standing, tag };
+      // One name has one way to go, whether or not there is room for all of it.
+      const at = layers.glide?.place(key.replace(/\/(short|with)$/, ''), p, { x, y }, plate) ?? { x, y, ink: 1 };
+      const ink = ctx.globalAlpha;
+      ctx.globalAlpha = ink * at.ink;
+      drawPlate(ctx, at.x, at.y, plate);
+      ctx.globalAlpha = ink;
       return true;
     });
   }
@@ -954,6 +944,9 @@ export function drawLocal(
   }
   const roster = new Map(rosterFor(id).map((vessel) => [vessel.id as string, vessel]));
   const sighted = new Map(sensors?.picture.all.map((hull) => [hull.id, hull]));
+  // For a captain the plate of a name starts with how that ship stands to her, as on the Fleet plot.
+  const signOf = (hull: Capital): Standing | undefined =>
+    s.watch && standingOf(authorityFor(hull), s.watch.tracks.get(fleetKey(hull)));
   // The ships off the view, each where the way to her crosses its edge.
   function markEdges(ink: number) {
     // At battle scale leave the rim to actual threats, not passing traffic.
@@ -973,8 +966,8 @@ export function drawLocal(
       const away = fixed ? rangeLabel(lead.km) : (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
       const key = 'edge/' + unitOf(mark.members[0].ship);
       const report = s.watch?.tracks.get(fleetKey(lead.ship));
-      label(mark, name, color, 15, key, report ? reportTag(report) : { text: away, color: '#d6d5d0' }, true);
-      if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
+      label(mark, name, color, 15, key, report ? reportTag(report) : { text: away, color: '#d6d5d0' }, true, signOf(lead.ship));
+      if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true, signOf(lead.ship));
       if (labels.length > before)
         for (const p of mark.members) hits.push({ id: fleetKey(p.ship), ...labels.at(-1)! });
     }
@@ -1024,7 +1017,7 @@ export function drawLocal(
       // Whose she is, before her name is read: a whole ring under your flag,
       // a broken one for anyone else and the corners of a diamond on a raider.
       const source = s.watch?.tracks.get(key)?.source;
-      ctx.setLineDash(source ? (source === 'IFF' ? [3, 4] : []) : vessel && commandable(vessel) ? [] : frame.overview ? [2, 4] : [3, 5]);
+      ctx.setLineDash(source ? ringDash(source) : vessel && commandable(vessel) ? [] : frame.overview ? [2, 4] : [3, 5]);
       arc(p, p.size * 0.58, source ? sourceInk[source] : color + 'bc');
       ctx.setLineDash([]);
       if (frame.overview && vessel?.authority === 'hostile') {
@@ -1035,22 +1028,7 @@ export function drawLocal(
         ctx.lineTo(p.x + 3, p.y - p.size * 0.58);
         ctx.stroke();
       } else if (vessel?.authority === 'hostile') {
-        const corner = p.size * 0.58 + 5;
-        ctx.beginPath();
-        for (let i = 0; i < 4; i++) {
-          const a = (i * TAU) / 4;
-          const x = p.x + Math.cos(a) * corner,
-            y = p.y + Math.sin(a) * corner;
-          for (const side of [-1, 1]) {
-            const along = a + Math.PI - (side * Math.PI) / 4;
-            ctx.moveTo(x + Math.cos(along) * 6, y + Math.sin(along) * 6);
-            ctx.lineTo(x, y);
-          }
-        }
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = hostileInk;
-        ctx.stroke();
-        ctx.lineWidth = 1;
+        hostileCorners(ctx, p, p.size * 0.58 + 5);
       }
       if (!frame.overview && layers.independent && layers.tactical) {
         ctx.save();
@@ -1088,13 +1066,16 @@ export function drawLocal(
       const tag = report ? reportTag(report) : hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
       // Up close the gaps are worth reading. Whole tens keep a running clock calm.
-      const range = !frame.timeLapse && frame.closeup > 1.5
+      // What the helm is flown at says so on the same plate.
+      const aimed = layers.helm?.target?.to === fleetKey(p.ship) ? layers.helm.target.note : '';
+      const range = aimed ? ' · ' + aimed : !frame.timeLapse && frame.closeup > 1.5
         ? ' · ' + (fixed ? rangeLabel(p.km) : (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km') : '';
       const color = '#' + p.ship.color.toString(16);
       const gap = p.size * 0.61 + (admiral ? 6 : 0);
-      if (named < capacity || tag) label(p, p.ship.name + range, color, gap, p.ship.name, tag);
+      const sign = signOf(p.ship);
+      if (named < capacity || tag) label(p, p.ship.name + range, color, gap, p.ship.name, tag, false, sign);
       // Her name alone may fit where it and the tag do not.
-      if (admiral && tag && labels.length === before) label(p, p.ship.name, color, gap, p.ship.name + '/short');
+      if (admiral && tag && labels.length === before) label(p, p.ship.name, color, gap, p.ship.name + '/short', undefined, false, sign);
       if (labels.length > before) {
         named++;
         hits.push({ id: fleetKey(p.ship), ...labels.at(-1)! });
@@ -1130,7 +1111,7 @@ export function drawLocal(
       ctx.fill();
       ctx.restore();
       const source = s.watch?.tracks.get(fleetKey(p.ship))?.source;
-      ctx.setLineDash(source && source !== 'IFF' ? [] : [3, 5]);
+      ctx.setLineDash(source ? ringDash(source) : [3, 5]);
       arc(p, p.size * 0.58, source ? sourceInk[source] : '#' + p.ship.color.toString(16) + 'bc');
       ctx.setLineDash([]);
       // She is picked as a hull of the ring is: by her marker.
@@ -1413,6 +1394,7 @@ export function drawLocal(
     step: reach * 0.01,
     inView,
     marked: (to) => hits.some((hit) => hit.id === to),
+    named: (to) => resolved && fleet.some((p) => p.shown > SHOWN && fleetKey(p.ship) === to),
     hit: (to, p, side) => void hits.push({ id: to, x: p.x, y: p.y, w: side, h: side }),
     label(p, text, color, gap, key, tag) {
       const before = labels.length;
@@ -1575,7 +1557,8 @@ export function drawLocal(
       path,
       label(p, text, color, gap, key, tag) {
         const before = labels.length;
-        label(p, text, color, gap, key, tag);
+        const hull = runs.find((run) => 'traffic/' + run.seen.id === key)?.ship;
+        label(p, text, color, gap, key, tag, false, hull && signOf(hull));
         return labels.length > before;
       },
       resolved,
@@ -1966,6 +1949,11 @@ export function drawLocal(
   if (!frame.overview) {
     const id = follow && docked ? facilityKey(docked) : undefined;
     nameFollowed(follow?.name ?? tag, follow?.name ?? 'aurora', size * 0.68 + 2, [0], id);
+  }
+  // Every name of this picture has its place now. One that lost it goes out where it was.
+  for (const { x, y, ink, data } of layers.glide?.leaving() ?? []) {
+    ctx.globalAlpha = opacity * layers.navigation * ink;
+    drawPlate(ctx, x, y, data);
   }
   ctx.restore();
   // What is in reach of the helm and has no marker of the chart's own.

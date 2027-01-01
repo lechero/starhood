@@ -6,6 +6,7 @@ import {
   admiralTick,
   fitLabels,
   nextSmartFit,
+  pressed,
   smartBand,
   stopFit,
   type AdmiralScale,
@@ -100,7 +101,11 @@ export function AdmiralRuler(props: {
     const stop = props.stops?.find(({ name }) => name === fit.name);
     return stop ? stop.press() : props.frame(fit);
   };
-  const title = (view: SmartFit['name']) => props.stops?.find(({ name }) => name === view)?.title ?? views[view].title;
+  const title = (fit: SmartFit) => {
+    const { near, name, range } = fit;
+    const what = near ? 'Plot what is around her' : props.stops?.find((stop) => stop.name === name)?.title ?? views[name].title;
+    return what + ' · ' + range + (near ? ' · Press again for the ships beside her, ' + near.range : '');
+  };
   const routeFit = () => props.canRoute && scale().fits.find(fit => fit.name === 'Route');
   const labels = createMemo(() => fitLabels(fits(), height(), scale().levels.at(-1)!.log));
   const index = () => scale().position;
@@ -351,12 +356,12 @@ export function AdmiralRuler(props: {
             <For each={fits()} keyed={false}>
               {(fit, i) => (
                 <button
-                  title={title(fit().name) + ' · ' + fit().range}
+                  title={title(fit())}
                   aria-label={'Zoom to ' + fit().name}
                   aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
                   data-zone={views[fit().name].zone}
                   style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
-                  onClick={() => frame(fit())}
+                  onClick={() => frame(pressed(fit(), index()))}
                 >
                   <span>
                     {fit().name}

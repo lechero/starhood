@@ -22,13 +22,13 @@ import { chartDepth, solarProjection } from './ship-solar';
 // Between these ranges the plot lets go of the perspective of the hulls about
 // her and lies flat, as the orbital chart does that it hands over to.
 export const FLAT_FROM = 8;
-export const FLAT_AT = 32;
+export const FLAT_AT = 20;
 /** From here on every contact stands at its height. Closer in, those far outside go round the rim. */
 const DOME_FROM = 12;
 const DOME_AT = 48;
 // And over these the sky about her makes way for the plot, which has a place for every world.
-const SKY_FROM = 32;
-const SKY_AT = 200;
+const SKY_FROM = 20;
+const SKY_AT = 60;
 
 type Point = { x: number; y: number };
 type Box = Omit<MapHit, 'id'>;
@@ -131,6 +131,8 @@ export const plotGlobe = (radiusKm: number) => 6 + 8 * ramp(Math.log10(Math.max(
 
 /** A ship or a station closer than this to the mark of its world, in pixels, is one with it. */
 export const CROWDED = 24;
+/** And closer than this from open space, where all that is about a far world is the one place. */
+export const CROWDED_FAR = 44;
 
 // The ink of a world is the colour of its globe, light enough to read on black.
 const inkOf = (color: string) =>
@@ -216,7 +218,7 @@ export function plotPlaces(
     const shown = inside(size(at));
     if (key === berth || !shown) continue;
     const p = plot.at(at);
-    if (size(from) > ring.radius * 2 && Math.hypot(p.x - middle.x, p.y - middle.y) < CROWDED) continue;
+    if (size(from) > ring.radius * 2 && key !== picked && Math.hypot(p.x - middle.x, p.y - middle.y) < CROWDED_FAR) continue;
     // Every station goes round in the plane of the ring, the outer ones more slowly.
     const pace = (TAU / ring.period) * (ring.radius / size(offset)) ** 1.5;
     const velocity =
@@ -249,7 +251,7 @@ export function plotShows(places: readonly PlotPlace[]) {
 }
 
 /** A place as the compass marks it. */
-export function placeMark(plot: RangePlot, p: PlotPlace, picked?: string, units?: DistanceUnit): ProximityMark {
+export function placeMark(plot: RangePlot, p: PlotPlace, picked?: string, units?: DistanceUnit, quiet = false): ProximityMark {
   const point = plot.at(p.at);
   const km = Math.max(0, size(p.at) - p.radius);
   return {
@@ -257,9 +259,11 @@ export function placeMark(plot: RangePlot, p: PlotPlace, picked?: string, units?
     id: p.id,
     name: p.name,
     station: false,
-    distance: admiralRange(km, units),
+    distance: quiet ? '' : admiralRange(km, units),
     orbital: {
       glyph: p.kind,
+      // The orbital chart writes the stations in silver too. Their sign is what is green.
+      ink: p.kind === 'station' ? '#dad6cf' : undefined,
       opacity: p.shown,
       picked: picked === p.key,
       size: p.kind === 'world' ? (plotGlobe(p.radius) + 2.5) / 0.58 : 17,
@@ -276,6 +280,7 @@ const bandSlots = labelSlots<number>();
 // right of her and the weapons and sensors along the near left.
 const RANGE_TURNS = [1, 2, 0, 3, 4, 7, 5, 6].map((eighth) => eighth / 8);
 const BAND_TURNS = [3, 2.5, 3.5, 2, 4, 1.5, 4.5, 1, 5, 0.5, 5.5, 0, 6, 7, 6.5, 7.5].map((eighth) => eighth / 8);
+const NOTE_TURNS = [5, 6, 5.5, 4.5, 6.5, 3, 2.5, 1, 7].map((eighth) => eighth / 8);
 const RANGE_FONT = '500 10px ui-monospace,monospace';
 const BAND_FONT = '600 10px ui-monospace,monospace';
 // Two rings closer than this read as one line.
@@ -315,6 +320,7 @@ export function drawPlotRings(
     masks,
     blocked,
     units,
+    note,
   }: {
     /** The pixels about the middle that her own hull takes. */
     near: number;
@@ -324,6 +330,8 @@ export function drawPlotRings(
     masks?: Mask[];
     blocked: Box[];
     units?: DistanceUnit;
+    /** What the lines of the plot stand for, written by its rim. */
+    note?: string;
   },
 ) {
   const { around, width, height, ruler } = plot;
@@ -381,6 +389,7 @@ export function drawPlotRings(
   const placeRange = ringSlots(ctx);
   for (const { km } of ranges.toReversed())
     figure(admiralRange(km, units), '#b4d6f2', (turn) => around(km, turn), RANGE_TURNS, placeRange, String(km));
+  if (note) figure(note, '#dad6cf', (turn) => around(plot.reach, turn), NOTE_TURNS, placeRange, 'note');
   const placeBand = bandSlots(ctx);
   ctx.font = BAND_FONT;
   for (const band of bands) {
@@ -476,6 +485,33 @@ export function drawPlotOrbit(
     else if (on) ctx.moveTo(p.x, p.y);
     pen = on;
   }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The course ahead of her, in the broken pale line it has on the orbital chart, as far as the rim. */
+export function drawPlotCourse(ctx: CanvasRenderingContext2D, plot: RangePlot, course: readonly Vec3[]) {
+  if (course.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = '#f4f1ea';
+  ctx.globalAlpha *= 0.85;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  let pen = false;
+  course.forEach((to, i) => {
+    const from = course[Math.max(0, i - 1)];
+    // A long step is a bend on the plot, and it is cut off at the rim and not before.
+    const steps = i ? Math.max(1, Math.min(24, Math.ceil(Math.abs(plot.ruler.share(size(to)) - plot.ruler.share(size(from))) * 24))) : 1;
+    for (let n = i ? 1 : 0; n <= (i ? steps : 0); n++) {
+      const at = plus(from, times(subtract(to, from), n / steps));
+      const on = plot.ruler.share(size(at)) <= 1;
+      const p = plot.at(at);
+      if (on && pen) ctx.lineTo(p.x, p.y);
+      else if (on) ctx.moveTo(p.x, p.y);
+      pen = on;
+    }
+  });
   ctx.stroke();
   ctx.restore();
 }
