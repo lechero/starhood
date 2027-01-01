@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { chapters, labels } from './chapters';
+import { chapters, finds, labels, stops } from './chapters';
 import {
   backToFront,
   beside,
   beatAt,
+  BERTH,
   CLAIM,
   filmAt,
   follow,
@@ -18,15 +19,17 @@ import {
   paced,
   OUTSET,
   PHOBOS,
+  PLACES,
   PORT,
   sayDelay,
   sayDistance,
+  standing,
   type V3,
   WORLDS,
 } from './flight-plan';
 import { POINTS } from '../windfall/points';
 
-const STEPS = 2000;
+const STEPS = 3100;
 const beats = Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * LAST);
 const apart = (a: V3, b: V3) => length([a[0] - b[0], a[1] - b[1], a[2] - b[2]]);
 /** Half of Windfall, from her middle to her nose. */
@@ -35,10 +38,10 @@ const HALF = 12;
 describe('the film of the first voyage', () => {
   it('never puts the camera or Windfall inside a world or a rock', () => {
     const solid = [
-      ...WORLDS.map((world) => ({ ...world, name: world.name as string })),
+      ...PLACES.map((world) => ({ ...world, name: world.name as string })),
       { name: 'phobos', ...PHOBOS, from: 4.9, to: 7.8 },
       { name: 'port', ...PORT, r: 6, from: 2.9, to: 5.9 },
-      { name: 'claim', ...CLAIM, from: 6.5, to: LAST },
+      { name: 'claim', ...CLAIM, from: 9.4, to: LAST },
     ];
     for (const beat of beats) {
       const { eye, ship } = filmAt(beat);
@@ -48,6 +51,26 @@ describe('the film of the first voyage', () => {
         expect(apart(ship, at), `Windfall and ${name} at ${beat}`).toBeGreaterThan(r + HALF);
       }
     }
+  });
+
+  it('comes to Occator from the outside, and never through the station', () => {
+    // It stands to port of her berth, and is 230 units long both ways. Its arm ends at her side.
+    for (const beat of beats) {
+      const { eye, ship } = filmAt(beat);
+      if (Math.abs(ship[2] - BERTH[2]) < 230 + HALF)
+        expect(ship[0], `her at ${beat}`).toBeGreaterThanOrEqual(BERTH[0] - 1e-9);
+      if (Math.abs(eye[2] - BERTH[2]) < 230) expect(eye[0], `camera at ${beat}`).toBeGreaterThan(BERTH[0] + 2);
+    }
+    for (const beat of [8.3, 8.6, 9]) expect(filmAt(beat).ship).toEqual([...BERTH]);
+  });
+
+  it('sees Ceres again from further out, and never both at once', () => {
+    const ceres = WORLDS.find((world) => world.name === 'ceres')!;
+    expect(PLACES).toHaveLength(WORLDS.length + 1);
+    expect(standing(ceres, 8.5)).toBe(ceres);
+    expect(standing(ceres, 14.5)).toBe(PLACES.at(-1));
+    expect(standing(WORLDS[0], 14.5)).toBe(WORLDS[0]);
+    expect(ceres.again!.from).toBeGreaterThan(ceres.to);
   });
 
   it('paints the worlds from back to front', () => {
@@ -60,7 +83,7 @@ describe('the film of the first voyage', () => {
     let both = 0;
     for (const beat of beats) {
       const { eye } = filmAt(beat);
-      const seen = WORLDS.filter((world) => beat > world.from && beat < world.to);
+      const seen = PLACES.filter((world) => beat > world.from && beat < world.to);
       const order = backToFront(eye, seen);
       for (const world of seen)
         for (let i = 0; i < 60; i++) {
@@ -265,7 +288,7 @@ describe('the film of the first voyage', () => {
 
   it('takes Windfall further out all the time, and turns her round to brake for Mars', () => {
     let last = Infinity;
-    for (const beat of beats.filter((b) => b <= 8)) {
+    for (const beat of beats.filter((b) => b <= LAST - 2)) {
       const { ship } = filmAt(beat);
       expect(ship[2], `at ${beat}`).toBeLessThanOrEqual(last + 1e-6);
       last = ship[2];
@@ -275,30 +298,58 @@ describe('the film of the first voyage', () => {
     expect(filmAt(6).thrust).toBeGreaterThan(0.2);
   });
 
-  it('has a chapter at each world, two beats apart', () => {
-    expect(chapters.map((chapter) => chapter.id)).toEqual(WORLDS.map((world) => world.name));
-    expect(chapters.map((chapter) => chapter.beat)).toEqual([2, 4, 6, 8]);
-    for (const { id, beat } of chapters) {
-      const world = WORLDS.find((w) => w.name === id)!;
+  it('has a chapter at each world and three in the Belt, two beats apart', () => {
+    expect(chapters.map((chapter) => chapter.id)).toEqual([
+      'earth',
+      'moon',
+      'mars',
+      'ceres',
+      'belt',
+      'prospect',
+      'claim',
+    ]);
+    expect(chapters.map((chapter) => chapter.beat)).toEqual([2, 4, 6, 8, 10, 12, 14]);
+    expect(stops.map((stop) => stop.id)).toEqual([...WORLDS.map((world) => world.name), 'belt']);
+    for (const world of WORLDS) {
+      const { beat } = chapters.find(({ id }) => id === world.name)!;
       expect(world.from).toBeLessThan(beat);
-      expect(world.to).toBeGreaterThan(beat + 1);
+      // The Earth and the others stay for the whole of their chapter.
+      expect(world.to).toBeGreaterThan(beat + 0.7);
     }
     for (const label of labels) expect(POINTS[label.at]).toHaveLength(3);
+  });
+
+  it('keeps the words clear of what each chapter is about', () => {
+    // A positive shift has the picture to the right of the words.
+    for (const { beat, side, id } of chapters)
+      for (const at of [0.2, 0.5, 0.8])
+        expect(filmAt(beat + at).shift, `${id} at ${at}`).toBe(side === 'left' ? 1 : -1);
+  });
+
+  it('names what she finds while its chapter is on the page', () => {
+    for (const find of finds) {
+      const { beat } = chapters.find(({ id }) => id === find.chapter)!;
+      expect(find.from).toBeGreaterThan(beat);
+      expect(find.to).toBeGreaterThan(find.from + 0.2);
+      expect(find.to).toBeLessThan(beat + 1);
+    }
   });
 });
 
 describe('the flight log', () => {
   it('says how far home is at each port', () => {
-    expect([2.5, 4.5, 6.5, 8.5].map((beat) => sayDistance(homeward(beat)))).toEqual([
+    expect([2.5, 4.5, 6.5, 8.5, 14.5].map((beat) => sayDistance(homeward(beat)))).toEqual([
       '400 km',
       '384,400 km',
       '225 million km',
+      '414 million km',
       '428 million km',
     ]);
-    expect([2.5, 4.5, 6.5, 8.5].map((beat) => sayDelay(homeward(beat)))).toEqual([
+    expect([2.5, 4.5, 6.5, 8.5, 14.5].map((beat) => sayDelay(homeward(beat)))).toEqual([
       'no delay',
       '1.3 s',
       '12 min 31 s',
+      '23 min 01 s',
       '23 min 48 s',
     ]);
   });
@@ -347,8 +398,14 @@ describe('winding the film', () => {
       [9580, 7],
       [11320, 8],
       [12220, 9],
-      [15140, 10],
-      [16340, LAST],
+      [13960, 10],
+      [14860, 11],
+      [16600, 12],
+      [18500, 13],
+      [20240, 14],
+      [21140, 15],
+      [24060, 16],
+      [25260, LAST],
     ]);
     const where = (beat: number) => {
       let y = 0;
@@ -356,16 +413,49 @@ describe('winding the film', () => {
       return y;
     };
     // The camera goes by the whole ship, and a hand can follow.
-    expect(where(7.76) - where(7.62)).toBeGreaterThan(420);
+    expect(where(11.76) - where(11.62)).toBeGreaterThan(420);
     // She leaves the Earth slowly: the Moon has more than a whole window to come up in.
     expect(where(1.5) - where(1.1)).toBeGreaterThan(1000);
     // Nothing else is moved: the chapters stand where the page has them.
     expect(beatAt(page, 3400)).toBe(2);
-    expect(beatAt(page, 11320)).toBe(8);
-    for (let y = 1; y < 16340; y += 1) {
+    for (const [y, beat] of [
+      [11320, 8],
+      [16600, 12],
+      [20240, 14],
+    ])
+      expect(beatAt(page, y)).toBe(beat);
+    for (let y = 1; y < 25260; y += 1) {
       const pace = (beatAt(page, y + 1) - beatAt(page, y)) * 1000;
       expect(pace, `at ${y}`).toBeGreaterThan(0.15);
       expect(pace, `at ${y}`).toBeLessThan(1.9);
+    }
+  });
+  it('turns the view calmly all the way from Mars to the end', () => {
+    // So many degrees of sky for a turn of the wheel, with the chapters as far apart as the page has them.
+    const page = paced([
+      [0, 6],
+      [900, 7],
+      [2640, 8],
+      [3540, 9],
+      [5280, 10],
+      [6180, 11],
+      [7920, 12],
+      [9820, 13],
+      [11560, 14],
+      [12460, 15],
+      [15380, 16],
+      [16580, LAST],
+    ]);
+    const look = (y: number) => {
+      const { eye, aim } = filmAt(beatAt(page, y)),
+        way = aim.map((v, i) => v - eye[i]),
+        far = Math.hypot(...way);
+      return way.map((v) => v / far);
+    };
+    for (let y = 900; y < 16400; y += 20) {
+      const to = look(y + 100);
+      const same = look(y).reduce((sum, v, i) => sum + v * to[i], 0);
+      expect((Math.acos(Math.min(1, same)) * 180) / Math.PI, `at ${beatAt(page, y)}`).toBeLessThan(12);
     }
   });
   it('changes pace gently between a chapter and the way to the next', () => {

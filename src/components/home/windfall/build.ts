@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3 } from 'three';
+import type { BufferGeometry, Mesh } from 'three';
 
 import { HullBuilder } from '~/engine/aurora/mesh';
 import { green, quality, type Ctx } from '~/engine/classes/kit';
@@ -14,8 +14,9 @@ import { loadoutOf } from '~/lib/fitting/locker';
 import { registry } from '~/lib/flight/registry';
 import { mixedLoad, stowage, type Stowed } from '~/lib/uncharted/pods';
 import { magpie as sheet } from '~/lib/uncharted/ship';
+import { inked, joined } from '../inked';
 import { plain, type Shape } from '../plain-shape';
-import { SCALE, SEATS } from './points';
+import { SCALE, SEATS, type Boat } from './points';
 
 // Windfall as a captain first takes her over, from the yard that builds her for
 // the game: the hull with her name on it, the two guns on her mounts, the Wren
@@ -29,6 +30,10 @@ export interface ShipParts {
   pod: Shape;
   /** The parts of her arm, each about the joint it turns on. */
   arm: Record<ArmPart, Shape>;
+  /** Her small craft, each about its own middle: the Wren, the Wren with a drill pack under her, and the Lark. */
+  boats: Record<Boat, Shape>;
+  /** Where the two of them hang: the Wren to port, and the Lark. */
+  cradles: (readonly [number, number, number])[];
   /** The running lights, red to port and green to starboard. */
   lamps: (readonly [number, number, number])[];
 }
@@ -41,55 +46,6 @@ const drawn = (draw: (c: Ctx) => void) => {
   return b.geometry();
 };
 
-/** A shape of the yard, ready for the ink. */
-function inked(hull: BufferGeometry, size = SCALE): BufferGeometry {
-  const from = hull.getAttribute('position'),
-    facing = hull.getAttribute('normal'),
-    paint = hull.getAttribute('color'),
-    glow = hull.getAttribute('glow'),
-    index = hull.index;
-  const n = index?.count ?? from.count,
-    at = new Float32Array(n * 3),
-    normal = new Float32Array(n * 3),
-    tint = new Float32Array(n * 3),
-    mark = new Float32Array(n * 3),
-    color = new Color(),
-    rgb = { r: 0, g: 0, b: 0 };
-  const corner = (i: number) => index?.getX(i) ?? i;
-  for (let i = 0; i < n; i++) {
-    const k = corner(i),
-      first = corner(i - (i % 3));
-    at.set([-from.getY(k) * size, from.getZ(k) * size, -from.getX(k) * size], i * 3);
-    normal.set([-facing.getY(k), facing.getZ(k), -facing.getX(k)], i * 3);
-    color.fromBufferAttribute(paint, first).getRGB(rgb, SRGBColorSpace);
-    tint.set([rgb.r, rgb.g, rgb.b], i * 3);
-    // One paint is one piece: the ink runs where two meet, and along the creases.
-    mark.set([Math.round(rgb.r * 97 + rgb.g * 57 + rgb.b * 31) % 89, Math.min(1, glow.getX(k)), 0.16], i * 3);
-  }
-  hull.dispose();
-  const shape = new BufferGeometry();
-  shape.setAttribute('position', new Float32BufferAttribute(at, 3));
-  shape.setAttribute('normal', new Float32BufferAttribute(normal, 3));
-  shape.setAttribute('tint', new Float32BufferAttribute(tint, 3));
-  shape.setAttribute('mark', new Float32BufferAttribute(mark, 3));
-  return shape;
-}
-
-/** Several of them as one. */
-function joined(shapes: BufferGeometry[]): Shape {
-  const parts = Object.entries(shapes[0].attributes).map(([name, { itemSize }]) => {
-    const all = shapes.map((shape) => shape.getAttribute(name).array as Float32Array),
-      array = new Float32Array(all.reduce((sum, one) => sum + one.length, 0));
-    let at = 0;
-    for (const one of all) {
-      array.set(one, at);
-      at += one.length;
-    }
-    return { name, size: itemSize, array, each: false };
-  });
-  return { parts };
-}
-
 /** The guns she comes with, in hull units. */
 function guns() {
   const ship = classShip('Magpie'),
@@ -97,15 +53,28 @@ function guns() {
   return shape?.scale(238 / 400, 238 / 400, 238 / 400);
 }
 
-/** The Wren in the port cradle and the Lark in the other, with a green lamp over each. */
-function cradled() {
-  const small = 1 / magpieMetresPerUnit;
-  const craft = [makeWren(), makeLark()].map((boat, i) => {
-    const [hull] = boat.root.children as unknown as { geometry: BufferGeometry }[];
-    const shape = hull.geometry.clone().applyMatrix4(new Matrix4().makeScale(small, small, small).setPosition(new Vector3(...magpieCradles[i])));
-    boat.dispose();
-    return shape;
-  });
+/** What hangs in her cradles, and can leave them. */
+function boats(): Record<Boat, Shape> {
+  const small = SCALE / magpieMetresPerUnit,
+    wren = makeWren(),
+    lark = makeLark();
+  const shapes = ({ children }: { children: unknown[] }) =>
+    joined(
+      (children as Mesh<BufferGeometry>[])
+        .filter(({ visible }) => visible)
+        .map(({ geometry }) => inked(geometry.clone(), small)),
+    );
+  wren.load('empty');
+  const plainWren = shapes(wren.root);
+  wren.load('drill');
+  const made = { wren: plainWren, drill: shapes(wren.root), lark: shapes(lark.root) };
+  wren.dispose();
+  lark.dispose();
+  return made;
+}
+
+/** A green lamp over each of her cradles. */
+function cradleLamps() {
   const b = new HullBuilder(),
     { level, half, from, berth } = magpieCradleRig;
   for (const [x, y] of magpieCradles) {
@@ -114,7 +83,7 @@ function cradled() {
     b.box(x, y + side * (half + 0.8), level, 2.4, 0.4, 1, green, 2.2);
     b.box(x - (berth - from) - 0.2, y, level, 0.4, 2.4, 1, green, 2.2);
   }
-  return [...craft, b.geometry()];
+  return b.geometry();
 }
 
 const shared = (a: Stowed, b: Stowed) =>
@@ -123,7 +92,7 @@ const shared = (a: Stowed, b: Stowed) =>
 export function buildWindfall(): ShipParts {
   const b = new HullBuilder(),
     { lights } = magpie(context(b));
-  const hull = [b.geometry(), nameBoards(sheet.name), guns(), ...cradled()].filter((shape) => !!shape);
+  const hull = [b.geometry(), nameBoards(sheet.name), guns(), cradleLamps()].filter((shape) => !!shape);
   // Her racks are full, but for the places that are worked at the dock.
   const taken = Object.values(SEATS),
     { size, goods } = SEATS.drop;
@@ -132,13 +101,39 @@ export function buildWindfall(): ShipParts {
     .filter((pod) => !taken.some((seat) => shared(seat, pod)));
   load.push({ ...SEATS.aft, bay: 5, size: 1, goods: 'filters' });
   return {
-    hull: joined(hull.map((shape) => inked(shape))),
-    load: plain(inked(drawn((c) => drawCargo(c, load)))),
-    pod: plain(inked(drawn((c) => drawPod(c, [0, 0, 0], size, goods)))),
+    hull: joined(hull.map((shape) => inked(shape, SCALE))),
+    load: plain(
+      inked(
+        drawn((c) => drawCargo(c, load)),
+        SCALE,
+      ),
+    ),
+    pod: plain(
+      inked(
+        drawn((c) => drawPod(c, [0, 0, 0], size, goods)),
+        SCALE,
+      ),
+    ),
     arm: Object.fromEntries(
-      armParts.map((part) => [part, plain(inked(drawn((c) => drawArmPart(c, part))))]),
+      armParts.map((part) => [
+        part,
+        plain(
+          inked(
+            drawn((c) => drawArmPart(c, part)),
+            SCALE,
+          ),
+        ),
+      ]),
     ) as ShipParts['arm'],
+    boats: boats(),
+    cradles: magpieCradles.map(([x, y, z]) => [-y * SCALE, z * SCALE, -x * SCALE] as const),
     lamps: lights.map(([x, y, z]) => [-y * SCALE, z * SCALE, -x * SCALE] as const),
   };
 }
-export const shapesOf = ({ hull, load, pod, arm }: ShipParts) => [hull, load, pod, ...Object.values(arm)];
+export const shapesOf = ({ hull, load, pod, arm, boats }: ShipParts) => [
+  hull,
+  load,
+  pod,
+  ...Object.values(arm),
+  ...Object.values(boats),
+];

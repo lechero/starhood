@@ -10,8 +10,8 @@ import { follow, length, smooth, type V3 } from './flight-plan';
 // and the eye looks along -z.
 
 /** When she comes out from behind the star, and when she lies still. */
-export const SETS_OFF = 9.88;
-export const AT_REST = 10.94;
+export const SETS_OFF = 15.88;
+export const AT_REST = 16.94;
 
 /** The last picture, in pixels of the page from its middle, with y down. */
 export interface Stage {
@@ -114,7 +114,7 @@ export function homecoming({ half, side: edge, focal, star, berth }: Stage) {
     thrust: (s: number) => 1 - 0.86 * smooth(0.62, 0.96, s),
     /** The middle of the Earth. Its rim comes up behind her while she comes in. */
     earth(beat: number): V3 {
-      const up = smooth(10.02, 10.8, beat);
+      const up = smooth(16.02, 16.8, beat);
       const under = half * 2.1,
         rim = under + (berth.y + berth.high * 0.06 - under) * up;
       const low = Math.atan(rim / focal) + Math.asin(RIM.r / RIM.off);
