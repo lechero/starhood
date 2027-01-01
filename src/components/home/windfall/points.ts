@@ -19,3 +19,7 @@ const double = (level: 0 | 1, bay: number) =>
 /** The places in her racks that are worked at the dock: where the gantry sets a pod down, and the two that her own arm serves from there. */
 export const SEATS = { drop: double(1, 0), aft: double(0, 6), fore: double(0, 8) } as const;
 export type SeatName = keyof typeof SEATS;
+/** What can hang in her cradles: the Wren as she is or with a drill pack, and the Lark. */
+export type Boat = 'wren' | 'drill' | 'lark';
+/** From her middle to her side, in units of her hull. */
+export const HALF_BEAM = 13.1;

@@ -146,7 +146,7 @@ describe('the time on the rock', () => {
   };
 
   it('takes its time when the reader stays', () => {
-    const all = run(() => 8.3, SECONDS * WHOLE + 1);
+    const all = run(() => 14.3, SECONDS * WHOLE + 1);
     expect(all[60].now).toBeCloseTo(1 / SECONDS, 1);
     expect(all.findIndex((step) => step.now >= 1) / 60).toBeCloseTo(SECONDS, 0);
     expect(all.at(-1)).toMatchObject({ now: WHOLE, cuts: false });
@@ -154,16 +154,16 @@ describe('the time on the rock', () => {
   });
 
   it('waits for the camera, and is done before it leaves', () => {
-    expect(run(() => 7.9, 5).at(-1)!.now).toBe(0);
-    const fast = run((second) => 7.8 + second * 1.2, 1);
-    expect(fast.find((_, i) => 7.8 + (i / 60) * 1.2 > 8.9)!.now).toBe(WHOLE);
+    expect(run(() => 13.9, 5).at(-1)!.now).toBe(0);
+    const fast = run((second) => 13.8 + second * 1.2, 1);
+    expect(fast.find((_, i) => 13.8 + (i / 60) * 1.2 > 14.9)!.now).toBe(WHOLE);
   });
 
   it('closes again when the film is wound back, without the beams', () => {
     const clock = etcher();
-    for (let i = 0; i < 500; i++) clock.step(1 / 60, 8.4);
+    for (let i = 0; i < 500; i++) clock.step(1 / 60, 14.4);
     let last = WHOLE;
-    for (let beat = 8.4; beat > 7.9; beat -= 0.01) {
+    for (let beat = 14.4; beat > 13.9; beat -= 0.01) {
       const { now, cuts } = clock.step(1 / 60, beat);
       expect(now).toBeLessThanOrEqual(last);
       if (now < last) expect(cuts).toBe(false);
