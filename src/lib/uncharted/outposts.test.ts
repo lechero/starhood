@@ -68,7 +68,7 @@ describe('B6: an outpost on a claim', () => {
   it('takes twelve hours to build, then digs six pods a day into a bunker of twenty-four and stops when it is full', () => {
     const site = 'dantu-flats';
     const built = ok(buildOutpost(owner('occator', 4, site), site));
-    expect(bunker(built, deedOf(built, site))).toMatchObject({ pods: 0, size: BUNKER, rate: OUTPOST_RATE, building: true, hoursToStand: OUTPOST_HOURS, full: false });
+    expect(bunker(built, deedOf(built, site))).toMatchObject({ pods: 0, size: BUNKER, pace: OUTPOST_RATE + ' pods a day', building: true, hoursToStand: OUTPOST_HOURS, full: false });
     expect(deedOf(later(built, 0.49), site).outpost!.pods).toBe(0);
     const pods = (days: number) => deedOf(later(built, OUTPOST_HOURS / 24 + days), site).outpost!.pods;
     expect(pods(0)).toBe(0);
@@ -104,14 +104,14 @@ describe('B6: an outpost on a claim', () => {
     expect(later(dug, 30).log.filter((n) => /has dug the site out/.test(n.text))).toHaveLength(1);
     expect(ok(collect(dug, site)).hold).toEqual(stow([], 'ice', 10));
   });
-  it('has three works: a second drill doubles the rate, a bigger bunker holds sixty, a beacon lowers the risk a step. Each once', () => {
-    expect([...outpostWorks]).toEqual(['drill', 'bunker', 'beacon']);
+  it('has four works: a tug is told of below, a second drill doubles the rate, a bigger bunker holds sixty, a beacon lowers the risk a step. Each once', () => {
+    expect([...outpostWorks]).toEqual(['drill', 'bunker', 'beacon', 'tug']);
     const site = 'tin-kettle';
     const base = standing(owner('occator', 4, site), site);
     expect(refusal(addWork(owner('occator', 4, site), site, 'drill'))).toBe('No outpost stands on Tin Kettle.');
     expect(riskOf(deedOf(base, site))).toBe('raided');
     let game = base;
-    for (const work of outpostWorks) {
+    for (const work of outpostWorks.filter((w) => w !== 'tug')) {
       const before = game;
       game = ok(addWork(game, site, work));
       expect(before.purse - game.purse).toBe(works[work].price);

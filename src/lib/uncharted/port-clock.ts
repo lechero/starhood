@@ -1,7 +1,7 @@
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
-import { lastTrip, siteOf } from './claims';
-import { paceOf, storeOf } from './outposts';
+import { lastTrip, leftIn, siteOf } from './claims';
+import { firstGone, firstLoad, paceOf, storeOf, tugName } from './outposts';
 import { isRock } from './rocks';
 import { cutting, rooms } from './rooms';
 import { DAY, HOUR, type Game } from './types';
@@ -44,6 +44,8 @@ function portStops(g: Game, past?: number) {
     const room = cutting(deed);
     if (room && room.ready > g.at) stops.push({ until: room.ready, label: rooms[room.id].name + ' opens' });
   }
+  const tug = firstLoad(g);
+  if (tug) stops.push({ until: firstGone(tug), label: tugName(tug.site) + ' takes the first load' });
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });
   return stops.sort((a, b) => a.until - b.until);
 }
@@ -52,9 +54,9 @@ function portStops(g: Game, past?: number) {
 export const portStop = (g: Game, past?: number): PortStop | undefined => portStops(g, past)[0];
 
 /** The crew is paid by the day, and the clock runs on while the page is closed. Left running at a berth,
- * it stops a day after the last thing under way. A bunker of ours that still fills is under way too. */
+ * it stops a day after the last thing under way. A bunker that still fills from the seam is under way too. Deep ore is too slow to wait for. */
 export function restAt(g: Game, from: number) {
-  const full = g.deeds.map((deed) => deed.outpost ? deed.outpost.at + Math.max(0, storeOf(deed) - deed.outpost.pods) / paceOf(deed) * DAY : 0);
+  const full = g.deeds.map((deed) => deed.outpost ? deed.outpost.at + Math.max(0, Math.min(siteOf(deed.site) ? leftIn(g, deed) : Infinity, storeOf(deed) - deed.outpost.pods)) / paceOf(deed) * DAY : 0);
   return Math.max(from, portStops(g).at(-1)?.until ?? 0, ...full) + DAY;
 }
 

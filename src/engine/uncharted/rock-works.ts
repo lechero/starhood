@@ -372,8 +372,82 @@ export function makeCut() {
 
 /** Pods in store beside the rig: three by three on the ground, four high. */
 export const PODS = 36;
+const podBox = () => new BoxGeometry(4.1, 2.3, 2.2);
+
+/** Pods a tug has places for: two layers of eight on her back. */
+export const TUG_PODS = 16;
+/** A tug on the ore run: a cab, four engines and a frame for pods between them. She has no nose and needs none. */
+export function makeTug(tone: number) {
+  const p = new Parts();
+  // The frame: two rails, cross-beams and the bed the pods lie on.
+  for (const s of sides) {
+    p.beam([-10, s * 2.9, 3.2], [9, s * 2.9, 3.2], 0.5, yellow);
+    p.beam([-10, s * 1.2, 2.1], [9, s * 1.2, 2.1], 0.34, steel);
+    for (let i = 0; i < 5; i++) p.beam([-9 + i * 4.5, s * 2.9, 3.2], [-6.8 + i * 4.5, s * 1.2, 2.1], 0.2, steel);
+    // Legs, wide enough to stand on rubble.
+    for (const x of [-7.6, 6.4]) {
+      p.beam([x, s * 2.9, 3], [x + (x > 0 ? 1.4 : -1.4), s * 5.2, 0.5], 0.34, pale);
+      p.beam([x + (x > 0 ? 2.6 : -2.6), s * 2.9, 3], [x + (x > 0 ? 1.4 : -1.4), s * 5.2, 0.5], 0.22, steel);
+      p.disc(x + (x > 0 ? 1.4 : -1.4), s * 5.2, 0.3, 1, 0.4, slate);
+      // A block of small jets at each corner.
+      p.box(x, s * 3.7, 3.4, 1.3, 1, 1.3, slate);
+    }
+    p.box(-10.4, s * 3.5, 3.3, 0.5, 0.4, 0.5, s > 0 ? mint : red, 0, true);
+  }
+  for (let i = 0; i < 5; i++) p.box(-8.6 + i * 4.3, 0, 2.9, 0.5, 6, 0.3, slate);
+  // Tanks slung under the bed.
+  for (const x of [-4.2, 2.2]) p.beam([x - 2.4, 0, 1.5], [x + 2.4, 0, 1.5], 1, pale, false, true);
+  // The cab, a good deal of glass and two lamps.
+  p.box(11.4, 0, 4.5, 4, 5.2, 3.8, yellow);
+  p.box(11.2, 0, 6.6, 3.4, 4.4, 0.5, slate);
+  p.box(13.46, 0, 5, 0.12, 4.3, 1.9, cold, 0, true);
+  for (const s of sides) {
+    p.box(11.8, s * 2.64, 5.1, 2.3, 0.12, 1.5, cold, 0, true);
+    p.box(13.5, s * 1.9, 3.1, 0.3, 0.9, 0.6, lamp, 0, true);
+  }
+  p.box(11.4, 0, 2.5, 3.2, 3.6, 0.5, slate);
+  p.beam([10.4, 1.6, 6.8], [10.4, 1.6, 9.4], 0.12, steel);
+  p.sphere(10.4, 1.6, 9.5, 0.3, 0.3, 0.3, red, true);
+  // Engines.
+  p.box(-11.2, 0, 3.6, 2, 6.4, 4.2, slate);
+  for (const y of sides)
+    for (const z of [2.4, 4.9]) {
+      p.beam([-12.2, y * 1.8, z], [-13.1, y * 1.8, z], 1, steel, false, true);
+      p.beam([-13.1, y * 1.8, z], [-14.2, y * 1.8, z], 1.5, dark, false, true);
+    }
+  const body = p.build('Tug');
+  const f = new Parts(), j = new Parts();
+  for (const y of sides) {
+    for (const z of [2.4, 4.9]) f.beam([-14.1, y * 1.8, z], [-15.1, y * 1.8, z], 1.1, 0xbfeaff, true, true);
+    for (const x of [-7.6, 6.4]) j.beam([x, y * 3.7, 2.6], [x, y * 3.7, -0.6], 0.3, 0xbfeaff, true, true);
+  }
+  const fire = f.build('Tug fire'), jets = j.build('Tug jets');
+  const pods = new InstancedMesh(podBox(), new MeshStandardMaterial({ roughness: 0.6, metalness: 0.2 }), TUG_PODS);
+  pods.name = 'Pods on the tug';
+  pods.castShadow = pods.receiveShadow = true;
+  const m = new Matrix4(), color = new Color();
+  for (let i = 0; i < TUG_PODS; i++) {
+    const layer = Math.floor(i / 8), col = Math.floor((i % 8) / 2);
+    pods.setMatrixAt(i, m.makeTranslation(-7 + col * 4.35, (i % 2 ? 1 : -1) * 1.45, 4.3 + layer * 2.35));
+    pods.setColorAt(i, color.setHex(i % 5 === 2 ? pale : tone).multiplyScalar(0.82 + 0.05 * ((i * 7) % 5)));
+  }
+  pods.count = 0;
+  const root = new Group();
+  root.name = 'Ore tug';
+  root.add(body, fire, jets, pods);
+  return {
+    root,
+    /** Pods on her back, and what burns: the engines behind her to get away, or the small jets under her near the ground. */
+    set(load: number, burn: boolean, lift: boolean) {
+      pods.count = Math.max(0, Math.min(TUG_PODS, Math.floor(load)));
+      fire.visible = burn;
+      jets.visible = lift;
+    },
+  };
+}
+
 export function makePods(tone: number) {
-  const mesh = new InstancedMesh(new BoxGeometry(4.1, 2.3, 2.2), new MeshStandardMaterial({ roughness: 0.6, metalness: 0.2 }), PODS);
+  const mesh = new InstancedMesh(podBox(), new MeshStandardMaterial({ roughness: 0.6, metalness: 0.2 }), PODS);
   mesh.name = 'Pods in store';
   mesh.castShadow = mesh.receiveShadow = true;
   const m = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1), at = new Vector3(), color = new Color();

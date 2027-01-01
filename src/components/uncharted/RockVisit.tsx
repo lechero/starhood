@@ -3,6 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { RockStage } from '~/engine/uncharted/rock-view';
 import { siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
+import { siteOf } from '~/lib/uncharted/claims';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
@@ -45,6 +46,12 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
     ...[...look().open, ...(look().cutting ? [look().cutting!.id] : [])].map((room: RoomId) => ({ key: room, name: rooms[room].name.replace(' room', '') })),
   ]);
+  // Her other rocks round this world, in the order she came by them.
+  const mine = createMemo(() => game().deeds.map((deed) => deed.site).filter((site) => !visitHold(game(), site)));
+  const after = createMemo(() => {
+    const at = mine().indexOf(props.id);
+    return mine().length > 1 || (mine().length && at < 0) ? mine()[(at + 1) % mine().length] : undefined;
+  });
   const leave = () => props.ui.visit(undefined);
   const see = (key: SiteShot) => { setAsked({ shot: key, beside: work() }); };
   // A room that opens is looked at until there is other work, or the captain looks elsewhere: its lights come on.
@@ -94,6 +101,8 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
       if (document.querySelector('.uc-veil, dialog[open]') || (event.target as Element | null)?.closest?.('input,select,textarea')) return;
       if (event.key === 'Escape') {
         leave();
+      } else if (event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey && !event.altKey && after() && !props.ui.board()) {
+        props.ui.visit(after());
       } else if (/^[1-7]$/.test(event.key) && shots()[Number(event.key) - 1] && !props.ui.board()) see(shots()[Number(event.key) - 1].key);
       else return;
       event.preventDefault();
@@ -127,12 +136,19 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
             props.ui.setBoard('belt');
           }}>Belt</button>
         </header>
-        <Show when={shots().length > 1}>
-          <nav aria-label="Look at">
-            <For each={shots()} keyed={(s) => s.key}>{(s) =>
-              <button aria-pressed={shot() === s().key ? 'true' : 'false'} onClick={() => see(s().key)}>{s().name}</button>
-            }</For>
-          </nav>
+        <Show when={shots().length > 1 || after()}>
+          <div class="uc-visit-row">
+            <Show when={after()}>{(site) =>
+              <button class="uc-visit-next" title={'To ' + siteOf(site())!.name + ' · N'} aria-label={'Next rock: ' + siteOf(site())!.name} onClick={() => props.ui.visit(site())}>
+                {mine().indexOf(props.id) + 1 || '–'} / {mine().length}<span aria-hidden="true">›</span>
+              </button>
+            }</Show>
+            <nav aria-label="Look at">
+              <For each={shots()} keyed={(s) => s.key}>{(s) =>
+                <button aria-pressed={shot() === s().key ? 'true' : 'false'} onClick={() => see(s().key)}>{s().name}</button>
+              }</For>
+            </nav>
+          </div>
         </Show>
       </section>
     </>

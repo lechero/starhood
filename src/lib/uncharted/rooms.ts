@@ -25,7 +25,7 @@ export const rooms: Record<RoomId, Room> = {
   shaft: { id: 'shaft', name: 'Shaft', kit: { machinery: 1, metals: 2 }, hours: 36, does: 'The way in. Every other room opens off it.' },
   vault: { id: 'vault', name: 'Vault', kit: { metals: 3 }, hours: 24, does: 'Holds ' + VAULT + ' more pods, behind rock where jumpers cannot reach.' },
   quarters: { id: 'quarters', name: 'Quarters', kit: { filters: 1, food: 2, metals: 1 }, hours: 48, does: 'Miners live in, on shares: ' + QUARTERS_RATE + ' more pods a day.' },
-  dock: { id: 'dock', name: 'Dock', kit: { machinery: 2, metals: 1 }, hours: 36, does: 'Ore comes up in a quarter of the time, and a Wren’s trips are a third shorter.' },
+  dock: { id: 'dock', name: 'Dock', kit: { machinery: 2, metals: 1 }, hours: 36, does: 'Ore comes up in a quarter of the time, a Wren’s trips are a third shorter, and a tug takes twice the load.' },
   watch: { id: 'watch', name: 'Watch room', kit: { optics: 1, cells: 1 }, hours: 24, does: 'Eyes on the lane: raided counts as watched, watched as quiet.' },
 };
 /** The parts of a mining rig, and the hours to bolt one down. */

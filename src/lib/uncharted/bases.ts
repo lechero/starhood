@@ -2,7 +2,7 @@ import { leftIn, rockUnder, siteOf } from './claims';
 import { freePods, goodsNames, purchasePods, unstow } from './goods';
 import { loadHours } from './jobs';
 import { short } from './money';
-import { settleOutposts, windowOf, worldName } from './outposts';
+import { roomDoes, settleOutposts, windowOf, worldName } from './outposts';
 import { cutting, goodsIn, kitPods, missing, RIG, RIG_HOURS, roomFor, rooms, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roomIds, HOUR, type Deed, type Did, type Game, type GoodsId, type RoomId, type TownId } from './types';
@@ -69,7 +69,8 @@ function groundHold(game: Game, id: string) {
   if (!s || !deed) return 'You hold no deed of ' + (s?.name ?? 'that rock') + '.';
   if (!rockUnder(deed)) return s.name + ' is out of the cabinet. The claims office sends builders there.';
   if (!game.inPort || game.world !== s.near) return 'She must lie at ' + worldName(s) + ' to bring the parts down.';
-  if (deed.state === 'empty' || leftIn(game, deed) <= 0) return s.name + ' is worked out.';
+  // Under a seam that is dug out a shaft still reaches deep ore. Rubble has no under.
+  if (!rockUnder(deed)!.solid && leftIn(game, deed) <= 0) return s.name + ' is worked out.';
 }
 const lackWords = (game: Game, kit: Kit) => {
   const lacks = missing(game, kit);
@@ -115,7 +116,7 @@ export function baseOf(game: Game, deed: Deed) {
       const i = begun.findIndex((r) => r.id === id);
       const hold = i < 0 ? roomHold(game, deed.site, id) : undefined;
       const state: RoomState = i >= 0 ? (i < deed.base!.cut ? 'open' : 'cutting') : hold ? 'shut' : 'free';
-      return { ...rooms[id], state, hold };
+      return { ...rooms[id], does: roomDoes(game, deed, id), state, hold };
     }),
   };
 }

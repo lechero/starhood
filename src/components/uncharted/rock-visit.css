@@ -17,7 +17,10 @@
 .uc-visit-panel button:active {filter:brightness(.8)}
 .uc-visit-panel button:focus-visible {outline:2px solid #8fe3ff;outline-offset:1px}
 .uc-visit-back {display:flex;align-items:center;gap:6px}
-.uc-visit-panel nav {display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.uc-visit-row {display:flex;gap:6px;min-width:0}
+.uc-visit-panel .uc-visit-next {flex:none;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 11px;font-variant-numeric:tabular-nums}
+.uc-visit-next span {font-size:19px;line-height:1;translate:0 -1px}
+.uc-visit-panel nav {flex:1;min-width:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
 .uc-visit-panel nav::-webkit-scrollbar {display:none}
 .uc-visit-panel nav button {flex:1 0 auto;min-height:38px;padding:0 10px;background:#10273b;color:#b9cfe0;border:1px solid #41607966}
 .uc-visit-panel nav button[aria-pressed=true] {color:#b4ffea;background:#104139;border-color:#76dec3}

@@ -1,11 +1,10 @@
 import { For, Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { counted, buyParts, firstRoom, kitPrice, partPrices, partsHold } from '~/lib/uncharted/bases';
-import { rockUnder } from '~/lib/uncharted/claims';
+import { counted, buyParts, kitPrice, partPrices, partsHold } from '~/lib/uncharted/bases';
 import { freePods, goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
-import { cutting, goodsIn, kitPods, missing, RIG, RIG_HOURS, rooms, type Kit } from '~/lib/uncharted/rooms';
-import { cr, roomIds, type Game } from '~/lib/uncharted/types';
+import { goodsIn, kitPods, missing, RIG, RIG_HOURS, rooms, type Kit } from '~/lib/uncharted/rooms';
+import { cr, roomIds } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
@@ -17,17 +16,9 @@ const shelves: Shelf[] = [
   { id: 'rig', name: 'Mining rig', does: 'Bolts down on a rock you filed and digs by itself.', hours: RIG_HOURS, kit: RIG },
   ...roomIds.map((id) => ({ id, name: rooms[id].name, does: rooms[id].does, hours: rooms[id].hours, kit: rooms[id].kit })),
 ];
-/** The kit her furthest rock waits for: the rig, the shaft, then the rooms. */
-const wanted = (game: Game) => {
-  const rock = game.deeds.filter((d) => rockUnder(d)).sort((a, b) => (b.base?.rooms.length ?? 0) - (a.base?.rooms.length ?? 0))[0];
-  if (!rock?.outpost) return 'rig';
-  if (!rock.base) return 'shaft';
-  return cutting(rock) ? undefined : firstRoom(game);
-};
 
 export function PartsCounter(props: { deck: DeckFrame; ui: Ui; pick?: string }) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
-  const next = createMemo(() => (props.pick === 'parts' ? wanted(game()) : undefined));
   return (
     <div class="uc-parts">
       <div class="uc-takings">
@@ -40,7 +31,7 @@ export function PartsCounter(props: { deck: DeckFrame; ui: Ui; pick?: string }) 
           const lacks = createMemo(() => missing(game(), shelf.kit));
           const hold = createMemo(() => partsHold(game(), shelf.kit));
           return (
-            <article class="uc-office-card uc-refit" data-pick={next() === shelf.id} aria-label={shelf.name}>
+            <article class="uc-office-card uc-refit" data-pick={props.pick === 'parts-' + shelf.id} aria-label={shelf.name}>
               <header><Icon name={shelf.id === 'rig' ? 'yard' : 'bench'} size={23} /><strong>{shelf.name}</strong>
                 <small><Icon name="clock" size={14} /> {shelf.hours} h to {shelf.id === 'rig' ? 'raise' : 'cut'}</small>
               </header>

@@ -106,7 +106,7 @@ export const isRock = (id: string) => id.startsWith('rock/');
 
 const reserves: Record<Grade, [number, number]> = { D: [40, 80], C: [110, 200], B: [300, 560], A: [800, 1_300] };
 /** A pod of platinum group is dug out of twenty of rock. */
-const PGM_SHARE = 0.15;
+export const PGM_SHARE = 0.15;
 
 function drawn<T>(list: [T, number][], r: number): T {
   let sum = 0;

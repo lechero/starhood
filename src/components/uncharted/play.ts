@@ -9,6 +9,7 @@ import { advanceStory, unread } from '~/lib/uncharted/story';
 import { isStationDoor, type Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
 import { pipStop } from '~/lib/uncharted/belt-advice';
+import { firstLoad } from '~/lib/uncharted/outposts';
 import { portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -281,7 +282,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const change = (move: (game: Game) => Game) => deck().play((state) => advanceStory(move(state as Game)));
   const now = () => deck().status().state.elapsed;
   const fuel = () => deck().status().liveFuel;
-  function skipAhead(seconds: number, stop: PortStop | undefined = portStop(game())) {
+  function skipAhead(seconds: number, stop: PortStop | undefined = portStop(game()), site = ui().site()) {
     const jump = portSkip(now(), seconds, stop);
     if (!jump || deck().preview()) return false;
     deck().pause(true);
@@ -289,7 +290,8 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     // Whatever somebody said is hours old by then.
     ui().setSaid('');
     // On a rock there is work to watch, and a little more time to watch it. A page of the story waits until what it made has been seen.
-    const watched = ui().site() ? { ...jump, speed: jump.speed * 0.7 } : undefined;
+    // A tug that comes down, loads and goes up again is the longest thing to see.
+    const watched = site ? { ...jump, speed: jump.speed * (firstLoad(game())?.site === site ? 0.25 : 0.7) } : undefined;
     if (watched) ui().holdPage((1000 * (jump.until - jump.from)) / watched.speed + 3800);
     ui().setSkip(watched ?? jump);
     return true;
@@ -303,6 +305,14 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   function skipOn() {
     const stop = pipStop(game());
     return !!stop && skipAhead(stop.until - now(), stop);
+  }
+  /** The same with the main view on a rock: what comes next is worth seeing there. */
+  function watchOn(rock: string) {
+    const stop = pipStop(game());
+    if (!stop) return false;
+    ui().setBoard(undefined);
+    ui().visit(rock);
+    return skipAhead(stop.until - now(), stop, rock);
   }
   /** What the last move said, at once: the signal it is kept in is read a beat later. */
   const last = () => lastSaid;
@@ -341,7 +351,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, convoy?.to === to ? convoyDrive : undefined);
   }
-  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, settleUp, plot };
+  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, watchOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

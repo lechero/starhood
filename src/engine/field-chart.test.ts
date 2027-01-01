@@ -32,7 +32,7 @@ it('places a mark at its distance, and turns it at its own rate and not with the
   expect(Math.abs(normal.reduce((sum, x, i) => sum + x * start[i], 0)) / length(normal as Vec3)).toBeLessThan(1e-6);
 });
 
-const picture: FieldPicture = {
+const loose: FieldPicture = {
   regions: [{ id: 'region/shallows', name: 'The Shallows', km: 2_000, angle: 0.4, turn: 0, span: 0.8, color: '#8fd8ff', tag: '3 OF 6' }],
   rocks: [
     { id: 'rock/a', name: 'Quiet Anvil', km: 2_000, angle: 0.3, turn: 0, color: '#c9b9a2', state: 'seen' },
@@ -40,7 +40,7 @@ const picture: FieldPicture = {
   ],
   craft: [{ name: 'Wren One', km: 2_000, angle: 0.4, turn: 0, since: 0, until: 1_000 }],
 };
-function draw(onChart: boolean, small = false) {
+function draw(onChart: boolean, small = false, picture: FieldPicture = loose) {
   const said: string[] = [];
   const kept: number[][] = [];
   const ctx = new Proxy({} as Record<string, unknown>, { get: (kept, key: string) => kept[key] ?? (() => {}), set: (kept, key: string, value) => ((kept[key] = value), true) });
@@ -63,13 +63,22 @@ it('can be picked by region and by rock, and names what is held before the rest'
   expect(said).toEqual(['Patient Walnut', 'Wren One', 'The Shallows [3 OF 6]']);
   expect(draw(true, true).said).toEqual(['Patient Walnut', 'Wren One', 'The Shallows']);
 });
+it('names a tug after her own craft, where there is room, and leaves her out while she lies at her rock', () => {
+  const [wren] = loose.craft;
+  const tug = (since: number): FieldPicture => ({ ...loose, craft: [wren, { ...wren, name: 'Teaspoon', since, until: since + 1_000, haul: 'rock/b' }] });
+  expect(draw(true, false, tug(0)).said).toEqual(['Patient Walnut', 'Wren One', 'Teaspoon', 'The Shallows [3 OF 6]']);
+  expect(draw(true, true, tug(0)).said).not.toContain('Teaspoon');
+  expect(draw(true, false, tug(500)).said).not.toContain('Teaspoon');
+  // Nobody waits for her, so no view is opened wide for her.
+  expect(furthestWork({ ...loose, craft: tug(0).craft.slice(1) })).toBe(0);
+});
 it('draws nothing that is off the chart', () => {
   expect(draw(false)).toEqual({ said: [], hits: [], kept: [] });
 });
 it('opens the view of a skip as wide as the craft or the work that is out', () => {
-  expect(furthestWork(picture)).toBe(2_000);
+  expect(furthestWork(loose)).toBe(2_000);
   expect(furthestWork(undefined)).toBe(0);
-  expect(furthestWork({ ...picture, craft: [] })).toBe(0);
-  const [rock] = picture.rocks;
-  expect(furthestWork({ ...picture, craft: [], rocks: [{ ...rock, works: true }] })).toBe(rock.km);
+  expect(furthestWork({ ...loose, craft: [] })).toBe(0);
+  const [rock] = loose.rocks;
+  expect(furthestWork({ ...loose, craft: [], rocks: [{ ...rock, works: true }] })).toBe(rock.km);
 });

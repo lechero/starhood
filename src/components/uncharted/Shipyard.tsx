@@ -41,7 +41,8 @@ export function Shipyard(props: YardProps) {
   createEffect(
     () => props.ui.aim(),
     aim => {
-      if (aim === 'craft' || aim === 'parts' || aim === 'repairs') setView(aim);
+      if (aim === 'craft' || aim === 'repairs') setView(aim);
+      else if (aim?.startsWith('parts')) setView('parts');
       else if (aim && aim in lines) setView('upgrades');
     },
   );

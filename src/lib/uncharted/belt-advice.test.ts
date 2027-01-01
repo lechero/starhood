@@ -1,9 +1,10 @@
 import { magpie } from './ship';
 import { describe, expect, it } from 'vitest';
 import { buyParts, cutRoom, raiseRig } from './bases';
-import { bestRock, busyStep, ceresStep, craftOut, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice, pipStop, rockWork, stepKit } from './belt-advice';
-import { buyClaim, dig, recall } from './claims';
-import { followToFirstRoom } from './follow';
+import { bestRock, busyStep, ceresStep, craftOut, doStep, homeRock, longLeg, occatorAdvice, payday, phobosYardAdvice, pipStop, rockWork, stepKit, stepName } from './belt-advice';
+import { buyClaim, dig, recall, siteOf } from './claims';
+import { flyOff, followToFirstRoom, followToPayday, followToTugs } from './follow';
+import { addWork, collectPay, earnings, tugName, tugPrice, tugWeek } from './outposts';
 import { tick } from './game';
 import { stow } from './goods';
 import { payBerth } from './harbour';
@@ -14,7 +15,7 @@ import { rockOf, rocksIn } from './rocks';
 import { cutting, RIG, rooms } from './rooms';
 import { leaveStory } from './story';
 import { facts, lying, ok } from './test-kit';
-import { DAY, HOUR, type Game } from './types';
+import { DAY, HOUR, type Game, type RoomId } from './types';
 
 const at = (chapter: number, town: 'phobos-yard' | 'occator', purse = 3_000): Game => {
   const game = lying(town);
@@ -105,7 +106,7 @@ describe('Pip at Occator Exchange', () => {
     const id = rocksIn({ seed: 7 }, 'shallows').find((rock) => rockOf(rock)!.n === 1)!;
     let game: Game = { ...paid(at(7, 'occator', 9_000)), deeds: [{ site: id, day: 0, price: 800, taken: 0, state: 'held' }] };
     const next = () => tick(game, facts(game.busy!.until + 1, 'ceres', 'parked'));
-    expect(occatorAdvice(game, 'yard')).toMatchObject({ pick: 'parts', text: expect.stringContaining('3 machinery, 3 metals, 1 power cell') });
+    expect(occatorAdvice(game, 'yard')).toMatchObject({ pick: 'parts-rig', text: expect.stringContaining('3 machinery, 3 metals, 1 power cell') });
     expect(occatorAdvice({ ...game, hold: stow([], 'ice', magpie.pods - 2, 0) }, undefined)).toMatchObject({ door: 'exchange', text: expect.stringContaining('We need the room') });
     game = ok(buyParts(game, RIG));
     expect(ceresStep(game)).toMatchObject({ at: 'aboard', move: 'rig', pick: id });
@@ -120,7 +121,7 @@ describe('Pip at Occator Exchange', () => {
     game = next();
     expect(ceresStep(game)?.text).toMatch(/The rig stands on .* in \d+ h/);
     game = tick(game, facts(game.at + 20 * HOUR, 'ceres', 'parked'));
-    expect(ceresStep(game)).toMatchObject({ at: 'yard', pick: 'parts', lead: expect.stringContaining('For the shaft') });
+    expect(ceresStep(game)).toMatchObject({ at: 'yard', pick: 'parts-shaft', lead: expect.stringContaining('For the shaft') });
     game = ok(cutRoom(ok(buyParts(game, { machinery: 1, metals: 2 })), id, 'shaft'));
     expect(busyStep(game)?.text).toMatch(/The drill is on the shaft/);
     // Short of money the Wren can dig meanwhile, so the skip ends when she is free.
@@ -173,9 +174,12 @@ describe('Pip with a base to look after', () => {
     ...paid(at(8, 'occator', 2_000)),
     deeds: [{ site: id, day: 0, price: 800, taken: 0, state: 'held', outpost: { ready: 0, pods, at: 0, works: [], seen: 0 }, base: { rooms: [], cut: 0 } }],
   });
-  it('speaks up when the store is full or there is ore to sell, and leaves the rest to the captain', () => {
+  it('speaks up when the store is full or there is ore to sell, and then for a tug', () => {
     expect(ceresStep(base(24))).toMatchObject({ move: 'fetch', pick: id, text: expect.stringContaining('the drill has stopped') });
-    expect(ceresStep(base(10))).toBeUndefined();
+    expect(ceresStep(base(10))).toMatchObject({ at: 'claims', pick: id, text: expect.stringContaining('1,400 cr') });
+    // With freight for another port aboard the ground can wait.
+    const freight = board(lying('occator'), 'occator')[0];
+    expect(ceresStep({ ...base(10), jobs: [{ ...freight, taken: 0, loaded: true }] })).toBeUndefined();
     expect(ceresStep({ ...base(10), hold: stow([], 'hydrate', 12, 0) })).toMatchObject({ at: 'exchange', pick: 'hydrate' });
     // No room in the hold: nothing to bring it up in.
     expect(ceresStep({ ...base(24), hold: stow([], 'ice', magpie.pods, 0) })?.move).not.toBe('fetch');
@@ -195,7 +199,101 @@ describe('Pip on the long legs', () => {
   });
 });
 
+describe('Pip and the tug', () => {
+  const id = rocksIn({ seed: 7 }, 'shallows').find((rock) => rockOf(rock)!.n === 1)!;
+  const rooms = (...names: ('shaft' | 'quarters')[]) => ({ rooms: names.map((room) => ({ id: room, since: 0, ready: 0 })), cut: names.length });
+  const base = (purse: number): Game => ({
+    ...paid(at(8, 'occator', purse)),
+    deeds: [{ site: id, day: 0, price: 800, taken: 0, state: 'held', outpost: { ready: 0, pods: 10, at: 0, works: [], seen: 0 }, base: rooms('shaft') }],
+  });
+  const wait = (game: Game, hours: number) => tick(game, facts(game.at + hours * HOUR, 'ceres', 'parked'));
+  it('shows her first load once, pays out at the berth, and then offers a room only when there is money to spare', () => {
+    const ordered = ok(addWork(base(2_000), id, 'tug'));
+    const step = ceresStep(ordered)!;
+    expect(step).toMatchObject({ at: 'aboard', pick: id, text: expect.stringContaining(tugName(id)) });
+    expect(step.move).toBeUndefined();
+    expect(stepName(ordered, step)).toBe('Watch ' + tugName(id));
+    expect(pipStop(ordered)!.label).toContain(tugName(id));
+    expect(payday(ordered)).toBeUndefined();
+    const flown = wait(ordered, 33);
+    const due = payday(flown)!;
+    expect(due.text).toContain(tugName(id));
+    expect(due.text).toContain('all we did was watch');
+    expect(payday(wait(ordered, 24 * 60))!.text).toContain('we weren’t even there');
+    const rich = ok(collectPay(flown));
+    expect(rich.purse - flown.purse).toBe(due.cr);
+    expect(payday(rich)).toBeUndefined();
+    // A few hundred credits are on the Belt board, and no reason to speak up.
+    expect(ceresStep({ ...rich, purse: 1_000 })).toBeUndefined();
+    expect(ceresStep({ ...rich, purse: 6_000 })).toMatchObject({ at: 'yard', pick: 'parts-quarters', text: expect.stringContaining('quarters') });
+  });
+});
+
+describe('a store the tug cannot empty', () => {
+  it('is worth a trip of our own while we are at the berth, though it never fills up', () => {
+    const id = rocksIn({ seed: 7 }, 'shallows').find((rock) => rockOf(rock)!.n === 1)!;
+    const game = (pods: number): Game => ({
+      ...paid(at(8, 'occator', 500)),
+      deeds: [{ site: id, day: 0, price: 800, taken: 40, state: 'held', outpost: { ready: 0, pods, at: 0, works: ['tug', 'bunker'], seen: 0, tug: { since: -9 * DAY, next: 5 * DAY, pods: 0, cr: 0, paid: 0 } } }],
+    });
+    expect(ceresStep(game(40))).toMatchObject({ at: 'aboard', move: 'fetch', pick: id });
+    expect(ceresStep(game(12))).toBeUndefined();
+  });
+});
+
+describe('Pip and the next rock', () => {
+  const at7 = rocksIn({ seed: 7 }, 'shallows');
+  const id = at7.find((rock) => rockOf(rock)!.n === 1)!;
+  const cut = (...names: RoomId[]) => ({ rooms: names.map((room) => ({ id: room, since: 0, ready: 0 })), cut: names.length });
+  const rock = (site: string, names: RoomId[], tug = true) => ({
+    site, day: 0, price: 800, taken: 400, state: 'held' as const, base: cut(...names),
+    outpost: { ready: 0, pods: 3, at: 0, works: tug ? ['tug' as const] : [], seen: 99, ...(tug ? { tug: { since: -9 * DAY, next: 5 * DAY, pods: 0, cr: 0, paid: 0 } } : {}) },
+  });
+  const game = (purse: number, deeds: Game['deeds'], over: Partial<Game> = {}): Game => ({ ...paid(at(8, 'occator', purse)), craft: [{ kind: 'wren', name: 'Wren One', pack: 'drill' }], deeds, ...over });
+  const whole = rock(id, ['shaft', 'quarters', 'dock']);
+  it('looks for one when the first looks after itself and the money for a claim and a rig is there', () => {
+    const step = ceresStep(game(6_000, [whole]))!;
+    expect(step).toMatchObject({ at: 'aboard', move: 'survey', pick: 'shallows', text: expect.stringContaining('we can pay for a second') });
+    expect(ceresStep(game(3_000, [whole]))).toBeUndefined();
+    // First what makes the first one earn.
+    expect(ceresStep(game(6_000, [rock(id, ['shaft', 'quarters'])]))).toMatchObject({ pick: 'parts-dock' });
+    expect(ceresStep(game(1_600, [rock(id, ['shaft', 'quarters'])]))).toBeUndefined();
+  });
+  it('leaves a craft alone that the captain sent to dig, and freight that is signed for', () => {
+    const digging = game(6_000, [whole], { craft: [{ kind: 'wren', name: 'Wren One', pack: 'drill', away: { site: id, since: 0, until: DAY, pods: 2, goods: 'hydrate' } }] });
+    expect(ceresStep(digging)).toBeUndefined();
+    const freight = board(lying('occator'), 'occator')[0];
+    expect(ceresStep(game(6_000, [whole], { jobs: [{ ...freight, taken: 0, loaded: true }] }))).toBeUndefined();
+  });
+  it('gives it a rig, a tug and its rooms, and then the vault and the watch room of every rock', () => {
+    const other = at7.find((r) => r !== id && rockOf(r)!.solid && rockOf(r)!.site && tugPrice(siteOf(r)!))!;
+    const bare = { site: other, day: 0, price: 800, taken: 0, state: 'held' as const };
+    expect(ceresStep(game(6_000, [whole, bare]))).toMatchObject({ at: 'yard', pick: 'parts-rig' });
+    const stands = { ...bare, outpost: { ready: 0, pods: 3, at: 0, works: [], seen: 99 } };
+    expect(ceresStep(game(6_000, [whole, stands]))).toMatchObject({ at: 'claims', pick: other, lead: expect.stringContaining('A second tug is 1,400 cr') });
+    expect(ceresStep(game(6_000, [whole, { ...stands, outpost: { ...stands.outpost, ready: HOUR } }]))).toMatchObject({ at: 'aboard', pick: other, text: expect.stringContaining('Then we send for its tug') });
+    // Her first load was worth seeing once.
+    const ordered = ok(addWork(game(6_000, [whole, stands]), other, 'tug'));
+    expect(ceresStep(ordered)).toMatchObject({ pick: 'parts-shaft' });
+    const three = [id, other, 'kerwan-shelf'].map((site) => rock(site, ['shaft', 'quarters', 'dock']));
+    expect(ceresStep(game(9_000, three.slice(0, 2)))).toMatchObject({ move: 'survey', text: expect.stringContaining('Our 2 rocks look after themselves') });
+  });
+});
+
 describe('following Pip', () => {
+  it('leads on to a second and a third rock, each with a tug, and nobody gets stuck on the way', () => {
+    const trips: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const end = followToTugs(followToPayday(followToFirstRoom(seed)), 3);
+      expect(end.stuck, 'seed ' + seed + ': ' + end.trail.slice(-6).join(' | ')).toBeUndefined();
+      // Each of them earns, or will when the shaft that is being cut reaches deep ore.
+      const flown = end.game.deeds.filter((deed) => deed.outpost?.tug);
+      expect(flown).toHaveLength(3);
+      for (const deed of flown) expect(tugWeek(end.game, deed) > 0 || cutting(deed)?.id === 'shaft').toBe(true);
+      trips.push(end.trips);
+    }
+    expect(Math.max(...trips)).toBeLessThan(6);
+  });
   it('takes a captain from the berth at Phobos Yard to a room inside a rock, in any save, without going broke', () => {
     const days: number[] = [];
     for (let seed = 1; seed <= 40; seed++) {
@@ -211,5 +309,27 @@ describe('following Pip', () => {
     days.sort((a, b) => a - b);
     expect(days[0]).toBeGreaterThan(5);
     expect(days[days.length - 1]).toBeLessThan(60);
+  });
+  it('goes on to a tug and a first payday, and finds money waiting after a run to Mars and back', () => {
+    const days: number[] = [], waiting: number[] = [], waits: number[] = [];
+    for (let seed = 1; seed <= 24; seed++) {
+      const room = followToFirstRoom(seed), end = followToPayday(room);
+      expect(end.stuck, 'seed ' + seed + ': ' + end.trail.slice(-6).join(' | ')).toBeUndefined();
+      expect(end.game.ledger[0]).toMatchObject({ kind: 'Ore', text: expect.stringContaining('sold by') });
+      days.push((end.game.at - room.game.at) / DAY);
+      const away = flyOff(end);
+      expect(away, 'seed ' + seed + ' never leaves').toBeDefined();
+      if (!away) continue;
+      waits.push(away.waited);
+      // Long after the seam is gone the ground still gives.
+      waiting.push(earnings(away.game).cr);
+      expect(away.game.deeds.every((d) => d.state === 'held' || !d.base)).toBe(true);
+    }
+    days.sort((a, b) => a - b);
+    waiting.sort((a, b) => a - b);
+    expect(days[Math.floor(days.length / 2)]).toBeLessThan(30);
+    // Her own ground fills the tanks for the next freight within a few weeks.
+    expect(Math.max(...waits)).toBeLessThan(45);
+    expect(waiting[0]).toBeGreaterThan(500);
   });
 });

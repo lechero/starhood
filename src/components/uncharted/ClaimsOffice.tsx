@@ -11,8 +11,9 @@ import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
 import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE, addWork, buildOutpost, bunker, collect,
-  collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, warnings, workHold, works,
+  collectHold, guardHold, hireGuard, outpostHold, outpostPrice, takeLoss, tugName, warnings, workDoes, workHold, works,
 } from '~/lib/uncharted/outposts';
+import { tugLine } from '~/lib/uncharted/rock-site';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { isRock } from '~/lib/uncharted/rocks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
@@ -36,6 +37,9 @@ type View = typeof tabs[number]['id'];
 const risks = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' };
 const locationOf = (site: Site) => site.ring === 'deep' ? 'Near ' + townOn(site.near)!.worldName
   : site.ring === 'ground' ? 'Ceres ground' : 'Ceres drift';
+
+/** What a site can be given, the tug before the rest: she is what makes it earn. */
+const shelf = [...outpostWorks].sort((a, b) => +(b === 'tug') - +(a === 'tug'));
 
 interface OfficeProps {
   deck: DeckFrame;
@@ -63,7 +67,10 @@ export function ClaimsOffice(props: OfficeProps) {
     () => props.ui.aim(),
     aim => {
       if (!aim) return;
-      if (isRock(aim)) setView('finds');
+      if (game().deeds.some(deed => deed.site === aim)) {
+        choose(aim);
+        setView('deeds');
+      } else if (isRock(aim)) setView('finds');
       else if (siteOf(aim)) setView('sites');
     },
   );
@@ -254,7 +261,7 @@ function Holding(props: { office: OfficeProps; deed: Claim; site: Site }) {
       }>{b => <>
         <section class="uc-supply">
           <header><Icon name="pod" size={25} />
-            <div><h3>Outpost bunker</h3><small>{b().rate} pods a day · {risks[b().risk]}</small></div>
+            <div><h3>Outpost bunker</h3><small>{b().pace} · {risks[b().risk]}</small></div>
             <strong>{b().pods} / {b().size}</strong>
           </header>
           <div class="uc-level"><i style={{ width: b().pods / b().size * 100 + '%' }} /></div>
@@ -262,11 +269,16 @@ function Holding(props: { office: OfficeProps; deed: Claim; site: Site }) {
             off={b().building ? 'Ready in ' + Math.ceil(b().hoursToStand) + ' h' : collectHold(game(), id())}
             onOrder={() => order(collect)} />
         </section>
+        <Show when={props.deed.outpost?.tug}>
+          <section class="uc-supply">
+            <header><Icon name="wren" size={25} /><div><h3>{tugName(id())}, our tug</h3><small>{tugLine(game(), props.deed, game().at)}</small></div></header>
+          </section>
+        </Show>
         <CounterOrder icon="convoy" label={b().guarded ? 'Extend guard' : 'Post a guard'}
           note={(b().guarded ? daysOf(Math.ceil(b().guardDays)) + ' left · Add ' : '') + daysOf(GUARD_DAYS) + ' at ' + cr(GUARD_FEE) + ' per day'}
           price={GUARD_FEE * GUARD_DAYS} purse={game().purse} off={guardHold(game(), id())} onOrder={() => order(hireGuard)} />
-        <For each={outpostWorks.filter(work => !props.deed.outpost?.works.includes(work))}>{work =>
-          <CounterOrder icon="bench" label={works[work].name} note={works[work].does} price={works[work].price}
+        <For each={shelf.filter(work => !props.deed.outpost?.works.includes(work))}>{work =>
+          <CounterOrder icon={work === 'tug' ? 'wren' : 'bench'} meant={work === 'tug' && props.office.pick === id()} label={works[work].name} note={workDoes(game(), props.deed, work)} price={works[work].price}
             purse={game().purse} off={workHold(game(), id(), work)} onOrder={() => {
               const site = id();
               act(g => addWork(g, site, work));

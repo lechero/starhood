@@ -1,6 +1,6 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { craftAlong, FIELD_MARK, type FieldPicture, type FieldPlace } from '../lib/flight/chart-field';
+import { craftAlong, FIELD_MARK, haulAlong, type FieldPicture, type FieldPlace } from '../lib/flight/chart-field';
 import { subtract } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
 
@@ -22,10 +22,11 @@ export function fieldAt(ring: Pick<Ring, 'slots' | 'radius' | 'period'>, elapsed
 
 export const heldInk = '#ffd27a';
 export const craftInk = '#70ffcb';
+export const haulInk = '#ffb35c';
 
 /** How far out the furthest work is, in km, be it a craft or a rig going up: a view that waits for it is opened that wide. */
 export const furthestWork = (field: FieldPicture | undefined) =>
-  Math.max(0, ...(field?.craft ?? []).map((craft) => craft.km), ...(field?.rocks ?? []).filter((rock) => rock.works).map((rock) => rock.km));
+  Math.max(0, ...(field?.craft ?? []).filter((craft) => !craft.haul).map((craft) => craft.km), ...(field?.rocks ?? []).filter((rock) => rock.works).map((rock) => rock.km));
 
 export function drawField(
   ctx: CanvasRenderingContext2D,
@@ -119,14 +120,17 @@ export function drawField(
     else if (rock.state === 'cored' && !frame.small) names.unshift(name(p, rock.name, rock.color, 8, FIELD_MARK + rock.id));
   }
   for (const craft of field.craft) {
+    const along = craft.haul ? haulAlong(craft, elapsed) : craftAlong(craft, elapsed);
+    if (!along) continue;
+    const { share: gone, home } = along;
+    const ink = craft.haul ? haulInk : craftInk;
     const target = fieldAt(ring, elapsed, craft);
-    const { share: gone, home } = craftAlong(craft, elapsed);
     const way = subtract(target, frame.ship);
     const on = (share: number) => project(frame.ship.map((x, i) => x + way[i] * share) as Vec3);
     const [from, to, p] = [on(0), on(1), on(gone)];
     ctx.setLineDash([2, 5]);
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = craftInk + '99';
+    ctx.strokeStyle = ink + '99';
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
@@ -142,10 +146,12 @@ export function drawField(
     ctx.lineTo(-3, 0);
     ctx.lineTo(-5, 4);
     ctx.closePath();
-    ctx.fillStyle = craftInk;
+    ctx.fillStyle = ink;
     ctx.fill();
     ctx.restore();
-    first.push(name(p, craft.name, craftInk, 9, FIELD_MARK + 'craft/' + craft.name));
+    // Her own craft are always named, a tug where there is room for it.
+    if (!craft.haul) first.push(name(p, craft.name, ink, 9, FIELD_MARK + 'craft/' + craft.name));
+    else if (!frame.small) names.unshift(name(p, craft.name, ink, 9, FIELD_MARK + craft.haul));
   }
   ctx.restore();
   for (const say of [...first, ...names]) say();
