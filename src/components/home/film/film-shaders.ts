@@ -97,7 +97,8 @@ export const WORLD_FRAGMENT = /* glsl */ `
   in vec3 ray;
   out vec4 color;
   uniform vec3 at, sun, air;
-  uniform float r, thick, seen, time;
+  // dawn: how red the air is where the sun only just gets to it.
+  uniform float r, thick, seen, time, dawn;
   uniform mat3 turn;
   uniform sampler2D map, clouds, ground;
   vec3 pick(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { return textureGrad(s, uv, dx, dy).rgb; }
@@ -105,12 +106,13 @@ export const WORLD_FRAGMENT = /* glsl */ `
   void main() {
     vec3 d = normalize(ray);
     float b = dot(at, d);
-    vec3 miss = b * d - at;
+    // Looking up from close by, the air is nowhere thicker than round the eye itself.
+    vec3 miss = max(b, 0.) * d - at;
     float h = length(miss) / r, soft = max(fwidth(h), 1e-5);
-    if (b < 0. && dot(at, at) > r * r) discard;
     float day = dot(normalize(miss), sun);
     // The air outside the globe.
-    vec3 halo = air * exp(-max(0., h - 1.) / thick) * smoothstep(-.35, .6, day) * (1. - smoothstep(1. + thick * 5., 1. + thick * 7., h));
+    vec3 sky = mix(air, vec3(1.3, .6, .36), dawn * (1. - smoothstep(-.1, .2, day)));
+    vec3 halo = sky * exp(min(b, 0.) / (r * thick * 2.)) * exp(-max(0., h - 1.) / thick) * smoothstep(-.35, .6, day) * (1. - smoothstep(1. + thick * 5., 1. + thick * 7., h));
     if (h > 1. + thick * 7. + soft) discard;
     float disc = 1. - smoothstep(1. - soft, 1. + soft * .5, h);
     vec3 c = vec3(0.);
@@ -118,7 +120,7 @@ export const WORLD_FRAGMENT = /* glsl */ `
     vec3 n = (d * (b - r * sqrt(1. - k * k)) - at) / r;
     n = normalize(n);
     vec3 q = turn * n;
-    vec2 uv = vec2(atan(q.z, q.x) / 6.2831853 + .5, asin(clamp(q.y, -1., 1.)) / 3.14159265 + .5);
+    vec2 uv = vec2(.5 - atan(q.z, q.x) / 6.2831853, asin(clamp(q.y, -1., 1.)) / 3.14159265 + .5);
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
     if (disc > 0.) {
@@ -169,7 +171,7 @@ export const WORLD_FRAGMENT = /* glsl */ `
       c += vec3(.6, .85, 1.) * gloss * (pow(max(0., dot(bounce, sun)), 48.) * .8 + pow(max(0., dot(bounce, sun)), 8.) * .12);
 #endif
       float rim = pow(k, 9.) + .2 * pow(k, 3.);
-      c = mix(c, air * smoothstep(-.3, .55, full) * 1.05, clamp(rim * smoothstep(0., .02, thick) * .72, 0., 1.));
+      c = mix(c, mix(air, vec3(1.3, .6, .36), dawn * (1. - smoothstep(-.1, .2, full))) * smoothstep(-.3, .55, full) * 1.05, clamp(rim * smoothstep(0., .02, thick) * .72, 0., 1.));
     }
     vec3 light = mix(halo, c, disc);
     color = vec4(light * seen, disc * seen);
@@ -213,7 +215,8 @@ export const STEEL_FRAGMENT = /* glsl */ `
   in vec3 vTint, vNormal, vAt, vHere;
   flat in float vPart;
   in float vGlow, vLine, vFar;
-  uniform vec3 sun, fill;
+  // The colour of the sun's light, and the blue that comes back from the other side.
+  uniform vec3 sun, warm, fill;
   uniform float dim, haze;
   // Something that burns near by: where, and how bright.
   uniform vec4 torch;
@@ -291,7 +294,7 @@ export const STEEL_FRAGMENT = /* glsl */ `
 #endif
     float key = dot(n, sun);
     float lit = step(.38, key), mid = step(-.04, key);
-    vec3 c = base * mix(mix(vec3(.1, .15, .27), vec3(.42, .5, .66), mid), vec3(1.04, 1.02, .98), lit);
+    vec3 c = base * mix(mix(vec3(.1, .15, .27), vec3(.42, .5, .66), mid), warm, lit);
     c += base * fill * max(0., dot(n, normalize(vec3(-sun.x, -.5, -sun.z)))) ;
     // A hard edge of light where the sun gets round it.
     float edge = 1. - max(0., dot(n, eye));

@@ -4,6 +4,7 @@ import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
+import { wayStations } from './anchorages';
 import { craftKinds, lark, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
@@ -51,6 +52,15 @@ export const portRows = () =>
       !t.cabinet ? 'no' : t.cabinet.unchecked ? 'a table, no paper checked' : t.cabinet.rings ? 'the deep belt' : 'yes',
     );
   });
+
+/** The places at the balance points: what they are, and what they sell. */
+export const wayRows = () =>
+  wayStations.map((stop) =>
+    row(
+      stop.name, stop.point.designation, stop.role.toLowerCase(), n(stop.fuelPerTonne) + ' cr', stop.provisionsPerHeadDay + ' cr',
+      stop.repair ? stop.repair + ' cr' : 'no', stop.yard ? 'tier ' + stop.yard : 'no',
+    ),
+  );
 
 /** One row for each kind of goods: at each port what a pod costs, what it fetches, and why. */
 export const priceRows = (ids: readonly TownId[] = firstTownIds) =>

@@ -26,7 +26,7 @@ import { PracticeOrbit } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, LOCAL_LIMIT_KM, nearOrbitKm, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, LOCAL_LIMIT_KM, nearOrbitKm, reachOf, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
 import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
 import { lookAhead, lookHost, lookName, lookPlace, lookPlaces, OWN_SHIP, SUN, type Look } from '~/engine/chart-look';
@@ -726,7 +726,8 @@ export function ShipDeck(props: {
     if (localGrid()) return;
     if (routeLens() || spaceLayer()) return 'Leave the fitted map to use Grid';
     if (!reading || reading.place.km > LOCAL_LIMIT_KM) return 'Zoom in to 2 million km for Grid';
-    const radius = s().bodies.find(p => p.body.id === gridHost())?.body.radiusKm;
+    const about = s().bodies.find(p => p.body.id === gridHost())?.body;
+    const radius = about && reachOf(about);
     if (!radius || reading.current.zone !== 'navigation' || reading.place.km < nearOrbitKm(radius))
       return 'Zoom out to Orbit for Grid';
   };

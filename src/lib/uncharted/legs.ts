@@ -2,7 +2,7 @@ import { AU_KM } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import { G, transferDuration } from '../flight/controls';
 import { inertMass, propellant, type MassProfile } from '../flight/fuel';
-import { livingSol } from '../world/system';
+import { voyageSol } from '../flight/lagrange';
 
 // How long a crossing is on a given date, before the planner is asked. The
 // planner's time for a crossing follows from how far apart the two worlds
@@ -29,7 +29,7 @@ let layout: SystemLayout | undefined;
 const known = new Map<string, Leg>();
 
 function place(id: string, jd: number): V {
-  layout ??= new SystemLayout(livingSol);
+  layout ??= new SystemLayout(voyageSol);
   layout.updatePositions(jd);
   const i = layout.indexOf(id) * 3;
   return [layout.abs[i] * AU_KM, layout.abs[i + 1] * AU_KM, layout.abs[i + 2] * AU_KM];
@@ -43,7 +43,7 @@ const gap = (a: V, b: V) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** Whether the chart knows a world of this name. */
 export function charted(world: string) {
-  layout ??= new SystemLayout(livingSol);
+  layout ??= new SystemLayout(voyageSol);
   return layout.indexOf(world) >= 0;
 }
 

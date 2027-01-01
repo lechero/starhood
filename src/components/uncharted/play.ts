@@ -27,7 +27,7 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'ship' | 'crew' | 'ledger' | 'log' | 'near' | 'earn' | 'jobs' | 'belt' | 'settings';
+export type BoardId = 'ship' | 'crew' | 'ledger' | 'log' | 'near' | 'way' | 'earn' | 'jobs' | 'belt' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
@@ -343,15 +343,17 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const last = () => lastSaid;
   /** Book the payment and the actual tank reading in the same save, whether
    * the hose comes from the harbour office or through another ship. */
-  function takeFuel(town: TownId, kg: number) {
+  const takeFuel = (town: TownId, kg: number) => pour(kg, (g, taken) => buyFuel(g, town, taken));
+  /** The same wherever there is a hose: `sell` books so many kilograms. */
+  function pour(kg: number, sell: (g: Game, kg: number) => Did) {
     const before = fuel();
     let delivery: { kg: number; cost: number } | undefined;
     act((g) => {
-      const offered = buyFuel(g, town, kg);
+      const offered = sell(g, kg);
       if ('no' in offered) return offered;
       const taken = deck().bunker(kg);
       if (!taken) return { no: 'The fuel line is closed.' };
-      const paid = taken === kg ? offered : buyFuel(g, town, taken);
+      const paid = taken === kg ? offered : sell(g, taken);
       if ('no' in paid) return paid;
       delivery = { kg: taken, cost: g.purse - paid.game.purse };
       return { ...paid, game: { ...paid.game, fuel: Math.round(before + taken) } };
@@ -376,7 +378,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, drive ?? (convoy?.to === to ? convoyDrive : undefined));
   }
-  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, watchLoad, passTime, skipOn, watchOn, settleUp, plot };
+  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, pour, skipAhead, watchLoad, passTime, skipOn, watchOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

@@ -1,5 +1,5 @@
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
-import { livingSol } from '../lib/world/system';
+import { isLagrange, voyageSol } from '../lib/flight/lagrange';
 import { orbitalPort, portFamily, type Port } from '../lib/flight/ship-stations';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -30,7 +30,9 @@ export class OrbitalPorts {
   private readonly origins = new WeakMap<Course, Port | null>();
 
   constructor(epoch: number) {
-    this.gravity = new Propagator(livingSol, epoch);
+    // It only looks up where things are. A deck that does not know the balance
+    // points never asks for one.
+    this.gravity = new Propagator(voyageSol, epoch);
   }
 
   private origin(course: Course) {
@@ -83,9 +85,9 @@ export class OrbitalPorts {
       host: host.body,
       family: portFamily(id),
       mu,
-      moons: this.gravity.layout.nodes[index].children.map((i) => {
+      moons: this.gravity.layout.nodes[index].children.flatMap((i) => {
         const { body, basis } = this.gravity.layout.nodes[i];
-        return { body, basis, relative: subtract(this.gravity.position(i * 3), host.position) };
+        return isLagrange(body) ? [] : [{ body, basis, relative: subtract(this.gravity.position(i * 3), host.position) }];
       }),
       position: host.position,
       velocity: host.velocity,

@@ -349,6 +349,10 @@ export function armMaterial() {
     uniforms: {
       dawn: { value: 1 },
       pulse: { value: 0 },
+      // The light of an eruption on the sun: where it starts, how far it has come, and its strength.
+      wave: { value: new Vector4() },
+      // Where the sun stands for the craft far behind the dock.
+      behind: { value: new Vector3() },
       // Where a torch burns, and how bright.
       torches: { value: [new Vector4(), new Vector4(), new Vector4()] },
     },
@@ -373,7 +377,8 @@ export function armMaterial() {
       flat in float vPart;
       in float vGlow, vLine;
       uniform float dawn, pulse;
-      uniform vec4 torches[3];
+      uniform vec4 torches[3], wave;
+      uniform vec3 behind;
       layout(location = 0) out vec4 color;
       layout(location = 1) out vec4 line;
       float hash(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -390,6 +395,8 @@ export function armMaterial() {
         // The sun is low on the left, behind the dock.
         float sun = max(0., dot(n, normalize(vec3(-.93, .2, -.18))));
         c += vec3(1., .47, .16) * vTint * smoothstep(.42, .62, sun) * .62 * dawn;
+        float front = (distance(vAt.xy, wave.xy) - wave.z) / 150.;
+        c += vec3(1., .56, .24) * vTint * exp(-front * front) * wave.w * (.22 + 1.5 * sun);
         // Blue light off the Earth from below.
         c += vec3(.05, .12, .26) * max(0., -n.y) * .7;
         for (int i = 0; i < 3; i++) {
@@ -398,6 +405,8 @@ export function armMaterial() {
           c += vec3(.55, .85, 1.) * (vTint * .6 + .15) * floor(shine * 4. + .5) / 4. * 1.5;
         }
         c *= mix(.6, 1., dawn);
+        // A craft in front of the sun is a dark shape.
+        if (vAt.z < -300.) c *= mix(vec3(.2, .11, .1), vec3(1.), smoothstep(36., 130., distance(vAt.xy, behind.xy)));
         c = mix(c, vTint * (1. + .12 * pulse), vGlow);
         color = vec4(c, vGlow > .5 ? .5 : 1.);
         line = vec4(n.xy * .5 + .5, fract(vPart * .61803), vLine);
@@ -410,6 +419,8 @@ export interface ArmPlan {
   build: Build;
   tool: Tool;
   livery?: 'orange' | 'ivory';
+  /** How its box lies: the way it runs away from the reader, and how far it falls to the right for each step, as what it is set down on does. */
+  lies?: { yaw: number; fall: number };
 }
 
 /** The size of its plates against the big arm's. */
@@ -478,19 +489,33 @@ export function createArm(plan: ArmPlan, material: ShaderMaterial) {
   }
   const { x, y, z } = plan.foot;
   root.position.set(x, -y, z);
-  const tip = new Vector3();
+  const tip = new Vector3(),
+    turned = new Matrix4(),
+    leans = new Matrix4(),
+    back = new Matrix4();
+  const lies = plan.lies?.yaw ?? 0;
 
   return {
     root,
     plan,
-    /** Show the arm with these joints. `load` is the number of a cargo box, or -1. */
-    set(joints: Joints, grip: number, load: number) {
+    /** The ring it turns on. */
+    radius: 41 * scale,
+    /** Show the arm with these joints. `load` is the number of a cargo box, or -1, and `fall` how far that slopes. */
+    set(joints: Joints, grip: number, load: number, fall = 0) {
       slew.rotation.y = -joints.yaw;
       beam.rotation.z = joints.shoulder;
       lower.rotation.z = joints.elbow;
       wrist.rotation.z = joints.wrist;
-      // A box keeps its length along the ship while the arm swings round.
-      spin.rotation.x = -joints.yaw;
+      // A box keeps its length along the ship while the arm swings round. Its upright edges stay upright.
+      spin.rotation.x = lies - joints.yaw;
+      if (fall) {
+        root.updateWorldMatrix(false, true);
+        turned.extractRotation(wrist.matrixWorld);
+        spin.matrix.makeRotationX(spin.rotation.x).premultiply(turned);
+        spin.matrix.premultiply(leans.makeShear(-fall, 0, 0, 0, 0, 0)).premultiply(back.copy(turned).transpose());
+      }
+      spin.matrixAutoUpdate = !fall;
+      spin.matrixWorldNeedsUpdate = true;
       claws.forEach((c, i) => (c.rotation.z = (i ? -1 : 1) * (1 - grip) * 0.65));
       loads.forEach((l, i) => (l.visible = i === load));
     },

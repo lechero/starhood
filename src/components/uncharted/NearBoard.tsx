@@ -1,6 +1,7 @@
 import { Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
+import { mooredAt } from '~/lib/uncharted/anchorages';
 import { orbitName } from '~/lib/uncharted/captains';
 import { convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import type { Door, StationScene } from '~/lib/uncharted/stations';
@@ -14,6 +15,7 @@ import { Icon } from './icons';
 import { DockedHere } from './Lounge';
 import { usePlay, type Ui } from './play';
 import { CaptainBook } from './Reputation';
+import { WayCard } from './WayStation';
 
 /** Everything within reach: the port she lies at, who docks there, and the ships in the same orbit. */
 export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationScene; where: string; ashore: (door?: Door) => void; plot: (to: TownId) => void }) {
@@ -37,6 +39,7 @@ export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationSce
             </article>
           )}
         </Show>
+        <Show when={mooredAt(game())}>{stop => <WayCard stop={stop()} onOpen={() => props.ui.setBoard('way')} />}</Show>
         <Show when={town() && props.station}>{here =>
           <DockedHere game={game()} station={here()} open={id => {
             props.ashore('lounge');

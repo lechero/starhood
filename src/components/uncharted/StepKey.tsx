@@ -27,6 +27,7 @@ const moves: Record<string, () => JSX.Element> = {
   Answer: () => <Glyph name="signal" size={18} />,
   Convoy: () => <Icon name="convoy" />,
   Ship: () => <Icon name="hull" />,
+  Services: () => <Icon name="fuel" />,
   Belt: () => <Icon name="claim" />,
   Navigation: compass,
   Course: route,

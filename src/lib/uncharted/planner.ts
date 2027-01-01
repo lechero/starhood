@@ -1,7 +1,9 @@
 import { planCourse, stationAt, type Course, type Order } from '../flight/navigation';
 import { Propagator } from '../flight/propagator';
 import { beltSite, flightSystem } from '../flight/ship-belt';
+import { voyageSol } from '../flight/lagrange';
 import { livingSol } from '../world/system';
+import { wayStation } from './anchorages';
 import { massOf } from './game';
 import type { Game } from './types';
 
@@ -14,7 +16,7 @@ import type { Game } from './types';
 /** The course from a berth at one world to another for a ship casting off on this Julian date, or why there is none. */
 export function lay(from: string, to: string, jd: number, drive: number, game: Game, fuelKg?: number): Course | string {
   const mass = massOf(game);
-  const gravity = new Propagator(livingSol, jd);
+  const gravity = new Propagator(wayStation(from) ? voyageSol : livingSol, jd);
   const slot = beltSite(from)?.slot ?? 0;
   const order: Order = {
     epoch: jd,

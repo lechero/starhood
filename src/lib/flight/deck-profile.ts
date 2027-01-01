@@ -134,6 +134,8 @@ export interface DeckProfile {
   reset?: { title: string; note: string; keep: string; go: string };
   /** The page the deck is on, where that is none of Aurora's three: an article opened from it leads back here. */
   page?: string;
+  /** The worlds she can sail to, where that is more than the living Sol. */
+  system?: import('../astro/types').StarSystem;
   game?: DeckGame;
 }
 

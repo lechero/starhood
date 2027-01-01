@@ -1,11 +1,13 @@
 import { UNCHARTED_KEY } from './captain';
 import { LOW_DRIVES } from '../flight/controls';
+import { voyageSol } from '../flight/lagrange';
 import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { voyageStep } from '../flight/voyage-pace';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note, OPENING_PURSE } from './money';
 import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
+import { wayStation } from './anchorages';
 import { beltField } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
@@ -57,6 +59,8 @@ function open(saved: unknown): Game {
 
 /** A world in the list of destinations: its port town, the claims held there and whether a job is bound for it. */
 function place(game: Game, world: string) {
+  const stop = wayStation(world);
+  if (stop) return { note: stop.role + ' · fuel ' + stop.fuelPerTonne + ' cr/t', wanted: false };
   const town = townOn(world);
   const held = game.deeds.filter((deed) => siteOf(deed.site)?.near === world).map((deed) => siteOf(deed.site)!.name);
   const wanted = !!town && game.jobs.some((job) => job.to === town.id);
@@ -117,6 +121,7 @@ export const unchartedProfile: DeckProfile = {
   rank: 'Captain',
   dayClock: portTime,
   page: '/uncharted',
+  system: voyageSol,
   reset: {
     title: 'Restart the game?',
     note:

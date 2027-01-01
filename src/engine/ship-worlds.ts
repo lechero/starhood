@@ -24,6 +24,8 @@ import { J2000, TAU } from '../lib/astro/constants';
 import { spinAxis } from '../lib/astro/frames';
 import type { Body } from '../lib/astro/types';
 import type { Vec3 } from '../lib/astro/kepler';
+import { isLagrange } from '../lib/flight/lagrange';
+import { balanceMarker } from './balance-marker';
 import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture } from './textures';
 
 const vertexShader = `
@@ -47,7 +49,11 @@ const hazes: Record<string, [number, number]> = {
   neptune: [0x6daaff, 0.045],
 };
 
-export function planet(body: Body, wake: () => void) {
+/** The globe of a world, or the buoy that stands for a place with none. */
+export const planet = (body: Body, wake: () => void): Globe => (isLagrange(body) ? balanceMarker(body) : globe(body, wake));
+type Globe = ReturnType<typeof globe> | ReturnType<typeof balanceMarker>;
+
+function globe(body: Body, wake: () => void) {
   const earth = body.id === 'earth';
   const moon = body.id === 'moon';
   const sun = new Vector3(),

@@ -4,6 +4,7 @@ import { RingSwitch } from '~/components/ship/RingSwitch';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { LOUNGE, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { captainOf, type Captain } from '~/lib/uncharted/captains';
+import type { WayStation } from '~/lib/uncharted/anchorages';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { captainPicture } from './captain-art';
@@ -62,6 +63,22 @@ export function OrbitPods(props: { open: boolean; stops: readonly string[]; wait
         <button style={{ '--seat': seats().length }} data-place="near" aria-label="Nearby" title="Everything in this orbit" onClick={() => props.all()}>
           <OrbitPod faces={[]} lamp="#ffd98a" icon="convoy" />
           <span>Nearby</span>
+        </button>
+      </nav>
+    </>
+  );
+}
+
+/** Moored at a way station the ring has one pod: there is one counter, and nobody else to call on. */
+export function BuoyPod(props: { stop: WayStation; open: boolean; enter: () => void }) {
+  const title = () => props.stop.name + ' · ' + props.stop.role + ' · Fuel, stores and services';
+  return (
+    <>
+      <RingSwitch open={props.open} inner="ship controls" outer="the way station" controls="uc-stations uc-keepers" />
+      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': 2 }}>
+        <button style={{ '--seat': 0.5 }} data-place="way" aria-label={title()} title={title()} onClick={() => props.enter()}>
+          <OrbitPod faces={[]} lamp={props.stop.point.color} icon="fuel" port />
+          <span>{props.stop.name}</span>
         </button>
       </nav>
     </>

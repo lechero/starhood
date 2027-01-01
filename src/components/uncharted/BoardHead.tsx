@@ -10,6 +10,7 @@ export const boardFaces: Record<BoardId, { name: string; ink: string; icon: (siz
   ledger: { name: 'Purse', ink: '#ffe08a', icon: (size) => <Icon name="purse" size={size} /> },
   log: { name: 'Log', ink: '#ffb994', icon: (size) => <Icon name="story" size={size} /> },
   near: { name: 'Nearby', ink: '#8fe3ff', icon: (size) => <Glyph name="radar" size={size} /> },
+  way: { name: 'Buoy', ink: '#9fe7ff', icon: (size) => <Icon name="docking" size={size} /> },
   earn: { name: 'Earn', ink: '#87f0c4', icon: (size) => <Icon name="wren" size={size} /> },
   jobs: { name: 'Jobs', ink: '#ffd277', icon: (size) => <Icon name="jobs" size={size} /> },
   belt: { name: 'Belt', ink: '#9fd8ff', icon: (size) => <Icon name="claim" size={size} /> },

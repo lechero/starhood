@@ -1,8 +1,8 @@
 import { MAX_DELAY, type Course } from '../flight/navigation';
+import { ratesAt } from './anchorages';
 import { heads, wagesPerDay } from './crew';
 import { crossingHold } from './game';
-import { passageExpenses } from './jobs';
-import { townOn } from './towns';
+import { expensesAt } from './jobs';
 import { DAY, type Game } from './types';
 
 export type Goal = 'cost' | 'arrival' | 'fuel';
@@ -28,9 +28,9 @@ export function windowQuote(game: Game, course: Course, flight: Transit, due?: n
   const start = course.samples[0].elapsed;
   const wait = flight.departure - start;
   const seconds = flight.arrival - flight.departure;
-  const port = townOn(course.origin);
+  const rates = ratesAt(course.origin);
   const rate = wagesPerDay(game);
-  const expenses = port && passageExpenses(port.id, seconds / DAY, flight.fuelUsed, rate, heads(game));
+  const expenses = rates && expensesAt(rates, seconds / DAY, flight.fuelUsed, rate, heads(game));
   const waiting = Math.round(wait * rate / DAY);
   const cost = expenses && expenses.fuel + expenses.wages + expenses.provisions + waiting;
   const blocked = crossingHold(game, {

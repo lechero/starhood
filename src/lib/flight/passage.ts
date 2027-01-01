@@ -44,6 +44,8 @@ export interface PassageAsk {
   passage: PassageOrder;
   target: State;
   epoch: number;
+  /** For a ship that can also lie at a balance point: the system has them in it. */
+  voyage?: boolean;
 }
 
 // The solver cuts a flight into a burn, a turn and a burn. The turn takes
