@@ -1,0 +1,65 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { guestsAt } from '~/lib/uncharted/lounge';
+import { ownerAt } from '~/lib/uncharted/owners';
+import { stations, type Door } from '~/lib/uncharted/stations';
+import { lying } from '~/lib/uncharted/test-kit';
+import { towns } from '~/lib/uncharted/towns';
+import { townIds } from '~/lib/uncharted/types';
+import { counterPage, deskKeys, deskPage, isDesk, type RingPage } from './ring-options';
+
+const read = (file: string) => readFileSync('src/components/uncharted/' + file + '.tsx', 'utf8');
+/** Where the pods of a ring lead to. */
+const counters: Record<Exclude<Door, 'lounge'>, string> = {
+  harbour: 'Harbour', exchange: 'Exchange', yard: 'Shipyard', bar: 'Bar', jobs: 'JobBoard', claims: 'ClaimsOffice', office: 'OwnerOffice',
+};
+const visit = (town: (typeof townIds)[number], door: Door) => {
+  const game = lying(town), station = stations.find((one) => one.town === town);
+  return counterPage(game, door, {
+    town: towns[town], station, owner: station?.owner ?? ownerAt(town), guests: station ? guestsAt(game, station.key) : [], fuel: 4_000, offers: 3,
+  });
+};
+function sound(page: RingPage) {
+  const { items } = page;
+  expect(page.title && page.sub && page.word).toBeTruthy();
+  expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+  for (const item of items) {
+    expect(item.label.length, item.label).toBeLessThan(20);
+    for (const file of [item.thing, item.scene, ...(item.faces ?? [])]) if (file) expect(existsSync('public' + file), file).toBe(true);
+  }
+}
+
+it('leads every pod of a department to a tab or a section of its counter', () => {
+  for (const town of townIds) for (const door of [...towns[town].places, 'office'] as const) {
+    const page = visit(town, door);
+    sound(page);
+    expect(page.items.length).toBeGreaterThan(1);
+    const source = read(counters[door as keyof typeof counters]);
+    for (const { key } of page.items) expect(source, door + ' ' + key).toMatch(new RegExp(`id: '${key}'|data-part="${key}"|'${key}'`));
+  }
+});
+
+it('sits every captain in port round the lounge, and the joint work beside them', () => {
+  for (const { town } of stations) {
+    const page = visit(town, 'lounge');
+    sound(page);
+    expect(page.items.at(-1)!.key).toBe('joint');
+    expect(page.items.slice(0, -1).every((item) => item.key.startsWith('guest/') && item.faces?.length === 1)).toBe(true);
+  }
+});
+
+it('opens a board of the ship at its own section', () => {
+  const game = lying(), frame = read('Frame') + read('ShipStatus');
+  for (const key of deskKeys) {
+    const page = deskPage(game, key, { work: true, belt: true, ships: ['fleet/escort'], calling: undefined });
+    sound(page);
+    for (const item of page.items) {
+      const [board, part] = item.key.split('/');
+      expect(frame).toContain(`'${board}'`);
+      // A mate by name, and the status at the top of its board.
+      if (!part || key === 'crew' || key === 'near' || part === 'status') continue;
+      expect(frame, item.key).toMatch(new RegExp(`data-part="${part}"|'${part}'`));
+    }
+  }
+  expect(isDesk('ship') && !isDesk('harbour') && !isDesk(undefined)).toBe(true);
+});

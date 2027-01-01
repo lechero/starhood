@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { HullDrawing, HullIcon } from '~/components/viewer/HullView';
@@ -16,7 +16,7 @@ import { cr, daysOf, type Did, type Game } from '~/lib/uncharted/types';
 import { cargoOf, flagOf, sideNames, stationNamed, visitorHulls, visitorOf, type Flag, type Visitor } from '~/lib/uncharted/visitors';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { Seal } from './OwnerOffice';
-import { captainPicture } from './captain-art';
+import { captainFace, captainPicture } from './captain-art';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import './lounge.css';
@@ -61,13 +61,13 @@ export function LoungeDoor(props: { count: number; ready: boolean; enter: () => 
   );
 }
 
-function FlagChip(props: { flag: Flag }) {
+/** The flag as a mark in its own colour. The name is there for a pointer and a screen reader. */
+function FlagMark(props: { flag: Flag }) {
   const flag = () => flagOf(props.flag);
   return (
-    <span class="uc-flag" data-side={flag().side} style={{ '--flag': flag().ink }} title={sideNames[flag().side]}>
-      <Icon name={flag().side === 'government' ? 'reputation' : flag().side === 'corporation' ? 'decks' : 'wren'} size={13} />
-      {flag().name}
-    </span>
+    <i class="uc-flag" role="img" aria-label={flag().name} title={flag().name + ' · ' + sideNames[flag().side]} style={{ '--flag': flag().ink }}>
+      <Icon name={flag().side === 'government' ? 'reputation' : flag().side === 'corporation' ? 'decks' : 'wren'} size={14} />
+    </i>
   );
 }
 
@@ -88,16 +88,15 @@ function DockedShip(props: { game: Game; guest: Guest; open: () => void }) {
   const relay = createMemo(() => relayOf(props.game, props.guest));
   return (
     <button class="uc-docked" style={{ '--flag': who().paint }} onClick={() => props.open()}>
-      <img src={captainPicture(who())} alt="" width="60" height="67" draggable="false" />
+      <img src={captainFace(who())} alt="" width="84" height="84" draggable="false" />
       <span>
-        <strong>{who().name}</strong>
+        <strong>{who().name} <FlagMark flag={who().flag} /></strong>
         <small>{who().ship} · {visitorHulls[who().berth].job}</small>
-        <FlagChip flag={who().flag} />
       </span>
       <span class="uc-docked-end">
         <HullIcon design={shipDesign(who())} accent={who().paint} class="uc-docked-hull" />
         <Show when={!props.guest.withUs && relay()} fallback={<small>{leaves(props.game, props.guest)}</small>}>
-          {offer => <b>Run on offer · {cr(payOf(props.game, offer().offer))}</b>}
+          {offer => <b title="A run to pass on">Run · {cr(payOf(props.game, offer().offer))}</b>}
         </Show>
       </span>
     </button>
@@ -118,9 +117,8 @@ export function DockedHere(props: { game: Game; station: StationScene; open: (id
             return (
               <button style={{ '--flag': who().paint }} data-offers={offers() || undefined} onClick={() => props.open(who().id)}
                 aria-label={who().ship + ' · Captain ' + who().name + ' · ' + flagOf(who().flag).name + (offers() ? ' · Has a run to pass on' : '')}>
-                <img src={captainPicture(who())} alt="" draggable="false" />
+                <img src={captainFace(who())} alt="" width="200" height="200" draggable="false" />
                 <strong>{who().ship}</strong>
-                <span>{sideNames[flagOf(who().flag).side]}</span>
               </button>
             );
           }}</For>
@@ -130,13 +128,15 @@ export function DockedHere(props: { game: Game; station: StationScene; open: (id
   );
 }
 
+/** One key goes round what there is to ask, and says what comes next. */
 const topics = [
-  { id: 'ship', label: 'Your ship' }, { id: 'route', label: 'Where bound?' }, { id: 'flag', label: 'Your flag?' },
+  { id: 'ship', label: 'Your ship?' }, { id: 'route', label: 'Where bound?' }, { id: 'flag', label: 'Your flag?' },
 ] as const;
 
 export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [view, setView] = createSignal<View>('captains');
+  createEffect(() => props.ui.part(), (part) => { if (part === 'joint') setView('joint'); });
   // Who is asked along, kept while the captain goes round the table.
   const [team, setTeam] = createSignal<string[]>([]);
   const [open, setOpen] = createSignal<string>();
@@ -190,7 +190,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
             </Show>
           </>
         }>
-          <Captain game={game()} guest={shown()!} ui={props.ui} act={act} back={() => talk()}
+          <Captain game={game()} guest={shown()!} ui={props.ui} act={act}
             along={!inHand() && !shown()!.withUs && list().length > 0} ask={() => {
               const who = shown()!;
               const { id } = who.visitor;
@@ -205,7 +205,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
       <Show when={view() === 'joint'}>
         <Show when={inHand()} fallback={
           <>
-            <p class="uc-lounge-lead">Loads too big for one ship. You sign, the captains in port carry a share, and what is left of the price is yours.</p>
+            <p class="uc-lounge-lead">Loads too big for one ship. Captains in port carry a share. The rest of the price is yours.</p>
             <For each={list()} keyed={p => p.id} fallback={<p class="uc-lounge-empty">The big table is empty. New contracts come with the next job postings.</p>}>
               {p => <Contract game={game()} station={props.station.key} posting={p()} guests={guests()} open={open() === p().id}
                 team={open() === p().id ? team() : []} setTeam={setTeam} toggle={() => {
@@ -222,7 +222,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
             <header><Icon name="convoy" size={26} /><div><small>Signed · {job().client}</small><h3>{job().title}</h3></div></header>
             <div class="uc-crew-row">
               <For each={job().joint!.partners} keyed={p => p.id}>{p => (
-                <span><Show when={visitorOf(p().id)}>{v => <img src={captainPicture(v())} alt="" />}</Show>{p().ship}<small>{cr(p().share)}</small></span>
+                <span><Show when={visitorOf(p().id)}>{v => <img src={captainFace(v())} alt="" width="46" height="46" />}</Show>{p().ship}<small>{cr(p().share)}</small></span>
               )}</For>
             </div>
             <p>{nextStep(game(), job())}. {paying() ? 'They are docked here too, and wait for their shares.' : 'They cast off when you do, and collect their shares at the far end.'}</p>
@@ -241,7 +241,7 @@ function opening(game: Game, guest: Guest) {
   return loungeSay(guest.visitor, topic, guest.call, { ours: game.name });
 }
 
-function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<typeof usePlay>['act']; back: () => void; along: boolean; ask: () => void }) {
+function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<typeof usePlay>['act']; along: boolean; ask: () => void }) {
   const who = () => props.guest.visitor;
   const sheet = () => visitorHulls[who().berth];
   const cargo = createMemo(() => cargoOf(props.guest));
@@ -262,6 +262,8 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
     return lot ? lot.pods + ' pods · ' + goodsNames[lot.goods] : 'Unloaded';
   };
   const treated = () => memory()?.drink === props.guest.call;
+  const [turn, setTurn] = createSignal(0);
+  const next = () => topics[turn() % topics.length];
   function move(made: (game: Game, station: string, id: string) => Did) {
     const { station, visitor } = props.guest;
     props.act(g => made(g, station, visitor.id));
@@ -278,21 +280,20 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
   return (
     <section class="uc-captain" style={{ '--flag': who().paint }} aria-label={'Captain ' + who().name}>
       <div class="uc-speech">
-        <img src={captainPicture(who())} alt="" width="300" height="336" draggable="false" />
+        <img src={captainPicture(who())} alt="" draggable="false" />
         <div>
           <h3>{who().name}</h3>
-          <small>Captain of {who().ship}</small>
-          <FlagChip flag={who().flag} />
+          <small><FlagMark flag={who().flag} /> {flagOf(who().flag).name}</small>
           <p aria-live="polite">“{props.ui.said() || opening(props.game, props.guest)}”</p>
         </div>
       </div>
       <div class="uc-ask">
-        <For each={topics}>{t => <button onClick={() => say(t.id)}>{t.label}</button>}</For>
+        <button onClick={() => { say(next().id); setTurn(n => n + 1); }}>{next().label}</button>
         <button disabled={newsHeard(props.game, props.guest)} onClick={() => move(news)}>
           <Icon name="story" size={17} /> {newsHeard(props.game, props.guest) ? 'News heard' : 'Any news?'}
         </button>
         <button disabled={treated()} onClick={() => move(drink)}>
-          <Icon name="bar" size={17} /> {treated() ? 'Cheers' : 'Buy a drink · ' + cr(DRINK)}
+          <Icon name="bar" size={17} /> {treated() ? 'Cheers' : 'Drink · ' + cr(DRINK)}
         </button>
       </div>
       <Standing game={props.game} id={who().id} partner={!!props.guest.withUs} />
@@ -318,18 +319,13 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
       </Show>
 
       <article class="uc-ship-card">
-        <header><div><small>{sheet().hull} class · {sheet().job} · {who().crew} aboard</small><h3>{who().ship}</h3></div><small>{leaves(props.game, props.guest)}</small></header>
+        <header><div><small>{sheet().hull} class · {sheet().job}{sheet().guns ? ' · ' + sheet().guns + (sheet().guns === 1 ? ' gun' : ' guns') : ''}</small><h3>{who().ship}</h3></div><small>{leaves(props.game, props.guest)}</small></header>
         <div class="uc-ship-view"><HullDrawing design={shipDesign(who())} accent={who().paint} interactive /></div>
         <dl>
           <div><dt>Bound for</dt><dd>{bound()}</dd></div>
           <div><dt>Cargo</dt><dd>{load()}</dd></div>
-          <div><dt>Hold</dt><dd>{sheet().pods ? sheet().pods + ' pods' : 'None'}</dd></div>
-          <div><dt>Guns</dt><dd>{sheet().guns || 'None'}</dd></div>
-          <div><dt>Drive</dt><dd>{sheet().drive} g</dd></div>
-          <div><dt>Hull</dt><dd>{who().hull}%</dd></div>
         </dl>
       </article>
-      <button class="uc-lounge-back" onClick={() => props.back()}><Glyph name="left" size={18} /> All captains</button>
     </section>
   );
 }
@@ -377,7 +373,7 @@ function Contract(props: {
             const picked = () => props.team.includes(id());
             return (
               <button class="uc-ally" aria-pressed={picked() ? 'true' : 'false'} disabled={!!ask().hold && !picked()} style={{ '--flag': guest().visitor.paint }} onClick={() => flip(id())}>
-                <img src={captainPicture(guest().visitor)} alt="" />
+                <img src={captainFace(guest().visitor)} alt="" width="58" height="58" />
                 <span><strong>{guest().visitor.ship}</strong>
                   <small>{ask().hold ?? [guest().visitor.name, ...ask().why].join(' · ')}</small>
                   <Show when={!ask().hold}>

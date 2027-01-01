@@ -26,7 +26,7 @@ The story card on the deck names the next step and takes you to the right desk. 
 
 Tap the ship button to open your ship controls. The ring around × shows your hull on the left and your fuel on the right, and either turns red when it runs low. Tap anywhere in the ring to close.
 
-While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. Tap it to visit the counter. A gold light marks work waiting for you. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The last pod, **Nearby**, lists everyone at the berths and in the same orbit. The harbour button beside Pip, or **Go ashore** on that board, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
+While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. A gold light marks work waiting for you. Tap a pod or a key and the fan folds in, then opens again as a full ring for that place alone. Its pods are what you can do there, each with the figure that matters, such as the fuel aboard or the jobs posted. Tap one to go straight to it, or the gold key in the middle to walk in at the front. The round keys at the foot of the ring go to the next department on either side. The ship button, now an arrow, and **Esc** lead back to the fan. On a keyboard the arrow keys go round the ring, and **1** to **9** pick a pod. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The last pod, **Nearby**, lists everyone at the berths and in the same orbit. The harbour button beside Pip, or **Go ashore** on that board, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
 Three keys at the top right belong to the chart: **View**, **Settings** and the full view. **View** opens your own tools on one arc, up to five of them, and **More** for the rest. It starts with **Look**, the view angle, **Paths**, **Names** and **Grid**. The angle reads **Tilt** or **Top**. Tap it to change between them. What is switched on stays lit, and the menu stays open so you can compare. A dim tool cannot be used from here. Tap it to hear why. The reading in the middle names the zoom level and its range. Tap it to choose an exact one, or a place such as **Orbit** or **Route**. The places themselves stand on the zoom rail beside the menu. With a keyboard, **Tab** goes from **View** to the zoom level, along the tools and on to **Settings**.
 
@@ -64,15 +64,15 @@ Worlds keep moving while you fly. Small marks such as **+6h** and **+12h** stand
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
-Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G and Pip says so. **Destinations** does the same for each port by itself, so its days and tonnes are always those of a flight you can make. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
+Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G and Pip says so. **Navigation** does the same for each port by itself, so its days and tonnes are always those of a flight you can make. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
 
 The gauge shows peak heat. At low thrust, **IR** also gives the total time detectable, including cooling after each burn. A small plume can keep you visible for days. Only time exposed outside the **1.9 AU** patrol line adds raider risk. The Earth–Moon and Mars lanes are patrolled. Cold thrusters handle the final approach.
 
 ### Choosing where to go
 
-**Destinations** opens from the compass beside **Helm**, from **Navigation** at a station and from **Choose another port**. Each row shows the days and the tonnes a trip takes, and a small tank: silver is the fuel aboard, amber the part the trip burns. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **beyond our stores** that the food aboard runs out first. Ports with a job of yours carry a gold **Job** mark. **All**, **Stations** and **Ships** narrow the list. Open a world with more than one berth to pick a station or a ship there.
+**Navigation**, the compass beside **Helm**, folds the fan in and opens the ring of destinations. **Choose another port** opens it too. The nearest port stands at the lower left, and they go round by how long the trip takes. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **Too far** that the food aboard runs out first. Ports with a job of yours carry a gold light. Four round keys at the foot change what the ring shows: **Ports**, **Near us** for the stations and ships round this world, **Fuel** for the way stations, and **Worlds** without a port. Where there are more than eight, **More** turns to the next.
 
-Pick a row, then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
+Tap a pod and the middle shows the place, the time, the fuel and the day you arrive. The band around it is your tank: silver is the fuel aboard, gold the part the trip burns, and red what you lack. Tap the pod again, or the key with the number, for the stations and ships at that world. Then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
 
 ### Pip’s flight paths
 
@@ -165,9 +165,9 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 ## Earning in orbit
 
-Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Navigation** beside **Helm** to compare ports. Job destinations appear first.
+Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Navigation** beside **Helm** to compare ports. Those with a job of yours carry a gold light.
 
-There is no separate status page. What belongs to the ship is on the inner ring of the ship’s key, and each key opens its board: **Ship** for supplies, hull, space aboard and refits, **Crew**, **Purse** and **Log**, with **Helm** and **Navigation** beside them. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The tabs over each board stand in the same two groups. The line under the ship’s name shows your credits.
+There is no separate status page. What belongs to the ship is on the inner ring of the ship’s key, and each key opens a ring of its own with the parts of its board: **Ship** for supplies, hull, space aboard and refits, **Crew**, **Purse** and **Log**, with **Helm** and **Navigation** beside them. What lies within reach is on the outer ring: the counters of the port at a berth, or the way back to port and the other ships in the same orbit when you are off it. **Nearby** (**G**) lists all of it on one board, with a captain’s call at the top. The tabs over each board stand in the same two groups. The line under the ship’s name shows your credits.
 
 Pip gives the next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Log** (**M**) to reread the current chapter and check its orders. Below it are what you heard on the way and the ship’s log.
 
@@ -269,7 +269,7 @@ The deck says the first of these that holds, with the number:
 - Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
 - A craft is out at a claim. Recall it.
 
-When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Destinations**, and **Stay here** or **Esc** drops the course. Destinations shows what such ports need in orange.
+When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Navigation**, and **Stay here** or **Esc** drops the course. Destinations shows what such ports need in orange.
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
@@ -539,7 +539,7 @@ There are places where the pull of a world and of what it circles balance, so th
 
 L1 is between the two bodies, L2 behind the smaller one. L4 runs 60 degrees ahead of it and L5 follows 60 degrees behind.
 
-**Destinations** lists them under **Lagrange**, with the time and the fuel like any port. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
+**Navigation** shows them under **Fuel**, with the time and the fuel like any port. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
 
 Mooring is free, for as long as you like. Nobody lives there, so there is no market, no job board and no crew to hire. The board named **Buoy** sells fuel and stores. While you are moored it is the one pod on the outer ring around the ship controls, and the **G** key opens it. A yard also mends the hull and fits upgrades up to its tier.
 
@@ -964,7 +964,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Who is docked where and when, their flags, hulls and names | `visitors.ts` |
 | What a captain in the Lounge offers, and what they say | `lounge.ts` and `lounge-words.ts` |
 | Joint contracts, shares and partners under way | `joint.ts` and `partners.ts` |
-| Faces of the Lounge | `captain-art.ts` draws them from the captain’s id |
+| Faces of the Lounge | `captain-art.ts` picks a painted figure by berth and id, and never the same one twice in a room |
 | Sites, assays and digging | `claims.ts` |
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |

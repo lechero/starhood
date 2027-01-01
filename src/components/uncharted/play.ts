@@ -18,6 +18,7 @@ import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { towns } from '~/lib/uncharted/towns';
 import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
+import type { RingKey } from './ring-options';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
@@ -78,6 +79,10 @@ export function createUi() {
   const [guest, setGuest] = createSignal<string>();
   // What Pip or the chart points at: a site, a rock, a region, a pod of goods, a part.
   const [aim, setAim] = createSignal<string>();
+  // The station of the fan that is open as a ring of its own.
+  const [ring, setRing] = createSignal<RingKey>();
+  // The tab or the section a pod of that ring stood for. Who stands at the counter reads it.
+  const [part, setPart] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
   // What a delivery paid, for as long as it is looked at.
   const [paid, setPaid] = createSignal<PaySlip>();
@@ -179,6 +184,7 @@ export function createUi() {
     if (next !== 'jobs') leaveJobs();
     if (next !== 'lounge') setGuest(undefined);
     setAim(undefined);
+    setPart(undefined);
     now.place = next;
     later();
     showPlace(next);
@@ -202,6 +208,10 @@ export function createUi() {
     holdPage,
     aim,
     setAim,
+    ring,
+    setRing,
+    part,
+    setPart,
     skip,
     setSkip,
     paid,

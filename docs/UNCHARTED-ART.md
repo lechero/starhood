@@ -158,6 +158,7 @@ Each plan uses three or four floors with a central lift, one bay for each local 
 | `interiors` | Five rooms for Earth, five for the Moon and four shared alternatives. Other worlds keep their local room paintings |
 | `speakers` | Eight transparent crew portraits in pressure collars and work gear, plus Tin raising a glass. Elsewhere the local keeper's standing figure also serves as a foreground layer. The pods outside show the `-small` copies, which `scripts/uncharted-phone-pictures.ts` makes together with the officers' `-card` portraits |
 | `captains` | 28 transparent portraits, one for each visiting captain across nine ports |
+| `visitors` | 84 captains for the Lounge, each with a `-small` face. `node --import tsx scripts/uncharted-visitors.ts` makes them from `captains` in other clothes and hair: three people from each painting, none drawn anew |
 | `bridges` | 16 interiors shared by ship role, including a common repair gantry for the seven regional repair crews. The same viewer enlarges a bridge or a station counter |
 
 Run `node --import tsx scripts/uncharted-stations.ts > /tmp/stations.json` for the registry, floor numbers, layer paths and connector positions. The deck assets are separate from the 123 street paintings. The two views use one set of room actions in `Town.tsx`. Test a change from each view, including a reload with a floor selected, a rotation and a purchase.

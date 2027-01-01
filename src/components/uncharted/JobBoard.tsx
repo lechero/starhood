@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import { openingCall } from '~/lib/uncharted/highport';
-import { MAX_JOBS, WINDOW_DAYS, accept, cancel, dockHours, forHere, handOverAll, jobSpace, load, loadAll, loadHours, nextStep, onDock, together } from '~/lib/uncharted/jobs';
+import { MAX_JOBS, WINDOW_DAYS, accept, cancel, dockHours, forHere, handOverAll, load, loadAll, loadHours, nextStep, onDock, together } from '~/lib/uncharted/jobs';
 import { jobTrip, type Trip } from '~/lib/uncharted/job-route';
 import { shuttleOffers } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -11,7 +11,6 @@ import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { visitorOf } from '~/lib/uncharted/visitors';
-import { sheet } from '~/lib/uncharted/upgrades';
 import { ConvoyOffice } from './ConvoyOffice';
 import { CourseKey } from './CourseKey';
 import { LocalJobs } from './LocalJobs';
@@ -41,8 +40,6 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
   });
   const local = createMemo(() => shuttleOffers(props.game).filter((run) => run.cradle >= 0).length);
   const postings = () => view() === 'postings';
-  const space = createMemo(() => jobSpace(props.game));
-  const hull = createMemo(() => sheet(props.game));
   /** What all of it brings in. One job can teach Operations enough to be paid better for the next. */
   const pay = createMemo(() => {
     const all = handOverAll(props.game);
@@ -69,18 +66,6 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
         </button>
       </nav>
       <Show when={view() !== 'local'} fallback={<LocalJobs deck={props.deck} ui={props.ui} pick={props.pick} />}>
-        <Show when={postings()}>
-          <div class="uc-job-space">
-            <div>
-              <Icon name="pod" /> {Math.max(0, space().pods)} pods free
-              <div class="uc-level"><i style={{ width: Math.max(0, space().pods) / hull().pods * 100 + '%' }} /></div>
-            </div>
-            <div>
-              <Icon name="cabin" /> {Math.max(0, space().cabins)} cabins free
-              <div class="uc-level"><i style={{ width: Math.max(0, space().cabins) / hull().cabins * 100 + '%' }} /></div>
-            </div>
-          </div>
-        </Show>
         <Show when={view() === 'hand' && forHere(props.game).length > 1}>
           <button class="uc-load-all uc-paid-all" data-pick={forHere(props.game).some(j => j.id === props.pick)} onClick={() => props.onDeliver()}>
             <Icon name="purse" /> Hand over {together(forHere(props.game).length)} <b>{cr(pay())}</b>

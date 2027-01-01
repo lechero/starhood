@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { captainPictures } from '~/components/uncharted/captain-art';
 import { wayPictures } from './anchorages';
 import { callers } from './captains';
 import { faces, pipPortrait } from './faces';
@@ -20,6 +21,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...stationFiles(),
     ...paintings().flatMap((one) => [one.file, one.small]),
     ...wayPictures,
+    ...captainPictures,
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
   ];
