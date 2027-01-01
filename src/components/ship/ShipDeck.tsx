@@ -463,6 +463,14 @@ export function ShipDeck(props: {
     const state = played(), game = profile().game;
     return state === undefined || !game?.field ? undefined : fieldOnce(game.field, state);
   });
+  const chartLanes = createMemo(() => {
+    const state = played();
+    return state === undefined ? undefined : profile().game?.lanes?.(state);
+  });
+  const ringStage = createMemo(() => {
+    const state = played();
+    return state === undefined ? undefined : profile().game?.ring?.(state);
+  });
   const tank = () => (profile().game ? session.ship.tank : TANK_CAPACITY);
   const percent = (kg: number) => ((100 * kg) / tank()).toFixed(1).replace(/\.0$/, '') + '%';
   const drives = () => (played(), profile().game?.drives(session.extra, !!s().plot) ?? profile().ship.drives);
@@ -3881,6 +3889,8 @@ export function ShipDeck(props: {
         paths: current.planning && !current.preview && !practice ? sidePaths : undefined,
         docked: practice ? undefined : chartDocked(),
         field: practice ? undefined : chartField(),
+        lanes: practice ? undefined : chartLanes(),
+        ringStage: ringStage(),
         economy: practice ? undefined : economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the

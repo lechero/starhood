@@ -117,6 +117,7 @@ export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<type
   const page = createMemo(() => {
     const card = props.card;
     if (card.kind === 'ending') return { intro: false, label: 'Chapter 5 · The first claim is worked', title: 'What it took', text: card.text };
+    if (card.kind === 'finale') return { intro: false, label: 'Chapter 13 · The Ring is closed', title: 'All the way round', text: card.text };
     const chapter = card.chapter;
     const cargo = chapter.n === 3 && phobosFreight(props.game);
     const intro = chapter.n === 1;

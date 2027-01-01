@@ -3,7 +3,7 @@ import { opensStores, stopsHold } from './company';
 import { lineOf } from './company-books';
 import { settleCompany } from './company-clock';
 import { BEST, type Line, type Stop } from './company-types';
-import { asTown, sail, shipOf, worldAt } from './lines';
+import { asTown, firstStop, sail, shipOf, worldAt } from './lines';
 import { isDeep } from './outposts';
 import { hasRoom } from './rooms';
 import { DAY, type Game, type TownId } from './types';
@@ -23,15 +23,14 @@ export function forecast(game: Game, id: string, stops: Stop[], funds = game.com
   if (!ship || !game.company || stopsHold(game, stops)) return NOTHING;
   const old = lineOf(game, id), from = old?.to ?? ship.berth ?? ship.works;
   const line: Line = { ship: id, stops, next: -1, to: from, due: game.at, from, left: game.at, cargo: [], since: game.at, loops: 0, sum: 0, began: game.at };
-  const here = worldAt(stops[0].at) === worldAt(from) && stops[0].at !== BEST;
   const others = game.company.lines.filter((l) => l.ship !== id), called = new Set([...stops, ...others.flatMap((l) => l.stops)].map((s) => s.at));
   let next = opensStores({
     ...game,
     // Nobody reckons a rock that no ship calls at.
     deeds: game.deeds.filter((d) => called.has(d.site)),
-    company: { ...game.company, account: funds, day: Math.floor(game.at / DAY), lines: [...others, here ? { ...line, next: 0, to: stops[0].at } : line], weeks: [], news: [] },
+    company: { ...game.company, account: funds, day: Math.floor(game.at / DAY), lines: [...others, line], weeks: [], news: [] },
   }, stops);
-  if (!here) next = sail(next, id, from, game.at, 0);
+  next = sail(next, id, from, game.at, 0, firstStop(game, stops, from, game.at));
   let days = 0, sum = 0, loops = 0;
   // By the leg of this ship: the first time round she begins empty, and is left out where there is a second.
   const ends: { days: number; cr: number }[] = [];

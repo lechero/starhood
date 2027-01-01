@@ -234,7 +234,7 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 
 **Near and far.** The band is one shape from the berth to about 200 km, where it turns into a line with soft edges that never gets thinner than 2.2 pixels. What stands on it is drawn only as far as it can be seen: houses to 16 km, ribs and saucers to 21 km, small towers to 95 km. Each sinks into the band over the second half of that distance and is gone before it is left out, so nothing jumps. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows and the Navy's lamps are left.
 
-**Still being built.** The sites are listed in `ring-sites.ts`, counted in joints from the first berth. Two lie at every berth, from 2 to 18 km on one side of the great tower and from 6 to 28 km on the other. Eight more are 670 to 2,300 km long, far from any berth, and are seen from high up as gaps in the line.
+**Still being built.** The sites are listed in `ring-sites.ts` by the stage that closes them: the company of the game supplies four stages, and the view is told how many are done. With the first one the cranes, the rafts and their tugs beside the berths are gone. The sites are counted in joints from the first berth. Two lie at every berth, from 2 to 18 km on one side of the great tower and from 6 to 28 km on the other. Eight more are 670 to 2,300 km long, far from any berth, and are seen from high up as gaps in the line.
 
 | What | How |
 | --- | --- |

@@ -165,6 +165,7 @@ import { makeStation } from './orbital-station';
 import { orbitStations } from './orbit-stations';
 import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
 import { COLLIDER, loopPlace } from './uncharted/loop-place';
+import { FIELD_MARK } from '../lib/flight/chart-field';
 import { RING_RADIUS, ringEye, ringPlace, underRing } from './uncharted/ring-place';
 import type { InteriorFrame } from './aurora/interior/view';
 import {
@@ -1744,6 +1745,10 @@ export function shipView(
         docked?: (station: string) => number;
         // The loose rock a game draws round a world, and what is held there.
         field?: (world: string) => import('../lib/flight/chart-field').FieldPicture | undefined;
+        // The player's ships between the worlds, for the solar chart.
+        lanes?: readonly import('../lib/flight/chart-field').LaneShip[];
+        // How many stages of the Ring are closed.
+        ringStage?: number;
         // The Manage board's books, inked over the stations of the orbital chart.
         economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
@@ -3681,11 +3686,11 @@ export function shipView(
                 layers.prospects,
                 layers.security,
                 layers.units,
-                { name: s.shipName, flags: layers.flags },
+                { name: s.shipName, flags: layers.flags, lanes: layers.lanes },
               ),
             )
             // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.
-            .filter(({ id }) => id === 'host/sun' || id.startsWith('field/') || id.startsWith('fleet-at/') || canPlotContact(s, id));
+            .filter(({ id }) => id === 'host/sun' || id.startsWith('field/') || id.startsWith(FIELD_MARK) || id.startsWith('fleet-at/') || canPlotContact(s, id));
         }
         hits.push(...bearings);
         if (motion.moving || detail) hits = [];
@@ -3977,7 +3982,7 @@ export function shipView(
           const working = ring.show({
             place, berth: place.port && ringBerth, station: place.port && station.mesh.quaternion,
             ship: ship.position, scale: sceneUnitsPerMetre, depth: 28 * room, earthKm, origin, focal,
-            opacity: alight * smooth(ringShown), dt: reduced.matches ? 0 : dt,
+            opacity: alight * smooth(ringShown), dt: reduced.matches ? 0 : dt, stage: layers.ringStage,
           });
           if (working) traffic = true;
           ringMoving = ringShown < 1;

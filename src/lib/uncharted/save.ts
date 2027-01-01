@@ -109,6 +109,7 @@ const companySchema = v.object({
     stops: v.pipe(v.array(v.object({ at: id, loads: v.pipe(v.array(v.picklist([...loadKinds, ...goodsIds])), v.maxLength(4)), ring: v.optional(v.boolean()) })), v.minLength(2), v.maxLength(STOPS_MOST)),
     next: v.pipe(n, v.integer(), v.minValue(-1), v.maxValue(STOPS_MOST - 1)), to: id, due: n, from: id, left: n,
     cargo: v.pipe(v.array(v.object({ goods, pods: v.pipe(count, v.integer()), cost: count, for: v.optional(id), from: v.optional(id) })), v.maxLength(60)),
+    bill: v.optional(v.object({ wages: count, fuel: count })),
     since: n, loops: v.pipe(count, v.integer()), sum: n, began: n, last: v.optional(v.object({ cr: n, days: count })),
     escort: v.optional(v.boolean()), rest: v.optional(v.boolean()), laid: v.optional(v.boolean()),
   })), v.maxLength(PAPERS_MOST)),
@@ -289,7 +290,7 @@ export const gameSchema = v.object({
   mend: v.optional(count),
   raids: v.object({ day: n, met: n, au: v.optional(n) }),
   story: v.nullable(
-    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()), script: v.optional(count) }),
+    v.object({ chapter: count, done: v.array(id), began: n, read: count, purse: count, ended: v.optional(v.boolean()), whole: v.optional(v.boolean()), script: v.optional(count) }),
   ),
   rumours: v.array(
     v.object({ id: v.pipe(v.string(), v.maxLength(160)), kind: v.picklist(['price', 'job', 'claim', 'raider', 'crew']), lead: v.optional(v.picklist(['ship', 'port'])), source: v.optional(id), target: v.optional(id), premium: v.optional(goods), text, town, heard: n, until: n }),

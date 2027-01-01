@@ -9,7 +9,8 @@ import { follow } from './navy-routes';
 import { DOCK, EDGE, moorings, YARD } from './navy-yard';
 import { BOB, CABLE, carAt, cars, GUIDE, liftCar, liftHead } from './ring-lift';
 import { JOINT, JOINTS, JOINTS_A_BERTH, RING_DEEP, RING_RADIUS, RING_TALL } from './ring-place';
-import { bareAt, BESIDE, done, sites, sitesFrom } from './ring-sites';
+import { stages as orders } from '../../lib/uncharted/ring-orders';
+import { bareAt, BESIDE, done, openSites, sites, sitesFrom, STAGES } from './ring-sites';
 import { bones, depot, halfJoint, hauls, plateTug, rafts, stands, straddler, tugs } from './ring-works';
 
 const triangles = (shape: BufferGeometry) => (shape.index?.count ?? shape.attributes.position.count) / 3;
@@ -188,5 +189,21 @@ describe('the Hornet, which is still being built', () => {
       for (let t = 0; t < route.seconds; t += 0.5) near = Math.min(near, box.distanceToPoint(follow(route, t, at).at));
       expect(near, name).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('the Ring as it closes', () => {
+  it('loses the sites of a stage and keeps the others, from the berths to the last plate', () => {
+    expect(STAGES).toBe(orders.length);
+    const beside = (stage: number) => BESIDE.map(([from, to]) => bareAt((from + to) / 2, stage));
+    expect(beside(0)).toEqual([1, 1]);
+    for (let stage = 1; stage <= STAGES; stage++) {
+      expect(beside(stage)).toEqual([0, 0]);
+      expect(openSites(stage).length).toBeLessThan(openSites(stage - 1).length);
+      expect(sitesFrom(3, stage)).toHaveLength(openSites(stage).length);
+      for (const site of openSites(stage)) expect(openSites(stage - 1)).toContain(site);
+    }
+    expect(openSites(STAGES)).toEqual([]);
+    for (const [from, to] of sites) expect(bareAt((from + to) / 2, STAGES)).toBe(0);
   });
 });

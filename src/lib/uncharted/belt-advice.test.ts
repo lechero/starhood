@@ -249,7 +249,10 @@ describe('Pip and the tug', () => {
     expect(payday(rich)).toBeUndefined();
     // A few hundred credits are on the Belt board, and no reason to speak up.
     expect(ceresStep({ ...rich, purse: 1_000 })).toBeUndefined();
-    expect(ceresStep({ ...rich, purse: 6_000 })).toMatchObject({ at: 'yard', pick: 'parts-quarters', text: expect.stringContaining('quarters') });
+    // The first payday turns the page to the company. Before that, and once she runs, a room comes next.
+    expect(rich.story!.chapter).toBe(9);
+    expect(ceresStep({ ...rich, purse: 6_000 })).toMatchObject({ at: 'aboard', company: { page: 'company', move: 'register' } });
+    expect(ceresStep({ ...rich, purse: 6_000, story: { ...rich.story!, chapter: 8 } })).toMatchObject({ at: 'yard', pick: 'parts-quarters', text: expect.stringContaining('quarters') });
   });
 });
 
@@ -346,7 +349,8 @@ describe('following Pip', () => {
       if (!away) continue;
       waits.push(away.waited);
       // Long after the seam is gone the ground still gives.
-      waiting.push(earnings(away.game).cr);
+      // A captain who entered a company has it in the account.
+      waiting.push(earnings(away.game).cr + (away.game.company?.account ?? 0));
       expect(away.game.deeds.every((d) => d.state === 'held' || !d.base)).toBe(true);
     }
     days.sort((a, b) => a - b);

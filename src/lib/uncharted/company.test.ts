@@ -98,7 +98,7 @@ describe('a line', () => {
     const start = ok(startLine(game, VI.id, [{ at: site, loads: ['makes'] }, { at: BEST, loads: ['needs'] }]));
     const ports = new Set<string>();
     let now = start;
-    for (let i = 0; i < 300; i++) { now = run(now, 10); ports.add(now.company!.lines[0].to); }
+    for (let i = 0; i < 300; i++) { now = run(now, 9.3); ports.add(now.company!.lines[0].to); }
     expect([...ports].filter((p) => p !== site).length).toBeGreaterThan(0);
     expect(now.company!.account).toBeGreaterThan(start.company!.account);
   });

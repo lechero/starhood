@@ -945,6 +945,8 @@ export interface RingView {
   opacity: number;
   /** Seconds of the screen since the last picture. None for a reader who wants things to keep still. */
   dt: number;
+  /** How many stages of it are closed. Left out: none. */
+  stage?: number;
 }
 
 export type EarthRing = ReturnType<typeof makeEarthRing>;
@@ -1109,22 +1111,25 @@ export function makeEarthRing() {
   /** The joint it is hung from, and the great tower that is nearest to it, in joints from there. */
   let hung = NaN,
     ahead = 0,
+    closed = 0,
     whole: boolean | undefined;
-  function hang(place: RingPlace, range: number) {
+  function hang(place: RingPlace, range: number, stage: number) {
     const past = place.joint % JOINTS_A_BERTH,
       tower = past > JOINTS_A_BERTH / 2 ? JOINTS_A_BERTH - past : -past;
     great.visible = Math.abs(tower) <= GREAT && range < GREAT * JOINT;
-    if (hung === place.joint && whole === great.visible) return;
+    if (hung === place.joint && whole === great.visible && closed === stage) return;
+    closed = stage;
     hung = place.joint;
     ahead = tower;
     whole = great.visible;
     // Nothing that is finished stands where it is still being built.
-    const done = (joints: number) => bareAt(hung + joints) < 0.02;
-    sitesFrom(hung).forEach(([from, to], i) => shared.sites.value[i].set(from, to));
-    const near = sitesFrom(hung).filter(([from, to]) => from < BAND && to > -BAND).length;
+    const done = (joints: number) => bareAt(hung + joints, stage) < 0.02;
+    const open = sitesFrom(hung, stage);
+    open.forEach(([from, to], i) => shared.sites.value[i].set(from, to));
+    const near = open.filter(([from, to]) => from < BAND && to > -BAND).length;
     for (const [mesh, many] of [
       [walls, near],
-      [line, shared.sites.value.length],
+      [line, open.length],
     ] as const)
       mesh.material.uniforms.many.value = many;
     const shares = (parts: number, far: number, which: (i: number) => boolean) =>
@@ -1204,7 +1209,7 @@ export function makeEarthRing() {
       shared.opacity.value = view.opacity;
       shared.clock.value += view.dt;
       const range = anchor.length();
-      hang(place, range);
+      hang(place, range, view.stage ?? 0);
       // Each only where it can be made out. All of it has sunk into the band by then, so nothing jumps.
       walls.visible = RING_TALL * view.focal > LINE_TAKES_OVER * range;
       bays.visible = range < HOUSES * JOINT;
@@ -1212,8 +1217,9 @@ export function makeEarthRing() {
       span.visible &&= range < 4 * JOINT;
       joints.visible = farJoints.visible = range < FAR * JOINT;
       const manned = Math.abs(ahead) < HARBOR_FAR && range < HARBOR_FAR * JOINT;
-      for (const mesh of navy) mesh.visible = manned;
-      for (const mesh of works) mesh.visible = Math.abs(ahead) < 2 * HARBOR_FAR && range < HARBOR_FAR * JOINT;
+      // With the harbour side closed the cranes are gone, and so are the rafts and their tugs.
+      navy.forEach((mesh, i) => { mesh.visible = manned && (!closed || squads[i - 1]?.name !== 'Ring/tug'); });
+      works.forEach((mesh, i) => { mesh.visible = (!closed || beside[i][0] === 'Ring/lift') && Math.abs(ahead) < 2 * HARBOR_FAR && range < HARBOR_FAR * JOINT; });
       if (manned) {
         watch += view.dt;
         sail();
