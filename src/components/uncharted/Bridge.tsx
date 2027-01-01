@@ -23,7 +23,7 @@ import { HailWork } from './Hails';
 import { Reputation } from './Reputation';
 import { CourseKey } from './CourseKey';
 import { ContactArt } from './art';
-import { ShuttleWork } from './Earnings';
+import { ShuttleRuns } from './ShuttleRuns';
 import { Icon, type IconName } from './icons';
 import { day, usePlay, type Ui } from './play';
 
@@ -409,7 +409,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'rumours': return bond().privateLead
         ? 'I can put in a word with a buyer for you. Ask for a private lead and I’ll make the call.'
         : 'Which would you like to hear about? I’ll put the details in your log.';
-      case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your shuttles can make the round trip from here.';
+      case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Ships and stations without a boat ask from here too.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : greeting(game(), who());
       default: {
@@ -563,7 +563,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <Reputation game={game()} captain={who()} />
             </Show>
             <Show when={service() === 'shuttle'}>
-              <ShuttleWork deck={props.deck} ui={props.ui} />
+              <ShuttleRuns deck={props.deck} ui={props.ui} sent={(cradle) => props.ui.watch(cradle)} />
             </Show>
             <Show when={service() === 'trade'}>
               <Trade game={game()} captain={who()} onDeal={trade} />

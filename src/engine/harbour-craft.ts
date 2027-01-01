@@ -15,7 +15,9 @@ import {
   Vector3,
   type Texture,
 } from 'three';
+import { lagrangePoint } from '../lib/flight/lagrange';
 import type { CraftKind, Cyl } from '../lib/vessel/traffic';
+import { pointShips, type PointShipId } from '../lib/world/point-ships';
 import { lengthM } from './aurora/airframes';
 import { eagleGeometry } from './aurora/eagles';
 import { auroraMaterial } from './aurora/mesh';
@@ -23,7 +25,9 @@ import { petrelGeometry } from './aurora/petrel';
 import { axial, stationScale, workboatMetresPerUnit } from './docking';
 import { facilityKey } from './facilities';
 import { kindInk, type Harbour } from './harbour';
+import { hullMaterial } from './hull-material';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
+import { pointShip } from './point-ships';
 import type { Port } from './ship-ports';
 
 // Seen from a ship a mile long these are small. A coarse build is plenty.
@@ -34,7 +38,18 @@ const hubHeight = 222;
 const echelon = { back: 46, out: 38 };
 const most = 48;
 
-type Model = { geometry: BufferGeometry; metres: number };
+// A hull of the balance points, in metres, with her nose further out the longer she is:
+// the berths were laid out for a ship of this length.
+const berthed = 260;
+/** What the boats of a way station are, where a port has workboats. */
+const pointBoats: Partial<Record<CraftKind, PointShipId>> = { tug: 'badger', courier: 'errand', patrol: 'whistle' };
+type Model = { geometry: BufferGeometry; metres: number; out?: number; painted?: boolean };
+const pointModel = (id: PointShipId): Model => ({
+  geometry: pointShip(id, 'flight').geometry,
+  metres: 1,
+  out: Math.max(0, (pointShips[id].metres - berthed) / 2),
+  painted: true,
+});
 const models: Record<CraftKind, () => Model> = {
   freighter: () => ({ geometry: mammothGeometry(), metres: workboatMetresPerUnit }),
   courier: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
@@ -42,10 +57,10 @@ const models: Record<CraftKind, () => Model> = {
   shuttle: () => fitted(petrelGeometry(coarse), lengthM.petrel),
   escort: () => fitted(eagleGeometry(false, coarse), lengthM.eagle),
   patrol: () => fitted(eagleGeometry(false, coarse), lengthM.eagle),
-  // Neither has a hull of her own yet. Both fly the courier's, told apart by
-  // the colour of their running lights.
-  police: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
-  pirate: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
+  // The long beats are flown in the cutter of the Still Watch, whoever's name is
+  // on her, and every raider looks like the same bad idea.
+  police: () => pointModel('constable'),
+  pirate: () => pointModel('pickpocket'),
   // A ship of the fleet keeps a station in orbit and comes alongside none,
   // so no rim ever shows her. This entry only completes the table.
   capital: () => ({ geometry: mammothGeometry(), metres: workboatMetresPerUnit }),
@@ -60,10 +75,13 @@ function fitted(geometry: BufferGeometry, metres: number): Model {
 export function harbourCraft(dot: Texture) {
   const root = new Group();
   root.name = 'Station traffic';
-  const alloy = auroraMaterial();
-  const built = new Map<CraftKind, Model>();
-  const pools = new Map<CraftKind, Mesh[]>();
-  const used = new Map<CraftKind, number>();
+  const alloy = auroraMaterial(),
+    paint = hullMaterial();
+  // By the hull she flies: one of the balance points, or the usual one of her kind.
+  type Hull = CraftKind | PointShipId;
+  const built = new Map<Hull, Model>();
+  const pools = new Map<Hull, Mesh[]>();
+  const used = new Map<Hull, number>();
   // One running light a ship, in her kind's colour.
   const lamps = new BufferGeometry();
   const lampAt = new Float32Array(most * 3),
@@ -106,21 +124,22 @@ export function harbourCraft(dot: Texture) {
   const point = (cyl: Cyl, out: Vector3) =>
     out.set(cyl.rho * Math.cos(cyl.phi), hub + cyl.up, cyl.rho * Math.sin(cyl.phi));
 
-  function mesh(kind: CraftKind) {
-    let model = built.get(kind);
+  function mesh(hull: Hull) {
+    let model = built.get(hull);
     if (!model) {
       // The two fighter kinds share one airframe.
-      const twin = kind === 'escort' ? built.get('patrol') : kind === 'patrol' ? built.get('escort') : undefined;
-      model = twin ?? models[kind]();
-      built.set(kind, model);
+      const twin = hull === 'escort' ? built.get('patrol') : hull === 'patrol' ? built.get('escort') : undefined;
+      model = twin ?? (hull in pointShips ? pointModel(hull as PointShipId) : models[hull as CraftKind]());
+      built.set(hull, model);
     }
-    const pool = pools.get(kind) ?? [];
-    pools.set(kind, pool);
-    const n = used.get(kind) ?? 0;
-    used.set(kind, n + 1);
+    const pool = pools.get(hull) ?? [];
+    pools.set(hull, pool);
+    const n = used.get(hull) ?? 0;
+    used.set(hull, n + 1);
     if (!pool[n]) {
-      pool[n] = new Mesh(model.geometry, alloy);
+      pool[n] = new Mesh(model.geometry, model.painted ? paint : alloy);
       pool[n].scale.setScalar(model.metres);
+      pool[n].userData.out = model.out ?? 0;
       root.add(pool[n]);
     }
     pool[n].visible = true;
@@ -128,7 +147,13 @@ export function harbourCraft(dot: Texture) {
   }
 
   // One ship, or a flight of them, where `berth` puts her and heading for `next`.
-  function show(kind: CraftKind, count: number, berth: Cyl, next: Cyl | undefined, noseIn: boolean, strobe: number) {
+  function show(
+    { kind, craft: own, count }: { kind: CraftKind; craft?: PointShipId; count: number },
+    berth: Cyl,
+    next: Cyl | undefined,
+    noseIn: boolean,
+    strobe: number,
+  ) {
     point(berth, at);
     // Nose to the hub alongside. Under way she points where she is going.
     nose.set(-Math.cos(berth.phi), 0, -Math.sin(berth.phi));
@@ -141,12 +166,14 @@ export function harbourCraft(dot: Texture) {
     // The models carry their nose on +x and their keel on -z.
     basis.makeBasis(nose, side, up);
     for (let i = 0; i < count; i++) {
-      const craft = mesh(kind);
+      const craft = mesh(own ?? kind);
       craft.quaternion.setFromRotationMatrix(basis);
       craft.position
         .copy(at)
         .addScaledVector(nose, -echelon.back * i)
         .addScaledVector(side, echelon.out * i);
+      craft.position.x += craft.userData.out * Math.cos(berth.phi);
+      craft.position.z += craft.userData.out * Math.sin(berth.phi);
       if (lit >= most) continue;
       craft.position.toArray(lampAt, lit * 3);
       ink.set(kindInk[kind]).multiplyScalar(strobe);
@@ -173,18 +200,19 @@ export function harbourCraft(dot: Texture) {
         soon = harbour.about(key, harbour.time + 1);
       // Every light beats once in two seconds of the clock, each out of step.
       const beat = (i: number) => ((harbour.time + i * 0.37) % 2 < 0.24 ? 1 : 0.42);
+      const local = lagrangePoint(port.id) ? pointBoats : {};
       let moving = false;
       root.updateWorldMatrix(true, false);
       root.localToWorld(centre.set(0, hub, 0));
       // Ships on a call are named first, so the station's boats give way to them.
       now.callers.forEach((seen, i) => {
         const next = soon.callers.find((other) => other.id === seen.id);
-        show(seen.kind, seen.count, seen.berth!, next?.berth, !!seen.noseIn, beat(i + 7));
+        show(seen, seen.berth!, next?.berth, !!seen.noseIn, beat(i + 7));
         tag(seen.kind, seen.name, seen.label.split(' · ')[0], false);
         moving ||= seen.moving;
       });
       now.boats.forEach((boat, i) => {
-        show(boat.kind, boat.count, boat.berth, soon.boats[i]?.berth, boat.noseIn, beat(i));
+        show({ ...boat, craft: local[boat.kind] }, boat.berth, soon.boats[i]?.berth, boat.noseIn, beat(i));
         if (boat.stage !== 'berthed') tag(boat.kind, boat.name, boat.label.split(' · ')[0], true);
         moving ||= boat.stage !== 'berthed';
       });
@@ -256,6 +284,7 @@ export function harbourCraft(dot: Texture) {
     dispose() {
       for (const model of new Set(built.values())) model.geometry.dispose();
       alloy.dispose();
+      paint.dispose();
       lamps.dispose();
       lights.material.dispose();
     },

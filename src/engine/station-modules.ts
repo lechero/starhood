@@ -3,6 +3,8 @@ import { TAU } from '../lib/astro/constants';
 import type { Port } from './ship-ports';
 import { hasModule } from './facilities';
 import { attachLagrangeModules } from './lagrange-modules';
+import { attachLagrangeDress } from './lagrange-dress';
+import { attachLagrangeWorks } from './lagrange-works';
 import { roundRect, type P, type StationKit } from './station-kit';
 
 const alloy = 0xd2ddeb,
@@ -44,6 +46,8 @@ export function attachModules(port: Port, ring: number, k: StationKit, reserveSl
   const accent = port.color;
   const fine = k.detail >= 1;
   attachLagrangeModules(port, k);
+  attachLagrangeWorks(port, k);
+  attachLagrangeDress(port, k);
   if (hasModule(port, 'wards')) {
     // Six isolation wards hang from a ring main, each a windowed pressure
     // vessel with its own capsule port and a lifeboat alongside.

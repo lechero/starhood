@@ -1,0 +1,114 @@
+/* What a way station does besides filling tanks: its counter, its laboratory, the old ships and the works. */
+@scope (:root) {
+.uc-way-page {display:grid;gap:10px;min-width:0}
+.sd :is(.uc-way-page,.uc-old-fleet) :is(.uc-way-line,.uc-trial,.uc-way-prize,.uc-oldship,.uc-oldship-row) small {text-transform:none;letter-spacing:0}
+.uc-way-page .uc-notes-title {margin:6px 0 -2px}
+.uc-way-lead {display:flex;gap:9px;align-items:flex-start;margin:2px 0;color:#d8d6d0;font:500 13.5px/1.42 var(--font-sans)}
+.uc-way-lead svg {flex:none;color:var(--light);margin-top:1px}
+.uc-way-lead b {color:#fff;font-weight:660}
+.uc-way-kept {display:flex;gap:7px;align-items:center;margin:0;color:#c9c5ba;font:500 12.5px/1.35 var(--font-sans)}
+.uc-way-kept svg {flex:none;color:#f2c069}
+
+/* One kind of goods: what it is, why, the price, and how many. */
+.uc-way-line {
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 11px;align-items:center;padding:10px 12px;
+  border:1px solid #cac7bf33;border-radius:13px;background:linear-gradient(120deg,#25272d,#1a1c21);
+}
+.uc-way-line img {width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 4px #060709a1)}
+.uc-way-line strong {display:block;color:#fff;font:650 15px/1.2 var(--font-sans)}
+.uc-way-line small {display:block;margin-top:3px;color:#c4c2bc;font:500 12.5px/1.3 var(--font-sans)}
+.uc-way-line > b {color:#ffdc89;font:650 14px/1 var(--font-mono);white-space:nowrap}
+.uc-way-line[data-sell] > b {color:#97f4d0}
+.uc-way-line > em {grid-column:2/-1;color:#a9a8a4;font:550 12.5px/1.3 var(--font-sans)}
+.uc-way-deal {grid-column:2/-1;display:flex;gap:8px;margin-top:6px}
+.uc-way-deal .uc-counter-action {
+  display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-height:44px;padding:4px 10px;border-radius:10px;
+  border:1px solid #b6bac155;background:linear-gradient(115deg,#34383f,#2c2f36);color:#dfdcd4;font:640 13.5px/1.25 var(--font-sans);
+}
+.uc-way-deal .uc-counter-action b {color:#ffdc89;font:650 13px/1 var(--font-mono)}
+.uc-way-line[data-sell] .uc-counter-action b {color:#97f4d0}
+.uc-way-deal .uc-counter-action[data-quiet] {background:#181a1f;flex:0 1 92px}
+
+/* Experiments aboard, and the prize they lead to. */
+.uc-trial,.uc-way-prize {
+  display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:12px;border:1px dashed #cac7bf3d;color:#ecebe7;
+  font:600 14px/1.25 var(--font-sans);
+}
+.uc-trial > svg {flex:none;color:#bdb9ae}
+.uc-trial small,.uc-way-prize small {display:block;margin-top:3px;color:#c4c2bc;font:500 12.5px/1.3 var(--font-sans)}
+.uc-trial b,.uc-way-prize b {margin-left:auto;color:#ffdc89;font:650 13px/1 var(--font-mono);white-space:nowrap}
+.uc-trial[data-late] small {color:#ffb694}
+.uc-way-prize {flex-wrap:wrap;border-style:solid;background:linear-gradient(120deg,#2b2619,#1b1a18)}
+.uc-way-prize .uc-level {--light:#f6c667;flex:1 0 100%}
+
+/* An old ship: her picture, her name, and what the dealer says of her. */
+.uc-oldship {border:1px solid #cac7bf33;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,#26282e,#17191d)}
+.uc-oldship[data-open] {border-color:#e0bf7a66}
+.uc-oldship-head {
+  display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:0 14px 0 0;
+  text-align:left;color:#f5f4f1;font:inherit;touch-action:manipulation;
+}
+.uc-oldship-head img {width:104px;height:74px;object-fit:cover}
+.uc-oldship-head small {display:block;color:#c4c2bc;font:500 12px/1.3 var(--font-sans)}
+.uc-oldship-head strong {display:block;margin-top:2px;font:670 16px/1.2 var(--font-sans);letter-spacing:-.01em}
+.uc-oldship-head b {color:#ffdc89;font:650 14px/1 var(--font-mono);white-space:nowrap}
+button.uc-oldship-head:focus-visible {outline:2px solid #edeae2;outline-offset:-3px;border-radius:13px}
+.uc-oldship-body {display:grid;gap:10px;padding:4px 13px 13px}
+.uc-oldship-body p {margin:0;color:#dcd8cd;font:italic 500 13.5px/1.42 var(--font-sans)}
+.uc-sound-bar {display:flex;align-items:center;gap:9px;color:#c4c2bc;font:550 12px/1 var(--font-sans)}
+.uc-sound-bar small {font:inherit}
+.uc-sound-bar .uc-level {--light:#8be6b5;flex:1;height:6px}
+.uc-sound-bar[data-poor] .uc-level {--light:#e59a5f}
+.uc-oldship-uses {display:grid;gap:5px;padding:9px 11px;border-radius:10px;background:#0f1114b8;color:#cfccc4;font:500 12.5px/1.35 var(--font-sans)}
+.uc-oldship-uses small {color:#a9a69d;font:550 11.5px/1.3 var(--font-sans)}
+.uc-oldship-uses b {color:#fff;font-weight:640}
+.uc-oldship .uc-lot-size {display:flex;gap:8px}
+.uc-oldship .uc-lot-size button {
+  display:block;text-align:center;flex:1;min-height:48px;padding:6px 10px;border-radius:10px;border:1px solid #cac7bf3d;background:#17191e;color:#d3d1cb;font:620 13.5px/1.2 var(--font-sans);
+}
+.uc-oldship .uc-lot-size button small {display:block;margin-top:3px;color:#b7b4ac;font:500 12px/1.2 var(--font-sans)}
+.uc-oldship .uc-lot-size [aria-pressed=true] {background:#4c3b22;color:#fecf81;border-color:#e6bd72}
+.uc-oldship .uc-lot-size [aria-pressed=true] small {color:#e9d2a6}
+
+/* What she could become, with a picture of it. */
+.uc-plan {
+  position:relative;display:grid;grid-template-columns:86px minmax(0,1fr);gap:11px;align-items:center;padding:0 12px 0 0;overflow:hidden;min-height:78px;
+  text-align:left;border:1px solid #cac7bf3d;border-radius:12px;background:linear-gradient(120deg,#2f3137,#202227);color:#f5f4f1;touch-action:manipulation;
+}
+.uc-plan img {width:86px;height:100%;min-height:78px;object-fit:cover}
+.uc-plan span {padding:8px 0}
+.uc-plan strong {display:block;padding-right:74px;font:660 15px/1.2 var(--font-sans)}
+.uc-plan small {display:block;margin-top:3px;color:#c4c2bc;font:500 12.5px/1.32 var(--font-sans)}
+.uc-plan small em {color:#97f4d0;font-style:normal}
+.uc-plan small[data-perk] {color:#f3ce87}
+.uc-plan small[data-warn] {color:#ffb694}
+/* The price stands on the line of the name, so that the words below have the whole width. */
+.uc-plan > b {position:absolute;top:11px;right:12px;color:#ffdc89;font:650 13.5px/1 var(--font-mono);white-space:nowrap}
+.uc-plan:disabled {opacity:1;background:#191b1f;border-color:#cac7bf26}
+.uc-plan:disabled img {filter:saturate(.5) brightness(.7)}
+.uc-plan:disabled > b {color:#b5b1a6}
+.uc-plan:focus-visible {outline:2px solid #edeae2;outline-offset:2px}
+
+/* The ones she has papers for. */
+.uc-old-fleet {display:grid;gap:7px;padding:11px 12px;border:1px solid #cac7bf33;border-radius:14px;background:linear-gradient(150deg,#24262c,#17191d)}
+.uc-old-fleet header {display:flex;justify-content:space-between;color:#c9c5ba;font:600 11.5px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
+.uc-oldship-row {display:flex;align-items:center;gap:11px;min-width:0}
+.uc-oldship-row img {flex:none;width:66px;height:42px;object-fit:cover;border-radius:8px}
+.uc-oldship-row strong {display:block;color:#fff;font:640 14px/1.2 var(--font-sans)}
+.uc-oldship-row small {display:block;margin-top:2px;color:#c4c2bc;font:500 12.5px/1.3 var(--font-sans)}
+.uc-oldship-row[data-stage=waiting] small {color:#f9c97b}
+.uc-oldship-row[data-stage=working] small {color:#97f4d0}
+.uc-old-fleet .uc-deal {
+  min-height:46px;border-radius:11px;border:1px solid #cac7bf3d;background:#191b1f;color:#d3d1cb;font:650 14px/1.2 var(--font-sans);touch-action:manipulation;
+}
+.uc-old-fleet .uc-deal:enabled {color:var(--go-ink);background:var(--go);border-color:var(--go-lit)}
+@media (hover:hover) {
+  :is(button.uc-oldship-head,.uc-plan:enabled,.uc-way-deal .uc-counter-action):hover {filter:brightness(1.12)}
+}
+@media (max-width:420px) {
+  .uc-oldship-head {grid-template-columns:84px minmax(0,1fr) auto;gap:10px}
+  .uc-oldship-head img {width:84px}
+  .uc-plan {grid-template-columns:70px minmax(0,1fr);gap:9px}
+  .uc-plan img {width:70px}
+}
+}

@@ -5,7 +5,8 @@ import type { Town } from '~/lib/uncharted/towns';
 import { Icon, type IconName } from './icons';
 import { podHost } from './station-pods';
 
-const signals = {
+/** The light of each counter, and its sign. */
+export const podSigns = {
   harbour: ['#63edff', 'docking'], exchange: ['#6bffc1', 'exchange'], yard: ['#ffb170', 'yard'],
   bar: ['#ff8b76', 'bar'], jobs: ['#ffd974', 'jobs'], claims: ['#d3a2ff', 'claim'],
   lounge: ['#ff9ed2', 'lounge'],
@@ -14,8 +15,8 @@ const signals = {
 /** `faces`: who sits in the lounge, as pictures. */
 export function PodArt(props: { door: Door; town: Town; station?: StationScene; owner: StationOwner; faces?: readonly string[] }) {
   const host = createMemo(() => podHost(props.town, props.station, props.door));
-  const color = () => props.door === 'office' ? props.owner.ink : signals[props.door][0];
-  const icon = () => props.door === 'office' ? (props.owner.kind === 'government' ? 'reputation' : 'decks') : signals[props.door][1];
+  const color = () => props.door === 'office' ? props.owner.ink : podSigns[props.door][0];
+  const icon = () => props.door === 'office' ? (props.owner.kind === 'government' ? 'reputation' : 'decks') : podSigns[props.door][1];
   return (
     <div class="uc-pod" aria-hidden="true" style={{ '--lamp': color() }}>
       <PodRoom door={props.door} />
@@ -49,11 +50,57 @@ export function OrbitPod(props: { faces: readonly string[]; lamp: string; icon: 
   );
 }
 
-/** The other three counters share an ivory shell, different instruments and light. */
-function PodRoom(props: { door: Door }) {
-  const light = () => props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : props.door === 'lounge' ? '#ff9ed2' : '#cda1ff';
+/** One thing that can be picked on the ring. */
+export interface RingItem {
+  key: string;
+  /** Under the pod. */
+  label: string;
+  /** In full, for a tooltip and for who cannot see it. */
+  title: string;
+  /** A figure under the name. */
+  note?: string;
+  icon: IconName;
+  lamp: string;
+  /** No sign on the sill: what stands there says it all. */
+  bare?: boolean;
+  /** What stands in the pod: a painted thing, faces, a globe, or a picture of the place. */
+  thing?: string;
+  faces?: readonly string[];
+  globe?: string;
+  scene?: string;
+  /** Something waits there. */
+  waits?: boolean;
+  /** Out of our reach for now. It can be looked at. */
+  dim?: boolean;
+  off?: boolean;
+}
+
+/** A pod of the ring: the shell of the fan's pods, with the thing it stands for on its sill. */
+export function RingPod(props: { item: RingItem }) {
   return (
-    <Show when={podArt[props.door]} fallback={
+    <div class="uc-pod uc-pod-thing" aria-hidden="true" style={{ '--lamp': props.item.lamp }}>
+      <PodRoom light={props.item.lamp} />
+      <Show when={props.item.scene}>{src => <div class="uc-pod-scene"><img src={src()} alt="" draggable="false" /></div>}</Show>
+      <Show when={props.item.globe}>{world => <i class="sd-planet" data-id={world()} />}</Show>
+      <Show when={props.item.thing}>{src => <img src={src()} alt="" width="192" height="192" draggable="false" />}</Show>
+      <Show when={props.item.faces?.length}>
+        <div class="uc-pod-host uc-pod-captains" data-count={Math.min(2, props.item.faces!.length)}>
+          <For each={props.item.faces!.slice(0, 2)}>{face => <img src={face} alt="" draggable="false" />}</For>
+        </div>
+      </Show>
+      <Show when={props.item.thing || props.item.faces?.length || props.item.globe || props.item.scene}
+        fallback={<div class="uc-pod-glyph"><Icon name={props.item.icon} /></div>}>
+        <Show when={!props.item.bare}><div class="uc-pod-sign"><Icon name={props.item.icon} /></div></Show>
+      </Show>
+    </div>
+  );
+}
+
+/** The other three counters share an ivory shell, different instruments and light. Without a door the shell stands empty. */
+function PodRoom(props: { door?: Door; light?: string }) {
+  const light = () => props.light ? props.light : props.door === 'harbour' ? '#54eaff' : props.door === 'jobs' ? '#ffbd54' : props.door === 'lounge' ? '#ff9ed2' : '#cda1ff';
+  return (
+    <Show when={props.door && podArt[props.door]} fallback={
       <svg viewBox="0 0 420 420" fill="#263951" stroke="#091324" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
         <path fill="#112839" d="M30 281V144Q30 128 46 118L210 31l164 87q16 10 16 26v137l-17 42-110 69H157L47 323Z"/>
         <path fill="#fff5ed" d="M30 265V143Q30 128 46 118L210 32l164 86q16 10 16 25v122h-26V142L210 63 56 142v123Z"/>

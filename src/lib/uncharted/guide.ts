@@ -8,13 +8,14 @@ import { beltReaches } from '../flight/belt-reaches';
 import { stopAt, wayStations } from './anchorages';
 import { looks } from './belt-scout';
 import { buyersOf, recipes as plants, resources } from './belt-works';
+import { hullClasses, hullIds, useIds, uses } from './old-hulls';
 import { craftKinds, lark, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
 import { classes, homeIds, nearName, regions, regionsOf } from './rocks';
 import { kitPrice, kitWords } from './bases';
 import { RIG, RIG_HOURS, rooms } from './rooms';
-import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, townIds, type TownId } from './types';
+import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, townIds, type GoodsId, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -64,6 +65,27 @@ export const wayRows = () =>
       stop.repair ? stop.repair + ' cr' : 'no', stop.yard ? 'tier ' + stop.yard : 'no',
     ),
   );
+
+/** The counters out there that trade in goods: what they have, what they want, and how many pods every ten days. */
+export const shelfRows = () =>
+  wayStations
+    .filter((stop) => stop.sells || stop.buys)
+    .map((stop) => {
+      const list = (shelf: typeof stop.sells) =>
+        Object.entries(shelf ?? {}).map(([goods, [price, pods]]) => goodsNames[goods as GoodsId].toLowerCase() + ' ' + n(price) + ' (' + pods + ')').join(', ') || '·';
+      return row(stop.name, list(stop.sells), list(stop.buys));
+    });
+/** The old ships, and what the works make of them. */
+export const hullRows = () =>
+  hullIds.map((id) => {
+    const hull = hullClasses[id];
+    return row(hull.name, hull.was, hull.metres + ' m', n(hull.price) + ' cr', hull.uses.map((use) => uses[use].name.toLowerCase()).join(', '));
+  });
+export const useRows = () =>
+  useIds.map((id) => {
+    const use = uses[id];
+    return row(use.name, n(use.price) + ' cr', use.days + ' days', use.earns + ' cr', use.perk?.toLowerCase() ?? '·');
+  });
 
 /** One row for each kind of goods: at each port what a pod costs, what it fetches, and why. */
 export const priceRows = (ids: readonly TownId[] = firstTownIds) =>

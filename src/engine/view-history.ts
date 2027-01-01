@@ -24,6 +24,7 @@ const KEPT = 12;
 // Two percent of the range is less than the smallest step of the ruler.
 function samePlace(a: ZoomPlace, b: ZoomPlace) {
   const near = (x: number, y: number) => Math.abs(Math.log(x / y)) < 0.02;
+  if (!a.chart !== !b.chart) return false;
   if (a.lens === undefined || b.lens === undefined) return a.lens === b.lens && near(a.km, b.km);
   return near(a.lens, b.lens);
 }

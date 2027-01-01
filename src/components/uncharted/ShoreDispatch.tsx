@@ -1,8 +1,9 @@
-import { createEffect, onSettled } from 'solid-js';
+import { Show, createEffect, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { PortBanner } from './PortBanner';
-import { ShuttleWork } from './Earnings';
+import { ShuttleActivity } from './Earnings';
+import { ShuttleRuns } from './ShuttleRuns';
 import { beside } from './held-dialog';
 import { Icon } from './icons';
 import { day, usePlay, type Ui } from './play';
@@ -51,7 +52,9 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
           </button>
         </nav>
         <div class="uc-desk-scroll" ref={scroll}>
-          <ShuttleWork deck={props.deck} ui={props.ui} />
+          <Show when={props.ui.dispatch() === 'activity'} fallback={<ShuttleRuns deck={props.deck} ui={props.ui} />}>
+            <ShuttleActivity deck={props.deck} ui={props.ui} />
+          </Show>
         </div>
       </div>
     </dialog>

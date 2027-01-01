@@ -10,9 +10,10 @@ import { beltReach, beltReaches, type BeltReach } from './belt-reaches';
 // three-body problem every balance point runs its own Kepler ellipse round the
 // primary, with the eccentricity, the plane and the clock of the world it goes
 // with. L4 and L5 are that world's ellipse turned 60 degrees forwards and back.
-// L1 and L2 are the same ellipse, a little smaller or larger.
+// L1 and L2 are the same ellipse, a little smaller or larger, and L3 is the
+// same ellipse on the far side of the primary.
 
-export type PointNumber = 1 | 2 | 4 | 5;
+export type PointNumber = 1 | 2 | 3 | 4 | 5;
 
 interface Site {
   id: string;
@@ -50,6 +51,16 @@ const sites: Site[] = [
     note: 'A relay behind the Moon, named after the first one there: Queqiao, the bridge of magpies.',
   },
   {
+    id: 'earth-moon-l3',
+    name: 'Carousel',
+    family: 'Carousel',
+    world: 'moon',
+    point: 3,
+    designation: 'Earth–Moon L3',
+    color: '#ff8fc8',
+    note: 'A hadron collider 136 km round, on the far side of Earth from the Moon, where no ground shakes and no ship passes.',
+  },
+  {
     id: 'earth-moon-l4',
     name: 'Dust Roads',
     family: 'Roads',
@@ -70,6 +81,16 @@ const sites: Site[] = [
     note: 'The big free-space yards, 60 degrees behind the Moon, where hulls are built that could never land.',
   },
   {
+    id: 'sun-earth-l1',
+    name: 'Dayside',
+    family: 'Dayside',
+    world: 'earth',
+    point: 1,
+    designation: 'Sun–Earth L1',
+    color: '#ffe08a',
+    note: 'The sun observatory, 1.5 million km from Earth on the way to the Sun. It sees every storm an hour before we do.',
+  },
+  {
     id: 'sun-earth-l2',
     name: 'Cold Harbour',
     family: 'Cold Harbour',
@@ -78,6 +99,36 @@ const sites: Site[] = [
     designation: 'Sun–Earth L2',
     color: '#8fe6ff',
     note: 'A tank farm in the cold behind Earth, 1.5 million km out, where hydrogen keeps by itself.',
+  },
+  {
+    id: 'sun-earth-l4',
+    name: 'Mothball Row',
+    family: 'Mothball',
+    world: 'earth',
+    point: 4,
+    designation: 'Sun–Earth L4',
+    color: '#d9bd8c',
+    note: 'The old fleet, laid up two months ahead of Earth on its own orbit. Everything there is for sale.',
+  },
+  {
+    id: 'sun-earth-l5',
+    name: 'Second Wind',
+    family: 'Second Wind',
+    world: 'earth',
+    point: 5,
+    designation: 'Sun–Earth L5',
+    color: '#86dcae',
+    note: 'The hull works two months behind Earth, where old ships go in and new ones and platforms come out.',
+  },
+  {
+    id: 'sun-venus-l4',
+    name: 'Long Noon',
+    family: 'Noon',
+    world: 'venus',
+    point: 4,
+    designation: 'Sun–Venus L4',
+    color: '#a8e06c',
+    note: 'Farms in the best light there is: nearly twice as bright as on Earth, and the Sun never sets.',
   },
   {
     id: 'sun-mars-l5',
@@ -114,11 +165,14 @@ const sites: Site[] = [
 /** How far from the primary a collinear point lies, in distances of the world
  * it goes with. `share` is that world's part of the mass of both. The pull of
  * the two bodies and the swing round their common centre cancel out there. */
-export function collinear(point: 1 | 2, share: number) {
+export function collinear(point: 1 | 2 | 3, share: number) {
   const side = point === 1 ? -1 : 1;
-  const net = (d: number) => (1 - share) / d ** 2 + (side * share) / (d - 1) ** 2 - (d - share);
+  const net = (d: number) =>
+    point === 3
+      ? (1 - share) / d ** 2 + share / (d + 1) ** 2 - (d + share)
+      : (1 - share) / d ** 2 + (side * share) / (d - 1) ** 2 - (d - share);
   // The pull inwards wins next to the world from outside, and loses to it from inside.
-  let [low, high] = point === 1 ? [0.1, 1 - 1e-9] : [1 + 1e-9, 2];
+  let [low, high] = point === 1 ? [0.1, 1 - 1e-9] : point === 2 ? [1 + 1e-9, 2] : [0.5, 1.5];
   for (let i = 0; i < 80; i++) {
     const middle = (low + high) / 2;
     if (net(middle) > 0) low = middle;
@@ -136,6 +190,7 @@ export function balanceOrbit(orbit: Orbit, point: PointNumber, share: number): O
   return {
     ...orbit,
     a: orbit.a * k,
+    peri: orbit.peri + (point === 3 ? 180 : 0),
     ...(rates && { rates: { ...rates, ...(rates.a !== undefined && { a: rates.a * k }) } }),
     quality: 'estimated',
   };
@@ -213,8 +268,14 @@ export const solarHome = (id: string) => {
       : point.body.parentId!
     : id;
 };
-/** Why no straight course joins two points: L1 and L2 have their world between them. */
+/** Why no straight course joins two places on one line: L1 and L2 have their
+ * world between them, and L3 has the primary before all that lies beyond it. */
 export function worldBetween(from: string, to: string) {
   const [a, b] = [byId.get(from), byId.get(to)];
+  const far = a?.point === 3 ? a : b?.point === 3 ? b : undefined;
+  if (far) {
+    const [id, other] = far === a ? [to, b] : [from, a];
+    return id === far.world || (other && other.world === far.world && beside(other)) ? far.body.parentId! : undefined;
+  }
   return a && b && a.world === b.world && beside(a) && beside(b) && a.point !== b.point ? a.world : undefined;
 }

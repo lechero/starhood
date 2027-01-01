@@ -1,4 +1,6 @@
 import { For, Show, createMemo } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Glyph } from '~/components/ui/icons';
 import { ShipKey, StationFan, type FanStation } from '~/components/ship/AdmiralDock';
 import { RingSwitch } from '~/components/ship/RingSwitch';
 import { officeName, type StationOwner } from '~/lib/uncharted/owners';
@@ -10,11 +12,12 @@ import { lookKinds, type LookKind } from '~/lib/uncharted/types';
 import type { BeltReach } from '~/lib/flight/belt-reaches';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
-import { captainPicture } from './captain-art';
+import { captainFace } from './captain-art';
 import { gaugeReading } from './gauge-reading';
 import { OrbitPod, PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
+import { wayTabNames, wayTabs, type WayTab } from './way-tabs';
 import './berth-menu.css';
 
 const short: Record<Door, string> = {
@@ -72,17 +75,22 @@ export function OrbitPods(props: { open: boolean; stops: readonly string[]; wait
   );
 }
 
-/** Moored at a way station the ring has one pod: there is one counter, and nobody else to call on. */
-export function BuoyPod(props: { stop: WayStation; open: boolean; enter: () => void }) {
-  const title = () => props.stop.name + ' · ' + props.stop.role + ' · Fuel, stores and services';
+/** Moored at a way station the ring holds her counters, what the place is known for first. Where there is only one it stands in the middle. */
+export function BuoyPods(props: { stop: WayStation; open: boolean; waits: (tab: WayTab) => boolean; enter: (tab: WayTab) => void }) {
+  const tabs = createMemo(() => wayTabs(props.stop));
+  const only = () => tabs().length === 1;
+  const title = (tab: WayTab) => props.stop.name + ' · ' + wayTabNames[tab] + (props.open && props.waits(tab) ? ' · Something waits here' : '');
   return (
     <>
       <RingSwitch open={props.open} inner="ship controls" outer="the way station" controls="uc-stations uc-keepers" />
-      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': 2 }}>
-        <button style={{ '--seat': 0.5 }} data-place="way" aria-label={title()} title={title()} onClick={() => props.enter()}>
-          <OrbitPod faces={[]} lamp={props.stop.point.color} icon="fuel" port />
-          <span>{props.stop.name}</span>
-        </button>
+      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': Math.max(2, tabs().length) }}>
+        <For each={tabs()}>{(tab, i) => (
+          <button style={{ '--seat': only() ? 0.5 : i() }} data-place="way" data-waits={props.open && props.waits(tab.id)}
+            aria-label={title(tab.id)} title={title(tab.id)} onClick={() => props.enter(tab.id)}>
+            <OrbitPod faces={[]} lamp={props.stop.point.color} icon={tab.icon} port />
+            <span>{only() ? props.stop.name : tab.label}</span>
+          </button>
+        )}</For>
       </nav>
     </>
   );
@@ -131,7 +139,7 @@ export function ReachPods(props: {
 /** The ship and the lift use the same outer ring, down to the room order. */
 export function StationPods(props: Pods & { ashore?: boolean; near?: Near }) {
   const doors = createMemo<Door[]>(() => [...props.town.places, 'office', ...(props.station ? ['lounge' as const] : [])]);
-  const faces = createMemo(() => props.open ? props.guests.map(captainPicture) : []);
+  const faces = createMemo(() => props.open ? props.guests.map(captainFace) : []);
   const label = (door: Door, waiting: boolean) => {
     if (door === 'lounge') return LOUNGE + ' · ' + inPort(props.guests.length) + (waiting ? ' · Something waits here' : '');
     const place = door === 'office' ? representative(props.owner) : door;
@@ -179,6 +187,9 @@ export function StationHub(props: Pods & {
   reserved: boolean;
   convoy: () => void;
   dispatch: () => void;
+  /** A department is open as a ring of its own, which folds the two rings away. */
+  turned: boolean;
+  children: JSX.Element;
 }) {
   const services = createMemo<FanStation<Service>[]>(() => [
     { key: 'street', label: 'Street', title: 'Street', ink: '#dfdcd4', icon: () => <Icon name="street" size={24} /> },
@@ -189,13 +200,20 @@ export function StationHub(props: Pods & {
   ]);
   const pick = (service: Service) => ({ street: props.street, decks: props.decks, convoy: props.convoy, shuttles: props.dispatch })[service]();
   return (
-    <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open}>
-      <ShipKey open={props.open} toggle={props.toggle} hull={props.hull} fuel={props.fuel}
-        label={props.open ? 'Back aboard' : 'Station departments'} controls="uc-keepers uc-stations" berth={props.town.name} />
-      <StationFan id="uc-stations" open={props.open} stations={services()} pick={pick}
+    <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open} data-ring={props.open && props.turned}>
+      <ShipKey open={props.open && !props.turned} toggle={props.toggle} hull={props.hull} fuel={props.fuel}
+        label={props.turned ? 'Back to the departments' : props.open ? 'Back aboard' : 'Station departments'} controls="uc-keepers uc-stations" berth={props.town.name} />
+      <BackMark on={props.open && props.turned} />
+      <StationFan id="uc-stations" open={props.open && !props.turned} stations={services()} pick={pick}
         reading={gaugeReading} hull={props.hull} fuel={props.fuel} />
       <StationPods ashore town={props.town} station={props.station} owner={props.owner}
-        open={props.open} waits={props.waits} guests={props.guests} enter={props.enter} />
+        open={props.open && !props.turned} waits={props.waits} guests={props.guests} enter={props.enter} />
+      {props.children}
     </div>
   );
+}
+
+/** While a ring is open the ship's key is the way back to the fan. */
+export function BackMark(props: { on: boolean }) {
+  return <Show when={props.on}><i class="uc-ring-back" aria-hidden="true"><Glyph name="left" size={30} /></i></Show>;
 }

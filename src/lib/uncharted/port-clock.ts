@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 import { looking, looks } from './belt-scout';
 import { convoyStop } from './convoys';
+import { flightPlan, planFor } from './shuttle-plan';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, leftIn, siteOf } from './claims';
 import { firstGone, firstLoad, paceOf, storeOf, tugName } from './outposts';
@@ -41,7 +42,11 @@ function portStops(g: Game, past?: number) {
   if (convoy) stops.push(convoy);
   if (g.busy && g.busy.until !== past) stops.push({ until: g.busy.until, label: g.busy.what });
   const run = runsOf(g)[0];
-  if (run) stops.push({ until: run.until, label: 'Shuttle return' });
+  // Booked runs follow each other by themselves: pass them all over, to the last boat home.
+  const booked = g.plan?.length ? flightPlan(g, planFor(g, g.call?.town)).flights : [];
+  if (run || booked.length) stops.push(booked.length
+    ? { until: Math.max(...booked.map((f) => f.until), ...runsOf(g).map((r) => r.until)), label: 'All shuttles back' }
+    : { until: run.until, label: 'Shuttle return' });
   for (const craft of g.craft) {
     if (!craft.away) continue;
     // After the first load the trips run into each other: stop when the hold is full, not at every pod.
@@ -61,6 +66,7 @@ function portStops(g: Game, past?: number) {
   const tug = firstLoad(g);
   if (tug) stops.push({ until: firstGone(tug), label: tugName(tug.site) + ' takes the first load' });
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });
+  if (g.leaves !== undefined) stops.push({ until: g.leaves, label: 'Burn' });
   return stops.sort((a, b) => a.until - b.until);
 }
 

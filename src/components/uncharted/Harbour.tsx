@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { berthNames, merchantArms } from '~/lib/flight/ship-docking';
 import {
@@ -25,14 +25,12 @@ const billIcons = { berth: 'docking', wages: 'crew', fuel: 'fuel', stores: 'prov
 
 function Payment(props: { label: string; icon: 'docking' | 'crew'; amount: number; due: number; onPay: () => void }) {
   return (
-    <button class="uc-payment" disabled={!props.due} onClick={() => props.onPay()}>
+    <button class="uc-payment" onClick={() => props.onPay()}>
       <Icon name={props.icon} size={26} />
       <span>{props.label}
         <Show when={props.amount < props.due}><small>{cr(props.due)} due</small></Show>
       </span>
-      <Show when={props.due} fallback={<b><Icon name="paid" size={16} /> Paid</b>}>
-        <b>Pay {cr(props.amount || props.due)}</b>
-      </Show>
+      <b>Pay {cr(props.amount || props.due)}</b>
     </button>
   );
 }
@@ -66,6 +64,7 @@ export function Buy(props: { label: string; amount?: string; cost: number; off?:
 export function Harbour(props: OfficeProps) {
   const { game, act, fuel, takeFuel, settleUp } = usePlay(() => props.deck, () => props.ui);
   const [status, setStatus] = createSignal(false);
+  createEffect(() => props.ui.part(), (part) => { if (part === 'status') setStatus(true); });
   const limit = () => sheet(game()).tankKg;
   const fee = () => game().call?.berthPaid ? 0 : berthFee(game(), props.town);
   const wages = () => Math.round(game().owed);
@@ -113,7 +112,7 @@ export function Harbour(props: OfficeProps) {
       <Show when={status()} fallback={
         <div class="uc-supplies">
           <Show when={bill()}>{due =>
-            <section class="uc-bill" data-pick={props.pick === 'bill'}>
+            <section class="uc-bill" data-part="fees" data-pick={props.pick === 'bill'}>
               <h3>For {towns[due().to].name}</h3>
               <ul>
                 <For each={due().rows} keyed={row => row.what}>{row =>
@@ -127,12 +126,14 @@ export function Harbour(props: OfficeProps) {
           }</Show>
           {/* Fees and wages are on the bill already. On their own they matter when the purse will not cover all of it. */}
           <Show when={!bill() || bill()!.short}>
-            <div class="uc-payments" data-pick={props.pick === 'bill' && !bill()}>
-              <Payment label="Docking fees" icon="docking" due={fee()} amount={fee()} onPay={() => act(payBerth)} />
-              <Payment label="Crew wages" icon="crew" due={wages()} amount={Math.min(wages(), game().purse)} onPay={() => act(payCrew)} />
-            </div>
+            <Show when={fee() || wages()} fallback={<p class="uc-sound"><Icon name="paid" /> Fees and wages paid</p>}>
+              <div class="uc-payments" data-part={bill() ? undefined : 'fees'} data-pick={props.pick === 'bill' && !bill()}>
+                <Show when={fee()}><Payment label="Docking fees" icon="docking" due={fee()} amount={fee()} onPay={() => act(payBerth)} /></Show>
+                <Show when={wages()}><Payment label="Crew wages" icon="crew" due={wages()} amount={Math.min(wages(), game().purse)} onPay={() => act(payCrew)} /></Show>
+              </div>
+            </Show>
           </Show>
-          <section class="uc-supply">
+          <section class="uc-supply" data-part="fuel">
             <Supply name="Fuel" rate={cr(tanks().perTonne) + ' / tonne'} value={fuel()} max={limit()}
               reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
               warning={closed() ? 'Clear the course before refuelling.' : props.trip && short() > 0
@@ -145,7 +146,7 @@ export function Harbour(props: OfficeProps) {
                 onBuy={() => takeFuel(props.town, tonne().kg)} />
             </div>
           </section>
-          <section class="uc-supply uc-stores" data-pick={props.pick === 'stores'}>
+          <section class="uc-supply uc-stores" data-part="stores" data-pick={props.pick === 'stores'}>
             <Supply name="Provisions" rate={cr(towns[props.town].provisionsPerHeadDay) + ' per person/day · ' + stores().heads + ' aboard'}
               value={daysAboard(game())} max={stores().limit} reading={aboard() + ' / ' + daysOf(stores().limit)}
               warning={props.trip && props.trip.days > stores().limit ? 'This crossing exceeds storage capacity.' : undefined} />

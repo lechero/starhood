@@ -29,23 +29,6 @@
 /* With the controls put away only the last key stays, and it is round again. */
 .sd[data-hud][data-focus] .sd-modes button.sd-expand {border-radius:50%;border:1px solid #c3c0b845}
 
-/* The boards are one desk in two groups, as on the two rings of the fan: the ship, and what lies near. */
-.sd[data-hud] .uc-board .bs-tabs {gap:1px}
-.sd[data-hud] .uc-board .bs-tabs button {position:relative;flex:1 1 0;padding:4px 2px;color:#cac8c4}
-.sd[data-hud] .uc-board .bs-tabs button > svg {width:20px;height:20px}
-.sd[data-hud] .uc-board .bs-tabs button:not([aria-pressed=true]) small {display:none}
-.sd[data-hud] .uc-board .bs-tabs button[aria-pressed=true] {
-  flex:0 1 auto;max-width:none;padding:4px 12px 4px 9px;color:#fff;
-  background:#47361ee6;box-shadow:inset 0 0 0 1px #efbc6759;
-}
-.sd[data-hud] .uc-board .bs-tabs button[aria-pressed=true] b {font-size:13px}
-.sd[data-hud] .uc-board .bs-tabs button[data-first] {margin-left:9px}
-.sd[data-hud] .uc-board .bs-tabs button[data-first]::before {content:"";position:absolute;left:-5px;top:11px;bottom:11px;width:1px;background:#c3c0b83d}
-.uc-board .bs-tabs em {
-  position:absolute;right:max(3px,50% - 19px);top:3px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;
-  background:var(--ink);color:#1b1403;font:700 10px/15px var(--font-mono);font-style:normal;text-align:center;
-}
-.uc-board .bs-tabs button[aria-pressed=true] em {display:none}
 .uc-head > i {
   flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;color:var(--ink);
   background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 24%,#24272d),#17191e);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 36%,transparent);

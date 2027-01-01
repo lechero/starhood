@@ -31,6 +31,8 @@ type Flat = [s: number, y: number];
 
 /** How bright a lamp is that flashes: when it does, from 0 to 1 of the round that they all keep. */
 export const blink = (when: number) => 3 + 0.9 * (when - Math.floor(when));
+/** One that burns all the time, and can be seen from as far. */
+export const steady = 2.85;
 /** And that of somebody who welds, each at their own work. */
 export const weld = (n: number) => 4 + 0.09 * (n % 10);
 /** The flames behind a fighter and the light in them, which grow and shrink with what her engines give. They start so

@@ -23,7 +23,8 @@ const spending = (game: Game, stop: WayStation, fuelKg: number): Game => ({
   ...game,
   purse: leaving(game, stop, fuelKg).spare,
 });
-const keepSay = (game: Game, stop: WayStation, fuelKg: number) => {
+/** Why something cannot be paid for: the purse is too thin, or the rest of it is for fuel. */
+export const keepSay = (game: Game, stop: WayStation, fuelKg: number) => {
   const { kept, port } = leaving(game, stop, fuelKg);
   return kept && port ? cr(kept) + ' stays in the purse for the fuel to ' + port + '.' : 'The purse does not cover it.';
 };

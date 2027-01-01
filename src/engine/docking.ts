@@ -16,9 +16,12 @@ export const armContacts: Record<Arm, [number, number, number]> = {
 };
 export const axial = (y: number, scale: number) => contact + (y - contact) * scale;
 
+/** The large stations of the balance points: see lagrange-works.ts. */
+const lagrangeWorks = ['detector', 'radiators', 'packhouse', 'forecourt', 'rows', 'cutters'] as const;
 export function stationScale(port: Port) {
   if (hasModule(port, 'slips') || hasModule(port, 'frame') || hasModule(port, 'torus')) return 5.6;
-  if (hasModule(port, 'moorings') || hasModule(port, 'shield')) return 5.15;
+  if (hasModule(port, 'moorings') || hasModule(port, 'shield') || lagrangeWorks.some((part) => hasModule(port, part)))
+    return 5.15;
   if (hasModule(port, 'cradle')) return 5.15;
   if (hasModule(port, 'wheel') || hasModule(port, 'containers')) return workboatMetresPerUnit;
   return 3.85;

@@ -16,6 +16,13 @@ export const portArticles: Record<string, Article> = {
         ],
       },
       {
+        title: 'The Ring overhead',
+        text: [
+          'The Ring goes all the way round the Earth, or it will. About a seventh of it is still bare frames with welders on them, and two of those stretches are in plain view of the berths. The day it will be finished has been announced four times, each time with a band.',
+          'An elevator hangs from it, the Plumb Line. Nobody can tie it to the ground, because the Ring goes round faster than the ground does. So it stops a hundred kilometers up, at a station called the Bob, where a shuttle from below can catch it with a quarter of the speed of an orbit. The way down takes a little over an hour. The window seats face the other cars.',
+        ],
+      },
+      {
         title: 'Not to be confused with',
         text: [
           'The numbered Meridian stations and Meridian Gateway share the same sky. They are neighbors with owners of their own. If your ticket says Meridian, you are in the wrong queue.',

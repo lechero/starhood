@@ -1,15 +1,20 @@
+import { TAU } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
 import { ramp } from './aurora/flight-physics';
 import { fleetKey, fleetPositions, unitOf } from './capitals';
 import { SHOWN } from './chart-viewport';
 import { atWorld, MARKED_RING, orbitScale, type localFrame } from './ship-local';
+import { lookAhead, type FleetContact } from './harbour';
+import { CROWDED, rimShare, type RangePlot } from './range-plot';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
 import { sailsWith, taskShip } from './task-force';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { authorityFor } from './vessel-roster';
+import { sensorPicture } from './vessel-signature';
 
 type Local = ReturnType<typeof localFrame>;
 type Point = { x: number; y: number };
@@ -22,6 +27,8 @@ const crowded = new WeakMap<Map<string, Point>, Map<string, Point & { pictures: 
 // Ships in formation with her are in that scene, so they are not on it twice.
 // At a world the whole fleet there is near. In open space only the ships that
 // keep close to her are: the rest lie on one bearing, a world away.
+// On a plot of the ranges about her those within its rim come in from there to
+// where they are, at their own height, and with them every other ship she holds.
 export function fleetCompass(
   s: DeckStatus,
   host: string,
@@ -37,6 +44,9 @@ export function fleetCompass(
   formed = false,
   /** The view is moving: who has no room now is looked at again a few pictures later. */
   hurried = false,
+  plot?: RangePlot,
+  /** The ships on runs of their own about that world. */
+  runs: readonly FleetContact[] = [],
 ) {
   const ring = s.orbitFor(host);
   const own = subtract(s.state.position, ring.position);
@@ -44,20 +54,41 @@ export function fleetCompass(
   const project = solarProjection(1, 1, angle, polar);
   const reach = atWorld(s, host) ? Infinity : orbitScale(s, host).stations;
   const size = Math.max(24, Math.min(42, Math.min(width, height) * 0.079));
-  const marks = fleetPositions(s, ring)
+  const wing = Math.max(20, Math.min(32, size * 0.8));
+  const far = plot && reach < Infinity && plot.dome === 1 ? plot.at(subtract([0, 0, 0], own)) : undefined;
+  const drift = subtract(ring.velocity, s.state.velocity);
+  const moved = (v: Vec3, pace: number) => v.map((x, i) => drift[i] + x * pace) as Vec3;
+  // A known orbit is not a live fix: what her sensors do not hold is not on the plot.
+  let sighted: ReturnType<typeof sensorPicture> | undefined;
+  const held = (ship: Parameters<typeof fleetKey>[0]) => {
+    if (s.watch) return s.watch.tracks.has(fleetKey(ship));
+    if (authorityFor(ship) !== 'hostile') return true;
+    sighted ??= sensorPicture(s, ring);
+    return !!sighted.held.get(ship.hull);
+  };
+  const ours = (ship: Parameters<typeof fleetKey>[0]) =>
+    authorityFor(ship) === 'command' || !!taskShip(s.force, ship);
+  const marks = [
+    ...fleetPositions(s, ring).map(({ ship, offset, tangent, period }) => ({
+      ship, offset, tangent, velocity: moved(tangent, TAU / period),
+    })),
+    ...(plot ? runs : []).map(({ ship, offset, ahead }) => ({
+      ship, offset, tangent: ahead, velocity: moved(ahead, 1 / lookAhead),
+    })),
+  ]
     .filter(
       ({ ship }) =>
-        (authorityFor(ship) === 'command' || taskShip(s.force, ship)) &&
+        (plot ? held(ship) : ours(ship)) &&
         unitOf(ship) !== followed &&
         unitOf(ship) !== alongside &&
         !(formed && sailsWith(s.force, ship) && !taskShip(s.force, ship)?.leg),
     )
-    .map(({ ship, offset, tangent }) => {
+    .map(({ ship, offset, tangent, velocity }) => {
       const delta = subtract(offset, own);
       const km = Math.hypot(...delta);
       const direction = project(tangent);
       const bearing = Math.atan2(delta[1], delta[0]);
-      const fix = dial.point(bearing);
+      const rim = dial.point(bearing);
       // Use the spare height in portrait and width in landscape. A
       // grazing angle still leaves two distinct sides of the compass.
       const yaw = angle - bearing;
@@ -65,26 +96,46 @@ export function fleetCompass(
         x: Math.cos(yaw) * Math.min(width * 0.41, dial.radius * 1.48),
         y: Math.sin(yaw) * Math.min(height * 0.39, dial.radius * 1.55),
       };
+      const share = plot ? plot.ruler.share(km) : Infinity;
+      // How far she has come in from the rim to her own place.
+      const placed = plot ? Math.max(plot.dome, 1 - ramp(share, 1, 1.15)) : 0;
+      const [spot, foot] = plot && placed ? [plot.at(delta), plot.foot(delta)] : [point, rim];
+      const mix = (a: Point, b: Point) => ({ x: a.x + (b.x - a.x) * placed, y: a.y + (b.y - a.y) * placed });
+      const command = ours(ship);
+      const r = (size + (wing - size) * (share > 1 ? 0 : 1)) * 0.6 + 6;
       return {
-        ...point,
-        fix,
+        ...mix(point, spot),
+        fix: mix(rim, foot),
         km,
         ship,
-        size,
+        size: size + (wing - size) * (1 - ramp(share, 1, 1.1)),
         key: unitOf(ship),
-        r: size * 0.6 + 6,
+        r,
         bearing: Math.atan2(-direction.y, direction.x),
+        /** From her, in km and km/s. */
+        at: delta,
+        velocity,
+        /** Within the rim she stands where she is, and nothing may move her from there. */
+        set: placed === 1 && share <= 1,
+        below: placed > 0.5 && delta[2] < 0,
+        command,
+        // A ship that is not hers to command has no place round the rim, and
+        // neither has one a world away.
+        shown: command && km <= reach ? 1 : rimShare(share),
       };
     })
-    .filter(({ km }) => km <= reach)
-    .sort((a, b) => a.km - b.km);
+    // From open space the ships about a world are all under the mark of that world.
+    .filter(({ x, y, shown }) => shown > 0 && !(far && Math.hypot(x - far.x, y - far.y) < CROWDED))
+    .sort((a, b) => Number(b.command) - Number(a.command) || a.km - b.km);
   const fixed = [
-    { x: 0, y: 0, r: dial.radius * 0.75 },
+    { x: 0, y: 0, r: dial.radius * (plot ? 0.75 - 0.5 * plot.dome : 0.75) },
     ...nearby.map((p) => ({ x: p.x, y: p.y, r: p.station ? dial.radius * 0.32 : 12 })),
+    ...marks.filter((p) => p.set),
   ];
   // Only the callouts on the close-range dial can move. Keep the true
   // orbital fixes untouched and remember each displacement through a turn.
   return marks.filter((mark) => {
+    if (mark.set) return true;
     const { x, y, r, key } = mark;
     const free = (px: number, py: number) =>
       Math.abs(px) + r <= width / 2 - 5 &&
@@ -131,7 +182,8 @@ export function fleetCallout(p: Contact, opacity = 1, picked?: string, units?: D
     station: false,
     distance: admiralRange(p.km, units),
     orbital: {
-      opacity,
+      opacity: opacity * p.shown,
+      below: p.below,
       picked: picked === fleetKey(p.ship),
       size: p.size,
       color: '#' + p.ship.color.toString(16).padStart(6, '0'),
@@ -165,7 +217,9 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
         // Move this frame's pin and name with the model. The bearing fix stays put.
         at.x += (x - at.x) * t;
         at.y += (y - at.y) * t;
-        const size = at.size * strength + p.size * orbital * local.resolve;
+        // One that stood on the plot takes her foot along. A bearing on the rim stays put.
+        if (at.set) at.fix = { x: at.fix.x + (x - at.fix.x) * t, y: at.fix.y + (y - at.fix.y) * t };
+        const size = at.size * at.shown * strength + p.size * orbital * local.resolve;
         fleet.push({ ...at, size, behind: p.behind * t, depth: p.depth });
         onRim.delete(unitOf(p.ship));
       } else if (reveal > 0) {
@@ -188,6 +242,6 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
     for (const p of local.runs)
       fleet.push({ ...p, x: p.x - local.axis.x, y: p.y - local.axis.y, size: p.size * reveal * p.ink });
   }
-  for (const p of onRim.values()) fleet.push({ ...p, size: p.size * strength, behind: 0, depth: 0 });
+  for (const p of onRim.values()) fleet.push({ ...p, size: p.size * p.shown * strength, behind: 0, depth: 0 });
   return { axis: { x: 0, y: 0 }, view: local?.view, fleet, resolved: fleet.length > 0 };
 }

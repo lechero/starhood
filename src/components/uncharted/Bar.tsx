@@ -75,20 +75,12 @@ function Rumours(props: BarProps) {
   const order = (kind?: RumourKind) => act(g => round(g, kind));
   return (
     <>
-      <div class="uc-takings">
-        <span class="uc-rounds">
-          <For each={Array.from({ length: ROUNDS_A_CALL }, (_, i) => i)}>{i =>
-            <i data-used={i >= left()}><Icon name="bar" size={18} /></i>
-          }</For>
-          {left()} {left() === 1 ? 'round' : 'rounds'} left
-        </span>
-      </div>
       <Show when={left() > 0 && topic()} fallback={
         <p class="uc-counter-note">{left() ? 'Nothing new to tell today.' : 'Last round served. Come back next call.'}</p>
       }>
         <button class="uc-payment uc-round" disabled={game().purse < ROUND} onClick={() => order()}>
           <Icon name="bar" size={28} />
-          <span>Buy a round<small>Hear one new rumour on any topic.</small></span>
+          <span>Buy a round<small>One new rumour on any topic · {left()} left</small></span>
           <b>{cr(ROUND)}</b>
         </button>
         <section class="uc-supply uc-bottle">

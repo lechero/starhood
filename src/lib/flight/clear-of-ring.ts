@@ -17,7 +17,10 @@ export const RING_TALL = 300;
 export const RING_ASIDE = { inward: 3450, north: 2900 };
 
 /** What no ship may fly through. */
-export const ringWorks: Record<'band' | 'tower' | 'harbor', readonly [low: Vec3, high: Vec3]> = {
+export const ringWorks: Record<
+  'band' | 'tower' | 'harbor' | 'lift' | 'east' | 'west',
+  readonly [low: Vec3, high: Vec3]
+> = {
   band: [
     [-Infinity, -RING_DEEP / 2, -RING_TALL / 2],
     [Infinity, RING_DEEP / 2, RING_TALL / 2],
@@ -31,6 +34,20 @@ export const ringWorks: Record<'band' | 'tower' | 'harbor', readonly [low: Vec3,
   harbor: [
     [1250, -660, -1510],
     [4650, -150, 0],
+  ],
+  // The elevator, from the wheel on top of it all the way down.
+  lift: [
+    [4840, -730, -440],
+    [6050, Infinity, 190],
+  ],
+  // The rafts where the plates are kept for what is still being built, and the tugs about them.
+  east: [
+    [7680, -1110, -790],
+    [9560, 60, -150],
+  ],
+  west: [
+    [-5220, -1110, -790],
+    [-3340, 60, -150],
   ],
 };
 const works = Object.values(ringWorks);

@@ -33,7 +33,7 @@ export interface RingPlace {
   inward: Vec3;
   along: Vec3;
   pole: Vec3;
-  /** Which joint that is, counted from a berth. */
+  /** Which joint that is, of all of them, counted from the first berth the way it turns. */
   joint: number;
   /** The station there, if she is near one. */
   port?: Port;
@@ -84,7 +84,7 @@ export function ringPlace(s: Status, near?: { port: Port; offset: Vec3 } | null)
       inward,
       along: cross(inward, pole),
       pole,
-      joint: 0,
+      joint: (at.port.slot ?? 0) * JOINTS_A_BERTH,
       port: at.port,
       yard,
     };
@@ -101,7 +101,7 @@ export function ringPlace(s: Status, near?: { port: Port; offset: Vec3 } | null)
     inward: [-out[0], -out[1], -out[2]],
     along: cross(pole, out),
     pole,
-    joint: (joint + JOINTS) % JOINTS_A_BERTH,
+    joint: (joint + JOINTS) % JOINTS,
     yard,
   };
 }

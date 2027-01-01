@@ -65,6 +65,12 @@ const dispatches = {
   torus: 'crew rotations',
   deepwatch: 'telescope observations',
   raft: 'old registry papers',
+  collider: 'detector readings',
+  helios: 'flare warnings',
+  sunfarm: 'seed lists',
+  shiplot: 'old registry papers',
+  mothballs: 'inventory of the laid-up fleet',
+  hullworks: 'cutting plans',
   buoy: 'clock corrections',
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {

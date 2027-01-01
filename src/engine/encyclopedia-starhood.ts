@@ -3,6 +3,7 @@ import type { Organisation } from '~/data/encyclopedia/organisation';
 import { classArticles, classLengths, larkArticle, wrenArticle } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
 import { navyArticles } from '~/data/starhood/navy';
+import { pointArticles, stillWatch } from '~/data/starhood/points';
 import { portArticles } from '~/data/starhood/ports';
 import { powers } from '~/data/starhood/powers';
 import type { Body } from '../lib/astro/types';
@@ -14,6 +15,7 @@ import { operatorOf } from '../lib/vessel/raid-report';
 import { FACTIONS, FACTION_IDS, initialRelations, relation, type FactionId } from '../lib/world/factions';
 import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
 import { navy, navyIds } from '../lib/world/navy';
+import { pointNames, pointShipIds, pointShips } from '../lib/world/point-ships';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
 import { livingSol } from '../lib/world/system';
@@ -328,6 +330,48 @@ const navyShips = navyIds.map((id) => {
   });
 });
 
+// The ships of the balance points: the Still Watch, those who trade there, and those who should not.
+const fleets = {
+  watch: { origin: stillWatch.name, page: stillWatch.id },
+  trade: { origin: FACTIONS.independents.name, page: powerPage('independents') },
+  raider: { origin: FACTIONS.raiders.name, page: powerPage('raiders') },
+};
+const pointEntries = pointShipIds.map((id) => {
+  const ship = pointShips[id],
+    { origin, page } = fleets[ship.fleet],
+    fighter = id === 'whistle' || id === 'truncheon';
+  const length: Fact = { label: 'Length', value: ship.metres, unit: 'm' };
+  return fromArticle(pointArticles[id], {
+    id,
+    name: ship.name,
+    category: ship.metres < 50 ? 'Small craft' : 'Ships',
+    type: ship.role,
+    origin,
+    universe: 'starhood',
+    color: ship.color,
+    ...sized(length),
+    metres: ship.metres,
+    facts: [
+      length,
+      { label: 'Crew', value: ship.crew },
+      { label: 'Carries', value: ship.carries },
+      ...(ship.armament ? [{ label: 'Weapons', value: ship.armament }] : []),
+    ],
+    named: fighter ? [] : classmates((pointNames[id] ?? []).map((name) => ({ name }))),
+    links: [{ to: page, as: 'operated by' }, ...(id === 'whistle' ? [{ to: 'bailiff', as: 'carried by' } as Link] : [])],
+    source: { model: id },
+  });
+});
+const watchEntry = organisationEntry(stillWatch, {
+  facts: [{ label: 'Found at', value: 'Every balance point with a way station' }],
+  named: pointShipIds
+    .filter((id) => pointShips[id].fleet === 'watch' && pointNames[id])
+    .map((id) => ({
+      title: pointShips[id].name,
+      list: pointNames[id]!.map((name) => ({ name, note: pointShips[id].role, id })),
+    })),
+});
+
 const round = (n: number, digits = 3) => Number(n.toPrecision(digits));
 function worldFacts(body: Body): Fact[] {
   const hours = body.rotationHours && Math.abs(body.rotationHours);
@@ -372,10 +416,12 @@ export const starhoodEntries: Entry[] = [
   wren,
   lark,
   ...navyShips,
+  ...pointEntries,
   ...stations,
   ...outposts,
   ...portEntries,
   ...worlds,
   ...powerEntries,
   ...forceEntries,
+  watchEntry,
 ];

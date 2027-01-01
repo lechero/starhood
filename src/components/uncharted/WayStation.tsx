@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Match, Show, Switch, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { wayPicture, type WayStation } from '~/lib/uncharted/anchorages';
@@ -9,20 +9,24 @@ import {
   buyStopFuel, buyStopStores, lastFill, leaving, refitAtStop, repairAtStop, stopFuel, stopRefits, stopRepair, stopStores, takeLastFill,
 } from '~/lib/uncharted/way-station';
 import { CounterOrder } from './CounterTools';
+import { CounterTabs } from './CounterTabs';
 import { beltReach } from '~/lib/flight/belt-reaches';
 import { deskRows, ownerOfCamp, sellAtDesk } from '~/lib/uncharted/belt-trade';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { Buy, Supply } from './Harbour';
 import { Icon } from './icons';
 import { tonnes, usePlay, type Ui } from './play';
+import { wayTabs } from './way-tabs';
+import { WayDealer, WayLab, WayTrade, WayWorks } from './WayTrades';
 import './way-station.css';
 
 // What a way station offers, as a board on the deck: there is no town to go
-// ashore to. Fuel first, then stores, then the slip, where it has one.
+// ashore to. What the place is known for comes first. Every one of them has a
+// page of supplies: fuel, then stores, then the slip, where it has one.
 
 interface WayProps { deck: DeckFrame; ui: Ui; stop: WayStation }
 
-/** The station with its name, for Nearby and the head of its own board. */
+/** The station with its name, for Nearby. */
 export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: boolean }) {
   return (
     <article class="uc-portcard uc-waycard" style={{ '--ink': props.stop.point.color }}>
@@ -32,13 +36,34 @@ export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: 
         <b>{props.stop.name}</b>
       </div>
       <Show when={props.onOpen}>{(open) =>
-        <button class="uc-go" data-quiet={props.quiet} onClick={() => open()()}><Icon name="fuel" size={17} />Services</button>
+        <button class="uc-go" data-quiet={props.quiet} onClick={() => open()()}><Icon name={wayTabs(props.stop)[0].icon} size={17} />{wayTabs(props.stop)[0].label}</button>
       }</Show>
     </article>
   );
 }
 
 export function WayServices(props: WayProps) {
+  const tabs = createMemo(() => wayTabs(props.stop));
+  const page = createMemo(() => tabs().find((tab) => tab.id === props.ui.wayPage())?.id ?? tabs()[0].id);
+  return (
+    <div class="uc-office uc-way">
+      <Show when={tabs().length > 1}>
+        <CounterTabs label={props.stop.name} tabs={tabs()} active={page()} ui={props.ui} onTab={(tab) => { props.ui.setWayPage(tab); }} />
+      </Show>
+      <Switch fallback={<Supplies {...props} />}>
+        <Match when={page() === 'ships'}><WayDealer {...props} /></Match>
+        <Match when={page() === 'works'}><WayWorks {...props} /></Match>
+        <Match when={page() === 'lab'}><WayLab {...props} /></Match>
+        <Match when={page() === 'trade'}><WayTrade {...props} /></Match>
+      </Switch>
+      <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.deck.destinations(); }}>
+        <Glyph name="compass" size={20} /> Navigation <span>Plot a course <Glyph name="right" /></span>
+      </button>
+    </div>
+  );
+}
+
+function Supplies(props: WayProps) {
   const { game, act, fuel, pour } = usePlay(() => props.deck, () => props.ui);
   const limit = () => sheet(game()).tankKg;
   const closed = () => !['arrived', 'parked'].includes(props.deck.status().phase);
@@ -62,9 +87,7 @@ export function WayServices(props: WayProps) {
     act((g) => buyStopStores(g, stop, aboard, days));
   };
   return (
-    <div class="uc-office uc-way">
-      <WayCard stop={props.stop} />
-      <p class="uc-way-word">{props.stop.word}</p>
+    <div class="uc-way-page">
       <section class="uc-supply">
         <Supply name="Fuel" rate={cr(props.stop.fuelPerTonne) + ' / tonne'} value={fuel()} max={limit()}
           reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
@@ -141,10 +164,7 @@ export function WayServices(props: WayProps) {
           }</For>
         </details>
       </Show>
-      <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.deck.destinations(); }}>
-        <Glyph name="compass" size={20} /> Navigation <span>Plot a course <Glyph name="right" /></span>
-      </button>
-      <p class="uc-hint">A buoy costs nothing, for as long as you like. {beltReach(props.stop.id) ? 'There is no harbour and no job board here.' : 'There is no market and no work here.'} The way to {on().port ?? 'a port'} takes the least fuel.</p>
+      <p class="uc-hint">A buoy costs nothing, for as long as you like. {beltReach(props.stop.id) ? 'There is no harbour and no job board here. ' : ''}The way to {on().port ?? 'a port'} takes the least fuel.</p>
     </div>
   );
 }

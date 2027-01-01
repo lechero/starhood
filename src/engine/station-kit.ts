@@ -152,6 +152,14 @@ export function kitMaterial(plate = 1, relief = 1) {
   });
 }
 
+/** Seconds in which everything that turns or flashes on a station is back where it began. */
+export const ROUND = 720;
+const phase = (at: number) => ((at % 1) + 1) % 1 * 0.98;
+/** A glow that flashes, as the lamps at the ends of things do. Lamps of another phase flash at another moment. */
+export const strobe = (at: number) => 8.01 + phase(at);
+/** A glow that spits now and then, as a torch does on steel. */
+export const torch = (at: number) => 10.01 + phase(at);
+
 // Curved station parts share vertices inside a patch, so one indexed draw
 // carries round tanks, wheels and trusses next to hard-edged plating. The
 // `cell` attribute maps window bands that the shader lights one by one.
@@ -162,10 +170,20 @@ export class StationKit {
   private uv: number[] = [];
   private idx: number[] = [];
   private welds: number[] = [];
+  private spun: number[] = [];
+  private turns = 0;
   private color = new Color();
 
+  /** What `draw` makes turns about the station's axis, so many whole times in a `ROUND`. */
+  turning(turns: number, draw: () => void) {
+    const before = this.turns;
+    this.turns = turns;
+    draw();
+    this.turns = before;
+  }
+
   // Scales the segment counts. The 2D chart fallback asks for less.
-  constructor(readonly detail = 1) {}
+  constructor(public detail = 1) {}
 
   get count() {
     return this.pos.length / 3;
@@ -195,6 +213,7 @@ export class StationKit {
         this.pos.push(p[0], p[1], p[2]);
         this.col.push(c.r, c.g, c.b);
         this.lit.push(glow);
+        this.spun.push(this.turns);
         if (cell) this.uv.push(...cell(j, i));
         else this.uv.push(0, 0);
       }
@@ -237,6 +256,7 @@ export class StationKit {
       this.pos.push(p[0], p[1], p[2]);
       this.col.push(c.r, c.g, c.b);
       this.lit.push(glow);
+      this.spun.push(this.turns);
       this.uv.push(0, 0);
     }
     for (let i = 0; i < ring.length; i++) this.idx.push(base, base + 1 + i, base + 1 + ((i + 1) % ring.length));
@@ -564,6 +584,7 @@ export class StationKit {
     geometry.setAttribute('color', new Float32BufferAttribute(this.col, 3));
     geometry.setAttribute('glow', new Float32BufferAttribute(this.lit, 1));
     geometry.setAttribute('cell', new Float32BufferAttribute(this.uv, 2));
+    if (this.spun.some(Boolean)) geometry.setAttribute('turns', new Float32BufferAttribute(this.spun, 1));
     geometry.setIndex(this.idx);
     geometry.computeVertexNormals();
     const normal = geometry.attributes.normal;

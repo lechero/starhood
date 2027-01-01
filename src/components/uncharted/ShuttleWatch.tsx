@@ -2,11 +2,13 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { shuttleFlight, watchSeconds } from '~/lib/uncharted/shuttle-flight';
 import { pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
+import { flightPlan, planFor } from '~/lib/uncharted/shuttle-plan';
 import { HOUR } from '~/lib/uncharted/types';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Icon } from './icons';
 import { ShorePip } from './Pip';
 import { PortClock } from './PortFooter';
+import { useOutlook } from './ShuttleRuns';
 import { usePlay, type Ui } from './play';
 import './shuttle-watch.css';
 
@@ -21,8 +23,19 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     const run = props.ui.watching() && trip();
     return run && shuttleFlight(run, now());
   });
+  const outlook = useOutlook(props);
+  /** The load that waits where this one goes. The boat takes it without coming home. */
+  const next = createMemo(() => {
+    const run = trip();
+    return run && props.ui.watching() && game().plan?.length
+      ? flightPlan(game(), planFor(game(), outlook.here())).flights.find((f) => f.linked && f.cradle === run.cradle && f.since < run.until)?.run : undefined;
+  });
   const [focus, setFocus] = createSignal(true);
-  const paused = () => props.ui.shuttlePaused();
+  /** With a course on the table the clock waits: the burn it was reckoned for must not slip away under it. */
+  const charting = () => props.ui.charting() || (props.deck.status().planning && (props.deck.sheet() === 'course' || props.deck.picking()));
+  const paused = () => props.ui.shuttlePaused() || charting();
+  /** With nothing in the air the wait for a burn is over in seconds. It holds for a captain at the shuttle desk. */
+  const choosing = () => game().leaves !== undefined && props.ui.board() === 'earn' && !props.deck.preview();
   const close = () => props.ui.watch(undefined);
   const select = (i: number) => {
     props.ui.watch(i);
@@ -47,9 +60,9 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       const first = runs()[0];
       const watching = props.ui.watching();
       const jump = skip();
-      if (!jump && !first) return;
+      if (!jump && !first && !choosing()) return;
       return {
-        until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching,
+        until: jump?.until ?? first?.until ?? game().leaves!, speed: jump?.speed ?? (paused() || !first ? 0 : rate), watching,
         finishSkip: jump ? finishSkip : undefined, filmed: !!jump?.scene,
         focus: watching && focus() ? trip()?.cradle : undefined,
       };
@@ -117,6 +130,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
                 {game().craft[trip().cradle].name} · {trip().load}
                 {trip().manifest && (' × ' + (leg().heads || leg().pods))} · {pilotName(game(), trip().pilot)}
               </small>
+              <Show when={next()}>{(run) => <em>Then straight on: {run().load} to {run().route.split(' → ')[1]}</em>}</Show>
             </div>
             <progress aria-label="Round trip" value={leg().progress} max="1" />
             <div class="uc-watch-keys">

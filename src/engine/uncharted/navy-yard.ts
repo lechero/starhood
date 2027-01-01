@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { navy, type NavyId } from '../../lib/world/navy';
 import { taken } from '../shelf';
 import { StationKit, type P } from '../station-kit';
+import { navySlip } from './navy-slip';
 import { blink, coat, heading, lamp, navyGeometry, weld } from './navy-ships';
 
 // Norfolk, the harbor of the Earth Navy on the Ring: a grey quay along the side of
@@ -75,7 +76,7 @@ function line(k: StationKit, a: Flat, b: Flat, wide: number, z: number, tone: nu
     coat(n),
   );
 }
-// Square capitals, four cells wide and five tall.
+// Square capitals, five cells tall and mostly four wide.
 const capitals: Record<string, string> = {
   N: '10011101101110011001',
   O: '11111001100110011111',
@@ -83,21 +84,32 @@ const capitals: Record<string, string> = {
   F: '11111000111010001000',
   L: '10001000100010001111',
   K: '10011010110010101001',
+  P: '11101001111010001000',
+  U: '10011001100110011111',
+  M: '1000111011101011000110001',
+  B: '11101001111010011110',
+  I: '11111',
+  E: '11111000111010001111',
 };
-function lettering(k: StationKit, text: string, x: number, y: number, z: number, size: number) {
-  const cell = size / 5;
+/** Between two letters, in cells. */
+const GAP = 1.1;
+export function lettering(k: StationKit, text: string, x: number, y: number, z: number, size: number) {
+  const cell = size / 5,
+    starts = [0];
+  for (const letter of text) starts.push(starts[starts.length - 1] + capitals[letter].length / 5 + GAP);
   for (const [dx, dy, n, tone] of [
     [0.3, -0.3, 2, tar],
     [0, 0, 3, white],
   ])
     [...text].forEach((letter, i) => {
       const bits = capitals[letter],
-        x0 = x + ((i - (text.length - 1) / 2) * 5.1 - 2 + dx) * cell;
+        across = bits.length / 5,
+        x0 = x + (starts[i] - starts[text.length] / 2 + GAP / 2 + dx) * cell;
       for (let row = 0; row < 5; row++)
-        for (let j = 0; j < 4; j++) {
-          if (bits[row * 4 + j] !== '1') continue;
+        for (let j = 0; j < across; j++) {
+          if (bits[row * across + j] !== '1') continue;
           let end = j;
-          while (end < 3 && bits[row * 4 + end + 1] === '1') end++;
+          while (end < across - 1 && bits[row * across + end + 1] === '1') end++;
           const mid = y + (2 - row + dy) * cell;
           line(k, [x0 + j * cell, mid], [x0 + (end + 1) * cell, mid], cell * 1.01, z + 0.2 * n, tone, n);
           j = end;
@@ -412,7 +424,7 @@ export function navyYard(): BufferGeometry {
     size = new Vector3(1, 1, 1),
     place = new Matrix4(),
     turned = new Quaternion();
-  const pieces = [quay],
+  const pieces = [quay, taken('Navy/slip', () => navySlip(EDGE))],
     lamps = new StationKit();
   // Down both sides of the carrier's landing lane, one after the other towards her bow.
   for (let i = 0; i < 9; i++)
@@ -457,5 +469,7 @@ export function navyYard(): BufferGeometry {
 /** What it is made of, so that it can be made ahead, one shape at a time. */
 export const navyShapes: [name: string, build: () => BufferGeometry][] = [
   ...moorings.map((m): [string, () => BufferGeometry] => [nameOf(m), () => shape(m)]),
+  // The one that is still being built.
+  ['Navy/slip', () => navySlip(EDGE)],
   ['Navy/yard', navyYard],
 ];

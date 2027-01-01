@@ -28,7 +28,7 @@ export function windowQuote(game: Game, course: Course, flight: Transit, due?: n
   const start = course.samples[0].elapsed;
   const wait = flight.departure - start;
   const seconds = flight.arrival - flight.departure;
-  const rates = ratesAt(course.origin);
+  const rates = ratesAt(game, course.origin);
   const rate = wagesPerDay(game);
   const expenses = rates && expensesAt(rates, seconds / DAY, flight.fuelUsed, rate, heads(game));
   const waiting = Math.round(wait * rate / DAY);
