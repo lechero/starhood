@@ -116,8 +116,8 @@ export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) 
               <div class="vm-panel">
                 <img
                   class="vm-view"
-                  src={`/uncharted/${chapter.image}-small.webp`}
-                  srcset={`/uncharted/${chapter.image}-small.webp ${chapter.widths[0]}w, /uncharted/${chapter.image}.webp ${chapter.widths[1]}w`}
+                  src={`${chapter.image}-small.webp`}
+                  srcset={`${chapter.image}-small.webp ${chapter.widths[0]}w, ${chapter.image}.webp ${chapter.widths[1]}w`}
                   sizes="(max-width: 760px) 92vw, 30rem"
                   alt={chapter.alt}
                   loading="lazy"
