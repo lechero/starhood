@@ -16,6 +16,7 @@
   button[data-station=engineer] {z-index:3}
   button[data-station=operations] {z-index:2}
   button[data-station=crew] {z-index:1}
+  button:is([data-station=operations],[data-station=crew]) .uc-pod-sign {left:auto;right:-4%}
   button:is(:hover,:focus-visible) {
     z-index:4;filter:drop-shadow(0 0 7px #d6d3cc70);outline:none;
     > span {border-color:#ffd48a;color:#ffe3ab}
