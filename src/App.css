@@ -727,7 +727,7 @@ body:has(.sh-lost) .sh-header { display: none; }
     border: 1px solid rgb(180 204 243 / 20%);
     box-shadow: 0 -12px 48px #000a;
   }
-  .sh-detail[data-sheet]:has(> .panel) > * { flex: none; }
+  .sh-detail[data-sheet]:has(> .panel) > :where(.sh-sheet-head, .panel) { flex: none; }
   .sh-detail[data-sheet]:has(> .panel) .panel {
     width: 100%;
     padding: 4px 18px 12px;

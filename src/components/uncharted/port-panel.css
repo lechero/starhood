@@ -200,9 +200,9 @@
   .uc-shore-tip .uc-pip-action {width:100%;margin-top:9px;justify-content:space-between}
   /* Behind a desk the rings step back. The key stays: its cross closes the desk, as every tap beside it does. */
   &:has(.uc-port-desk[open]) .uc-hub {
-    &::before,> :not(button[aria-expanded]) {opacity:0}
+    &::before,> :where(i,nav,div,section):not(button[aria-expanded]) {opacity:0}
   }
-  &:has(.uc-port-desk[open]) .uc-shore-pip > * {opacity:0}
+  &:has(.uc-port-desk[open]) .uc-shore-pip > :where(button,div) {opacity:0}
   /* Beside the fan there is no room for Pip's line, so it stands over the fan. */
   @media (max-width:1240px) {
     --rings:min(206px,50vw - 4px);
@@ -325,8 +325,8 @@
       /* Two lines. The header has the purse too, so it gives way to what the counter asks about. */
       .uc-ship-status {
         gap:3px 10px;font-size:12px;mask-image:none;padding:0;
-        > :nth-child(n + 4) {display:none}
-        &:has(> :nth-child(3)) > :first-child {display:none}
+        > :where(span):nth-child(n + 4) {display:none}
+        &:has(> :nth-child(3)) > :where(span):first-child {display:none}
       }
       .uc-shore-pip[data-open] {
         .uc-shore-tip {

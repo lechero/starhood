@@ -94,7 +94,7 @@
   pointer-events:auto;
 }
 .ur-hub[data-open]::before {opacity:1;scale:1}
-.ur-hub:not([data-open]) #ur-orders * {pointer-events:none}
+.ur-hub:not([data-open]) :is(#ur-orders,#ur-orders button) {pointer-events:none}
 @media (prefers-reduced-motion:reduce) {
   .ur-panel .ur-hub::before,.ur-hub nav button {transition:none}
 }
