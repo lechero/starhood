@@ -68,7 +68,7 @@
       --shelf:calc(max(4px,env(safe-area-inset-bottom)) + 106px);
       --sheet-size:clamp(202px,100dvh - var(--shelf) - var(--route-top) - 168px, min(43dvh,318px));
     }
-    &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-time-edit,.uc-burn-note,.uc-burn-error,.uc-maneuvers,.uc-launch-scan,.uc-scheduled)) {
+    &:not([data-list]):has(> .uc-course[data-details],> .uc-course :is(.uc-paths,.uc-time-edit,.uc-burn-note,.uc-burn-error,.uc-maneuvers,.uc-launch-scan,.uc-scheduled)) {
       --sheet-size:clamp(218px,100dvh - var(--shelf) - var(--route-top) - 148px, min(50dvh,410px));
     }
     & > .sd-console[data-expanded] {max-height:var(--sheet-size)}
@@ -115,6 +115,7 @@
   }
   /* The clock's time hangs over the shelf, so the list of destinations and the berth end above it, as the course does. */
   .sd[data-hud]:has(> .uc-shortcuts) > .sd-console:not(.uc-course) {bottom:calc(var(--foot) + 106px)}
+  .sd[data-hud]:not([data-route-lens]):has(> .uc-shortcuts) > .uc-course[data-expanded] {bottom:calc(var(--foot) + 106px)}
   /* With work under way its Skip ahead would hang over the sheet. It waits until the sheet is put away. */
   .sd[data-hud]:has(> .sd-console[data-expanded],> .sd-nav[data-open]) > .uc-port-clock > .uc-skip {display:none}
   .sd[data-hud][data-list]:has(> .uc-shortcuts) {--sheet-size:clamp(280px,52dvh,440px)}

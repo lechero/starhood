@@ -9,7 +9,8 @@ import type { AssistSettings } from './ship-assist';
 import { drawAssist, orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
-import { parkingOrbit, type CourseFrame, type CoursePoint } from './ship-course';
+import { courseTracks, parkingOrbit, type CourseFrame, type CoursePoint } from './ship-course';
+import type { Course } from '../lib/flight/navigation';
 import { courseStages, stageInk, stagePins } from './course-stages';
 import { drawPass } from './course-pass';
 import { drawCloseUps, drawTimeMarks, drawWells, labelTimeMarks, wellEvents, wellInk } from './course-gravity';
@@ -18,6 +19,20 @@ import { assignedDock } from './docking';
 import { berthNames } from '../lib/flight/ship-docking';
 
 type Mark = CoursePoint & { r: number };
+/** A flight drawn beside the one plotted, and the name on it. The lit one stands out. */
+export interface SidePath {
+  course: Course;
+  name: string;
+  color: string;
+  lit: boolean;
+}
+const sideTracks = new WeakMap<Course, { rotating: boolean; route: ReturnType<typeof courseTracks>['route'] }>();
+/** The same flight in the frame of the chart it is drawn on. */
+function sideRoute(course: Course, rotating: boolean) {
+  let found = sideTracks.get(course);
+  if (found?.rotating !== rotating) sideTracks.set(course, (found = { rotating, route: courseTracks(course, rotating).route }));
+  return found.route;
+}
 const ice = '#88efff';
 const amber = '#ffcb8c';
 const captionSlots = labelSlots<[number, number]>();
@@ -63,6 +78,7 @@ export function drawCourse(
     assist?: AssistSettings;
     // The worlds where the player holds a place of their own, and what to say of each.
     flags?: ChartFlags;
+    paths?: readonly SidePath[];
   } = {},
 ) {
   const { tracks = true, overlays = [], assist } = options;
@@ -365,6 +381,17 @@ export function drawCourse(
       (i) => path.route[i],
     );
   }
+  // Too close in, the other flights would only be strokes across the sky.
+  const sides = tracks && f.power < 4 && !f.localMix
+    ? (options.paths ?? []).filter((side) => side.course !== course).map((side) => ({ ...side, points: sideRoute(side.course, path.rotating).map(place) }))
+    : [];
+  for (const { points, color, lit } of [...sides].sort((a, b) => Number(a.lit) - Number(b.lit))) {
+    line(points, '#041222', lit ? 5 : 3.5);
+    line(points, color + (lit ? '' : '8c'), lit ? 2.8 : 1.5, lit ? [] : [7, 4]);
+    const end = points.at(-1)!;
+    dot(end, lit ? 5 : 4, '#041222');
+    dot(end, lit ? 3.5 : 2.5, color);
+  }
   const marks = tracks ? drawTracks() : [];
   function leader(fix: CoursePoint, p: Mark, color: string) {
     if (!f.visible(p, p.r)) return;
@@ -636,6 +663,8 @@ export function drawCourse(
     caption({ ...mark, r: 3 }, names.join(' · '), '#b1e6ff', undefined, true);
   }
   if (viewport.height > 240 && viewport.width > 235) drawScale();
+  for (const { points, name, color } of [...sides].sort((a, b) => Number(b.lit) - Number(a.lit)))
+    caption({ ...points.at(-1)!, r: 4 }, name, color, undefined, true);
   ctx.restore();
   return hits;
 }

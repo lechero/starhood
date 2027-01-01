@@ -69,7 +69,7 @@
   }
 }
 @media (max-width:950px) and (orientation:portrait) {
-  .uc-course-body:has(.uc-assist-choice) .uc-burn-plan {order:-1}
+  .uc-course-body:has(.uc-assist-choice):not(:has(.uc-paths)) .uc-burn-plan {order:-1}
 }
 @container course (width < 270px) {
   .uc-course .uc-assist-choice button {font-size:11px;gap:3px;padding-inline:0}

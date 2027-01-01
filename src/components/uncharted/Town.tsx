@@ -255,6 +255,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
     if (door === 'aboard') {
       aboard();
+      if (tip?.board === 'navigation') return props.ui.boardThen(props.deck.destinations);
       // What is left to do from the ship is on the Belt board, except the course itself.
       props.ui.setBoard(tip?.board ?? (ceresStep(game()) ? 'belt' : undefined));
       return;

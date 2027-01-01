@@ -563,9 +563,10 @@ export class ShipSession {
     return this.nav.plot(to, Math.max(1, drive));
   }
 
-  quotePassage(to: string): PassageQuote {
+  quotePassage(to: string, drive?: number): PassageQuote {
     const plan = this.passageTo(to);
     if (typeof plan === 'string') return { ok: false, to, reason: plan };
+    if (drive) plan.order.drive = Math.max(1, drive);
     const { name } = plan.order;
     const result = planPassage(plan.gravity, plan.order, plan.target);
     if ('error' in result) return { ok: false, to, name, reason: result.error.replace(/\.$/, '') };

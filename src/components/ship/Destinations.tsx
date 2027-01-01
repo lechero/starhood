@@ -9,8 +9,14 @@ import './destinations.css';
 // the ships there. A world picked is a course plotted. One of its stations or
 // ships picked is where that course ends.
 
+/** A flight in plain figures: seconds from now to the berth, and kilograms burned. */
+export interface Trip {
+  seconds: number;
+  fuelKg: number;
+}
 /** A station or a ship, with the flight to it where that is known. */
 export interface Stop extends Place {
+  trip?: Trip;
   time?: string;
   fuel?: string;
   // More than one leg round this world.
@@ -30,6 +36,7 @@ export interface WorldRow {
   mission: boolean;
   time?: string;
   fuel?: string;
+  trip?: Trip;
   stops: Stop[];
 }
 export interface CoursePick {
@@ -47,6 +54,7 @@ export interface CoursePick {
   preview: () => void;
   execute: () => void;
   word: string;
+  trip?: Trip & { left: number };
   // Fills the tanks, where want of fuel is all that is in the way.
   refuel?: { word: string; run: () => void };
 }
@@ -56,10 +64,13 @@ export type PlaceKind = (typeof placeKinds)[number];
 const ofKind = (kind: PlaceKind) => (stop: Stop) =>
   kind === 'Stations' ? stop.kind === 'station' : kind === 'Ships' ? stop.kind === 'ship' : true;
 
-export function Destinations(props: {
+export interface DestinationsProps {
   worlds: WorldRow[];
   checking: number;
-  blocked: { name: string; reason: string }[];
+  // The worlds not solved yet.
+  waiting?: { id: string; name: string }[];
+  // `needed` is the Δv in km/s, where want of fuel is the reason.
+  blocked: { id?: string; name: string; reason: string; needed?: number }[];
   // The world a course is plotted to, and the station or ship picked there.
   world?: string;
   stop?: string;
@@ -78,7 +89,9 @@ export function Destinations(props: {
   close: () => void;
   settings: JSX.Element;
   pick?: CoursePick;
-}) {
+}
+
+export function Destinations(props: DestinationsProps) {
   // Rows the player has opened or shut. One not touched is open while it is
   // where the course ends, or while only one kind of place is asked for.
   const [turned, setTurned] = createSignal<Record<string, boolean | undefined>>({});

@@ -11,8 +11,8 @@
 @scope (:root) {
 /* One look for the key that goes on, wherever it stands, and one for the key that skips time. */
 .sd {
-  --go:#a4ecff;--go-lit:#d6f8ff;--go-ink:#06182a;
-  --skip:linear-gradient(#ffda98,#ffba6b);--skip-ink:#281809;
+  --go:linear-gradient(115deg,#b2f3ff,#64d6fa);--go-lit:#c6f7ff;--go-ink:#032032;
+  --skip:linear-gradient(115deg,#ffe3a8,#ffbf66);--skip-ink:#281809;
 }
 /* The Uncharted frame on the shared deck. It borrows the deck's glass, rim
    and shade, and adds the town: a screen of its own over the chart. */
@@ -67,10 +67,11 @@
 
 .uc-next {display:grid;gap:4px;padding:11px 12px;border-radius:13px;background:linear-gradient(140deg,#16405c,#0f2a40);box-shadow:inset 0 0 0 1px #74dfff40}
 .uc-next .uc-go {margin-top:5px;justify-content:space-between}
+.uc-next .uc-pip-action {margin-top:6px}
 button.uc-next {text-align:left}
 button.uc-next:hover {background:linear-gradient(140deg,#1b4d6e,#12334d)}
 .uc-next b {font:620 15px/1.25 var(--font-sans);color:#fff}
-.uc-next span {font:500 12.5px/1.4 var(--font-sans);color:#c5d9ea}
+.uc-next > span {font:500 12.5px/1.4 var(--font-sans);color:#c5d9ea}
 
 .uc-portcard {position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:118px;padding:11px;border-radius:13px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff1f}
 .uc-portcard .uc-art {position:absolute;inset:0;width:100%;height:100%}
@@ -81,7 +82,9 @@ button.uc-next:hover {background:linear-gradient(140deg,#1b4d6e,#12334d)}
 .uc-go {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 15px;border-radius:11px;background:var(--go);color:var(--go-ink);font:640 13.5px/1 var(--font-sans)}
 .uc-go:hover,.sd .uc-go:not([data-quiet]):enabled:hover {background:var(--go-lit);color:var(--go-ink)}
 .uc-go[data-skip],.sd .uc-go[data-skip]:enabled:hover {background:var(--skip);color:var(--skip-ink)}
-.uc-go[data-quiet] {background:#17344c;color:#e9f4ff;box-shadow:inset 0 0 0 1px #8fd4ff40}
+.uc-go:not([data-quiet]):enabled {box-shadow:0 3px 14px #35b8e42e,inset 0 1px #fff7}
+.uc-go[data-skip]:enabled {box-shadow:0 3px 14px #ffb54a2e,inset 0 1px #fff7}
+.uc-go[data-quiet] {background:linear-gradient(160deg,#1a3a53,#122b41);color:#e9f4ff;box-shadow:inset 0 0 0 1px #8fd4ff40,inset 0 1px #ffffff14}
 .uc-busy,.uc-ready {display:flex;align-items:center;gap:7px;margin:0;padding:8px 10px;border-radius:10px;font:520 12.5px/1.4 var(--font-sans)}
 .uc-busy {background:#2a2410;color:#ffe08a}
 .uc-busy button {margin-left:auto;flex:none;min-height:30px;padding:0 11px;border-radius:9px;background:#ffe08a;color:#1c1604;font:640 12px/1 var(--font-sans)}
@@ -234,20 +237,32 @@ button.uc-next:hover {background:linear-gradient(140deg,#1b4d6e,#12334d)}
 .uc-card p {margin:0;font:500 14.5px/1.6 var(--font-sans);color:#dfeaf5}
 .uc-card .uc-go {justify-self:start;margin-top:4px}
 .uc-two {display:flex;flex-wrap:wrap;gap:8px}
-/* The answers to a question: one lit key, the others beside it in the same shape. */
-.uc-ways {display:grid;gap:8px;margin-top:3px}
+/* The answers to a question: a lit tile, and the others beside it in the same shape. Each has its picture in a badge. */
+.uc-ways {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,228px),1fr));gap:8px;margin-top:3px}
 .uc-card .uc-ways .uc-go {
-  display:grid;grid-template-columns:22px 1fr;gap:2px 10px;align-items:center;justify-items:start;
-  width:100%;min-height:56px;margin:0;padding:9px 16px;border-radius:16px;text-align:left;white-space:normal;
+  --badge:#0c2c42;--badge-ink:#9deeff;
+  display:grid;grid-template-columns:38px minmax(0,1fr) 16px;gap:2px 11px;align-items:center;justify-items:start;
+  width:100%;min-height:62px;margin:0;padding:9px 12px 9px 10px;border-radius:16px;text-align:left;white-space:normal;
 }
-.uc-ways svg {grid-row:1/3}
-.uc-ways b {font:660 15px/1.25 var(--font-sans)}
-.uc-ways small {font:540 12.5px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:inherit;opacity:.86}
+.uc-card .uc-ways .uc-go:first-child {--badge:#06304a;--badge-ink:#a9f1ff}
+.uc-ways i {
+  grid-row:1/3;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;
+  background:var(--badge);color:var(--badge-ink);box-shadow:inset 0 0 0 1px #9deeff38,inset 0 1px #ffffff1f;
+}
+.uc-ways i svg {width:20px;height:20px}
+.uc-ways b {align-self:end;font:670 15px/1.2 var(--font-sans);letter-spacing:-.01em}
+.uc-ways b:last-of-type:nth-last-child(2) {align-self:center}
+.uc-ways small {grid-column:2;align-self:start;font:530 12.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:inherit;opacity:.84}
+.uc-ways .uc-go > svg {grid-area:1/3/3/4;opacity:.7;transition:translate .16s ease-out}
+.uc-ways .uc-go:hover > svg {translate:3px;opacity:1}
+@media (min-height:481px) {.uc-card .uc-ways .uc-go:nth-child(odd):last-child:not(:first-child) {grid-column:1/-1}}
+@media (min-width:560px) {.uc-ways:has(> :nth-child(4):last-child) {grid-template-columns:1fr 1fr}}
+/* The question stands for the sheet it came from. */
+.sd[data-hud]:has(> .uc-veil) > .sd-console {visibility:hidden}
 .uc-story[data-alert] header small {color:#ffb38a}
 @media (max-height:480px) and (min-width:640px) {
   .uc-card.uc-story[data-page]:has(.uc-ways) {width:min(760px,100%);gap:6px;padding:10px 16px}
-  .uc-card .uc-ways {grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-  .uc-card .uc-ways .uc-go {align-content:start}
+  .uc-ways:has(> :nth-child(3):last-child) {grid-template-columns:repeat(3,1fr)}
 }
 .uc-odds summary {display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;color:#a9e6ff;font:620 13.5px/1.2 var(--font-sans);list-style:none}
 .uc-odds summary::-webkit-details-marker {display:none}

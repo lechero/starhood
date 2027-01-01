@@ -98,6 +98,15 @@ const berthed = (phase: string, inPort?: boolean) =>
   phase === 'parked' || phase === 'arrived' || (phase === 'waiting' && inPort !== false);
 const worldName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
+/** The docking fee of this call, while nobody has paid it. */
+const feeHold = ({ call }: Game, fee: number) =>
+  'Pay ' + cr(fee) + ' in docking fees at the ' + towns[call!.town].name + ' harbour office.';
+/** The fee, where it is the one thing that keeps her and the purse covers it. */
+export function feeDue(game: Game): number | undefined {
+  if (!game.call || game.call.berthPaid) return;
+  const fee = berthFee(game, game.call.town);
+  return fee <= game.purse && castOffHold(game) === feeHold(game, fee) ? fee : undefined;
+}
 /** Why she cannot cast off now, whatever the course. */
 export function castOffHold(game: Game): string | undefined {
   const out = runsOf(game);
@@ -108,7 +117,7 @@ export function castOffHold(game: Game): string | undefined {
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
   const call = game.call;
   if (call && !call.berthPaid)
-    return 'Pay ' + cr(berthFee(game, call.town)) + ' in docking fees at the ' + towns[call.town].name + ' harbour office.';
+    return feeHold(game, berthFee(game, call.town));
   if (game.inPort && Math.round(game.owed) > game.purse)
     return 'The crew is owed ' + cr(game.owed) + ' and will not cast off until they are paid.';
   // Where nobody can mend her she may limp on: the next port with a dock will hold her.

@@ -37,7 +37,7 @@
   .uc-port-foot {--pip-size:68px;gap:4px 9px;padding:6px max(9px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left))}
   .uc-port-foot .uc-shore-tip {gap:8px;padding:8px 11px}
   .uc-shore-tip p {font-size:13px}
-  .uc-shore-tip .uc-pip-action {padding:0 9px;font-size:12px;gap:3px}
+  .uc-shore-tip .uc-pip-action {padding:0 9px 0 5px;font-size:13px;gap:7px}
   .uc-state {font-size:12px;gap:9px}
 }
 @media (max-width:620px) {

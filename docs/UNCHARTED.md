@@ -58,9 +58,32 @@ Worlds keep moving while you fly. Small marks such as **+6h** and **+12h** stand
 
 In the Sun frame, Mars moves counterclockwise. The rotating chart follows Earth’s faster orbit, so Mars appears to move clockwise. Switching the chart leaves the rendezvous time and fuel cost unchanged.
 
-Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G, which Navigation’s days and tonnes are reckoned at, and the review says so. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
+Drag **Thrust** or tap − and +. Your first transfer starts at **1 G**, and each one after it at the setting of the last. If the fuel aboard cannot fly that setting, the course is laid at 1 G and Pip says so. **Destinations** does the same for each port by itself, so its days and tonnes are always those of a flight you can make. If 1 G asks too much as well, Pip offers an economy setting that will do. More thrust costs fuel: Mars to Ceres at 1.35 AU takes about 9 t at 1 G and all 12 t at 3 G. Green economy settings are **0.05, 0.1, 0.25, 0.5 and 0.75 G**. In automatic timing, the ship spends longer accelerating and braking and usually less time coasting. Economy mode uses less fuel per unit of Δv. Check wages, food and arrival time before committing to a slower trip. Above 1 G, each step adds half a G up to 3 G. Amber means you are exceeding the fitted drive rating.
 
 The gauge shows peak heat. At low thrust, **IR** also gives the total time detectable, including cooling after each burn. A small plume can keep you visible for days. Only time exposed outside the **1.9 AU** patrol line adds raider risk. The Earth–Moon and Mars lanes are patrolled. Cold thrusters handle the final approach.
+
+### Choosing where to go
+
+**Destinations** opens from the compass beside **Helm**, from **Navigation** at a station and from **Choose another port**. Each row shows the days and the tonnes a trip takes, and a small tank: blue is the fuel aboard, amber the part the trip burns. A figure with **~** in front is still an estimate. **Needs 5.8 t** in orange means the tank is too low, and **beyond our stores** that the food aboard runs out first. Ports with a job of yours carry a gold **Job** mark. **All**, **Stations** and **Ships** narrow the list. Open a world with more than one berth to pick a station or a ship there.
+
+Pick a row, then tap **Plot course**. The burn planner opens with the trip laid out. Where the fuel falls short the key reads **Ask Pip for a way** instead.
+
+### Pip’s flight paths
+
+On top of the planner Pip lays out the ways he finds to fly the trip. He tries hundreds of departure days, lengths and engine settings in his head, then flies the best of each kind through the pull of the Sun and the worlds as they turn. Only flights that came through stay on the cards:
+
+- **Standard** pushes once, coasts and brakes.
+- **Fastest** spends the fuel aboard on time, and keeps a reserve to dock.
+- **Cheapest** has the smallest bill for fuel, food and wages.
+- **Least fuel** pushes softly for a long time and coasts for longer.
+- **Better day** waits at the berth until the worlds stand better. It is offered only where that saves real fuel.
+- **Slingshot** goes past the Moon or Earth and lets its pull turn the ship.
+
+Every path is drawn on the chart in the colour of its card. Tap a card to make it the course. Pip’s face marks the one he would take: the cheapest that is in time for your job and does not glow beyond the patrols. Change the thrust or the burns yourself and the plan is yours; the cards stay for comparison.
+
+A hop to a station or a ship round the same world has up to three cards, **Gentle**, **Brisk** and **Fastest**. A harder push is sooner there and burns more.
+
+If docking fees are all that keeps the ship at the berth, pay them with the key in the planner.
 
 ### Climbing out of a gravity well
 
@@ -136,7 +159,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 ## Earning in orbit
 
-Tap the purse for **Ledger**. Use **Navigation** beside **Helm** or on the **Status** board to compare ports. Job destinations appear first.
+Tap the purse for **Ledger**. Use **Destinations** beside **Helm** or on the **Status** board to compare ports. Job destinations appear first.
 
 Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. The first card is Pip’s next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
@@ -238,7 +261,7 @@ The deck says the first of these that holds, with the number:
 - Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
 - A craft is out at a claim. Recall it.
 
-When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Navigation**, and **Stay here** or **Esc** drops the course. Navigation marks such ports **fuel up first**.
+When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Destinations**, and **Stay here** or **Esc** drops the course. Destinations shows what such ports need in orange.
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 

@@ -95,6 +95,66 @@ describe('a transfer her tank is too small for', () => {
     expect(working()).toHaveLength(0);
     expect(nav.snapshot()).toMatchObject({ error: refusal.error, drive: 3, easedFrom: undefined });
   });
+
+  it('is eased for that world alone: the others keep the captain’s setting in the list', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const nav = new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, false, 'moon', true);
+    nav.eases = true;
+    nav.plan('moon', 3);
+    const asked: string[] = [];
+    for (let busy, n = 0; (busy = working()[0]) && n < 60; n++) {
+      const { target, drive } = busy.order;
+      asked.push(target + ' ' + drive);
+      busy.onmessage({ data: target === 'mars' && drive === 3 ? refusal : target === 'moon' ? { course: planCourse(sol, busy.order) } : { error: 'No clear course.' } });
+    }
+    expect(asked.filter((ask) => ask.startsWith('mars'))).toEqual(['mars 3', 'mars 1']);
+    expect(asked.filter((ask) => ask.startsWith('moon'))).toEqual(['moon 3']);
+    expect(nav.course).toMatchObject({ target: 'moon', drive: 3 });
+    expect(nav.snapshot().easedFrom).toBeUndefined();
+  });
+});
+
+describe('another way to fly the same trip', () => {
+  function plotted() {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, false, 'moon', true);
+    nav.compareAll(false);
+    nav.plan('moon', 1);
+    Planner.instances.at(-1)!.finish();
+    return { sim, nav };
+  }
+
+  it('is flown beside the plot, and becomes the plot only when it is taken', () => {
+    const { nav } = plotted();
+    const before = nav.course!;
+    const plan = { nodes: [], duration: Math.round((before.arrival - before.departure) * 1.2) };
+    let found: Result | undefined;
+    nav.fly(before, { drive: 1, plan, delay: 0 }, (result) => { found = result; });
+    const worker = Planner.instances.at(-1)!;
+    expect(worker.order).toMatchObject({ target: 'moon', destinationSlot: before.slot, drive: 1, plan });
+    worker.finish();
+    if (!found || 'error' in found) throw new Error('No flight');
+    expect(found.course.fuelUsed).toBeLessThan(before.fuelUsed);
+    expect(nav.course).toBe(before);
+    expect(nav.adopt(found.course)).toBe(true);
+    expect(nav.course).toBe(found.course);
+    expect(nav.snapshot().solvingBurns).toBe(false);
+  });
+
+  it('is refused once she has other fuel or goes elsewhere', () => {
+    const { sim, nav } = plotted();
+    const before = nav.course!;
+    const other = { ...before, arrival: before.arrival + 60 };
+    expect(nav.adopt({ ...other, slot: before.slot + 1 })).toBe(false);
+    expect(nav.adopt({ ...other, target: 'mars' })).toBe(false);
+    expect(nav.adopt({ ...other, startFuel: before.startFuel - 1 })).toBe(false);
+    expect(nav.course).toBe(before);
+    expect(nav.adopt(other)).toBe(true);
+    expect(sim.phase).toBe('parked');
+  });
 });
 
 describe('the flights to compare with', () => {

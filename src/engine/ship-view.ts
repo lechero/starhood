@@ -189,7 +189,7 @@ import {
   type CoursePoint,
   type CourseTarget,
 } from './ship-course';
-import { drawCourse, drawRouteTrace } from './course-ink';
+import { drawCourse, drawRouteTrace, type SidePath } from './course-ink';
 import type { DeckStatus } from './ship-ports';
 
 // Both charts use the same camera offset, ship mesh and textured worlds.
@@ -1694,6 +1694,8 @@ export function shipView(
         reference: string;
         vectors: boolean;
         assist?: AssistSettings;
+        /** Other flights to the place she is plotted to. */
+        paths?: readonly SidePath[];
         flights: Flights;
         watch?: Watch;
         exercise?: WeaponView;
@@ -2414,6 +2416,7 @@ export function shipView(
               route: admiral,
               assist: layers.assist,
               flags: layers.flags,
+              paths: layers.paths,
               overlays: admiral ? [...chartOverlays(), flagshipBadge(map.ship, map.ship.r)] : [],
             })
           : [];

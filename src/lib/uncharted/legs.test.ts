@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { farHold, massOf, newGame } from './game';
 import { stow } from './goods';
-import { burnOf, leg, thereAndBack } from './legs';
+import { burnOf, leg, paced, thereAndBack } from './legs';
 import { lay } from './planner';
 import { DEC_2026 } from './test-kit';
 import { typicalBurn, typicalDays } from './towns';
@@ -34,6 +34,18 @@ describe('U4: a crossing on a date, before the planner is asked', () => {
     const careful = lay('mars', 'ceres', jd, 1, game);
     if (typeof careful === 'string') throw new Error(careful);
     expect(careful.fuelUsed).toBeLessThan(9_600);
+  });
+  it('weighs a crossing that has to be over in a given time', () => {
+    const jd = 2_461_423.5, days = (n: number) => paced('mars', 'ceres', jd, n * DAY, 1)!;
+    // Longer is cheaper, down to the speed the two worlds differ in.
+    expect(days(25)).toBeGreaterThan(days(37));
+    expect(days(37)).toBeGreaterThan(days(60));
+    // At the planner's own length it agrees with the planner's own estimate.
+    const usual = leg('mars', 'ceres', jd, 1);
+    expect(days(usual.days) / usual.deltaV).toBeGreaterThan(0.85);
+    expect(days(usual.days) / usual.deltaV).toBeLessThan(1.15);
+    // No engine crosses in an hour.
+    expect(paced('mars', 'ceres', jd, 3600, 1)).toBeUndefined();
   });
   it('follows the calendar: the same crossing is three times as long in a bad month', () => {
     const days = Array.from({ length: 74 }, (_, i) => leg('mars', 'ceres', DEC_2026 + i * 15).days);

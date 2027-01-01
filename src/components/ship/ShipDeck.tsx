@@ -260,7 +260,8 @@ import { helmApproachOrder } from '~/lib/flight/helm-approach';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
-import type { CourseReviewProps, DeckFrame, HelmApproachProps } from './deck-frame';
+import type { CoursePickerProps, CourseReviewProps, DeckFrame, HelmApproachProps } from './deck-frame';
+import type { SidePath } from '~/engine/course-ink';
 import { fetchDesks, FleetDesks, laterDesks } from './later-desks';
 import './ship.css';
 import './speed.css';
@@ -380,6 +381,8 @@ export function ShipDeck(props: {
   // Her own dock and boards, drawn where Admiral's are.
   frame?: (props: { deck: DeckFrame }) => JSX.Element;
   review?: (props: CourseReviewProps) => JSX.Element;
+  /** Her own list of places to fly to, in the room of Aurora's. */
+  picker?: (props: CoursePickerProps) => JSX.Element;
   approach?: (props: HelmApproachProps) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
   frameBoard?: string;
@@ -2879,6 +2882,7 @@ export function ShipDeck(props: {
       mission: told(body.id)?.wanted ?? mission()?.next?.world === body.id,
       time: duration(course.arrival - status.now),
       fuel: percent(course.fuelUsed),
+      trip: { seconds: course.arrival - status.now, fuelKg: course.fuelUsed },
       stops: props.unified ? placesAt(body.id, status) : [],
     }));
     const near = fleetList();
@@ -2900,6 +2904,7 @@ export function ShipDeck(props: {
           stop(row.offer, {
             time: duration(row.arrival - status.now),
             fuel: percent(row.fuelUsed),
+            trip: { seconds: row.arrival - status.now, fuelKg: row.fuelUsed },
             legs: row.legs.length,
           }),
         ),
@@ -2931,6 +2936,7 @@ export function ShipDeck(props: {
       time: flight ? duration(flight.arrival - flight.start) : undefined,
       arrival: flight ? formatJd(session.ship.epoch + flight.arrival / SECONDS_PER_DAY).slice(2, 16) : undefined,
       fuel: flight ? percent(flight.left) : undefined,
+      trip: flight ? { seconds: flight.arrival - flight.start, fuelKg: flight.fuelUsed, left: flight.left } : undefined,
       error: course ? undefined : s().error,
       warning: course ? gameWarning() : undefined,
       ready: !!course,
@@ -3539,6 +3545,7 @@ export function ShipDeck(props: {
     },
   );
   let routeInspection: ReturnType<typeof routePreview> | undefined;
+  let sidePaths: readonly SidePath[] = [];
   let windowInspection: { plotted: Course; candidate: Course } | undefined;
   let moment: ReturnType<ShipSession['inspectCourse']> | undefined;
   function tick(time: number) {
@@ -3848,6 +3855,7 @@ export function ShipDeck(props: {
         ),
         security: !practice,
         flags: chartFlags(),
+        paths: current.planning && !current.preview && !practice ? sidePaths : undefined,
         docked: practice ? undefined : chartDocked(),
         field: practice ? undefined : chartField(),
         economy: practice ? undefined : economyPicture(),
@@ -4703,6 +4711,20 @@ export function ShipDeck(props: {
         wake();
       };
     },
+    showPaths(paths) {
+      sidePaths = paths;
+      wake();
+    },
+    destinations() {
+      // The flight itself knows of a plan dropped a moment ago. The view hears of it a little later.
+      if (!planning() || !session.nav.planning) {
+        if (!['parked', 'arrived'].includes(s().phase)) return changeSheet('course');
+        plot();
+      }
+      navigation(true);
+    },
+    picking: () => planning() && open(),
+    redrive,
     transit: () => (canFrameRoute() ? showTransfer : undefined),
     watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     redraw: () => wake(),
@@ -6580,13 +6602,13 @@ export function ShipDeck(props: {
   const comparing = createMemo(() => !profile().game || mode() !== 'ship' || expandedCourse() || open() || fallback());
   createEffect(comparing, (on) => session?.nav.compareAll(on));
   const review = createMemo(() => {
-    if (!props.review || !snapshot() || !expandedCourse() || !planning() || !canFrameRoute()) return;
-    return trip(s().course!);
+    if (!props.review || !snapshot() || !expandedCourse() || !planning() || !(canFrameRoute() || s().plot?.legs.length)) return;
+    return s().course && trip(s().course!);
   });
   // A named job can open the review before its worker has a flight to
   // frame. Fit it when ready, once per opening, preserving zoom while editing.
   createEffect(
-    () => !!review() && !open(),
+    () => !!review() && canFrameRoute() && !open(),
     (ready) => {
       if (!ready || routeLens()) return;
       leaving();
@@ -8910,10 +8932,13 @@ export function ShipDeck(props: {
           <Show when={open() && !hasDock()}>
             <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
           </Show>
-          <Destinations
+          <Dynamic
+            component={props.picker ?? Destinations}
+            deck={deckFrame}
             worlds={worldRows()}
             checking={(list()?.pending.length ?? 0) + (fleetList()?.pending.length ?? 0)}
-            blocked={list()!.blocked.map((row) => ({ name: row.body.name, reason: row.reason }))}
+            waiting={list()?.pending}
+            blocked={list()!.blocked.map((row) => ({ id: row.body.id, name: row.body.name, reason: row.reason, needed: row.needed }))}
             world={s().plot ? s().reference : s().target}
             stop={s().plot?.to ?? s().call}
             onward={!!s().onward}
@@ -8960,8 +8985,8 @@ export function ShipDeck(props: {
             <Dynamic
               component={props.review!}
               deck={deckFrame}
-              origin={name(s().course!.origin)}
-              target={name(s().course!.target)}
+              origin={(s().plot && s().departure?.port.name) || name(s().course!.origin)}
+              target={s().plot?.name ?? name(s().course!.target)}
               station={station()}
               travel={duration(leg().arrival - leg().start)}
               wait={leg().departure > leg().start ? duration(leg().departure - leg().start) : undefined}
