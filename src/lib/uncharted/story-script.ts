@@ -1,7 +1,9 @@
+import { built } from './engine-room';
+import { listed } from './engineering';
 import { isRock, rockOf } from './rocks';
 import { hasRoom, kitPods, missing, RIG, roomFor } from './rooms';
 import { magpie } from './ship';
-import type { Game, Job, PlaceId, TownId } from './types';
+import { workIds, type Game, type Job, type PlaceId, type TownId } from './types';
 
 // The story "Uncharted": eight chapters, each a card to read and orders that
 // tick themselves off from what the game shows. They can be met in any
@@ -12,7 +14,7 @@ export interface Order {
   text: string;
   hint: string;
   /** Where it is done: a place of a town, the town itself, the course sheet or a board aboard. */
-  go?: PlaceId | 'town' | 'course' | 'ship' | 'belt';
+  go?: PlaceId | 'town' | 'course' | 'ship' | 'belt' | 'engine';
   at?: TownId;
   /** For the course sheet: the world to lay the course to. */
   to?: string;
@@ -72,6 +74,8 @@ export const chapters: Chapter[] = [
       { id: 'paid', text: 'Hand over the Moon jobs', hint: 'Choose Hand over at Shackleton Port’s Job board.', go: 'jobs', at: 'shackleton',
         met: (g) => earned(g) && !g.jobs.some(moonDelivery) },
       { id: 'wages', text: 'Pay the crew', hint: 'Wages are settled when she comes in, if the purse allows. The harbour office pays what is still owed.', go: 'harbour', met: (g) => g.ledger.some((r) => r.kind === 'Wages') },
+      { id: 'engineer', text: 'Look in on Engineering', hint: 'Our engineer keeps the drives, and has a list of things to build. Go aft while we coast, and see what keeps us going.', go: 'engine',
+        met: (g) => !!g.engineering?.seen, moot: (g) => been(g, 'shackleton') },
     ],
   },
   {
@@ -93,6 +97,8 @@ export const chapters: Chapter[] = [
         met: (g) => been(g, 'phobos-yard') && !g.jobs.some((j) => j.to === 'phobos-yard'),
         moot: (g) => been(g, 'occator'),
       },
+      { id: 'hum', text: 'Hear what Engineering hears', hint: 'The crossing is long and quiet. If something in the stern sounds wrong, we’ll hear of it a few days out.', go: 'engine',
+        met: (g) => listed(g, 'collar'), moot: (g) => been(g, 'phobos-yard') },
     ],
   },
   {
@@ -110,6 +116,8 @@ export const chapters: Chapter[] = [
       },
       { id: 'shadow', text: 'Answer the shadow astern', hint: 'Somebody may pick up our trail past 1.9 AU. Seal the radiators while they listen, and let the heat out while they burn.', met: (g) => g.tally.meetings > 0, moot: (g) => been(g, 'occator') },
       { id: 'reach-ceres', text: 'Reach Occator Exchange', hint: 'Lay a course for Ceres. Buy stores for every day of it.', go: 'course', to: 'ceres', met: (g) => been(g, 'occator') },
+      { id: 'collar', text: 'Put a collar on the coupling', hint: 'Two pods of metals from an exchange go into the bunker, and Engineering does the rest, under way too.', go: 'engine',
+        met: (g) => built(g, 'collar'), moot: (g) => been(g, 'occator') || !listed(g, 'collar') },
     ],
   },
   {
@@ -163,6 +171,8 @@ export const chapters: Chapter[] = [
       { id: 'three', text: 'Have three rocks at work', hint: 'Each wants a claim, a rig and a tug of its own. When we can pay for the next one, I’ll say so.', go: 'belt', at: 'occator', met: (g) => g.deeds.filter((d) => d.outpost?.tug).length >= 3 },
       { id: 'drive', text: 'Fit a tier 2 drive', hint: 'Highport and Phobos Yard fit tier 2 and 3.', go: 'yard', met: (g) => (g.upgrades.drive ?? 0) >= 2 },
       { id: 'vesta', text: 'Reach Vesta', hint: 'Lay a course for Vesta. Rheasilvia Works sells fuel and stores for the way back.', go: 'course', to: 'vesta', met: (g) => been(g, 'rheasilvia') || g.tally.far.includes('vesta') },
+      { id: 'list', text: 'Finish the engineer’s list', hint: 'Everything on it is built from what is in the bunker, one thing at a time. Some of it asks for an engineer who has grown into the job.', go: 'engine',
+        met: (g) => workIds.every((id) => built(g, id)) },
     ],
   },
 ];

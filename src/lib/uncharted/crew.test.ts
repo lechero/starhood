@@ -166,7 +166,7 @@ describe('C3 and U14: one tested effect for each desk', () => {
     expect(lines.helm).toBe('The drive gives 7% more for the same fuel, and 8 points at getting clear (2% and 4 points a skill point).');
     expect(lines.tactical).toBe('10 points in a fight (5 a skill point, 3 more at skill 3, 6 more at skill 5).');
     expect(lines.operations).toBe('Buys and sells 4.5% better, jobs pay 6% more, loading is 30% faster.');
-    expect(lines.engineer).toBe('Repairs and the bench are 20% faster. Something small fails on 1.50% of days under way.');
+    expect(lines.engineer).toBe('Repairs and the bench are 20% faster. Something small fails on 1.50% of days under way. The rounds mend 1.0 points of wear a day.');
     expect(desk(withCrew(base, [mate('gunner', 3)]), 'gunner').effect).toBe('10 points in a fight on the second gun (4, and 2 a skill point).');
     expect(desk(withCrew(base, [mate('steward', 2)]), 'steward').effect).toBe('Fares pay 8% more (4% a skill point), and short rations cost no desk a point.');
     expect(desks(base)).toHaveLength(8);

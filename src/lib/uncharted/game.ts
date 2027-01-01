@@ -8,6 +8,8 @@ import { finishWork, stockKg } from './bench';
 import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
+import { built, COLLAR_TRIM, fittedKg, systems } from './engine-room';
+import { engineeringDue, failing, lashedUp, leftBerth, plated, settleEngineering, unlashed } from './engineering';
 import { seePrices, usedPods } from './goods';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee, mouths } from './harbour';
@@ -89,10 +91,10 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: numb
 export function massOf(game: Game): MassProfile {
   const s = sheet(game);
   return {
-    dryKg: s.dryKg,
+    dryKg: s.dryKg + fittedKg(game),
     tankKg: s.tankKg,
     cargoKg: usedPods(game) * POD_KG + heads(game) * HEAD_KG + stockKg(game),
-    trim: trim(game),
+    trim: built(game, 'collar') ? Math.round((trim(game) + COLLAR_TRIM) * 1000) / 1000 : trim(game),
   };
 }
 export const sameMass = (a: MassProfile, b: MassProfile) =>
@@ -222,7 +224,7 @@ function payTow(game: Game, place: string): Game {
 }
 /** What broke on the way is put right at the berth before she may cast off. */
 const mendBroken = (game: Game): Game =>
-  game.mend ? { ...game, busy: { until: game.at + game.mend * HOUR, what: 'Mending what broke on the way' }, mend: undefined } : game;
+  game.mend ? { ...unlashed(game), busy: { until: game.at + game.mend * HOUR, what: 'Mending what broke on the way' }, mend: undefined } : game;
 /** Wages are paid on arrival, as far as the purse goes. */
 function payArrival(game: Game, place: string, purse?: number): Game {
   const days = Math.max(1, Math.round(game.owed / Math.max(1, wagesPerDay(game))));
@@ -301,16 +303,18 @@ export const MEND_HOURS_MOST = 12;
 /**
  * Something small fails under way. A patch plate from the locker puts it
  * right on the spot. Without one it is lashed up, and costs hours at the
- * next berth. It never costs the hull, so it can never cost the ship.
+ * next berth, or of the engineer's rounds before that. It never costs the
+ * hull, so it can never cost the ship.
  */
 export function breakdown(game: Game, day = dayOf(game.at)): Game {
+  const id = failing(game, day), { part } = systems[id];
   if (game.bench.patches > 0) {
     const patches = game.bench.patches - 1;
-    return note({ ...game, bench: { ...game.bench, patches } }, say.log('patched', { patches }));
+    return note({ ...plated(game, id), bench: { ...game.bench, patches } }, say.log('patched', { part, patches }));
   }
   const hours = Math.min(MEND_HOURS_MOST - (game.mend ?? 0), Math.max(1, Math.round((4 + Math.floor(roll(game.seed, 'wear-hours', day) * 5)) * workPace(game))));
   if (hours <= 0) return game;
-  return note({ ...game, mend: (game.mend ?? 0) + hours }, say.log('lashed', { hours }));
+  return note({ ...lashedUp(game, id), mend: (game.mend ?? 0) + hours }, say.log('lashed', { part, hours }));
 }
 
 /** One day under way: what may break, who may be astern, what the liner asks. */
@@ -354,6 +358,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     runsOf(game).some((r) => r.until <= facts.elapsed) ||
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
+    engineeringDue(game, facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     (dronesOut(game)?.until ?? Infinity) <= facts.elapsed ||
     (looking(game)?.until ?? Infinity) <= facts.elapsed ||
@@ -385,9 +390,9 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     }
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
-  next = finishWork(next);
+  next = settleEngineering(game, finishWork(next), dt);
   next = trackConvoy(next, facts);
-  if (left) next = castOff(leftBelt(next, game.world), mooredAt(game));
+  if (left) next = leftBerth(castOff(leftBelt(next, game.world), mooredAt(game)));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);
   next = settleShuttle(next);

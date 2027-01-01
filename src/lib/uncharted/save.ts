@@ -7,7 +7,7 @@ import { tradeCap } from './reputation';
 import { craftKinds, isShuttle } from './ship';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
-import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
+import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, lookKinds, errands, outpostWorks, placeIds, roomIds, stations, berths, humParts, systemIds, townIds, workIds, type Game } from './types';
 
 // What the game keeps rides in the flight's save as one slice. It is read
 // back through this schema: a slice that does not fit is not played, so a
@@ -203,6 +203,19 @@ export const gameSchema = v.object({
     sold: v.record(id, v.object({ to: v.picklist([...ownerIds, 'register']), day: n, cr: count })),
     tenders: v.record(id, v.object({ owner: v.picklist(ownerIds), from: n })),
     from: v.optional(id),
+  })),
+  engineering: v.optional(v.object({
+    wear: partial(systemIds, v.pipe(count, v.maxValue(100))),
+    lashed: v.optional(v.array(v.picklist(systemIds))),
+    job: v.optional(v.object({
+      kind: v.picklist(['service', 'work', 'look']), of: v.picklist([...systemIds, ...workIds]), since: n, until: n,
+      took: v.optional(partial(goodsIds, count)),
+    })),
+    built: v.array(v.picklist(workIds)),
+    hum: v.optional(v.object({ part: v.picklist(humParts), at: n, way: v.optional(v.picklist(['open', 'sold'])), read: v.optional(v.boolean()) })),
+    left: v.optional(n),
+    pods: v.optional(count),
+    seen: v.optional(v.boolean()),
   })),
   assays: v.record(id, v.object({ day: n, low: count, high: count, graceUntil: v.optional(n) })),
   meeting: v.optional(meeting),

@@ -1,4 +1,5 @@
 import { has, heads, wagesPerDay } from './crew';
+import { built, LOOP_SHARE } from './engine-room';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
@@ -62,7 +63,7 @@ export function buyFuel(game: Game, town: TownId, kg: number): Did {
 /** Quiet running keeps the ship warm and the water going round: so much more of the stores each day. */
 export const QUIET_STORES = 1.25;
 /** Heads she feeds a day, as the stores count them. */
-export const mouths = (game: Game) => heads(game) * (game.quiet && !game.inPort ? QUIET_STORES : 1);
+export const mouths = (game: Game) => heads(game) * (game.inPort ? 1 : (game.quiet ? QUIET_STORES : 1) * (built(game, 'loop') ? LOOP_SHARE : 1));
 export const daysAboard = (game: Game) => game.provisions / mouths(game);
 /** What bringing the stores up to so many days costs, for the heads aboard now. */
 export function provisionsQuote(game: Game, town: TownId, days?: number) {

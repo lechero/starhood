@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 import { looking, looks } from './belt-scout';
 import { convoyStop } from './convoys';
+import { jobName } from './engineering';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, leftIn, siteOf } from './claims';
 import { firstGone, firstLoad, paceOf, storeOf, tugName } from './outposts';
@@ -61,6 +62,8 @@ function portStops(g: Game, past?: number) {
   const tug = firstLoad(g);
   if (tug) stops.push({ until: firstGone(tug), label: tugName(tug.site) + ' takes the first load' });
   for (const job of g.bench.queue) stops.push({ until: job.until, label: 'Workshop order' });
+  const own = g.engineering?.job;
+  if (own) stops.push({ until: own.until, label: jobName(own) });
   return stops.sort((a, b) => a.until - b.until);
 }
 

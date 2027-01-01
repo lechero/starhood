@@ -1,6 +1,6 @@
 import { huntingEars, passiveRange, QUIET_RANGE, RADAR_HEARD, silentRange } from '../flight/ranges';
 import { mateAt, skill } from './crew';
-import { probeLeft, pulse, rechargeIn, sealedHours } from './equipment';
+import { probeLeft, pulse, rechargeIn, sealedFor } from './equipment';
 import { book, note } from './money';
 import { raiders, type Habit } from './raider-crews';
 import { shakeOff } from './raiders';
@@ -80,7 +80,7 @@ export function reading(game: Game, engines: Engines = stopped, at = game.hunt?.
   // Points an hour. The deeper we are inside her reach the better she reads us.
   const trail = seen ? 3 + 7 * Math.min(1, (reach / h.km - 1) / 1.5) : lured ? -3 : -1.3;
   const fix = (h.burning ? (game.equipment?.suite ? 15 : 9) : 0) + (scouted ? 18 : 0);
-  const bank = dark ? 100 / sealedHours(!!game.equipment?.bank) : -dumpPerHour;
+  const bank = dark ? 100 / sealedFor(game) : -dumpPerHour;
   return {
     h, heat, hot, dark, signature, reach, lured, seen, scouted, named, ranged: h.fix >= RANGED,
     trail, fix, bank,
@@ -285,7 +285,7 @@ export function huntCounsel(game: Game, r: Reading): { text: string; order?: Hun
   }
   if (r.lured) return { order: h.dark && warm ? 'open' : undefined, text: 'They’re listening to the decoy. We can let some heat out behind it.' };
   // How long the bank would last from here, sealed. Opened too late it runs over, and then nothing shuts it until it is half cold.
-  const short = r.turnIn !== undefined && r.turnIn > ((100 - h.bank) / 100) * sealedHours(!!game.equipment?.bank) * HOUR;
+  const short = r.turnIn !== undefined && r.turnIn > ((100 - h.bank) / 100) * sealedFor(game) * HOUR;
   if (!h.dark) {
     if (short && warm) return { text: 'They’ll listen for longer than the bank lasts. Let it out a little longer, then we seal.' };
     return { order: 'seal', text: r.seen ? 'They’re listening and our radiators are open. Seal them.' : 'They’re listening, still too far off to read us. Seal the radiators before they come closer.' };
