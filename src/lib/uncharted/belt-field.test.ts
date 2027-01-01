@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { craftAlong } from '../flight/chart-field';
+import { craftAlong, haulAlong } from '../flight/chart-field';
 import { beltField, rockPlace } from './belt-field';
 import { payBerth } from './harbour';
+import { tugName } from './outposts';
 import { survey } from './prospecting';
 import { regionIds, regions, regionsOf, rockId, rocksIn, roundOf } from './rocks';
 import { lying, ok } from './test-kit';
-import type { Game } from './types';
+import { DAY, type Game } from './types';
 
 const at = (seed = 7): Game => ({ ...ok(payBerth({ ...lying('occator', seed), purse: 9_000 })) });
 
@@ -78,6 +79,22 @@ describe('the field on the orbital chart', () => {
     expect(when(0.9).home).toBe(true);
     expect(when(1.4)).toMatchObject({ share: 0 });
     expect(beltField(out, 'vesta')!.craft).toEqual([]);
+  });
+  it('shows a tug on her run from the rock to the port and back, and only from that port', () => {
+    const rock = rocksIn(at(), 'shallows').find((id) => id.endsWith('/1'))!;
+    const tug = { since: 0, next: 10 * DAY, pods: 0, cr: 0 };
+    const game = (over = {}): Game => ({ ...at(), at: 8 * DAY, deeds: [{ site: rock, day: 0, price: 800, taken: 0, state: 'held', outpost: { ready: 0, pods: 9, at: 0, works: ['tug'], seen: 0, tug: { ...tug, ...over } } }] });
+    const [run] = beltField(game(), 'ceres')!.craft;
+    expect(run).toMatchObject({ name: tugName(rock), haul: rock, since: 10 * DAY, until: 12 * DAY, km: rockPlace(rock).km });
+    // She is on the run of this week until she is back from it.
+    expect(beltField(game({ next: 14 * DAY }), 'ceres')!.craft[0].since).toBe(7 * DAY);
+    expect(haulAlong(run, 9 * DAY)).toBeUndefined();
+    expect(haulAlong(run, 10 * DAY)).toEqual({ share: 1, home: true });
+    expect(haulAlong(run, 11 * DAY)).toEqual({ share: 0, home: true });
+    expect(haulAlong(run, 11.9 * DAY)).toMatchObject({ home: false });
+    expect(haulAlong(run, 12.1 * DAY)).toBeUndefined();
+    expect(beltField(game({ rest: true }), 'ceres')!.craft).toEqual([]);
+    expect(beltField({ ...game(), call: undefined, inPort: false }, 'ceres')!.craft).toEqual([]);
   });
   it('knows no rock that is not there', () => {
     expect(() => rockPlace(rockId('abc', 'shallows', 99))).toThrow();

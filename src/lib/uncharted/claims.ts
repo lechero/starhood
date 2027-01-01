@@ -208,7 +208,8 @@ export function buyClaim(game: Game, id: string): Did {
 /** What a deed fetches when handed back: 60% of a fair price for what is left in the ground, and 40% at a table that checks no paper. */
 export function sellBackValue(game: Game, deed: Deed, town: TownId = officeOf(game)) {
   const s = siteOf(deed.site)!;
-  const worth = leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
+  // Deep ore does not run out, so a rock with a shaft is always worth its fee back.
+  const worth = hasRoom(deed, 'shaft') ? Infinity : leftIn(game, deed) * (listPrice('occator', s.ore) ?? 0) * 0.45;
   const value = Math.round((worth * (towns[town].cabinet?.unchecked ? LOOSE_BACK : 0.6)) / 50) * 50;
   // The office gives back part of a filing fee and no more: a rock is not found to be sold on.
   return rockUnder(deed) ? Math.min(value, Math.round((deed.price * 0.6) / 10) * 10) : value;
@@ -227,7 +228,10 @@ export function sellBack(game: Game, id: string): Did {
   if (hold) return no(hold);
   const gain = sellBackValue(game, deed);
   const s = siteOf(id)!;
-  const next = gain ? book(game, 'Claim', say.booking('deedBack', { site: s.name }), gain) : game;
+  // What her tug sold is hers, and is paid out before the deed goes.
+  const sold = deed.outpost?.tug;
+  const paid = sold?.cr ? book(game, 'Ore', sold.pods + ' pods from ' + s.name + ', sold by tug', sold.cr) : game;
+  const next = gain ? book(paid, 'Claim', say.booking('deedBack', { site: s.name }), gain) : paid;
   return did(
     { ...next, deeds: next.deeds.filter((d) => d.site !== id) },
     answer(game, game.call?.town, 'claims', gain ? 'back' : 'empty', gain ? 'The office takes ' + s.name + ' back for ' + cr(gain) + '.' : s.name + ' is empty. Handing the deed back is free.'),

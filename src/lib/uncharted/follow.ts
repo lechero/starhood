@@ -1,6 +1,7 @@
 import { buyParts } from './bases';
-import { ceresStep, doStep, homeRock, phobosYardAdvice, pipStop, type Step } from './belt-advice';
+import { ceresStep, doStep, payday, phobosYardAdvice, pipStop, type Step } from './belt-advice';
 import { buyClaim } from './claims';
+import { addWork, collectPay } from './outposts';
 import { stoodIn } from './game';
 import { buy, freePods, ownPods, sell, stow, wantsHere } from './goods';
 import { buyFuel, buyProvisions, crossingSupplies, departureBill, fuelQuote, payBerth, payCrew, settleBill } from './harbour';
@@ -8,15 +9,15 @@ import type { ShoreAdvice } from './highport';
 import { accept, board, handOver, load } from './jobs';
 import { file } from './prospecting';
 import { isRock } from './rocks';
-import { hasRoom, RIG, rooms } from './rooms';
+import { RIG, rooms } from './rooms';
 import { begin, byLegs, captains, cross, idle, settle, takeJobs, wait, type Ship } from './sim';
 import { advanceStory, readCard, unread } from './story';
 import { towns } from './towns';
-import type { Did, Game, GoodsId, PlaceId, RoomId } from './types';
+import { DAY, type Did, type Game, type GoodsId, type PlaceId, type RoomId } from './types';
 import { fitDrill, upgrade } from './yard';
 
 // A captain who does what Pip says and nothing else, from the berth at Phobos
-// Yard to the first room inside a rock. The tests fly it over many saves: if a
+// Yard to the first room inside a rock, and on to the first payday. The tests fly it over many saves: if a
 // step of the guide cannot be done, or leaves her broke, this captain is the
 // one who gets stuck. The page does not load it.
 
@@ -71,13 +72,13 @@ function counter(from: Ship, place: PlaceId, advice: { text: string; pick?: stri
     if (wantsHere(town, goods) && ownPods(game, goods)) return next(ship, sell(game, town, goods, ownPods(game, goods)), 'Sell');
     return next(ship, buy(game, town, goods, Math.min(8, freePods(game))), 'Buy');
   }
+  if (place === 'claims' && game.deeds.some((d) => d.site === pick)) return next(ship, addWork(game, pick!, 'tug'), 'Tug');
   if (place === 'claims') return pick ? next(ship, isRock(pick) ? file(game, pick) : buyClaim(game, pick), 'Claims') : ship;
   if (place === 'yard') {
     if (pick === 'hold') return next(ship, upgrade(game, town, 'hold'), 'Refit');
     if (pick === 'craft') return next(ship, fitDrill(game, town, 0), 'Drill');
-    const deed = homeRock(game)!;
-    const room: RoomId = !hasRoom(deed, 'shaft') ? 'shaft' : /quarters/.test(advice.text) ? 'quarters' : 'vault';
-    return next(ship, buyParts(game, deed.outpost ? rooms[room].kit : RIG), 'Parts');
+    const what = pick!.slice('parts-'.length);
+    return next(ship, buyParts(game, what === 'rig' ? RIG : rooms[what as RoomId].kit), 'Parts');
   }
   return place + ': ' + advice.text;
 }
@@ -111,6 +112,64 @@ function shore(ship: Ship, say: (game: Game, place: PlaceId | undefined, fuel: n
     at = { ...after, trail: [...after.trail, advice.text] };
   }
   return 'Never done: ' + at.trail.at(-1);
+}
+
+/** From the first room to the tug, and the first money nobody had to be there for. */
+export function followToPayday(walk: Walk): Walk {
+  let ship: Ship = walk;
+  let runs = 0;
+  for (let guard = 0; guard < 300; guard++) {
+    ship = read(idle(ship));
+    if (payday(ship.game)) {
+      const paid = next(ship, collectPay(ship.game), 'Payday');
+      return typeof paid === 'string' ? { ...ship, landed: walk.landed, stuck: paid } : { ...paid, landed: walk.landed };
+    }
+    const step = ceresStep(ship.game);
+    // Nothing left to sell for the tug: Pip sends her off for a job.
+    const after = !step ? (runs++ < 4 ? roundTrip(ship) ?? 'No run to be had' : 'Pip has nothing to say on her own account') : step.at === 'aboard' ? aboard(ship, step) : counter(ship, step.at, step);
+    if (typeof after === 'string') return { ...ship, landed: walk.landed, stuck: after };
+    ship = step ? { ...after, trail: [...after.trail, step.text] } : after;
+  }
+  return { ...ship, landed: walk.landed, stuck: 'Never done: ' + ship.trail.at(-1) };
+}
+const taken = (done: Did) => { if ('no' in done) throw new Error(done.no); return done.game; };
+/** To Mars and back with freight, as soon as the ground has paid for the tanks. `waited` is the days that took. */
+export function flyOff(from: Ship): (Ship & { waited: number }) | undefined {
+  let ship = from;
+  for (let guard = 0; guard < 120; guard++) {
+    ship = read(idle(ship));
+    if (payday(ship.game)) ship = { ...ship, game: taken(collectPay(ship.game)) };
+    const away = roundTrip(ship);
+    if (away) return { ...away, waited: (ship.game.at - from.game.at) / DAY };
+    const step = ceresStep(ship.game);
+    const after = !step ? wait(ship, DAY) : step.at === 'aboard' ? aboard(ship, step) : counter(ship, step.at, step);
+    ship = typeof after === 'string' ? wait(ship, DAY) : after;
+  }
+}
+
+/** On from the first payday: what Pip says at Ceres until he says nothing, then freight to Mars and back, and again, until so many tugs fly for her. `trips` is how often she flew. */
+export function followToTugs(walk: Walk, tugs: number, most = 12): Walk & { trips: number } {
+  let ship: Ship = walk;
+  let trips = 0;
+  const end = (stuck?: string) => ({ ...ship, landed: walk.landed, trips, stuck });
+  for (let guard = 0; guard < 900; guard++) {
+    ship = read(idle(ship));
+    if (ship.game.deeds.filter((d) => d.outpost?.tug).length >= tugs) return end();
+    if (payday(ship.game)) ship = { ...ship, game: taken(collectPay(ship.game)) };
+    const step = ceresStep(ship.game);
+    if (step) {
+      const after = step.at === 'aboard' ? aboard(ship, step) : counter(ship, step.at, step);
+      if (typeof after === 'string') return end(after);
+      ship = { ...after, trail: [...after.trail, step.text] };
+      continue;
+    }
+    if (trips >= most) return end('Still short after ' + trips + ' trips');
+    const away = flyOff(ship);
+    if (!away) return end('Never leaves');
+    trips++;
+    ship = away;
+  }
+  return end('Never done: ' + ship.trail.at(-1));
 }
 
 export function followToFirstRoom(seed: number, purse = PURSE): Walk {

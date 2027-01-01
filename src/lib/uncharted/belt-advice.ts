@@ -1,10 +1,10 @@
 import type { Phase } from '../flight/simulation';
-import { cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
-import { claimBudget, dig, digHold, lastTrip, leftIn, listing, recall, rockUnder, siteOf } from './claims';
+import { baseOf, cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
+import { claimBudget, dig, digHold, lastTrip, leftIn, listing, MAX_DEEDS, recall, rockUnder, siteOf } from './claims';
 import { wagesPerDay } from './crew';
 import { hoursLeft } from './game';
 import { freePods, goodsNames, listPrice, ores, ownPods, quoteBuy, quoteSell, wantsHere } from './goods';
-import { collect, collectHold, storeOf } from './outposts';
+import { collect, collectHold, earnings, firstGone, firstLoad, roomDoes, storeOf, tugLoad, tugName, tugPrice, TUG_FIRST, TUG_LOAD_DOCKED, weekly, workHold, works } from './outposts';
 import { berthFee, crossingSupplies, fuelCost, portDues, provisionsQuote } from './harbour';
 import type { ShoreAdvice } from './highport';
 import { forHere, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
@@ -15,7 +15,7 @@ import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './room
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
 import { placeName, towns, townOn } from './towns';
-import { cr, daysOf, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
+import { cr, daysOf, HOUR, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
 import { offerOf } from './upgrades';
 import { DRILL_PACK } from './yard';
 
@@ -42,7 +42,7 @@ export function stepName(game: Game, step: Step): string {
   if (step.at !== 'aboard') return placeName(towns[game.call?.town ?? 'occator'], step.at);
   const id = step.pick ?? '';
   switch (step.move) {
-    case undefined: return 'Skip ahead';
+    case undefined: return game.deeds.some((d) => d.site === id && d.outpost?.tug) ? 'Watch ' + tugName(id) : 'Skip ahead';
     case 'survey': return 'Survey ' + regions[id as RegionId].name;
     case 'core': return 'Core ' + thingOf(id);
     case 'dig': return 'Dig at ' + thingOf(id);
@@ -224,11 +224,13 @@ export function bestRock(finds: FindRow[]) {
   const keeper = finds.find((f) => f.rock.n === 1);
   return keeper ?? [...finds].sort((a, b) => Number(surelySolid(b.rock)) - Number(surelySolid(a.rock)) || b.rock.metres - a.rock.metres)[0];
 }
-/** The deed the base belongs on: a solid rock of hers, the one furthest along. */
-export const homeRock = (game: Game): Deed | undefined =>
+/** The solid rocks of hers that go round this world, the one furthest along first. */
+const ownRocks = (game: Game): Deed[] =>
   game.deeds
-    .filter((d) => rockUnder(d)?.solid && siteOf(d.site)!.near === game.world && (d.outpost || d.state !== 'empty'))
-    .sort((a, b) => (b.base?.rooms.length ?? 0) - (a.base?.rooms.length ?? 0) || Number(!!b.outpost) - Number(!!a.outpost))[0];
+    .filter((d) => rockUnder(d)?.solid && siteOf(d.site)!.near === game.world)
+    .sort((a, b) => (b.base?.rooms.length ?? 0) - (a.base?.rooms.length ?? 0) || Number(!!b.outpost) - Number(!!a.outpost) || leftIn(game, b) - leftIn(game, a));
+/** The deed the base belongs on. */
+export const homeRock = (game: Game): Deed | undefined => ownRocks(game)[0];
 
 /** A craft that is out holds up the next step: wait for it, or call it in. */
 function waiting(game: Game): Step | undefined {
@@ -266,10 +268,13 @@ export function busyStep(game: Game): Step | undefined {
   const text = game.busy.what + '. That’s another ' + hoursLeft(game.busy.until - game.at) + '.';
   return { at: 'aboard', text, lead: text };
 }
-/** From an empty plot to a rock on paper. */
-function prospect(game: Game): Step {
+interface More { why: string; nth: string }
+/** From an empty plot to a rock on paper. With `more` it is one more than she has: `why` is what Pip says first. Then it must be ore a tug can sell, and with nothing left to look for he says nothing. */
+function prospect(game: Game): Step;
+function prospect(game: Game, more: More): Step | undefined;
+function prospect(game: Game, more?: More): Step | undefined {
   const finds = findsAt(game, game.world).filter((f) => !f.filed);
-  const cored = finds.find((f) => f.cored && f.rock.site && f.rock.solid);
+  const cored = finds.find((f) => f.cored && f.rock.site && f.rock.solid && (!more || tugPrice(f.rock.site)));
   if (cored) {
     const fee = fileFee(cored.rock);
     if (fee > game.purse) return earn(game, fee, 'filing fee');
@@ -285,26 +290,27 @@ function prospect(game: Game): Step {
   if (next) {
     if (!canDrill(game)) return drillFirst(game);
     const text = next.rock.name + ' turns once in ' + (next.rock.spin < 1 ? Math.round(next.rock.spin * 60) + ' minutes' : next.rock.spin + ' hours') + '. A heap of rubble would fly apart, so it’s one solid piece. Send the drill for a core.';
-    return { at: 'aboard', move: 'core', pick: next.id, text, lead: 'Back aboard, Captain. ' + text };
+    return { at: 'aboard', move: 'core', pick: next.id, text, lead: more ? 'I like the look of a rock for our ' + more.nth + '. ' + text : 'Back aboard, Captain. ' + text };
   }
   const open = (['shallows', 'long-drift', 'kettle-dark'] as RegionId[]).find((id) => regions[id].near === game.world && !surveyHold(game, id));
-  if (!open) return { at: 'aboard', text: 'Every region here is on the plot. Core what we have not cored yet, or try Vesta.', lead: 'I’d like another look at the plot, Captain. Back aboard, open Belt.' };
+  if (!open) return more ? undefined : { at: 'aboard', text: 'Every region here is on the plot. Core what we have not cored yet, or try Vesta.', lead: 'I’d like another look at the plot, Captain. Back aboard, open Belt.' };
   const region = regions[open];
   const again = findsAt(game, game.world).length > 0;
-  const text = (again ? 'Nothing on the plot is worth a base yet. Survey ' : 'Survey ') + region.name + ' with the Wren. ' + region.word + ' She’s back in ' + errandHours(game, 'survey', region) + ' h.';
-  return { at: 'aboard', move: 'survey', pick: open, text, lead: again ? 'Nothing on the plot is worth a base yet. Let’s look at another region.' : 'The best rocks aren’t in the cabinet, Captain. Back aboard, open Belt and we’ll look for our own.' };
+  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with the Wren. ' + region.word + ' She’s back in ' + errandHours(game, 'survey', region) + ' h.';
+  return { at: 'aboard', move: 'survey', pick: open, text, lead: more ? more.why + 'Back aboard, open Belt and we’ll look for it.' : again ? 'Nothing on the plot is worth a base yet. Let’s look at another region.' : 'The best rocks aren’t in the cabinet, Captain. Back aboard, open Belt and we’ll look for our own.' };
 }
 /** Parts for the next piece of work, or the work itself once they are in the hold. */
-function work(game: Game, deed: Deed, kit: Kit, what: string, hold: string | undefined, move: Step['move'], text: string): Step {
+function work(game: Game, deed: Deed, kit: Kit, id: 'rig' | RoomId, hold: string | undefined, move: Step['move'], text: string): Step {
   const lacks = missing(game, kit);
   const pods = kitPods(lacks);
   const name = siteOf(deed.site)!.name;
+  const what = id === 'rig' ? 'rig' : rooms[id].name.toLowerCase();
   if (pods) {
     const price = kitPrice(lacks);
     if (price > game.purse) return earn(game, price, what);
     if (pods > freePods(game)) return sale(game, [...ores, 'food'], 'We need the room for parts.') ?? { at: 'exchange', text: 'We need ' + pods + ' free pods for the parts.', lead: 'The hold is too full for the parts. Let’s sell something.' };
     return {
-      at: 'yard', pick: 'parts', text: partsHold(game, kit) ?? 'Under Parts, buy what the ' + what + (what.endsWith('s') ? ' need: ' : ' needs: ') + kitWords(lacks) + '. ' + cr(price) + ' for all of it.',
+      at: 'yard', pick: 'parts-' + id, text: partsHold(game, kit) ?? 'Under Parts, buy what the ' + what + (what.endsWith('s') ? ' need: ' : ' needs: ') + kitWords(lacks) + '. ' + cr(price) + ' for all of it.',
       lead: 'For the ' + what + ' we lack ' + kitWords(lacks) + '. The outfitter has it for ' + cr(price) + '.',
     };
   }
@@ -331,9 +337,117 @@ function settle(game: Game): Step | undefined {
   if (!hasRoom(deed, 'shaft')) return work(game, deed, rooms.shaft.kit, 'shaft', roomHold(game, deed.site, 'shaft'), 'shaft', 'Cut the shaft in ' + name + '. ' + rooms.shaft.does);
   if (deed.base!.cut > 1) return;
   const room = firstRoom(game);
-  return work(game, deed, rooms[room].kit, rooms[room].name.toLowerCase(), roomHold(game, deed.site, room), room, 'The shaft is open. Cut the ' + rooms[room].name.toLowerCase() + ' next. ' + rooms[room].does);
+  return work(game, deed, rooms[room].kit, room, roomHold(game, deed.site, room), room, 'The shaft is open. Cut the ' + rooms[room].name.toLowerCase() + ' next. ' + rooms[room].does);
 }
-/** With a base of her own the captain picks the way. Pip only speaks up for ore that lies about. */
+/** What the next stretch asks for before anything is spent on the ground. */
+const KEEP_BACK = 1_500;
+/** Pods in a store, over what the tug will take, that are worth a trip of our own. */
+const GOOD_LOAD = 16;
+/** The rocks Pip has in mind for her. After that she needs nobody to tell her how. */
+export const ROCKS = 3;
+/** What makes a rock earn without us: the shaft to deep ore, hands to dig it, a dock for bigger loads. The other rooms are for when there is money over. */
+const earners: RoomId[] = ['shaft', 'quarters', 'dock'];
+const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+const tugs = (game: Game) => game.deeds.filter((d) => d.outpost?.tug).length;
+
+/** The base works. Now the ground learns to work without us: a tug on the ore run, the rooms that earn, and then another rock. */
+function grow(game: Game): Step | undefined {
+  const own = ownRocks(game);
+  // Signed freight comes first: the ground will be there when we are back.
+  if (!own.length || game.jobs.some((j) => j.loaded && j.to !== game.call!.town)) return;
+  // The first of her tugs is worth seeing. The ones after it know the way.
+  const first = game.deeds.some((d) => d.outpost?.tug?.paid !== undefined) ? undefined : firstLoad(game);
+  if (first) {
+    const tug = first.outpost!.tug!;
+    const name = tugName(first.site), leaves = tug.since + TUG_FIRST * HOUR;
+    const text = game.at < leaves
+      ? name + ' comes down to ' + siteOf(first.site)!.name + ' and leaves with her first load in ' + hoursLeft(leaves - game.at) + '. I’d like to see that once.'
+      : name + ' is going up with the first load. Another ' + hoursLeft(firstGone(first) - game.at) + '.';
+    return { at: 'aboard', pick: first.site, text, lead: text };
+  }
+  // She never lets the store fill up, so nothing stops and nothing calls. What is over we carry ourselves, at the full price.
+  const over = game.deeds.find((d) => d.outpost?.tug && d.outpost.pods - tugLoad(d) >= GOOD_LOAD && !collectHold(game, d.site));
+  if (over) {
+    const text = Math.floor(over.outpost!.pods) + ' pods wait on ' + siteOf(over.site)!.name + ', more than ' + tugName(over.site) + ' takes in a week. While we’re here, let’s carry some ourselves. We keep all of the price.';
+    return { at: 'aboard', move: 'fetch', pick: over.site, text, lead: text };
+  }
+  for (const deed of own) {
+    const need = develop(game, deed, earners);
+    if (need) return need === 'later' ? undefined : need;
+  }
+  if (own.length < ROCKS) return another(game, own);
+  for (const deed of own) {
+    const need = develop(game, deed, ['vault', 'watch']);
+    if (need) return need === 'later' ? undefined : need;
+  }
+}
+/** What a rock of hers asks for next, `later` when there is no money to spare for it, or nothing while it is at work. */
+function develop(game: Game, deed: Deed, list: RoomId[]): Step | 'later' | undefined {
+  const site = siteOf(deed.site)!, { name } = site;
+  const spare = game.purse - KEEP_BACK;
+  if (!deed.outpost) {
+    if (kitPrice(missing(game, RIG)) > spare) return 'later';
+    const count = game.deeds.filter((d) => d.outpost).length;
+    return work(game, deed, RIG, 'rig', rigHold(game, deed.site), 'rig', 'Everything is aboard. Raise the rig on ' + name + (count ? ' and we have a ' + (nth[count] ?? 'new') + ' rock at work.' : ' and it digs by itself.'));
+  }
+  const { price } = works.tug;
+  const wantsTug = !deed.outpost.tug && tugPrice(site) > 0 && weekly(game, deed) > 0;
+  if (deed.outpost.ready > game.at) {
+    // Her tug can be ordered as soon as it stands, so that is worth staying for.
+    if (!wantsTug || price > spare) return;
+    const text = 'The rig stands on ' + name + ' in ' + hoursLeft(deed.outpost.ready - game.at) + '. Then we send for its tug.';
+    return { at: 'aboard', pick: deed.site, text, lead: text };
+  }
+  if (wantsTug && !tugs(game)) {
+    if (price > game.purse) {
+      const way = earn(game, price, 'tug');
+      // Nothing of ours is left to sell: a job pays for her, and the board knows the best one.
+      return way.at === 'jobs' ? 'later' : way;
+    }
+    return {
+      at: 'claims', pick: deed.site,
+      text: workHold(game, deed.site, 'tug') ?? 'Under ' + name + ', order the ore tug for ' + cr(price) + '. She sells the ore every week, wherever we are.',
+      lead: 'The rock digs while we’re away, but then the ore just lies there. A tug for ' + cr(price) + ' would sell it every week. Let’s see the claims office.',
+    };
+  }
+  if (wantsTug) {
+    if (price > spare) return 'later';
+    return {
+      at: 'claims', pick: deed.site,
+      text: workHold(game, deed.site, 'tug') ?? 'Under ' + name + ', order a tug for ' + cr(price) + '. ' + tugName(deed.site) + ' is free, I asked.',
+      lead: name + ' digs, and nobody sells what comes up. A ' + (nth[tugs(game)] ?? 'new') + ' tug is ' + cr(price) + '. Let’s see the claims office.',
+    };
+  }
+  const base = baseOf(game, deed)!;
+  const next = base.cutting || base.full || !base.rock.solid ? undefined : list.find((id) => !hasRoom(deed, id));
+  if (!next) return;
+  const { kit } = rooms[next], room = rooms[next].name.toLowerCase();
+  if (kitPrice(missing(game, kit)) > spare) return 'later';
+  return work(game, deed, kit, next, roomHold(game, deed.site, next), next, 'We can spare the parts. Cut the ' + room + ' in ' + name + '. ' + roomDoes(game, deed, next));
+}
+/** What is there looks after itself. With the money for a claim and a rig together, the next rock is worth looking for. */
+function another(game: Game, own: Deed[]): Step | undefined {
+  if (game.deeds.length >= MAX_DEEDS || game.purse - KEEP_BACK < ROCK_FEE + kitPrice(missing(game, RIG))) return;
+  // A craft that digs was sent there by the captain.
+  if (craftFor(game, 'ceres', false).index < 0 && !game.craft.some((c) => c.away?.task)) return;
+  const who = own.length === 1 ? siteOf(own[0].site)!.name + ' looks after itself' : 'Our ' + own.length + ' rocks look after themselves';
+  return prospect(game, { why: who + ' now, and we can pay for a ' + nth[own.length] + '. ', nth: nth[own.length] });
+}
+/** What the tugs sold while we were away is paid out at any berth, and is worth a word once it is a week’s work. */
+export function payday(game: Game): { text: string; cr: number } | undefined {
+  if (!game.call) return;
+  const due = earnings(game);
+  if (due.cr < 300 && !(due.cr && due.rows.some((row) => !game.deeds.find((d) => d.site === row.site)!.outpost!.tug!.paid))) return;
+  const [row, ...more] = [...due.rows].sort((a, b) => b.cr - a.cr);
+  const names = more.length ? 'Our ' + (more.length + 1) + ' tugs' : row.tug;
+  const first = !more.length && !game.deeds.find((d) => d.site === row.site)!.outpost!.tug!.paid && due.pods <= TUG_LOAD_DOCKED;
+  if (first) return { cr: due.cr, text: row.tug + ' sold her first ' + due.pods + (due.pods === 1 ? ' pod' : ' pods') + ' from ' + row.name + ', and all we did was watch. ' + cr(due.cr) + ' is waiting for us.' };
+  return {
+    cr: due.cr,
+    text: names + ' sold ' + due.pods + (due.pods === 1 ? ' pod' : ' pods') + (more.length ? '' : ' from ' + row.name) + ' in ' + daysOf(Math.max(...due.rows.map((r) => r.days))) + ', and we weren’t even there. ' + cr(due.cr) + ' is waiting for us.',
+  };
+}
+/** With a base of her own the captain picks the way. Pip speaks up for ore that lies about, and for what makes the ground work without us. */
 function keepStore(game: Game): Step | undefined {
   const full = game.deeds.find((d) => d.outpost && d.outpost.pods >= storeOf(d) && !collectHold(game, d.site));
   if (full) {
@@ -345,7 +459,7 @@ function keepStore(game: Game): Step | undefined {
 /** The next step at Ceres, from the first claim to the first room, and what the base brings in after that. */
 export function ceresStep(game: Game): Step | undefined {
   if (!told(game, 4, 8) || game.call?.town !== 'occator') return;
-  if (game.story!.chapter === 8) return keepStore(game);
+  if (game.story!.chapter === 8) return keepStore(game) ?? grow(game);
   const first = arrived(game) ?? (game.story!.chapter < 7 ? sale(game, ['food', 'machinery', 'filters', 'cells'], 'Everything is dear out here.') : undefined);
   if (first) return first;
   if (game.story!.chapter === 7) return settle(game);

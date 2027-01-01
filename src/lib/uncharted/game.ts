@@ -9,7 +9,7 @@ import { seePrices, usedPods } from './goods';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee, mouths } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
-import { settleOutposts } from './outposts';
+import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
 import { moorPartners, partnersCastOff, partnersDue } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
@@ -295,6 +295,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
     game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed ||
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
+    tugDue(game, facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
     partnersDue(game, facts.station);
   // A short final approach can end inside STEP. Settle the arrival time

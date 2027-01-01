@@ -5,7 +5,7 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
-import { busyStep, ceresStep, craftOut, doStep, longLeg, phobosYardAdvice, pipStop, rockWork, stepKit, stepName, type Step } from '~/lib/uncharted/belt-advice';
+import { busyStep, ceresStep, craftOut, doStep, longLeg, payday, phobosYardAdvice, pipStop, rockWork, stepKit, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { recall } from '~/lib/uncharted/claims';
 import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
@@ -16,7 +16,8 @@ import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
-import { warnings } from '~/lib/uncharted/outposts';
+import { collectPay, warnings } from '~/lib/uncharted/outposts';
+import { visitHold } from '~/lib/uncharted/rock-site';
 import { isStationDoor, stationAt, type Door } from '~/lib/uncharted/stations';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
@@ -107,7 +108,7 @@ const LED = 7;
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
-  const { game, change, now, fuel, skipOn, plot, workOn, last } = usePlay(deck, ui);
+  const { game, act, change, now, fuel, skipOn, watchOn, plot, workOn, last } = usePlay(deck, ui);
   const town = () => game().call?.town;
   function ashore(place?: Door) {
     const here = town();
@@ -215,6 +216,12 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       hint: 'Here we are, Captain: ' + towns[here].name + '. I’ve checked the manifest, and ' + (brought.some(j => j.pods) ? 'nothing fell off.' : 'everybody is still aboard.') + ' Let’s collect our ' + pay + '.',
       run: () => ashore('jobs'),
     };
+    // What the ground earned while she was away, before anybody asks for money.
+    const sold = payday(g);
+    if (sold) return {
+      label: 'Collect ' + cr(sold.cr), title: 'Collect ' + cr(sold.cr) + ' from our ground', hint: sold.text,
+      run: () => { if (act(collectPay)) deck().tell(last()); },
+    };
     // Past the Moon Pip knows the next step at Phobos Yard and at Occator, and says the same here as ashore.
     const step = far();
     const sale = buyer();
@@ -225,7 +232,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       run: () => ashore('office'),
     };
     if (step) return {
-      label: step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : 'Skip ahead') : stepName(g, step),
+      label: step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : stepName(g, step)) : stepName(g, step),
       title: step.at === 'aboard' ? stepName(g, step) : 'Go ashore: ' + stepName(g, step),
       skip: step.at === 'aboard' && !step.move,
       hint: step.at === 'aboard' ? step.text : step.lead,
@@ -233,7 +240,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         const ask = far();
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
-        if (!ask.move && skipOn()) return;
+        // Waiting for something on a rock in sight is done on the rock.
+        if (!ask.move && (ask.pick && !visitHold(g, ask.pick) ? watchOn(ask.pick) : skipOn())) return;
         // On a rock in sight the work begins at once, and the main view goes there.
         if (rockWork(ask)) {
           if (!workOn(ask.pick!, (game) => doStep(game, ask))) deck().tell(last());
@@ -289,9 +297,10 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         run: () => plot(job.to),
       };
     }
-    const order = nextOrder(g);
-    if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     const tip = portStep(g, undefined, fuel(), () => jobsAt(g, here, fuel()));
+    // On her own account the next job comes first. The wishes in the log wait for a day with nothing else to do.
+    const order = g.story?.chapter === 8 && tip.board !== 'navigation' ? undefined : nextOrder(g);
+    if (order && (!order.at || order.at === here)) return { label: goWord(order), title: order.text, hint: order.hint, run: () => go(order) };
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
       if (tip.skip) { skipOn(); return; }
       if (tip.course) return plot(tip.course);
@@ -1208,7 +1217,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
           <Show when={props.ui.board() === 'belt'}>
             <Head icon="claim" title={regionsHere(game()).length ? 'The belt round ' + (townOn(game().world)?.worldName ?? 'her') : 'Claims and rocks'} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
-            <BeltBoard deck={props.deck} ui={props.ui} step={town() === 'phobos-yard' ? undefined : far() ?? busyStep(game())} ashore={ashore} />
+            <BeltBoard deck={props.deck} ui={props.ui} step={town() === 'phobos-yard' ? undefined : far() ?? busyStep(game())} ashore={ashore}
+              office={(site) => { ashore('claims'); props.ui.setAim(site); }} />
           </Show>
 
           <Show when={props.ui.board() === 'jobs'}>

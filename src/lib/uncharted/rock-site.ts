@@ -1,10 +1,10 @@
-import { bunker, storeOf } from './outposts';
+import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tugLoad, tugName, weekly } from './outposts';
 import { hoursLeft } from './game';
-import { leftIn, siteOf } from './claims';
+import { siteOf } from './claims';
 import { findsAt, findWord } from './prospecting';
 import { regions, rockOf, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
-import { HOUR, type Deed, type Game, type RoomId } from './types';
+import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
 
 // A rock near the port as the main view draws it: what stands on it, what is
 // being done to it at a moment, and how far along that is. It is worked out
@@ -24,9 +24,39 @@ export interface SiteLook {
   cutting?: { id: RoomId; share: number };
   /** A craft of ours at work on it: how far through its trip, and how long a trip is. */
   craft?: { name: string; task: 'core' | 'dig'; share: number; hours: number };
+  /** The tug on the ore run while she is in sight: coming down, loading or going up, and how far along. */
+  tug?: TugLook;
 }
+export interface TugLook { name: string; does: 'comes' | 'loads' | 'goes'; share: number; pods: number }
 const share = (now: number, from: number, to: number) => (to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1);
 const deedOf = (game: Game, id: string): Deed | undefined => game.deeds.find((d) => d.site === id);
+
+/** Days a tug is gone with a load. */
+const TUG_TRIP = 2;
+/** When a tug is under way with ore: the run she is on, or the next one. */
+export function tugTrip(deed: Deed, now: number): { since: number; until: number } | undefined {
+  const tug = deed.outpost?.tug;
+  if (!tug || tug.rest) return;
+  const left = tug.next - 7 * DAY;
+  const since = left >= tug.since + TUG_FIRST * HOUR - 1 && now < left + TUG_TRIP * DAY ? left : tug.next;
+  return { since, until: since + TUG_TRIP * DAY };
+}
+/** Where the tug is at a moment: her round follows from the hour she leaves next. */
+export function tugAt(deed: Deed, now: number): { does: TugLook['does'] | 'away'; share: number; until: number } | undefined {
+  const tug = deed.outpost?.tug;
+  if (!tug) return;
+  const left = tug.next - 7 * DAY, moves = TUG_MOVES * HOUR, gone = now - left;
+  // She has not been out yet, or not since the captain kept her down.
+  if (left < tug.since + TUG_FIRST * HOUR - 1) {
+    const here = now - tug.since;
+    return here < moves ? { does: 'comes', share: share(here, 0, moves), until: tug.since + moves } : { does: 'loads', share: share(now, tug.since + moves, tug.next), until: tug.next };
+  }
+  if (gone >= 0 && gone < moves) return { does: 'goes', share: gone / moves, until: left + moves };
+  const back = left + TUG_TRIP * DAY;
+  if (gone >= 0 && now < back - moves) return { does: 'away', share: 0, until: back };
+  if (gone >= 0 && now < back) return { does: 'comes', share: share(now, back - moves, back), until: back };
+  return { does: 'loads', share: share(now, back, tug.next), until: tug.next };
+}
 
 /** Why a rock cannot be looked at from here, or nothing. */
 export function visitHold(game: Game, id: string) {
@@ -45,10 +75,11 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
   const store = deed && o && o.ready <= now ? bunker(game, deed) : undefined;
   const craft = game.craft.find((c) => c.away?.site === id && c.away.task !== 'survey');
   const stands = !!o && o.ready <= now;
+  const tug = deed && tugAt(deed, now);
   return {
     rock,
     rig: !o ? 0 : Math.max(0.001, share(now, o.ready - RIG_HOURS * HOUR, o.ready)),
-    drilling: stands && (!!work || (!!deed && leftIn(game, deed) > 0 && o!.pods < storeOf(deed))),
+    drilling: stands && (!!work || (!!deed && weekly(game, deed) > 0 && o!.pods < storeOf(deed))),
     pods: Math.floor(store?.pods ?? 0),
     store: deed && stands ? storeOf(deed) : 0,
     open: deed?.base?.rooms.slice(0, deed.base.cut).map((r) => r.id) ?? [],
@@ -57,6 +88,7 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
       name: craft.name, task: craft.away.task === 'core' ? 'core' : 'dig', share: share(now, craft.away.since, craft.away.until),
       hours: (craft.away.until - craft.away.since) / HOUR,
     },
+    tug: tug && tug.does !== 'away' && stands ? { name: tugName(id), does: tug.does, share: tug.share, pods: tug.does === 'comes' ? 0 : Math.min(tugLoad(deed!), tug.does === 'goes' ? o!.tug!.pods || tugLoad(deed!) : Math.floor(store!.pods)) } : undefined,
   };
 }
 
@@ -74,7 +106,15 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + hoursLeft(deed!.outpost!.ready - now);
   if (look.cutting) return 'The drill is on the ' + rooms[look.cutting.id].name.toLowerCase() + ' · opens in ' + hoursLeft(cutting(deed!)!.ready - now);
   if (craft?.away && look.craft) return craft.name + (look.craft.task === 'core' ? ' takes a core' : ' digs here') + ' · back in ' + hoursLeft(craft.away.until - now);
-  if (look.store) return deed!.state === 'empty' ? 'Worked out' : look.drilling ? 'The drill is running · ' + look.pods + ' of ' + look.store + ' pods in store' : 'The store is full · ' + look.pods + ' pods';
+  const tug = deed && look.store ? tugAt(deed, now) : undefined;
+  if (tug && !deed!.outpost!.tug!.rest) {
+    const name = tugName(look.rock.id), left = hoursLeft(tug.until - now);
+    return tug.does === 'comes' ? name + ' comes down · here in ' + left : tug.does === 'goes' ? name + ' goes up with the ore'
+      : tug.does === 'away' ? name + ' is away with the ore · back in ' + left : name + ' loads · leaves in ' + left;
+  }
+  if (look.store) return deed!.state === 'empty' ? (look.rock.solid ? 'The seam is dug out · a shaft reaches deep ore' : 'Worked out')
+    : !look.drilling ? 'The store is full · ' + look.pods + ' pods'
+    : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
   return find ? findWord(game, find) : look.rock.metres + ' m across · one turn in ' + spinWords(look.rock.spin);
 }
@@ -84,5 +124,15 @@ export function siteAlt(look: SiteLook) {
   return look.rock.name + ', ' + look.rock.metres + ' metres of rock over ' + (regions[look.rock.region].near === 'ceres' ? 'Ceres' : siteOf(look.rock.id)?.near ?? 'its world') + '. ' +
     (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
-    (look.craft ? ' ' + look.craft.name + ' is at work.' : '');
+    (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +
+    (look.tug ? ' ' + look.tug.name + ', the tug, ' + { comes: 'comes down.', loads: 'stands loading.', goes: 'goes up with ore.' }[look.tug.does] : '');
+}
+
+/** What the tug of a site is doing, in a line. */
+export function tugLine(game: Game, deed: Deed, now: number) {
+  const tug = deed.outpost!.tug!, at = tugAt(deed, now)!;
+  if (tug.rest) return 'Stays down. The ore is kept for us.';
+  const left = hoursLeft(at.until - now);
+  return 'Up to ' + tugLoad(deed) + ' pods a week to ' + marketOf(siteOf(deed.site)!).name + ' · ' +
+    (at.does === 'loads' ? 'leaves in ' + left : at.does === 'comes' ? 'here in ' + left : at.does === 'goes' ? 'just left' : 'back in ' + left);
 }

@@ -164,7 +164,8 @@ export const gameSchema = v.object({
       state: v.picklist(['held', 'empty']),
       loose: v.optional(v.boolean()),
       // An outpost rides beside its deed. A save from before there were any has none.
-      outpost: v.optional(v.object({ ready: n, pods: count, at: n, works: v.array(v.picklist(outpostWorks)), guardUntil: v.optional(n), seen: n })),
+      outpost: v.optional(v.object({ ready: n, pods: count, at: n, works: v.array(v.picklist(outpostWorks)), guardUntil: v.optional(n), seen: n,
+        tug: v.optional(v.object({ since: n, next: n, pods: count, cr: count, paid: v.optional(n), rest: v.optional(v.boolean()) })) })),
       base: v.optional(v.object({
         rooms: v.pipe(v.array(v.object({ id: v.picklist(roomIds), since: n, ready: n })), v.maxLength(roomIds.length)),
         cut: v.pipe(count, v.integer(), v.maxValue(roomIds.length)),

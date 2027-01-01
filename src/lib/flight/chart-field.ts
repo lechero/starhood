@@ -36,6 +36,8 @@ export interface FieldCraft extends FieldPlace {
   name: string;
   since: number;
   until: number;
+  /** She is at home there: she brings ore to the port and goes back. Picked as this mark, and drawn only while she is under way. */
+  haul?: string;
 }
 /** A fifth of an errand is the way out and a fifth the way back. Between them she works. */
 const LEG = 0.2;
@@ -43,6 +45,12 @@ const LEG = 0.2;
 export function craftAlong(craft: Pick<FieldCraft, 'since' | 'until'>, now: number) {
   const done = Math.max(0, Math.min(1, (now - craft.since) / Math.max(1, craft.until - craft.since)));
   return { share: Math.min(1, done / LEG, (1 - done) / LEG), home: done > 1 - LEG };
+}
+/** The same for one that is at home on a rock: from there to the port, and back again. Nothing while she lies there. */
+export function haulAlong(craft: Pick<FieldCraft, 'since' | 'until'>, now: number) {
+  if (now < craft.since || now > craft.until) return;
+  const { share, home } = craftAlong(craft, now);
+  return { share: 1 - share, home: !home };
 }
 export interface FieldPicture {
   regions: readonly FieldRegion[];

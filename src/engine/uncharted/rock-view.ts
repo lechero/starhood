@@ -17,7 +17,7 @@ import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
-import { makeCut, makePods, makeRig, makeRoom, PODS, stand, type RoomModel } from './rock-works';
+import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -220,12 +220,13 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     scene.add(root);
     const scale = roomScale(rock.metres);
     return {
-      rock, form, root, rig, pods, cut, wren, dust, spray, scale, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, rig, pods, cut, wren, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
         wren.dispose();
         skin.dispose();
+        this.tug?.flare.material.dispose();
         pods.dispose();
         loose.dispose();
         for (const d of [dust, spray]) {
@@ -291,7 +292,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const busy = !!craft && trip > 0.14 && trip < 0.86;
     if (working || look.cutting || busy) run += beat * (skip ? 15 : 3.4);
     s.rig.run(working ? run : 0);
-    s.pods.count = Math.min(PODS, look.pods);
+    // What the tug has on her back is no longer in the stack.
+    const tug = look.tug, laden = tug?.does === 'loads' ? Math.floor(tug.pods * clamp(tug.share * 1.15, 0, 1)) : (tug?.pods ?? 0);
+    s.pods.count = clamp(look.pods - (tug?.does === 'loads' ? laden : 0), 0, PODS);
     for (const id of look.open) {
       if (s.rooms.has(id)) continue;
       const { at, out } = form.door(id);
@@ -340,6 +343,26 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       const down = trip < 0.14 ? 1 - ease(trip / 0.14) : 0, gone = trip > 0.86 ? ((trip - 0.86) / 0.14) ** 2 : 0;
       s.wren.root.position.set(v.x - 2 * down + 120 * gone, v.y + 8 * down + 70 * gone, v.z + 17 * down + 75 * gone + (down ? 0.5 * Math.sin(clock * 0.8) : 0));
       s.wren.root.rotation.set(0.03 * down * Math.sin(clock * 0.6), -0.25 * Math.sin(Math.PI * Math.min(1, gone * 2)), 0.5 - 0.5 * down + 0.9 * gone);
+    }
+    // ── The tug: down beside the rig with an empty back, and up over the edge with a full one ──
+    if (tug && !s.tug) {
+      const flare = new Sprite(new SpriteMaterial({ map: dot, color: 0x9fd8ff, blending: AdditiveBlending, depthWrite: false, transparent: true }));
+      flare.position.set(-16, 0, 3.6);
+      s.tug = { ...makeTug(new Color(rockInks[look.rock.cls].edge).getHex()), flare };
+      s.tug.root.add(flare);
+      s.root.add(s.tug.root);
+    }
+    if (s.tug) s.tug.root.visible = !!tug;
+    if (tug && s.tug) {
+      const moves = tug.does !== 'loads' && !reduced, away = !moves ? 0 : tug.does === 'comes' ? (1 - tug.share) ** 2 : tug.share ** 2.2;
+      const side = tug.does === 'comes' ? -1 : 1;
+      // She stands on the open ground before the rig, where her load can be seen, and keeps clear of the tower on the way.
+      s.tug.root.position.set(2 + side * 130 * away, -21 + 45 * away, form.top + 0.1 + 95 * away + (moves ? 5 * Math.sin(Math.PI * Math.min(1, away * 3)) : 0));
+      s.tug.root.rotation.set(0, -side * 0.35 * Math.min(1, away * 4), 0.1 + 0.25 * Math.min(1, away * 3));
+      const burns = moves && side > 0 && away > 0.015;
+      s.tug.set(laden, burns, moves && away < 0.3);
+      s.tug.flare.visible = burns;
+      s.tug.flare.scale.setScalar(13 + 3 * Math.sin(clock * 23));
     }
     const bit = busy ? 1 : 0;
     s.dust.uniforms.flow.value = reduced ? 0 : working ? 0.75 : bit;
@@ -432,7 +455,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
       renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     }
     if (moving || settling || lighting || skip) return true;
-    return !reduced && (working || !!cut || raising || !!craft || look.open.includes('watch')) && 'ambient';
+    return !reduced && (working || !!cut || raising || !!craft || (!!tug && tug.does !== 'loads') || look.open.includes('watch')) && 'ambient';
   };
   return {
     render,

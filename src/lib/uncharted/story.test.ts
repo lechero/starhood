@@ -144,7 +144,7 @@ describe('U13: the story', () => {
     expect(orders(read).map((o) => o.id)).toEqual(['survey', 'core', 'file']);
     // The last chapter has no end, and the story can be left at any time.
     const last: Game = { ...read, story: { ...read.story!, chapter: 8, read: 8 } };
-    expect(orders(last).map((o) => o.id)).toEqual(['full', 'three', 'drive', 'vesta']);
+    expect(orders(last).map((o) => o.id)).toEqual(['tug', 'full', 'three', 'drive', 'vesta']);
     expect(advanceStory({ ...last, upgrades: { drive: 2 } }).story?.chapter).toBe(8);
     expect(leaveStory(read).story).toBeNull();
     expect(orders(leaveStory(read))).toEqual([]);

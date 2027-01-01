@@ -1,9 +1,10 @@
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { rockForm, roomScale } from '~/lib/uncharted/rock-form';
+import { TUG_LOAD_DOCKED } from '~/lib/uncharted/outposts';
 import { rockOf, rocksIn } from '~/lib/uncharted/rocks';
 import { roomIds } from '~/lib/uncharted/types';
-import { makeCut, makePods, makeRig, makeRoom, PODS, TOWER } from './rock-works';
+import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, TOWER, TUG_PODS } from './rock-works';
 
 const meshes = (root: Object3D) => {
   let n = 0;
@@ -44,6 +45,17 @@ describe('what stands on a rock', () => {
         room.glow(1);
       }
     }
+  });
+  it('is a tug that stands on her legs, with a place for the biggest load, and burns only when she flies', () => {
+    const tug = makeTug(0x889099);
+    tug.set(0, false, false);
+    const size = new Box3().setFromObject(tug.root.getObjectByName('Tug')!), bare = meshes(tug.root);
+    expect(size.min.z).toBeGreaterThan(-0.2);
+    expect(size.min.z).toBeLessThan(0.4);
+    expect(size.getSize(new Vector3()).x).toBeLessThan(32);
+    expect(TUG_PODS).toBe(TUG_LOAD_DOCKED);
+    tug.set(TUG_LOAD_DOCKED + 5, true, true);
+    expect(meshes(tug.root)).toBeGreaterThan(bare);
   });
   it('has a place for every pod it can show', () => {
     const pods = makePods(0x889099);

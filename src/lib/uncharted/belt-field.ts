@@ -1,7 +1,9 @@
 import type { FieldCraft, FieldPicture, FieldPlace, FieldRock, FieldState } from '../flight/chart-field';
 import { siteOf, type Site } from './claims';
 import { findsAt, prospectsOf } from './prospecting';
+import { tugName } from './outposts';
 import { rockInks } from './rock-look';
+import { tugTrip } from './rock-site';
 import { regions, regionsOf, rockOf, roundOf, type Region, type RegionId } from './rocks';
 import { cutting } from './rooms';
 import { roll, type Game } from './types';
@@ -52,6 +54,15 @@ function craftOn(game: Game, world: string): FieldCraft[] {
   });
 }
 
+/** The tugs on their runs between her rocks and the port she lies in. */
+function tugsOn(game: Game, world: string): FieldCraft[] {
+  if (!game.call || game.world !== world) return [];
+  return game.deeds.flatMap((deed) => {
+    const place = placeOf(deed.site), trip = tugTrip(deed, game.at);
+    return place && trip ? [{ name: tugName(deed.site), ...place, ...trip, haul: deed.site }] : [];
+  });
+}
+
 /** What the chart draws round a world, or nothing where there is no loose rock and no claim. */
 export function beltField(game: Game, world: string): FieldPicture | undefined {
   const rocks: FieldRock[] = [];
@@ -78,5 +89,5 @@ export function beltField(game: Game, world: string): FieldPicture | undefined {
     tag: tag(game, region),
   }));
   if (!list.length && !rocks.length) return;
-  return { regions: list, rocks, craft: craftOn(game, world) };
+  return { regions: list, rocks, craft: [...craftOn(game, world), ...tugsOn(game, world)] };
 }

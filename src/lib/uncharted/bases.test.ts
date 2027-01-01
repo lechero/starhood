@@ -79,7 +79,11 @@ describe('the rig', () => {
     const paper: Game = { ...stock(game, RIG), deeds: [{ site: 'haulani-rim', day: 0, price: 1_800, taken: 0, state: 'held' }] };
     expect(rigHold(paper, 'haulani-rim')).toMatch(/sends builders/);
     expect(rigHold({ ...stock(game, RIG), world: 'mars' }, id)).toMatch(/must lie at Ceres/);
-    expect(rigHold({ ...stock(game, RIG), deeds: [{ ...deedOf(game), state: 'empty' }] }, id)).toMatch(/worked out/);
+    // A solid rock is never done with: a shaft goes on where the seam stops. A heap of rubble is.
+    const spent = (rock: string): Game => ({ ...stock(game, RIG), deeds: [{ ...deedOf(game), site: rock, taken: 9_999, state: 'empty' }] });
+    expect(rigHold(spent(id), id)).toBeUndefined();
+    const heap = [1, 2, 3, 4, 5, 6].flatMap((seed) => rocksIn({ seed }, 'shallows')).find((rock) => rockOf(rock)!.site && !rockOf(rock)!.solid)!;
+    expect(rigHold(spent(heap), heap)).toMatch(/worked out/);
   });
 });
 
@@ -130,7 +134,7 @@ describe('a base in a rock', () => {
     expect(deedOf(there).base?.cut).toBe(2);
     expect(deedOf(there).taken).toBe(deedOf(once).taken);
   });
-  it('puts what was cut out in the bunker, and never digs more than the rock holds', () => {
+  it('puts what was cut out in the bunker, and goes on down to deep ore when the seam is dug out', () => {
     const { id, game } = rigged();
     const before = deedOf(game);
     const after = deedOf(withRoom(game, id, 'shaft'));
@@ -138,8 +142,8 @@ describe('a base in a rock', () => {
     const last: Game = { ...game, deeds: [{ ...before, taken: trueReserve(game, siteOf(id)!) - 2 }] };
     const done = withRoom(last, id, 'shaft');
     expect(leftIn(done, deedOf(done))).toBe(0);
-    expect(deedOf(done).state).toBe('empty');
-    expect(deedOf(done).outpost!.pods).toBe(before.outpost!.pods + 2);
+    expect(deedOf(done).state).toBe('held');
+    expect(deedOf(done).outpost!.pods).toBe(before.outpost!.pods + 2 + SPOIL);
   });
   it('does what each room says', () => {
     const { id, game } = rigged('long-drift');

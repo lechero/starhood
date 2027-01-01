@@ -11,12 +11,14 @@ export function CounterOrder(props: {
   price?: number;
   purse?: number;
   off?: string;
+  /** What Pip means: the key he speaks of is lit. */
+  meant?: boolean;
   onOrder: () => void;
 }) {
   const reason = () => props.off ?? (props.price !== undefined && props.purse !== undefined && props.price > props.purse
     ? cr(props.price - props.purse) + ' short' : undefined);
   return (
-    <button class="uc-order" disabled={!!reason()} onClick={() => props.onOrder()}>
+    <button class="uc-order" data-pick={props.meant} disabled={!!reason()} onClick={() => props.onOrder()}>
       <Icon name={props.icon} size={22} />
       <span>{props.label}
         <Show when={props.note}><small>{props.note}</small></Show>

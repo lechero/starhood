@@ -132,7 +132,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
 6. **Off the paper.** On the Belt board send the Wren to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
 7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
-8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then. The story leaves four suggestions: fill every room of the rock, own three claims, fit a tier 2 drive and call at Rheasilvia Works.
+8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The story leaves five suggestions: the tug, every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
 
 ## Earning in orbit
 
@@ -666,13 +666,14 @@ A claims office sends builders to a site you hold. The outpost stands in 12 hour
 | B | 2,400 cr |
 | A | 3,600 cr |
 
-Three works can be added at a claims office, each once:
+Four works can be added at a claims office, each once:
 
 | Work | Price | What it does |
 | --- | --- | --- |
 | A second drill | 900 cr | Digs 12 pods a day in place of 6. |
 | A bigger bunker | 800 cr | Holds 60 pods in place of 24. |
 | A beacon | 1,200 cr | The patrols hear it: a raided site counts as watched, and a watched one as quiet. |
+| An ore tug | 1,400 cr | Sells 8 pods a week at the nearest port, 16 with a dock, and keeps a third. You are paid at your next berth, wherever that is. |
 
 - **Bring up** what the bunker holds when she lies at the world of the site: Ceres for the ground and the drift, the port of its own world for a deep site. The pods go into the free part of the hold as your own goods, at no cost. Twenty pods take about three hours.
 - A full bunker waits for you. A run to Mars and back finds it full.
@@ -680,6 +681,21 @@ Three works can be added at a claims office, each once:
 - When room is made in a full bunker the drill starts again from that hour.
 - The outpost goes with the deed when you hand it back. Bring up the bunker first.
 - A deed from the table at Pallas Freehold gets its builders and its works from that table only.
+
+#### A tug on the ore run
+
+A full bunker stops the drill, and a run to Mars takes months. A tug sells for you in the meantime.
+
+- She comes down 8 hours after you order her, loads until 24 hours are up, and flies once a week from then on. She takes what is in the bunker, up to 8 pods, or 16 from a rock with a dock.
+- She sells at the port beside the site for two thirds of its list price, and the last third is hers. Ore you bring up yourself earns you all of it.
+- The money waits for you at every berth there is. Pip’s key says **Collect**, and so does the **Belt** board, which adds up what all your ground brings in a week. Handing back the deed pays it out too.
+- **Keep the ore** on the Belt board keeps her down when you want to fill the hold yourself. **Send her** starts her again the next day.
+- No tug flies where the port does not buy the ore.
+- Every rock has a tug with a name of its own. While one is under way she is on the chart as an amber arrow between her rock and the port. Tap her rock to open it on the board.
+
+#### A second rock, and a third
+
+One rock pays a few hundred credits a week, and its seam runs low. Pip brings up the next one when there is money for a claim and a rig and 1,500 cr are left over. He only looks for ore a tug can sell. He waits while your craft are out digging or freight is signed for. After the third rock he points at the vault and the watch room of each.
 
 ### Claim jumpers
 
@@ -736,21 +752,23 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 | Shaft | 1 machinery, 2 metals | 940 cr | 36 h | The way in. Every other room opens off it. |
 | Vault | 3 metals | 780 cr | 24 h | Holds 40 more pods, behind rock where jumpers cannot reach. |
 | Quarters | 2 food, 1 metal, 1 air filter | 1,120 cr | 48 h | Miners live in, on shares: 6 more pods a day. |
-| Dock | 2 machinery, 1 metal | 1,100 cr | 36 h | Ore comes up in a quarter of the time, and a Wren’s trips are a third shorter. |
+| Dock | 2 machinery, 1 metal | 1,100 cr | 36 h | Ore comes up in a quarter of the time, a Wren’s trips are a third shorter, and a tug takes twice the load. |
 | Watch room | 1 optics, 1 power cell | 620 cr | 24 h | Eyes on the lane: raided counts as watched, watched as quiet. |
 
-- A rig is an outpost: 6 pods a day into a bunker of 24, and it takes the same three works from a claims office. **Bring up** works the same way too.
+- A rig is an outpost: 6 pods a day into a bunker of 24, and it takes the same four works from a claims office. **Bring up** works the same way too.
 - Rooms need a solid rock and a rig that stands. The shaft comes first and one room is cut at a time. The drill goes on while you fly.
 - A rock under 180 m has space for two rooms beside the shaft, one under 350 m for three, and a bigger one for all four.
 - What is cut out to make a room is ore as well: 4 pods a room, if the store has space.
 - Jumpers can come to a watched or a raided region. They cannot reach what is in a vault.
+- **Deep ore.** The seam on the paper runs out, and a shaft goes on below it. What lies there is thin, but it does not end: 4 pods a week, 4 more with quarters and 4 more with a second drill. Platinum gives about a seventh of that. A rig without a shaft stops when the seam is gone, and starts again when you cut one.
+- A base and a tug bring in about 200 cr a week from deep hydrated ore with a shaft alone, and about 600 cr with quarters, a second drill and a dock. After a run to Mars and back that is a few thousand.
 - The drawing on the Belt board shows your rock cut open: the rig, the shaft and each room, and how far the drill has come.
 
 #### See it from outside
 
-Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. On a keyboard the arrows turn it, **1** to **7** pick what to look at, and **Esc** goes back to the ship.
+Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. With more than one rock round this world, the key with **1 / 3** on it goes to the next. On a keyboard the arrows turn it, **1** to **7** pick what to look at, **N** goes to the next rock and **Esc** goes back to the ship.
 
-Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way.
+Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
 ## Raiders
 
@@ -873,7 +891,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
-| Outposts, their works, claim jumpers and the guard | `outposts.ts` |
+| Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
 | What the keepers and the crew say | `words.ts` |
 | Crossing days and fuel for the boards | `legs.ts` |

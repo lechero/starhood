@@ -6,10 +6,10 @@ import { dig, digHold, knownRange, leftIn, recall, rockUnder, siteOf, trip } fro
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
-import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
+import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
 import { core, coreHold, errandHours, errandName, fileFee, findsAt, findWord, seenWords, survey, surveyHold, unseen, type FindRow } from '~/lib/uncharted/prospecting';
 import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
-import { visitHold } from '~/lib/uncharted/rock-site';
+import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
@@ -26,8 +26,8 @@ const shared = (holds: (string | undefined)[]) => holds.length > 1 && holds.ever
 const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 
 /** The mining desk: where to look, what was found, and what stands on the rocks that are hers. */
-export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore: (place: PlaceId) => void }) {
-  const { game, act, workOn, now, last, skipOn } = usePlay(() => props.deck, () => props.ui);
+export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore: (place: PlaceId) => void; office: (site: string) => void }) {
+  const { game, act, workOn, now, last, skipOn, watchOn } = usePlay(() => props.deck, () => props.ui);
   let list!: HTMLDivElement;
   const [said, setSaid] = createSignal<{ text: string; at: number; made: boolean }>();
   /** Pip waits for work under way, and skips to its end. */
@@ -57,6 +57,8 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   const packHere = () => !!game().call && towns[game().call!.town].places.includes('yard') && /drill pack/.test(noDig() ?? '');
   const noSurvey = createMemo(() => shared(fields().filter((region) => unseen(game(), region.id)).map((region) => surveyHold(game(), region.id))));
   const noCore = createMemo(() => shared(finds().filter((find) => !find.cored).map((find) => coreHold(game(), find.id))));
+  const tugs = createMemo(() => game().deeds.filter((deed) => deed.outpost?.tug));
+  const due = createMemo(() => earnings(game()));
   const out = createMemo(() => game().craft.map((craft, i) => ({ craft, i })).filter(({ craft }) => craft.away));
   /** Make a move. Work on a rock is shown on the rock itself. */
   function run(move: (game: Game) => Did, rock?: string) {
@@ -68,12 +70,15 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   function follow(step: Step) {
     if (step.at !== 'aboard') return props.ashore(step.at);
     if (step.move) return run((g) => doStep(g, step), step.move === 'survey' || step.move === 'recall' ? undefined : step.pick);
-    skipOn();
+    // What is worth waiting for on a rock in sight is worth seeing.
+    if (step.pick && inSight(step.pick)) watchOn(step.pick);
+    else skipOn();
   }
   // The chart needs the room the board takes. A region picked there opens it again. On a wide screen the outer regions
   // show beside the range that is fitted. A narrow one has to step back, though not so far that the orbits fade.
   function chart() {
     props.ui.setBoard(undefined);
+    props.ui.visit(undefined);
     const spread = matchMedia('(max-width:700px)').matches ? 550 : 450;
     props.deck.fitBand(spread * Math.max(...fields().map((region) => region.far)));
   }
@@ -106,6 +111,21 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </section>
       }</Show>
       <Show when={told()}><p class="uc-told" aria-live="polite">{told()}</p></Show>
+
+      <Show when={tugs().length}>
+        <section class="uc-payday" aria-label="What our ground earns">
+          <div>
+            <small>Our ground brings in</small>
+            <b>{cr(tugs().reduce((sum, deed) => sum + tugWeek(game(), deed), 0))} <i>a week</i></b>
+          </div>
+          <div>
+            <small>{due().cr ? due().pods + (due().pods === 1 ? ' pod' : ' pods') + ' sold, not paid yet' : 'Nothing waiting for us'}</small>
+            <Show when={due().cr} fallback={<b>{cr(0)}</b>}>
+              <button class="uc-deal" disabled={!game().call} title={game().call ? undefined : 'Paid at our next berth, at any port.'} onClick={() => run(collectPay)}>{game().call ? 'Collect ' : ''}{cr(due().cr)}</button>
+            </Show>
+          </div>
+        </section>
+      </Show>
 
       <Show when={warnings(game()).length}>
         <h3>Jumpers</h3>
@@ -149,7 +169,8 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       <Show when={rocks().length}>
         <h3>Your rocks</h3>
         <For each={rocks()} keyed={(deed) => deed.site}>{(deed) =>
-          <OwnRock game={game()} inSight={inSight(deed().site)} onSee={() => see(deed().site)} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()} />
+          <OwnRock game={game()} inSight={inSight(deed().site)} onSee={() => see(deed().site)} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()}
+            office={game().call && towns[game().call!.town].cabinet ? () => props.office(deed().site) : undefined} />
         }</For>
       </Show>
 
@@ -163,6 +184,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
                 <b>{siteOf(deed().site)!.name}</b>
                 <small>{goodsNames[siteOf(deed().site)!.ore]} · {deed().taken} pods out · {deed().state === 'empty' ? 'empty' : 'paper says ' + knownRange(game(), siteOf(deed().site)!).join(' to ')}</small>
                 <Bunker game={game()} deed={deed()} />
+                <Show when={deed().outpost?.tug}><small>{tugLine(game(), deed(), now())}</small></Show>
               </span>
               <Works game={game()} deed={deed()} said={!!noDig()} run={run} />
             </li>
@@ -249,9 +271,32 @@ function Bunker(props: { game: Game; deed: Deed }) {
   return (
     <Show when={bunker(props.game, props.deed)}>{(b) =>
       <small>
-        {b().building ? 'Outpost: the builders need ' + Math.ceil(b().hoursToStand) + ' h more' : 'Outpost: ' + b().pods + ' of ' + b().size + ' pods in the bunker · ' + b().rate + ' a day'}
+        {b().building ? 'Outpost: the builders need ' + Math.ceil(b().hoursToStand) + ' h more' : 'Outpost: ' + b().pods + ' of ' + b().size + ' pods in the bunker · ' + b().pace}
         {b().guarded ? ' · a cutter stands over it for ' + daysOf(Math.ceil(b().guardDays)) : ''}
       </small>
+    }</Show>
+  );
+}
+/** The tug on the ore run, or the way to get one. */
+function TugRow(props: { game: Game; deed: Deed; now: number; office?: () => void; run: (move: (game: Game) => Did, rock?: string) => void }) {
+  const id = () => props.deed.site;
+  const hold = createMemo(() => workHold(props.game, id(), 'tug'));
+  return (
+    <Show when={props.deed.outpost!.tug} fallback={
+      <button class="uc-room-row" disabled={!!hold() || !props.office} onClick={() => props.office?.()}>
+        <span><b>{works.tug.name}</b><small>{works.tug.does}</small>
+          <Show when={hold() ?? (props.office ? undefined : 'Ordered at a claims office.')}>{(why) => <small class="uc-why">{why()}</small>}</Show>
+        </span>
+        <em>{cr(works.tug.price)}</em>
+      </button>
+    }>{(tug) =>
+      <div class="uc-room-row" data-state="open">
+        <span><b>{tugName(id())}, our tug</b><small>{tugLine(props.game, props.deed, props.now)}</small></span>
+        <button class="uc-deal" onClick={() => {
+          const site = id(), rest = !tug().rest;
+          props.run((g) => restTug(g, site, rest));
+        }}>{tug().rest ? 'Send her' : 'Keep the ore'}</button>
+      </div>
     }</Show>
   );
 }
@@ -291,7 +336,7 @@ function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game
 }
 
 /** A rock of hers: cut open, with everything that can be done to it. */
-function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; run: (move: (game: Game) => Did, rock?: string) => void }) {
+function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; office?: () => void; run: (move: (game: Game) => Did, rock?: string) => void }) {
   const id = () => props.deed.site;
   const site = () => siteOf(id())!;
   const base = createMemo(() => baseOf(props.game, props.deed)!);
@@ -311,7 +356,7 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
       <header>
         <div>
           <b>{site().name}</b>
-          <small>{goodsNames[site().ore]} · {props.deed.state === 'empty' ? 'worked out' : knownRange(props.game, site()).join(' to ') + ' pods, ' + props.deed.taken + ' out'}{props.here ? '' : ' · at ' + townOn(site().near)?.worldName}</small>
+          <small>{goodsNames[site().ore]} · {b()?.deep ? 'deep ore, ' + props.deed.taken + ' pods out so far' : props.deed.state === 'empty' ? 'the seam is dug out' : knownRange(props.game, site()).join(' to ') + ' pods, ' + props.deed.taken + ' out'}{props.here ? '' : ' · at ' + townOn(site().near)?.worldName}</small>
         </div>
         <Works game={props.game} deed={props.deed} said={props.said} run={props.run} />
       </header>
@@ -328,12 +373,13 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
         </button>
       }>{(store) =>
         <div class="uc-store">
-          <span>{store().building ? 'The rig stands in ' + Math.ceil(store().hoursToStand) + ' h' : store().rate + ' pods a day'}</span>
+          <span>{store().building ? 'The rig stands in ' + Math.ceil(store().hoursToStand) + ' h' : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
           <b>{store().pods} / {store().size} pods</b>
           <div class="uc-level"><i style={{ width: (store().pods / store().size) * 100 + '%' }} /></div>
         </div>
       }</Show>
       <Show when={b() && !b()!.building}>
+        <TugRow game={props.game} deed={props.deed} now={props.now} office={props.office} run={props.run} />
         <Show when={base().rock.solid} fallback={<p class="uc-hint">A pile of rubble. The rig holds on, but a room would fall in.</p>}>
           <For each={base().rooms.filter((room) => room.state !== 'shut' || !base().full)} keyed={(room) => room.id}>{(room) =>
             <Show when={room().state === 'free' || room().state === 'shut'} fallback={

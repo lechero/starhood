@@ -195,7 +195,7 @@ export interface Call {
   rounds: number;
 }
 /** What can be added to an outpost: a second drill, a bigger bunker, a beacon. */
-export const outpostWorks = ['drill', 'bunker', 'beacon'] as const;
+export const outpostWorks = ['drill', 'bunker', 'beacon', 'tug'] as const;
 export type OutpostWork = (typeof outpostWorks)[number];
 /** A drill and a bunker left on a claim. It digs while she is away, in pods. */
 export interface Outpost {
@@ -209,6 +209,19 @@ export interface Outpost {
   guardUntil?: number;
   /** The last window jumpers were drawn for. */
   seen: number;
+  tug?: Tug;
+}
+/** A tug on the ore run of an outpost, and what she sold that is not paid out yet. */
+export interface Tug {
+  /** The second she took up the run, and the second she leaves next. */
+  since: number;
+  next: number;
+  /** Pods sold and credits earned since the last payday, and when that was. */
+  pods: number;
+  cr: number;
+  paid?: number;
+  /** The captain keeps the ore for now: she stays down. */
+  rest?: boolean;
 }
 /** Jumpers bound for a claim: the warning, and the second they arrive. */
 export interface Jump {
