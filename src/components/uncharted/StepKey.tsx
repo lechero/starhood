@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
 import { placeName, towns } from '~/lib/uncharted/towns';
@@ -58,12 +59,15 @@ export function StepKey(props: {
   /** It is done right here, on the counter in view. */
   here?: boolean;
   skip?: boolean;
+  /** Enter presses it as well. */
+  enter?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button class="uc-pip-action" title={props.title} data-idle={!!props.idle} data-here={!!props.here} data-skip={!!props.skip} onClick={() => props.onClick()}>
+    <button class="uc-pip-action" title={props.title} data-idle={!!props.idle} data-here={!!props.here} data-skip={!!props.skip} aria-keyshortcuts={props.enter ? 'Enter' : undefined} onClick={() => props.onClick()}>
       <i aria-hidden="true">{stepIcon(props.label, props.town)()}</i>
       <span>{props.label}</span>
+      <Show when={props.enter}><kbd aria-hidden="true">↵</kbd></Show>
       <Glyph name={props.skip ? 'faster' : 'right'} size={17} />
     </button>
   );

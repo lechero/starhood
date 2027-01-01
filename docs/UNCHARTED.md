@@ -10,13 +10,17 @@ In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the ad
 
 During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your own. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
-1. In **Papers**, choose **Take command**. Pip, Windfall’s ship AI, gives the first report in the lower left, with one key for the next step. Tap his portrait to fold his advice, and again to bring it back. On a phone the deck starts with the ship, Pip and the clock. The keys for the chart arrive with the first crossing, and two fingers zoom from the start.
+1. In **Papers**, your ship lies at Highport with the Earth behind her. Choose **Take command** and the view draws back from her to where you fly from. Pip, Windfall’s ship AI, gives the first report in the lower left, with one key for the next step. Beside his name stands the chapter, with a dash for each of its orders that lights up when it is done. Tap it to open the story. Tap his portrait to fold his advice, and again to bring it back. On a phone the deck starts with the ship, Pip and the clock. The keys for the chart arrive with the first crossing, and two fingers zoom from the start.
 2. Choose **Job board**. Pip has found two jobs for the Moon and lights up the one he means. Choose **Take job** for **Machinery for the slips**, then for **Survey team to the Moon**. They fit together. The round key beside **Take job** opens the details if you want to read them first. You decide whether to sign.
-3. Under **In hand**, choose **Load both**, then **Skip ahead**.
+3. Under **In hand**, choose **Load both**. The view goes to the cargo deck, where tugs bring the pods in and the arm puts them in the racks. It takes a few seconds, whatever the clock says, and **Skip** or **Esc** ends it sooner. With nothing left on the dock you are back at the job board.
 4. At the **Harbour office** one bill covers docking fees, wages, fuel and food for **Shackleton Port**. **Pay it all** settles it. You can also buy each on its own below it: **Fill the tanks**, **Add 1 tonne**, or stores for any port.
 5. Choose **Plot course**. The sheet shows the time, the fuel left and how early you arrive. **Execute** starts the crossing, **Preview** flies it on the chart first, and **Adjust** opens the burns. Pip checks the earliest deadline among the jobs loaded for that port.
-6. Pip talks you through the burn, the coast, the turn and the docking. Before the turn the ship waits for you: choose **Turn her round** in Pip’s bubble or on **Status** when you are ready. On later crossings she turns by herself. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
+6. The clamps let go and you see her off from below, under the station and the Ring, with Pip to talk you through the burn, the coast, the turn and the docking. The chapter’s page waits for the coast, when there is time to read it. Touch the view at any moment and it is yours again. Before the turn the ship waits for you: choose **Turn her round** in Pip’s bubble or on **Status** when you are ready. On later crossings she turns by herself. A port you have never been to is named as you come in. At Shackleton Port choose **Job board**, then **Hand over both**. The arm lifts the pods out while the pay slip lists what each job paid, with the tips, and what went into the purse. The next chapter opens after it.
 7. If the purse could not settle wages as she came in, they join the next bill.
+
+These scenes play until you have your first base, the chapter in which Pip stops leading. With reduced motion set on your device the view stands still in them.
+
+With a keyboard, **Enter** is Pip’s key. It takes you where he points, and a second press does what he means. You can play the whole first run with it.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
 
@@ -36,7 +40,7 @@ On desktop, counters open above Pip. Tap the ship button to switch departments. 
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
-Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Aboard, **Esc** closes the open board. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
+Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Aboard, **Esc** closes the open board. **Enter** is Pip’s key there as well. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
 
 ### Supplying the station
 
@@ -917,6 +921,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, deep ore, the tug and her takings, claim jumpers and the guard | `outposts.ts` |
 | The story's chapters and orders | `story-script.ts` |
+| The scenes of the first voyages | `shots.ts` for where the eye stands, second by second, and `src/engine/ship-shot.ts` for how a shot is played. `Moments.tsx` says when, `moments.ts` what a pay slip shows and how far Pip leads |
 | What the keepers and the crew say | `words.ts` |
 | Crossing days and fuel for the boards | `legs.ts` |
 | Casting off, berthing, wages, breakdowns | `game.ts` |

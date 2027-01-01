@@ -49,6 +49,7 @@ import { Advisor, Pip, StoryCard, tipWord } from './Pip';
 import { portStep } from '~/lib/uncharted/port-step';
 import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from './course';
 import { PortClock } from './PortFooter';
+import { LED, led, progress, quiet } from '~/lib/uncharted/moments';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
 import { StepKey } from './StepKey';
@@ -68,6 +69,7 @@ import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
 import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
+import { Moments } from './Moments';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
@@ -104,9 +106,6 @@ const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 // Keep the saved ledger kind compatible with voyages already in progress.
 const accountName = (kind: typeof ledgerKinds[number]) => kind === 'Berth' ? 'Docking fees' : kind;
 const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUpperCase() + world.slice(1);
-
-/** The chapters Pip leads through, up to her first base. From there the captain has an account of their own. */
-const LED = 7;
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
@@ -336,7 +335,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (ways.turn()) return { text: turnCall, close: true };
     // On the small jets there is nothing left to choose, and nothing to follow that is not on the screen.
     const jets = docking && props.deck.phaseLabel() === 'Docking';
-    return { text: jets ? berthing(course.target) : text, docking: docking && !jets, close: docking || moon };
+    return { text: jets ? berthing(course.target) : text, docking: docking && !jets, close: docking || moon, out: status.phase === 'accelerating' };
   });
   createEffect(
     () => game().log,
@@ -382,14 +381,14 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   };
   const view = () => props.deck.preview() ? 'preview' : props.deck.helm.shown() ? 'helm' :
     convoyPhase() ?? (props.deck.status().passage?.state === 'keeping' ? 'alongside' : message() ? 'radio' : landed() ? 'arrival' :
-    crossing() ? (crossing()!.close ? 'approach' : 'crossing') : 'deck');
+    crossing() ? (crossing()!.close ? 'approach' : crossing()!.out ? 'leaving' : 'crossing') : 'deck');
   const briefing = createMemo(() => {
     const g = game();
-    if (g.meeting || hunted(g) || g.signal || unread(g)) return false;
+    if (g.meeting || hunted(g) || g.signal || (unread(g) && quiet(g, props.deck.status().phase))) return false;
     if (leaving() && !props.deck.preview()) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
-    return !!convoyPhase() || view() === 'arrival' || view() === 'approach' ||
+    return !!convoyPhase() || view() === 'arrival' || view() === 'leaving' || view() === 'approach' ||
       // Up to the first base Pip keeps the next step in view at every berth. Folded, he stays folded there.
       (view() === 'deck' && !!g.call && !!g.story && g.story.chapter <= LED && !!ways.action());
   });
@@ -540,6 +539,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           mark={mark()} open={expanded()} held={briefing()} toggle={togglePip}
           whole={(game().story?.chapter ?? 9) <= 1} town={game().call?.town}
           purse={cr(game().purse)} ledger={() => board('ledger')}
+          chapter={progress(game())} story={() => board('story')}
           course={toggleCourse} courseOpen={props.deck.sheet() === 'course'} step={advice()}
           port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
         />
@@ -755,6 +755,21 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     const keys = (event: KeyboardEvent) => {
       if (props.ui.watching() || props.ui.dispatch() || document.querySelector('.uc-veil, dialog[open]')) return;
       if ((event.target as Element | null)?.closest?.('input,select,textarea')) return;
+      // Enter is Pip's key, aboard and in port. In port it goes to what he means, and the next press does that.
+      if (event.key === 'Enter' && !event.repeat && !(event.target as Element | null)?.closest?.('a,button,summary,[tabindex],[role]')) {
+        const seen = (key: string) => {
+          const found = document.querySelector<HTMLElement>(key);
+          return found?.checkVisibility({ visibilityProperty: true }) ? found : undefined;
+        };
+        const pips = seen('.uc-bubble .uc-pip-action[aria-keyshortcuts]');
+        // With a course on the table he is folded, and what he means is to go.
+        const launch = pips ? undefined : seen('.uc-launch:enabled');
+        if (!pips && !launch) return;
+        event.preventDefault();
+        event.stopPropagation();
+        launch?.focus({ preventScroll: true });
+        return pips?.click();
+      }
       if (!props.ui.ashore()) {
         // Aboard, Escape closes the board in front. Every other key is the deck's, or another ship's on her bridge.
         if (event.key !== 'Escape' || !props.ui.board() || bridge()) return;
@@ -801,7 +816,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       document.removeEventListener('keydown', hold);
     };
   });
-  // Give Pip the first word on the Moon. Other calls open Status on wide screens.
+  // While Pip leads he has the first word in port, over the picture. Later calls open Status on wide screens.
   createEffect(
     () => game().call?.since,
     (since, before) => {
@@ -811,7 +826,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       } else if (before === undefined) {
         // The game as it stands, read off the session: this is no place to track it.
         const g = props.deck.session().extra as Game;
-        if (g.tally.casts > 0 && !g.meeting && !moonArrival(g) && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('port');
+        if (g.tally.casts > 0 && !g.meeting && !led(g) && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('port');
       }
     },
   );
@@ -859,8 +874,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   // The page turns where the chapter ended, at a counter as well as aboard. A flight or a skip on show ends first.
   // Two pages never open on top of each other: after the sum of the first claim, chapter 6 waits until we are back aboard.
   const storyPage = createMemo(() => {
-    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.watching() || props.ui.dispatch()) return;
+    if (bridge() || game().meeting || hunted(game()) || props.ui.settling() || props.ui.skip() || props.ui.paid() || props.ui.watching() || props.ui.dispatch()) return;
     const page = unread(game());
+    // Nor does one stand in front of the way out, or of the way in.
+    if (page && !quiet(game(), props.deck.status().phase)) return;
     return page?.kind === 'chapter' && page.chapter.n === 6 && props.ui.ashore() ? undefined : page;
   });
   // A page of the story stops a clock that was running, and Carry on starts it again.
@@ -917,6 +934,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <>
       <RockVisit deck={props.deck} ui={props.ui} />
+      <Moments deck={props.deck} ui={props.ui} page={!!storyPage()} />
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>

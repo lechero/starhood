@@ -190,6 +190,35 @@ describe('her cargo deck', () => {
     deck.dispose();
   });
 
+  it('stands still while it is told to wait, and is done in the time it is given', () => {
+    const deck = make(), within = (seconds?: number) => {
+      deck.show([], 0, false);
+      deck.show(load(['machinery', 12]), 0, true);
+      deck.tick(0.01, false);
+      const orders = seconds ? { within: seconds } : {};
+      let t = 0;
+      while (shown(deck.root, 'Pod on the move').length && t < 60) {
+        deck.tick(0.05, false, orders);
+        t += 0.05;
+      }
+      return t;
+    };
+    const own = within();
+    expect(own).toBeGreaterThan(9);
+    expect(within(6)).toBeLessThan(7.5);
+    // It has a top speed, and it never dawdles.
+    expect(within(0.5)).toBeGreaterThan(2);
+    expect(within(500)).toBeLessThan(40);
+    deck.show([], 0, true);
+    deck.tick(0.05, false);
+    const pose = deck.pose();
+    for (let t = 0; t < 5; t += 0.05) expect(deck.tick(0.05, false, { waits: true })).toBe(false);
+    expect(deck.pose()).toEqual(pose);
+    expect(deck.tick(0.05, false)).toBe(true);
+    expect(deck.tick(0.05, true, { waits: true })).toBe(false);
+    deck.dispose();
+  });
+
   it('leaves everything standing when a yard only adds racks', () => {
     const deck = make();
     deck.show(load(['machinery', 8], ['cells', 3]), 0, false);

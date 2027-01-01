@@ -12,7 +12,9 @@ export interface PortStop {
   /** Work that ends on the way there, and is no reason to stop. */
   past?: number;
 }
-export interface Skip { from: number; until: number; speed: number; past?: number }
+/** Work that is filmed while the clock runs. */
+export type SkipScene = 'cargo';
+export interface Skip { from: number; until: number; speed: number; past?: number; scene?: SkipScene }
 
 // The port dial tracks the same UTC day as the voyage, wherever she berths.
 // A full turn takes 24 hours, with the moon uppermost at midnight.
@@ -71,6 +73,13 @@ export function portSkip(now: number, seconds: number, stop?: PortStop): Skip | 
   const until = Math.min(now + seconds, stop?.until ?? Infinity);
   if (!Number.isFinite(until) || !(until > now)) return;
   return { from: now, until, speed: (until - now) / 3, past: stop?.past };
+}
+
+/** Loading is there to be seen: the seconds it gets on the screen, by the hours it takes. 0 when there is nothing for the arm to lift. */
+export function loadingSeconds(g: Game, skip: Skip) {
+  if (!g.busy?.what.startsWith('Loading ') || g.busy.until !== skip.until) return 0;
+  if (!g.jobs.some((job) => job.loaded && job.pods && job.from === g.call?.town)) return 0;
+  return Math.min(10, Math.max(5, 4 + ((skip.until - skip.from) / HOUR) * 1.6));
 }
 
 export function remaining(seconds: number) {

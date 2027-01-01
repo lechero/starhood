@@ -84,7 +84,9 @@ export function clearOf(card: Box | undefined, view: Box): { x: number; y: numbe
   if (width > height * 1.2) {
     // She is about this long from her middle to either end.
     const half = height * 0.36;
-    if (card.top > y + half / 2 || card.bottom < y || card.right < x - half) return { x: 0, y: 0 };
+    if (card.top > y + half / 2 || card.bottom < y || card.right < x - half || card.left > x + half) return { x: 0, y: 0 };
+    // To the middle of what is left: to the right of a card on the left, and the other way about.
+    if (card.left + card.right > 2 * x) return { x: min(0, max(width * -0.2, (view.left + card.left) / 2 - x)), y: 0 };
     return { x: max(0, min(width * 0.2, (card.right + view.right) / 2 - x)), y: 0 };
   }
   return { x: 0, y: min(0, max(height * -0.2, card.top - y - width * 0.19)) };

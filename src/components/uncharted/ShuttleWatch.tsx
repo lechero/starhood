@@ -50,7 +50,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       if (!jump && !first) return;
       return {
         until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching,
-        finishSkip: jump ? finishSkip : undefined,
+        finishSkip: jump ? finishSkip : undefined, filmed: !!jump?.scene,
         focus: watching && focus() ? trip()?.cradle : undefined,
       };
     },

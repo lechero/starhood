@@ -5,6 +5,9 @@ import { musterLead } from '../../lib/uncharted/convoys';
 import { launchShuttle, shuttleOffers } from '../../lib/uncharted/shuttle';
 import { lying, ok } from '../../lib/uncharted/test-kit';
 import { newGame } from '../../lib/uncharted/game';
+import { payBerth } from '../../lib/uncharted/harbour';
+import { accept, board, load } from '../../lib/uncharted/jobs';
+import { readCard } from '../../lib/uncharted/story';
 import { createUi, usePlay } from './play';
 
 const key = 'starhood:uncharted:ashore';
@@ -62,6 +65,7 @@ it('charges the local rate for the fuel actually delivered and nothing for a clo
   const bunker = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(500);
   const deck = {
     status: () => ({ liveFuel: 400 }),
+    onShip: () => true,
     play: (move: (g: unknown) => unknown) => { game = move(game) as typeof game; },
     bunker,
   } as unknown as DeckFrame;
@@ -105,6 +109,7 @@ it('bounds a shuttle wait by convoy muster and leaves previews alone', () => {
   const deck = {
     played: () => ({ ...trip, convoy: { from: 'highport', to: 'shackleton', depart: musterLead + 1800 } }),
     status: () => ({ state: { elapsed: 0 } }),
+    onShip: () => true,
     preview: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
     pause,
   } as unknown as DeckFrame;
@@ -118,6 +123,35 @@ it('bounds a shuttle wait by convoy muster and leaves previews alone', () => {
   expect(ui.skip()?.until).toBe(1800);
   expect(ui.shuttlePaused()).toBe(true);
   expect(pause).toHaveBeenCalledWith(true);
+});
+
+it.each([true, false])('films a load while the view is on her, and only then (%s)', (onShip) => {
+  savedRoom('jobs');
+  const ui = open();
+  let game = ok(payBerth(readCard(lying())));
+  for (const id of ['first-machinery', 'first-survey']) game = ok(accept(game, board(game, 'highport', 12000).find((o) => o.id === id)!));
+  const deck = {
+    played: () => game,
+    status: () => ({ state: { elapsed: game.at } }),
+    onShip: () => onShip,
+    preview: () => false,
+    pause: vi.fn(),
+  } as unknown as DeckFrame;
+  const { watchLoad } = usePlay(() => deck, () => ui);
+  // With a job left on the dock there is something else to sign for first.
+  game = ok(load(game, 'first-machinery'));
+  watchLoad();
+  flush();
+  expect(ui.skip()).toBeUndefined();
+  game = ok(load(game, 'first-survey'));
+  watchLoad();
+  flush();
+  if (!onShip) return expect(ui.skip()).toBeUndefined();
+  const { scene, from, until, speed } = ui.skip()!;
+  expect(scene).toBe('cargo');
+  expect(until).toBe(game.busy!.until);
+  expect((until - from) / speed).toBeGreaterThanOrEqual(5);
+  expect((until - from) / speed).toBeLessThanOrEqual(10);
 });
 
 it('starts on pods and preserves the street or lift return path until boarding', () => {

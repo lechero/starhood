@@ -1,4 +1,4 @@
-import { createSignal, onSettled } from 'solid-js';
+import { createSignal, flush, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { stoodIn } from '~/lib/uncharted/game';
 import { convoyDrive } from '~/lib/uncharted/convoys';
@@ -10,7 +10,9 @@ import { isStationDoor, type Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
 import { pipStop } from '~/lib/uncharted/belt-advice';
 import { firstLoad } from '~/lib/uncharted/outposts';
-import { portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
+import { onDock } from '~/lib/uncharted/jobs';
+import { led, paySlip, type PaySlip } from '~/lib/uncharted/moments';
+import { loadingSeconds, portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { towns } from '~/lib/uncharted/towns';
@@ -71,6 +73,8 @@ export function createUi() {
   // What Pip or the chart points at: a site, a rock, a region, a pod of goods, a part.
   const [aim, setAim] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
+  // What a delivery paid, for as long as it is looked at.
+  const [paid, setPaid] = createSignal<PaySlip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
@@ -189,6 +193,8 @@ export function createUi() {
     setAim,
     skip,
     setSkip,
+    paid,
+    setPaid,
     shuttlePaused,
     pauseShuttle,
     selected,
@@ -262,6 +268,8 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
       made = true;
       // A move can be the very thing the story waited for.
       const next = advanceStory(d.game);
+      const slip = led(next) && deck().onShip() ? paySlip(state as Game, next) : undefined;
+      if (slip) ui().setPaid(slip);
       if (unread(next) && !unread(state as Game)) ui().holdPage(next.purse > (state as Game).purse ? 2000 : 900);
       return next;
     });
@@ -293,8 +301,17 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     // A tug that comes down, loads and goes up again is the longest thing to see.
     const watched = site ? { ...jump, speed: jump.speed * (firstLoad(game())?.site === site ? 0.25 : 0.7) } : undefined;
     if (watched) ui().holdPage((1000 * (jump.until - jump.from)) / watched.speed + 3800);
-    ui().setSkip(watched ?? jump);
+    // Loading is filmed too, with the arm at work, while the main view is on her.
+    const filmed = !site && deck().onShip() ? loadingSeconds(game(), jump) : 0;
+    ui().setSkip(watched ?? (filmed ? { ...jump, speed: (jump.until - jump.from) / filmed, scene: 'cargo' } : jump));
     return true;
+  }
+  /** With the last of it signed for, a captain whom Pip leads sees it come aboard at once. Later on there may be other things to do meanwhile. */
+  function watchLoad() {
+    flush();
+    const g = game(), stop = portStop(g);
+    if (!stop || !led(g) || !deck().onShip() || onDock(g).length || !loadingSeconds(g, { from: now(), until: stop.until, speed: 1 })) return;
+    skipAhead(stop.until - now(), stop);
   }
   /** Let time pass from any board: at a berth the clock plays it and stops at the next event, elsewhere it is a plain wait. */
   function passTime(seconds: number) {
@@ -351,7 +368,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, drive ?? (convoy?.to === to ? convoyDrive : undefined));
   }
-  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, watchOn, settleUp, plot };
+  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, watchLoad, passTime, skipOn, watchOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

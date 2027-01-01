@@ -37,7 +37,7 @@ import { makeShuttle, shuttleParts } from './lark';
 import { makeShuttleFlight } from './shuttle-flight';
 import { radiatorHeat } from './windfall-heat';
 import { stock, taken } from '../shelf';
-import { dressOf, hurtOf, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
+import { dressOf, hurtOf, windfallArm, windfallLook, windfallLookVersion, type CradleLook } from './windfall-look';
 
 // Windfall on the main view: the Magpie class hull, set in the 236-unit keel
 // frame the view flies Aurora in. On it ride what her game says of her: the
@@ -448,7 +448,7 @@ function make(dot: Texture): PlayerHull {
         timed = true;
         const flying = [
           fly(dt, still),
-          deck.tick(dt, still || burning || !hull.visible),
+          deck.tick(dt, still || burning || !hull.visible, windfallArm()),
           hull.visible && radiators.tick(dt, still),
         ].some(Boolean);
         vent.root.visible = hurt >= 3;

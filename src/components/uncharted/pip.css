@@ -62,6 +62,21 @@
   .uc-story[data-intro] .uc-go {min-height:44px;font-size:14px}
 }
 @media (max-width:480px) {.uc-story[data-page] header i {display:none}}
+/* Beside the card she is seen whole: the crew stands in a list, and the ship has the rest of the window. */
+@media (min-width:681px) and (min-height:511px) {
+  .sd > .uc-veil:has(.uc-roster) {
+    place-items:center start;padding:20px 20px 20px clamp(20px,5vw,84px);backdrop-filter:none;
+    background:linear-gradient(90deg,#03070dd9,#03070d80 42%,transparent 66%);
+  }
+  .uc-card.uc-story[data-intro] {width:min(430px,48vw);padding:18px 22px 0;gap:8px;background:linear-gradient(160deg,#10293df0,#0a1a2cf7)}
+  .uc-story[data-intro] footer {background:none}
+  .uc-roster h3 {margin:10px 0 8px;font-size:16px}
+  .uc-roster ul {grid-template-columns:1fr;gap:8px}
+  .uc-roster li {display:grid;grid-template-columns:64px minmax(0,1fr);gap:1px 12px;align-content:center}
+  .uc-roster .uc-face {grid-row:1/4;margin:0}
+  .uc-roster .uc-portrait {height:64px}
+  .uc-roster li small {align-self:end;line-height:1.2}
+}
 /* On an upright phone she is seen first: the crew is one row of faces under the ship. */
 @media (max-width:640px) and (orientation:portrait) {
   .sd > .uc-veil:has(.uc-roster) {
@@ -79,35 +94,31 @@
   .uc-roster b {font-size:12.5px;line-height:1.2}
   .uc-roster li small {font-size:9px;letter-spacing:.04em}
 }
-/* In landscape the introduction sits beside the watch, and Pip sits beside the ship. */
+/* In landscape as well: the card at the left with the crew as a row of faces, and the ship in the rest. */
 @media (min-width:550px) and (max-height:510px) {
-  .sd > .uc-veil:has(.uc-roster) {padding:8px max(10px,env(safe-area-inset-left))}
-  .uc-card.uc-story[data-intro] {grid-template-columns:31% 1fr;column-gap:18px;padding:14px}
+  .sd > .uc-veil:has(.uc-roster) {
+    place-items:center start;padding:8px 8px 8px max(10px,env(safe-area-inset-left));backdrop-filter:none;
+    background:linear-gradient(90deg,#03070dd9,#03070d80 48%,transparent 70%);
+  }
+  .uc-card.uc-story[data-intro] {width:min(440px,54vw);padding:12px 16px 14px;gap:6px;background:linear-gradient(160deg,#10293df0,#0a1a2cf7)}
   .uc-story[data-intro] header i {display:none}
-  .uc-story[data-intro] footer {position:static;padding:0;align-self:end}
-  .uc-roster {grid-area:1/2/5/3;align-self:center}
-  .uc-roster h3 {margin-top:0}
-  .uc-roster ul {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .uc-story[data-intro] footer {position:static;padding:4px 0 0;background:none}
+  .uc-roster h3 {margin:2px 0 6px;font-size:14px}
+  .uc-roster ul {grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .uc-roster li {text-align:center}
+  .uc-roster :is(q,small) {display:none}
+  .uc-roster h3 small {display:inline}
+  .uc-roster .uc-portrait {height:clamp(44px,18dvh,92px)}
+  .uc-roster b {font-size:11.5px;line-height:1.15}
 }
-@media (min-width:550px) and (max-height:510px) {
-  .uc-roster li {display:grid;grid-template-columns:40% 1fr;grid-template-rows:auto auto 1fr;column-gap:8px}
-  .uc-roster .uc-face {grid-row:span 3;margin:0}
-  .uc-roster .uc-portrait {height:clamp(88px,29dvh,125px)}
-}
-@media (min-width:550px) and (max-width:700px) and (max-height:510px) {
-  .uc-card.uc-story[data-intro] {gap:4px;padding-top:10px}
-  .uc-story[data-intro] h2 {font-size:20px}
-  .uc-story[data-intro] p {font-size:13px}
-  .uc-roster h3 {margin:4px 0 7px}
-  .uc-roster ul {grid-template-columns:1fr;gap:5px}
-  .uc-roster li {grid-template-columns:60px 1fr;gap:2px 9px}
-  .uc-roster .uc-portrait {height:60px}
-}
-@media (min-width:550px) and (max-width:700px) and (max-height:510px) {
-  .uc-card.uc-story[data-intro] {grid-template-columns:42% 1fr;column-gap:12px;padding:8px 10px}
-  .uc-roster h3 {margin-top:0}
-  .uc-roster li {grid-template-columns:54px 1fr}
-  .uc-roster .uc-portrait {height:54px}
+@media (min-width:550px) and (max-height:345px) {
+  .sd > .uc-veil:has(.uc-roster) {padding-block:4px}
+  .uc-card.uc-story[data-intro] {padding:6px 14px 10px;gap:4px}
+  .uc-story[data-intro] .uc-pip {height:34px}
+  .uc-story[data-intro] .uc-pip img {width:34px;height:34px}
+  .uc-story[data-intro] h2 {font-size:19px}
+  .uc-story[data-intro] p {font-size:12.5px;line-height:1.35}
+  .uc-roster .uc-portrait {height:48px}
 }
 
 /* Pip stays on the baseline. Only the speech bubble opens and closes. */
@@ -183,6 +194,24 @@
 }
 .uc-ai-brief p {margin-right:28px}
 .uc-pip-hide {position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;color:#afd2e7;border-radius:50%}
+/* One dash for each order of the chapter, lit when it is done. */
+.sd .uc-ai-brief .uc-pip-chapter {
+  position:relative;display:flex;align-items:center;gap:8px;max-width:calc(100% - 34px);height:18px;margin:0 0 5px;border-radius:6px;
+  &::after {content:"";position:absolute;inset:-13px -8px}
+  small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  span {display:flex;gap:3px;flex:none}
+  i {width:11px;height:3px;border-radius:2px;background:#5a8ba64d;transition:background .5s}
+  i[data-done] {background:#79eaff;box-shadow:0 0 6px #43d5ff80}
+  &:hover i:not([data-done]) {background:#5a8ba6a0}
+}
+/* With a keyboard at hand the key says so, where its arrow was. */
+.uc-pip-action kbd {
+  display:none;place-items:center;flex:none;width:24px;height:22px;border-radius:6px;color:#1b4a63;background:#ffffff52;font:700 13px/1 var(--font-sans);
+}
+@media (hover:hover) and (min-width:900px) {
+  .uc-ai-brief .uc-pip-action kbd {display:grid}
+  .uc-ai-brief .uc-pip-action kbd + svg {display:none}
+}
 .uc-pip-hide:hover {color:#fff;background:#71ccee22}
 .uc-brief-keys {display:flex;gap:7px;margin:10px -2px 0 -3px}
 .uc-brief-keys .uc-pip-action {flex:1;min-width:0}
@@ -210,7 +239,7 @@
 @media (max-width:600px),(max-height:500px) {
   .uc-ai-brief:has([data-idle]) {
     display:flex;align-items:center;gap:4px;padding:3px 3px 3px 12px;
-    :is(strong,.uc-brief-keys) {display:none}
+    :is(strong,.uc-brief-keys),.uc-pip-chapter.uc-pip-chapter {display:none}
     .uc-pip-hide {position:static;order:1;flex:none}
     p {flex:1;margin:7px 0}
   }
