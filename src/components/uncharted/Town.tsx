@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, flush } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
 import { listing, priceOf, sellBack, sellBackValue } from '~/lib/uncharted/claims';
 import { highportAdvice, type ShoreAdvice } from '~/lib/uncharted/highport';
@@ -353,6 +354,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
   };
 
+  useDeckWord('town');
+  useDeckWord('panel');
+  useDeckWord('hub', hub);
   return (
     <section ref={dialog} class="uc-town" data-office={!!place()} data-street={street() || map() ? "true" : "false"} data-map={map() ? 'true' : undefined}
       data-panel data-hub={hub()} style={{ '--ink': town().ink }} aria-label={label()}>

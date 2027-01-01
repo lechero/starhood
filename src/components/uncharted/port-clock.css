@@ -75,25 +75,25 @@
 .uc-town[data-street="true"] .uc-port-foot {background:linear-gradient(transparent,#08090c 68%)}
 
 @media (max-height:600px) and (orientation:landscape) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
+  .sd[data-hud][data-has-dock] .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
 }
 /* Upright, a sheet comes up from the bottom and the rail ends over that. */
 @media (max-height:600px) and (orientation:portrait) {
-  .sd[data-hud]:has(> .uc-shortcuts):not([data-sheet],[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
+  .sd[data-hud][data-has-dock]:not([data-sheet],[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
 }
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud][data-board]:has(> .uc-shortcuts) {--board-bottom:calc(var(--foot) + 106px)}
-  .sd[data-hud][data-board]:has(> .uc-port-clock) {--board-bottom:calc(var(--foot) + 148px)}
-  .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud][data-board][data-has-dock] {--board-bottom:calc(var(--foot) + 106px)}
+  .sd[data-hud][data-board][data-has-port-clock] {--board-bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud][data-has-port-clock]:not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
   /* With Skip ahead on Pip's card the clock is without it, and the rail has that height too. */
-  .sd[data-hud]:has(> .uc-port-clock):has(.uc-ai-brief [data-skip]):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 108px)}
+  .sd[data-hud][data-has-port-clock][data-has-advice][data-has-skip-advice]:not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 108px)}
 }
 
 /* The five ship controls open above the corner buttons on a narrow deck. */
 @media (max-width:950px) {
   #uc-stations {--spread:140deg;--lift:42px;translate:0 calc(-1 * var(--lift))}
   #uc-stations::before {bottom:0;mask-image:linear-gradient(black 76%,transparent)}
-  .sd:has(> .uc-port-clock) #uc-stations {--lift:100px}
+  .sd[data-has-port-clock] #uc-stations {--lift:100px}
 }
 /* On a phone the last of them stands right over the clock's readout. */
 @media (max-width:600px) {
@@ -102,24 +102,24 @@
 
 /* Both clocks read from the top down. In port, Skip ahead fits between
    the readout and the dial. In flight, the readout opens the speed tray. */
-.sd[data-hud]:has(> :is(.uc-town,.uc-port-clock,.uc-watch)) > .sd-time[data-chrono] {display:none}
-.sd[data-hud]:has(> .uc-shortcuts):not([data-focus],:has(> .uc-port-clock)) > .sd-time,
+.sd[data-hud]:is([data-has-town],[data-has-port-clock],[data-has-watch]) > .sd-time[data-chrono] {display:none}
+.sd[data-hud][data-has-dock]:not([data-focus],[data-has-port-clock]) > .sd-time,
 .uc-port-clock {
   --dial:68px;--lamp:#ffc079;--readout:13px;
   display:flex;flex-direction:column;align-items:center;justify-content:end;
   width:120px;height:auto;gap:4px;flex:none;padding:0;border:0;border-radius:0;
   background:none;box-shadow:none;color:#f9f8f6;touch-action:manipulation;
 }
-.sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,
+.sd[data-hud][data-has-dock]:not([data-focus]) > .sd-time,
 .sd > .uc-port-clock {
   position:absolute;inset:auto var(--edge-x) max(4px,env(safe-area-inset-bottom)) auto;
   z-index:6;pointer-events:auto;
 }
-.sd[data-hud]:has(> .uc-shortcuts)[data-tray=clock] > .sd-time {z-index:25}
-.sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time[data-running],
+.sd[data-hud][data-has-dock][data-tray=clock] > .sd-time {z-index:25}
+.sd[data-hud][data-has-dock]:not([data-focus]) > .sd-time[data-running],
 .uc-port-clock[data-running] {--lamp:#84f1ca}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time :is(.am-step,.am-clock .am-gauge,.am-clock b,.am-clock small) {display:none}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial,
+.sd[data-hud][data-has-dock] > .sd-time :is(.am-step,.am-clock .am-gauge,.am-clock b,.am-clock small) {display:none}
+.sd[data-hud][data-has-dock] > .sd-time .am-dial,
 .uc-play {
   position:relative;display:grid;place-items:center;flex:none;width:var(--dial);height:var(--dial);
   margin-block:calc(var(--dial) * .17);overflow:visible;
@@ -129,27 +129,27 @@
 .sd[data-hud] .sd-time .am-day-markers,
 .uc-play .am-day-markers {position:absolute;inset:-17%;width:134%;height:134%;pointer-events:none}
 .uc-play .am-face {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-dial:not(:disabled) .am-hub,
+.sd[data-hud][data-has-dock] > .sd-time .am-dial:not(:disabled) .am-hub,
 .uc-play i {
   position:absolute;inset:24%;display:grid;place-items:center;border-radius:50%;color:#1f1507;
   background:var(--lamp);box-shadow:0 0 12px color-mix(in srgb,var(--lamp) 36%,transparent);
 }
 .uc-play i svg {width:54%;height:54%}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock,
+.sd[data-hud][data-has-dock] > .sd-time .am-clock,
 .uc-port-clock .uc-time {
   display:flex;align-items:center;justify-content:center;align-self:center;
   gap:4px;width:100%;min-height:28px;height:28px;margin:0;padding:0 7px;white-space:nowrap;
   border:none;border-radius:14px;background:#0f1014da;color:#f1f0ec;box-shadow:none;
   font:570 var(--readout)/1 var(--font-mono);font-variant-numeric:tabular-nums;
 }
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock > span {display:block}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::after {
+.sd[data-hud][data-has-dock] > .sd-time .am-clock > span {display:block}
+.sd[data-hud][data-has-dock] > .sd-time .am-clock::after {
   content:"";width:6px;height:6px;border:solid var(--lamp);border-width:0 1.5px 1.5px 0;rotate:45deg;margin:-3px 1px 0 2px;
 }
 /* The two keys share a thumb's width of height: each takes the room on its own side. */
 .uc-port-clock :is(.uc-time,.uc-skip) {position:relative}
 .uc-port-clock .uc-time::before {content:"";position:absolute;inset:-16px -4px 0}
-.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::before {content:"";position:absolute;inset:-12px -4px -4px}
+.sd[data-hud][data-has-dock] > .sd-time .am-clock::before {content:"";position:absolute;inset:-12px -4px -4px}
 .uc-port-clock .uc-skip::before {content:"";position:absolute;inset:0 -4px -8px}
 .uc-time svg {color:var(--lamp);flex:none}
 .uc-skip {
@@ -166,18 +166,18 @@
 /* The dial is drawn small in a room, but it is as wide as a thumb to press. */
 .uc-play::before {content:"";position:absolute;inset:-5px;border-radius:50%}
 .sd .uc-play:not(:disabled):hover {background:#2e3037}
-.sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#2c2f35;color:white}
+.sd .uc-time:not(:disabled):hover,.sd[data-hud][data-has-dock] > .sd-time .am-clock:hover {background:#2c2f35;color:white}
 /* While Pip holds the key to skip ahead, the clock need not hold it too. */
-.sd[data-hud]:has(.uc-belt-pip [data-skip],.uc-ai-brief [data-skip]) > .uc-port-clock > .uc-skip {display:none}
+.sd[data-hud]:is([data-has-skip-belt],[data-has-skip-advice]):is([data-has-skip-belt],[data-has-skip-advice]) > .uc-port-clock > .uc-skip {display:none}
 @media (max-width:950px),(max-height:650px) {
-  .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,.uc-port-clock {--dial:54px;--readout:12px;width:108px;gap:2px}
+  .sd[data-hud][data-has-dock]:not([data-focus]) > .sd-time,.uc-port-clock {--dial:54px;--readout:12px;width:108px;gap:2px}
   .uc-skip {min-height:44px;padding:4px 0}
   .uc-skip span {font-size:11.5px}
   .uc-skip b {font-size:12px}
 }
 @media (max-height:500px),(max-width:360px) {
-  .sd[data-hud]:has(> .uc-shortcuts):not([data-focus]) > .sd-time,.uc-port-clock {--dial:46px;--readout:11px;width:96px}
-  .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock,.uc-port-clock .uc-time {padding:0 2px;gap:1px}
+  .sd[data-hud][data-has-dock]:not([data-focus]) > .sd-time,.uc-port-clock {--dial:46px;--readout:11px;width:96px}
+  .sd[data-hud][data-has-dock] > .sd-time .am-clock,.uc-port-clock .uc-time {padding:0 2px;gap:1px}
   .uc-skip span {font-size:11px;gap:2px}
 }
 .uc-skip-menu {
@@ -204,7 +204,7 @@
 
 /* Only the live sky, the minimized room and the clock stay in view. The
    dialog lives in the top layer, independent of the room's transform. */
-.sd[data-hud]:has(.uc-skip-view[open]) {
+.sd[data-hud][data-has-skip-view][data-has-skip-view] {
   /* The time lapse uses its own full-height station camera. */
   & > .sd-window {inset:0 !important}
   --mini:.18;--preview:min(calc(100dvh * var(--mini)),180px);
@@ -265,12 +265,12 @@
 .uc-restore:hover {border-color:#dfdcd4}
 .uc-restore:hover span {background:#363941}
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud]:has(.uc-skip-view[open]) {--mini:.22;--return-h:34px}
+  .sd[data-hud][data-has-skip-view][data-has-skip-view] {--mini:.22;--return-h:34px}
   .uc-restore span {font-size:12px;padding:4px 8px;gap:5px}
   .uc-skip-view > header {padding:10px 12px;gap:4px}
   .uc-skip-view strong {font-size:14px}
 }
 @media (max-width:640px) {
-  .sd[data-hud]:has(.uc-skip-view[open]) {--mini:.36;--preview:min(18dvh,154px)}
+  .sd[data-hud][data-has-skip-view][data-has-skip-view] {--mini:.36;--preview:min(18dvh,154px)}
 }
 }

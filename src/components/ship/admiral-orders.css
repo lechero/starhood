@@ -5,7 +5,7 @@
   border:1px solid #d2cfc742;border-radius:11px;background:#0f1115f2;box-shadow:0 6px 26px #0003;
   color:#e1dfdb;font:500 12px/1.3 var(--font-sans);scrollbar-width:thin;
 }
-.sd[data-admiral][data-focus] .ad-orders,.sd[data-admiral]:has(.vb-result) .ad-orders {display:none}
+.sd[data-admiral][data-focus] .ad-orders,.sd[data-admiral][data-has-result] .ad-orders {display:none}
 .sd[data-admiral] .ad-orders:not([data-open]) {width:140px}
 .ad-orders button {
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;
@@ -64,7 +64,7 @@
 .ad-orders .ao-prompt {white-space:normal;line-height:1.35;position:sticky;bottom:0;background:#3b3e45;color:#e6e3db;border-radius:0;font-size:11px}
 @media(max-width:1270px),(max-height:610px){
   .sd[data-admiral] .ad-orders {width:207px;top:calc(var(--battle-top) + 77px);max-height:calc(100% - var(--battle-top) - 128px);background:#0f1115fc}
-  .sd[data-admiral]:has(.vb-drawer) .ad-orders {display:none}
+  .sd[data-admiral][data-has-drawer] .ad-orders {display:none}
   .ad-orders .ao-title {min-height:33px;padding:5px 8px}
 }
 @media(max-width:580px){

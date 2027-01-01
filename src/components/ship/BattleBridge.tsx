@@ -3,6 +3,7 @@ import { Glyph } from '~/components/ui/icons';
 import { fighterGroups, priorities, selectedFlight, threatClass, type Priority } from '~/engine/fighter-command';
 import type { Instruction } from '~/engine/fleet-orders';
 import { clock, isRound, metresPerSecond as speed } from '~/engine/vessel-battle';
+import { useDeckWord } from './deck-words';
 import { AdmiralOrders, ReconOrders, OrderPrompt } from './AdmiralOrders';
 import { BattleIcon, contactClass } from './BattleIcon';
 import type { createBattleControls } from './VesselBattle';
@@ -209,6 +210,8 @@ export function BattleBridge(props: {
     ops().arm('Move');
     if (props.expanded !== undefined) expand(false);
   }
+  // The list of all orders says it itself.
+  useDeckWord('orders', () => !full() && expanded());
   return (
     <Show when={!full()} fallback={
       <AdmiralOrders controls={ops()} fit={props.overview} standDown={props.standDown} expanded={props.expanded} onExpand={props.onExpand} crew={() => setFull(false)} />

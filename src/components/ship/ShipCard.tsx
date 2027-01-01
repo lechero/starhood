@@ -1,6 +1,7 @@
 import { Show } from 'solid-js';
 import { EntryLink } from '~/components/ui/EntryLink';
 import { Glyph } from '~/components/ui/icons';
+import { useDeckWord } from './deck-words';
 import { DeckIcon } from './deck-icons';
 import { frontiersPage } from '~/engine/encyclopedia-links';
 import type { FleetObserver } from '~/engine/fleet-observer';
@@ -33,6 +34,8 @@ export function ShipCard(props: {
 }) {
   const ship = () => props.contact.ship;
   const range = () => norm(subtract(props.contact.status.state.position, props.from));
+  useDeckWord('pick');
+  useDeckWord('intercept', () => props.move || props.intercept);
   return (
     <section
       class="am-pick"
@@ -145,6 +148,7 @@ export function PlaceCard(props: {
   lookAt?: () => void;
   close: () => void;
 }) {
+  useDeckWord('pick');
   return (
     <section class="am-pick" aria-label={'Selected ' + props.name} style={{ '--ship': '#dad7d0' }}>
       <header>

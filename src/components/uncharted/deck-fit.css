@@ -46,12 +46,12 @@
 /* In the first chapter Pip leads, and a small screen shows the ship and what he says. The keys for the chart come with
    the first crossing. Two fingers zoom from the start. */
 @media (max-width: 680px), (max-height: 510px) {
-  .sd[data-hud]:has(> .uc-shortcuts[data-first]) :is(.am-zoom,.uc-view-key,[data-tool=jobs],.uc-view-key + button::after) {display:none}
+  .sd[data-hud][data-has-dock][data-has-first] :is(.am-zoom,.uc-view-key,[data-tool=jobs],.uc-view-key + button::after) {display:none}
 }
 
 /* A plotted route has no station picker. Keep status above the transfer
    and leave the zoom rail clear of the status buttons. */
-.sd[data-hud][data-route-lens]:is([data-sheet=course],[data-plan]:not([data-sheet],[data-board])):has(> .uc-shortcuts) {
+.sd[data-hud][data-route-lens]:is([data-sheet=course],[data-plan]:not([data-sheet],[data-board]))[data-has-dock] {
   & > .sb-hud {top:var(--am-top)}
   /* The course is already open. Drop its duplicate shortcut before
      truncating the port name on small screens. */
@@ -62,7 +62,7 @@
     --route-top:calc(var(--am-top) + 48px);
     /* Leave 200px for the route where possible, keeping Execute in reach. */
     &:not([data-list]) {--sheet-size:clamp(176px,100dvh - var(--shelf) - var(--route-top) - 200px,39dvh)}
-    &:not([data-list]):has(> .uc-course) {
+    &:not([data-list])[data-has-course] {
       /* Clear the 54px clock, its orbital markers and the time above it. */
       --shelf:calc(max(4px,env(safe-area-inset-bottom)) + 106px);
       --sheet-size:clamp(202px,100dvh - var(--shelf) - var(--route-top) - 168px, min(43dvh,318px));
@@ -101,48 +101,48 @@
 }
 /* Beside an open helm a phone on its side has no room for the words of the status bar, only for its icon. */
 @media (max-height:510px) and (orientation:landscape) {
-  .sd[data-hud][data-helm]:has(> .uc-shortcuts):not(:has(.vc[data-open])) > .sb-hud:has(> .uc-track) {display:none}
+  .sd[data-hud][data-helm][data-has-dock]:not([data-has-section][data-has-section]) > .sb-hud:has(> .uc-track) {display:none}
 }
 /* A notice of the deck hangs under the name of the ship: lower down it would lie across the dock or a counter's footer. */
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud]:has(> :is(.uc-shortcuts,.uc-town)) .sd-window .sd-zoom-notice:has([data-stop]) {top:calc(var(--edge-y) + 62px);bottom:auto}
+  .sd[data-hud]:is([data-has-dock],[data-has-town]) .sd-window .sd-zoom-notice:has([data-stop]) {top:calc(var(--edge-y) + 62px);bottom:auto}
 }
 /* On an upright phone the rail runs from the tools down to the clock, in every view. Pip's card opens beside it. */
 @media (max-width:600px) and (orientation:portrait) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {
+  .sd[data-hud][data-has-dock] .am-zoom {
     --rail-top:calc(var(--edge-y) + 56px);margin-block:0 auto;
   }
   /* The clock's time hangs over the shelf, so the list of destinations and the berth end above it, as the course does. */
-  .sd[data-hud]:has(> .uc-shortcuts) > .sd-console:not(.uc-course) {bottom:calc(var(--foot) + 106px)}
-  .sd[data-hud]:not([data-route-lens]):has(> .uc-shortcuts) > .uc-course[data-expanded] {bottom:calc(var(--foot) + 106px)}
+  .sd[data-hud][data-has-dock] > .sd-console:not(.uc-course) {bottom:calc(var(--foot) + 106px)}
+  .sd[data-hud]:not([data-route-lens])[data-has-dock] > .uc-course[data-expanded] {bottom:calc(var(--foot) + 106px)}
   /* With work under way its Skip ahead would hang over the sheet. It waits until the sheet is put away. */
-  .sd[data-hud]:has(> .sd-console[data-expanded],> .sd-nav[data-open]) > .uc-port-clock > .uc-skip {display:none}
-  .sd[data-hud][data-list]:has(> .uc-shortcuts) {--sheet-size:clamp(280px,52dvh,440px)}
-  .sd[data-hud]:has(> .uc-shortcuts) .sd-nav[data-open] {bottom:calc(var(--foot) + 106px);max-height:var(--sheet-size)}
+  .sd[data-hud]:is([data-has-console],[data-has-places]):is([data-has-console],[data-has-places]) > .uc-port-clock > .uc-skip {display:none}
+  .sd[data-hud][data-list][data-has-dock] {--sheet-size:clamp(280px,52dvh,440px)}
+  .sd[data-hud][data-has-dock] .sd-nav[data-open] {bottom:calc(var(--foot) + 106px);max-height:var(--sheet-size)}
   @media (min-height:600px) {
-    .sd[data-hud]:has(> .uc-shortcuts) .sd-nav {
+    .sd[data-hud][data-has-dock] .sd-nav {
       .sd-filters button {min-height:40px;min-width:44px}
       .sd-nav-head button,.ds-review {min-width:44px;min-height:44px}
     }
   }
   /* A low window has no room for the rail between the tools and the planner. Two fingers still zoom, and the way back stays. */
   @media (max-height:539px) {
-    .sd[data-hud]:has(> .uc-shortcuts):has(> .uc-course[data-expanded]) .am-zoom {
+    .sd[data-hud][data-has-dock][data-has-course][data-has-course] .am-zoom {
       visibility:hidden;
       .ad-back {visibility:visible}
     }
   }
   /* Two fingers still zoom behind the list. The rail would lie half under what we are doing. */
-  .sd[data-hud][data-list]:has(> .uc-shortcuts) .am-zoom {visibility:hidden}
+  .sd[data-hud][data-list][data-has-dock] .am-zoom {visibility:hidden}
   /* What we are doing stands beside it, from the left edge. */
-  .sd[data-hud]:has(> .uc-shortcuts):not([data-sheet],[data-board],:has(.vc[data-open])) > .sb-hud:has(> .uc-track) {
+  .sd[data-hud][data-has-dock]:not([data-sheet],[data-board],[data-has-section][data-has-section]) > .sb-hud:has(> .uc-track) {
     inset-inline:var(--edge-x) calc(var(--edge-x) + 52px);translate:none;width:auto;max-width:none;justify-items:start;
   }
 }
 /* Under way on an upright phone. One line says where we are bound; the purse has
    nothing to buy out there. The leg stands clear of the clock's readout. */
 @media (max-width:600px) and (orientation:portrait) {
-  .sd[data-hud]:has(> .uc-shortcuts):has(.am-leg) {
+  .sd[data-hud][data-has-dock][data-has-leg] {
     --leg-clear:162px;
     .uc-track .uc-track-purse.sb-track-go {display:none}
     .uc-track {max-width:100%}

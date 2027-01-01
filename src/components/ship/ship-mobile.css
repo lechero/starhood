@@ -35,7 +35,7 @@
   .sd-console[data-expanded] .sd-reset {
     display:flex; grid-column:1 / -1; min-height:36px; border-top:1px solid var(--line); border-radius:0;
   }
-  .sd:has(.sd-console[data-expanded]) .sd-zoom { visibility:hidden; }
+  .sd[data-has-console][data-has-console] .sd-zoom { visibility:hidden; }
   .sd-route { position:relative; padding-right:21px; min-width:0; cursor:pointer; }
   .sd-details {
     display:flex; position:absolute; inset:0;

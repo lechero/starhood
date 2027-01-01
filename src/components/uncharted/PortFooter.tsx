@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { ClockFace, DayMarkers } from '~/components/ship/FlightTime';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
@@ -120,7 +121,8 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   // A transparent modal leaves the room mounted at its current scroll position.
   // Its controls take focus until the clock stops or the captain returns.
   // The prospecting desk plays its own hours, and lies over all of this.
-  createEffect(() => !!skip() && !props.ui.prospect(), active => {
+  const playing = () => props.ui.prospect() ? undefined : skip();
+  createEffect(() => !!playing(), active => {
     if (active) orbit.showModal();
     else orbit.close();
   });
@@ -184,6 +186,8 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
       props.ui.pauseShuttle(false);
     };
   });
+  useDeckWord('filmed', () => playing()?.scene);
+  useDeckWord('skip-view', () => playing() && !playing()!.scene);
   return (
     <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
       {readout()}

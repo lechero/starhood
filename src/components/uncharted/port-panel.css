@@ -1,8 +1,8 @@
 @scope (:root) {
 /* The chart's own reading belongs to the chart: at a counter nobody zooms. */
-.sd[data-hud]:has(> .uc-town) > .sd-radii {display:none}
+.sd[data-hud][data-has-town] > .sd-radii {display:none}
 /* Counters float over the left side of the chart, or the bottom on portrait phones. */
-.sd[data-hud]:has(> .uc-town[data-panel]) {
+.sd[data-hud][data-has-town][data-has-panel] {
   --port-width:clamp(364px,30vw,456px);
   --port-left:var(--edge-x);--port-top:calc(var(--am-top) + 8px);--port-bottom:102px;
   --port-height:min(640px,100dvh - var(--port-top) - var(--port-bottom));
@@ -14,18 +14,18 @@
     .am-zoom {--rail-top:calc(var(--edge-y) + 48px);--rail-bottom:94px;height:auto}
   }
   @media (max-height:510px) and (min-width:540px) {
-    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
+    &:not([data-has-town][data-has-hub]) .am-zoom {display:none}
   }
   @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
     --port-width:min(460px,100% - var(--port-left) * 2);
     --port-top:22dvh;--port-height:min(60dvh,520px);
     /* The ship behind a counter is a view, not a chart. Pinching still zooms. */
-    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
-    &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:176px}
-    &:has(> .uc-town[data-hub] .uc-shore-pip[data-open]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:338px}
-    &:has(.uc-port-desk[open]) .am-zoom {display:none}
+    &:not([data-has-town][data-has-hub]) .am-zoom {display:none}
+    &[data-has-town][data-has-hub]:not([data-has-port-desk][data-has-port-desk]) .am-zoom {--rail-bottom:176px}
+    &[data-has-town][data-has-hub][data-has-shore-pip][data-has-shore-pip]:not([data-has-port-desk][data-has-port-desk]) .am-zoom {--rail-bottom:338px}
+    &[data-has-port-desk][data-has-port-desk] .am-zoom {display:none}
     /* Between the tools and Pip's line there is no height left for it. Folding him away brings it back. */
-    @media (max-height:540px) {&:has(> .uc-town[data-hub] .uc-shore-pip[data-open]) .am-zoom {display:none}}
+    @media (max-height:540px) {&[data-has-town][data-has-hub][data-has-shore-pip][data-has-shore-pip] .am-zoom {display:none}}
     .am-zoom::before {bottom:0}
     .am-zoom > button:last-of-type {display:none}
   }
@@ -155,7 +155,7 @@
 
 /* The preview follows the compact port, leaving the full sky to the skip.
    Keep the room mounted and its scroll area at the original size. */
-.sd[data-hud]:has(.uc-skip-view[open]) > .uc-town[data-panel][data-street] {
+.sd[data-hud][data-has-skip-view][data-has-skip-view] > .uc-town[data-panel][data-street] {
   --mini:.4;--preview:min(17dvh,158px);
   .uc-port-panel {align-self:start;margin-left:0;translate:0 calc(-1 * var(--port-top))}
   .uc-port-foot {visibility:hidden}

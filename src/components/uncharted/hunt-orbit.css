@@ -47,7 +47,7 @@
 }
 /* A wide deck has room for the strip beside the orders, and the chart takes what it leaves. */
 @media (min-width:1100px) and (min-height:621px) {
-  .sd[data-hud]:has(.uc-hunt[open] .uh-watch) {--raid-bottom:calc(296px + env(safe-area-inset-bottom))}
+  .sd[data-hud][data-has-raid][data-has-raid-watch][data-has-raid-watch] {--raid-bottom:calc(296px + env(safe-area-inset-bottom))}
   .uh-watch {grid-area:controls;place-self:end start;width:min(400px,(100vw - 480px) / 2 - 56px);margin:0}
 }
 @media (max-width:820px) {
@@ -79,7 +79,7 @@
   .uh-brief .uc-pip img {width:30px;height:30px}
   .uc-raid:has(.uh-brief) .ur-head {visibility:hidden}
   .uh-watch {width:calc(100% - 12px);margin:0;padding:5px 10px 3px;place-self:end;grid-area:plot}
-  .sd[data-hud]:has(.uc-hunt[open] .uh-watch) > .sd-window {inset:4px 0 56px calc(var(--rail) + 18px + env(safe-area-inset-left)) !important}
+  .sd[data-hud][data-has-raid][data-has-raid-watch][data-has-raid-watch] > .sd-window {inset:4px 0 56px calc(var(--rail) + 18px + env(safe-area-inset-left)) !important}
   .uc-hunt .ur-hulls {width:auto;min-width:0;max-width:158px}
   .uc-hunt .ur-hulls > div {gap:2px 6px}
   .uh-watch small {display:none}

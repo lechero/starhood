@@ -1,6 +1,7 @@
 import { For, Show } from 'solid-js';
 import type { GridReading } from '~/engine/admiral-local';
 import { admiralRange } from '~/engine/admiral-zoom';
+import { Says } from './deck-words';
 import type { LocalOrders } from './local-orders';
 import { gridShapes, type GridShape } from '~/engine/grid-formation';
 import { heightLimit } from '~/engine/local-command';
@@ -140,6 +141,9 @@ export function AdmiralLocal(props: {
         </div>
       </Show>
       <Show when={ops().enabled() && !(ops().active() && battle().hud().result)}>
+        <Says word="command" />
+        <Says word="command-aim" when={!!ops().draft() && !ops().boxing()} />
+        <Says word="command-group" when={(ops().grouped() || ops().editing()) && !ops().boxing()} />
         <div
           class="am-command"
           data-detail={ops().detail()}

@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import {
@@ -92,6 +93,7 @@ export function ConvoyOffice(props: {
     pick(keyOf(s));
     say(last());
   }
+  useDeckWord('port-desk');
   return (
     <dialog ref={dialog} class="uc-port-desk uc-convoys" aria-label={title()} onClose={() => props.close()}
       onClick={e => { if (e.target === dialog) dialog.close(); }}>

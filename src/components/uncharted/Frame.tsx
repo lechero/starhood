@@ -3,6 +3,7 @@ import { gaugeReading } from './gauge-reading';
 import { ShipKey, StationFan, type AdmiralSheet } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { Says } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import { built } from '~/lib/uncharted/engine-room';
 import { waitsAft } from '~/lib/uncharted/engine-desk';
@@ -697,6 +698,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const seats = shipSeats(game);
   return (
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
+      <Says word="dock" />
+      <Says word="first" when={chapterOf(game())?.n === 1} />
       <nav class="am-tools uc-bar" aria-label="Chart tools">
         <button
           data-tool="view"
@@ -740,6 +743,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </button>
       <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock &&
           (props.ui.skip() || (!props.deck.status().planning && portStop(game())))}>
+        <Says word="port-clock" />
         <PortClock deck={props.deck} ui={props.ui} room={boardTitle()} />
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts" data-first={chapterOf(game())?.n === 1}>
@@ -757,6 +761,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       </nav>
       <div class="sb-hud" data-open={props.ui.board() === 'log'}>
         <Show when={!expanded() && props.ui.board() !== 'log' && !berth()}>
+          <Says word="track" />
           <Show when={!props.deck.preview()} fallback={
             <div class="sb-track uc-track uc-preview" role="status">
               <Glyph name="orbit" size={17} />
@@ -820,6 +825,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         </Show>
       </div>
       <div class="am-dock uc-fan uc-crew-fan" data-berthed={ringed()} data-ring={back()}>
+        <Says word="berthed" when={ringed()} />
         <i class="uc-fan-ground" aria-hidden="true" data-over-chart={props.deck.fan.open() && !back()} />
         {props.deck.leg()}
         <ShipKey

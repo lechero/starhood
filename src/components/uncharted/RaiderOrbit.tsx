@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import { ShipKey } from '~/components/ship/AdmiralDock';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { actionPlot, zoomTo } from '~/engine/uncharted/skirmish-chart';
@@ -184,6 +185,8 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
     setExpanded(v => !v);
   }
 
+  useDeckWord('raid');
+  useDeckWord('berthed', () => { const p = picture(); return p && !p.done && !briefing(p); });
   return (
     <dialog class="uc-raid" ref={panel} aria-label="Raider encounter in Orbit"
       onCancel={e => { if (e.target === panel) { e.preventDefault(); setAuto(false); } }}

@@ -343,7 +343,7 @@
 .sd[data-admiral]:not([data-focus],[data-battle]) > :is(.sd-id,.sd-vectors),
 .sd[data-admiral]:not([data-focus],[data-battle]) .vf-fleet label,
 .sd[data-focus] > .vc,.sd[data-vessel][data-battle] > .vc,
-.sd:not([data-focus],[data-battle]):has(.vc[data-open]) .sd-dynamics {display:none;}
+.sd:not([data-focus],[data-battle])[data-has-section][data-has-section] .sd-dynamics {display:none;}
 
 @media (min-width:951px) and (min-height:601px) {
   .sd[data-vessel]:not([data-admiral]) .sd-dynamics,
@@ -351,12 +351,12 @@
   .sd[data-vessel]:not([data-admiral]) .sd-radii,
   .sd[data-admiral]:not([data-focus],[data-battle]) .sd-radii {left:calc(var(--pad) + 336px);top:calc(var(--pad) + 62px);}
   /* Keep the hull clear of an open sheet. */
-  .sd[data-vessel]:not([data-admiral],[data-focus],[data-map]):has(.vc[data-open]) .sd-window {left:calc(var(--pad) + 328px);}
+  .sd[data-vessel]:not([data-admiral],[data-focus],[data-map])[data-has-section][data-has-section] .sd-window {left:calc(var(--pad) + 328px);}
   /* Only reserve the command column while a sheet is being used. */
-  .sd[data-admiral][data-vessel]:has(.vc[data-open]):not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {left:calc(var(--pad) + 328px);}
+  .sd[data-admiral][data-vessel][data-has-section][data-has-section]:not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {left:calc(var(--pad) + 328px);}
   /* The chart ends at the column now, and heat and signal reaches run past
      its band. Fade it out at those edges instead of cutting it. */
-  .sd[data-admiral][data-vessel]:has(.vc[data-open]):not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
+  .sd[data-admiral][data-vessel][data-has-section][data-has-section]:not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
     --fade-left:44px;--fade-top:40px;--fade-bottom:40px;
     mask-image:linear-gradient(90deg,#0000,#000 var(--fade-left)),linear-gradient(#0000,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),#0000);
     mask-composite:intersect;
@@ -437,7 +437,7 @@
   .vc-stations svg {width:13px;height:13px;}
   /* An open sheet takes the whole left edge. The zoom tools return when it closes. */
   /* Not while the column itself is put away: a sheet left open must not take the battle's tools. */
-  .sd:not([data-focus],[data-battle]):has(.vc[data-open]) > .sd-zoom {display:none;}
+  .sd:not([data-focus],[data-battle])[data-has-section][data-has-section] > .sd-zoom {display:none;}
   .sd > .vc[data-open] {z-index:3;max-height:calc(100% - var(--hud-top) - var(--hud-bottom));}
   .vc-sheet {overflow-x:hidden;background:linear-gradient(125deg,#1c1e24,#0d0f13);}
   .vc-plan {grid-template-columns:84px minmax(0,1fr);gap:10px;}

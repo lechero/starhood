@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { cutRoom, baseOf, kitWords, raiseRig, rigHold } from '~/lib/uncharted/bases';
 import { doStep, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { dig, digHold, knownRange, leftIn, recall, rockUnder, siteOf, trip } from '~/lib/uncharted/claims';
@@ -128,6 +129,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     props.ui.visit(id);
   }
   const meant = (id: string) => props.step?.pick === id || props.ui.aim() === id;
+  useDeckWord('skip-belt', () => props.step && waiting(props.step));
   return (
     <div class="uc-scroll uc-belt" ref={list}>
       <Show when={props.step}>{(step) =>

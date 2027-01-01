@@ -1,5 +1,6 @@
 import { For, Repeat, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { BrandLockup } from '~/components/ui/brand';
 import { Glyph } from '~/components/ui/icons';
@@ -75,6 +76,7 @@ export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?:
   const [choice, setChoice] = createSignal<boolean>();
   const open = () => choice() ?? !!props.advice;
   const leads = () => !!(props.advice && (props.advice.door || props.advice.course || props.advice.skip || props.advice.local));
+  useDeckWord('shore-pip', open);
   return (
     <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-hint={!!props.advice} data-open={open()}>
       <PipFace open={open()} toggle={() => setChoice(!open())} />
@@ -149,6 +151,9 @@ export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<type
 /** Reading a page holds the flight keys. A portrait can still open above the page. */
 export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<typeof unread>>; onContinue: () => void }) {
   let dialog!: HTMLDialogElement;
+  const intro = () => props.card.kind === 'chapter' && props.card.chapter.n === 1;
+  useDeckWord('intro', intro);
+  useDeckWord('page', () => !intro());
   onSettled(() => {
     // Command was taken on the same card before the deck stood.
     if (pressed()) return props.onContinue();
@@ -194,6 +199,8 @@ export function Advisor(props: AdvisorProps) {
   const mark = createMemo(() => props.mark);
   const target = () => { const to = mark(); return to && previewDestination(to); };
   const label = () => { const to = mark(); return to && markLabel(to); };
+  useDeckWord('advice', () => props.open);
+  useDeckWord('skip-advice', () => props.open && props.step.skip);
   return (
     <section class="uc-advisor" data-expanded={props.open} data-held={props.held} aria-label="Pip, ship advisor">
       <PipFace open={props.open} toggle={() => props.toggle()} />

@@ -7,6 +7,7 @@ import type { DeckStatus } from '~/engine/ship-ports';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { formatPeriod } from '~/lib/astro/format';
 import { Glyph } from '~/components/ui/icons';
+import { useDeckWord } from './deck-words';
 
 export function LocalOrbits(props: {
   following: boolean;
@@ -116,6 +117,7 @@ export function OrbitalPicker(props: {
       }))
       .filter((group) => group.ships.length),
   );
+  useDeckWord('picker', () => fleet().length);
   return (
     <Show when={fleet().length}>
       <label class="vf-picker">

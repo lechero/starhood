@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { createSignal, For, onSettled, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { chapterIds, chapters, storyTitle } from '~/lib/story/script';
+import { useDeckWord } from './deck-words';
 import { SignalCard, StoryWork } from './StoryWork';
 import { StoryFleet } from './StoryFleet';
 import {
@@ -610,6 +611,7 @@ export function StoryTrack(props: {
   show: () => void;
   dismiss: (n: number) => void;
 }) {
+  useDeckWord('track', () => !props.open && props.view);
   return (
     <div class="sb-hud" data-open={props.open}>
       <Show when={!props.open}>

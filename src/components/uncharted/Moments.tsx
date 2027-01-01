@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { orderArm } from '~/engine/uncharted/windfall-look';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { landfall, led, type PaySlip } from '~/lib/uncharted/moments';
@@ -91,6 +92,7 @@ const COUNT = 1500;
 /** What a delivery paid, with the arm at work behind it. */
 function Payday(props: { slip: PaySlip; game: Game; close: () => void }) {
   const [share, setShare] = createSignal(0);
+  useDeckWord('filmed');
   const open = (dialog: HTMLDialogElement) => {
     queueMicrotask(() => { if (dialog.isConnected && !dialog.open) dialog.showModal(); });
   };

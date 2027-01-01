@@ -3,6 +3,7 @@ import { metresPerSecond as speed } from '~/engine/vessel-battle';
 import { byTouch, type Instruction } from '~/engine/fleet-orders';
 import { Glyph } from '~/components/ui/icons';
 import { clock } from '~/engine/vessel-battle';
+import { useDeckWord } from './deck-words';
 import type { createBattleControls } from './VesselBattle';
 import { BattleIcon } from './BattleIcon';
 
@@ -226,6 +227,7 @@ export function AdmiralOrders(props: {
     actions().arm(next);
     if (next && (patrol() ? matchMedia('(max-width: 700px)').matches : compact())) expand(false);
   }
+  useDeckWord('orders', open);
   return (
     <aside aria-label="Fleet orders" class="ad-orders" data-open={open()}>
       <button class="ao-title" aria-expanded={open() ? 'true' : 'false'} onClick={() => expand(!open())}>

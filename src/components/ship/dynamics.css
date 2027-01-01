@@ -38,7 +38,7 @@
 .fd-gauge i {position:absolute;height:100%;border-radius:4px;background:#77ead2;}
 .sd[data-dynamics] :is(.sd-tactical-key,.sn-heading,.sn-vector) {display:none;}
 @media (min-width:951px) and (min-height:601px) {
-  .sd:has(.sd-vectors) .sd-radii {left:calc(var(--pad) + 112px);top:calc(var(--pad) + 123px);}
+  .sd[data-has-vectors] .sd-radii {left:calc(var(--pad) + 112px);top:calc(var(--pad) + 123px);}
   .sd[data-dynamics]:not([data-focus]) .sd-window {left:175px;}
 }
 @media (min-width:951px) and (max-height:700px) {

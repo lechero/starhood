@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from 'solid-js';
 import { lookAhead, lookName, type Look, type LookGroup } from '~/engine/chart-look';
 import { Glyph } from '~/components/ui/icons';
+import { useDeckWord } from './deck-words';
 import { DeckIcon } from './deck-icons';
 import './look-bar.css';
 
@@ -36,6 +37,7 @@ export function LookBar(props: {
     </For>
   );
   let towards!: HTMLSelectElement;
+  useDeckWord('look');
   return (
     <div class="lb" role="group" aria-label="Look from one place towards another">
       <label title="The place in the middle of the view">

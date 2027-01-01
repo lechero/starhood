@@ -1,4 +1,5 @@
 import { For, Show, createMemo } from 'solid-js';
+import { useDeckWord } from '~/components/ship/deck-words';
 import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
 import { ShipKey, StationFan, type FanStation } from '~/components/ship/AdmiralDock';
@@ -198,6 +199,7 @@ export function StationHub(props: Pods & {
       icon: () => <Icon name="convoy" size={24} /> },
     { key: 'shuttles', label: 'Shuttles', title: 'Shuttle dispatch', ink: '#ffd98a', icon: () => <Icon name="wren" size={24} /> },
   ]);
+  useDeckWord('berthed');
   const pick = (service: Service) => ({ street: props.street, decks: props.decks, convoy: props.convoy, shuttles: props.dispatch })[service]();
   return (
     <div class="am-dock uc-fan uc-hub" data-berthed data-open={props.open} data-ring={props.open && props.turned}>

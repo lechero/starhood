@@ -5,7 +5,7 @@
 @keyframes uc-boot-come {from {opacity:0;transform:translateY(10px)}}
 @keyframes uc-boot-lift {to {opacity:0;transform:translateY(-18px) scale(.98)}}
 @scope (:root) {
-.sd:has(> .uc-boot-card) {z-index:9}
+.sd[data-has-boot] {z-index:9}
 .sd > div.uc-boot {position:absolute;inset:0;z-index:1}
 .uc-boot {
   display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;padding-bottom:290px;overflow:hidden;text-align:center;color:#f3f2f0;
@@ -28,14 +28,14 @@
 
 /* The opening card is for a new captain. Its double on the deck takes over without moving. */
 :scope[data-captain=back] .uc-boot-card {display:none}
-:scope:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {visibility:hidden}
+:scope:not([data-captain=back]) .sd[data-has-boot] > .uc-boot > :not(script) {visibility:hidden}
 .uc-boot-card .uc-face {pointer-events:none}
 /* The deck's own card is up, and her ship is not there yet: one welcome is enough. */
-.sd:has(dialog.uc-veil[open]) > .uc-boot[data-ready] > :not(script) {visibility:hidden}
+main.sd:is([data-has-page],[data-has-intro]):is([data-has-page],[data-has-intro]) > .uc-boot[data-ready] > :not(script) {visibility:hidden}
 :scope[data-served] .uc-veil .uc-story[data-intro=true] {animation:none}
 /* Pressed before the deck stood: the card makes way, and Pip has the word until the ship is there. */
 :scope[data-command] .uc-boot-card {pointer-events:none;animation:uc-boot-lift .3s ease-in both}
-:scope[data-command]:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {visibility:visible;animation:uc-boot-come .45s .16s ease-out backwards}
+:scope[data-command]:not([data-captain=back]) .sd[data-has-boot] > .uc-boot > :not(script) {visibility:visible;animation:uc-boot-come .45s .16s ease-out backwards}
 /* Nothing to zoom yet, and her name would run under these keys. */
 .sd > .uc-boot:not([data-seen]) ~ :is(.am-zoom,.sd-zoom) {visibility:hidden}
 @media (max-height:480px) {
@@ -46,7 +46,7 @@
   .uc-boot-pip img {width:66px;height:66px}
 }
 @media (prefers-reduced-motion:reduce) {
-  .uc-boot-pip::before,:scope[data-command]:not([data-captain=back]) .sd:has(> .uc-boot-card) > .uc-boot > :not(script) {animation:none}
+  .uc-boot-pip::before,:scope[data-command]:not([data-captain=back]) .sd[data-has-boot] > .uc-boot > :not(script) {animation:none}
   :scope[data-command] .uc-boot-card {opacity:0;animation:none}
   .uc-boot {transition:none}
 }

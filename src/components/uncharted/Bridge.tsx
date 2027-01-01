@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { PortFooter, ShipState } from './PortFooter';
 import type { DeckFrame } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import type { PassageQuote } from '~/engine/ship-session';
 import { facilityKey } from '~/lib/flight/ship-stations';
 import { callers, captainOf, orbitName, returnPort, type Captain } from '~/lib/uncharted/captains';
@@ -489,6 +490,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     };
   });
 
+  useDeckWord('town');
   return (
     <section ref={(el) => (screen = el)} class="uc-town uc-bridge" data-street="false" data-orbit="ship" data-service={service()}
       role="dialog" aria-modal="true" aria-label={'Aboard ' + ship().name} tabindex={-1} style={{ '--ink': '#d8d5cd' }}>

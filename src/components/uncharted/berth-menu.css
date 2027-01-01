@@ -290,7 +290,7 @@
 }
 #uc-keepers button:is(:hover,:focus-visible) .uc-pod-host img {translate:-50% -2%;scale:1.05}
 @media (max-width:940px) {
-  .sd[data-tray=ship]:has([data-berthed]) > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
+  .sd[data-tray=ship][data-has-berthed] > :is(.uc-shortcuts,.sd-time,.uc-port-clock) {visibility:hidden}
 }
 @media (max-width:950px),(max-height:600px) {
   .uc-fan {--hub-open:.28}

@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { HelmApproachProps } from '~/components/ship/deck-frame';
+import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
 import { duration } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
@@ -47,6 +48,7 @@ export function HelmApproach(props: HelmApproachProps) {
     }, 120);
     return () => { clearTimeout(timer); worker?.terminate(); };
   });
+  useDeckWord('helm-approach');
   return (
     <section class="hh uc-helm-approach" aria-label="Helm approach">
       <header><button aria-label="Back to helm" onClick={() => props.close()}><Glyph name="left" /></button>

@@ -262,7 +262,7 @@
 @media (max-width:430px) and (orientation:portrait) {
   .uc-ai-brief {bottom:calc(100% + 50px)}
   /* The clock grows by a key when the port has work under way. */
-  .sd[data-hud]:has(> .uc-port-clock > .uc-skip):not(:has(.uc-ai-brief [data-skip])) .uc-ai-brief {bottom:calc(100% + 97px)}
+  .sd[data-hud][data-has-port-clock][data-has-port-clock]:not([data-has-advice][data-has-skip-advice]) .uc-ai-brief {bottom:calc(100% + 97px)}
 }
 @media (max-width:475px) {
   .sd[data-hud] .uc-shortcuts [data-tool=couple] {position:absolute;bottom:calc(100% + 8px);left:0;width:auto;padding-inline:12px}
@@ -276,9 +276,9 @@
 }
 /* Leave the course progress readable above the helm. */
 @media (max-width:1319px) {
-  .sd:has(.am-leg) .uc-ai-brief {bottom:calc(100% + 66px + var(--dock) - var(--pip-size))}
+  .sd[data-has-leg] .uc-ai-brief {bottom:calc(100% + 66px + var(--dock) - var(--pip-size))}
 }
 @media (max-width:820px) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-leg {bottom:calc(100% + 20px)}
+  .sd[data-hud][data-has-dock] .am-leg {bottom:calc(100% + 20px)}
 }
 }

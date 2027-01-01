@@ -43,7 +43,7 @@
   position:absolute; inset:0; width:100%; height:100%; min-width:0; padding:0; border:0; opacity:0; cursor:pointer;
 }
 .ts-reading:has(select:focus-visible) { outline:2px solid var(--cyan); }
-.sd[data-focus] .sd-time, .sd:has(.sd-console[data-expanded]) .sd-time { display:none; }
+.sd[data-focus] .sd-time, .sd[data-has-console][data-has-console] .sd-time { display:none; }
 
 @media (min-width:951px) and (max-width:1530px) {
   .sd .sd-modes button { gap:5px; padding-inline:10px; }
