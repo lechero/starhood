@@ -49,6 +49,8 @@ const PLOT_STOPS = [
 ] as const;
 // How far short of that chart it ends. The step across is hardly a change of scale.
 const PLOT_SEAM = 1.08;
+// The Fleet stop stands this much inside the Orbit stop.
+const PLOT_INSIDE = 1.25;
 /** Down to two figures, to read well on the ruler. */
 function tidy(km: number) {
   const step = 10 ** (Math.floor(Math.log10(km)) - 1);
@@ -58,7 +60,17 @@ const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
 export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Sol';
-export type SmartFit = { name: SmartView; position: number; log: number; range: string };
+export type SmartFit = {
+  name: SmartView;
+  position: number;
+  log: number;
+  range: string;
+  /** The closer picture under the same name, for a second press on the stop. */
+  near?: SmartFit;
+};
+/** Where a press on a stop goes: on it already, to the closer picture of that stop, and from there back out. */
+export const pressed = (fit: SmartFit, position: number) =>
+  fit.near && Math.abs(fit.position - position) < 1e-6 ? fit.near : fit;
 // Where a zoom stands, on any ruler: its range, and for a close-up the distance
 // of the hull lens, which is measured in lengths of the ship and not in km.
 /** `chart` where the Fleet view has the same range, and the orbital chart was the one on screen. */
@@ -161,6 +173,8 @@ export function admiralZoom(
   charted = false,
   /** She is at no world. Another than her own may have the chart. */
   adrift = hostDistance > orbit.stations,
+  /** Where she leads no formation, the Fleet view opens on a plot of this range. */
+  plotKm = 0,
 ) {
   // At interplanetary distances a plotted leg is a useful scale between
   // the station system and all of Sol. Leave moon hops on the local chart.
@@ -272,7 +286,14 @@ export function admiralZoom(
     const range = name === 'Ship' ? levels[1].range : admiralRange(km, units);
     return { name, position, log, range };
   }
-  fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || fleetKm), fit('Orbit', orbitKm));
+  // The stops stay in their order down the rail: Orbit is always a step wider than the plot opens.
+  // Out between two worlds that is as much of the system as the plot wants.
+  const plotRoom = plotted ? Math.min(spans[edge], (adrift ? Math.max(orbitKm, orbit.system) : orbitKm) / PLOT_INSIDE) : 0;
+  const close = fit('Fleet', sceneKm || fleetKm);
+  const open = Math.min(plotKm, plotRoom);
+  const opens = open > fleetKm;
+  fits.push(fit('Ship', spans[1]), opens ? { ...fit('Fleet', open), near: close } : close);
+  fits.push(fit('Orbit', opens ? Math.max(orbitKm, open * PLOT_INSIDE) : orbitKm));
   if (legKm) fits.push(fit('Leg', legKm));
   if (courseKm > 0) fits.push(fit('Route', Math.max(orbit.stations, courseKm)));
   fits.push(fit('Sol', SOLAR_MAX));
@@ -366,8 +387,8 @@ export function admiralZoom(
     return to;
   }
   const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
-  function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION, overview = 0) {
-    return overviewKm !== overview || fleetKm !== companyKm || waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
+  function needsUpdate(distance: number, battleKm: number, localKm = 0, companyKm = ADMIRAL_FORMATION, overview = 0, framed = plotKm) {
+    return plotKm !== framed || overviewKm !== overview || fleetKm !== companyKm || waypointKm !== localKm || engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
   return {
     levels,
@@ -378,6 +399,8 @@ export function admiralZoom(
     chartNear,
     solarNear,
     legKm,
+    plotKm,
+    plotRoom,
     solarStep,
     edge,
     read,

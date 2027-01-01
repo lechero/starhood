@@ -113,6 +113,8 @@ export interface HelmChart {
   box?: Box;
   /** Whether the chart already marks a ship or a station, by its key. */
   marked?(to: string): boolean;
+  /** Whether the chart names that ship itself, and says there what the helm has to say of her. */
+  named?(to: string): boolean;
   /** Let a mark of the helm's be picked as that ship or station. */
   hit?(to: string, p: Point, side: number): void;
   /** Name a point clear of everything already named. False where there was no room at that distance. */
@@ -931,7 +933,9 @@ export function drawHelmMarks(ctx: CanvasRenderingContext2D, ink: HelmInk, chart
         }
       ctx.stroke();
       ctx.lineWidth = 1.5;
-      name(chart, p, target.name, color, 19, 'helm/target', { text: target.note, color: '#e4e2de' });
+      // One ship has one name.
+      if (!target.to || !chart.named?.(target.to))
+        name(chart, p, target.name, color, 19, 'helm/target', { text: target.note, color: '#e4e2de' });
     }
   }
   const { thrust } = ink;

@@ -2,12 +2,16 @@ import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { admiralRange, type DistanceUnit } from '../lib/astro/admiral-distance';
+import { sensorTag, sourceInk } from '../lib/flight/orbit-sensors';
 import { ramp } from './aurora/flight-physics';
+import { ringDash } from './contact-plate';
+import type { Brief, Sighted } from './plot-brief';
+import { spell } from './plot-motion';
 import { fleetKey, fleetPositions, unitOf } from './capitals';
 import { SHOWN } from './chart-viewport';
 import { atWorld, MARKED_RING, orbitScale, type localFrame } from './ship-local';
 import { lookAhead, type FleetContact } from './harbour';
-import { CROWDED, rimShare, type RangePlot } from './range-plot';
+import { CROWDED_FAR, rimShare, type RangePlot } from './range-plot';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
 import { sailsWith, taskShip } from './task-force';
@@ -17,6 +21,7 @@ import { authorityFor } from './vessel-roster';
 import { sensorPicture } from './vessel-signature';
 
 type Local = ReturnType<typeof localFrame>;
+type Tell = <T extends Sighted>(marks: readonly T[]) => { mark: T; brief: Brief }[];
 type Point = { x: number; y: number };
 
 /** Who found no room on a screen, where that was, and for how many pictures it is not tried again. */
@@ -47,6 +52,8 @@ export function fleetCompass(
   plot?: RangePlot,
   /** The ships on runs of their own about that world. */
   runs: readonly FleetContact[] = [],
+  /** What to say of each, for a captain who commands none of them, and how much ink those past the rim have. */
+  told?: { brief: Tell; past: number },
 ) {
   const ring = s.orbitFor(host);
   const own = subtract(s.state.position, ring.position);
@@ -68,7 +75,9 @@ export function fleetCompass(
   };
   const ours = (ship: Parameters<typeof fleetKey>[0]) =>
     authorityFor(ship) === 'command' || !!taskShip(s.force, ship);
-  const marks = [
+  // The tugs, shuttles and couriers about a station are not here. They have no place among her contacts:
+  // her sensors keep no track of them, and the orbital chart draws them as the traffic of the world.
+  const sights = [
     ...fleetPositions(s, ring).map(({ ship, offset, tangent, period }) => ({
       ship, offset, tangent, velocity: moved(tangent, TAU / period),
     })),
@@ -119,14 +128,21 @@ export function fleetCompass(
         set: placed === 1 && share <= 1,
         below: placed > 0.5 && delta[2] < 0,
         command,
-        // A ship that is not hers to command has no place round the rim, and
-        // neither has one a world away.
-        shown: command && km <= reach ? 1 : rimShare(share),
+        // For an admiral a ship of no command has no place round the rim, and
+        // neither has one a world away. A captain commands none of them, and
+        // sees every ship that the orbital chart has for the same sensors.
+        shown: told ? Math.max(rimShare(share), told.past) : command && km <= reach ? 1 : rimShare(share),
+        brief: undefined as Brief | undefined,
       };
     })
     // From open space the ships about a world are all under the mark of that world.
-    .filter(({ x, y, shown }) => shown > 0 && !(far && Math.hypot(x - far.x, y - far.y) < CROWDED))
+    .filter(({ x, y, shown }) => shown > 0 && !(far && Math.hypot(x - far.x, y - far.y) < CROWDED_FAR))
     .sort((a, b) => Number(b.command) - Number(a.command) || a.km - b.km);
+  const marks = !told ? sights : told.brief(sights).map(({ mark, brief }) => {
+    // Who is only named is drawn smaller than who is written out.
+    const part = 0.8 + 0.2 * brief.weight;
+    return { ...mark, brief, size: mark.size * part, r: mark.r * part };
+  });
   const fixed = [
     { x: 0, y: 0, r: dial.radius * (plot ? 0.75 - 0.5 * plot.dome : 0.75) },
     ...nearby.map((p) => ({ x: p.x, y: p.y, r: p.station ? dial.radius * 0.32 : 12 })),
@@ -173,15 +189,38 @@ export function fleetCompass(
 
 type Contact = ReturnType<typeof fleetCompass>[number];
 
-export function fleetCallout(p: Contact, opacity = 1, picked?: string, units?: DistanceUnit): ProximityMark {
+/** What is said under the name of a contact that is written out. */
+export function contactNote({ km, brief }: Pick<Contact, 'km' | 'brief'>, units?: DistanceUnit, brevity = false) {
+  const range = admiralRange(km, units);
+  if (!brief) return range;
+  const { closing, pass } = brief;
+  if (pass) return range + ' · ' + (brevity ? '' : 'nearest ') + admiralRange(pass.km, units) + ' in ' + spell(pass.seconds);
+  if (Math.abs(closing) < 0.005) return range + ' · holding';
+  return range + ' · ' + (closing > 0 ? 'closing' : 'opening') + (brevity ? '' : ' ' + Math.abs(closing).toFixed(2) + ' km/s');
+}
+
+export function fleetCallout(
+  p: Contact, opacity = 1, picked?: string, units?: DistanceUnit, plot?: RangePlot, brevity = false,
+): ProximityMark {
+  const { brief } = p;
+  const report = brief?.report;
+  const along = (points: Vec3[]) => points.map((v) => plot!.at(v));
   return {
     id: fleetKey(p.ship),
     x: p.x,
     y: p.y,
-    name: p.ship.name,
+    name: p.ship.name + (brief?.others.length ? ' +' + brief.others.length : ''),
     station: false,
-    distance: admiralRange(p.km, units),
+    distance: brief && !brief.weight ? '' : contactNote(p, units, brevity),
     orbital: {
+      ...(brief && {
+        weight: brief.weight,
+        standing: brief.standing,
+        others: brief.others.map(fleetKey),
+        tag: report && sensorTag(report),
+        ring: report && { color: sourceInk[report.source], dash: ringDash(report.source) },
+        track: brief.track && plot && p.set ? { ahead: along(brief.track.ahead), behind: along(brief.track.behind) } : undefined,
+      }),
       opacity: opacity * p.shown,
       below: p.below,
       picked: picked === fleetKey(p.ship),
