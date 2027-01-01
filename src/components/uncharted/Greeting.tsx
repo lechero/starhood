@@ -1,15 +1,18 @@
+import { BrandLockup } from '~/components/ui/brand';
 import { magpie } from '~/lib/uncharted/ship';
+import './brand.css';
 import './boarding.css';
 
 export const pipPicture = '/uncharted/pip.webp';
 
-/** Pip in a ring of light, and one line of welcome: aboard for a new captain, back for one with a saved game. */
+/** The name of the game, Pip in a ring of light, and one line of welcome: aboard for a new captain, back for one with a saved game. */
 export function Greeting(props: {
   /** Nobody sees it yet: the pictures that are on the screen go first. */
   later?: boolean;
 }) {
   return (
     <>
+      <BrandLockup />
       <span class="uc-boot-pip">
         <img
           src={pipPicture}

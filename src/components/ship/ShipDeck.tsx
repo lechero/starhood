@@ -19,6 +19,7 @@ import {
   onSettled,
   useContext,
 } from 'solid-js';
+import { BrandName, BrandStar } from '~/components/ui/brand';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { PracticeOrbit } from '~/engine/practice-orbit';
@@ -7200,7 +7201,7 @@ export function ShipDeck(props: {
         aria-expanded={menuOpen() ? 'true' : 'false'}
         onClick={() => setMenuOpen(!menuOpen())}
       >
-        <Glyph name="orbit" size={23} />
+        <Show when={profile().ship.hull} fallback={<Glyph name="orbit" size={23} />}><BrandStar /></Show>
       </button>
       <Show when={menuOpen()}>
         <button class="sd-menu-shade" aria-label="Close Void Mogul navigation" onClick={() => setMenuOpen(false)} />
@@ -7453,14 +7454,12 @@ export function ShipDeck(props: {
             {/* Another ship than Aurora commands no fleet: her card names her, and that is all. */}
             <Title>{profile().id.charAt(0).toUpperCase() + profile().id.slice(1) + ' · ' + her() + ' · Void Mogul'}</Title>
             <section class="vc" aria-label="Ship">
-              <header class="vc-id">
+              <header class="vc-id vc-branded">
                 <h1 class="vc-heading">{her()}</h1>
+                <BrandName />
                 <div class="vc-pick" data-long={her().length > 9}>
-                  <span class="am-registry">
-                    {profile().rank ?? 'Captain'}
-                    <span> <b>/</b> {profile().ship.registry}</span>
-                  </span>
                   <strong>{her()}</strong>
+                  <span class="am-registry">{profile().ship.registry}</span>
                 </div>
                 <p class="vc-where">
                   <span class="vc-berth">{profile().ship.class} · {phaseLabel()}</span>

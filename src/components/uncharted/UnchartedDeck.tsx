@@ -6,6 +6,7 @@ import { Boards, Dock } from './Frame';
 import { CourseReview } from './CourseReview';
 import { HelmApproach } from './HelmApproach';
 import { createUi } from './play';
+import './brand.css';
 import './deck-fit.css';
 import './chart-view.css';
 import './speed-fan.css';

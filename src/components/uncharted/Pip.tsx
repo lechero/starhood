@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
+import { BrandLockup } from '~/components/ui/brand';
 import { Glyph } from '~/components/ui/icons';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
@@ -110,17 +111,21 @@ export function StoryPage(props: { game: Game; card: NonNullable<ReturnType<type
     };
   });
   return (
-    <article class="uc-card uc-story" data-intro={page().intro} data-page={!page().intro} tabindex="-1" autofocus>
-      <header><Pip /><small>{page().label.split(' · ')[0]}<i> · {page().label.split(' · ')[1]}</i></small></header>
-      <h2>{page().title}</h2>
-      <For each={page().text.split('\n\n')}>{part => <p>{part}</p>}</For>
-      <Show when={page().intro}><FirstWatch game={props.game} /></Show>
-      <footer>
-        <button class="uc-go" onClick={() => props.onContinue()}>
-          {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
-        </button>
-      </footer>
-    </article>
+    <>
+      {/* The name of the game over its first page, where a window has the room. */}
+      <Show when={page().intro}><BrandLockup /></Show>
+      <article class="uc-card uc-story" data-intro={page().intro} data-page={!page().intro} tabindex="-1" autofocus>
+        <header><Pip /><small>{page().label.split(' · ')[0]}<i> · {page().label.split(' · ')[1]}</i></small></header>
+        <h2>{page().title}</h2>
+        <For each={page().text.split('\n\n')}>{part => <p>{part}</p>}</For>
+        <Show when={page().intro}><FirstWatch game={props.game} /></Show>
+        <footer>
+          <button class="uc-go" onClick={() => props.onContinue()}>
+            {page().intro ? 'Take command' : 'Carry on'} <span aria-hidden="true">→</span>
+          </button>
+        </footer>
+      </article>
+    </>
   );
 }
 
