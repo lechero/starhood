@@ -10,6 +10,8 @@
   }
   .am-zoom:has(.ad-ruler) {height:auto}
   &:not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
+  /* The way back from a followed ship hangs under Fullscreen. */
+  &:has(.ad-home):not([data-sheet],[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 104px)}
   @media (min-width:951px) and (min-height:601px) {
     --clock-space:136px;
     &:has(> .uc-port-clock) {--clock-space:182px}

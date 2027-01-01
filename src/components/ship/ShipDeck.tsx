@@ -3805,6 +3805,7 @@ export function ShipDeck(props: {
           ? session.helmInk(helmAim(), undefined, helming && !underway() ? helmQuote() : undefined, !!helming,
               helming ? considered() : undefined)
           : undefined,
+        helming,
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
         observer: observer(),
@@ -7613,7 +7614,7 @@ export function ShipDeck(props: {
           />
           </Show>
           <Show when={hasDock() && !focused() && !spaceLayer() && !tray() && !picked() && !pickedPlace() &&
-            !helmShown() && !showOrders() && !observer() && pin()}>
+            !helmShown() && !showOrders() && !observer() && !(canLook() && look()) && pin()}>
             {(contact) => (
               <div class="am-pin" aria-label="Selected contact">
                 <button disabled={!contact().target} title="Frame selected contact" aria-label={'Frame ' + contact().name} onClick={framePin}>

@@ -12,9 +12,9 @@ export type LocalLens = { nearKm: number; edge: number; close: number };
 
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
-// The Admiral camera keeps the same metre frame out to the theater edge.
-// Only a range shortcut reaches the dial.
-export const theaterBlend = (km: number) => ramp(km, ADMIRAL_THEATER, 3 * ADMIRAL_THEATER);
+// The Admiral camera keeps the same metre frame out to the edge of the Fleet
+// view. Only a range shortcut reaches the dial.
+export const theaterBlend = (km: number, edge = ADMIRAL_THEATER) => ramp(km, edge, 3 * edge);
 
 // Minimum length in CSS pixels. Magnify the hull independently of the
 // camera so contacts, station geometry and range rings keep receding.
