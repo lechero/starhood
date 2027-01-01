@@ -108,7 +108,7 @@ export function ManeuverEditor(props: EditorProps) {
   const [tab, select] = createSignal<'exit' | 'profile' | 'arrival' | number>('profile');
   let editor!: HTMLDivElement;
   // On a short screen the selected diagram comes first, above the tabs.
-  createEffect(tab, () => { editor.closest('.uc-course-body')?.scrollTo(0, 0); });
+  createEffect(tab, (_, before) => { if (before !== undefined) editor.closest('.uc-course-body')?.scrollTo(0, 0); });
   const nodes = () => props.plan.nodes;
   const via = () => !!props.course.ports?.release?.rate && companion(props.course.origin, props.course.target);
   // A pass needs automatic injection. Remember manual timings for the return

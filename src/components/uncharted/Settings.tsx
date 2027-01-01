@@ -66,7 +66,7 @@ export function Settings(props: { deck: DeckFrame; ui: Ui }) {
     props.ui.keep({ menu: next });
   };
   return (
-    <section class="am-board uc-board uc-settings" aria-label="Settings">
+    <section class="am-board uc-board uc-settings" aria-label="Settings" tabindex="-1">
       <BoardHead board="settings" title="Settings" sub="Kept in this browser" onClose={() => props.ui.setBoard(undefined)} />
       <div class="uc-scroll">
         <h3>Your view</h3>

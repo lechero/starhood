@@ -20,6 +20,7 @@ import { towns } from '~/lib/uncharted/towns';
 import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
 import type { RingKey } from './ring-options';
+import { letGo } from './focus';
 import type { WayTab } from './way-tabs';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
@@ -38,6 +39,8 @@ export type BoardId = PageId | 'engine' | 'settings';
 // tab remembers where the captain stood. What was bought is in the save.
 const ASHORE_KEY = 'starhood:uncharted:ashore';
 interface DeckView { key: string; floor: number }
+/** The ring a board or a counter was opened from, aboard or in the station's own hub. */
+interface Opening { ring: RingKey; ashore: boolean }
 type DispatchView = 'dispatch' | 'activity';
 function stood(): { ashore: boolean; place?: Door; street?: boolean; decks?: DeckView; dispatch?: DispatchView; jobView?: JobTab } {
   try {
@@ -94,6 +97,17 @@ export function createUi() {
   const [aim, setAim] = createSignal<string>();
   // The station of the fan that is open as a ring of its own.
   const [ring, setRing] = createSignal<RingKey>();
+  // Opened from a ring, a board or a counter leads back to that ring.
+  const [from, setFrom] = createSignal<Opening>();
+  let opened: Opening | undefined;
+  // The places to fly to, asked for from the course on the table.
+  let overCourse = false;
+  const openedFrom = (at?: Opening) => {
+    opened = at;
+    setFrom(at);
+  };
+  // What the deck does when the captain is back: the fan that opens again, and the trip ashore that is booked.
+  let home: { unfold: (ring: RingKey) => void; aboard: () => void } | undefined;
   // The tab or the section a pod of that ring stood for. Who stands at the counter reads it.
   const [part, setPart] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
@@ -154,7 +168,11 @@ export function createUi() {
     keep();
     if (queued) return;
     queued = true;
-    queueMicrotask(settle);
+    queueMicrotask(() => {
+      // For a new step the browser measures the whole page. On the way in that waits until the room has been drawn.
+      if (want() > depth && typeof requestAnimationFrame !== 'undefined' && !document.hidden) requestAnimationFrame(() => setTimeout(settle));
+      else settle();
+    });
   };
   const leaveJobs = () => {
     setPosting(undefined);
@@ -170,21 +188,15 @@ export function createUi() {
       depth = at;
       if (at >= want()) return;
       if (now.dispatch) showDispatch((now.dispatch = undefined));
-      if (at < 2 && now.place) {
-        leaveJobs();
-        showPlace((now.place = undefined));
-      }
-      if (at < 1 && now.ashore) {
-        showAshore((now.ashore = false));
-        showStreet((now.street = false));
-        showDecks((now.decks = undefined));
-      }
+      if (at < 1 && now.ashore) return goAboard();
+      if (at < 2 && now.place) return leaveRoom();
       keep();
     };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   });
   const setAshore = (on: boolean) => {
+    letGo();
     now.ashore = on;
     if (!on) {
       leaveJobs();
@@ -197,6 +209,8 @@ export function createUi() {
     showAshore(on);
   };
   const setPlace = (next?: Door) => {
+    letGo();
+    openedFrom();
     setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
     if (next !== 'lounge') setGuest(undefined);
@@ -205,6 +219,32 @@ export function createUi() {
     now.place = next;
     later();
     showPlace(next);
+  };
+  /** Back to the ship, and the trip is booked. */
+  const goAboard = () => {
+    setRing(undefined);
+    setSaid('');
+    setPlace(undefined);
+    setAshore(false);
+    home?.aboard();
+  };
+  /** One step back out of a room: to the ring it was opened from, or else to the town. */
+  const leaveRoom = () => {
+    const back = opened;
+    setPlace(undefined);
+    if (!back) return;
+    if (back.ashore) return void setRing(back.ring);
+    aboard.push(() => home?.unfold(back.ring));
+    goAboard();
+  };
+  /** One step back from a board: to the ring it was opened from, or else to the deck. */
+  const leaveDesk = () => {
+    letGo();
+    const back = opened;
+    setCharting(false);
+    openedFrom();
+    setBoard(undefined);
+    if (back) home?.unfold(back.ring);
   };
   // A move can turn a page of the story. What it did, and what it paid, is seen before the page comes up.
   const [settling, setSettling] = createSignal(false);
@@ -227,6 +267,20 @@ export function createUi() {
     setAim,
     ring,
     setRing,
+    from,
+    /** Open a board or a counter from a ring, which is then where one step back leads. */
+    through: (at: RingKey, open: () => void) => {
+      const back = { ring: at, ashore: now.ashore };
+      open();
+      setRing(undefined);
+      openedFrom(back);
+    },
+    overCourse: () => overCourse,
+    setOverCourse: (on: boolean) => { overCourse = on; },
+    returns: (ways: NonNullable<typeof home>) => { home = ways; },
+    goAboard,
+    leaveRoom,
+    leaveDesk,
     part,
     setPart,
     skip,
@@ -259,6 +313,13 @@ export function createUi() {
     routeChoice: () => choice,
     rememberWindow: (next?: WindowChoice) => { choice = next; },
     setBoard: (next?: BoardId) => {
+      letGo();
+      if (next !== 'earn') setCharting(false);
+      openedFrom();
+      setBoard(next);
+    },
+    /** From one page of the desks to another. The way back stays what it was. */
+    turnPage: (next: BoardId) => {
       if (next !== 'earn') setCharting(false);
       setBoard(next);
     },
@@ -266,6 +327,7 @@ export function createUi() {
     leaveBoard: (which: BoardId) => { setBoard((now) => (now === which ? undefined : now)); },
     toggle: (next: BoardId) => {
       setCharting(false);
+      openedFrom();
       setBoard((now) => (now === next ? undefined : next));
     },
     ashore,

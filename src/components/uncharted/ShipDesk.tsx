@@ -7,7 +7,7 @@ import type { Game } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
 import { ContactArt } from './art';
 import { boardFaces } from './BoardHead';
-import { Icon, Mark } from './icons';
+import { Icon } from './icons';
 import './ship-desk.css';
 
 /** One leaf on the row of tabs: what it is called comes from `boardFaces`. */
@@ -35,7 +35,8 @@ export function ShipDesk(props: {
   place?: string;
   room?: string;
   open: (page: PageId) => void;
-  back: () => void;
+  /** To the ring it was opened from. Opened from the deck there is only the way out. */
+  back?: () => void;
   close: () => void;
   children: JSX.Element;
 }) {
@@ -45,7 +46,7 @@ export function ShipDesk(props: {
   const title = () => props.title ?? deskNames[desk()];
   const said = createMemo(() => apart(props.said || props.word));
   return (
-    <section class="am-board uc-board uc-own" aria-label={title()} data-desk={desk()} data-page={props.page} data-empty={!who().id}>
+    <section class="am-board uc-board uc-own" aria-label={title()} tabindex="-1" data-desk={desk()} data-page={props.page} data-empty={!who().id} data-back={!!props.back}>
       <header class="uc-own-head">
         <div class="uc-own-art">
           <ContactArt name={who().name} room={title()} contact={{
@@ -54,14 +55,15 @@ export function ShipDesk(props: {
           }} />
         </div>
         <div class="uc-own-title">
-          <small><Mark size={15} />{props.place ?? props.game.name}</small>
           <h2>{title()}</h2>
+          <small>{props.place ? props.place + ' · ' : ''}{who().name}<Show when={who().role !== title()}><span> · {who().role}</span></Show></small>
         </div>
-        <button class="uc-own-back" aria-label="Back to all desks" title="All desks" onClick={() => props.back()}><Glyph name="left" size={20} /></button>
-        <button class="uc-own-close" aria-label="Close" title="Close · Esc" onClick={() => props.close()}><Glyph name="close" size={17} /></button>
+        <Show when={!!props.back}>
+          <button class="uc-own-back" aria-label="Back to the ring" title="Back to the ring · Esc" onClick={() => props.back?.()}><Glyph name="left" size={20} /></button>
+        </Show>
+        <button class="uc-own-close" aria-label="Close" title={props.back ? 'Close' : 'Close · Esc'} onClick={() => props.close()}><Glyph name="close" size={17} /></button>
       </header>
       <div class="uc-own-word" aria-live="polite" data-said={!!props.said}>
-        <b>{who().name}</b><small>{who().role}</small>
         <Show when={who().skill}>{(n) => <Pips n={n()} of={5} label="Skill" />}</Show>
         <p>{who().id ? '“' + (said().words || said().figure) + '”' : said().words || said().figure}</p>
         <Show when={said().words && said().figure}><p class="uc-figure">{said().figure}</p></Show>

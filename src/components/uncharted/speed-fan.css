@@ -7,7 +7,7 @@
   --rim-size:calc(var(--fast) + var(--key) / 2 + 14px);
   --split:calc((var(--slow) + var(--fast)) / 2);
   --origin:var(--rim-size) var(--rim-size);
-  --sweep:.4s cubic-bezier(.22,1.08,.32,1);
+  --sweep:var(--pace-open);
 
   .am-clock,.am-dial {position:relative;z-index:1}
   .am-clock::after {transition:rotate .28s}

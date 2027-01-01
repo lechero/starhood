@@ -10,7 +10,6 @@
   --way:calc(var(--wide) / 2 - var(--drop));
   --core:calc(var(--way) - var(--seat) * .5 - 11px);
   --side:max(44px,var(--wide) * .088);
-  --open:.52s cubic-bezier(.2,1.12,.32,1);--shut:.19s cubic-bezier(.5,0,.8,.5);
   position:absolute;left:50%;top:50%;width:0;height:0;visibility:hidden;pointer-events:none;
   font-family:var(--font-sans);color:#f4f3f0;
   transition:visibility 0s .24s;
@@ -18,48 +17,51 @@
 /* A few pods have room to be larger, and lean over the rim. */
 .uc-circle[data-few] {--seat:calc(var(--wide) * .214)}
 .uc-circle[data-open] {visibility:visible;transition-delay:0s}
-/* The dial itself, with the minute marks of the speed fan along its rim. */
-.uc-circle::before,.uc-circle::after {
-  content:"";position:absolute;left:0;top:calc(-1 * var(--way) - var(--wide) / 2);translate:-50% 0;
-  width:var(--wide);height:var(--wide);border-radius:50%;
-  transform-origin:50% calc(var(--wide) / 2 + var(--way));
-  opacity:0;scale:.3;transition:opacity .16s,scale .22s ease-in;
+/* The dial itself, with the minute marks of the speed fan along its rim. It is solid: the names of the chart
+   keep clear of its box, and what still lies behind it does not show between the pods. */
+.uc-circle-dial {
+  position:absolute;left:0;top:calc(-1 * var(--way) - var(--wide) / 2);translate:-50% 0;width:var(--wide);height:var(--wide);
 }
-.uc-circle::before {
+.uc-circle-dial::before,.uc-circle-dial::after {
+  content:"";position:absolute;inset:0;border-radius:50%;
+  transform-origin:50% calc(var(--wide) / 2 + var(--way));
+  opacity:0;scale:.3;transition:opacity .16s,scale var(--pace-shut);
+}
+.uc-circle-dial::before {
   background:
-    radial-gradient(circle,#14161af2 calc(var(--core) - 2px),#22242af5 calc(var(--core) + 2px),#15171cf0 calc(var(--way) - 4px),#0e1014f4 100%);
+    radial-gradient(circle,#14161a calc(var(--core) - 2px),#22242a calc(var(--core) + 2px),#15171c calc(var(--way) - 4px),#0e1014 100%);
   border:1px solid #e3c98a66;
   box-shadow:inset 0 0 26px #e9b85a14,inset 0 1px #fff2,0 18px 60px #000a;
 }
-.uc-circle::after {
+.uc-circle-dial::after {
   background:repeating-conic-gradient(#ead5a06b 0deg .34deg,transparent .34deg 3deg);
   mask:radial-gradient(closest-side,transparent calc(100% - 8px),black calc(100% - 7px),black calc(100% - 3px),transparent calc(100% - 2px));
 }
-.uc-circle[data-open]::before,.uc-circle[data-open]::after {
-  opacity:1;scale:1;transition:opacity .2s,scale .42s cubic-bezier(.2,1.1,.3,1);
+.uc-circle[data-open] > .uc-circle-dial::before,.uc-circle[data-open] > .uc-circle-dial::after {
+  opacity:1;scale:1;transition:opacity .2s,scale var(--pace-open);
 }
 .uc-circle ul {margin:0;padding:0;list-style:none}
 /* A pod hangs at six o'clock and swings round the middle. What is in it turns
    back by as much, on the same clock, and so stays upright all the way. */
 .uc-circle li {
   position:absolute;z-index:1;left:0;top:calc(-1 * var(--way));width:0;height:0;
-  rotate:0deg;transition:rotate var(--shut);
+  rotate:0deg;transition:rotate var(--pace-shut);
 }
 .uc-circle li > button {
   --box:var(--seat);
   position:absolute;left:0;top:var(--way);width:var(--box);height:var(--box);margin:calc(var(--box) / -2);padding:0;
   display:block;border-radius:24%;color:#f4f3f0;touch-action:manipulation;
   rotate:0deg;scale:.3;opacity:0;
-  transition:rotate var(--shut),scale var(--shut),opacity .14s .05s;
+  transition:rotate var(--pace-shut),scale var(--pace-shut),opacity .14s .05s;
 }
 .uc-circle[data-open] li {
   --wait:calc(var(--order) * 34ms);
-  rotate:var(--sweep-to);transition:rotate var(--open) var(--wait);
+  rotate:var(--sweep-to);transition:rotate var(--pace-open) var(--wait);
   @starting-style {rotate:0deg}
 }
 .uc-circle[data-open] li > button {
   rotate:calc(-1 * var(--sweep-to));scale:1;opacity:1;pointer-events:auto;
-  transition:rotate var(--open) var(--wait),scale var(--open) var(--wait),opacity .18s var(--wait);
+  transition:rotate var(--pace-open) var(--wait),scale var(--pace-open) var(--wait),opacity .18s var(--wait);
   @starting-style {rotate:0deg;scale:.3;opacity:0}
 }
 /* The line they stand on. */
@@ -156,10 +158,10 @@
 /* The middle of the ring. */
 .uc-circle-core {
   position:absolute;left:calc(-1 * var(--core));top:calc(-1 * var(--way) - var(--core));width:calc(2 * var(--core));height:calc(2 * var(--core));
-  border-radius:50%;opacity:0;scale:.55;transition:opacity .13s,scale .19s ease-in;
+  border-radius:50%;opacity:0;scale:.55;transition:opacity .13s,scale var(--pace-shut);
 }
 .uc-circle[data-open] .uc-circle-core {
-  opacity:1;scale:1;pointer-events:auto;transition:opacity .26s .1s,scale .44s cubic-bezier(.2,1.15,.3,1) .05s;
+  opacity:1;scale:1;pointer-events:auto;transition:opacity .26s .1s,scale var(--pace-open) .05s;
 }
 .uc-ring-go {
   display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 17px;border-radius:22px;white-space:nowrap;
@@ -214,7 +216,7 @@
 .uc-ring-back {
   position:absolute;inset:0;z-index:2;display:grid;place-items:center;border-radius:50%;pointer-events:none;color:#ffdf9f;
   svg {filter:drop-shadow(0 0 7px #ffbf4699)}
-  transition:scale .3s cubic-bezier(.3,1.4,.5,1),opacity .2s;
+  transition:scale var(--pace-open),opacity .2s;
   @starting-style {opacity:0;scale:.3}
 }
 .sd[data-hud] .uc-fan[data-ring] > button {
@@ -235,8 +237,7 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .uc-circle {
-    --open:0s;--shut:0s;
-    &,&::before,&::after,li,li > button,.uc-circle-core,.uc-circle-pods::before,.uc-pod-thing > img {transition:none}
+    &,.uc-circle-dial::before,.uc-circle-dial::after,li,li > button,.uc-circle-core,.uc-circle-pods::before,.uc-pod-thing > img {transition:none}
   }
   .uc-ring-back {transition:none}
 }

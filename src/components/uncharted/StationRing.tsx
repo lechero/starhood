@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createEffect, createMemo } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { captainOf } from '~/lib/uncharted/captains';
 import { cutOut } from '~/lib/uncharted/faces';
@@ -12,7 +12,7 @@ import type { Game } from '~/lib/uncharted/types';
 import { captainPicture } from './captain-art';
 import { podSigns } from './PodArt';
 import { RingMenu, type RingSide } from './RingMenu';
-import { counterPage, deskPage, deskRow, deskSigns, isDesk, type Aboard, type DeskKey, type RingKey, type RingPage } from './ring-options';
+import { counterPage, deskPage, deskRow, deskSigns, isDesk, type Aboard, type RingKey, type RingPage } from './ring-options';
 import { podHost } from './station-pods';
 
 export interface RingPort {
@@ -24,6 +24,8 @@ export interface RingPort {
 
 /** One station of the fan, opened: who keeps it in the middle, and what it has to offer round about. */
 export function StationRing(props: {
+  /** The fan is open: one of its rings is next. */
+  ready: boolean;
   /** The station picked on the fan. */
   station: RingKey | undefined;
   game: Game;
@@ -36,13 +38,26 @@ export function StationRing(props: {
   enter: (door: Door, part?: string) => void;
   board: (key: string) => void;
 }) {
-  const view = createMemo<RingPage | undefined>(() => {
-    const at = props.station;
-    if (!at) return;
-    if (isDesk(at)) return deskPage(props.game, at, props.aboard);
-    return props.port && counterPage(props.game, at, { ...props.port, fuel: props.aboard.fuel, offers: props.offers });
-  });
+  const pageOf = (at: RingKey, game: Game, aboard: Aboard, offers: number, port?: RingPort) => isDesk(at) ? deskPage(game, at, aboard)
+    : port && counterPage(game, at, { ...port, fuel: aboard.fuel, offers });
+  const view = createMemo<RingPage | undefined>(() => props.station && pageOf(props.station, props.game, props.aboard, props.offers, props.port));
   const doors = createMemo<Door[]>(() => props.port ? [...props.port.town.places, 'office', ...(props.port.station ? ['lounge' as const] : [])] : []);
+  // With the fan open its rings fetch their pictures, one after the other while nothing moves, so none opens on an empty pod.
+  createEffect(
+    () => props.ready && { game: props.game, aboard: props.aboard, offers: props.offers, port: props.port, keys: [...doors(), ...deskRow] },
+    (next) => {
+      if (!next) return;
+      const { game, aboard, offers, port, keys } = next, todo = [...keys];
+      const one = () => {
+        const at = todo.shift();
+        if (!at) return;
+        fetchPictures([...crownOf(at, game, aboard.ships, port), ...(pageOf(at, game, aboard, offers, port)?.items ?? []).flatMap((item) => [item.thing, item.scene, ...(item.faces ?? [])])]);
+        late = setTimeout(one, 60);
+      };
+      let late = setTimeout(one, 480);
+      return () => clearTimeout(late);
+    },
+  );
   const sides = createMemo((): RingSide[] => {
     const at = props.station, all: readonly RingKey[] = isDesk(at) ? deskRow : doors();
     const here = all.findIndex((one) => one === at);
@@ -80,37 +95,54 @@ export function StationRing(props: {
   );
 }
 
+const fetched = new Set<string>();
+/** Fetched and decoded once, and then there when a ring opens. */
+function fetchPictures(files: readonly (string | undefined)[]) {
+  for (const file of files) {
+    if (!file || fetched.has(file)) continue;
+    fetched.add(file);
+    const picture = new Image();
+    picture.src = file;
+    picture.decode().catch(() => fetched.delete(file));
+  }
+}
+
+interface Host { src: string; standing: boolean; officer: boolean }
+const hostOf = (host?: { portrait: string; standing: boolean }): Host | undefined => host && { src: host.portrait, standing: host.standing, officer: false };
+/** The room of a station, small, as it lies behind whoever keeps it. */
+function roomBehind(page: RingKey, port?: RingPort) {
+  if (isDesk(page)) return roomAt(pagesOf[page][0]);
+  if (!port || page === 'lounge') return;
+  return roomOf(dressOf[port.town.id], page === 'office' ? representative(port.owner) : page).small;
+}
+/** Who has the desk, or keeps the counter. The quarters, the lounge and the ships outside have company instead. */
+function hostAt(page: RingKey, game: Game, port?: RingPort): Host | undefined {
+  if (isDesk(page)) {
+    const officer = page !== 'crew' && page !== 'near' ? speakerAt(game, pagesOf[page][0]).id : undefined;
+    return officer ? { src: cutOut(officer), standing: false, officer: true } : undefined;
+  }
+  if (page === 'lounge' || !port) return;
+  const { town, station } = port, actor = station && conversation(station, page);
+  return actor ? { src: actor.portrait, standing: actor.standing, officer: false } : hostOf(podHost(town, station, page));
+}
+/** Whoever is there to talk to, two of them at most. */
+const companyIn = (page: RingKey, game: Game, ships: readonly string[], port?: RingPort) =>
+  (page === 'crew' ? facesAt(game, 'crew').map((id) => cutOut(id))
+    : page === 'near' ? ships.flatMap((to) => captainOf(to)?.portrait ?? [])
+    : page === 'lounge' ? (port?.guests ?? []).map(({ visitor }) => captainPicture(visitor)) : []).slice(0, 2);
+const crownOf = (page: RingKey, game: Game, ships: readonly string[], port?: RingPort) =>
+  [roomBehind(page, port), hostAt(page, game, port)?.src, ...companyIn(page, game, ships, port)];
+
 /** Who keeps the station, before the room itself. */
 function Crown(props: { page: RingKey; port?: RingPort; game: Game; ships: readonly string[] }) {
-  const desk = (): DeskKey | undefined => (isDesk(props.page) ? props.page : undefined);
-  const door = (): Door | undefined => (isDesk(props.page) ? undefined : props.page);
-  const room = () => {
-    const at = door(), own = desk();
-    if (own) return roomAt(pagesOf[own][0]);
-    if (!at || !props.port || at === 'lounge') return;
-    return roomOf(dressOf[props.port.town.id], at === 'office' ? representative(props.port.owner) : at).small;
-  };
-  const host = () => {
-    const at = door(), own = desk();
-    // Who has the desk. The quarters and the ships outside have company instead.
-    const officer = own && own !== 'crew' && own !== 'near' ? speakerAt(props.game, pagesOf[own][0]).id : undefined;
-    if (officer) return { src: cutOut(officer), standing: false, officer: true };
-    if (!at || at === 'lounge' || !props.port) return;
-    const { town, station } = props.port, actor = station && conversation(station, at);
-    return actor ? { src: actor.portrait, standing: actor.standing, officer: false } : hostOf(podHost(town, station, at));
-  };
-  /** Whoever is there to talk to, two of them at most. */
-  const company = () => (desk() === 'crew' ? facesAt(props.game, 'crew').map((id) => cutOut(id))
-    : desk() === 'near' ? props.ships.flatMap((to) => captainOf(to)?.portrait ?? [])
-    : door() === 'lounge' ? (props.port?.guests ?? []).map(({ visitor }) => captainPicture(visitor)) : []).slice(0, 2);
+  const company = () => companyIn(props.page, props.game, props.ships, props.port);
   return (
     <div class="uc-ring-crown" aria-hidden="true">
-      <Show when={room()} keyed>{(src) => <img class="uc-ring-room" src={src} alt="" draggable="false" />}</Show>
-      <Show when={host()}>{(who) => <img class="uc-ring-host" data-standing={who().standing} data-officer={who().officer} src={who().src} alt="" draggable="false" />}</Show>
+      <Show when={roomBehind(props.page, props.port)} keyed>{(src) => <img class="uc-ring-room" src={src} alt="" draggable="false" />}</Show>
+      <Show when={hostAt(props.page, props.game, props.port)}>{(who) => <img class="uc-ring-host" data-standing={who().standing} data-officer={who().officer} src={who().src} alt="" draggable="false" />}</Show>
       <Show when={company().length}>
         <div class="uc-ring-company" data-count={company().length}><For each={company()}>{(src) => <img src={src} alt="" draggable="false" />}</For></div>
       </Show>
     </div>
   );
 }
-const hostOf = (host?: { portrait: string; standing: boolean }) => host && { src: host.portrait, standing: host.standing, officer: false };

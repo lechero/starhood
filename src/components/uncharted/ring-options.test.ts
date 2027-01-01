@@ -51,6 +51,16 @@ it('sits every captain in port round the lounge, and the joint work beside them'
 
 const aboard = { fuel: 4_000, stick: true, work: true, belt: true, ships: ['fleet/escort'] };
 
+it('says the same on the gold key of every room, and only a list is no room', () => {
+  const words = [
+    ...townIds.flatMap((town) => [...towns[town].places, 'office' as const].map((door) => visit(town, door).word)),
+    ...stations.map(({ town }) => visit(town, 'lounge').word),
+    ...deskRow.map((desk) => deskPage(lying(), desk, aboard).word),
+  ];
+  expect(new Set(words)).toEqual(new Set(['Step in']));
+  expect(deskPage(lying(), 'near', aboard).word).toBe('See them all');
+});
+
 it('leads every pod of a crew desk to a page, and to a section that is on it', () => {
   const game = lying(), pages = read('ShipPages') + read('ShipStatus');
   for (const desk of Object.keys(pagesOf) as DeskKey[]) {

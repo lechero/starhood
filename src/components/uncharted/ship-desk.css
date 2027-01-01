@@ -32,10 +32,14 @@
   }
 }
 .uc-own .uc-own-title {
-  grid-area:1/1;z-index:1;align-self:center;min-width:0;padding:0 34% 0 62px;pointer-events:none;text-shadow:0 2px 6px #000;
-  small {display:flex;align-items:center;gap:6px;color:#dedbd3;font:600 10px/1.2 var(--font-mono);letter-spacing:.085em;text-transform:uppercase;white-space:nowrap}
-  h2 {margin:4px 0 0;color:#fff;font:650 clamp(19px,1.65vw,24px)/1.06 var(--font-sans);letter-spacing:-.02em;text-wrap:balance}
+  grid-area:1/1;z-index:1;align-self:center;min-width:0;padding:0 34% 0 56px;pointer-events:none;text-shadow:0 2px 6px #000;
+  /* As at a counter in port: the desk, and under it who has it. */
+  small {display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:560 12.5px/1.25 var(--font-sans);letter-spacing:0;text-transform:none;color:#e9e6de}
+  h2 {margin:0;color:#fff;font:680 clamp(19px,1.65vw,24px)/1.04 var(--font-sans);letter-spacing:-.025em;text-wrap:balance}
 }
+/* Opened from the deck there is no step back, only the way out. */
+.sd[data-hud] > .uc-own.am-board:not([data-back]) > header > .uc-own-title {padding-left:18px}
+.uc-own:focus {outline:0}
 .sd[data-hud] > .uc-own.am-board > header > :is(.uc-own-back,.uc-own-close) {
   position:absolute;z-index:3;top:8px;display:grid;place-items:center;margin:0;padding:0;border-radius:50%;
   background:#131419db;box-shadow:inset 0 0 0 1px #d3cfc847;color:#f0efec;touch-action:manipulation;
@@ -43,14 +47,12 @@
   &:hover {background:#3d4048;color:#fff}
   &:focus-visible {outline:2px solid #edeae2;outline-offset:2px}
 }
-.sd[data-hud] > .uc-own.am-board > header > .uc-own-back {left:10px;width:40px;height:40px}
-.sd[data-hud] > .uc-own.am-board > header > .uc-own-close {right:8px;width:36px;height:36px}
+.sd[data-hud] > .uc-own.am-board > header > .uc-own-back {left:8px;width:40px;height:40px}
+.sd[data-hud] > .uc-own.am-board > header > .uc-own-close {top:10px;right:8px;width:36px;height:36px}
 .uc-own .uc-own-word {
   flex:none;padding:9px 14px 8px;color:#f2f1ee;
-  b {font:680 13px/1.3 var(--font-sans);color:#fff}
-  small {display:inline;margin-left:10px;color:#cfccc4;font:550 10px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
-  .uc-pips {float:right;margin-top:4px;i {width:8px;height:8px}}
-  p {margin:3px 0 0;font:500 13.5px/1.4 var(--font-sans);color:#efeeec;text-wrap:pretty}
+  .uc-pips {float:right;margin:4px 0 0 10px;i {width:8px;height:8px}}
+  p {margin:0;font:500 13px/1.4 var(--font-sans);color:#efeeec;text-wrap:pretty}
   .uc-figure {color:#97f2cc;font-family:var(--font-mono);font-size:12.5px}
 }
 .uc-own[data-empty] .uc-own-word p {color:#ffc784}
@@ -128,7 +130,8 @@
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud] > .am-board.uc-own {border-radius:15px}
   .uc-own-head {grid-template-rows:66px}
-  .uc-own .uc-own-title {padding:0 32% 0 58px;small {font-size:9px}h2 {font-size:19px}}
+  .sd[data-hud] > .am-board.uc-own > .uc-own-head {padding:0}
+  .sd[data-hud] > .uc-own.am-board > header > .uc-own-title {padding:0 32% 0 54px;h2 {font-size:18px}small {font-size:11.5px;letter-spacing:0}}
   .uc-own .uc-own-word {padding:7px 12px 6px;p {font-size:13px;line-height:1.35}}
   .uc-own-art > .uc-enlarge {inset:0 48px 0 auto;width:18%;height:100%;background:none;box-shadow:none;svg {visibility:hidden}}
   .uc-own-tabs {padding:0 6px}
@@ -145,7 +148,7 @@
   .uc-own-head {grid-template-rows:52px}
   .uc-own .uc-own-title small {display:none}
   .uc-own .uc-own-word:not([data-said]) {display:none}
-  .uc-own .uc-own-word {padding-block:5px;:is(b,small,.uc-pips) {display:none}p {margin:0}}
+  .uc-own .uc-own-word {padding-block:5px;.uc-pips {display:none}}
   .uc-own-tabs button,.uc-own-tabs:has(> :nth-child(4)) button {flex-direction:row;min-height:40px;font-size:13px;em {position:static}}
 }
 }

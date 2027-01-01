@@ -75,6 +75,12 @@ export function previewDestination(mark: CourseMark) {
   return mark.name ?? spotName(mark.world);
 }
 
+/** The same on a small key, by the name its pod has in the ring of places: Ceres, and not the berth there. */
+export function markLabel(mark: CourseMark) {
+  const town = townOn(mark.world);
+  return town && mark.stop && destination(town.id)?.stop === mark.stop ? spotName(mark.world) : mark.name ?? spotName(mark.world);
+}
+
 /** Another station on the same world still needs the shortcut to the job's port. */
 export function reviewingOrder(order: Pick<Order, 'go' | 'to'>, mark?: CourseMark) {
   if (order.go !== 'course' || !mark || order.to !== mark.world) return false;

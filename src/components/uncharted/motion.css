@@ -1,0 +1,22 @@
+/* What opens as a panel comes up out of the foot, where the keys are. It moves by transform alone: a
+   panel keeps its place by translate, and nothing round it has to be laid out again. */
+@keyframes uc-open {from {opacity:0;transform:translateY(12px) scale(.985)}}
+/* How everything on the deck of Void Mogul moves. What opens takes its time and comes to rest a
+   touch past its place; what closes goes at once; a panel slides in beside what is already there.
+   A sheet takes its time and its curve from here, so the same kind of movement is the same
+   everywhere, and reduced motion ends all of them in one place. */
+@scope (:root) {
+.sd[data-hud] {
+  /* A ring, the fan, View: out of the key that was pressed. */
+  --pace-open-time:.42s;--pace-open-ease:cubic-bezier(.2,1.1,.3,1);--pace-open:var(--pace-open-time) var(--pace-open-ease);
+  --pace-shut:.19s cubic-bezier(.5,0,.8,.5);
+  /* A board, a counter, a card. */
+  --pace-panel-time:.26s;--pace-panel:var(--pace-panel-time) cubic-bezier(.2,.9,.3,1);
+  /* A key that lights, a name that comes up. */
+  --pace-lit:.16s ease-out;
+}
+:is(.sd[data-hud] > .uc-board,.uc-port-panel,.uc-card,.uc-bubble,.uc-skip,.ur-panel,.ur-confirm[open],.ur-result) {animation:uc-open var(--pace-panel)}
+@media (prefers-reduced-motion:reduce) {
+  .sd[data-hud] {--pace-open-time:0s;--pace-shut:0s;--pace-panel-time:0s;--pace-lit:0s}
+}
+}
