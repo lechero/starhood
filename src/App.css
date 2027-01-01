@@ -644,6 +644,8 @@ button:disabled { opacity: 0.5; }
 }
 
 body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { display: none; }
+/* A wrong address leads back to the game, not to the other pages. */
+body:has(.sh-lost) .sh-header { display: none; }
 .embedded-command:not([hidden]) { position:fixed; inset:0; z-index:20; }
 .embedded-command[hidden] { display:none; }
 .sh-command-link { color: #ffce89; }

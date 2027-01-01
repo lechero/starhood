@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onSettled } from 'solid-js';
+import { Show, createEffect, createSignal, onSettled } from 'solid-js';
 import { markBox, windfallMark } from '~/engine/uncharted/windfall-mark';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
@@ -7,10 +7,18 @@ import { SIGN_OUT_EVENT, type SessionInfo, fetchSession, signInFrom, signOut } f
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '../router';
 import { Account, AccountRows } from './Account';
-import { BrandName } from './ui/brand';
 import { Glyph } from './ui/icons';
 
+/** The game itself: the title screen and Uncharted. They lead to each other and to nothing else.
+    The other pages are open to whoever has the address. */
+const GAME = ['/', '/uncharted'];
+
 export function TopBar() {
+  const location = useLocation();
+  return <Show when={!GAME.includes(location.pathname)}><Bar /></Show>;
+}
+
+function Bar() {
   const location = useLocation();
   const routing = useIsRouting();
   const [saved, setSaved] = createSignal(false);
@@ -80,19 +88,19 @@ export function TopBar() {
   };
   const signIn = () => signInFrom(location.pathname, location.search);
   return (
-    <header ref={header} class="sh-header" data-home={location.pathname === '/' ? '' : undefined} aria-busy={routing() ? 'true' : 'false'}>
+    <header ref={header} class="sh-header" aria-busy={routing() ? 'true' : 'false'}>
       <a href={paths()} class="sh-brand" aria-label="Void Mogul home">
         <img src="/void-mogul.svg" alt="" width="48" height="34" />
-        {location.pathname === '/uncharted' ? <BrandName quiet /> : 'Void Mogul'}
+        Void Mogul
       </a>
       <nav aria-label="Main">
         <a class="sh-admiral" aria-label={saved() ? 'Continue Admiral' : 'Play Admiral'} href={paths.admiral()} aria-current={location.pathname === '/admiral' ? 'page' : undefined}>
           <Glyph name="flag" size={16} />
           <span>{location.pathname === '/admiral' ? '' : saved() ? 'Continue ' : 'Play '}</span>Admiral
         </a>
-        <a class="sh-uncharted" aria-label={chartered() ? 'Continue Uncharted' : 'Play Uncharted'} href={paths.uncharted()} aria-current={location.pathname === '/uncharted' ? 'page' : undefined}>
+        <a class="sh-uncharted" aria-label={chartered() ? 'Continue Uncharted' : 'Play Uncharted'} href={paths.uncharted()}>
           <svg width="18" height="18" viewBox={`0 0 ${markBox} ${markBox}`} fill="currentColor" aria-hidden="true"><path d={windfallMark} /></svg>
-          <span>{location.pathname === '/uncharted' ? '' : chartered() ? 'Continue ' : 'Play '}</span><b>Uncharted</b>
+          <span>{chartered() ? 'Continue ' : 'Play '}</span><b>Uncharted</b>
         </a>
         <a class="sh-link" aria-label="Explorer" href={paths.universe()} aria-current={location.pathname === '/universe' ? 'page' : undefined}>
           <Glyph name="orbit" /><span>Explorer</span>

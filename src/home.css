@@ -1,29 +1,5 @@
-/* The title screen shares the game navigation but leaves the flight
-   controls and the decision to launch in the scene. It wears the game's
-   blues; only the star and its orbit rings are gold. */
-.sh-header[data-home] {
-  position: absolute;
-  height: 76px;
-  padding: env(safe-area-inset-top) max(4vw, 18px) 0;
-  background: transparent;
-  border: none;
-  backdrop-filter: none;
-}
-.sh-header[data-home] .sh-brand { font-size: clamp(16px, 2vw, 21px); gap: 6px; }
-.sh-header[data-home] nav { margin-left: auto; gap: clamp(14px, 2.4vw, 40px); }
-.sh-header[data-home] .sh-uncharted,
-.sh-header[data-home] .sh-admiral span { display: none; }
-.sh-header[data-home] .sh-admiral {
-  background: transparent;
-  padding: 0;
-  color: var(--color-muted);
-  font-weight: 500;
-  font-size: 14px;
-}
-.sh-header[data-home] :is(nav > a, summary) { color: #dce5f2; }
-.sh-header[data-home] :is(nav > a, summary):hover { color: var(--color-accent); }
-.sh-header[data-home] .sh-admiral svg { display: block; }
-
+/* The title screen wears the game's blues; only the star and its orbit
+   rings are gold. It has no bar: the one way on is into the game. */
 .vm-home {
   position: relative;
   overflow-x: clip;
@@ -489,7 +465,6 @@
   .vm-highport { background-image: url('data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAABQBQCdASoUABMAPuFWp02opKOiN/qoARAcCUATpl13mc/4DwOXIscWz+HTQQZRRlI2b6AA/vKr/3/ttlcf66wQmwjs1ELcS5WXKJb62OHyabowkNFrKAXEHm+Q+4IQn4jdTnUvikmYWjsZ5FHlOaGzd5AdHjZfYOy+FSy30L97H79dyXhY13Nsz8hkhDxDWKrhfj3RAZHE6QS0DsM3Q4AA'); }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .sh-header[data-home] { height: 54px; }
   .vm-curtain { min-height: 510px; }
   .vm-launch { padding-top: 54px; }
   .vm-star { width: 102px; }
@@ -572,9 +547,6 @@
   .vm-horizon { justify-content: center; font-size: 12px; }
   .vm-filming .vm-loader { right: auto; left: 50%; translate: -50% 0; font-size: 12px; white-space: nowrap; }
   .vm-filming .vm-bar.vm-shown ~ .vm-loader { top: 26svh; bottom: auto; }
-  .sh-header[data-home] { height: 62px; }
-  .sh-header[data-home] nav { gap: 8px; }
-  .sh-header[data-home] .sh-admiral { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.vm-home) { scroll-behavior: smooth; }

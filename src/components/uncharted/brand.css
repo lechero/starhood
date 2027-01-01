@@ -38,7 +38,7 @@
   .uc-veil > .mogul-lockup .mogul-name {width:236px}
 }
 
-/* The header of the deck. The star is the key to the rest of Void Mogul, and the letters stand over the name of the ship.
+/* The header of the deck. The star leads back to the title screen, and the letters stand over the name of the ship.
    All of it keeps within the 70px that --am-top leaves for it. These rules ask for the star: this sheet stays when the
    captain moves on to Admiral's deck, which has the same key with a mark of its own. */
 .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:82px}
@@ -46,7 +46,7 @@
   left:calc(var(--edge-x) - 8px);top:calc(var(--edge-y) + 3px);width:var(--star);height:60px;
   border:0;border-radius:16px;background:radial-gradient(closest-side,#061426d9 30%,#06142600);box-shadow:none;
 }
-.sd[data-hud] .sd-menu:has(.mogul-star):hover:not(:disabled) {background:radial-gradient(closest-side,#15436199,#06142600)}
+.sd[data-hud] .sd-menu:has(.mogul-star):hover {background:radial-gradient(closest-side,#15436199,#06142600)}
 .sd[data-hud] .sd-menu .mogul-star {width:100%;height:auto;rotate:none;filter:drop-shadow(0 1px 5px #020a14);transition:scale .25s cubic-bezier(.16,1,.3,1)}
 .sd[data-hud] .vc-branded {padding-left:calc(var(--star) + 2px)}
 .vc-branded .mogul-name {width:138px;margin-bottom:5px;filter:drop-shadow(0 1px 4px #020a14)}
@@ -82,10 +82,6 @@
   .sd[data-hud] .vc-branded .am-registry {display:none}
 }
 
-/* The bar it opens says the name in the same letters. */
-.sh-brand .mogul-name {width:150px;margin-left:3px}
-@media (max-width:950px) {.sh-brand .mogul-name {display:none}}
-
 @media (prefers-reduced-motion:no-preference) {
   /* The worlds go round while a hand is on the key. They stop where they are. */
   @supports (offset-path:path('M0 0H1')) {
@@ -98,7 +94,7 @@
       animation-duration:4.6s;animation-delay:-1.95s;
     }
     .sd-menu .mogul-world.mogul-near {animation-name:mogul-orbit,mogul-front}
-    .sd-menu:is(:hover,:focus-visible,[aria-expanded=true]) .mogul-world {animation-play-state:running}
+    .sd-menu:is(:hover,:focus-visible) .mogul-world {animation-play-state:running}
   }
   .sd[data-hud] .sd-menu:is(:hover,:focus-visible) .mogul-star {scale:1.06}
 }

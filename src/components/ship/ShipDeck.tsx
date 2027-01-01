@@ -7217,16 +7217,21 @@ export function ShipDeck(props: {
           {saveError()}
         </p>
       </Show>
-      <button
-        class="sd-menu"
-        aria-label="Void Mogul navigation"
-        aria-expanded={menuOpen() ? 'true' : 'false'}
-        onClick={() => setMenuOpen(!menuOpen())}
+      <Show
+        when={!profile().ship.hull}
+        fallback={<a class="sd-menu" href="/" aria-label="Void Mogul home" title="Back to the title screen"><BrandStar /></a>}
       >
-        <Show when={profile().ship.hull} fallback={<Glyph name="orbit" size={23} />}><BrandStar /></Show>
-      </button>
-      <Show when={menuOpen()}>
-        <button class="sd-menu-shade" aria-label="Close Void Mogul navigation" onClick={() => setMenuOpen(false)} />
+        <button
+          class="sd-menu"
+          aria-label="Void Mogul navigation"
+          aria-expanded={menuOpen() ? 'true' : 'false'}
+          onClick={() => setMenuOpen(!menuOpen())}
+        >
+          <Glyph name="orbit" size={23} />
+        </button>
+        <Show when={menuOpen()}>
+          <button class="sd-menu-shade" aria-label="Close Void Mogul navigation" onClick={() => setMenuOpen(false)} />
+        </Show>
       </Show>
       <canvas
         ref={(el) => (canvas = el)}
@@ -8319,13 +8324,15 @@ export function ShipDeck(props: {
                   <button class="sd-range-button" onClick={(event) => flagship(!props.admiral || event.detail === 2)}>
                     <Glyph name="ship" size={15} /> Aurora
                   </button>
-                  <a
-                    class="vf-entry"
-                    href={referencePage(contact().ship.hull)}
-                    title="Open encyclopedia"
-                  >
-                    <Glyph name="book" size={15} /> Encyclopedia
-                  </a>
+                  <Show when={!profile().ship.hull}>
+                    <a
+                      class="vf-entry"
+                      href={referencePage(contact().ship.hull)}
+                      title="Open encyclopedia"
+                    >
+                      <Glyph name="book" size={15} /> Encyclopedia
+                    </a>
+                  </Show>
                 </>
               )}
             </Show>

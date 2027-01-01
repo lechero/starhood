@@ -27,17 +27,10 @@ export function BrandStar() {
   );
 }
 
-/** The drawn letters. `quiet` where the words already stand beside them for a screen reader. */
-export function BrandName(props: { quiet?: boolean }) {
+/** The drawn letters. */
+export function BrandName() {
   return (
-    <svg
-      class="mogul-name"
-      viewBox="0 0 534 60"
-      fill-rule="evenodd"
-      role={props.quiet ? undefined : 'img'}
-      aria-label={props.quiet ? undefined : 'Void Mogul'}
-      aria-hidden={props.quiet ? 'true' : undefined}
-    >
+    <svg class="mogul-name" viewBox="0 0 534 60" fill-rule="evenodd" role="img" aria-label="Void Mogul">
       <For each={[VOID, MOGUL]}>
         {(word) => (
           <g fill={word.ink} transform={`translate(${word.from} 1) scale(${word.scale.join(' ')})`}>
