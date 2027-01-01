@@ -2,6 +2,7 @@ import { freePods, goodsNames, ownCost, ownPods, prices, stow, unstow, wantsHere
 import { pay } from './money';
 import { towns } from './towns';
 import { cr, did, no, HOUR, type Did, type Game, type GoodsId, type TownId } from './types';
+import { spoken } from './readings';
 
 // The plants of the belt. A hold carries the same number of pods whatever is in
 // them, so it pays to leave the stone behind. Ceres has the water works and the
@@ -63,7 +64,7 @@ export function refine(game: Game, id: string): Did {
       hold: stow(unstow(paid.game.hold, recipe.from, b.taken), recipe.to, b.made, cost + b.cr),
       busy: { until: game.at + b.hours * HOUR, what: recipe.plant + ' at work' },
     },
-    recipe.plant + ' makes ' + b.made + ' pods of ' + goodsNames[recipe.to].toLowerCase() + ' out of ' + b.taken + '. ' + cr(b.cr) + ', ' + b.hours + ' h.',
+    recipe.plant + ' makes ' + b.made + ' pods of ' + goodsNames[recipe.to].toLowerCase() + ' out of ' + b.taken + '. ' + cr(b.cr) + ', ' + spoken(b.hours * HOUR) + '.',
   );
 }
 

@@ -1,7 +1,7 @@
 import type { WayStation } from './anchorages';
 import { haggle } from './crew';
 import { deliverPods, freePods, goodsNames, ownPods, purchasePods } from './goods';
-import { cr, DAY, did, no, type Did, type Game, type GoodsId } from './types';
+import { daysOf, cr, DAY, did, no, type Did, type Game, type GoodsId } from './types';
 import { keepSay, leaving } from './way-station';
 
 // The counter of a way station that has one. It is no exchange: a few goods at
@@ -65,7 +65,7 @@ export function takeFrom(game: Game, stop: WayStation, fuelKg: number, goods: Go
     return no(
       line.left
         ? 'They have ' + podsOf(line.left) + ' left.'
-        : 'Sold out. There is more in ' + restockDays(game) + ' days.',
+        : 'Sold out. There is more in ' + daysOf(restockDays(game)) + '.',
     );
   if (pods > freePods(game)) return no('The hold has room for ' + podsOf(freePods(game)) + '.');
   if (pods > line.most) return no(keepSay(game, stop, fuelKg));
@@ -81,7 +81,7 @@ export function handTo(game: Game, stop: WayStation, goods: GoodsId, pods: numbe
   if (!line) return no('Nobody at ' + stop.name + ' wants ' + goodsNames[goods].toLowerCase() + '.');
   if (pods < 1 || pods > line.left)
     return no(
-      line.left ? 'They take ' + podsOf(line.left) + ' more.' : 'They have enough for ' + restockDays(game) + ' days.',
+      line.left ? 'They take ' + podsOf(line.left) + ' more.' : 'They have enough for ' + daysOf(restockDays(game)) + '.',
     );
   if (pods > line.own) return no('You have ' + podsOf(line.own) + ' of your own.');
   const gain = pods * line.price;

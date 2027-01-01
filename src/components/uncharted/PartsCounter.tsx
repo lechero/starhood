@@ -4,10 +4,11 @@ import { counted, buyParts, kitPrice, partPrices, partsHold } from '~/lib/unchar
 import { freePods, goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { goodsIn, kitPods, missing, RIG, RIG_HOURS, rooms, type Kit } from '~/lib/uncharted/rooms';
-import { cr, roomIds } from '~/lib/uncharted/types';
+import { HOUR, cr, roomIds } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { span } from '~/lib/uncharted/readings';
 import './belt.css';
 
 /** One kit on the shelf: a rig, or what a room is made of. */
@@ -33,7 +34,7 @@ export function PartsCounter(props: { deck: DeckFrame; ui: Ui; pick?: string }) 
           return (
             <article class="uc-office-card uc-refit" data-pick={props.pick === 'parts-' + shelf.id} aria-label={shelf.name}>
               <header><Icon name={shelf.id === 'rig' ? 'yard' : 'bench'} size={23} /><strong>{shelf.name}</strong>
-                <small><Icon name="clock" size={14} /> {shelf.hours} h to {shelf.id === 'rig' ? 'raise' : 'cut'}</small>
+                <small><Icon name="clock" size={14} /> {span(shelf.hours * HOUR)} to {shelf.id === 'rig' ? 'raise' : 'cut'}</small>
               </header>
               <p>{shelf.does}</p>
               <ul>

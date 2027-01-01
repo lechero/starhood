@@ -1,4 +1,5 @@
 import type { Course } from './navigation';
+import type { DeckFigures } from './deck-figures';
 import { DRIVE_SETTINGS } from './controls';
 import { DRY_MASS, TANK_CAPACITY, type MassProfile } from './fuel';
 import { petrels } from './ship-dispatch';
@@ -91,6 +92,8 @@ export interface DeckGame<State = unknown> {
   line?(state: State): string;
   /** She lies at a berth from the start, before any crossing has ended at one. */
   berthed?(state: State): boolean;
+  /** What her phase reads while she lies still, in place of 'Docked': not every place to lie is a dock. */
+  berth?(state: State): string | undefined;
   /** Let the game see the clock and where she is. The same state back means nothing changed. */
   tick?(state: State, facts: GameFacts): State;
 }
@@ -133,7 +136,9 @@ export interface DeckProfile {
   /** What the name card calls who commands her. Aurora's decks have their own words. */
   rank?: string;
   /** A shared UTC readout and sun/moon position for decks with a day dial. */
-  dayClock?: (unixSeconds: number) => { iso: string; label: string; turn: number };
+  dayClock?: (unixSeconds: number) => { iso: string; label: string; turn: number; date?: string };
+  /** How she writes durations, dates and fuel, where that is not the deck's own way. */
+  figures?: DeckFigures;
   /** The words of the dialog that asks whether to begin again. Aurora's decks have their own. */
   reset?: { title: string; note: string; keep: string; go: string };
   /** The page the deck is on, where that is none of Aurora's three: an article opened from it leads back here. */

@@ -6,11 +6,11 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { forHere, freeCabins, jobSpace } from '~/lib/uncharted/jobs';
 import { loadingLine } from '~/lib/uncharted/moments';
 import { pipPortrait } from '~/lib/uncharted/faces';
-import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
+import { portStop, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
 import { freePods, usedPods } from '~/lib/uncharted/goods';
@@ -23,7 +23,8 @@ import { beside } from './held-dialog';
 import { Icon } from './icons';
 import { ShorePip } from './Pip';
 import { Purse } from './Purse';
-import { tonnes, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
+import { left, portTime, spoken, tonnes } from '~/lib/uncharted/readings';
 import './port-clock.css';
 
 /** Outside the scrolling counter, including when you use a station lift or hard dock. */
@@ -38,7 +39,7 @@ export function PortFooter(props: {
 }) {
   const { game, now, skipOn } = usePlay(() => props.deck, () => props.ui);
   // The game's own time moves on in steps. The clock on the wall does not wait for it.
-  const toGo = createMemo(() => (game().busy ? hoursLeft(game().busy!.until - now()) : ''));
+  const toGo = createMemo(() => (game().busy ? spoken(game().busy!.until - now()) : ''));
   const advice = createMemo((): ShoreAdvice | undefined => {
     const convoy = game().convoy;
     const reminder = convoyReminder(game());
@@ -77,7 +78,7 @@ export function ShipState(props: { deck: DeckFrame; ui: Ui; room?: Door }) {
       <span title="Purse"><Icon name="purse" /> <Purse credits={game().purse} /></span>
       <Show when={props.room} fallback={
         <>
-          <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())}<i> of {tonnes(s().tankKg)}</i></span>
+          <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel(), 'down')}<i> of {tonnes(s().tankKg)}</i></span>
           <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
           <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
           <Show when={guests()}><span title="Cabins"><Icon name="cabins" /> {guests()} of {s().cabins}</span></Show>
@@ -111,7 +112,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   const ms = () => unixMsFromJd(props.deck.status().jd);
   const seconds = createMemo(() => Math.round(ms() / 1000));
   const clock = createMemo(() => portTime(seconds()));
-  const left = () => remaining(((skip() ?? stop())?.until ?? 0) - now());
+  const toStop = () => left(((skip() ?? stop())?.until ?? 0) - now());
   const [hours, setHours] = createSignal(1);
   const [minutes, setMinutes] = createSignal(0);
   const duration = () => skipSeconds(hours(), minutes());
@@ -147,7 +148,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
   }
   const readout = () => (
     <button class="uc-time" aria-label="Choose skip duration" aria-haspopup="dialog"
-      aria-description={clock().label + ' UTC'} title={clock().iso.slice(0, 10) + ' · UTC · Choose skip duration'}
+      aria-description={clock().date + ' ' + clock().label} title={clock().date + ' · Choose how long to skip'}
       onClick={chooseDuration}>
       <time datetime={clock().iso}>{clock().label}</time>
       <Glyph name="down" size={12} />
@@ -185,12 +186,12 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
     };
   });
   return (
-    <div class="uc-port-clock" role="group" aria-label="Port clock" data-running={running()}>
+    <div class="uc-port-clock" data-over-chart role="group" aria-label="Port clock" data-running={running()}>
       {readout()}
       <button class="uc-skip" data-idle={!stop()} aria-label={shortcut()} aria-haspopup={!stop() ? 'dialog' : undefined}
         title={stop()?.label ?? 'Choose skip duration'} onClick={finish}>
         <span><Glyph name="faster" size={15} />{shortcut()}</span>
-        <Show when={stop()}><b>{left()}</b></Show>
+        <Show when={stop()}><b>{toStop()}</b></Show>
       </button>
       {dial()}
       <dialog class={skip()?.scene ? 'uc-filmed' : 'uc-skip-view'} ref={orbit} aria-label="Skipping ahead"
@@ -203,7 +204,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
           <Show when={!jump().scene} fallback={
             <section class="uc-loading">
               <img src={pipPortrait} alt="" width="58" height="58" />
-              <small>{game().busy?.what ?? 'All aboard'}<b>{left()}</b></small>
+              <small>{game().busy?.what ?? 'All aboard'}<b>{toStop()}</b></small>
               <p>{loadingLine(game())}</p>
               <button autofocus onClick={hasten}>Skip<Glyph name="faster" size={15} /></button>
               <progress aria-label="Loading" max={jump().until - jump().from} value={now() - jump().from} />
@@ -222,7 +223,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
             <div class="uc-port-clock" data-running data-orbit-control>
               {readout()}
               <button class="uc-skip" aria-label="Pause skip" autofocus onClick={toggle}>
-                <span><PauseIcon />Pause skip</span><b>{left()}</b>
+                <span><PauseIcon />Pause skip</span><b>{toStop()}</b>
               </button>
               {dial()}
             </div>
@@ -238,12 +239,12 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
         </header>
         <Show when={stop()}>{next => (
           <button class="uc-to-stop" onClick={finish}>
-            <span>{next().label}</span><b>{remaining(next().until - now())}</b><Glyph name="faster" />
+            <span>{next().label}</span><b>{left(next().until - now())}</b><Glyph name="faster" />
           </button>
         )}</Show>
         <p>{stop() ? 'I’ll pause at the next event, even if you choose a longer time.' : 'The clock will pause after this much time passes.'}</p>
         <div class="uc-intervals">
-          <For each={[15, 60, 360]}>{n => <button onClick={() => start(n * 60)}>{remaining(n * 60)}</button>}</For>
+          <For each={[15, 60, 360]}>{n => <button onClick={() => start(n * 60)}>{left(n * 60)}</button>}</For>
         </div>
         <form onSubmit={event => { event.preventDefault(); start(duration()); }}>
           <label>Hours<input type="number" inputmode="numeric" min="0" max="99" value="1" onInput={e => setHours(e.currentTarget.valueAsNumber || 0)} /></label>

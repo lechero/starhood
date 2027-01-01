@@ -5,6 +5,7 @@ import { note } from './money';
 import { groundOf, type Sign } from './rock-veins';
 import { nearName, regions, rockOf, surelySolid, type Rock } from './rocks';
 import { dayOf, did, no, HOUR, type Did, type Find, type Game, type GoodsId, type Sounding } from './types';
+import { spoken } from './readings';
 
 // Her three prospector drones. They fly out from the ship by themselves, so no
 // shuttle and no pilot is asked for. Each lands on a sign the scouts marked,
@@ -126,7 +127,7 @@ export function sound(game: Game, id: string, spots: number[]): Did {
   const hold = soundHold(game, id, spots);
   if (hold) return no(hold);
   const drones: Sounding = { rock: id, spots: [...spots].sort((a, b) => a - b), since: game.at, until: game.at + SOUND_HOURS * HOUR };
-  return did({ ...game, prospects: { ...game.prospects!, drones } }, numbers[spots.length] + (spots.length > 1 ? ' are' : ' is') + ' away to ' + rockOf(id)!.name + '. We hear what is under it in ' + SOUND_HOURS + ' h.');
+  return did({ ...game, prospects: { ...game.prospects!, drones } }, numbers[spots.length] + (spots.length > 1 ? ' are' : ' is') + ' away to ' + rockOf(id)!.name + '. We hear what is under it in ' + spoken(SOUND_HOURS * HOUR) + '.');
 }
 /** Nothing is out any more: called in, or left behind by a ship that casts off. */
 export const dronesHome = (game: Game): Game => (dronesOut(game) ? { ...game, prospects: { ...game.prospects!, drones: undefined } } : game);

@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { HullDrawing, HullIcon } from '~/components/viewer/HullView';
 import { displayDesign } from '~/lib/flight/registry';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { nextStep, payOf } from '~/lib/uncharted/jobs';
 import { bestTeam, postings, askOf, signJoint, teamFor, type Posting } from '~/lib/uncharted/joint';
 import { DRINK, drink, dueNext, guestsAt, news, newsHeard, relayHold, relayOf, takeOver, type Guest } from '~/lib/uncharted/lounge';
@@ -19,6 +19,7 @@ import { Seal } from './OwnerOffice';
 import { captainFace, captainPicture } from './captain-art';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { left, spoken } from '~/lib/uncharted/readings';
 import './lounge.css';
 
 // The Lounge: every captain at the berths, at one table. Pick one to talk, to
@@ -32,7 +33,7 @@ const placeOf = (key: string) => {
 };
 const shipDesign = (v: Visitor, load = .8) => displayDesign(visitorHulls[v.berth].hull, load);
 const leaves = (game: Game, guest: Guest) => guest.withUs === 'sailing' ? 'Sails with you'
-  : guest.withUs ? 'Waits to be paid' : 'Leaves in ' + hoursLeft(guest.until - game.at);
+  : guest.withUs ? 'Waits to be paid' : 'Leaves in ' + left(guest.until - game.at);
 
 /** The room, with everybody in it who is in port. Press a face to talk. */
 export function LoungeArt(props: { guests: readonly Guest[]; guest?: string; pick: (id: string) => void }) {
@@ -174,7 +175,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
           <>
             <div class="uc-docked-list">
               <For each={guests()} keyed={g => g.visitor.id} fallback={
-                <p class="uc-lounge-empty">Every small-ship berth is empty. The next ship is due in {due()[0] ? hoursLeft(due()[0].since - game().at) : 'a while'}.</p>
+                <p class="uc-lounge-empty">Every small-ship berth is empty. The next ship is due in {due()[0] ? spoken(due()[0].since - game().at) : 'a while'}.</p>
               }>
                 {g => <DockedShip game={game()} guest={g()} open={() => talk(g().visitor.id)} />}
               </For>
@@ -184,7 +185,7 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
                 <strong>Due next</strong>
                 <For each={due()} keyed={v => v.visitor.id + v.call}>{v => (
                   <span><i style={{ background: v().visitor.paint }} />{v().visitor.ship}
-                    <small>{visitorHulls[v().berth].job} · in {hoursLeft(v().since - game().at)}</small></span>
+                    <small>{visitorHulls[v().berth].job} · in {left(v().since - game().at)}</small></span>
                 )}</For>
               </div>
             </Show>
@@ -274,7 +275,7 @@ function Captain(props: { game: Game; guest: Guest; ui: Ui; act: ReturnType<type
     const words = topic === 'ship' ? topic : withUs === 'sailing' ? 'along' : landed ? 'home' : 'route';
     props.ui.setSaid(loungeSay(visitor, words, call, {
       ours: props.game.name, to: withUs === 'sailing' ? bound() : placeOf(other),
-      leaves: hoursLeft(until - props.game.at), docks: hoursLeft(docks - props.game.at),
+      leaves: spoken(until - props.game.at), docks: spoken(docks - props.game.at),
     }));
   }
   return (

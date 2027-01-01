@@ -1,4 +1,4 @@
-import { DAY, cr, daysOf, type Game, type Offer, type PlaceId } from './types';
+import { HOUR, DAY, cr, daysOf, type Game, type Offer, type PlaceId } from './types';
 import { stow } from './goods';
 import { crossingSupplies, daysAboard, portDues } from './harbour';
 import type { ShoreAdvice } from './highport';
@@ -10,6 +10,7 @@ import { isRock } from './rocks';
 import { beltWord, halfway, loadCost, loadWords, runTo, wares, type Load } from './straight-run';
 import { sheet } from './upgrades';
 import { repairQuote } from './yard';
+import { spoken } from './readings';
 
 /** Under this share of her hull the yard's door is lit, and Pip sends her there before the next crossing. */
 export const WORN_HULL = 0.6;
@@ -42,7 +43,7 @@ export function portStep(game: Game, place: PlaceId | undefined, fuelKg: number,
   }
   const waiting = game.jobs.find(job => !job.loaded && job.from === here);
   if (waiting) return at('jobs', 'Load ' + inShort(waiting.title), 'Our load for ' + towns[waiting.to].name + ' is still on the dock.',
-    'Choose “Load it” for “' + inShort(waiting.title) + '”, ' + loadHours(game, waiting) + ' h.', waiting.id);
+    'Choose “Load it” for “' + inShort(waiting.title) + '”, ' + spoken(loadHours(game, waiting) * HOUR) + '.', waiting.id);
 
   const owed = portDues(game);
   // Whoever has filed a rock keeps her parts for it, unless the fees have to come from somewhere.
@@ -59,7 +60,7 @@ export function portStep(game: Game, place: PlaceId | undefined, fuelKg: number,
   }
   const worn = game.hull < sheet(game).hullPoints * WORN_HULL && towns[here].places.includes('yard') ? repairQuote(game, here) : undefined;
   if (worn?.points) return at('yard', 'Mend the hull', 'Our hull is down to ' + game.hull + ' of ' + worn.max + '. Let’s mend it before the next crossing.',
-    'Mend her hull: +' + worn.points + ' for ' + cr(worn.cost) + ', ' + worn.hours + ' h on the slip.', 'repairs');
+    'Mend her hull: +' + worn.points + ' for ' + cr(worn.cost) + ', ' + spoken(worn.hours * HOUR) + ' on the slip.', 'repairs');
 
   // The first voyages are the story's. After them our own cargo for the belt is worth a word.
   const trader = !game.story || game.story.chapter >= 3;

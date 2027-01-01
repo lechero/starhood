@@ -8,11 +8,11 @@ import { debtAdvice, marsOffer, moonArrival, officeAdvice, phobosAdvice, phobosF
 import { ceresStep, occatorAdvice, phobosYardAdvice } from '~/lib/uncharted/belt-advice';
 import { portStep } from '~/lib/uncharted/port-step';
 import { PortFooter, ShipState } from './PortFooter';
-import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
+import { castOffHold } from '~/lib/uncharted/game';
 import { berthFee, crossingSupplies } from '~/lib/uncharted/harbour';
 import { board, handOver, handOverAll, loadHours, settlement } from '~/lib/uncharted/jobs';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
-import { cr, dayOf, type Deed as DeedOfClaim, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { HOUR, cr, type Deed as DeedOfClaim, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { apart, greeting, placeLines } from '~/lib/uncharted/words';
 import { repairQuote } from '~/lib/uncharted/yard';
@@ -48,6 +48,7 @@ import { Shipyard } from './Shipyard';
 import { Icon } from './icons';
 import { stepInside, usePlay, type Ui } from './play';
 import { useBack } from './step-back';
+import { left, span } from '~/lib/uncharted/readings';
 import './port-panel.css';
 
 // A town, the way a harbour town is in an old trading game: a picture of the
@@ -129,7 +130,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   function handBack(deed: DeedOfClaim) {
     const g = game();
     if (act(now => sellBack(now, deed.site))) {
-      setHanded(list => [...list, { deed, paid: sellBackValue(g, deed), day: dayOf(g.at) }]);
+      setHanded(list => [...list, { deed, paid: sellBackValue(g, deed), at: g.at }]);
     }
   }
   const s = () => sheet(game());
@@ -341,7 +342,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       case 'harbour': return g.call?.berthPaid ? 'Fuel · ' + cr(town().fuelPerTonne) + ' a tonne' : 'Docking fees · ' + cr(berthFee(g, props.town));
       case 'jobs': {
         const job = g.jobs.find(j => counterAction(j, props.town));
-        if (job) return job.loaded ? 'Delivery due · ' + cr(settlement(g, job).total) : 'Ready to load · ' + loadHours(g, job) + ' h';
+        if (job) return job.loaded ? 'Delivery due · ' + cr(settlement(g, job).total) : 'Ready to load · ' + span(loadHours(g, job) * HOUR);
         return offers().length + (offers().length === 1 ? ' job posted' : ' jobs posted');
       }
       case 'yard': return 'Repairs · ' + cr(repairQuote(g, props.town).rate) + ' per point';
@@ -406,14 +407,12 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                   setReceipt(undefined);
                   stepBack();
                 }}>
-                <Show when={place()} fallback="Pods"><Glyph name="left" size={18} /></Show>
+                <Glyph name="left" size={18} />
               </button>
-              <Show when={place()}>
-                <button class="uc-port-close" aria-label="Back aboard" title="Back aboard"
-                  onClick={() => { props.ui.goAboard(); props.ui.setBoard(undefined); }}>
-                  <Glyph name="close" size={19} />
-                </button>
-              </Show>
+              <button class="uc-port-close" aria-label="Back aboard" title="Back aboard"
+                onClick={() => { props.ui.goAboard(); props.ui.setBoard(undefined); }}>
+                <Glyph name="close" size={19} />
+              </button>
             </div>
           </header>
 
@@ -424,7 +423,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 <div>
                   <Show when={!localJobs() && props.ui.said()} fallback={
                     <p>“{office() ? owner().greeting : localJobs() ? 'A quick run around the orbit? I’ll take fuel out of the pay when your shuttle gets back.'
-                      : greeting(keeper().id, props.town, game().call?.since ?? 0, game().seed)}”</p>
+                      : greeting(keeper().id, props.town, game().call?.since ?? 0, game())}”</p>
                   }>
                     <p>“{apart(props.ui.said()).words || apart(props.ui.said()).figure}”</p>
                     <Show when={apart(props.ui.said()).words && apart(props.ui.said()).figure}>
@@ -437,7 +436,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             <Show when={!localJobs() && game().shuttle?.runs[0]}>
               {(trip) => (
                 <p class="uc-busy uc-town-busy uc-flight-bar">
-                  <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
+                  <span><b>{game().shuttle!.runs.length} in flight</b> · {left(trip().until - now())}</span>
                   <button onClick={() => props.ui.watch(trip().cradle)}>Watch</button>
                   <button onClick={() => passTime(trip().until - now())}>Skip ahead</button>
                 </p>

@@ -4,7 +4,6 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import type { Stop, Trip, WorldRow } from '~/components/ship/Destinations';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { placeCount } from '~/engine/places';
-import { duration } from '~/lib/astro/format';
 import { fuelFor } from '~/lib/flight/fuel';
 import { beltReach } from '~/lib/flight/belt-reaches';
 import { darkAt, stopAt, wayPicture, type WayStation } from '~/lib/uncharted/anchorages';
@@ -18,7 +17,7 @@ import { portPictures } from '~/lib/uncharted/pictures';
 import { detailOf } from '~/lib/uncharted/port-kit';
 import { daysBy, halfway, windowOn, windowWords } from '~/lib/uncharted/straight-run';
 import { townOn, towns } from '~/lib/uncharted/towns';
-import { DAY, type Game } from '~/lib/uncharted/types';
+import { DAY, daysOf, type Game } from '~/lib/uncharted/types';
 import { awaits } from '~/lib/uncharted/old-ships';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { openPlanner } from './CourseReview';
@@ -26,11 +25,10 @@ import { stationPicture } from './course';
 import type { RingItem } from './PodArt';
 import { RingMenu, type RingSide, type RingView } from './RingMenu';
 import { steady } from './ring-seats';
+import { span, tonnes } from '~/lib/uncharted/readings';
 import './course-picker.css';
 
-const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';
 /** The two figures that matter of a span of time. */
-const span = (seconds: number) => duration(seconds).split(' ').slice(0, 2).join(' ');
 
 /** The places, by what one goes there for. */
 const groups = [
@@ -118,11 +116,11 @@ export function CoursePicker(props: CoursePickerProps) {
   const rowPod = (row: Row): RingItem => {
     const trip = row.trip ?? row.rough, far = beyond(trip);
     // Short of fuel, the days are still worth knowing: fuel can be bought.
-    const needs = row.short && (row.short < 1e4 ? tonnes(row.short) : Math.ceil(row.short / 1000) + ' t');
-    const cost = row.reason ? 'No way' : needs ? (row.rough ? Math.round(row.rough.seconds / DAY) + 'd · ' : 'Needs ') + needs : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
+    const needs = row.short && tonnes(row.short, 'up');
+    const cost = row.reason ? 'No way' : needs ? (row.rough ? span(Math.round(row.rough.seconds / DAY) * DAY) + ' · ' : 'Needs ') + needs : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
     return {
       key: row.id, label: row.world || row.name, note: cost,
-      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? (needs ? 'About ' + Math.round((row.rough?.seconds ?? 0) / DAY) + ' days. Needs ' + needs + ' of fuel' : cost)].filter(Boolean).join(' · '),
+      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? (needs ? (row.rough ? 'About ' + daysOf(Math.round(row.rough.seconds / DAY)) + '. ' : '') + 'Needs ' + needs + ' of fuel' : cost)].filter(Boolean).join(' · '),
       icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : row.dark ? 'belt' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
       ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : row.dark ? { thing: detailOf('pallas-freehold').small } : { globe: row.id }),
       bare: !row.job, waits: !!row.job, dim: !!row.reason || !!row.short || far,
@@ -197,13 +195,13 @@ export function CoursePicker(props: CoursePickerProps) {
     const here = townOn(from), there = townOn(row.id), via = here && there && halfway(here.id, there.id);
     const round = via && via !== here.id && via !== there.id ? towns[via] : undefined;
     return { open: window.open, words: windowWords(game(), window), turn: window.turn,
-      round: round && 'By way of ' + round.worldName + ' ' + Math.round(daysBy(from, round.world, row.id, day())) + ' days' };
+      round: round && 'By way of ' + round.worldName + ' ' + daysOf(Math.round(daysBy(from, round.world, row.id, day()))) };
   });
   const trouble = () => {
     const { needed, drive } = status();
     if (!needed) return props.pick?.error;
-    return 'It takes ' + tonnes(Math.ceil(fuelFor(needed, mass(), drive) / 100) * 100) + ' at ' + drive + ' G. We have ' +
-      (Math.floor(aboard() / 100) / 10).toFixed(1) + ' t aboard.';
+    return 'It takes ' + tonnes(fuelFor(needed, mass(), drive), 'up') + ' at ' + drive + ' G. We have ' +
+      tonnes(aboard(), 'down') + ' aboard.';
   };
   const needs = () => { const { needed, drive } = status(); return needed ? fuelFor(needed, mass(), drive) : props.pick?.trip?.fuelKg ?? 0; };
   const plot = () => {
@@ -275,7 +273,7 @@ function Tank(props: { full: number; aboard: number; takes: number }) {
   const part = (kg: number) => (long * Math.min(props.full, Math.max(0, kg))) / props.full;
   const arc = (from: number, to: number) => ({ 'stroke-dasharray': Math.max(0, part(to) - part(from)) + ' 200', 'stroke-dashoffset': -part(from) });
   return (
-    <div class="uc-nav-tank" title={'Fuel aboard · ' + tonnes(props.aboard) + ' of ' + tonnes(props.full)}>
+    <div class="uc-nav-tank" title={'Fuel aboard · ' + tonnes(props.aboard, 'down') + ' of ' + tonnes(props.full)}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <g transform="rotate(129.600 50 50)">
           <circle cx="50" cy="50" r="48" pathLength="100" {...arc(0, props.full)} />
@@ -285,7 +283,7 @@ function Tank(props: { full: number; aboard: number; takes: number }) {
           </Show>
         </g>
       </svg>
-      <span><DeckIcon name="fuel" size={13} />{tonnes(props.aboard)}</span>
+      <span><DeckIcon name="fuel" size={13} />{tonnes(props.aboard, 'down')}</span>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { huntLook, huntPlot } from '~/engine/uncharted/hunt-chart';
 import { mateAt } from '~/lib/uncharted/crew';
 import { km, rechargeIn, sealedFor } from '~/lib/uncharted/equipment';
 import { huntCounsel, huntHold, huntOrder, live, reading, type HuntOrder, type Reading } from '~/lib/uncharted/hunt';
-import { remaining } from '~/lib/uncharted/port-clock';
+
 import { raiders } from '~/lib/uncharted/raider-crews';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { cr, HOUR } from '~/lib/uncharted/types';
@@ -18,6 +18,7 @@ import { holdDialog } from './held-dialog';
 import { Icon } from './icons';
 import { Pip } from './Pip';
 import { usePlay, type Ui } from './play';
+import { clockAt, left, spoken } from '~/lib/uncharted/readings';
 import './raider-orbit.css';
 import './hunt-orbit.css';
 
@@ -146,8 +147,8 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
             <div class="ur-signal" style={{ '--signal': r().h.burning ? '#ffcf83' : '#c9b4ff' }}>
               <Glyph name={r().h.burning ? 'flame' : 'signal'} size={15} />
               <strong>{r().ranged ? '~' + km(Math.round(gauges().km / 1000) * 1000) : 'No range yet'}</strong>
-              <span>{r().turnIn !== undefined ? (r().h.burning ? 'Dark' : 'Lit') + ' in ' + remaining(Math.max(0, r().h.until - now())) :
-                (r().h.burning ? 'Lit ' : 'Dark ') + remaining(Math.max(0, now() - r().h.began))}</span>
+              <span>{r().turnIn !== undefined ? (r().h.burning ? 'Dark' : 'Lit') + ' in ' + left(Math.max(0, r().h.until - now())) :
+                (r().h.burning ? 'Lit ' : 'Dark ') + left(Math.max(0, now() - r().h.began))}</span>
             </div>
             <div class="ur-hulls">
               <div><b>They know us</b><span>{Math.round(gauges().trail)}% <i data-up={r().trail > 0}>{signed(r().trail)}/h</i></span>
@@ -180,7 +181,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
                     </button>
                     <button disabled={!!hold('decoy')} onClick={() => give('decoy')}>
                       <EncounterPod instrument="decoy" />
-                      <span>Decoy<small>{r().h.decoy ? remaining(Math.max(0, r().h.decoy! - now())) : hold('decoy') ?? game().bench.decoys + ' aboard'}</small></span>
+                      <span>Decoy<small>{r().h.decoy ? left(Math.max(0, r().h.decoy! - now())) : hold('decoy') ?? game().bench.decoys + ' aboard'}</small></span>
                     </button>
                     <Show when={game().equipment?.drone}>
                       <button disabled={!!hold('scout')} onClick={() => give('scout')}>
@@ -191,7 +192,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
                     <Show when={game().equipment?.pulse}>
                       <button class="ur-radio" disabled={!!hold('pulse')} onClick={() => give('pulse')}>
                         <EncounterPod instrument="pulse" />
-                        <span>Pulse<small>{hold('pulse') === 'Recharging' ? remaining(rechargeIn(game(), now())) : 'They’d hear'}</small></span>
+                        <span>Pulse<small>{hold('pulse') === 'Recharging' ? left(rechargeIn(game(), now())) : 'They’d hear'}</small></span>
                       </button>
                     </Show>
                   </nav>
@@ -245,8 +246,8 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
               <p><b>{r().h.meeting.raider}.</b> {habit().words} {raiders.find(x => x.name === r().h.meeting.raider)?.word}</p>
             }</Show>
             <p>Our heat shows to {km(r().signature)}. With their drive cold they read it to {km(r().reach)}.
-              <Show when={game().hunt?.dark}> The bank runs over in {remaining(r().bankIn)}.</Show></p>
-            <ol><For each={r().h.log}>{entry => <li><small>{Math.max(0, Math.round((entry.at - r().h.since) / HOUR))} h</small> {entry.text}</li>}</For></ol>
+              <Show when={game().hunt?.dark}> The bank runs over in {spoken(r().bankIn)}.</Show></p>
+            <ol><For each={r().h.log}>{entry => <li><small>{clockAt(game(), entry.at)}</small> {entry.text}</li>}</For></ol>
           </dialog>
         </>;
       }}</Show>
@@ -293,9 +294,9 @@ function Watch(props: { r: Reading; now: number }) {
         </Show>
       </svg>
       <i class="uh-now" />
-      <small>{PAST} h ago</small>
+      <small>{PAST}h ago</small>
       <small>Now</small>
-      <small>+{AHEAD} h</small>
+      <small>+{AHEAD}h</small>
     </figure>
   );
 }

@@ -48,8 +48,8 @@ describe('the desks of the ship', () => {
   it('know how long the shuttles have: to the burn, or to the next port', () => {
     const plan = [{}, {}] as Game['plan'];
     expect(word('earn')).toMatch(/Let’s send one out/);
-    expect(word('earn', {}, { burn: game.at + 2 * HOUR })).toMatch(/^We burn in 2 h\./);
-    expect(word('earn', {}, { ahead: { to: 'Avendahl', left: 1800 } })).toMatch(/^Avendahl is 30 min off\. Book now/);
+    expect(word('earn', {}, { burn: game.at + 2 * HOUR })).toMatch(/^We burn in 2 hours\./);
+    expect(word('earn', {}, { ahead: { to: 'Avendahl', left: 1800 } })).toMatch(/^Avendahl is 30 minutes off\. Book now/);
     expect(word('earn', { plan }, { ahead: { to: 'Shackleton Port', left: 1800 } })).toMatch(/^2 runs booked for when we reach Shackleton Port/);
   });
 
@@ -94,8 +94,8 @@ describe('the desks of the ship', () => {
 
 describe('what they say', () => {
   it('is what the page shows at this moment', () => {
-    expect(word('helm', {}, { bound: { to: 'Shackleton Port', left: 27 * 3600 } })).toBe('We’re on course for Shackleton Port, 27 h to go.');
-    expect(word('helm', {}, { fuelKg: 900 })).toContain('0.9 t');
+    expect(word('helm', {}, { bound: { to: 'Shackleton Port', left: 27 * 3600 } })).toBe('We’re on course for Shackleton Port, 27 hours to go.');
+    expect(word('helm', {}, { fuelKg: 900 })).toContain('0.9\u00a0t');
     expect(word('ship', { hull: sheet(game).hullPoints - 4 })).toContain((sheet(game).hullPoints - 4) + ' of ' + sheet(game).hullPoints);
     expect(word('hold', { hold: [] })).toContain('All ' + sheet(game).pods + ' pods are empty');
     expect(word('jobs', { jobs: [] })).toContain('three at a time');

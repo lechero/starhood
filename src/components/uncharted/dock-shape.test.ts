@@ -115,6 +115,9 @@ it('keeps three keys at the top right, and everything of Status on the two rings
   const bar = frame.slice(frame.indexOf('<nav class="am-tools uc-bar"'), frame.indexOf('</nav>', frame.indexOf('<nav class="am-tools uc-bar"')));
   // The third, for the full view, is the deck's own.
   expect([...bar.matchAll(/data-tool="(\w+)"/g)].map((found) => found[1])).toEqual(['view', 'settings']);
+  // Ashore it is the same bar: only a shuttle's watch and a ship alongside put it away.
+  const shown = frame.lastIndexOf('<Show when=', frame.indexOf(bar));
+  expect(frame.slice(shown, frame.indexOf('\n', shown))).not.toMatch(/ashore/);
   expect(frame).not.toMatch(/data-tool="port"|'Status'/);
   expect(frame).toMatch(/<NearBoard\b/);
   expect(frame).toMatch(/<OrbitPods\b/);

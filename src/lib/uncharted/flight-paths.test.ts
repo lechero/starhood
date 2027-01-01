@@ -79,7 +79,7 @@ describe('the ways Pip finds from Mars to Ceres on a full tank', () => {
   it('tells what each brings, and that the soft push glows beyond the patrols', () => {
     for (const path of paths) expect(pipSays(path, paths)).not.toMatch(/undefined|NaN/);
     expect(pipSays(of(paths, 'fast'), paths)).toMatch(/days sooner/);
-    expect(pipSays(of(paths, 'saver'), paths)).toMatch(/save \d\.\d t.*days later.*beyond the patrols/);
+    expect(pipSays(of(paths, 'saver'), paths)).toMatch(/save \d\.\d\st.*days later.*beyond the patrols/);
     expect(pipSays(first[0], first)).toMatch(/in my head/);
   });
   it('leaves out what comes too late for the job, and says so of the usual one', () => {
@@ -131,5 +131,5 @@ it('compares the whole Gs she is rated for on a hop, and her limit', () => {
   expect(hopDrives([1, 1.5, 2, 2.5, 3])).toEqual([1, 2, 3]);
   const hops = [{ drive: 1, seconds: 1558, fuelKg: 600 }, { drive: 3, seconds: 904, fuelKg: 1_100 }];
   expect(hopSays(hops[0], hops)).toMatch(/easy 1 G/);
-  expect(hopSays(hops[1], hops)).toBe('11 min sooner at 3 G, for 0.5 t more.');
+  expect(hopSays(hops[1], hops)).toBe('11 minutes sooner at 3 G, for 0.5\u00a0t more.');
 });

@@ -8,19 +8,19 @@ import { beltPlan, stranded, type BeltPlan } from '~/lib/uncharted/belt-plan';
 import { clustersAt, contactWord, covered, lookIcons, looking, lookHold, looks, startLook, stopLook, type ClusterRow } from '~/lib/uncharted/belt-scout';
 import { buyTip, chartHold, chartOffers, relief, reliefQuote, sellChart, settledBy, tipHere, workedBy } from '~/lib/uncharted/belt-trade';
 import type { ClusterId } from '~/lib/uncharted/clusters';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { portStop } from '~/lib/uncharted/port-clock';
 import { survey, surveyHold, unseen } from '~/lib/uncharted/prospecting';
-import { cr, daysOf, lookKinds, type Did, type Game, type LookKind } from '~/lib/uncharted/types';
+import { DAY, HOUR, cr, daysOf, lookKinds, type Did, type Game, type LookKind } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { left, span, tonnes } from '~/lib/uncharted/readings';
 import './scouting.css';
 
 // Scouting the long belt, the same beside the Belt view and on the Belt board:
 // what is known of a reach, the crossing to it, and what can be done there.
 
 interface ReachProps { deck: DeckFrame; ui: Ui; reach: BeltReach }
-const tons = (kg: number) => (kg / 1000).toFixed(1) + ' t';
 
 /** How much of a reach has been looked at, as a bar and a word. */
 export function Cover(props: { share: number }) {
@@ -32,9 +32,9 @@ export function PlanCard(props: { plan: BeltPlan; onCourse: () => void; quiet?: 
   return (
     <section class="sc-plan" data-hold={!!props.plan.hold} aria-label={'The way to ' + props.plan.name}>
       <dl>
-        <div><dt>There in</dt><dd>{Math.ceil(props.plan.days)} days</dd></div>
-        <div><dt>Fuel at {props.plan.drive} g</dt><dd>{tons(props.plan.fuelKg)}</dd></div>
-        <div><dt>{props.plan.on ? 'Next fuel' : 'Fuel there'}</dt><dd>{props.plan.on ? props.plan.on.name + ', ' + Math.ceil(props.plan.on.days) + ' d' : 'Yes'}</dd></div>
+        <div><dt>There in</dt><dd>{span(Math.ceil(props.plan.days) * DAY)}</dd></div>
+        <div><dt>Fuel at {props.plan.drive} g</dt><dd>{tonnes(props.plan.fuelKg, 'up')}</dd></div>
+        <div><dt>{props.plan.on ? 'Next fuel' : 'Fuel there'}</dt><dd>{props.plan.on ? props.plan.on.name + ', ' + span(Math.ceil(props.plan.on.days) * DAY) : 'Yes'}</dd></div>
       </dl>
       <Show when={props.plan.hold}><p class="sc-hold">{props.plan.hold}</p></Show>
       <button class="uc-go" data-quiet={props.quiet || !!props.plan.hold} onClick={() => props.onCourse()}><Glyph name="route" size={17} />{props.plan.hold ? 'See the course' : 'Set course'}</button>
@@ -85,12 +85,12 @@ export function ReachCard(props: ReachProps) {
 
       <Show when={stuck()}>{(short) =>
         <section class="sc-plan" data-hold>
-          <p class="sc-hold">She cannot reach any pump from here. {short().to} is {tons(short().kg)} away.</p>
-          <button class="uc-go" onClick={() => pour(short().kg, (g, kg) => relief(g, kg))}><Icon name="fuel" size={17} />Call a relief tender · {cr(reliefQuote(game(), short().kg).cr)}, {reliefQuote(game(), short().kg).days} days</button>
+          <p class="sc-hold">She cannot reach any pump from here. {short().to} is {tonnes(short().kg)} away.</p>
+          <button class="uc-go" onClick={() => pour(short().kg, (g, kg) => relief(g, kg))}><Icon name="fuel" size={17} />Call a relief tender · {cr(reliefQuote(game(), short().kg).cr)}, {daysOf(reliefQuote(game(), short().kg).days)}</button>
         </section>
       }</Show>
       <Show when={waiting()}>{(busy) =>
-        <button class="uc-go" onClick={() => skipAhead(busy().until - now())}><Icon name="clock" size={17} />{busy().what} · {hoursLeft(busy().until - now())}</button>
+        <button class="uc-go" onClick={() => skipAhead(busy().until - now())}><Icon name="clock" size={17} />{busy().what} · {left(busy().until - now())}</button>
       }</Show>
 
       <Show when={here()}>
@@ -105,7 +105,7 @@ export function ReachCard(props: ReachProps) {
           </Show>
         }>{(running) =>
           <section class="sc-running">
-            <p><b>{looks[running().kind].name}</b><span>{hoursLeft(running().until - now())} to go</span></p>
+            <p><b>{looks[running().kind].name}</b><span>{left(running().until - now())} to go</span></p>
             <progress max="1" value={Math.min(1, (now() - running().since) / (running().until - running().since))} aria-label="Done so far" />
             <div><button class="uc-go" onClick={ahead}><Glyph name="forward" size={16} />Skip ahead</button><button class="uc-deal" onClick={() => run(stopLook)}>Call it off</button></div>
           </section>
@@ -134,7 +134,7 @@ function LookKey(props: { kind: LookKind; hold?: string; done: number; onLook: (
     <button class="sc-look" data-kind={props.kind} aria-disabled={props.hold ? 'true' : 'false'} title={props.hold} onClick={() => { if (!props.hold) props.onLook(); }}>
       <Icon name={lookIcons[props.kind]} size={22} />
       <span><b>{looks[props.kind].name}</b><small>{props.hold ?? looks[props.kind].does}</small></span>
-      <em>{looks[props.kind].hours} h<Show when={props.done}><small>{props.done}× done</small></Show></em>
+      <em>{span(looks[props.kind].hours * HOUR)}<Show when={props.done}><small>{props.done}× done</small></Show></em>
     </button>
   );
 }
@@ -158,7 +158,7 @@ function Cluster(props: { row: ClusterRow; here: boolean; deck: DeckFrame; ui: U
         </span>
         <Show when={props.row.state === 'contact'}><meter min="0" max="1" value={props.row.sure} title={Math.round(props.row.sure * 100) + '% sure'} /></Show>
         <Show when={props.row.state === 'chart' && props.here}>
-          <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => { const cluster = id(); props.run((g) => survey(g, cluster)); }}>{left() ? 'Survey · ' + props.row.region.hours + ' h' : 'All seen'}</button>
+          <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => { const cluster = id(); props.run((g) => survey(g, cluster)); }}>{left() ? 'Survey · ' + span(props.row.region.hours * HOUR) : 'All seen'}</button>
         </Show>
       </div>
       <Show when={props.row.state === 'chart'}><p>{props.row.region.word}</p></Show>
@@ -191,7 +191,7 @@ export function TwoWays(props: { deck: DeckFrame; ui: Ui; pick: (id: string) => 
           <Glyph name={way().reach.arm === 'ahead' ? 'right' : 'left'} size={18} />
           <b>{way().reach.arm === 'ahead' ? 'Ahead' : 'Astern'}</b>
           <small>{way().reach.arm === 'ahead' ? 'Prograde, the way Ceres runs' : 'Retrograde, where she came from'}</small>
-          <em>{way().reach.name}{way().plan ? ' · ' + Math.ceil(way().plan!.days) + ' days' : ''}</em>
+          <em>{way().reach.name}{way().plan ? ' · ' + span(Math.ceil(way().plan!.days) * DAY) : ''}</em>
         </button>
       }</For>
     </div>

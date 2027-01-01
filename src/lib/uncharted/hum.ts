@@ -1,8 +1,9 @@
 import { engineOf, works } from './engine-room';
 import { ANSWER_AFTER, build, COUPLING_HOURS, engineer, jobPace, openCoupling, workHold, workHours } from './engineering';
 import { book, note } from './money';
-import { cr, daysOf, did, no, type Did, type Game, type HumPart } from './types';
+import { HOUR, cr, daysOf, did, no, type Did, type Game, type HumPart } from './types';
 import { say } from './words';
+import { left, span } from './readings';
 
 // The tale of the hum: what the engineer hears on the first long crossing,
 // what is found in the port coupling, and what the captain does with it. It
@@ -100,8 +101,8 @@ export function humCard(game: Game): HumCard | undefined {
   if (!told || (told === 'crack' && game.engineering?.job?.of === 'collar')) return;
   const voice = teller(game), mate = engineer(game), later: HumAsk = { id: 'later', label: 'Later' };
   const asks: Record<Told, HumAsk[]> = {
-    heard: [{ id: 'open', label: 'Open the coupling', small: Math.round(COUPLING_HOURS * jobPace(game) * 10) / 10 + ' h', hold: game.engineering?.job && 'A job is in hand already.' }, later],
-    crack: [{ id: 'collar', label: 'Make a collar for it', small: works.collar.metal + ' kg of metal, ' + daysOf(Math.ceil(workHours(game, 'collar') / 24)), hold: workHold(game, 'collar') }, { ...later, label: 'Put it on the list' }],
+    heard: [{ id: 'open', label: 'Open the coupling', small: span(COUPLING_HOURS * jobPace(game) * HOUR), hold: game.engineering?.job && 'A job is in hand already.' }, later],
+    crack: [{ id: 'collar', label: 'Make a collar for it', small: works.collar.metal + ' kg of metal, ' + left(workHours(game, 'collar') * HOUR), hold: workHold(game, 'collar') }, { ...later, label: 'Put it on the list' }],
     quiet: [{ id: 'letter', label: 'Send it to every owner' }, { id: 'sell', label: 'Sell it to the slips', small: cr(SALE) }],
     open: [{ id: 'close', label: 'Well earned', small: '+' + cr(THANKS) }],
     sold: [{ id: 'close', label: 'Carry on' }],

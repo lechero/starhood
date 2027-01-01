@@ -286,7 +286,7 @@ describe('the clock', () => {
     expect(castOffHold(paid)).toBeUndefined();
     expect(feeDue(paid)).toBeUndefined();
     const slip = ok(upgrade({ ...paid, purse: 9_000 }, 'highport', 'hold'));
-    expect(castOffHold(slip)).toMatch(/On the slip: .*6 h more/);
+    expect(castOffHold(slip)).toMatch(/On the slip: .*6 hours more/);
     expect(castOffHold(tick(slip, at(6 * HOUR + 1, 'earth', 'parked')))).toBeUndefined();
     const ask = { from: 'mars', to: 'ceres', seconds: 121 * DAY, fuelKg: 9_000 };
     expect(courseHold(paid, ask)).toBe('121 days. She carries provisions for 120.');

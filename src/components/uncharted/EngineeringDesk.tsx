@@ -8,15 +8,16 @@ import { built, conditionOf, engineOf, systems, wearOf, works } from '~/lib/unch
 import { bunkerWord, conditionWord, engineDesk, firstPick, readList, readSystems, roundsWord, workWord, type EngineKey, type EnginePick } from '~/lib/uncharted/engine-desk';
 import { build, engineer, service, setDown, wentAft } from '~/lib/uncharted/engineering';
 import { faces, pipPortrait } from '~/lib/uncharted/faces';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { answerHum, heardHum, humCard, humNews, humState, type HumAsk, type HumCard as Tale, type HumChoice } from '~/lib/uncharted/hum';
-import { systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
+import { HOUR, systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { holdDialog } from './held-dialog';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
+import { left, span } from '~/lib/uncharted/readings';
 import './prospect-desk.css';
 import './engineering.css';
 
@@ -204,7 +205,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
               <Show when={game().bench.patches > 0 && game().hull < s().hullPoints}><button onClick={() => run(patch)}>Fit a patch plate</button></Show>
             </div>
             <Show when={game().bench.queue.length}>
-              <p class="uc-aft-sent"><Icon name="clock" size={17} />On the bench: {game().bench.queue.map((w) => recipes[w.item as ItemId]?.name + ', ' + hoursLeft(w.until - now())).join(' · ')}</p>
+              <p class="uc-aft-sent"><Icon name="clock" size={17} />On the bench: {game().bench.queue.map((w) => recipes[w.item as ItemId]?.name + ', ' + left(w.until - now())).join(' · ')}</p>
             </Show>
             <ul>
               <For each={Object.keys(recipes) as ItemId[]}>{(id) =>
@@ -212,7 +213,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
                   <i><Icon name="bench" size={21} /></i>
                   <span>
                     <b>{recipes[id].name}</b>
-                    <small>{recipes[id].does} · {recipes[id].metal} kg metal{recipes[id].basalt ? ', ' + recipes[id].basalt + ' kg basalt' : ''} · {hoursFor(game(), id)} h</small>
+                    <small>{recipes[id].does} · {recipes[id].metal} kg metal{recipes[id].basalt ? ', ' + recipes[id].basalt + ' kg basalt' : ''} · {span(hoursFor(game(), id) * HOUR)}</small>
                     <Show when={benchHold(game(), id)}>{(why) => <small class="uc-aft-cost">{why()}</small>}</Show>
                   </span>
                   <button disabled={!!benchHold(game(), id)} onClick={() => run((g) => make(g, id))}>Make</button>

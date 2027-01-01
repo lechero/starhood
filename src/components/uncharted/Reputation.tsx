@@ -6,7 +6,8 @@ import { ranks, standing, tradeCap } from '~/lib/uncharted/reputation';
 import { nextSupply } from '~/lib/uncharted/shipboard';
 import type { Game } from '~/lib/uncharted/types';
 import { CourseKey } from './CourseKey';
-import { day, type Ui } from './play';
+import { type Ui } from './play';
+import { momentAt } from '~/lib/uncharted/readings';
 
 export function Reputation(props: { game: Game; captain: Captain }) {
   const bond = createMemo(() => standing(props.game, props.captain));
@@ -39,7 +40,7 @@ export function Reputation(props: { game: Game; captain: Captain }) {
         Captains hail you in port. Open Nearby to reply. On-time deliveries earn 3 trust with each captain. Late runs and completed shuttles earn 1.
         Trade earns 1 per pod, up to {tradeCap} per restock.
       </p>
-      <small>Trade trust · {bond().tradePoints} / {tradeCap} earned before {day(nextSupply(props.game))}</small>
+      <small>Trade trust · {bond().tradePoints} / {tradeCap} earned before {momentAt(props.game, nextSupply(props.game))}</small>
     </section>
   );
 }

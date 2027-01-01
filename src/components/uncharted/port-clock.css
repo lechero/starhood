@@ -82,9 +82,11 @@
   .sd[data-hud]:has(> .uc-shortcuts):not([data-sheet],[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
 }
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud][data-board]:has(> .uc-shortcuts) {--board-bottom:calc(var(--foot) + 106px)}
-  .sd[data-hud][data-board]:has(> .uc-port-clock) {--board-bottom:calc(var(--foot) + 148px)}
-  .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud][data-board]:has(> :is(.uc-shortcuts,.uc-town)) {--board-bottom:calc(var(--foot) + 106px)}
+  /* With nothing under way the readout alone opens the choice of times: the key has no room to stand idle here. */
+  .sd > .uc-port-clock > .uc-skip[data-idle] {display:none}
+  .sd[data-hud][data-board]:has(> .uc-port-clock > .uc-skip:not([data-idle])) {--board-bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud]:has(> .uc-port-clock > .uc-skip:not([data-idle])):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
   /* With Skip ahead on Pip's card the clock is without it, and the rail has that height too. */
   .sd[data-hud]:has(> .uc-port-clock):has(.uc-ai-brief [data-skip]):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--foot) + 108px)}
 }
@@ -93,7 +95,7 @@
 @media (max-width:950px) {
   #uc-stations {--spread:140deg;--lift:42px;translate:0 calc(-1 * var(--lift))}
   #uc-stations::before {bottom:0;mask-image:linear-gradient(black 76%,transparent)}
-  .sd:has(> .uc-port-clock) #uc-stations {--lift:100px}
+  .sd:has(> .uc-port-clock > .uc-skip:not([data-idle])) #uc-stations {--lift:100px}
 }
 /* On a phone the last of them stands right over the clock's readout. */
 @media (max-width:600px) {

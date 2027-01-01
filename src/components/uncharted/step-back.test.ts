@@ -17,9 +17,10 @@ function aboard() {
   vi.stubGlobal('sessionStorage', {
     getItem: (id: string) => kept.get(id) ?? null, setItem: (id: string, value: string) => kept.set(id, value), removeItem: (id: string) => kept.delete(id),
   });
-  const deck = { fan: false, picking: false, sheet: undefined as string | undefined };
+  const deck = { fan: false, camera: false, picking: false, sheet: undefined as string | undefined };
   const frame = {
     fan: { open: () => deck.fan, toggle: () => { deck.fan = !deck.fan; } },
+    camera: { open: () => deck.camera, toggle: () => { deck.camera = !deck.camera; } },
     picking: () => deck.picking,
     change: (sheet?: string) => { deck.sheet = sheet; deck.picking = false; deck.fan = false; },
   } as unknown as DeckFrame;
@@ -34,7 +35,7 @@ function aboard() {
     flush();
     return went;
   };
-  const where = () => [ui.ashore() && 'ashore', ui.place(), ui.board(), ui.ring() && 'ring ' + ui.ring(), deck.fan && 'fan', deck.picking && 'places', deck.sheet].filter(Boolean).join(', ') || 'deck';
+  const where = () => [ui.ashore() && 'ashore', ui.place(), ui.board(), ui.ring() && 'ring ' + ui.ring(), deck.fan && 'fan', deck.camera && 'view', deck.picking && 'places', deck.sheet].filter(Boolean).join(', ') || 'deck';
   return { deck, ui, back, where, booked };
 }
 
@@ -108,6 +109,46 @@ it('leads from a counter to the ring in the station, the street it was entered f
   back();
   expect(where()).toBe('deck');
   expect(booked).toHaveBeenCalledOnce();
+});
+
+it('closes the settings and the view tools ashore first, and leaves the counter as it was', () => {
+  const { deck, ui, back, where } = aboard();
+  ui.setAshore(true);
+  flush();
+  ui.setRing('exchange');
+  flush();
+  ui.through('exchange', () => ui.setPlace('exchange'));
+  flush();
+  ui.toggle('settings');
+  flush();
+  expect(where()).toBe('ashore, exchange, settings');
+  back();
+  expect(where()).toBe('ashore, exchange');
+  deck.camera = true;
+  back();
+  expect(where()).toBe('ashore, exchange');
+  // The counter still knows the ring it was opened from.
+  back();
+  expect(where()).toBe('ashore, ring exchange');
+});
+
+it('takes the settings along to no other room, nor aboard', () => {
+  const { ui, where } = aboard();
+  ui.toggle('settings');
+  flush();
+  ui.setAshore(true);
+  flush();
+  expect(where()).toBe('ashore');
+  ui.toggle('settings');
+  flush();
+  ui.setPlace('bar');
+  flush();
+  expect(where()).toBe('ashore, bar');
+  ui.toggle('settings');
+  flush();
+  ui.goAboard();
+  flush();
+  expect(where()).toBe('deck');
 });
 
 it('folds the places to fly to into the fan, or into the course they were asked from', () => {

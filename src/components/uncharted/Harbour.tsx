@@ -9,7 +9,8 @@ import { cr, daysOf, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ShipStatus } from './ShipStatus';
 import { Icon } from './icons';
-import { tonnes, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
+import { tank, tonnes } from '~/lib/uncharted/readings';
 import './harbour.css';
 
 interface OfficeProps {
@@ -135,7 +136,7 @@ export function Harbour(props: OfficeProps) {
           </Show>
           <section class="uc-supply" data-part="fuel">
             <Supply name="Fuel" rate={cr(tanks().perTonne) + ' / tonne'} value={fuel()} max={limit()}
-              reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
+              reading={tank(fuel(), limit())}
               warning={closed() ? 'Clear the course before refuelling.' : props.trip && short() > 0
                 ? 'Allow ' + (Math.ceil(short() / 100) / 10) + ' t more for ' + props.trip.to : undefined} />
             <div class="uc-buys">

@@ -47,11 +47,12 @@ describe('the engineering desk', () => {
     const game = room(stocked(lying()), { wear: { pumps: 60 } }), pick = { kind: 'system', id: 'pumps' } as const;
     const { main } = engineDesk(game, pick);
     expect(main).toMatchObject({ move: 'service', system: 'pumps', label: 'Take it apart', hold: undefined });
-    expect(main!.small).toMatch(/^[\d.]+ h, \d+ kg of metal$/);
+    expect(main!.small).toMatch(/^\d+h( \d+m)?, \d+ kg of metal$/);
     // With an empty bunker the old parts go back in, in twice the time.
     const poor = engineDesk(bare(game), pick).main!;
     expect(poor.hold).toBeUndefined();
-    expect(parseFloat(poor.small!)).toBeCloseTo(2 * parseFloat(main!.small!), 0);
+    const hours = (small: string) => { const [, h, m] = small.match(/^(\d+)h(?: (\d+)m)?/)!; return Number(h) + Number(m ?? 0) / 60; };
+    expect(hours(poor.small!)).toBeCloseTo(2 * hours(main!.small!), 0);
     expect(poor.small).not.toContain('metal');
     expect(engineDesk(game, { kind: 'system', id: 'air' }).main!.hold).toBeTruthy();
   });

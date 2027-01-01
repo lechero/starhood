@@ -92,7 +92,7 @@ describe('the rocks nobody has filed', () => {
     expect(bearingAt(lane, 0)).toBe(lane.bearing);
     expect(bearingAt(lane, roundOf(lane) / 2)).toBeCloseTo((lane.bearing + 180) % 360, 6);
     expect(bearingAt(lane, roundOf(lane) * 40)).toBeCloseTo(lane.bearing, 4);
-    expect(spinWords(0.5)).toBe('30 min');
-    expect(spinWords(2.6)).toBe('2.6 h');
+    expect(spinWords(0.5)).toBe('30m');
+    expect(spinWords(2.6)).toBe('2h 36m');
   });
 });

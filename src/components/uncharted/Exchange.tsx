@@ -10,6 +10,7 @@ import { dealQuote } from './deal-quote';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { Runs } from './Runs';
+import { dateAt, inDay } from '~/lib/uncharted/readings';
 
 const tabs = [
   { id: 'buy', label: 'Buy', icon: 'pod' },
@@ -104,7 +105,7 @@ function Lot(props: {
       <Show when={elsewhere().length}>
         <ul class="uc-lot-far" aria-label="What a pod fetches in the ports we can reach">
           <For each={elsewhere()}>{(port) =>
-            <li data-gain={port.price > quote().unit}>{port.world}<b>{cr(port.price)}</b><i title="Days under way">{port.days} d</i></li>
+            <li data-gain={port.price > quote().unit}>{port.world}<b>{cr(port.price)}</b><i title="Days under way">{port.days}d</i></li>
           }</For>
         </ul>
       </Show>
@@ -131,7 +132,7 @@ function PortPrices(props: { game: Game; town: TownId }) {
             <th scope="col">Goods</th>
             <For each={seen()}>{town =>
               <th scope="col" data-here={town === props.town}>
-                {towns[town].name}<small>Day {props.game.seen[town]!.day + 1}</small>
+                {towns[town].name}<small>{dateAt(props.game, inDay(props.game.seen[town]!.day, props.game.at))}</small>
               </th>
             }</For>
           </tr></thead>

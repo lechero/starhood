@@ -1,8 +1,9 @@
 import { convoyStop } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
 import { MAX_JOBS, estimate, jobHold, payOf, settlement } from '~/lib/uncharted/jobs';
-import { portTime } from '~/lib/uncharted/port-clock';
+
 import { dayOf, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
+import { portTime } from '~/lib/uncharted/readings';
 
 export type JobTab = 'postings' | 'hand' | 'local';
 

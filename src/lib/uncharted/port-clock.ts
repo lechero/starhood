@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js';
+
 import { looking, looks } from './belt-scout';
 import { convoyStop } from './convoys';
 import { flightPlan, planFor } from './shuttle-plan';
@@ -20,22 +20,6 @@ export interface PortStop {
 /** Work that is filmed while the clock runs. */
 export type SkipScene = 'cargo';
 export interface Skip { from: number; until: number; speed: number; past?: number; scene?: SkipScene }
-
-// The captain reads a clock by twelve hours or by twenty-four. Kept with the settings.
-const [hours24, setHours24] = createSignal(false);
-export { hours24, setHours24 };
-
-// The port dial tracks the same UTC day as the voyage, wherever she berths.
-// A full turn takes 24 hours, with the moon uppermost at midnight.
-export function portTime(unixSeconds: number, precision: 'minutes' | 'seconds' = 'seconds') {
-  const date = new Date(unixSeconds * 1000);
-  const iso = date.toISOString();
-  const hour = date.getUTCHours();
-  const end = precision === 'minutes' ? 16 : 19;
-  const label = hours24() ? iso.slice(11, end) : (hour % 12 || 12) + iso.slice(13, end) + (hour < 12 ? ' AM' : ' PM');
-  const turn = (hour * HOUR + date.getUTCMinutes() * 60 + date.getUTCSeconds()) * 360 / DAY;
-  return { iso, label, turn };
-}
 
 function portStops(g: Game, past?: number) {
   const stops: PortStop[] = [];
@@ -101,12 +85,4 @@ export function loadingSeconds(g: Game, skip: Skip) {
   if (!g.busy?.what.startsWith('Loading ') || g.busy.until !== skip.until) return 0;
   if (!g.jobs.some((job) => job.loaded && job.pods && job.from === g.call?.town)) return 0;
   return Math.min(10, Math.max(5, 4 + ((skip.until - skip.from) / HOUR) * 1.6));
-}
-
-export function remaining(seconds: number) {
-  const s = Math.max(0, Math.ceil(seconds));
-  if (s < 60) return s + 's';
-  const minutes = Math.ceil(s / 60);
-  const hours = Math.floor(minutes / 60);
-  return hours ? hours + 'h' + (minutes % 60 ? ' ' + minutes % 60 + 'm' : '') : minutes + 'm';
 }

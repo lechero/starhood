@@ -213,6 +213,7 @@ export function drawCloseUps(
   elapsed: number,
   busy: Box[],
   visibleFix: (p: CoursePoint) => CoursePoint,
+  span = duration,
 ) {
   const c = f.path.course;
   if (c.flyby || c.approach) return;
@@ -266,7 +267,7 @@ export function drawCloseUps(
     });
     if (box) {
       busy.push(box);
-      closeUp(ctx, f, c, well, port, leaving, elapsed, box, home);
+      closeUp(ctx, f, c, well, port, leaving, elapsed, box, home, span);
     }
   };
   if (elapsed < c.cutoff) show(origin, true);
@@ -283,6 +284,7 @@ function closeUp(
   elapsed: number,
   box: Box,
   home: CoursePoint,
+  span: typeof duration,
 ) {
   const { w, h } = box;
   const path = leaving ? c.originPath : c.targetPath;
@@ -339,9 +341,9 @@ function closeUp(
   ctx.fillText(
     leaving
       ? well.at
-        ? 'Free after ' + duration(well.at - c.departure)
-        : 'Burn ' + duration(end - start)
-      : 'Brake ' + duration(end - start),
+        ? 'Free after ' + span(well.at - c.departure)
+        : 'Burn ' + span(end - start)
+      : 'Brake ' + span(end - start),
     0,
     h / 2 - 11,
     w - 10,

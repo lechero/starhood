@@ -4,6 +4,7 @@ import { goodsNames } from './goods';
 import { magpie } from './ship';
 import { nearName, regions, rockOf } from './rocks';
 import { cr, type Deed, type Game } from './types';
+import { datedAt, inDay } from './readings';
 
 // A deed of claim as a card, 640 by 400: one drawing for every site, filled
 // from the deed in the save. Three looks: held, empty (a stamp set aslant in the head) and
@@ -13,11 +14,11 @@ import { cr, type Deed, type Game } from './types';
 export const DEED_WIDTH = 640;
 export const DEED_HEIGHT = 400;
 export type DeedLook = 'held' | 'empty' | 'back';
-/** A deed that was handed back: what the office paid for it and on which day. The save keeps no such deed. */
+/** A deed that was handed back: what the office paid for it and when. The save keeps no such deed. */
 export interface HandedBack {
   deed: Deed;
   paid: number;
-  day: number;
+  at: number;
 }
 /** What is written on a deed, as the save has it. */
 export interface DeedFacts {
@@ -28,13 +29,13 @@ export interface DeedFacts {
   listed: [number, number];
   assay?: [number, number];
   price: number;
-  /** The day it was bought, counted as the page counts days: the first is day 1. */
-  day: number;
+  /** The date it was bought, with its year. */
+  bought: string;
   taken: number;
   holder: string;
-  back?: { paid: number; day: number };
+  back?: { paid: number; date: string };
 }
-type DeedGame = Pick<Game, 'name' | 'assays'>;
+type DeedGame = Pick<Game, 'name' | 'assays' | 'epoch' | 'at'>;
 
 const degrees = (v: number, plus: string, minus: string) => Math.abs(v).toFixed(1) + '° ' + (v < 0 ? minus : plus);
 /** Where a site lies, in the words of its ring. */
@@ -67,10 +68,10 @@ export function deedFacts(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
     listed: site.reserve,
     assay: assay ? [assay.low, assay.high] : undefined,
     price: deed.price,
-    day: deed.day + 1,
+    bought: datedAt(game, deed.at ?? inDay(deed.day, game.at)),
     taken: deed.taken,
     holder: game.name,
-    back: back ? { paid: back.paid, day: back.day + 1 } : undefined,
+    back: back ? { paid: back.paid, date: datedAt(game, back.at) } : undefined,
   };
 }
 
@@ -78,8 +79,8 @@ export function deedFacts(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
 export const deedWords = (f: DeedFacts) =>
   f.where + '. ' + f.ore + ', grade ' + f.site.grade + '. Reserve ' + (rockOf(f.site.id) ? 'by its size ' : 'as listed ') + pods(f.listed) + '. ' +
   (f.assay ? 'Assay ' + pods(f.assay) + '. ' : 'No assay made. ') +
-  'Paid ' + cr(f.price) + ' on day ' + f.day + '. ' + f.taken + ' pods taken out. ' +
-  (f.back ? 'Handed back on day ' + f.back.day + ' for ' + cr(f.back.paid) + '.' : 'Held by ' + f.holder + '.');
+  'Paid ' + cr(f.price) + ' on ' + f.bought + '. ' + f.taken + ' pods taken out. ' +
+  (f.back ? 'Handed back on ' + f.back.date + ' for ' + cr(f.back.paid) + '.' : 'Held by ' + f.holder + '.');
 
 export function deedPaper(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'deed'>): Drawing {
   const f = deedFacts(game, deed, back);
@@ -110,10 +111,10 @@ export function deedPaper(game: DeedGame, deed: Deed, back?: Omit<HandedBack, 'd
       ...field(336, 190, rockOf(f.site.id) ? 'Reserve, by its size' : 'Reserve as listed', pods(f.listed)),
       ...field(28, 252, 'Paid', cr(f.price)),
       ...field(336, 252, 'Assay', f.assay ? pods(f.assay) : 'None made'),
-      ...field(28, 314, 'Bought', 'Day ' + f.day),
+      ...field(28, 314, 'Bought', f.bought),
       ...field(336, 314, 'Taken out', f.taken + (f.taken === 1 ? ' pod' : ' pods')),
       line(28, 356, 612, 356, 'rule thin'),
-      text(28, 381, f.back ? 'Handed back on day ' + f.back.day + ' for ' + cr(f.back.paid) : 'Held by ' + f.holder + ' · ' + magpie.registry, 'foot'),
+      text(28, 381, f.back ? 'Handed back on ' + f.back.date + ' for ' + cr(f.back.paid) : 'Held by ' + f.holder + ' · ' + magpie.registry, 'foot'),
       text(612, 381, 'A. Rao, Registrar', 'foot', 'end'),
     ],
   };

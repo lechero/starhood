@@ -101,12 +101,12 @@ describe('Pip at Occator Exchange', () => {
     // The drones need neither a shuttle nor a drill.
     expect(ceresStep({ ...game, craft: [] })).toMatchObject({ move: 'sound', pick: first.pick });
     game = ok(doStep(game, first));
-    expect(ceresStep(game)).toMatchObject({ at: 'aboard', pick: first.pick, text: expect.stringMatching(/^The drones are listening on .* for another 2 h\.$/) });
+    expect(ceresStep(game)).toMatchObject({ at: 'aboard', pick: first.pick, text: expect.stringMatching(/^The drones are listening on .* for another 2 hours\.$/) });
     expect(craftOut(game)).toBe(ceresStep(game)!.text);
     game = tick(game, facts(game.at + 2 * HOUR + 1, 'ceres', 'parked'));
     expect(ceresStep({ ...game, craft: [{ kind: 'wren', name: 'Wren One' }] })).toMatchObject({ at: 'yard', pick: 'craft' });
     const step = ceresStep(game)!;
-    expect(step).toMatchObject({ move: 'core', pick: first.pick, text: expect.stringMatching(/^The drones heard .* pods\. .*back in 2 h\.$/) });
+    expect(step).toMatchObject({ move: 'core', pick: first.pick, text: expect.stringMatching(/^The drones heard .* pods\. .*back in 2 hours\.$/) });
     game = ok(core(game, step.pick!));
     game = tick(game, facts(game.craft[0].away!.until + 1, 'ceres', 'parked'));
     expect(ceresStep(game)).toMatchObject({ at: 'claims', pick: step.pick });

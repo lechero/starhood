@@ -8,7 +8,8 @@ import { runsOf } from './shuttle-roster';
 import { loadWords, wares } from './straight-run';
 import { moonDelivery } from './story-script';
 import { towns } from './towns';
-import { DAY, cr, daysOf, type Game, type Offer, type PlaceId, type TownId } from './types';
+import { HOUR, DAY, cr, daysOf, type Game, type Offer, type PlaceId, type TownId } from './types';
+import { spoken } from './readings';
 
 /** Ship and shore share the live manifest. A captain's consignment stays aboard. */
 export function moonArrival(game: Game) {
@@ -87,7 +88,7 @@ export function phobosAdvice(game: Game, place: PlaceId | undefined, fuelKg: num
   if (!job) return;
   if (!job.loaded) {
     if (place !== 'jobs') return { text: 'Our propellant is still on the dock. Let’s get it aboard.', door: 'jobs' };
-    return { text: 'Choose “Load it”: ' + job.pods + ' pods of propellant, ' + loadHours(game, job) + ' h.', pick: job.id };
+    return { text: 'Choose “Load it”: ' + job.pods + ' pods of propellant, ' + spoken(loadHours(game, job) * HOUR) + '.', pick: job.id };
   }
   const left = Math.ceil(job.days - (game.at - job.taken) / DAY);
   const aboard = job.pods + ' pods aboard, Captain. Phobos Yard is about ' + daysOf(crossingSupplies(game, job.from, job.to).days) + ' away. Let’s settle up and stock the ship.';

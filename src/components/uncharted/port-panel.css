@@ -1,12 +1,16 @@
 @scope (:root) {
 /* The chart's own reading belongs to the chart: at a counter nobody zooms. */
 .sd[data-hud]:has(> .uc-town) > .sd-radii {display:none}
+/* Settings lie over the counter they were opened at. */
+.sd[data-hud][data-board] > .uc-town ~ .am-board.uc-settings {z-index:91}
 /* Counters float over the left side of the chart, or the bottom on portrait phones. */
 .sd[data-hud]:has(> .uc-town[data-panel]) {
   --port-width:clamp(364px,30vw,456px);
   --port-left:var(--edge-x);--port-top:calc(var(--am-top) + 8px);--port-bottom:102px;
   --port-height:min(640px,100dvh - var(--port-top) - var(--port-bottom));
-  .am-zoom :is(.ad-layers,.ad-presets,.am-scale) {display:none}
+  .am-zoom > .am-scale,.am-zoom .ad-ruler .ad-advance {display:none}
+  /* The view tools open over a counter: on a phone there is little left beside one. */
+  &[data-tray=view] .am-zoom {z-index:92}
   @media (max-width:979px),(max-height:600px) {
     --port-width:clamp(310px,46vw,390px);
     --port-left:max(7px,env(safe-area-inset-left));--port-top:max(8px,env(safe-area-inset-top));
@@ -14,13 +18,19 @@
     .am-zoom {--rail-top:calc(var(--edge-y) + 48px);--rail-bottom:94px;height:auto}
   }
   @media (max-height:510px) and (min-width:540px) {
-    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
+    &:not(:has(> .uc-town[data-hub])) .am-zoom {visibility:hidden;.ad-options {visibility:visible}.ad-back {visibility:hidden}}
+    /* The panel is over her name, which would look out above it. */
+    &:not(:has(> .uc-town[data-hub])) > :is(.vc,.sd-menu) {visibility:hidden}
+    /* As tall as the counter they cover. */
+    &[data-board] {--board-bottom:var(--port-bottom)}
+    /* So little height: Pip's line waits for what lies over it. */
+    &[data-board] .uc-shore-tip,&[data-tray=view] > .uc-town[data-hub] .uc-shore-tip {visibility:hidden}
   }
   @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
     --port-width:min(460px,100% - var(--port-left) * 2);
     --port-top:22dvh;--port-height:min(60dvh,520px);
     /* The ship behind a counter is a view, not a chart. Pinching still zooms. */
-    &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
+    &:not(:has(> .uc-town[data-hub])) .am-zoom {visibility:hidden;.ad-options {visibility:visible}.ad-back {visibility:hidden}}
     &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:176px}
     &:has(> .uc-town[data-hub] .uc-shore-pip[data-open]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:338px}
     &:has(.uc-port-desk[open]) .am-zoom {display:none}
@@ -129,15 +139,19 @@
 
   /* The street and lift share the same header and the same return path. */
   &:not([data-office]) {
-    .uc-town-head {display:flex;align-items:center;justify-content:space-between;padding:14px;gap:8px}
+    .uc-town-head {display:flex;align-items:center;padding:12px;gap:8px}
+    .uc-town-title {flex:1}
     .uc-town-title h2 {font-size:22px}
     .uc-town-title small {font-size:9px}
     .uc-town-art,.uc-change-view svg {display:none}
-    .uc-town-tools {display:flex;flex:none}
+    /* The arrow stands before the name and the cross at the far end, as in a room. */
+    .uc-town-tools {display:contents}
+    .uc-town-tools > :is(.uc-back,.uc-port-close) {flex:none;width:40px;min-width:40px;height:40px;padding:0;border-radius:50%}
+    .uc-back {order:-1}
     .uc-town-tools button {font-size:12px;padding:0 8px}
     .uc-change-view {background:#2c2f36;color:#e3e0d8}
-    /* The head is low, so the two switches reach a thumb's height past their edge. */
-    .uc-town-tools > :is(.uc-change-view,.uc-back) {position:relative;inset:auto;min-width:44px;&::before {content:"";position:absolute;inset:-5px -3px}}
+    /* The head is low, so its keys reach a thumb's height past their edge. */
+    .uc-town-tools > button {position:relative;inset:auto;min-width:44px;&::before {content:"";position:absolute;inset:-5px -3px}}
     .uc-doors {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
     .uc-door {padding:8px;display:grid;grid-template-columns:auto 1fr}
     .uc-door kbd {display:none}

@@ -2,10 +2,11 @@ import { metalKg } from './bench';
 import { skill } from './crew';
 import { built, conditionOf, engineOf, systems, wearOf, works, WORN, type Condition, type System } from './engine-room';
 import { engineer, jobName, list, rounds, serviceHold, serviceQuote, workHold, workHours } from './engineering';
-import { hoursLeft } from './game';
+
 import { humCard, type HumCard } from './hum';
 import { portStop } from './port-clock';
-import { daysOf, systemIds, type Game, type HumPart, type SystemId, type WorkId } from './types';
+import { DAY, HOUR, systemIds, type Game, type HumPart, type SystemId, type WorkId } from './types';
+import { left, span, spoken } from './readings';
 
 // The engineering desk: what the engineer makes of her today, and what the
 // keys do for whatever is looked at. The screen only draws it.
@@ -61,7 +62,7 @@ export function firstPick(game: Game, tab: 'systems' | 'build'): EnginePick | un
   return conditionOf(game, worst) === 'sound' ? undefined : { kind: 'system', id: worst };
 }
 /** How long a work takes here. */
-export const workWord = (game: Game, id: WorkId) => daysOf(Math.max(1, Math.round(workHours(game, id) / 24)));
+export const workWord = (game: Game, id: WorkId) => span(Math.max(1, Math.round(workHours(game, id) / 24)) * DAY);
 
 type Voice = 'mirela' | 'ingrid' | 'pip';
 type Word = { hum: Record<'heard' | 'crack' | 'quiet' | 'answer', string>; job: (what: string, left: string) => string; lashed: (name: string) => string; bad: (name: string) => string; worn: (name: string) => string; build: (name: string) => string; fine: string };
@@ -123,7 +124,7 @@ const single: Record<SystemId, string> = { drive: 'port drive', reactor: 'reacto
 export function engineerSays(game: Game, now = game.at): string {
   const word = voices[voiceOf(game)], job = game.engineering?.job, part = tell(humCard(game)?.part);
   if (part) return word.hum[part];
-  if (job) return word.job(jobName(job), hoursLeft(job.until - now));
+  if (job) return word.job(jobName(job), spoken(job.until - now));
   const [worst] = readSystems(game), state = conditionOf(game, worst);
   if (state !== 'sound') return word[state](single[worst]);
   const next = readList(game).find((id) => !workHold(game, id));
@@ -134,7 +135,7 @@ export function engineerSays(game: Game, now = game.at): string {
 export function engineDesk(game: Game, pick?: EnginePick, now = game.at): EngineDesk {
   const hum = humCard(game), job = game.engineering?.job, says = engineerSays(game, now);
   const inHand: EngineDesk['job'] = job && {
-    name: jobName(job), left: hoursLeft(Math.max(0, job.until - now)), share: Math.max(0, Math.min(1, (now - job.since) / (job.until - job.since))),
+    name: jobName(job), left: left(job.until - now), share: Math.max(0, Math.min(1, (now - job.since) / (job.until - job.since))),
     at: job.kind === 'look' ? 'coupling' : job.kind === 'work' ? works[job.of as WorkId].at : (job.of as SystemId),
   };
   if (job) return {
@@ -153,7 +154,7 @@ export function engineDesk(game: Game, pick?: EnginePick, now = game.at): Engine
     says, hum,
     main: {
       move: 'service', system: pick.id, label: 'Take it apart',
-      small: quote.hours + ' h' + (quote.metal ? ', ' + quote.metal + ' kg of metal' : ''),
+      small: span(quote.hours * HOUR) + (quote.metal ? ', ' + quote.metal + ' kg of metal' : ''),
       hold: serviceHold(game, pick.id),
     },
   };
@@ -175,7 +176,7 @@ export function waitsAft(game: Game): { title: string; hint: string } | undefine
 /** Hours a job in hand still asks, for the small word on a tab. */
 export const engineWord = (game: Game, now = game.at) => {
   const job = game.engineering?.job;
-  if (job) return hoursLeft(Math.max(0, job.until - now));
+  if (job) return left(job.until - now);
   if (humCard(game)) return 'Waits';
   const [worst] = readSystems(game);
   return conditionOf(game, worst) === 'sound' ? 'Sound' : conditionWord(game, worst);

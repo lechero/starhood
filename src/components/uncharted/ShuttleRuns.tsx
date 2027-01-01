@@ -5,9 +5,9 @@ import { unixMsFromJd } from '~/lib/astro/time';
 import { captainOf } from '~/lib/uncharted/captains';
 import { wagesPerDay } from '~/lib/uncharted/crew';
 import { pipPortrait } from '~/lib/uncharted/faces';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { nextRush, type Client } from '~/lib/uncharted/orbit-work';
-import { portStop, portTime, remaining } from '~/lib/uncharted/port-clock';
+import { portStop } from '~/lib/uncharted/port-clock';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { homePort } from '~/lib/uncharted/shipboard';
 import { localRuns, type Run } from '~/lib/uncharted/shuttle';
@@ -24,6 +24,7 @@ import { canLaunch, localShip, ShuttleAssignmentFields, ShuttleReceipts, Shuttle
 import { Icon } from './icons';
 import { localWindow } from './job-board';
 import { usePlay, type Ui } from './play';
+import { left, portTime, span, spoken } from '~/lib/uncharted/readings';
 import './local-jobs.css';
 import './shuttle-runs.css';
 
@@ -91,7 +92,7 @@ function Lanes(props: { rows: { name: string; bars: Bar[] }[]; from: number; bur
   return (
     <div class="uc-lanes" aria-hidden="true">
       <div class="uc-lane-marks">
-        <For each={ticks()}>{(h) => <span style={{ left: at(props.from + h * HOUR) }}>{h ? '+' + (h >= 48 ? h / 24 + ' d' : h + ' h') : props.ahead ? 'Arrival' : 'Now'}</span>}</For>
+        <For each={ticks()}>{(h) => <span style={{ left: at(props.from + h * HOUR) }}>{h ? '+' + span(h * HOUR) : props.ahead ? 'Arrival' : 'Now'}</span>}</For>
       </div>
       <For each={props.rows} keyed={false}>{(row) => (
         <div class="uc-lane">
@@ -137,7 +138,7 @@ function RunCard(props: { run: Run; pick: boolean; note: string; link?: string; 
       <div class="uc-local-route"><Icon name="docking" size={16} />{props.run.route}</div>
       <Show when={props.run.lift}>{(lift) => <p class="uc-local-why"><b>{lift().lack}</b>{lift().why}</p>}</Show>
       <p class="uc-local-when" data-late={props.late}>
-        <Show when={props.link} fallback={remaining(props.run.seconds) + ' round trip · '}>{(link) => <><b class="uc-link"><Glyph name="route" size={14} />{link()}</b> </>}</Show>{props.note}</p>
+        <Show when={props.link} fallback={left(props.run.seconds) + ' round trip · '}>{(link) => <><b class="uc-link"><Glyph name="route" size={14} />{link()}</b> </>}</Show>{props.note}</p>
       <button disabled={!!props.off} onClick={() => props.go()}
         aria-label={props.off ?? props.label + ' for ' + props.run.load + ' · ' + props.run.route + ' · +' + cr(props.run.net) + ' after fuel'}>
         <Show when={!props.off} fallback={props.off}><Icon name="wren" size={19} />{props.label}</Show>
@@ -169,7 +170,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
   const utc = () => unixMsFromJd(props.deck.status().jd) / 1000;
   const clock = (second: number) => portTime(utc() + second - now(), 'minutes').label;
   /** When something leaves: by the clock here, and from her arrival there. */
-  const moment = (second: number) => side() ? (second - side()!.at < 60 ? 'on arrival' : hoursLeft(second - side()!.at) + ' after arrival') : second - now() < 60 ? 'now' : 'at ' + clock(second);
+  const moment = (second: number) => side() ? (second - side()!.at < 60 ? 'on arrival' : left(second - side()!.at) + ' after arrival') : second - now() < 60 ? 'now' : 'at ' + clock(second);
   const rows = createMemo(() => game().craft.flatMap((craft, cradle) => {
     const flights = plan().flights.filter((f) => f.cradle === cradle);
     const bars: Bar[] = [
@@ -186,11 +187,11 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
   /** Runs in the air here, and booked. */
   const taken = () => booked().length + (side() ? 0 : active().length);
   const sum = () => booked().reduce((n, run) => n + netOf(run), 0) + (side() ? 0 : active().reduce((n, run) => n + run.gross - run.fuel, 0));
-  const title = () => side() ? aheadName(side()!) + ' in ' + hoursLeft(side()!.at - now())
-    : burn() ? 'Burn in ' + hoursLeft(burn()! - now())
+  const title = () => side() ? aheadName(side()!) + ' in ' + left(side()!.at - now())
+    : burn() ? 'Burn in ' + left(burn()! - now())
     : view.captain() ? 'Beside ' + view.captain()!.ship.name : 'In port at ' + towns[town()!].name;
   const note = () => side() ? 'Book ahead. The shuttles leave as soon as we are there.'
-    : burn() ? (lastHome() ? 'All boats home at ' + clock(lastHome()) + ', ' + (lastHome() + BURN_MARGIN <= burn()! ? hoursLeft(burn()! - lastHome()) + ' before the burn.' : 'too late for the burn.')
+    : burn() ? (lastHome() ? 'All boats home at ' + clock(lastHome()) + ', ' + (lastHome() + BURN_MARGIN <= burn()! ? spoken(burn()! - lastHome()) + ' before the burn.' : 'too late for the burn.')
       : firm() ? 'What is home a quarter of an hour before it can still fly.' : 'A run fits if its boat is home a quarter of an hour before.')
     : lastHome() ? 'All boats home at ' + clock(lastHome()) + '.' : 'Clients supply the load. We supply the boat.';
 
@@ -200,11 +201,11 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
     const home = flight?.until ?? 0;
     const late = !!burn() && home + BURN_MARGIN > burn()!;
     const free = !here && !desk.hold() && !blocked && run.cradle >= 0;
-    const word = (at: number) => side() ? 'back ' + hoursLeft(at - here!.at) + ' after arrival' : 'back at ' + clock(at);
+    const word = (at: number) => side() ? 'back ' + left(at - here!.at) + ' after arrival' : 'back at ' + clock(at);
     const back = free ? now() + run.seconds : home;
     return {
       free,
-      link: !free && !miss && sooner ? remaining(sooner) + ' saved' : undefined,
+      link: !free && !miss && sooner ? left(sooner) + ' saved' : undefined,
       note: !free && !miss && sooner ? (flight!.linked ? 'Loads where the boat unloads. ' : 'Ends where the next load waits. ') + word(back).replace('back', 'Back') + (late && !firm() ? ', after the burn' : '') : miss ? 'no boat is free in time' : late && !firm() ? word(back) + ', after the burn' : word(back),
       late: late || !!miss,
       off: miss === 'boat' ? blocked || missSay.boat : miss === 'burn' ? 'Too late for the burn' : miss ? missSay[miss] : !game().craft.some((c) => c.kind === 'wren' || c.kind === 'lark') ? desk.hold() : undefined,
@@ -269,7 +270,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
             <small>Here</small>{towns[view.here()!].name}
           </button>
           <button aria-pressed={side() ? 'true' : 'false'} onClick={() => { props.ui.setBound(true); }}>
-            <small>In {hoursLeft(next().at - now())}</small>{aheadName(next())}
+            <small>In {left(next().at - now())}</small>{aheadName(next())}
           </button>
         </nav>
       )}</Show>
@@ -331,7 +332,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
         <Show when={convoy()}>{(slot) =>
           <div class="uc-local-margin" data-late={slot().margin < 0}>
             <Icon name="convoy" size={18} />
-            {slot().label} · {slot().margin === 0 ? 'Back just in time' : 'Back ' + remaining(Math.abs(slot().margin)) + (slot().margin < 0 ? ' late' : ' early')}
+            {slot().label} · {slot().margin === 0 ? 'Back just in time' : 'Back ' + left(Math.abs(slot().margin)) + (slot().margin < 0 ? ' late' : ' early')}
           </div>
         }</Show>
         <For each={groups()} keyed={(group) => group.name} fallback={
@@ -339,13 +340,13 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
             <Icon name="paid" size={24} />
             <strong>{side() ? 'Every run there is ours' : 'All local runs claimed'}</strong>
             <Show when={!side()}>
-              <p>New work comes in {remaining(refresh())}. Waiting costs about {cr(wagesPerDay(game()) * refresh() / DAY)} in wages. Delivery deadlines keep running.</p>
+              <p>New work comes in {spoken(refresh())}. Waiting costs about {cr(wagesPerDay(game()) * refresh() / DAY)} in wages. Delivery deadlines keep running.</p>
               <Show when={canWait()}><button onClick={() => desk.skipAhead(refresh())}>Skip ahead to new jobs</button></Show>
             </Show>
           </div>
         }>{(group) => (
           <>
-            <h3 class="uc-local-group" data-rush={group().name === 'Rush call'}>{group().name}<small>{group().name === 'Rush call' ? 'Pays double · ' + remaining(group().list[0].by - now()) + ' left' : many(group().list.length, 'posting')}</small></h3>
+            <h3 class="uc-local-group" data-rush={group().name === 'Rush call'}>{group().name}<small>{group().name === 'Rush call' ? 'Pays double · ' + left(group().list[0].by - now()) + ' left' : many(group().list.length, 'posting')}</small></h3>
             <div class="uc-local-list">
               <For each={group().list} keyed={(run) => run.slot}>{(run) => {
                 const key = createMemo(() => offer(run()));

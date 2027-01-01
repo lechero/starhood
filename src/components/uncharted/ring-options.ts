@@ -31,6 +31,7 @@ import { counterAction, type JobTab } from './job-board';
 import type { IconName } from './icons';
 import type { Ui } from './play';
 import { podSigns, type RingItem } from './PodArt';
+import { tank, tonnes } from '~/lib/uncharted/readings';
 
 // What each station of the fan has to offer, as pods for the ring, with the
 // one figure that tells whether it is worth the walk. A key is the tab or the
@@ -57,7 +58,6 @@ export interface RingPage {
 export const shipPicture = '/windfall-home.webp';
 
 const count = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
-const tonnes = (kg: number) => (Math.floor(kg / 100) / 10).toFixed(1);
 /** A face large enough for a pod. */
 const faceOf = (id: string) => (faces[id] ? [faces[id].card ?? faces[id].file] : []);
 const percent = (game: Game) => Math.round((100 * game.hull) / sheet(game).hullPoints) + '%';
@@ -79,7 +79,7 @@ const counters: Record<Door, (game: Game, port: Port) => RingItem[]> = {
     const fee = game.call?.berthPaid ? 0 : berthFee(game, town.id), due = fee + Math.round(game.owed), { tankKg, provisionsDays } = sheet(game);
     return [
       { key: 'fees', label: 'Fees', note: due ? cr(due) : 'Paid', title: due ? 'Docking fees and wages · ' + cr(due) + ' due' : 'Docking fees and wages · Paid', icon: 'purse', lamp: '#ffd974', thing: freightOf('pgm').small, waits: !!fee },
-      { key: 'fuel', label: 'Fuel', note: tonnes(fuel) + ' / ' + tonnes(tankKg) + ' t', title: 'Fuel · ' + tonnes(fuel) + ' of ' + tonnes(tankKg) + ' tonnes aboard', icon: 'fuel', lamp: '#ffb170', thing: freightOf('propellant').small },
+      { key: 'fuel', label: 'Fuel', note: tank(fuel, tankKg), title: 'Fuel · ' + tonnes(fuel, 'down') + ' of ' + tonnes(tankKg) + ' aboard', icon: 'fuel', lamp: '#ffb170', thing: freightOf('propellant').small },
       { key: 'stores', label: 'Stores', note: daysOf(Math.floor(daysAboard(game))), title: 'Provisions · ' + Math.floor(daysAboard(game)) + ' of ' + daysOf(provisionsDays), icon: 'provisions', lamp: '#8ff0b4', thing: freightOf('food').small },
       { key: 'status', label: 'Our ship', note: 'Hull ' + percent(game), title: 'Ship status · Hull ' + percent(game), icon: 'hull', lamp: '#edece8', scene: shipPicture },
     ];
@@ -206,7 +206,7 @@ const pods: Record<DeskKey, (game: Game, aboard: Aboard) => RingItem[]> = {
   helm: (game, { fuel, bound, stick }) => [
     { key: orders.course, label: bound ? 'Our course' : 'Plot a course', note: bound ? 'Under way' : 'Every port', title: bound ? 'See our course' : 'Plot a course', icon: 'route', lamp: '#87f0c4', ...(bound ? { globe: bound } : { faces: [pipPortrait] }) },
     { key: orders.stick, label: 'Take the helm', note: 'By hand', title: stick ? 'Take the helm and fly her by hand · H' : 'The helm is not free at this moment', icon: 'wheel', lamp: '#ffd98a', scene: roomAt('helm'), off: !stick },
-    { key: 'helm/fuel', label: 'Fuel', note: tonnes(fuel) + ' / ' + tonnes(sheet(game).tankKg) + ' t', title: 'Fuel, the drive and our mass · ' + tonnes(fuel) + ' of ' + tonnes(sheet(game).tankKg) + ' tonnes', icon: 'fuel', lamp: '#ffb170', thing: freightOf('propellant').small, waits: fuel < 0.25 * sheet(game).tankKg },
+    { key: 'helm/fuel', label: 'Fuel', note: tank(fuel, sheet(game).tankKg), title: 'Fuel, the drive and our mass · ' + tonnes(fuel, 'down') + ' of ' + tonnes(sheet(game).tankKg), icon: 'fuel', lamp: '#ffb170', thing: freightOf('propellant').small, waits: fuel < 0.25 * sheet(game).tankKg },
     officer(game, 'helm'), refits(game, 'helm', 'Helm'),
   ],
   tactical: (game) => [

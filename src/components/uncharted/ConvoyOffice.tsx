@@ -3,17 +3,16 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
 import {
-  accepting, bookingHold, convoyReminder, convoyTime, departures, escort, joinConvoy, launchWindow,
-  musterLead, sameSailing, withdrawConvoy, type Sailing,
+  accepting, bookingHold, convoyReminder, departures, escort, joinConvoy, launchWindow, musterLead, sameSailing, withdrawConvoy, type Sailing,
 } from '~/lib/uncharted/convoys';
 import type { PassageQuote, PassageResult } from '~/lib/uncharted/convoy-route';
-import { duration as span } from '~/lib/astro/format';
 import { escortPoints, PATROLLED_AU } from '~/lib/uncharted/raiders';
 import { towns, typicalDays } from '~/lib/uncharted/towns';
 import { DAY, cr, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { PortBanner } from './PortBanner';
+import { momentAt, span } from '~/lib/uncharted/readings';
 import './convoy.css';
 
 const keyOf = (s?: Sailing) => s ? s.to + '/' + s.depart : 'solo';
@@ -37,7 +36,7 @@ export function ConvoyOffice(props: {
     return props.job ? [undefined, ...list] : list;
   });
   const title = () => props.job ? 'Compare convoys' : 'Convoy office';
-  const date = (at: number) => convoyTime(game(), at);
+  const when = (at: number) => momentAt(game(), at);
   const choice = createMemo(() => {
     const index = rows().findIndex(s => picked() ? keyOf(s) === picked() : s && sameSailing(game().convoy, s));
     return rows()[Math.max(0, index)];
@@ -95,7 +94,7 @@ export function ConvoyOffice(props: {
   return (
     <dialog ref={dialog} class="uc-port-desk uc-convoys" aria-label={title()} onClose={() => props.close()}
       onClick={e => { if (e.target === dialog) dialog.close(); }}>
-      <PortBanner title={title()} town={props.town} when={date(game().at) + ' UTC'} credits={game().purse}
+      <PortBanner title={title()} town={props.town} when={when(game().at)} credits={game().purse}
         closeLabel="Close convoy office" onClose={() => dialog.close()} />
       <div class="uc-sailings uc-desk-scroll">
         <div class="uc-departures">
@@ -124,8 +123,8 @@ export function ConvoyOffice(props: {
                       <b>{cr(escort(sailing()).fee)}</b>
                     </strong>
                   }</Show>
-                  <span><span>Leave {s() ? date(s()!.depart) : q() ? date(q()!.course.departure) : 'when ready'}</span>
-                    <span>Arrive {q() ? date(q()!.course.arrival) : s() ? '≈ ' + date(estimatedArrival(game(), s()!)) : '…'}</span>
+                  <span><span>Leave {s() ? when(s()!.depart) : q() ? when(q()!.course.departure) : 'when ready'}</span>
+                    <span>Arrive {q() ? when(q()!.course.arrival) : s() ? '≈ ' + when(estimatedArrival(game(), s()!)) : '…'}</span>
                   </span>
                   <Show when={q()?.job}>{job =>
                     <span class="uc-lane-net" data-loss={job().net < 0 || job().margin < 0}>
@@ -152,7 +151,7 @@ export function ConvoyOffice(props: {
             </Show>
           </div>
           <Show when={selected()}>{q => <>
-            <p>Wait {span(q().course.departure - props.deck.status().voyage.elapsed)} · Fly {span(q().course.arrival - q().course.departure)} at 1 g · Arrive {date(q().course.arrival)} UTC</p>
+            <p>Wait {span(q().course.departure - props.deck.status().voyage.elapsed)} · Fly {span(q().course.arrival - q().course.departure)} at 1 g · Arrive {when(q().course.arrival)}</p>
             <Show when={q().job}>{job =>
               <>
                 <dl>
@@ -177,7 +176,7 @@ export function ConvoyOffice(props: {
             const guard = () => escort(s());
             return <>
               <Show when={reserved(s())}><p>{convoyReminder(game())}</p></Show>
-              <p>Book before muster at {date(s().depart - musterLead)}. Clear harbour dues, load and fuel up. Execute at 1 g from {date(s().depart)} until {date(s().depart + launchWindow)} UTC.</p>
+              <p>Book before muster at {when(s().depart - musterLead)}. Clear harbour dues, load and fuel up. Execute at 1 g from {when(s().depart)} until {when(s().depart + launchWindow)}.</p>
               <p>{cr(guard().fee)} at departure. Withdraw or miss the rendezvous and your place lapses free of charge.</p>
               <Show when={props.job && !('taken' in props.job)}><p>Joining reserves passage only. Take and load this job separately.</p></Show>
               <div class="uc-cover">
@@ -198,7 +197,7 @@ export function ConvoyOffice(props: {
           return <>
             <Show when={!reserved(s()) && hold()}>{why => <p class="uc-lane-note">{why()}</p>}</Show>
             <div class="uc-booking">
-              <div><strong>{escort(s()).name}</strong><p>{date(s().depart)} UTC</p></div>
+              <div><strong>{escort(s()).name}</strong><p>{when(s().depart)}</p></div>
               <Show when={reserved(s())} fallback={
                 <button class="uc-book" disabled={!!hold() || !selected()} onClick={() => change(s(), true)}>
                   Join convoy · {cr(escort(s()).fee)}

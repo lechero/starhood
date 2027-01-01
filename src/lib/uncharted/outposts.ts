@@ -8,6 +8,7 @@ import { homeIds, nearName, regions, rockOf, shareOf } from './rocks';
 import { cutting, hasRoom, QUARTERS_RATE, rooms, SPOIL, VAULT } from './rooms';
 import { towns, townOn } from './towns';
 import { cr, daysOf, did, no, roll, dayOf, DAY, HOUR, type Deed, type Did, type Game, type Jump, type Outpost, type OutpostWork, type RoomId } from './types';
+import { spoken } from './readings';
 
 // An outpost on a claim, and the jumpers who come for what it digs.
 //
@@ -125,7 +126,7 @@ export function buildOutpost(game: Game, id: string): Did {
   const outpost: Outpost = { ready, pods: 0, at: ready, works: [], seen: windowOf(ready) };
   return did(
     put(paid.game, { ...deedOf(paid.game, id)!, outpost }),
-    'Builders go out to ' + s.name + ' for ' + cr(outpostPrice(s)) + '. The outpost stands in ' + OUTPOST_HOURS + ' hours and digs ' + OUTPOST_RATE + ' pods a day into a bunker of ' + BUNKER + '.',
+    'Builders go out to ' + s.name + ' for ' + cr(outpostPrice(s)) + '. The outpost stands in ' + spoken(OUTPOST_HOURS * HOUR) + ' and digs ' + OUTPOST_RATE + ' pods a day into a bunker of ' + BUNKER + '.',
   );
 }
 /** Why a work cannot be added now, or nothing. */
@@ -204,10 +205,9 @@ export function restTug(game: Game, id: string, rest: boolean): Did {
   if (!tug) return no('No tug flies for ' + (siteOf(id)?.name ?? 'that site') + '.');
   return did(
     put(settled, { ...deed, outpost: { ...deed.outpost!, tug: { ...tug, rest: rest || undefined, next: Math.max(tug.next, settled.at + TUG_FIRST * HOUR) } } }),
-    rest ? tugName(id) + ' stays down. The ore is kept for us.' : tugName(id) + ' takes up the run again. She leaves in ' + hoursOf(Math.max(tug.next - settled.at, TUG_FIRST * HOUR)) + '.',
+    rest ? tugName(id) + ' stays down. The ore is kept for us.' : tugName(id) + ' takes up the run again. She leaves in ' + spoken(Math.max(tug.next - settled.at, TUG_FIRST * HOUR)) + '.',
   );
 }
-const hoursOf = (seconds: number) => (seconds >= 2 * DAY ? daysOf(Math.round(seconds / DAY)) : Math.ceil(seconds / HOUR) + ' h');
 /** A tug that has not flown yet: her first load is worth waiting for. Nobody waits for the ones after it. */
 export const firstLoad = (game: Game) => game.deeds.find((d) => d.outpost?.tug && !d.outpost.tug.rest && d.outpost.ready <= game.at && game.at < firstGone(d));
 /** The moment she is out of sight with it. */
@@ -339,7 +339,7 @@ export function collect(game: Game, id: string): Did {
   const stay = o.pods - pods;
   return did(
     next,
-    pods + ' pods of ' + goodsNames[s.ore].toLowerCase() + ' come up from the bunker at ' + s.name + '. It takes ' + hours + ' h.' +
+    pods + ' pods of ' + goodsNames[s.ore].toLowerCase() + ' come up from the bunker at ' + s.name + '. It takes ' + spoken(hours * HOUR) + '.' +
       (stay ? ' ' + stay + ' stay behind: the hold is full.' : ''),
   );
 }

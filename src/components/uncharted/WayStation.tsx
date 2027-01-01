@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { wayPicture, type WayStation } from '~/lib/uncharted/anchorages';
 import { daysAboard } from '~/lib/uncharted/harbour';
-import { cr, daysOf } from '~/lib/uncharted/types';
+import { HOUR, cr, daysOf } from '~/lib/uncharted/types';
 import { figure, sheet } from '~/lib/uncharted/upgrades';
 import {
   buyStopFuel, buyStopStores, lastFill, leaving, refitAtStop, repairAtStop, stopFuel, stopRefits, stopRepair, stopStores, takeLastFill,
@@ -15,9 +15,10 @@ import { deskRows, ownerOfCamp, sellAtDesk } from '~/lib/uncharted/belt-trade';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { Buy, Supply } from './Harbour';
 import { Icon } from './icons';
-import { tonnes, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
 import { wayTabs } from './way-tabs';
 import { WayDealer, WayLab, WayTrade, WayWorks } from './WayTrades';
+import { span, tank, tonnes } from '~/lib/uncharted/readings';
 import './way-station.css';
 
 // What a way station offers, as a board on the deck: there is no town to go
@@ -90,9 +91,9 @@ function Supplies(props: WayProps) {
     <div class="uc-way-page">
       <section class="uc-supply">
         <Supply name="Fuel" rate={cr(props.stop.fuelPerTonne) + ' / tonne'} value={fuel()} max={limit()}
-          reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(limit())}
+          reading={tank(fuel(), limit())}
           warning={closed() ? 'Clear the course before refuelling.' : on().on && fuel() < on().on!.fuelKg
-            ? 'Allow ' + tonnes(on().on!.fuelKg) + ' for ' + on().port + '. No port takes less' : undefined} />
+            ? 'Allow ' + tonnes(on().on!.fuelKg, 'up') + ' for ' + on().port + '. No port takes less' : undefined} />
         <Show when={last()} fallback={
           <div class="uc-buys">
             <Buy primary label={tanks().partial ? 'Partial fill' : 'Fill the tanks'} amount={'+' + tonnes(tanks().kg)}
@@ -127,7 +128,7 @@ function Supplies(props: WayProps) {
           <Show when={quote().worn} fallback={<div class="uc-sound"><Icon name="paid" /> Her hull is sound</div>}>
             <CounterOrder icon="bench" label={quote().points < quote().worn ? 'Partial repair' : 'Mend her hull'}
               off={quote().points ? undefined : on().kept ? cr(on().kept) + ' is kept for fuel' : 'Not enough credits for one point.'}
-              note={quote().points ? '+' + quote().points + ' hull · ' + quote().hours + ' h on the slip' : undefined}
+              note={quote().points ? '+' + quote().points + ' hull · ' + span(quote().hours * HOUR) + ' on the slip' : undefined}
               price={quote().points ? quote().cost : undefined}
               onOrder={() => { const stop = props.stop, aboard = fuel(); act((g) => repairAtStop(g, stop, aboard)); }} />
           </Show>
@@ -155,7 +156,7 @@ function Supplies(props: WayProps) {
           <summary>Refits · {refits().length || 'nothing'} to fit here</summary>
           <For each={refits()} keyed={(offer) => offer.line.id}>{(offer) =>
             <CounterOrder icon="yard" label={offer().line.name + ' · tier ' + offer().next}
-              note={offer().from + ' → ' + figure(offer().line, offer().to!) + ' · ' + offer().hours + ' h on the slip'}
+              note={offer().from + ' → ' + figure(offer().line, offer().to!) + ' · ' + span(offer().hours! * HOUR) + ' on the slip'}
               price={offer().price} purse={on().spare}
               onOrder={() => {
                 const stop = props.stop, aboard = fuel(), { id } = offer().line;
