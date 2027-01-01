@@ -34,7 +34,7 @@ export function OrbitDiagram(props: { track: OrbitTrack }) {
   const orbit = () => props.track;
   return (
     <svg viewBox="-32 -32 64 64" aria-hidden="true">
-      <circle r={orbit().radius.toFixed(1)} fill="#214565" stroke="#688daa" />
+      <circle r={orbit().radius.toFixed(1)} fill="#3c3f47" stroke="#85888f" />
       <polyline fill="none" stroke="#bfa3ff" stroke-width="1.7" points={orbit().trace} />
       <polyline fill="none" stroke="#fff" stroke-width="2.6" points={orbit().ahead} />
       <circle cx={orbit().x.toFixed(1)} cy={orbit().y.toFixed(1)} r="4" fill="#ecddff" stroke="#5d3d9b" />

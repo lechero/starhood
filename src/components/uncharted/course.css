@@ -3,7 +3,7 @@
   display:grid;place-items:center;flex:0 0 34px;height:34px;
 }
 .sd[data-hud] .am-leg .am-auto-zoom[aria-pressed=true] {
-  color:#90f3ff;background:#15394e;box-shadow:inset 0 0 0 1px #72deff66;
+  color:#ffd490;background:#3f3019;box-shadow:inset 0 0 0 1px #f7be5a66;
 }
 .sd[data-hud] .am-leg:has(.am-auto-zoom) .am-stages {
   overflow-x:auto;scrollbar-width:none;
@@ -35,13 +35,13 @@
 }
 .sd[data-hud] .uc-target .sd-planet {
   width:var(--disc);font-size:calc(var(--disc) * .54);
-  filter:drop-shadow(0 0 7px #65c4ff30);
+  filter:drop-shadow(0 0 7px #b5b9c030);
 }
 .uc-target-stop {
   position:relative;display:grid;place-items:center;overflow:hidden;
   width:calc(var(--disc) * .86);aspect-ratio:1;margin-left:calc(var(--disc) * -.34);
-  border-radius:50%;border:1px solid #f4cf90;background:#0c1a28;color:#ffdfaa;
-  box-shadow:0 0 0 2px #091727;
+  border-radius:50%;border:1px solid #f4cf90;background:#16171b;color:#ffdfaa;
+  box-shadow:0 0 0 2px #131519;
 }
 .uc-target-stop img {position:absolute;width:100%;height:100%;object-fit:cover;object-position:39% center}
 
@@ -55,7 +55,7 @@
     --disc:36px;
     container:course / inline-size;
     width:var(--review-width);min-height:0;padding:8px;gap:6px;
-    background:radial-gradient(ellipse at 10% 12%,#338bb326,transparent 58%),#081524f7;
+    background:radial-gradient(ellipse at 10% 12%,#7d818826,transparent 58%),#111317f7;
   }
   @media (max-width:699px) and (orientation:landscape) {
     --review-width:clamp(240px,48vw,288px);
@@ -71,9 +71,9 @@
 }
 .uc-course button {
   display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;
-  gap:7px;border-radius:11px;color:#c5e1f3;font:600 13px/1.2 var(--font-sans);
+  gap:7px;border-radius:11px;color:#dedcd7;font:600 13px/1.2 var(--font-sans);
 }
-.uc-course button:hover,.uc-course button[aria-expanded=true] {background:#6ad7ff14;color:white}
+.uc-course button:hover,.uc-course button[aria-expanded=true] {background:#f1b75114;color:white}
 .uc-course-head {display:flex;align-items:center;min-width:0;height:44px}
 .uc-course-head .uc-course-info {
   flex:1;min-width:0;height:100%;justify-content:start;padding-left:3px;gap:8px;
@@ -82,15 +82,15 @@
 .uc-course-readout > * {display:flex;align-items:center;gap:4px;min-width:0}
 .uc-course-readout strong {font:630 15px/1.1 var(--font-sans);letter-spacing:-.03em;color:white}
 .uc-course-readout b {font-weight:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uc-course-readout span {white-space:nowrap;font:540 10.5px/1 var(--font-mono);color:#ccdeef}
+.uc-course-readout span {white-space:nowrap;font:540 10.5px/1 var(--font-mono);color:#dddbd7}
 .uc-course-readout svg,.uc-course-keys svg {flex:none;color:var(--cyan)}
-.uc-course-readout strong svg:last-child {color:#9fc4d8;margin-left:3px}
+.uc-course-readout strong svg:last-child {color:#c0bdb7;margin-left:3px}
 .uc-course-readout span svg + svg {margin-left:7px}
 .uc-course-check {
   display:flex;align-items:center;gap:6px;padding:6px 7px;margin-bottom:2px;
-  font:550 12px/1.2 var(--font-sans);border-radius:8px;color:#dcf2ff;background:#133147;
+  font:550 12px/1.2 var(--font-sans);border-radius:8px;color:#efeeea;background:#292c33;
 }
-.uc-course-check strong {color:#8ceaff}
+.uc-course-check strong {color:#dcd9d1}
 .uc-course-check span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .uc-course-check b {margin-left:auto;color:#8ef0c8;white-space:nowrap}
 .uc-course-check[data-late] {background:#3e2525}
@@ -106,64 +106,64 @@
 .uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
 .uc-course-keys svg {width:18px;height:18px}
 .uc-course-keys button:nth-child(2) svg {width:15px}
-.uc-course-keys button,.uc-course-data button {border:var(--rim);background:#829dba1c;color:white}
-.uc-course-keys button:hover,.uc-course-data button:hover {background:#23435b}
+.uc-course-keys button,.uc-course-data button {border:var(--rim);background:#979aa01c;color:white}
+.uc-course-keys button:hover,.uc-course-data button:hover {background:#3a3d44}
 .uc-course-keys .uc-launch {
-  color:#032032;background:linear-gradient(115deg,#abf2ff,#61d6fa);border:none;font-weight:670;
+  color:#251c0d;background:linear-gradient(115deg,#ffd99d,#efb54f);border:none;font-weight:670;
 }
 .uc-course-keys .uc-launch svg {color:inherit}
-.uc-course-keys .uc-launch:hover {background:#b4f4ff;color:#021d30}
+.uc-course-keys .uc-launch:hover {background:#fedda8;color:#23190a}
 .uc-course-data {
   display:grid;gap:6px;padding:10px 3px 0;border-top:var(--rim);
-  font:500 13px/1.45 var(--font-sans);color:#afcde2;
+  font:500 13px/1.45 var(--font-sans);color:#cac8c3;
 }
 .uc-course-data > div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .uc-course-data strong {color:white}
-.uc-course-data :is(b,time) {font:500 12px/1.4 var(--font-mono);color:#e9f4ff}
+.uc-course-data :is(b,time) {font:500 12px/1.4 var(--font-mono);color:#f3f2f0}
 .uc-course-data summary {display:list-item;padding-block:12px;font-size:13px}
 .uc-course-data p {font:450 12px/1.45 var(--font-sans);margin:2px 0}
 .uc-course button:disabled {opacity:.48;cursor:default}
-.uc-course :is(button,input):focus-visible {outline:2px solid #85eaff;outline-offset:-2px}
+.uc-course :is(button,input):focus-visible {outline:2px solid #dbd8d0;outline-offset:-2px}
 .uc-burn-plan {display:grid;gap:5px}
 .uc-phases,.uc-time-edit {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:11px;
-  background:#050f1b;border:1px solid #30485e;overflow:hidden;
+  background:#0c0d11;border:1px solid #404249;overflow:hidden;
 }
 .uc-phases {
-  background:linear-gradient(90deg,transparent 95%,#5f9ac410 95%) 0 0/14px 14px,
-    linear-gradient(0deg,#5f9ac415 5%,transparent 5%) 0 0/14px 14px,#060f1b;
+  background:linear-gradient(90deg,transparent 95%,#8f939a10 95%) 0 0/14px 14px,
+    linear-gradient(0deg,#8f939a15 5%,transparent 5%) 0 0/14px 14px,#0c0d11;
 }
 .uc-phases [data-phase] {
-  --tone:#89e9ff;display:flex;flex-direction:column;gap:3px;border-radius:0;padding:4px 0 7px;
+  --tone:#dbd8d0;display:flex;flex-direction:column;gap:3px;border-radius:0;padding:4px 0 7px;
   color:var(--tone);font-size:11px;
 }
 .uc-phases [data-phase=burn] {--tone:#ffc07a}
 .uc-phases [data-phase=brake] {--tone:#bca2ff}
-.uc-phases button + button {border-left:1px solid #243b51}
-.uc-phases [data-phase][aria-expanded=true] {box-shadow:inset 0 -2px var(--tone);background:#253a50}
+.uc-phases button + button {border-left:1px solid #34363c}
+.uc-phases [data-phase][aria-expanded=true] {box-shadow:inset 0 -2px var(--tone);background:#403321}
 .uc-phases [aria-expanded=true] span svg {rotate:180deg}
 .uc-phases button > svg {width:100%;height:28px}
 .uc-phases span {display:flex;align-items:center;gap:4px}
-.uc-phases b {font:600 11px/1.1 var(--font-mono);color:#eaf7ff}
+.uc-phases b {font:600 11px/1.1 var(--font-mono);color:#f5f5f2}
 .uc-time-edit {grid-template-columns:44px repeat(4,minmax(0,1fr)) 44px}
 .uc-time-edit label {
   position:relative;display:grid;grid-template-columns:1fr;text-align:center;padding:0 1px 2px;
-  color:#b5cbe0;font-size:11px;
+  color:#cac8c3;font-size:11px;
 }
 .uc-time-edit input {
-  width:100%;height:44px;min-width:0;color:white;background:#16314a;
+  width:100%;height:44px;min-width:0;color:white;background:#2a2d34;
   font:570 14px var(--font-mono);appearance:textfield;border:0;text-align:center;padding:0 0 11px;border-radius:5px;
 }
 .uc-time-edit input::-webkit-inner-spin-button,.uc-time-edit input::-webkit-outer-spin-button {appearance:none;margin:0}
 .uc-burn-cost,.uc-burn-error,.uc-burn-note {
   display:flex;align-items:center;justify-content:space-between;gap:6px;
-  font:530 11.5px/1.35 var(--font-sans);color:#bdd8eb;padding:0 4px;
+  font:530 11.5px/1.35 var(--font-sans);color:#d5d3cf;padding:0 4px;
 }
 .uc-burn-cost {min-height:21px}
-.uc-burn-cost span {display:flex;align-items:center;gap:4px;color:#a6e4ff}
+.uc-burn-cost span {display:flex;align-items:center;gap:4px;color:#dcd9d1}
 .uc-burn-cost[data-boost] span {color:#ffb880}
 .uc-burn-cost b {font:520 11px var(--font-mono)}
-.uc-burn-note button,.uc-burn-error button {padding-inline:7px;gap:3px;background:#1a354c;font-size:12px}
+.uc-burn-note button,.uc-burn-error button {padding-inline:7px;gap:3px;background:#2d3037;font-size:12px}
 .uc-burn-error[data-error] {color:#ffba94}
 .uc-course .uc-chart-frame {justify-content:space-between;padding-inline:12px}
 .uc-exposure {
@@ -186,21 +186,21 @@
 /* The flight at a glance. Pressing it brings out the planner. */
 .uc-course .uc-strip {
   position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0;overflow:hidden;
-  border-radius:12px;border:1px solid #30485e;background:#060f1b;
+  border-radius:12px;border:1px solid #404249;background:#0c0d11;
 }
 .uc-strip span {display:grid;gap:3px;padding:6px 9px 8px;text-align:left;color:var(--tone);font:600 11.5px/1.2 var(--font-sans)}
-.uc-strip span + span {border-left:1px solid #1d3347}
+.uc-strip span + span {border-left:1px solid #2c2f34}
 .uc-strip svg {display:block}
 .uc-strip span svg {width:calc(100% + 18px);height:34px;margin:0 -9px 2px}
-.uc-strip b {font:600 12px/1.2 var(--font-mono);color:#eaf7ff}
+.uc-strip b {font:600 12px/1.2 var(--font-mono);color:#f5f5f2}
 .uc-strip [data-leg=burn] {--tone:#ffc07a}
-.uc-strip [data-leg=coast] {--tone:#89e9ff}
+.uc-strip [data-leg=coast] {--tone:#dbd8d0}
 .uc-strip [data-leg=brake] {--tone:#bca2ff}
 .uc-strip i {
   position:absolute;right:6px;top:6px;display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;
-  font:600 11.5px/1 var(--font-sans);font-style:normal;color:#bfe8fa;background:#17344aee;
+  font:600 11.5px/1 var(--font-sans);font-style:normal;color:#e3e0da;background:#2c2f35ee;
 }
-.uc-first-course {margin:0;padding:1px 4px;font:500 13px/1.4 var(--font-sans);color:#d4e8f6;text-wrap:pretty}
+.uc-first-course {margin:0;padding:1px 4px;font:500 13px/1.4 var(--font-sans);color:#e6e4e1;text-wrap:pretty}
 @media (max-width:950px) and (orientation:portrait),(max-height:690px) {
   .uc-course[data-details]:not(:has(.uc-burn-error)) .uc-burn-plan {display:none}
 }

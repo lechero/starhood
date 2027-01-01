@@ -107,8 +107,8 @@ function Scope(props: { board: ThreatPicture; picked?: string; pick: (id: string
     <svg class="tb-scope" viewBox="-118 -112 236 224" role="img" aria-label="Threat scope">
       <defs>
         <radialGradient id="tb-glow">
-          <stop offset="0" stop-color="#7fe8ff" stop-opacity=".16" />
-          <stop offset="1" stop-color="#7fe8ff" stop-opacity="0" />
+          <stop offset="0" stop-color="#d9d6ce" stop-opacity=".16" />
+          <stop offset="1" stop-color="#d9d6ce" stop-opacity="0" />
         </radialGradient>
       </defs>
       <circle r={RIM} class="tb-rim" />

@@ -1,23 +1,23 @@
 @scope (:root) {
 .uc-office.uc-job-board {--gap:12px}
 .uc-job-board > nav b {
-  padding:3px 7px;border-radius:6px;background:#a6d8ff14;font:650 12px/1.2 var(--font-mono)
+  padding:3px 7px;border-radius:6px;background:#d4d1c914;font:650 12px/1.2 var(--font-mono)
 }
-.uc-job-board > nav [aria-pressed=true] b {background:#62dfff26}
+.uc-job-board > nav [aria-pressed=true] b {background:#f6bc5726}
 .uc-job-space {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7%;padding:4px 2px 6px;
-  color:#d5e7f6;font:550 13px/1.2 var(--font-sans);
+  color:#e6e4e0;font:550 13px/1.2 var(--font-sans);
 }
-.uc-job-space > div {--light:#78dbff;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.uc-job-space > div + div {--light:#aaacf9}
+.uc-job-space > div {--light:#cfccc4;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.uc-job-space > div + div {--light:#b4b7bf}
 .uc-job-space svg {color:var(--light)}
 .uc-job-space .uc-level {flex:1 0 46px;height:6px;margin-left:4px}
-.uc-contract[data-pick] {border-color:#72ddff;box-shadow:inset 0 2px #72ddff,0 0 18px #40b9fc16}
+.uc-contract[data-pick] {border-color:#cfccc5;box-shadow:inset 0 2px #cfccc5,0 0 18px #aaadb416}
 .uc-contract[data-due] {border-color:#79ebbf}
 .uc-job-preview {display:flex;justify-content:space-between;align-items:center;gap:5px;padding-top:10px}
 .uc-job-preview img {
   width:clamp(40px,32cqw,74px);aspect-ratio:1;object-fit:contain;flex:none;
-  background:radial-gradient(closest-side,#76c4ff38,transparent);filter:drop-shadow(0 3px 4px #010811a1);
+  background:radial-gradient(closest-side,#b8bcc338,transparent);filter:drop-shadow(0 3px 4px #060709a1);
 }
 .uc-job-pay {display:grid;justify-items:end;gap:4px;text-align:right}
 .uc-job-pay b,.uc-job-dialog footer b {font:660 clamp(13px,8cqw,17px)/1.2 var(--font-mono);color:#ffdc89;white-space:nowrap}
@@ -25,17 +25,17 @@
 .uc-job-pay small[data-loss] {color:#ffa489}
 .uc-job-name {display:grid;gap:5px;margin-bottom:auto}
 .uc-job-name strong {font:670 clamp(14px,7.4cqw,17px)/1.2 var(--font-sans);color:white;overflow-wrap:anywhere;letter-spacing:-.015em}
-.uc-job-name span {display:flex;align-items:center;gap:6px;font:530 13px/1.25 var(--font-sans);color:#b4d2ec}
+.uc-job-name span {display:flex;align-items:center;gap:6px;font:530 13px/1.25 var(--font-sans);color:#d0cec7}
 .uc-job-name .sd-planet {width:17px;font-size:11px}
 .uc-job-meta,.uc-job-facts {display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}
-.uc-job-meta {justify-content:space-between;font:580 12.5px/1.25 var(--font-sans);color:#d2e6f8}
+.uc-job-meta {justify-content:space-between;font:580 12.5px/1.25 var(--font-sans);color:#e5e3df}
 .uc-job-meta > span,.uc-job-facts span {display:flex;align-items:center;gap:3px}
 .uc-job-meta > span {color:#ffda8b}
-.uc-job-facts svg,.uc-job-costs svg {color:#82d8ff}
+.uc-job-facts svg,.uc-job-costs svg {color:#cecbc3}
 .uc-job-more,.uc-job-dialog footer button,.uc-job-empty button {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
   border-radius:10px;font:650 14px/1.2 var(--font-sans);touch-action:manipulation;
-  color:#9feaff;background:linear-gradient(115deg,#183e58,#13344e);border:1px solid #6cc8ff4d;
+  color:#dfdcd4;background:linear-gradient(115deg,#34383f,#2c2f36);border:1px solid #b9bdc44d;
 }
 .uc-job-keys {display:flex;gap:6px}
 .uc-job-keys .uc-job-more {flex:1;min-width:44px}
@@ -50,26 +50,26 @@
 }
 .uc-load-all b {margin-left:auto;font:640 13px/1 var(--font-mono)}
 /* With all of it in one key, the keys on the cards step back. */
-.uc-load-all ~ .uc-office-grid .uc-job-do {color:#9feaff;background:#15364e;box-shadow:inset 0 0 0 1px #6cc8ff4d}
+.uc-load-all ~ .uc-office-grid .uc-job-do {color:#dfdcd4;background:#2d3038;box-shadow:inset 0 0 0 1px #b9bdc44d}
 /* The deck turns the words of a hovered key white, and a phone keeps a tapped key hovered. Pale keys keep their dark words. */
 .sd :is(.uc-job-do,.uc-load-all):enabled:hover {color:var(--go-ink)}
 .sd .uc-load-all ~ .uc-office-grid .uc-job-do:enabled:hover {color:white}
 .uc-job-more::after {content:"";position:absolute;inset:0;border-radius:16px}
-.uc-contract[data-blocked] .uc-job-more {color:#d1dce7;background:#132638;border-color:#95bbdf35;font-size:12px}
+.uc-contract[data-blocked] .uc-job-more {color:#dbdad8;background:#202228;border-color:#b3b7be35;font-size:12px}
 .uc-contract[data-pick] .uc-job-more:not([data-small]),.uc-job-dialog footer button,.uc-job-empty button {
   color:var(--go-ink);background:var(--go);
-  box-shadow:inset 0 1px #fffa,0 2px 10px #0e93bf20;
+  box-shadow:inset 0 1px #fffa,0 2px 10px #83868d20;
 }
 .uc-contract[data-due] .uc-job-more:not([data-small]) {color:var(--go-ink);background:var(--go)}
-:is(.uc-job-more,.uc-job-do,.uc-load-all):focus-visible,.uc-job-dialog button:focus-visible {outline:2px solid #d5faff;outline-offset:2px}
-.uc-job-empty {grid-column:1/-1;display:grid;justify-items:center;gap:16px;padding:6% 0;color:#bdd8f0;text-align:center}
+:is(.uc-job-more,.uc-job-do,.uc-load-all):focus-visible,.uc-job-dialog button:focus-visible {outline:2px solid #f4f2ed;outline-offset:2px}
+.uc-job-empty {grid-column:1/-1;display:grid;justify-items:center;gap:16px;padding:6% 0;color:#d6d4ce;text-align:center}
 .uc-job-empty button {padding:0 20px}
 @media (hover:hover) {
-  .uc-contract:hover {border-color:#7fdafa9c}
-  .sd .uc-contract .uc-job-more:hover {color:#d7faff;border-color:#76deff}
+  .uc-contract:hover {border-color:#cecbc49c}
+  .sd .uc-contract .uc-job-more:hover {color:#f4f2ed;border-color:#d1cdc6}
   .sd :is(.uc-job-do,.uc-load-all):hover {filter:brightness(1.12)}
   .sd .uc-contract:is([data-pick],[data-due]) .uc-job-more:not([data-small]):hover,
-  .sd .uc-job-dialog footer button:enabled:hover,.sd .uc-job-empty button:hover {box-shadow:inset 0 0 0 2px #c9fcff;color:#052137}
+  .sd .uc-job-dialog footer button:enabled:hover,.sd .uc-job-empty button:hover {box-shadow:inset 0 0 0 2px #f3f1ea;color:#271d0e}
 }
 @container (max-width:440px) {
   .uc-job-space {padding:2px;gap:6%}
@@ -101,43 +101,43 @@
   --edge-y:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom));
   position:fixed;inset:0;margin:auto;padding:0;box-sizing:border-box;overflow:hidden;
   width:min(452px,100% - 2 * var(--edge-x));max-width:none;max-height:calc(100dvh - 2 * var(--edge-y));
-  border-radius:20px;border:1px solid #87ceff59;color:#edf8ff;pointer-events:auto;
-  background:linear-gradient(155deg,#14334f,#081727 60%);box-shadow:0 24px 80px #010817be;
+  border-radius:20px;border:1px solid #c8c5bd59;color:#f7f6f4;pointer-events:auto;
+  background:linear-gradient(155deg,#2c2f36,#131519 60%);box-shadow:0 24px 80px #06070bbe;
   font:530 14px/1.4 var(--font-sans);
 }
 .uc-job-dialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-.uc-job-dialog::backdrop {background:#020a16c4;backdrop-filter:blur(4px)}
+.uc-job-dialog::backdrop {background:#07090cc4;backdrop-filter:blur(4px)}
 .uc-job-dialog header,.uc-job-dialog footer {
-  display:flex;align-items:center;gap:12px;padding:16px var(--gutter);border-bottom:1px solid #95cbee36;
+  display:flex;align-items:center;gap:12px;padding:16px var(--gutter);border-bottom:1px solid #c6c3bb36;
 }
-.uc-job-dialog header img {width:62px;flex:none;filter:drop-shadow(0 3px 3px #010811a6)}
+.uc-job-dialog header img {width:62px;flex:none;filter:drop-shadow(0 3px 3px #060709a6)}
 .uc-job-dialog header h3 {margin:3px 0 0;font:680 20px/1.18 var(--font-sans);letter-spacing:-.02em;color:white}
-.uc-job-dialog header small,.uc-job-dialog footer small {display:block;font:560 13px/1.3 var(--font-sans);color:#a5d9fa}
+.uc-job-dialog header small,.uc-job-dialog footer small {display:block;font:560 13px/1.3 var(--font-sans);color:#d4d1c9}
 .uc-job-dialog header button {
   display:grid;place-items:center;flex:none;align-self:start;margin-left:auto;
-  width:44px;height:44px;border-radius:50%;background:#10263b;color:#bdeaff;border:1px solid #95cbee36;
+  width:44px;height:44px;border-radius:50%;background:#202328;color:#e5e2db;border:1px solid #c6c3bb36;
 }
 .uc-job-body {display:grid;gap:15px;overflow-y:auto;overscroll-behavior:contain;padding:18px var(--gutter)}
 .uc-job-route {display:flex;align-items:center;gap:8px;font-weight:650}
 .uc-job-route .sd-planet {width:22px;font-size:13px}
-.uc-job-route svg {flex:none;color:#79e3ff}
-.uc-job-body .uc-job-facts {gap:6px 16px;color:#c5def3}
-.uc-job-costs {display:grid;gap:9px;padding:14px;background:#030f1c99;border-radius:12px}
+.uc-job-route svg {flex:none;color:#d5d1ca}
+.uc-job-body .uc-job-facts {gap:6px 16px;color:#dcdad5}
+.uc-job-costs {display:grid;gap:9px;padding:14px;background:#0c0d1199;border-radius:12px}
 .uc-job-costs strong {font-weight:620}
-.uc-job-costs span,.uc-job-note {display:flex;align-items:center;gap:7px;color:#c3d9ee}
+.uc-job-costs span,.uc-job-note {display:flex;align-items:center;gap:7px;color:#d8d6d1}
 .uc-job-costs b {margin-left:auto;font:600 13px/1.2 var(--font-mono)}
-.uc-job-costs span:last-child {color:#8ef0c8;border-top:1px solid #95cbee36;padding-top:10px}
+.uc-job-costs span:last-child {color:#8ef0c8;border-top:1px solid #c6c3bb36;padding-top:10px}
 .uc-job-costs span[data-loss]:last-child {color:#ffa489}
 .uc-job-note {align-items:start}
 .uc-job-note b,.uc-job-note svg {color:#ffd886;flex:none}
 .uc-job-blocked,.uc-return-job {color:#ffc397}
-.uc-return-job,.uc-confirm-return button {min-height:44px;border-radius:10px;background:#183147}
+.uc-return-job,.uc-confirm-return button {min-height:44px;border-radius:10px;background:#2a2d33}
 .uc-confirm-return {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#ffc397}
 .uc-confirm-return button {padding:0 10px}
-.uc-job-dialog footer {justify-content:space-between;border-top:1px solid #95cbee36;border-bottom:0;background:#081929}
+.uc-job-dialog footer {justify-content:space-between;border-top:1px solid #c6c3bb36;border-bottom:0;background:#15161b}
 .uc-job-dialog footer b {display:block;margin-top:3px;font-size:18px}
 .uc-job-dialog footer button {padding:0 16px}
-.uc-job-dialog footer button:disabled {background:#1a3044;box-shadow:none;border-color:transparent;color:#9eb8ce}
+.uc-job-dialog footer button:disabled {background:#292c31;box-shadow:none;border-color:transparent;color:#b2b4b9}
 @media (max-width:420px), (max-height:530px) {
   .uc-job-dialog {font-size:13px}
   .uc-job-dialog header,.uc-job-dialog footer {padding-block:10px;gap:8px}

@@ -1,11 +1,12 @@
 import { For } from 'solid-js';
 
+import { Plate } from '../ui/brand';
 import { MOGUL, ORBITS, STAR, VOID } from './logo';
 
-function Letters(props: { of: typeof VOID | typeof MOGUL; first: number }) {
+function Letters(props: { of: typeof VOID | typeof MOGUL; plate: string; first: number }) {
   return (
     <g
-      fill={props.of.ink}
+      fill={`url(#${props.plate}) ${props.of.ink}`}
       fill-rule="evenodd"
       transform={`translate(${props.of.from} 1) scale(${props.of.scale.join(' ')})`}
     >
@@ -71,8 +72,12 @@ export function Wordmark() {
   return (
     <h1>
       <svg viewBox="0 0 534 60" role="img" aria-label="Void Mogul">
-        <Letters of={VOID} first={0} />
-        <Letters of={MOGUL} first={4} />
+        <defs>
+          <Plate id="vm-silver" of={VOID} />
+          <Plate id="vm-gold" of={MOGUL} />
+        </defs>
+        <Letters of={VOID} plate="vm-silver" first={0} />
+        <Letters of={MOGUL} plate="vm-gold" first={4} />
       </svg>
       <span class="vm-sheen" aria-hidden="true" />
     </h1>

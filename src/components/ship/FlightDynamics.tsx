@@ -30,16 +30,16 @@ function Thrusters(props: { status: DeckStatus }) {
     >
       <path
         d="M-112 -34L-78 -48 -42 -43 64 -33 104 -20 120 0 104 20 64 33 -42 43 -78 48 -112 34Z"
-        stroke="#74bed9"
+        stroke="#aeb2b9"
         stroke-width="3"
-        fill="#184360"
+        fill="#393c44"
       />
-      <path d="M-104 -26L-38 -32 70 -19 106 0 70 19 -38 32 -104 26Z" fill="#102b40" />
-      <path d="M-43 0H63M42 -13L64 0 42 13" fill="none" stroke="#e5f8ff" stroke-width="4" />
+      <path d="M-104 -26L-38 -32 70 -19 106 0 70 19 -38 32 -104 26Z" fill="#24272d" />
+      <path d="M-43 0H63M42 -13L64 0 42 13" fill="none" stroke="#f5f4f1" stroke-width="4" />
       <For each={driveOffsets}>
         {(y) => (
           <g transform={'translate(-112 ' + -y * 1.6 + ')'}>
-            <path d="M0 -7L-12 -6V6L0 7Z" fill={motion().drive ? '#fff5cf' : '#608096'} />
+            <path d="M0 -7L-12 -6V6L0 7Z" fill={motion().drive ? '#fff5cf' : '#787b81'} />
             <path d="M-12 -6L-52 0 -12 6Z" fill="#ffb965" opacity={motion().drive} />
           </g>
         )}
@@ -51,7 +51,7 @@ function Thrusters(props: { status: DeckStatus }) {
           const y = -n.position[1];
           return (
             <g transform={'translate(' + x + ' ' + y + ')'}>
-              <circle r="4" fill={demand() > 0.003 ? '#fff' : '#6289a6'} />
+              <circle r="4" fill={demand() > 0.003 ? '#fff' : '#80848b'} />
               <Show when={demand() > 0.003}>
                 <g opacity={Math.min(1, 0.55 + demand())}>
                   <Show

@@ -7,11 +7,11 @@
   right: var(--pad, 16px);
   width: min(268px, calc(100% - 24px));
   padding: 6px;
-  border: 1px solid #334961;
+  border: 1px solid #41444a;
   border-radius: 12px;
-  background: rgb(5 16 31 / 94%);
+  background: rgb(15 16 20 / 94%);
   box-shadow: 0 6px 26px #0004;
-  color: #c4d8eb;
+  color: #d7d5d1;
   font-size: 12px;
 }
 .live-deck .ld-row,
@@ -26,7 +26,7 @@
   width: 100%;
   font-weight: 600;
   letter-spacing: 0.03em;
-  color: #83ebff;
+  color: #dcd9d1;
   background: transparent;
 }
 .live-deck strong {
@@ -41,7 +41,7 @@
 .live-deck button,
 .live-deck select {
   border: 0;
-  background: #142b41;
+  background: #25272d;
   border-radius: 6px;
   padding: 7px;
   color: inherit;
@@ -56,8 +56,8 @@
 .live-deck button:hover,
 .live-deck select:hover,
 .live-deck button[aria-pressed='true'] {
-  background: #19465b;
-  color: #81ecff;
+  background: #4b3a22;
+  color: #ffcb76;
 }
 @media (max-width: 720px) {
   .live-deck {

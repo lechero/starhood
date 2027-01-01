@@ -2,24 +2,24 @@
 /* Keep the agent and the corner controls in place while the captain
    scrolls through the services in each room. */
 .sd > .uc-town[data-office] {
-  --rim:#95cbee36;
-  --panel:linear-gradient(112deg,#112a40e6,#091826ed);
-  background:radial-gradient(ellipse at 82% 15%,#0e2438,transparent 58%),#040c16;
+  --rim:#c6c3bb36;
+  --panel:linear-gradient(112deg,#23262ce6,#141519ed);
+  background:radial-gradient(ellipse at 82% 15%,#1e2126,transparent 58%),#090a0d;
   .uc-town-body {min-width:0;overscroll-behavior:contain}
   .uc-town-head {gap:0;min-width:0}
   .uc-town-title {z-index:1;pointer-events:none}
-  .uc-town-title small {color:#8fdbff}
+  .uc-town-title small {color:#d2cfc7}
   .uc-keeper {
     position:relative;display:flex;background:transparent;box-shadow:none;padding:0;align-items:center;
-    border-radius:0;color:#e4f4ff;
+    border-radius:0;color:#f2f1ee;
   }
   .uc-keeper > div {display:block}
   .uc-keeper b {font-weight:680}
-  .uc-keeper small {display:inline-block;margin-left:10px;color:#8fd7fa;font-size:10px}
+  .uc-keeper small {display:inline-block;margin-left:10px;color:#cfccc4;font-size:10px}
   .uc-keeper p {margin-top:5px;text-wrap:pretty}
   .uc-keeper .uc-figure {color:#97f2cc;font-family:var(--font-mono)}
-  .uc-back {min-height:44px;background:#051322e8;box-shadow:inset 0 0 0 1px #acd5fa47}
-  .uc-back:hover {background:#153552}
+  .uc-back {min-height:44px;background:#0f1115e8;box-shadow:inset 0 0 0 1px #d3cfc847}
+  .uc-back:hover {background:#2d3038}
 }
 .uc-office {
   --gap:clamp(12px,2.4dvh,26px);
@@ -27,81 +27,81 @@
   width:100%;max-width:740px;margin-inline:auto;container-type:inline-size;
 }
 .uc-office > nav {
-  position:sticky;top:0;z-index:1;display:flex;gap:22px;border-bottom:1px solid #89bcdd38;
-  background:linear-gradient(#091725 80%,#091725e6);border-radius:8px 8px 0 0;
+  position:sticky;top:0;z-index:1;display:flex;gap:22px;border-bottom:1px solid #b1b5bc38;
+  background:linear-gradient(#131519 80%,#131519e6);border-radius:8px 8px 0 0;
 }
 .uc-office > nav button {
   position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
-  min-height:46px;padding:0 10px;color:#a6bfd4;font:600 15px/1.2 var(--font-sans);
+  min-height:46px;padding:0 10px;color:#b9bbc0;font:600 15px/1.2 var(--font-sans);
 }
-.uc-office > nav button[aria-pressed=true],.uc-office > nav button:hover {color:#8feaff}
+.uc-office > nav button[aria-pressed=true],.uc-office > nav button:hover {color:#fc7}
 .uc-office > nav button[aria-pressed=true]::after {
   content:"";position:absolute;inset:auto 0 -1px;height:2px;border-radius:4px;
-  background:#79e5ff;box-shadow:0 -1px 12px #61d9ff99;
+  background:#fcc464;box-shadow:0 -1px 12px #f2b85299;
 }
 .uc-supplies {display:grid;gap:var(--gap)}
 .uc-payments,.uc-buys {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .uc-payment,.uc-buys button {
   display:flex;align-items:center;text-align:left;gap:10px;padding:12px 15px;
-  background:linear-gradient(120deg,#18334b,#102439);border:1px solid #99cefa42;
-  color:#f0f8ff;border-radius:12px;min-height:56px;font:620 14px/1.25 var(--font-sans);
+  background:linear-gradient(120deg,#2c2e35,#1f2127);border:1px solid #cac7bf42;
+  color:#f7f7f5;border-radius:12px;min-height:56px;font:620 14px/1.25 var(--font-sans);
   transition:background-color .15s,box-shadow .15s,transform .15s;touch-action:manipulation;
 }
 .uc-payment {min-height:70px}
-.uc-payment > svg {color:#90e6ff}
+.uc-payment > svg {color:#dad7cf}
 .uc-payment b,.uc-buys b {
   margin-left:auto;display:inline-flex;align-items:center;gap:5px;flex:none;
   font:650 13px/1.3 var(--font-mono);white-space:nowrap;color:#ffdc89;
 }
-.uc-payment:disabled {opacity:1;background:#0b2429;border-color:#76edc43b}
+.uc-payment:disabled {opacity:1;background:#1d1e22;border-color:#76edc43b}
 .uc-payment:disabled > svg,.uc-payment:disabled b {color:#8af0c1}
 .uc-payment:disabled b {font:620 13px/1.3 var(--font-sans)}
 .uc-payment:enabled {box-shadow:inset 3px 0 #fbc86b}
 /* The one Pip means: the first that is due. */
-.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) {color:var(--go-ink);background:var(--go);border-color:var(--go-lit);box-shadow:0 0 22px #40b9fc40}
-.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) :is(svg,b,small) {color:#0b3047}
+.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) {color:var(--go-ink);background:var(--go);border-color:var(--go-lit);box-shadow:0 0 22px #aaadb440}
+.sd .uc-payments[data-pick] .uc-payment:enabled:not(.uc-payment:enabled ~ *) :is(svg,b,small) {color:#271d0e}
 .uc-payment span,.uc-buys span {min-width:0}
 .uc-office small {text-transform:none;letter-spacing:0}
-.uc-payment small,.uc-buys small {display:block;margin-top:3px;color:#b9d1e4;font:530 12px/1.18 var(--font-sans)}
+.uc-payment small,.uc-buys small {display:block;margin-top:3px;color:#cfcdc8;font:530 12px/1.18 var(--font-sans)}
 .uc-supply {
-  --light:#70daff;
+  --light:#cdcac2;
   display:grid;gap:13px;border-radius:17px;border:1px solid var(--rim);background:var(--panel);
-  padding:clamp(14px,3cqw,22px);box-shadow:0 9px 24px #0002,inset 0 1px #c9f8ff06;
+  padding:clamp(14px,3cqw,22px);box-shadow:0 9px 24px #0002,inset 0 1px #f0eee806;
 }
 /* Everything for the crossing on one bill. The counters under it still sell it apart. */
 .uc-bill {
-  display:grid;gap:9px;padding:13px;border-radius:17px;border:1px solid #6cc8ff70;
-  background:linear-gradient(125deg,#143c57,#0b2136);
+  display:grid;gap:9px;padding:13px;border-radius:17px;border:1px solid #b9bdc470;
+  background:linear-gradient(125deg,#33363d,#1c1e24);
 }
 .uc-office .uc-bill h3 {margin:0;font:660 16px/1.2 var(--font-sans);color:white;text-transform:none;letter-spacing:-.01em}
 .uc-bill ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;margin:0;padding:0;list-style:none}
-.uc-bill li {display:flex;align-items:center;gap:6px;color:#d2e6f7;font:540 12.5px/1.3 var(--font-sans)}
-.uc-bill li svg {flex:none;color:#86ddff}
+.uc-bill li {display:flex;align-items:center;gap:6px;color:#e4e3df;font:540 12.5px/1.3 var(--font-sans)}
+.uc-bill li svg {flex:none;color:#d2cfc7}
 .uc-bill li b {margin-left:auto;color:#ffdc89;font:600 12px/1.3 var(--font-mono);white-space:nowrap}
 .uc-bill button {
   display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 14px;border-radius:12px;
   color:var(--go-ink);background:var(--go);font:670 15px/1.2 var(--font-sans);touch-action:manipulation;
 }
 .uc-bill button b {font:660 14px/1.2 var(--font-mono)}
-.uc-bill button:disabled {color:#ffc397;background:#14293d}
-.sd .uc-bill button:enabled:hover {filter:brightness(1.1);color:#052137}
-.uc-bill button:focus-visible {outline:2px solid #d5faff;outline-offset:2px}
+.uc-bill button:disabled {color:#ffc397;background:#23252b}
+.sd .uc-bill button:enabled:hover {filter:brightness(1.1);color:#271d0e}
+.uc-bill button:focus-visible {outline:2px solid #f4f2ed;outline-offset:2px}
 .uc-stores {--light:#77edbd}
 .uc-arms {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .uc-arms button {
-  min-height:44px;background:#183147;border:1px solid #99cefa42;border-radius:9px;
-  color:#d5ecff;font:620 13px/1 var(--font-sans);touch-action:manipulation;
+  min-height:44px;background:#2a2d33;border:1px solid #cac7bf42;border-radius:9px;
+  color:#eae8e4;font:620 13px/1 var(--font-sans);touch-action:manipulation;
 }
 .uc-arms button:enabled:hover {border-color:var(--light)}
-.uc-arms button[aria-pressed=true] {background:var(--light);color:#071523}
+.uc-arms button[aria-pressed=true] {background:var(--light);color:#1b1204}
 .uc-arms button:disabled:not([aria-pressed=true]) {opacity:.55}
 .uc-supply header,.uc-record > header {display:flex;align-items:center;gap:12px;min-width:0}
 .uc-supply header > svg {color:var(--light);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--light) 32%,transparent))}
 .uc-office .uc-supply h3 {margin:0;color:white;letter-spacing:-.01em;font:660 18px/1.2 var(--font-sans);text-transform:none}
-.uc-supply header small {display:block;margin-top:3px;font:500 12.5px/1.3 var(--font-sans);color:#aac6dc}
+.uc-supply header small {display:block;margin-top:3px;font:500 12.5px/1.3 var(--font-sans);color:#c4c2bc}
 .uc-supply header strong {margin-left:auto;color:var(--light);white-space:nowrap;font:640 15px/1 var(--font-mono)}
 .uc-level {
-  height:8px;background:#28435b;border-radius:2px;overflow:hidden;
+  height:8px;background:#3a3d44;border-radius:2px;overflow:hidden;
   mask-image:repeating-linear-gradient(90deg,black 0 calc(4% - 2px),transparent calc(4% - 2px) 4%);
 }
 .uc-level i {display:block;height:100%;background:var(--light)}
@@ -109,14 +109,14 @@
   .uc-level i {transition:width .38s ease-out}
 }
 .uc-supply p {margin:-3px 0 0;color:#ffc784;font:550 13px/1.3 var(--font-sans)}
-.uc-buys button {background:#183147;min-height:60px}
+.uc-buys button {background:#2a2d33;min-height:60px}
 .uc-buys button[data-primary] {
   border-color:color-mix(in srgb,var(--light) 60%,transparent);
-  background:linear-gradient(110deg,color-mix(in srgb,var(--light) 22%,#091929),color-mix(in srgb,var(--light) 9%,#0e2136));
+  background:linear-gradient(110deg,color-mix(in srgb,var(--light) 22%,#1e1507),color-mix(in srgb,var(--light) 9%,#281c0a));
 }
-.uc-buys button:disabled {opacity:1;background:#06132166;border-color:#80b0d429;color:#8aa5bd}
-.uc-buys button:disabled b {font:560 12.5px/1.3 var(--font-sans);color:#b4cadb}
-.uc-payment:enabled:hover,.uc-buys button:enabled:hover {border-color:#9ce7ff;background:#214761;box-shadow:0 4px 16px #04233399}
+.uc-buys button:disabled {opacity:1;background:#0f111566;border-color:#a6aab129;color:#9ea1a7}
+.uc-buys button:disabled b {font:560 12.5px/1.3 var(--font-sans);color:#c8c6c2}
+.uc-payment:enabled:hover,.uc-buys button:enabled:hover {border-color:#ddd9d2;background:#3d4048;box-shadow:0 4px 16px #1c1e2499}
 .uc-payment:enabled:active,.uc-buys button:enabled:active {transform:scale(.97)}
 .uc-buys:has(> :nth-child(3)) {grid-template-columns:1.3fr 1fr 1fr}
 .uc-buys:has(> :nth-child(3)) button {display:grid;align-content:center;gap:5px}
@@ -176,16 +176,16 @@
     }
     .uc-town-art::after {
       display:block;pointer-events:none;
-      background:linear-gradient(0deg,#040c16 0%,#040c16b8 14%,transparent 42%),linear-gradient(90deg,transparent 71%,#0715238c);
+      background:linear-gradient(0deg,#090a0d 0%,#090a0db8 14%,transparent 42%),linear-gradient(90deg,transparent 71%,#1113178c);
     }
     .uc-town-art .uc-art {object-fit:cover}
     .uc-host {top:7%;height:100%;left:50%}
     .uc-host[data-standing] {height:158%}
     .uc-town-title {grid-area:2/1;margin:0;padding:0 6% 14px;text-shadow:0 2px 6px #000b}
     .uc-town-title h2 {font-size:clamp(28px,3.55vw,52px);margin:7px 0 0}
-    .uc-keeper {grid-area:3/1;margin:0 6% 16px;padding:12px 0 0;border-top:1px solid #a2dcff40}
+    .uc-keeper {grid-area:3/1;margin:0 6% 16px;padding:12px 0 0;border-top:1px solid #d6d3cb40}
     .uc-keeper b {font-size:16px}
-    .uc-keeper p {font:500 clamp(13px,1.14vw,17px)/1.45 var(--font-sans);color:#d8e6f4}
+    .uc-keeper p {font:500 clamp(13px,1.14vw,17px)/1.45 var(--font-sans);color:#e5e4e1}
     .uc-back {position:absolute;inset:max(12px,env(safe-area-inset-top)) max(2.5vw,env(safe-area-inset-right)) auto auto}
     .uc-town-body {grid-area:1/2;margin-top:clamp(66px,10dvh,124px);padding:0 2.5vw 16px}
   }
@@ -247,8 +247,8 @@
   --pad:clamp(8px,2.5cqw,14px);
   position:relative;container-type:inline-size;display:flex;flex-direction:column;gap:9px;
   padding:0 var(--pad) var(--pad);border:1px solid var(--rim);border-radius:16px;
-  background:radial-gradient(ellipse at 12% 0%,#3b83b03b,transparent 58%),var(--panel);
-  box-shadow:0 6px 18px #0002,inset 0 1px #e3faff08;scroll-margin-top:54px;
+  background:radial-gradient(ellipse at 12% 0%,#787c823b,transparent 58%),var(--panel);
+  box-shadow:0 6px 18px #0002,inset 0 1px #f6f5f208;scroll-margin-top:54px;
 }
 /* The sticky tab bar needs a clear top edge when the list scrolls. */
 @media (max-width:819px) {
@@ -260,7 +260,7 @@
   .sd > .uc-town[data-office]:has(.uc-job-board,.uc-counter) {
     .uc-town-head {grid-template-columns:30% minmax(0,1fr);grid-template-rows:50px auto;padding:0}
     .uc-town-art,.uc-town-art[data-conversation] {grid-area:1/1/3/2;height:100%}
-    .uc-enlarge {top:auto;bottom:2px;left:2px;background:#04101bbb}
+    .uc-enlarge {top:auto;bottom:2px;left:2px;background:#0c0e11bb}
     .uc-town-title {grid-area:1/2;margin:0;padding:0 86px 0 10px;align-self:center}
     .uc-town-title small,.uc-keeper b {display:none}
     .uc-town-title h2 {margin:0;font-size:19px}
@@ -274,20 +274,20 @@
 /* The Ship board and the counter share the same record. */
 .uc-record {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .uc-record > header {
-  padding:12px;border-radius:12px;border:1px solid #8adfff30;color:#95e6ff;
-  background:linear-gradient(108deg,#17416080,#071625),repeating-linear-gradient(120deg,#1d3853 0 2px,transparent 2px 7px);
+  padding:12px;border-radius:12px;border:1px solid #d4d1c930;color:#dbd8d0;
+  background:linear-gradient(108deg,#383b4280,#121418),repeating-linear-gradient(120deg,#30333b 0 2px,transparent 2px 7px);
 }
 .uc-record > header > div {flex:1;min-width:0}
 .uc-record > header b {display:block;overflow-wrap:anywhere;font:650 22px/1.2 var(--font-sans);color:white}
 .uc-record > header small {font:550 11px/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.07em}
-.uc-edit {display:flex;align-items:center;gap:6px;padding:0 10px;min-height:44px;background:#1a3b54;border-radius:11px;font:600 13px/1.2 var(--font-sans)}
-.uc-edit:hover,.uc-edit[aria-expanded=true] {background:#256083}
+.uc-edit {display:flex;align-items:center;gap:6px;padding:0 10px;min-height:44px;background:#32353d;border-radius:11px;font:600 13px/1.2 var(--font-sans)}
+.uc-edit:hover,.uc-edit[aria-expanded=true] {background:#65533a}
 .uc-record .uc-rename label {flex:1;min-width:130px}
 .uc-record .uc-rename input {width:100%;min-width:0;font-size:16px}
 .uc-record .uc-rename button {min-height:44px}
 .uc-record .pp-sheet {padding:0 8px 8px;grid-template-columns:repeat(auto-fit,minmax(min(126px,47%),1fr))}
-.uc-record .pp-sheet div {background:#13293f}
-.uc-record .uc-gauges .uc-icon {color:#81d6ff}
+.uc-record .pp-sheet div {background:#23252c}
+.uc-record .uc-gauges .uc-icon {color:#ccc9c2}
 @media (max-width:559px), (max-height:600px) and (orientation:landscape) {
   .sd > .uc-town[data-office] .uc-back-place {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
@@ -298,5 +298,5 @@
 }
 
 /* Plotting lives on the chart, beside the helm. */
-.uc-nav-key span {margin-left:auto;display:inline-flex;align-items:center;gap:7px;color:#8ee4ff}
+.uc-nav-key span {margin-left:auto;display:inline-flex;align-items:center;gap:7px;color:#d8d5cd}
 }

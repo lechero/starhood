@@ -68,7 +68,7 @@ function stationRing(ctx: Context, local: Local, radius: number) {
   ctx.save();
   ctx.translate(centre.x, centre.y);
   for (const scale of [1, 1.6]) {
-    ctx.strokeStyle = scale === 1 ? '#79cfee84' : '#79cfee55';
+    ctx.strokeStyle = scale === 1 ? '#c4c1ba84' : '#c4c1ba55';
     ctx.setLineDash(scale === 1 ? [] : [2, 6]);
     ctx.beginPath();
     for (let i = 0; i <= 96; i++) {
@@ -253,7 +253,7 @@ export function drawOperations(
     const { color } = item;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - h / 2, w, h, 10);
-    ctx.fillStyle = '#061322f5';
+    ctx.fillStyle = '#0f1115f5';
     ctx.fill();
     ctx.fillStyle = color + (selected ? '22' : '08');
     ctx.fill();
@@ -290,7 +290,7 @@ export function drawOperations(
             ' · ' +
             (lead.station ? 'On site' : lead.phase === 'returning' ? 'RTB' : duration(lead.remaining))
           : item.detail;
-    ctx.fillStyle = lead ? '#75f3d9' : '#e3f2ff';
+    ctx.fillStyle = lead ? '#75f3d9' : '#f1f0ec';
     ctx.fillText(label, x, y + 13, w - 12);
     hits.unshift({ id: 'ops/' + item.id, ...slot });
   }

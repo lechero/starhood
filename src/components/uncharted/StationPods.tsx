@@ -78,9 +78,9 @@ export function StationHub(props: Pods & {
   dispatch: () => void;
 }) {
   const services = createMemo<FanStation<Service>[]>(() => [
-    { key: 'street', label: 'Street', title: 'Street', ink: '#92efed', icon: () => <Icon name="street" size={24} /> },
-    ...(props.station ? [{ key: 'decks' as const, label: 'Decks', title: 'Decks of the station', ink: '#85e6ff', icon: () => <Icon name="decks" size={24} /> }] : []),
-    { key: 'convoy', label: 'Convoy', title: 'Convoy office' + (props.reserved ? ' · Passage booked' : ''), ink: props.reserved ? '#91f5ca' : '#dcefff',
+    { key: 'street', label: 'Street', title: 'Street', ink: '#dfdcd4', icon: () => <Icon name="street" size={24} /> },
+    ...(props.station ? [{ key: 'decks' as const, label: 'Decks', title: 'Decks of the station', ink: '#d8d5ce', icon: () => <Icon name="decks" size={24} /> }] : []),
+    { key: 'convoy', label: 'Convoy', title: 'Convoy office' + (props.reserved ? ' · Passage booked' : ''), ink: props.reserved ? '#91f5ca' : '#edece8',
       icon: () => <Icon name="convoy" size={24} /> },
     { key: 'shuttles', label: 'Shuttles', title: 'Shuttle dispatch', ink: '#ffd98a', icon: () => <Icon name="wren" size={24} /> },
   ]);

@@ -33,7 +33,9 @@ function sideRoute(course: Course, rotating: boolean) {
   if (found?.rotating !== rotating) sideTracks.set(course, (found = { rotating, route: courseTracks(course, rotating).route }));
   return found.route;
 }
-const ice = '#88efff';
+/** The flight planned: a silver line in a gold light. Burning it is amber. */
+const silver = '#f0ede6';
+const light = '#ffb547';
 const amber = '#ffcb8c';
 const captionSlots = labelSlots<[number, number]>();
 
@@ -49,8 +51,8 @@ export function drawRouteTrace(ctx: CanvasRenderingContext2D, f: CourseFrame, el
     ctx.lineTo(p.x * t, p.y * t);
   }
   ctx.shadowBlur = 9;
-  ctx.shadowColor = '#28bcff';
-  ctx.strokeStyle = ice;
+  ctx.shadowColor = light;
+  ctx.strokeStyle = silver;
   ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.globalCompositeOperation = 'destination-out';
@@ -174,12 +176,12 @@ export function drawCourse(
         line([{ x: p.x + (x - p.x) * a, y: p.y + (y - p.y) * a }, rect], color + '99', 1);
         ctx.beginPath();
         ctx.roundRect(x - width / 2, y - rect.h / 2, width, rect.h, 6);
-        ctx.fillStyle = '#071523f5';
+        ctx.fillStyle = '#111317f5';
         ctx.fill();
         ctx.strokeStyle = color + 'a0';
         ctx.stroke();
       } else {
-        ctx.strokeStyle = '#030c18';
+        ctx.strokeStyle = '#090a0e';
         ctx.lineWidth = 4;
         ctx.strokeText(text, x, y);
       }
@@ -196,15 +198,15 @@ export function drawCourse(
   const link = tracks && parking ? parking.link : undefined;
   const wells = f.projected && tracks ? drawWells(ctx, f, s.state.elapsed) : [];
   if (parking) {
-    line(parking.ring, '#8bc6f2b8', 1.4, parking.enlarged ? [3, 4] : []);
-    if (parking.wait.length) line(parking.wait, ice, 2);
+    line(parking.ring, '#c1beb7b8', 1.4, parking.enlarged ? [3, 4] : []);
+    if (parking.wait.length) line(parking.wait, silver, 2);
     if (link) {
       line(link.points, '#ffbe7244', 5);
       line(link.points, stageInk.burn, 2, [5, 3]);
-      dot(link.join, 4, '#082136');
-      dot(link.join, 2.5, ice);
+      dot(link.join, 4, '#1b1e24');
+      dot(link.join, 2.5, silver);
     }
-    dot(parking.exit, 5, '#041222');
+    dot(parking.exit, 5, '#0e1014');
     dot(parking.exit, 3.2, stageInk.burn);
   }
   // Draw full orbital planes through the live ephemeris fixes. A lunar
@@ -220,9 +222,9 @@ export function drawCourse(
       const points = orbitArc(site, s, true).map(f.vector).map(([x, y, z]) =>
         place([x + f.position[0], y + f.position[1], z + f.position[2]]),
       );
-      line(points, primary ? '#71aeed91' : '#6d94bb50', primary ? 1.4 : 1);
+      line(points, primary ? '#a5a9b091' : '#8c909750', primary ? 1.4 : 1);
     }
-    line(path.origin.map(place), '#93b7d5', 1.6, [5, 6]);
+    line(path.origin.map(place), '#aeb2b9', 1.6, [5, 6]);
     const sweep = f.projected ? [live.point, ...path.target.slice(cut).map(place)] : path.target.map(place);
     line(sweep, amber, 1.6, [5, 6]);
     // The amber globe is where the destination will be when Aurora arrives.
@@ -262,11 +264,11 @@ export function drawCourse(
   function drawRemaining(glow: boolean) {
     if (!stages) {
       if (glow) {
-        ctx.shadowColor = '#28bcff';
+        ctx.shadowColor = light;
         ctx.shadowBlur = 9;
-        line(future, '#31b5fd66', 6);
+        line(future, '#ffbe5c38', 6);
       }
-      line(future, ice, glow ? 2.4 : 2);
+      line(future, silver, glow ? 2.4 : 2);
     } else for (const { phase, points } of stages) {
       // The parking orbit already shows the wait, once around at most.
       if (phase === 'wait' && parking && !parking.enlarged) continue;
@@ -295,7 +297,7 @@ export function drawCourse(
       ctx.arc(link.body.x, link.body.y, link.radius, 0, TAU);
       ctx.clip('evenodd');
     }
-    line(past, '#61a0c8', 2, [5, 4]);
+    line(past, '#94989f', 2, [5, 4]);
     drawRemaining(true);
     if (link) ctx.restore();
     const modelsOnMap = [ship, station, ...f.planets];
@@ -310,9 +312,9 @@ export function drawCourse(
       modelsOnMap.every((m) => Math.hypot(m.x - start.x, m.y - start.y) > m.r + 18)
     ) {
       departure = { ...start, r: 6 };
-      dot(start, 6, '#77b9e8');
-      dot(start, 4, '#091828');
-      dot(start, 2, '#c0edff');
+      dot(start, 6, '#adb1b8');
+      dot(start, 4, '#14161a');
+      dot(start, 2, '#e7e4de');
       reserve(departure);
     }
     // Locate the direction cues by screen distance. The simulator samples
@@ -362,8 +364,8 @@ export function drawCourse(
             { x: 2, y: 0 },
             { x: -5, y: 4 },
           ];
-          line(arrow, '#051826', 4);
-          line(arrow, phase ? stageInk[phase] : '#b7f7ff', 1.8);
+          line(arrow, '#131519', 4);
+          line(arrow, phase ? stageInk[phase] : '#edeae2', 1.8);
           ctx.restore();
         }
         at += d;
@@ -386,10 +388,10 @@ export function drawCourse(
     ? (options.paths ?? []).filter((side) => side.course !== course).map((side) => ({ ...side, points: sideRoute(side.course, path.rotating).map(place) }))
     : [];
   for (const { points, color, lit } of [...sides].sort((a, b) => Number(a.lit) - Number(b.lit))) {
-    line(points, '#041222', lit ? 5 : 3.5);
+    line(points, '#0e1014', lit ? 5 : 3.5);
     line(points, color + (lit ? '' : '8c'), lit ? 2.8 : 1.5, lit ? [] : [7, 4]);
     const end = points.at(-1)!;
-    dot(end, lit ? 5 : 4, '#041222');
+    dot(end, lit ? 5 : 4, '#0e1014');
     dot(end, lit ? 3.5 : 2.5, color);
   }
   const marks = tracks ? drawTracks() : [];
@@ -400,21 +402,21 @@ export function drawCourse(
       len = Math.hypot(dx, dy);
     if (len > p.r) {
       line([fix, { x: p.x - (dx * p.r) / len, y: p.y - (dy * p.r) / len }], color, 1.2, [3, 4]);
-      dot(fix, 4.2, '#041222');
+      dot(fix, 4.2, '#0e1014');
       dot(fix, 2.6, color);
     }
   }
   const port = s.destination?.port;
   const arrivalId = models && port ? facilityKey(port) : undefined;
   reserve(ship, 'aurora');
-  if (!f.projected) leader(f.fix, ship, ice);
+  if (!f.projected) leader(f.fix, ship, silver);
   if (f.combined) reserve({ ...f.end, r: 16 }, arrivalId);
   else {
     reserve(station, arrivalId);
     leader(f.end, station, amber);
   }
   for (const p of f.planets) {
-    leader(p.site.point, p, '#81a8c6');
+    leader(p.site.point, p, '#9fa3aa');
     reserve(p, assist || canPlotContact(s, p.site.body.id) ? p.site.body.id : undefined);
   }
   if (f.sun) {
@@ -428,7 +430,7 @@ export function drawCourse(
       : f.velocity(motionAt(s, path.local ? 'earth' : 'sun').velocity));
     const thrust = thrustCue(s);
     for (const [vector, color, len] of [
-      [velocity, ice, 41],
+      [velocity, '#76edff', 41],
       [thrust, amber, 28],
     ] as const) {
       if (vector.track === null) continue;
@@ -471,18 +473,18 @@ export function drawCourse(
   // globe even when the ship callout is on the other side of the orbit.
   const guided = parking && parking.enlarged && (link || s.state.elapsed <= course.departure);
   if (guided && parking) {
-    leader(parking.current, ship, ice);
-    dot(parking.current, 5, '#052038');
-    dot(parking.current, 3, ice);
+    leader(parking.current, ship, silver);
+    dot(parking.current, 5, '#1a1d24');
+    dot(parking.current, 3, silver);
   }
   // The instruments sit above WebGL. Clear the track under each model
   // so the orbit and course never draw across the surface or flight deck.
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
-  for (const p of f.planets) dot(p, p.r + 1, ice);
-  if (f.sun) dot(f.sun, f.sun.r + 1, ice);
+  for (const p of f.planets) dot(p, p.r + 1, silver);
+  if (f.sun) dot(f.sun, f.sun.r + 1, silver);
   const gate = station.r + 3;
-  if (!f.combined) dot(station, gate, ice);
+  if (!f.combined) dot(station, gate, silver);
   const pose = f.bow ?? s.motion;
   const bow = screenDirection(pose.heading, pose.pitch, f.azimuth, f.polar);
   ctx.translate(ship.x, ship.y);
@@ -521,15 +523,15 @@ export function drawCourse(
       ctx.beginPath();
       ctx.arc(body.x, body.y, body.r + 3, 0, TAU);
       ctx.clip();
-      line(future, '#061828b0', 4);
+      line(future, '#13151ab0', 4);
       drawRemaining(false);
       ctx.restore();
     }
-    dot(f.end, 10, '#0f455a80');
-    dot(f.end, 7, '#041222');
-    const ring = course.portArcs ? stageInk.dock : ice;
+    dot(f.end, 10, '#393c4480');
+    dot(f.end, 7, '#0e1014');
+    const ring = course.portArcs ? stageInk.dock : silver;
     dot(f.end, 6, ring);
-    dot(f.end, 4.5, '#082336');
+    dot(f.end, 4.5, '#1d1f25');
     dot(f.end, 1.8, ring);
   }
   // The ship's dashed tether and true position sit above a globe even
@@ -543,11 +545,11 @@ export function drawCourse(
       ctx.beginPath();
       ctx.arc(body.x, body.y, body.r + 1, 0, TAU);
       ctx.clip();
-      line(future, '#061828ce', 5);
+      line(future, '#13151ace', 5);
       drawRemaining(false);
       ctx.restore();
     }
-    leader(f.fix, ship, ice);
+    leader(f.fix, ship, silver);
   }
   const ticks = stages && labels ? drawTimeMarks(ctx, f, s.state.elapsed, orbits && !f.localMix, busy) : [];
   if (f.projected && tracks && labels) {
@@ -567,7 +569,7 @@ export function drawCourse(
     if (x === undefined) return;
     ctx.textAlign = 'left';
     ctx.font = '11px ui-monospace, monospace';
-    ctx.fillStyle = '#bad0e8';
+    ctx.fillStyle = '#cfcdc8';
     ctx.fillText(formatDistance(length / f.pixels / AU_KM), x, y - 13);
     line(
       [
@@ -576,7 +578,7 @@ export function drawCourse(
         { x: x + length, y },
         { x: x + length, y: y - 4 },
       ],
-      '#b7d1ed',
+      '#d0cec8',
       1.25,
     );
     if (x + 108 < xLimit - 96 && clear(xLimit - 46, 100)) {
@@ -596,26 +598,26 @@ export function drawCourse(
   if (forecast) {
     const eta = formatJd(f.arrivalJd).slice(5, 16);
     const label = course.approach ? approachNames[course.approach.kind] : 'Arrival';
-    if (!caption(forecast, label + ' · ' + eta + ' UTC', ice, arrivalId) &&
-      !caption(forecast, 'Arrival · ' + eta.slice(0, 5), ice, arrivalId, true))
-      caption(forecast, 'Arrival', ice, arrivalId, true);
+    if (!caption(forecast, label + ' · ' + eta + ' UTC', silver, arrivalId) &&
+      !caption(forecast, 'Arrival · ' + eta.slice(0, 5), silver, arrivalId, true))
+      caption(forecast, 'Arrival', silver, arrivalId, true);
   }
   if (port && !f.combined && !caption(station, berth, amber, arrivalId) && options.route)
     caption(station, port.name, amber, arrivalId);
-  caption(ship, s.shipName ?? 'Aurora', ice, 'aurora');
+  caption(ship, s.shipName ?? 'Aurora', silver, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
     const name = f.projected && b.id === course.target && s.state.elapsed < course.arrival ? b.name + ' now' : b.name;
     // Name a world outside its well, clear of the climb.
     const well = b.id === course.origin && wells.find((mark) => mark.x === p.site.point.x && mark.y === p.site.point.y);
-    caption(well && well.r < 70 ? { ...p, r: well.r } : p, name, p.primary ? '#f2f7ff' : '#a7c7e4', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
+    caption(well && well.r < 70 ? { ...p, r: well.r } : p, name, p.primary ? '#f7f6f5' : '#c5c2bc', assist || canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
     const held = options.flags?.[b.id];
     if (held && f.visible(p)) {
       pennant(ctx, p, p.r);
       caption(p, held, flagGold, undefined, true);
     }
   }
-  if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
+  if (departure) caption(departure, 'Departure', '#d3d0c8', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);
   for (const pin of pins) {
     if (!f.visible(pin)) continue;
@@ -626,7 +628,7 @@ export function drawCourse(
       ctx.save();
       ctx.translate(pin.x, pin.y);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#061425';
+      ctx.fillStyle = '#101217';
       ctx.strokeStyle = pin.color;
       ctx.lineWidth = 2;
       ctx.fillRect(-4, -4, 8, 8);
@@ -641,7 +643,7 @@ export function drawCourse(
     const at = visibleFix(event);
     if (at !== event || !f.visible(at) || pins.some((pin) => Math.hypot(pin.x - at.x, pin.y - at.y) < 13)) continue;
     dot(at, 4.6, wellInk);
-    dot(at, 2.8, '#061425');
+    dot(at, 2.8, '#101217');
     if (!caption({ ...at, r: 5 }, event.text, wellInk, undefined, true, true))
       caption({ ...at, r: 5 }, event.short, wellInk, undefined, true, true);
   }
@@ -651,8 +653,8 @@ export function drawCourse(
   if (timing) {
     const planned = s.state.elapsed <= course.departure;
     const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));
-    if (!caption(timing, time + (planned ? ' flight' : ' left'), ice, undefined, true))
-      caption(timing, time, ice, undefined, true);
+    if (!caption(timing, time + (planned ? ' flight' : ' left'), silver, undefined, true))
+      caption(timing, time, silver, undefined, true);
   }
   // At overview scale a short coast and a flip can share one pixel.
   for (let i = 0; i < marks.length; i++) {
@@ -660,7 +662,7 @@ export function drawCourse(
     const names = [mark.text];
     while (i + 1 < marks.length && Math.hypot(marks[i + 1].x - mark.x, marks[i + 1].y - mark.y) < 15)
       names.push(marks[++i].text);
-    caption({ ...mark, r: 3 }, names.join(' · '), '#b1e6ff', undefined, true);
+    caption({ ...mark, r: 3 }, names.join(' · '), '#e0ddd5', undefined, true);
   }
   if (viewport.height > 240 && viewport.width > 235) drawScale();
   for (const { points, name, color } of [...sides].sort((a, b) => Number(b.lit) - Number(a.lit)))

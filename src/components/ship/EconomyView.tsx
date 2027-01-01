@@ -365,7 +365,7 @@ export function EconomyView(props: {
       for (const id of [...components, picked()])
         if ((recipes[id].cost as Bill)[material])
           list.push({ from: 'raw/' + material, to: 'make/' + id, tone: materials[material].color });
-    for (const part of components) list.push({ from: 'make/' + part, to: 'make/' + picked(), tone: '#cfe3f6' });
+    for (const part of components) list.push({ from: 'make/' + part, to: 'make/' + picked(), tone: '#e2e0dc' });
     return list;
   });
   const [spots, setSpots] = createSignal<Record<string, Spot>>({});

@@ -2,7 +2,7 @@
    borrows that board's frame, and lays itself out by the room it is given. */
 .ec {container:economy/inline-size;--fighter:#1baf7a;--component:#3987e5;--other:#c98500}
 .ib-board .ec p {margin:0}
-.ib-board .ec p.ec-word {display:flex;align-items:center;gap:10px;margin-bottom:18px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:#0a1a2a;font:540 14px/1.4 var(--font-sans);color:#ebf6ff}
+.ib-board .ec p.ec-word {display:flex;align-items:center;gap:10px;margin-bottom:18px;padding:10px 14px;border:1px solid var(--edge);border-radius:10px;background:#16171c;font:540 14px/1.4 var(--font-sans);color:#f5f4f2}
 .ec-word svg {flex:none;color:var(--mint)}
 .ec-word[data-tone=short] svg {color:var(--gold)}
 .ec-word[data-tone=stopped] svg {color:var(--warn)}
@@ -16,16 +16,16 @@
 .ib-board .ec h4 {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 2px;font-size:14.5px}
 .ib-board .ec h4>span {margin:0;font-size:11.5px;text-align:right}
 .ib-board .ec-out h4:not(:first-child) {margin-top:8px}
-.ec-node {position:relative;display:block;padding:9px 12px;border:1px solid var(--edge);border-radius:9px;background:#0a1a2a}
-.sd .ib-board button.ec-node {display:block;width:100%;min-height:0;padding:9px 12px;border-radius:9px;background:#0a1a2a;color:inherit;font-weight:500;text-align:left}
-.sd .ib-board button.ec-node:hover {background:#102336}
-.ec-node[data-on],.sd .ib-board button.ec-node[data-on] {border-color:#4f7d97}
-.sd .ib-board button.ec-node[aria-pressed=true] {border-color:var(--cyan);background:#103447}
+.ec-node {position:relative;display:block;padding:9px 12px;border:1px solid var(--edge);border-radius:9px;background:#16171c}
+.sd .ib-board button.ec-node {display:block;width:100%;min-height:0;padding:9px 12px;border-radius:9px;background:#16171c;color:inherit;font-weight:500;text-align:left}
+.sd .ib-board button.ec-node:hover {background:#1e2025}
+.ec-node[data-on],.sd .ib-board button.ec-node[data-on] {border-color:#906b29}
+.sd .ib-board button.ec-node[aria-pressed=true] {border-color:var(--color-accent);background:#392b16}
 .ec-node>span,.ec-node .ib-pair>span {font:11.5px/1.4 var(--font-mono);color:var(--quiet);white-space:nowrap}
 .ec-node>span {display:block;white-space:normal}
-.ec-node strong {min-width:0;font-size:13.5px;color:#ebf6ff}
-.ec-node strong em {padding:1px 6px;border-radius:4px;background:#173f5a;font:500 10px/1.5 var(--font-mono);font-style:normal;color:#bfe9ff}
-.ec-node b {font:550 13px var(--font-mono);color:#ebf6ff;white-space:nowrap}
+.ec-node strong {min-width:0;font-size:13.5px;color:#f5f4f2}
+.ec-node strong em {padding:1px 6px;border-radius:4px;background:#353840;font:500 10px/1.5 var(--font-mono);font-style:normal;color:#e4e1db}
+.ec-node b {font:550 13px var(--font-mono);color:#f5f4f2;white-space:nowrap}
 .ec-node b[data-none] {color:var(--gold)}
 .ec-node .ib-pair>span b {font-size:11.5px;color:var(--mint)}
 .ec-node .ib-meter {margin:6px 0 2px}
@@ -38,10 +38,10 @@
 .ec-link svg {flex:none}
 
 .ec-foot {display:grid;gap:14px;align-items:start}
-.ec-foot>section {min-width:0;padding:16px 18px;border:1px solid var(--edge);border-radius:12px;background:#0a1a2a}
+.ec-foot>section {min-width:0;padding:16px 18px;border:1px solid var(--edge);border-radius:12px;background:#16171c}
 .ib-board .ec-foot h4 {font-size:16px;margin-bottom:6px}
 .ec-count {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0}
-.ec-count output {min-width:34px;text-align:center;font:600 17px var(--font-mono);color:#ebf6ff}
+.ec-count output {min-width:34px;text-align:center;font:600 17px var(--font-mono);color:#f5f4f2}
 .sd .ib-board .ec-count button {min-height:32px;padding:4px 10px;font-size:12.5px}
 .ec-count button span {font:12px var(--font-mono);color:var(--quiet)}
 .ec-count output+button {margin-right:8px}
@@ -64,9 +64,9 @@
 .ec [data-kind=other] {background:var(--other)}
 .ec-gantt {display:grid;gap:6px}
 .ec-bay {display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center}
-.ec-bay>div {position:relative;height:30px;border-radius:5px;background:#0d2030}
-.ec-bay u {position:absolute;top:0;bottom:0;width:1px;background:#a7d6ff1f}
-.sd .ib-board .ec-bay button {position:absolute;top:3px;bottom:3px;display:block;min-height:0;min-width:3px;padding:0;border:0;border-right:2px solid #0d2030;border-radius:4px;overflow:hidden;color:#03121c;text-align:left}
+.ec-bay>div {position:relative;height:30px;border-radius:5px;background:#1b1d21}
+.ec-bay u {position:absolute;top:0;bottom:0;width:1px;background:#d3d0c81f}
+.sd .ib-board .ec-bay button {position:absolute;top:3px;bottom:3px;display:block;min-height:0;min-width:3px;padding:0;border:0;border-right:2px solid #1b1d21;border-radius:4px;overflow:hidden;color:#170e02;text-align:left}
 .sd .ib-board .ec-bay button[data-kind=fighter] {background:var(--fighter)}
 .sd .ib-board .ec-bay button[data-kind=component] {background:var(--component)}
 .sd .ib-board .ec-bay button[data-kind=other] {background:var(--other)}

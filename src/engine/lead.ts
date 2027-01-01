@@ -65,7 +65,7 @@ export function leadPath(
     c.textAlign = right ? 'left' : 'right';
     c.textBaseline = 'middle';
     c.lineWidth = 4;
-    c.strokeStyle = '#050d19';
+    c.strokeStyle = '#0a0c0f';
     c.strokeText(label, dx, -12);
     c.fillStyle = color;
     c.fillText(label, dx, -12);
@@ -104,7 +104,7 @@ export function drawForecast(
   }
   if (preview) {
     const path = preview.samples.map((p, i) => local(subtract(p.position, preview.originPath[i])));
-    approachPath(c, path, '#71e6ff');
+    approachPath(c, path, '#d6d3cb');
     const end = path.at(-1)!;
     const intercept = preview.intercept!;
     stroke(c, [end, local(intercept.predicted)], '#ffc77f', 1, [2, 4]);

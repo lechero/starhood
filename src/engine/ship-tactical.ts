@@ -171,9 +171,9 @@ export function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, d
     ctx.lineTo(p.x, p.y);
     if (p.r > dial.radius * 1.1) break;
   }
-  ctx.strokeStyle = '#a1edff';
+  ctx.strokeStyle = '#e2dfd7';
   ctx.lineWidth = 1.6;
-  ctx.shadowColor = '#36d1ff';
+  ctx.shadowColor = '#c1beb7';
   ctx.shadowBlur = 6;
   ctx.setLineDash([6, 5]);
   ctx.stroke();
@@ -232,27 +232,27 @@ function drawDial(
   ctx.textBaseline = 'middle';
   ctx.font = (small ? '10' : '12') + 'px "Geist Mono Variable",monospace';
   const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-  wash.addColorStop(0, '#1d91d400');
-  wash.addColorStop(0.42, '#15578724');
-  wash.addColorStop(0.96, '#23538c12');
-  wash.addColorStop(1, '#558feb24');
+  wash.addColorStop(0, '#85899000');
+  wash.addColorStop(0.42, '#4c4f5724');
+  wash.addColorStop(0.96, '#4b4f5712');
+  wash.addColorStop(1, '#8d909724');
   ctx.beginPath();
   ctx.ellipse(0, 0, r, r * Math.abs(dial.flatten), 0, 0, TAU);
   ctx.fillStyle = wash;
   ctx.fill();
-  arc(r + 4, '#86c7ff40');
+  arc(r + 4, '#c3c0b840');
   for (let i = 0; i < 120; i++) {
     const a = angle + (i * TAU) / 120;
     const major = i % 15 === 0;
-    line(a, r + 4, r + (major ? (small ? 8 : 12) : i % 5 === 0 ? 9 : 7), major ? '#b4ddff' : '#8fc5f075');
+    line(a, r + 4, r + (major ? (small ? 8 : 12) : i % 5 === 0 ? 9 : 7), major ? '#dad7cf' : '#c1beb675');
     if (!major) continue;
-    line(a, dial.inner, r, '#88bfe434');
+    line(a, dial.inner, r, '#b3b7bf34');
     if (r > 95 && (!small || i % 30 === 0)) {
-      ctx.fillStyle = '#bad0e6';
+      ctx.fillStyle = '#cfcdc8';
       const d = r + (small ? 18 : 28);
       const b = String(i * 3).padStart(3, '0') + '°';
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#06101d';
+      ctx.strokeStyle = '#0d0e12';
       const [x, y] = polar(a, d);
       compass.push({ x, y, w: ctx.measureText(b).width, h: small ? 10 : 12 });
       ctx.strokeText(b, x, y);
@@ -263,7 +263,7 @@ function drawDial(
   ctx.save();
   ctx.globalAlpha *= Math.abs(2 * transfer - 1);
   ctx.setLineDash([2, 5]);
-  for (const km of guides) arc(dial.toPixels(km), '#9cdaf583');
+  for (const km of guides) arc(dial.toPixels(km), '#d2cfc883');
   ctx.restore();
   ctx.save();
   ctx.globalAlpha *= 1 - transfer;
@@ -287,14 +287,14 @@ function drawDial(
   ctx.beginPath();
   ctx.moveTo(0, -dial.inner - r * 0.02);
   ctx.lineTo(0, -dial.arrow);
-  ctx.strokeStyle = '#def7ffb0';
+  ctx.strokeStyle = '#f3f2eeb0';
   ctx.stroke();
   ctx.translate(0, -dial.arrow);
   ctx.beginPath();
   ctx.moveTo(-4, 3);
   ctx.lineTo(0, -4);
   ctx.lineTo(4, 3);
-  ctx.strokeStyle = '#def7ff';
+  ctx.strokeStyle = '#f3f2ee';
   ctx.lineWidth = 1.8;
   ctx.stroke();
   ctx.restore();
@@ -419,7 +419,7 @@ function nearbyTracks(s: ScopeStatus) {
   for (const { ship, offset } of fleetPositions(s, ring)) {
     if (s.watch && !s.watch.tracks.has(fleetKey(ship))) continue;
     tracks.push({
-      body: { id: fleetKey(ship), name: ship.name, radiusKm: 0, color: '#91ccff' },
+      body: { id: fleetKey(ship), name: ship.name, radiusKm: 0, color: '#c8c5bd' },
       relative: subtract(offset, fromHost),
       kind: 'ship',
       inspect: fleetKey(ship),
@@ -511,7 +511,7 @@ function orbitalGuides(ctx: CanvasRenderingContext2D, dial: Projection, s: DeckS
       ctx.lineTo(p.x, p.y);
     }
     ctx.setLineDash(lunar ? [4, 5] : []);
-    ctx.strokeStyle = lunar ? '#93a9d795' : site.body.id === s.target ? '#ffca80ad' : site.body.color + '85';
+    ctx.strokeStyle = lunar ? '#a5a9b095' : site.body.id === s.target ? '#ffca80ad' : site.body.color + '85';
     ctx.stroke();
   }
   ctx.restore();
@@ -612,15 +612,15 @@ export function drawRangeScope(
       ctx.beginPath();
       ctx.moveTo(leader.x, leader.y);
       ctx.lineTo(x, y);
-      ctx.strokeStyle = '#8edaff70';
+      ctx.strokeStyle = '#d1cec670';
       ctx.stroke();
     }
-    ctx.fillStyle = id ? '#0a1c2efa' : '#07111ef0';
+    ctx.fillStyle = id ? '#17191efa' : '#0e0f13f0';
     ctx.beginPath();
     ctx.roundRect(x - width / 2, y - height / 2, width, height, 5);
     ctx.fill();
     if (id) {
-      ctx.strokeStyle = '#8edaff50';
+      ctx.strokeStyle = '#d1cec650';
       ctx.stroke();
     }
     ctx.fillStyle = color;
@@ -694,7 +694,7 @@ export function drawRangeScope(
     if (!edge && !inner && !visible) continue;
     ctx.globalAlpha = contactAlpha(kind);
     const { x, y } = mark;
-    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#89e9ff' : '#b0c5d8';
+    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#dbd8d0' : '#c4c2bd';
     const radius = inner || edge ? 7 : size;
     ctx.save();
     ctx.translate(x, y);
@@ -709,10 +709,10 @@ export function drawRangeScope(
       ctx.lineTo(0, d * 0.6);
       ctx.lineTo(d, d);
       ctx.closePath();
-      ctx.strokeStyle = '#041120';
+      ctx.strokeStyle = '#0d0f13';
       ctx.lineWidth = 3;
       ctx.stroke();
-      ctx.fillStyle = prominent ? color : '#7a9db7';
+      ctx.fillStyle = prominent ? color : '#95989e';
       ctx.fill();
     } else if (kind === 'signal') {
       ctx.strokeStyle = color;
@@ -745,7 +745,7 @@ export function drawRangeScope(
       ctx.stroke();
       ctx.fillStyle = color;
       for (const dx of [-5, -1]) ctx.fillRect(dx, -3, 2.4, 6);
-      ctx.fillStyle = '#74eaff';
+      ctx.fillStyle = '#d9d6ce';
       ctx.fillRect(-10, -3, 1.8, 6);
     } else if (kind === 'ship') {
       ctx.beginPath();
@@ -755,11 +755,11 @@ export function drawRangeScope(
       ctx.lineTo(-5, 5);
       ctx.closePath();
       ctx.strokeStyle = color;
-      ctx.fillStyle = '#061320';
+      ctx.fillStyle = '#0f1114';
       ctx.fill();
       ctx.stroke();
     } else if (kind === 'station') {
-      ctx.fillStyle = '#061320';
+      ctx.fillStyle = '#0f1114';
       ctx.strokeStyle = color;
       ctx.fillRect(-3, -3, 6, 6);
       ctx.strokeRect(-3, -3, 6, 6);
@@ -775,12 +775,12 @@ export function drawRangeScope(
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(p.x - x, p.y - y);
-        ctx.strokeStyle = '#9ec5de80';
+        ctx.strokeStyle = '#c1bfb880';
         ctx.stroke();
       }
       ctx.beginPath();
       ctx.arc(0, 0, kind === 'moon' ? 5 : 8, 0, TAU);
-      ctx.fillStyle = '#061320';
+      ctx.fillStyle = '#0f1114';
       ctx.fill();
       ctx.strokeStyle = color;
       ctx.stroke();
@@ -805,7 +805,7 @@ export function drawRangeScope(
     if (transfer >= 0.5 && (kind === 'ship' || kind === 'station')) continue;
     const { x, y } = mark;
     if (id) hits.push({ id, x, y, w: visible ? size * 2 : 16, h: visible ? size * 2 : 16 });
-    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#9aeaff' : '#c1d0df';
+    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#dedbd4' : '#cfceca';
     if (lane && small && kind === 'ship') continue;
     const name =
       locked && s.destination && (edge || !future || future.r <= dial.inner || future.r > r)
@@ -853,7 +853,7 @@ export function drawRangeScope(
   }
   ctx.globalAlpha = navigation;
   for (const mark of milestones) {
-    if (!small || mark.text === 'Flip') labelAt(mark.text, mark, 16, '#9bdeef');
+    if (!small || mark.text === 'Flip') labelAt(mark.text, mark, 16, '#d4d1ca');
   }
   // Stagger the labels and try alternate bearings as the planets cross them.
   ctx.globalAlpha = tactical;
@@ -883,7 +883,7 @@ export function drawRangeScope(
   for (const km of guides) {
     for (const a of [-0.7, 2.45, 0.7, -2.45]) {
       const pos = dial.point(a, dial.toPixels(km));
-      if (badge(formatDistance(km / AU_KM), pos.x, pos.y, '#accce4')) break;
+      if (badge(formatDistance(km / AU_KM), pos.x, pos.y, '#c9c7c1')) break;
     }
   }
   ctx.restore();

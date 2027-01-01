@@ -227,8 +227,8 @@ export const STEEL_FRAGMENT = /* glsl */ `
   uniform float face, now, power, wave;
   // The other beam, and the two worlds on their orbits: where, how bright, and whether in front of the star.
   uniform vec4 torch2, world1, world2;
-  const vec3 IVORY = vec3(1., .93, .8), GOLD = vec3(1., .7, .27), PALE = vec3(.9, .95, 1.), BLUE = vec3(.42, .84, 1.);
-  vec3 toned(float tone) { return tone < .5 ? IVORY : tone < 1.5 ? GOLD : tone < 2.5 ? PALE : BLUE; }
+  const vec3 IVORY = vec3(1., .93, .8), GOLD = vec3(1., .7, .27), SILVER = vec3(.92, .94, .97);
+  vec3 toned(float tone) { return tone < .5 ? IVORY : tone < 1.5 ? GOLD : tone < 2.5 ? SILVER : GOLD; }
   vec3 orb(vec2 at, vec4 world, vec3 tone, float soft, float star) {
     float off = distance(at, world.xy);
     return (tone * exp(-off * 5.) * .8 + mix(tone, vec3(1.), .3) * (1. - smoothstep(-soft, soft, off - .19))) * world.z * (1. - star * (1. - world.w));

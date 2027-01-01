@@ -10,8 +10,8 @@
   --chart-padding:0px;
   --ab-sheet:min(clamp(300px,47dvh,385px),100dvh - var(--ab-head) - 72px);
   --ab-side:min(340px,53vw);
-  --ab-line:1px solid #91c9ef42;
-  --ab-panel:linear-gradient(130deg,#112439f5,#06101ff5 76%);
+  --ab-line:1px solid #c4c1b942;
+  --ab-panel:linear-gradient(130deg,#1f2127f5,#0d0f13f5 76%);
   --ab-mint:#78f3d7;
 }
 .sd[data-admiral][data-compact-battle]:not([data-focus]) > :is(.sd-menu,.sd-modes,.sd-zoom) {display:none!important}
@@ -25,13 +25,13 @@
 .sd[data-compact-battle] .vb-bar {
   height:56px;padding:5px;gap:4px;border-radius:20px;
 }
-.sd[data-compact-battle] .vb-clock {gap:0;border-radius:14px;background:#061322b8}
+.sd[data-compact-battle] .vb-clock {gap:0;border-radius:14px;background:#0f1115b8}
 .sd[data-compact-battle] .vb-clock button {
-  width:44px;border-radius:14px;background:#16445a;color:#87edff;border:1px solid #68e4ff52;
+  width:44px;border-radius:14px;background:#393c43;color:#dedbd3;border:1px solid #d3d0c952;
 }
 .sd[data-compact-battle] .vb-clock svg {width:18px;height:18px}
 .sd[data-compact-battle] .vb-clock select {
-  min-width:0;width:62px;padding:0 3px;color:#c7e9ff;font:550 12px var(--font-mono);
+  min-width:0;width:62px;padding:0 3px;color:#e6e3dd;font:550 12px var(--font-mono);
 }
 .sd[data-compact-battle] .vb-clock time {display:none}
 .sd[data-compact-battle] .vb-objective {gap:10px}
@@ -44,13 +44,13 @@
 .sd[data-compact-battle] .vb-objective em {background:var(--ab-mint)}
 .sd[data-compact-battle] .vb-objective span,.sd[data-compact-battle] .vb-reset {display:none}
 .sd[data-compact-battle] .vb-list,.sd[data-compact-battle] .vb-exit {
-  padding:0 9px;border-radius:13px;background:#132840;color:#d4eafa;gap:4px;
+  padding:0 9px;border-radius:13px;background:#22252b;color:#e8e6e2;gap:4px;
 }
-.sd[data-compact-battle] .vb-exit {width:44px;padding:0;background:#9fcffa0d}
+.sd[data-compact-battle] .vb-exit {width:44px;padding:0;background:#ccc9c10d}
 .sd[data-compact-battle] .vb-list svg {display:block;color:var(--cyan)}
 .sd[data-compact-battle] .vb-list b {display:block;background:none;padding:0}
 .sd[data-compact-battle] .vb-event {
-  top:calc(var(--battle-top) + 60px);padding:0 3px;gap:5px;font:500 12px/1.35 var(--font-sans);color:#c3d7eb;
+  top:calc(var(--battle-top) + 60px);padding:0 3px;gap:5px;font:500 12px/1.35 var(--font-sans);color:#d6d4d0;
 }
 .sd[data-compact-battle] .vb-event > div {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .sd[data-compact-battle] .vb-event .vb-ahead {padding:0 10px;border-radius:13px}
@@ -71,17 +71,17 @@
 .sd[data-compact-battle] .vb-target i {position:absolute;bottom:0;left:0;height:2px;background:#ff9179}
 .sd[data-compact-battle] .vb-command :is(.vb-next,.vb-fit,.vb-view) {
   position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;flex-direction:column;gap:2px;
-  font:550 10px/1.1 var(--font-sans);color:#cce9fa;background:#172e44;
+  font:550 10px/1.1 var(--font-sans);color:#e6e4df;background:#272a30;
 }
 .sd[data-compact-battle] .vb-command .vb-next {right:104px;color:#ffbfa9;background:#382734}
 .sd[data-compact-battle] .vb-command .vb-fit {right:55px}
-.sd[data-compact-battle] .vb-command .vb-view[aria-expanded=true] {background:#20546a;color:white}
+.sd[data-compact-battle] .vb-command .vb-view[aria-expanded=true] {background:#58472e;color:white}
 .sd[data-compact-battle] .vb-command .vb-order {
-  --weapon:#87e8ff;
+  --weapon:#dad7cf;
   height:60px;display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;
-  gap:2px 6px;font:560 12px/1.1 var(--font-sans);color:#eef8ff;
+  gap:2px 6px;font:560 12px/1.1 var(--font-sans);color:#f7f6f4;
   border:1px solid color-mix(in srgb,var(--weapon) 25%,transparent);
-  background:linear-gradient(160deg,color-mix(in srgb,var(--weapon) 14%,#081629),#0b182a);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--weapon) 14%,#121419),#14161b);
 }
 .sd[data-compact-battle] .vb-order[data-action=Torpedoes] {--weapon:#ffc184}
 .sd[data-compact-battle] .vb-order[data-action=Wing] {--weapon:#bbaaff}
@@ -91,22 +91,22 @@
   background:none;color:var(--weapon);justify-self:start;font:600 14px/1.2 var(--font-mono);
 }
 .sd[data-compact-battle] .vb-order span {grid-row:2;grid-column:1/-1}
-.sd[data-compact-battle] .vb-order small {display:block;grid-row:3;font-size:10px;white-space:nowrap;color:#b8cee0}
+.sd[data-compact-battle] .vb-order small {display:block;grid-row:3;font-size:10px;white-space:nowrap;color:#cccac6}
 .sd[data-compact-battle] .vb-order[data-action=Evade] {grid-column:span 2}
-.sd[data-compact-battle] .vb-salvo {width:auto;min-width:0;border-radius:11px;border:1px solid #8fc4e933}
+.sd[data-compact-battle] .vb-salvo {width:auto;min-width:0;border-radius:11px;border:1px solid #b9bdc433}
 /* The whole cell opens the picker. Its number sits where the others have theirs. */
 .sd[data-compact-battle] .vb-salvo small {
-  display:block;position:absolute;inset:auto 0 9px;text-align:center;font-size:11px;letter-spacing:0;text-transform:none;color:#dcecfb;pointer-events:none;
+  display:block;position:absolute;inset:auto 0 9px;text-align:center;font-size:11px;letter-spacing:0;text-transform:none;color:#ebeae6;pointer-events:none;
 }
 .sd[data-compact-battle] .vb-command .vb-salvo select {
   position:absolute;inset:0;height:100%;min-height:0;margin:0;padding:0 0 22px;border:0;border-radius:inherit;background:none;font-size:15px;
 }
 .sd[data-compact-battle] .vb-salvo {height:60px;overflow:hidden}
-.ab-tools .vb-start {flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 4px 0 8px;border:var(--ab-line);border-radius:11px;background:#102338}
-.sd .ab-tools .vb-start small {text-transform:none;letter-spacing:0;font:550 12px var(--font-sans);color:#d9ebfb}
+.ab-tools .vb-start {flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 4px 0 8px;border:var(--ab-line);border-radius:11px;background:#1e2026}
+.sd .ab-tools .vb-start small {text-transform:none;letter-spacing:0;font:550 12px var(--font-sans);color:#eae8e4}
 .ab-tools .vb-start select {border:0;background:transparent;color:var(--cyan);font:550 13px var(--font-sans)}
 .sd[data-compact-battle] .vb-order:disabled {opacity:.46}
-.sd[data-compact-battle] .vb-order[data-reloading]:disabled {opacity:.78;background:#101e31}
+.sd[data-compact-battle] .vb-order[data-reloading]:disabled {opacity:.78;background:#1a1c21}
 .sd[data-compact-battle] .vb-order:not(:disabled):active {box-shadow:inset 0 0 0 2px var(--weapon)}
 .sd[data-compact-battle] .vb-info {
   position:absolute;bottom:100%;width:100%;margin:0 0 7px;gap:6px;justify-content:flex-start;
@@ -115,7 +115,7 @@
 .sd[data-compact-battle] .vb-info[data-home] .vb-current {display:none}
 .sd[data-compact-battle] .vb-info :is(.vb-current,.vb-recall,.vb-watch) {
   position:static;min-width:0;max-width:60%;padding:0 10px;border-radius:13px;
-  background:#0a1c30eb;border:var(--ab-line);font-size:12px;white-space:nowrap;overflow:hidden;
+  background:#171a1feb;border:var(--ab-line);font-size:12px;white-space:nowrap;overflow:hidden;
 }
 .sd[data-compact-battle] .vb-info .vb-current strong {font-size:14px}
 .sd[data-compact-battle] .vb-info .vb-current small {font-size:9px}
@@ -164,8 +164,8 @@
 .sd[data-compact-battle] .ad-orders[data-open] {
   position:absolute;z-index:5;inset:auto auto var(--battle-bottom) 50%;translate:-50% 0;
   display:flex;flex-direction:column;gap:6px;max-height:var(--ab-sheet);
-  width:min(415px,var(--battle-width));background:linear-gradient(140deg,#12273d,#071322 80%);
-  color:#e4f6ff;border:var(--ab-line);border-radius:19px;box-shadow:0 10px 38px #0009;
+  width:min(415px,var(--battle-width));background:linear-gradient(140deg,#21242a,#101115 80%);
+  color:#f4f2f0;border:var(--ab-line);border-radius:19px;box-shadow:0 10px 38px #0009;
   padding:6px 10px 10px;overflow:auto;overscroll-behavior:contain;pointer-events:auto;
 }
 /* Free the same part of the view for every tray. Orders have their own
@@ -181,12 +181,12 @@
 .sd[data-compact-battle] .ao-body {flex:none;min-width:0}
 .sd[data-compact-battle] :is(.ao-actions,.ao-groups) {grid-template-columns:repeat(4,1fr)}
 .sd[data-compact-battle] .ao-actions {
-  position:sticky;bottom:0;padding:6px 0;background:#071322;box-shadow:0 -4px 10px #061321aa;
+  position:sticky;bottom:0;padding:6px 0;background:#101115;box-shadow:0 -4px 10px #0f1115aa;
 }
 .sd[data-compact-battle] .ad-orders .ao-follow {flex-basis:44px}
 .sd[data-compact-battle] .ad-orders:has(.ao-prompt) .ao-title {display:none}
 .sd[data-compact-battle] .ad-orders .ao-prompt {flex:none}
-.sd[data-compact-battle] .ab-tools header {position:sticky;top:-6px;z-index:1;background:#102338}
+.sd[data-compact-battle] .ab-tools header {position:sticky;top:-6px;z-index:1;background:#1e2026}
 
 .sd[data-compact-battle] :is(.ab-tools,.vb-drawer) header {
   display:flex;justify-content:space-between;align-items:center;padding:0 0 0 5px;
@@ -215,24 +215,24 @@
   border-radius:20px;padding:14px;max-height:calc(100% - var(--ab-head) - var(--battle-bottom));overflow:auto;
 }
 .sd[data-compact-battle] .vb-result h2 {margin:3px 0 8px;font-size:23px}
-.sd[data-compact-battle] .vb-result p {color:#b4cadf;font-size:13px;margin:6px 0 10px}
+.sd[data-compact-battle] .vb-result p {color:#c9c7c2;font-size:13px;margin:6px 0 10px}
 .sd[data-compact-battle] .vb-result button {flex:1;font-size:13px;border-radius:12px;margin:0}
-.sd[data-compact-battle] .vb-result button:last-child {color:#98f4cd;background:#113738}
+.sd[data-compact-battle] .vb-result button:last-child {color:#98f4cd;background:#2c2e33}
 .sd[data-compact-battle] .ab-tools > * {flex:none}
 .ab-tools :is(button,.ink-switch) {
   display:flex;align-items:center;justify-content:center;gap:5px;border:var(--ab-line);
-  border-radius:11px;background:#102338;color:#d9ebfb;font:550 12px var(--font-sans);padding:0 4px;
+  border-radius:11px;background:#1e2026;color:#eae8e4;font:550 12px var(--font-sans);padding:0 4px;
 }
 .ab-tools :is(button,select):focus-visible {outline:1px solid var(--cyan)}
 .ab-tools :is(.ab-zoom,.ab-switches,.ab-raid,.ab-extras,.ab-cameras,.ab-telemetry) {display:flex;align-items:center;gap:5px}
 .ab-tools .ab-telemetry {
-  font:500 11px/1.35 var(--font-mono);justify-content:space-between;margin:0 3px 4px;color:#b1c9de;white-space:nowrap;
+  font:500 11px/1.35 var(--font-mono);justify-content:space-between;margin:0 3px 4px;color:#c7c5c0;white-space:nowrap;
 }
 .ab-telemetry strong {color:var(--ab-mint);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ab-tools :is(.ab-cameras,.ab-switches,.ab-extras) > * {flex:1}
 .ab-tools .ab-cameras button {flex-direction:column;gap:3px;height:53px;white-space:nowrap}
 .ab-tools button svg {color:var(--cyan)}
-.ab-tools button:is([aria-pressed=true],[aria-expanded=true],[aria-checked=true]) {background:#15444a;border-color:#76ead486;color:#affeef}
+.ab-tools button:is([aria-pressed=true],[aria-expanded=true],[aria-checked=true]) {background:#453723;border-color:#76ead486;color:#affeef}
 .ab-tools .ab-zoom > button {width:44px;flex:none}
 .sd[data-compact-battle] .ab-tools .ad-ruler {gap:5px;padding:0}
 .sd[data-compact-battle] .ab-tools .ad-reading {width:87px;min-height:44px}
@@ -247,7 +247,7 @@
 .ab-tools .vb-tracks b {font:500 11px var(--font-mono);color:var(--cyan)}
 .ab-tools .vb-layer-list {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
 .ab-tools .vb-layer-list button {min-width:0;text-align:left;padding:6px;justify-content:flex-start}
-.sd .ab-tools .vb-layer-list small {display:block;letter-spacing:0;text-transform:none;font:450 11px/1.2 var(--font-sans);color:#bfcede}
+.sd .ab-tools .vb-layer-list small {display:block;letter-spacing:0;text-transform:none;font:450 11px/1.2 var(--font-sans);color:#cdccc8}
 .ab-tools .ab-switches:has(.vb-layer-list) {display:grid;grid-template-columns:1fr 1fr}
 .ab-tools .ab-switches:has(.vb-layer-list) .vb-layers {grid-column:1/-1}
 .ab-tools .ab-extras button:last-child {color:#ffb19b}
@@ -290,7 +290,7 @@
   color:#ffc3b1;background:linear-gradient(145deg,#502b37,#301e2b);border:1px solid #ff996657;
 }
 .vb[data-intercept] .vb-command .vb-order[data-action=Attack][aria-pressed=true] {
-  color:#b5ffe6;background:#123d3e;border-color:#78f3d7aa;--weapon:#78f3d7;
+  color:#b5ffe6;background:#3d311f;border-color:#78f3d7aa;--weapon:#78f3d7;
 }
 .sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] {grid-template-columns:1fr}
 .sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] svg {justify-self:center}
@@ -323,13 +323,13 @@
 .sd[data-compact-battle] .vb-event b {color:#81eee0;font-weight:600}
 .sd .vb .vb-approach {
   position:absolute;right:0;bottom:calc(100% + 6px);min-height:44px;
-  padding:0 12px;gap:7px;border-radius:14px;background:#0d2b37ed;
-  border:1px solid #6be4ed70;color:#a6f6f0;font-weight:600;
+  padding:0 12px;gap:7px;border-radius:14px;background:#23252aed;
+  border:1px solid #d2cec770;color:#a6f6f0;font-weight:600;
 }
-.sd .vb .vb-approach b {font:600 11px var(--font-mono);color:#89daff}
-.sd .vb .vb-approach[aria-pressed=true] {background:#123d3e;border-color:#76ead486}
-.sd[data-admiral] .vb-order[data-out-of-range]:disabled {opacity:.8;background:#10202f;color:#a9c1d3}
-.sd[data-admiral] .vb-order[data-out-of-range] b {font:550 11px var(--font-mono);color:var(--weapon,#9eb8cc)}
+.sd .vb .vb-approach b {font:600 11px var(--font-mono);color:#d0cdc6}
+.sd .vb .vb-approach[aria-pressed=true] {background:#3d311f;border-color:#76ead486}
+.sd[data-admiral] .vb-order[data-out-of-range]:disabled {opacity:.8;background:#1b1d21;color:#bbbdc2}
+.sd[data-admiral] .vb-order[data-out-of-range] b {font:550 11px var(--font-mono);color:var(--weapon,#b1b4b9)}
 .sd[data-admiral] .vb-layer-list [data-layer=ranges] i {background:linear-gradient(#66dfff 0 2px,transparent 2px 6px,#ffad70 6px 8px,transparent 8px 12px,#ffe29b 12px)}
 .sd[data-admiral] .ad-orders .ao-fleet {grid-template-columns:repeat(2,1fr)}
 .sd[data-compact-battle] .ad-orders .ao-unit {min-height:44px}
@@ -386,8 +386,8 @@
   color:var(--cyan);font:560 13px var(--font-sans);
 }
 .vb-scan[data-incoming] {color:#ffd198}
-.sd .vb .vb-scan small {display:block;color:#adc4d9;text-transform:none;letter-spacing:0;font:500 11px var(--font-mono)}
-.vb-command[data-searching] button[aria-pressed=true] {background:#123b40;color:#82f6d5}
+.sd .vb .vb-scan small {display:block;color:#c3c1bc;text-transform:none;letter-spacing:0;font:500 11px var(--font-mono)}
+.vb-command[data-searching] button[aria-pressed=true] {background:#3c301e;color:#82f6d5}
 .sd[data-compact-battle] .vb-command[data-searching] {grid-template-columns:repeat(4,minmax(0,1fr))}
 .sd[data-compact-battle] .vb-scan {grid-column:1/-1;margin-right:98px;height:44px;padding:0 5px;gap:6px}
 .sd[data-compact-battle] .vb-command[data-searching] button {font-size:11px;height:60px}
@@ -405,7 +405,7 @@
   color:#ffc58c;background:#211e29;border-radius:8px;padding-left:12px;font:550 12px var(--font-mono);
 }
 .vb-window span {overflow:hidden;text-overflow:ellipsis}
-.vb-command .vb-window button {flex:0 0 auto;color:var(--cyan);background:#123049}
+.vb-command .vb-window button {flex:0 0 auto;color:var(--cyan);background:#282b33}
 .vb-window button[aria-pressed=true] {color:#ffd198;background:#443024}
 .sd[data-compact-battle] .vb-window {grid-column:span 3;padding-left:7px;font-size:11px}
 .sd[data-compact-battle] .vb-window button {font-size:11px;height:60px}

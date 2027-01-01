@@ -1,6 +1,8 @@
-/* The title screen wears the game's blues; only the star and its orbit
-   rings are gold. It has no bar: the one way on is into the game. */
+/* The title screen wears the two metals of the star: gold for what is lit
+   and for the way on, silver for the rest. The dark blue is the sky of the
+   painting. It has no bar: the one way on is into the game. */
 .vm-home {
+  --color-accent: #ffc76f;
   position: relative;
   overflow-x: clip;
   color: var(--color-fg);
@@ -101,11 +103,11 @@
   content: '';
   position: absolute;
   inset: 8px 4px -4px;
-  background: #61d6fa;
+  background: #efb54f;
   filter: blur(26px);
   opacity: .34;
 }
-/* The same ice blue as the launch key in Uncharted's course panel. */
+/* The same gold as every key that goes on in Uncharted. */
 .vm-play {
   position: relative;
   overflow: hidden;
@@ -114,14 +116,14 @@
   gap: 24px;
   min-height: clamp(52px, 6.8svh, 70px);
   padding: 0 clamp(24px, 3.6svh, 42px);
-  color: #032032;
-  background: linear-gradient(115deg, #abf2ff, #61d6fa);
+  color: #231503;
+  background: linear-gradient(115deg, #ffe3a8, #ffbe5c);
   font-size: clamp(17px, 2.2svh, 22px);
   font-weight: 730;
   clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
 }
-.vm-play:hover, .vm-play:focus-visible { background: #b4f4ff; }
-.vm-play:focus-visible { box-shadow: inset 0 0 0 4px var(--color-fg), inset 0 0 0 7px #032032; }
+.vm-play:hover, .vm-play:focus-visible { background: #fedda8; }
+.vm-play:focus-visible { box-shadow: inset 0 0 0 4px var(--color-fg), inset 0 0 0 7px #231503; }
 .vm-play svg { stroke-width: 2.2; }
 .vm-horizon, .vm-kicker {
   font: 550 12px/1.4 var(--font-mono);
@@ -168,9 +170,9 @@
 .vm-loader::before { content: ''; position: absolute; z-index: -1; inset: -16px -36px; background: radial-gradient(closest-side, #030b18d0, #030b1880 55%, transparent); }
 /* Further down the page it stands where the film will be, clear of the words. */
 .vm-filming .vm-bar.vm-shown ~ .vm-loader { inset: auto auto 104px 50%; translate: -50% 0; }
-.vm-loader svg { width: 22px; height: 22px; rotate: -90deg; fill: none; stroke: #8be4ff40; stroke-width: 2; filter: drop-shadow(0 0 5px #8be4ff66); }
+.vm-loader svg { width: 22px; height: 22px; rotate: -90deg; fill: none; stroke: #fac77140; stroke-width: 2; filter: drop-shadow(0 0 5px #fac77166); }
 .vm-loader .vm-loaded { stroke: var(--color-accent); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--share, 0)); transition: stroke-dashoffset .6s cubic-bezier(.3,.7,.3,1); }
-.vm-loader .vm-moonlet { fill: #e8fbff; stroke: none; transform-origin: 12px 12px; }
+.vm-loader .vm-moonlet { fill: #f8f7f4; stroke: none; transform-origin: 12px 12px; }
 @property --pct { syntax: '<integer>'; inherits: false; initial-value: 0; }
 .vm-share { min-width: 5ch; color: var(--color-accent); font-variant-numeric: tabular-nums; counter-reset: pct var(--pct); transition: --pct .6s ease-out; }
 .vm-share::after { content: counter(pct) '%'; }
@@ -200,21 +202,21 @@
 }
 .vm-story h3 { font-weight: 620; font-size: clamp(30px, 3.7vw, 58px); margin-block: 14px 18px; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
 .vm-word { display: inline-block; }
-.vm-tale { max-width: 34em; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; color: #c3d1e2; text-wrap: pretty; }
+.vm-tale { max-width: 34em; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; color: #d1cfcc; text-wrap: pretty; }
 .vm-shade { display: none; }
-.vm-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 40px; color: #b7c8dd; }
+.vm-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 40px; color: #c8c6c2; }
 .vm-label b { display: block; font-size: 22px; font-weight: 620; color: var(--color-fg); }
 
 .vm-finale { position: relative; padding: clamp(60px, 12svh, 130px) 18px max(40px, 6svh); }
 .vm-badge { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .vm-finale .vm-star { width: clamp(190px, 36svh, 380px); }
 .vm-finale h2 { margin-top: clamp(16px, 3svh, 34px); }
-.vm-finale p { margin: 16px 0 clamp(22px, 3.6svh, 40px); font-size: clamp(16px, 2.1svh, 21px); line-height: 1.45; color: #c3d1e2; text-wrap: balance; }
+.vm-finale p { margin: 16px 0 clamp(22px, 3.6svh, 40px); font-size: clamp(16px, 2.1svh, 21px); line-height: 1.45; color: #d1cfcc; text-wrap: balance; }
 .vm-finale p span { display: inline-block; }
 .vm-berth { align-self: stretch; margin: 14px -18px 0; }
 .vm-berth img { display: block; width: 100%; height: clamp(220px, min(60vw, 46svh), 528px); object-fit: cover; object-position: 48% 50%; mask-image: linear-gradient(transparent, black 30%, black 78%, transparent); }
 .vm-filming .vm-berth img { display: none; }
-.vm-credits { display: inline-flex; align-items: center; min-height: 44px; margin-top: 22px; font-size: 13px; color: #8fa3bd; }
+.vm-credits { display: inline-flex; align-items: center; min-height: 44px; margin-top: 22px; font-size: 13px; color: #9ea1a6; }
 .vm-credits:hover { color: var(--color-accent); }
 .vm-bar { display: none; }
 
@@ -326,7 +328,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--color-accent);
-  box-shadow: 0 0 0 4px #8be4ff40, 0 0 16px var(--color-accent);
+  box-shadow: 0 0 0 4px #fac77140, 0 0 16px var(--color-accent);
 }
 .vm-filming .vm-label::after {
   content: '';
@@ -335,14 +337,14 @@
   bottom: 0;
   width: 1px;
   height: calc(var(--seen, 0) * var(--long, 92px));
-  background: linear-gradient(var(--color-accent), #8be4ff66);
+  background: linear-gradient(var(--color-accent), #fac77166);
 }
 /* At the edge of the window the words move over, and the line stays where it points. */
-.vm-filming .vm-label span { position: absolute; translate: calc(var(--over, 0) * -1px); bottom: calc(var(--long, 92px) + 8px); left: -1px; width: max-content; max-width: 190px; font-size: 14px; line-height: 1.35; color: #e3ecf7; text-shadow: 0 0 3px #020a19, 0 0 7px #020a19, 0 0 14px #020a19, 0 0 22px #020a19; }
+.vm-filming .vm-label span { position: absolute; translate: calc(var(--over, 0) * -1px); bottom: calc(var(--long, 92px) + 8px); left: -1px; width: max-content; max-width: 190px; font-size: 14px; line-height: 1.35; color: #ecebe9; text-shadow: 0 0 3px #020a19, 0 0 7px #020a19, 0 0 14px #020a19, 0 0 22px #020a19; }
 .vm-filming .vm-label b { font-size: 19px; }
 .vm-filming .vm-at-drives { --long: 150px; }
 .vm-filming .vm-at-bridge { --long: 128px; }
-.vm-filming :is(.vm-at-cradles, .vm-at-bridge)::after { top: 0; bottom: auto; background: linear-gradient(#8be4ff66, var(--color-accent)); }
+.vm-filming :is(.vm-at-cradles, .vm-at-bridge)::after { top: 0; bottom: auto; background: linear-gradient(#fac77166, var(--color-accent)); }
 .vm-filming :is(.vm-at-cradles, .vm-at-bridge) span { bottom: auto; top: calc(var(--long, 92px) + 6px); }
 
 /* The end: the camera draws back until the orbits are the badge. */
@@ -351,7 +353,7 @@
 .vm-filming .vm-finale .vm-star { width: clamp(150px, 27svh, 300px); }
 /* The room for Windfall. She is in the film behind the page, and as big as this. */
 .vm-filming .vm-berth { flex: 1; align-self: center; width: min(760px, 88vw); min-height: 0; margin: 10px 0 clamp(34px, 7svh, 70px); }
-.vm-filming .vm-credits { position: absolute; bottom: 4px; margin: 0; color: #dce5f2; }
+.vm-filming .vm-credits { position: absolute; bottom: 4px; margin: 0; color: #e5e4e1; }
 .vm-filming .vm-landed .vm-badge { pointer-events: auto; }
 .vm-filming .vm-finale .vm-star :is(.vm-ring, .vm-world) { opacity: 0; transition: opacity .35s; animation-play-state: paused; }
 .vm-filming .vm-finale .vm-shard { opacity: 0; }
@@ -381,7 +383,7 @@
   left: 12.5%;
   width: 75%;
   height: 1px;
-  background: repeating-linear-gradient(90deg, #5d7391 0 5px, transparent 5px 12px);
+  background: repeating-linear-gradient(90deg, #6e7277 0 5px, transparent 5px 12px);
 }
 .vm-sailed { height: 2px; background: var(--color-accent); box-shadow: 0 0 12px var(--color-accent); transform: scaleX(0); transform-origin: left; }
 .vm-route a {
@@ -394,20 +396,20 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 570;
-  color: #b7c8dd;
+  color: #c8c6c2;
 }
 .vm-route a:is([aria-current=step], :hover) { color: var(--color-accent); }
 .vm-globe { position: relative; width: var(--globe); height: var(--globe); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px #030b18, 0 0 0 5px #3c5172; }
 .vm-globe i { position: absolute; inset: 0 auto 0 0; width: 400%; background: 0 0 / 50% 100% repeat-x; }
 .vm-globe::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 27% 34%, transparent 34%, #030b18a8 66%, #030b18f0 92%); }
 .vm-route a:hover .vm-globe { box-shadow: 0 0 0 4px #030b18, 0 0 0 5px var(--color-accent); }
-.vm-route a[aria-current=step] .vm-globe { box-shadow: 0 0 0 4px #030b18, 0 0 0 6px var(--color-accent), 0 0 22px #8be4ff70; }
+.vm-route a[aria-current=step] .vm-globe { box-shadow: 0 0 0 4px #030b18, 0 0 0 6px var(--color-accent), 0 0 22px #fac77170; }
 .vm-courier { position: absolute; z-index: 2; top: -25px; left: 0; width: 25%; display: flex; justify-content: center; pointer-events: none; }
-.vm-courier svg { overflow: visible; filter: drop-shadow(0 0 6px #8be4ff66); transition: rotate .7s ease-in-out; }
+.vm-courier svg { overflow: visible; filter: drop-shadow(0 0 6px #fac77166); transition: rotate .7s ease-in-out; }
 .vm-turned .vm-courier svg { rotate: 180deg; }
 .vm-plume { opacity: var(--burn, 0); transform-origin: -15px 0; scale: calc(.4 + var(--burn, 0)) 1; }
 .vm-log { display: flex; gap: clamp(18px, 3vw, 44px); margin-left: auto; font-variant-numeric: tabular-nums; }
-.vm-log dt { font-size: 12px; color: #9db1ca; }
+.vm-log dt { font-size: 12px; color: #acafb4; }
 .vm-log dd { font-size: 17px; font-weight: 600; white-space: nowrap; min-width: 7.4em; }
 .vm-log div:last-child dd { min-width: 5.4em; }
 .vm-board {
@@ -419,11 +421,11 @@
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
-  color: #032032;
-  background: linear-gradient(115deg, #abf2ff, #61d6fa);
+  color: #231503;
+  background: linear-gradient(115deg, #ffe3a8, #ffbe5c);
   clip-path: polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
 }
-.vm-board:hover, .vm-board:focus-visible { background: #b4f4ff; }
+.vm-board:hover, .vm-board:focus-visible { background: #fedda8; }
 .vm-board i { font-style: normal; }
 .vm-board svg { stroke-width: 2.2; }
 
@@ -579,6 +581,7 @@
   .vm-play::before {
     content: '';
     position: absolute;
+    z-index: -1;
     inset: 0 auto 0 0;
     width: 34%;
     background: linear-gradient(105deg, transparent, #ffffffa6, transparent);

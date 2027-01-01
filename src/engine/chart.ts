@@ -32,10 +32,10 @@ import { fleetClusters, placeMarker, ShipMarkers, type Obstacle } from './ship-m
 
 type Point = [number, number];
 const zero: Vec3 = [0, 0, 0];
-const cyan = '#6ce7ff';
+const silver = '#d6d3cb';
 const lilac = '#b9acff';
 const gold = '#ffb463';
-const grey = '#a4b9d1';
+const grey = '#b4b7bb';
 export const moonPair = (a: string, b: string) => [a, b].every((id) => id === 'earth' || id === 'moon');
 
 /** Orthographic ecliptic projection. Keep the local Earth–Moon chart in a
@@ -319,7 +319,7 @@ export class NavigationChart {
       const x = random() * this.width;
       const y = random() * this.height;
       const luminosity = random() ** 5;
-      sky.fillStyle = i % 4 === 0 ? '#adafff' : i % 5 === 0 ? '#ffdcc8' : '#cbe5ff';
+      sky.fillStyle = i % 4 === 0 ? '#adafff' : i % 5 === 0 ? '#ffdcc8' : '#e4e1dc';
       sky.globalAlpha = 0.14 + luminosity * 0.55;
       sky.beginPath();
       sky.arc(x, y, 0.42 + luminosity * 0.7, 0, TAU);
@@ -471,7 +471,7 @@ export class NavigationChart {
     const c = this.ctx;
     c.font = large ? '600 14px "Geist Variable", sans-serif' : '11px "Geist Mono Variable", monospace';
     c.textAlign = 'center';
-    c.strokeStyle = '#060c18dc';
+    c.strokeStyle = '#0a0b0edc';
     c.lineWidth = 4;
     c.lineJoin = 'round';
     c.strokeText(label, x, y);
@@ -495,7 +495,7 @@ export class NavigationChart {
     if (sphere) {
       c.drawImage(sphere(spin), x - radius, y - radius, 2 * radius, 2 * radius);
       c.restore();
-      this.circle(centre, radius, 'transparent', body.id === 'earth' ? '#9ae0ff88' : '#e6e2d88c');
+      this.circle(centre, radius, 'transparent', body.id === 'earth' ? '#d7d4cd88' : '#e6e2d88c');
       return;
     }
     if (body.look === 'banded') {
@@ -513,9 +513,9 @@ export class NavigationChart {
       radius * 1.52,
     );
     shade.addColorStop(0, '#ffffff40');
-    shade.addColorStop(0.44, '#08133315');
-    shade.addColorStop(0.85, '#020715e6');
-    this.circle(centre, radius, shade, '#ccecff66');
+    shade.addColorStop(0.44, '#12141b15');
+    shade.addColorStop(0.85, '#06070ae6');
+    this.circle(centre, radius, shade, '#e8e6e166');
     c.restore();
     if (body.rings) {
       c.strokeStyle = '#ecd6ae90';
@@ -797,7 +797,7 @@ export class NavigationChart {
           [x, 0],
           [x, h],
         ],
-        '#95c7ff0c',
+        '#c5c2bb0c',
       );
     for (let y = anchor[1] % pitch; y < h; y += pitch)
       this.line(
@@ -805,12 +805,12 @@ export class NavigationChart {
           [0, y],
           [w, y],
         ],
-        '#95c7ff0c',
+        '#c5c2bb0c',
       );
     for (const { body: b } of s.bodies) {
       if (!this.layers.orbits || (b.id === 'moon') !== local || b.orbit!.a * AU_KM * scale > 12 * w) continue;
       if (!this.orbits.has(b.id)) this.orbits.set(b.id, orbit(b, s.jd));
-      this.line(this.orbits.get(b.id)!.map(project), '#87acce3d', 1);
+      this.line(this.orbits.get(b.id)!.map(project), '#a4a8af3d', 1);
     }
     const obstacles: Obstacle[] = [];
     if (!local) {
@@ -838,7 +838,7 @@ export class NavigationChart {
     if (this.layers.courses && wide) {
       for (const result of Object.values(s.options)) {
         if ('course' in result && result.course !== course)
-          this.line(projected(result.course).points, '#77d7ed75', 1.25, [4, 6]);
+          this.line(projected(result.course).points, '#cac6bf75', 1.25, [4, 6]);
       }
     }
     // Committed orders of other ships use their hull colours. Dashed cyan
@@ -856,7 +856,7 @@ export class NavigationChart {
       const centre = project(subtract(s.state.position, base));
       c.setLineDash([5, 6]);
       for (const [range, colour] of [
-        [QUIET_RANGE, cyan],
+        [QUIET_RANGE, silver],
         [PULSE_RANGE, lilac],
       ] as const) {
         const radius = range * scale;
@@ -873,9 +873,9 @@ export class NavigationChart {
     if (this.layers.courses && multi) {
       for (const [index, { course: leg }] of s.route.entries()) {
         const { points } = projected(leg);
-        const colour = leg.arrival <= s.fleetTime ? grey : index === s.legIndex ? lilac : cyan;
+        const colour = leg.arrival <= s.fleetTime ? grey : index === s.legIndex ? lilac : silver;
         if (!wide) {
-          this.line(leg.originPath.map(project), cyan + '55', 1, [4, 5]);
+          this.line(leg.originPath.map(project), silver + '55', 1, [4, 5]);
           this.line(leg.targetPath.map(project), gold + '77', 1, [4, 5]);
         }
         this.line(points, colour + '23', 8);
@@ -897,15 +897,15 @@ export class NavigationChart {
         trajectory.map((p, i) => project(subtract(p, local && course ? course.earthPath[i] : zero)));
       const sourceTrack = (path.origin ??= track(course.originPath));
       const targetTrack = (path.target ??= track(course.targetPath));
-      this.line(sourceTrack, cyan + 'bd', 1.7, [5, 5]);
+      this.line(sourceTrack, silver + 'bd', 1.7, [5, 5]);
       this.line(targetTrack, gold + 'd0', 1.7, [5, 5]);
       futureOrigin = sourceTrack.at(-1);
       if (!wide && futureOrigin) obstacles.push({ x: futureOrigin[0], y: futureOrigin[1], radius: 12 });
       launch = points[depart];
-      this.circle(targetTrack[0], 4, '#080e19', gold);
+      this.circle(targetTrack[0], 4, '#0c0d10', gold);
       this.line(points.slice(0, depart + 1), grey, 1.5, [3, 4]);
       for (const [segment, colour] of [
-        [points.slice(depart, cutoff + 1), cyan],
+        [points.slice(depart, cutoff + 1), silver],
         [points.slice(cutoff, brake + 1), lilac],
         [points.slice(brake), gold],
       ] as const) {
@@ -917,7 +917,7 @@ export class NavigationChart {
         const past = course.samples.findIndex((sample) => sample.elapsed > s.state.elapsed);
         const flown = points.slice(0, past < 0 ? points.length : past);
         flown.push(project(subtract(s.state.position, base)));
-        this.line(flown, '#ecfaff', 2);
+        this.line(flown, '#f8f7f5', 2);
       }
       intercept = project(end);
       if (!wide) {
@@ -962,7 +962,7 @@ export class NavigationChart {
         : Math.max(dial ? b.radiusKm * scale : 0, selected || source ? 11 : 7);
       if (selected || (source && !wide)) {
         c.setLineDash([2, 4]);
-        this.circle(centre, radius + 10, 'transparent', selected ? gold : cyan);
+        this.circle(centre, radius + 10, 'transparent', selected ? gold : silver);
         c.setLineDash([]);
       }
       obstacles.push({ x, y, radius: radius + 5 });
@@ -978,13 +978,13 @@ export class NavigationChart {
         s.route.some(({ course }) => course.target === 'moon' || course.origin === 'moon')
           ? 'Earth / Moon'
           : b.name;
-      this.text(name, [x, y + (above ? -radius - 19 : radius + 28)], selected ? '#ffcc95' : '#def1ff', important);
+      this.text(name, [x, y + (above ? -radius - 19 : radius + 28)], selected ? '#ffcc95' : '#efeeea', important);
       if (b.id !== s.reference) this.hits.push({ centre, id: b.id, radius: Math.max(22, radius + 12) });
     }
     if (intercept && !wide && (s.planning || s.phase !== 'arrived')) {
       const [x, y] = intercept;
       // The enlarged planet symbols often hide the projected arrival point.
-      this.circle(intercept, 7, '#05091288', gold);
+      this.circle(intercept, 7, '#07080a88', gold);
       this.circle(intercept, 2.5, gold);
       if (!course?.intercept && narrow && !low && h > 620) {
         const target = project(subtract(body(s.target).position, base));
@@ -1010,13 +1010,13 @@ export class NavigationChart {
     }
     if (launch && futureOrigin && course) {
       const now = project(subtract(body(origin).position, base));
-      if (Math.hypot(now[0] - launch[0], now[1] - launch[1]) > mainRadius + 12) this.circle(launch, 5, '#081321', cyan);
+      if (Math.hypot(now[0] - launch[0], now[1] - launch[1]) > mainRadius + 12) this.circle(launch, 5, '#101115', silver);
       if (Math.hypot(now[0] - futureOrigin[0], now[1] - futureOrigin[1]) > mainRadius + 14) {
-        this.circle(futureOrigin, 8, '#0c1826', cyan);
-        this.circle(futureOrigin, 3, cyan);
+        this.circle(futureOrigin, 8, '#14161a', silver);
+        this.circle(futureOrigin, 3, silver);
         if (!wide && !low && h > 620) {
           const y = futureOrigin[1] + (now[1] > futureOrigin[1] ? -16 : 24);
-          this.text(body(origin).body.name + ' at ETA', [futureOrigin[0], y], cyan);
+          this.text(body(origin).body.name + ' at ETA', [futureOrigin[0], y], silver);
           obstacles.push({ x: futureOrigin[0], y: y - 5, radius: 20 });
         }
       }
@@ -1028,12 +1028,12 @@ export class NavigationChart {
       for (const [i, { course: leg, refuel }] of s.route.entries()) {
         const stop = project(leg.samples.at(-1)!.position);
         if (stop[0] < 0 || stop[0] > w || stop[1] < 0 || stop[1] > h) continue;
-        const colour = refuel ? '#82f0bd' : i === s.legIndex ? lilac : cyan;
+        const colour = refuel ? '#82f0bd' : i === s.legIndex ? lilac : silver;
         const tag = placeMarker(stop, obstacles, w, h, panels, i + 1);
         const [x, y] = tag;
         this.line([stop, tag], colour + '99', 1);
         this.circle(stop, 3, colour);
-        this.circle(tag, 11, '#081322', colour);
+        this.circle(tag, 11, '#101115', colour);
         this.text(String(i + 1), [x, y + 4], colour);
         const label = body(leg.target).body.name + (refuel ? ' +' : '');
         this.text(label, [x, y + 26], colour);
@@ -1174,7 +1174,7 @@ export class NavigationChart {
           this.ctx.strokeStyle = '#120c19';
           this.ctx.strokeRect(-4, -4, 8, 8);
           this.ctx.restore();
-        } else this.circle(actual, 3, colour, '#051224');
+        } else this.circle(actual, 3, colour, '#0f1115');
       },
     );
   }

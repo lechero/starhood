@@ -110,7 +110,7 @@ export type ProximityMark = {
 };
 
 type Point = { x: number; y: number };
-const ice = '#80eaff',
+const silver = '#dbd7d0',
   gold = '#ffc584',
   mint = '#7affcc',
   flagGold = '#ffdb91';
@@ -189,7 +189,7 @@ export function drawProximity(
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#030916';
+  ctx.shadowColor = '#07080b';
   ctx.shadowBlur = 4;
   const opacity = ctx.globalAlpha;
   const tactical = opacity * layers.tactical;
@@ -200,9 +200,9 @@ export function drawProximity(
   if (tactical) {
     // Split front and rear arcs so depth remains legible even near edge-on.
     for (const [offset, color, weight] of [
-      [-7, '#6adaff42', 1],
-      [0, '#83deffad', 1.4],
-      [6, '#a4e7ff36', 1],
+      [-7, '#ccc9c242', 1],
+      [0, '#d2cfc8ad', 1.4],
+      [6, '#dedbd336', 1],
     ] as const) {
       for (let i = 0; i < 2; i++) {
         ctx.beginPath();
@@ -224,18 +224,18 @@ export function drawProximity(
       line(
         point(angle, r - 6),
         point(angle, r + (major ? 10 : i % 5 === 0 ? 5 : 0)),
-        major ? '#d8f6ff' : '#8adbff80',
+        major ? '#f1f0eb' : '#d1cec780',
         major ? 1.5 : 1,
       );
-      if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#80dfff44');
+      if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#d3d0c844');
     }
     if (!vectors) {
       const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
       const bow = { x: r * nose.x, y: r * nose.y };
-      line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
+      line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, silver, 1.8);
       const a = Math.atan2(bow.y, bow.x);
       for (const sign of [-1, 1])
-        line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
+        line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, silver, 2);
     }
   }
   ctx.globalAlpha = bearingAlpha;
@@ -288,7 +288,7 @@ export function drawProximity(
     ctx.globalAlpha = tactical * alpha;
     const hit = orbital ? Math.max(36, orbital.size + 6) : 14;
     if (mark.id && alpha > 0.5) hits.push({ id: mark.id, x, y, w: hit, h: hit });
-    const color = orbital?.color ?? (station ? mint : ice);
+    const color = orbital?.color ?? (station ? mint : silver);
     const radial = Math.hypot(x, y);
     const covered = radial < hullRadius;
     const size = orbital ? orbital.size * 0.58 : covered ? hullRadius - radial : station ? 10 : 6;
@@ -310,7 +310,7 @@ export function drawProximity(
       ctx.restore();
       ctx.beginPath();
       ctx.arc(x, y, size, 0, TAU);
-      ctx.strokeStyle = '#010915aa';
+      ctx.strokeStyle = '#07080baa';
       ctx.lineWidth = 3.5;
       ctx.stroke();
       ctx.strokeStyle = color;
@@ -382,7 +382,7 @@ export function drawProximity(
   // Paint the marks back to front, so the first of two on one bearing is on top.
   for (const { id, color, target, yaw } of contacts.toReversed()) {
     const mark = point(yaw);
-    dot(mark, target ? 11 : 7, '#061222ec');
+    dot(mark, target ? 11 : 7, '#0f1015ec');
     if (id.startsWith('station-')) {
       ctx.fillStyle = mint;
       ctx.fillRect(mark.x - 3, mark.y - 3, 6, 6);
@@ -400,7 +400,7 @@ export function drawProximity(
   for (const { id, name, color, target, selectable, yaw, range, ...contact } of contacts) {
     const mark = point(yaw);
     const station = id.startsWith('station-');
-    const tint = station ? mint : target ? gold : id === 'flagship' ? color : selectable ? ice : '#b0bdcf';
+    const tint = station ? mint : target ? gold : id === 'flagship' ? color : selectable ? silver : '#babcbf';
     if (selectable) hits.push({ id, ...mark, w: 18, h: 18 });
     if (!labels) continue;
     const minor = 'minor' in contact && contact.minor === true;
@@ -417,39 +417,39 @@ export function drawProximity(
     ctx.globalAlpha = tactical * alpha;
     ctx.beginPath();
     ctx.roundRect(box.x - box.w / 2, box.y - box.h / 2, box.w, box.h, 5);
-    ctx.fillStyle = '#041220fa';
+    ctx.fillStyle = '#0e1014fa';
     ctx.fill();
     if (fleet) {
       ctx.font = fleetFont;
       ctx.fillStyle = color;
       ctx.fillText(title, box.x, box.y - (distance ? 6 : 0));
     } else text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
-    if (distance) text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
+    if (distance) text(distance, { x: box.x, y: box.y + 7 }, '#ceccc7', 10);
   }
   ctx.globalAlpha = contactAlpha;
   for (const { label, name, tint, details, target, range } of captions) {
     ctx.beginPath();
     ctx.roundRect(label.x - label.w / 2, label.y - label.h / 2, label.w, label.h, 6);
-    ctx.fillStyle = target ? '#271f16f5' : '#05111fe8';
+    ctx.fillStyle = target ? '#271f16f5' : '#0e0f13e8';
     ctx.fill();
     ctx.strokeStyle = tint + (target ? 'cc' : '46');
     ctx.lineWidth = 1;
     ctx.stroke();
     text(name, { x: label.x, y: label.y - (details ? 7 : 0) }, tint, compact ? 11 : 12);
-    if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#ccdeea', 10);
+    if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#dcdbd8', 10);
   }
   if (reserved) reserved.push(...busy);
   if (!tactical) {
     ctx.restore();
     return hits;
   }
-  ctx.shadowColor = '#030610';
+  ctx.shadowColor = '#050608';
   ctx.shadowBlur = 5;
   ctx.globalAlpha = tactical;
   for (let i = 0; i < 8; i++) {
     const yaw = (i * TAU) / 8;
     const p = { id: 'tick', ...point(yaw, r + 22), w: 34, h: 12 };
-    if (legal(p)) text(bearing(yaw), p, '#c4ddf2', 10);
+    if (legal(p)) text(bearing(yaw), p, '#dbd9d4', 10);
   }
   ctx.restore();
   return hits;
