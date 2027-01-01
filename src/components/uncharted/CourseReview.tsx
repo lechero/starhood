@@ -5,7 +5,6 @@ import { useDeckWord } from '~/components/ship/deck-words';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { earthFrame, transferTimes, type Course, type Order } from '~/lib/flight/navigation';
-import { duration } from '~/lib/astro/format';
 import { openingCall } from '~/lib/uncharted/highport';
 import { terminalTime } from '~/lib/flight/terminal';
 import { feeDue } from '~/lib/uncharted/game';
@@ -21,6 +20,7 @@ import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { CourseRuns } from './CourseRuns';
 import { BURN_MARGIN, lastHome } from '~/lib/uncharted/shuttle-roster';
+import { span } from '~/lib/uncharted/readings';
 import './course.css';
 
 /** The same pair on the chart and on Pip's shortcut. A world alone has no inset. */
@@ -60,7 +60,7 @@ function FlightStrip(props: { course: Course; open: () => void }) {
             <path d={shape()[i()] + 'L100 34H0Z'} fill="currentColor" opacity=".14" />
             <path d={shape()[i()]} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
           </svg>
-          {label}<b>{duration(times()[key])}</b>
+          {label}<b>{span(times()[key])}</b>
         </span>
       }</For>
       <i><Glyph name="expand" size={14} />Adjust</i>
@@ -127,9 +127,9 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
               <span><Glyph name="clock" size={14} />{props.travel}<DeckIcon name="fuel" size={15} />{props.reserve} left</span>
             </span>
           </button>
-          <button aria-label={planner() ? 'Fold the burn planner' : 'Collapse course details'} title={planner() ? 'Fold the burn planner' : 'Collapse course'}
+          <button aria-label={planner() ? 'Close the burn planner' : 'Close the course'} title={planner() ? 'Close the burn planner' : 'Close'}
             onClick={() => planner() ? setPlanner(false) : props.deck.change()}>
-            <Glyph name="down" size={20} />
+            <Glyph name="close" size={19} />
           </button>
         </div>
         <Show when={delivery()}>{trip =>
@@ -142,7 +142,7 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
         </p>}</Show>
         <Show when={course().schedule}>
           <div class="uc-scheduled">
-            <Glyph name="calendar" size={15} />Wait {duration(course().departure - course().samples[0].elapsed)}
+            <Glyph name="calendar" size={15} />Wait {span(course().departure - course().samples[0].elapsed)}
             <button disabled={blocked()} onClick={() => apply(0)} aria-label="Clear scheduled wait">Clear</button>
           </div>
         </Show>

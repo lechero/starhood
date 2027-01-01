@@ -1,11 +1,12 @@
 import { bunker, isDeep, marketOf, paceWords, storeOf, TUG_FIRST, TUG_MOVES, tugLoad, tugName, weekly } from './outposts';
-import { hoursLeft } from './game';
+
 import { siteOf } from './claims';
 import { findsAt, findWord } from './prospecting';
 import { regions, rockOf, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
 import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
+import { left } from './readings';
 
 // A rock near the port as the main view draws it: what stands on it, what is
 // being done to it at a moment, and how far along that is. It is worked out
@@ -108,19 +109,19 @@ export const siteShot = (look: SiteLook): SiteShot =>
 export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   const deed = deedOf(game, look.rock.id);
   const craft = game.craft.find((c) => c.away?.site === look.rock.id && c.away.task !== 'survey');
-  if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + hoursLeft(deed!.outpost!.ready - now);
-  if (look.cutting) return 'The drill is on the ' + rooms[look.cutting.id].name.toLowerCase() + ' · opens in ' + hoursLeft(cutting(deed!)!.ready - now);
-  if (craft?.away && look.craft) return craft.name + (look.craft.task === 'core' ? ' takes a core' : ' digs here') + ' · back in ' + hoursLeft(craft.away.until - now);
+  if (look.rig > 0 && look.rig < 1) return 'The rig goes up · stands in ' + left(deed!.outpost!.ready - now);
+  if (look.cutting) return 'The drill is on the ' + rooms[look.cutting.id].name.toLowerCase() + ' · opens in ' + left(cutting(deed!)!.ready - now);
+  if (craft?.away && look.craft) return craft.name + (look.craft.task === 'core' ? ' takes a core' : ' digs here') + ' · back in ' + left(craft.away.until - now);
   const tug = deed && look.store ? tugAt(deed, now) : undefined;
   if (tug && !deed!.outpost!.tug!.rest) {
-    const name = tugName(look.rock.id), left = hoursLeft(tug.until - now);
-    return tug.does === 'comes' ? name + ' comes down · here in ' + left : tug.does === 'goes' ? name + ' goes up with the ore'
-      : tug.does === 'away' ? name + ' is away with the ore · back in ' + left : name + ' loads · leaves in ' + left;
+    const name = tugName(look.rock.id), to = left(tug.until - now);
+    return tug.does === 'comes' ? name + ' comes down · here in ' + to : tug.does === 'goes' ? name + ' goes up with the ore'
+      : tug.does === 'away' ? name + ' is away with the ore · back in ' + to : name + ' loads · leaves in ' + to;
   }
   if (look.store) return deed!.state === 'empty' ? (look.rock.solid ? 'The seam is dug out · a shaft reaches deep ore' : 'Worked out')
     : !look.drilling ? 'The store is full · ' + look.pods + ' pods'
     : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
-  if (look.drones) return 'The drones are listening · back in ' + hoursLeft(dronesOut(game)!.until - now);
+  if (look.drones) return 'The drones are listening · back in ' + left(dronesOut(game)!.until - now);
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
   return find ? findWord(game, find) : look.rock.metres + ' m across · one turn in ' + spinWords(look.rock.spin);
 }
@@ -140,7 +141,7 @@ export function siteAlt(look: SiteLook) {
 export function tugLine(game: Game, deed: Deed, now: number) {
   const tug = deed.outpost!.tug!, at = tugAt(deed, now)!;
   if (tug.rest) return 'Stays down. The ore is kept for us.';
-  const left = hoursLeft(at.until - now);
+  const to = left(at.until - now);
   return 'Up to ' + tugLoad(deed) + ' pods a week to ' + marketOf(siteOf(deed.site)!).name + ' · ' +
-    (at.does === 'loads' ? 'leaves in ' + left : at.does === 'comes' ? 'here in ' + left : at.does === 'goes' ? 'just left' : 'back in ' + left);
+    (at.does === 'loads' ? 'leaves in ' + to : at.does === 'comes' ? 'here in ' + to : at.does === 'goes' ? 'just left' : 'back in ' + to);
 }

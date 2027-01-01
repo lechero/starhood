@@ -9,7 +9,7 @@ import { LOUNGE, representative, type Door, type StationScene } from '~/lib/unch
 import { captainOf, type Captain } from '~/lib/uncharted/captains';
 import type { WayStation } from '~/lib/uncharted/anchorages';
 import { lookIcons, looks } from '~/lib/uncharted/belt-scout';
-import { lookKinds, type LookKind } from '~/lib/uncharted/types';
+import { HOUR, lookKinds, type LookKind } from '~/lib/uncharted/types';
 import type { BeltReach } from '~/lib/flight/belt-reaches';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
@@ -19,6 +19,7 @@ import { OrbitPod, PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
 import { wayTabNames, wayTabs, type WayTab } from './way-tabs';
+import { span, spoken } from '~/lib/uncharted/readings';
 import './berth-menu.css';
 
 const short: Record<Door, string> = {
@@ -122,10 +123,10 @@ export function ReachPods(props: {
           <OrbitPod faces={[]} lamp="#ffd98a" icon="belt" /><span>Belt</span>
         </button>
         <For each={lookKinds}>{(kind, i) => {
-          const title = () => looks[kind].name + ' · ' + (props.running === kind ? 'Running' : props.hold(kind) ?? looks[kind].hours + ' hours');
+          const title = () => looks[kind].name + ' · ' + (props.running === kind ? 'Running' : props.hold(kind) ?? spoken(looks[kind].hours * HOUR));
           return (
             <button style={{ '--seat': first() + 1 + i() }} data-place="look" data-waits={props.running === kind} aria-disabled={props.hold(kind) ? 'true' : 'false'} aria-label={title()} title={title()} onClick={() => props.look(kind)}>
-              <OrbitPod faces={[]} lamp={lamps[kind]} icon={lookIcons[kind]} /><span>{lookNames[kind]} <b>{looks[kind].hours} h</b></span>
+              <OrbitPod faces={[]} lamp={lamps[kind]} icon={lookIcons[kind]} /><span>{lookNames[kind]} <b>{span(looks[kind].hours * HOUR)}</b></span>
             </button>
           );
         }}</For>

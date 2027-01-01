@@ -11,6 +11,7 @@ import { groundMap, mapWord, onVein, read } from './soundings';
 import { towns } from './towns';
 import { canMine } from './ship';
 import { cr, dayOf, did, no, HOUR, type Craft, type Did, type Errand, type Find, type Game, type Prospects } from './types';
+import { spoken } from './readings';
 
 // Looking for a rock of her own. A Wren goes out from the berth to a region
 // and comes back with a few rocks on the plot, each with the signs its scouts
@@ -93,7 +94,7 @@ export function survey(game: Game, id: RegionId): Did {
   const region = regions[id];
   const { index } = craftFor(game, region.near, false);
   const hours = surveyHours(game, region);
-  return did(send(game, index, errandId(id), 'survey', hours), game.craft[index].name + ' is away to ' + region.name + '. Back in ' + hours + ' h with ' + Math.min(looks(game), unseen(game, id)) + ' rocks on the plot.');
+  return did(send(game, index, errandId(id), 'survey', hours), game.craft[index].name + ' is away to ' + region.name + '. Back in ' + spoken(hours * HOUR) + ' with ' + Math.min(looks(game), unseen(game, id)) + ' rocks on the plot.');
 }
 export const looks = (game: Pick<Game, 'equipment'>) => LOOK + (game.equipment?.suite ? 1 : 0);
 
@@ -113,7 +114,7 @@ export function core(game: Game, id: string): Did {
   const region = regions[rock.region];
   const { index } = craftFor(game, region.near, true);
   const hours = coreHours(game, rock);
-  return did(send(game, index, id, 'core', hours), game.craft[index].name + ' is away to ' + rock.name + ' with the drill. The core is back in ' + hours + ' h.');
+  return did(send(game, index, id, 'core', hours), game.craft[index].name + ' is away to ' + rock.name + ' with the drill. The core is back in ' + spoken(hours * HOUR) + '.');
 }
 
 const list = (names: string[]) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
@@ -195,7 +196,7 @@ export function file(game: Game, id: string): Did {
   const paid = pay(game, 'Claim', 'Filed ' + rock.name, fee);
   if ('no' in paid) return paid;
   return did(
-    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price: fee, taken: 0, state: 'held' }] },
+    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), at: game.at, price: fee, taken: 0, state: 'held' }] },
     rock.name + ' is on paper in your name for ' + cr(fee) + '. ' + (radio ? 'Occator heard us, and wrote it down.' : 'Nobody has ever owned it before.'),
   );
 }

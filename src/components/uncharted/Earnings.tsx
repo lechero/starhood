@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { callers, captainOf } from '~/lib/uncharted/captains';
 import { freePods, goodsNames, ownPods, quoteBuy, quoteSell } from '~/lib/uncharted/goods';
 import { board, jobHold, settlement, suggestedJob } from '~/lib/uncharted/jobs';
-import { portStop, remaining } from '~/lib/uncharted/port-clock';
+import { portStop } from '~/lib/uncharted/port-clock';
 import { shuttleTrust } from '~/lib/uncharted/reputation';
 import { tradeQuote } from '~/lib/uncharted/shipboard';
 import { launchShuttle, localRuns, runHold, shuttleHold, type ShuttleAssignment } from '~/lib/uncharted/shuttle';
@@ -14,6 +14,7 @@ import { towns } from '~/lib/uncharted/towns';
 import { cr, dayOf, daysOf, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { left } from '~/lib/uncharted/readings';
 
 interface Frame {
   deck: DeckFrame;
@@ -45,7 +46,7 @@ export function ShuttleReturn(props: Frame & { local?: boolean }) {
   const next = createMemo(() => game().inPort ? portStop(game()) : undefined);
   const waitLabel = (until: number) => {
     const stop = next();
-    return stop?.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip ahead · ' + remaining((stop?.until ?? until) - now());
+    return stop?.label === 'Convoy leaves' ? 'Miss convoy' : 'Skip ahead · ' + left((stop?.until ?? until) - now());
   };
   return (
     <For each={runsOf(game())}>

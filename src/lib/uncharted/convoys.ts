@@ -2,9 +2,10 @@ import type { CourseAsk, GameFacts } from '../flight/deck-profile';
 import { runsOf } from './shuttle-roster';
 import { book, note } from './money';
 import { partnerCover } from './partners';
-import { unixMsFromJd } from '../astro/time';
-import { towns, USUAL_JD } from './towns';
+
+import { towns } from './towns';
 import { DAY, HOUR, cr, did, no, type Did, type Game, type TownId } from './types';
+import { momentAt } from './readings';
 
 /** A sailing is identified by its lane and the opening of its departure window.
  * Only an executed crossing has an arrival. Its fee is already in the ledger. */
@@ -142,16 +143,12 @@ export function trackConvoy(game: Game, facts: GameFacts): Game {
   return game;
 }
 
-export function convoyTime(game: Game, at: number) {
-  const date = new Date(Math.round(unixMsFromJd(game.epoch ?? USUAL_JD) / 1000 + at) * 1000);
-  return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-}
 
 export function convoyReminder(game: Game) {
   const s = game.convoy;
   if (!s || s.arrival !== undefined) return;
   const name = escort(s).lead;
-  const at = (t: number) => convoyTime(game, t) + ' UTC';
+  const at = (t: number) => momentAt(game, t);
   if (accepting(s, game.at)) return 'Return to ' + towns[s.from].name + ' by ' + at(s.depart - musterLead) + ' for muster with ' + name + '.';
   if (game.at < s.depart) return 'Muster now with ' + name + '. Be aboard at ' + towns[s.from].name + ' for departure at ' + at(s.depart) + '.';
   return 'Depart now with ' + name + '. Execute the 1 g course to ' + towns[s.to].name + ' before ' + at(s.depart + launchWindow) + '.';

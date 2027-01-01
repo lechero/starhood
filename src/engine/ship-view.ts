@@ -1738,6 +1738,8 @@ export function shipView(
         security?: boolean;
         // The worlds where the player holds a place of their own, flagged on the charts.
         flags?: import('./chart-flags').ChartFlags;
+        /** How a game on the flight writes its figures. */
+        figures?: import('../lib/flight/deck-figures').DeckFigures;
         // How many other ships lie docked at a station, for the orbital chart.
         docked?: (station: string) => number;
         // The loose rock a game draws round a world, and what is held there.
@@ -2537,6 +2539,7 @@ export function shipView(
               route: admiral,
               assist: layers.assist,
               flags: layers.flags,
+              figures: layers.figures,
               paths: layers.paths,
               overlays: admiral ? [...chartOverlays(), flagshipBadge(map.ship, map.ship.r)] : [],
             })

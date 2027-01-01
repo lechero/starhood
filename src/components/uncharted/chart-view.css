@@ -12,7 +12,6 @@
 }
 /* On a smaller screen the course, sheet and Pip layouts reserve their own clearances. */
 .sd[data-hud][data-has-dock] {
-  .uc-view-key[data-tool] {anchor-name:--view-key}
   /* The centred flight strip can run under the fan on smaller decks. */
   @media (max-width:1360px) {
     &[data-tray=view] > .sb-hud {visibility:hidden}
@@ -29,7 +28,7 @@
   }
   /* Pip's card opens beside the rail, which always ends over the clock's readout. */
   @media (max-width:950px) and (min-height:601px) {
-    &:not([data-sheet],[data-board],[data-helm],[data-orders],[data-has-port-clock]) .am-zoom {
+    &:not([data-sheet],[data-board],[data-helm],[data-orders],[data-has-port-clock][data-has-skip-key][data-has-skip-key]) .am-zoom {
       --rail-bottom:calc(var(--foot) + var(--leg-clear,108px))
     }
   }
@@ -62,7 +61,9 @@
    rest. The places to go stand on the zoom rail, so the fan keeps clear of it
    and of the names beside it. In the middle is the exact zoom level. */
 .ad-camera {display:none}
-.sd[data-hud][data-has-dock] .am-zoom .ad-options {
+/* The same fan ashore, from the same key. */
+.sd[data-hud] .uc-view-key[data-tool] {anchor-name:--view-key}
+.sd[data-hud]:is([data-has-dock],[data-has-town]) .am-zoom .ad-options {
   --size:54px;--reach:134px;--step:24deg;--sill:30px;--rim:12px;
   /* From the middle of View to the middle of the fan. */
   --aside:112px;

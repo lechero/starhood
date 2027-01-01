@@ -117,7 +117,7 @@ describe('the counter', () => {
     expect(quote).toMatchObject({ kg: 4000, cost: 4 * halfway.fuelPerTonne });
     const paid = done(buyStopFuel(game, halfway, quote.kg));
     expect(paid.purse).toBe(game.purse - quote.cost);
-    expect(paid.ledger[0]).toMatchObject({ kind: 'Fuel', text: '4.0 t of fuel at Halfway', amount: -quote.cost });
+    expect(paid.ledger[0]).toMatchObject({ kind: 'Fuel', text: '4.0\u00a0t of fuel at Halfway', amount: -quote.cost });
     expect(buyStopFuel(game, halfway, 0)).toHaveProperty('no');
   });
 

@@ -5,7 +5,7 @@ import { Glyph } from '~/components/ui/icons';
 import { doStep } from '~/lib/uncharted/belt-advice';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { goodsNames } from '~/lib/uncharted/goods';
-import { remaining } from '~/lib/uncharted/port-clock';
+
 import { deskOf, deskRocks, deskSteps, landing, pickSign, readSigns, type DeskKey } from '~/lib/uncharted/prospect-desk';
 import { seenWords } from '~/lib/uncharted/prospecting';
 import { oreInk } from '~/lib/uncharted/rock-look';
@@ -16,6 +16,7 @@ import type { Did, Game } from '~/lib/uncharted/types';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
 import { RockFace } from './RockDrawing';
+import { left } from '~/lib/uncharted/readings';
 import './prospect-desk.css';
 
 const stepIcons: IconName[] = ['echo', 'lander', 'bench', 'deed'];
@@ -229,7 +230,7 @@ export function ProspectDesk(props: { deck: DeckFrame; ui: Ui; id: string; offic
           <Show when={drones()}>{(out) =>
             <div class="uc-desk-clock">
               <progress aria-label="The drones listen" max="1" value={share()} />
-              <small>{share() < 0.03 ? 'They are on their way down' : 'Listening'} · {remaining(out().until - now())} left</small>
+              <small>{share() < 0.03 ? 'They are on their way down' : 'Listening'} · {left(out().until - now())} left</small>
             </div>
           }</Show>
           <Show when={desk()!.main}>{(key) =>

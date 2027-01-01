@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { Show, createMemo } from 'solid-js';
 import { deedPaper, type HandedBack } from '~/lib/uncharted/deed-paper';
 import { markup, type Drawing } from '~/lib/uncharted/drawing';
-import type { Deed as DeedOfClaim, Game } from '~/lib/uncharted/types';
+import { DAY, type Deed as DeedOfClaim, type Game } from '~/lib/uncharted/types';
 import { Paper } from './Paper';
 import papersCss from './papers.css?inline';
 
@@ -34,7 +34,7 @@ export function printPaper(drawing: Drawing) {
 export function Deed(props: {
   game: Game;
   deed: DeedOfClaim;
-  /** Set when the office has taken the deed back: what it paid, and the day. */
+  /** Set when the office has taken the deed back: what it paid, and when. */
   back?: Omit<HandedBack, 'deed'>;
   /** Lay a course to the site's world and show it on the chart. */
   onChart?: () => void;
@@ -42,11 +42,12 @@ export function Deed(props: {
 }) {
   // Drawn again only when what is written on it changes, not at every tick of the clock.
   const facts = createMemo(() =>
-    JSON.stringify({ name: props.game.name, assay: props.game.assays[props.deed.site], deed: props.deed, back: props.back }),
+    // The clock counts only while the day of an old deed may still be running.
+    JSON.stringify({ name: props.game.name, epoch: props.game.epoch, at: Math.min(props.game.at, (props.deed.day + 1) * DAY), assay: props.game.assays[props.deed.site], deed: props.deed, back: props.back }),
   );
   const drawing = createMemo(() => {
-    const f = JSON.parse(facts()) as { name: string; assay?: Game['assays'][string]; deed: DeedOfClaim; back?: Omit<HandedBack, 'deed'> };
-    return deedPaper({ name: f.name, assays: f.assay ? { [f.deed.site]: f.assay } : {} }, f.deed, f.back);
+    const f = JSON.parse(facts()) as { name: string; epoch?: number; at: number; assay?: Game['assays'][string]; deed: DeedOfClaim; back?: Omit<HandedBack, 'deed'> };
+    return deedPaper({ name: f.name, epoch: f.epoch, at: f.at, assays: f.assay ? { [f.deed.site]: f.assay } : {} }, f.deed, f.back);
   });
   return (
     <figure class="pp-deed-card">

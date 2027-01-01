@@ -3,12 +3,13 @@ import { spotName } from './anchorages';
 import { stranded } from './belt-plan';
 import { beltLog, clustersAt, clusterState, covered, looking, lookHold, looks, nextTo, reachHere, storesAboard, waysBack } from './belt-scout';
 import type { ClusterId } from './clusters';
-import { hoursLeft, massOf } from './game';
+import { massOf } from './game';
 import { craftOut } from './belt-advice';
 import { findsAt, surveyHold, unseen } from './prospecting';
 import { regions } from './rocks';
 import { dateOf, USUAL_JD } from './towns';
-import { lookKinds, type Game, type LookKind } from './types';
+import { HOUR, daysOf, lookKinds, type Game, type LookKind } from './types';
+import { spoken } from './readings';
 
 // Pip on the long belt. He knows what is on the chart and what was looked at,
 // the same as the captain. He does not know what is out there.
@@ -33,7 +34,7 @@ export function reachStep(game: Game, fuel: number): ScoutStep | undefined {
   const look = looking(game);
   if (look) return {
     label: 'Skip ahead', title: looks[look.kind].name, does: 'skip',
-    hint: looks[look.kind].name + ', ' + hoursLeft(look.until - game.at) + ' to go. ' + (look.kind === 'radar' ? 'Everybody can hear us. I’m told that’s the point.' : 'Nobody is allowed to sneeze near the telescope.'),
+    hint: looks[look.kind].name + ', ' + spoken(look.until - game.at) + ' to go. ' + (look.kind === 'radar' ? 'Everybody can hear us. I’m told that’s the point.' : 'Nobody is allowed to sneeze near the telescope.'),
   };
   const stuck = stranded(game, fuel);
   if (stuck) return {
@@ -47,7 +48,7 @@ export function reachStep(game: Game, fuel: number): ScoutStep | undefined {
   const near = ways[0], spare = near ? storesAboard(game) - near.days : 0;
   if (near && spare < SPARE) return {
     label: 'Head for ' + near.name, title: 'Time to leave', does: 'belt', place: near.to,
-    hint: near.name + ' is ' + Math.ceil(near.days) + ' days away, and we have stores for ' + Math.floor(storesAboard(game)) + '. I’d like to go now, while it’s my idea.',
+    hint: near.name + ' is ' + daysOf(Math.ceil(near.days)) + ' away, and we have stores for ' + Math.floor(storesAboard(game)) + '. I’d like to go now, while it’s my idea.',
   };
   // Rocks on the plot that nobody has drilled come before more rocks. One core is enough for him to move on.
   const finds = findsAt(game, reach.id), raw = finds.find((f) => finds.every((o) => o.region.id !== f.region.id || (!o.cored && !o.filed)));
@@ -58,7 +59,7 @@ export function reachStep(game: Game, fuel: number): ScoutStep | undefined {
   const fresh = clustersAt(game, reach.id).filter((c) => c.state === 'chart' && unseen(game, c.id) > 0 && !surveyHold(game, c.id)).sort((a, b) => Number(b.own) - Number(a.own))[0];
   if (fresh) return {
     label: 'Survey it', title: 'Survey ' + regions[fresh.id].name, does: 'survey', pick: fresh.id,
-    hint: (fresh.own ? regions[fresh.id].name + ' is ours to look at first.' : regions[fresh.id].name + ' is on everybody’s chart, and not everybody looked well.') + ' A craft can be there and back in ' + regions[fresh.id].hours + ' h.',
+    hint: (fresh.own ? regions[fresh.id].name + ' is ours to look at first.' : regions[fresh.id].name + ' is on everybody’s chart, and not everybody looked well.') + ' A craft can be there and back in ' + spoken(regions[fresh.id].hours * HOUR) + '.',
   };
   const kind = nextLook(game);
   if (kind && covered(game, reach.id) < 1) {
@@ -66,7 +67,7 @@ export function reachStep(game: Game, fuel: number): ScoutStep | undefined {
     return {
       label: looks[kind].name, title: looks[kind].name + ' at ' + reach.name, does: 'look', kind,
       hint: (contacts ? (contacts === 1 ? 'There is a contact out there.' : 'There are ' + contacts + ' contacts out there.') + ' Another look will tell us what it is. ' : reach.name + ', Captain. It looks empty, and so does my cabin when I hide things well. ')
-        + (near ? 'We have ' + Math.floor(spare) + ' days to spare.' : ''),
+        + (near ? 'We have ' + daysOf(Math.floor(spare)) + ' to spare.' : ''),
     };
   }
   const on = nextTo(reach).filter((r) => covered(game, r.id) < 1).sort((a, b) => Math.abs(b.turn) - Math.abs(a.turn))[0];

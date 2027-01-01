@@ -1,7 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { buy, freePods, goodsNames, sellsHere } from '~/lib/uncharted/goods';
 import { officeName, ownerIds, owners, type OwnerId, type StationOwner } from '~/lib/uncharted/owners';
 import { freightOf } from '~/lib/uncharted/port-kit';
@@ -12,6 +11,7 @@ import { cr, DAY, no, townIds, type TownId } from '~/lib/uncharted/types';
 import { CounterTabs } from './CounterTabs';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { left, span } from '~/lib/uncharted/readings';
 import './owner-office.css';
 
 const seals: Record<OwnerId, string> = {
@@ -69,7 +69,7 @@ export function OwnerOffice(props: {
   const leads = createMemo(() => tab() === 'leads' ? tradeLeads(game(), props.town) : []);
   const trust = () => props.requests.trust;
   const priority = () => trust() >= PRIORITY_TRUST;
-  const time = () => duration(props.requests.until - game().at).replace(/ 0[smh]$/, '');
+  const time = () => left(props.requests.until - game().at);
 
   function buyPod(lead: ReturnType<typeof tradeLeads>[number]) {
     const town = props.town;
@@ -145,7 +145,7 @@ export function OwnerOffice(props: {
                 <span><strong>{goodsNames[order().goods]} → {towns[lead().to].name}</strong>
                   <small>{lead().owner.name} · {lead().berth}</small>
                 </span>
-                <small>~{duration(lead().days * DAY)}</small>
+                <small>~{span(lead().days * DAY)}</small>
               </div>
               <div class="uc-order-line"><span>Buyer offers {cr(order().price)}/pod</span>
                 <b>{lead().covered ? 'Ready to deliver' : '+' + cr(order().price - lead().cost) + '/pod'}</b>

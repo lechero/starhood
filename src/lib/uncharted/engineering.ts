@@ -4,6 +4,7 @@ import { built, conditionOf, CRAWLER_PACE, engineOf, handPace, systems, wearOf, 
 import { usedPods } from './goods';
 import { note } from './money';
 import { did, no, DAY, HOUR, goodsIds, roll, systemIds, workIds, type Did, type EngineJob, type Engineering, type Game, type GoodsId, type HumPart, type SystemId, type WorkId } from './types';
+import { spoken } from './readings';
 
 // Engineering. Everything aboard wears with use. The engineer walks the
 // rounds and mends the most worn of it, a little every day. What the captain
@@ -126,7 +127,7 @@ export function service(game: Game, id: SystemId): Did {
   const quote = serviceQuote(game, id), stock = take(game.bench.stock, quote.metal);
   return did(
     begun(game, { kind: 'service', of: id, since: game.at, until: game.at + quote.hours * HOUR, took: gone(game.bench.stock, stock) }, stock),
-    systems[id].name + ' taken apart. As new in ' + quote.hours + ' h.',
+    systems[id].name + ' taken apart. As new in ' + spoken(quote.hours * HOUR) + '.',
   );
 }
 
@@ -164,7 +165,7 @@ export function openCoupling(game: Game): Did {
   if (game.engineering?.hum?.part !== 'heard') return no('Nothing hums.');
   const hours = Math.round(COUPLING_HOURS * jobPace(game) * 10) / 10;
   const next = begun(game, { kind: 'look', of: 'drive', since: game.at, until: game.at + hours * HOUR });
-  return did({ ...next, engineering: { ...next.engineering!, hum: { part: 'opening', at: game.at, read: true } } }, 'The port coupling comes apart. We know more in ' + hours + ' h.');
+  return did({ ...next, engineering: { ...next.engineering!, hum: { part: 'opening', at: game.at, read: true } } }, 'The port coupling comes apart. We know more in ' + spoken(hours * HOUR) + '.');
 }
 /** Leave the job in hand. What it took goes back into the bunker, and the hours are gone. */
 export function setDown(game: Game): Did {

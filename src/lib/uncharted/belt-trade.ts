@@ -6,7 +6,8 @@ import { goodsNames, listPrice, ownPods, unstow } from './goods';
 import { book, pay } from './money';
 import { owners, type OwnerId } from './owners';
 import { regions, regionsOf, rockOf, rocksIn } from './rocks';
-import { cr, dayOf, did, no, DAY, HOUR, type Did, type Game, type GoodsId } from './types';
+import { daysOf, cr, dayOf, did, no, DAY, HOUR, type Did, type Game, type GoodsId } from './types';
+import { tonnes } from './readings';
 
 // The people of the long belt. Two companies and a handful of freeholders run
 // its four camps. They buy what a captain digs, and they pay for charts: a
@@ -76,7 +77,7 @@ export function sellChart(game: Game, id: ClusterId, to: ChartOffer['to']): Did 
   return did(
     { ...paid, belt: { ...log, tenders, sold: { ...log.sold, [id]: { to, day: dayOf(game.at), cr: offer.cr } } } },
     offer.name + (to === 'register' ? ' puts ' + name + ' on the chart under your name. ' : ' pays ' + cr(offer.cr) + ' for ' + name + '. The rocks on your plot stay yours. ') +
-      (offer.tender ? 'Their tender is at ' + spotName(offer.tender) + ' in ' + TENDER_DAYS + ' days.' : to === 'register' ? cr(offer.cr) + ' for the trouble.' : ''),
+      (offer.tender ? 'Their tender is at ' + spotName(offer.tender) + ' in ' + daysOf(TENDER_DAYS) + '.' : to === 'register' ? cr(offer.cr) + ' for the trouble.' : ''),
   );
 }
 /** Who works a cluster by now, for the view and the board. */
@@ -155,10 +156,10 @@ export function relief(game: Game, kg: number): Did {
   const reach = reachHere(game);
   if (!reach) return no('She lies at no reach of the belt.');
   const quote = reliefQuote(game, kg);
-  const paid = book(game, 'Fuel', (kg / 1_000).toFixed(1) + ' t brought out to ' + reach.name, -quote.cr);
+  const paid = book(game, 'Fuel', tonnes(kg) + ' brought out to ' + reach.name, -quote.cr);
   return did(
     { ...paid, busy: { until: Math.max(game.busy?.until ?? 0, game.at) + quote.days * 24 * HOUR, what: 'Waiting for the relief tender' } },
-    'A tender is on its way with ' + (kg / 1_000).toFixed(1) + ' t. ' + quote.days + ' days, ' + cr(quote.cr) + ', and a story they will tell at every camp.',
+    'A tender is on its way with ' + tonnes(kg) + '. ' + daysOf(quote.days) + ', ' + cr(quote.cr) + ', and a story they will tell at every camp.',
   );
 }
 /** Whether a place is one a company's people have come out to. */

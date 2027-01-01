@@ -5,6 +5,7 @@ import { note } from './money';
 import { POD_KG } from './ship';
 import { sheet } from './upgrades';
 import { did, no, HOUR, type Did, type Game, type GoodsId, type Work } from './types';
+import { spoken } from './readings';
 
 // The bench fabricator, the simplest there is: one line, hand tools and a
 // small bunker. It makes small things from metal and stone, and the board
@@ -93,7 +94,7 @@ export function make(game: Game, id: ItemId): Did {
   const work: Work = { item: id, count: 1, until: game.at + hours * HOUR };
   return did(
     { ...game, bench: { ...game.bench, stock: take(game.bench.stock, r.metal, r.basalt, r.pgm), queue: [...game.bench.queue, work] } },
-    r.name + ' on the bench. Ready in ' + hours + ' h.',
+    r.name + ' on the bench. Ready in ' + spoken(hours * HOUR) + '.',
   );
 }
 

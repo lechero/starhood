@@ -9,13 +9,14 @@ import { sheet } from '~/lib/uncharted/upgrades';
 import { apart } from '~/lib/uncharted/words';
 import { DeckPlan, ShipPapers } from './DeckPlan';
 import { Icon, Mark } from './icons';
-import { tonnes, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
+import { tonnes } from '~/lib/uncharted/readings';
 
 export function Gauges(props: { game: Game; fuel: number }) {
   const s = createMemo(() => sheet(props.game));
   return (
     <dl class="uc-gauges">
-      <div data-low={props.fuel < 1000}><dt><Icon name="fuel" size={16} /> Fuel</dt><dd>{props.fuel < 1000 ? Math.floor(props.fuel) + ' kg' : tonnes(props.fuel)}</dd><meter aria-label="Fuel" value={props.fuel} max={s().tankKg} /></div>
+      <div data-low={props.fuel < 1000}><dt><Icon name="fuel" size={16} /> Fuel</dt><dd>{tonnes(props.fuel, 'down')}</dd><meter aria-label="Fuel" value={props.fuel} max={s().tankKg} /></div>
       <div data-low={daysAboard(props.game) < 3}><dt><Icon name="provisions" size={16} /> Stores</dt><dd>{daysOf(Math.floor(daysAboard(props.game)))}</dd><meter aria-label="Stores" value={daysAboard(props.game)} max={s().provisionsDays} /></div>
       <div data-low={props.game.hull < s().hullPoints / 2}><dt><Icon name="hull" size={16} /> Hull</dt><dd>{props.game.hull} / {s().hullPoints}</dd><meter aria-label="Hull" value={props.game.hull} max={s().hullPoints} /></div>
       <div><dt><Icon name="hold" size={16} /> Pods</dt><dd>{usedPods(props.game)} / {s().pods}</dd></div>

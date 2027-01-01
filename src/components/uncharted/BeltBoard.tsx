@@ -5,7 +5,7 @@ import { cutRoom, baseOf, kitWords, raiseRig, rigHold } from '~/lib/uncharted/ba
 import { doStep, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { dig, digHold, knownRange, leftIn, recall, rockUnder, siteOf, trip } from '~/lib/uncharted/claims';
 import { pipPortrait } from '~/lib/uncharted/faces';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
 import { spotName } from '~/lib/uncharted/anchorages';
@@ -21,7 +21,7 @@ import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
 import { canMine } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
-import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
+import { HOUR, cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
 import { Glyph } from '~/components/ui/icons';
 import { BeltDial, DialKey } from './BeltDial';
 import { BoardBlank } from './BoardHead';
@@ -31,6 +31,7 @@ import { ReachList } from './Scouting';
 import { StepKey } from './StepKey';
 import { RockCut, RockFace } from './RockDrawing';
 import { usePlay, type Ui } from './play';
+import { left, span, spoken } from '~/lib/uncharted/readings';
 import './belt.css';
 
 const risks = { quiet: 'Quiet lane', watched: 'Watched lane', raided: 'Raided lane' };
@@ -150,7 +151,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       <Show when={shown() === 'scout'}>
         <button class="uc-belt-open" onClick={() => open(isBeltPlace(game().world) ? game().world! : 'ceres')}>
           <Icon name="belt" size={26} />
-          <span><b>Open the belt</b><small>{look() ? looks[look()!.kind].name + ' at ' + spotName(look()!.reach) + ', ' + hoursLeft(look()!.until - now()) + ' to go' : 'Both ways round from Ceres, and what is known of it'}</small></span>
+          <span><b>Open the belt</b><small>{look() ? looks[look()!.kind].name + ' at ' + spotName(look()!.reach) + ', ' + left(look()!.until - now()) + ' to go' : 'Both ways round from Ceres, and what is known of it'}</small></span>
           <Glyph name="right" size={18} />
         </button>
         <div class="sc-overview">
@@ -184,7 +185,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
               <span>
                 <b>{jump.crew} is making for {siteOf(jump.site)?.name}</b>
                 <small class="uc-why">
-                  {jump.met ? 'She is at the bunker now.' : 'At the bunker in ' + hoursLeft(jump.due - now()) + '. Be there, post a guard at a claims office, or let them have their share.'}
+                  {jump.met ? 'She is at the bunker now.' : 'At the bunker in ' + spoken(jump.due - now()) + '. Be there, post a guard at a claims office, or let them have their share.'}
                 </small>
               </span>
             </li>
@@ -200,7 +201,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
               <Icon name="lander" size={22} />
               <span>
                 <b>{drones().spots.length === 1 ? 'A prospector drone' : drones().spots.length + ' prospector drones'}</b>
-                <small>Listening on {errandName({ site: drones().rock })} · back in {hoursLeft(drones().until - now())}</small>
+                <small>Listening on {errandName({ site: drones().rock })} · back in {left(drones().until - now())}</small>
               </span>
               <button class="uc-deal" onClick={() => run(recallDrones)}>Call in</button>
             </li>
@@ -210,7 +211,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
               <Icon name="wren" size={22} />
               <span>
                 <b>{craft.name}</b>
-                <small>{craft.away!.task === 'survey' ? 'Surveying ' : craft.away!.task === 'core' ? 'Coring ' : 'Digging at '}{errandName(craft.away!)} · back in {hoursLeft(craft.away!.until - now())}</small>
+                <small>{craft.away!.task === 'survey' ? 'Surveying ' : craft.away!.task === 'core' ? 'Coring ' : 'Digging at '}{errandName(craft.away!)} · back in {left(craft.away!.until - now())}</small>
               </span>
               <button class="uc-deal" onClick={() => run((g) => recall(g, i))}>Recall</button>
             </li>
@@ -300,7 +301,7 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boo
         </span>
       </div>
       <Show when={left()} fallback={<small class="uc-done">All on the plot</small>}>
-        <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onSurvey()}>Survey · {surveyHours(props.game, props.region)} h</button>
+        <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onSurvey()}>Survey · {span(surveyHours(props.game, props.region) * HOUR)}</button>
       </Show>
     </li>
   );
@@ -350,7 +351,7 @@ function Bunker(props: { game: Game; deed: Deed }) {
   return (
     <Show when={bunker(props.game, props.deed)}>{(b) =>
       <small>
-        {b().building ? 'Outpost: the builders need ' + Math.ceil(b().hoursToStand) + ' h more' : 'Outpost: ' + b().pods + ' of ' + b().size + ' pods in the bunker · ' + b().pace}
+        {b().building ? 'Outpost: the builders need ' + left(b().hoursToStand * HOUR) + ' more' : 'Outpost: ' + b().pods + ' of ' + b().size + ' pods in the bunker · ' + b().pace}
         {b().guarded ? ' · a cutter stands over it for ' + daysOf(Math.ceil(b().guardDays)) : ''}
       </small>
     }</Show>
@@ -445,14 +446,14 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
       </div>
       <Show when={b()} fallback={
         <button class="uc-room-row" data-pick={meant() === 'rig'} disabled={!!rig()} onClick={raise}>
-          <span><b>Raise a rig</b><small>{kitWords(RIG)} · {RIG_HOURS} h</small>
+          <span><b>Raise a rig</b><small>{kitWords(RIG)} · {span(RIG_HOURS * HOUR)}</small>
             <Show when={rig()}>{(why) => <small class="uc-why">{why()}</small>}</Show>
           </span>
           <em>Raise</em>
         </button>
       }>{(store) =>
         <div class="uc-store">
-          <span>{store().building ? 'The rig stands in ' + Math.ceil(store().hoursToStand) + ' h' : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
+          <span>{store().building ? 'The rig stands in ' + left(store().hoursToStand * HOUR) : (store().deep ? 'Deep ore · ' : '') + store().pace}</span>
           <b>{store().pods} / {store().size} pods</b>
           <div class="uc-level"><i style={{ width: (store().pods / store().size) * 100 + '%' }} /></div>
         </div>
@@ -464,12 +465,12 @@ function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed:
             <Show when={room().state === 'free' || room().state === 'shut'} fallback={
               <div class="uc-room-row" data-state={room().state}>
                 <span><b>{room().name}</b><small>{room().does}</small></span>
-                <em>{room().state === 'open' ? 'Open' : hoursLeft(base().cutting!.ready - props.now)}</em>
+                <em>{room().state === 'open' ? 'Open' : left(base().cutting!.ready - props.now)}</em>
               </div>
             }>
               <button class="uc-room-row" data-pick={meant() === room().id} disabled={room().state === 'shut'} onClick={() => cut(room().id)}>
                 <span><b>{room().name}</b><small>{room().does}</small>
-                  <small class="uc-kit">{kitWords(room().kit)} · {room().hours} h</small>
+                  <small class="uc-kit">{kitWords(room().kit)} · {span(room().hours * HOUR)}</small>
                   <Show when={room().hold}>{(why) => <small class="uc-why">{why()}</small>}</Show>
                 </span>
                 <em>Cut</em>

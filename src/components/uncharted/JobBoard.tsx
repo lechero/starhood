@@ -9,7 +9,7 @@ import { localRuns } from '~/lib/uncharted/shuttle';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
-import { cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
+import { HOUR, cr, daysOf, type Did, type Game, type Job, type Offer, type TownId } from '~/lib/uncharted/types';
 import { visitorOf } from '~/lib/uncharted/visitors';
 import { ConvoyOffice } from './ConvoyOffice';
 import { CourseKey } from './CourseKey';
@@ -18,6 +18,7 @@ import { JobRoute } from './JobRoute';
 import { Icon } from './icons';
 import { contractInfo, jobTab, type JobTab } from './job-board';
 import type { Ui } from './play';
+import { span } from '~/lib/uncharted/readings';
 import './job-board.css';
 
 interface Counter {
@@ -73,7 +74,7 @@ export function JobBoard(props: Counter & { offers: Offer[]; tab?: JobTab; onTab
         </Show>
         <Show when={view() === 'hand' && onDock(props.game).length > 1}>
           <button class="uc-load-all" data-pick={onDock(props.game).some(j => j.id === props.pick)} onClick={() => props.onMove(loadAll, 'hand')}>
-            <Icon name="pod" /> Load {together(onDock(props.game).length)} <b>{dockHours(props.game)} h</b>
+            <Icon name="pod" /> Load {together(onDock(props.game).length)} <b>{span(dockHours(props.game) * HOUR)}</b>
           </button>
         </Show>
         <div class="uc-office-grid">
@@ -168,7 +169,7 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
         <Show when={doing()}>{action =>
           <button class="uc-job-do" data-action={action()} onClick={act}>
             {action() === 'accept' ? 'Take job' : action() === 'load' ? 'Load it' : 'Hand over'}
-            <Show when={action() === 'load'}><small>{loadHours(props.counter.game, props.row)} h</small></Show>
+            <Show when={action() === 'load'}><small>{span(loadHours(props.counter.game, props.row) * HOUR)}</small></Show>
           </button>
         }</Show>
       </div>
@@ -291,7 +292,7 @@ function JobDetails(props: { info: ContractInfo; counter: Counter; onClose: () =
         <Show when={props.info.action && !returning()}>
           <button data-action={props.info.action} disabled={!!props.info.blocked} onClick={run}>
             <Show when={props.info.action === 'accept'}><Glyph name="plus" size={16} /> Take job</Show>
-            <Show when={props.info.action === 'load'}><Icon name="pod" /> Load it · {loadHours(game(), row())} h</Show>
+            <Show when={props.info.action === 'load'}><Icon name="pod" /> Load it · {span(loadHours(game(), row()) * HOUR)}</Show>
             <Show when={props.info.action === 'deliver'}><Icon name="paid" /> Hand over</Show>
           </button>
         </Show>

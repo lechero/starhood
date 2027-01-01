@@ -2,7 +2,6 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { modalBack } from '~/components/ship/voyage-history';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { destination } from '~/lib/uncharted/destinations';
 import { bestWindows, SAFETY, shoreTime, type Departure, type LocalWork, type Trip, type WindowChoice, type WindowQuote } from '~/lib/uncharted/job-route';
@@ -11,16 +10,10 @@ import { towns } from '~/lib/uncharted/towns';
 import { cr } from '~/lib/uncharted/types';
 import { Destination } from './CourseReview';
 import { Icon } from './icons';
+import { moment, span, tonnes } from '~/lib/uncharted/readings';
 import './job-route.css';
 
-const calendar = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-});
-const dated = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-});
-const span = (seconds: number) => duration(seconds).replace(/ 0[smh]$/, '');
-const fuel = (kg: number) => Math.ceil(kg).toLocaleString('en-US') + ' kg';
+const fuel = (kg: number) => tonnes(kg, 'up');
 
 function compare(first: WindowQuote, cheap: WindowQuote) {
   if (first === cheap) return 'The earliest arrival also costs least, including the wait.';
@@ -45,9 +38,7 @@ export function JobRoute(props: { trip: Trip; deck: DeckFrame; remember: (choice
   const trip = () => props.trip;
   const job = () => trip().job;
   const here = () => trip().from === job().to;
-  const date = (seconds: number) => new Date(unixMsFromJd(trip().epoch) + seconds * 1000);
-  const when = (seconds: number) => calendar.format(date(seconds)).replace(',', '');
-  const stamp = (seconds: number) => dated.format(date(seconds)).replace(',', '');
+  const when = (seconds: number) => moment(unixMsFromJd(trip().epoch) + seconds * 1000);
   const selected = createMemo(() => {
     const saved = trip().preferred;
     const previous = saved && rows().find(row => row.at === saved.at && row.drive === saved.drive);
@@ -127,18 +118,18 @@ export function JobRoute(props: { trip: Trip; deck: DeckFrame; remember: (choice
       <section ref={details} class="uc-route-panel" tabindex="-1" aria-label="Selected departure">
         <div class="uc-route-heading">
           <h3>{here() ? 'At destination' : trip().local ? 'Direct transfer' : 'Selected departure'}</h3>
-          <small>Now · {when(trip().game.at)} UTC</small>
+          <small>Now · {when(trip().game.at)}</small>
         </div>
         <Show when={quote()}>{q => <>
           <div class="uc-route-times">
-            <span>Depart · {q().course.drive} g<b>{stamp(q().course.departure)}</b></span>
-            <span>Arrive<b data-warn={!!q().late}>{stamp(q().course.arrival)}</b></span>
+            <span>Depart · {q().course.drive} g<b>{when(q().course.departure)}</b></span>
+            <span>Arrive<b data-warn={!!q().late}>{when(q().course.arrival)}</b></span>
           </div>
           <Show when={q().blocked}>{reason => <p data-warn>Infeasible · {reason()}</p>}</Show>
           <For each={q().risks}>{title => <p data-warn>{title} will run late unless delivered before this trip.</p>}</For>
           <Show when={q().late}><p data-warn>{trip().signed ? 'Job in hand' : 'If signed now'} · {span(q().course.arrival - trip().deadline)} late. Pay falls to {cr(q().pay)}.</p></Show>
         </>}</Show>
-        <div class="uc-route-due">Deadline {trip().signed ? '' : 'if signed now'}<b>{stamp(trip().deadline)}</b></div>
+        <div class="uc-route-due">Deadline {trip().signed ? '' : 'if signed now'}<b>{when(trip().deadline)}</b></div>
         <Show when={trip().missed && !pick()}><p data-warn>The previous window is no longer reachable after loading. Choose a new departure.</p></Show>
         <Show when={job().recipient}><p data-warn>Station arrival only. Allow extra time to reach and dock with the receiving ship.</p></Show>
         <Show when={trip().rotation && (quote()?.course.departure ?? trip().ready) >= trip().rotation!}>

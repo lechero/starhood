@@ -40,5 +40,5 @@ it('opens a ring at the buoys with the looks on it, and fuel where there is some
   expect(ring('ahead-30').map(place)).toEqual(['belt', 'look', 'look', 'look', 'ground']);
   expect(ring('ahead-60').map(place)).toEqual(['way', 'belt', 'look', 'look', 'look', 'ground']);
   // A look that cannot begin stays on the ring, and says why.
-  for (const key of ring('ahead-30').filter((one) => place(one) === 'look')) expect(label(key)).toMatch(key.includes('aria-disabled="true"') ? /·.{8,}/ : / hours$/);
+  for (const key of ring('ahead-30').filter((one) => place(one) === 'look')) expect(label(key)).toMatch(key.includes('aria-disabled="true"') ? /·.{8,}/ : / (hours|days)$/);
 });

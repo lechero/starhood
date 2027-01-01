@@ -3,12 +3,13 @@ import { sites } from './claims';
 import { deedFacts, deedPaper, deedWords, whereOf, DEED_HEIGHT, DEED_WIDTH } from './deed-paper';
 import { markup } from './drawing';
 import { newGame } from './game';
-import { cr, type Deed } from './types';
+import { jdFromUnixMs } from '../astro/time';
+import { cr, DAY, HOUR, type Deed } from './types';
 
-const game = { ...newGame(7), assays: { 'the-sisters': { day: 4, low: 340, high: 410 } } };
+const game = { ...newGame(7), epoch: jdFromUnixMs(Date.UTC(2027, 0, 1, 19, 19)), at: 40 * DAY, assays: { 'the-sisters': { day: 4, low: 340, high: 410 } } };
 const held: Deed = { site: 'the-sisters', day: 5, price: 13_900, taken: 36, state: 'held' };
 const empty: Deed = { site: 'kerwan-shelf', day: 2, price: 2_200, taken: 104, state: 'empty' };
-const texts = (deed: Deed, back?: { paid: number; day: number }) =>
+const texts = (deed: Deed, back?: { paid: number; at: number }) =>
   deedPaper(game, deed, back).parts.flatMap((p) => p.marks.flatMap((m) => (m.is === 'text' ? [m.s] : [])));
 
 describe('a deed of claim', () => {
@@ -27,10 +28,13 @@ describe('a deed of claim', () => {
 
   it('writes the figures of the save and no other', () => {
     const f = deedFacts(game, held);
-    expect(f).toMatchObject({ look: 'held', price: 13_900, day: 6, taken: 36, holder: game.name, listed: [300, 520], assay: [340, 410] });
+    expect(f).toMatchObject({ look: 'held', price: 13_900, bought: '7 Jan 2027', taken: 36, holder: game.name, listed: [300, 520], assay: [340, 410] });
     const on = texts(held);
     expect(on).toContain(cr(13_900));
-    expect(on).toContain('Day 6');
+    expect(on).toContain('7 Jan 2027');
+    // A deed of today knows its second. An older save knows the day, which began at the hour of the voyage.
+    expect(deedFacts(game, { ...held, at: 5 * DAY + HOUR }).bought).toBe('6 Jan 2027');
+    expect(deedFacts({ ...game, at: 5 * DAY + HOUR }, held).bought).toBe('6 Jan 2027');
     expect(on).toContain('36 pods');
     expect(on).toContain('300 to 520 pods');
     expect(on).toContain('340 to 410 pods');
@@ -50,13 +54,13 @@ describe('a deed of claim', () => {
     expect(stamped.parts.map((p) => p.k)).toEqual(['deed-sheet', 'deed-stamp']);
     expect(stamped.parts[1].name).toBe('Stamp: worked out');
     expect(texts(empty)).toContain('WORKED OUT');
-    const back = deedPaper(game, held, { paid: 8_350, day: 29 });
+    const back = deedPaper(game, held, { paid: 8_350, at: 29 * DAY });
     expect(back.parts.map((p) => p.k)).toEqual(['deed-sheet', 'deed-punch']);
     expect(back.parts[0].state).toBe('back');
     expect(back.parts[1].name).toContain('Punched corner');
-    expect(texts(held, { paid: 8_350, day: 29 })).toContain('Handed back on day 30 for ' + cr(8_350));
+    expect(texts(held, { paid: 8_350, at: 29 * DAY })).toContain('Handed back on 30 Jan 2027 for ' + cr(8_350));
     // An empty deed handed back is a deed handed back.
-    expect(deedPaper(game, empty, { paid: 0, day: 3 }).parts.map((p) => p.k)).toEqual(['deed-sheet', 'deed-punch']);
+    expect(deedPaper(game, empty, { paid: 0, at: 3 * DAY }).parts.map((p) => p.k)).toEqual(['deed-sheet', 'deed-punch']);
     for (const d of [deedPaper(game, held), stamped, back]) for (const p of d.parts) expect(p.name && p.line).toBeTruthy();
   });
 
@@ -66,7 +70,7 @@ describe('a deed of claim', () => {
     expect(whereOf(sites.find((s) => s.id === 'the-sisters')!)).toBe('Ceres drift · 5600 km out');
     expect(whereOf(sites.find((s) => s.id === 'panthia-lode')!)).toBe('Deep belt · beside Psyche');
     expect(deedWords(deedFacts(game, held))).toBe(
-      'Ceres drift · 5600 km out. Iron-nickel, grade B. Reserve as listed 300 to 520 pods. Assay 340 to 410 pods. Paid ' + cr(13_900) + ' on day 6. 36 pods taken out. Held by ' + game.name + '.',
+      'Ceres drift · 5600 km out. Iron-nickel, grade B. Reserve as listed 300 to 520 pods. Assay 340 to 410 pods. Paid ' + cr(13_900) + ' on 7 Jan 2027. 36 pods taken out. Held by ' + game.name + '.',
     );
   });
 });

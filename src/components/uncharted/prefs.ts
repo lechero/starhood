@@ -1,6 +1,7 @@
 import { createEffect, createSignal } from 'solid-js';
 import { startPlaces, viewFace, viewKeys, type StartPlace, type ViewKey } from '~/components/ship/view-tools';
-import { setHours24 } from '~/lib/uncharted/port-clock';
+import { setHours24 } from '~/lib/uncharted/readings';
+
 
 // What the captain chose in Settings. It belongs to the browser and not to the
 // game: a restart keeps it, and no flight or counter reads it. The unit of

@@ -218,11 +218,13 @@ export function FlightTime(props: {
   const ms = createMemo(() => unixMsFromJd(props.status.jd));
   // Match the nearest second shown ashore, including Julian date roundoff at midnight.
   const second = createMemo(() => props.dayClock ? Math.round(ms() / 1000) : Math.floor(ms() / 1000));
-  const clock = createMemo(() => {
+  const clock = createMemo((): ReturnType<NonNullable<DeckProfile['dayClock']>> | { iso: string; label: string; turn: undefined; date?: undefined } => {
     if (props.dayClock) return props.dayClock(second());
     const iso = new Date(second() * 1000).toISOString();
     return { iso, label: iso.slice(11, 19), turn: undefined };
   });
+  // A game with its own way to write a date says it beside the clock. Aurora's decks write it in full.
+  const stamp = () => clock().date;
   const scale = () => {
     if (rate()) return rateLabel(rate());
     if (!running()) return atPort() ? 'Auto · 1×' : 'Auto';
@@ -292,8 +294,8 @@ export function FlightTime(props: {
       <button
         class="am-clock"
         aria-label="Flight clock settings"
-        aria-description={clock().label + ' UTC'}
-        title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale() + ' · ' + clock().iso.slice(0, 10)}
+        aria-description={stamp() ? stamp() + ' ' + clock().label : clock().label + ' UTC'}
+        title={(props.owner ?? 'Flight') + ' · ' + state() + ' · ' + scale() + ' · ' + (stamp() ?? clock().iso.slice(0, 10))}
         aria-expanded={props.expanded ? 'true' : 'false'}
         onClick={() => props.expand?.()}
       >
@@ -340,7 +342,7 @@ export function FlightTime(props: {
       <Show when={props.expanded || fan()}>
         <div class="sd-clock-settings" inert={!props.expanded}>
           <time datetime={clock().iso} title="Simulation time in UTC">
-            <small>{clock().iso.slice(0, 10)} · UTC</small>
+            <small>{stamp() ?? clock().iso.slice(0, 10) + ' · UTC'}</small>
             <Show when={!fan()}>{clock().label}</Show>
           </time>
           <p class="am-rate-state">

@@ -21,7 +21,7 @@ describe('the prospecting desk', () => {
     const { id, seed } = good, rock = rockOf(id)!;
     let game = plotted([id], seed);
     expect(step(game, id)).toBe('Drones');
-    expect(at(game, id)).toMatchObject({ picking: true, main: { move: 'sound', label: 'Land three drones · 2 h', spots: [0, 1, 2] }, other: { move: 'core', label: 'Core it blind · 4 h' } });
+    expect(at(game, id)).toMatchObject({ picking: true, main: { move: 'sound', label: 'Land three drones · 2h', spots: [0, 1, 2] }, other: { move: 'core', label: 'Core it blind · 4h' } });
     expect(at(game, id).main!.hold).toBeUndefined();
 
     const out = ok(sound(game, id, at(game, id).main!.spots!));
@@ -29,7 +29,7 @@ describe('the prospecting desk', () => {
 
     game = heard(game, id, [0, 1, 2]);
     expect(step(game, id)).toBe('Core');
-    expect(at(game, id).main).toMatchObject({ move: 'core', label: 'Take a core · 2 h' });
+    expect(at(game, id).main).toMatchObject({ move: 'core', label: 'Take a core · 2h' });
     expect(at(game, id).says).toMatch(/^I hear .* of .* pods.*The drill knows where to go now\.$/);
 
     game = cored(game, id);
@@ -76,13 +76,13 @@ describe('picking the signs', () => {
     expect(landing(after, id)).toEqual([]);
     // The drones can still go on, and then to what is left.
     expect(at(after, id).other).toMatchObject({ move: 'sound', spots: bestSpots(after, id) });
-    expect(at(after, id).other!.label).toMatch(/^Land (one|two|three) more · 2 h$/);
+    expect(at(after, id).other!.label).toMatch(/^Land (one|two|three) more · 2h$/);
   });
   it('adds and drops one at a tap, and a fourth takes the place of the last', () => {
     expect(pickSign([0, 1, 2], 1)).toEqual([0, 2]);
     expect(pickSign([0, 2], 3)).toEqual([0, 2, 3]);
     expect(pickSign([0, 1, 2], 3)).toEqual([0, 1, 3]);
-    expect(at(game, id, [3]).main).toMatchObject({ label: 'Land one drone · 2 h', spots: [3] });
+    expect(at(game, id, [3]).main).toMatchObject({ label: 'Land one drone · 2h', spots: [3] });
     expect(at(game, id, []).main!.hold).toMatch(/Pick a sign/);
   });
   it('drops a sign that has been tried meanwhile', () => {

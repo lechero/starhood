@@ -5,6 +5,7 @@ import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type U
 import { dateOf, USUAL_JD } from './towns';
 import { cr, DAY, daysOf, did, no, roll, type Did, type Game } from './types';
 import { keepSay, leaving } from './way-station';
+import { left } from './readings';
 
 // A captain with money to spare buys an old ship at a balance point, has her
 // towed to a hull works, and says there what is to be made of her. From then on
@@ -142,15 +143,14 @@ export const perDay = (ship: Pick<OldShip, 'hull' | 'use'>) =>
 export type Stage = 'tow' | 'waiting' | 'works' | 'working';
 export const stageOf = (game: Pick<Game, 'at'>, ship: OldShip): Stage =>
   working(game, ship) ? 'working' : ship.use ? 'works' : ship.due > game.at ? 'tow' : 'waiting';
-const daysTo = (game: Pick<Game, 'at'>, at: number) => daysOf(Math.max(1, Math.ceil((at - game.at) / DAY)));
 /** Where she is and what she does, in a line. */
 export function shipWord(game: Pick<Game, 'at'>, ship: OldShip) {
   const works = wayStation(ship.works)!.name;
   const stage = stageOf(game, ship);
-  if (stage === 'tow') return 'In tow to ' + works + ', ' + daysTo(game, ship.due);
+  if (stage === 'tow') return 'In tow to ' + works + ', ' + left(ship.due - game.at);
   if (stage === 'waiting') return 'Waits at ' + works + ' for your orders';
   if (stage === 'works')
-    return 'Being made into ' + madeInto(ship.use!) + ' at ' + works + ', ' + daysTo(game, ship.ready!);
+    return 'Being made into ' + madeInto(ship.use!) + ' at ' + works + ', ' + left(ship.ready! - game.at);
   return uses[ship.use!].name + ' · ' + cr(perDay(ship)) + ' a day';
 }
 const put = (game: Game, ship: OldShip): Game => ({

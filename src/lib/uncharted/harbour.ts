@@ -9,6 +9,7 @@ import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
 import { magpie } from './ship';
 import { answer, say } from './words';
+import { tonnes } from './readings';
 
 // The harbour office: fuel, provisions, the berth and the ship's papers.
 // Fuel is not free here. Every number shown is the number that is booked.
@@ -56,7 +57,7 @@ export function fillQuote(game: Game, perTonne: number, fuelKg: number, wantKg =
 export function buyFuel(game: Game, town: TownId, kg: number): Did {
   if (kg <= 0) return no(answer(game, town, 'harbour', 'full', 'The tanks are full.'));
   const cost = fuelCost(town, kg);
-  const paid = pay(game, 'Fuel', say.booking('fuel', { tonnes: (kg / 1000).toFixed(1), town: towns[town].name }), cost, answer(game, town, 'harbour', 'fuel', (kg / 1000).toFixed(1) + ' t aboard for ' + cr(cost) + '.'));
+  const paid = pay(game, 'Fuel', say.booking('fuel', { fuel: tonnes(kg), town: towns[town].name }), cost, answer(game, town, 'harbour', 'fuel', tonnes(kg) + ' aboard for ' + cr(cost) + '.'));
   return 'no' in paid ? no(answer(game, town, 'harbour', 'short', paid.no)) : paid;
 }
 
@@ -147,7 +148,7 @@ export function departureBill(game: Game, to: TownId, fuelKg: number) {
   const all: BillRow[] = [
     { what: 'berth', label: 'Docking fees', cost: berth },
     { what: 'wages', label: 'Crew wages', cost: wages },
-    { what: 'fuel', label: 'Fuel · ' + (kg / 1000).toFixed(1) + ' t', cost: fuelCost(from, kg) },
+    { what: 'fuel', label: 'Fuel · ' + tonnes(kg), cost: fuelCost(from, kg) },
     { what: 'stores', label: 'Food · ' + daysOf(stores.days), cost: stores.cost },
   ];
   return {

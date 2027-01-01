@@ -203,7 +203,7 @@ export function buyClaim(game: Game, id: string): Did {
   const paid = pay(game, 'Claim', say.booking('deed', { site: s.name }), price);
   if ('no' in paid) return no(answer(game, game.call?.town, 'claims', 'short', paid.no));
   return did(
-    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price, taken: 0, state: 'held', ...(loose ? { loose } : {}) }] },
+    { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), at: game.at, price, taken: 0, state: 'held', ...(loose ? { loose } : {}) }] },
     answer(game, game.call?.town, 'claims', 'claim', s.name + ' is yours for ' + cr(price) + '. The deed puts it on your chart.' + (loose ? ' No registrar has a record of it.' : '')),
   );
 }

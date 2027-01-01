@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { companion } from '~/lib/flight/maneuvers';
 import { transferTimes, type Course } from '~/lib/flight/navigation';
 import { pipPortrait } from '~/lib/uncharted/faces';
@@ -11,6 +10,7 @@ import { findPaths, hopDrives, hopSays, pipSays, pipsPick, type FlightPath, type
 import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Icon } from './icons';
+import { span, tonnes } from '~/lib/uncharted/readings';
 import './flight-paths.css';
 
 /** One colour for a path, on its card and on the chart. */
@@ -22,8 +22,6 @@ const looks: Record<PathKind, { name: string; ink: string; icon: (course: Course
   window: { name: 'Better day', ink: '#ffdd97', icon: () => <Glyph name="calendar" size={16} /> },
   sling: { name: 'Slingshot', ink: '#e7a8ff', icon: (course) => <i class="sd-planet" data-id={companion(course.origin, course.target)} /> },
 };
-const short = (seconds: number) => duration(seconds).split(' ').slice(0, 2).join(' ');
-const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';
 
 interface Card {
   key: string;
@@ -42,7 +40,7 @@ interface Card {
 /** One card for each way to fly, and Pip's word on the one under the pointer. */
 function Cards(props: { cards: Card[]; hop?: boolean; blocked: boolean; over: (key?: string) => void; told?: string }) {
   const share = (part?: number) => (part === undefined ? '8%' : Math.max(5, 100 * part) + '%');
-  const said = (card: Card) => [card.name, ...(card.seconds ? [short(card.seconds), tonnes(card.fuelKg!)] : ['calculating']), ...(card.pick ? ['Pip’s pick'] : [])].join(' · ');
+  const said = (card: Card) => [card.name, ...(card.seconds ? [span(card.seconds), tonnes(card.fuelKg!)] : ['calculating']), ...(card.pick ? ['Pip’s pick'] : [])].join(' · ');
   return (
     <section class="uc-paths" data-hop={props.hop} aria-label="Pip’s flight paths">
       <div role="group" aria-label="Flight paths" onPointerLeave={() => props.over()}>
@@ -54,7 +52,7 @@ function Cards(props: { cards: Card[]; hop?: boolean; blocked: boolean; over: (k
             <span>{card().icon}</span>
             <strong>{card().name}</strong>
             <i aria-hidden="true" style={{ '--out': share(card().burns?.[0]), '--in': share(card().burns?.[1]) }} />
-            <b>{card().seconds ? short(card().seconds!) : '···'}</b>
+            <b>{card().seconds ? span(card().seconds!) : '···'}</b>
             <small>{card().seconds ? tonnes(card().fuelKg!) : ''}</small>
             <Show when={card().pick}><img src={pipPortrait} alt="" width="20" height="20" /></Show>
           </button>

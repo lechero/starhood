@@ -1,6 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { FlightProfile } from './FlightProfile';
 import { ArrivalPicker } from './ArrivalPicker';
 import type { Body } from '~/lib/astro/types';
@@ -8,6 +7,7 @@ import { companion, MAX_NODES, type BurnPlan, type Maneuver } from '~/lib/flight
 import { lagrangePoint } from '~/lib/flight/lagrange';
 import { norm, type Course, type Result, type TransferTimes } from '~/lib/flight/navigation';
 import { engineAim } from '~/lib/flight/terminal';
+import { span, tonnes } from '~/lib/uncharted/readings';
 import './maneuvers.css';
 
 export interface EditorProps {
@@ -80,7 +80,7 @@ function Departure(props: EditorProps) {
         </div>
       </Show>
       <div class="uc-exit-info">
-        <strong>{props.blocked ? 'Exit pending' : wait() > 0 ? 'Wait ' + duration(wait()) : 'Depart now'}</strong>
+        <strong>{props.blocked ? 'Exit pending' : wait() > 0 ? 'Wait ' + span(wait()) : 'Depart now'}</strong>
         <Show when={vector()} fallback={<span>{start()} at top</span>}>{v =>
           <span><i>Burn</i> {v().angle}° from <em>prograde</em></span>
         }</Show>
@@ -175,7 +175,7 @@ export function ManeuverEditor(props: EditorProps) {
               <span>{Math.round(pass().altitude).toLocaleString('en-US')} km · {pass().turn.toFixed(1)}° turn</span>
               <Show when={reference()} fallback={<b>Auto injection</b>}>{prior =>
                 <b title="Fuel compared with the direct flight">{props.course.fuelUsed > prior().fuel ? '+' : '−'}
-                  {(Math.abs(props.course.fuelUsed - prior().fuel) / 1000).toFixed(2)} t vs direct</b>
+                  {tonnes(Math.abs(props.course.fuelUsed - prior().fuel))} vs direct</b>
               }</Show>
             </div>
           }</Show>
@@ -189,14 +189,14 @@ export function ManeuverEditor(props: EditorProps) {
           <div class="uc-node">
             <div class="uc-node-head">
               <strong>Burn {index() + 1}</strong>
-              <span>{!props.blocked && time() !== undefined ? 'T+' + duration(time()! - props.course.departure) : '—'}</span>
+              <span>{!props.blocked && time() !== undefined ? 'T+' + span(time()! - props.course.departure) : '—'}</span>
               <button onClick={() => { update(nodes().filter((_, i) => i !== index())); select('profile'); }}>Remove</button>
             </div>
             <Slider label="Position" min={Math.round(100 * (nodes()[index() - 1]?.at ?? 0)) + 1}
               max={Math.round(100 * (nodes()[index() + 1]?.at ?? 1)) - 1} step={1} value={Math.round(n().at * 100)}
               readout={Math.round(n().at * 100) + '%'} set={x => edit({ at: x / 100 })} />
             <Slider label="Duration" min={10} max={1200} step={10} value={n().seconds}
-              readout={duration(n().seconds)} set={seconds => edit({ seconds })} />
+              readout={span(n().seconds)} set={seconds => edit({ seconds })} />
             <Slider label="Thrust" min={0.05} max={props.drive} step={0.05} value={n().g}
               readout={n().g.toFixed(2) + ' G'} set={g => edit({ g })} />
             <Slider label="Off course" min={-180} max={180} step={5} value={n().angle}
@@ -207,8 +207,8 @@ export function ManeuverEditor(props: EditorProps) {
       </Show>
       <Show when={!props.blocked}>
         <div class="uc-match"><span>✓ {props.approach ? solved[props.approach.kind] : 'Speed matched'}</span><b>{tab() === 'profile'
-          ? 'Wait ' + duration(props.course.departure - props.course.samples[0].elapsed)
-          : 'Brake ' + duration(props.course.arrival - props.course.brake)}</b></div>
+          ? 'Wait ' + span(props.course.departure - props.course.samples[0].elapsed)
+          : 'Brake ' + span(props.course.arrival - props.course.brake)}</b></div>
       </Show>
     </div>
   );

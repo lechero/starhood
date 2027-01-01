@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Wherever a wait can be cut short, the key has this name and is silver. The key for the next step is always the gold one. With nothing under way the key is dim and opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right counts twelve hours, or 24 if you choose so in **Settings**. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Wherever a wait can be cut short, the key has this name and is silver. The key for the next step is always the gold one. The key stands under the clock aboard and ashore. With nothing under way it is dim and opens the duration picker. On a phone it then leaves its place to the chart. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
 
 During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see silver launches and amber landings. These civilian shuttles fly independently of your own. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
@@ -41,7 +41,7 @@ A desk looks like a counter ashore. Whoever works there says what matters on the
 
 While berthed, the station’s departments fan out around the ship controls. Each pod shows its keeper or the local facility. A gold light marks work waiting for you. Tap a pod or a key and the fan folds in, then opens again as a full ring for that place alone. Its pods are what you can do there, each with the figure that matters, such as the fuel aboard or the jobs posted. Tap one to go straight to it, or the gold key in the middle to walk in at the front. The round keys at the foot of the ring go to the next department on either side, or to the next desk of your own. The ship button, now an arrow, and **Esc** lead back to the fan. A tap on the chart beside the ring closes it all. In the ring of **Navigation** the port you looked at stays picked: the key beside Pip carries its name and opens its course. On a keyboard the arrow keys go round the ring, and **1** to **9** pick a pod. Tap the curved divider or the space between the inner controls to enlarge them. Tap again to bring the departments forward. The last pod, **Nearby**, lists everyone at the berths and in the same orbit. The harbour button beside Pip, or **Go ashore** on that board, opens the station overview, with **Street**, **Decks**, **Convoy** and **Shuttles** on the inner ring.
 
-Three keys at the top right belong to the chart: **View**, **Settings** and the full view. **View** opens your own tools on one arc, up to five of them, and **More** for the rest. It starts with **Look**, the view angle, **Paths**, **Names** and **Grid**. The angle reads **Tilt** or **Top**. Tap it to change between them. What is switched on stays lit, and the menu stays open so you can compare. A dim tool cannot be used from here. Tap it to hear why. The reading in the middle names the zoom level and its range. Tap it to choose an exact one, or a place such as **Orbit** or **Route**. The places themselves stand on the zoom rail beside the menu. With a keyboard, **Tab** goes from **View** to the zoom level, along the tools and on to **Settings**.
+Three keys at the top right belong to the chart, aboard and ashore: **View**, **Settings** and the full view. Ashore the settings open over the counter and leave it as it was. **View** opens your own tools on one arc, up to five of them, and **More** for the rest. It starts with **Look**, the view angle, **Paths**, **Names** and **Grid**. The angle reads **Tilt** or **Top**. Tap it to change between them. What is switched on stays lit, and the menu stays open so you can compare. A dim tool cannot be used from here. Tap it to hear why. The reading in the middle names the zoom level and its range. Tap it to choose an exact one, or a place such as **Orbit** or **Route**. The places themselves stand on the zoom rail beside the menu. With a keyboard, **Tab** goes from **View** to the zoom level, along the tools and on to **Settings**.
 
 **Look** turns the view from one place towards another, such as from the Moon towards Earth or from Earth towards the Sun. The bar under the header names both ends. Choose either one from its list, or tap the arrows to look back the other way. The place you look from stays in the middle, so the view turns and zooms about it. The place you look at rests on the horizon in front of the stars, however far away it is. Drag to look around, then tap the eye to turn back. **×** returns to your own ship. A raider encounter takes over the view, and the look is back once it is over. You can also tap a world, station, ship or the Sun on the chart and choose **Look at** on its card. **Look from** puts a place in the middle and looks out from there, and **Orbit** centres the chart on a world.
 
@@ -53,13 +53,13 @@ On a phone or tablet the zoom rail runs all the way from the tools down to the c
 
 The round key below the zoom rail switches between top down and perspective. Its icon is a sheet of the chart, lying flat or tipped back, as you see it now. When the view has been moved away from its middle, the key turns into a gold target. The first tap then brings the view back, and the next one changes the angle. From above, a look widens until both ends show. In perspective it closes in on the place you look from. On your own ship’s chart the zoom level stays as it was, and perspective looks towards the Sun, or towards your destination while you are under way. Hold **Shift** and drag, or hold **Shift** with the arrow keys, to slide the chart across the view. The gold target brings it back to the middle, at the same angle and zoom.
 
-On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. The boards aboard open as a low sheet too, with the ship in view above them. Pip’s advice stands under every counter, with a key when the next step is somewhere else. The bottom strip shows your credits, fuel and days of food. Tap the corners icon for a closer look at the room.
+On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. The boards aboard open as a low sheet too, with the ship in view above them. In landscape a board or a counter lies over her name and leaves the three keys at the top right free. Pip’s advice stands under every counter, with a key when the next step is somewhere else. The bottom strip shows your credits, fuel and days of food. Tap the corners icon for a closer look at the room.
 
 The ship button stays at the bottom center on every screen, aboard, ashore and over an open counter, and its menu opens around it. While a board is open the button puts it away and brings the ring of stations. A list fades out at its edge while there is more to scroll to.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
-Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. Going back is the same everywhere: the back arrow and **Esc** take one step, to where you came from, and so does the ship button on a ring. A counter or a desk opened from a ring goes back to that ring, then to the fan, then to the deck. One opened from the street or a deck plan goes back there, even after reloading in a room. **×** always goes straight to the deck. **Enter** is Pip’s key there as well. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
+Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. Going back is the same everywhere: the back arrow and **Esc** take one step, to where you came from, and so does the ship button on a ring. A counter or a desk opened from a ring goes back to that ring, then to the fan, then to the deck. One opened from the street or a deck plan goes back there, even after reloading in a room. Settings and the view tools lie over all of that, so a step back closes them first. **×** always goes straight to the deck, from a department, the street, a deck plan and the centre of the overview. On the course sheet **×** closes the burn planner, and then the sheet. **Enter** is Pip’s key there as well.
 
 ### Supplying the station
 
@@ -132,7 +132,7 @@ For exact times choose **Simple**, then tap **Burn**, **Coast** or **Brake**. Sw
 
 Plot a direct transfer from a station or the starting yard. Tap **Windows** beside **Target**. Try **24 h** for a Moon crossing or look up to **90 d** ahead for a planetary transfer. The search keeps your cargo, fuel, thrust, manual burn settings, exit and arrival choice. Reserved convoys have their own departure window.
 
-Tap **Cheapest**, **Earliest** or **Least fuel** to select the best matching sample. The timeline lists departure times in UTC, including the wait to reach the chosen orbit exit. Tap a time or use the arrow keys to preview that route on the main chart. **Refine** checks closer intervals around the selected slot. Green marks the best eligible flight. Coral marks a late, blocked or unsolved route. Select it to see why.
+Tap **Cheapest**, **Earliest** or **Least fuel** to select the best matching sample. The timeline lists departure times by your own clock, including the wait to reach the chosen orbit exit. Tap a time or use the arrow keys to preview that route on the main chart. **Refine** checks closer intervals around the selected slot. Green marks the best eligible flight. Coral marks a late, blocked or unsolved route. Select it to see why.
 
 **Earliest** counts the wait. The cost estimate includes fuel and provisions at the departure port’s rates, plus wages for the wait and flight. Check the deadline for the first loaded delivery due at that berth. The chart previews the selected route. **Use window** keeps it and **Back** restores your previous plot. The clock stays paused until **Execute**. Use **Clear** to remove the scheduled wait. To do local work first, leave the planner and check again when you return.
 
@@ -1279,6 +1279,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | What a save holds | `types.ts` and `save.ts` |
 | The tables of this guide | `guide.ts`. A test in each subject fails when a table here and the game disagree |
 | The captains of the balance script | `sim.ts` |
+| How a duration, a weight of fuel, a date or a time is written | `readings.ts`, and nowhere else. See [Figures and dates](#figures-and-dates) |
 | The Δv star and the drawn letters in the header, on the welcome and over the opening card | `src/components/ui/brand.tsx`, drawn from `src/components/home/logo.ts`, and `brand.css`. VOID is cast in silver, MOGUL in gold, and the deck wears the same two metals: gold for what is chosen, what goes on and what it pays, silver for the rest. Blue is left to readings such as sensor layers and the speed arrow. `palette.test.ts` keeps the sheets to it |
 | One step back | `step-back.ts`, for **Esc**, the back arrows and the ship’s key alike. `play.ts` remembers the ring a counter or a board was opened from, and `focus.ts` moves the keyboard along |
 | How things open and close | `motion.css` has the only timings, and how a board, a card or a counter comes in. `motion.test.ts` keeps other sheets from bringing their own |
@@ -1291,6 +1292,42 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Outside views in `public/uncharted/ports` | Keep `scripts/uncharted-pictures.ts` and `scripts/uncharted-pictures-page.ts` for the nine arrivals. Use `--only=ports` to refresh them |
 
 The retired 3D rooms remain available as studies through the same picture scripts with an explicit `--out` folder outside the game. The default output skips those rooms. Keep `scripts/uncharted-people.ts` and `scripts/uncharted-people-page.ts` for looking at the earlier 3D busts. By default they write studies to temporary storage so they cannot overwrite the painted faces. The game loads neither 3D study when a captain goes ashore.
+
+## Figures and dates
+
+Every figure on the page comes from `readings.ts`. One thing has one short form
+and one long form, whatever board it stands on.
+
+| What | Form | Where | Function |
+| --- | --- | --- | --- |
+| How long something takes | 9m 49s, 27h 43m, 24d 16h | Pods, keys, chips, tables, bars | `span` |
+| Time still to go | 45s, 1h 20m, 3d 4h | Countdowns in the same places | `left` |
+| A duration in a sentence | 45 minutes, 2 hours 12 minutes, 28 hours, 44 days | Pip, the keepers, the crew, the log | `spoken` |
+| Fuel | 9.0 t, and 35 kg under a tenth of a tonne | Everywhere | `tonnes` |
+| Fuel in the tank | 9.0 / 12.0 t | Gauges | `tank` |
+| A day | 26 Jan, and Mar 2028 from half a year away | Deadlines and news | `date`, `dateAt` |
+| A day with its time | 26 Jan 6:16 PM, or 26 Jan 18:16 | Arrivals, departures, the log | `moment`, `momentAt`, `momentOfJd` |
+| A day with its year | 26 Jan 2027 | Deeds | `datedAt` |
+
+- The short form has the two largest units. Days begin at two of them, so a
+  crossing reads 27h 43m and not 1d 3h. A unit that is nought is left out.
+- What is still to go and what is said in a sentence are rounded up. Nobody is
+  told 2 hours and then waits longer.
+- Fuel has one decimal. What she has aboard is rounded down and what a flight
+  needs is rounded up, so the two never look alike when it is not enough.
+- Stores and the days a contract allows are counted in whole days: 110 days in
+  words, 12d on a chip.
+- The time follows the clock chosen in **Settings**. There is no “UTC” beside
+  it, because the page has no other time. The day is never counted as “Day 1”.
+- At a buoy she is **Moored**, and **Docked** is for a port.
+
+The chart, the flight strip and the course come from the deck that Admiral
+uses too. They ask the profile for their wording: `figures` and `berth` in
+`src/lib/flight/deck-profile.ts`. A page that gives none gets `plainFigures` from
+`deck-figures.ts`, which is how Admiral reads.
+
+The prices, hours and days in the tables of this guide stand as they were set,
+so 72 hours there is “3 days” when Pip says it.
 
 ## Her style sheets
 

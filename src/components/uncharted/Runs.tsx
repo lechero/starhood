@@ -54,7 +54,7 @@ function RunCard(props: { game: Game; run: Run; better: boolean; pick: boolean; 
       <header>
         <img src={portPictures[props.run.to].small} alt="" />
         <div><strong>{to().name}</strong><small>{way()}</small></div>
-        <b title="Days under way">{Math.round(props.run.days)} d</b>
+        <b title="Days under way">{Math.round(props.run.days)}d</b>
       </header>
       <Show when={window()}>{(w) => (
         <p class="uc-run-window" data-open={w().open}>

@@ -1,6 +1,6 @@
 import { fileOf } from '~/components/encyclopedia/pictures';
 import type { CourseMark, DeckFrame } from '~/components/ship/deck-frame';
-import { duration, formatJd } from '~/lib/astro/format';
+
 import { lagrangePoint } from '~/lib/flight/lagrange';
 import { designFor, facilityKey, stationOf, type Design, type Port } from '~/lib/flight/ship-stations';
 import { spotName, wayPicture } from '~/lib/uncharted/anchorages';
@@ -8,6 +8,7 @@ import { destination } from '~/lib/uncharted/destinations';
 import type { Order } from '~/lib/uncharted/story-script';
 import { townOn } from '~/lib/uncharted/towns';
 import { DAY, type Game, type Job } from '~/lib/uncharted/types';
+import { left, span, momentOfJd } from '~/lib/uncharted/readings';
 
 /** Signing starts the clock. Comparing absolute voyage seconds includes
  * time spent loading, waiting in port and waiting for the burn. */
@@ -18,12 +19,12 @@ export function deliveryTiming(jobs: readonly Job[], mark: CourseMark, arrival: 
   const job = jobs.filter(j => j.loaded && !j.recipient && j.to === town.id).sort((a, b) => due(a) - due(b))[0];
   if (!job) return;
   const slack = due(job) - arrival;
-  const margin = slack === 0 ? 'At deadline' : duration(Math.ceil(Math.abs(slack))) + (slack < 0 ? ' late' : ' early');
+  const margin = slack === 0 ? 'At deadline' : (slack < 0 ? left(-slack) + ' late' : span(slack) + ' early');
   return {
     port: town.name,
     due: due(job),
-    deadline: formatJd(epoch + due(job) / DAY),
-    arrival: formatJd(epoch + arrival / DAY),
+    deadline: momentOfJd(epoch + due(job) / DAY),
+    arrival: momentOfJd(epoch + arrival / DAY),
     margin, late: slack < 0,
   };
 }

@@ -1,19 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { departureScan } from '~/engine/departure-scan';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { earthFrame, type Course, type Order, type Result } from '~/lib/flight/navigation';
 import { bestIndex, departureSequence, intervals, measure, refine, windowQuote, type Goal } from '~/lib/uncharted/launch-windows';
 import { cr, DAY, type Game } from '~/lib/uncharted/types';
 import { Icon } from './icons';
+import { moment, span, tonnes } from '~/lib/uncharted/readings';
 import './launch-windows.css';
 
-const dates = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
-});
-const span = (seconds: number) => duration(seconds).replace(/ 0[smh]$/, '');
-const kg = (n: number) => Math.round(n).toLocaleString('en-US') + ' kg';
 const goals = [
   { key: 'cost', label: 'Cheapest' },
   { key: 'arrival', label: 'Earliest' },
@@ -31,7 +26,7 @@ export function LaunchWindows(props: {
   const [results, setResults] = createSignal<(Result | undefined)[]>([]);
   const [failed, setFailed] = createSignal(false);
   const start = () => props.order.state.elapsed;
-  const stamp = (t: number) => dates.format(unixMsFromJd(props.order.epoch) + t * 1000).replace(',', '');
+  const stamp = (t: number) => moment(unixMsFromJd(props.order.epoch) + t * 1000);
   const baseline = createMemo(() => windowQuote(props.game, props.course, props.course, props.due));
   const goal = () => metric() ?? (baseline().cost === undefined ? 'fuel' : 'cost');
   const times = createMemo(() => range() ?? intervals(earthFrame(props.course) ? 1 : 30));
@@ -59,7 +54,7 @@ export function LaunchWindows(props: {
     const index = bestIndex(quotes(), key);
     if (index === undefined) return done() ? '—' : '…';
     const q = quotes()[index]!;
-    return key === 'cost' ? cr(q.cost!) : key === 'fuel' ? kg(q.fuelUsed) : span(q.arrival - start());
+    return key === 'cost' ? cr(q.cost!) : key === 'fuel' ? tonnes(q.fuelUsed) : span(q.arrival - start());
   };
   // Don't move the route with every worker reply. A pilot's pick wins
   // even when a better result comes in at the end of a scan.
@@ -92,7 +87,7 @@ export function LaunchWindows(props: {
     observer.observe(sheet);
     return () => observer.disconnect();
   });
-  const value = (n: number) => goal() === 'arrival' ? span(n - start()) : goal() === 'fuel' ? kg(n) : cr(n);
+  const value = (n: number) => goal() === 'arrival' ? span(n - start()) : goal() === 'fuel' ? tonnes(n) : cr(n);
   const delta = () => {
     const q = pick();
     if (!q) return '';
@@ -121,7 +116,7 @@ export function LaunchWindows(props: {
       <div class="uc-horizons" role="group" aria-label="Look ahead">
         <For each={[1, 7, 30, 90]}>{days =>
           <button aria-pressed={!times()[0] && times()[end()] === days * DAY ? 'true' : 'false'}
-            onClick={() => search(intervals(days))}>{days === 1 ? '24 h' : days + ' d'}</button>
+            onClick={() => search(intervals(days))}>{span(days * DAY)}</button>
         }</For>
         <button disabled={!closer()} aria-label="Refine around selected window" onClick={() => search(closer()!)}>
           <Glyph name="focus" size={14} />Refine
@@ -136,14 +131,14 @@ export function LaunchWindows(props: {
         }</For>
       </div>
       <div class="uc-window-axis">
-        <span>Departure · UTC</span><span>{span(step())} steps</span><span>{metricLabel()}</span>
+        <span>Departure</span><span>{span(step())} steps</span><span>{metricLabel()}</span>
       </div>
       <div class="uc-timeline" role="group" aria-label="Preview a departure" ref={timeline}>
         <For each={sequence()}>{(i, index) => {
           const quote = () => quotes()[i];
           return (
             <button disabled={!results()[i]} aria-pressed={selected() === i ? 'true' : 'false'}
-              aria-label={`Preview departure ${slot(i)} UTC · ${metricLabel()} ${amount(i)} ${outcome(i)}`.trim()}
+              aria-label={`Preview departure ${slot(i)} · ${metricLabel()} ${amount(i)} ${outcome(i)}`.trim()}
               data-warn={!!quote()?.blocked || quote()?.late || !!results()[i] && !quote()}
               data-best={done() && best() === i} onClick={() => setFocus(i)}
               onKeyDown={e => {
@@ -173,7 +168,7 @@ export function LaunchWindows(props: {
           <div class="uc-window-facts">
             <span><Glyph name="clock" size={13} />{q().wait ? span(q().wait) : 'Now'}</span>
             <span><Glyph name="rocket" size={13} />{span(q().seconds)}</span>
-            <span><Icon name="fuel" size={14} />{kg(q().fuelUsed)}</span>
+            <span><Icon name="fuel" size={14} />{tonnes(q().fuelUsed)}</span>
           </div>
           <Show when={q().expenses}>{expenses =>
             <details>
@@ -191,7 +186,7 @@ export function LaunchWindows(props: {
       <Show when={pick()} fallback={<span>{error() ?? (failed() ? 'Search interrupted.' : 'Calculating transfer…')}</span>}>{q => <>
         <div class="uc-window-dates">
           <span>Depart<b>{stamp(q().departure)}</b></span>
-          <span>UTC<Glyph name="right" size={15}/></span>
+          <span><Glyph name="right" size={15}/></span>
           <span>Arrive<b>{stamp(q().arrival)}</b></span>
         </div>
         <Show when={q().blocked || q().margin !== undefined}>

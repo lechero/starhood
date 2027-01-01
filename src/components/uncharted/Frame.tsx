@@ -18,7 +18,7 @@ import { isBeltPlace, seenKm, standAt } from '~/lib/uncharted/belt-chart';
 import { clustersAt, looking, lookHold, reachHere, startLook } from '~/lib/uncharted/belt-scout';
 import { reachStep, scoutLure, type ScoutStep } from '~/lib/uncharted/scout-advice';
 import type { RailStop } from '~/engine/admiral-zoom';
-import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
+import { answerSignal, cameAboard, castOffHold, massOf, wentAshore } from '~/lib/uncharted/game';
 import { freePods, goodsNames, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
 import { fuelFor } from '~/lib/flight/fuel';
@@ -58,7 +58,7 @@ import { portStop } from '~/lib/uncharted/port-clock';
 import { ShipDesk, type DeskTab } from './ShipDesk';
 import { BenchPage, CrewPage, HelmPage, HoldPage, JobsPage, NewsPage, ShipPage, StoryPage, TacticalPage } from './ShipPages';
 import { Icon } from './icons';
-import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
+import { stepInside, usePlay, type BoardId, type Ui } from './play';
 import { useBack } from './step-back';
 import { Town } from './Town';
 import { rumourTarget } from '~/lib/uncharted/destinations';
@@ -94,6 +94,7 @@ import type { WayTab } from './way-tabs';
 import { localRuns, shuttleHold } from '~/lib/uncharted/shuttle';
 import { bestPlan, netOf, planFor } from '~/lib/uncharted/shuttle-plan';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import { left, dateAt, spoken, tonnes } from '~/lib/uncharted/readings';
 import './bridge.css';
 import './flow.css';
 
@@ -168,7 +169,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       return (flight.hardDock ? 'Docking with ' : 'Meeting ') + flight.name;
     }
     const to = status.course && status.course.arrival > now() ? status.course.target : undefined;
-    if (to) return 'Bound for ' + worldName(to) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
+    if (to) return 'Bound for ' + worldName(to) + ' · ' + left(status.course!.arrival - now()) + ' to go';
     const stop = mooredAt(g);
     if (stop) return 'Moored at ' + stop.name;
     const reach = reachHere(g);
@@ -218,7 +219,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     const at = (page?: WayTab) => () => { ui().setWayPage(page); ui().setBoard('way'); };
     const services = at('supplies');
     if (g.busy) return {
-      label: 'Skip ahead', title: g.busy.what, skip: true, hint: g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go.', run: skipOn,
+      label: 'Skip ahead', title: g.busy.what, skip: true, hint: g.busy.what + ', ' + spoken(g.busy.until - now()) + ' to go.', run: skipOn,
     };
     const [trial] = readyHere(g, stop);
     if (trial) return {
@@ -271,7 +272,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     if (scouting) return scout(scouting);
     if (runsOf(g).length || !here) return;
     if (g.busy && !forHere(g).length) return {
-      label: 'Skip ahead', title: g.busy.what, skip: true, hint: pipStop(g)?.past ? busyStep(g)!.text : g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go. All hands are on it.',
+      label: 'Skip ahead', title: g.busy.what, skip: true, hint: pipStop(g)?.past ? busyStep(g)!.text : g.busy.what + ', ' + spoken(g.busy.until - now()) + ' to go. All hands are on it.',
       run: skipOn,
     };
     const reserved = g.convoy;
@@ -369,7 +370,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       if (fuel() < fuelKg || daysAboard(g) < days) {
         return {
           label: 'Harbour office', title: 'Stock up for ' + towns[job.to].name,
-          hint: 'I’d allow ' + fuelKg.toLocaleString('en-US') + ' kg of fuel and ' + daysOf(days) + ' of stores. Let’s visit the harbour office.',
+          hint: 'I’d allow ' + tonnes(fuelKg, 'up') + ' of fuel and ' + daysOf(days) + ' of stores. Let’s visit the harbour office.',
           run: () => ashore('harbour'),
         };
       }
@@ -522,7 +523,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (waiting) {
       const { burn, fit } = waiting;
       const out = runsOf(game()).length + planFor(game(), outlook.here()).length;
-      const word = 'We burn in ' + hoursLeft(burn - now()) + ', Captain. ';
+      const word = 'We burn in ' + spoken(burn - now()) + ', Captain. ';
       if (fit.length) return { label: 'Shuttles', title: 'Plan the shuttles',
         hint: word + (fit.length === 1 ? 'One shuttle run fits' : fit.length + ' shuttle runs fit') + ' before that, for ' + cr(fit.reduce((n, run) => n + netOf(run), 0)) + '.', run: () => board('earn', false) };
       if (out) return { label: 'Shuttles', title: 'View the shuttles', hint: word + 'Every boat is home before that.', idle: true, run: () => board('earn', false) };
@@ -561,13 +562,13 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, idle: true, run: toggleCourse };
     const call = outlook.rush();
     if (call && call.slot !== heard() && !led(game())) return { label: 'Rush call', title: 'Answer the rush call',
-      hint: call.client.name + ' needs a boat in a hurry: ' + call.load + ', for ' + cr(call.net) + '. The call stands for another ' + hoursLeft(call.by - now()) + '.',
+      hint: call.client.name + ' needs a boat in a hurry: ' + call.load + ', for ' + cr(call.net) + '. The call stands for another ' + spoken(call.by - now()) + '.',
       run: () => { setHeard(call.slot); board('earn', false); props.ui.setAim(call.slot); } };
     const step = ways.action();
     if (step) return step;
     const g = game();
     const run = runsOf(g)[0];
-    const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + (g.plan?.length ? ', with ' + many(g.plan.length, 'more run') + ' booked behind it.' : '. I’ll track the flight.') :
+    const hint = run ? 'The shuttle is out for another ' + spoken(run.until - now()) + (g.plan?.length ? ', with ' + many(g.plan.length, 'more run') + ' booked behind it.' : '. I’ll track the flight.') :
       g.busy ? g.busy.what + '. Use Skip ahead to reach the next event.' :
       ways.where() + '. ' + (g.inPort ? 'Choose our next destination, Captain.' : 'I’ll keep an eye on our fuel and stores.');
     const reminder = convoyReminder(g);
@@ -597,7 +598,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const bound = () => ways.where().split(' · ');
   const shuttleSummary = () => {
     const runs = runsOf(game()), booked = game().plan?.length ?? 0;
-    return runs.length ? runs.length + ' flying · ' + (booked ? booked + ' booked' : hoursLeft(runs[0].until - now())) : undefined;
+    return runs.length ? runs.length + ' flying · ' + (booked ? booked + ' booked' : left(runs[0].until - now())) : undefined;
   };
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
@@ -697,9 +698,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   const calling = () => game().inPort ? game().hail && incomingHail(game()) : undefined;
   const seats = shipSeats(game);
   return (
-    <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
-      <Says word="dock" />
-      <Says word="first" when={chapterOf(game())?.n === 1} />
+    <>
+    {/* The bar of the chart stands in its place ashore as well: nobody goes back aboard to set a clock. */}
+    <Show when={!props.ui.watching() && !alongside(props.deck, true)}>
+      <Says word="bar" />
       <nav class="am-tools uc-bar" aria-label="Chart tools">
         <button
           data-tool="view"
@@ -727,6 +729,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <span>Settings</span>
         </button>
       </nav>
+    </Show>
+    <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
+      <Says word="dock" />
+      <Says word="first" when={chapterOf(game())?.n === 1} />
       <button
         class="am-fleet"
         data-tool="jobs"
@@ -741,9 +747,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <em title="Jobs in hand">{game().jobs.length}</em>
         </Show>
       </button>
-      <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock &&
-          (props.ui.skip() || (!props.deck.status().planning && portStop(game())))}>
+      {/* In port the clock is the same one aboard and ashore, with Skip ahead under it. */}
+      <Show when={game().inPort && !props.deck.preview() && !props.deck.status().passage?.hardDock}>
         <Says word="port-clock" />
+        <Says word="skip-key" when={!!portStop(game())} />
         <PortClock deck={props.deck} ui={props.ui} room={boardTitle()} />
       </Show>
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts" data-first={chapterOf(game())?.n === 1}>
@@ -765,7 +772,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           <Show when={!props.deck.preview()} fallback={
             <div class="sb-track uc-track uc-preview" role="status">
               <Glyph name="orbit" size={17} />
-              <small>Preview · {day(now())}</small>
+              <small>Preview · {dateAt(game(), now())}</small>
               <b>{props.deck.phaseLabel()}<Show when={mark()}>{target => ' → ' + previewDestination(target())}</Show></b>
             </div>
           }>
@@ -773,7 +780,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               <button class="sb-track-say" title={crossing() ? 'The course she is on' : 'What lies near'} onClick={() => crossing() ? toggleCourse() : reach() ? lookout() : board(orbit() ? 'near' : buoy() ? 'way' : 'ship', false)}>
                 <Icon name="hull" size={17} />
                 <span>
-                  <small>{day(now())}</small>
+                  <small>{dateAt(game(), now())}</small>
                   <b>{shuttleSummary() ?? bound()[0]}<Show when={!shuttleSummary() && bound()[1]}>{left => <i> · {left()}</i>}</Show></b>
                 </span>
               </button>
@@ -830,7 +837,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         {props.deck.leg()}
         <ShipKey
           open={props.deck.fan.open() && !ring()} toggle={turnKey} label={back() ? 'Back to the ship’s stations' : undefined}
-          berth={berth() ? [ways.where(), day(now()), cr(game().purse), shuttleSummary()].filter(Boolean).join(' · ') : undefined}
+          berth={berth() ? [ways.where(), dateAt(game(), now()), cr(game().purse), shuttleSummary()].filter(Boolean).join(' · ') : undefined}
           controls={ringed() ? 'uc-stations uc-keepers' : 'uc-stations'}
           hull={hull()} fuel={tank()}
         />
@@ -905,6 +912,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         />
       </div>
     </Show>
+    </>
   );
 }
 
@@ -942,12 +950,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     if (!/^Insufficient fuel\b/.test(error)) return;
     const to = townOn(props.deck.mark()?.world ?? '')?.id;
     const trip = to && to !== town() ? 'The trip to ' + towns[to].name : 'The crossing';
-    // The planner's own figure, for her load and this setting. It is rounded up and the tank down, so they never read the same.
-    const kg = needed && Math.ceil(fuelFor(needed, massOf(game()), drive) / 100) * 100;
+    // The planner's own figure, for her load and this setting.
+    const kg = needed && fuelFor(needed, massOf(game()), drive);
     return {
       to,
       drive,
-      word: trip + (kg ? ' takes ' + tonnes(kg) + ' at ' + drive + ' G.' : ' takes more than we carry.'),
+      word: trip + (kg ? ' takes ' + tonnes(kg, 'up') + ' at ' + drive + ' G.' : ' takes more than we carry.'),
       gentler: to && gentlerCrossing(game(), massOf(game()), town()!, to, drive, fuel()),
     };
   });
@@ -961,7 +969,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     };
     const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
     const { to, gentler: slow } = dry() ?? {};
-    const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg) + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
+    const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg, 'up') + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
     const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.deck.destinations()) };
     const stay: Way = { key: 'stay', icon: () => <Glyph name="close" size={18} />, title: 'Stay here', note: 'Forget this course.', run: drop(() => {}) };
     // Full tanks are the most she carries: more fuel is no answer then.
@@ -1325,6 +1333,10 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={!props.ui.watching() && props.ui.ashore() && town()}>
         {(here) => <Town deck={props.deck} ui={props.ui} town={here()} station={station()} />}
       </Show>
+      {/* Over the town: whatever the captain was doing there is still behind it. */}
+      <Show when={!props.ui.watching() && props.ui.ashore() && town() && props.ui.board() === 'settings'}>
+        <Settings deck={props.deck} ui={props.ui} />
+      </Show>
 
       <Show when={storyPage()}>
         {(card) => <StoryCard card={card()} game={game()} onContinue={carryOn} />}
@@ -1347,7 +1359,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
       <Show when={dry()}>
         <AskCard label="Not enough fuel" topic="Fuel" title={dry()?.gentler ? 'Not enough fuel at ' + dry()!.drive + ' G' : 'That’s further than our fuel will take us'} leave={() => dryWays().at(-1)!.run()}>
-          <p>{dry()?.word} We have {tonnes(Math.floor((fuel() + 1) / 100) * 100)} of {tonnes(s().tankKg)} aboard.</p>
+          <p>{dry()?.word} We have {tonnes(fuel(), 'down')} of {tonnes(s().tankKg)} aboard.</p>
           <Ways ways={dryWays()} />
         </AskCard>
       </Show>

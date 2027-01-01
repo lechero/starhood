@@ -2,10 +2,10 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { HelmApproachProps } from '~/components/ship/deck-frame';
 import { useDeckWord } from '~/components/ship/deck-words';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import type { Order, Result } from '~/lib/flight/navigation';
 import { ArrivalPicker } from './ArrivalPicker';
+import { span, tonnes } from '~/lib/uncharted/readings';
 
 export function HelmApproach(props: HelmApproachProps) {
   const [order, setOrder] = createSignal(() => props.order);
@@ -26,8 +26,8 @@ export function HelmApproach(props: HelmApproachProps) {
     const data = result();
     if (!data) return 'Solving approach…';
     if ('error' in data) return data.error;
-    return hold() ?? duration(data.course.arrival - data.course.samples[0].elapsed) + ' · ' +
-      Math.ceil(data.course.fuelUsed).toLocaleString('en-US') + ' kg fuel';
+    return hold() ?? span(data.course.arrival - data.course.samples[0].elapsed) + ' · ' +
+      tonnes(data.course.fuelUsed, 'up') + ' of fuel';
   };
   createEffect(order, request => {
     let worker: Worker | undefined;

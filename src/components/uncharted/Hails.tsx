@@ -1,14 +1,15 @@
 import { Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { goodsNames } from '~/lib/uncharted/goods';
 import { answerHail, channels, finishHail, incomingHail, plateBonus, replyHold, supplyDeal, type IncomingHail } from '~/lib/uncharted/hails';
 import { loadHours } from '~/lib/uncharted/jobs';
 import { standing } from '~/lib/uncharted/reputation';
-import { cr, type Did, type Game } from '~/lib/uncharted/types';
+import { HOUR, cr, type Did, type Game } from '~/lib/uncharted/types';
 import { CourseKey } from './CourseKey';
 import { usePlay, type Ui } from './play';
+import { left, span } from '~/lib/uncharted/readings';
 import './hails.css';
 
 type Frame = { deck: DeckFrame; ui: Ui };
@@ -56,14 +57,14 @@ export function HailCard(props: Frame) {
   };
   const hold = () => props.deck.preview() ? 'Leave preview to answer.' : replyHold(game(), call()!);
   const label = (c: IncomingHail) => c.kind === 'distress' ? 'I’m on my way' : c.kind === 'trade'
-    ? 'Reserve deal' : 'Accept & load · ' + loadHours(game(), c.job) + ' h';
+    ? 'Reserve deal' : 'Accept & load · ' + span(loadHours(game(), c.job) * HOUR);
   return (
     <Show when={call()}>
       {(c) => (
         <article class="uc-hail" data-kind={c().kind} aria-label={channels[c().kind].title}>
           <div class="uc-hail-line">
             <span><Glyph name="signal" size={16} /> {channels[c().kind].title}</span>
-            <time>{hoursLeft(c().until - now())} left</time>
+            <time>{left(c().until - now())} left</time>
           </div>
           <div class="uc-hail-person">
             <img src={c().captain.portrait} alt="" />
@@ -75,7 +76,7 @@ export function HailCard(props: Frame) {
           <p>“{c().words}”</p>
           <div class="uc-hail-line">
             <strong>{cr(c().pay)}</strong>
-            <span>{c().kind === 'distress' ? '90 min · +3 trust' : c().kind === 'urgent' ? '3 pods · 1 day to deliver' : '2 pods · fixed bid'}</span>
+            <span>{c().kind === 'distress' ? span(90 * 60) + ' · +3 trust' : c().kind === 'urgent' ? '3 pods · 1 day to deliver' : '2 pods · fixed bid'}</span>
           </div>
           <Show when={c().accepted} fallback={<>
             <Show when={hold()}>{(reason) => <small>{reason()}</small>}</Show>
@@ -113,11 +114,11 @@ export function HailWork(props: { call: IncomingHail; game: Game; deck: DeckFram
   };
   return (
     <section class="uc-offer uc-incoming uc-assist" data-kind={props.call.kind}>
-      <strong>{channels[props.call.kind].title} · {hoursLeft(props.call.until - props.game.at)} left</strong>
+      <strong>{channels[props.call.kind].title} · {left(props.call.until - props.game.at)} left</strong>
       <Show when={props.call.kind === 'distress'}>
-        <button class="uc-go" onClick={() => finish()}>Send crew · 90 min · {cr(props.call.pay)}</button>
+        <button class="uc-go" onClick={() => finish()}>Send crew · {span(90 * 60)} · {cr(props.call.pay)}</button>
         <Show when={props.game.bench.patches}>
-          <button class="uc-go" onClick={() => finish(true)}>Use 1 plate · 15 min · {cr(props.call.pay + plateBonus)}</button>
+          <button class="uc-go" onClick={() => finish(true)}>Use 1 plate · {span(15 * 60)} · {cr(props.call.pay + plateBonus)}</button>
         </Show>
       </Show>
       <Show when={props.call.kind === 'trade' && props.call}>

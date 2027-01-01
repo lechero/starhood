@@ -1,8 +1,9 @@
 import { afterEach, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { viewKeys } from '~/components/ship/view-tools';
-import { hours24, portTime, setHours24 } from '~/lib/uncharted/port-clock';
+
 import { defaults, MENU_SIZE, readPrefs, starred } from './prefs';
+import { hours24, portTime, setHours24 } from '~/lib/uncharted/readings';
 
 afterEach(() => { setHours24(false); flush(); });
 

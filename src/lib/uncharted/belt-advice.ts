@@ -2,7 +2,7 @@ import type { Phase } from '../flight/simulation';
 import { baseOf, cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
 import { claimBudget, dig, digHold, lastTrip, leftIn, listing, MAX_DEEDS, recall, rockUnder, siteOf } from './claims';
 import { wagesPerDay } from './crew';
-import { hoursLeft } from './game';
+
 import { freePods, goodsNames, listPrice, ores, ownPods, quoteBuy, quoteSell, wantsHere } from './goods';
 import { collect, collectHold, earnings, firstGone, firstLoad, roomDoes, storeOf, tugLoad, tugName, tugPrice, TUG_FIRST, TUG_LOAD_DOCKED, weekly, workHold, works } from './outposts';
 import { berthFee, crossingSupplies, fuelCost, portDues, provisionsQuote } from './harbour';
@@ -22,6 +22,7 @@ import { isShuttle, shuttles } from './ship';
 import { cr, daysOf, HOUR, no, type Deed, type Did, type Game, type GoodsId, type Offer, type PlaceId, type RoomId } from './types';
 import { offerOf } from './upgrades';
 import { DRILL_PACK } from './yard';
+import { spoken } from './readings';
 
 // Pip past the Moon. At Phobos Yard: the freight, a refit, food for the belt
 // and the stores for the long leg. At Occator Exchange: a first claim from the
@@ -203,7 +204,7 @@ export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg:
   }
   if (signed && !signed.loaded) {
     return shoreSay({
-      at: 'jobs', pick: signed.id, text: 'Choose “Load it” for ' + signed.pods + ' pods (' + loadHours(game, signed) + ' h).',
+      at: 'jobs', pick: signed.id, text: 'Choose “Load it” for ' + signed.pods + ' pods (' + spoken(loadHours(game, signed) * HOUR) + ').',
       lead: 'Our food for the belt is still on the dock. Let’s get it aboard.',
     }, place);
   }
@@ -246,7 +247,7 @@ export const homeRock = (game: Game): Deed | undefined => ownRocks(game)[0];
 function waiting(game: Game): Step | undefined {
   const craft = game.craft.find((c) => c.away);
   if (!craft?.away) return;
-  const left = hoursLeft(craft.away.until - game.at);
+  const left = spoken(craft.away.until - game.at);
   if (!craft.away.task && game.story!.chapter > 5) {
     const text = 'Call ' + craft.name + ' in from ' + errandName(craft.away) + ' when we have enough ore. I want to look for rocks with her.';
     return { at: 'aboard', move: 'recall', pick: craft.away.site, text, lead: text };
@@ -258,7 +259,7 @@ function waiting(game: Game): Step | undefined {
 function listening(game: Game): Step | undefined {
   const out = dronesOut(game);
   if (!out) return;
-  const text = 'The drones are listening on ' + thingOf(out.rock) + ' for another ' + hoursLeft(out.until - game.at) + '.';
+  const text = 'The drones are listening on ' + thingOf(out.rock) + ' for another ' + spoken(out.until - game.at) + '.';
   return { at: 'aboard', pick: out.rock, text, lead: text };
 }
 /** What the scouts marked on a rock, as Pip reads it out. */
@@ -272,7 +273,7 @@ export function craftOut(game: Game): string | undefined {
   const craft = game.craft.find((c) => c.away);
   if (!craft?.away) return listening(game)?.text;
   if (craft.away.task) return waiting({ ...game, craft: [craft] })!.text;
-  return craft.name + ' is digging at ' + errandName(craft.away) + '. She’ll have all we can carry in ' + hoursLeft(lastTrip(game, craft) - game.at) + '. The Belt board can call her in sooner.';
+  return craft.name + ' is digging at ' + errandName(craft.away) + '. She’ll have all we can carry in ' + spoken(lastTrip(game, craft) - game.at) + '. The Belt board can call her in sooner.';
 }
 const freed = (game: Game): Game => ({ ...game, at: game.busy!.until, busy: undefined });
 /** Where Pip’s Skip ahead ends. When there is only more waiting after the unloading, with a drill or a rig at work, one skip covers both. */
@@ -288,7 +289,7 @@ export function pipStop(game: Game): PortStop | undefined {
 export function busyStep(game: Game): Step | undefined {
   if (!game.busy || !game.story || game.story.chapter < 5 || !game.call) return;
   if (pipStop(game)?.past) return ceresStep(freed(game));
-  const text = game.busy.what + '. That’s another ' + hoursLeft(game.busy.until - game.at) + '.';
+  const text = game.busy.what + '. That’s another ' + spoken(game.busy.until - game.at) + '.';
   return { at: 'aboard', text, lead: text };
 }
 interface More { why: string; nth: string }
@@ -314,7 +315,7 @@ function prospect(game: Game, more?: More): Step | undefined {
     if (out) return out;
     const text = groundMap(game, next.id)!.heard
       ? 'Nothing under those signs on ' + next.rock.name + ', but there are more. Let’s land the drones again.'
-      : next.rock.name + ' has ' + signWords(game, next.id) + '. It turns once in ' + (next.rock.spin < 1 ? Math.round(next.rock.spin * 60) + ' minutes' : next.rock.spin + ' hours') + '. A heap of rubble would fly apart, so it’s one solid piece. Let’s land our drones and hear what’s under it.';
+      : next.rock.name + ' has ' + signWords(game, next.id) + '. It turns once in ' + spoken(next.rock.spin * HOUR) + '. A heap of rubble would fly apart, so it’s one solid piece. Let’s land our drones and hear what’s under it.';
     return { at: 'aboard', move: 'sound', pick: next.id, text, lead: more ? 'I like the look of a rock for our ' + more.nth + '. ' + text : 'Back aboard, Captain. ' + text };
   }
   const busy = craftFor(game, 'ceres', false).index < 0 ? waiting(game) : undefined;
@@ -322,7 +323,7 @@ function prospect(game: Game, more?: More): Step | undefined {
   if (next) {
     if (!canDrill(game)) return drillFirst(game);
     const { veins, pods } = groundMap(game, next.id)!;
-    const text = 'The drones heard ' + (veins.length === 1 ? 'a vein' : veins.length + ' veins') + ' of ' + goodsNames[veins[0].ore].toLowerCase() + ' in ' + next.rock.name + ': ' + pods!.join(' to ') + ' pods. Send the drill for a core. She knows where to go now, so she’s back in ' + coreHours(game, next.rock) + ' h.';
+    const text = 'The drones heard ' + (veins.length === 1 ? 'a vein' : veins.length + ' veins') + ' of ' + goodsNames[veins[0].ore].toLowerCase() + ' in ' + next.rock.name + ': ' + pods!.join(' to ') + ' pods. Send the drill for a core. She knows where to go now, so she’s back in ' + spoken(coreHours(game, next.rock) * HOUR) + '.';
     return { at: 'aboard', move: 'core', pick: next.id, text, lead: text };
   }
   const open = (['shallows', 'long-drift', 'kettle-dark'] as RegionId[]).find((id) => regions[id].near === game.world && !surveyHold(game, id));
@@ -330,7 +331,7 @@ function prospect(game: Game, more?: More): Step | undefined {
   const region = regions[open];
   const again = findsAt(game, game.world).length > 0;
   const goes = game.craft[craftFor(game, region.near, false).index]?.kind, scout = goes && isShuttle(goes) ? goes : undefined;
-  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with ' + (scout ? 'the ' + shuttles[scout].class : 'a shuttle') + '. ' + region.word + ' She’s back in ' + surveyHours(game, region) + ' h.';
+  const text = (more?.why ?? (again ? 'Nothing on the plot is worth a base yet. ' : '')) + 'Survey ' + region.name + ' with ' + (scout ? 'the ' + shuttles[scout].class : 'a shuttle') + '. ' + region.word + ' She’s back in ' + spoken(surveyHours(game, region) * HOUR) + '.';
   return { at: 'aboard', move: 'survey', pick: open, text, lead: more ? more.why + 'Back aboard, open Belt and we’ll look for it.' : again ? 'Nothing on the plot is worth a base yet. Let’s look at another region.' : 'The best rocks aren’t in the cabinet, Captain. Back aboard, open Belt and we’ll look for our own.' };
 }
 /** Parts for the next piece of work, or the work itself once they are in the hold. */
@@ -356,7 +357,7 @@ function settle(game: Game): Step | undefined {
   const { name } = siteOf(deed.site)!;
   if (!deed.outpost) return work(game, deed, RIG, 'rig', rigHold(game, deed.site), 'rig', 'Everything is aboard. Raise the rig on ' + name + ' and it digs while we get on with the shaft.');
   if (deed.outpost.ready > game.at) {
-    const text = 'The rig stands on ' + name + ' in ' + hoursLeft(deed.outpost.ready - game.at) + '.';
+    const text = 'The rig stands on ' + name + ' in ' + spoken(deed.outpost.ready - game.at) + '.';
     return { at: 'aboard', text, lead: text };
   }
   const now = cutting(deed);
@@ -365,7 +366,7 @@ function settle(game: Game): Step | undefined {
     const next = kitPrice(missing(game, rooms.vault.kit));
     const work = now.id === 'shaft' && next > game.purse ? earn(game, next, 'first room') : undefined;
     if (work && work.at !== 'jobs') return work;
-    const text = 'The drill is on the ' + rooms[now.id].name.toLowerCase() + ' in ' + name + ' for another ' + hoursLeft(now.ready - game.at) + '. We can wait, or fly a job and come back.';
+    const text = 'The drill is on the ' + rooms[now.id].name.toLowerCase() + ' in ' + name + ' for another ' + spoken(now.ready - game.at) + '. We can wait, or fly a job and come back.';
     return { at: 'aboard', text, lead: text };
   }
   if (!hasRoom(deed, 'shaft')) return work(game, deed, rooms.shaft.kit, 'shaft', roomHold(game, deed.site, 'shaft'), 'shaft', 'Cut the shaft in ' + name + '. ' + rooms.shaft.does);
@@ -395,8 +396,8 @@ function grow(game: Game): Step | undefined {
     const tug = first.outpost!.tug!;
     const name = tugName(first.site), leaves = tug.since + TUG_FIRST * HOUR;
     const text = game.at < leaves
-      ? name + ' comes down to ' + siteOf(first.site)!.name + ' and leaves with her first load in ' + hoursLeft(leaves - game.at) + '. I’d like to see that once.'
-      : name + ' is going up with the first load. Another ' + hoursLeft(firstGone(first) - game.at) + '.';
+      ? name + ' comes down to ' + siteOf(first.site)!.name + ' and leaves with her first load in ' + spoken(leaves - game.at) + '. I’d like to see that once.'
+      : name + ' is going up with the first load. Another ' + spoken(firstGone(first) - game.at) + '.';
     return { at: 'aboard', pick: first.site, text, lead: text };
   }
   // She never lets the store fill up, so nothing stops and nothing calls. What is over we carry ourselves, at the full price.
@@ -429,7 +430,7 @@ function develop(game: Game, deed: Deed, list: RoomId[]): Step | 'later' | undef
   if (deed.outpost.ready > game.at) {
     // Her tug can be ordered as soon as it stands, so that is worth staying for.
     if (!wantsTug || price > spare) return;
-    const text = 'The rig stands on ' + name + ' in ' + hoursLeft(deed.outpost.ready - game.at) + '. Then we send for its tug.';
+    const text = 'The rig stands on ' + name + ' in ' + spoken(deed.outpost.ready - game.at) + '. Then we send for its tug.';
     return { at: 'aboard', pick: deed.site, text, lead: text };
   }
   if (wantsTug && !tugs(game)) {
@@ -534,7 +535,7 @@ export function longLeg(game: Game, phase: Phase, target: string, left: number):
   const chapter = game.story?.chapter;
   const port = townOn(target);
   if (game.inPort || !port || !((chapter === 3 && target === 'mars') || (chapter === 4 && target === 'ceres'))) return;
-  const days = hoursLeft(left);
+  const days = spoken(left);
   if (phase === 'braking' && left < 86_400) return 'Braking for ' + port.name + '. Junia has the berth. I’ll have the manifest ready.';
   if (phase === 'flipping') return 'We’re turning her round. From here the engines point at ' + port.worldName + ' and slow us down.';
   if (target === 'ceres' && (game.raids.au ?? 0) > 1.9) {

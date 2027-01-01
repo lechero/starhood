@@ -10,6 +10,7 @@ import { beltKey, clusterIds, regions, regionsOf, type Region } from './rocks';
 import { dronesOut } from './soundings';
 import { dateOf, USUAL_JD } from './towns';
 import { did, no, roll, DAY, HOUR, lookKinds, type BeltLog, type Did, type Game, type LookKind } from './types';
+import { spoken, tonnes } from './readings';
 
 // Scouting the long belt. Ceres is the only place in it with a port that
 // matters, and the belt goes on from her in two directions: ahead, the way she
@@ -129,7 +130,7 @@ export function startLook(game: Game, kind: LookKind): Did {
   const reach = reachHere(game)!;
   const look = { kind, reach: reach.id, since: game.at, until: game.at + looks[kind].hours * HOUR };
   const loud = kind === 'radar' ? { lastSweep: game.at } : {};
-  return did({ ...game, ...loud, belt: { ...beltLog(game), look } }, looks[kind].name + ' at ' + reach.name + '. ' + looks[kind].hours + ' h.');
+  return did({ ...game, ...loud, belt: { ...beltLog(game), look } }, looks[kind].name + ' at ' + reach.name + '. ' + spoken(looks[kind].hours * HOUR) + '.');
 }
 export function stopLook(game: Game): Did {
   const now = looking(game);
@@ -234,6 +235,6 @@ export function refugeHold(game: Game, ask: { to: string; days: number; wait: nu
   if (need > limit) return lead + 'There, on and ' + SEARCH_DAYS + ' days to look take stores for ' + need + ' days, and she carries ' + limit + ' at most.';
   if (need > stores) return lead + 'Take stores for ' + need + ' days. She has ' + Math.floor(stores) + '.';
   const able = ways.find((w) => ask.days + w.days + SEARCH_DAYS <= stores) ?? near;
-  return lead + 'That takes ' + (able.fuelKg / 1000).toFixed(1) + ' t of fuel, and she would come in with ' + (Math.max(0, left) / 1000).toFixed(1) + ' t.';
+  return lead + 'That takes ' + tonnes(able.fuelKg, 'up') + ' of fuel, and she would come in with ' + tonnes(left, 'down') + '.';
 }
 export const lookNames = lookKinds.map((kind) => looks[kind].name);

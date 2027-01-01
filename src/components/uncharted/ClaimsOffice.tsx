@@ -7,7 +7,7 @@ import {
   knownRange, listing, look, priceOf, sellBackHold, sellBackValue, siteOf, type Site,
 } from '~/lib/uncharted/claims';
 import { whereOf, type HandedBack } from '~/lib/uncharted/deed-paper';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { goodsNames } from '~/lib/uncharted/goods';
 import {
   GUARD_DAYS, GUARD_FEE, OUTPOST_HOURS, OUTPOST_RATE, addWork, buildOutpost, bunker, collect,
@@ -19,7 +19,7 @@ import { isRock } from '~/lib/uncharted/rocks';
 import { canMine } from '~/lib/uncharted/ship';
 import { spotName } from '~/lib/uncharted/anchorages';
 import { placeName, towns } from '~/lib/uncharted/towns';
-import { cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
+import { HOUR, cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
 import { BeltMap } from './BeltMap';
 import { CounterTabs } from './CounterTabs';
@@ -28,6 +28,7 @@ import { Deed } from './Deed';
 import { Finds } from './Finds';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { left, span, spoken } from '~/lib/uncharted/readings';
 
 const tabs = [
   { id: 'sites', label: 'Sites', icon: 'claim' },
@@ -92,7 +93,7 @@ export function ClaimsOffice(props: OfficeProps) {
       <For each={alerts()} keyed={jump => jump.id}>{jump =>
         <article class="uc-jump-alert">
           <strong><Icon name="raider" /> {jump().crew} · {siteOf(jump().site)?.name}</strong>
-          <p>{jump().met ? 'Jumpers at the bunker.' : 'Jumpers due in ' + hoursLeft(jump().due - now()) + '.'}
+          <p>{jump().met ? 'Jumpers at the bunker.' : 'Jumpers due in ' + spoken(jump().due - now()) + '.'}
             {' '}{jump().left ? 'You’ve agreed to give up part of the bunker. They’re still coming.' :
               'Meet them there, post a guard or give up part of the bunker.'} You keep the deed.</p>
           <Show when={view() !== 'deeds' || selected()?.site !== jump().site}>
@@ -212,7 +213,7 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
         <CounterOrder icon="deed" label="Read the paper" note={game().assays[site().id] ? 'Review the original listing.' :
           'A prospector aboard can narrow the range for free.'} onOrder={() => run(look)} />
         <CounterOrder icon="bench" label="Buy an assay" price={assayFee(site())} purse={game().purse}
-          note={ASSAY_HOURS + ' h · Within 10% of the reserve'}
+          note={span(ASSAY_HOURS * HOUR) + ' · Within 10% of the reserve'}
           off={unchecked() ? 'Assays are available at Occator and Rheasilvia.' : !props.listed ? 'Listing expired' :
             assayed(game(), site()) ? 'Already assayed' : undefined} onOrder={() => run(assay)} />
         <Show when={site().near === game().world && game().craft.some(c => canMine(c.kind))}>
@@ -255,7 +256,7 @@ function Holding(props: { office: OfficeProps; deed: Claim; site: Site }) {
       <Show when={store()} fallback={
         <Show when={!isRock(id())} fallback={<p class="uc-counter-note">Builders don’t go out to a rock this new. Buy the parts of a rig at the outfitter, then raise it from the Belt board.</p>}>
         <CounterOrder icon="yard" label="Build an outpost" price={outpostPrice(props.site)} purse={game().purse}
-          note={OUTPOST_RATE + ' pods a day · Ready in ' + OUTPOST_HOURS + ' h'} off={outpostHold(game(), id())}
+          note={OUTPOST_RATE + ' pods a day · Ready in ' + span(OUTPOST_HOURS * HOUR)} off={outpostHold(game(), id())}
           onOrder={() => order(buildOutpost)} />
         </Show>
       }>{b => <>
@@ -266,7 +267,7 @@ function Holding(props: { office: OfficeProps; deed: Claim; site: Site }) {
           </header>
           <div class="uc-level"><i style={{ width: b().pods / b().size * 100 + '%' }} /></div>
           <CounterOrder icon="cradle" label="Bring up the bunker"
-            off={b().building ? 'Ready in ' + Math.ceil(b().hoursToStand) + ' h' : collectHold(game(), id())}
+            off={b().building ? 'Ready in ' + left(b().hoursToStand * HOUR) : collectHold(game(), id())}
             onOrder={() => order(collect)} />
         </section>
         <Show when={props.deed.outpost?.tug}>

@@ -1,3 +1,4 @@
+import type { DeckFigures } from '../lib/flight/deck-figures';
 import type { Course } from '../lib/flight/navigation';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
@@ -20,7 +21,7 @@ export function previewSky(course: Course, epoch: number, shipName: string): Dec
 
 export function routePreview(
   canvas: HTMLCanvasElement, course: Course | undefined, epoch: number, name: string, wake: () => void,
-  layout: 'full' | 'inset' = 'full',
+  layout: 'full' | 'inset' = 'full', figures?: DeckFigures,
 ) {
   const sky = course && previewSky(course, epoch, name);
   const path = course && courseTracks(course);
@@ -39,7 +40,7 @@ export function routePreview(
       if (!w || !h || !sky || !path) return;
       const eye = { azimuth: transitBearing(path, w, h), polar: transitTilt, distance: 1 };
       const map = courseFrame(sky, path, w, h, eye, 'Route', true);
-      drawCourse(ctx, map, sky, true, true, !!models, { route: true });
+      drawCourse(ctx, map, sky, true, true, !!models, { route: true, figures });
       if (models) models(ctx, sky, map);
       else if (fallback) fallback.draw(ctx, map, sky);
       else if (!loading) {

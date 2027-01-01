@@ -94,7 +94,9 @@
   .uc-board .uc-scroll {padding:8px;gap:7px}
 }
 @media (min-width:550px) and (max-height:600px) {
-  .sd[data-hud][data-board] > .am-board.uc-board {max-width:820px}
+  /* It lies over her name, and stops short of the bar at the top right: View, Settings and the full view stay in reach. */
+  .sd[data-hud][data-board] > .am-board.uc-board {max-width:820px;margin:0;right:calc(var(--edge-x) + 146px)}
+  .sd[data-hud][data-board] > :is(.vc,.sd-menu) {visibility:hidden}
   .uc-near,.uc-income {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;align-items:start}
   .uc-income .uc-work {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
   .uc-income .uc-work > :not(.uc-run),.uc-income h3,.uc-near .uc-traffic,.uc-income .uc-traffic {grid-column:1/-1}

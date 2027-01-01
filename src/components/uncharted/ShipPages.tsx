@@ -11,7 +11,7 @@ import { desk, desks } from '~/lib/uncharted/desks';
 import { chinGun, equipment, km } from '~/lib/uncharted/equipment';
 import { engineWord, roundsWord } from '~/lib/uncharted/engine-desk';
 import { fares } from '~/lib/uncharted/fares';
-import { hoursLeft, massOf } from '~/lib/uncharted/game';
+import { massOf } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { humCard } from '~/lib/uncharted/hum';
 import { cruiseBank, runQuiet, shine } from '~/lib/uncharted/hunt';
@@ -25,7 +25,7 @@ import { chapterOf, leaveStory, orders } from '~/lib/uncharted/story';
 import { chapters, type Order } from '~/lib/uncharted/story-script';
 import { engineHeat } from '~/lib/uncharted/thermal';
 import { placeName, towns } from '~/lib/uncharted/towns';
-import { cr, equipmentIds, type Did, type Game, type GoodsId, type PlaceId, type Station } from '~/lib/uncharted/types';
+import { HOUR, cr, equipmentIds, type Did, type Game, type GoodsId, type PlaceId, type Station } from '~/lib/uncharted/types';
 import { figure, lines, sheet, tierOf, valueOf, type Dept } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { BoardBlank } from './BoardHead';
@@ -34,9 +34,10 @@ import { CourseKey } from './CourseKey';
 import { HailCard } from './Hails';
 import { Supply } from './Harbour';
 import { Icon, type IconName } from './icons';
-import { day, tonnes, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
 import { Pips } from './ShipDesk';
 import { ShipStatus } from './ShipStatus';
+import { dateAt, left, span, tank, tonnes } from '~/lib/uncharted/readings';
 
 // What lies on each of the ship's desks. Every officer looks after the refits
 // of their own department, so those stand at the foot of their own page.
@@ -137,7 +138,7 @@ export function HelmPage(props: PageProps & { where: string }) {
   return (
     <Page>
       <section class="uc-supply" data-part="fuel">
-        <Supply name="Fuel" rate={props.where} value={fuel()} max={s().tankKg} reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(s().tankKg)} />
+        <Supply name="Fuel" rate={props.where} value={fuel()} max={s().tankKg} reading={tank(fuel(), s().tankKg)} />
         <Cells cells={[
           ['route', 'Drive', s().drives.at(-1)! + ' g'],
           ['mass', 'Mass now', tonnes(inertMass(massOf(game())) + fuel())],
@@ -241,9 +242,9 @@ export function BenchPage(props: PageProps) {
       </Gauge>
       <section class="uc-supply" data-part="bench">
         <header><Icon name="bench" size={24} /><div><h3>On the bench</h3><small>{s().lines} {s().lines === 1 ? 'line' : 'lines'} · tooling {s().tooling}</small></div>
-          <strong>{game().bench.queue.length ? hoursLeft(ends() - now()) : 'Free'}</strong></header>
+          <strong>{game().bench.queue.length ? left(ends() - now()) : 'Free'}</strong></header>
         <Show when={game().bench.queue.length}>
-          <ul class="uc-own-points"><For each={game().bench.queue}>{(work) => <li><span>{recipes[work.item as ItemId]?.name}</span><b>{hoursLeft(work.until - now())}</b></li>}</For></ul>
+          <ul class="uc-own-points"><For each={game().bench.queue}>{(work) => <li><span>{recipes[work.item as ItemId]?.name}</span><b>{left(work.until - now())}</b></li>}</For></ul>
           <Show when={game().inPort}>
             <button class="uc-go" data-skip onClick={() => passTime(ends() - now() + 1)}><Icon name="clock" size={18} />Skip ahead</button>
           </Show>
@@ -256,7 +257,7 @@ export function BenchPage(props: PageProps) {
                 <span>
                   <b>{recipes[id].name}</b>
                   <small>{recipes[id].does}</small>
-                  <small>{recipes[id].metal} kg metal{recipes[id].basalt ? ' · ' + recipes[id].basalt + ' kg basalt' : ''} · {hoursFor(game(), id)} h</small>
+                  <small>{recipes[id].metal} kg metal{recipes[id].basalt ? ' · ' + recipes[id].basalt + ' kg basalt' : ''} · {span(hoursFor(game(), id) * HOUR)}</small>
                   <Show when={benchHold(game(), id)}>{(why) => <small class="uc-why">{why()}</small>}</Show>
                 </span>
                 <button class="uc-counter-action" aria-label={'Make ' + recipes[id].name.toLowerCase()} disabled={!!benchHold(game(), id)} onClick={() => props.run((g) => make(g, id))}>Make</button>
@@ -309,7 +310,7 @@ export function HoldPage(props: PageProps & { work: boolean }) {
                 <Icon name="wren" size={22} />
                 <span>
                   <b>{craft.name}</b>
-                  <small>{flying(game(), i()) ? 'On a paid shuttle run' : craft.away ? 'Out at ' + errandName(craft.away) + ' · back in ' + hoursLeft(craft.away.until - now()) : craft.pack ? 'In the cradle, drill pack fitted' : 'In the cradle'}</small>
+                  <small>{flying(game(), i()) ? 'On a paid shuttle run' : craft.away ? 'Out at ' + errandName(craft.away) + ' · back in ' + left(craft.away.until - now()) : craft.pack ? 'In the cradle, drill pack fitted' : 'In the cradle'}</small>
                 </span>
                 <Show when={craft.away}>
                   {(away) => <>
@@ -479,7 +480,7 @@ export function NewsPage(props: PageProps) {
       <For each={leads()}>
         {(lead, i) => (
           <section class="uc-supply uc-own-lead" data-part={i() ? undefined : 'heard'}>
-            <header><Icon name="echo" size={22} /><div><h3>{lead.source ?? towns[lead.town].name}</h3><small>{day(lead.heard)} · {lead.premium ? 'Private' : lead.lead === 'ship' ? 'Ship' : 'Port'}</small></div></header>
+            <header><Icon name="echo" size={22} /><div><h3>{lead.source ?? towns[lead.town].name}</h3><small>{dateAt(game(), lead.heard)} · {lead.premium ? 'Private' : lead.lead === 'ship' ? 'Ship' : 'Port'}</small></div></header>
             <p>{lead.text}</p>
             <CourseKey target={rumourTarget(lead, game().at)} deck={props.deck} ui={props.ui} />
           </section>
@@ -489,7 +490,7 @@ export function NewsPage(props: PageProps) {
         <header><Icon name="ledger" size={24} /><div><h3>Ship’s log</h3><small>The last twenty entries</small></div></header>
         <ul class="uc-list uc-log">
           <For each={game().log.slice(0, 20)} fallback={<li>Nothing yet. She has not left the pier.</li>}>
-            {(note) => <li><small>{day(note.at)}{note.who ? ' · ' + note.who : ''}</small>{note.text}</li>}
+            {(note) => <li><small>{dateAt(game(), note.at)}{note.who ? ' · ' + note.who : ''}</small>{note.text}</li>}
           </For>
         </ul>
       </section>
