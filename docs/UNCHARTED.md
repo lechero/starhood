@@ -1053,21 +1053,21 @@ Run `node --import tsx scripts/uncharted-balance.ts` to fly the first three cros
 
 | Route | Moon | Mars | Ceres | Ceres range | After berth and wages | After deed and drill | After 30 days of claims |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Careful | 4,462 | 7,283 | 8,773 | 7,062–11,186 | 8,743 | 6,100 | 17,293 |
-| Fleet | 4,462 | 8,371 | 10,035 | 8,132–12,607 | 10,005 | 7,727 | 18,510 |
-| Greedy | 6,539 | 10,244 | 13,752 | 11,335–15,636 | 13,722 | 11,422 | 22,179 |
-| Careless | 4,829 | 5,847 | 5,786 | 5,720–6,788 | 5,756 | 3,808 | 15,005 |
+| Careful | 6,120 | 8,940 | 10,439 | 8,719–12,843 | 10,409 | 7,757 | 18,969 |
+| Fleet | 6,120 | 10,066 | 11,729 | 9,789–14,141 | 11,699 | 9,388 | 20,227 |
+| Greedy | 8,140 | 11,800 | 15,232 | 12,882–17,272 | 15,202 | 12,902 | 23,956 |
+| Careless | 6,686 | 7,704 | 7,643 | 7,588–8,645 | 7,613 | 5,665 | 16,891 |
 
 - **Careful** fills the tanks, carries three spare days of stores, takes the job that leaves most, trades in spare pods, runs from raiders and repairs the hull. At Phobos Yard she buys a 40-pod hold for 1,950 cr if she can keep 2,500 cr in reserve.
 - **Fleet** repeats that trip with a working stop after the Moon hand-over. She sends one Wren, takes a local captain’s delivery if available and answers up to three calls as trust rises. The local planner flies to the captain’s orbit and back. The final docking manoeuvre has no separate burn in this model.
 - **Greedy** takes every job that fits, buys only the fuel needed plus a margin, flies at 1.5 g and fights.
 - **Careless** takes the first job, buys no stores and pays every toll.
 
-The Moon stop earned a median 1,098 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,203 cr. Time spent in orbit also changes departures, prices and encounters.
+The Moon stop earned a median 1,092 cr after local fuel, berths, wages and the two pods purchased for the deal. Comparing the same saves at Ceres gave a median advantage of 1,242 cr. Time spent in orbit also changes departures, prices and encounters.
 
 All 36 runs reached Ceres. The first site paid for its deed, drill and digging wages on day three in every run. The crew keeps the papers and works one site at a time. The median purchase day for the third claim was day 11 at Occator. Each purchase must leave at least 200 cr in the simulation. The game lets you spend that reserve.
 
-The careful route took 65 days. Starting 400 days later it took 172. The median purse at that later arrival was 10,591 cr, with 8,988 cr available after docking fees and unpaid wages. The fleet route had 10,233 cr available.
+The careful route took 65 days. Starting 400 days later it took 171. The median purse at that later arrival was 10,675 cr, with 10,645 cr available after docking fees and unpaid wages. The fleet route had 11,940 cr available.
 
 Use `--date=400` to change the start, `--seeds=20` for more saves, `--legs` to estimate the interplanetary crossings, `--stay=60` for a longer mining run or `--trail` for individual results. `node --import tsx scripts/uncharted-range.ts` prints the crossing table above. Add `--further` for the other five ports.
 
