@@ -6529,6 +6529,7 @@ export function ShipDeck(props: {
         when={props.frame && hasDock() && scale()?.admiral}
         fallback={
           <button
+            class="am-center"
             aria-label={centerLabel()}
             title={centerLabel()}
             onClick={() => {
@@ -8358,7 +8359,7 @@ export function ShipDeck(props: {
             </div>
           </Show>
           <Says word="stop" when={!!zoomHint()?.stopped && !!zoomHint()?.direction} />
-          <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
+          <div class="sd-zoom" data-laid={hasDock() && sheet() === 'view'} data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
             <Show when={!hasDock()}>{zoomControls()}</Show>
             <Show when={hasDock()}>
               {sheetHeader(panel() === 'deck' ? 'Flight deck' : 'View')}

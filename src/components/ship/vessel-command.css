@@ -72,7 +72,7 @@
 .vc-readings {display:flex;gap:10px;margin-top:10px;font:500 13.5px var(--font-mono);white-space:nowrap;}
 .vc-readings:empty {display:none;}
 .vc-readings > * {padding:0;text-align:left;color:inherit;border-radius:6px;}
-.vc-readings > * + * {padding-left:10px;border-left:1px solid var(--line);border-radius:0;}
+.vc-readings > :where(:not(:first-child)) {padding-left:10px;border-left:1px solid var(--line);border-radius:0;}
 .vc-readings > :first-child {min-width:0;}
 .sd .vc-readings small {display:block;margin-bottom:4px;font-size:9.5px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;}
 .sd .vc-readings button small {color:var(--cyan);}
@@ -402,7 +402,7 @@
   .vc-count {padding:2px 5px 2px 3px;font-size:10px;}
   .vc-where {grid-area:2/1;font-size:10.5px;gap:5px;white-space:nowrap;overflow:hidden;}
   .vc-readings {grid-area:1/2/3/3;margin:0;gap:9px;font-size:12px;justify-content:flex-end;min-width:0;}
-  .vc-readings > * + * {padding-left:9px;flex:none;}
+  .vc-readings > :where(:not(:first-child)) {padding-left:9px;flex:none;}
   .sd .vc-readings small {font-size:8.5px;letter-spacing:.04em;margin-bottom:2px;}
   .vc-readings em {font-size:10px;}
   .vc-readings > :nth-child(n+4) {display:none;}
@@ -430,7 +430,7 @@
   .sd .vc-pick strong,.sd .vc-pick[data-long] strong {font-size:18px;letter-spacing:-.03em;line-height:1.3;}
   .vc-where {font-size:10.5px;}
   .vc-readings {margin-top:4px;gap:9px;font-size:11.5px;}
-  .vc-readings > * + * {padding-left:8px;}
+  .vc-readings > :where(:not(:first-child)) {padding-left:8px;}
   .sd .vc-readings small {font-size:8.5px;letter-spacing:.04em;margin-bottom:1px;}
   .vc-readings > :nth-child(n+4),.vc[data-open] :is(.vc-readings,.vc-where) {display:none;}
   .sd .vc-stations button {min-height:32px;font-size:10px;gap:1px;}

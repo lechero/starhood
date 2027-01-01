@@ -82,10 +82,10 @@
   .uc-board .uc-scroll {padding:10px;gap:9px}
 }
 @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
-  .sd[data-hud][data-board] {--board-top:clamp(64px,22dvh,190px)}
+  .sd[data-hud][data-board] > .uc-board {--board-top:clamp(64px,22dvh,190px)}
 }
 @media (max-height:600px) and (max-width:539px) {
-  .sd[data-hud][data-board] {--board-top:64px}
+  .sd[data-hud][data-board] > .uc-board {--board-top:64px}
 }
 @media (max-width:360px),(max-height:670px) {
   .uc-near .uc-portcard {min-height:75px;padding:8px}

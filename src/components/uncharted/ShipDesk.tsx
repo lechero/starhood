@@ -47,6 +47,7 @@ export function ShipDesk(props: {
   const title = () => props.title ?? deskNames[desk()];
   const said = createMemo(() => apart(props.said || props.word));
   useDeckWord('board');
+  useDeckWord('own');
   return (
     <section class="am-board uc-board uc-own" aria-label={title()} tabindex="-1" data-desk={desk()} data-page={props.page} data-empty={!who().id} data-back={!!props.back}>
       <header class="uc-own-head">

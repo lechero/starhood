@@ -117,6 +117,12 @@
 .sd[data-hud] .sd-route > i {display:block;width:40px;flex-shrink:0}
 .sd[data-hud] .sd-route .sd-details svg {width:18px}
 
+/* How tall a sheet stands on a phone, and where the zoom rail begins and ends. They change with whatever opens.
+   Inherited they would have every part of the deck styled again, so the few that read them ask for them. */
+@property --sheet-size {syntax:"*";inherits:false}
+@property --rail-top {syntax:"*";inherits:false}
+@property --rail-bottom {syntax:"*";inherits:false}
+.sd[data-hud] > :is(.sd-window,.sd-nav,.sd-console,.am-zoom,.hh,.vc),.sd[data-hud] > .vc > .vc-panel {--sheet-size:inherit}
 /* Only the rail and preset strip own hit areas. The space beside the
    scale stays available for orbiting, selecting contacts and aiming. */
 .sd[data-hud] .am-zoom {
@@ -328,13 +334,13 @@
 }
 .am-heading b {font-weight:inherit}
 .sd[data-hud] .am-heading button {display:grid;place-items:center;width:38px;height:38px;color:#cdcbc6;border-radius:9px}
-.sd[data-hud][data-sheet=view] .sd-zoom > button,
+.sd[data-hud] .sd-zoom[data-laid] > button,
 .sd[data-hud] .am-overlays button {
   flex:1 1 43%;display:flex;justify-content:start;align-items:center;gap:10px;min-height:45px;padding:0 10px;
   border:1px solid #d2cfc715;border-radius:9px;color:#eeedeb;background:#202328;font:540 13px var(--font-sans);
 }
-.sd[data-hud][data-sheet=view] .sd-zoom > button :is(svg,span) {display:block}
-.sd[data-hud][data-sheet=view] .sd-zoom > button svg {color:var(--cyan)}
+.sd[data-hud] .sd-zoom[data-laid] > button :is(svg,span) {display:block}
+.sd[data-hud] .sd-zoom[data-laid] > button svg {color:var(--cyan)}
 .sd[data-hud] .am-overlays {display:flex;gap:6px;width:100%}
 /* Three switches share the line: the name and the switch, with no icon. */
 .sd[data-hud] .am-overlays button {gap:6px;padding:0 8px}
@@ -348,7 +354,7 @@
 .sd[data-hud][data-sheet=view] .sd-zoom .sd-projection {
   position:static;inset:auto;width:100%;flex:1 0 100%;padding:0;gap:3px;border:0;
 }
-.sd[data-hud][data-sheet=view] .sd-zoom :is(.sd-perspectives,.sd-projection) button {
+.sd[data-hud] .sd-zoom[data-laid] :is(.sd-perspectives,.sd-projection) button {
   flex:1;min-height:44px;gap:4px;padding-inline:3px;font-size:12px;
 }
 .sd[data-hud] .sd-perspectives button span {display:inline}
@@ -680,14 +686,13 @@
   }
   .sd[data-hud] .am-scale i {display:none}
   .sd[data-hud] .am-scale span {display:flex;align-items:center;gap:4px}
-  .sd[data-hud]:not([data-tray=zoom]) .am-zoom :is(.ad-views,.ad-presets > :where(button,label):not(.ad-back)) {display:none}
+  .sd[data-hud]:not([data-tray=zoom]) .am-zoom :is(.ad-views,.ad-presets > :where(.ad-reading,.ad-units,.ad-advance):not(.ad-back)) {display:none}
   .sd[data-hud]:not([data-tray=zoom]) .ad-presets {right:calc(100% + 87px);border:none;background:none}
   .sd[data-hud]:not([data-tray=zoom]) .am-zoom .ad-back {border:var(--rim);border-radius:50%;background:var(--key-glass)}
   .sd[data-hud][data-tray=zoom] .am-zoom {z-index:4}
   .sd[data-hud][data-tray=zoom] .am-scale {top:0;bottom:auto;right:calc(100% + 84px);width:var(--key)}
-  .sd[data-hud][data-tray=zoom] .am-scale svg {width:18px;height:18px}
   .sd[data-hud][data-tray=zoom] .ad-presets {background:#16181dfc}
-  .sd[data-hud][data-tray=zoom] .ad-views button span {background:#121419ef}
+  .sd[data-hud][data-hud] .ad-views button span {background:#121419ef}
   .sd[data-hud][data-tray=ship] .am-zoom {visibility:hidden}
   .sd[data-hud] .am-shortcuts {gap:6px}
   .sd[data-hud] .am-zoom > .am-scale svg {width:13px;height:13px}
@@ -820,7 +825,7 @@
 }
 @media(max-height:690px) and (orientation:portrait) {
   .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom {--rail-top:80px}
-  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom > button:last-of-type {display:none}
+  .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom > button:where(.am-angle,.am-center):last-of-type {display:none}
   .sd[data-hud]:is([data-helm],[data-sheet],[data-orders]):not([data-tray=zoom]) .am-zoom::before {bottom:0}
 }
 

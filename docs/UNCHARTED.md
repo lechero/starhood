@@ -1393,7 +1393,12 @@ more than it did. With the scope her page looks the same in all three rows.
 - A `:has()` on something small, or one that styles only what it is asked of,
   is cheap. `deck-words.test.ts` fails on the dear kind, and when there are
   more of the others than there were.
-- Two other things restyle the whole deck. A rule that ends in `> *` or
-  `> :not(.x)` names nothing to look for, so let its last step name a class or
-  a tag. And a variable set on the deck is inherited by every part: opening a
-  board sets `--board-width` there, and a course `--review-width`.
+- Two other things restyle the whole deck. A rule that ends in `> *`,
+  `> :not(.x)` or `* + *` names nothing to look for, so let its last step name
+  a class or a tag: `> :where(.a,.b)` weighs no more. The browser shares one
+  list between all such rules, so one of them makes every tap dear.
+- And a variable set on the deck is inherited by every part. One that changes
+  with what is open goes on the part that reads it, as `--board-width` and
+  `--port-width` do. Where many read it, as with `--sheet-size` and
+  `--rail-top`, `@property` with `inherits:false` keeps it on the deck, and
+  each reader and all between them say `--sheet-size:inherit`.

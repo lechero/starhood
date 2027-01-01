@@ -58,8 +58,8 @@
   display:flex;flex-flow:column nowrap;align-items:stretch;overflow:clip;
 }
 .sd[data-hud][data-has-course] {
-  --review-width:min(312px,100% - var(--edge-x) * 2);
   & > .uc-course[data-expanded] {
+    --review-width:min(312px,100% - var(--edge-x) * 2);
     --disc:36px;
     container:course / inline-size;
     width:var(--review-width);min-height:0;padding:8px;gap:6px;
@@ -67,13 +67,13 @@
   }
   /* With the editor open there is a row of five to read, and a wide screen has the room. */
   @media (min-width:1101px) and (min-height:601px) {
-    &:has(> .uc-course :is(.uc-paths,.uc-maneuvers,.uc-launch-scan)) {--review-width:384px}
+    & > .uc-course[data-expanded]:has(.uc-paths,.uc-maneuvers,.uc-launch-scan) {--review-width:384px}
   }
   @media (max-width:699px) and (orientation:landscape) {
-    --review-width:clamp(240px,48vw,288px);
+    & > .uc-course[data-expanded] {--review-width:clamp(240px,48vw,288px)}
   }
   @media (max-width:950px) and (orientation:portrait) {
-    --review-width:min(380px,100% - var(--edge-x) * 2);
+    & > .uc-course[data-expanded] {--review-width:min(380px,100% - var(--edge-x) * 2)}
   }
 }
 /* Only the editor scrolls. Reserve the full height of the command row. */
