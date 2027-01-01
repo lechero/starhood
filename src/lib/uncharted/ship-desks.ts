@@ -2,7 +2,8 @@ import { metalKg, recipes, type ItemId } from './bench';
 import { hires, mateAt, officers, people, stationNames } from './crew';
 import { cutOut } from './faces';
 import { engineerSays } from './engine-desk';
-
+import { alerts } from './company';
+import { companyWord, pressing } from './company-views';
 import { freePods } from './goods';
 import { humCard } from './hum';
 import { mooredAt } from './anchorages';
@@ -20,10 +21,10 @@ import { spoken, tonnes } from './readings';
 // draws it, and CrewPods.tsx puts the same people on the inner ring.
 
 /** One page of a desk. The page tells which desk it lies on. */
-export type PageId = 'helm' | 'tactical' | 'ship' | 'bench' | 'ledger' | 'hold' | 'jobs' | 'earn' | 'belt' | 'crew' | 'log' | 'news' | 'near' | 'way';
-export type DeskId = 'helm' | 'tactical' | 'engineer' | 'operations' | 'crew' | 'near';
+export type PageId = 'helm' | 'tactical' | 'ship' | 'bench' | 'ledger' | 'hold' | 'jobs' | 'earn' | 'belt' | 'crew' | 'log' | 'news' | 'near' | 'way' | 'company' | 'lines' | 'bases';
+export type DeskId = 'helm' | 'tactical' | 'engineer' | 'operations' | 'crew' | 'near' | 'company';
 /** The places of the inner ring. Navigation is Pip's, and opens the list of destinations. */
-export const seatIds = ['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew'] as const satisfies readonly (Exclude<DeskId, 'near'> | 'navigation')[];
+export const seatIds = ['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew'] as const satisfies readonly (Exclude<DeskId, 'near' | 'company'> | 'navigation')[];
 export type SeatId = (typeof seatIds)[number];
 
 export const pagesOf: Record<DeskId, readonly PageId[]> = {
@@ -33,16 +34,17 @@ export const pagesOf: Record<DeskId, readonly PageId[]> = {
   operations: ['ledger', 'hold', 'jobs', 'earn', 'belt'],
   crew: ['crew', 'log', 'news'],
   near: ['near', 'way'],
+  company: ['company', 'lines', 'bases'],
 };
 export const deskOf = (page: PageId) => (Object.keys(pagesOf) as DeskId[]).find((desk) => pagesOf[desk].includes(page))!;
 export const deskNames: Record<DeskId, string> = {
-  helm: 'Helm', tactical: 'Tactical', engineer: 'Engineering', operations: 'Operations', crew: 'Crew quarters', near: 'Nearby',
+  helm: 'Helm', tactical: 'Tactical', engineer: 'Engineering', operations: 'Operations', crew: 'Crew quarters', near: 'Nearby', company: 'Company',
 };
 
 const bridge = (room: string) => '/uncharted/bridges/' + room + '.webp';
 /** The room behind each desk. The belt is worked from the mining deck. */
 export const roomAt = (page: PageId) => bridge(page === 'belt' ? 'mining' : ({
-  helm: 'scout', tactical: 'watch', engineer: 'tender', operations: 'salvage', crew: 'garden', near: 'command',
+  helm: 'scout', tactical: 'watch', engineer: 'tender', operations: 'salvage', crew: 'garden', near: 'command', company: 'citadel',
 } satisfies Record<DeskId, string>)[deskOf(page)]);
 
 /** The room as a pod of the ring. */
@@ -54,6 +56,7 @@ export const deskPictures = (): string[] => [...seatIds.map(podAt), ...[...offic
 const workOf: Partial<Record<PageId, readonly Station[]>> = {
   helm: ['helm'], tactical: ['tactical'], ship: ['engineer'], bench: ['engineer'],
   ledger: ['operations'], hold: ['operations'], jobs: ['operations'], way: ['operations'],
+  company: ['operations'], lines: ['operations'], bases: ['operations'],
   earn: ['pilot', 'operations'], belt: ['prospector', 'operations'],
 };
 
@@ -107,7 +110,7 @@ export function seatTitle(game: Pick<Game, 'crew'>, seat: SeatId): string {
 export const holed = (game: Game) => game.hull < sheet(game).hullPoints / 2;
 /** A desk with something that will not wait: the pod on the ring carries the same lamp as a counter's. */
 export const waitsAt = (game: Game, seat: SeatId): boolean => seat === 'engineer' ? holed(game) || !!humCard(game)
-  : seat === 'operations' ? forHere(game).length > 0 || warnings(game).length > 0
+  : seat === 'operations' ? forHere(game).length > 0 || warnings(game).length > 0 || pressing(alerts(game)).length > 0
   : seat === 'crew' && !!game.short;
 
 /** What only the deck knows, for somebody to speak about. */
@@ -200,5 +203,9 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
       return sight.ships ? many(sight.ships, 'ship') + ' share' + (sight.ships === 1 ? 's' : '') + ' this orbit with us.' : 'Here’s what lies within reach, Captain.';
     case 'way':
       return mooredAt(game)?.word ?? 'We’ve cast off, Captain.';
+    case 'company':
+    case 'lines':
+    case 'bases':
+      return companyWord(game, page);
   }
 }

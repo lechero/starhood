@@ -1,0 +1,255 @@
+import { balance, baseName, bays, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { kitWords } from './bases';
+import { rockUnder, siteOf } from './claims';
+import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
+import { lineOf, weekNet, weekOf } from './company-books';
+import { ideas, type Forecast, type Plan } from './company-plans';
+import { BEST, loadKinds, sums, type Bay, type Line, type Load, type Stop, type Sum } from './company-types';
+import { goodsNames, ownPods, sellsHere } from './goods';
+import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
+import { working, type OldShip } from './old-hulls';
+import { left } from './readings';
+import { ownMade, ringClosed, ringLeft, ringPays, RING_TOWN, stageNow } from './ring-orders';
+import { goodsIn } from './rooms';
+import { towns } from './towns';
+import { cr, DAY, daysOf, goodsIds, townIds, type Deed, type Game, type GoodsId } from './types';
+
+// What the pages of the company read off the game. The rules are in
+// `company.ts`, `lines.ts` and `bays.ts`. Nothing here changes a game.
+
+// ── The desk ───────────────────────────────────────────────────────────
+
+/** There is something to say about a company: it is entered, or there is ground to enter one for. */
+export const companyShown = (game: Pick<Game, 'company' | 'deeds'>) => !!game.company || game.deeds.length > 0;
+export type CompanyPageId = 'company' | 'lines' | 'bases';
+/** The page an alert or a line of news opens: a ship lies on the lines, a claim among the bases. */
+export function pageAbout(game: Pick<Game, 'oldShips' | 'deeds'>, about?: string): CompanyPageId {
+  if (about && shipOf(game, about)) return 'lines';
+  return about && deedAt(game, about) ? 'bases' : 'company';
+}
+/** What will not wait. A ship that earns her hire could do better, and that is no alarm. */
+export const pressing = (list: readonly Alert[]) => list.filter((a) => !a.id.startsWith('free/'));
+
+/** What the one at the desk says of each page. */
+export function companyWord(game: Game, page: CompanyPageId): string {
+  const c = game.company;
+  if (!c) {
+    const hold = charterHold(game);
+    if (page === 'lines') return 'A ship on a line of our own earns more than one that is hired out. The company comes first, Captain.';
+    if (page === 'bases') return 'With a company behind it, a rock can grow into a town.';
+    return hold ? 'We could be a company, Captain. ' + hold : 'The registrar is ready for us. All that is missing is a name.';
+  }
+  const list = alerts(game), bad = pressing(list);
+  if (page === 'lines') {
+    const laid = c.lines.filter((l) => l.laid), free = list.find((a) => a.id.startsWith('free/'));
+    if (laid.length) return laid.length === 1 ? shipOf(game, laid[0].ship)?.name + ' waits for orders at ' + placeName(game, laid[0].to) + '.' : laid.length + ' of our ships wait for orders.';
+    if (free) return free.text;
+    if (!c.lines.length) return 'No ship of ours flies a line yet.';
+    const next = c.lines.reduce((a, b) => (b.due < a.due ? b : a));
+    return shipOf(game, next.ship)?.name + ' is the next to come in, at ' + placeName(game, next.to) + ' in ' + daysOf(Math.max(1, Math.ceil((next.due - game.at) / DAY))) + '.';
+  }
+  if (page === 'bases') {
+    const about = bad.find((a) => a.kind === 'base');
+    if (about) return about.text;
+    const own = basesOf(game), people = own.reduce((n, d) => n + peopleIn(d, game.at), 0);
+    if (!own.length) return 'Nothing of ours stands on a rock yet.';
+    return people ? people + ' people live on our rocks, Captain.' : 'The rocks are ours. Nobody lives on them yet.';
+  }
+  if (c.account < 0) return 'The account is ' + cr(-c.account) + ' short, Captain. Let’s pay something in.';
+  if (bad.length) return bad.length === 1 ? 'One thing waits for an answer, Captain.' : bad.length + ' things wait for an answer, Captain.';
+  const last = weekBars(game).at(-2);
+  if (last?.net) return last.net > 0 ? 'Last week left us ' + cr(last.net) + '.' : 'Last week cost us ' + cr(-last.net) + '. Ships buy before they sell.';
+  return 'Everything runs, Captain. The account holds ' + cr(c.account) + '.';
+}
+
+// ── The charter ────────────────────────────────────────────────────────
+
+/** What it takes to be entered, and what of it is there. With all of it done `charterHold` has nothing left to say. */
+export const charterSteps = (game: Game) => [
+  { id: 'rig', text: 'A rig on a claim of ours', done: game.deeds.some((d) => d.outpost) },
+  { id: 'fee', text: cr(CHARTER) + ' for the register', done: game.purse >= CHARTER },
+  { id: 'town', text: 'A call at ' + towns[COMPANY_TOWN].name, done: game.call?.town === COMPANY_TOWN },
+];
+
+// ── The account ────────────────────────────────────────────────────────
+
+export const sumNames: Record<Sum, string> = {
+  sold: 'Cargo sold', tugs: 'Ore tugs', hire: 'Ships for hire', docking: 'Docking fees', ring: 'The Ring', bought: 'Cargo bought', wages: 'Crews', fuel: 'Fuel', works: 'Works', lost: 'Taken by raiders',
+};
+export interface WeekBar {
+  n: number;
+  /** The second it began. */
+  at: number;
+  net: number;
+  rows: { sum: Sum; name: string; cr: number }[];
+  /** What raiders took. It was never in the account. */
+  lost: number;
+  /** The company was not there yet. */
+  before: boolean;
+}
+const WEEKS = 12;
+/** The last dozen weeks, the one that runs last. A week in which nothing moved is there as well. */
+export function weekBars(game: Game): WeekBar[] {
+  const now = weekOf(game.at), kept = new Map((game.company?.weeks ?? []).map((w) => [w.n, w])), first = weekOf(game.company?.since ?? game.at);
+  return Array.from({ length: WEEKS }, (_, i) => {
+    const n = now - WEEKS + 1 + i, week = kept.get(n) ?? { n };
+    return {
+      n, at: n * 7 * DAY, net: weekNet(week), lost: Math.abs(week.lost ?? 0), before: n < first,
+      rows: sums.filter((sum) => sum !== 'lost' && week[sum]).map((sum) => ({ sum, name: sumNames[sum], cr: week[sum]! })),
+    };
+  });
+}
+const even = [100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000];
+/** Sums that are easy to move: three round ones, and everything there is. */
+export function easySums(most: number): number[] {
+  const all = Math.floor(most);
+  return all < 1 ? [] : [...even.filter((n) => n < all).slice(-3), all];
+}
+
+// ── The rank ───────────────────────────────────────────────────────────
+
+export function standing(game: Game) {
+  const { name, n, has, lines, next, worth } = rankOf(game);
+  return {
+    name, n, of: ranks.length, has, next, lines, papers: papersFor(game),
+    /** How far from this rank to the next. */
+    share: next ? Math.max(0, Math.min(1, (has - worth) / (next.worth - worth))) : 1,
+  };
+}
+
+// ── The Ring ───────────────────────────────────────────────────────────
+
+/** What the captain's own hold has for the Ring, and what is paid for it, with the prize where that closes the stage. */
+export function ringAboard(game: Game) {
+  const stage = stageNow(game), wants = goodsIn(stage?.wants ?? {});
+  const rows = wants.map((goods) => ({ goods, pods: Math.min(ownMade(game, goods), ringLeft(game, goods)) }));
+  const pods = rows.reduce((n, r) => n + r.pods, 0), closes = pods > 0 && rows.every((r) => r.pods === ringLeft(game, r.goods));
+  return { pods, cr: rows.reduce((n, r) => n + r.pods * ringPays[r.goods]!, 0) + (closes ? stage!.prize : 0), closes, here: game.call?.town === RING_TOWN };
+}
+
+// ── Ships and their lines ──────────────────────────────────────────────
+
+/** On a line, free for one, still in tow or in the works, or made into something that flies none. */
+export type ShipState = 'line' | 'free' | 'busy' | 'other';
+export const shipState = (game: Game, ship: OldShip): ShipState =>
+  lineOf(game, ship.id) ? 'line' : !working(game, ship) ? 'busy' : canFly(ship) ? 'free' : 'other';
+const order: ShipState[] = ['line', 'free', 'busy', 'other'];
+/** All of them, those that fly for us first. */
+export const fleetOf = (game: Game) => (game.oldShips ?? []).map((ship) => ({ ship, state: shipState(game, ship) })).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+
+const SHORT = 19;
+/** A place on a drawing. The full name is beside it. */
+export function shortPlace(game: Game, at: string) {
+  const name = at === BEST ? 'The best port' : placeName(game, at);
+  return name.length > SHORT ? name.slice(0, SHORT - 1).trimEnd() + '…' : name;
+}
+/** Her loop as a drawing: the stops, and where on it she is, from nought at the first stop to the number of stops when she is back there. */
+export function loopOf(game: Game, line: Line) {
+  const { moving, share, text } = whereIs(game, line);
+  // With new stops she may still be bound for a place that is none of them: then she comes in at the first.
+  const to = Math.max(0, line.next), leg = (to || line.stops.length) - 1;
+  return {
+    stops: line.stops.map((s, i) => ({ at: s.at, name: shortPlace(game, i === line.next ? line.to : s.at), base: s.at !== BEST && !asTown(s.at), next: i === line.next })),
+    at: line.laid ? to : moving ? leg + share : leg,
+    state: line.laid ? ('waits' as const) : moving ? ('flies' as const) : ('loads' as const),
+    share, text,
+  };
+}
+/** The stops in words, as on a suggestion. */
+export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) => (s.at === BEST ? 'The best port' : placeName(game, s.at)));
+
+// ── A line on the table ────────────────────────────────────────────────
+
+const loadNames: Record<(typeof loadKinds)[number], string> = { needs: 'What our bases need', ring: 'For the Ring', makes: 'What the base can spare', trade: 'What pays more further on' };
+export const loadName = (load: Load) => loadNames[load as keyof typeof loadNames] ?? goodsNames[load as GoodsId];
+/** A stop as it is first put down: with what a line usually loads there. */
+export const newStop = (at: string): Stop => ({ at, loads: at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
+/** Where a stop can be: our bases, the ports we know, and the rest of them. */
+export function placesFor(game: Game) {
+  const known = new Set<string>(game.tally.visited), port = (at: (typeof townIds)[number]) => ({ at: at as string, name: towns[at].name });
+  return [
+    { name: 'Our bases', places: basesOf(game).map((d) => ({ at: d.site, name: baseName(d) })) },
+    { name: 'Ports we know', places: [{ at: BEST as string, name: 'The best port on the day' }, ...townIds.filter((t) => known.has(t)).map(port)] },
+    { name: 'Other ports', places: townIds.filter((t) => !known.has(t)).map(port) },
+  ].filter((group) => group.places.length);
+}
+/** A loop to begin with on an empty table: the port she lies at or the one we know best, and the base that stands first. */
+export function firstLoop(game: Game): Stop[] {
+  const port = game.tally.visited.at(-1) ?? RING_TOWN, base = basesOf(game)[0]?.site;
+  const other = base ?? game.tally.visited.find((t) => t !== port) ?? (port === RING_TOWN ? 'shackleton' : RING_TOWN);
+  return [newStop(port), newStop(other)];
+}
+/** What she can be told to load at one stop of a loop. What is ordered already stays on the list. */
+export function loadsFor(game: Game, ship: Pick<OldShip, 'use'>, stops: readonly Stop[], i: number): Load[] {
+  const stop = stops[i], town = asTown(stop.at), list: Load[] = [];
+  if (town || stop.at === BEST) {
+    if (stops.some((s) => s.at !== BEST && !asTown(s.at))) list.push('needs');
+    list.push('trade');
+    if (town) list.push(...goodsIds.filter((g) => sellsHere(town, g) && takesGoods(ship, g)));
+  } else {
+    if (!ringClosed(game) && stops.some((s) => s.at === RING_TOWN || s.at === BEST)) list.push('ring');
+    list.push('makes');
+    const ore = siteOf(stop.at)?.ore, made = new Set<GoodsId>((deedAt(game, stop.at)?.gallery?.bays ?? []).flatMap((b) => bays[b.id].to ?? []));
+    if (ore) made.add(ore);
+    list.push(...goodsIds.filter((g) => made.has(g) && takesGoods(ship, g)));
+  }
+  return [...list, ...stop.loads.filter((l) => !list.includes(l) && !loadKinds.includes(l as never))];
+}
+/** Put on the list as the last thing she loads, or taken off it. */
+export const withLoad = (stop: Stop, load: Load): Stop => ({ ...stop, loads: stop.loads.includes(load) ? stop.loads.filter((l) => l !== load) : [...stop.loads, load] });
+
+/** Loops to look at for a ship. A worker reckons them, so they may be more than `suggestLines` looks at. */
+export const loopsToTry = (game: Game, most = 48) => ideas(game).slice(0, most);
+/** The best few once they are reckoned, as `suggestLines` picks them. */
+export const bestPlans = (tried: readonly Stop[][], said: readonly (Forecast | undefined)[], count = 3): Plan[] =>
+  tried.flatMap((stops, i) => (said[i] && said[i].perDay > 0 ? [{ stops, said: said[i] }] : [])).sort((a, b) => b.said.perDay - a.said.perDay).slice(0, count);
+
+// ── Bases ──────────────────────────────────────────────────────────────
+
+/** How a bay stands: waiting for its parts, being cut, told to stand still, or open. */
+export type BayState = 'waits' | 'cutting' | 'rests' | 'open';
+export const bayState = (bay: Bay, at: number): BayState => (bay.ready === undefined ? 'waits' : !opened(bay, at) ? 'cutting' : bay.rest ? 'rests' : 'open');
+/** How far the drill is through it. */
+export const cutShare = (bay: Bay, at: number) => (bay.ready === undefined ? 0 : Math.max(0, Math.min(1, 1 - (bay.ready - at) / (bays[bay.id].days * DAY))));
+export function bayWord(deed: Deed, bay: Bay, at: number): string {
+  const { kit } = bays[bay.id], has = (goods: GoodsId) => inStore(deed.gallery, goods);
+  switch (bayState(bay, at)) {
+    case 'waits': {
+      const short = goodsIn(kit).filter((goods) => has(goods) < kit[goods]!);
+      return short.length ? 'Waits for ' + kitWords(Object.fromEntries(short.map((g) => [g, Math.ceil(kit[g]! - has(g))]))) : 'Its parts are here, and the drill comes to it next';
+    }
+    case 'cutting': return 'Being cut, ' + left(bay.ready! - at) + ' to go';
+    case 'rests': return 'Stands still';
+    case 'open':
+      if (bay.ran === undefined || bay.ran >= 0.995) return 'Runs';
+      return bay.ran < 0.005 ? 'Open, with nothing to do' : 'Runs at ' + Math.round(100 * bay.ran) + '%';
+  }
+}
+/** What a base is, for the head of its card. */
+export function baseView(game: Game, deed: Deed) {
+  const rock = rockUnder(deed), { light, lightWant, hands } = balance(deed, game.at);
+  return {
+    name: baseName(deed), rock, ore: siteOf(deed.site)?.ore, people: peopleIn(deed, game.at), town: isTown(deed, game.at),
+    light, lightWant, hands, of: rock ? galleryFor(rock.metres) : 0, taken: deed.gallery?.bays.length ?? 0,
+  };
+}
+/** Our ships that call at a base. */
+export const callersAt = (game: Game, site: string) => (game.company?.lines ?? []).filter((l) => l.stops.some((s) => s.at === site)).flatMap((l) => shipOf(game, l.ship) ?? []);
+/** The parts a base still waits for, where each is sold, and how much of it is on its way in our ships. */
+export function wantedAt(game: Game, deed: Deed) {
+  const lacks = lacking(deed), on = coming(game, deed.site);
+  return goodsIn(lacks).map((goods) => ({ goods, pods: lacks[goods]!, coming: Math.min(lacks[goods]!, on[goods] ?? 0), from: sourcesOf(goods).slice(0, 2).map((s) => ({ name: towns[s.town].name, each: s.each })) }));
+}
+/** She lies by it, so pods can go over by hand. */
+export const liesBy = (game: Game, site: string) => !!game.inPort && !!game.world && game.world === siteOf(site)?.near;
+/** What is ours in the hold and could be left there. */
+export const handOvers = (game: Game) => goodsIds.flatMap((goods) => { const pods = ownPods(game, goods); return pods ? [{ goods, pods }] : []; });
+/** The slip of a base: nothing where there is none. */
+export function slipAt(game: Game, deed: Deed) {
+  const hull = deed.gallery?.hull;
+  if (!hull && !hasBay(deed, 'slip', game.at)) return;
+  return {
+    hull, share: hull ? Math.max(0, Math.min(1, 1 - (hull.ready - game.at) / (HULL_DAYS * DAY))) : 0, hold: hullHold(game, deed.site),
+    parts: goodsIn(HULL_KIT).map((goods) => ({ goods, want: HULL_KIT[goods]!, have: Math.min(HULL_KIT[goods]!, Math.floor(inStore(deed.gallery, goods) + 1e-6)) })),
+  };
+}

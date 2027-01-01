@@ -72,6 +72,10 @@ import { showPart } from './RingMenu';
 import { atPart, isDesk, orders as ringOrders } from './ring-options';
 import { focusNext, lostFocus } from './focus';
 import { BeltBoard } from './BeltBoard';
+import { BasesPage } from './BasesPage';
+import { CompanyPage } from './CompanyPage';
+import { LinesPage } from './LinesPage';
+import { alerts as companyCalls, rankOf } from '~/lib/uncharted/company';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
 import { boardFaces } from './BoardHead';
 import { shipSeats } from './CrewPods';
@@ -1243,12 +1247,17 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const page = () => props.ui.board() as PageId;
   /** A page of a desk is open, and not the settings or the engine room. */
   const paged = () => !!props.ui.board() && props.ui.board() !== 'settings' && props.ui.board() !== 'engine';
+  /** What waits for an answer on each page of the company. */
+  const calls = createMemo((): Partial<Record<PageId, number>> => {
+    const list = companyCalls(game()), of = (kind: string) => list.filter((call) => call.kind === kind).length;
+    return { company: list.length, lines: of('ship'), bases: of('base') };
+  });
   /** The pages of the desk that is open: what there is nothing of now has no tab. */
   const tabs = createMemo((): DeskTab[] => {
     if (!paged()) return [];
     const there: Partial<Record<PageId, boolean>> = { earn: work(), belt: beltOpen(), near: near(), way: !!stop() };
     return pagesOf[deskOf(page())].filter((id) => there[id] !== false || id === page()).map((id) => ({
-      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : undefined, alarm: id === 'belt' && !!warnings(game()).length,
+      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : calls()[id], alarm: id === 'belt' && !!warnings(game()).length,
     }));
   });
   const word = createMemo(() => {
@@ -1284,8 +1293,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <Show when={!props.ui.watching() && props.ui.board() && props.ui.board() !== 'engine' && !props.ui.ashore() && !bridge()}>
         <Show when={props.ui.board() !== 'settings'} fallback={<Settings deck={props.deck} ui={props.ui} />}>
         <ShipDesk game={game()} page={page()} tabs={tabs()} word={word()} said={page() === 'way' ? props.ui.said() : told()}
-          title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : undefined}
-          place={page() === 'way' ? stop()?.point.designation : undefined}
+          title={page() === 'way' ? stop()?.name : page() === 'near' && orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) + ' orbit' : deskOf(page()) === 'company' ? game().company?.name : undefined}
+          place={page() === 'way' ? stop()?.point.designation : deskOf(page()) === 'company' && game().company ? rankOf(game()).name : undefined}
           room={page() === 'way' && stop() ? wayPicture(stop()!.id) : undefined}
           open={open} back={props.ui.from() && stepBack} close={() => props.ui.setBoard(undefined)}>
           <Switch>
@@ -1295,6 +1304,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Match when={page() === 'way' && stop()}>
               {stop => <div class="uc-scroll uc-own-page"><WayServices deck={props.deck} ui={props.ui} stop={stop()} /></div>}
             </Match>
+            <Match when={page() === 'company'}><CompanyPage {...desk} /></Match>
+            <Match when={page() === 'lines'}><LinesPage {...desk} /></Match>
+            <Match when={page() === 'bases'}><BasesPage {...desk} /></Match>
             <Match when={page() === 'helm'}><HelmPage {...desk} where={where()} /></Match>
             <Match when={page() === 'tactical'}><TacticalPage {...desk} /></Match>
             <Match when={page() === 'ship'}><ShipPage {...desk} /></Match>

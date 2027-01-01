@@ -63,7 +63,7 @@ it('says the same on the gold key of every room, and only a list is no room', ()
 
 it('leads every pod of a crew desk to a page, and to a section that is on it', () => {
   const game = lying(), pages = read('ShipPages') + read('ShipStatus');
-  for (const desk of Object.keys(pagesOf) as DeskKey[]) {
+  for (const desk of Object.keys(pagesOf).filter(isDesk)) {
     const page = deskPage(game, desk, aboard);
     sound(page);
     for (const { key } of page.items) {
@@ -76,7 +76,8 @@ it('leads every pod of a crew desk to a page, and to a section that is on it', (
     }
   }
   expect(isDesk('engineer') && isDesk('near')).toBe(true);
-  expect(isDesk('harbour') || isDesk('navigation') || isDesk('toString') || isDesk(undefined)).toBe(false);
+  // The company is a pod of Operations, and has no ring of its own.
+  expect(isDesk('company') || isDesk('harbour') || isDesk('navigation') || isDesk('toString') || isDesk(undefined)).toBe(false);
 });
 
 it('leaves no page of a desk without a pod', () => {
@@ -85,6 +86,26 @@ it('leaves no page of a desk without a pod', () => {
     const led = new Set(deskPage(game, desk, aboard).items.map(({ key }) => key.split('/')[0]));
     for (const page of pagesOf[desk]) expect(led.has(page), page).toBe(true);
   }
+});
+
+it('has the company among the pods of Operations once there is ground to enter one for, on one turn of the ring', () => {
+  const game = lying('occator'), deed = { site: 'ceres/1', day: 0, price: 900, taken: 0, state: 'held' as const };
+  const pods = (at: typeof game) => deskPage(at, 'operations', aboard).items;
+  expect(pods(game).some((item) => item.key === 'company/')).toBe(false);
+  const owner = { ...game, deeds: [deed] }, entered = { ...owner, company: { name: 'Norgate & Niece', since: 0, account: 200, day: 0, lines: [], weeks: [], news: [], made: 0 } };
+  for (const at of [owner, entered]) {
+    expect(pods(at).some((item) => item.key === 'company/')).toBe(true);
+    expect(pods(at).length).toBeLessThanOrEqual(8);
+    sound(deskPage(at, 'operations', aboard));
+  }
+  const pod = (at: typeof game) => pods(at).find((item) => item.key === 'company/')!;
+  expect([pod(owner).note, pod(entered).note, pod(entered).waits]).toEqual(['Not yet', '200 cr', false]);
+  // An account in debt lights the pod and its desk.
+  const debt = { ...entered, company: { ...entered.company, account: -300 } };
+  expect([pod(debt).note, pod(debt).waits]).toEqual(['1 call', true]);
+  // The registrar's own pod is there until the company is.
+  const counter = (at: typeof game) => counterPage(at, 'claims', { town: towns.occator, owner: ownerAt('occator'), guests: [], fuel: 4_000, offers: 3 }).items.map((item) => item.key);
+  expect([counter(owner).includes('register'), counter(entered).includes('register')]).toEqual([true, false]);
 });
 
 it('leads aft from the engineer’s ring, and lights that pod alone while the hum waits for an answer', () => {

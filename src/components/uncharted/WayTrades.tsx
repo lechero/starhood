@@ -1,20 +1,25 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { mooredAt, wayStation, type WayStation } from '~/lib/uncharted/anchorages';
+import { papersFor } from '~/lib/uncharted/company';
+import { lineOf } from '~/lib/uncharted/company-books';
 import { freePods } from '~/lib/uncharted/goods';
 import { giveBack, handIn, offers, PRIZE, PRIZE_AFTER, takeTrial, trialAt, TRIALS_MOST } from '~/lib/uncharted/labs';
+import { whereIs } from '~/lib/uncharted/lines';
 import { hullClasses, hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
 import {
-  buyShip, collectFleet, fleetPay, perDay, plans, rebuild, resale, scrap, scrapValue, sellShip, shipsFor, SHIPS_MOST, shipWord, stageOf, tows, waitingAt, type ShipOffer,
+  buyShip, collectFleet, fleetPay, perDay, plans, rebuild, resale, scrap, scrapValue, sellShip, shipsFor, shipWord, stageOf, tows, waitingAt, type ShipOffer,
 } from '~/lib/uncharted/old-ships';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { cr, daysOf, type Game } from '~/lib/uncharted/types';
 import { forSale, handTo, restockDays, takeFrom, wanted, type Line } from '~/lib/uncharted/way-trade';
 import { leaving } from '~/lib/uncharted/way-station';
+import { openAbout } from './company-open';
 import { CounterOrder, ReturnOrder } from './CounterTools';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import './way-trades.css';
+import './company.css';
 
 // What some way stations do besides filling tanks: a counter for a few goods, a
 // laboratory with errands, old ships for sale, and a works that makes something
@@ -154,7 +159,8 @@ export function WayDealer(props: TradeProps) {
   const [works, setWorks] = createSignal<string>();
   const ours = createMemo(() => (game().oldShips ?? []).filter((ship) => stageOf(game(), ship) === 'working'));
   const spare = createMemo(() => leaving(game(), props.stop, fuel()).spare);
-  const full = () => (game().oldShips?.length ?? 0) >= SHIPS_MOST;
+  const papers = createMemo(() => papersFor(game()));
+  const full = () => (game().oldShips?.length ?? 0) >= papers();
   const card = (offer: () => ShipOffer) => {
     const kind = () => hullClasses[offer().hull];
     const ways = createMemo(() => tows(game(), props.stop, offer().hull));
@@ -184,7 +190,7 @@ export function WayDealer(props: TradeProps) {
               }</For>
             </div>
             <CounterOrder icon="deed" label={'Buy ' + offer().name} note={'With the tow to ' + way().name} price={cost()}
-              off={full() ? 'Papers for ' + SHIPS_MOST + ' ships, and no more' : cost() > spare() ? cr(cost() - spare()) + ' short' + (spare() < game().purse ? ', with the fuel put by' : '') : undefined}
+              off={full() ? 'Papers for ' + papers() + ' ships, and no more' : cost() > spare() ? cr(cost() - spare()) + ' short' + (spare() < game().purse ? ', with the fuel put by' : '') : undefined}
               onOrder={() => { const stop = props.stop, aboard = fuel(), { id } = offer(), to = way().works; if (act((g) => buyShip(g, stop, aboard, id, to))) pick(undefined); }} />
           </div>
         </Show>
@@ -199,7 +205,7 @@ export function WayDealer(props: TradeProps) {
         <details class="uc-reports">
           <summary>Sell one of ours · {ours().length}</summary>
           <For each={ours()} keyed={(ship) => ship.id}>{(ship) =>
-            <ReturnOrder label={'Sell ' + ship().name} price={resale(ship())} note={uses[ship().use!].name + ', earns ' + cr(perDay(ship())) + ' a day'}
+            <ReturnOrder label={'Sell ' + ship().name} price={resale(ship())} off={lineOf(game(), ship().id) ? ship().name + ' flies a line for us. Take her off it first.' : undefined} note={uses[ship().use!].name + ', earns ' + cr(perDay(ship())) + ' a day'}
               onConfirm={() => { const stop = props.stop, { id } = ship(); act((g) => sellShip(g, stop, id)); }} />
           }</For>
         </details>
@@ -255,12 +261,14 @@ export function WayWorks(props: TradeProps) {
   );
 }
 
-function ShipRow(props: { game: Game; ship: OldShip }) {
+function ShipRow(props: { game: Game; ship: OldShip; open?: () => void }) {
+  const line = () => lineOf(props.game, props.ship.id);
   const done = () => stageOf(props.game, props.ship) === 'working';
   return (
     <div class="uc-oldship-row" data-stage={stageOf(props.game, props.ship)}>
       <img src={hullPicture(props.ship.hull, done() ? props.ship.use : undefined)} alt="" />
-      <span><strong>{props.ship.name}</strong><small>{shipWord(props.game, props.ship)}</small></span>
+      <span><strong>{props.ship.name}</strong><small>{line() ? 'Flies a line. ' + whereIs(props.game, line()!).text : shipWord(props.game, props.ship)}</small></span>
+      <Show when={line() && props.open}><button class="uc-co-to" aria-label={'The line of ' + props.ship.name} onClick={() => props.open?.()}><Icon name="lines" size={16} />Her line</button></Show>
     </div>
   );
 }
@@ -274,8 +282,8 @@ export function FleetCard(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <Show when={ships().length}>
       <section class="uc-old-fleet" aria-label="Our old ships">
-        <header><small>Our old ships</small><span>{ships().length} of {SHIPS_MOST}</span></header>
-        <For each={ships()} keyed={(ship) => ship.id}>{(ship) => <ShipRow game={game()} ship={ship()} />}</For>
+        <header><small>Our old ships</small><span>{ships().length} of {papersFor(game())}</span></header>
+        <For each={ships()} keyed={(ship) => ship.id}>{(ship) => <ShipRow game={game()} ship={ship()} open={() => openAbout(props.ui, game(), ship().id)} />}</For>
         <Show when={due().cr}>
           <button class="uc-deal" disabled={!berthed()} title={berthed() ? undefined : 'Paid at our next berth, at a port or a way station.'} onClick={() => { if (act(collectFleet)) props.deck.tell(last()); }}>
             {berthed() ? 'Collect ' : 'Earned so far: '}{cr(due().cr)}

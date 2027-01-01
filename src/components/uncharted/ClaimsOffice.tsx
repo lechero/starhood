@@ -21,7 +21,9 @@ import { spotName } from '~/lib/uncharted/anchorages';
 import { placeName, towns } from '~/lib/uncharted/towns';
 import { HOUR, cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
+import { COMPANY_TOWN } from '~/lib/uncharted/company';
 import { BeltMap } from './BeltMap';
+import { CharterCard, ViCard } from './CompanyOffers';
 import { CounterTabs } from './CounterTabs';
 import { CounterOrder, OfficeDrawing, ReturnOrder } from './CounterTools';
 import { Deed } from './Deed';
@@ -90,6 +92,14 @@ export function ClaimsOffice(props: OfficeProps) {
   return (
     <div ref={office} class="uc-office uc-counter uc-claims">
       <CounterTabs label={placeName(towns[props.town], 'claims')} tabs={tabs} active={view()} onTab={onTab} ui={props.ui} />
+      <Show when={props.town === COMPANY_TOWN}>
+        <div class="uc-co uc-co-counter" data-part="register">
+          <Show when={game().company} fallback={<CharterCard game={game()} run={act} />}>{company => <>
+            <ViCard game={game()} run={act} />
+            <button class="uc-counter-action" data-quiet onClick={() => props.ui.boardThen(() => props.ui.setBoard('company'))}><Icon name="company" size={18} />The books of {company().name}</button>
+          </>}</Show>
+        </div>
+      </Show>
       <For each={alerts()} keyed={jump => jump.id}>{jump =>
         <article class="uc-jump-alert">
           <strong><Icon name="raider" /> {jump().crew} · {siteOf(jump().site)?.name}</strong>
