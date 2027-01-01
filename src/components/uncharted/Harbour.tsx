@@ -37,7 +37,7 @@ function Payment(props: { label: string; icon: 'docking' | 'crew'; amount: numbe
   );
 }
 
-function Supply(props: { name: 'Fuel' | 'Provisions'; rate: string; value: number; max: number; reading: string; warning?: string }) {
+export function Supply(props: { name: 'Fuel' | 'Provisions'; rate: string; value: number; max: number; reading: string; warning?: string }) {
   return (
     <>
       <header>
@@ -54,7 +54,7 @@ function Supply(props: { name: 'Fuel' | 'Provisions'; rate: string; value: numbe
   );
 }
 
-function Buy(props: { label: string; amount?: string; cost: number; off?: string; onBuy: () => void; primary?: boolean }) {
+export function Buy(props: { label: string; amount?: string; cost: number; off?: string; onBuy: () => void; primary?: boolean }) {
   return (
     <button data-primary={props.primary} disabled={!!props.off} onClick={() => props.onBuy()}>
       <span>{props.label}<Show when={props.amount && !props.off}><small>{props.amount}</small></Show></span>

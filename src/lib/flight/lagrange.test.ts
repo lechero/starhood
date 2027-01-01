@@ -1,0 +1,159 @@
+import { expect, it } from 'vitest';
+import { jdFromIso } from '../astro/time';
+import { livingSol } from '../world/system';
+import { balanced, collinear, lagrangePoint, lagrangePoints, solarHome, voyageSol, worldBetween } from './lagrange';
+import { norm, planCourse, stationAt, stationRadius } from './navigation';
+import { Propagator, subtract } from './propagator';
+import { flightSystem } from './ship-belt';
+import { parseShipSave, restoreShip, saveShip } from './ship-save';
+import { FlightSimulation } from './simulation';
+import { designFor, designs, facilitiesFor, facilityKey, portWorlds, stationOf, stationWorlds } from './ship-stations';
+
+const epoch = jdFromIso('2027-01-01T04:45:30Z');
+const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+
+it('finds L1 and L2 where the textbook has them', () => {
+  // The Moon is 1.215% of the mass of both, Earth three millionths of the Sun's.
+  expect(1 - collinear(1, 0.01215)).toBeCloseTo(0.1509, 3);
+  expect(collinear(2, 0.01215) - 1).toBeCloseTo(0.1678, 3);
+  expect(1 - collinear(1, 3.0035e-6)).toBeCloseTo(0.00997, 4);
+  expect(collinear(2, 3.0035e-6) - 1).toBeCloseTo(0.01004, 4);
+});
+
+it('keeps every point in its place beside its world for years', () => {
+  for (const days of [0, 13, 400, 3000]) {
+    const g = new Propagator(voyageSol, epoch + days);
+    for (const { id, world, point, body } of lagrangePoints) {
+      const at = (name: string) => g.position(3 * g.layout.indexOf(name));
+      const primary = at(body.parentId!);
+      const here = subtract(at(id), primary);
+      const there = subtract(at(world), primary);
+      const angle = (Math.acos(Math.min(1, dot(here, there) / norm(here) / norm(there))) * 180) / Math.PI;
+      if (point < 3) {
+        expect(angle, id).toBeLessThan(0.01);
+        // L1 is on the near side of its world, L2 on the far side.
+        expect(Math.sign(norm(here) - norm(there)), id).toBe(point === 1 ? -1 : 1);
+      } else {
+        // On an ellipse the angle swings by the ellipticity. It is 60 degrees on average.
+        expect(Math.abs(angle - 60), id).toBeLessThan(13);
+      }
+    }
+  }
+});
+
+it('leaves the system of every other page as it was', () => {
+  expect(livingSol.bodies.some((b) => b.kind === 'lagrange')).toBe(false);
+  expect(stationWorlds.some((id) => lagrangePoint(id))).toBe(false);
+  expect(voyageSol.bodies.slice(0, livingSol.bodies.length)).toEqual(livingSol.bodies);
+  expect(flightSystem({ origin: 'earth', target: 'mars' })).not.toBe(voyageSol);
+  expect(flightSystem({ origin: 'earth', target: 'earth-moon-l1' })).toBe(voyageSol);
+});
+
+it('gives each point a ring of eight stations, and each new design somewhere to stand', () => {
+  const seen = new Set<string>();
+  for (const { id, family } of lagrangePoints) {
+    expect(portWorlds).toContain(id);
+    const ports = facilitiesFor(id);
+    expect(ports).toHaveLength(8);
+    for (const port of ports) {
+      expect(stationOf(facilityKey(port))).toEqual(port);
+      expect(port.name.startsWith(family)).toBe(true);
+      seen.add(designFor(port));
+    }
+    // More than one design at each, so that no two points look the same.
+    expect(new Set(ports.map(designFor)).size, id).toBeGreaterThan(2);
+  }
+  for (const design of ['roadstead', 'bunker', 'freeyard', 'torus', 'deepwatch', 'raft']) {
+    expect(designs).toHaveProperty(design);
+    expect(seen).toContain(design);
+  }
+});
+
+it('charts a point with its world and its sisters', () => {
+  expect(balanced('earth-moon-l1')).toEqual(
+    expect.arrayContaining(['earth', 'moon', 'earth-moon-l2', 'earth-moon-l5']),
+  );
+  expect(balanced('moon')).toContain('earth-moon-l4');
+  expect(balanced('sun')).toEqual([]);
+  expect(solarHome('earth-moon-l1')).toBe('earth');
+  expect(solarHome('sun-earth-l2')).toBe('earth');
+  expect(solarHome('sun-jupiter-l4')).toBe('sun-jupiter-l4');
+  expect(worldBetween('earth-moon-l1', 'earth-moon-l2')).toBe('moon');
+  expect(worldBetween('earth-moon-l1', 'earth-moon-l4')).toBeUndefined();
+});
+
+const mass = { dryKg: 8000, cargoKg: 1450, tankKg: 12000, trim: 1.07 };
+const order = (origin: string, target: string, destinationSlot = 2) => ({
+  epoch,
+  origin,
+  target,
+  mass,
+  fuel: 12000,
+  drive: 1,
+  constantDrive: true,
+  longCoast: false,
+  stationSlot: 0,
+  destinationSlot,
+  state: stationAt(new Propagator(voyageSol, epoch), origin, 0, [0, 0, 0], 0).state,
+});
+
+it.each([
+  ['earth', 'earth-moon-l1'],
+  ['earth-moon-l5', 'moon'],
+  ['earth', 'sun-earth-l2'],
+  ['sun-mars-l5', 'mars'],
+])(
+  'flies from %s to %s and ends at rest beside the berth',
+  (origin, target) => {
+    const ask = order(origin, target);
+    const course = planCourse(flightSystem(ask), ask);
+    const end = course.samples.at(-1)!;
+    const berth = stationAt(new Propagator(voyageSol, epoch), target, course.arrival, [0, 0, 0], 2).state;
+    expect(norm(subtract(end.position, berth.position))).toBeLessThan(0.001);
+    expect(norm(subtract(end.velocity, berth.velocity))).toBeLessThan(1e-8);
+    expect(course.fuelUsed).toBeLessThan(mass.tankKg);
+  },
+  30_000,
+);
+
+it('says what stands between L1 and L2', () => {
+  const ask = order('earth-moon-l2', 'earth-moon-l1', 1);
+  expect(() => planCourse(flightSystem(ask), ask)).toThrow('The Moon lies right between the two');
+}, 30_000);
+
+it('keeps a ship at her berth on the ring, and brings her back there after a reload', () => {
+  const ship = new FlightSimulation(voyageSol, 'earth', epoch);
+  const { body } = lagrangePoint('earth-moon-l1')!;
+  ship.clock.paused = true;
+  const course = planCourse(voyageSol, { ...ship.order(body.id, 1), constantDrive: true, destinationSlot: 3 });
+  expect(ship.execute(course)).toBe(true);
+  // Kept half way there, and again at the buoy.
+  ship.clock.elapsed = course.flip;
+  ship.sync();
+  const resumed = restoreShip(
+    parseShipSave(saveShip(ship, course, 1000)),
+    1000,
+    undefined,
+    undefined,
+    undefined,
+    voyageSol,
+  );
+  expect(norm(subtract(resumed.state.position, ship.state.position))).toBeLessThan(0.001);
+  ship.clock.elapsed = course.arrival + 3600;
+  ship.sync();
+  const from = (sim: FlightSimulation) => {
+    sim.gravity.seek(sim.state.elapsed);
+    return norm(subtract(sim.state.position, sim.gravity.position(3 * sim.gravity.layout.indexOf(body.id))));
+  };
+  expect(from(ship)).toBeCloseTo(stationRadius(body), 1);
+  const back = restoreShip(
+    parseShipSave(saveShip(ship, course, 1000)),
+    1000,
+    undefined,
+    undefined,
+    undefined,
+    voyageSol,
+  );
+  expect(back.reference.id).toBe(body.id);
+  expect(from(back)).toBeCloseTo(stationRadius(body), 1);
+});

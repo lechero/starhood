@@ -22,6 +22,13 @@ const book: Record<Design, { worth: number; takings: number; ore: number; needs:
     drydock: { worth: 30000, takings: 500, ore: 20, needs: ['metal', 'hydrate'], goods: 'Rebuilt thrusters' },
     foundry: { worth: 34000, takings: 570, ore: 35, needs: ['metal', 'basalt'], goods: 'Drive castings' },
     shipyard: { worth: 42000, takings: 700, ore: 20, needs: ['metal', 'basalt'], goods: 'Hull frames' },
+    // None of these circles a world Aurora trades at, so nobody has sold a share of one yet.
+    roadstead: { worth: 11000, takings: 180, ore: 15, needs: ['metal', 'ice'], goods: 'Mooring gear' },
+    bunker: { worth: 19000, takings: 320, ore: 20, needs: ['ice', 'metal'], goods: 'Hydrogen flasks' },
+    freeyard: { worth: 46000, takings: 760, ore: 20, needs: ['metal', 'basalt'], goods: 'Keel sections' },
+    torus: { worth: 38000, takings: 620, ore: 15, needs: ['ice', 'basalt'], goods: 'Garden produce' },
+    deepwatch: { worth: 15000, takings: 230, ore: 15, needs: ['metal', 'pgm'], goods: 'Mirror blanks' },
+    raft: { worth: 7000, takings: 130, ore: 15, needs: ['ice', 'metal'], goods: 'Salvaged fittings' },
   };
 // Traffic is thickest round Earth. Far stations are cheap and pay a little
 // better for what they cost, if she will make the trip.

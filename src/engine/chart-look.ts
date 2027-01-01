@@ -3,7 +3,7 @@
 // the Moon at any useful range. So while a look is on, the same chart is drawn
 // in perspective about the place it looks from, and all that lies far away
 // comes to rest on the horizon, in front of the stars that are really there.
-import { livingSol } from '../lib/world/system';
+import { voyageSol } from '../lib/flight/lagrange';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { fleetKey, orbitalFleet, shipOf } from './capitals';
@@ -109,7 +109,7 @@ export function lookHost(s: DeckStatus, key: string) {
   }
   if (s.bodies.some((p) => p.body.id === key)) return key;
   if (!moonHosts.size)
-    for (const { id, parentId } of livingSol.bodies) if (parentId && parentId !== SUN) moonHosts.set(id, parentId);
+    for (const { id, parentId } of voyageSol.bodies) if (parentId && parentId !== SUN) moonHosts.set(id, parentId);
   return moonHosts.get(key);
 }
 
@@ -153,7 +153,7 @@ export function lookName(key: string, ship: string) {
   if (key === SUN) return 'Sun';
   if (key.startsWith('station/')) return stationOf(key)?.name;
   if (key.startsWith('fleet/')) return shipOf(key)?.name;
-  return livingSol.bodies.find((body) => body.id === key)?.name;
+  return voyageSol.bodies.find((body) => body.id === key)?.name;
 }
 
 /** The places a look can be from or towards: her ship, the Sun, every world and
@@ -163,7 +163,9 @@ export function lookPlaces(s: DeckStatus, world: string, ship: string, chosen: (
   const charted = new Set(s.bodies.map((p) => p.body.id));
   const worlds: LookPlace[] = [{ key: SUN, name: 'Sun' }];
   const moons: LookPlace[] = [];
-  for (const { id: key, name, parentId } of livingSol.bodies) {
+  for (const { id: key, name, parentId, kind } of voyageSol.bodies) {
+    // Only one game has the balance points in its sky.
+    if (kind === 'lagrange' && !charted.has(key)) continue;
     const moon = !!parentId && parentId !== SUN;
     if (charted.has(key) || (moon && charted.has(parentId))) (moon ? moons : worlds).push({ key, name });
   }

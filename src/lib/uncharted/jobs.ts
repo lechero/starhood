@@ -201,12 +201,16 @@ export function jobHold(game: Game, offer: Offer) {
     return 'Too far for her tanks this month: about ' + (burn / 1000).toFixed(1) + ' t of fuel, and she carries ' + sheet(game).tankKg / 1000 + ' t.';
 }
 
-export function passageExpenses(from: TownId, days: number, kilos: number, dailyWages: number, people: number) {
-  const fuel = fuelCost(from, kilos);
+/** What a place asks for fuel and stores: a port, or a way station. */
+export type Rates = Pick<(typeof towns)[TownId], 'fuelPerTonne' | 'provisionsPerHeadDay'>;
+export function expensesAt(rates: Rates, days: number, kilos: number, dailyWages: number, people: number) {
+  const fuel = Math.round(kilos * rates.fuelPerTonne / 1000);
   const wages = Math.round(dailyWages * days);
-  const provisions = Math.round(people * days * towns[from].provisionsPerHeadDay);
+  const provisions = Math.round(people * days * rates.provisionsPerHeadDay);
   return { fuel, wages, provisions };
 }
+export const passageExpenses = (from: TownId, days: number, kilos: number, dailyWages: number, people: number) =>
+  expensesAt(towns[from], days, kilos, dailyWages, people);
 
 /** What a job costs to carry and what it leaves, so nobody needs a calculator. */
 export function estimate(game: Game, offer: Offer) {

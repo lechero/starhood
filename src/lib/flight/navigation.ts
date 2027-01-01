@@ -19,6 +19,7 @@ import {
 } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 import { flightSystem } from './ship-belt';
+import { isLagrange, lagrangePoint, worldBetween } from './lagrange';
 import { BodyPaths } from './body-paths';
 import {
   arcImpulse, clearTurns, companion, flybyPath, flybyApproach, maneuverArcs, TURN, validPlan,
@@ -142,7 +143,8 @@ const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const copy = (s: Waypoint): State => ({ ...s, position: [...s.position], velocity: [...s.velocity], impact: null });
-export const stationRadius = (body: Body) => Math.max(2.15 * body.radiusKm, (body.rings?.outerKm ?? 0) * 1.2);
+export const stationRadius = (body: Body) =>
+  body.haloKm ?? Math.max(2.15 * body.radiusKm, (body.rings?.outerKm ?? 0) * 1.2);
 
 export function holdAt(course: Pick<Course, 'arrival' | 'intercept'>, elapsed: number, centre: Vec3, velocity: Vec3): State {
   const { radial, tangent, rate } = course.intercept!;
@@ -867,7 +869,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const beltPort = destination?.kind === 'dwarf-planet' && destination.massKg && order.destinationSlot !== undefined;
   const claim =
     order.alongside && destination?.kind === 'dwarf-planet' && !destination.massKg && order.destinationSlot === 0;
-  if (!destination || (!launchable(destination) && !beltPort && !claim) ||
+  if (!destination || (!launchable(destination) && !isLagrange(destination) && !beltPort && !claim) ||
       (origin === target) !== !!order.localApproach || state.impact || (order.approach && !order.constantDrive))
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST) &&
@@ -935,7 +937,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
   }
   let needed = Infinity;
   let requiredG = Infinity;
-  const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
+  // At a balance point she lies nearly still: no side of the ring is better to
+  // leave from, and there is nothing to wait for.
+  const windows = (parkingPeriod || order.stationSlot !== undefined) && !lagrangePoint(origin) ? 8 : 1;
   const plan = order.plan;
   if (plan) {
     if (plan.nodes.some(n => n.g > drive))
@@ -1061,6 +1065,11 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (plan) throw new NoCourseError(plan.assist
     ? 'No safe pass and capture. Try Auto exit or Direct.'
     : 'No clear exit and speed match. Try Auto exit or spread the burns.');
+  const between = worldBetween(order.origin, order.target);
+  if (between) {
+    const { name } = gravity.layout.system.bodies.find((b) => b.id === between)!;
+    throw new NoCourseError((between === 'moon' ? 'The Moon' : name) + ' lies right between the two. Call there first.');
+  }
   throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 

@@ -1,0 +1,10 @@
+/* The board of a way station: its picture, and a few words. The counters have the look of the harbour office. */
+@scope (:root) {
+.uc-waycard {min-height:132px;background:radial-gradient(circle at 70% 30%,color-mix(in srgb,var(--ink) 26%,#071523),#050c17 70%)}
+.uc-waycard .uc-art {object-fit:cover}
+.uc-waycard .uc-art[hidden] {display:none}
+.uc-way {display:grid;gap:11px}
+.uc-way-word {margin:0;color:#bcd6e8;font:500 13.5px/1.42 var(--font-sans)}
+.uc-way-refits > :not(summary) {margin-top:7px}
+@media (max-height:500px) {.uc-waycard {min-height:84px}}
+}

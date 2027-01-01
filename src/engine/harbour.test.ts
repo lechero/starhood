@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AU_KM, J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { standing, zoneAt, zones, type Force } from '../lib/vessel/security';
+import { lagrangePoints, voyageSol } from '../lib/flight/lagrange';
 import { fix } from '../lib/vessel/track';
 import { callStages, type Sighting, type Stage } from '../lib/vessel/traffic';
 import { fleetKey, fleetPositions, fleetRuns } from './capitals';
@@ -22,8 +23,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-function deck(epoch = J2000) {
-  const session = new ShipSession(() => {}, epoch);
+function deck(epoch = J2000, system?: typeof voyageSol) {
+  const session = new ShipSession(() => {}, epoch, undefined, { system });
   // Parked at the yard with the clock held. Let it run.
   session.toggleOrbit();
   const open = (s = session.snapshot()) => new Harbour(s.jd - s.state.elapsed / SECONDS_PER_DAY, s).update(s);
@@ -358,5 +359,30 @@ describe('who keeps the peace, and where', () => {
     // A raider lies up only at a haven, never at a station of the port.
     for (const seen of harbour.schedule.sightings(3 * SECONDS_PER_DAY))
       if (seen.kind === 'pirate' && seen.place) expect(seen.place).toMatch(/^haven\//);
+  });
+});
+
+describe('traffic at the balance points', () => {
+  it('works every way station, and leaves the other ships as they were', () => {
+    const plain = deck().open();
+    const { session, open } = deck(J2000, voyageSol);
+    const harbour = open();
+    const before = plain.schedule.runners.map((runner) => runner.id);
+    expect(harbour.schedule.runners.slice(0, before.length).map((runner) => runner.id)).toEqual(before);
+    expect(plain.world.hosts.some((host) => host.id.includes('-l'))).toBe(false);
+    for (const seen of plain.sightings) expect(harbour.sightings).toContainEqual(seen);
+    const met = new Set<string>();
+    for (let step = 0; step < 24; step++) {
+      session.advance(1800);
+      for (const seen of harbour.update(session.snapshot()).sightings) {
+        const at = [seen.host, ...(seen.between ?? [])].filter((id) => lagrangePoints.some((p) => p.id === id));
+        if (!at.length) continue;
+        for (const id of at) met.add(id);
+        expect(seen.offset.every(Number.isFinite), seen.id).toBe(true);
+        // On a call she keeps near the ring of berths, 24 km across the middle.
+        if (!seen.between) expect(Math.hypot(...seen.offset), seen.id).toBeLessThan(80);
+      }
+    }
+    expect([...met].sort()).toEqual(lagrangePoints.map((p) => p.id).sort());
   });
 });

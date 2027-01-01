@@ -5,6 +5,7 @@ import { FlightProfile } from './FlightProfile';
 import { ArrivalPicker } from './ArrivalPicker';
 import type { Body } from '~/lib/astro/types';
 import { companion, MAX_NODES, type BurnPlan, type Maneuver } from '~/lib/flight/maneuvers';
+import { lagrangePoint } from '~/lib/flight/lagrange';
 import { norm, type Course, type Result, type TransferTimes } from '~/lib/flight/navigation';
 import { engineAim } from '~/lib/flight/terminal';
 import './maneuvers.css';
@@ -56,7 +57,7 @@ function Departure(props: EditorProps) {
   });
   return (
     <div class="uc-exit">
-      <Show when={orbit()?.rate} fallback={<span>From current position</span>}>
+      <Show when={orbit()?.rate && !lagrangePoint(props.course.origin)} fallback={<span>{lagrangePoint(props.course.origin) ? 'Off the buoy, at any time' : 'From current position'}</span>}>
         <div class="uc-orbit-picker" role="group" aria-label={'Departure orbit · ' + start() + ' at top, counterclockwise'}>
           <svg viewBox="0 0 132 132" aria-hidden="true">
             <circle cx="66" cy="66" r="48" stroke="#597998" fill="none" stroke-dasharray="3 3" />

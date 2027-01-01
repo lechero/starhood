@@ -1,10 +1,12 @@
+import { lagrangePoints } from './lagrange';
 import { mines } from './ship-belt';
 import { hubs } from './ship-traffic';
 
 // Every station a flight can call at: its name, its hull kit and its place
 // round a world. The engine draws them and the economy trades in them.
-const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot' | 'mining']> = {
-  ...Object.fromEntries(mines.map((m) => [m.id, [m.name, m.color, 'mining'] as [string, number, 'mining']])),
+type PortRow = [string, number, 'habitat' | 'relay' | 'depot' | 'mining'];
+const ports: Record<string, PortRow> = {
+  ...Object.fromEntries(mines.map((m) => [m.id, [m.name, m.color, 'mining'] as PortRow])),
   mercury: ['Caloris', 0xffae54, 'relay'],
   venus: ['Vesper', 0xffba70, 'habitat'],
   earth: ['Meridian', 0x37bfff, 'habitat'],
@@ -15,17 +17,25 @@ const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot' | 'mi
   uranus: ['Caelus', 0x49ddd7, 'relay'],
   neptune: ['Triton', 0x719bff, 'depot'],
 };
+// The stations at the balance points. They are a list of their own: the trade,
+// the contracts and the encyclopedia go by `stationWorlds`, and know the worlds.
+const pointPorts: Record<string, PortRow> = Object.fromEntries(
+  lagrangePoints.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
+);
+const rowOf = (id: string) => ports[id] ?? pointPorts[id];
 
 export function orbitalPort(id: string, slot: number | null) {
-  const [base, color, type] = ports[id];
+  const [base, color, type] = rowOf(id);
   const code = slot === null ? 'Yard' : String(slot + 1).padStart(2, '0');
   return { id, slot, name: base + ' ' + code, color, type };
 }
 
 export type Port = ReturnType<typeof orbitalPort>;
 /** What the numbered stations of a world are called. */
-export const portFamily = (id: string) => ports[id][0];
+export const portFamily = (id: string) => rowOf(id)[0];
 export const stationWorlds = Object.keys(ports);
+/** The same, with the balance points that one game sails to. */
+export const portWorlds = [...stationWorlds, ...lagrangePoints.map((p) => p.id)];
 
 // Hull kits are independent of the transfer solver's eight numbered slots.
 // Change the module recipe once or select another design for a single berth.
@@ -80,6 +90,37 @@ export const designs = {
     name: 'Freight terminal',
     role: 'Modular cargo racks and transfer berths for freighters.',
     modules: ['containers', 'solar'],
+  },
+  // The six that only make sense where nothing pulls: see lagrange.ts.
+  roadstead: {
+    name: 'Mooring field',
+    role: 'Long-stay berths for ships between owners, cargoes and launch windows.',
+    modules: ['moorings', 'solar'],
+  },
+  bunker: {
+    name: 'Filling station',
+    role: 'Six cryogenic spheres in the shade of a foil parasol. Hydrogen and water by the tonne.',
+    modules: ['spheres', 'parasol'],
+  },
+  freeyard: {
+    name: 'Free-space yard',
+    role: 'An open frame for hulls too big to build round a world. It mends small ones too.',
+    modules: ['frame', 'solar'],
+  },
+  torus: {
+    name: 'Torus',
+    role: 'A wheel a mile across with farms under glass, lit by its own mirror.',
+    modules: ['torus', 'mirror'],
+  },
+  deepwatch: {
+    name: 'Deep relay',
+    role: 'A telescope and a relay behind five sheets of foil, where it never gets warm.',
+    modules: ['shield', 'eye'],
+  },
+  raft: {
+    name: 'Raft town',
+    role: 'Old hulls lashed together until somebody opened a canteen.',
+    modules: ['raft', 'solar'],
   },
 } as const;
 export type Design = keyof typeof designs;
@@ -164,6 +205,19 @@ const networks: Record<string, Network> = {
     ],
   },
 };
+// What lies at each balance point, in the order of the ring. The first berth is
+// what the place is there for.
+const pointSlots: Record<string, Design[]> = {
+  'earth-moon-l1': ['bunker', 'roadstead', 'bunker', 'bunker', 'torus', 'bunker', 'bunker', 'terminal'],
+  'earth-moon-l2': ['deepwatch', 'roadstead', 'relay', 'deepwatch', 'bunker', 'habitat', 'deepwatch', 'roadstead'],
+  'earth-moon-l4': ['roadstead', 'roadstead', 'raft', 'roadstead', 'bunker', 'roadstead', 'roadstead', 'rescue'],
+  'earth-moon-l5': ['freeyard', 'torus', 'freeyard', 'foundry', 'roadstead', 'freeyard', 'bunker', 'torus'],
+  'sun-earth-l2': ['bunker', 'deepwatch', 'bunker', 'roadstead', 'bunker', 'deepwatch', 'bunker', 'research'],
+  'sun-mars-l5': ['freeyard', 'bunker', 'raft', 'roadstead', 'bunker', 'freeyard', 'roadstead', 'relay'],
+  'sun-jupiter-l4': ['raft', 'bunker', 'raft', 'roadstead', 'deepwatch', 'raft', 'bunker', 'raft'],
+  'sun-jupiter-l5': ['raft', 'bunker', 'roadstead', 'raft', 'freeyard', 'raft', 'bunker', 'raft'],
+};
+for (const { id } of lagrangePoints) networks[id] = { slots: pointSlots[id] };
 for (const hub of hubs) {
   const support = (networks[hub.world].support ??= []);
   support.push(
@@ -198,7 +252,7 @@ let directory: Map<string, Port> | undefined;
 /** The station a chart key names, if there is one. */
 export function stationOf(key: string) {
   directory ??= new Map(
-    stationWorlds.flatMap((id) => facilitiesFor(id).map((port) => [facilityKey(port), port] as const)),
+    portWorlds.flatMap((id) => facilitiesFor(id).map((port) => [facilityKey(port), port] as const)),
   );
   return directory.get(key);
 }
