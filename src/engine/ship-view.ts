@@ -1226,7 +1226,9 @@ export function shipView(
       }
       world.pole.visible = true;
       place(p, 24, world.pole.position);
-      world.pole.scale.setScalar((24 * p.r) / Math.hypot(p.r, focal));
+      // The route is laid flat as the charts are, so its globes are too.
+      world.pole.scale.setScalar((24 * p.r) / focal);
+      world.lay(1);
       world.rotate(s.jd, p.r > 54, position, earth, camera, 1);
     }
     renderer.render(scene, camera);
@@ -3639,6 +3641,10 @@ export function shipView(
         // Settle the backdrop onto its chart fix before its name and
         // orbital paths appear. Reverse the same path on the way in.
         const chart = locked && chartMix === 1 ? ramp(blend, 0, 0.68) : blend - backdrop;
+        // On a flat chart the globe is drawn to the scale of the orbits round
+        // it, so that they meet at its limb. A look across it has a lens.
+        const plan = marker ? chart * chartMix * (1 - detail) * (1 - (sight?.mix ?? 0)) : 0;
+        world.lay(plan);
         if (chart > 0) {
           const p = dial.project(delta.toArray());
           // Place the original sphere behind Aurora at its projected bearing.
@@ -3661,12 +3667,14 @@ export function shipView(
             smooth(Math.min(1, Math.hypot(p.x, p.y) / dial.inner)) *
             (1 - smooth(Math.max(0, Math.min(1, (p.r / dial.radius - 0.96) / 0.04))));
           const solarSize = marker?.visible
-            ? (marker.size * depth) / ((local?.grid || local?.piers) && local.id === body.id ? Math.hypot(focal, marker.size) : focal)
+            ? (marker.size * depth) /
+              ((local?.grid || local?.piers) && local.id === body.id ? Math.hypot(focal, marker.size * (1 - plan)) : focal)
             : 0;
           size += (scale * visible * (1 - chartMix) + solarSize * chartMix - size) * chart;
           turn.setFromUnitVectors(from, to.normalize());
           from.applyQuaternion(horizon.identity().slerp(turn, chart));
-          from.multiplyScalar(1 + (Math.min(length, 1.55) - 1) * chart);
+          const reach = Math.min(length, 1.55);
+          from.multiplyScalar(1 + (reach + (length - reach) * plan - 1) * chart);
         }
         if (detail && local) {
           if (local.id === body.id) {

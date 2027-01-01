@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { AU_KM, J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
 import { formatDistance } from '../lib/astro/format';
 import { PD_RANGE } from '../lib/flight/defense';
 import { FlightSimulation } from '../lib/flight/simulation';
@@ -83,6 +84,7 @@ function scope(clientWidth = 1200, clientHeight = 680) {
       if (this.globalAlpha > 0) labels.set(text, this.globalAlpha);
     },
     createRadialGradient: () => ({ addColorStop: noop }),
+    createLinearGradient: () => ({ addColorStop: noop }),
     measureText: (s: string) => ({ width: s.length * 6 }),
     beginPath: noop,
     closePath: noop,
@@ -465,11 +467,10 @@ it('reads range and bearing from the followed ship to a hull, a station or a poi
   const onPort = rangeProbe(ctx, frame, port)!;
   expect(onPort.target).toBe(port.site.port.name);
   expect(onPort.km).toBeCloseTo(norm(subtract(port.site.offset, frame.offset)), 6);
-  // Open space is read in the plane the fleet circles in.
-  const [along, across] = [frame.ring.slots[0], frame.ring.slots[2]];
-  const places = [1.5, 2.3].flatMap((radii) =>
+  // Open space is read in the level plane through her, where her range rings lie.
+  const places = [9_000, 20_000].flatMap((km) =>
     [0.4, 1.3, 2.2, 3.1, 4, 4.9, 5.8].map(
-      (turn) => along.map((x, i) => radii * (x * Math.cos(turn) + across[i] * Math.sin(turn))) as typeof along,
+      (turn) => [frame.offset[0] + km * Math.cos(turn), frame.offset[1] + km * Math.sin(turn), frame.offset[2]] as Vec3,
     ),
   );
   const place = places.find((at) => {
@@ -479,9 +480,47 @@ it('reads range and bearing from the followed ship to a hull, a station or a poi
   const onSpace = rangeProbe(ctx, frame, frame.project(place))!;
   expect(onSpace.target).toBeUndefined();
   expect(onSpace.km).toBeCloseTo(norm(subtract(place, frame.offset)), 4);
-  for (let i = 0; i < 3; i++) expect(frame.planeAt(frame.project(place))![i]).toBeCloseTo(place[i], 4);
+  for (let i = 0; i < 3; i++) expect(frame.levelAt(frame.project(place))![i]).toBeCloseTo(place[i], 4);
+  // The plane the fleet circles in has a place under the pointer of its own.
+  const [along, across] = [frame.ring.slots[0], frame.ring.slots[2]];
+  const berth = along.map((x, i) => 1.5 * (x * Math.cos(1.3) + across[i] * Math.sin(1.3))) as Vec3;
+  for (let i = 0; i < 3; i++) expect(frame.planeAt(frame.project(berth))![i]).toBeCloseTo(berth[i], 4);
   // Her own marker has no range to read.
   expect(rangeProbe(ctx, frame, own)).toBeUndefined();
+});
+
+it('lays every ring about a ship in one level plane, whichever way she looks and however her orbit is tilted', () => {
+  const { ship, status } = follow();
+  const scale = orbitScale(status, 'earth');
+  for (const polar of [0.6, 1.1, 1.9])
+    for (const angle of [0, 0.4, 2.5, 4.4]) {
+      const zoom = chartZoom(scale, scale.stations / 3);
+      const frame = localFrame(status, 1200, 680, zoom, angle, 'earth', polar, scale, ship);
+      // Her orbit is not level, so a ring drawn in its plane would show.
+      expect(Math.abs(frame.ring.slots[0][2]) + Math.abs(frame.ring.slots[2][2])).toBeGreaterThan(1000);
+      const { ctx } = scope();
+      let line: { x: number; y: number }[] = [];
+      const drawn: (typeof line)[] = [];
+      const add = (x: number, y: number) => void line.push({ x, y });
+      Object.assign(ctx, {
+        beginPath: () => void (line = []),
+        moveTo: add,
+        lineTo: add,
+        stroke: () => void drawn.push(line),
+      });
+      orbitalRanges(ctx, frame, { ...status, watch: undefined } as typeof status, [], rings);
+      const weapons = drawn.length;
+      rangeScale(ctx, frame, []);
+      expect(weapons).toBeGreaterThan(0);
+      expect(drawn.length).toBeGreaterThan(weapons + 1);
+      const tilt = Math.cos(polar);
+      for (const points of drawn) {
+        // Each is the same ellipse about her, as wide as its range and level across the view.
+        const reach = points.map((p) => Math.hypot(p.x - frame.fix.x, (p.y - frame.fix.y) / tilt));
+        // Where the world cuts a ring, the cut lies on the chord between two of its 96 points: 0.05% inside.
+        expect(Math.min(...reach) / Math.max(...reach)).toBeGreaterThan(0.999);
+      }
+    }
 });
 
 it('writes each sensor tag in its hull’s own name plate and none without the layers', () => {

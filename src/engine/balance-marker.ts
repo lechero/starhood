@@ -58,6 +58,8 @@ export function balanceMarker(body: Body) {
     hide() {
       pole.visible = false;
     },
+    // A few pixels across, it looks the same flat as in perspective.
+    lay(_share: number) {},
     rotate(jd: number) {
       // Once round in two hours of the voyage, which is the pace of a slow clock beside the ring.
       const turn = TAU * ((jd * 12) % 1);
