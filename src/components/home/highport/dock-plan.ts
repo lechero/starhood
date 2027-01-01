@@ -1,6 +1,7 @@
 import { buildOf, type ArmPlan } from './arm-model';
-import { markAt, type Mark, type Reach } from './arm-motion';
-import { LETS_GO, seatAt, TURN, VISIT } from '../windfall/deck';
+import { markAt, type Mark } from './arm-motion';
+import { RISE, type Head } from './mount-model';
+import { inScene } from './plate';
 
 // Who does what at the dock, and when. All the arms keep to one round, so
 // that their ways never cross: the searchlight turns away while the big arm
@@ -14,75 +15,78 @@ export const POSTER = 10.4;
 export interface Station extends ArmPlan {
   name: string;
   marks: Mark[];
-  /** Seconds until it all begins again, if that is not one round of work. */
-  round?: number;
-  /** Where the arm is out of her way when she leaves. */
-  clear?: Reach & { tool: number };
+  /** What it stands on. Without one it rides on the runway. */
+  head?: Head;
   /** From when to when the claw holds a box. */
   carries?: [from: number, to: number][];
 }
 
-/** Where Windfall lies: her middle, how many pixels one unit of her shape takes up, and how far her nose is turned to the reader. */
-export const BERTH = { x: 744, y: 704, z: -60, size: 35, yaw: 0.13 } as const;
-/** Where the two trestles hold her, along her keel, and how far under her middle. */
-export const HELD_AT = [-2.72, 2.35] as const,
-  KEEL = -0.5;
-/** A place on her, in her own frame, as the arms here count: x to the right, y down, z to the reader. */
-export function onBerth([x, y, z]: readonly [number, number, number], berth: Berth = BERTH): [number, number, number] {
-  const s = Math.cos(berth.yaw) * berth.size,
-    c = -Math.sin(berth.yaw) * berth.size;
-  return [berth.x + x * c + z * s, berth.y - y * berth.size, berth.z - x * s + z * c];
+/** The rails of the gantry. They begin over its west tower, at this place in the picture, and come towards the reader. */
+export const RUNWAY = { x: 1118, y: 551, z: -190, yaw: 0.6, run: 116 } as const;
+/** The depth at which the bridge keeps its place in the picture when the view leans. */
+export const RUNWAY_MID = RUNWAY.z + Math.sin(RUNWAY.yaw) * 66;
+/** The foot of the big arm with its carriage so far along the rails, from 0 to 1. */
+export function onRails(roll: number) {
+  const [x, y, z] = inScene(RUNWAY.x, RUNWAY.y, RUNWAY.z),
+    along = roll * RUNWAY.run;
+  return { x: x + Math.cos(RUNWAY.yaw) * along, y: y - RISE, z: z + Math.sin(RUNWAY.yaw) * along };
 }
-export type Berth = { x: number; y: number; z: number; size: number; yaw: number };
-
-const loader = { x: 1112, y: 535, z: 0 };
-const pods = { x: 267, y: 758, z: 0 };
-const welder = { x: 557, y: 795, z: 26 };
-const light = { x: 1455, y: 664, z: 0 };
-
-/** The gantry's way to her and back. It comes with a pod, or goes with one. */
-function visit(from: number, brings: boolean): Mark[] {
-  const [x, y, z] = onBerth(seatAt('drop').toArray()),
-    there = brings ? 1 : 0,
-    back = 1 - there;
-  return [
-    markAt(loader, from + 0.6, [1404, 796, -24], there),
-    markAt(loader, from + 3.2, [1396, 640, -10], there, { through: true }),
-    markAt(loader, from + 6.6, [1250, 600, 285], there, { through: true }),
-    markAt(loader, from + 9.4, [956, 570, 205], there, { through: true }),
-    markAt(loader, from + 11.4, [x, y - 84, z], there),
-    markAt(loader, from + LETS_GO - 0.8, [x, y, z], there),
-    markAt(loader, from + LETS_GO, [x, y, z], back),
-    markAt(loader, from + 15.4, [x - 6, y - 96, z + 30], back, { through: true }),
-    markAt(loader, from + 19, [1090, 570, 300], back, { through: true }),
-    markAt(loader, from + 22.4, [1396, 650, -10], back),
-    markAt(loader, from + 25, [1404, 796, -24], back),
-  ];
+const ease = (from: number, to: number, t: number) => {
+  const u = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return u * u * u * (u * (u * 6 - 15) + 10);
+};
+/** Where the carriage is. It rolls to the dome for a pod, and back over the ship with it. */
+export function rollAt(time: number) {
+  const t = ((time % ROUND) + ROUND) % ROUND;
+  return 1 - ease(3.2, 10.8, t) + ease(15, 22, t);
 }
 
-/** A place on the port side of her cabin where the torch burns, or so far off it. */
-const seam = (along: number, up: number, off = 0): [number, number, number] =>
-  onBerth([-1.78 - Math.max(0, along + 7) * -0.32 + Math.max(0, -7 - along) * 0.3 - off, up, along]);
+const loader = onRails(1);
+const pods = { x: 267, y: 751, z: 0 };
+const welder = { x: 560, y: 783, z: 26 };
+const light = { x: 1453, y: 653, z: 0 };
+
+/** The open hatch in the back of the ship, and when the claw lets go over it. */
+export const HATCH = [850, 732, -70] as const;
+const [hx, hy, hz] = HATCH;
+export const LETS_GO = 13.8;
+/** A mark of the big arm, from where its carriage is at that moment. */
+const rolling = (at: number, to: [number, number, number], grip: number, through = false) =>
+  markAt(onRails(rollAt(at)), at, to, grip, { through });
 
 export const STATIONS: Station[] = [
   {
-    // Lifts a pod from behind the dome, swings it round the front of the
-    // gantry and sets it down on Windfall's aft rack. On its next visit it
-    // takes one away.
+    // Lifts a box from behind the dome, rolls out over the ship with it and
+    // lowers it through the hatch into her hold.
     name: 'loader',
     foot: loader,
-    build: buildOf(184, 226, 'grab'),
+    build: buildOf(190, 232, 'grab'),
     tool: 'grab',
-    round: TURN,
-    clear: markAt(loader, 0, [1330, 470, 190], 0),
-    marks: [...visit(0, true), ...visit(VISIT, false)],
+    // The ship runs away from the reader, and her deck falls to the right in the picture.
+    lies: { yaw: -0.3, fall: 0.2 },
+    carries: [[0, LETS_GO - 0.4]],
+    marks: [
+      rolling(0.6, [1404, 796, -24], 1),
+      rolling(3.2, [1396, 640, -10], 1, true),
+      rolling(6.6, [1250, 600, 120], 1, true),
+      rolling(9.4, [940, 590, 40], 1, true),
+      rolling(11.4, [hx, hy - 88, hz], 1),
+      rolling(LETS_GO - 0.8, [hx, hy, hz], 1),
+      rolling(LETS_GO, [hx, hy, hz], 0),
+      rolling(15.6, [hx - 6, hy - 96, hz + 30], 0, true),
+      rolling(19, [1090, 570, 130], 0, true),
+      rolling(22.4, [1396, 650, -10], 0),
+      rolling(25, [1404, 796, -24], 0),
+    ],
   },
   {
     // Moves pods between the two piers.
     name: 'pods',
     foot: pods,
+    head: { wide: 50, tall: 17, rise: 8, yaw: 0.42 },
     build: buildOf(112, 106, 'grab'),
     tool: 'grab',
+    lies: { yaw: -0.2, fall: 0 },
     carries: [[4, 11.6]],
     marks: [
       markAt(pods, 3.2, [402, 878, -14], 0),
@@ -102,28 +106,30 @@ export const STATIONS: Station[] = [
     // Welds the plates of the bow.
     name: 'welder',
     foot: welder,
+    head: { wide: 54, tall: 13, rise: 7, yaw: 0.42 },
     build: buildOf(84, 78, 'torch'),
     tool: 'torch',
-    clear: markAt(welder, 0, [486, 826, 70], 0, { tool: -50 }),
     marks: [
-      markAt(welder, 0, seam(-8.3, 0.34), 1, { tool: 44 }),
-      markAt(welder, 3.4, seam(-7.2, 0.42), 1, { tool: 44 }),
-      markAt(welder, 4, seam(-7.2, 0.3, 0.7), 0, { tool: 34 }),
-      markAt(welder, 6.2, seam(-8, -0.1, 0.6), 0, { tool: 30 }),
-      markAt(welder, 7, seam(-8.2, -0.22), 1, { tool: 34 }),
-      markAt(welder, 10.6, seam(-7.1, -0.3), 1, { tool: 34 }),
-      markAt(welder, 11.4, seam(-7.1, -0.5, 1), 0, { tool: 14 }),
-      markAt(welder, 14.4, seam(-8.6, -0.7, 1.4), 0, { tool: 6, through: true }),
-      markAt(welder, 17, seam(-8.9, 0, 0.7), 0, { tool: 30 }),
-      markAt(welder, 17.6, seam(-8.9, 0.1), 1, { tool: 38 }),
-      markAt(welder, 21, seam(-8, 0.16), 1, { tool: 42 }),
-      markAt(welder, 21.8, seam(-8, 0, 0.8), 0, { tool: 30 }),
+      markAt(welder, 0, [612, 742, 34], 1, { tool: 42 }),
+      markAt(welder, 3.4, [644, 746, 34], 1, { tool: 40 }),
+      markAt(welder, 4, [644, 752, 48], 0, { tool: 30 }),
+      markAt(welder, 6.2, [604, 728, 40], 0, { tool: 50 }),
+      markAt(welder, 7, [604, 722, 34], 1, { tool: 52 }),
+      markAt(welder, 10.6, [636, 730, 34], 1, { tool: 44 }),
+      markAt(welder, 11.4, [630, 744, 60], 0, { tool: 20 }),
+      markAt(welder, 14.4, [560, 740, 86], 0, { tool: 10, through: true }),
+      markAt(welder, 17, [520, 716, 34], 0, { tool: 48 }),
+      markAt(welder, 17.6, [522, 710, 30], 1, { tool: 52 }),
+      markAt(welder, 21, [500, 706, 30], 1, { tool: 50 }),
+      markAt(welder, 21.8, [500, 716, 50], 0, { tool: 40 }),
+      markAt(welder, 24, [570, 730, 80], 0, { tool: 14, through: true }),
     ],
   },
   {
     // Runs a searchlight over the stern.
     name: 'light',
     foot: light,
+    head: { wide: 40, tall: 18, rise: 8, yaw: 0.42 },
     build: buildOf(104, 96, 'lamp'),
     tool: 'lamp',
     marks: [
@@ -188,6 +194,26 @@ export const FLIGHTS: Flight[] = [
     ],
   },
 ];
+
+/** Three of them pass in front of the sun, one behind the other. */
+for (const [late, off, size] of [
+  [0, 0, 1],
+  [0.75, 9, 0.72],
+  [1.35, -8, 0.62],
+])
+  FLIGHTS.push({
+    period: 41,
+    takes: 15,
+    start: 11.5 + late,
+    way: [
+      [-70, 648 + off, 0.62 * size],
+      [24, 607 + off, 0.5 * size],
+      [118, 577 + off, 0.4 * size],
+      [226, 557 + off * 0.7, 0.28 * size],
+      [330, 547 + off * 0.4, 0.15 * size],
+      [404, 544, 0.05 * size],
+    ],
+  });
 
 /** A freighter that climbs off the Earth, too far away to show more than her fire. */
 export const LAUNCH: Flight = {

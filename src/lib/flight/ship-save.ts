@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { berths, type DockAssignments } from './ship-docking';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
+import { voyageSol } from './lagrange';
 import { validWaypoint } from '../vessel/order-save';
 import { ESCORT_TANK, escortReserve, type Waypoint } from '../vessel/waypoint';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
@@ -27,7 +28,7 @@ import { storySchema, type Story } from '../story/story';
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
-const site = v.picklist(livingSol.bodies.filter(shipSite).map((body) => body.id));
+const site = v.picklist(voyageSol.bodies.filter(shipSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(TRANSFER_DRIVES), longCoast: v.boolean() };
 const point = v.object({ elapsed: seconds, position: vector, velocity: vector });
 // What another ship than Aurora weighed when a course was laid. Hers has none.
@@ -39,7 +40,7 @@ const mass = v.object({
   trim: v.optional(v.pipe(finite, v.minValue(0.5), v.maxValue(2))),
 });
 function validApproach(id: string, a: { kind: 'orbit' | 'sling'; altitude: number; speed: number }) {
-  const body = livingSol.bodies.find(b => b.id === id);
+  const body = voyageSol.bodies.find(b => b.id === id);
   if (!body?.massKg) return false;
   const { low, high, min, max } = approachLimits(body, a.kind);
   return a.altitude >= low && a.altitude <= high && a.speed >= min && a.speed <= max;
@@ -392,8 +393,8 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, play: boole
 
 /** `weighs` is what another ship than Aurora weighs now. A course she was
  * on is solved again from what she weighed when it was laid. */
-export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile, rest?: (from: number) => number | undefined, step?: CourseStep) {
-  const ship = new FlightSimulation(livingSol, 'earth', save.epoch);
+export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassProfile, rest?: (from: number) => number | undefined, step?: CourseStep, system = livingSol) {
+  const ship = new FlightSimulation(system, 'earth', save.epoch);
   if (weighs) ship.weigh(weighs, true);
   const c = save.course;
   ship.clock.elapsed = save.elapsed;
@@ -422,7 +423,7 @@ export function restoreShip(save: ShipSave, nowMs: number, weighs?: () => MassPr
   const p = save.passage;
   if (p) {
     const body = ship.gravity.layout.indexOf(p.world);
-    const solver = new Propagator(livingSol, save.epoch);
+    const solver = new Propagator(system, save.epoch);
     ship.route = p.legs.map((leg, i) => {
       // Every leg but the last ends on a hold, where she turns for the next.
       const holds = i < p.legs.length - 1 || p.slot === undefined;

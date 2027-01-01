@@ -45,7 +45,6 @@ export function HighportDock(props: { arrival: Arrival }) {
         .then((made) => {
           if (gone) return made.dispose();
           dock = made;
-          props.arrival.dock = made;
           if (import.meta.env.DEV) Object.assign(window, { highport: made });
           run();
           // Further down the page nobody sees it, and it does not run.
@@ -79,7 +78,6 @@ export function HighportDock(props: { arrival: Arrival }) {
       window.removeEventListener(LEAVING, rest);
       window.removeEventListener('pointermove', lean);
       calm.removeEventListener('change', load);
-      props.arrival.dock = undefined;
       dock?.dispose();
     };
   });

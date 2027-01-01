@@ -7,7 +7,7 @@ import { facilityKey } from './facilities';
 import type { DeckStatus, Port } from './ship-ports';
 import type { localFrame } from './ship-local';
 import type { GridPlane } from './local-command';
-import { LOCAL_LIMIT_KM, admiralRange } from './admiral-zoom';
+import { LOCAL_LIMIT_KM, admiralRange, reachOf } from './admiral-zoom';
 
 type Point = { x: number; y: number };
 type Ring = ReturnType<DeckStatus['orbitFor']>;
@@ -94,7 +94,7 @@ export function gridOrigin(
       : (ships.find(({ ship }) => fleetKey(ship) === center.key)?.offset ??
         facilities.find(({ port }) => facilityKey(port) === center.key)?.offset ??
         ring.moons.find(({ body }) => body.id === center.key)?.relative ?? [0, 0, 0]);
-  const radius = ring.host.radiusKm;
+  const radius = reachOf(ring.host);
   const reading: GridReading = { radius, center, bodies, vessels, stations, block: blockSize(reach) };
   return { origin, reading };
 }

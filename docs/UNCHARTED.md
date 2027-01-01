@@ -511,6 +511,33 @@ Toward the Sun the planner sometimes finds no clear course at her thrust: the la
 
 Crew sign on at the first four ports only. Nobody is looking for a berth further out.
 
+### Way stations at the Lagrange points
+
+There are places where the pull of a world and of what it circles balance, so that whatever is parked there keeps its place beside them. People have built on eight of them. Each has a ring of eight stations, in up to six designs: mooring fields, tank farms, yards, wheels, relays and towns made of old hulls.
+
+| Way station | Where | What it is | Fuel a tonne | Stores, a head a day | Repairs, a point | Refits |
+| --- | --- | --- | --- | --- | --- | --- |
+| Halfway | Earth–Moon L1 | filling station | 54 cr | 3 cr | no | no |
+| Magpie Bridge | Earth–Moon L2 | relay | 72 cr | 3 cr | no | no |
+| Dust Roads | Earth–Moon L4 | mooring field | 68 cr | 2 cr | no | no |
+| O’Neill Yards | Earth–Moon L5 | shipyard | 74 cr | 3 cr | 7 cr | tier 2 |
+| Cold Harbour | Sun–Earth L2 | tank farm | 46 cr | 3 cr | no | no |
+| Eureka | Sun–Mars L5 | yard and tanks | 66 cr | 4 cr | 9 cr | tier 1 |
+| Greek Camp | Sun–Jupiter L4 | raft town | 118 cr | 6 cr | 11 cr | no |
+| Trojan Camp | Sun–Jupiter L5 | raft town | 112 cr | 6 cr | 11 cr | no |
+
+L1 is between the two bodies, L2 behind the smaller one. L4 runs 60 degrees ahead of it and L5 follows 60 degrees behind.
+
+**Destinations** lists them under **Lagrange**, with the time and the fuel like any port. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
+
+Mooring is free, for as long as you like. Nobody lives there, so there is no market, no job board and no crew to hire. The board named **Buoy** sells fuel and stores. A yard also mends the hull and fits upgrades up to its tier.
+
+- **On the way.** You do not need fuel for the way back to fly to a point, only the money to buy it there.
+- **Fuel first.** The credits for the fuel to a port stay in the purse until the tank holds it. Pip counts with the port that takes the least. Stores, repairs and refits are paid from the rest.
+- **Nobody is left behind.** If the purse cannot pay for the way to a port, they fill the tank for what is in it. Wages that are owed do not hold the ship there either.
+- **Halfway and Magpie Bridge** have the Moon right between them. From one to the other, call at the Moon first if Navigation finds no way past it.
+- **The camps at Jupiter** are the far end of the map. Fuel is dear there and the next port is three to four months away. Fill the stores before you go.
+
 ## Goods
 
 Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is what you pay where it is sold. "Pays" is what you get where it is wanted.
@@ -906,6 +933,9 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | --- | --- |
 | Her mass, tank, hold, drive and stores | `ship.ts` |
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
+| The Lagrange points: where they are, their names and colours | `src/lib/flight/lagrange.ts`: one row a point. The other pages do not have them |
+| What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules of its counter, `WayStation.tsx` the board |
+| How a way station looks | `src/engine/lagrange-modules.ts` for the six designs, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models |
 | Prices and how far a sale moves them | `goods.ts` |
 | Captain portraits, rooms and dialogue | `captains.ts` |
 | Captain memory, trust and rank perks | `reputation.ts` |

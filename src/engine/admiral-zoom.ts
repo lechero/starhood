@@ -28,6 +28,8 @@ export const LOCAL_LIMIT_KM = 2_000_000;
 // on the orbital chart.
 export const BATTLE_GRID_KM = 2000;
 export const nearOrbitKm = (bodyRadius: number) => bodyRadius * 1.2;
+/** What a chart about a body closes in on: its globe, or the ring round a point with nothing in the middle. */
+export const reachOf = (body: { radiusKm: number; haloKm?: number }) => (body.haloKm ? body.haloKm * 0.6 : body.radiusKm);
 // Inside the station ring the chart keeps closing on the followed ship:
 // first a stretch of the ring, then the hulls and yards beside her. Each
 // stop is a share of the station fit, and is left out where a small world

@@ -6,7 +6,9 @@
  * +z along the reference plane's north. For Sol that is the J2000 ecliptic.
  */
 
-export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'moon' | 'comet';
+/** `lagrange`: an empty balance point that moves with a world. Only the flight
+ * games have them: see `lib/flight/lagrange.ts`. */
+export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'moon' | 'comet' | 'lagrange';
 
 /** Drives the procedural surface; colours come from the body itself. */
 export type BodyLook = 'star' | 'rocky' | 'cloudy' | 'terra' | 'banded' | 'icy';
@@ -66,6 +68,8 @@ export interface Body {
   /** Second surface colour (bands, mottling). */
   color2?: string;
   rings?: { innerKm: number; outerKm: number };
+  /** How far out the stations of a Lagrange point circle it, km. */
+  haloKm?: number;
   /** Effective (stars) or equilibrium (planets) temperature, kelvin. */
   tempK?: number;
   spectralType?: string;

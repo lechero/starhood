@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { wayPictures } from './anchorages';
 import { callers } from './captains';
 import { faces, pipPortrait } from './faces';
 import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
@@ -18,6 +19,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...new Set(callers.flatMap((captain) => [captain.portrait, captain.background])),
     ...stationFiles(),
     ...paintings().flatMap((one) => [one.file, one.small]),
+    ...wayPictures,
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
   ];

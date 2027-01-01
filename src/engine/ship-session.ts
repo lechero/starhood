@@ -62,7 +62,7 @@ import { beginSweep, dropHunt, leaveHunts, loseFix, signHunt, subdue } from '../
 import type { StationPart } from '../lib/flight/ship-holdings';
 import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { siteOf } from '../lib/flight/ship-sites';
-import { stationOf, stationWorlds } from '../lib/flight/ship-stations';
+import { portWorlds, stationOf } from '../lib/flight/ship-stations';
 import {
   acceptJob,
   assignment,
@@ -154,6 +154,8 @@ export interface FlightOptions {
   name?: string;
   /** Opens what a game keeps in her save, or begins it from nothing. */
   open?: (saved: unknown) => unknown;
+  /** The worlds she can sail to. Unsaid, the living Sol. */
+  system?: import('../lib/astro/types').StarSystem;
   /** What she weighs now, with all she carries, read from what the game keeps. */
   mass?: (extra: unknown) => MassProfile;
   /** Fuel in the tank when a flight begins, in kg. Unsaid, she begins full. */
@@ -354,8 +356,11 @@ export class ShipSession {
     const saved = typeof start === 'number' ? undefined : start.extra;
     this.extra = options.open ? options.open(saved) : saved;
     const weighs = options.mass && (() => options.mass!(this.extra));
+    const system = options.system ?? livingSol;
     this.ship =
-      typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs, weighs, (from) => this.rest?.(this.extra, from), this.step);
+      typeof start === 'number'
+        ? new FlightSimulation(system, 'earth', start)
+        : restoreShip(start, nowMs, weighs, (from) => this.rest?.(this.extra, from), this.step, system);
     if (typeof start === 'number' && weighs) this.ship.weigh(weighs, true);
     if (typeof start === 'number' && options.fuel !== undefined) this.ship.restoreParkedFuel(options.fuel);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
@@ -453,7 +458,7 @@ export class ShipSession {
     if (this.company?.hardDock && this.passage()?.hardDock) return 'Undock before setting a course';
     if (ship.course && ship.phase !== 'arrived') return this.name + ' is under way. Wait for her to arrive';
     if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
-    const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
+    const gravity = (this.lookahead ??= new Propagator(ship.gravity.layout.system, ship.epoch));
     const body = gravity.layout.indexOf(host);
     const start = ship.state;
     const order = { to, body, start, drive: Math.max(1, this.nav.drive), fuel: ship.fuel, ...(ship.mass ? { mass: ship.mass } : {}) };
@@ -671,7 +676,7 @@ export class ShipSession {
     const here = this.ship.reference.id;
     const worlds = [here];
     live.layout.nodes.forEach(({ body }, index) => {
-      if (body.id === here || !stationWorlds.includes(body.id) || !(live.mu[index] > 0)) return;
+      if (body.id === here || !portWorlds.includes(body.id) || !(live.mu[index] > 0)) return;
       if (norm(subtract(live.position(3 * index), state.position)) < HELM_HORIZON_KM * 1.2) worlds.push(body.id);
     });
     return worlds;
@@ -1270,7 +1275,7 @@ export class ShipSession {
     return 1.08 * Math.max(...track.points.map((p) => norm([p[0] + from[0], p[1] + from[1], p[2] + from[2]])));
   }
   private looking() {
-    return (this.lookahead ??= new Propagator(livingSol, this.ship.epoch));
+    return (this.lookahead ??= new Propagator(this.ship.gravity.layout.system, this.ship.epoch));
   }
 
   // The last burn looked at, how it comes out, and the real time it was taken at.
@@ -1713,7 +1718,7 @@ export class ShipSession {
     const { ship } = this;
     const at = Math.floor(ship.clock.elapsed / 600);
     if (this.zoneFix?.at === at) return this.zoneFix;
-    const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
+    const gravity = (this.lookahead ??= new Propagator(ship.gravity.layout.system, ship.epoch));
     gravity.seek(ship.clock.elapsed);
     const from = ship.state.position;
     const fixOf = ([x, y]: Vec3) => ({ au: Math.hypot(x, y) / AU_KM, bearing: Math.atan2(y, x) });

@@ -11,6 +11,7 @@ import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { accepting, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
+import { mooredAt, spotName, type WayStation } from '~/lib/uncharted/anchorages';
 import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
@@ -75,6 +76,7 @@ import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
+import { WayCard, WayServices } from './WayStation';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
 import { flying, runsOf } from '~/lib/uncharted/shuttle-roster';
 import './bridge.css';
@@ -108,7 +110,7 @@ const answer: Partial<Record<AdmiralSheet, BoardId>> = {
 const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 // Keep the saved ledger kind compatible with voyages already in progress.
 const accountName = (kind: typeof ledgerKinds[number]) => kind === 'Berth' ? 'Docking fees' : kind;
-const worldName = (world: string) => townOn(world)?.name ?? world.charAt(0).toUpperCase() + world.slice(1);
+const worldName = (world: string) => townOn(world)?.name ?? spotName(world);
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
@@ -164,6 +166,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     }
     const to = status.course && status.course.arrival > now() ? status.course.target : undefined;
     if (to) return 'Bound for ' + worldName(to) + ' · ' + hoursLeft(status.course!.arrival - now()) + ' to go';
+    const stop = mooredAt(g);
+    if (stop) return 'Moored at ' + stop.name;
     return g.inPort ? 'Lying at ' + (g.world ?? 'a world') + ', where there is no port' : 'Under way';
   };
   // The advisor and Status offer the same move, with a shorter button on the deck.
@@ -190,10 +194,32 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       run: () => { ui().setBoard(undefined); deck().watchShip(); deck().pause(false); },
     };
   });
+  /** At a way station: what she needs first, then the way on. */
+  const atBuoy = (g: Game, stop: WayStation) => {
+    const services = () => ui().setBoard('way');
+    if (g.busy) return {
+      label: 'Skip ahead', title: g.busy.what, skip: true, hint: g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go.', run: skipOn,
+    };
+    const { tankKg, provisionsDays } = sheet(g);
+    if (fuel() < 0.9 * tankKg || daysAboard(g) < Math.min(20, provisionsDays / 2)) return {
+      label: 'Services', title: 'Fill up at ' + stop.name, hint: stop.word + ' Fuel is ' + cr(stop.fuelPerTonne) + ' a tonne.', run: services,
+    };
+    if (stop.repair && g.hull < sheet(g).hullPoints) return {
+      label: 'Services', title: 'Mend the hull at ' + stop.name, hint: 'There is a slip free, Captain. ' + cr(stop.repair) + ' a point.', run: services,
+    };
+    const job = g.jobs.find((j) => j.loaded && !j.recipient);
+    if (job) return {
+      label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name,
+      hint: 'We’re filled up, and ' + towns[job.to].name + ' is waiting for its delivery.', run: () => plot(job.to),
+    };
+    return { label: 'Navigation', title: 'Choose where to go next', hint: stop.word, run: () => { ui().setBoard(undefined); deck().destinations(); } };
+  };
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
     if (turn()) return turn();
+    const stop = mooredAt(g);
+    if (stop) return atBuoy(g, stop);
     if (runsOf(g).length || !here) return;
     if (g.busy && !forHere(g).length) return {
       label: 'Skip ahead', title: g.busy.what, skip: true, hint: pipStop(g)?.past ? busyStep(g)!.text : g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go. All hands are on it.',
@@ -480,7 +506,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   };
   const boardTitle = () => {
     const key = props.ui.board();
-    return !key ? 'Flight deck' : key === 'port' ? 'Status' : key[0].toUpperCase() + key.slice(1);
+    return !key ? 'Flight deck' : key === 'port' ? 'Status' : key === 'way' ? 'Services' : key[0].toUpperCase() + key.slice(1);
   };
   return (
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
@@ -836,6 +862,19 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       }
     },
   );
+  // A way station has no town: its services open by themselves where there is room, and close as she leaves.
+  createEffect(
+    () => mooredAt(game())?.id,
+    (stop, before) => {
+      if (stop === before) return;
+      if (!stop) {
+        if (before) props.ui.setBoard(now => now === 'way' ? undefined : now);
+        return;
+      }
+      const g = props.deck.session().extra as Game;
+      if (before === undefined && !g.meeting && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('way');
+    },
+  );
   // Another game has begun: the boards of the old one go, and the first page of the story stands in front.
   createEffect(
     () => game().seed,
@@ -935,6 +974,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
     { key: 'port', name: 'Status', word: day(now()), ink: '#8fe3ff' },
+    ...(mooredAt(game()) ? [{ key: 'way' as const, name: 'Buoy', word: 'Fuel', ink: mooredAt(game())!.point.color }] : []),
     ...(work() ? [{ key: 'earn' as const, name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' }] : []),
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
@@ -956,7 +996,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>
-        <section class="am-board uc-board" aria-label={props.ui.board() === 'port' ? 'Status' : props.ui.board()}>
+        <section class="am-board uc-board" aria-label={props.ui.board() === 'port' ? 'Status' : props.ui.board() === 'way' ? 'Services' : props.ui.board()}>
           <div class="bs">
             <nav class="bs-tabs" aria-label="Boards">
               <For each={tabs()} keyed={false}>
@@ -993,6 +1033,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                   </article>
                 )}
               </Show>
+              <Show when={mooredAt(game())}>{stop =>
+                <WayCard stop={stop()} quiet={!!action()} onOpen={() => props.ui.setBoard('way')} />
+              }</Show>
               <Show when={town() && station()}>{here =>
                 <DockedHere game={game()} station={here()} open={id => {
                   ashore('lounge');
@@ -1088,6 +1131,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               </details>
             </div>
           </Show>
+
+          <Show when={props.ui.board() === 'way' && mooredAt(game())}>{stop => <>
+            <Head icon="docking" title={stop().name} sub={day(now()) + ' · ' + cr(game().purse)} onClose={() => props.ui.setBoard(undefined)} />
+            <div class="uc-scroll">
+              <Show when={told()}><p class="uc-told">{told()}</p></Show>
+              <WayServices deck={props.deck} ui={props.ui} stop={stop()} />
+            </div>
+          </>}</Show>
 
           <Show when={props.ui.board() === 'earn'}>
             <Head icon="purse" title={'Earn credits · ' + cr(game().purse)} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
