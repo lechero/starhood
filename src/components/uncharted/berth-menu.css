@@ -52,7 +52,7 @@
 }
 /* Under way no enclosure stands behind the ring, only the view. */
 .sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {
-  --size:calc(.64 * var(--reach));
+  --size:calc(.53 * var(--reach));
   .am-vitals::before {
     content:"";position:absolute;translate:-50% -50%;border-radius:50%;
     width:calc(2 * var(--ring) + 12px);aspect-ratio:1;
@@ -77,8 +77,7 @@
   --face:calc(var(--span) * .175);--radius:calc(var(--span) * .394);
   --outside:1;--label:1;--lean:6px;--fan:136deg;--fan-inner:120deg;
 }
-/* View's fan under the chart tools trades its rings in the same sweep. */
-[data-berthed],.ad-options {--sweep:.4s cubic-bezier(.22,1.08,.32,1)}
+[data-berthed] {--sweep:.4s cubic-bezier(.22,1.08,.32,1)}
 [data-berthed]:has(.uc-ring-toggle[aria-pressed=true]) {
   --zoom:1;--inside:1;--outside:.71;--label:1.26;--radius:calc(var(--span) * .418)
 }
@@ -88,8 +87,8 @@
   --span:min(412px,100vw - 8px);--heel:min(9px,var(--foot));--floor:calc(var(--dock) / 2 + var(--heel));
   --canopy:calc(var(--span) / 2 + var(--floor));
   --arc:calc(var(--span) / 2) calc(var(--span) / 2) var(--floor) var(--floor);
-  --divide:calc(var(--span) * .343);--near:.77;--gap:7px;--sill:calc(var(--floor) * 1.4);
-  --inner-size:calc(var(--span) * .172);--inside:.7;--face:calc(var(--span) * .2);--fan:162deg;--fan-inner:174deg;
+  --divide:calc(var(--span) * .358);--near:.78;--gap:6px;--sill:calc(var(--floor) * 1.4);
+  --inner-size:calc(var(--span) * .153);--inside:.76;--face:calc(var(--span) * .2);--fan:162deg;--fan-inner:174deg;
   --rim-pods:calc((var(--span) - var(--face) * var(--outside)) / 2 - var(--rim-gap));--radius:var(--rim-pods);--rim-gap:5px;
   &:has(.uc-ring-toggle[aria-pressed=true]) {--outside:.6;--label:1.29;--lean:11px;--radius:var(--rim-pods)}
 }
@@ -201,8 +200,9 @@
 .uc-fan #uc-keepers:has(button:nth-child(7)) {
   --reach:calc(var(--radius) + var(--face) * (var(--outside) - .35) * .12);--lean:5px
 }
-/* A port with a claims office has eight. */
+/* Eight, and nine at a port with a claims office. */
 #uc-keepers:has(button:nth-child(8)) {--size:calc(var(--face) * .74)}
+#uc-keepers:has(button:nth-child(9)) {--size:calc(var(--face) * .69)}
 #uc-keepers::before {
   content:"";position:absolute;bottom:0;translate:-50% 0;pointer-events:none;
   width:calc(2 * var(--reach));height:var(--reach);border:1px dashed #7ee0ea57;border-bottom:0;
@@ -239,6 +239,10 @@
   transition:scale var(--sweep),translate var(--sweep)
 }
 .uc-pod-host img[data-standing] {height:365%;top:-4%}
+/* The captains of other ships, as their portraits hang on the bridge. */
+.uc-pod-captains {background:radial-gradient(circle at 50% 40%,#1d4560,#08172a 75%)}
+.uc-pod-captains img {position:absolute;left:50%;top:0;translate:-50% 0;width:100%;height:100%;object-fit:cover;object-position:top}
+.uc-pod-captains[data-count="2"] img {width:52%;&:first-child {left:25%} &:last-child {left:75%}}
 /* Whole faces, clear of the name on the sill. */
 .uc-pod-guests img {height:112%;top:-2%}
 .uc-pod-guests[data-count="2"] img {height:98%;top:0;&:first-child {left:31%} &:last-child {left:72%;top:5%}}
@@ -280,7 +284,7 @@
   .sd[data-hud] #uc-stations .am-vitals b {font-size:10px}
 }
 @media (max-width:950px) {
-  .sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {--size:calc(.585 * var(--reach))}
+  .sd[data-hud] .uc-fan:not([data-berthed]) #uc-stations {--size:calc(.515 * var(--reach))}
 }
 @media (max-width:490px),(max-height:600px) {
   [data-berthed] {

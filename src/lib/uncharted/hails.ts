@@ -55,7 +55,7 @@ export function receiveHail(game: Game, phase: string): Game {
   const hail: Hail = { from: caller.to, at: game.at, kind: nextKind(chosen) };
   const hailed = { kind: hail.kind, at: game.at, trust: chosen.trust };
   const contacts = { ...game.contacts, [caller.to]: { ...chosen, hailed } };
-  return note({ ...game, contacts, hail }, channels[hail.kind].title + ' from ' + caller.ship.name + '. Open Status to answer.', caller.name);
+  return note({ ...game, contacts, hail }, channels[hail.kind].title + ' from ' + caller.ship.name + '. Open Nearby to answer.', caller.name);
 }
 
 const damage: Record<Captain['bridge'], string> = {

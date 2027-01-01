@@ -1,0 +1,69 @@
+@scope (:root) {
+/* Settings open beside the chart, so that every choice is seen at once. On a
+   phone they are a low sheet like every other board. */
+.uc-settings h3 {display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:10px}
+.uc-settings h3:first-child {margin-top:2px}
+.uc-settings h3 small {font:550 11px/1.2 var(--font-sans);letter-spacing:0;text-transform:none;color:#a9c0d6}
+.uc-set-row {display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:10px}
+.uc-set-row > b {font:600 13.5px/1.25 var(--font-sans);color:#eaf5ff}
+.uc-set-row > b small {display:block;font:500 12px/1.35 var(--font-sans);color:#9fb4c8}
+.uc-set-game {grid-template-columns:minmax(0,1fr) auto;margin-top:6px;padding:9px 9px 9px 13px;border-radius:13px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff1c}
+.uc-set-game .uc-deal {display:flex;align-items:center;gap:7px;background:#3a1f26;color:#ffc9bd;box-shadow:inset 0 0 0 1px #ff958c55}
+.uc-set-game .uc-deal:hover {background:#552b33}
+.uc-choice {display:flex;gap:2px;padding:3px;border-radius:13px;background:#04101cb8;box-shadow:inset 0 0 0 1px #a7d6ff1f}
+.sd[data-hud] .uc-choice button {
+  --ink:var(--scale,#8fe3ff);flex:1 1 auto;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 7px;border-radius:10px;
+  color:#b7cbdd;font:580 13px/1.1 var(--font-sans);white-space:nowrap;touch-action:manipulation;
+}
+.uc-choice button:hover {background:#12304a99;color:#fff}
+.sd[data-hud] .uc-choice button[aria-pressed=true] {
+  color:#fff;background:color-mix(in srgb,var(--ink) 22%,#0d2c42);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 55%,transparent);
+}
+.uc-choice svg {flex:none;color:var(--ink)}
+.uc-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.uc-tool {display:flex;border-radius:13px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff1c;overflow:hidden}
+.uc-tool[data-on] {background:color-mix(in srgb,var(--ink) 13%,#0c1d2e);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 48%,transparent)}
+.sd[data-hud] .uc-tool > button {min-height:46px;touch-action:manipulation}
+.sd[data-hud] .uc-tool > button:first-child {flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0 0 0 7px;text-align:left}
+.uc-tool i {
+  flex:none;display:grid;place-items:center;width:33px;height:33px;border-radius:50%;color:var(--ink);
+  border:1px solid color-mix(in srgb,var(--ink) 38%,transparent);background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 17%,#0d1b2b),#06121f 74%);
+}
+.uc-tool[data-on] i {background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 46%,#0d1b2b),color-mix(in srgb,var(--ink) 16%,#06121f) 78%)}
+.uc-tool b {font:600 13.5px/1.2 var(--font-sans);color:#e6f2fd}
+.uc-tool[data-held] :is(i,b) {opacity:.5}
+.uc-tool > button:hover {background:#1b4a6855}
+.sd[data-hud] .uc-star {flex:none;width:42px;display:grid;place-items:center;color:#6d8aa3}
+.uc-star svg {fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:scale .2s cubic-bezier(.3,1.6,.5,1)}
+.sd[data-hud] .uc-star[aria-pressed=true] {color:#ffd277}
+.uc-star[aria-pressed=true] svg {fill:currentColor}
+.uc-star:active svg {scale:.8}
+.uc-card .uc-ways .uc-go[data-way=restart] {--badge:#4a222b;--badge-ink:#ffb9ab}
+@media (min-width:951px) and (min-height:601px) {
+  /* Under its own key, clear of the zoom rail and the names beside it. */
+  .sd[data-hud] > .am-board.uc-settings {
+    left:auto;right:calc(var(--edge-x) + 142px);top:calc(var(--edge-y) + 56px);bottom:auto;
+    width:432px;height:auto;max-height:calc(100dvh - 2 * var(--edge-y) - 76px);
+  }
+  .uc-tools {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sd[data-hud] .uc-tool > button {min-height:44px}
+  .sd[data-hud] .uc-star {width:34px}
+  .sd[data-hud] .uc-tool > button:first-child {gap:8px;padding-left:6px}
+  .uc-tool i {width:31px;height:31px}
+}
+@media (min-width:951px) and (max-width:1179px) and (min-height:601px) {
+  .sd[data-hud] > .am-board.uc-settings {right:calc(var(--edge-x) + 60px)}
+}
+@media (min-width:640px) and (max-height:480px) {
+  .sd[data-hud][data-board] > .am-board.uc-settings {grid-template-columns:auto minmax(0,1fr) auto}
+  .uc-settings .uc-scroll {grid-column:1/-1}
+  .uc-tools {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:350px) {
+  .uc-set-row {grid-template-columns:60px minmax(0,1fr);gap:7px}
+  .sd[data-hud] .uc-choice button {padding:0 3px;gap:4px;font-size:12px}
+  .uc-tool b {font-size:12.5px}
+  .sd[data-hud] .uc-star {width:36px}
+}
+@media (prefers-reduced-motion:reduce) {.uc-star svg {transition:none}}
+}

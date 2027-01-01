@@ -36,7 +36,7 @@ export function Reputation(props: { game: Game; captain: Captain }) {
         </For>
       </ol>
       <p class="uc-brief">
-        Captains hail you in port. Check Status to reply. On-time deliveries earn 3 trust with each captain. Late runs and completed shuttles earn 1.
+        Captains hail you in port. Open Nearby to reply. On-time deliveries earn 3 trust with each captain. Late runs and completed shuttles earn 1.
         Trade earns 1 per pod, up to {tradeCap} per restock.
       </p>
       <small>Trade trust · {bond().tradePoints} / {tradeCap} earned before {day(nextSupply(props.game))}</small>

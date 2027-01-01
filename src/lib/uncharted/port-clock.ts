@@ -1,3 +1,4 @@
+import { createSignal } from 'solid-js';
 import { convoyStop } from './convoys';
 import { runsOf } from './shuttle-roster';
 import { lastTrip, leftIn, siteOf } from './claims';
@@ -16,13 +17,18 @@ export interface PortStop {
 export type SkipScene = 'cargo';
 export interface Skip { from: number; until: number; speed: number; past?: number; scene?: SkipScene }
 
+// The captain reads a clock by twelve hours or by twenty-four. Kept with the settings.
+const [hours24, setHours24] = createSignal(false);
+export { hours24, setHours24 };
+
 // The port dial tracks the same UTC day as the voyage, wherever she berths.
 // A full turn takes 24 hours, with the moon uppermost at midnight.
 export function portTime(unixSeconds: number, precision: 'minutes' | 'seconds' = 'seconds') {
   const date = new Date(unixSeconds * 1000);
   const iso = date.toISOString();
   const hour = date.getUTCHours();
-  const label = (hour % 12 || 12) + iso.slice(13, precision === 'minutes' ? 16 : 19) + (hour < 12 ? ' AM' : ' PM');
+  const end = precision === 'minutes' ? 16 : 19;
+  const label = hours24() ? iso.slice(11, end) : (hour % 12 || 12) + iso.slice(13, end) + (hour < 12 ? ' AM' : ' PM');
   const turn = (hour * HOUR + date.getUTCMinutes() * 60 + date.getUTCSeconds()) * 360 / DAY;
   return { iso, label, turn };
 }

@@ -67,15 +67,15 @@
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:64px}
   .sd[data-hud] .sd-menu:has(.mogul-star) {left:calc(var(--edge-x) - 7px);top:var(--edge-y);height:46px}
-  /* The four keys take the last 200px of the row. The letters, her name and her number end before them. */
-  .sd[data-hud] .vc-branded {--room:calc(100vw - var(--edge-x) - var(--star) - 204px);padding-left:calc(var(--star) - 2px)}
+  /* The bar takes the last 135px of the row. The letters, her name and her number end before it. */
+  .sd[data-hud] .vc-branded {--room:calc(100vw - 2 * var(--edge-x) - var(--star) - 142px);padding-left:calc(var(--star) - 2px)}
   /* One height at every width, so the line under her name stays clear of the keys. */
   .vc-branded .mogul-name {width:min(112px,var(--room));height:13px;margin-bottom:3px}
   /* A number that does not fit whole goes to a second line, which is out of sight. */
   .sd[data-hud] .vc-branded .vc-pick {flex-wrap:wrap;gap:0 7px;height:22px;max-width:min(100%,var(--room));overflow:hidden}
   .sd[data-hud] .vc-branded .vc-pick strong {max-width:100%;font-size:19px;line-height:22px}
   .sd[data-hud] .vc-branded .am-registry {padding:1px 4px 0;font-size:9px;letter-spacing:.03em}
-  .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:0;max-width:calc(100vw - 168px)}
+  .sd[data-hud] .vc-branded :is(.vc-where,.vc-word) {margin-top:0;max-width:var(--room)}
 }
 @media (max-width:380px) {.sd[data-hud]:has(> .sd-menu > .mogul-star) {--star:56px}}
 @media (max-width:350px) {

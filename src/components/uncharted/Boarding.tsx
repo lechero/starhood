@@ -34,6 +34,8 @@ export function Boarding(props: {
   seen: boolean;
   /** Films her, and lets go of her again. */
   film: (shot?: Shot) => void;
+  /** The view is the captain's own from here. */
+  opened: () => void;
 }) {
   const [gone, setGone] = createSignal(false);
   const opening = newGame(1);
@@ -45,7 +47,11 @@ export function Boarding(props: {
       // A new captain sees her ship once she has taken command.
       const reading = document.querySelector('dialog.uc-veil[open] .uc-go');
       props.film(reading ? shots.welcome : shots.back);
-      reading?.addEventListener('click', () => props.film(), { once: true });
+      if (!reading) props.opened();
+      reading?.addEventListener('click', () => {
+        props.film();
+        props.opened();
+      }, { once: true });
       // As long as it takes to fade, and a little.
       const done = setTimeout(() => {
         setGone(true);

@@ -80,24 +80,31 @@ it('opens View over the flight view, without the layout of Admiral’s zoom tray
   expect(read(join(ship, 'ShipDeck.tsx'))).toMatch(/data-tray=\{[^}]*props\.frame && tray\(\) === 'zoom' \? 'view' : tray\(\)/);
   expect(ownStyles).not.toMatch(/(?<!:not\()\[data-tray=zoom\]/);
 
-  // More overlays the plotted route. Keep its narrow-screen status and zoom clearance.
-  const route = read(join(__dirname, 'deck-fit.css')).split('\n').find(line => line.includes('[data-route-lens]') && line.includes('[data-plan]'));
-  expect(route).toContain('[data-sheet=view]');
+  // Everything else about the view is in the settings. The deck's own zoom sheet has no second copy of it.
+  expect(ownStyles).not.toContain('[data-sheet=view]');
 
-  // The strip that narrow phones keep beside the ship goes only for a docked sheet. More is not one.
+  // The strip that narrow phones keep beside the ship goes only for a docked sheet.
   const strips = [...deckStyles.matchAll(/([^{}]+)\{\s*right:52px;?\s*\}/g)].map((found) => found[1]);
   expect(strips).toHaveLength(1);
   expect(strips[0]).toContain('[data-hud=docked][data-sheet]');
 });
 
-it('has five stations in the fan, the ship at its crown, as the deck lays five out', () => {
-  // The deck places each key of the fan along one arc by its number, so the third of five is the crown.
-  const keys = (source: string) =>
-    [...source.slice(source.indexOf('const stations'), source.indexOf('];', source.indexOf('const stations'))).matchAll(/^\s+\{ key: '([^']+)'/gm)].map((found) => found[1]);
-  expect(keys(frame)).toHaveLength(5);
-  expect(keys(frame)[2]).toBe('ship');
+it('has the ship’s own six stations in the fan, her status at the crown', () => {
+  // The deck places each key of the fan along one arc by its number, so any count of them fits.
+  const list = (source: string) => source.slice(source.indexOf('const stations'), source.indexOf('];', source.indexOf('const stations')));
+  const keys = (source: string) => [...list(source).matchAll(/^\s+(?:\{ key: |ship\()'([^']+)'/gm)].map((found) => found[1]);
+  expect(keys(frame)).toEqual(['helm', 'navigation', 'ship', 'crew', 'ledger', 'log']);
   expect(keys(dock)).toHaveLength(5);
   expect(keys(dock)[2]).toBe('Bridge');
   expect(deckStyles).toMatch(/\.am-fan button \{[^}]*--turn:calc\(\(var\(--i\)/);
   expect(deckStyles).not.toMatch(/\.am-fan button:nth-child/);
+});
+
+it('keeps three keys at the top right, and everything of Status on the two rings below', () => {
+  const bar = frame.slice(frame.indexOf('<nav class="am-tools uc-bar"'), frame.indexOf('</nav>', frame.indexOf('<nav class="am-tools uc-bar"')));
+  // The third, for the full view, is the deck's own.
+  expect([...bar.matchAll(/data-tool="(\w+)"/g)].map((found) => found[1])).toEqual(['view', 'settings']);
+  expect(frame).not.toMatch(/data-tool="port"|'Status'/);
+  expect(frame).toMatch(/<NearBoard\b/);
+  expect(frame).toMatch(/<OrbitPods\b/);
 });

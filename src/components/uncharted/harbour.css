@@ -297,6 +297,4 @@
   .uc-edit svg {display:none}
 }
 
-/* Plotting lives on the chart, beside the helm. */
-.uc-nav-key span {margin-left:auto;display:inline-flex;align-items:center;gap:7px;color:#8ee4ff}
 }

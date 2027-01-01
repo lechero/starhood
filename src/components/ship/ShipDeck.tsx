@@ -3,7 +3,7 @@ import './orbit-plot.css';
 import './vessel-battle.css';
 import { approachNames } from '~/lib/flight/approach';
 import { Title } from '@solidjs/meta';
-import { admiralRange, distanceKey, distanceUnit } from '~/lib/astro/admiral-distance';
+import { admiralRange, distanceKey, distanceUnit, type DistanceUnit } from '~/lib/astro/admiral-distance';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { FreeView } from './FreeView';
@@ -35,6 +35,7 @@ import { Dynamic, type JSX } from '@solidjs/web';
 import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
 import { AdmiralRuler, viewIcon } from './AdmiralRuler';
+import { viewKeys, type ViewDesk, type ViewTools } from './view-tools';
 import { tabThroughFan } from './fan-tabs';
 import { AngleIcon, DeckIcon, PanelMark } from './deck-icons';
 import { viewKey } from './view-key';
@@ -386,11 +387,13 @@ export function ShipDeck(props: {
   approach?: (props: HelmApproachProps) => JSX.Element;
   boards?: (props: { deck: DeckFrame }) => JSX.Element;
   frameBoard?: string;
+  /** Her own View menu, and what her settings keep about the view. */
+  viewDesk?: ViewDesk;
   // Her own hull for the main view.
   hull?: () => Promise<PlayerHullSpec>;
   // What stands on the screen until the deck does, and until her ship is drawn.
   // It says when the camera may leave her side.
-  opening?: (props: { ready: boolean; seen: boolean; film: DeckFrame['film'] }) => JSX.Element;
+  opening?: (props: { ready: boolean; seen: boolean; film: DeckFrame['film']; opened: () => void }) => JSX.Element;
 }) {
   const desks = useContext(FleetDesks);
   const profile = () => props.profile ?? profileFor(props.unified, props.admiral);
@@ -696,8 +699,10 @@ export function ShipDeck(props: {
     if (routeLens() && key === 'chase') focusRoute('Aurora');
     view?.setPerspective(key);
   }
-  const [orbits, setOrbits] = createSignal(true);
-  const [labels, setLabels] = createSignal(true);
+  // A frame with settings of its own keeps these layers as the captain left them.
+  const layer = (key: 'orbits' | 'names' | 'belt') => () => !props.viewDesk?.off.includes(key);
+  const [orbits, setOrbits] = createSignal(layer('orbits'));
+  const [labels, setLabels] = createSignal(layer('names'));
   const [distantPorts, setDistantPorts] = createSignal(false);
   const [zoomHint, setZoomHint] = createSignal<ZoomHint>();
   // Something the captain should be told once, over whatever is on screen.
@@ -709,6 +714,8 @@ export function ShipDeck(props: {
     newsFade = setTimeout(() => setNews(''), 12_000);
   }
   const [scale, setScale] = createSignal<ZoomSelection>();
+  /** The same, for a moment that does not follow it. */
+  let measured: ZoomSelection | undefined;
   const [wideGrid, setWideGrid] = createSignal(false);
   const localGrid = () => (navigating() && !routeLens() && !surface() ? scale()?.grid : undefined);
   function gridHost() {
@@ -741,7 +748,7 @@ export function ShipDeck(props: {
     const reading = scale()?.admiral;
     return !!reading && chartCloseup(reading);
   };
-  const [belt, setBelt] = createSignal(true);
+  const [belt, setBelt] = createSignal(layer('belt'));
   const [focused, setFocused] = createSignal(false);
   const [freeView, setFreeView] = createSignal(false);
   const inactiveCanvas = () =>
@@ -4474,11 +4481,11 @@ export function ShipDeck(props: {
     setNavigationInk(undefined);
     setTacticalInk(undefined);
     setAssist(defaultAssist);
-    setOrbits(true);
-    setLabels(true);
+    setOrbits(layer('orbits'));
+    setLabels(layer('names'));
     pinContact();
     setHelmOpen(false);
-    setBelt(true);
+    setBelt(layer('belt'));
     setDistantPorts(false);
     setKinds('All');
     setFolded(!!props.unified);
@@ -4541,7 +4548,102 @@ export function ShipDeck(props: {
       />
     </Show>
   );
+  // Every way of looking at the chart: how it stands, and the press of its key.
+  const viewTools = createMemo((): ViewTools => {
+    const close = !observer() && !engaged() && !overhead() && !tactical();
+    const layerTool = (key: 'orbits' | 'names' | 'belt', on: boolean) => ({ on, press: () => { props.viewDesk?.keep(key, !on); wake(); } });
+    const tools: ViewTools = {
+      look: {
+        on: !!look(),
+        hold: look() || canLook() ? undefined : 'There is no chart here to look across',
+        press() {
+          // The key goes away with the menu. From the keyboard, go on to the bar it opens.
+          const keyed = !!document.activeElement?.matches('[data-view=look]:focus-visible');
+          setTray(undefined);
+          if (look()) return lookBack();
+          if (keyed) requestAnimationFrame(() => document.querySelector<HTMLElement>('.lb select')?.focus());
+          else canvas.focus({ preventScroll: true });
+          const place = pickedPlace() ?? (picked() && fleetKey(picked()!.ship));
+          if (place) lookOut(place);
+          else lookFrom(OWN_SHIP, lookAhead(OWN_SHIP, boundFor()));
+        },
+      },
+      angle: { on: perspective() === 'top', hold: cinematic() ? 'The camera finds its own angles' : undefined, press: toggleView },
+      grid: { on: !!localGrid(), hold: gridHold(), press: toggleGrid },
+      paths: { on: navigationInk(), press: () => toggleOverlay('navigation') },
+      ranges: { on: tacticalInk(), press: () => toggleOverlay('tactical') },
+      orbits: layerTool('orbits', orbits()),
+      names: layerTool('names', labels()),
+      belt: layerTool('belt', belt()),
+      route: {
+        on: routeLens(),
+        hold: canFrameRoute() || s().course?.passage ? undefined : 'There is no course to show',
+        press() {
+          setTray(undefined);
+          leaving();
+          view?.map?.follow();
+          camera('course');
+        },
+      },
+      inspect: {
+        on: false,
+        hold: mode() === 'ship' ? undefined : 'Zoom in to the ship first',
+        press() {
+          setTray(undefined);
+          openFreeView();
+        },
+      },
+      cinema: {
+        on: cinematic(),
+        hold: close || cinematic() ? undefined : 'Zoom in to the ship first',
+        press() {
+          changeSheet();
+          camera(cinematic() ? 'ship' : 'cinematic');
+        },
+      },
+    };
+    // A key that cannot be used from here says why.
+    for (const key of viewKeys) {
+      const { hold } = tools[key];
+      if (hold) tools[key].press = () => tell(hold);
+    }
+    return tools;
+  });
+  const measure = (unit: DistanceUnit) => {
+    encounter.setUnits(unit);
+    try { localStorage.setItem(distanceKey, unit); }
+    catch { /* Keep the in-session choice. */ }
+    wake();
+  };
+  const viewMore = () => {
+    changeSheet();
+    props.viewDesk?.more();
+  };
+  // Where the captain likes the chart to open, once the opening lets go of the view and the scale is known.
+  // Her side is where it stands by itself.
+  const [openings, setOpenings] = createSignal(0);
+  const chartOpened = createMemo(() => scale()?.admiral ? openings() : 0);
+  createEffect(chartOpened, (opening) => {
+    const start = opening && props.viewDesk?.start();
+    if (!start || !view) return;
+    const fit = start.place !== 'Ship' && measured?.admiral?.fits.find((item) => item.name === start.place);
+    if (fit) view.zoomStop(fit.position, false);
+    if (start.above) view.setPerspective('top');
+  });
   const deckFrame: DeckFrame = {
+    view: {
+      tools: viewTools,
+      units: () => encounter.units(),
+      measure,
+      place: () => routeLens() ? 'Route' : scale()?.admiral && smartBand(scale()!.admiral!, false),
+      show(place) {
+        const fit = scale()?.admiral?.fits.find((item) => item.name === place);
+        if (fit) frameView(fit);
+      },
+      lie(above) {
+        if ((perspective() === 'top') !== above) toggleView();
+      },
+    },
     helm: {
       ready: () =>
         !!(!observer() && !preview() && !surface() && !departure() && !cinematic() &&
@@ -4554,8 +4656,7 @@ export function ShipDeck(props: {
     camera: {
       open: () => tray() === 'zoom',
       toggle() {
-        if (sheet() === 'view') return changeSheet();
-        if (!scale()?.admiral || courseView() || speedView() || focused()) return changeSheet('view');
+        if (!scale()?.admiral || courseView() || speedView() || focused()) return viewMore();
         if (sheet() || panel()) changeSheet();
         toggleTray('zoom');
       },
@@ -4736,7 +4837,7 @@ export function ShipDeck(props: {
     phaseLabel,
     leg: flightLeg,
     tell,
-    reset: () => resetDialog.showModal(),
+    reset: resetFlight,
   };
   const resetButton = () => (
     <button class="sd-reset" aria-haspopup="dialog" onClick={() => resetDialog.showModal()}>
@@ -4855,7 +4956,10 @@ export function ShipDeck(props: {
           pickContact,
           setPerspective,
           setZoomHint,
-          setScale,
+          (next) => {
+            measured = next;
+            setScale(next);
+          },
           setFormation,
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
@@ -6389,31 +6493,14 @@ export function ShipDeck(props: {
     <AdmiralRuler
       scale={scale()!.admiral!}
       units={encounter.units()}
-      changeUnits={unit => {
-        encounter.setUnits(unit);
-        try { localStorage.setItem(distanceKey, unit); }
-        catch { /* Keep the in-session choice. */ }
-        wake();
-      }}
+      changeUnits={measure}
       battleRadius={gridOrders.detail() ? gridOrders.range() : undefined}
       vertical={hasDock()}
-      camera={props.frame && hasDock() ? {
+      camera={props.viewDesk && hasDock() ? {
         open: tray() === 'zoom',
-        above: perspective() === 'top',
-        turn: toggleView,
-        looking: !!look(),
-        look: canLook() ? () => {
-          // The key goes away with the menu. From the keyboard, go on to the bar it opens.
-          const keyed = !!document.activeElement?.matches('.ad-look:focus-visible');
-          setTray(undefined);
-          if (look()) return lookBack();
-          if (keyed) requestAnimationFrame(() => document.querySelector<HTMLElement>('.lb select')?.focus());
-          else canvas.focus({ preventScroll: true });
-          const place = pickedPlace() ?? (picked() && fleetKey(picked()!.ship));
-          if (place) lookOut(place);
-          else lookFrom(OWN_SHIP, lookAhead(OWN_SHIP, boundFor()));
-        } : undefined,
-        more: () => changeSheet('view'),
+        menu: props.viewDesk.menu,
+        tools: viewTools(),
+        more: viewMore,
       } : undefined}
       canRoute={canFrameRoute() || !!s().course?.passage}
       gridHold={gridHold()}
@@ -6705,7 +6792,8 @@ export function ShipDeck(props: {
     >
       <Show when={props.opening}>
         {(opening) => (
-          <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} film={(shot) => view?.film(shot)} />
+          <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} film={(shot) => view?.film(shot)}
+            opened={() => setOpenings((n) => n + 1)} />
         )}
       </Show>
       <Show
@@ -7490,7 +7578,7 @@ export function ShipDeck(props: {
                   <span class="am-registry">{profile().ship.registry}</span>
                 </div>
                 <p class="vc-where">
-                  <span class="vc-berth">{profile().ship.class} · {phaseLabel()}</span>
+                  <span class="vc-berth">{profile().game?.line?.(played()) ?? profile().ship.class} · {phaseLabel()}</span>
                 </p>
               </header>
             </section>
@@ -8177,10 +8265,6 @@ export function ShipDeck(props: {
             <Show when={hasDock()}>
               {sheetHeader(panel() === 'deck' ? 'Flight deck' : 'View')}
               <div class="am-overlays">{overlaySwitches()}</div>
-              <Show when={chartTools() && sheet() === 'view'}>
-                {orbitalPicker()}
-                <Show when={localOrbits()}>{orbitTools()}</Show>
-              </Show>
             </Show>
             <Show when={mode() === 'ship' || engaged()}>
               <button
