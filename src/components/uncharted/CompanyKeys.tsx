@@ -1,6 +1,6 @@
 import { Show, createSignal } from 'solid-js';
 import { Icon, type IconName } from './icons';
-import { still } from './RingMenu';
+import { scrollUp } from './RingMenu';
 
 /** A card that opens below the edge comes up, so that what it holds can be read. One that is in full view stays where it is. */
 export function bringUp(page: () => HTMLElement | undefined, part: string) {
@@ -8,7 +8,7 @@ export function bringUp(page: () => HTMLElement | undefined, part: string) {
     const root = page(), card = root?.querySelector<HTMLElement>('[data-part="' + CSS.escape(part) + '"]');
     if (!root || !card) return;
     const view = root.getBoundingClientRect(), box = card.getBoundingClientRect();
-    if (box.top < view.top || box.bottom > view.bottom) card.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
+    if (box.top < view.top || box.bottom > view.bottom) scrollUp(card);
   });
 }
 
