@@ -179,7 +179,7 @@
 
 /* The loop */
 .uc-co-loop {
-  display:block;width:100%;height:auto;border-radius:12px;background:radial-gradient(ellipse at 50% 120%,#25282f,#0c0d10 76%);
+  display:block;width:100%;height:auto;max-height:190px;border-radius:12px;background:radial-gradient(ellipse at 50% 120%,#25282f,#0c0d10 76%);
   text {fill:#e9e7e2;font:600 11.5px/1 var(--font-sans)}
 }
 .uc-co-way {fill:none;stroke:#7d8087;stroke-width:1.6;stroke-dasharray:1 5;stroke-linecap:round}
@@ -285,9 +285,9 @@
 
 /* ── A base, cut open ── */
 .uc-co-cut {
+  max-height:290px;
   text {font-size:10px;font-weight:600}
   .uc-cut-size {font-size:11px}
-  &.uc-cut .uc-cut-size.uc-co-count {text-anchor:end}
   pattern path {stroke:#e9c98a;stroke-width:2;stroke-opacity:.5}
 }
 .uc-co-hall {fill:#3d3830;stroke:#d9cba9;stroke-opacity:.6;stroke-width:1;&[data-state=free] {fill:#16171b;stroke:#9ca0a6;stroke-dasharray:4 4}}

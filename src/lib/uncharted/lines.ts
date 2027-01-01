@@ -1,4 +1,4 @@
-import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, STORES_DEAR, swap } from './bays';
+import { begin, baseName, deedAt, flows, hasBay, inStore, isMade, lacking, makes, needs, podWords, put, STORES, STORES_DEAR, swap } from './bays';
 import { partPrices, sellsParts } from './bases';
 import { siteOf } from './claims';
 import { enterFor, lineOf, putLine, tell } from './company-books';
@@ -176,6 +176,21 @@ function leaveHere(game: Game, id: string, site: string, t: number): Game {
   next = swap(next, begin(deed, t));
   return putLine(next, { ...lineOf(next, id)!, cargo: stay });
 }
+/** Days of stores a base must have from now to last until the ship after this one: her way there, and once round her loop. */
+function storesFor(game: Game, line: Line, site: string, t: number, least = STORES) {
+  const n = line.stops.length, at = Math.max(0, line.next);
+  let days = 0, there = 0;
+  // The best port on the day could be any of them, so it is left out.
+  for (let i = 1, from = line.to; i <= n; i++) {
+    const to = line.stops[(at + i) % n].at;
+    if (to === BEST) continue;
+    days += daysBetween(game, from, to, t) + stayAt(game, from);
+    if (to === site && !there) there = days;
+    from = to;
+  }
+  // The worlds move on, and the next loop may take longer than this one.
+  return Math.max(least, Math.ceil((there + days) * 1.2));
+}
 interface Lots { goods: GoodsId; pods: number; cr: number }
 /** What to buy here for the ports further on, with prices as far down as our own ships have pushed them. Where the next port is hers to choose, for the one that pays best for the days there and back. */
 function bestLots(game: Game, ship: OldShip, on: Pick<Line, 'stops'>, town: TownId, t: number, room: number, funds: number, has: Cargo[]): Lots[] {
@@ -224,9 +239,9 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
       for (const site of basesOn(line)) {
         const deed = deedAt(next, site);
         if (!deed || !hasRoom(deed, 'shaft')) continue;
-        const now = { ...next, at: t }, on = coming(next, site), dear = needs(now, deed, on, STORES_DEAR);
-        // An outfitter is asked for parts and for a month of stores. The rest waits for a port that sells it cheaper.
-        for (const row of needs(now, deed, on)) buy(row.goods, sellsHere(town, row.goods) ? row.pods : (dear.find((d) => d.goods === row.goods)?.pods ?? 0), site);
+        const now = { ...next, at: t }, on = coming(next, site), dear = needs(now, deed, on, storesFor(now, line, site, t, STORES_DEAR));
+        // An outfitter is asked for parts, and for stores that last until she is back. The rest waits for a port that sells it cheaper.
+        for (const row of needs(now, deed, on, storesFor(now, line, site, t))) buy(row.goods, sellsHere(town, row.goods) ? row.pods : (dear.find((d) => d.goods === row.goods)?.pods ?? 0), site);
       }
     } else if (what === 'trade') {
       // Only for a port further on: what goes round and comes back here takes the room of our own ore.
@@ -262,7 +277,7 @@ function load(game: Game, id: string, ship: OldShip, place: string, stop: Stop |
   for (const row of spare) {
     for (const site of basesOn(line)) {
       const other = site === place ? undefined : deedAt(next, site);
-      const want = other && hasRoom(other, 'shaft') ? needs({ ...next, at: t }, other, coming(next, site)).find((n) => n.goods === row.goods)?.pods ?? 0 : 0;
+      const want = other && hasRoom(other, 'shaft') ? needs({ ...next, at: t }, other, coming(next, site), storesFor(next, line, site, t)).find((n) => n.goods === row.goods)?.pods ?? 0 : 0;
       if (want) row.pods -= give(row.goods, Math.min(want, row.pods), site);
     }
   }
@@ -303,9 +318,9 @@ export function sail(game: Game, id: string, from: string, at: number, stay: num
     const next = begin === undefined ? (line.next + i + n) % n : (begin + i - 1) % n, to = pick(game, line, line.stops[next], from, at);
     if (!to || to === from) continue;
     const left = at + stay * DAY, days = daysBetween(game, from, to, left), cost = legCost(game, ship, line, from, days, stay, at);
-    // Round once more: what the last loop brought is settled when she leaves its first stop.
-    const round = next <= line.next && line.next >= 0;
-    return putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0, began: at } : {}) });
+    // Round once more: what the last loop brought is settled when she leaves its first stop. What was paid for the cargo aboard belongs to the next one.
+    const round = next <= line.next && line.next >= 0, held = round ? line.cargo.reduce((cost, c) => cost + c.cost, 0) : 0;
+    return putLine(game, { ...line, next, to, from, left, due: left + days * DAY, laid: undefined, bill: cost, ...(round ? { loops: line.loops + 1, last: { cr: line.sum + held, days: Math.max(1, Math.round((at - line.began) / DAY)) }, sum: 0 - held, began: at } : {}) });
   }
   return tell(putLine(game, { ...line, laid: true, rest: true }), ship.name + ' has nowhere to go. She waits for orders.', at, id);
 }

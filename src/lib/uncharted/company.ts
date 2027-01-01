@@ -30,8 +30,8 @@ export const OWN_HULL = 'ship/own/';
 export const HULL_WORTH = 16_000;
 
 export const ranks = [
-  { name: 'A captain with a rock', worth: 0, lines: 2, papers: 6 },
-  { name: 'A line', worth: 25_000, lines: 4, papers: 6 },
+  { name: 'One rock', worth: 0, lines: 2, papers: 6 },
+  { name: 'A shipper', worth: 25_000, lines: 4, papers: 6 },
   { name: 'A house', worth: 80_000, lines: 6, papers: 9 },
   { name: 'A concern', worth: 250_000, lines: 9, papers: 12 },
   { name: 'Mogul', worth: 1_000_000, lines: 24, papers: 24 },
@@ -182,6 +182,8 @@ export interface Alert {
   kind: 'money' | 'ship' | 'base';
   text: string;
 }
+/** Credits a day below which a ship had better fly something else. */
+const LITTLE = 10;
 const shortWords = { power: 'power', people: 'people', food: 'food', filters: 'air filters', cells: 'power cells' } as const;
 /** What keeps the company from running as it could, the worst first. */
 export function alerts(game: Game): Alert[] {
@@ -215,6 +217,8 @@ export function alerts(game: Game): Alert[] {
     }
   }
   for (const line of c.lines) if (line.laid) list.push({ id: 'laid/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' waits at ' + placeName(game, line.to) + ' for orders.' });
+  // The first loop begins empty, and says nothing yet.
+  for (const line of c.lines) if (!line.laid && line.loops > 1 && line.last!.cr < LITTLE * line.last!.days) list.push({ id: 'loss/' + line.ship, about: line.ship, kind: 'ship', text: shipOf(game, line.ship)?.name + ' brings in next to nothing. Another line would suit her better.' });
   const free = freeShips(game)[0];
   if (free && c.lines.length < rankOf(game).lines) list.push({ id: 'free/' + free.id, about: free.id, kind: 'ship', text: free.name + ' is hired out at ' + cr(perDay(free)) + ' a day. She could fly for us.' });
   return list;

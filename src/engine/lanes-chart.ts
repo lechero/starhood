@@ -1,9 +1,9 @@
 import type { LaneShip } from '../lib/flight/chart-field';
-import { haulInk } from './field-chart';
+import { craftInk } from './field-chart';
 
 // The player's own ships on their way between two worlds, on the solar chart: a
 // bow from world to world, and her mark on it. Full she is solid, and empty she
-// is an outline.
+// is an outline. She has the ink of our own craft: the amber ones are other people's.
 
 interface Point {
   x: number;
@@ -47,7 +47,7 @@ export function laneMarks(ships: readonly LaneShip[], worldAt: (id: string) => P
 export function drawLanes(ctx: CanvasRenderingContext2D, lanes: ReturnType<typeof laneMarks>, onChart: (p: Point) => boolean) {
   ctx.save();
   ctx.lineWidth = 1.2;
-  ctx.strokeStyle = haulInk + '70';
+  ctx.strokeStyle = craftInk + '8c';
   ctx.setLineDash([2, 5]);
   for (const [a, c, b] of lanes.bows) {
     ctx.beginPath();
@@ -67,8 +67,8 @@ export function drawLanes(ctx: CanvasRenderingContext2D, lanes: ReturnType<typeo
     ctx.lineTo(-3, 0);
     ctx.lineTo(-5, 4.5);
     ctx.closePath();
-    ctx.fillStyle = ship.full ? haulInk : '#0e0f13';
-    ctx.strokeStyle = haulInk;
+    ctx.fillStyle = ship.full ? craftInk : '#0e0f13';
+    ctx.strokeStyle = craftInk;
     ctx.fill();
     ctx.stroke();
     ctx.restore();

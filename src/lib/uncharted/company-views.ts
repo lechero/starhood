@@ -4,7 +4,7 @@ import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
 import { lineOf, weekNet, weekOf } from './company-books';
-import { ideas, type Forecast, type Plan } from './company-plans';
+import { bySoon, ideas, type Forecast, type Plan } from './company-plans';
 import { BEST, loadKinds, sums, type Bay, type BayId, type Line, type Load, type Stop, type Sum } from './company-types';
 import { goodsNames, ownPods, sellsHere } from './goods';
 import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
@@ -163,10 +163,10 @@ export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) =
 
 // ── A line on the table ────────────────────────────────────────────────
 
+/** The names of what a stop loads, one after the other in a sentence. */
+export const loadsWords = (loads: readonly Load[]) => loads.map((load) => (load === 'ring' ? 'for the Ring' : loadName(load).toLowerCase())).join(', ');
 const loadNames: Record<(typeof loadKinds)[number], string> = { needs: 'What our bases need', ring: 'For the Ring', makes: 'What the base can spare', trade: 'What pays more further on' };
 export const loadName = (load: Load) => loadNames[load as keyof typeof loadNames] ?? goodsNames[load as GoodsId];
-/** What a stop loads, in the middle of a sentence. */
-export const loadWords = (loads: readonly Load[]) => (loads.length ? 'Loads ' + loads.map((load) => loadName(load)).map((name) => name[0].toLowerCase() + name.slice(1)).join(', ') : 'Loads nothing');
 /** A stop as it is first put down: with what a line usually loads there. */
 export const newStop = (at: string): Stop => ({ at, loads: at === BEST || asTown(at) ? ['needs', 'trade'] : ['ring', 'makes'] });
 /** Where a stop can be: our bases, the ports we know, and the rest of them. */
@@ -207,7 +207,7 @@ export const withLoad = (stop: Stop, load: Load): Stop => ({ ...stop, loads: sto
 export const loopsToTry = (game: Game, most = 48) => ideas(game).slice(0, most);
 /** The best few once they are reckoned, as `suggestLines` picks them. */
 export const bestPlans = (tried: readonly Stop[][], said: readonly (Forecast | undefined)[], count = 3): Plan[] =>
-  tried.flatMap((stops, i) => (said[i] && said[i].perDay > 0 ? [{ stops, said: said[i] }] : [])).sort((a, b) => b.said.perDay - a.said.perDay).slice(0, count);
+  tried.flatMap((stops, i) => (said[i] && said[i].perDay > 0 ? [{ stops, said: said[i] }] : [])).sort(bySoon).slice(0, count);
 
 // ── Bases ──────────────────────────────────────────────────────────────
 

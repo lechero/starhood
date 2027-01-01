@@ -126,7 +126,7 @@ export function finale(game: Game) {
       'The last plate went in this morning. I watched it on every camera we have.\n\n' +
       'You came with ' + cr(game.story?.purse ?? 0) + ' and other people’s boxes. That was ' + daysOf(days) + ' ago. ' +
       (game.company?.name ?? 'The company') + ' flies ' + ships + (ships === 1 ? ' ship, ' : ' ships, ') + (people ? people + ' people live in rocks we lit, ' : '') +
-      'and ' + ringBook(game).pods + ' pods we made ourselves hold the Ring together. The bank puts it all at ' + cr(worth(game)) + '.\n\n' +
+      'and ' + ringBook(game).pods.toLocaleString('en-US') + ' pods we made ourselves hold the Ring together. The bank puts it all at ' + cr(worth(game)) + '.\n\n' +
       'The walk round takes four months. Your aunt would have asked who pays for the shoes. I thought we might.\n\nThere are still rocks nobody has looked at, Captain.',
   };
 }

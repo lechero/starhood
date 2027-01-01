@@ -25,7 +25,7 @@ An old ship made into a **freighter** or a **fuel tender** can fly a line in pla
 
 | To load | What she takes |
 | --- | --- |
-| **What the base needs** | Parts for bays that are ordered first, then food, filters and cells for 150 days, then what the plants use and the rock has not. Where only an outfitter has it, stores for 30 days and no more: he is dear. |
+| **What the base needs** | Parts for bays that are ordered first, then food, filters and cells for 150 days, then what the plants use and the rock has not. Where only an outfitter has it, stores for 30 days: he is dear. On a longer loop she brings what lasts until she is back. |
 | **For the Ring** | What the open stage still wants, before the plants put any by |
 | **What the base makes** | Ore and goods from the store, above what the base itself will use, and the dearest first |
 | **Trade** | What this port sells and a later stop pays more for, with the price as far down as our own ships have pushed it. She never trades at a loss. |
@@ -81,8 +81,8 @@ By worth: the purse, the account, the ships, the bases and what is in store.
 
 | Rank | Worth | Lines | Papers for ships |
 | --- | --- | --- | --- |
-| A captain with a rock | · | 2 | 6 |
-| A line | 25,000 cr | 4 | 6 |
+| One rock | · | 2 | 6 |
+| A shipper | 25,000 cr | 4 | 6 |
 | A house | 80,000 cr | 6 | 9 |
 | A concern | 250,000 cr | 9 | 12 |
 | Mogul | 1,000,000 cr | 24 | 24 |

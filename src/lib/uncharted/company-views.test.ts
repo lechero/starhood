@@ -6,7 +6,7 @@ import { enter, lineOf } from './company-books';
 import { settleCompany } from './company-clock';
 import { suggestLines } from './company-plans';
 import { BEST, bayIds, type Bay, type Stop } from './company-types';
-import { bayRows, bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesAt, liesBy, loadName, loadsFor, loadWords, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, signed, signOf, slipAt, standing, wantedAt, weekBars, withLoad } from './company-views';
+import { bayRows, bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesAt, liesBy, loadName, loadsFor, loadsWords, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, signed, signOf, slipAt, standing, wantedAt, weekBars, withLoad } from './company-views';
 import { forecast } from './company-plans';
 import { bayMarks, crown, CUTAWAY, groundAt, placed } from './gallery-look';
 import { newGame } from './game';
@@ -169,7 +169,7 @@ describe('a line', () => {
     const order = withLoad(withLoad(stops[1], 'ring'), 'ring');
     expect(order.loads).toEqual(['makes', 'ring']);
     for (const load of loadsFor(game, ship, stops, 0)) expect(loadName(load)).toBeTruthy();
-    expect([loadWords([]), loadWords(['ring', 'makes', 'iron-nickel'])]).toEqual(['Loads nothing', 'Loads for the Ring, what the base can spare, iron-nickel']);
+    expect(loadsWords(['ring', 'makes', 'iron-nickel'])).toBe('for the Ring, what the base can spare, iron-nickel');
   });
   test('is suggested as the rules suggest it', () => {
     const { game } = company(), lists = loopsToTry(game, 24), said = lists.map((stops) => forecast(game, VI.id, stops));
