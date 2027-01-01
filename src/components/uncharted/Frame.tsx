@@ -470,7 +470,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         <button
           data-tool="view"
           class="uc-view-key"
-          title="View · Camera, zoom and overlays"
+          // A tooltip would lie over the fan that has just opened under the key.
+          title={props.deck.camera.open() ? undefined : 'View · Where to look from, and how'}
           aria-label="View"
           aria-expanded={props.deck.camera.open() || props.deck.sheet() === 'view' ? 'true' : 'false'}
           onClick={() => {

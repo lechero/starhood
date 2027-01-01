@@ -74,13 +74,19 @@
 .uc-town[data-street="true"] .uc-ground {mask-image:linear-gradient(black calc(100% - 90px),transparent)}
 .uc-town[data-street="true"] .uc-port-foot {background:linear-gradient(transparent,#050a14 68%)}
 
-@media (max-height:600px) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + 106px)}
+@media (max-height:600px) and (orientation:landscape) {
+  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
+}
+/* Upright, a sheet comes up from the bottom and the rail ends over that. */
+@media (max-height:600px) and (orientation:portrait) {
+  .sd[data-hud]:has(> .uc-shortcuts):not([data-sheet]:not([data-sheet=view]),[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-clear,106px))}
 }
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud][data-board]:has(> .uc-shortcuts) {--board-bottom:calc(var(--foot) + 106px)}
   .sd[data-hud][data-board]:has(> .uc-port-clock) {--board-bottom:calc(var(--foot) + 148px)}
   .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]:not([data-sheet=view])) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
+  /* With Skip ahead on Pip's card the clock is without it, and the rail has that height too. */
+  .sd[data-hud]:has(> .uc-port-clock):has(.uc-ai-brief [data-skip]):not([data-sheet]:not([data-sheet=view])) .am-zoom {--rail-bottom:calc(var(--foot) + 108px)}
 }
 
 /* The five ship controls open above the corner buttons on a narrow deck. */

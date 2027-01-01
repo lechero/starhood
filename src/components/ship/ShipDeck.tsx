@@ -35,7 +35,8 @@ import { CourierCue } from './CourierCue';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet, type AdmiralStation, type AdmiralTray } from './AdmiralDock';
 import { AdmiralRuler, viewIcon } from './AdmiralRuler';
 import { tabThroughFan } from './fan-tabs';
-import { DeckIcon, PanelMark } from './deck-icons';
+import { AngleIcon, DeckIcon, PanelMark } from './deck-icons';
+import { viewKey } from './view-key';
 import './admiral-local.css';
 import { createLocalOrders } from './local-orders';
 import { dispatchLocal, localShip } from '~/engine/local-command';
@@ -180,7 +181,7 @@ import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
 import { routePreview } from '~/engine/route-preview';
 import type { CourseTarget } from '~/engine/ship-course';
-import type { shipView, ShipPerspective } from '~/engine/ship-view';
+import type { shipView, Astray, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
@@ -408,6 +409,7 @@ export function ShipDeck(props: {
   let beacon!: HTMLButtonElement;
   let mapInset: HTMLCanvasElement | undefined;
   const [panning, setPanning] = createSignal(false);
+  const [astray, setAstray] = createSignal<Astray>();
   let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
@@ -2768,6 +2770,7 @@ export function ShipDeck(props: {
     leaving();
     const above = perspective() === 'top';
     const charted = canLook() && (navigating() || solar()) && !routeLens() && !localGrid();
+    if (above && view?.watchVoyage()) return;
     if (!charted) return view?.setPerspective(above ? 'angled' : 'top');
     if (above) {
       const next = look() ?? { from: OWN_SHIP, to: lookAhead(OWN_SHIP, boundFor()) };
@@ -2780,6 +2783,24 @@ export function ShipDeck(props: {
     view?.setPerspective('top');
     view?.fitLook(away && look()!.to ? 'span' : 'near');
     wake();
+  }
+  const viewNext = () => viewKey({
+    above: perspective() === 'top',
+    astray: astray(),
+    following: panning() ? followedContact() : undefined,
+    coursePart: routeLens() && vesselTarget() !== 'Route',
+    middle: (lookingAway() && !localGrid() && lookName(look()!.from, her())) || her(),
+  });
+  /** The key under the zoom rail of another ship than Aurora. */
+  function pressViewKey() {
+    const { does } = viewNext();
+    if (does === 'top' || does === 'angled') return toggleView();
+    leaving();
+    if (does === 'follow') view?.map?.follow();
+    else if (does === 'course') focusRoute('Route');
+    else if (does === 'grid') view?.centerLocal(OWN_SHIP);
+    else if (does === 'center') view?.slideBack();
+    else view?.watchVoyage();
   }
   const overhead = () => (tactical() && !formation()) || navigating() || solar();
   const chartBattle = () => !observer() && tacticalInk() && encounter.enabled() && overhead() && !surface();
@@ -4819,6 +4840,7 @@ export function ShipDeck(props: {
           setPanning,
           props.unified ? aimOnChart : undefined,
           hull,
+          setAstray,
         );
         const params = new URLSearchParams(location.search);
         const follow = params.get('follow');
@@ -6315,26 +6337,28 @@ export function ShipDeck(props: {
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
       <Show when={hasDock() && scale()?.admiral}>{admiralRuler()}</Show>
       <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
-      <Show when={props.frame && hasDock() && scale()?.admiral}>
-        <button
-          class="am-tilt"
-          aria-label={perspective() === 'top' ? 'Switch to perspective' : 'Switch to top down'}
-          title={perspective() === 'top' ? 'Perspective' : 'Top down'}
-          onClick={toggleView}
-        >
-          <DeckIcon name={perspective() === 'top' ? 'tilted' : 'above'} size={21} />
+      <Show
+        when={props.frame && hasDock() && scale()?.admiral}
+        fallback={
+          <button
+            aria-label={centerLabel()}
+            title={centerLabel()}
+            onClick={() => {
+              leaving();
+              recenter();
+            }}
+          >
+            <Glyph name="focus" />
+          </button>
+        }
+      >
+        <button class="am-angle" data-next={viewNext().does} aria-label={viewNext().label} title={viewNext().label}
+          onClick={pressViewKey}>
+          <Show when={viewNext().does === 'top' || viewNext().does === 'angled'} fallback={<Glyph name="focus" />}>
+            <AngleIcon above={perspective() === 'top'} size={22} />
+          </Show>
         </button>
       </Show>
-      <button
-        aria-label={centerLabel()}
-        title={centerLabel()}
-        onClick={() => {
-          leaving();
-          recenter();
-        }}
-      >
-        <Glyph name="focus" />
-      </button>
     </>
   );
   const admiralRuler = () => (
@@ -6351,8 +6375,8 @@ export function ShipDeck(props: {
       vertical={hasDock()}
       camera={props.frame && hasDock() ? {
         open: tray() === 'zoom',
-        perspective: perspective(),
-        orient: angle => { setTray(undefined); orient(angle); },
+        above: perspective() === 'top',
+        turn: toggleView,
         looking: !!look(),
         look: canLook() ? () => {
           // The key goes away with the menu. From the keyboard, go on to the bar it opens.

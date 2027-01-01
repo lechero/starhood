@@ -219,6 +219,9 @@ const LOOK_LIFT = 0.2;
 // The least the Sun is drawn at in the sky of the flight scene, in pixels.
 const SKY_SUN = 5;
 
+/** What took the view off what it is about: a chart slid aside, a crossing that is
+ * no longer watched from beside her, or a grid laid about something else than her. */
+export type Astray = 'slid' | 'turned' | 'pinned';
 export type ShipPerspective = 'free' | 'top' | 'angled' | 'side' | 'chase' | 'flight' | 'look' | 'voyage';
 
 /** Keep the camera near the mesh. Project each body along its actual bearing
@@ -246,6 +249,7 @@ export function shipView(
   // Another hull than Aurora to fly. She is drawn in the same keel frame, and
   // the stations and ships about her to her own scale.
   other?: PlayerHullSpec,
+  reportAstray?: (astray?: Astray) => void,
 ) {
   const metresPerUnit = other ? other.metres / 236 : auroraMetresPerUnit;
   const sceneUnitsPerMetre = other ? 1 / (360 * metresPerUnit) : auroraUnitsPerMetre;
@@ -489,6 +493,8 @@ export function shipView(
   const swing = new EyeSwing();
   let voyaged: number | undefined;
   let voyageSide: 1 | -1 | undefined;
+  let crossed = false;
+  let astray: Astray | undefined;
   // How far she has moved aside for a card, in pixels.
   const moved = { x: 0, y: 0, moving: false };
   let chartRest: (Eye & { lent: boolean }) | undefined;
@@ -1521,6 +1527,15 @@ export function shipView(
       panHome = true;
       wake();
     },
+    /** Watch the crossing from beside her again, at the zoom it has. Says no when she is not on one. */
+    watchVoyage() {
+      if (!crossed || mode !== 'ship') return false;
+      // From straight above, the charts would otherwise keep that bearing as the one to go back to.
+      if (perspective === 'top') chartRest ??= { azimuth: input.azimuth, polar: 0.82, lent: false };
+      voyaged = undefined;
+      wake();
+      return true;
+    },
     /** Slide the chart back until what it turns about is in the middle. */
     slideBack() {
       panHome = true;
@@ -2077,6 +2092,7 @@ export function shipView(
         const radius = engagementKm || engagementRange(battle, frame.clientWidth, frame.clientHeight);
         if (Math.abs(radius - input.requestedDistance) > 0.1) input.zoomTo(radius);
       }
+      crossed = false;
       if (next !== 'cinematic' && !surfaceId) {
         if (rotation !== input.rotationGeneration) {
           setPerspective('free');
@@ -2084,6 +2100,7 @@ export function shipView(
         }
         const crossing = layers.voyage && !battle && !observer && !s.planning && course && !course.passage &&
           s.state.elapsed >= course.departure && s.state.elapsed < course.arrival ? course : undefined;
+        crossed = !!crossing && next === 'ship';
         if (crossing && voyaged !== crossing.departure) {
           voyaged = crossing.departure;
           voyageSide = undefined;
@@ -2686,6 +2703,11 @@ export function shipView(
         if (input.onShiftPan === slide) input.onShiftPan = undefined;
         panHome = true;
       }
+      // The grid opens about her, and another pick moves it off.
+      const strayed = blockView ? (gridPin && gridPin.key !== OWN_SHIP ? 'pinned' : undefined)
+        : !panHome && (pan.x || pan.y) ? 'slid'
+        : crossed && perspective === 'free' ? 'turned' : undefined;
+      if (strayed !== astray) reportAstray?.((astray = strayed));
       const framing = localRig
         ? frameVessel(camera, ship, {
             dt: reduced.matches ? 1 : dt,

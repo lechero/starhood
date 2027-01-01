@@ -108,12 +108,10 @@
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud]:has(> :is(.uc-shortcuts,.uc-town)) .sd-window .sd-zoom-notice:has([data-stop]) {top:calc(var(--edge-y) + 62px);bottom:auto}
 }
-/* An upright phone keeps one short rail at the same height in every view. Pip's card opens under it. */
+/* On an upright phone the rail runs from the tools down to the clock, in every view. Pip's card opens beside it. */
 @media (max-width:600px) and (orientation:portrait) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {
-    --rail-top:calc(var(--edge-y) + 56px);--rail:292px;
-    margin-block:0 auto;max-height:min(var(--rail),100% - var(--rail-top) - var(--rail-bottom));
-    .ad-options button.ad-back {bottom:max(var(--rail-bottom),100dvh - var(--rail-top) - var(--rail))}
+    --rail-top:calc(var(--edge-y) + 56px);margin-block:0 auto;
   }
   /* The clock's time hangs over the shelf, so the list of destinations and the berth end above it, as the course does. */
   .sd[data-hud]:has(> .uc-shortcuts) > .sd-console:not(.uc-course) {bottom:calc(var(--foot) + 106px)}
@@ -138,14 +136,12 @@
    nothing to buy out there. The leg stands clear of the clock's readout. */
 @media (max-width:600px) and (orientation:portrait) {
   .sd[data-hud]:has(> .uc-shortcuts):has(.am-leg) {
-    --leg-room:202px;
+    --leg-clear:162px;
     .uc-track .uc-track-purse.sb-track-go {display:none}
     .uc-track {max-width:100%}
     .uc-track b > i {display:none}
     .am-leg {bottom:calc(100% + 47px)}
-    &:not([data-sheet]:not([data-sheet=view]),[data-helm],[data-orders]) .am-zoom {--rail-bottom:calc(var(--foot) + var(--leg-room))}
     .uc-ai-brief {bottom:calc(100% + 105px)}
-    &:has(.uc-ai-brief .uc-pip-action:not([data-idle])):not([data-sheet]) .am-zoom {--rail-bottom:calc(var(--shelf) + 272px)}
   }
 }
 }

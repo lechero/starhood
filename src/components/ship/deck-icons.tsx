@@ -167,6 +167,23 @@ const art = {
       <circle {...solid} cx="12" cy="12" r="2.4" />
     </>
   ),
+  /** A sheet of the chart, squared, with her mark on it. */
+  chart: () => (
+    <>
+      <path {...soft} d="M5 3.4h14A1.6 1.6 0 0 1 20.6 5v14a1.6 1.6 0 0 1-1.6 1.6H5A1.6 1.6 0 0 1 3.4 19V5A1.6 1.6 0 0 1 5 3.4Z" />
+      <path d="M5 3.4h14A1.6 1.6 0 0 1 20.6 5v14a1.6 1.6 0 0 1-1.6 1.6H5A1.6 1.6 0 0 1 3.4 19V5A1.6 1.6 0 0 1 5 3.4Z" />
+      <path d="M12 3.4v4.8m0 7.6v4.8M3.4 12h4.8m7.6 0h4.8" />
+      <circle {...solid} cx="12" cy="12" r="2.1" />
+    </>
+  ),
+  /** A rule with its marks: what distances are told in. */
+  ruler: () => (
+    <>
+      <path {...soft} d="m15.6 2.9 5.5 5.5L8.4 21.1l-5.5-5.5L15.6 2.9Z" />
+      <path d="m15.6 2.9 5.5 5.5L8.4 21.1l-5.5-5.5L15.6 2.9Z" />
+      <path d="m12.4 6.1 2.3 2.3M9.2 9.3l3.2 3.2M6 12.5l2.3 2.3" />
+    </>
+  ),
   /** An eye on something: a look from one place towards another. */
   look: () => (
     <>
@@ -209,6 +226,15 @@ export function PanelMark(props: { ink?: string; label?: string; children: JSX.E
     >
       {props.children}
     </i>
+  );
+}
+
+/** The chart as it lies now: flat under the eye, or tipped back into the distance. */
+export function AngleIcon(props: { above: boolean; size?: number }) {
+  return (
+    <span class="dk-angle" data-above={props.above}>
+      <DeckIcon name="chart" size={props.size} />
+    </span>
   );
 }
 
