@@ -14,10 +14,10 @@ const scale = admiralZoom(earth, 42000, 0, 0, 1, 0).read('navigation', chartZoom
 const nothing = () => {};
 
 /** The ruler as the shared deck draws it, or with the View key of /uncharted. */
-const ruler = (view?: 'open' | 'closed') => renderToString(() => createComponent(AdmiralRuler, {
-  scale, units: 'auto', changeUnits: nothing, vertical: true, canRoute: false, route: false,
+const ruler = (view?: 'open' | 'closed', above = false, at = scale, canRoute = false) => renderToString(() => createComponent(AdmiralRuler, {
+  scale: at, units: 'auto', changeUnits: nothing, vertical: true, canRoute, route: false,
   frame: nothing, fit: nothing, seek: nothing, step: nothing,
-  camera: view && { open: view === 'open', perspective: 'top', orient: nothing, more: nothing },
+  camera: view && { open: view === 'open', above, turn: nothing, more: nothing },
 }));
 const toggle = (html: string) => html.match(/<button[^>]*uc-ring-toggle[^>]*>/g) ?? [];
 
@@ -35,11 +35,34 @@ it('starts on the outer ring and announces which controls it enlarges', () => {
 it('puts one switch before the controls of View and folds it away with them', () => {
   const open = ruler('open');
   expect(toggle(open)).toHaveLength(1);
-  // A keyboard reaches the switch first, and both rings it names are there.
-  expect(open.indexOf('uc-ring-toggle')).toBeLessThan(open.indexOf('Top down'));
-  for (const id of ['ad-camera', 'ad-presets']) expect(open).toMatch(new RegExp(`id="?${id}\\b`));
+  // A keyboard reaches the switch first, then the zoom level, and the rings it names are there.
+  expect(open.indexOf('uc-ring-toggle')).toBeLessThan(open.indexOf('Zoom level'));
+  expect(open.indexOf('Zoom level')).toBeLessThan(open.indexOf('ad-stop'));
+  expect(open).toMatch(/id="?ad-camera\b/);
   expect(open).not.toContain('inert');
   expect(ruler('closed').match(/<div[^>]*uc-rings[^>]*>/)?.[0]).toContain('inert');
+});
+
+const places = (html: string) =>
+  [...html.matchAll(/<button[^>]*class="ad-stop"[^>]*aria-pressed="(\w+)"[\s\S]*?ring-name[^>]*>([^<]*)</g)].map(([, lit, name]) => name + (lit === 'true' ? '*' : ''));
+
+it('names every place the chart can go to, from the ship outwards, and lights the one it shows', () => {
+  const orbit = admiralZoom(earth, 42000, 0, 0, 1, 0).read('navigation', chartZoom(earth, 42000));
+  expect(places(ruler('open', false, orbit))).toEqual(['Ship', 'Fleet', 'Orbit*', 'Sol']);
+  // The grid is a tool laid over a place, so then no place is lit.
+  expect(places(ruler('open'))).toEqual(['Ship', 'Fleet', 'Orbit', 'Sol']);
+  // A course in hand adds the way there, once it can be framed.
+  const crossing = admiralZoom(earth, 42000, 384400).read('navigation', chartZoom(earth, 42000));
+  expect(places(ruler('open', false, crossing, false))).not.toContain('Route');
+  expect(places(ruler('open', false, crossing, true)).at(-1)).toBe('Route');
+  expect(ruler('open', false, crossing, true)).toContain('data-stops="5"');
+});
+
+it('has one key for top down and perspective, which says how the chart lies and what a press gives', () => {
+  const key = (html: string) => html.match(/<button[^>]*ad-angle-key[\s\S]*?<\/button>/g) ?? [];
+  expect(key(ruler('open'))).toHaveLength(1);
+  expect(key(ruler('open'))[0]).toContain('aria-label="Tilted · Switch to top down"');
+  expect(key(ruler('open', true))[0]).toContain('aria-label="Top down · Switch to perspective"');
 });
 
 it('leaves the ruler of every other deck as it was', () => {

@@ -11,7 +11,7 @@
   &[data-tray=view] .uc-view-key svg {rotate:90deg}
   /* The centred flight strip can run under the fan on smaller decks. */
   @media (max-width:1360px) {
-    &[data-tray=view] > .sb-hud .uc-track {visibility:hidden}
+    &[data-tray=view] > .sb-hud > * {visibility:hidden}
   }
   .am-zoom:has(.ad-ruler) {height:auto}
   &:not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm],[data-route-lens]) .am-zoom {--rail-top:calc(var(--edge-y) + 56px)}
@@ -22,12 +22,23 @@
     &:not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 38px)}
     &:has(.sn-closure):not([data-sheet]:not([data-sheet=view]),[data-orders],[data-helm]) .am-zoom {--rail-bottom:calc(var(--clock-space) + 56px)}
   }
+  /* Pip's card opens beside the rail, which always ends over the clock's readout. */
   @media (max-width:950px) and (min-height:601px) {
-    &:not([data-sheet]:not([data-sheet=view]),[data-board],[data-helm],[data-orders],[data-route-lens]):not(:has(.uc-advisor:is([data-expanded],[data-held]),.uc-port-clock)) .am-zoom {
-      --rail-bottom:calc(var(--foot) + var(--leg-room,108px))
+    &:not([data-sheet]:not([data-sheet=view]),[data-board],[data-helm],[data-orders],:has(> .uc-port-clock)) .am-zoom {
+      --rail-bottom:calc(var(--foot) + var(--leg-clear,108px))
     }
   }
-  .am-zoom > .am-scale,.ad-layers > [aria-label=Grid],.am-zoom .ad-ruler .ad-advance {display:none}
+  /* And where the flight strip reaches across to it, over that. */
+  @media (min-width:601px) and (max-width:800px),(max-width:800px) and (orientation:landscape) {
+    &:has(.am-leg) {--leg-clear:132px}
+  }
+  /* Smaller than any phone, the card takes the place of the rail. View has the places and the angle. */
+  @media (max-width:440px) and (max-height:500px) {
+    &:has(.uc-advisor[data-expanded]) .am-zoom {
+      &::before,& > button,.ad-track,.ad-back {visibility:hidden}
+    }
+  }
+  .am-zoom > .am-scale,.am-zoom .ad-ruler .ad-advance {display:none}
   &[data-tray=view] .am-zoom {z-index:7}
   /* More opens beside the rail. */
   &[data-sheet=view] {
@@ -64,27 +75,32 @@
   .so-tools button {flex:1}
 }
 
-/* View is the hub. The five camera keys follow the inner ring, with the
-   selectors and extra tools beyond the divider, like the station's fan.
-   Each ring is laid out from the one before it, so the gaps hold while
-   they trade sizes. */
-.ad-camera,.ad-camera-level {display:none}
+/* View is the hub. The places the chart can go to stand on the outer ring, from
+   the ship out to the Sun, in the colours they have on the zoom rail. What changes
+   how a place is seen stands inside the divider, like the station's fan. Each ring
+   is laid out from the one before it, so the gaps hold while they trade sizes. */
+.ad-camera {display:none}
 .sd[data-hud]:has(> .uc-shortcuts) .am-zoom .ad-options {
-  --span:300px;--canopy:188px;--bowl:66%;
-  --inner:90px;--inner-size:48px;--outer-size:56px;--turn:28deg;
-  --inside:.84;--outside:1;--type:1;--gap:8px;
+  --span:316px;--canopy:200px;--bowl:62%;--sill:28px;
+  --inner:96px;--inner-size:48px;--outer-size:56px;--turn:28deg;--step:22deg;
+  --inside:.84;--outside:1;--type:1;--gap:8px;--thumb:44px;
   --divider:calc(var(--inner) + var(--inner-size) * var(--inside) / 2 + var(--gap));
   --outer:calc(var(--divider) + 4px + var(--outer-size) * var(--outside) / 2);
-  --step:23.4deg;--start:-35.1deg;
-  &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:102px;--inside:1;--outside:.8;--type:1.16}
+  --start:calc((1 - var(--stops)) / 2 * var(--step));
+  &[data-stops="6"] {--step:20.5deg;--outer-size:54px}
+  &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:108px;--inside:1;--outside:.8;--type:1.16}
   /* The zoom rail stands 122px from the middle of View on a small deck. */
   @media (max-width:950px),(max-height:600px) {
-    --span:236px;--canopy:185px;--bowl:38%;--inner:84px;--turn:29.5deg;
-    &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:97px}
+    --span:238px;--canopy:184px;--bowl:38%;--inner:90px;--outer-size:48px;--turn:27.5deg;--gap:7px;--step:19.6deg;
+    &[data-stops="4"] {--step:23deg}
+    &[data-stops="6"] {--step:17deg;--outer-size:40px}
+    &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:101px}
   }
   @media (max-height:430px) {
-    --canopy:172px;--inner:80px;--inner-size:46px;--outer-size:50px;--gap:7px;
-    &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:93px;--outside:.84;--type:1.1}
+    --canopy:178px;--sill:26px;--inner:84px;--inner-size:46px;--turn:27deg;--gap:6px;--step:20.6deg;--thumb:42px;
+    &[data-stops="6"] {--outer-size:39px}
+    &:has(.uc-ring-toggle[aria-pressed=true]) {--inner:100px;--type:1.14}
+    &:not([data-stops="6"]):has(.uc-ring-toggle[aria-pressed=true]) {--step:19.6deg}
   }
   position:fixed;display:block;width:0;height:0;
   top:calc(var(--edge-y) + 22px);right:calc(var(--edge-x) + 305px);
@@ -94,24 +110,25 @@
   @supports (position-anchor:--view-key) {
     position-anchor:--view-key;left:anchor(center);top:anchor(center);right:auto
   }
-  &:has(.ad-layers button + button) {
-    --start:-44deg;--step:22deg;
-    /* Five keys clear of the rail, and of each other. */
-    @media (max-width:950px),(max-height:600px) {--outer-size:50px;--start:-43deg;--step:21.5deg}
-  }
-  /* The station's enclosure and divider, hung from the top of the deck.
-     The clip leaves every tap on the chart tools to the tools. */
+  /* A whole panel under the chart tools, closed along its top edge. The clip
+     leaves every tap on the tools to the tools. */
   .uc-rings {
-    top:0;bottom:auto;transform-origin:50% 0;clip-path:inset(23px 0 0);
-    border:1px solid #88f7df55;border-top:0;border-radius:0 0 50% 50% / 0 0 var(--bowl) var(--bowl);
-    background:radial-gradient(ellipse at 50% 20%,#091e2df5 15%,#041120eb 65%,#0a2737e0);
-    box-shadow:inset 0 0 18px #65ebd412;mask-image:linear-gradient(transparent 20px,black 48px)
+    top:0;bottom:auto;transform-origin:50% 0;
+    clip-path:inset(var(--sill) 0 0 round 18px 18px 0 0);
+    border:1px solid #88f7df66;border-top:0;border-radius:0 0 50% 50% / 0 0 var(--bowl) var(--bowl);
+    background:radial-gradient(ellipse at 50% 20%,#091e2dfa 15%,#041120f5 65%,#0a2737ed);
+    box-shadow:inset 0 0 18px #65ebd412;
+    &::after {
+      content:"";position:absolute;inset:var(--sill) -1px auto;height:18px;pointer-events:none;
+      border:1px solid #88f7df66;border-bottom:0;border-radius:18px 18px 0 0;
+      mask-image:linear-gradient(black 40%,transparent)
+    }
   }
   .uc-ring-toggle {
     top:0;bottom:auto;border-width:0 1px 1px;border-radius:0 0 50% 50% / 0 0 100% 100%;
     box-shadow:inset 0 -12px 26px #45cfd217,0 1px 9px #0e273c;
     background:radial-gradient(ellipse at 50% 0,#081d30 35%,#103547);
-    /* A mask would also trim the tap area. The enclosure fades both. */
+    /* A mask would also trim the tap area. */
     mask-image:none;
     &:is(:hover,:focus-visible,[aria-pressed=true]) {box-shadow:inset 0 -7px 25px #58ede333,0 2px 12px #72ebe832}
     &:focus-visible {outline:2px solid #c6fff2;outline-offset:-2px}
@@ -126,85 +143,109 @@
     clip-path:inset(calc(100% * cos(var(--start))) 0 0);transform-origin:50% 0;
     transition:opacity .2s,scale .28s ease-out,width var(--sweep),height var(--sweep)
   }
-  .ad-camera,.ad-presets,.ad-layers {display:contents}
-  .ad-layers small,.ad-reading > :is(b,em,svg) {display:none}
-  .ad-camera-reading {
-    /* Midway between View and the crown of the inner ring. */
-    position:absolute;top:11px;left:0;display:grid;justify-items:center;gap:2px;white-space:nowrap;
-    translate:-50% calc((var(--inner) - var(--inner-size) * var(--inside) / 2) / 2 - 50%);
-    color:var(--scale);font:600 10px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.08em;
-    text-shadow:0 1px 5px #000;pointer-events:none;transition:opacity .16s,scale .22s,translate var(--sweep)
+  .ad-camera,.ad-presets {display:contents}
+  /* The reading between View and the crown of the inner ring is the exact zoom level, to read and to choose. */
+  .ad-reading {
+    --crown:calc(var(--inner) - var(--inner-size) * var(--inside) / 2);
+    position:absolute;z-index:1;top:0;left:0;width:104px;min-height:0;height:calc(var(--crown) - var(--sill) - 4px);padding:0;box-sizing:border-box;
+    translate:-50% calc(var(--sill) + 2px);
+    padding-top:4px;display:grid;grid-template-columns:auto auto;place-content:start center;align-items:center;gap:1px 3px;border-radius:14px;
+    background:none;color:var(--scale);white-space:nowrap;text-shadow:0 1px 5px #000;touch-action:manipulation;
+    transition:opacity .16s,scale .22s,height var(--sweep);
+    b {font:600 10.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.08em}
+    em {grid-column:1 / -1;grid-row:2;justify-self:center;font:600 11.5px/1.15 var(--font-mono);color:#ddf0ff}
+    svg {position:static;translate:none;color:inherit}
+    &:is(:hover,:focus-within) {outline:0;background:color-mix(in srgb,var(--scale) 13%,transparent)}
+    &:has(select:focus-visible) {outline:2px solid var(--scale);outline-offset:-1px}
   }
-  .ad-camera-reading em {font:600 11px/1.1 var(--font-mono);letter-spacing:0;text-transform:none;color:#ddf0ff}
-  :is(.ad-camera button,.ad-reading,.ad-units,.ad-layers button:not([aria-label=Grid])) {
-    --angle:calc(var(--start) + var(--i) * var(--step));
-    --size:var(--outer-size);--radius:var(--outer);--focus:var(--outside);--ink:#96eaff;
+  .ad-camera > :is(button,.ad-units) {
+    --angle:calc((var(--i) - 2) * var(--turn));
+    --size:var(--inner-size);--radius:var(--inner);--focus:var(--inside);--ink:#96eaff;
     position:absolute;z-index:1;left:0;top:0;min-width:0;min-height:0;
     margin:calc(var(--size) / -2);width:var(--size);height:var(--size);padding:0;
     display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
     border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 52%,transparent);
     background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 25%,#0d1b2b),#06121f 74%);
     color:#edf7ff;box-shadow:0 5px 16px #0009,inset 0 1px #ffffff18;
-    font:570 10px/1.1 var(--font-sans);letter-spacing:-.02em;touch-action:manipulation;scale:var(--focus);
+    font:570 11.5px/1.1 var(--font-sans);letter-spacing:-.02em;touch-action:manipulation;scale:var(--focus);
     translate:calc(sin(var(--angle)) * var(--radius)) calc(cos(var(--angle)) * var(--radius));
     transition:translate var(--sweep),scale var(--sweep),opacity .2s,border-color .2s,box-shadow .2s;
     svg {color:var(--ink)}
-    &[aria-disabled=true] {filter:saturate(.25);color:#aac0d5}
+    /* A key that steps back keeps its full tap target. */
+    &::before {content:"";position:absolute;inset:min(0px,(var(--size) - var(--thumb) / var(--focus)) / 2);border-radius:50%}
+    &[aria-disabled=true],&:disabled {filter:saturate(.25);color:#aac0d5}
     &[aria-pressed=true],&:hover,&:focus-within {border-color:var(--ink);box-shadow:0 0 16px #8cd8ff55,inset 0 0 16px #97eeff26}
     @media (prefers-reduced-motion:reduce) {transition:none}
   }
-  .ad-camera button:nth-child(-n+5) {
-    --size:var(--inner-size);--radius:var(--inner);--focus:var(--inside);--angle:calc((var(--i) - 2) * var(--turn));
-    font-size:11.5px;
-    /* A small key keeps a full tap target without reaching its neighbours. */
-    &::before {content:"";position:absolute;inset:-2px;border-radius:50%}
+  .ad-camera > .ad-stop {
+    --angle:calc(var(--start) + var(--i) * var(--step));
+    --size:var(--outer-size);--radius:var(--outer);--focus:var(--outside);--ink:var(--scale);
+    font-size:11px;
+    /* Where the chart is now. */
+    &[aria-pressed=true] {
+      color:#fff;background:radial-gradient(circle at 50% 20%,color-mix(in srgb,var(--ink) 46%,#0d1b2b),color-mix(in srgb,var(--ink) 15%,#06121f) 78%);
+      box-shadow:0 0 18px color-mix(in srgb,var(--ink) 42%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--ink) 60%,transparent)
+    }
   }
+  &[data-stops="6"] .ad-stop {
+    @media (max-width:950px),(max-height:600px) {font-size:10px;gap:0;svg {width:17px;height:17px}}
+  }
+  .ad-look {--i:0;--ink:#ffda8b}
+  .ad-grid-key {--i:1;--ink:#87efcd}
+  .ad-angle-key {--i:2}
+  .ad-units {--i:3}
+  .ad-more {--i:4;--ink:#c6aeff}
   /* The outer names shrink less than their keys, so they stay readable. */
-  .ring-name {display:block;min-width:0}
-  .ring-name,.ad-units::before {
-    scale:var(--type);transition:scale var(--sweep);
+  .ring-name {
+    display:block;min-width:0;scale:var(--type);transition:scale var(--sweep);
     @media (prefers-reduced-motion:reduce) {transition:none}
   }
-  .ad-camera button:nth-child(1) {--i:0}
-  .ad-camera button:nth-child(2) {--i:1}
-  .ad-camera button:nth-child(3) {--i:2;--ink:#ffda8b}
-  .ad-camera button:nth-child(4) {--i:3;--ink:#ffda8b}
-  .ad-camera button:nth-child(5) {--i:4;--ink:#87efcd}
-  .ad-reading {--i:0}
-  .ad-reading .ad-camera-level {display:grid;min-width:0;justify-items:center;gap:3px}
-  .ad-reading .ad-camera-level svg {position:static;translate:none}
-  .ad-units {--i:1}
-  .ad-units::before {content:"Units";color:#96eaff;font:550 10px var(--font-mono)}
-  .ad-camera .ad-look {--i:2;--ink:#ffda8b}
-  .ad-camera .ad-more {--i:3;--ink:#c6aeff}
-  .ad-layers button {--i:4}
-  .ad-camera button:disabled {filter:saturate(.25);color:#aac0d5}
   .ad-back {
     position:fixed;height:var(--key);bottom:var(--rail-bottom);right:calc(var(--edge-x) + var(--key) + 8px);
     border:var(--rim);border-radius:50%;background:var(--key-glass)
   }
   &:not([data-open]) {
-    .ad-camera::after,.ad-camera-reading {opacity:0;scale:.4}
-    :is(.ad-camera button,.ad-reading,.ad-units,.ad-layers button:not([aria-label=Grid])) {
-      opacity:0;visibility:hidden;pointer-events:none;translate:0 0;scale:.4;
+    .ad-camera::after {opacity:0;scale:.4}
+    :is(.ad-reading,.ad-camera > button,.ad-units) {
+      opacity:0;visibility:hidden;pointer-events:none;scale:.4;
       transition:translate .22s ease-in,scale .22s ease-in,opacity .16s,visibility 0s .22s;
       @media (prefers-reduced-motion:reduce) {transition:none}
     }
+    .ad-camera > :is(button,.ad-units) {translate:0 0}
   }
   @media (prefers-reduced-motion:reduce) {
-    .uc-rings,.uc-ring-toggle,.uc-ring-toggle::after,.ad-camera::after,.ad-camera-reading {transition:none}
+    .uc-rings,.uc-ring-toggle,.uc-ring-toggle::after,.ad-camera::after,.ad-reading {transition:none}
   }
 }
-/* The key between top down and perspective ends the rail. A short deck needs
-   the whole of the rail for its scale, so there the key stands beside it. */
-@media (max-height:480px) {
-  .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) > .am-tilt {
-    position:absolute;right:calc(100% + 8px);bottom:calc(var(--key) + 10px);
-    border:var(--rim);border-radius:50%;background:var(--key-glass)
-  }
-  .sd[data-hud][data-tray=view]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) > .am-tilt {display:none}
+/* The sheet tips back as the chart does. */
+.dk-angle {
+  display:grid;place-items:center;perspective:44px;pointer-events:none;
+  svg {transition:rotate .4s cubic-bezier(.2,1.1,.36,1),translate .4s cubic-bezier(.2,1.1,.36,1);rotate:x 52deg;translate:0 -1px}
+  &[data-above] svg {rotate:x 0deg;translate:none}
+  @media (prefers-reduced-motion:reduce) {svg {transition:none}}
 }
-@media (max-height:365px) {
+.sd[data-hud] .am-zoom > .am-angle {
+  .dk-angle svg {width:24px;height:24px}
+  /* It has something to bring back first. */
+  &:not([data-next=top],[data-next=angled]) {color:#ffda8b;border-color:#ffda8b80}
+}
+/* The way back comes and goes while the scale is in use. The rail keeps its length, so nothing
+   moves under a thumb. Pip's card leaves the key its place, or on the narrowest phones takes it. */
+@media (min-width:351px) and (max-width:600px) and (orientation:portrait) {
+  .sd[data-hud]:has(> .uc-shortcuts):has(.am-zoom .ad-back) .uc-ai-brief {max-width:calc(100vw - var(--edge-x) * 2 - 106px)}
+}
+@media (max-width:350px) and (orientation:portrait),(max-width:530px) and (orientation:landscape) {
+  .sd[data-hud]:has(> .uc-shortcuts):has(.uc-advisor[data-expanded]) .am-zoom .ad-options .ad-back {visibility:hidden}
+}
+/* The grid's own bar stands beside the rail and its names, not over its first key. */
+@media (min-width:951px) and (min-height:601px) {
+  .sd[data-hud][data-vessel][data-local-grid]:has(> .uc-shortcuts) .sd-window .am-local {right:calc(var(--edge-x) + 134px)}
+}
+@media (max-width:350px) {
+  .sd[data-hud][data-vessel][data-local-grid]:has(> .uc-shortcuts) .sd-window .am-local {translate:-12px 0}
+}
+/* A phone lying down needs the whole of the rail for its scale, so there the key under it stands beside it. */
+@media (max-height:365px),(max-height:400px) and (orientation:landscape) {
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom:has(.ad-ruler) {
     &::before {bottom:0}
     & > button:last-of-type {position:absolute;right:calc(100% + 8px);bottom:0}

@@ -195,11 +195,6 @@
     p {flex:1;margin:7px 0}
   }
 }
-/* Only on an upright phone does the card reach across to the rail. */
-@media (max-width:600px) and (orientation:portrait) {
-  .sd[data-hud]:has(.uc-ai-brief .uc-pip-action:not([data-idle])) .am-zoom,
-  .sd[data-hud][data-sheet=view]:has(.uc-advisor[data-held]) .am-zoom {--rail-bottom:calc(var(--shelf) + 205px)}
-}
 @media (max-width:360px) {
   .uc-advisor {--pip-size:48px;gap:2px}
   .sd[data-hud] .uc-advisor .uc-destination[data-tool] {--disc:25px;width:60px;height:48px;padding-inline:1px}

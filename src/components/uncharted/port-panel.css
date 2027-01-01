@@ -10,7 +10,7 @@
     --port-width:clamp(310px,46vw,390px);
     --port-left:max(7px,env(safe-area-inset-left));--port-top:max(8px,env(safe-area-inset-top));
     --port-bottom:calc(68px + env(safe-area-inset-bottom));
-    .am-zoom {--rail-top:calc(var(--edge-y) + 48px);--rail-bottom:94px}
+    .am-zoom {--rail-top:calc(var(--edge-y) + 48px);--rail-bottom:94px;height:auto}
   }
   @media (max-height:510px) and (min-width:540px) {
     --station-width:clamp(314px,46vw,390px);
@@ -22,9 +22,11 @@
     --port-top:22dvh;--port-height:min(60dvh,520px);
     /* The ship behind a counter is a view, not a chart. Pinching still zooms. */
     &:not(:has(> .uc-town[data-hub])) .am-zoom {display:none}
-    &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:min(44dvh,268px)}
-    &:has(> .uc-town[data-hub] .uc-shore-pip[data-open]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:min(57dvh,338px)}
+    &:has(> .uc-town[data-hub]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:176px}
+    &:has(> .uc-town[data-hub] .uc-shore-pip[data-open]):not(:has(.uc-port-desk[open])) .am-zoom {--rail-bottom:338px}
     &:has(.uc-port-desk[open]) .am-zoom {display:none}
+    /* Between the tools and Pip's line there is no height left for it. Folding him away brings it back. */
+    @media (max-height:540px) {&:has(> .uc-town[data-hub] .uc-shore-pip[data-open]) .am-zoom {display:none}}
     .am-zoom::before {bottom:0}
     .am-zoom > button:last-of-type {display:none}
   }
