@@ -3028,7 +3028,7 @@ export function ShipDeck(props: {
       const index = course.burns.findIndex(b => b.start <= t && t < b.end);
       if (index >= 0) return burnLabel(course, index);
     }
-    return phases[phase()];
+    return phases[phase() === 'parked' && profile().game?.berthed?.(played()) ? 'arrived' : phase()];
   };
   const phaseLabel = () => {
     // Outside preview, the draft may be overlaid on a real docked ship.

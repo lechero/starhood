@@ -102,6 +102,7 @@ export const unchartedGame: DeckGame<Game> = {
   tick,
   name: (game) => game.name,
   line: (game) => cr(game.purse),
+  berthed: (game) => !!game.inPort,
 };
 
 export const unchartedProfile: DeckProfile = {
