@@ -8,9 +8,8 @@ import { board, jobHold, settlement, suggestedJob } from '~/lib/uncharted/jobs';
 import { portStop, remaining } from '~/lib/uncharted/port-clock';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { shuttleTrust } from '~/lib/uncharted/reputation';
-import { wren } from '~/lib/uncharted/ship';
 import { tradeQuote } from '~/lib/uncharted/shipboard';
-import { launchShuttle, shuttleHold, shuttleOffers, type ShuttleAssignment } from '~/lib/uncharted/shuttle';
+import { launchShuttle, runHold, shuttleHold, shuttleOffers, type ShuttleAssignment } from '~/lib/uncharted/shuttle';
 import { pilotName, roster, runsOf } from '~/lib/uncharted/shuttle-roster';
 import { manifestOf, shuttleFlight } from '~/lib/uncharted/shuttle-flight';
 import { towns } from '~/lib/uncharted/towns';
@@ -95,12 +94,14 @@ export function useShuttleDesk(props: Frame) {
     const pool = ready();
     const pick = picked();
     return {
-      cradle: pick && pool.freeCradles.includes(pick.cradle) ? pick.cradle : pool.cradle,
+      cradle: pick?.cradle !== undefined && pool.freeCradles.includes(pick.cradle) ? pick.cradle : undefined,
       pilot: pick && pool.freePilots.some((p) => p?.id === pick.pilot) ? pick.pilot : pool.pilot?.id,
       ashore: props.ui.ashore(),
     };
   });
-  const craft = () => game().craft[choice().cradle]?.name;
+  /** The shuttle a run goes out in: the one the captain chose, or whichever suits it. */
+  const craft = (run: { cradle: number }) => game().craft[run.cradle]?.name ?? 'shuttle';
+  const blocked = (run: Parameters<typeof runHold>[1]) => runHold(game(), run, choice());
   const runs = createMemo(() => shuttleOffers(game(), captain(), choice()));
   const [error, setError] = createSignal('');
   const launch = (id: string) => {
@@ -108,6 +109,7 @@ export function useShuttleDesk(props: Frame) {
     const ship = localShip(props.deck);
     const at = now();
     const assignment = choice();
+    const cradle = runs().find((run) => run.id === id)?.cradle;
     let next: Game | undefined;
     act((g) => {
       const result = launchShuttle(g, id, at, ship, assignment);
@@ -117,19 +119,20 @@ export function useShuttleDesk(props: Frame) {
     if (!next) { setError(last()); return; }
     setError('');
     setPicked(undefined);
-    return { assignment, next };
+    return { ashore: assignment.ashore, cradle, next };
   };
   const hold = () => shuttleHold(game(), choice());
   const available = () => canLaunch(props.deck) && !!(game().call || captain());
-  return { game, now, ready, choice, setPicked, craft, runs, launch, hold, available, error, skipAhead, passTime };
+  return { game, now, ready, choice, setPicked, craft, blocked, runs, launch, hold, available, error, skipAhead, passTime };
 }
 
 export function ShuttleAssignmentFields(props: { desk: ReturnType<typeof useShuttleDesk> }) {
   return (
     <div class="uc-assign">
       <label>Shuttle
-        <select aria-label="Shuttle" value={String(props.desk.choice().cradle)}
-          onChange={(e) => props.desk.setPicked({ ...props.desk.choice(), cradle: Number(e.currentTarget.value) })}>
+        <select aria-label="Shuttle" value={String(props.desk.choice().cradle ?? '')}
+          onChange={(e) => props.desk.setPicked({ ...props.desk.choice(), cradle: e.currentTarget.value ? Number(e.currentTarget.value) : undefined })}>
+          <option value="">Best for the run</option>
           <For each={props.desk.ready().freeCradles}>{(index) => (
             <option value={String(index)}>{props.desk.game().craft[index].name}</option>
           )}</For>
@@ -149,17 +152,17 @@ export function ShuttleAssignmentFields(props: { desk: ReturnType<typeof useShut
 
 export function ShuttleWork(props: Frame) {
   const desk = useShuttleDesk(props);
-  const { game, now, ready, choice, craft, runs, hold, available, error } = desk;
+  const { game, now, ready, choice, craft, blocked, runs, hold, available, error } = desk;
   const [sent, setSent] = createSignal<number>();
   const latest = () => runsOf(game()).find((r) => r.cradle === sent());
   const launch = (id: string) => {
     const result = desk.launch(id);
     if (!result) return;
-    const { assignment, next } = result;
-    if (assignment.ashore) {
-      setSent(assignment.cradle);
+    const { ashore, cradle, next } = result;
+    if (ashore) {
+      setSent(cradle);
       if (shuttleHold(next) || !shuttleOffers(next).length) props.ui.setDispatch('activity');
-    } else props.ui.watch(assignment.cradle);
+    } else props.ui.watch(cradle);
   };
   const tomorrow = () => DAY - (now() % DAY) + 1;
   const active = () => runsOf(game());
@@ -178,7 +181,7 @@ export function ShuttleWork(props: Frame) {
       <Show when={props.ui.dispatch() !== 'activity'}>
         <Show when={props.ui.dispatch()} fallback={
           <>
-            <p>{ready().wrens} {ready().wrens === 1 ? 'Wren' : 'Wrens'} · Ship’s watch + {ready().pilots} {ready().pilots === 1 ? 'pilot' : 'pilots'}
+            <p>{ready().shuttles} {ready().shuttles === 1 ? 'shuttle' : 'shuttles'} · Ship’s watch + {ready().pilots} {ready().pilots === 1 ? 'pilot' : 'pilots'}
               {ready().miners ? ' · ' + ready().miners + ' mining' : ''}</p>
             <ShuttleReturn deck={props.deck} ui={props.ui} />
           </>
@@ -199,7 +202,7 @@ export function ShuttleWork(props: Frame) {
             <>
               <Show when={runs().length}>
                 <ShuttleAssignmentFields desk={desk} />
-                <p class="uc-sortie-time"><Icon name="clock" size={15} />{hoursLeft(runs()[0].seconds)} round trip · {wren.seats} seats · {wren.pods} pods</p>
+                <p class="uc-sortie-time"><Icon name="clock" size={15} />{hoursLeft(Math.max(...runs().map((run) => run.seconds)))} round trip at most</p>
               </Show>
               <For each={runs()} keyed={(run) => run.id} fallback={
                 <>
@@ -233,12 +236,14 @@ export function ShuttleWork(props: Frame) {
                       {run().load} · {run().heads ? run().heads + (run().heads === 1 ? ' passenger' : ' passengers')
                         : run().cargo!.pods + (run().cargo!.pods === 1 ? ' pod' : ' pods')}
                     </p>
-                    <p>{cr(run().gross)} pay − {cr(run().fuel)} fuel</p>
+                    <p>{cr(run().gross)} pay − {cr(run().fuel)} fuel · {hoursLeft(run().seconds)}</p>
+                    <Show when={!blocked(run())} fallback={<p class="uc-run-hold">{blocked(run())}</p>}>
                     <button class="uc-go" onClick={() => launch(run().id)}
-                      aria-label={'Send ' + craft() + ' with ' + pilotName(game(), choice().pilot) + ' for ' + run().captain.name +
+                      aria-label={'Send ' + craft(run()) + ' with ' + pilotName(game(), choice().pilot) + ' for ' + run().captain.name +
                         ' · ' + run().load + ' · +' + cr(run().net) + ' after fuel · +' + run().gain + ' trust'}>
-                      <span>Send {craft()}</span> <b>+{cr(run().net)}</b>
+                      <span>Send {craft(run())}</span> <b>+{cr(run().net)}</b>
                     </button>
+                    </Show>
                   </article>
                 )}
               </For>
@@ -249,7 +254,7 @@ export function ShuttleWork(props: Frame) {
             </>
           }>{(why) => <p>{why()}</p>}</Show>
           <Show when={!active().length && ready().pilots < 2}>
-            <p>Each pilot can fly one more Wren. Hire at the bar in Shackleton or Occator.</p>
+            <p>Each pilot can fly one more shuttle. Hire at the bar in Shackleton or Occator.</p>
           </Show>
         </Show>
       </Show>
@@ -258,7 +263,7 @@ export function ShuttleWork(props: Frame) {
           <div class="uc-no-flights">
             <Icon name="wren" size={34} />
             <strong>No shuttles in flight</strong>
-            <p>Send a Wren from Dispatch to follow the flight and see its payment here.</p>
+            <p>Send a shuttle from Dispatch to follow the flight and see its payment here.</p>
           </div>
         </Show>
         <ShuttleReturn deck={props.deck} ui={props.ui} />

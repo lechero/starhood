@@ -16,6 +16,7 @@ import {
 import { tugLine } from '~/lib/uncharted/rock-site';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { isRock } from '~/lib/uncharted/rocks';
+import { canMine } from '~/lib/uncharted/ship';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, outpostWorks, type Deed as Claim, type TownId } from '~/lib/uncharted/types';
 import { apart } from '~/lib/uncharted/words';
@@ -215,7 +216,7 @@ function SiteDetails(props: { office: OfficeProps; site: Site; listed: boolean; 
           note={ASSAY_HOURS + ' h · Within 10% of the reserve'}
           off={unchecked() ? 'Assays are available at Occator and Rheasilvia.' : !props.listed ? 'Listing expired' :
             assayed(game(), site()) ? 'Already assayed' : undefined} onOrder={() => run(assay)} />
-        <Show when={site().near === game().world && game().craft.some(c => c.kind !== 'fighter')}>
+        <Show when={site().near === game().world && game().craft.some(c => canMine(c.kind))}>
           <div class="uc-job-costs">
             <strong>First dig budget</strong>
             <span>Deed <b>{cr(budget().price)}</b></span>

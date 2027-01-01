@@ -146,7 +146,7 @@ export function roomScene(id: TownId, place: PlaceId, wake: () => void) {
       new Vector3(EYE.at[0] + (win.x / ahead) * metres + aside, EYE.at[1] + metres, EYE.at[2] + ((win.z - EYE.at[2]) / ahead) * metres + above);
     if (built.outside === 'pier') {
       pier(scenery, ink);
-      showWindfall({ pods: 12, cradles: ['one', undefined] });
+      showWindfall({ pods: 12, cradles: ['one', 'lark'] });
       she = windfallHull.make(dot);
       she.chart(false);
       she.bells?.(0);

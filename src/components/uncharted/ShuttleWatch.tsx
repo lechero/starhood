@@ -124,7 +124,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
                 {props.ui.dispatch() ? 'Runs' : props.ui.ashore() ? 'Ashore' : props.more ? '+ Run' : 'Back'}
               </button>
               <button onClick={() => setFocus((on) => !on)} aria-keyshortcuts="F">
-                {focus() ? 'View ship' : 'Focus Wren'}
+                {focus() ? 'View ship' : 'Focus shuttle'}
               </button>
             </div>
           </div>

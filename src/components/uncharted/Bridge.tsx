@@ -390,7 +390,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
       case 'rumours': return bond().privateLead
         ? 'I can put in a word with a buyer for you. Ask for a private lead and I’ll make the call.'
         : 'Which would you like to hear about? I’ll send the details to Status.';
-      case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your Wren can make the round trip from here.';
+      case 'shuttle': return 'We share a daily passenger list and freight quota with the port. Your shuttles can make the round trip from here.';
       case 'fuel': return 'I can order a transfer from ' + port().name + ' at the harbour rate. To visit in person, undock and choose Return to port.';
       case 'talk': return answer() === 0 ? who().reply : answer() === 1 ? who().tip : greeting(game(), who());
       default: {

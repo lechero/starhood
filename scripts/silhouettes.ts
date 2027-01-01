@@ -25,6 +25,8 @@ import { hullGeometry } from '../src/engine/hull-material';
 import { libraryHull } from '../src/engine/library-hulls';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from '../src/engine/mining-vessels';
 import { newSpeciesHulls } from '../src/engine/new-species-fleet';
+import { makeLark } from '../src/engine/uncharted/lark';
+import { makeWren } from '../src/engine/uncharted/wren';
 import { outlines as kept } from '../src/data/encyclopedia/outlines';
 import { displayDesign, registry, type Class } from '../src/lib/flight/registry';
 import { shipModel } from '../src/lib/flight/ship-model';
@@ -202,6 +204,14 @@ await add('petrel', () => {
   petrel.rig(0, 0);
   return petrel.root;
 });
+// The Magpie's own boats: one with a pod in each bay, as she works, and one with a cabin.
+await add('wren', () => {
+  const { root, load } = makeWren(skin);
+  load('two');
+  root.remove(...root.children.filter((part) => !part.visible));
+  return root;
+});
+await add('lark', () => makeLark(skin).root);
 for (const [name, geometry] of Object.entries({ kestrel: kestrelGeometry, mammoth: mammothGeometry, mite: miteGeometry }))
   await add(name, () => holding(geometry()));
 // A round stands upright in its own model, and flies nose first here.

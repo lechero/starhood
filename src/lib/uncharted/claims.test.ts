@@ -214,7 +214,7 @@ describe('B5: digging', () => {
   });
   it('sends one craft at a time without a shuttle pilot, and a harvester beside the Wren with one', () => {
     const game = held();
-    const two: Game = { ...game, craft: [...game.craft, { kind: 'harvester', name: 'Harvester One' }] };
+    const two: Game = { ...game, craft: [game.craft[0], { kind: 'harvester', name: 'Harvester One' }] };
     const one = ok(dig(two, 0, 'haulani-rim'));
     expect(refusal(dig(one, 1, 'haulani-rim'))).toMatch(/One craft out at a time without a shuttle pilot/);
     const pilot: Mate = { id: 'p', name: 'P', station: 'pilot', skill: 2, wage: 9, work: 0 };

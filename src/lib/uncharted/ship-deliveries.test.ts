@@ -4,12 +4,12 @@ import { facilityKey, orbitalPort } from '../flight/ship-stations';
 import { rumoursAt } from './bar';
 import { callers, captainOf } from './captains';
 import { destination, rumourTarget } from './destinations';
-import { newGame, tick } from './game';
+import { tick } from './game';
 import { freePods, stow } from './goods';
 import { cancel, freeCabins, handOver, nextStep, settlement } from './jobs';
 import { readGame } from './save';
 import { askAround, captainOffer, duty, homePort, nextSupply, signMission } from './shipboard';
-import { balance, facts, ok, refusal, sailTo } from './test-kit';
+import { balance, facts, ok, refusal, sailTo, unladen } from './test-kit';
 import { towns } from './towns';
 import { DAY, townIds, type Game } from './types';
 
@@ -22,7 +22,7 @@ describe('captain to captain', () => {
     it('can deliver ' + kind + ' locally and across the Earth–Moon route from every bridge', () => {
       for (const sender of callers) for (const crossing of [true, false]) {
         if (crossing && !['earth', 'moon'].includes(sender.ship.id)) continue;
-        const start = { ...newGame(55), world: sender.ship.id, hold: stow([], 'food', 2, 40) };
+        const start = { ...unladen(55), world: sender.ship.id, hold: stow([], 'food', 2, 40) };
         const job = captainOffer(start, sender, kind, crossing);
         const receiver = captainOf(job.recipient)!;
         expect(receiver.to).not.toBe(sender.to);
@@ -60,7 +60,7 @@ describe('captain to captain', () => {
   }
 
   it('keeps ship consignments out of station settlements and honours cancellation and posting windows', () => {
-    const start = newGame(1);
+    const start = unladen(1);
     const job = captainOffer(start, tender, 'passengers', true);
     const loaded = ok(signMission(start, tender, job.id));
     const ready = aboard(loaded, 'earth', loaded.busy!.until);
@@ -83,7 +83,7 @@ describe('captain to captain', () => {
   });
 
   it('does not open a port call while waiting for the launch window after a fleet visit', () => {
-    const start = newGame(55);
+    const start = unladen(55);
     const job = captainOffer(start, tender, 'passengers', true);
     const loading = ok(signMission(start, tender, job.id));
     const ready = aboard(loading, 'earth', loading.busy!.until);
@@ -97,7 +97,7 @@ describe('captain to captain', () => {
   });
 
   it('rejects bookings without room in the hold or cabins', () => {
-    const game = newGame(1);
+    const game = unladen(1);
     const full = { ...game, hold: stow([], 'food', freePods(game)), cabins: [{ job: 'fare', kind: 'clerk' as const, heads: freeCabins(game) }] };
     for (const kind of ['cargo', 'passengers'] as const)
       expect(refusal(signMission(full, tender, captainOffer(game, tender, kind, false).id))).toBeTruthy();
@@ -107,7 +107,7 @@ describe('captain to captain', () => {
 describe('routes from reports', () => {
   it('retains the right vessel or port through reload and handles the original captain reports', () => {
     for (const captain of callers) for (const kind of ['ship', 'port'] as const) {
-      const game = reload(ok(askAround({ ...newGame(6), hull: 38 }, captain, kind)));
+      const game = reload(ok(askAround({ ...unladen(6), hull: 38 }, captain, kind)));
       const report = game.rumours[0];
       const key = rumourTarget(report, game.at);
       expect(key).toBeTruthy();
@@ -125,7 +125,7 @@ describe('routes from reports', () => {
       const world = towns[id].world;
       expect(destination(id)?.stop).toBe(facilityKey(orbitalPort(world, beltSite(world)?.slot ?? 0)));
     }
-    const tips = rumoursAt(newGame(55), 'highport').filter((r) => ['price', 'job', 'crew'].includes(r.kind));
+    const tips = rumoursAt(unladen(55), 'highport').filter((r) => ['price', 'job', 'crew'].includes(r.kind));
     expect(tips.length).toBeGreaterThan(0);
     for (const tip of tips) expect(destination(rumourTarget(tip, 0))).toBeDefined();
     expect(destination('fleet/unknown')).toBeUndefined();

@@ -15,13 +15,13 @@ import { moorPartners, partnersCastOff, partnersDue } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
 import { beginHunt, endAtPort, playHunt, STEP as HUNT_STEP } from './hunt';
 import { engineHeat } from './thermal';
-import { HEAD_KG, POD_KG, magpie } from './ship';
+import { HEAD_KG, POD_KG, magpie, shuttles } from './ship';
 import { cutting } from './rooms';
 import { settleShuttle } from './shuttle';
-import { runsOf } from './shuttle-roster';
+import { runsOf, shoreBoat } from './shuttle-roster';
 import { advanceStory, SCRIPT } from './story';
 import { sheet } from './upgrades';
-import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type TownId } from './types';
+import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type Lot, type TownId } from './types';
 import { townOn, towns } from './towns';
 import { crewSay, say } from './words';
 
@@ -34,6 +34,8 @@ import { crewSay, say } from './words';
 export const START_FUEL_KG = 400;
 /** Stores aboard at the start, in days for her crew. */
 const START_DAYS = 2;
+/** What the last owner left in her hold, and nobody came back for: two big containers of four pods, ours to sell. Never ore: what cost nothing and is ore counts as dug by us. */
+const OPENING_HOLD: Lot[] = [{ goods: 'machinery', pods: 8 }];
 /** The clock is settled in steps of this many seconds, or at once when something happens. */
 const STEP = 900;
 /** A meeting nobody answers is settled for them after this long. */
@@ -54,7 +56,7 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: numb
     provisions: START_DAYS * (crew.length + 1),
     short: false,
     hull: magpie.hullPoints,
-    hold: [],
+    hold: OPENING_HOLD.map((lot) => ({ ...lot })),
     cabins: [],
     jobs: [],
     taken: [],
@@ -63,7 +65,7 @@ export function newGame(seed = Math.floor(Math.random() * 2 ** 31), epoch?: numb
     crew,
     ashore: {},
     upgrades: {},
-    craft: [{ kind: 'wren', name: 'Wren One' }],
+    craft: magpie.craft.map((kind) => ({ kind, name: shuttles[kind].class + ' One' })),
     bench: { queue: [], stock: {}, patches: 0, decoys: 0, belts: 0 },
     deeds: [],
     assays: {},
@@ -359,13 +361,13 @@ export function answerSignal(game: Game, answer: 'fee' | 'favour'): Game {
 export function wentAshore(game: Game): Game {
   // The board in the concourse is the first thing anybody sees: her price book has this port from now.
   const seen = game.call ? seePrices(game, game.call.town) : game;
-  const first = game.craft[0];
-  const portLaunch = first?.kind !== 'wren' || !!first.away || runsOf(game).length > 0;
+  const boat = game.craft[shoreBoat(game)];
+  const portLaunch = !boat || !!boat.away || runsOf(game).length > 0;
   const call = seen.call && { ...seen.call, portLaunch };
   return advanceStory({ ...seen, call, tally: { ...seen.tally, ashore: seen.tally.ashore + 1 } });
 }
 export function cameAboard(game: Game): Game {
-  // The port's pilot flew this crossing. The Wren earns her own credit on return.
+  // The port's pilot flew this crossing. The shuttle earns her own credit on return.
   if (game.call?.portLaunch) return advanceStory({ ...game, call: { ...game.call, portLaunch: false } });
   return advanceStory(credit({ ...game, tally: { ...game.tally, shuttleRuns: game.tally.shuttleRuns + 1 } }, 'pilot', 1));
 }

@@ -152,6 +152,10 @@ export function rooms(game: PlanGame): Room[] {
       line: 'On the port side of the cabin. A station arm takes her here, and the shuttle’s passengers come in.',
     },
     {
+      id: 'passage', deck: 'main', state: 'fitted', name: 'Spine passage', label: 'Spine passage',
+      line: 'The way aft: a pressure tube down the middle of the spine, from the airlock to the fabricator and the reactor room. The pods stand either side of it, the arm runs over it, and a ladder goes up to the deck tub.',
+    },
+    {
       id: 'fabricator', deck: 'main', state: 'fitted', name: 'Fabricator bench', label: 'Fabricator',
       line: 'One line at the bench, tooling level ' + s.tooling + '. It makes ' + (s.tooling >= 2 ? 'small and medium parts.' : 'small parts.'),
       count: 1, unit: 'lines',
@@ -292,7 +296,6 @@ export function deckPlan(game: PlanGame): Drawing {
     shape([[181, 151.5], [225, 116.5], [229, 121], [185, 156]], 'glass'),
     line(345, 150, 832, 150, 'hull'),
     line(345, 237, 832, 237, 'hull'),
-    line(posts[0], 193, posts[10], 193, 'thin'),
     ...posts.map((x) => line(x, 150, x, 237, 'thin')),
     shape([[832, 160], [859, 145], [897, 137.5], [1045, 137.5], [1068, 145], [1068, 253], [1045, 257.5], [897, 257.5], [859, 253], [832, 242.5]], 'hull'),
     // The radiator she was built with, canted up from the shoulder.
@@ -408,6 +411,16 @@ export function deckPlan(game: PlanGame): Drawing {
     text(311, 204, by.airlock.label, 'name', 'middle', -90),
     rect(tx(190) - 5, 465.4, 10, 5, 'room', 1),
   ];
+  // Down the middle of the spine, between the two rows of pods from the side and from above.
+  const landing = sx(bayAt(5));
+  marks.passage = [
+    rect(345, 189, 832 - 345, 8, 'room', 3),
+    ...Array.from({ length: 10 }, (_, i) => rect(sx(bayAt(i + 0.5)) - 3, 191.5, 6, 3, 'glass', 1)),
+    rect(sx(118) - 3, 150, 6, 39, 'room', 1),
+    line(landing, 197, landing, 247, 'lead'),
+    text(landing, 259, by.passage.label, 'name', 'middle'),
+    rect(tx(177), 428.5, tx(66) - tx(177), 7, 'room', 3),
+  ];
   marks.fabricator = [
     shape([[838, 196], [838, 161], [861, 149], [897, 142], [946, 142], [946, 196]], 'room'),
     text(894, 164, by.fabricator.label, 'name', 'middle'),
@@ -486,7 +499,7 @@ export function deckPlan(game: PlanGame): Drawing {
   const fore = (seat: Seat, size: number) => bayAt(seat.bay + size);
   // From the port side: her port rows. From above: both, and what stands on top drawn smaller.
   const fromPort = (seat: Seat, size: PodSize, on: boolean, fitted: boolean) =>
-    seat.side < 0 ? undefined : cell(sx(fore(seat, size)) + 4, seat.level ? 153 : 195, size * 42.63 - 8, seat.level ? 38 : 40, on, fitted);
+    seat.side < 0 ? undefined : cell(sx(fore(seat, size)) + 4, seat.level ? 153 : 200, size * 42.63 - 8, seat.level ? 33 : 35, on, fitted);
   const fromAbove = (seat: Seat, size: PodSize, on: boolean, fitted: boolean) => {
     const y = seat.outer ? (seat.side > 0 ? 458 : 394) : seat.side > 0 ? 443.5 : 408.5,
       inset = seat.level ? 3 : 0;

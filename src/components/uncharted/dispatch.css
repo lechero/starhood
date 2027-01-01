@@ -77,6 +77,8 @@
 }
 .uc-work .uc-sortie-time,.uc-work .uc-run-load {display:flex;align-items:center;gap:6px}
 .uc-run-load img {height:20px;width:20px;object-fit:contain}
+/* Why no craft can take this run, where its button would be. */
+.uc-work .uc-run-hold {display:flex;align-items:center;min-height:44px;padding:6px 11px;border:1px dashed #87ceff4d;border-radius:8px;color:#ffdc8a}
 .uc-run .uc-manifest-line {gap:9px}
 .uc-run .uc-manifest-line img {height:46px;width:46px;border-radius:50%}
 .uc-run .uc-manifest-line b {font-size:15px}

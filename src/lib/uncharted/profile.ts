@@ -35,7 +35,7 @@ export const windfall: PlayerShip = {
   tankKg: magpie.tankKg,
   drives: magpie.drive,
   pods: magpie.pods,
-  shuttles: 1,
+  shuttles: magpie.craft.length,
 };
 
 /** Where a slice this page could not read is set aside, so it is never simply lost. */

@@ -7,8 +7,8 @@ import type { VisitorBerth } from '../../lib/uncharted/visitors';
 // up. Her game says it here, and her model reads it each frame. Kept apart
 // from the model so the page can say it before the model is loaded.
 
-/** What a Wren carries, or that she is away from her cradle. */
-export type CradleLook = 'empty' | 'one' | 'two' | 'cabin' | 'drill' | 'away';
+/** What a Wren carries, that a Lark hangs there, or that the craft is away from her cradle. */
+export type CradleLook = 'empty' | 'one' | 'two' | 'cabin' | 'drill' | 'lark' | 'away';
 export interface WindfallLook {
   /** Pods in the hold: thirty-two in the racks she is built with, up to sixty-four with every rack a yard adds. */
   pods: number;
@@ -78,7 +78,7 @@ export function lookKey(look: WindfallLook) {
   ].join('|');
 }
 
-let look: WindfallLook = { pods: 0, cradles: ['empty', undefined] };
+let look: WindfallLook = { pods: 0, cradles: ['empty', 'lark'] };
 let key = lookKey(look);
 let version = 0;
 

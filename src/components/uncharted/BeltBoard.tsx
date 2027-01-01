@@ -11,6 +11,7 @@ import { core, coreHold, errandHours, errandName, fileFee, findsAt, findWord, se
 import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
 import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
+import { canMine } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
@@ -304,7 +305,7 @@ function TugRow(props: { game: Game; deed: Deed; now: number; office?: () => voi
 /** The craft that would dig there: the first that can, or else the first that is ours to send. */
 function digger(game: Game, site: string) {
   const free = game.craft.findIndex((_, i) => !digHold(game, i, site));
-  return free >= 0 ? free : Math.max(0, game.craft.findIndex((c, i) => c.kind !== 'fighter' && !flying(game, i)));
+  return free >= 0 ? free : Math.max(0, game.craft.findIndex((c, i) => canMine(c.kind) && !flying(game, i)));
 }
 /** Send a craft to dig, or fetch what is in the bunker. */
 function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did, rock?: string) => void }) {

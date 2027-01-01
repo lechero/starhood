@@ -75,18 +75,21 @@ describe('T9: what each yard offers, and nothing else', () => {
   it('sells small craft at the yards, a fighter only at Phobos Yard to a captain raiders know, and none at the outfitter', () => {
     const game = newGame(1);
     const kinds = (town: TownId, g = game) => craftOn(town, g).map((c) => c.kind);
-    expect(kinds('highport')).toEqual(['wren', 'harvester']);
-    expect(kinds('shackleton')).toEqual(['wren', 'harvester']);
-    expect(kinds('phobos-yard')).toEqual(['wren', 'harvester']);
+    expect(kinds('highport')).toEqual(['wren', 'lark', 'harvester']);
+    expect(kinds('shackleton')).toEqual(['wren', 'lark', 'harvester']);
+    expect(kinds('phobos-yard')).toEqual(['wren', 'lark', 'harvester']);
     expect(kinds('occator')).toEqual([]);
     const known = { ...game, tally: { ...game.tally, meetings: 3 } };
-    expect(kinds('phobos-yard', known)).toEqual(['wren', 'harvester', 'fighter']);
-    expect(kinds('highport', known)).toEqual(['wren', 'harvester']);
+    expect(kinds('phobos-yard', known)).toEqual(['wren', 'lark', 'harvester', 'fighter']);
+    expect(kinds('highport', known)).toEqual(['wren', 'lark', 'harvester']);
     // Shackleton builds them: a tenth off.
-    expect(craftOn('shackleton', game).map((c) => c.price)).toEqual([1_260, 3_420]);
+    expect(craftOn('shackleton', game).map((c) => c.price)).toEqual([1_260, 1_440, 3_420]);
   });
   it('buys a craft for an empty cradle only, and sells one back for half', () => {
-    const game = { ...lying('highport'), purse: 20_000 };
+    const full = { ...lying('highport'), purse: 20_000 };
+    expect('no' in buyCraft(full, 'highport', 'wren')).toBe(true);
+    const game = ok(sellCraft(full, 'highport', 1));
+    expect(game.purse - full.purse).toBe(800);
     const two = ok(buyCraft(game, 'highport', 'wren'));
     expect(two.craft.map((c) => c.name)).toEqual(['Wren One', 'Wren Two']);
     expect(game.purse - two.purse).toBe(1_400);

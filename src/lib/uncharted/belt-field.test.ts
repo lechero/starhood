@@ -69,7 +69,7 @@ describe('the field on the orbital chart', () => {
   it('shows a craft on her way out, at work and on her way home', () => {
     const out = ok(survey(at(), 'shallows'));
     const [craft] = beltField(out, 'ceres')!.craft;
-    expect(craft.name).toBe('Wren One');
+    expect(craft.name).toBe('Lark One');
     const { since, until } = craft;
     const when = (share: number) => craftAlong(craft, since + (until - since) * share);
     expect(when(0)).toEqual({ share: 0, home: false });

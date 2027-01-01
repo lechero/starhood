@@ -5,7 +5,8 @@ import { note, pay } from './money';
 import { regions, regionsOf, rockOf, rocksIn, spinWords, surelySolid, type Region, type RegionId, type Rock } from './rocks';
 import { pilotSkill, roster } from './shuttle-roster';
 import { towns } from './towns';
-import { cr, dayOf, did, no, HOUR, type Did, type Errand, type Find, type Game, type Prospects } from './types';
+import { canMine } from './ship';
+import { cr, dayOf, did, no, HOUR, type Craft, type Did, type Errand, type Find, type Game, type Prospects } from './types';
 
 // Looking for a rock of her own. A Wren goes out from the berth to a region
 // and comes back with a few rocks on the plot. It goes out again with a drill
@@ -47,16 +48,17 @@ const pilotOf = (game: Game) => roster(game).pilot?.id;
 /** Hours a craft is gone. A pilot who knows the drift is quicker about it. */
 export const errandHours = (game: Game, task: Errand, region: Region) =>
   Math.round(((task === 'survey' ? region.hours : CORE_HOURS) / (1 + 0.1 * pilotSkill(game, pilotOf(game)))) * 10) / 10;
-/** The first craft that could go, or the reason none can. */
+/** The craft that would go, or the reason none can. A Lark has the surveys, which leaves the Wren and her drill free. */
 export function craftFor(game: Game, near: Region['near'], drill: boolean): { index: number; hold?: string } {
-  let hold: string | undefined;
-  for (let index = 0; index < game.craft.length; index++) {
-    const why = craftHold(game, index, near, drill, drill ? 'core a rock there' : 'survey there');
-    if (!why) return { index };
-    // A fighter that cannot dig is no answer while a Wren has a better one.
-    if (!hold || game.craft[index].kind !== 'fighter') hold ??= why;
-  }
-  return { index: -1, hold: hold ?? 'She carries no craft.' };
+  const able = (kind: Craft['kind']) => (drill ? canMine(kind) : kind !== 'fighter');
+  const order = game.craft.map((craft, index) => ({ craft, index }))
+    .sort((a, b) => Number(able(b.craft.kind)) - Number(able(a.craft.kind)) || (drill ? 0 : Number(b.craft.kind === 'lark') - Number(a.craft.kind === 'lark')));
+  const holds = order.map(({ index }) => craftHold(game, index, near, drill, drill ? 'core a rock there' : 'survey there'));
+  const free = holds.findIndex((hold) => !hold);
+  if (free >= 0) return { index: order[free].index };
+  // What keeps one that is home says more than that another is out, and one that cannot do the work is no answer.
+  const home = order.findIndex(({ craft }) => able(craft.kind) && !craft.away);
+  return { index: -1, hold: holds[Math.max(0, home)] ?? 'She carries no craft.' };
 }
 
 function send(game: Game, index: number, site: string, task: Errand, hours: number): Game {

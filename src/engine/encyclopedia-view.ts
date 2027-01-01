@@ -9,6 +9,7 @@ import { planet, makeSun } from './ship-worlds';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
+import { larkMetres, makeLark } from './uncharted/lark';
 import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
 import { registryPaint } from './aurora/paint';
@@ -72,6 +73,7 @@ const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
 const sizes: Record<Exclude<Specimen, 'aurora'>, { metres: number; unit: number }> = {
   petrel: { metres: lengthM.petrel, unit: 1 / petrelMetres },
   wren: { metres: wrenMetres, unit: 1 },
+  lark: { metres: larkMetres, unit: 1 },
   Cutter: boat(60),
   Hauler: boat(150),
   Tug: boat(30),
@@ -96,6 +98,8 @@ function specimen(model: Specimen) {
       (part as Mesh).geometry.dispose();
     }
     root.add(wren.root);
+  } else if (model === 'lark') {
+    root.add(makeLark(skin).root);
   } else {
     const geometry =
       model === 'aurora'

@@ -16,7 +16,7 @@ import { makeStation, type StationPier } from '../orbital-station';
 import type { Tender, TenderFrame } from '../player-hull';
 import { onCradlePath } from './cradles';
 import { ease, makeLanding } from './shuttle-dock';
-import { makeWren } from './wren';
+import { makeShuttle } from './lark';
 
 const up = new Vector3(0, 0, 1);
 interface Fix { position: Vector3; quaternion: Quaternion }
@@ -83,7 +83,7 @@ function arm(length: number) {
   return b.geometry();
 }
 
-function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, pier?: StationPier) {
+function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, lark: boolean, pier?: StationPier) {
   const manifest = manifestOf(trip);
   const client = captainOf(manifest.captain ?? '');
   if (!client) return;
@@ -93,7 +93,7 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, pier?:
   // Separate approach lanes, even if two bookings use the same captain.
   const lane = [0, -1, 1, -2][trip.cradle];
   const skin = hullMaterial();
-  const wren = makeWren(skin);
+  const wren = makeShuttle(skin);
   const fare = trip.kind === 'Fare';
   const span = client.ship.span;
   const berth = makeLanding(skin, fare, 0x219aa4);
@@ -181,7 +181,7 @@ function sortie(formation: Group, dot: Texture, trip: Trip, keel: number, pier?:
     const fix = route(flight, home, pickup.root, delivery.root, centre);
     wren.root.position.copy(fix.position);
     wren.root.quaternion.copy(fix.quaternion);
-    wren.load(fare ? 'cabin' : phase === 'loaded' ? flight.pods === 2 ? 'two' : 'one' : 'empty');
+    wren.load(lark ? 'lark' : fare ? 'cabin' : phase === 'loaded' ? flight.pods === 2 ? 'two' : 'one' : 'empty');
     for (const pod of wren.pods) {
       pod.position.set(0, 0, 0);
       pod.quaternion.identity();
@@ -254,7 +254,8 @@ export function makeShuttleFlight(dot: Texture, keel: number, pier?: StationPier
   return {
     root,
     update(frame) {
-      const runs = (frame.game as Game | undefined)?.shuttle?.runs ?? [];
+      const { shuttle, craft } = (frame.game as Game | undefined) ?? {};
+      const runs = shuttle?.runs ?? [];
       followed = undefined;
       for (const [cradle, boat] of fleet) {
         if (runs.some((r) => r.cradle === cradle && r.since === boat.since)) continue;
@@ -264,7 +265,7 @@ export function makeShuttleFlight(dot: Texture, keel: number, pier?: StationPier
       root.visible = false;
       const selected = frame.cradle ?? runs[0]?.cradle;
       for (const run of runs) {
-        const boat = fleet.get(run.cradle) ?? sortie(root, dot, run, keel, pier);
+        const boat = fleet.get(run.cradle) ?? sortie(root, dot, run, keel, craft?.[run.cradle]?.kind === 'lark', pier);
         if (!boat) continue;
         fleet.set(run.cradle, boat);
         const focus = frame.focus && run.cradle === selected;

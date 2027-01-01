@@ -222,8 +222,8 @@ export const classArticles: Record<Class, Article> = {
   },
 };
 
-// The Magpie's own boat. She is no class of the registry, so her page has its
-// numbers from src/lib/uncharted/ship.ts and its words from here.
+// The Magpie's own boats. They are no classes of the registry, so their pages have
+// their numbers from src/lib/uncharted/ship.ts and their words from here.
 export const wrenArticle: Article = {
   summary:
     'A shuttle that is mostly frame: two seats, two clamps and four small thrusters. She hangs under a Magpie and does everything the ship is too big to do.',
@@ -238,13 +238,39 @@ export const wrenArticle: Article = {
     {
       title: 'Who flies them',
       text: [
-        'Whoever the captain can spare. A Magpie leaves the yard with one, and a second costs less than most things that keep air in. Yards sell them without questions, because there is nothing about a Wren to ask.',
+        'Whoever the captain can spare. A Magpie leaves the yard with one for cargo and a Lark for people, and another Wren costs less than most things that keep air in. Yards sell them without questions, because there is nothing about a Wren to ask.',
       ],
     },
     {
       title: 'Not to be confused with',
       text: [
         'The Petrel. A Petrel has a ramp, a roof over its cargo and a hangar to go home to, and is too long for a cradle by a wide margin. A Wren has never been indoors.',
+      ],
+    },
+  ],
+};
+
+export const larkArticle: Article = {
+  summary:
+    'A Wren for people. The same thrusters, skids and lugs, with one long cabin where the clamps would be, four seats and a row of lit windows.',
+  sections: [
+    {
+      title: 'What she is like',
+      text: [
+        'One closed hull with a teal back. The seats face the windows, and there is a door on each side near the stern, where a station’s gangway wants it. She has nothing to clamp a pod to and nothing to plug a drill into, and yards have stopped answering letters about it.',
+        'She is no faster than a Wren. She is only ready sooner, because nobody has to hang a cabin on her first. On a short run that saves a fifth of the time.',
+      ],
+    },
+    {
+      title: 'Who flies them',
+      text: [
+        'The same people who fly the Wren beside her, in a cleaner jacket. Captains go ashore in theirs. Clerks, inspectors and officers on leave pay to sit in the back, and look out of the window like everyone else.',
+      ],
+    },
+    {
+      title: 'Not to be confused with',
+      text: [
+        'A Wren with a cabin module. That is a box with four seats in it, hung in the open from two clamps. It is just as safe. Nobody who has tried both has ever asked for the box.',
       ],
     },
   ],

@@ -43,6 +43,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   });
   const shots = createMemo((): { key: SiteShot; name: string }[] => [
     { key: 'rock', name: 'Rock' },
+    { key: 'scouts', name: 'Scouts' },
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
     ...[...look().open, ...(look().cutting ? [look().cutting!.id] : [])].map((room: RoomId) => ({ key: room, name: rooms[room].name.replace(' room', '') })),
   ]);
@@ -103,7 +104,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
         leave();
       } else if (event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey && !event.altKey && after() && !props.ui.board()) {
         props.ui.visit(after());
-      } else if (/^[1-7]$/.test(event.key) && shots()[Number(event.key) - 1] && !props.ui.board()) see(shots()[Number(event.key) - 1].key);
+      } else if (/^[1-8]$/.test(event.key) && shots()[Number(event.key) - 1] && !props.ui.board()) see(shots()[Number(event.key) - 1].key);
       else return;
       event.preventDefault();
       event.stopPropagation();

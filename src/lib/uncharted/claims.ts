@@ -267,6 +267,7 @@ export function craftHold(game: Game, index: number, near: Site['near'], drill: 
   if (craft.away) return craft.name + ' is out already.';
   if (flying(game, index)) return 'Wait for this shuttle to return first.';
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
+  if (drill && craft.kind === 'lark') return craft.name + ' takes no drill. Send a Wren.';
   if (drill && craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for ' + cr(DRILL_PACK) + '.';
   if (!game.inPort || game.world !== near) return 'She must lie at ' + near[0].toUpperCase() + near.slice(1) + ' to ' + to + '.';
   if (runsOf(game).length >= roster(game).seats)

@@ -1,12 +1,13 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3 } from 'three';
 
 import { HullBuilder } from '~/engine/aurora/mesh';
-import { green, navy, quality, type Ctx } from '~/engine/classes/kit';
+import { green, quality, type Ctx } from '~/engine/classes/kit';
 import { magpie, magpieCradleRig, magpieCradles, magpieMetresPerUnit } from '~/engine/classes/magpie';
 import { armParts, drawArmPart, type ArmPart } from '~/engine/classes/magpie-arm';
 import { drawCargo, drawPod } from '~/engine/classes/magpie-cargo';
 import { partsGeometry } from '~/engine/fitting/mount';
 import { nameBoards } from '~/engine/uncharted/windfall-dress';
+import { makeLark } from '~/engine/uncharted/lark';
 import { makeWren } from '~/engine/uncharted/wren';
 import { classShip, magpieStart } from '~/lib/fitting/class-frames';
 import { loadoutOf } from '~/lib/fitting/locker';
@@ -18,7 +19,7 @@ import { SCALE, SEATS } from './points';
 
 // Windfall as a captain first takes her over, from the yard that builds her for
 // the game: the hull with her name on it, the two guns on her mounts, the Wren
-// in the port cradle, a full load in the racks and the arm that stowed it.
+// and the Lark in the cradles, a full load in the racks and the arm that stowed it.
 
 /** What shows of her. Everything lies in her own frame: nose along -z, port along -x. */
 export interface ShipParts {
@@ -96,25 +97,24 @@ function guns() {
   return shape?.scale(238 / 400, 238 / 400, 238 / 400);
 }
 
-/** The Wren where the port cradle holds her, and a lamp to each cradle: green over a craft. */
+/** The Wren in the port cradle and the Lark in the other, with a green lamp over each. */
 function cradled() {
-  const wren = makeWren(),
-    [hull] = wren.root.children as unknown as { geometry: BufferGeometry }[];
-  const small = 1 / magpieMetresPerUnit,
-    at = new Vector3(...magpieCradles[0]);
-  const shape = hull.geometry.clone().applyMatrix4(new Matrix4().makeScale(small, small, small).setPosition(at));
-  wren.dispose();
+  const small = 1 / magpieMetresPerUnit;
+  const craft = [makeWren(), makeLark()].map((boat, i) => {
+    const [hull] = boat.root.children as unknown as { geometry: BufferGeometry }[];
+    const shape = hull.geometry.clone().applyMatrix4(new Matrix4().makeScale(small, small, small).setPosition(new Vector3(...magpieCradles[i])));
+    boat.dispose();
+    return shape;
+  });
   const b = new HullBuilder(),
     { level, half, from, berth } = magpieCradleRig;
-  magpieCradles.forEach(([x, y], i) => {
-    const side = Math.sign(y),
-      tone = i ? navy : green,
-      glow = i ? 0 : 2.2;
-    b.box(x, y, level - 0.72, 1.7, 1.7, 0.56, tone, glow);
-    b.box(x, y + side * (half + 0.8), level, 2.4, 0.4, 1, tone, glow);
-    b.box(x - (berth - from) - 0.2, y, level, 0.4, 2.4, 1, tone, glow);
-  });
-  return [shape, b.geometry()];
+  for (const [x, y] of magpieCradles) {
+    const side = Math.sign(y);
+    b.box(x, y, level - 0.72, 1.7, 1.7, 0.56, green, 2.2);
+    b.box(x, y + side * (half + 0.8), level, 2.4, 0.4, 1, green, 2.2);
+    b.box(x - (berth - from) - 0.2, y, level, 0.4, 2.4, 1, green, 2.2);
+  }
+  return [...craft, b.geometry()];
 }
 
 const shared = (a: Stowed, b: Stowed) =>

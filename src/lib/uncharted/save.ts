@@ -4,7 +4,7 @@ import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
-import { craftKinds } from './ship';
+import { craftKinds, isShuttle } from './ship';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
 import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
@@ -263,7 +263,7 @@ export function readGame(saved: unknown): Game | undefined {
   const cradles = new Set<number>();
   for (const run of runs) {
     const craft = game.craft[run.cradle];
-    if (craft?.kind !== 'wren' || craft.away || run.until <= run.since || run.gross <= run.fuel) return;
+    if (!craft || !isShuttle(craft.kind) || craft.away || (craft.kind === 'lark' && run.manifest?.pods) || run.until <= run.since || run.gross <= run.fuel) return;
     if (cradles.has(run.cradle) || pilots.has(run.pilot)) return;
     if (run.pilot !== undefined && !available(run.pilot)) return;
     cradles.add(run.cradle);

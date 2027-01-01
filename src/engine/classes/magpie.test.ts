@@ -7,9 +7,11 @@ import { loadoutOf } from '../../lib/fitting/locker';
 import { classes, displayDesign, laneClasses, registry } from '../../lib/flight/registry';
 import { hullDrives } from '../../lib/flight/ranges';
 import { magpieGuns } from '../gun-points';
+import { makeLark } from '../uncharted/lark';
+import { SCOUTS } from '../uncharted/scouts';
 import { makeWren } from '../uncharted/wren';
 import { classHull } from './index';
-import { magpieCollar, magpieCradles, magpieGrip, magpieMetresPerUnit } from './magpie';
+import { magpieCollar, magpieCradles, magpieGrip, magpieMetresPerUnit, magpiePassage, magpiePodMetres, magpieRacks, magpieScouts, passageWindows } from './magpie';
 
 const paint = parseInt(registry.Magpie.paint.slice(1), 16);
 const corners = (load: number) => {
@@ -89,17 +91,45 @@ describe('the Magpie', () => {
     expect(Math.min(...near.map((p) => p[1]))).toBeGreaterThan(-y);
   });
 
-  it('hangs a Wren in each cradle by her lugs, clear of the hull and of her sister', () => {
+  it('has a way aft for her crew, from the cabin to the stern quarter, between the pods and under the arm', () => {
+    const { from, to, z, r, trunk } = magpiePassage, { inner, firstBay, bays, pitch, top } = magpieRacks;
+    // Each end is inside a body: past the racks, with plating further on.
+    expect(from).toBeLessThan(firstBay);
+    expect(to).toBeGreaterThan(firstBay + bays * pitch);
+    const full = corners(32), mid = (s: number) => full.filter((p) => Math.abs(p[0] + 120 - s) < 1.3 && Math.hypot(p[1], p[2] - z) < r + 0.1);
+    for (const s of passageWindows) expect(mid(s).length, 'station ' + s).toBeGreaterThan(8);
+    expect(passageWindows).toHaveLength(bays);
+    // People fit in, and no pod or rail of the arm does.
+    expect(2 * r * magpieMetresPerUnit).toBeGreaterThan(2.4);
+    expect(inner - magpiePodMetres[1] / magpieMetresPerUnit / 2).toBeGreaterThan(r + 1);
+    expect(z + r).toBeLessThan(top);
+    for (const [x, y, h] of full) if (x + 120 > firstBay && x + 120 < firstBay + bays * pitch) expect(Math.hypot(y, h - z), [x, y, h].join()).toBeGreaterThan(r - 0.8);
+    // Its ladder comes up in the gun tub.
+    expect(trunk).toBe(magpieGuns[0][0] + 120);
+  });
+
+  it('keeps three scouts on the after deck, clear of each other', () => {
+    const { stations, y, deck } = magpieScouts;
+    expect(stations).toHaveLength(SCOUTS);
+    for (const s of stations) expect(nearest([s - 120, y, deck + 1.58]), 'scout at ' + s).toBeLessThan(0.1);
+    expect(stations[1] - stations[0]).toBeGreaterThan(3);
+  });
+
+  const loaded = () => {
+    const wren = makeWren();
+    wren.load('two');
+    return wren;
+  };
+  it.each([['Wren', loaded], ['Lark', () => makeLark()]] as const)('hangs a %s in each cradle by her lugs, clear of the hull and of her sister', (_, make) => {
     expect(magpieCradles).toHaveLength(2);
     const [port, starboard] = magpieCradles;
     expect(port[1]).toBeGreaterThan(0);
     expect(starboard).toEqual([port[0], -port[1], port[2]]);
     // The cradles are under the stern quarter, below everything else she has.
     expect(port[0]).toBeLessThan(-60);
-    const wren = makeWren();
-    wren.load('two');
+    const boat = make();
     const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-    for (const part of wren.root.children as Mesh<BufferGeometry>[]) {
+    for (const part of boat.root.children as Mesh<BufferGeometry>[]) {
       part.geometry.computeBoundingBox();
       const { min, max } = part.geometry.boundingBox!;
       for (const [k, key] of (['x', 'y', 'z'] as const).entries()) {
@@ -107,7 +137,7 @@ describe('the Magpie', () => {
         box.max[k] = Math.max(box.max[k], max[key] / magpieMetresPerUnit);
       }
     }
-    wren.dispose();
+    boat.dispose();
     expect(box.max[2]).toBeCloseTo(magpieGrip.above / magpieMetresPerUnit, 1);
     for (const cradle of magpieCradles) {
       // A jaw of the cradle closes on each of her four lugs.
