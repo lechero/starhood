@@ -3,6 +3,7 @@ import type { Body } from '~/lib/astro/types';
 import { approachLimits, encounter, TRAIL_KM, type Approach, type OrbitApproach } from '~/lib/flight/approach';
 import { stationRadius } from '~/lib/flight/navigation';
 import { orbitalPort } from '~/lib/flight/ship-stations';
+import { isLagrange } from '~/lib/flight/lagrange';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { Glyph } from '~/components/ui/icons';
 import './arrival.css';
@@ -51,6 +52,8 @@ export function ArrivalPicker(props: {
   });
   return (
     <div class="uc-arrival" data-mode={mode()}>
+      {/* There is nothing at a balance point to swing round or to circle: she docks there, or lies beside. */}
+      <Show when={!isLagrange(props.body)}>
       <div class="uc-arrival-modes" role="group" aria-label="Arrival mode">
         <For each={modes}>{m =>
           <button aria-pressed={mode() === m ? 'true' : 'false'} onClick={() => pick(m)}>
@@ -58,6 +61,7 @@ export function ArrivalPicker(props: {
           </button>
         }</For>
       </div>
+      </Show>
       <div class="uc-arrival-scope">
         <div class="uc-conic" aria-hidden="true">
           <svg viewBox="0 0 112 104" fill="none">
@@ -67,7 +71,7 @@ export function ArrivalPicker(props: {
             <path d="M-4 3L0 -2L4 3" transform={'translate(' + scene().x + ' 52) rotate(' + (orbit()?.retrograde ? 180 : 0) + ')'}
               stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
           </svg>
-          <i class="sd-planet" data-id={props.body.id} style={{width:scene().planet + 'px'}} />
+          <i class="sd-planet" data-id={props.body.id} style={{width:Math.max(isLagrange(props.body) ? 18 : 0, scene().planet) + 'px'}} />
         </div>
         <div class="uc-apsides">
           <strong>{props.body.name}</strong>

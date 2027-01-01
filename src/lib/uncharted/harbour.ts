@@ -42,11 +42,14 @@ export function fuelCost(town: TownId, kg: number) {
 
 /** What filling the tanks comes to: as much as the purse allows. */
 export function fuelQuote(game: Game, town: TownId, fuelKg: number, wantKg = Infinity) {
-  const perTonne = towns[town].fuelPerTonne;
+  return fillQuote(game, towns[town].fuelPerTonne, fuelKg, wantKg);
+}
+/** The same at a price by the tonne, wherever the hose is. */
+export function fillQuote(game: Game, perTonne: number, fuelKg: number, wantKg = Infinity) {
   const room = Math.max(0, sheet(game).tankKg - fuelKg);
   const afford = Math.floor(game.purse * 1000 / perTonne);
   const kg = Math.max(0, Math.floor(Math.min(room, wantKg, afford)));
-  return { kg, cost: fuelCost(town, kg), room, full: room < 1, perTonne, partial: kg < Math.floor(Math.min(room, wantKg)) };
+  return { kg, cost: Math.round(kg * perTonne / 1000), room, full: room < 1, perTonne, partial: kg < Math.floor(Math.min(room, wantKg)) };
 }
 /** Book fuel that has come aboard. The deck puts the kilograms in the tank. */
 export function buyFuel(game: Game, town: TownId, kg: number): Did {
@@ -62,10 +65,13 @@ export const QUIET_STORES = 1.25;
 export const mouths = (game: Game) => heads(game) * (game.quiet && !game.inPort ? QUIET_STORES : 1);
 export const daysAboard = (game: Game) => game.provisions / mouths(game);
 /** What bringing the stores up to so many days costs, for the heads aboard now. */
-export function provisionsQuote(game: Game, town: TownId, days = sheet(game).provisionsDays) {
+export function provisionsQuote(game: Game, town: TownId, days?: number) {
+  return storesQuote(game, towns[town].provisionsPerHeadDay, days);
+}
+/** The same at a price by the head and day. */
+export function storesQuote(game: Game, price: number, days = sheet(game).provisionsDays) {
   const want = Math.min(days, sheet(game).provisionsDays) * heads(game);
   const need = Math.max(0, Math.ceil(want - game.provisions));
-  const price = towns[town].provisionsPerHeadDay;
   const afford = Math.floor(game.purse / price);
   const units = Math.min(need, afford);
   return { units, cost: units * price, days: (game.provisions + units) / heads(game), limit: sheet(game).provisionsDays, heads: heads(game), partial: units < need, full: need === 0 };

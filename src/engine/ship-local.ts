@@ -39,6 +39,7 @@ import {
   type TransferLayers,
 } from './ship-transfer';
 import { canPlotContact } from './ship-rendezvous';
+import { balanced, lagrangePoint } from '../lib/flight/lagrange';
 import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
@@ -48,7 +49,7 @@ import { chartHarbour } from './harbour-chart';
 import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 import { gridOrigin, localPrimary, type GridPin } from './admiral-local';
-import { LOCAL_LIMIT_KM, nearOrbitKm } from './admiral-zoom';
+import { LOCAL_LIMIT_KM, nearOrbitKm, reachOf } from './admiral-zoom';
 import { HELM_HORIZON_KM } from '../lib/flight/nav-plot';
 import { lookLens, SUN_RADIUS_KM, type LookLens } from './chart-look';
 import { drawHorizon, drawHelmContacts, drawHelmMarks, drawHelmPath, type HelmChart, type HelmInk } from './helm-chart';
@@ -105,9 +106,12 @@ export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
   const ring = s.orbitFor(id);
   const outer = facilitiesFor(id).some((p) => (p.slot ?? 0) >= 8);
   const stations = ring.radius * (fleetFor(id, s.merchantFleet).length ? 1.98 : outer ? 1.72 : 1.35);
+  const balance = lagrangePoint(id);
   const system =
-    id === 'earth' || id === 'moon'
+    id === 'earth' || id === 'moon' || balance?.body.parentId === 'earth'
       ? 505000
+      : balance
+      ? 1.9e6
       : Math.max(ring.radius * 4, ...ring.moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
   return { stations, system, limit: Math.max(NAV_MAX, fit * 1.25, 4 * system) };
 }
@@ -177,7 +181,7 @@ export function localFrame(
   const reach = follow?.centerHost
     // A craft out past the berths stays in sight until she is back.
     ? Math.max(ring.radius * (Math.min(width, height) < 510 ? 1.18 : 1.09), (follow.outKm ?? 0) * 1.14)
-    : blocks ? Math.min(LOCAL_LIMIT_KM, Math.max(nearOrbitKm(ring.host.radiusKm), span)) : span;
+    : blocks ? Math.min(LOCAL_LIMIT_KM, Math.max(nearOrbitKm(reachOf(ring.host)), span)) : span;
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const wide = !blocks && zoom > NAV_WIDE;
   // How far the chart has opened from the station fit to the whole system.
@@ -187,7 +191,8 @@ export function localFrame(
   // One in perspective shows them at any range, along its horizon.
   const wideOpen = admiral && (!blocks || overlay) ? ramp(zoom, 1.35, 1.9) : 0;
   const open = look ? Math.max(wideOpen, look.mix) : wideOpen;
-  const kin = (world: string) => world === id || world === companion || world === s.target;
+  const family = balanced(id);
+  const kin = (world: string) => world === id || world === companion || world === s.target || family.includes(world);
   const sites = s.bodies.filter(({ body, position }) =>
     blocks ? norm(subtract(position, ring.position)) <= LOCAL_LIMIT_KM : wide || open > 0 || kin(body.id),
   );

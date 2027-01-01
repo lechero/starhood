@@ -2,6 +2,7 @@ import type { Berth } from '../lib/flight/ship-docking';
 import { TAU } from '../lib/astro/constants';
 import type { Port } from './ship-ports';
 import { hasModule } from './facilities';
+import { attachLagrangeModules } from './lagrange-modules';
 import { roundRect, type P, type StationKit } from './station-kit';
 
 const alloy = 0xd2ddeb,
@@ -42,6 +43,7 @@ function section(y: number) {
 export function attachModules(port: Port, ring: number, k: StationKit, reserveSlip?: Berth) {
   const accent = port.color;
   const fine = k.detail >= 1;
+  attachLagrangeModules(port, k);
   if (hasModule(port, 'wards')) {
     // Six isolation wards hang from a ring main, each a windowed pressure
     // vessel with its own capsule port and a lifeboat alongside.

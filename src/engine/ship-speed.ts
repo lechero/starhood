@@ -1,4 +1,5 @@
 import { livingSol } from '../lib/world/system';
+import { isLagrange, voyageSol } from '../lib/flight/lagrange';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { engineAim, thrustAt, terminalTime } from '../lib/flight/terminal';
@@ -14,8 +15,16 @@ import type { DeckStatus } from './ship-ports';
 import type { ShipStatus } from './ship-session';
 
 export const speedBodies = livingSol.bodies.filter((b) => b.id === 'sun' || shipSite(b));
+const frames = voyageSol.bodies.filter((b) => b.id === 'sun' || shipSite(b));
+/** What a flight can be measured against: every world, and a balance point
+ * if she lies at it or sails from it or to it. */
+export function speedBodiesOf(s: Pick<ShipStatus, 'reference'> & { course?: Pick<Course, 'origin' | 'target'> | null }) {
+  const near = [s.reference, s.course?.origin, s.course?.target];
+  const points = frames.filter((b) => isLagrange(b) && near.includes(b.id));
+  return points.length ? [...speedBodies, ...points] : speedBodies;
+}
 export function speedBodyName(id: string, inSentence = false) {
-  const name = speedBodies.find((b) => b.id === id)!.name;
+  const name = frames.find((b) => b.id === id)!.name;
   return inSentence && (id === 'sun' || id === 'moon') ? 'the ' + name : name;
 }
 const zero: Vec3 = [0, 0, 0];
@@ -38,7 +47,7 @@ export const isPort = (id: string) => id === 'departure' || id === 'station';
 export function referenceFrame(s: MotionStatus, selected?: string) {
   if (selected === 'station' && s.destination) return selected;
   if (selected === 'departure' && s.departure) return selected;
-  if (selected && speedBodies.some((body) => body.id === selected)) return selected;
+  if (selected && speedBodiesOf(s).some((body) => body.id === selected)) return selected;
   if (s.departure && (!s.course || (s.planning && !s.preview))) return 'departure';
   return s.destination ? 'station' : s.reference;
 }
@@ -185,8 +194,9 @@ interface Sample {
 // Sample the same time map as the preview slider. A linear time axis makes
 // the burns nearly invisible on a multi-month route. Keep every stage joint.
 export function speedProfile(course: Course, epoch: number) {
-  const gravity = new Propagator({ ...livingSol, bodies: speedBodies }, epoch);
-  const offsets = speedBodies.map((body) => gravity.layout.indexOf(body.id) * 3);
+  const bodies = speedBodiesOf({ reference: course.origin, course });
+  const gravity = new Propagator({ ...livingSol, bodies }, epoch);
+  const offsets = bodies.map((body) => gravity.layout.indexOf(body.id) * 3);
   const { total } = playback(course);
   const times = [
     course.samples[0].elapsed,
@@ -217,9 +227,9 @@ export function speedProfile(course: Course, epoch: number) {
   const series: Record<string, Sample[]> = {};
   const initial: Record<string, Vec3> = {};
   const stations = ports.map((port) => {
-    const host = speedBodies.findIndex((body) => body.id === port.id);
+    const host = bodies.findIndex((body) => body.id === port.id);
     const index = offsets[host] / 3;
-    const radius = stationRadius(speedBodies[host]);
+    const radius = stationRadius(bodies[host]);
     const speed = Math.sqrt(gravity.mu[index] / radius);
     const pole: Vec3 = port.slot === null ? [0, 0, 1] : gravity.layout.nodes[index].axis;
     const cycles = ((course.flip - course.cutoff) * speed) / (TAU * radius);
@@ -237,7 +247,7 @@ export function speedProfile(course: Course, epoch: number) {
       (series[id] ??= []).push(sample);
       return sample;
     };
-    speedBodies.forEach((b, i) => record(b.id, velocities[i]));
+    bodies.forEach((b, i) => record(b.id, velocities[i]));
     stations.forEach((port) => {
       const j = port.host;
       const ref = berthState(gravity, course, port.id, port.slot, t, gravity.position(offsets[j]), velocities[j]);

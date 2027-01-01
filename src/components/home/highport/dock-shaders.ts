@@ -4,7 +4,72 @@
 const NOISE = /* glsl */ `
   float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise1(float x) { float i = floor(x), f = fract(x); return mix(hash1(i), hash1(i + 1.), f * f * (3. - 2. * f)); }`;
+  float noise1(float x) { float i = floor(x), f = fract(x); return mix(hash1(i), hash1(i + 1.), f * f * (3. - 2. * f)); }
+  float noise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f *= f * (3. - 2. * f);
+    return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + vec2(1., 1.)), f.x), f.y);
+  }
+  float cloud(vec2 p) { return .54 * noise2(p) + .29 * noise2(p * 2.03 + 17.) + .17 * noise2(p * 4.1 + 5.); }`;
+
+/** The star itself, laid over the painted one: a surface that boils, flames on its edge, and arcs that rise and fall back. */
+const STAR = /* glsl */ `
+  vec3 heat(float h) {
+    vec3 c = mix(vec3(.78, .13, .02), vec3(1., .44, .07), smoothstep(0., .42, h));
+    return mix(c, vec3(1., .94, .74), smoothstep(.38, 1., h));
+  }
+  vec3 burn(vec3 c, vec2 s, float sky) {
+    float q = length(s), a = atan(s.x, -s.y), out1 = max(0., q - 1.);
+    // The air round it is deep orange, or no flame would show.
+    c = mix(c, c * vec3(1., .74, .5) + vec3(.1, .012, 0.), sky * exp(-out1 * 1.5) * .8);
+    // Flames lick outwards, long ones and short ones.
+    if (q > .9 && q < 2.6) {
+      float bend = cloud(vec2(a * 2.6, time * .13)) * 2.4;
+      float lick = cloud(vec2(a * 5.2 + bend, q * 1.9 - time * .46));
+      float long1 = .55 + .75 * noise2(vec2(a * 2.1 + 9., time * .09));
+      float flame = smoothstep(.4, .86, lick * 1.34 - out1 / long1 * 1.05) * smoothstep(.9, 1.02, q);
+      c = mix(c, heat(.24 + flame * .5 - out1 * .5), flame * sky * .9);
+    }
+    // Arcs: each grows out of the edge, hangs there, and thins out.
+    for (int i = 0; i < 3; i++) {
+      if (q < .97 || (i < 2 && q > 2.2)) continue;
+      float n = float(i), span = 11. + n * 3.7, at1 = time / span + n * .47 + .2, seed = floor(at1) + n * 31., u = fract(at1);
+      float where = (hash1(seed + 1.) * 2. - 1.) * 1.25, big = .16 + .26 * hash1(seed + 2.);
+      bool loose = i == 2;
+      if (loose) {
+        // The one that an eruption throws off.
+        u = burst.x / 5.; where = burst.z; big = .34;
+        if (u > 1.) continue;
+      }
+      float r = loose ? big * (.5 + 5.2 * u) : big * (.35 + .8 * smoothstep(0., .6, u));
+      vec2 foot = vec2(sin(where), -cos(where)) * (loose ? .9 + u * 1.5 : .97), d = (s - foot) * vec2(1., loose ? 1. : .86);
+      // Counted from above, so that the seam of the angle lies inside the sun.
+      float turn = atan(d.x, -d.y);
+      // Plasma is never a clean circle: it is drawn out and torn.
+      r *= loose ? .78 + .5 * cloud(vec2(turn * 1.7 + seed, time * .22)) : .9 + .22 * noise2(vec2(turn * 2., seed));
+      float ring = abs(length(d) - r);
+      float wide = (loose ? .16 + .5 * u : .085) * (.55 + .9 * noise2(vec2(turn * 3. + time * .5, seed + time * .2)));
+      float arc = smoothstep(wide, wide * .05, ring) * smoothstep(.97, 1.03, q);
+      float glow = exp(-ring * ring / (wide * wide * 7.)) * smoothstep(.97, 1.03, q);
+      float life = loose ? smoothstep(0., .06, u) * pow(1. - u, 1.15) : smoothstep(0., .18, u) * smoothstep(1., .62, u);
+      float thread = noise2(vec2(turn * 5. - time * 1.1, seed + (loose ? length(d) * 5. : 0.)));
+      c = mix(c, heat(loose ? .34 + 1.1 * thread * (1. - u) : .62 + .5 * thread), arc * life * sky * (loose ? .5 + .5 * thread : 1.));
+      c += vec3(1., .36, .07) * glow * life * sky * .4;
+    }
+    if (q > 1.02) return c;
+    // Its face: bright grains between cooler seams, and round at the edge.
+    float ball = sqrt(max(0., 1. - q * q));
+    vec2 g = s * (1.5 - .5 * ball) * 6.2;
+    float stir = cloud(g * .6 + vec2(time * .07, -time * .05));
+    float grain = cloud(g + 1.7 * stir + vec2(-time * .1, time * .13));
+    float h = .55 + (grain - .46) * 1.7 + ball * .34;
+    vec3 face = mix(vec3(1., .47, .08), vec3(1., .78, .3), smoothstep(.1, .46, h));
+    face = mix(face, vec3(1., .97, .8), smoothstep(.42, .88, h));
+    // A thin bright edge holds it together.
+    face = mix(face, vec3(1., .97, .8), smoothstep(.88, .97, q) * .85);
+    face += vec3(.16, .16, .12) * burst.y;
+    return mix(c, face, smoothstep(1.02, .975, q) * sky);
+  }`;
 
 /** Covers the canvas; `at` is the place in the picture. */
 export const PICTURE_VERTEX = /* glsl */ `
@@ -26,11 +91,21 @@ export const PICTURE_FRAGMENT = /* glsl */ `
   uniform vec4 held;
   uniform vec3 limb;
   uniform vec2 sun;
+  // The middle of the star and its radius. It climbs a little after the page has opened.
+  uniform vec3 star;
+  // An eruption: the seconds since, how strong it is now, where on the edge, and how strong the light is that runs out from it.
+  uniform vec4 burst;
   uniform float time, bloom;
   uniform vec4 torches[3];
   ${NOISE}
+  ${STAR}
   vec3 paint(vec2 p) { return texture(plate, (p - held.xy) / held.zw).rgb; }
   float solid(vec2 p) { return texture(built, p / size).r; }
+  /** A painted ray, turned round the sun. A ray is the same all along, and a star is not: that leaves the stars out. */
+  vec3 ray(vec2 from, float turn) {
+    vec2 p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * from, step1 = normalize(from) * 5.;
+    return min(paint(sun + p), min(paint(sun + p + step1), paint(sun + p - step1)));
+  }
   void main() {
     vec3 c = paint(at);
     float dx = at.x - limb.x;
@@ -54,12 +129,36 @@ export const PICTURE_FRAGMENT = /* glsl */ `
 
     vec2 from = at - sun;
     float r = length(from), turn = atan(from.y, from.x);
-    float rays = noise1(turn * 11. + time * .11) * noise1(turn * 23. - time * .17 + 40.) + .35 * noise1(turn * 47. + time * .23 + 9.);
-    float breath = .82 + .18 * sin(time * .55);
     float over = smoothstep(4., -6., drop);
-    c += vec3(1., .5, .14) * rays * exp(-r / 185.) * over * bloom * .95;
-    c += vec3(1., .42, .12) * exp(-r / 74.) * breath * bloom * .3;
-    c += c * vec3(1., .5, .16) * exp(-r / 330.) * (1. - over) * bloom * breath * .42;
+    if (drop < 0. && r < 760.) {
+      // The painted rays wander round the sun, each at its own pace. The ring station keeps its place, and so do the stars.
+      float free = smoothstep(760., 420., r) * smoothstep(-4., -24. - r * .1, drop) * smoothstep(36., 90., r) * open;
+      free *= 1. - smoothstep(210., 300., at.x) * smoothstep(425., 480., at.y);
+      if (free > 0.) {
+        float spin = free * (.008 + .006 * sin(turn * 3. + 1.));
+        const float T = 14.;
+        float a = fract(time / T + .2), b = fract(time / T + .7);
+        vec3 moved = mix(ray(from, spin * (a - .5) * T), ray(from, spin * (b - .5) * T), abs(2. * a - 1.));
+        float still = smoothstep(.1, .25, dot(c - .5 * (paint(at + vec2(4., 3.)) + paint(at - vec2(4., 3.))), vec3(.33)));
+        c = mix(moved, c, still);
+      }
+    }
+    float breath = .82 + .18 * sin(time * .55), lively = 1. + burst.y * .9;
+    float rays = noise1(turn * 11. + time * .11) * noise1(turn * 23. - time * .17 + 40.) + .35 * noise1(turn * 47. + time * .23 + 9.);
+    // Long shafts sweep over the sky, slower than the short rays.
+    float shafts = pow(noise1(turn * 6.5 - time * .09 + 3.) * noise1(turn * 15. + time * .07 + 70.), 1.7);
+    c += (vec3(1., .5, .14) * rays * exp(-r / 185.) * .8 + vec3(1., .4, .11) * shafts * exp(-r / 400.) * .62) * over * bloom * lively;
+    c += vec3(1., .42, .12) * exp(-r / 74.) * breath * bloom * .3 * lively;
+    // Its light lies on the clouds, and glitters there.
+    float road = exp(-r / 330.) * (1. - over) * bloom;
+    c += c * vec3(1., .5, .16) * road * breath * .42 * lively;
+    c += vec3(1., .72, .36) * road * smoothstep(.45, .9, c.r) * smoothstep(.62, .9, noise2(vec2(at.x * .085 - time * .5, drop * .33 + time * .6))) * .55;
+    vec2 s = (at - star.xy) / star.z;
+    if (drop < 3. && dot(s, s) < (burst.x < 5. ? 44. : 12.)) c = burn(c, s, smoothstep(1.4, -.9, drop) * (1. - solid(at)));
+    // The light of an eruption runs out over sky, clouds and dock.
+    float front = (r - burst.x * 430.) / (70. + burst.x * 46.);
+    float wash = exp(-front * front) * burst.w;
+    c += (c * 1.15 + .02) * vec3(1., .6, .28) * wash;
     // A glint runs along the edge of the air.
     float edge = exp(-abs(drop + 1.) / 4.5);
     c += vec3(.35, .7, 1.) * edge * open * pow(noise1(at.x * .0052 - time * .16), 3.) * .55 * smoothstep(120., 420., r);

@@ -14,6 +14,7 @@ const readings = [
   /^\s*--leg:/, // the leg now flown
   /data-axis=radial/, // one of the helm's three axes
   /--component:/, // one of three kinds of goods
+  /--point:/, // a balance point's own color, as a world has one
 ];
 
 /** Lightness aside, how much color and which, in OKLCH. */

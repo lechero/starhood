@@ -15,6 +15,7 @@ const KIND: Record<Body['kind'], string> = {
   'dwarf-planet': 'Dwarf planet',
   moon: 'Moon',
   comet: 'Comet',
+  lagrange: 'Lagrange point',
 };
 
 /** Facts about the body in focus, with a plain statement of what is measured and what is not. */

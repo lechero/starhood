@@ -19,6 +19,7 @@ import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
+import { isLagrange, solarHome } from '../lib/flight/lagrange';
 import { beltSite } from '../lib/flight/ship-belt';
 import type { ProspectPicture } from '../lib/flight/ship-industry';
 import { subtract } from '../lib/flight/propagator';
@@ -235,20 +236,23 @@ export function solarFrame(
     .filter(({ body }) => {
       if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
       if (!overview && body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
+      // A point by a world is part of its dot. The others stand alone on its orbit.
+      if (isLagrange(body)) return solarHome(body.id) === body.id;
       return colors[body.id] || (belt && beltSite(body.id));
     })
     .map(({ body, position }) => {
       const point = project(position);
       const size = Math.max(
         3,
-        Math.min(18, radius * 0.048) * iconScale * Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371) * shrink(position),
+        // The marker of a point is an open figure, and needs more room than a rock to be read.
+        Math.min(18, radius * 0.048) * iconScale * (isLagrange(body) ? 1.15 : Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371)) * shrink(position),
       );
       const site = {
         body,
         ...point,
         depth: lens?.depth(place(position)) ?? 0,
         ships: overview ? orbitalFleet(body.id, s).length : 0,
-        color: colors[body.id] ?? '#ffcd85',
+        color: colors[body.id] ?? (isLagrange(body) ? body.color : '#ffcd85'),
         au: Math.hypot(...position) / AU_KM,
         km: norm(subtract(position, look?.at ?? s.state.position)),
         size,
@@ -440,6 +444,9 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   return frame.project(end);
 }
 
+// The places that give way to the planets where there is no room for every name.
+const minor = (body: Body) => !!beltSite(body.id) || isLagrange(body);
+
 // No course can be plotted to the Sun, but it can be looked at.
 const chartKey = (id: string) => (id === 'sun' ? 'host/sun' : id);
 
@@ -508,6 +515,8 @@ export function drawSolar(
   if (orbits) {
     for (const p of planets) {
       if (p.body.id === 'moon') continue;
+      // A point runs on the orbit of its world, near enough to be one line with it.
+      if (isLagrange(p.body)) continue;
       if (beltSite(p.body.id) && p.body.id !== s.target && p.body.id !== s.reference) continue;
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
       glow.addColorStop(0, p.color + 'db');
@@ -529,7 +538,7 @@ export function drawSolar(
   const worlds = planets.filter((p) => p.visible);
   for (const p of worlds) {
     // On the Admiral's chart a name may come close to a body of the belt.
-    const d = p.size + (frame.overview && beltSite(p.body.id) ? 1 : 5);
+    const d = p.size + (frame.overview && minor(p.body) ? 1 : 5);
     blocked.push({ x: p.x, y: p.y, w: 2 * d, h: 2 * d });
   }
   for (const { x, y } of frame.edges) blocked.push({ x, y, w: 24, h: 24 });
@@ -559,7 +568,7 @@ export function drawSolar(
       )
     : undefined;
   ctx.restore();
-  const target = s.target === 'moon' ? 'earth' : s.target;
+  const target = s.target === 'moon' ? 'earth' : solarHome(s.target);
   // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
   ctx.save();
   ctx.globalAlpha = 1;
@@ -735,7 +744,7 @@ export function drawSolar(
     );
   if (labels) {
     const priority = (p: (typeof worlds)[number]) =>
-      p.body.id === target ? 0 : frame.overview && beltSite(p.body.id) ? 2 : 1;
+      p.body.id === target ? 0 : frame.overview && minor(p.body) ? 2 : 1;
     for (const p of worlds.sort((a, b) => priority(a) - priority(b))) {
       // A world where the player holds a place keeps its name on the smallest chart, under a pennant.
       const held = own.flags?.[p.body.id];
@@ -745,7 +754,7 @@ export function drawSolar(
         !held &&
         frame.overview &&
         (small || halfW < 300) &&
-        beltSite(p.body.id) &&
+        minor(p.body) &&
         p.body.id !== target &&
         p.body.id !== s.reference
       )

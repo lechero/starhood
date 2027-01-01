@@ -1,17 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import { LETS_GO, seatAt, TURN, VISIT, workAt } from '../windfall/deck';
 import { poseAt, solve, tipOf } from './arm-motion';
-import { along, FLIGHTS, LAUNCH, onBerth, ROUND, STATIONS, type Station } from './dock-plan';
-import { coverCrop, horizon, OUTLINES, PLATE, SUN } from './plate';
+import {
+  along,
+  FLIGHTS,
+  HATCH,
+  LAUNCH,
+  LETS_GO,
+  onRails,
+  rollAt,
+  ROUND,
+  RUNWAY,
+  STATIONS,
+  type Station,
+} from './dock-plan';
+import { coverCrop, horizon, inScene, OUTLINES, PHONE, PLATE, SUN } from './plate';
 
 const moments = (round: number) => Array.from({ length: round * 10 }, (_, i) => i / 10);
 const station = (name: string) => STATIONS.find((s) => s.name === name)!;
-const posed = ({ marks, round }: Station, time: number) => poseAt(marks, round ?? ROUND, time);
+const posed = ({ marks }: Station, time: number) => poseAt(marks, ROUND, time);
 
 /** Where the tip of an arm's tool is, in pixels of the picture and in depth. */
 function tip(plan: Station, time: number) {
-  const { build, foot } = plan;
+  const { build } = plan,
+    foot = plan.head ? plan.foot : onRails(rollAt(time));
   const pose = posed(plan, time),
     at = tipOf(build, solve(build, pose, pose.tool));
   return { x: foot.x + Math.cos(at.yaw) * at.out, y: foot.y - at.up, z: foot.z + Math.sin(at.yaw) * at.out, pose };
@@ -26,7 +38,7 @@ const coverOf = (at: { x: number; z: number }) =>
 describe('the arms of the Highport dock', () => {
   it.each(STATIONS)('reaches every place on its round: $name', (plan) => {
     const { build } = plan;
-    for (const t of moments(plan.round ?? ROUND)) {
+    for (const t of moments(ROUND)) {
       const pose = posed(plan, t),
         joints = solve(build, pose, pose.tool),
         at = tipOf(build, joints);
@@ -37,14 +49,13 @@ describe('the arms of the Highport dock', () => {
   });
 
   it.each(STATIONS)('ends its round where it begins the next: $name', (plan) => {
-    const round = plan.round ?? ROUND,
-      before = posed(plan, round - 0.001),
-      after = posed(plan, round + 0.001);
+    const before = posed(plan, ROUND - 0.001),
+      after = posed(plan, ROUND + 0.001);
     for (const key of ['yaw', 'out', 'up', 'tool'] as const) expect(after[key]).toBeCloseTo(before[key], 0);
   });
 
   it.each(STATIONS)('never jerks: $name', (plan) => {
-    for (const t of moments(plan.round ?? ROUND)) {
+    for (const t of moments(ROUND)) {
       const a = posed(plan, t),
         b = posed(plan, t + 0.1);
       expect(Math.abs(b.yaw - a.yaw), `turn at ${t} s`).toBeLessThan(0.16);
@@ -69,41 +80,59 @@ describe('the arms of the Highport dock', () => {
         }
       }
   });
-
-  it('has a hand free when Windfall leaves, and its way there is within reach', () => {
-    for (const { name, build, clear } of STATIONS)
-      if (clear) expect(solve(build, clear, clear.tool).short, name).toBe(false);
-    expect(station('loader').clear).toBeDefined();
-  });
 });
 
-describe('the pods that the gantry and Windfall hand over', () => {
-  const loader = station('loader');
-  const held = (t: number) => workAt(t).pods.includes('gantry');
-
-  it('takes the same time as the work on her deck', () => expect(loader.round).toBe(TURN));
-
-  it('sets one down on her aft rack, and takes the other from there', () => {
-    const [x, y, z] = onBerth(seatAt('drop').toArray());
-    for (const t of [LETS_GO, VISIT + LETS_GO]) {
-      const at = tip(loader, t);
-      expect(Math.hypot(at.x - x, at.y - y, at.z - z), `at ${t} s`).toBeLessThan(2);
+describe('the carriage of the big arm', () => {
+  it('stays on its rails, and never jerks', () => {
+    for (const t of moments(ROUND)) {
+      const at = rollAt(t);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThanOrEqual(1);
+      expect(Math.abs(rollAt(t + 0.1) - at) * RUNWAY.run, `at ${t} s`).toBeLessThan(4);
     }
   });
 
-  it('holds them with a closed claw, and has them come and go behind the dome', () => {
-    let changes = 0;
-    for (const t of moments(TURN)) {
-      if (held(t) && held(t - 0.7) && held(t + 0.5)) expect(posed(loader, t).grip, `at ${t} s`).toBeGreaterThan(0.6);
-      const gone = (at: number) => workAt(at).pods.filter((holder) => holder === 'gone').length;
-      if (gone(t) === gone(t + 0.1)) continue;
-      changes++;
-      const at = tip(loader, t),
-        cover = coverOf(at);
-      expect(cover, `at ${t} s, ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`).toBeDefined();
-      expect(at.y).toBeGreaterThan(Math.min(...cover!.points.map(([, y]) => y)));
-    }
-    expect(changes).toBeGreaterThan(1);
+  it('stands still while a box goes down the hatch', () => {
+    for (const t of [LETS_GO - 1.5, LETS_GO, LETS_GO + 0.8]) expect(rollAt(t), `at ${t} s`).toBe(0);
+  });
+
+  it('is at the dome when it fetches the next one', () => {
+    for (const t of [0.6, 2, 24, 25]) expect(rollAt(t), `at ${t} s`).toBe(1);
+  });
+
+  it('is the only thing an arm stands on without a head', () =>
+    expect(STATIONS.filter(({ head }) => !head).map(({ name }) => name)).toEqual(['loader']));
+});
+
+describe('the ship in the berth', () => {
+  const loader = station('loader'),
+    { points, z: depth } = OUTLINES.ship;
+  /** Whether a place in the picture lies inside her outline. */
+  const within = (x: number, y: number) =>
+    points.reduce((on, [ax, ay], i) => {
+      const [bx, by] = points.at(i - 1)!;
+      return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !on : on;
+    }, false);
+
+  it('takes the box in through her hatch, right under the claw', () => {
+    expect(within(HATCH[0], HATCH[1])).toBe(true);
+    // Just over it there is nothing of her.
+    expect(within(HATCH[0], HATCH[1] - 50)).toBe(false);
+    const from = tip(loader, 11.4),
+      to = tip(loader, LETS_GO);
+    for (const key of ['x', 'z'] as const) expect(Math.abs(to[key] - from[key]), key).toBeLessThan(2);
+    expect(Math.abs(to.y - inScene(...HATCH)[1])).toBeLessThan(40);
+  });
+
+  it('lies between the towers of the gantry: the west one stands behind her', () => {
+    expect(RUNWAY.z).toBeLessThan(depth);
+    expect(RUNWAY.x).toBeLessThan(Math.max(...points.map(([x]) => x)));
+  });
+
+  it('is welded on from in front', () => {
+    const welder = station('welder');
+    for (const t of moments(ROUND).filter((m) => posed(welder, m).grip > 0.9))
+      expect(tip(welder, t).z, `at ${t} s`).toBeGreaterThan(depth);
   });
 });
 
@@ -119,6 +148,21 @@ describe('the traffic at Highport', () => {
 
 describe('the Highport picture', () => {
   it('has the sun on the horizon', () => expect(Math.abs(horizon(SUN[0]) - SUN[1])).toBeLessThan(20));
+
+  it('puts a thing in the scene where it shows up in the picture', () => {
+    for (const z of [-420, -60, 0, 120]) {
+      const [x, y] = inScene(300, 800, z),
+        w = 1 - z / 2600;
+      expect(PLATE.width / 2 + (x - PLATE.width / 2) / w).toBeCloseTo(300, 6);
+      expect(PLATE.height / 2 + (y - PLATE.height / 2 + 0.3 * z) / w).toBeCloseTo(800, 6);
+    }
+  });
+
+  it('shows all of the sun on an upright phone', () => {
+    const { x } = coverCrop({ width: 390, height: 844 }, { x: 0.05, y: 0.3 });
+    expect(x).toBeGreaterThan(PHONE.x);
+    expect(x).toBeLessThan(SUN[0] - 45);
+  });
 
   it('is cropped as object-fit: cover crops it', () => {
     const wide = coverCrop({ width: 2560, height: 1080 }, { x: 0.5, y: 0.38 });
