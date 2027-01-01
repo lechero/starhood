@@ -1,10 +1,11 @@
-import { balance, baseName, bays, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
+import { wayStation } from './anchorages';
+import { balance, baseName, bays, canRest, deedAt, galleryFor, hasBay, HULL_DAYS, HULL_KIT, hullHold, inStore, isTown, lacking, opened, peopleIn } from './bays';
 import { kitWords } from './bases';
 import { rockUnder, siteOf } from './claims';
 import { alerts, basesOf, CHARTER, charterHold, COMPANY_TOWN, papersFor, rankOf, ranks, type Alert } from './company';
 import { lineOf, weekNet, weekOf } from './company-books';
 import { bySoon, ideas, type Forecast, type Plan } from './company-plans';
-import { BEST, loadKinds, sums, type Bay, type Line, type Load, type Stop, type Sum } from './company-types';
+import { BEST, loadKinds, sums, type Bay, type BayId, type Line, type Load, type Stop, type Sum } from './company-types';
 import { goodsNames, ownPods, sellsHere } from './goods';
 import { asTown, canFly, coming, placeName, shipOf, sourcesOf, takesGoods, whereIs } from './lines';
 import { working, type OldShip } from './old-hulls';
@@ -41,8 +42,10 @@ export function companyWord(game: Game, page: CompanyPageId): string {
   }
   const list = alerts(game), bad = pressing(list);
   if (page === 'lines') {
-    const laid = c.lines.filter((l) => l.laid), free = list.find((a) => a.id.startsWith('free/'));
+    const laid = c.lines.filter((l) => l.laid), loss = bad.find((a) => a.kind === 'ship'), free = list.find((a) => a.id.startsWith('free/'));
     if (laid.length) return laid.length === 1 ? shipOf(game, laid[0].ship)?.name + ' waits for orders at ' + placeName(game, laid[0].to) + '.' : laid.length + ' of our ships wait for orders.';
+    // What needs an answer comes before what could be better.
+    if (loss) return loss.text;
     if (free) return free.text;
     if (!c.lines.length) return 'No ship of ours flies a line yet.';
     const next = c.lines.reduce((a, b) => (b.due < a.due ? b : a));
@@ -155,6 +158,8 @@ export function loopOf(game: Game, line: Line) {
     share, text,
   };
 }
+/** Where a ship lies that flies no line: at a world, or at the works that made her over. */
+export const liesAt = (game: Game, ship: OldShip) => { const at = ship.berth ?? ship.works; return wayStation(at)?.name ?? placeName(game, at); };
 /** The stops in words, as on a suggestion. */
 export const stopNames = (game: Game, stops: readonly Stop[]) => stops.map((s) => (s.at === BEST ? 'The best port' : placeName(game, s.at)));
 
@@ -227,6 +232,21 @@ export function bayWord(deed: Deed, bay: Bay, at: number): string {
       return bay.ran < 0.005 ? 'Open, with nothing to do' : 'Runs at ' + Math.round(100 * bay.ran) + '%';
   }
 }
+/** The bays as the list shows them. Those that only stand there and run alike are one row, and a row with an order of its own is one bay. */
+export interface BayRow { id: BayId; index: number; n: number; state: BayState; word: string }
+export function bayRows(deed: Deed, at: number): BayRow[] {
+  const rows: BayRow[] = [];
+  (deed.gallery?.bays ?? []).forEach((bay, index) => {
+    const state = bayState(bay, at), word = bayWord(deed, bay, at), alone = state === 'waits' || (canRest(bay.id) && state !== 'cutting');
+    const like = alone ? undefined : rows.find((row) => row.id === bay.id && row.state === state && row.word === word);
+    if (like) like.n++;
+    else rows.push({ id: bay.id, index, n: 1, state, word });
+  });
+  return rows;
+}
+/** Money that came or went, with its sign, and which of the two it was. */
+export const signed = (amount: number) => (Math.round(amount) ? (amount < 0 ? '−' : '+') + cr(Math.abs(amount)) : cr(0));
+export const signOf = (amount: number) => (Math.round(amount) ? (amount < 0 ? 'out' : 'in') : 'none');
 /** What a base is, for the head of its card. */
 export function baseView(game: Game, deed: Deed) {
   const rock = rockUnder(deed), { light, lightWant, hands } = balance(deed, game.at);

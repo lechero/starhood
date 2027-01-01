@@ -6,7 +6,7 @@ import { enter, lineOf } from './company-books';
 import { settleCompany } from './company-clock';
 import { suggestLines } from './company-plans';
 import { BEST, bayIds, type Bay, type Stop } from './company-types';
-import { bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesBy, loadName, loadsFor, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, slipAt, standing, wantedAt, weekBars, withLoad } from './company-views';
+import { bayRows, bayState, bayWord, bestPlans, callersAt, charterSteps, companyWord, cutShare, easySums, firstLoop, fleetOf, liesAt, liesBy, loadName, loadsFor, loadsWords, loopOf, loopsToTry, newStop, pageAbout, placesFor, pressing, ringAboard, shipState, signed, signOf, slipAt, standing, wantedAt, weekBars, withLoad } from './company-views';
 import { forecast } from './company-plans';
 import { bayMarks, crown, CUTAWAY, groundAt, placed } from './gallery-look';
 import { newGame } from './game';
@@ -61,6 +61,9 @@ describe('the desk of the company', () => {
     }
     expect(companyWord(laid, 'lines')).toContain('waits for orders');
     expect(companyWord(enter(game, 'wages', -20_000), 'company')).toContain('short');
+    // A line that pays nothing is named before a ship that could have one.
+    const poor = { ...line, oldShips: [...line.oldShips!, { ...line.oldShips![0], id: 'ship/free' }], company: { ...line.company!, lines: line.company!.lines.map((one) => ({ ...one, loops: 3, last: { cr: -900, days: 30 } })) } };
+    expect(companyWord(poor, 'lines')).toContain('next to nothing');
   });
   test('lists what the charter takes, and all of it done is what the registrar asks for', () => {
     const { game } = captain();
@@ -87,6 +90,10 @@ describe('the account', () => {
     const { game } = company();
     for (const sum of easySums(game.purse)) expect('no' in transfer(game, sum)).toBe(false);
   });
+  test('writes a sum with its sign, and nothing without one', () => {
+    expect([signed(1_250), signed(-90), signed(0), signed(-0.2)]).toEqual(['+1,250 cr', '−90 cr', '0 cr', '0 cr']);
+    expect([signOf(3), signOf(-3), signOf(0.3)]).toEqual(['in', 'out', 'none']);
+  });
   test('knows how far the next rank is', () => {
     const { game } = company(), at = standing(game);
     expect(at.share).toBeGreaterThanOrEqual(0);
@@ -111,6 +118,9 @@ describe('a line', () => {
     const { game, site } = company(), more = { ...game, oldShips: [{ ...game.oldShips![0], id: 'ship/tow', ready: undefined, use: undefined }, { ...game.oldShips![0], id: 'ship/lab', use: 'laboratory' as const }, { ...game.oldShips![0], id: 'ship/free' }, ...game.oldShips!] };
     expect(fleetOf(ok(startLine(more, VI.id, loop(site)))).map((row) => row.state)).toEqual(['line', 'free', 'busy', 'other']);
     expect(shipState(game, game.oldShips![0])).toBe('free');
+    // By its name, and not by what the save calls it.
+    for (const ship of more.oldShips!) expect(liesAt(more, ship)).toMatch(/^[A-Z][a-z’]+( [A-Z’a-z]+)*$/);
+    expect(liesAt(more, { ...more.oldShips![0], berth: 'ceres' })).toBe('Ceres');
   });
   test('is drawn with her on it, from stop to stop and round again', () => {
     const { game, site } = company();
@@ -162,6 +172,7 @@ describe('a line', () => {
     const order = withLoad(withLoad(stops[1], 'ring'), 'ring');
     expect(order.loads).toEqual(['makes', 'ring']);
     for (const load of loadsFor(game, ship, stops, 0)) expect(loadName(load)).toBeTruthy();
+    expect(loadsWords(['ring', 'makes', 'iron-nickel'])).toBe('for the Ring, what the base can spare, iron-nickel');
   });
   test('is suggested as the rules suggest it', () => {
     const { game } = company(), lists = loopsToTry(game, 24), said = lists.map((stops) => forecast(game, VI.id, stops));
@@ -212,6 +223,13 @@ describe('a base', () => {
     const word = (more: Partial<Bay>, at = 12) => bayWord(deed, bay(more), at * DAY);
     expect([word({}), word({ ran: 1 }), word({ ran: 0.6 }), word({ ran: 0 }), word({ rest: true }), word({}, 9)]).toEqual(['Runs', 'Runs', 'Runs at 60%', 'Open, with nothing to do', 'Stands still', 'Being cut, 24h to go']);
     expect(ok(restBay({ ...game, deeds: [{ ...deed, gallery: { bays: [bay({})], store: {} } }] }, site, 0, true)).deeds[0].gallery!.bays[0].rest).toBe(true);
+  });
+  test('puts bays that only stand there in one row, and keeps one with an order by itself', () => {
+    const { game, site } = company(), deed = deedAt(game, site)!, at = 20 * DAY;
+    const open = (id: Bay['id'], more: Partial<Bay> = {}): Bay => ({ id, since: 0, ready: 10 * DAY, ran: 1, ...more });
+    const list = [open('sun'), open('smelter'), open('sun'), open('smelter', { rest: true }), open('sun', { ready: undefined }), open('sun', { ready: 21 * DAY })];
+    expect(bayRows({ ...deed, gallery: { bays: list, store: {} } }, at).map((row) => [row.id, row.index, row.n, row.state])).toEqual([['sun', 0, 2, 'open'], ['smelter', 1, 1, 'open'], ['smelter', 3, 1, 'rests'], ['sun', 4, 1, 'waits'], ['sun', 5, 1, 'cutting']]);
+    expect(bayRows(deed, at)).toEqual([]);
   });
   test('lists its parts with where they are sold, and who calls', () => {
     const { game, site } = company(), ordered = ok(orderBay(game, site, 'sun')), rows = wantedAt(ordered, deedAt(ordered, site)!);

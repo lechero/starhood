@@ -4,7 +4,7 @@ import { bayHold, bayList, bayPrice, bays, canRest, dropBay, flows, HULL_DAYS, l
 import { counted, kitWords } from '~/lib/uncharted/bases';
 import { alerts, basesOf } from '~/lib/uncharted/company';
 import type { BayId, Stock, Want } from '~/lib/uncharted/company-types';
-import { baseView, bayState, bayWord, callersAt, handOvers, liesBy, slipAt, wantedAt } from '~/lib/uncharted/company-views';
+import { baseView, bayRows, callersAt, handOvers, liesBy, slipAt, wantedAt } from '~/lib/uncharted/company-views';
 import { freePods, goodsNames } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { spoken } from '~/lib/uncharted/readings';
@@ -12,7 +12,7 @@ import { hasRoom } from '~/lib/uncharted/rooms';
 import { many } from '~/lib/uncharted/ship-desks';
 import { cr, daysOf, goodsIds, type Deed, type GoodsId } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
-import { Sure } from './CompanyKeys';
+import { bringUp, Sure } from './CompanyKeys';
 import { GalleryCut } from './GalleryDrawing';
 import { Icon, type IconName } from './icons';
 import { usePlay } from './play';
@@ -50,7 +50,7 @@ export function BasesPage(props: PageProps) {
             <button class="uc-go" onClick={() => props.open(ids().length ? 'company' : 'belt')}><Icon name={ids().length ? 'company' : 'claim'} size={18} />{ids().length ? 'First the company' : 'To the belt'}</button>
           </BoardBlank>
         }>
-          <For each={ids()}>{(id) => <BaseCard {...props} id={id} open={open() === id} turn={() => pick(open() === id ? '' : id)} go={props.open} />}</For>
+          <For each={ids()}>{(id) => <BaseCard {...props} id={id} open={open() === id} turn={() => { const on = open() !== id; pick(on ? id : ''); if (on) bringUp(() => page, id); }} go={props.open} />}</For>
           <Show when={bare()}>
             <button class="uc-counter-action" data-quiet onClick={() => props.open('belt')}><Icon name="claim" size={17} />{many(bare(), 'claim')} without a rig</button>
           </Show>
@@ -136,7 +136,7 @@ function Vital(props: { icon: IconName; name: string; have: number; want: number
   const most = () => Math.max(props.have, props.want, 1);
   return (
     <div class="uc-co-vital" data-low={props.have < props.want}>
-      <span><Icon name={props.icon} size={16} />{props.name}</span><b>{props.have} of {props.want}</b>
+      <span><Icon name={props.icon} size={16} />{props.name}</span><b>{props.have} / {props.want}</b>
       <div class="uc-level" role="meter" aria-label={props.name} aria-valuemin={0} aria-valuemax={props.want} aria-valuenow={Math.min(props.have, props.want)} aria-valuetext={props.have + ' there, ' + props.want + ' needed'}>
         <i style={{ width: (100 * Math.min(props.have, most())) / most() + '%' }} />
       </div>
@@ -170,7 +170,7 @@ function Wanted(props: PartProps & { lines: () => void }) {
 
 /** The bays as a list, each with its order, and the picker for the next one. */
 function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
-  const list = () => props.deed.gallery?.bays ?? [];
+  const list = createMemo(() => bayRows(props.deed, props.game().at));
   const site = () => props.deed.site;
   const [picking, setPicking] = createSignal(false);
   const view = createMemo(() => baseView(props.game(), props.deed));
@@ -181,18 +181,15 @@ function BayRows(props: PartProps & Pick<PageProps, 'run'>) {
       <h4>Bays <span>{view().taken} of {view().of}</span></h4>
       <Show when={list().length}>
         <ul class="uc-co-rows">
-          <For each={list()} keyed={false}>{(bay, i) => {
-            const state = () => bayState(bay(), props.game().at);
-            return (
-              <li data-state={state()}>
-                <span><b>{bays[bay().id].name}</b><small>{bayWord(props.deed, bay(), props.game().at)}</small></span>
-                <Show when={state() === 'waits'}><Sure label="Take back" icon="away" ask="Nothing is lost by it." yes="Take back" onYes={() => { const at = site(); props.run((game) => dropBay(game, at, i)); }} /></Show>
-                <Show when={canRest(bay().id) && (state() === 'open' || state() === 'rests')}>
-                  <button class="uc-counter-action" data-quiet={state() === 'open'} onClick={() => { const at = site(), rest = state() === 'open'; props.run((game) => restBay(game, at, i, rest)); }}>{state() === 'rests' ? 'Run again' : 'Stand still'}</button>
-                </Show>
-              </li>
-            );
-          }}</For>
+          <For each={list()} keyed={(row) => row.index}>{(row) =>
+            <li data-state={row().state}>
+              <span><b>{bays[row().id].name}{row().n > 1 ? ' × ' + row().n : ''}</b><small>{row().word}</small></span>
+              <Show when={row().state === 'waits'}><Sure label="Take back" ask="Nothing is lost by it." yes="Take back" onYes={() => { const at = site(), { index } = row(); props.run((game) => dropBay(game, at, index)); }} /></Show>
+              <Show when={canRest(row().id) && (row().state === 'open' || row().state === 'rests')}>
+                <button class="uc-counter-action" data-quiet={row().state === 'open'} onClick={() => { const at = site(), { index, state } = row(); props.run((game) => restBay(game, at, index, state === 'open')); }}>{row().state === 'rests' ? 'Run again' : 'Stand still'}</button>
+              </Show>
+            </li>
+          }</For>
         </ul>
       </Show>
       <Show when={!full()} fallback={<p class="uc-hint">This rock has no room for more bays.</p>}>

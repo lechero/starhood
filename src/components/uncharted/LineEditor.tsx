@@ -54,11 +54,13 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
     props.run((game) => (change ? changeStops(game, id, list) : startLine(game, id, list)));
     props.done(true);
   };
-  const chip = (i: number, load: () => Load) => {
-    const nth = () => stops()[i]?.loads.indexOf(load()) ?? -1;
+  const chip = (i: number, load: () => Load, shown: () => Load[]) => {
+    // Counted among those that are on the page: what makes no sense on this loop is kept, and not shown.
+    const chosen = () => stops()[i]?.loads.filter((one) => shown().includes(one)) ?? [];
+    const nth = () => chosen().indexOf(load());
     return (
       <button class="uc-co-chip" aria-pressed={nth() >= 0 ? 'true' : 'false'} onClick={() => change(i, (stop) => withLoad(stop, load()))}>
-        <Show when={nth() >= 0 && (stops()[i]?.loads.length ?? 0) > 1}><i aria-hidden="true">{nth() + 1}</i></Show>{loadName(load())}
+        <Show when={nth() >= 0 && chosen().length > 1}><i aria-hidden="true">{nth() + 1}</i></Show>{loadName(load())}
       </button>
     );
   };
@@ -85,7 +87,7 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
                 </Show>
               </div>
               <div class="uc-co-chips" role="group" aria-label={'What she loads at stop ' + (i + 1)}>
-                <For each={kinds()}>{(load) => chip(i, () => load)}</For>
+                <For each={kinds()}>{(load) => chip(i, () => load, loads)}</For>
                 <Show when={stop().at === RING_TOWN && !ringClosed(props.game())}>
                   <button class="uc-co-chip" aria-pressed={stop().ring === false ? 'false' : 'true'} onClick={() => change(i, (now) => ({ ...now, ring: now.ring === false ? undefined : false }))}>The Ring is served first</button>
                 </Show>
@@ -93,7 +95,7 @@ export function LineEditor(props: { game: () => Game; ship: OldShip; from: Stop[
               <Show when={goods().length}>
                 <details open={stop().loads.some((load) => !loadKinds.includes(load as never))}>
                   <summary>Or one kind of goods</summary>
-                  <div class="uc-co-chips" role="group" aria-label={'One kind of goods at stop ' + (i + 1)}><For each={goods()}>{(load) => chip(i, () => load)}</For></div>
+                  <div class="uc-co-chips" role="group" aria-label={'One kind of goods at stop ' + (i + 1)}><For each={goods()}>{(load) => chip(i, () => load, loads)}</For></div>
                 </details>
               </Show>
             </li>
