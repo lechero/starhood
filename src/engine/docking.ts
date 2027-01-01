@@ -35,9 +35,12 @@ export function canReserve(port: Port) {
 const arms = ['arm-a', 'arm-b'] as const;
 const shipyard = [...arms, 'slip-1', 'slip-2'] as const;
 const drydock = [...arms, 'cradle'] as const;
+const lone = ['arm-a'] as const;
 const merchantYard = [...merchantArms, 'slip-1', 'slip-2'] as const;
 const merchantDock = [...merchantArms, 'cradle'] as const;
 export function dockingOptions(port: Port, merchant = false): readonly Berth[] {
+  // A survey buoy has one probe.
+  if (hasModule(port, 'beacon')) return lone;
   if (hasModule(port, 'slips')) return merchant ? merchantYard : shipyard;
   if (hasModule(port, 'cradle')) return merchant ? merchantDock : drydock;
   return merchant ? merchantArms : arms;

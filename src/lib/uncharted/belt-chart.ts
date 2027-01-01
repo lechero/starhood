@@ -37,7 +37,7 @@ const families = [
   { a: 3.135, e: 0.15, i: 1.5, wide: 0.05, tone: 1, share: 0.22 },
 ];
 /** The colour a rock is drawn in: stone, carbon, metal, the dark ones from outside and the chips of Vesta. */
-export const beltTones = ['#f0a560', '#5c9ade', '#eef3f6', '#c2604a', '#f08c86'] as const;
+export const beltTones = ['#f0a560', '#a19ea6', '#f4f1ea', '#c2604a', '#f08c86'] as const;
 
 export interface Swarm {
   count: number;
@@ -157,6 +157,17 @@ export function clusterMarks(game: Game, reach: ReachId, jd: number): ClusterMar
     return { id, name: region.name, state, sure, rocks: region.rocks, off: [far * Math.cos(turn), far * Math.sin(turn), far * 0.24 * (roll(id, 'tilt') - 0.5)] };
   });
 }
+/** How close the picture of the belt is: beside the buoys, along one way round, or all of it. */
+export type BeltLevel = 'reach' | 'arm' | 'belt';
+/** What the eye sees from the middle of the picture to its edge, as a share of how far off it is. */
+const SEEN = 0.375;
+/** How far the clusters of a reach lie from its buoys at most, in AU. */
+export const reachSpan = (marks: readonly ClusterMark[]) => Math.max(0.00012, ...marks.map((c) => Math.hypot(...c.off) * 1.3));
+/** How far off the eye stands at each level, in AU. */
+export const standAt = (level: BeltLevel, marks: readonly ClusterMark[]) => (level === 'belt' ? 9.6 : level === 'arm' ? 4.5 : reachSpan(marks) * 3.5);
+/** The same as the zoom rail counts it: the kilometres from the middle to the edge, and back again. */
+export const seenKm = (stand: number) => stand * SEEN * AU_KM;
+export const standFor = (km: number) => km / (SEEN * AU_KM);
 /** The places the Belt view names, sunward worlds first. */
 export const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 export const beltPlaces: readonly string[] = [...beltWorlds, ...beltReaches.map((r) => r.id)];

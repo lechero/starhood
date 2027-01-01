@@ -1,9 +1,9 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
+  PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { beltReaches } from '~/lib/flight/belt-reaches';
-import { BELT_EPOCH, beltSwarm, beltTones, type ClusterMark } from '~/lib/uncharted/belt-chart';
+import { BELT_EPOCH, beltSwarm, beltTones, reachSpan, seenKm, standAt, standFor, type BeltLevel, type ClusterMark } from '~/lib/uncharted/belt-chart';
 import { placeAu } from '~/lib/uncharted/legs';
 import type { LookKind } from '~/lib/uncharted/types';
 import { roll } from '~/lib/uncharted/types';
@@ -24,8 +24,6 @@ const TAU = Math.PI * 2, FOV = 42;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const ease = (x: number) => x * x * (3 - 2 * x);
 
-/** How close the picture is: the whole ring, one way round, one reach of it. */
-export type BeltLevel = 'belt' | 'arm' | 'reach';
 export interface BeltPicture {
   jd: number;
   /** How well each twelfth is known, from the one round Ceres on. */
@@ -42,6 +40,10 @@ export interface BeltPicture {
   route?: { to: V3; on?: V3; safe: boolean };
   clusters: ClusterMark[];
   look?: { kind: LookKind; share: number };
+  /** What the View menu leaves on the picture. */
+  layers: { rocks: boolean; orbits: boolean; ways: boolean };
+  /** It turns by itself. */
+  drift: boolean;
   clear: { top: number; right: number; bottom: number; left: number };
 }
 export interface BeltStage {
@@ -51,13 +53,20 @@ export interface BeltStage {
   /** How close the picture is now, after the wheel had its say. */
   level(): BeltLevel;
   zoom(factor: number): void;
+  /** How far it sees from the middle to the edge, in km, and how far it may. */
+  km(): number;
+  reachKm(): [number, number];
+  seek(km: number): void;
+  /** Whether it looks straight down, and the way to get there and back. */
+  above(): boolean;
+  lie(above: boolean): void;
   dispose(): void;
 }
 
 const paths = ['earth', 'mars', 'vesta', 'pallas', 'psyche', 'jupiter'] as const;
 const periods: Record<(typeof paths)[number], number> = { earth: 365.25, mars: 687, vesta: 1325.5, pallas: 1684, psyche: 1823, jupiter: 4332.6 };
-const worldInks: Record<string, string> = { earth: '#7fb8ff', mars: '#ff9a6e', jupiter: '#ffd9a8', ceres: '#cfe6f2', vesta: '#f2b8a6', pallas: '#c6d3ff', psyche: '#e8e2cf' };
-const inkAhead = new Color('#63d8ff'), inkAstern = new Color('#ffb35c'), inkFar = new Color('#d59bff');
+const worldInks: Record<string, string> = { earth: '#a8c9ee', mars: '#ff9a6e', jupiter: '#ffd9a8', ceres: '#fff3da', vesta: '#f2b8a6', pallas: '#dcd6ea', psyche: '#e8e2cf' };
+const inkAhead = new Color('#efe9da'), inkAstern = new Color('#f0a763'), inkFar = new Color('#c79bff');
 
 const kepler = `
   vec3 orbit(vec4 shape, vec4 place, float days){
@@ -92,12 +101,13 @@ function ringTexture() {
   return new CanvasTexture(canvas);
 }
 
-export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, marks: Map<string, HTMLElement>, wake: () => void): BeltStage {
+export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, marks: Map<string, HTMLElement>, wake: () => void, closest: () => void): BeltStage {
   const light = handheld();
   const scene = new Scene(), camera = new PerspectiveCamera(FOV, 1, 0.01, 200);
-  const input = new OrbitInput(el, wake), resize = new ResizeObserver(wake);
+  const input = new OrbitInput(el, wake, closest), resize = new ResizeObserver(wake);
   resize.observe(el);
   input.minPolar = 0.02;
+  input.maxDistance = 21;
   input.maxPolar = Math.PI - 0.1;
   input.zoomFrequency = 4.4;
   const dot = makeGlowTexture(0.08), ring = ringTexture();
@@ -135,7 +145,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
         vec4 v=modelViewMatrix*vec4(p-pivot,1.);
         float near=clamp(zoom/-v.z,.55,2.4);
         float a=mix(mix(.2,.62,k),k*k*.7,hidden)*dim;
-        ink=vec4(mix(vec3(.36,.5,.68),tones[tone],.25+.75*k)*(1.+.25*hidden),a*min(1.,near+.25));
+        ink=vec4(mix(vec3(.5,.49,.51),tones[tone],.25+.75*k)*(1.+.25*hidden),a*min(1.,near+.25));
         gl_PointSize=px*(.75+place.z)*clamp(near,.8,1.7)*(1.+.25*hidden);
         gl_Position=a<.01?vec4(2.,2.,2.,1.):projectionMatrix*v;
       }`,
@@ -164,16 +174,16 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
         float turn=mod((atan(at.y,at.x)-home)/6.28318530718+2.,1.)*12.;
         float off=abs(mod(turn-picked+6.,12.)-6.);
         float band=smoothstep(2.02,2.3,r)*(1.-smoothstep(3.0,3.36,r));
-        vec3 c=vec3(.1,.3,.5)*band*k*.1;
+        vec3 c=vec3(.4,.38,.34)*band*k*.085;
         // The stretch that is picked, with soft ends.
         float mine=(1.-smoothstep(.44,.5,off))*glow;
-        c+=vec3(.3,.75,.95)*band*mine*.07;
-        float edge=smoothstep(.035,.0,abs(off-.5))*glow*smoothstep(1.95,2.1,r)*(1.-smoothstep(3.36,3.5,r));
-        c+=vec3(.4,.85,1.)*edge*.34;
+        c+=vec3(1.,.72,.3)*band*mine*.062;
+        float edge=smoothstep(.014,.0,abs(off-.5))*glow*smoothstep(1.95,2.1,r)*(1.-smoothstep(3.36,3.5,r));
+        c+=vec3(1.,.78,.4)*edge*.34;
         // The scale: twelve pieces, bright where the work is done.
         float scale=smoothstep(3.46,3.475,r)*(1.-smoothstep(3.515,3.53,r))*smoothstep(.0,.03,.5-abs(fract(turn)-.5)-.015+.0);
         float piece=step(.02,abs(fract(turn)-.5));
-        c+=mix(vec3(.2,.26,.34),vec3(.45,.95,.8),k)*scale*piece*(.35+.65*k)*(1.+.8*mine);
+        c+=mix(vec3(.24,.24,.27),vec3(.92,.88,.78),k)*scale*piece*(.35+.65*k)*(1.+.8*mine);
         gl_FragColor=vec4(c*dim,1.);
         #include <colorspace_fragment>
       }`,
@@ -251,20 +261,33 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   let shown = '', swarms: { mark: ClusterMark; group: Group; ring?: Sprite; cloud: Points<BufferGeometry, ShaderMaterial> }[] = [];
   const grit = new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
-    uniforms: { px: { value: 1 }, time: { value: 0 }, dim: { value: 0 } },
+    uniforms: { px: { value: 1 }, time: { value: 0 }, dim: { value: 0 }, sun: { value: new Vector3(1, 0, 0) } },
     vertexShader: `
-      attribute vec4 seed; uniform float px,time,dim; varying float a; varying vec3 c;
+      attribute vec4 seed; uniform float px,time,dim; varying float a,big,own; varying vec3 c;
       void main(){
         float s=sin(time*.05+seed.y*6.28),k=cos(time*.05+seed.y*6.28);
         vec3 p=position; p.xy=mat2(k,s,-s,k)*p.xy*.06+p.xy*.94;
         a=seed.x*dim*(seed.w>.5?.45+.55*sin(time*(1.+seed.z*2.)+seed.y*40.):1.);
-        c=mix(vec3(.55,.7,.86),vec3(1.,.86,.66),seed.z);
-        gl_PointSize=px*(1.2+3.6*seed.x);
+        c=mix(vec3(.74,.72,.72),vec3(1.,.83,.58),seed.z);
+        // The rocks of a chart are large enough to have a shape. The rest is dust.
+        big=step(.95,seed.x); own=seed.y;
+        gl_PointSize=px*mix(1.2+3.6*seed.x,8.+13.*pow(seed.y,3.),big);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
-      varying float a; varying vec3 c;
-      void main(){ gl_FragColor=vec4(c,a*smoothstep(1.,.3,length(gl_PointCoord-.5)*2.));
+      varying float a,big,own; varying vec3 c; uniform vec3 sun;
+      void main(){
+        vec2 q=vec2(gl_PointCoord.x,1.-gl_PointCoord.y)*2.-1.;
+        float d=length(q);
+        if(big<.5) gl_FragColor=vec4(c,a*smoothstep(1.,.3,d));
+        else {
+          // A lump, lit from where the Sun is.
+          float turn=atan(q.y,q.x), rim=.8+.11*sin(turn*2.+own*31.)+.07*sin(turn*3.+own*67.);
+          q/=rim; d/=rim;
+          if(d>1.) discard;
+          vec3 n=normalize(vec3(q,sqrt(1.-d*d))+.24*vec3(sin(q.y*6.+own*40.),cos(q.x*7.+own*55.),0.));
+          gl_FragColor=vec4(c*(.07+1.15*max(0.,dot(n,sun))),a*smoothstep(1.,.86,d));
+        }
         #include <colorspace_fragment>
       }`,
   });
@@ -286,7 +309,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     return [Math.cos(a) * r, Math.sin(a) * r, z * (1.2 - r)];
   };
   // The dust in the plane that hides everything else.
-  const haze = pebbles(light ? 260 : 620, (i) => around('haze', i, 0.34), (i) => [0.1 + 0.22 * roll('haze', i, 's'), roll('haze', i, 'p'), roll('haze', i, 'c'), 0]);
+  const haze = pebbles(light ? 520 : 2200, (i) => around('haze', i, 0.34), (i) => [0.16 + 0.5 * roll('haze', i, 's') ** 3, roll('haze', i, 'p'), roll('haze', i, 'c'), 0]);
   const buoy = glowing('#ffffff');
   const sweep = new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, side: DoubleSide, blending: AdditiveBlending,
@@ -294,23 +317,30 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     vertexShader: 'varying vec2 at; void main(){ at=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
       varying vec2 at; uniform float time,kind,share,dim;
+      float grain(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float drift(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.,1.)),f.x),f.y); }
       void main(){
         float r=length(at); if(r>1.)discard;
+        // The dust in the plane, which hides what flies in it.
+        vec2 p=at*3.; float dust=0.,part=.55;
+        for(int k=0;k<4;k++){ dust+=part*drift(p+time*.006*float(k+1)); p=p*2.1+7.3; part*=.5; }
+        dust=smoothstep(.34,.86,dust)*smoothstep(1.,.25,r);
         float line=0.;
         for(int i=1;i<5;i++) line+=smoothstep(.006,.0,abs(r-.25*float(i)+.003));
-        vec3 c=vec3(.28,.5,.64)*line*.38;
+        vec3 c=vec3(.52,.5,.46)*line*.38+mix(vec3(.3,.26,.25),vec3(.62,.45,.27),dust)*dust*.2;
         float turn=atan(at.y,at.x)/6.2831853;
         if(kind>.5&&kind<1.5){ float beam=fract(turn-time*.3); c+=vec3(.35,1.,.82)*pow(beam,9.)*(1.-r*.4)*.55; }
         else if(kind>=0.&&kind<.5){ float w=fract(r*1.5-time*.1); c+=vec3(1.,.42,.22)*(.1+.3*pow(w,7.))*(1.-r); }
-        else if(kind>1.5){ c+=vec3(.55,.62,1.)*(.05+.16*smoothstep(.34,.0,abs(r-.46-.1*sin(time*.7+turn*18.8))))*(1.-r*.6); }
-        if(kind>=0.) c+=vec3(.9,.97,1.)*smoothstep(.012,.0,abs(r-.985))*step(fract(.25-turn),share)*.95;
+        else if(kind>1.5){ c+=vec3(.78,.64,1.)*(.05+.16*smoothstep(.34,.0,abs(r-.46-.1*sin(time*.7+turn*18.8))))*(1.-r*.6); }
+        if(kind>=0.) c+=vec3(1.,.88,.62)*smoothstep(.012,.0,abs(r-.985))*step(fract(.25-turn),share)*.95;
         gl_FragColor=vec4(c*dim,1.);
         #include <colorspace_fragment>
       }`,
   });
   const disc = new Mesh(new PlaneGeometry(2, 2), sweep);
   disc.frustumCulled = false;
-  const kites = [0, 1, 2].map(() => glowing('#bfc8ff'));
+  const kites = [0, 1, 2].map(() => glowing('#e0d0ff'));
   field.add(haze, disc, buoy, ...kites);
   function seed(list: ClusterMark[]) {
     for (const s of swarms) {
@@ -355,25 +385,34 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     return [a[0] * A + b[0] * B, a[1] * A + b[1] * B, a[2] * A + b[2] * B];
   }
 
-  const pivot = new Vector3(), goal = new Vector3(), v = new Vector3(), w = new Vector3();
-  let ready = false, clock = 0, level: BeltLevel = 'belt', key = '', reachSpan = 0.001;
-  /** The flight of the camera to another place: how much is left of it is how far the eye still is from its stop. */
-  let flight: { from: Vector3; start: number; stop: number; hand: number; run: number } | undefined;
+  const pivot = new Vector3(), v = new Vector3(), w = new Vector3();
+  let ready = false, clock = 0, level: BeltLevel = 'belt', key = '', picked = '', span = 0.001, above = false;
+  /** The way of the camera to another place: where it began, and how far off the eye was then. */
+  let flight: { from: Vector3; start: number; run: number } | undefined;
   const shade = Array.from({ length: 12 }, () => 0);
   let pickGlow = 0;
 
-  function aim(p: BeltPicture): { at: V3; range: number; azimuth: number; polar: number } {
-    const ceres = sites.get('ceres')!, home = Math.atan2(ceres[1], ceres[0]);
+  /** What the picture turns about when the eye is this far off: the Sun, then the middle of the way round, then the
+   * place itself. What is left of the way shrinks with the distance, so the place never leaves the picture. */
+  function middle(p: BeltPicture, far: number, out: Vector3) {
+    const at = sites.get(p.pick) ?? sites.get('ceres')!, reach = beltReaches.find((r) => r.id === p.pick);
+    const arm = standAt('arm', []), all = standAt('belt', []), mid = reach ? onRing(reach.turn * 0.72) : at;
+    v.set(mid[0] * 0.86, mid[1] * 0.86, 0);
+    if (far >= arm) return out.copy(v).multiplyScalar(1 - clamp((far - arm) / (all - arm), 0, 1));
+    const close = standAt('reach', p.clusters) * 1.6;
+    return out.set(...at).lerp(v, clamp((far - close) / (arm - close), 0, 1));
+  }
+  /** Where the eye stands for what was asked for. */
+  function aim(p: BeltPicture): { range: number; azimuth: number; polar: number } {
+    const ceres = sites.get('ceres')!, at = sites.get(p.pick) ?? ceres, range = standAt(p.level, p.clusters);
+    const turn = above ? input.minPolar : undefined;
     // Ceres stands nearest to the eye, and the far side is at the far end.
-    const facing = home + Math.PI / 2;
-    const at = sites.get(p.pick) ?? ceres;
-    if (p.level === 'belt') return { at: [0, 0, 0], range: 9.6, azimuth: facing, polar: 0.86 };
+    if (p.level === 'belt') return { range, azimuth: Math.atan2(ceres[1], ceres[0]) + Math.PI / 2, polar: turn ?? 0.86 };
     if (p.level === 'arm') {
-      const reach = beltReaches.find((r) => r.id === p.pick);
-      const mid = reach ? onRing(reach.turn * 0.72) : ceres;
-      return { at: [mid[0] * 0.86, mid[1] * 0.86, 0], range: 4.5, azimuth: Math.atan2(mid[1], mid[0]) + Math.PI / 2, polar: 0.92 };
+      const reach = beltReaches.find((r) => r.id === p.pick), mid = reach ? onRing(reach.turn * 0.72) : ceres;
+      return { range, azimuth: Math.atan2(mid[1], mid[0]) + Math.PI / 2, polar: turn ?? 0.92 };
     }
-    return { at, range: reachSpan * 3.5, azimuth: Math.atan2(at[1], at[0]) + Math.PI / 2 - 0.35, polar: 1.02 };
+    return { range, azimuth: Math.atan2(at[1], at[0]) + Math.PI / 2 - 0.35, polar: turn ?? 1.02 };
   }
   function write(d: ReturnType<typeof dotted>, n: number, at: (f: number) => V3, tone: (f: number) => [Color, number]) {
     for (let i = 0; i < n; i++) {
@@ -407,44 +446,45 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     if (now !== shown) {
       shown = now;
       seed(reach ? p.clusters : []);
-      reachSpan = reach ? Math.max(0.00012, ...p.clusters.map((c) => Math.hypot(...c.off) * 1.3)) : 0.0003;
+      span = reach ? reachSpan(p.clusters) : 0.0003;
     }
 
     // ── The camera ──
-    const to = aim(p), want = p.level + '/' + p.pick + '/' + p.asked;
-    goal.set(...to.at);
-    input.minDistance = Math.min(0.0002, reachSpan * 0.5);
-    input.maxDistance = 21;
+    // A world has no buoys to come down to.
+    input.minDistance = reach ? Math.min(0.0002, span * 0.5) : 0.5;
+    const want = p.level + '/' + p.pick + '/' + p.asked;
     if (!ready) {
+      const to = aim(p);
       input.setAngles(to.azimuth, to.polar);
       input.setDistance(reduced ? to.range : to.range * 1.5);
       if (!reduced) input.zoomTo(to.range);
-      pivot.copy(goal);
       ready = true;
       key = want;
-      level = p.level;
+      picked = p.pick;
     } else if (key !== want) {
+      const to = aim(p);
       key = want;
       if (reduced) {
         input.setDistance(to.range);
         input.setAngles(to.azimuth, to.polar);
-        pivot.copy(goal);
       } else {
         input.zoomTo(to.range);
         input.turnTo(to.azimuth, to.polar);
-        flight = { from: pivot.clone(), start: input.distance, stop: to.range, hand: input.zoomGeneration, run: 0 };
+        if (picked !== p.pick) flight = { from: pivot.clone(), start: input.distance, run: 0 };
       }
-      level = p.level;
+      picked = p.pick;
     }
+    if (p.drift && !reduced && !input.pressed && !flight) input.setAngles(input.azimuth + step * 0.045, input.polar);
     const moving = input.update(reduced ? 10 : step);
+    // A hand that tilts it lets go of the view from above.
+    if (above && input.pressed && input.polar > 0.3) above = false;
+    middle(p, input.distance, pivot);
     if (flight) {
       flight.run += step;
-      // Falling towards a place, what is left of the way shrinks with the distance, so the place never leaves the picture.
-      const apart = Math.abs(Math.log(flight.stop / flight.start)) > 0.6 && flight.hand === input.zoomGeneration;
-      const done = apart ? clamp((input.distance - flight.start) / (flight.stop - flight.start), 0, 1) : ease(clamp(flight.run / 0.9, 0, 1));
-      pivot.copy(flight.from).lerp(goal, done);
-      if (done > 0.9999 || flight.run > 6) flight = undefined;
-    } else pivot.copy(goal);
+      const left = Math.min(1 - ease(clamp(flight.run / 0.9, 0, 1)), input.distance / flight.start);
+      pivot.lerp(flight.from, left);
+      if (flight.run > 0.9) flight = undefined;
+    }
     const distance = input.distance;
     // The wheel can take the picture from one level to the next. The names beside it follow.
     level = distance > 7 ? 'belt' : distance > 0.12 ? 'arm' : 'reach';
@@ -490,6 +530,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     sheet.uniforms.glow.value = pickGlow * wide;
     sheet.uniforms.dim.value = wide;
     plane.visible = wide > 0.01;
+    points.visible = p.layers.rocks;
 
     // ── Lights: as large on the screen from everywhere ──
     sun.scale.setScalar(Math.min(1.7, 0.5 + distance * 0.13));
@@ -502,6 +543,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       lamp.scale.setScalar(pixel * big * (id === p.pick ? 1.25 : 1) * Math.max(1, away * 0.92));
       lamp.material.opacity = id === p.pick && reach ? wide : 1;
     }
+    for (const rail of rails) rail.visible = p.layers.orbits;
     for (const rail of rails) rail.material.opacity = (rail === rails[5] ? 0.2 : 0.13) * (0.3 + 0.7 * wide);
 
     // ── The two ways round ──
@@ -511,6 +553,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
         const along = f < 0.5 ? f * 2 : (f - 0.5) * 2;
         return [w2.copy(f < 0.5 ? inkAhead : inkAstern).lerp(inkFar, ease(clamp((along - 0.72) / 0.28, 0, 1))), along * 3.4];
       });
+    arms.line.visible = p.layers.ways;
     arms.uniforms.px.value = course.uniforms.px.value = idea.uniforms.px.value = ratio;
     arms.uniforms.flow.value = clock * 0.16;
     arms.uniforms.dim.value = 0.25 + 0.75 * wide;
@@ -526,7 +569,7 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     if (route) {
       const on = route.on, split = on ? 0.55 : 1;
       write(idea, 150, (f) => (f <= split ? between(p.ship, route.to, f / split) : between(route.to, on!, (f - split) / (1 - split))),
-        (f) => [f <= split ? (route.safe ? inkShip : inkStop) : inkBack, f * 6]);
+        (f) => [f <= split ? (route.safe ? inkIdea : inkStop) : inkBack, f * 6]);
       idea.uniforms.flow.value = clock * 0.55;
     } else idea.line.visible = false;
     ship.position.set(p.ship[0] - pivot.x, p.ship[1] - pivot.y, p.ship[2] - pivot.z);
@@ -539,14 +582,15 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       field.position.set(at[0] - pivot.x, at[1] - pivot.y, at[2] - pivot.z);
       grit.uniforms.px.value = ratio;
       grit.uniforms.time.value = clock;
+      grit.uniforms.sun.value.set(-at[0], -at[1], -at[2]).normalize().applyQuaternion(w4.copy(camera.quaternion).invert());
       grit.uniforms.dim.value = close;
-      haze.scale.setScalar(reachSpan * 1.9);
-      disc.scale.setScalar(reachSpan * 1.06);
+      haze.scale.setScalar(span * 1.9);
+      disc.scale.setScalar(span * 1.06);
       buoy.scale.setScalar(pixel * 22);
       buoy.material.color.set(reach!.color);
       for (const s of swarms) {
         s.group.position.set(...s.mark.off);
-        const size = reachSpan * (s.mark.state === 'chart' ? 0.13 : 0.1 + 0.07 * (1 - s.mark.sure));
+        const size = span * (s.mark.state === 'chart' ? 0.13 : 0.1 + 0.07 * (1 - s.mark.sure));
         s.cloud.scale.setScalar(size);
         s.ring?.scale.setScalar(size * (2.5 + (reduced ? 0 : 0.2 * Math.sin(clock * 2.4))));
         if (s.ring) s.ring.material.opacity = 0.75 * close;
@@ -561,30 +605,36 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
       kites.forEach((kite, i) => {
         kite.visible = look?.kind === 'climb';
         const a = (TAU * i) / 3 + clock * 0.1;
-        kite.position.set(Math.cos(a) * reachSpan * 0.46 * climb, Math.sin(a) * reachSpan * 0.46 * climb, reachSpan * 0.72 * climb);
+        kite.position.set(Math.cos(a) * span * 0.46 * climb, Math.sin(a) * span * 0.46 * climb, span * 0.72 * climb);
         kite.scale.setScalar(pixel * 17);
       });
     }
 
-    renderer.setClearColor(0x02050b, 1);
+    renderer.setClearColor(0x050507, 1);
     renderer.render(scene, camera);
 
     // ── Names ──
     place(rect, p, close);
     return !reduced || moving || !!flight || filling;
   };
-  const w2 = new Color(), inkShip = new Color('#7ff5d2'), inkBack = new Color('#8fb7ff'), inkStop = new Color('#ff9274');
+  const w4 = new Quaternion(), w2 = new Color(), inkShip = new Color('#7ff5d2'), inkIdea = new Color('#ffd07a'), inkBack = new Color('#d5d0c6'), inkStop = new Color('#ff9274');
 
+  /** A place on one of the circles round the buoys: towards the eye, and to the left. */
+  function onScale(at: V3, share: number): V3 {
+    v.set(-0.75, 0, 1).applyQuaternion(camera.quaternion).setZ(0).normalize().multiplyScalar(span * 1.06 * share);
+    return [at[0] + v.x, at[1] + v.y, at[2]];
+  }
   /** Put every name beside its light. One that has no room keeps its light and loses its name. */
   function place(rect: DOMRect, p: BeltPicture, close: number) {
     const taken: { x: number; y: number; w: number; h: number }[] = [];
     const near = new Map(p.clusters.map((c) => [c.id, c]));
-    const rank = (id: string) => (near.has(id) ? 0.5 : id === 'ship' ? 1 : id === p.pick ? 0 : id === 'ceres' ? 2 : id === 'far-side' ? 3 : Number(marks.get(id)?.dataset.rank ?? 5));
+    const rank = (id: string) => (near.has(id) ? 0.5 : id.startsWith('ring') ? 0.7 : id === 'ship' ? 1 : id === p.pick ? 0 : id === 'ceres' ? 2 : id === 'far-side' ? 3 : Number(marks.get(id)?.dataset.rank ?? 5));
     for (const id of [...marks.keys()].sort((a, b) => rank(a) - rank(b))) {
       const mark = marks.get(id)!, cluster = near.get(id);
-      const at: V3 | undefined = id === 'ship' ? p.ship : cluster ? sites.get(p.pick) && add(sites.get(p.pick)!, cluster.off) : sites.get(id);
+      const ring = id.startsWith('ring') && beltReaches.some((r) => r.id === p.pick) ? Number(id.slice(5)) : 0;
+      const at: V3 | undefined = ring ? onScale(sites.get(p.pick)!, ring) : id === 'ship' ? p.ship : cluster ? sites.get(p.pick) && add(sites.get(p.pick)!, cluster.off) : sites.get(id);
       const spot = at && project(...at, rect);
-      const seen = !!spot?.on && (!cluster || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
+      const seen = !!spot?.on && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
       mark.style.visibility = seen ? 'visible' : 'hidden';
       if (!seen || mark.dataset.off === 'true' || mark.dataset.off === '') {
         if (seen) mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
@@ -606,6 +656,18 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
     render,
     level: () => level,
     zoom: (factor) => { input.zoomBy(factor); },
+    km: () => seenKm(input.distance),
+    reachKm: () => [seenKm(input.minDistance), seenKm(input.maxDistance)],
+    seek(km) {
+      input.setDistance(clamp(standFor(km), input.minDistance, input.maxDistance));
+      wake();
+    },
+    above: () => above,
+    lie(on) {
+      above = on;
+      const p = read();
+      if (p) input.turnTo(input.azimuth, aim(p).polar);
+    },
     under(x, y) {
       if (input.distance < 0.5) return;
       const rect = el.getBoundingClientRect();

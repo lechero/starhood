@@ -11,9 +11,10 @@ import { errandName, findsAt, regionsHere, survey } from '~/lib/uncharted/prospe
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { accepting, convoyReminder, escort, inFormation, launching } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
-import { isBeltPlace } from '~/lib/uncharted/belt-chart';
-import { reachHere, startLook } from '~/lib/uncharted/belt-scout';
+import { isBeltPlace, seenKm, standAt } from '~/lib/uncharted/belt-chart';
+import { clustersAt, looking, lookHold, reachHere, startLook } from '~/lib/uncharted/belt-scout';
 import { reachStep, scoutLure, type ScoutStep } from '~/lib/uncharted/scout-advice';
+import type { RailStop } from '~/engine/admiral-zoom';
 import { mooredAt, spotName, type WayStation } from '~/lib/uncharted/anchorages';
 import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
@@ -44,7 +45,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
-import { cr, DAY, daysOf, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { cr, DAY, daysOf, type Game, type GoodsId, type LookKind } from '~/lib/uncharted/types';
 import { podWords, stowage } from '~/lib/uncharted/pods';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
@@ -63,7 +64,7 @@ import { callers, captainOf, orbitName } from '~/lib/uncharted/captains';
 import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
 import { workWaiting } from './station-pods';
-import { BuoyPod, OrbitPods, StationPods } from './StationPods';
+import { BuoyPod, OrbitPods, ReachPods, StationPods } from './StationPods';
 import { BeltBoard } from './BeltBoard';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
@@ -372,11 +373,18 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       if (tip.local) ui().setJobView('local');
     } };
   });
-  return { ashore, go, goWord, where, plot, action, turn, buyer, far };
+  /** The long belt in the main view: at a place, or else where she is bound or lies. Close, it opens beside the buoys. */
+  function openBelt(place?: string, close = false) {
+    ui().setBoard(undefined);
+    ui().visit(undefined);
+    const { course } = deck().status(), bound = course && course.arrival > now() ? course.target : game().world;
+    ui().showBelt(place ?? (isBeltPlace(bound) ? bound : 'ceres'), close);
+  }
+  return { ashore, go, goWord, where, plot, action, turn, buyer, far, openBelt };
 }
 
 export function Dock(props: { deck: DeckFrame; ui: Ui }) {
-  const { game, fuel, now } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, fuel, last, now } = usePlay(() => props.deck, () => props.ui);
   const ways = useWays(() => props.deck, () => props.ui);
   const message = createMemo(() => {
     const g = game();
@@ -529,6 +537,17 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   };
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
+  const reach = createMemo(() => props.deck.preview() ? undefined : reachHere(game()));
+  const ringed = () => !!berth() || !!reach() || !!buoy() || stops().length > 0;
+  const lookout = (kind?: LookKind) => {
+    const at = reach();
+    if (props.deck.fan.open()) props.deck.fan.toggle();
+    props.deck.change();
+    ways.openBelt(at?.id, !!kind);
+    if (!kind || looking(game())) return;
+    act((g) => startLook(g, kind), true);
+    if (last()) props.deck.tell(last());
+  };
   /** One of her boards, with whatever sheet or fan the deck had up put away. */
   const board = (key: BoardId, toggle = true) => {
     props.deck.change();
@@ -616,7 +635,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             </div>
           }>
             <div class="sb-track uc-track" data-complete={!!game().story?.ended}>
-              <button class="sb-track-say" title={crossing() ? 'The course she is on' : 'What lies near'} onClick={() => crossing() ? toggleCourse() : board(orbit() ? 'near' : buoy() ? 'way' : 'ship', false)}>
+              <button class="sb-track-say" title={crossing() ? 'The course she is on' : 'What lies near'} onClick={() => crossing() ? toggleCourse() : reach() ? lookout() : board(orbit() ? 'near' : buoy() ? 'way' : 'ship', false)}>
                 <Icon name="hull" size={17} />
                 <span>
                   <small>{day(now())}</small>
@@ -670,12 +689,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           {(call) => <Radio call={call()} open={() => board('near', false)} />}
         </Show>
       </div>
-      <div class="am-dock uc-fan" data-berthed={!!berth() || !!buoy() || stops().length > 0}>
+      <div class="am-dock uc-fan" data-berthed={ringed()}>
         {props.deck.leg()}
         <ShipKey
           open={props.deck.fan.open()} toggle={props.deck.fan.toggle}
           berth={berth() ? [ways.where(), day(now()), cr(game().purse), shuttleSummary()].filter(Boolean).join(' · ') : undefined}
-          controls={berth() || buoy() || stops().length ? 'uc-stations uc-keepers' : 'uc-stations'}
+          controls={ringed() ? 'uc-stations uc-keepers' : 'uc-stations'}
           hull={hull()} fuel={tank()}
         />
         <StationFan
@@ -693,7 +712,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
             else props.deck.destinations();
           }}
         />
-        <Show when={berth()} fallback={
+        <Show when={berth()} fallback={<Show when={reach()} fallback={
           <Show when={stops().length} fallback={
             <Show when={buoy()}>{stop => <BuoyPod stop={stop()} open={props.deck.fan.open()} enter={() => board('way', false)} />}</Show>
           }>
@@ -701,6 +720,12 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
               pick={to => { board('near', false); props.ui.setAim(to); }} all={() => board('near', false)} />
           </Show>
         }>
+          {at => (
+            <ReachPods reach={at()} stop={buoy()} open={props.deck.fan.open()} running={looking(game())?.kind} hold={kind => lookHold(game(), kind)}
+              found={clustersAt(game(), at().id).filter(c => c.state === 'chart').length}
+              enter={() => board('way', false)} belt={() => lookout()} look={lookout} ground={() => board('belt', false)} />
+          )}
+        </Show>}>
           {port => (
             <StationPods
               town={towns[port()]} station={portStation()} owner={portStation()?.owner ?? ownerAt(port())}
@@ -743,7 +768,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const [leaving, setLeaving] = createSignal(false);
   const [told, setTold] = createSignal('');
 
-  const { ashore, go, where, plot, far } = useWays(() => props.deck, () => props.ui);
+  const { ashore, go, where, plot, far, openBelt } = useWays(() => props.deck, () => props.ui);
   const say = (made: boolean) => {
     setTold(last());
     if (!made && last()) props.deck.tell(last());
@@ -889,14 +914,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     const g = game(), { course } = props.deck.status();
     return isBeltPlace(g.world) || (!!course && !course.passage && course.arrival > now() && isBeltPlace(course.target));
   });
-  const openBelt = (place?: string, close = false) => {
-    props.ui.setBoard(undefined);
-    props.ui.visit(undefined);
-    const { course } = props.deck.status(), bound = course && course.arrival > now() ? course.target : game().world;
-    props.ui.showBelt(place ?? (isBeltPlace(bound) ? bound : 'ceres'), close);
-  };
-  const openHere = () => openBelt();
-  createEffect(() => inBelt(), (on) => { props.deck.beltStop(on ? openHere : undefined); });
+  const beltStop: RailStop = { name: 'Belt', km: seenKm(standAt('belt', [])), title: 'The long belt, both ways round from Ceres', press: () => openBelt() };
+  createEffect(() => inBelt(), (on) => { props.deck.railStops(on ? [beltStop] : undefined); });
   // A way station has no town: its services open by themselves where there is room, and close as she leaves.
   createEffect(
     () => mooredAt(game())?.id,
@@ -910,11 +929,14 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       if (before === undefined && !g.meeting && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('way');
     },
   );
-  // A reach has nothing to show but the belt itself: she comes in, and the view of it opens.
+  // A reach has nothing to show but the belt itself: she comes in, and the view of it opens. A saved game opens on the ship.
+  let loaded = false;
   createEffect(
     () => reachHere(game())?.id,
     (reach, before) => {
-      if (reach === before || !reach) return;
+      const opening = !loaded;
+      loaded = true;
+      if (opening || reach === before || !reach) return;
       const g = props.deck.session().extra as Game;
       if (!g.meeting && (!mooredAt(g) || props.ui.belt())) openBelt(reach, true);
     },

@@ -26,7 +26,7 @@ import { PracticeOrbit } from '~/engine/practice-orbit';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, LOCAL_LIMIT_KM, nearOrbitKm, reachOf, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, LOCAL_LIMIT_KM, kmAt, nearOrbitKm, reachOf, chartCloseup, scaleAt, smartBand, type RailStop, type SmartFit } from '~/engine/admiral-zoom';
 import { voyageHistory } from './voyage-history';
 import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
 import { lookAhead, lookHost, lookName, lookPlace, lookPlaces, OWN_SHIP, SUN, type Look } from '~/engine/chart-look';
@@ -261,7 +261,7 @@ import { helmApproachOrder } from '~/lib/flight/helm-approach';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
 import { ShipStore, storeShip } from './ship-store';
-import type { CoursePickerProps, CourseReviewProps, DeckFrame, HelmApproachProps } from './deck-frame';
+import type { CoursePickerProps, CourseReviewProps, DeckFrame, HelmApproachProps, VisitCamera } from './deck-frame';
 import type { SidePath } from '~/engine/course-ink';
 import { fetchDesks, FleetDesks, laterDesks } from './later-desks';
 import './ship.css';
@@ -432,7 +432,10 @@ export function ShipDeck(props: {
   }
   /** A place her own game shows in the main view. */
   const [visiting, setVisiting] = createSignal(false);
-  const [beltStop, setBeltStop] = createSignal<{ open: () => void }>();
+  /** The camera of that place, where it has one: the zoom rail, the key under it and the View menu are its own then. */
+  const [visitCamera, setVisitCamera] = createSignal<VisitCamera>();
+  const [frameStops, setFrameStops] = createSignal<readonly RailStop[]>([]);
+  const fromAbove = () => visitCamera()?.above() ?? perspective() === 'top';
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   // The ship the store keeps: Aurora's own, unless the deck was given another.
@@ -645,6 +648,7 @@ export function ShipDeck(props: {
     canvas.focus({ preventScroll: true });
   }
   function frameView(target: SmartFit) {
+    visitCamera()?.leave();
     leaving();
     view?.map?.follow();
     if (target.name === 'Route') {
@@ -2797,8 +2801,8 @@ export function ShipDeck(props: {
     view?.fitLook(away && look()!.to ? 'span' : 'near');
     wake();
   }
-  const viewNext = () => viewKey({
-    above: perspective() === 'top',
+  const viewNext = () => viewKey(visitCamera() ? { above: fromAbove(), middle: '' } : {
+    above: fromAbove(),
     astray: astray(),
     following: panning() ? followedContact() : undefined,
     coursePart: routeLens() && vesselTarget() !== 'Route',
@@ -2806,7 +2810,8 @@ export function ShipDeck(props: {
   });
   /** The key under the zoom rail of another ship than Aurora. */
   function pressViewKey() {
-    const { does } = viewNext();
+    const { does } = viewNext(), camera = visitCamera();
+    if (camera) return camera.lie(!camera.above());
     if (does === 'top' || does === 'angled') return toggleView();
     leaving();
     if (does === 'follow') view?.map?.follow();
@@ -4604,6 +4609,21 @@ export function ShipDeck(props: {
         },
       },
     };
+    const place = visitCamera();
+    if (place) {
+      // The chart's own tools wait until she is back at it.
+      for (const key of ['look', 'grid', 'ranges', 'inspect'] as const) tools[key] = { ...tools[key], on: false, hold: 'Go back to the ship for that' };
+      tools.angle = { on: place.above(), press: () => place.lie(!place.above()) };
+      tools.cinema = { on: place.drifting(), press: () => place.drift(!place.drifting()) };
+      tools.route = {
+        on: false,
+        hold: place.course ? undefined : 'There is no course to show',
+        press() {
+          setTray(undefined);
+          place.course?.();
+        },
+      };
+    }
     // A key that cannot be used from here says why.
     for (const key of viewKeys) {
       const { hold } = tools[key];
@@ -4637,12 +4657,14 @@ export function ShipDeck(props: {
       tools: viewTools,
       units: () => encounter.units(),
       measure,
-      place: () => routeLens() ? 'Route' : scale()?.admiral && smartBand(scale()!.admiral!, false),
+      place: () => visitCamera() ? undefined : routeLens() ? 'Route' : scale()?.admiral && smartBand(scale()!.admiral!, false),
       show(place) {
         const fit = scale()?.admiral?.fits.find((item) => item.name === place);
         if (fit) frameView(fit);
       },
       lie(above) {
+        const camera = visitCamera();
+        if (camera) return camera.lie(above);
         if ((perspective() === 'top') !== above) toggleView();
       },
     },
@@ -4668,8 +4690,8 @@ export function ShipDeck(props: {
     orbitView: () => navigating() && !observer() && !localGrid() && !routeLens() && !surface() &&
       !preview() && !focused() && !sheet() && !panel() && !tray() && !engaged() && !spaceLayer(),
     pickTrack: (key) => pickContact(key, false),
-    beltStop(open) {
-      setBeltStop(open && { open });
+    railStops(stops) {
+      setFrameStops(stops ?? []);
     },
     fitBand(km) {
       leaving();
@@ -4746,9 +4768,12 @@ export function ShipDeck(props: {
       if (on && mode() !== 'ship') camera('ship');
       else if (back && back !== mode()) camera(back);
     },
-    visit(frame) {
+    full: { on: focused, toggle: toggleFocus },
+    visit(frame, camera) {
       mountInterior(frame);
       setVisiting(!!frame);
+      setVisitCamera(frame && camera);
+      if (!frame || !camera) setTray((now) => now === 'zoom' ? undefined : now);
     },
     wake,
     watchBerth(next) {
@@ -5035,8 +5060,9 @@ export function ShipDeck(props: {
         watching() ||
         exercise() ||
         strike()
-      )
-        return;
+      ) {
+        if (!visitCamera() || event.code !== 'Tab' || tray() !== 'zoom') return;
+      }
       if (event.code === 'Tab' && props.frame && tray() === 'zoom')
         return tabThroughFan(event, frame.parentElement?.querySelector<HTMLElement>('[data-tool=view]'), frame.parentElement?.querySelector<HTMLElement>('.ad-options'));
       if (event.code === 'Escape' && tray()) {
@@ -6465,11 +6491,16 @@ export function ShipDeck(props: {
       toggleAssist={toggleAssist}
     />
   );
+  const zoomStep = (direction: 'in' | 'out') => {
+    const camera = visitCamera();
+    if (camera) camera.step(direction);
+    else view?.zoom(direction);
+  };
   const zoomControls = () => (
     <>
-      <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
+      <ZoomButton direction="in" zoom={zoomStep} />
       <Show when={hasDock() && scale()?.admiral}>{admiralRuler()}</Show>
-      <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
+      <ZoomButton direction="out" zoom={zoomStep} />
       <Show
         when={props.frame && hasDock() && scale()?.admiral}
         fallback={
@@ -6488,15 +6519,28 @@ export function ShipDeck(props: {
         <button class="am-angle" data-next={viewNext().does} aria-label={viewNext().label} title={viewNext().label}
           onClick={pressViewKey}>
           <Show when={viewNext().does === 'top' || viewNext().does === 'angled'} fallback={<Glyph name="focus" />}>
-            <AngleIcon above={perspective() === 'top'} size={22} />
+            <AngleIcon above={fromAbove()} size={22} />
           </Show>
         </button>
       </Show>
     </>
   );
+  /** The rail of a place the frame draws: the chart's own, with the mark where that camera is. */
+  const visitScale = () => {
+    const camera = visitCamera(), chart = scale()?.admiral;
+    return camera && chart && scaleAt(chart, camera.km(), camera.stops(), encounter.units());
+  };
+  /** Along the rail from there. Past what that camera can see, the chart takes over. */
+  function seekVisit(camera: VisitCamera, position: number) {
+    const km = kmAt(visitScale()!, position), [near, far] = camera.reach();
+    if (km > near * 0.8 && km < far * 1.2) return camera.seek(km);
+    camera.leave();
+    view?.zoomStop(position);
+  }
   const admiralRuler = () => (
     <AdmiralRuler
-      scale={scale()!.admiral!}
+      scale={visitScale() ?? scale()!.admiral!}
+      visit={!!visitCamera()}
       units={encounter.units()}
       changeUnits={measure}
       battleRadius={gridOrders.detail() ? gridOrders.range() : undefined}
@@ -6508,10 +6552,7 @@ export function ShipDeck(props: {
         more: viewMore,
       } : undefined}
       canRoute={canFrameRoute() || !!s().course?.passage}
-      belt={beltStop() && (() => {
-        setTray(undefined);
-        beltStop()?.open();
-      })}
+      stops={visitCamera()?.stops() ?? frameStops()}
       gridHold={gridHold()}
       toggleGrid={toggleGrid}
       route={routeLens()}
@@ -6521,15 +6562,21 @@ export function ShipDeck(props: {
       }}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
-      back={backLabel() ?? (sheet() || helmShown() ? 'Back to flight' : undefined)}
+      back={visitCamera() ? 'Back to the ship' : backLabel() ?? (sheet() || helmShown() ? 'Back to flight' : undefined)}
       goBack={() => {
-        if (backLabel()) goBack();
+        if (visitCamera()) visitCamera()!.leave();
+        else if (backLabel()) goBack();
         else if (sheet()) changeSheet();
         else closeHelm();
       }}
-      leave={leaving}
-      seek={(position) => view?.zoomStop(position)}
+      leave={() => { if (!visitCamera()) leaving(); }}
+      seek={(position) => {
+        const camera = visitCamera();
+        if (camera) seekVisit(camera, position);
+        else view?.zoomStop(position);
+      }}
       step={(direction, repeat) => {
+        if (visitCamera()) return visitCamera()!.step(direction);
         if (!repeat) leaving();
         view?.zoom(direction, repeat);
       }}
@@ -6778,7 +6825,7 @@ export function ShipDeck(props: {
       }}
       data-watching={!!watching() || !!exercise() || !!strike()}
       data-aboard={!!inside() || !!facility() || !!outpost()}
-      data-visit={visiting()}
+      data-visit={visiting() ? (visitCamera() ? 'camera' : 'closed') : undefined}
       data-menu={menuOpen()}
       data-dynamics={vectors()}
       data-focus={focused()}

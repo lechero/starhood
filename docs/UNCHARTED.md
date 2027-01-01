@@ -846,7 +846,11 @@ Ceres takes four years and seven months to go round the Sun, and the belt goes a
 
 Most of what is out there is on no chart. Dark rock in the plane of the planets is hard to see, because everything else in that plane is in front of it or behind it. Somebody has to fly there and look.
 
-**The Belt view.** Press **Belt** on the zoom rail while you are in the belt, or open it from the **Belt** board. It has three steps: the whole **Belt**, one **Arm** of it, and a single **Reach** with its rocks round the buoys. Drag to turn it, and use the wheel or two fingers to come closer. Stretches light up as they are surveyed. The keys 1, 2 and 3 pick a step, and the comma and the full stop go from place to place.
+**The Belt view.** Press **Belt** on the zoom rail while you are in the belt, or open it from the **Belt** board. The rail then gets two more stops: **Arm** for one way round from Ceres, and **Reach** for a single place with its rocks round the buoys. Drag to turn the view, and use the wheel, two fingers or the rail to come closer. Any other stop on the rail, or going on past either end, takes you back to the ship. The round key under the rail looks straight down on the belt. Under **View**, **Paths** shows the orbits and the ways round, and **Names** the places. The clock, the full view and the settings work as they do everywhere else. The keys 1, 2 and 3 pick a stop, the comma and the full stop go from place to place, and **Escape** closes the view.
+
+**The dial** in the card, and on the **Scouting** tab of the **Belt** board, is the belt seen from above, with Ceres at the bottom. Tap a place to go to it. A green ring sells fuel and a grey one does not. The band between them fills as a stretch is charted, and the number is what you found there.
+
+**At the buoys** the ship’s key has a ring of its own, as it has in port: the Belt view, the three looks with their hours, and the ground you have found. A camp adds its fuel and stores. Tap a look to start it.
 
 | Reach | From Ceres | Fuel a tonne | On everybody’s chart |
 | --- | --- | --- | --- |

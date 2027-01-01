@@ -33,47 +33,47 @@ interface Row {
 
 const rows: Row[] = [
   {
-    id: 'ahead-30', name: 'Bow Shoals', family: 'Bow', turn: 30, camp: false, color: '#8fd3ff',
+    id: 'ahead-30', name: 'Bow Shoals', family: 'Bow', turn: 30, camp: false, color: '#efe9da',
     note: 'The first step ahead of Ceres. Surveyed twice, and both surveys missed things.',
   },
   {
-    id: 'ahead-60', name: 'Larkspur Camp', family: 'Larkspur', turn: 60, camp: true, color: '#7ff0c0',
+    id: 'ahead-60', name: 'Larkspur Camp', family: 'Larkspur', turn: 60, camp: true, color: '#9ff0cc',
     note: 'The prospectors’ own camp at the balance point ahead of Ceres. The company that answers to nobody runs the pump.',
   },
   {
-    id: 'ahead-90', name: 'Fore Quarter', family: 'Quarter', turn: 90, camp: false, color: '#a9c2ff',
+    id: 'ahead-90', name: 'Fore Quarter', family: 'Quarter', turn: 90, camp: false, color: '#d9d3e4',
     note: 'A quarter of the way round. The buoys are old, and nobody has been back to count them.',
   },
   {
-    id: 'ahead-120', name: 'Long Lamp', family: 'Lamp', turn: 120, camp: true, color: '#62d6ff',
+    id: 'ahead-120', name: 'Long Lamp', family: 'Lamp', turn: 120, camp: true, color: '#8fe6c6',
     note: 'Occator Water keeps a light and a tank farm here, a third of the way round the Sun from home.',
   },
   {
-    id: 'ahead-150', name: 'The Unlit', family: 'Unlit', turn: 150, camp: false, color: '#9a9bff',
+    id: 'ahead-150', name: 'The Unlit', family: 'Unlit', turn: 150, camp: false, color: '#bfb4e2',
     note: 'Past the last light. One expedition dropped eight buoys here and did not stay for dinner.',
   },
   {
-    id: 'astern-30', name: 'Wake Shoals', family: 'Wake', turn: -30, camp: false, color: '#ffd79a',
+    id: 'astern-30', name: 'Wake Shoals', family: 'Wake', turn: -30, camp: false, color: '#f2d9ae',
     note: 'The first step behind Ceres. Halden surveyed it, and published the half that was empty.',
   },
   {
-    id: 'astern-60', name: 'Anchor Camp', family: 'Anchor', turn: -60, camp: true, color: '#ffb35c',
+    id: 'astern-60', name: 'Anchor Camp', family: 'Anchor', turn: -60, camp: true, color: '#f1b97c',
     note: 'Halden Ore’s camp at the balance point behind Ceres. There is a slip, a pump and a fence.',
   },
   {
-    id: 'astern-90', name: 'Aft Quarter', family: 'Aft', turn: -90, camp: false, color: '#ffc4a0',
+    id: 'astern-90', name: 'Aft Quarter', family: 'Aft', turn: -90, camp: false, color: '#e9bb9e',
     note: 'A quarter of the way round, going back. Two ships a year pass it, and neither stops.',
   },
   {
-    id: 'astern-120', name: 'Last Kettle', family: 'Kettle', turn: -120, camp: true, color: '#ff8f70',
+    id: 'astern-120', name: 'Last Kettle', family: 'Kettle', turn: -120, camp: true, color: '#ef9a7d',
     note: 'Freeholders who went out until nobody followed. The last warm meal before the far side.',
   },
   {
-    id: 'astern-150', name: 'The Hush', family: 'Hush', turn: -150, camp: false, color: '#e39bd0',
+    id: 'astern-150', name: 'The Hush', family: 'Hush', turn: -150, camp: false, color: '#d9a3c4',
     note: 'So quiet that the buoys have been checked for faults. They have none.',
   },
   {
-    id: 'far-side', name: 'The Far Side', family: 'Far Side', turn: 180, camp: false, color: '#d6a6ff',
+    id: 'far-side', name: 'The Far Side', family: 'Far Side', turn: 180, camp: false, color: '#cda8ff',
     note: 'Right across the Sun from Ceres, where no telescope at home can ever look.',
   },
 ];

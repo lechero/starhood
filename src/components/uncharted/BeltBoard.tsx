@@ -22,6 +22,7 @@ import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
 import { Glyph } from '~/components/ui/icons';
+import { BeltDial, DialKey } from './BeltDial';
 import { Icon } from './icons';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
@@ -59,6 +60,10 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     props.ui.showBelt(place);
   };
   const look = () => looking(game());
+  const bound = () => {
+    const { course } = props.deck.status();
+    return course && course.arrival > now() ? course.target : undefined;
+  };
   const here = (deed: Deed) => siteOf(deed.site)?.near === world();
   const rocks = createMemo(() => game().deeds.filter((deed) => rockUnder(deed)));
   const papers = createMemo(() => game().deeds.filter((deed) => !rockUnder(deed)));
@@ -141,10 +146,14 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       <Show when={shown() === 'goods'}><Resources deck={props.deck} ui={props.ui} run={run} /></Show>
       <Show when={shown() === 'scout'}>
         <button class="uc-belt-open" onClick={() => open(isBeltPlace(game().world) ? game().world! : 'ceres')}>
-          <Glyph name="orbit" size={26} />
+          <Icon name="belt" size={26} />
           <span><b>Open the belt</b><small>{look() ? looks[look()!.kind].name + ' at ' + spotName(look()!.reach) + ', ' + hoursLeft(look()!.until - now()) + ' to go' : 'Both ways round from Ceres, and what is known of it'}</small></span>
           <Glyph name="right" size={18} />
         </button>
+        <div class="sc-overview">
+          <BeltDial game={game()} here={world()} bound={bound()} onPick={open} />
+          <DialKey />
+        </div>
         <ReachList deck={props.deck} ui={props.ui} pick={open} />
       </Show>
       <Show when={shown() === 'ground'}>
