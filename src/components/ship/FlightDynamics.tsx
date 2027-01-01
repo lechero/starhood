@@ -3,9 +3,10 @@ import { driveOffsets } from '~/engine/aurora/shell';
 import { Glyph } from '~/components/ui/icons';
 import { flightDynamics } from '~/engine/ship-dynamics';
 import { gasDemand, outlets } from '~/engine/ship-effects';
-import { referenceFrame, referenceName, speedBodies, speedReading } from '~/engine/ship-speed';
+import { referenceFrame, referenceName, speedBodiesOf, speedReading } from '~/engine/ship-speed';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { Propagator } from '~/lib/flight/propagator';
+import { lagrangePoint, voyageSol } from '~/lib/flight/lagrange';
 import { flightSystem } from '~/lib/flight/ship-belt';
 import { livingSol } from '~/lib/world/system';
 import { norm } from '~/lib/flight/navigation';
@@ -88,9 +89,12 @@ export function FlightDynamics(props: {
   automatic: boolean;
   select: (id: string) => void;
 }) {
-  const gravity = createMemo(() => new Propagator(livingSol, props.epoch));
-  const system = createMemo(() => (props.status.course ? flightSystem(props.status.course) : livingSol));
-  const field = createMemo(() => (system() === livingSol ? gravity() : new Propagator(system(), props.epoch)));
+  // A balance point is only in the system of the game that sails to them.
+  const charted = createMemo(() =>
+    [props.frame, props.status.reference, props.status.local?.port.id].some(lagrangePoint) ? voyageSol : livingSol);
+  const gravity = createMemo(() => new Propagator(charted(), props.epoch));
+  const system = createMemo(() => (props.status.course ? flightSystem(props.status.course) : charted()));
+  const field = createMemo(() => (system() === charted() ? gravity() : new Propagator(system(), props.epoch)));
   const d = createMemo(() => flightDynamics(props.status, props.frame, gravity(), field()));
   const name = (key: string) => referenceName(props.status, key);
   const phase = () => props.status.preview || props.status.phase;
@@ -118,7 +122,7 @@ export function FlightDynamics(props: {
             <Show when={props.status.destination}>
               <option value="station">{name('station')}</option>
             </Show>
-            <For each={speedBodies}>{(b) => <option value={b.id}>{b.name}</option>}</For>
+            <For each={speedBodiesOf(props.status)}>{(b) => <option value={b.id}>{b.name}</option>}</For>
           </select>
         </label>
         <strong class="fd-v">{speed(d().relative.speed)}</strong>

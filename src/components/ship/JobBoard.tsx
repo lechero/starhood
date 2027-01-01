@@ -59,6 +59,12 @@ const dispatches = {
   research: 'telescope observations',
   foundry: 'alloy specifications',
   depot: 'fuel allocations',
+  roadstead: 'mooring lists',
+  bunker: 'fuel allocations',
+  freeyard: 'keel plans',
+  torus: 'crew rotations',
+  deepwatch: 'telescope observations',
+  raft: 'old registry papers',
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;

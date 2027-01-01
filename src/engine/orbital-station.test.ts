@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { launchable } from '../lib/flight/controls';
+import { lagrangePoints } from '../lib/flight/lagrange';
 import { orbitalPort } from './ship-ports';
 import { designFor, designs, facilitiesFor, facilityKey } from './facilities';
 import { Matrix4, Triangle, Vector3 } from 'three';
@@ -46,7 +47,8 @@ it('assigns independent station kits to the same berth on different bodies', () 
   expect(designFor(orbitalPort('earth', 0))).toBe('habitat');
   expect(designFor(orbitalPort('moon', 0))).toBe('relay');
   expect(designFor(orbitalPort('ceres', 0))).toBe('mining');
-  const kits = new Map([...earth, orbitalPort('ceres', 0)].map((p) => [designFor(p), p]));
+  const points = lagrangePoints.flatMap((p) => facilitiesFor(p.id));
+  const kits = new Map([...points, ...earth, orbitalPort('ceres', 0)].map((p) => [designFor(p), p]));
   expect(kits.size).toBe(Object.keys(designs).length);
   const shapes = new Set<number>();
   for (const port of kits.values()) {

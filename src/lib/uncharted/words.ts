@@ -991,6 +991,7 @@ export const logPatterns = {
   berthed: ['Berthed at {town}.'],
   berthedOwing: ['Berthed at {town}. The crew is still owed {owed}.'],
   castOff: ['Cast off from {town}.'],
+  moored: ['Moored at {place}. No fee for a buoy.'],
   noPort: ['She lies at {world}. No port here.'],
   favourReturned: ['The agent of the Calliope has paid your docking fees. The favour is returned.'],
   towed: ['A tug brought her in on {hull} hull points. The tow cost {fee}.'],

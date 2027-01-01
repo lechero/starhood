@@ -20,9 +20,11 @@ export interface OrbitApproach {
 
 export function approachLimits(body: Body, kind: OrbitApproach['kind']) {
   const r = body.radiusKm;
+  // Round a balance point there is no ground to keep off, only the stations.
+  const wide = body.haloKm;
   return {
-    low: Math.ceil(Math.max(0.06 * r, (body.rings?.outerKm ?? 0) * 1.1 - r, 10)),
-    high: Math.ceil(3 * r),
+    low: wide ? wide / 2 : Math.ceil(Math.max(0.06 * r, (body.rings?.outerKm ?? 0) * 1.1 - r, 10)),
+    high: wide ? wide * 3 : Math.ceil(3 * r),
     min: kind === 'orbit' ? 1 : 1.45,
     max: kind === 'orbit' ? 1.25 : 2.5,
   };

@@ -18,6 +18,7 @@ import {
 } from '../lib/vessel/traffic';
 import type { Circle } from '../lib/vessel/track';
 import type { Force, Muster } from '../lib/vessel/security';
+import { isLagrange, lagrangePoints, voyageSol } from '../lib/flight/lagrange';
 import { livingSol } from '../lib/world/system';
 import { fleetFor, fleetKey, fleetRuns, type FleetRun } from './capitals';
 import { stationScale } from './docking';
@@ -70,12 +71,13 @@ const urgency: Record<Stage, number> = {
 export const stageRank = (stage: Stage) => urgency[stage];
 
 // Worlds with traffic of their own. The others see only what passes.
-const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn'];
+// The way stations have theirs on a deck whose system has them.
+const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn', ...lagrangePoints.map((point) => point.id)];
 // The rim ports stand this far outside the wheel, in the model's own units,
 // and a ship lies a little off them.
 const portReach = 22.4;
 const standOff = 40;
-const freight = ['depot', 'terminal', 'logistics', 'foundry', 'drydock', 'shipyard', 'mining'];
+const freight = ['depot', 'terminal', 'logistics', 'foundry', 'drydock', 'shipyard', 'mining', 'bunker', 'freeyard'];
 // Where the raiders of the outer reaches lie up: a berth on no chart of the
 // port, well outside its ring. The names are Starhood's own.
 const havens: Record<string, [name: string, angle: number]> = {
@@ -116,7 +118,7 @@ interface Sites {
 class World implements TrafficWorld {
   hosts: Host[] = [];
   readonly sites = new Map<string, Sites>();
-  private readonly layout = new SystemLayout(livingSol);
+  private readonly layout: SystemLayout;
   // Each ring's plane in km: the direction of angle zero, and a quarter turn on.
   private readonly bases = new Map<string, [Vec3, Vec3]>();
   // The yard now, in km from its world, and the clock time that is true for.
@@ -126,6 +128,7 @@ class World implements TrafficWorld {
     readonly epoch: number,
     s: HarbourClock,
   ) {
+    this.layout = new SystemLayout(s.bodies.some(({ body }) => isLagrange(body)) ? voyageSol : livingSol);
     for (const id of worlds) {
       if (!s.bodies.some(({ body }) => body.id === id) || this.layout.indexOf(id) < 0) continue;
       const ring = s.orbitFor(id);
@@ -522,6 +525,38 @@ function roster(world: World): Runner[] {
       age: aged,
     });
   }
+
+  // The way stations, after everybody else for the same reason. Each has small
+  // craft of its own, and somebody who brings what it sells.
+  const around = (host: string, kind: CraftKind, ...names: string[]) =>
+    local(
+      host,
+      kind,
+      names,
+      () => undefined,
+      (s) => s.ring,
+      kind === 'tug' ? [20 * 60, 70 * 60] : [10 * 60, 40 * 60],
+    );
+  around('earth-moon-l1', 'tug', 'Hitch', 'Bollard', 'Snubber');
+  around('earth-moon-l1', 'shuttle', 'Petrel 71');
+  around('earth-moon-l2', 'courier', 'Pica', 'Night Post');
+  around('earth-moon-l4', 'shuttle', 'Hammock', 'Driftwood', 'Petrel 72');
+  around('earth-moon-l5', 'tug', 'Anvil', 'Tongs', 'Bellows', 'Hob');
+  around('sun-earth-l2', 'tug', 'Icicle', 'Rime');
+  around('sun-mars-l5', 'tug', 'Lamplighter', 'Wick');
+  around('sun-jupiter-l4', 'shuttle', 'Ajax', 'Little Ajax');
+  around('sun-jupiter-l5', 'shuttle', 'Hecuba', 'Cassandra');
+  // Nothing runs from Earth to L2: the Moon is in the way.
+  line('Long Drink', 'freighter', 'moon', 'earth-moon-l1', 1, [40 * 60, 3 * hour], 16 * hour);
+  line('Halfway Mail', 'courier', 'earth', 'earth-moon-l1', 2, [15 * 60, 50 * 60], 12 * hour);
+  line('Bridge Mail', 'courier', 'moon', 'earth-moon-l2', 1.5, [15 * 60, 50 * 60], 6 * hour);
+  line('Slow Sunday', 'freighter', 'earth', 'earth-moon-l4', 0.5, [2 * hour, 6 * hour], 33 * hour);
+  line('Plate and Beam', 'freighter', 'moon', 'earth-moon-l5', 1, [hour, 4 * hour], 27 * hour);
+  line('Shakedown', 'freighter', 'earth-moon-l5', 'earth', 1.5, [hour, 4 * hour], 41 * hour);
+  line('Winter Stores', 'freighter', 'earth', 'sun-earth-l2', 1, [2 * hour, 5 * hour], 55 * hour);
+  line('Nowhere Special', 'freighter', 'mars', 'sun-mars-l5', 1, [3 * hour, 9 * hour], 19 * 24 * hour);
+  line('Wooden Horse', 'freighter', 'jupiter', 'sun-jupiter-l4', 1, [4 * hour, 12 * hour], 70 * 24 * hour);
+  line('Beware of Gifts', 'freighter', 'jupiter', 'sun-jupiter-l5', 1, [4 * hour, 12 * hour], 84 * 24 * hour);
   return runners;
 }
 

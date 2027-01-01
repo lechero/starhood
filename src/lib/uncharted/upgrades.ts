@@ -149,12 +149,13 @@ export function sheet(game: Pick<Game, 'upgrades' | 'equipment'>): Sheet {
 }
 
 /** What a yard of this port will fit of a line next, or why it will not. */
-export function offerOf(game: Pick<Game, 'upgrades'>, town: TownId, id: LineId) {
+export const offerOf = (game: Pick<Game, 'upgrades'>, town: TownId, id: LineId) => offerAt(game, towns[town], id);
+/** The same of any slip: how far its yard goes, and its name. */
+export function offerAt(game: Pick<Game, 'upgrades'>, { yard, name }: { yard: number; name: string }, id: LineId) {
   const line = lines[id];
   const tier = tierOf(game, id);
   if (tier >= 3) return { line, tier, hold: 'Fitted as far as it goes.' };
   const next = (tier + 1) as 1 | 2 | 3;
-  const { yard, name } = towns[town];
   const small = line.dept === 'Operations' || line.dept === 'Engineering';
   const hold =
     yard < next || (yard === 1 && !small)
