@@ -25,7 +25,8 @@ it('folds away with the fan it divides', () => {
 
 it('gives the station one sweep to trade its rings in', () => {
   const sheet = readFileSync(join(__dirname, '../uncharted/berth-menu.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  expect(sheet).toMatch(/\[data-berthed\] \{--sweep:\.\d+s [^;}]+\}/);
+  // It is the pace of all that opens, which motion.css sets.
+  expect(sheet).toContain('[data-berthed] {--sweep:var(--pace-open)}');
   // Reduced motion may still stop it, but no ring sets a time of its own.
   expect(sheet.match(/--sweep:\s*(?!0s)/g)).toHaveLength(1);
 });
