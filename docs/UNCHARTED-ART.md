@@ -211,6 +211,28 @@ node --import tsx scripts/uncharted-kit.ts --from=/path/to/masters --review=/tmp
 - With `--out=/tmp/second-export`, write a second copy for byte comparison. The exporter uses the pinned Sharp encoder with a fixed sequence of quality levels. It refuses missing or undersized masters, the wrong aspect ratio, bad transparency, out-of-bounds buildings, a post that floats above its ground line, a keeper off centre or with the boots at the wrong height, and files that cannot meet their weight.
 - Run `pnpm exec vitest run src/lib/uncharted` after an export. The tests check the art against its table and include dressing in the byte totals. A street falls back to the list of doors if a picture fails in the browser.
 
+## The Ring round the Earth
+
+The Ring is the station in the painting at the foot of the homepage and in its film: one station, all the way round the Earth. In the game it is a model, drawn in the ship view and in Highport's arrival picture.
+
+| What | Where |
+| --- | --- |
+| Height | 7,327 km over the ground, 13,698 km from the middle of the Earth. That is the height of the eight numbered berths, and nothing in the flights, the docking or the saves was moved for it |
+| Great towers | One at each of the eight berths, under a saucer. A bridge leads from its foot to the station |
+| Beside a berth | It passes 3.45 km on the side of the Earth and 2.9 km to the north, so it arches over the station with the Earth behind, as in the painting |
+| The band | 300 m tall and 520 m deep, with a small tower every 10.5 km, and saucers and masts between them |
+| Flights | Of 1,404 flights checked between the Earth and seven ports over two years, at 5 to 100% of her engine, 18 pass through it, and one of the 763 to and from the Moon. Each is through within a few seconds of the flight |
+
+**The launch yard.** A new captain starts at the yard, whose orbit lies in the ecliptic and not over the equator like the berths. Until the captain comes to another berth the Ring is drawn through the yard, and from then on through the berths. No course leads back to the yard, so nobody sees it change.
+
+**Look.** Pale steel in smooth plates, amber windows in the shade under its edge, galleries below, and red lamps on the masts. No blue and no cyan: those belong to the stations at the berths.
+
+**Near and far.** Windows, galleries and houses stand within 21 km, small towers within 95 km, and from about 200 km it is a line with soft edges that never gets thinner than 2.2 pixels. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows are left.
+
+**The view.** At the Earth's berths, and within 120 km of the Ring on the way out and home, the camera looks up at it from below (`ringEye`). `/admiral` has neither the Ring nor that view.
+
+In the arrival picture it runs further back than beside a berth, so that a whole tower shows beside the wheel.
+
 ## Where to edit
 
 | To change | Edit |
@@ -219,6 +241,9 @@ node --import tsx scripts/uncharted-kit.ts --from=/path/to/masters --review=/tmp
 | The dress a port wears | `dressOf` in `port-kit.ts` |
 | A colour of the palette | `palette` in `port-kit.ts`, the style block above, then write the templates again |
 | How a template is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
+| The shape, the windows and the line of the Ring | `src/engine/uncharted/earth-ring.ts` |
+| Where the Ring lies, and the view from below it | `src/engine/uncharted/ring-place.ts` |
+| The Ring in Highport's arrival picture | `ring` in `src/engine/uncharted/port-scene.ts`, then `node --import tsx scripts/uncharted-pictures.ts --only=highport` |
 | A port's places, names and keepers | `src/lib/uncharted/towns.ts` |
 | Local freight and work on the quay | `src/lib/uncharted/street.ts` |
 | The street buttons and name plates | `src/components/uncharted/Street.tsx` and `street.css` |

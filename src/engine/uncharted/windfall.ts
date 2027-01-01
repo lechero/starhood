@@ -21,6 +21,7 @@ import { magpieCradleRig, magpieMetresPerUnit } from '../classes/magpie';
 import { partsGeometry } from '../fitting/mount';
 import { hullGeometry, hullMaterial } from '../hull-material';
 import type { PlayerHull, PlayerHullSpec } from '../player-hull';
+import { makeEarthRing, ringParts } from './earth-ring';
 import { powerUniforms } from '../aurora/power-lights';
 import { classShip, magpieStart } from '../../lib/fitting/class-frames';
 import { loadoutOf } from '../../lib/fitting/locker';
@@ -500,6 +501,7 @@ export const windfallHull: PlayerHullSpec = {
   metres,
   halfBeam,
   pier,
+  ring: makeEarthRing,
   tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
   *parts(moored) {
@@ -514,6 +516,7 @@ export const windfallHull: PlayerHullSpec = {
     // One to each cradle, and one that flies around the pier.
     yield* wrenParts(windfallCradles.length + 1);
     if (pier.parts) yield* pier.parts(moored);
+    yield* ringParts();
   },
 };
 export default windfallHull;

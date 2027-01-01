@@ -68,7 +68,7 @@ export async function take(asked: URLSearchParams) {
     let woken = 0;
     const wake = () => void (woken = performance.now());
     /** Maps arrive in their own time. Wait until nothing has asked for a frame for a while. */
-    async function settled(draw: () => void, patience = 700) {
+    async function settled(draw: () => void, patience = 2500) {
       const began = performance.now();
       wake();
       draw();

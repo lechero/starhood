@@ -25,7 +25,7 @@ const arrival = (name: string, alt: string): Picture => ({
 /** The station from outside, with her at the arm and the world behind. */
 const her = magpie.name;
 const arrivals: Record<TownId, string> = {
-  highport: `${her} at the docking arm of a crowded ring station over the day side of Earth, with a liner nose in at the rim`,
+  highport: `${her} at the docking arm of a crowded wheel station over the day side of Earth, with a liner nose in at the rim, and the Ring going by behind it with one of its great towers`,
   shackleton:
     `${her} at the arm of a tank farm with slipways and the glow of welding behind it, tankers standing off, the grey limb of the Moon below and Earth small above`,
   'phobos-yard': `${her} at the arm of a yard whose slips and lit warehouses stand on a dark moon, with Mars filling the sky behind`,
