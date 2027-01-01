@@ -28,7 +28,7 @@ const tabs: { id: Tab; name: string }[] = [{ id: 'systems', name: 'Systems' }, {
 const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
 
 /**
- * Engineering: her hull as glass with everything the engineer looks after at its own place, and beside it
+ * The engine room: her hull as glass with everything the engineer looks after at its own place, and beside it
  * what is worn, what can be built into her and the bench. It lies over the whole deck.
  */
 export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
@@ -78,7 +78,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   const answer = (choice: HumChoice) => {
     if (run((g) => answerHum(g, choice)) && choice !== 'later') { setPick(undefined); setLook({}); }
   };
-  const close = () => props.ui.setBoard((board) => (board === 'engine' ? undefined : board));
+  const close = () => props.ui.leaveBoard('engine');
   // What was heard at the desk does not come up again outside. The captain has been aft.
   createEffect(() => !!humNews(game()), (news) => { if (news) change(heardHum); });
   // What was said of the last move goes when the next thing happens.
@@ -109,11 +109,11 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   });
 
   return (
-    <dialog ref={dialog} class="uc-desk uc-aft" aria-label="Engineering" onClose={close} onKeyDown={(e) => e.stopPropagation()}>
+    <dialog ref={dialog} class="uc-desk uc-aft" aria-label="Engine room" onClose={close} onKeyDown={(e) => e.stopPropagation()}>
       <header class="uc-desk-bar">
         <button onClick={() => dialog.close()} title="Close · Esc"><Glyph name="left" size={18} /><span>Back</span></button>
         <div>
-          <strong>Engineering</strong>
+          <strong>Engine room</strong>
           <small>{roundsWord(game())}</small>
         </div>
         <p class="uc-aft-stock"><small>In the bunker</small><b>{bunkerWord(game())}</b></p>

@@ -39,12 +39,18 @@ export function plottedDelivery(deck: DeckFrame) {
 
 // What each design of a way station looks like.
 const drawnAt: Partial<Record<Design, string>> = {
-  roadstead: wayPicture('earth-moon-l4'),
+  roadstead: wayPicture('roadstead'),
   bunker: wayPicture('earth-moon-l1'),
   freeyard: wayPicture('earth-moon-l5'),
   torus: wayPicture('torus'),
   deepwatch: wayPicture('earth-moon-l2'),
   raft: wayPicture('sun-jupiter-l5'),
+  collider: wayPicture('earth-moon-l3'),
+  helios: wayPicture('sun-earth-l1'),
+  sunfarm: wayPicture('sun-venus-l4'),
+  shiplot: wayPicture('earth-moon-l4'),
+  mothballs: wayPicture('sun-earth-l4'),
+  hullworks: wayPicture('sun-earth-l5'),
 };
 
 export function stationPicture(stop?: string) {

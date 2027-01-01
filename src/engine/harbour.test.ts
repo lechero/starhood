@@ -7,7 +7,8 @@ import { fix } from '../lib/vessel/track';
 import { callStages, type Sighting, type Stage } from '../lib/vessel/traffic';
 import { fleetKey, fleetPositions, fleetRuns } from './capitals';
 import { facilityKey, facilityPositions } from './facilities';
-import { Harbour } from './harbour';
+import { pointNames, pointShipIds } from '../lib/world/point-ships';
+import { Harbour, musterAt } from './harbour';
 import { chartHarbour } from './harbour-chart';
 import { ShipSession } from './ship-session';
 
@@ -112,6 +113,21 @@ describe('the harbour of the deck', () => {
     const calls = harbour.sightings.filter((seen) => seen.host === 'earth');
     expect(calls.some((seen) => seen.place)).toBe(true);
     for (const seen of calls) expect(named.get('traffic/' + seen.id)).toEqual(project(harbour.from(seen, 'earth')));
+  });
+
+  it('has the ships of the balance points on their runs, in the hulls that are on their pages', () => {
+    const { runners } = deck(J2000, voyageSol).open().schedule;
+    for (const id of pointShipIds)
+      for (const name of pointNames[id] ?? [])
+        expect(runners.find((runner) => runner.name === name)?.craft, name).toBe(id);
+    // A name is one ship's, so that nobody gets a hull by accident.
+    const named = runners.map((runner) => runner.name);
+    expect(named.filter((name, i) => named.indexOf(name) !== i)).toEqual([]);
+  });
+
+  it('has the Still Watch at every balance point', () => {
+    const { runners } = deck(J2000, voyageSol).open().schedule;
+    for (const { id } of lagrangePoints) expect(musterAt(id, runners).police, id).toBeGreaterThan(0);
   });
 
   it('plans the same traffic whenever the deck is opened', () => {

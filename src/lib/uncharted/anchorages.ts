@@ -3,14 +3,28 @@ import type { MassProfile } from '../flight/fuel';
 import { beltReach } from '../flight/belt-reaches';
 import { lagrangePoint, type BuoyedPoint } from '../flight/lagrange';
 import { burnOf, leg } from './legs';
+import { have, type HullId } from './old-hulls';
 import { towns, townOn } from './towns';
-import type { Game, TownId } from './types';
+import type { Game, GoodsId, TownId } from './types';
 import { sheet } from './upgrades';
 
-// The way stations at the balance points. Nobody lives there, so there is no
-// town, no market and no job board, and mooring is free. What they sell is
-// what a ship on her way needs: fuel, stores and, at the yards, work on the
-// hull. The counter itself is in way-station.ts.
+// The way stations at the balance points. There is no town, no exchange and no
+// job board, and mooring is free. All of them sell what a ship on her way
+// needs: fuel and stores. Some have a trade of their own besides: a slip
+// (way-station.ts), a counter for a few goods (way-trade.ts), a laboratory
+// (labs.ts), old ships for sale, or a hull works (old-ships.ts).
+
+/** Goods by the pod: the price, how many pods every ten days, and the reason in a word. */
+type Shelf = Partial<Record<GoodsId, [price: number, pods: number, why: string]>>;
+export interface Dealer {
+  name: string;
+  /** What the dealer says of the whole lot. */
+  word: string;
+  /** Ships on offer at a time, the classes among them, and what they ask of the usual price. */
+  ships: number;
+  hulls: readonly HullId[];
+  asks: number;
+}
 
 export interface Anchorage {
   /** What she finds there, in two or three words. */
@@ -25,6 +39,13 @@ export interface Anchorage {
   yard: 0 | 1 | 2;
   /** The ports she can go on to from here. */
   ports: TownId[];
+  sells?: Shelf;
+  buys?: Shelf;
+  /** What the laboratory here looks into. */
+  lab?: string;
+  dealer?: Dealer;
+  /** What the hull works asks of the usual price. */
+  works?: number;
   /** Other stations on the way to one, where the nearest port may be a year off. */
   next?: string[];
 }
@@ -48,14 +69,40 @@ const table: Record<string, Anchorage> = {
     provisionsPerHeadDay: 3,
     yard: 0,
     ports: ['shackleton', 'highport'],
+    lab: 'the quiet sky',
+    buys: {
+      optics: [246, 4, 'the big mirror'],
+      cells: [222, 4, 'two weeks of shadow'],
+    },
+  },
+  'earth-moon-l3': {
+    role: 'Collider',
+    word: 'They send two specks round a track of 136 km until they crash. I asked who pays for the specks.',
+    fuelPerTonne: 76,
+    provisionsPerHeadDay: 3,
+    yard: 0,
+    ports: ['highport', 'shackleton'],
+    lab: 'what matter is made of',
+    buys: {
+      optics: [262, 6, 'the detectors'],
+      cells: [236, 6, 'the magnets'],
+      pgm: [2_560, 2, 'targets'],
+    },
   },
   'earth-moon-l4': {
-    role: 'Mooring field',
-    word: 'Buoys, hammocks and dust. We can lie here as long as we like, and nobody sends a bill.',
+    role: 'Used ships',
+    word: 'Buoys, hammocks and a man who sells ships. Count your fingers after you shake his hand.',
     fuelPerTonne: 68,
     provisionsPerHeadDay: 2,
     yard: 0,
     ports: ['shackleton', 'highport'],
+    dealer: {
+      name: 'Honest Ozan',
+      word: 'Every one of them flew here by herself, Captain. Most of the way.',
+      ships: 3,
+      hulls: ['mule', 'pelican', 'starling', 'mule', 'ox'],
+      asks: 1.1,
+    },
   },
   'earth-moon-l5': {
     role: 'Shipyard',
@@ -65,6 +112,21 @@ const table: Record<string, Anchorage> = {
     repair: 7,
     yard: 2,
     ports: ['shackleton', 'highport'],
+    works: 1,
+  },
+  'sun-earth-l1': {
+    role: 'Sun observatory',
+    word: 'They watch the Sun in shifts, as if it might leave. Wear the good glasses, Captain.',
+    fuelPerTonne: 70,
+    provisionsPerHeadDay: 3,
+    yard: 0,
+    ports: ['highport', 'shackleton'],
+    lab: 'the weather on the Sun',
+    buys: {
+      optics: [254, 6, 'the telescopes'],
+      ceramics: [248, 6, 'the sunshade'],
+      filters: [190, 4, 'forty people and a cat'],
+    },
   },
   'sun-earth-l2': {
     role: 'Tank farm',
@@ -73,6 +135,54 @@ const table: Record<string, Anchorage> = {
     provisionsPerHeadDay: 3,
     yard: 0,
     ports: ['highport', 'shackleton'],
+  },
+  'sun-earth-l4': {
+    role: 'Old fleet',
+    word: 'Four hundred ships, and not a light on. They sell them by the row, so bring a list.',
+    fuelPerTonne: 84,
+    provisionsPerHeadDay: 4,
+    yard: 0,
+    ports: everywhere,
+    dealer: {
+      name: 'The Receivers',
+      word: 'Three lines went broke, and this is what they left. No returns, no questions, no lamps.',
+      ships: 5,
+      hulls: ['cathedral', 'ox', 'pelican', 'starling', 'mule', 'ox', 'cathedral'],
+      asks: 0.8,
+    },
+  },
+  'sun-earth-l5': {
+    role: 'Hull works',
+    word: 'An old hull goes in at one end, and something useful comes out at the other. I’m staying in the middle of the ship.',
+    fuelPerTonne: 72,
+    provisionsPerHeadDay: 3,
+    repair: 6,
+    yard: 2,
+    ports: everywhere,
+    works: 0.85,
+    sells: { metals: [84, 16, 'cut from old hulls'] },
+    buys: {
+      machinery: [318, 8, 'the cutters wear out'],
+      cells: [232, 6, 'the cranes'],
+    },
+  },
+  'sun-venus-l4': {
+    role: 'Farm',
+    word: 'The Sun never sets here. The beans have given up waiting for the night, and so have I.',
+    fuelPerTonne: 82,
+    provisionsPerHeadDay: 1,
+    yard: 0,
+    ports: everywhere,
+    lab: 'what grows in this light',
+    sells: {
+      food: [44, 24, 'picked this morning'],
+      filters: [80, 8, 'woven from the stalks'],
+    },
+    buys: {
+      ice: [236, 12, 'the roots drink'],
+      hydrate: [186, 8, 'the roots drink'],
+      basalt: [94, 8, 'it makes good soil'],
+    },
   },
   'sun-mars-l5': {
     role: 'Yard and tanks',
@@ -152,13 +262,33 @@ const stops = new Map<string, WayStation>(
 );
 export const wayStations = [...stops.values()];
 export const wayStation = (world: string | undefined) => (world === undefined ? undefined : stops.get(world));
-/** The picture of a way station. They are renders of the models in lagrange-modules.ts, and the wheel has one for itself. */
+/** The picture of a way station. They are renders of the models in lagrange-modules.ts and lagrange-works.ts. The wheel and the mooring field have one for themselves. */
 export const wayPicture = (id: string) => '/uncharted/way/' + id + '.webp';
-export const wayPictures = [...stops.keys(), 'torus'].map(wayPicture);
+export const wayPictures = [...stops.keys(), 'torus', 'roadstead'].map(wayPicture);
+const ours = new Map<string, WayStation>();
+/** A way station with the prices it asks of us. What works for us out there makes some of them lower. */
+export function stopFor(game: Pick<Game, 'at' | 'oldShips'>, world: string | undefined): WayStation | undefined {
+  const stop = wayStation(world);
+  if (!stop || !game.oldShips?.length) return stop;
+  const [tender, garden, dock] = [have(game, 'tanker'), have(game, 'greenhouse'), have(game, 'drydock')];
+  if (!tender && !garden && !dock) return stop;
+  const key = [stop.id, tender, garden, dock].join();
+  let mine = ours.get(key);
+  if (!mine) {
+    mine = {
+      ...stop,
+      ...(tender && { fuelPerTonne: Math.round(stop.fuelPerTonne * 0.75) }),
+      ...(garden && { provisionsPerHeadDay: Math.ceil(stop.provisionsPerHeadDay / 2) }),
+      ...(dock && stop.repair && { repair: Math.ceil(stop.repair / 2) }),
+    };
+    ours.set(key, mine);
+  }
+  return mine;
+}
 /** Where a flight from this world is paid for: at its port, or at the way station. */
-export const ratesAt = (world: string) => townOn(world) ?? wayStation(world);
+export const ratesAt = (game: Game, world: string) => townOn(world) ?? stopAt(game, world);
 
-type Berthed = Pick<Game, 'inPort' | 'world' | 'belt' | 'at'>;
+type Berthed = Pick<Game, 'inPort' | 'world' | 'belt' | 'at' | 'oldShips'>;
 /** The fuel tender a company keeps at a reach of the belt, once one has come out. */
 export function tenderAt(game: Pick<Game, 'belt' | 'at'>, world: string | undefined): WayStation | undefined {
   const reach = beltReach(world), tender = reach && game.belt?.tenders[reach.id];
@@ -170,11 +300,11 @@ export function tenderAt(game: Pick<Game, 'belt' | 'at'>, world: string | undefi
   };
 }
 /** Where she could fill up at a place without a port: a way station, or a tender that lies there by now. */
-export const stopAt = (game: Pick<Game, 'belt' | 'at'>, world: string | undefined) => wayStation(world) ?? tenderAt(game, world);
+export const stopAt = (game: Pick<Game, 'belt' | 'at' | 'oldShips'>, world: string | undefined) => stopFor(game, world) ?? tenderAt(game, world);
 /** The way station or the tender she lies at now. */
 export const mooredAt = (game: Berthed) => (game.inPort ? stopAt(game, game.world) : undefined);
 /** A reach of the belt with nothing in it but buoys: no fuel, no stores, nobody to ask. */
-export const darkAt = (game: Pick<Game, 'belt' | 'at'>, world: string | undefined) => !!beltReach(world) && !stopAt(game, world);
+export const darkAt = (game: Pick<Game, 'belt' | 'at' | 'oldShips'>, world: string | undefined) => !!beltReach(world) && !stopAt(game, world);
 
 /** What a place on the chart is called: a balance point by its own name, a world by that of its id. */
 export const spotName = (id: string) => wayStation(id)?.name ?? beltReach(id)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);

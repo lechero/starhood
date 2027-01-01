@@ -42,6 +42,8 @@ export interface CourseAsk {
   fuelKg: number;
   /** Time at the berth when the captain has scheduled a future departure. */
   wait?: number;
+  /** The voyage second of the burn, whether she waits for it by choice or for her place in the orbit. */
+  burn?: number;
   start?: number;
   drive?: number;
 }
@@ -106,6 +108,8 @@ export interface GameFacts {
   withShip?: boolean;
   /** Executing transfer only. A draft or a rehearsal never changes passage. */
   transfer?: { origin: string; target: string; drive: number; start: number; arrival: number; course?: Course };
+  /** While she waits for a burn she has committed to: the second it begins. */
+  leaves?: number;
   fuel: number;
   /** How far she is from the Sun, in AU. */
   au: number;

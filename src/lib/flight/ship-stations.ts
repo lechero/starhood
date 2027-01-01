@@ -93,11 +93,11 @@ export const designs = {
     role: 'Modular cargo racks and transfer berths for freighters.',
     modules: ['containers', 'solar'],
   },
-  // The six that only make sense where nothing pulls: see lagrange.ts.
+  // These only make sense where nothing pulls: see lagrange.ts.
   roadstead: {
     name: 'Mooring field',
     role: 'Long-stay berths for ships between owners, cargoes and launch windows.',
-    modules: ['moorings', 'solar'],
+    modules: ['moorings', 'solar', 'watchhouse'],
   },
   bunker: {
     name: 'Filling station',
@@ -107,12 +107,12 @@ export const designs = {
   freeyard: {
     name: 'Free-space yard',
     role: 'An open frame for hulls too big to build round a world. It mends small ones too.',
-    modules: ['frame', 'solar'],
+    modules: ['frame', 'solar', 'watchhouse'],
   },
   torus: {
     name: 'Torus',
     role: 'A wheel a mile across with farms under glass, lit by its own mirror.',
-    modules: ['torus', 'mirror'],
+    modules: ['torus', 'mirror', 'watchhouse'],
   },
   deepwatch: {
     name: 'Deep relay',
@@ -123,6 +123,36 @@ export const designs = {
     name: 'Raft town',
     role: 'Old hulls lashed together until somebody opened a canteen.',
     modules: ['raft', 'solar'],
+  },
+  collider: {
+    name: 'Collider hall',
+    role: 'Two beams cross in a detector ten decks high. The ring that feeds them goes on to the next hall.',
+    modules: ['injector', 'detector'],
+  },
+  helios: {
+    name: 'Sun observatory',
+    role: 'Telescopes that look at the Sun past a black disc, and radiators to stay cool behind it.',
+    modules: ['radiators', 'heliographs'],
+  },
+  sunfarm: {
+    name: 'Sunflower farm',
+    role: 'Glasshouses set out like the seeds of a sunflower, so that none stands in the light of another.',
+    modules: ['sunflower', 'packhouse'],
+  },
+  shiplot: {
+    name: 'Used ships',
+    role: 'Old ships on a jetty with a price on each, and a cabin with the lights on.',
+    modules: ['forecourt', 'solar', 'watchhouse'],
+  },
+  mothballs: {
+    name: 'Laid-up fleet',
+    role: 'Row upon row of hulls with their lamps out and their bells capped, waiting for a buyer.',
+    modules: ['rows'],
+  },
+  hullworks: {
+    name: 'Hull works',
+    role: 'An old hull goes in at one end, is cut open in the middle, and comes out as something else.',
+    modules: ['cutters', 'solar'],
   },
   buoy: {
     name: 'Survey buoy',
@@ -216,10 +246,16 @@ const networks: Record<string, Network> = {
 // what the place is there for.
 const pointSlots: Record<string, Design[]> = {
   'earth-moon-l1': ['bunker', 'roadstead', 'bunker', 'bunker', 'torus', 'bunker', 'bunker', 'terminal'],
-  'earth-moon-l2': ['deepwatch', 'roadstead', 'relay', 'deepwatch', 'bunker', 'habitat', 'deepwatch', 'roadstead'],
-  'earth-moon-l4': ['roadstead', 'roadstead', 'raft', 'roadstead', 'bunker', 'roadstead', 'roadstead', 'rescue'],
-  'earth-moon-l5': ['freeyard', 'torus', 'freeyard', 'foundry', 'roadstead', 'freeyard', 'bunker', 'torus'],
-  'sun-earth-l2': ['bunker', 'deepwatch', 'bunker', 'roadstead', 'bunker', 'deepwatch', 'bunker', 'research'],
+  'earth-moon-l2': ['deepwatch', 'roadstead', 'relay', 'deepwatch', 'bunker', 'research', 'deepwatch', 'roadstead'],
+  // One ring runs through all eight of these: see collider-ring.ts.
+  'earth-moon-l3': ['collider', 'collider', 'collider', 'collider', 'collider', 'collider', 'collider', 'collider'],
+  'earth-moon-l4': ['shiplot', 'roadstead', 'shiplot', 'roadstead', 'bunker', 'shiplot', 'raft', 'rescue'],
+  'earth-moon-l5': ['freeyard', 'torus', 'hullworks', 'foundry', 'roadstead', 'freeyard', 'bunker', 'torus'],
+  'sun-earth-l1': ['helios', 'research', 'helios', 'torus', 'helios', 'relay', 'helios', 'habitat'],
+  'sun-earth-l2': ['bunker', 'deepwatch', 'bunker', 'roadstead', 'bunker', 'deepwatch', 'bunker', 'collider'],
+  'sun-earth-l4': ['mothballs', 'mothballs', 'shiplot', 'mothballs', 'raft', 'mothballs', 'mothballs', 'shiplot'],
+  'sun-earth-l5': ['hullworks', 'freeyard', 'hullworks', 'mothballs', 'hullworks', 'bunker', 'hullworks', 'raft'],
+  'sun-venus-l4': ['sunfarm', 'sunfarm', 'torus', 'sunfarm', 'bunker', 'sunfarm', 'terminal', 'sunfarm'],
   'sun-mars-l5': ['freeyard', 'bunker', 'raft', 'roadstead', 'bunker', 'freeyard', 'roadstead', 'relay'],
   'sun-jupiter-l4': ['raft', 'bunker', 'raft', 'roadstead', 'deepwatch', 'raft', 'bunker', 'raft'],
   'sun-jupiter-l5': ['raft', 'bunker', 'roadstead', 'raft', 'freeyard', 'raft', 'bunker', 'raft'],

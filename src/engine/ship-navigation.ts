@@ -106,7 +106,17 @@ export type ProximityMark = {
   name: string;
   distance: string;
   station: boolean;
-  orbital?: { opacity: number; picked: boolean; size: number; color: string; fix: Point };
+  orbital?: {
+    opacity: number;
+    picked: boolean;
+    size: number;
+    color: string;
+    fix: Point;
+    /** Marked by a sign of its own, where no hull is drawn. */
+    glyph?: 'station' | 'world' | 'star' | 'own';
+    /** She lies under the level of the plot: the line up to it is broken. */
+    below?: boolean;
+  };
 };
 
 type Point = { x: number; y: number };
@@ -149,6 +159,36 @@ function* openChoices(side: number, minor: boolean): Generator<BearingSlot> {
         for (const scale of [1.19, 1.36, 0.78]) yield [scale, side * row, (turn * TAU) / 24];
 }
 
+/** What stands for a thing that has no hull of its own on the plot. */
+function drawGlyph(ctx: CanvasRenderingContext2D, glyph: 'station' | 'world' | 'star' | 'own', { x, y }: Point, size: number, color: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  if (glyph === 'station') {
+    // A hub between two wings, as the stations are marked on the rim.
+    ctx.rect(-3.5, -3.5, 7, 7);
+    for (const side of [-1, 1]) ctx.rect(side * 7 - 2, -2.5, 4, 5);
+    ctx.fill();
+  } else if (glyph === 'world' || glyph === 'star') {
+    // A world has its own globe in there, in the scene under the ink.
+    if (glyph === 'star') {
+      ctx.arc(0, 0, size * 0.6, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+    }
+    ctx.arc(0, 0, size, 0, TAU);
+    ctx.stroke();
+  } else {
+    for (const [dx, dy] of [[0, -size * 0.85], [size * 0.75, size * 0.7], [0, size * 0.3], [-size * 0.75, size * 0.7]])
+      ctx.lineTo(dx, dy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawProximity(
   ctx: CanvasRenderingContext2D,
   s: DeckStatus,
@@ -159,7 +199,13 @@ export function drawProximity(
   tracks: ProximityMark[],
   vectors: boolean,
   // `open` in open space: the ink of the worlds, and Aurora while another ship is followed.
-  layers: ScopeInk & { tracks: boolean; open?: { ink: number; flag?: DeckStatus } },
+  // `plot` while the contacts stand where they are, within the rim: the room her own hull takes in the
+  // middle, and what the plot marks itself and so has no bearing on the rim.
+  layers: ScopeInk & {
+    tracks: boolean;
+    open?: { ink: number; flag?: DeckStatus };
+    plot?: { core: number; shows: (id: string) => boolean };
+  },
   hullRadius = 0,
   reserved?: Omit<MapHit, 'id'>[],
 ) {
@@ -251,9 +297,9 @@ export function drawProximity(
     }
   }
   const hits: MapHit[] = [];
-  const { open } = layers;
+  const { open, plot } = layers;
   const contactAlpha = open ? opacity * open.ink : bearingAlpha;
-  const contacts = open
+  const bearings = open
     ? contactAlpha
       ? openContacts(s, compact ? 2 : 5, open.flag)
       : []
@@ -262,6 +308,7 @@ export function drawProximity(
       : combined
         ? proximityContacts(s).filter((c) => !c.target)
         : [];
+  const contacts = plot ? bearings.filter((c) => !plot.shows(c.id)) : bearings;
   ctx.globalAlpha = tactical;
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
@@ -269,7 +316,7 @@ export function drawProximity(
       const d = t.orbital ? t.orbital.size * 1.2 + 4 : 18;
       return { x: t.x, y: t.y, w: d, h: d };
     }),
-    { x: 0, y: 0, w: r * 0.77, h: r * 0.59 },
+    plot ? { x: 0, y: 0, w: plot.core, h: plot.core * 0.7 } : { x: 0, y: 0, w: r * 0.77, h: r * 0.59 },
     ...contacts.map((c) => ({ ...point(c.yaw), w: c.target ? 21 : 10, h: c.target ? 21 : 10 })),
   ];
   const legal = (b: MapHit) =>
@@ -297,7 +344,9 @@ export function drawProximity(
         dy = orbital.fix.y - y;
       const gap = Math.hypot(dx, dy);
       if (gap > size + 3) {
+        if (orbital.below) ctx.setLineDash([3, 3]);
         line(orbital.fix, { x: x + (dx * size) / gap, y: y + (dy * size) / gap }, color + '85');
+        ctx.setLineDash([]);
         dot(orbital.fix, 1.6, color);
       }
       // Clear any dial ticks behind the model on the WebGL canvas.
@@ -308,14 +357,17 @@ export function drawProximity(
       ctx.fillStyle = '#000';
       ctx.fill();
       ctx.restore();
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, TAU);
-      ctx.strokeStyle = '#07080baa';
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
+      if (orbital.glyph) drawGlyph(ctx, orbital.glyph, mark, size, color);
+      else {
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, TAU);
+        ctx.strokeStyle = '#07080baa';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
       if (orbital.picked) pickedMark(ctx, mark, size + 5);
     } else if (!covered)
       for (const dx of [-1, 1])

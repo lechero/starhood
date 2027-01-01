@@ -234,6 +234,9 @@ export const STEEL_FRAGMENT = /* glsl */ `
   uniform float dim, haze;
   // Something that burns near by: where, and how bright.
   uniform vec4 torch;
+#ifdef PLATED
+  uniform float heat;
+#endif
 #ifdef FIELD
   // Her sensors: where she is, and how far the wave has run. How strong it is.
   uniform vec4 pulse;
@@ -269,8 +272,14 @@ export const STEEL_FRAGMENT = /* glsl */ `
   ${NOISE}
   void main() {
     vec3 n = normalize(vNormal), eye = normalize(-vAt), base = vTint;
+#ifdef PLATED
+    // Drawn from both sides: the light falls on the one that is seen.
+    if (!gl_FrontFacing) n = -n;
+#endif
     float part = vPart, glow = vGlow;
 #ifdef PLATED
+    // The bed in each of her drive bells is only hot while she burns.
+    base = mix(base, base * vec3(.16, .3, .4), step(10.6, vHere.z) * step(.3, glow) * (1. - heat));
     // The seams between her plates, where the game has them too: staggered strakes.
     vec2 st = vec2(vHere.z + .21 * abs(vHere.x), abs(vHere.x) - vHere.y * .82) / vec2(.9, .42);
     st.x += floor(st.y) * .413;

@@ -9,6 +9,7 @@ import { jdFromUnixMs } from '../astro/time';
 import { openGame, readGame } from './save';
 import { beltReach } from '../flight/belt-reaches';
 import { stopAt } from './anchorages';
+import { awaits } from './old-ships';
 import { beltField } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
@@ -61,7 +62,7 @@ function open(saved: unknown): Game {
 /** A world in the list of destinations: its port town, the claims held there and whether a job is bound for it. */
 function place(game: Game, world: string) {
   const stop = stopAt(game, world), reach = beltReach(world);
-  if (stop) return { note: stop.role + ' · fuel ' + stop.fuelPerTonne + ' cr/t', wanted: false };
+  if (stop) return { note: stop.role + ' · fuel ' + stop.fuelPerTonne + ' cr/t', wanted: !!awaits(game, stop.id) };
   if (reach) return { note: 'No fuel · ' + reach.designation, wanted: false };
   const town = townOn(world);
   const held = game.deeds.filter((deed) => siteOf(deed.site)?.near === world).map((deed) => siteOf(deed.site)!.name);

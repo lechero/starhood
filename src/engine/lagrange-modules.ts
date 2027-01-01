@@ -1,6 +1,7 @@
 import { TAU } from '../lib/astro/constants';
 import { hasModule, type Port } from '../lib/flight/ship-stations';
-import type { P, StationKit } from './station-kit';
+import { field, fieldBerths } from './moored-ships';
+import { strobe, torch, type P, type StationKit } from './station-kit';
 
 // What people build where nothing pulls. A station round a world has to fit
 // its orbit; at a balance point there is room, and no weight to carry, so these
@@ -35,98 +36,16 @@ const scatter = (n: number) => {
   return x - Math.floor(x);
 };
 
-type Craft = 'freighter' | 'tanker' | 'liner' | 'tug' | 'hulk';
-/** A ship that lies at a mooring, her bow along +Y (`way` 1) or -Y. */
-function craft(k: StationKit, at: P, kind: Craft, way: 1 | -1, trim: number, size = 1) {
-  const y = (d: number) => at[1] + d * way * size;
-  const p = (x: number, d: number, z: number): P => [at[0] + x * size, y(d), at[2] + z * size];
-  const pod = (d: number, w: number, tall: number, h: number, tone: number, x = 0, z = 0) =>
-    k.pod(...p(x, d, z), w * size, tall * size, h * size, tone, { round: 0.55 });
-  const lights = (d: number, w: number, h: number) =>
-    k.box(...p(0, d, 0), w * size, 1.2 * size, h * size, warm, 0, 1.3);
-  const bell = (x: number, d: number, r: number) => {
-    const n = r * size;
-    k.lathe(
-      p(x, d, 0),
-      [0, -way, 0],
-      [
-        [n * 0.45, 0, steel, 0],
-        [n * 0.6, n * 0.5],
-        [n, n * 1.5],
-        [n * 0.9, n * 1.5, rubber, 0],
-        [0, n * 0.4],
-      ],
-      steel,
-      {
-        steps: k.seg(10, 5),
-      },
-    );
-  };
-  const hull = (
-    x: number,
-    d: number,
-    r: number,
-    span: number,
-    tone: number,
-    o: { head?: number; cells?: typeof decks } = {},
-  ) => k.capsule(p(x, d, 0), 'y', r * size, span * size, tone, o);
-  if (kind === 'freighter') {
-    k.tube(p(0, -17, 0), p(0, 15, 0), 1.5 * size, steel, { sides: 5 });
-    for (let i = 0; i < 4; i++)
-      for (const s of sides)
-        k.box(
-          ...p(s * 3.6, -9 + i * 6.6, 0),
-          6 * size,
-          5.8 * size,
-          7.4 * size,
-          [trim, alloy, blue, rust][(i + (s + 1)) % 4],
-        );
-    pod(18.5, 7, 8, 7, white);
-    lights(20, 7.3, 5.4);
-    pod(-17, 8, 6, 8, dark);
-    bell(0, -20, 3.4);
-  } else if (kind === 'tanker') {
-    for (let i = 0; i < 3; i++) k.ball(...p(0, -9 + i * 10.4, 0), 5.7 * size, i === 1 ? trim : white);
-    k.tube(p(0, -18, 0), p(0, 18, 0), 1.3 * size, steel, { sides: 5 });
-    pod(19, 6, 6, 6, alloy);
-    lights(20, 6.3, 4.4);
-    bell(0, -17, 3.6);
-  } else if (kind === 'liner') {
-    hull(0, 0, 4.8, 40, white, { head: 1.5, cells: decks });
-    k.collar(p(0, 4, 0), 'y', 4.8 * size, 1.3 * size, 0.5 * size, trim);
-    for (const s of sides) {
-      hull(s * 6.6, -11, 1.9, 14, dark, { head: 1 });
-      bell(s * 6.6, -18, 2.2);
-    }
-  } else if (kind === 'tug') {
-    pod(3, 9, 11, 9, trim);
-    lights(6, 9.3, 6);
-    for (const s of sides) {
-      hull(s * 6.6, -3, 3, 13, alloy, { head: 0.7 });
-      bell(s * 6.6, -9, 3.3);
-    }
-  } else {
-    // Laid up: lamps out, sheeted down, waiting for an owner.
-    hull(0, 0, 5.2, 36, olive, { head: 0.8 });
-    for (const d of [-11, -4, 3, 10]) k.collar(p(0, d, 0), 'y', 5.2 * size, 0.7 * size, 0.5 * size, rubber);
-    pod(14, 6, 7, 5, steel, 0, 4);
-    bell(0, -18, 3);
-  }
-}
-
 /** A mooring field: fingers off a long pier, and ships nose to tail along both faces. */
 function moorings(port: Port, k: StationKit) {
   const trim = port.color;
-  const first = 346,
-    pitch = 92,
-    fingers = 4;
+  const { first, pitch, fingers } = field;
   const end = first + pitch * (fingers - 1) + 30;
   k.truss([0, 300, 0], [0, end, 0], 24, steel, { bays: 15 });
   k.tube([0, 296, 0], [0, end + 4, 0], 7.5, alloy, { sides: k.seg(14), caps: true });
   k.ball(0, end + 12, 0, 9, trim);
   k.tube([0, end + 18, 0], [0, end + 50, 0], 1.4, white, { sides: 5, r2: 0.5 });
-  k.ball(0, end + 51, 0, 3, red, 2);
-  const kinds: Craft[] = ['freighter', 'tanker', 'hulk', 'freighter', 'liner', 'tug'];
+  k.ball(0, end + 51, 0, 3, red, strobe(0.5));
   for (let i = 0; i < fingers; i++) {
     const y = first + i * pitch;
     k.pod(0, y, 0, 34, 20, 34, i % 2 ? white : trim, { round: 0.35 });
@@ -134,30 +53,14 @@ function moorings(port: Port, k: StationKit) {
     for (const s of sides) {
       k.truss([s * 14, y, 0], [s * 196, y, 0], 9, blue, { bays: 13 });
       k.tube([s * 14, y, 0], [s * 198, y, 0], 2.2, white, { sides: 6, caps: true });
-      k.ball(s * 201, y, 0, 2.6, s > 0 ? green : red, 2);
-      for (let j = 0; j < 3; j++) {
-        const x = s * (60 + j * 56);
-        for (const face of sides) {
-          const n = i * 16 + j * 4 + (s + 1) + (face + 1) / 2;
-          const taken = scatter(n + port.slot! * 7.3) < 0.66;
-          const z = face * 23;
-          // Two fenders and a lamp: red for taken, green for free.
-          for (const e of sides) k.tube([x + e * 6, y, face * 3], [x + e * 6, y, face * 12], 0.9, alloy, { sides: 4 });
-          k.box(x, y, face * 12.4, 17, 3, 1.4, dark);
-          k.ball(x + 11, y, face * 13, 1.6, taken ? red : green, 1.9);
-          if (!taken) continue;
-          const kind = kinds[Math.floor(scatter(n * 3.1 + 2) * kinds.length)];
-          craft(
-            k,
-            [x, y + (scatter(n + 40) - 0.5) * 8, z],
-            kind,
-            scatter(n + 9) > 0.3 ? 1 : -1,
-            scatter(n + 5) > 0.5 ? trim : rust,
-            1.55,
-          );
-        }
-      }
+      k.ball(s * 201, y, 0, 2.6, s > 0 ? green : red, strobe(i / 4));
     }
+  }
+  for (const { x, y, face, ship } of fieldBerths(port.slot!)) {
+    // Two fenders and a lamp: red for taken, green for free. Who lies there is in moored-ships.ts.
+    for (const e of sides) k.tube([x + e * 6, y, face * 3], [x + e * 6, y, face * 12], 0.9, alloy, { sides: 4 });
+    k.box(x, y, face * 12.4, 17, 3, 1.4, dark);
+    k.ball(x + 11, y, face * 13, 1.6, ship ? red : green, 1.9);
   }
 }
 
@@ -319,7 +222,7 @@ function frame(port: Port, k: StationKit) {
     k.truss(around(34, a, 306), around(R, a, 338), 12, steel, { bays: 8 });
     k.truss(around(R, a, 326), around(R, a, 652), 15, blue, { bays: 16 });
     k.tube(around(R + 9, a, 330), around(R + 9, a, 648), 1.8, amber, { sides: 5 });
-    k.ball(...around(R, a, 660), 3.2, red, 2);
+    k.ball(...around(R, a, 660), 3.2, red, strobe(a / TAU));
     k.pod(...around(R, a, 655), 20, 7, 20, trim, { angle: a, round: 0.5 });
   }
   rings.forEach((y, j) => {
@@ -378,6 +281,20 @@ function frame(port: Port, k: StationKit) {
       { sides: 3 },
     );
   }
+  // Torches at work along the ribs.
+  for (let i = 0; i < 9; i++) {
+    const y = 500 + ((i * 67) % 140),
+      t = i * 2.4,
+      [w, h] = beam(y);
+    k.ball(
+      w * 1.03 * Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** 0.72,
+      y,
+      h * 1.03 * Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** 0.85,
+      2,
+      0xcfeaff,
+      torch(i * 0.31),
+    );
+  }
   // Decks and tanks still open to space.
   k.capsule([0, 540, 0], 'y', 15, 74, alloy, { head: 0.7 });
   for (const s of sides) k.capsule([s * 21, 528, 0], 'y', 7, 50, amber, { head: 0.8 });
@@ -417,25 +334,28 @@ function torus(port: Port, k: StationKit) {
   const at = (grow: number, a: number): number[] => [R + (r + grow) * Math.cos(a), y + (r + grow) * Math.sin(a)];
   const arc = (from: number, to: number, n: number, grow = 0) =>
     Array.from({ length: n + 1 }, (_, i) => at(grow, from + ((to - from) * i) / n));
-  const sectors = 18;
-  const span = TAU / sectors;
-  for (let i = 0; i < sectors; i++) {
-    const o = { start: i * span, sweep: span, steps: k.seg(7, 3), crease: 4 };
-    const plate = i % 3 === 1 ? trim : i % 2 ? white : alloy;
-    // The floor faces out, the two walls carry windows, the roof is a garden.
-    k.lathe([0, 0, 0], 'y', arc(-1.05, 1.05, 8), plate, o);
-    for (const s of sides) {
-      const wall = arc(s * 1.05, s * 1.95, 3);
-      k.lathe([0, 0, 0], 'y', s > 0 ? wall : wall.reverse(), plate, { ...o, glow: -1, cells: decks });
+  // Ten turns in twelve minutes: half a gravity on the floor.
+  k.turning(10, () => {
+    const sectors = 18;
+    const span = TAU / sectors;
+    for (let i = 0; i < sectors; i++) {
+      const o = { start: i * span, sweep: span, steps: k.seg(7, 3), crease: 4 };
+      const plate = i % 3 === 1 ? trim : i % 2 ? white : alloy;
+      // The floor faces out, the two walls carry windows, the roof is a garden.
+      k.lathe([0, 0, 0], 'y', arc(-1.05, 1.05, 8), plate, o);
+      for (const s of sides) {
+        const wall = arc(s * 1.05, s * 1.95, 3);
+        k.lathe([0, 0, 0], 'y', s > 0 ? wall : wall.reverse(), plate, { ...o, glow: -1, cells: decks });
+      }
+      k.lathe([0, 0, 0], 'y', arc(1.95, TAU - 1.95, 8), i % 3 ? leaf : 0x3c8fb0, { ...o, glow: i % 3 ? 0.5 : 0.36 });
+      k.lathe([0, 0, 0], 'y', arc(0, TAU, k.seg(20, 10), 1.6), i % 3 ? steel : dark, {
+        start: i * span - 0.011,
+        sweep: 0.022,
+        steps: 1,
+        crease: 4,
+      });
     }
-    k.lathe([0, 0, 0], 'y', arc(1.95, TAU - 1.95, 8), i % 3 ? leaf : 0x3c8fb0, { ...o, glow: i % 3 ? 0.5 : 0.36 });
-    k.lathe([0, 0, 0], 'y', arc(0, TAU, k.seg(20, 10), 1.6), i % 3 ? steel : dark, {
-      start: i * span - 0.011,
-      sweep: 0.022,
-      steps: 1,
-      crease: 4,
-    });
-  }
+  });
   // Slag ballast on the outside takes the radiation. It does not turn with the rest.
   for (const d of [-15, 15]) k.hoop(R + r + 8, y + d, 5, dark, 0, 6);
   k.hoop(R + r + 9, y, 4, steel, 0, 6);
@@ -458,14 +378,17 @@ function torus(port: Port, k: StationKit) {
     white,
     { cells: decks },
   );
-  for (let i = 0; i < 6; i++) {
-    const a = (TAU * i) / 6;
-    k.tube(around(38, a, y), around(R - r + 1, a, y), 7.6, i % 2 ? alloy : white, { sides: k.seg(12) });
-    for (const d of sides) k.tube(around(39, a, y + d * 62), around(R - r + 4, a, y + d * 16), 1, steel, { sides: 4 });
-    const lift = around(58 + 22 * (i % 3), a, y);
-    k.capsule(lift, [Math.cos(a), 0, Math.sin(a)], 9.6, 20, trim, { head: 0.7 });
-    k.ball(...around(R + r + 15, a, y), 2.8, red, 2);
-  }
+  k.turning(10, () => {
+    for (let i = 0; i < 6; i++) {
+      const a = (TAU * i) / 6;
+      k.tube(around(38, a, y), around(R - r + 1, a, y), 7.6, i % 2 ? alloy : white, { sides: k.seg(12) });
+      for (const d of sides)
+        k.tube(around(39, a, y + d * 62), around(R - r + 4, a, y + d * 16), 1, steel, { sides: 4 });
+      const lift = around(58 + 22 * (i % 3), a, y);
+      k.capsule(lift, [Math.cos(a), 0, Math.sin(a)], 9.6, 20, trim, { head: 0.7 });
+    }
+  });
+  for (let i = 0; i < 6; i++) k.ball(...around(R + r + 15, (TAU * i) / 6, y), 2.8, red, strobe(i / 6));
 }
 
 /** The mirror that throws daylight down into the wheel. */
@@ -701,7 +624,6 @@ function raft(port: Port, k: StationKit) {
     }
   // One of them still flies: the tender, on her own boom.
   k.truss([pitch * 2 + 14, 470, 0], [pitch * 2 + 74, 470, 0], 7, steel, { bays: 6 });
-  craft(k, [pitch * 2 + 84, 470, 0], 'tug', 1, port.color);
   k.hoop(pitch * 2.52, 452, 2.4, blue, 0, 5);
   k.hoop(pitch * 2.52, 500, 1.6, warm, 0.5, 5);
 }

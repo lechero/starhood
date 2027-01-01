@@ -21,6 +21,7 @@ import { magpieCradleRig, magpieMetresPerUnit } from '../classes/magpie';
 import { partsGeometry } from '../fitting/mount';
 import { hullGeometry, hullMaterial } from '../hull-material';
 import type { PlayerHull, PlayerHullSpec } from '../player-hull';
+import { makeColliderLoop } from './collider-loop';
 import { makeEarthRing, ringParts } from './earth-ring';
 import { powerUniforms } from '../aurora/power-lights';
 import { classShip, magpieStart } from '../../lib/fitting/class-frames';
@@ -504,6 +505,7 @@ export const windfallHull: PlayerHullSpec = {
   halfBeam,
   pier,
   ring: makeEarthRing,
+  loop: makeColliderLoop,
   tender: (dot) => makeShuttleFlight(dot, keel, pier),
   make,
   *parts(moored) {

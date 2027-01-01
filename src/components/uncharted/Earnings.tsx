@@ -1,35 +1,34 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { callers, captainOf } from '~/lib/uncharted/captains';
-import { wagesPerDay } from '~/lib/uncharted/crew';
-import { hoursLeft } from '~/lib/uncharted/game';
 import { freePods, goodsNames, ownPods, quoteBuy, quoteSell } from '~/lib/uncharted/goods';
 import { board, jobHold, settlement, suggestedJob } from '~/lib/uncharted/jobs';
 import { portStop, remaining } from '~/lib/uncharted/port-clock';
-import { freightOf } from '~/lib/uncharted/port-kit';
 import { shuttleTrust } from '~/lib/uncharted/reputation';
 import { tradeQuote } from '~/lib/uncharted/shipboard';
-import { launchShuttle, runHold, shuttleHold, shuttleOffers, type ShuttleAssignment } from '~/lib/uncharted/shuttle';
+import { launchShuttle, localRuns, runHold, shuttleHold, type ShuttleAssignment } from '~/lib/uncharted/shuttle';
+import { clientOf } from '~/lib/uncharted/orbit-work';
 import { pilotName, roster, runsOf } from '~/lib/uncharted/shuttle-roster';
 import { manifestOf, shuttleFlight } from '~/lib/uncharted/shuttle-flight';
 import { towns } from '~/lib/uncharted/towns';
-import { cr, DAY, dayOf, daysOf, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
+import { cr, dayOf, daysOf, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
-import { day, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
 
 interface Frame {
   deck: DeckFrame;
   ui: Ui;
 }
 
-function localShip(deck: DeckFrame) {
+export function localShip(deck: DeckFrame) {
   const passage = deck.status().passage;
   if (passage?.state === 'keeping' && passage.to === deck.session().company?.to) return captainOf(passage.to);
 }
 
-function canLaunch(deck: DeckFrame) {
+/** At a berth or beside a ship, and while she waits there for her burn. */
+export function canLaunch(deck: DeckFrame) {
   const status = deck.status();
-  return !deck.preview() && !status.freeFlight && (status.phase === 'parked' || status.phase === 'arrived');
+  return !deck.preview() && !status.freeFlight && (status.phase === 'parked' || status.phase === 'arrived' || status.phase === 'waiting');
 }
 
 export function ShuttleReceipts(props: Frame) {
@@ -58,8 +57,9 @@ export function ShuttleReturn(props: Frame & { local?: boolean }) {
             <span>{pilotName(game(), trip.pilot)}</span>
           </div>
           <strong>{trip.route}</strong>
-          <Show when={captainOf(manifestOf(trip).captain)}>
-            {(captain) => <span class="uc-flight-client">{captain().name} · +{shuttleTrust} trust on return</span>}
+          <Show when={clientOf(manifestOf(trip).captain)}>
+            {(client) => <span class="uc-flight-client">{client().name} · {trip.manifest?.parts && trip.manifest.part! < trip.manifest.parts
+              ? 'flight ' + trip.manifest.part + ' of ' + trip.manifest.parts : '+' + shuttleTrust + ' trust on return'}</span>}
           </Show>
           <span>{trip.load} · {cr(trip.gross)} pay − {cr(trip.fuel)} fuel</span>
           <progress aria-label="Round trip" value={now() - trip.since} max={trip.until - trip.since} />
@@ -102,7 +102,7 @@ export function useShuttleDesk(props: Frame) {
   /** The shuttle a run goes out in: the one the captain chose, or whichever suits it. */
   const craft = (run: { cradle: number }) => game().craft[run.cradle]?.name ?? 'shuttle';
   const blocked = (run: Parameters<typeof runHold>[1]) => runHold(game(), run, choice());
-  const runs = createMemo(() => shuttleOffers(game(), captain(), choice()));
+  const runs = createMemo(() => localRuns(game(), captain(), choice()));
   const [error, setError] = createSignal('');
   const launch = (id: string) => {
     if (!canLaunch(props.deck)) return;
@@ -150,127 +150,25 @@ export function ShuttleAssignmentFields(props: { desk: ReturnType<typeof useShut
   );
 }
 
-export function ShuttleWork(props: Frame) {
-  const desk = useShuttleDesk(props);
-  const { game, now, ready, choice, craft, blocked, runs, hold, available, error } = desk;
-  const [sent, setSent] = createSignal<number>();
-  const latest = () => runsOf(game()).find((r) => r.cradle === sent());
-  const launch = (id: string) => {
-    const result = desk.launch(id);
-    if (!result) return;
-    const { ashore, cradle, next } = result;
-    if (ashore) {
-      setSent(cradle);
-      if (shuttleHold(next) || !shuttleOffers(next).length) props.ui.setDispatch('activity');
-    } else props.ui.watch(cradle);
-  };
-  const tomorrow = () => DAY - (now() % DAY) + 1;
+/** What is in the air and what came home today, at the shore desk. */
+export function ShuttleActivity(props: Frame) {
+  const { game, now } = usePlay(() => props.deck, () => props.ui);
   const active = () => runsOf(game());
   return (
     <section class="uc-work" aria-label="Orbital shuttle">
       <div class="uc-work-title">
         <Icon name="wren" size={23} /><b>Shuttle fleet</b>
-        <Show when={props.ui.dispatch() === 'activity'} fallback={
-          <span>{active().length} / {ready().capacity} in flight</span>
-        }>
-          <span>{active().length
-            ? '+' + cr(active().reduce((sum, trip) => sum + trip.gross - trip.fuel, 0)) + ' after fuel'
-            : 'Today’s returns'}</span>
-        </Show>
+        <span>{active().length ? '+' + cr(active().reduce((sum, trip) => sum + trip.gross - trip.fuel, 0)) + ' after fuel' : 'Today’s returns'}</span>
       </div>
-      <Show when={props.ui.dispatch() !== 'activity'}>
-        <Show when={props.ui.dispatch()} fallback={
-          <>
-            <p>{ready().shuttles} {ready().shuttles === 1 ? 'shuttle' : 'shuttles'} · Ship’s watch + {ready().pilots} {ready().pilots === 1 ? 'pilot' : 'pilots'}
-              {ready().miners ? ' · ' + ready().miners + ' mining' : ''}</p>
-            <ShuttleReturn deck={props.deck} ui={props.ui} />
-          </>
-        }>
-          <Show when={latest()}>
-            {(trip) => (
-              <div class="uc-dispatched" role="status">
-                <span>{game().craft[trip().cradle].name} sent · {pilotName(game(), trip().pilot)}</span>
-                <button onClick={() => { props.ui.setDispatch('activity'); props.ui.watch(trip().cradle); }}>Watch</button>
-              </div>
-            )}
-          </Show>
-        </Show>
-        <Show when={available()} fallback={
-          <p>Berth at a port or fly alongside a local ship to pick up passengers and freight.</p>
-        }>
-          <Show when={hold()} fallback={
-            <>
-              <Show when={runs().length}>
-                <ShuttleAssignmentFields desk={desk} />
-                <p class="uc-sortie-time"><Icon name="clock" size={15} />{hoursLeft(Math.max(...runs().map((run) => run.seconds)))} round trip at most</p>
-              </Show>
-              <For each={runs()} keyed={(run) => run.id} fallback={
-                <>
-                  <p>No runs left here today. Check again on {day(now() + DAY)}.</p>
-                  <Show when={game().call}>
-                    <p>Waiting adds about {cr(wagesPerDay(game()) * tomorrow() / DAY)} in wages. Job deadlines keep running.</p>
-                    <button class="uc-go" data-quiet onClick={() => desk.passTime(tomorrow())}>
-                      <Icon name="clock" size={17} />Skip ahead to new runs · {hoursLeft(tomorrow())}
-                    </button>
-                  </Show>
-                </>
-              }>
-                {(run) => (
-                  <article class={['uc-run', { 'uc-office-card': !!props.ui.dispatch() }]} data-run={run().kind}>
-                    <div class="uc-manifest-line">
-                      <img alt="" src={run().captain.portrait} />
-                      <div>
-                        <small>Captain</small>
-                        <b>{run().captain.name}</b>
-                      </div>
-                      <div class="uc-run-trust">
-                        <b><Icon name="reputation" size={15} /> +{run().gain} trust</b>
-                        <span>{run().trust} → {run().trust + run().pendingTrust + run().gain}{run().pendingTrust ? ' after all' : ''}</span>
-                      </div>
-                    </div>
-                    <strong>{run().route}</strong>
-                    <p class="uc-run-load">
-                      <Show when={run().cargo} fallback={<Icon name="crew" size={18} />}>
-                        {(cargo) => <img alt="" src={freightOf(cargo().goods).small} />}
-                      </Show>
-                      {run().load} · {run().heads ? run().heads + (run().heads === 1 ? ' passenger' : ' passengers')
-                        : run().cargo!.pods + (run().cargo!.pods === 1 ? ' pod' : ' pods')}
-                    </p>
-                    <p>{cr(run().gross)} pay − {cr(run().fuel)} fuel · {hoursLeft(run().seconds)}</p>
-                    <Show when={!blocked(run())} fallback={<p class="uc-run-hold">{blocked(run())}</p>}>
-                    <button class="uc-go" onClick={() => launch(run().id)}
-                      aria-label={'Send ' + craft(run()) + ' with ' + pilotName(game(), choice().pilot) + ' for ' + run().captain.name +
-                        ' · ' + run().load + ' · +' + cr(run().net) + ' after fuel · +' + run().gain + ' trust'}>
-                      <span>Send {craft(run())}</span> <b>+{cr(run().net)}</b>
-                    </button>
-                    </Show>
-                  </article>
-                )}
-              </For>
-              <Show when={error()}><p role="alert">{error()}</p></Show>
-              <Show when={runs().length}>
-                <p>Clients supply the load. Wages run at {cr(wagesPerDay(game()))} per day. {props.ui.ashore() && 'The port launch will take you back aboard.'}</p>
-              </Show>
-            </>
-          }>{(why) => <p>{why()}</p>}</Show>
-          <Show when={!active().length && ready().pilots < 2}>
-            <p>Each pilot can fly one more shuttle. Hire at the bar in Shackleton or Occator.</p>
-          </Show>
-        </Show>
+      <Show when={!active().length && !(game().shuttle?.day === dayOf(now()) && game().shuttle?.receipts.length)}>
+        <div class="uc-no-flights">
+          <Icon name="wren" size={34} />
+          <strong>No shuttles in flight</strong>
+          <p>Send a shuttle from Dispatch to follow the flight and see its payment here.</p>
+        </div>
       </Show>
-      <Show when={props.ui.dispatch() === 'activity'}>
-        <Show when={!active().length && !(game().shuttle?.day === dayOf(now()) && game().shuttle?.receipts.length)}>
-          <div class="uc-no-flights">
-            <Icon name="wren" size={34} />
-            <strong>No shuttles in flight</strong>
-            <p>Send a shuttle from Dispatch to follow the flight and see its payment here.</p>
-          </div>
-        </Show>
-        <ShuttleReturn deck={props.deck} ui={props.ui} />
-      </Show>
-      <Show when={props.ui.dispatch() !== 'dispatch'}>
-        <ShuttleReceipts deck={props.deck} ui={props.ui} />
-      </Show>
+      <ShuttleReturn deck={props.deck} ui={props.ui} />
+      <ShuttleReceipts deck={props.deck} ui={props.ui} />
     </section>
   );
 }

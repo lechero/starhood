@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   DoubleSide,
   Mesh,
+  Quaternion,
   ShaderMaterial,
   Vector3,
   type Object3D,
@@ -16,12 +17,14 @@ import { armSpacing, axial, stationScale } from './docking';
 export { stationReference, stationScale } from './docking';
 import { makeMiningYard } from './mining-yard';
 import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
+import { followsSun, SUN_SHAFT, sunHeads } from './lagrange-works';
 import { surveyBuoy } from './lagrange-modules';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import { stock, taken } from './shelf';
 import type { Port } from './ship-ports';
-import { paneLights, StationKit, type P } from './station-kit';
+import { paneLights, ROUND, StationKit, strobe, type P } from './station-kit';
+import { makeMoored, stockMoored } from './moored-ships';
 
 const silver = 0xc3d2e0,
   white = 0xedf5ff,
@@ -46,7 +49,8 @@ export const rimRadius = (port: Port) =>
 // arm runs outboard from the port rail, and the wheel turns around +Y.
 // Bake the fittings into one vertex-coloured mesh, including the lights.
 // Round parts are swept, so a low `detail` only thins their segments.
-export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false, twinArms = true, detail = 1, setback = 0) {
+// Heads that follow the Sun are left out where the view turns them itself.
+export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false, twinArms = true, detail = 1, setback = 0, heads = true) {
   const k = new StationKit(detail);
   const { color: trim } = port;
   const type = designFor(port);
@@ -169,7 +173,7 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
   );
   k.lathe([0, 0, 0], 'y', hub, white, { cells: decks });
   k.hoop(19.6, 151.4, 0.5, ice, 1.6, 5);
-  lamp(0, 369.6, 0, 2.6, red);
+  lamp(0, 369.6, 0, 2.6, red, strobe(0));
   for (let i = 0; i < 6; i++) {
     const a = (TAU * (i + 0.5)) / 6;
     k.tube([14.6 * Math.cos(a), 314, 14.6 * Math.sin(a)], [17.5 * Math.cos(a), 331 + (i % 3) * 5, 17.5 * Math.sin(a)], 0.34, silver, {
@@ -412,6 +416,11 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
     }
   }
 
+  if (heads && followsSun(port)) {
+    const from = k.count;
+    sunHeads(port, k);
+    k.warp(from, k.count, (x, y, z) => [x, y + SUN_SHAFT, z]);
+  }
   k.warp(0, k.count, (x, y, z) => {
     const taper = 1 + (metres - 1) * Math.max(0, Math.min(1, (y - 46) / 96));
     return [x * taper, axial(y, metres), z * taper];
@@ -456,29 +465,52 @@ export function stationMaterial(sunlight: Vector3) {
   return new ShaderMaterial({
     side: DoubleSide,
     vertexColors: true,
-    uniforms: { sun: { value: sunlight } },
+    uniforms: { sun: { value: sunlight }, clock: { value: 0 } },
     vertexShader: `
-      attribute float glow;
+      uniform float clock;
+      attribute float glow, turns;
       attribute vec2 cell;
-      varying vec3 paint, N, eye, local;
+      varying vec3 paint, N, eye, local, spot;
       varying vec2 grid;
       varying float emissive;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
+        vec3 way=normal;
+        spot=position;
+        // Ships at their moorings are one shape, set down many times.
+        #ifdef USE_INSTANCING
+          spot=(instanceMatrix*vec4(spot,1.)).xyz;
+          way=mat3(instanceMatrix)*way;
+        #endif
+        if(turns!=0.){
+          float a=turns*clock*${(TAU / ROUND).toFixed(9)}, c=cos(a), s=sin(a);
+          spot.xz=mat2(c,s,-s,c)*spot.xz;
+          way.xz=mat2(c,s,-s,c)*way.xz;
+        }
+        vec4 p=modelViewMatrix*vec4(spot,1.);
         local=position;
         paint=color;
         emissive=glow;
         grid=cell;
         eye=-p.xyz;
-        N=normalMatrix*normal;
+        N=normalMatrix*way;
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader: `
-      varying vec3 paint, N, eye, local;
+      uniform float clock;
+      varying vec3 paint, N, eye, local, spot;
       varying vec2 grid;
       varying float emissive;
       uniform vec3 sun;
       ${paneLights}
+      // Lamps that flash once in a second and a half, and torches that spit in bursts. See station-kit.ts.
+      float lampAt(float glow){
+        if(glow<7.5)return max(glow,0.);
+        float id=fract(glow);
+        if(glow<9.5)return .25+2.6*(1.-smoothstep(.05,.2,fract(clock/1.5+id)));
+        float busy=step(.45,hash(vec2(floor(clock/4.+id*9.),id*31.)));
+        float beat=clock*7.+id*5.;
+        return .12+busy*3.4*mix(hash(vec2(floor(beat),id)),hash(vec2(floor(beat)+1.,id)),fract(beat));
+      }
       void main(){
         vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
         vec3 v=normalize(eye);
@@ -497,9 +529,9 @@ export function stationMaterial(sunlight: Vector3) {
         float edge=max(lines.x,lines.y)*(1.-smoothstep(.2,.8,max(pixel.x,pixel.y)));
         float panel=mix(.75,1.,noise)*(1.-edge*.35);
         if(cells)panel*=.54+.33*noise;
-        float shadow=smoothstep(22.,64.,length(local.xz)+abs(local.y-194.)*.25);
+        float shadow=smoothstep(22.,64.,length(spot.xz)+abs(spot.y-194.)*.25);
         vec3 base=paint;
-        vec3 lamps=paint*max(emissive,0.);
+        vec3 lamps=paint*lampAt(emissive);
         if(emissive<0.)lamps=panes(grid,-emissive,base,panel);
         vec3 c=base*light*panel*(.68+.32*shadow)+lamps+vec3(.48,.62,.75)*(highlight*.4+.16*pow(max(0.,1.-abs(dot(n,v))),3.));
         gl_FragColor=vec4(c,1.);
@@ -526,7 +558,18 @@ const slipOf = (berth?: Berth) => (berth === 'slip-1' || berth === 'slip-2' ? be
 /** Builds the station she is moored at ahead of the view that shows it. */
 export function buildStation(port: Port, berth: Berth | undefined, setback = 0) {
   const slip = slipOf(berth);
-  stock('Station/' + stationKey(port, slip) + '/' + setback, () => stationGeometry(port, slip, true, 1, setback));
+  stock('Station/' + stationKey(port, slip) + '/' + setback, () => stationGeometry(port, slip, true, 1, setback, false));
+  if (followsSun(port)) stock('Station/heads/' + designFor(port) + port.color, () => headGeometry(port));
+}
+/** Builds the ships that lie moored at a station, a class at a time. */
+export const buildMoored = stockMoored;
+/** What of a station follows the Sun, in metres, about the shaft it turns on. */
+function headGeometry(port: Port) {
+  const k = new StationKit();
+  sunHeads(port, k);
+  const metres = stationScale(port);
+  k.warp(0, k.count, (x, y, z) => [x * metres, y * metres, z * metres]);
+  return k.geometry();
 }
 
 export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pier?: StationPier } = {}) {
@@ -545,6 +588,11 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
   mesh.add(sign);
   const berths = pier?.make(material);
   if (berths) mesh.add(berths.root);
+  const moored = makeMoored(material);
+  mesh.add(moored.root);
+  let heads: Mesh | undefined;
+  const toSun = new Vector3(),
+    back = new Quaternion();
   let yard: ReturnType<typeof makeMiningYard> | undefined;
   let shift = 3;
   let current = '',
@@ -577,17 +625,38 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
       const key = stationKey(port, reserveSlip);
       if (key === current) return;
       mesh.geometry.dispose();
-      const build = () => stationGeometry(port, reserveSlip, twinArms, 1, pier?.setback);
+      const build = () => stationGeometry(port, reserveSlip, twinArms, 1, pier?.setback, false);
       mesh.geometry = twinArms ? taken('Station/' + key + '/' + (pier?.setback ?? 0), build) : build();
       mesh.name = port.name;
+      moored.show(port);
+      if (heads) {
+        mesh.remove(heads);
+        heads.geometry.dispose();
+        heads = undefined;
+      }
+      if (followsSun(port)) {
+        heads = new Mesh(taken('Station/heads/' + designFor(port) + port.color, () => headGeometry(port)), material);
+        heads.position.y = axial(SUN_SHAFT, stationScale(port));
+        mesh.add(heads);
+      }
       yard?.dispose();
       const mine = miningBerth(port);
       yard = mine ? makeMiningYard(mine, stationScale(port)) : undefined;
       if (yard) mesh.add(yard.root);
       current = key;
     },
+    /** Turn what follows the Sun. `way` leads there, in the frame the station itself is turned in. */
+    face(way: Vector3) {
+      if (!heads) return;
+      toSun.copy(way).applyQuaternion(back.copy(mesh.quaternion).invert());
+      // At rest they look along -Y.
+      if (Math.hypot(toSun.x, toSun.y) > 1e-6) heads.rotation.z = Math.atan2(toSun.x, -toSun.y);
+    },
     advance(dt: number, reduced: boolean) {
-      if (!yard || reduced) return false;
+      if (reduced) return false;
+      const { clock } = material.uniforms;
+      clock.value = (clock.value + dt) % ROUND;
+      if (!yard) return false;
       shift = (shift + dt) % shiftSeconds;
       yard.update(shift);
       return true;
@@ -601,6 +670,8 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
     },
     dispose() {
       berths?.dispose();
+      moored.dispose();
+      heads?.geometry.dispose();
       yard?.dispose();
       mesh.geometry.dispose();
       material.dispose();

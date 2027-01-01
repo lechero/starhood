@@ -15,9 +15,12 @@ import { led, paySlip, type PaySlip } from '~/lib/uncharted/moments';
 import { loadingSeconds, portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
 import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
+import type { PageId } from '~/lib/uncharted/ship-desks';
 import { towns } from '~/lib/uncharted/towns';
 import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
+import type { RingKey } from './ring-options';
+import type { WayTab } from './way-tabs';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
@@ -28,7 +31,8 @@ export function stepInside(game: Game, door: PlaceId) {
 
 // What the frame's own pieces share: which board is open, whether the
 // captain is ashore and where, and the last thing somebody said.
-export type BoardId = 'ship' | 'engine' | 'crew' | 'ledger' | 'log' | 'near' | 'way' | 'earn' | 'jobs' | 'belt' | 'settings';
+/** The pages of the ship's desks, the engine room aft, and the settings, which are nobody's. */
+export type BoardId = PageId | 'engine' | 'settings';
 
 // A reload in the middle of a call ashore comes back to the same room: the
 // tab remembers where the captain stood. What was bought is in the save.
@@ -84,12 +88,22 @@ export function createUi() {
   const [said, setSaid] = createSignal('');
   // The captain across the table in the Lounge, by id.
   const [guest, setGuest] = createSignal<string>();
+  // The page of a way station's board. Left open, it is what the place is known for.
+  const [wayPage, setWayPage] = createSignal<WayTab>();
   // What Pip or the chart points at: a site, a rock, a region, a pod of goods, a part.
   const [aim, setAim] = createSignal<string>();
+  // The station of the fan that is open as a ring of its own.
+  const [ring, setRing] = createSignal<RingKey>();
+  // The tab or the section a pod of that ring stood for. Who stands at the counter reads it.
+  const [part, setPart] = createSignal<string>();
   const [skip, setSkip] = createSignal<Skip>();
   // What a delivery paid, for as long as it is looked at.
   const [paid, setPaid] = createSignal<PaySlip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
+  // The shuttle page, opened from a course that is laid and not begun. The clock waits until the captain goes back to it.
+  const [charting, setCharting] = createSignal(false);
+  // Which board the shuttle page shows first: the one here, or the one where she is bound.
+  const [bound, setBound] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
   const keep = () => {
@@ -187,6 +201,7 @@ export function createUi() {
     if (next !== 'jobs') leaveJobs();
     if (next !== 'lounge') setGuest(undefined);
     setAim(undefined);
+    setPart(undefined);
     now.place = next;
     later();
     showPlace(next);
@@ -210,12 +225,20 @@ export function createUi() {
     holdPage,
     aim,
     setAim,
+    ring,
+    setRing,
+    part,
+    setPart,
     skip,
     setSkip,
     paid,
     setPaid,
     shuttlePaused,
     pauseShuttle,
+    charting,
+    setCharting,
+    bound,
+    setBound,
     selected,
     watching: () => selected() !== undefined,
     watch,
@@ -235,8 +258,16 @@ export function createUi() {
     },
     routeChoice: () => choice,
     rememberWindow: (next?: WindowChoice) => { choice = next; },
-    setBoard,
-    toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
+    setBoard: (next?: BoardId) => {
+      if (next !== 'earn') setCharting(false);
+      setBoard(next);
+    },
+    /** Close this board and no other. */
+    leaveBoard: (which: BoardId) => { setBoard((now) => (now === which ? undefined : now)); },
+    toggle: (next: BoardId) => {
+      setCharting(false);
+      setBoard((now) => (now === next ? undefined : next));
+    },
     ashore,
     setAshore,
     /** Back aboard, then the next thing. A sheet opened before the browser's trail has caught up would be walked away again. */
@@ -270,6 +301,8 @@ export function createUi() {
     setSaid,
     guest,
     setGuest,
+    wayPage,
+    setWayPage,
   };
 }
 export type Ui = ReturnType<typeof createUi>;

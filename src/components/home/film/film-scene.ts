@@ -385,7 +385,10 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
 
   // The ship, the ports and the rocks have been under way since the start.
   const built = await options.stores.built;
-  const hull = steelOf({ PLATED: '' });
+  const heat = { value: 1 };
+  const hull = steelOf({ PLATED: '' }, { heat });
+  // The yard turns many of her shells inside out, her drive bells too, and the game draws both faces of all.
+  hull.side = DoubleSide;
   const windfall = keep(assemble(await options.stores.ship, hull)),
     ship = windfall.root;
   machines.add(ship);
@@ -706,6 +709,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     // The drive: a hard white heart in a long blue plume, with knots in it.
     const burn = home && come ? home.thrust(come) + keen * 0.62 : shot.thrust;
     const push = ship.visible ? burn * (0.94 + 0.04 * Math.sin(time * 41) + 0.03 * Math.sin(time * 67)) : 0;
+    heat.value = smooth(0, 0.3, burn);
     for (const bell of BELLS) {
       onShip(bell, a);
       const [x, y, z] = bell;
@@ -750,10 +754,14 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       }
     }
     // Small jets turn her over.
-    const turning = beat > 5.35 && beat < 5.67 ? Math.cos(((beat - 5.36) / 0.3) * Math.PI) : 0;
-    const again = beat > 7.01 && beat < 7.25 ? Math.cos(((beat - 7.02) / 0.22) * Math.PI) : 0;
-    const jet = turning + again;
-    if (Math.abs(jet) > 0.05)
+    const puff = (on: number, off: number) =>
+      beat > on && beat < off
+        ? Math.cos(((beat - on) / (off - on)) * Math.PI) *
+          smooth(on, on + 0.05, beat) *
+          (1 - smooth(off - 0.05, off, beat))
+        : 0;
+    const jet = puff(5.33, 5.69) + puff(6.99, 7.27);
+    if (jet)
       for (const [z, side] of [
         [-8, 1],
         [8, -1],

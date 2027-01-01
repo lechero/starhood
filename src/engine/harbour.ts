@@ -19,6 +19,7 @@ import {
 import type { Circle } from '../lib/vessel/track';
 import type { Force, Muster } from '../lib/vessel/security';
 import { isLagrange, lagrangePoints, voyageSol } from '../lib/flight/lagrange';
+import { pointNames, pointShipIds } from '../lib/world/point-ships';
 import { livingSol } from '../lib/world/system';
 import { fleetFor, fleetKey, fleetRuns, type FleetRun } from './capitals';
 import { stationScale } from './docking';
@@ -77,7 +78,19 @@ const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn', ...lagran
 // and a ship lies a little off them.
 const portReach = 22.4;
 const standOff = 40;
-const freight = ['depot', 'terminal', 'logistics', 'foundry', 'drydock', 'shipyard', 'mining', 'bunker', 'freeyard'];
+const freight = [
+  'depot',
+  'terminal',
+  'logistics',
+  'foundry',
+  'drydock',
+  'shipyard',
+  'mining',
+  'bunker',
+  'freeyard',
+  'hullworks',
+  'sunfarm',
+];
 // Where the raiders of the outer reaches lie up: a berth on no chart of the
 // port, well outside its ring. The names are Starhood's own.
 const havens: Record<string, [name: string, angle: number]> = {
@@ -245,6 +258,9 @@ class World implements TrafficWorld {
 }
 
 const hour = 3600;
+// Who flies a hull of the balance points. A ship that is not here flies the
+// usual one of her kind, as `harbour-craft.ts` has it.
+const craftOf = new Map(pointShipIds.flatMap((id) => (pointNames[id] ?? []).map((name) => [name, id] as const)));
 // The ships that work each world. Every name here is Starhood's own.
 function roster(world: World): Runner[] {
   const runners: Runner[] = [];
@@ -557,6 +573,78 @@ function roster(world: World): Runner[] {
   line('Nowhere Special', 'freighter', 'mars', 'sun-mars-l5', 1, [3 * hour, 9 * hour], 19 * 24 * hour);
   line('Wooden Horse', 'freighter', 'jupiter', 'sun-jupiter-l4', 1, [4 * hour, 12 * hour], 70 * 24 * hour);
   line('Beware of Gifts', 'freighter', 'jupiter', 'sun-jupiter-l5', 1, [4 * hour, 12 * hour], 84 * 24 * hour);
+  // The laboratories, the farm, the old ships and the works that cuts them up.
+  around('earth-moon-l3', 'shuttle', 'Quark', 'Strange', 'Charm');
+  around('earth-moon-l3', 'tug', 'Magnet', 'Quench');
+  around('earth-moon-l4', 'tug', 'Test Flight', 'Small Print');
+  around('sun-earth-l1', 'shuttle', 'Parasol', 'Dark Glasses');
+  around('sun-earth-l4', 'tug', 'Pallbearer', 'Night Watchman');
+  around('sun-earth-l5', 'tug', 'Nip', 'Tuck', 'Crowbar', 'Second Helping');
+  around('sun-venus-l4', 'shuttle', 'Bumblebee', 'Ladybird');
+  around('sun-venus-l4', 'tug', 'Wheelbarrow');
+  line('Peer Review', 'courier', 'earth', 'earth-moon-l3', 1.5, [30 * 60, 2 * hour], 21 * hour);
+  line('Cold Bottle', 'freighter', 'earth', 'earth-moon-l3', 0.5, [2 * hour, 6 * hour], 44 * hour);
+  line('Sunday Paper', 'courier', 'earth', 'sun-earth-l1', 1.5, [30 * 60, 2 * hour], 30 * hour);
+  line('Greengrocer', 'freighter', 'earth', 'sun-venus-l4', 1, [3 * hour, 9 * hour], 9 * 24 * hour);
+  line('Beans Again', 'freighter', 'venus', 'sun-venus-l4', 1, [3 * hour, 9 * hour], 13 * 24 * hour);
+  line('Viewing Day', 'courier', 'earth', 'sun-earth-l4', 1, [2 * hour, 6 * hour], 11 * 24 * hour);
+  line('Long Tow', 'freighter', 'sun-earth-l4', 'sun-earth-l5', 0.5, [4 * hour, 12 * hour], 17 * 24 * hour);
+  line('Good as New', 'freighter', 'sun-earth-l5', 'earth', 1, [3 * hour, 9 * hour], 15 * 24 * hour);
+
+  // The Still Watch, at every balance point: a cutter on her beat, and a corvette
+  // at the two that are a long way from help. Fighters fly from the Watch houses.
+  beat('earth-moon-l1', 'Evening All', 2, 2);
+  beat('earth-moon-l2', 'Nothing to See', 4, 2);
+  beat('earth-moon-l3', 'Quiet Please', 1, 3);
+  beat('earth-moon-l4', 'Mind How You Go', 5, 2);
+  beat('earth-moon-l5', 'Move Along', 3, 2);
+  beat('sun-earth-l1', 'Lights Out', 2, 2);
+  beat('sun-earth-l2', 'Wrap Up Warm', 6, 3);
+  beat('sun-earth-l4', 'Now Then', 1, 2);
+  beat('sun-earth-l5', 'Hands Off', 4, 2);
+  beat('sun-venus-l4', 'Keep Off the Grass', 3, 2);
+  beat('sun-mars-l5', 'Who Goes There', 2, 3);
+  beat('sun-jupiter-l4', 'Long Arm', 1, 2);
+  beat('sun-jupiter-l5', 'Last Warning', 5, 2);
+  const flight = (host: string, name: string, berth: number, sweep: number, count: number) =>
+    local(
+      host,
+      'patrol',
+      [name],
+      (s) => s.ring[berth],
+      (s) => [s.ring[berth], s.ring[(berth + 1) % s.ring.length]],
+      [12 * 60, 30 * 60],
+      { sweep, count },
+    );
+  flight('earth-moon-l2', 'Whistle flight', 1, 3, 3);
+  flight('earth-moon-l4', 'Kettle flight', 0, 2, 2);
+  flight('earth-moon-l5', 'Teaspoon flight', 1, 2, 3);
+  flight('earth-moon-l5', 'Truncheon flight', 6, 3, 2);
+  flight('sun-jupiter-l4', 'Doorstop flight', 3, 2, 2);
+  // The rescue tenders keep a beat as well, slowly, with the kettle on.
+  flight('earth-moon-l4', 'Hot Water Bottle', 7, 1, 1);
+  flight('sun-mars-l5', 'Bedside Manner', 4, 1, 1);
+  flight('sun-jupiter-l5', 'Chicken Soup', 2, 1, 1);
+  // What has to arrive goes with the Watch.
+  line('Strong Room', 'courier', 'earth', 'earth-moon-l5', 1, [hour, 4 * hour], 23 * hour, 'Chaperone flight');
+  line('No Visitors', 'courier', 'mars', 'sun-mars-l5', 1, [2 * hour, 7 * hour], 12 * 24 * hour);
+  // Trade, and people who have come to look at it.
+  line('Heavy Horses', 'freighter', 'earth', 'earth-moon-l5', 0.7, [2 * hour, 6 * hour], 37 * hour);
+  line('Sugar Lump', 'freighter', 'earth-moon-l4', 'earth-moon-l5', 0.5, [2 * hour, 6 * hour], 52 * hour);
+  line('Nosebag', 'freighter', 'mars', 'sun-mars-l5', 0.8, [3 * hour, 9 * hour], 24 * 24 * hour);
+  line('Second Hump', 'freighter', 'moon', 'earth-moon-l2', 0.7, [hour, 4 * hour], 14 * hour);
+  line('Last Straw', 'freighter', 'earth', 'earth-moon-l1', 0.7, [hour, 4 * hour], 25 * hour);
+  line('Oasis', 'freighter', 'jupiter', 'sun-jupiter-l4', 0.8, [4 * hour, 12 * hour], 61 * 24 * hour);
+  line('Day Return', 'shuttle', 'moon', 'earth-moon-l5', 1, [30 * 60, 2 * hour], 18 * hour);
+  line('Weekend Away', 'shuttle', 'earth', 'earth-moon-l4', 1, [hour, 3 * hour], 29 * hour);
+  line('Window Seat', 'shuttle', 'earth', 'earth-moon-l1', 1, [30 * 60, 2 * hour], 8 * hour);
+  line('Mystery Tour', 'shuttle', 'earth', 'sun-earth-l1', 1, [2 * hour, 5 * hour], 46 * hour);
+  line('Are We There Yet', 'shuttle', 'earth', 'sun-mars-l5', 1, [3 * hour, 9 * hour], 31 * 24 * hour);
+  line('Special Delivery', 'freighter', 'earth', 'sun-earth-l5', 0.8, [3 * hour, 9 * hour], 20 * 24 * hour);
+  line('Mind the Corners', 'freighter', 'earth-moon-l5', 'earth-moon-l3', 0.6, [2 * hour, 6 * hour], 58 * hour);
+  line('Sorry You Were Out', 'courier', 'earth', 'sun-earth-l2', 1.5, [30 * 60, 2 * hour], 34 * hour);
+  line('Left With a Neighbor', 'courier', 'moon', 'earth-moon-l4', 1.5, [20 * 60, hour], 11 * hour);
+  for (const runner of runners) runner.craft = craftOf.get(runner.name);
   return runners;
 }
 

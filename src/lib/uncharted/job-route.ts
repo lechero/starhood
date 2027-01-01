@@ -9,7 +9,7 @@ import { castOffHold, massOf } from './game';
 import { fuelCost, portDues } from './harbour';
 import { board, jobHold, jobSpace, lateShare, loadHours, MAX_JOBS, passageExpenses, payOf, WINDOW_DAYS } from './jobs';
 import { HEAD_KG, isShuttle, POD_KG, shuttles, type ShuttleKind } from './ship';
-import { shuttleHold, shuttleOffers } from './shuttle';
+import { shuttleHold, localRuns } from './shuttle';
 import { runsOf } from './shuttle-roster';
 import { towns, USUAL_JD } from './towns';
 import { cr, DAY, HOUR, type Game, type Job, type Offer, type TownId } from './types';
@@ -158,7 +158,7 @@ export interface LocalWork {
 export function localWork(trip: Trip): LocalWork[] {
   const { game, from, free, slot, epoch } = trip;
   if (trip.local || trip.blocked || game.call?.town !== from) return [];
-  const work: LocalWork[] = shuttleHold(game) ? [] : shuttleOffers(game).filter(run => run.cradle >= 0).map(run => ({
+  const work: LocalWork[] = shuttleHold(game) ? [] : localRuns(game).filter(run => run.cradle >= 0).map(run => ({
     title: run.load, route: run.route, pay: run.net, shuttle: shuttles[game.craft[run.cradle].kind as ShuttleKind].class, out: run.seconds, back: 0,
   }));
   const posted = free.slots > 0 ? board(game, from).filter(o => o.pods <= free.pods && o.heads <= free.cabins && !jobHold(game, o)) : [];

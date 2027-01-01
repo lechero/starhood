@@ -4,7 +4,6 @@ import { buy, freePods, goodsNames, ownPods, prices, sell } from '~/lib/uncharte
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, goodsIds, townIds, type Game, type GoodsId, type TownId } from '~/lib/uncharted/types';
-import { sheet } from '~/lib/uncharted/upgrades';
 import { CounterTabs } from './CounterTabs';
 import { dealQuote } from './deal-quote';
 import { Icon } from './icons';
@@ -45,10 +44,6 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
     <div class="uc-office uc-counter">
       <CounterTabs label="Exchange" tabs={tabs} active={view()} onTab={setView} ui={props.ui} />
       <Show when={view() !== 'prices'} fallback={<PortPrices game={game()} town={props.town} />}>
-        <div class="uc-takings">
-          <span><Icon name="pod" /> {freePods(game())} pods free</span>
-          <div class="uc-level"><i style={{ width: 100 * freePods(game()) / sheet(game()).pods + '%' }} /></div>
-        </div>
         <div class="uc-lot-size" role="group" aria-label="Pods per deal">
           Pods per deal
           <For each={[1, 5, 10, 20]}>{n =>
@@ -80,14 +75,14 @@ function Lot(props: {
     <article class="uc-office-card uc-lot" data-pick={props.pick} data-sell={props.selling} aria-label={name()}>
       <header>
         <img src={freightOf(props.goods).small} alt="" />
-        <div><b>{cr(quote().unit)}</b><small>First pod</small></div>
+        <b title="The first pod">{cr(quote().unit)}<small>/pod</small></b>
       </header>
       <div>
         <strong>{name()}</strong>
         <small>{prices[props.town][props.goods]![1]}</small>
       </div>
       <div class="uc-lot-stock">
-        <span><Icon name="pod" size={16} /> {quote().owned} yours</span>
+        <Show when={quote().owned}>{n => <span><Icon name="pod" size={16} /> {n()} yours</span>}</Show>
         <Show when={quote().margin !== undefined}>
           <span title="Compared with the purchase cost" data-loss={quote().margin! < 0}>{quote().margin! >= 0 ? '+' : ''}{cr(quote().margin!)}</span>
         </Show>

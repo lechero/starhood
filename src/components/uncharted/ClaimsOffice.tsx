@@ -89,10 +89,6 @@ export function ClaimsOffice(props: OfficeProps) {
   return (
     <div ref={office} class="uc-office uc-counter uc-claims">
       <CounterTabs label={placeName(towns[props.town], 'claims')} tabs={tabs} active={view()} onTab={onTab} ui={props.ui} />
-      <div class="uc-takings">
-        <span><Icon name="deed" /> {game().deeds.length} / {MAX_DEEDS} deeds</span>
-        <div class="uc-level"><i style={{ width: game().deeds.length / MAX_DEEDS * 100 + '%' }} /></div>
-      </div>
       <For each={alerts()} keyed={jump => jump.id}>{jump =>
         <article class="uc-jump-alert">
           <strong><Icon name="raider" /> {jump().crew} · {siteOf(jump().site)?.name}</strong>
@@ -111,10 +107,11 @@ export function ClaimsOffice(props: OfficeProps) {
         </article>
       }</For>
       <Show when={view() === 'sites'}>
-        <p class="uc-counter-note">Listings change every {LISTING_DAYS} days.
-          {towns[props.town].cabinet?.unchecked && ' Deeds here are unregistered. Only this table takes them back.'}</p>
+        <Show when={towns[props.town].cabinet?.unchecked}>
+          <p class="uc-counter-note">Deeds here are unregistered. Only this table takes them back.</p>
+        </Show>
         <div class="uc-office-grid">
-          <For each={sites()} fallback={<p class="uc-counter-note">No sites for sale today.</p>}>{site =>
+          <For each={sites()} fallback={<p class="uc-counter-note">No sites for sale today. Listings change every {LISTING_DAYS} days.</p>}>{site =>
             <article class="uc-office-card uc-contract uc-site" data-pick={props.pick === site.id} aria-label={site.name}>
               <div class="uc-job-preview">
                 <img src={freightOf(site.ore).small} alt="" />
@@ -149,6 +146,7 @@ export function ClaimsOffice(props: OfficeProps) {
         }</Show>
       </Show>
       <Show when={view() === 'deeds'}>
+        <Show when={game().deeds.length}>{n => <p class="uc-counter-note">{n()} of {MAX_DEEDS} deeds</p>}</Show>
         <Show when={game().deeds.length > 1}>
           <label class="uc-deed-select">Site
             <select value={selected()?.site} onChange={event => choose(event.currentTarget.value)}>

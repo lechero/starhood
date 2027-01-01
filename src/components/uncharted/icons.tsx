@@ -12,6 +12,7 @@ const drawn = {
   decks: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   street: 'M4 10v11h16V10M2 10l2-7h16l2 7a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2ZM9 21v-6h6v6',
   expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   /** A bollard with a line made fast to it. */
   harbour: 'M5 20h14M9.500 20v-8h5v8M8 12h8M9 12V9.500a3 3 0 0 1 6 0V12m-.5 3.500c3.200.1 5-1.700 6-5.500',
   /** A pair of scales. */
@@ -55,6 +56,22 @@ const drawn = {
   layers: 'M3.500 8 20.500 4M3.500 12.500l17-4M3.500 17l17-4M3.500 21l17-4M10 6.500v4m5 1.300v4M8 16v4',
   /** A drone on its feet, and what it listens to. */
   lander: 'M7.500 8h9v5h-9V8Zm2 0a2.500 2.500 0 0 1 5 0M12 5.500v-3M8.500 13 5 20.500M3.500 20.500h3M15.500 13l3.500 7.500m-1.500 0h3M12 13v8',
+  /** A way with its two ends, a shield, and a printed page. */
+  route: 'M6.500 18.500a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM21.500 5.500a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6.500 18.500h8a3.500 3.500 0 0 0 0-7h-5a3 3 0 0 1 0-6h8',
+  /** A ship's wheel. */
+  wheel: 'M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM12 2.500V10m0 4v7.500M2.500 12H10m4 0h7.500M5.300 5.300l5.300 5.300m2.800 2.800 5.300 5.300M18.700 5.300l-5.300 5.300m-2.800 2.800-5.300 5.300',
+  /** A kitchen scale with something on it. */
+  mass: 'M5 21h14l-2-10H7L5 21ZM12 11V7M7 7h10M12 18l2.500-3.500',
+  /** Three rounds of ammunition. */
+  rounds: 'M4 21V10c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v11H4ZM10 21V10c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v11h-4ZM16 21V10c0-2.500 1-4.500 2-6 1 1.500 2 3.500 2 6v11h-4ZM4 17h4m2 0h4m2 0h4',
+  /** A rocket on its way. */
+  missile: 'M21 3c-5 0-8 2-11 6l-4 .5L3 13l5 .5L10.500 16l.5 5 3.500-3 .5-4c4-3 6-6 6-11ZM7 17l-3 3',
+  /** An eye with a line through it. */
+  unseen: 'M3 12c2.500-4.300 5.500-6.500 9-6.500s6.500 2.200 9 6.500c-2.500 4.300-5.500 6.500-9 6.500S5.500 16.300 3 12ZM14.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0ZM4 20 20 4',
+  /** Away, and fast. */
+  away: 'M4 6l6 6-6 6M11 6l6 6-6 6M20 5v14',
+  shield: 'M12 3l7 2.500v5.500c0 4.500-3 7.800-7 10-4-2.200-7-5.500-7-10V5.500L12 3ZM12 7.500v8M8.500 11.500h7',
+  news: 'M4 5h13v14H6a2 2 0 0 1-2-2V5Zm13 4h3v8a2 2 0 0 1-2 2M7 8.500h7M7 12h7M7 15.500h4',
   /** Engineering: a spanner, and what stands in the stern. */
   engine: 'M20.800 6 17.500 9.300 14.700 6.500 18 3.200a5 5 0 0 0-6.400 6.400L3.800 17.400a2 2 0 0 0 2.800 2.800l7.800-7.800A5 5 0 0 0 20.800 6Z',
   drive: 'M9 3h6v4l3.500 9h-13L9 7V3Zm0 4h6M8 19.500 7.500 21m4.500-1.500v2m4-2 .5 1.500',
@@ -68,6 +85,8 @@ const drawn = {
   heat: 'M12 3c3.700 4 5.500 6.800 5.500 10a5.500 5.500 0 0 1-11 0c0-1.800.8-3.400 2.200-4.800.3 1.500.9 2.400 1.900 2.900-.5-3 .1-5.500 1.400-8.100Z',
   radar: 'M12 12 18.300 5.800M20 9a8.500 8.500 0 1 1-4.300-4.700M15.800 10.500a4 4 0 1 1-2.300-2.300M12 12v.01',
   echo: 'M2.500 12H7l1.800-5.500 3.200 12 2.600-9.500 1.600 3h5.300',
+  // A flask, half full.
+  lab: 'M9 3.500h6M10 3.500v6L5 18a1.700 1.700 0 0 0 1.500 2.500h11A1.700 1.700 0 0 0 19 18l-5-8.500v-6M7.500 14.500h9',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;

@@ -18,6 +18,8 @@ import { LaunchWindows } from './LaunchWindows';
 import { plottedDelivery, stationPicture } from './course';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
+import { CourseRuns } from './CourseRuns';
+import { BURN_MARGIN, lastHome } from '~/lib/uncharted/shuttle-roster';
 import './course.css';
 
 /** The same pair on the chart and on Pip's shortcut. A world alone has no inset. */
@@ -71,7 +73,7 @@ const [planner, setPlanner] = createSignal<boolean>();
 export const openPlanner = () => { setPlanner(true); };
 
 export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
-  const { game, act } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, now, passTime } = usePlay(() => props.deck, () => props.ui);
   // Junia's own plan is a good one. On a phone, and on the first flight, it is shown before its controls.
   const first = () => !!openingCall(game());
   const phone = matchMedia('(max-width:700px),(max-height:600px)').matches;
@@ -91,7 +93,9 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
   const held = () => (adjust() || hop()) && props.deck.hold();
   const caution = createMemo(() => (adjust() || hop()) && !blocked() && (props.deck.hold() ?? props.deck.warning()));
   // What keeps her at the berth is often a small fee. It is paid from here.
-  const bill = createMemo(() => (held() ? feeDue(game()) : undefined));
+  const bill = createMemo(() => (held() ? feeDue(game(), course().departure) : undefined));
+  /** A boat that is out longer than she waits. The clock can bring it home. */
+  const back = createMemo(() => { const home = lastHome(game()); return held() && home !== undefined && home + BURN_MARGIN > course().departure ? home : undefined; });
   const [scan, setScan] = createSignal<{ leg: Course; order: Order; workers: number }>();
   const windows = () => adjust() && !sailing() && !!course().ports?.release && !status().onward &&
     !props.deck.session().ship.order(course().target, course().drive).holding;
@@ -139,6 +143,7 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
             <button disabled={blocked()} onClick={() => apply(0)} aria-label="Clear scheduled wait">Clear</button>
           </div>
         </Show>
+        <Show when={(adjust() || hop()) && !props.deck.picking()}><CourseRuns deck={props.deck} ui={props.ui} /></Show>
         <Show when={first() && !planning()}>
           <p class="uc-first-course">Junia’s plan: a short push, a long coast, then the brakes. Execute, and we’re off.</p>
         </Show>
@@ -198,6 +203,7 @@ export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
       <Show when={caution()}>{message => <div class="uc-course-caution" role="status">
         <span>{bill() ? 'Docking fees are due.' : message()}</span>
         <Show when={bill()}>{fee => <button onClick={() => act(payBerth)}><Icon name="purse" size={17} />Pay {cr(fee())}</button>}</Show>
+        <Show when={!bill() && back()}>{home => <button onClick={() => passTime(home() - now())}><Icon name="clock" size={17} />Skip ahead</button>}</Show>
       </div>}</Show>
       <div class="uc-course-keys" data-windows={windows() || !!props.cancel && hop()}>
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>

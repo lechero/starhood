@@ -30,7 +30,7 @@ const borrowed = (source: string) =>
 it('carries only class names the deck still styles', () => {
   const names = borrowed(frame);
   expect(names).toEqual(
-    expect.arrayContaining(['am-tools', 'am-fleet', 'am-shortcuts', 'am-dock', 'sb-hud', 'sb-track', 'bs-tabs']),
+    expect.arrayContaining(['am-tools', 'am-fleet', 'am-shortcuts', 'am-dock', 'sb-hud', 'sb-track']),
   );
   const gone = names.filter((name) => !deckStyles.includes('.' + name));
   expect(gone, 'the deck no longer styles these: bring her frame in line with AdmiralDock').toEqual([]);
@@ -89,13 +89,16 @@ it('opens View over the flight view, without the layout of Admiral’s zoom tray
   expect(strips[0]).toContain('[data-hud=docked][data-sheet]');
 });
 
-it('has the ship’s own seven stations in the fan, her status at the crown', () => {
+it('has the ship’s own six desks in the fan, from the helm to the crew', () => {
   // The deck places each key of the fan along one arc by its number, so any count of them fits.
-  const list = (source: string) => source.slice(source.indexOf('const stations'), source.indexOf('];', source.indexOf('const stations')));
-  const keys = (source: string) => [...list(source).matchAll(/^\s+(?:\{ key: |ship\()'([^']+)'/gm)].map((found) => found[1]);
-  expect(keys(frame)).toEqual(['helm', 'navigation', 'engine', 'ship', 'crew', 'ledger', 'log']);
-  expect(keys(dock)).toHaveLength(5);
-  expect(keys(dock)[2]).toBe('Bridge');
+  const keys = (source: string, list: string) => {
+    const from = source.indexOf('const ' + list);
+    return [...source.slice(from, source.indexOf('];', from)).matchAll(/^\s+\{ key: '([^']+)'/gm)].map((found) => found[1]);
+  };
+  expect(keys(read(join(__dirname, 'CrewPods.tsx')), 'seats')).toEqual(['helm', 'navigation', 'tactical', 'engineer', 'operations', 'crew']);
+  expect(frame).toMatch(/<StationFan[^>]*stations=\{seats\}/);
+  expect(keys(dock, 'stations')).toHaveLength(5);
+  expect(keys(dock, 'stations')[2]).toBe('Bridge');
   expect(deckStyles).toMatch(/\.am-fan button \{[^}]*--turn:calc\(\(var\(--i\)/);
   expect(deckStyles).not.toMatch(/\.am-fan button:nth-child/);
 });
