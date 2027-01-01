@@ -27,6 +27,25 @@ const { at, sides } = kit;
 type Ctx = kit.Ctx;
 type Flat = [s: number, y: number];
 
+// ---- Lamps -------------------------------------------------------------
+
+/** How bright a lamp is that flashes: when it does, from 0 to 1 of the round that they all keep. */
+export const blink = (when: number) => 3 + 0.9 * (when - Math.floor(when));
+/** And that of somebody who welds, each at their own work. */
+export const weld = (n: number) => 4 + 0.09 * (n % 10);
+/** The flames behind a fighter and the light in them, which grow and shrink with what her engines give. They start so
+ * far from her middle. */
+export const flames = { glow: 1.51, light: 2.7, from: -15.5 };
+/** A lamp as eight faces about its middle. From far off the shader draws it larger, so that it can be seen. */
+export function lamp(x: number, y: number, z: number, r: number): [low: Vec3[], ring: Vec3[], high: Vec3[]] {
+  const ring = [0, 1, 2, 3, 4].map((i): Vec3 => [
+    x + r * Math.cos((i * Math.PI) / 2),
+    y + r * Math.sin((i * Math.PI) / 2),
+    z,
+  ]);
+  return [ring.map((): Vec3 => [x, y, z - r]), ring, ring.map((): Vec3 => [x, y, z + r])];
+}
+
 // ---- Paint -------------------------------------------------------------
 
 /** Paint lies flat on a surface, and is marked by a glow too faint to see, a thousandth for each coat. It takes no
@@ -451,25 +470,28 @@ function yorktown(c: Ctx, number: string) {
     const on: Flat = [42 + i * 7, -5 + (36 + i * 7 - 3) * Math.tan(turn)];
     stripe(c, beside(on, -9), beside(on, 9), 0.35, Z + 0.05, tar, coat(2));
   }
-  // Catapults: two over the bow and two in the waist, with their blast screens.
-  for (const [from, to] of [
+  // Catapults: two over the bow and two in the waist, with their blast screens. Two of these lie flat: one where
+  // the fighters roll to the start, and one in the landing lane.
+  for (const [n, [from, to]] of (
     [
-      [158, -8],
-      [235, -6.5],
-    ],
-    [
-      [158, 7],
-      [235, 6.5],
-    ],
-    [
-      [88, 15],
-      [147, 29],
-    ],
-    [
-      [96, 23],
-      [142, 33],
-    ],
-  ] as Flat[][]) {
+      [
+        [158, -8],
+        [235, -6.5],
+      ],
+      [
+        [158, 7],
+        [235, 6.5],
+      ],
+      [
+        [88, 15],
+        [147, 29],
+      ],
+      [
+        [96, 23],
+        [142, 33],
+      ],
+    ] as Flat[][]
+  ).entries()) {
     stripe(c, from, to, 1.5, Z, shaded);
     stripe(c, from, to, 0.5, Z + 0.06, tar, coat(2));
     const way = Math.atan2(to[1] - from[1], to[0] - from[0]);
@@ -477,10 +499,10 @@ function yorktown(c: Ctx, number: string) {
       c.b.box(
         at(from[0] - 5) - Math.sin(way) * d,
         from[1] - 5 * Math.tan(way) + Math.cos(way) * d,
-        TOP + 1,
-        0.5,
+        n % 2 ? TOP + 1 : Z,
+        n % 2 ? 0.5 : 2,
         1.7,
-        2,
+        n % 2 ? 2 : 0.1,
         shaded,
       );
   }
@@ -555,15 +577,14 @@ function yorktown(c: Ctx, number: string) {
   ports(c, form, 34, 196, -0.2, 40);
   figures(c, number, 7, onSide(222, 5, 1, form));
   figures(c, number, 7, onSide(222, 5, -1, form));
-  // Fighters on deck, a row with folded wings and two on the catapults.
+  // Fighters on deck, rows with folded wings and one on a catapult.
   const long = (navy.yellowjacket.metres / metres) * 240;
-  for (let i = 0; i < 5; i++) parked(c, 166 + i * 5.2, -15.4 + i * 0.5, TOP, 2.45, long);
+  for (let i = 0; i < 5; i++) parked(c, 166 + i * 5.2, -16.6 + i * 0.35, TOP, 2.45, long);
   for (let i = 0; i < 5; i++) parked(c, 24 + i * 6.2, -16.4, TOP, 0.9, long);
   for (let i = 0; i < 4; i++) parked(c, 122 + i * 6, -14.4, TOP, 2.2, long);
   for (let i = 0; i < 4; i++) parked(c, 20 + i * 6.4, 20.6, TOP, -0.7, long);
+  // The lane stays clear, and so do the port catapult of the bow and two of the lifts: those are at work.
   parked(c, 166, 7, TOP, 0, long * 1.05, true);
-  parked(c, 160, -8, TOP, 0.02, long * 1.05, true);
-  parked(c, 102, 18.3, TOP, turn, long * 1.05, true);
   for (const y of [-8.2, 8.2]) for (const z of [-5, 3.4]) kit.bell(c, y, 3.9, { z, frame: shaded, hot });
   kit.beacon(c, 110, 35.4, 13.4, 0xff3b30, 1.2);
   kit.beacon(c, 110, -28.4, 13.4, 0x35e08a, 1.2);
@@ -1120,9 +1141,22 @@ export function navyWing(): BufferGeometry {
         [-29, side * 1.6 + 0.1 * v, 3.2 + 0.1 * w],
         [-29, side * 1.6 - 0.1 * v, 3.2 - 0.1 * w],
         hot,
-        1.5,
+        flames.glow,
       );
   }
+  b.patch(lamp(-17.5, 0, 3.2, 0.8), 0xd6ecff, flames.light);
+  b.patch(lamp(-2, 0, 7.2, 0.5), alarm, blink(0));
+  return b.geometry();
+}
+/** A lander in the air, in metres about the spot that she stands on. */
+export function navyLander(): BufferGeometry {
+  const b = new HullBuilder();
+  const c: Ctx = { ...kit.quality('flight'), b, paint: haze, racks: 0 };
+  lander(c, 120, 0, 0, 54, false);
+  b.patch(lamp(-2, 0, 11.8, 0.7), alarm, blink(0.5));
+  b.patch(lamp(2, 20, 17.4, 0.6), alarm, 2);
+  b.patch(lamp(2, -20, 17.4, 0.6), 0x35e08a, 2);
+  b.patch(lamp(21, 0, 1.4, 0.7), white, 2.4);
   return b.geometry();
 }
 /** The turn of a hull that heads this way with her deck that way. */

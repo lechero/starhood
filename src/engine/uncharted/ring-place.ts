@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../lib/astro/kepler';
+import { RING_ASIDE, RING_DEEP, RING_TALL } from '../../lib/flight/clear-of-ring';
 import { stationRadius } from '../../lib/flight/navigation';
 import type { Port } from '../../lib/flight/ship-stations';
 import { livingSol } from '../../lib/world/system';
@@ -20,11 +21,8 @@ export const JOINTS = 8192;
 export const JOINTS_A_BERTH = JOINTS / 8;
 /** From one small hub to the next, in metres. */
 export const JOINT = (TAU * RING_RADIUS) / JOINTS;
-/** How thick it is towards the Earth, and how tall, in metres. */
-export const RING_DEEP = 520;
-export const RING_TALL = 300;
-/** Where its middle runs, seen from a berth: so far towards the Earth, and so far north, in metres. */
-export const RING_ASIDE = { inward: 3450, north: 2900 };
+// How thick it is and where it runs beside a berth. The planner keeps flights clear of it.
+export { RING_ASIDE, RING_DEEP, RING_TALL };
 /** How far the mast of a station reaches towards the Earth, in metres from the berth. */
 export const stationMast = (port: Port) => 21 + 347 * stationScale(port);
 
