@@ -114,10 +114,10 @@ const many = (n: number, one: string, more = one + 's') => n + ' ' + (n === 1 ? 
 
 /** What they have to say about the page that is open. With nothing to report they say something of their own. */
 export function deskWord(game: Game, page: PageId, sight: Sight): string {
-  const own = () => {
-    const who = people[speakerAt(game, page).id ?? ''];
-    return who ? who.watch ?? who.says : 'This desk is empty, Captain.';
-  };
+  const { id } = speakerAt(game, page);
+  // Nobody can report from an empty desk. The figures on the page still do.
+  if (!id) return 'This desk is empty, Captain. Somebody in the bar of a port may want it.';
+  const own = () => people[id]?.watch ?? people[id]?.says ?? 'All is well, Captain.';
   const s = sheet(game);
   switch (page) {
     case 'helm':

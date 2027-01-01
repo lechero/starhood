@@ -49,7 +49,7 @@ describe('the desks of the ship', () => {
     expect(speakerAt(empty, 'tactical')).toEqual({ name: 'Nobody here', role: 'Tactical' });
     expect(facesAt(empty, 'tactical')).toEqual([]);
     expect(seatTitle(empty, 'tactical')).toContain('Empty desk');
-    expect(deskWord({ ...empty, bench: { ...game.bench, belts: 1 } }, 'tactical', sight)).toBe('This desk is empty, Captain.');
+    expect(deskWord(empty, 'tactical', sight)).toContain('This desk is empty');
     const nobody = { ...game, crew: [] };
     for (const page of pages) expect(deskWord(nobody, page, sight).length, page).toBeGreaterThan(10);
     for (const seat of seats) expect(seatTitle(nobody, seat), seat).toContain(' · ');
