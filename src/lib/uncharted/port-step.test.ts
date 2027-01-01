@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { tick } from './game';
-import { buyProvisions, payBerth } from './harbour';
+import { buyProvisions, departureBill, payBerth } from './harbour';
 import { accept, board, load } from './jobs';
 import { LOW_STORES, portStep } from './port-step';
 import { LIMP_HULL } from './raiders';
 import { rocksIn } from './rocks';
-import { stockUp } from './shakedown';
+import { debtAdvice, stockUp } from './shakedown';
 import { leaveStory } from './story';
 import { ownPods, stow } from './goods';
 import { buyLoad, runTo } from './straight-run';
 import { DEC_2026, facts, lying, ok } from './test-kit';
-import { DAY, townIds, type Game, type PlaceId, type TownId } from './types';
+import { DAY, cr, townIds, type Game, type PlaceId, type TownId } from './types';
 import { towns } from './towns';
 
 const free = (town: TownId, seed = 3): Game => leaveStory(lying(town, seed));
@@ -62,14 +62,21 @@ describe('Pip’s next step in port', () => {
       g = ok(buyLoad(g, 'highport', runTo(g, 'highport', 'occator', 400).load));
       expect(ownPods(g, 'electronics')).toBeGreaterThan(4);
       expect(next(g)).toMatchObject({ door: 'harbour', title: 'Stock up for Occator Exchange' });
+      // No job names the port, so the word itself does: without it the office has no one bill to show.
+      const office = next(g, 'harbour'), bill = departureBill(g, office.bound!, 400)!;
+      expect(g.jobs).toEqual([]);
+      expect(office).toMatchObject({ pick: 'bill', bound: 'occator', text: expect.stringContaining('One bill for Occator Exchange') });
+      expect(office.text).toContain(cr(bill.total));
+      expect(bill).toMatchObject({ short: 0, ready: false });
       g = ok(payBerth(ok(buyProvisions(g, 'highport'))));
-      expect(next({ ...g, owed: 0 }, undefined, 12_000)).toMatchObject({ course: 'occator', title: 'Plot a course to Occator Exchange' });
+      expect(next({ ...g, owed: 0 }, undefined, 12_000)).toMatchObject({ course: 'occator', bound: 'occator', title: 'Plot a course to Occator Exchange' });
     });
     it('gives way to the run by Mars while the worlds stand badly, and the reason is given', () => {
       const shut = quiet(8_000, 80);
       expect(next(shut)).toMatchObject({ door: 'exchange', title: 'Buy cargo for Phobos Yard', text: expect.stringMatching(/By way of Mars is the better run.*Next good window/) });
       const laden = ok(buyLoad(shut, 'highport', runTo(shut, 'highport', 'occator', 400, 'phobos-yard').load));
       expect(next(laden)).toMatchObject({ door: 'harbour', title: 'Stock up for Phobos Yard' });
+      expect(next(laden, 'harbour')).toMatchObject({ pick: 'bill', bound: 'phobos-yard' });
       // And when neither pays, she says so and names what does.
       const neither = ok(buyProvisions(ok(payBerth(quiet(8_000, 260))), 'highport', 30));
       expect(next(neither)).toMatchObject({ local: true, text: expect.stringMatching(/cost us more than it brings.*local shuttle run does pay/) });
@@ -95,6 +102,19 @@ describe('Pip’s next step in port', () => {
       g = tick(g, facts(g.busy!.until + 1, 'earth', 'parked', 1, 400));
       expect(next(g)).toMatchObject({ door: 'exchange', text: expect.stringMatching(/room to spare/) });
     });
+  });
+  it('sells the hold to clear a debt, and takes the job paid up front only when there is nothing to sell', () => {
+    // As she docks at Ceres after the straight run: the last credits went into the cargo, the wages into the log.
+    const bare: Game = { ...leaveStory(lying('occator', 4, DEC_2026)), purse: 0, owed: 1_384 };
+    const laden = { ...bare, hold: stow(stow([], 'electronics', 8, 4_882), 'food', 16, 1_461) };
+    for (const place of [undefined, 'harbour', 'jobs'] as const)
+      expect(debtAdvice(laden, place), place).toMatchObject({ door: 'exchange', text: expect.stringMatching(/^We owe 1,\d+ cr here and have 0 cr\. Our .*electronics.* will bring [\d,]+ cr/) });
+    // At the counter itself the step says what to press.
+    expect(debtAdvice(laden, 'exchange')).toBeUndefined();
+    expect(portStep(laden, 'exchange', 400, () => [])).toMatchObject({ title: 'Sell our cargo', pick: 'electronics' });
+    expect(debtAdvice(bare, undefined)).toMatchObject({ door: 'jobs' });
+    // A pod or two that leaves her in debt is no way out.
+    expect(debtAdvice({ ...bare, hold: stow([], 'food', 2, 180) }, undefined)).toMatchObject({ door: 'jobs' });
   });
   it('sells what she brought before anything else, and keeps what pays better farther on', () => {
     const with_ = (town: TownId, goods: 'electronics' | 'food', cost: number, purse = 0) => ({ ...free(town), purse, hold: stow([], goods, 10, cost) });

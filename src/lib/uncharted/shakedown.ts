@@ -5,6 +5,7 @@ import type { ShoreAdvice } from './highport';
 import { board, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
 import { LIMP_HULL } from './raiders';
 import { runsOf } from './shuttle-roster';
+import { loadWords, wares } from './straight-run';
 import { moonDelivery } from './story-script';
 import { towns } from './towns';
 import { DAY, cr, daysOf, type Game, type Offer, type PlaceId, type TownId } from './types';
@@ -95,10 +96,12 @@ export function phobosAdvice(game: Game, place: PlaceId | undefined, fuelKg: num
     : 'We’re out of time for full pay. Check the arrival before you execute.' };
 }
 
-/** More owed here than the purse holds: the one job that pays before it is flown. */
+/** More owed here than the purse holds: the goods she brought when they cover it, or the one job that pays before it is flown. */
 export function debtAdvice(game: Game, place: PlaceId | undefined): ShoreAdvice | undefined {
   const owed = portDues(game);
   if (owed <= game.purse || game.busy || (place && place !== 'jobs' && place !== 'harbour')) return;
+  const goods = game.call ? wares(game, game.call.town) : [], pays = goods.reduce((sum, row) => sum + row.pays, 0);
+  if (game.purse + pays >= owed) return { text: 'We owe ' + cr(owed) + ' here and have ' + cr(game.purse) + '. Our ' + loadWords(goods) + ' will bring ' + cr(pays) + ', so let’s sell first.', door: 'exchange' };
   const offer = game.call && board(game, game.call.town).find(o => o.advance);
   // Taken already, and the purse is still short: a local run is what is left.
   if (!offer) return;
@@ -122,7 +125,7 @@ export function stockUp(game: Game, place: PlaceId | undefined, fuelKg: number, 
   const trip = crossingSupplies(game, from, to);
   const owed = portDues(game);
   if (owed > game.purse) return debtAdvice(game, place) ?? { text: 'We’re ' + cr(owed - game.purse) + ' short for docking fees and wages. Try a local shuttle run.', local: true };
-  const office = (text: string): ShoreAdvice => place === 'harbour' ? { text, pick: 'bill' } : { text: lead, door: 'harbour' };
+  const office = (text: string): ShoreAdvice => place === 'harbour' ? { text, pick: 'bill', bound: to } : { text: lead, door: 'harbour' };
   // Fees first: what else holds her in port is told once the berth is settled.
   const hold = game.call?.berthPaid ? castOffHold(game) : undefined;
   if (hold) return wayOut(game, place, hold);

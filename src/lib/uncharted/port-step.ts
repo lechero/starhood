@@ -91,7 +91,7 @@ export function portStep(game: Game, place: PlaceId | undefined, fuelKg: number,
     const { name, worldName } = towns[next];
     return fill(run.load, name, belt.text)
       ?? { title: 'Stock up for ' + name, ...(stockUp(game, place, fuelKg, here, next, 'Our cargo for ' + worldName + ' is aboard. Let’s settle up and stock the ship.')
-        ?? { title: 'Plot a course to ' + name, text: belt.text, course: next }) };
+        ?? { title: 'Plot a course to ' + name, text: belt.text, course: next, bound: next }) };
   }
   if (best && best.quote.leaves > 0) {
     const name = '“' + inShort(best.job.title) + '”', net = cr(best.quote.leaves);
