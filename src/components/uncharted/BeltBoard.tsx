@@ -7,8 +7,9 @@ import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, warnings } from '~/lib/uncharted/outposts';
-import { core, coreHold, errandHours, errandName, fileFee, findsAt, seenWords, survey, surveyHold, unseen, type FindRow } from '~/lib/uncharted/prospecting';
+import { core, coreHold, errandHours, errandName, fileFee, findsAt, findWord, seenWords, survey, surveyHold, unseen, type FindRow } from '~/lib/uncharted/prospecting';
 import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
+import { visitHold } from '~/lib/uncharted/rock-site';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
@@ -26,7 +27,7 @@ const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 
 /** The mining desk: where to look, what was found, and what stands on the rocks that are hers. */
 export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore: (place: PlaceId) => void }) {
-  const { game, act, now, last, skipOn } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, workOn, now, last, skipOn } = usePlay(() => props.deck, () => props.ui);
   let list!: HTMLDivElement;
   const [said, setSaid] = createSignal<{ text: string; at: number; made: boolean }>();
   /** Pip waits for work under way, and skips to its end. */
@@ -57,15 +58,16 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   const noSurvey = createMemo(() => shared(fields().filter((region) => unseen(game(), region.id)).map((region) => surveyHold(game(), region.id))));
   const noCore = createMemo(() => shared(finds().filter((find) => !find.cored).map((find) => coreHold(game(), find.id))));
   const out = createMemo(() => game().craft.map((craft, i) => ({ craft, i })).filter(({ craft }) => craft.away));
-  function run(move: (game: Game) => Did) {
-    const made = act(move);
+  /** Make a move. Work on a rock is shown on the rock itself. */
+  function run(move: (game: Game) => Did, rock?: string) {
+    const made = rock ? workOn(rock, move) : act(move);
     setSaid({ text: last(), at: now(), made });
     if (!made && last()) props.deck.tell(last());
   }
-  const runAt = (move: (game: Game, id: string) => Did, id: string) => run((g) => move(g, id));
+  const runAt = (move: (game: Game, id: string) => Did, id: string) => run((g) => move(g, id), id);
   function follow(step: Step) {
     if (step.at !== 'aboard') return props.ashore(step.at);
-    if (step.move) return run((g) => doStep(g, step));
+    if (step.move) return run((g) => doStep(g, step), step.move === 'survey' || step.move === 'recall' ? undefined : step.pick);
     skipOn();
   }
   // The chart needs the room the board takes. A region picked there opens it again. On a wide screen the outer regions
@@ -87,6 +89,12 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       });
     },
   );
+  /** Go and look at a rock. Only one in sight of the berth can be seen. */
+  const inSight = (id: string) => !visitHold(game(), id);
+  function see(id: string) {
+    props.ui.setBoard(undefined);
+    props.ui.visit(id);
+  }
   const meant = (id: string) => props.step?.pick === id || props.ui.aim() === id;
   return (
     <div class="uc-scroll uc-belt" ref={list}>
@@ -141,7 +149,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
       <Show when={rocks().length}>
         <h3>Your rocks</h3>
         <For each={rocks()} keyed={(deed) => deed.site}>{(deed) =>
-          <OwnRock game={game()} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()} />
+          <OwnRock game={game()} inSight={inSight(deed().site)} onSee={() => see(deed().site)} deed={deed()} here={here(deed())} step={props.step} pick={meant(deed().site)} said={!!noDig()} run={run} now={now()} />
         }</For>
       </Show>
 
@@ -181,7 +189,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         <Show when={noCore()}><p class="uc-hint uc-why">{noCore()}</p></Show>
         <ul class="uc-finds">
           <For each={finds()} keyed={(find) => find.id}>{(find) =>
-            <FindItem game={game()} find={find()} pick={meant(find().id)} said={!!noCore()} onCore={() => runAt(core, find().id)}
+            <FindItem game={game()} inSight={inSight(find().id)} onSee={() => see(find().id)} find={find()} pick={meant(find().id)} said={!!noCore()} onCore={() => runAt(core, find().id)}
               office={!!game().call && towns[game().call!.town].places.includes('claims')} onFile={() => props.ashore('claims')} />
           }</For>
         </ul>
@@ -211,18 +219,13 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boo
   );
 }
 
-function FindItem(props: { game: Game; find: FindRow; pick: boolean; said: boolean; office: boolean; onCore: () => void; onFile: () => void }) {
+function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find: FindRow; pick: boolean; said: boolean; office: boolean; onCore: () => void; onFile: () => void }) {
   const rock = () => props.find.rock;
   const hold = createMemo(() => coreHold(props.game, props.find.id));
-  const word = () => {
-    if (!props.find.cored) return surelySolid(rock()) ? 'One solid piece, or it would fly apart' : 'Slow enough to be a pile of rubble';
-    if (!rock().site) return 'Nothing in it but rock';
-    const [low, high] = knownRange(props.game, rock().site!);
-    return goodsNames[rock().site!.ore] + ', ' + low + ' to ' + high + ' pods · ' + (rock().solid ? 'solid' : 'rubble, no rooms');
-  };
+  const word = () => findWord(props.game, props.find);
   return (
     <li data-row={props.find.id} data-pick={props.pick} data-plain={props.find.cored && !rock().site}>
-      <RockFace rock={rock()} />
+      <button class="uc-see" disabled={!props.inSight} aria-label={'Look at ' + rock().name} title="Look at it" onClick={() => props.onSee()}><RockFace rock={rock()} /></button>
       <div>
         <b>{rock().name}</b>
         <small>{classes[rock().cls].name} · {seenWords(rock())} · {props.find.region.name}</small>
@@ -258,18 +261,18 @@ function digger(game: Game, site: string) {
   return free >= 0 ? free : Math.max(0, game.craft.findIndex((c, i) => c.kind !== 'fighter' && !flying(game, i)));
 }
 /** Send a craft to dig, or fetch what is in the bunker. */
-function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did) => void }) {
+function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game: Game) => Did, rock?: string) => void }) {
   const index = createMemo(() => digger(props.game, props.deed.site));
   const hold = () => digHold(props.game, index(), props.deed.site);
   const site = () => siteOf(props.deed.site)!;
   function fetch() {
     const id = props.deed.site;
-    props.run((g) => collect(g, id));
+    props.run((g) => collect(g, id), id);
   }
   function send() {
     const id = props.deed.site;
     const craft = index();
-    props.run((g) => dig(g, craft, id));
+    props.run((g) => dig(g, craft, id), id);
   }
   const title = () => hold() ?? (props.game.craft[index()] ? 'About ' + trip(props.game, props.game.craft[index()], site()).aDay + ' pods a day' : undefined);
   return (
@@ -288,7 +291,7 @@ function Works(props: { game: Game; deed: Deed; said: boolean; run: (move: (game
 }
 
 /** A rock of hers: cut open, with everything that can be done to it. */
-function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; run: (move: (game: Game) => Did) => void }) {
+function OwnRock(props: { game: Game; inSight: boolean; onSee: () => void; deed: Deed; here: boolean; pick: boolean; said: boolean; step?: Step; now: number; run: (move: (game: Game) => Did, rock?: string) => void }) {
   const id = () => props.deed.site;
   const site = () => siteOf(id())!;
   const base = createMemo(() => baseOf(props.game, props.deed)!);
@@ -297,11 +300,11 @@ function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; 
   const rig = createMemo(() => rigHold(props.game, id()));
   function raise() {
     const site = id();
-    props.run((g) => raiseRig(g, site));
+    props.run((g) => raiseRig(g, site), site);
   }
   function cut(room: RoomId) {
     const site = id();
-    props.run((g) => cutRoom(g, site, room));
+    props.run((g) => cutRoom(g, site, room), site);
   }
   return (
     <article class="uc-own-rock" data-row={id()} data-pick={props.pick} aria-label={site().name}>
@@ -312,7 +315,10 @@ function OwnRock(props: { game: Game; deed: Deed; here: boolean; pick: boolean; 
         </div>
         <Works game={props.game} deed={props.deed} said={props.said} run={props.run} />
       </header>
-      <RockCut game={props.game} deed={props.deed} pick={meant()} />
+      <div class="uc-cut-frame">
+        <RockCut game={props.game} deed={props.deed} pick={meant()} />
+        <Show when={props.inSight}><button class="uc-see uc-deal" onClick={() => props.onSee()}>Look at it</button></Show>
+      </div>
       <Show when={b()} fallback={
         <button class="uc-room-row" data-pick={meant() === 'rig'} disabled={!!rig()} onClick={raise}>
           <span><b>Raise a rig</b><small>{kitWords(RIG)} · {RIG_HOURS} h</small>

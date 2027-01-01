@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buyParts, cutRoom, raiseRig } from './bases';
-import { bestRock, busyStep, ceresStep, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice, pipStop } from './belt-advice';
+import { bestRock, busyStep, ceresStep, craftOut, doStep, homeRock, longLeg, occatorAdvice, phobosYardAdvice, pipStop, rockWork, stepKit } from './belt-advice';
 import { buyClaim, dig, recall } from './claims';
 import { followToFirstRoom } from './follow';
 import { tick } from './game';
@@ -10,7 +10,7 @@ import { board } from './jobs';
 import { portStop } from './port-clock';
 import { core, file, findsAt, survey } from './prospecting';
 import { rockOf, rocksIn } from './rocks';
-import { cutting, RIG } from './rooms';
+import { cutting, RIG, rooms } from './rooms';
 import { leaveStory } from './story';
 import { facts, lying, ok } from './test-kit';
 import { DAY, HOUR, type Game } from './types';
@@ -139,6 +139,30 @@ describe('Pip at Occator Exchange', () => {
     game = tick(game, facts(game.at + 2 * DAY, 'ceres', 'parked'));
     expect(ceresStep(game)?.lead).toMatch(/quarters/);
     expect(ceresStep({ ...game, purse: 800 })?.lead).toMatch(/vault/);
+  });
+});
+
+describe('work on a rock', () => {
+  const id = rocksIn({ seed: 7 }, 'shallows')[0];
+  it('has a name for the key that starts it, and none when there is nothing to watch', () => {
+    const step = (move: Parameters<typeof rockWork>[0]['move'], pick = id) => rockWork({ at: 'aboard', text: '', lead: '', move, pick });
+    expect([step('core'), step('dig'), step('fetch'), step('rig'), step('shaft'), step('quarters')]).toEqual(['Take a core', 'Start digging', 'Bring it up', 'Raise the rig', 'Cut the shaft', 'Cut the quarters']);
+    expect([step('survey', 'shallows'), step('recall'), step('dig', 'haulani-rim'), step(undefined)]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(rockWork({ at: 'yard', text: '', lead: '', move: 'rig', pick: id })).toBeUndefined();
+  });
+  it('says what a craft is out for, and never to call her in from what she was sent to do', () => {
+    const game: Game = { ...paid(at(8, 'occator', 5_000)), craft: [{ kind: 'wren', name: 'Wren One', pack: 'drill' }], deeds: [{ site: id, day: 0, price: 800, taken: 0, state: 'held' }] };
+    expect(craftOut(game)).toBeUndefined();
+    const digging = ok(dig({ ...game, tally: { ...game.tally, dug: 4 } }, 0, id));
+    expect(craftOut(digging)).toMatch(/Wren One is digging at .*\. She’ll have all we can carry in \d+ (h|days)\./);
+    expect(portStop(digging)?.label).toMatch(/fills the hold/);
+    expect(craftOut(ok(survey(game, 'shallows')))).toMatch(/is surveying The Shallows for another/);
+  });
+  it('keeps the parts it needs out of the sale', () => {
+    const step = (move?: 'rig' | 'shaft' | 'dig') => stepKit({ at: 'aboard', text: '', lead: '', move, pick: id });
+    expect(step('rig')).toEqual(RIG);
+    expect(step('shaft')).toEqual(rooms.shaft.kit);
+    expect([step('dig'), step(), stepKit(undefined)]).toEqual([{}, {}, {}]);
   });
 });
 

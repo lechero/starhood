@@ -271,20 +271,26 @@ export const hunted = (game: Pick<Game, 'hunt' | 'shaken' | 'inPort'>): string |
 /** Reached a berth with her still behind us. */
 export const endAtPort = (game: Game): Game => game.hunt ? lost(game, 'port') : game;
 
-/** One line of advice for the moment: what matters most now, and why. */
-export function huntAdvice(game: Game, r: Reading): string {
+/** What Pip would do now, in one line, and the order that does it: the key that is lit. Without one there is nothing to do but wait. */
+export function huntCounsel(game: Game, r: Reading): { text: string; order?: HuntOrder } {
   const h = r.h;
-  if (r.hot) return 'Our engines are still hot and they show. The radiators have to stay open until they cool.';
-  if (h.locked) return 'The bank ran over. Let it cool to ' + COOLED + '% and we can seal the radiators again.';
-  if (h.crew) return 'Tactical has the radiators. ' + (r.named ? 'They know when the raider changes over.' : 'They answer a change in about ' + Math.round(crewLag(game) / 60) + ' minutes.');
+  if (r.hot) return { text: 'Our engines are still hot and they show. The radiators have to stay open until they cool.' };
+  if (h.locked) return { text: 'The bank ran over. Let it cool to ' + COOLED + '% and we can seal the radiators again.' };
+  if (h.crew) return { text: 'Tactical has the radiators. ' + (r.named ? 'They know when the raider changes over.' : 'They answer a change in about ' + Math.round(crewLag(game) / 60) + ' minutes.') };
+  const warm = h.bank > 25;
   if (h.burning) {
-    if (h.dark) return h.bank > 25 ? 'Their drive is lit and it blinds them. Open the radiators and let the heat out.' : 'They’re burning. The bank is nearly cold, so we can stay sealed.';
-    if (r.turnIn !== undefined && r.turnIn <= HOUR) return 'They’re about to cut the drive. Seal the radiators.';
-    return h.bank > 25 ? 'They’re burning and can’t see us. Let the heat out, and be ready to seal when the plume goes dark.' : 'The bank is cold. Seal the radiators before the plume goes dark.';
+    if (h.dark) return warm ? { order: 'open', text: 'Their drive is lit and it blinds them. Open the radiators and let the heat out.' } : { text: 'They’re burning. The bank is nearly cold, so we can stay sealed.' };
+    if (r.turnIn !== undefined && r.turnIn <= HOUR) return { order: 'seal', text: 'They’re about to cut the drive. Seal the radiators.' };
+    return warm ? { text: 'They’re burning and can’t see us. Let the heat out, and be ready to seal when the plume goes dark.' } : { order: 'seal', text: 'The bank is cold. Seal the radiators before the plume goes dark.' };
   }
-  if (r.lured) return 'They’re listening to the decoy. We can let some heat out behind it.';
-  if (!h.dark) return r.seen ? 'They’re listening and our radiators are open. Seal them.' : 'They’re listening, still too far off to read us. Seal the radiators before they come closer.';
-  if (h.bank > 80) return 'The bank is nearly full. ' + (h.jets ? 'Fire a cold jet, then hold on.' : 'Hold on, or open up before it runs over.');
-  if (r.turnIn !== undefined && r.turnIn > r.bankIn) return 'They’ll listen for longer than the bank lasts. Open up for an hour now, before they’re any closer.';
-  return h.jets && h.trail > 30 ? 'We’re dark. A cold jet now takes us off the track they’re watching.' : 'We’re dark. Wait for them to light the drive.';
+  if (r.lured) return { order: h.dark && warm ? 'open' : undefined, text: 'They’re listening to the decoy. We can let some heat out behind it.' };
+  // How long the bank would last from here, sealed. Opened too late it runs over, and then nothing shuts it until it is half cold.
+  const short = r.turnIn !== undefined && r.turnIn > ((100 - h.bank) / 100) * sealedHours(!!game.equipment?.bank) * HOUR;
+  if (!h.dark) {
+    if (short && warm) return { text: 'They’ll listen for longer than the bank lasts. Let it out a little longer, then we seal.' };
+    return { order: 'seal', text: r.seen ? 'They’re listening and our radiators are open. Seal them.' : 'They’re listening, still too far off to read us. Seal the radiators before they come closer.' };
+  }
+  if (short) return { order: 'open', text: 'They’ll listen for longer than the bank lasts. Open up for a while now, before they’re any closer.' };
+  if (h.bank > 80) return h.jets ? { order: 'jet', text: 'The bank is nearly full. Fire a cold jet, then hold on.' } : { text: 'The bank is nearly full. Hold on, or open up before it runs over.' };
+  return h.jets && h.trail > 30 ? { order: 'jet', text: 'We’re dark. A cold jet now takes us off the track they’re watching.' } : { text: 'We’re dark. Wait for them to light the drive.' };
 }

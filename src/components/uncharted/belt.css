@@ -24,6 +24,11 @@
 .uc-belt .uc-rock,.uc-finds-shelf .uc-rock {flex:none;filter:drop-shadow(0 3px 5px #0008)}
 .uc-belt [data-pick]:is(li,article) {box-shadow:inset 0 0 0 1.5px #72ddff,0 0 18px #40b9fc24}
 
+.uc-belt button.uc-see {flex:none;padding:0;border-radius:12px;background:none;cursor:pointer}
+.uc-belt button.uc-see:disabled {cursor:default}
+.uc-belt button.uc-see:focus-visible {outline:2px solid #8fe3ff;outline-offset:2px}
+.uc-cut-frame {position:relative}
+.uc-cut-frame button.uc-see {position:absolute;right:8px;bottom:8px;min-height:40px;padding:0 12px;background:#12334af0}
 .uc-own-rock {display:grid;gap:8px;padding:12px;border-radius:15px;background:linear-gradient(165deg,#10263a,#0a1826);box-shadow:inset 0 0 0 1px #a7d6ff1c}
 .uc-own-rock header {display:flex;align-items:center;gap:10px}
 .uc-own-rock header > div {flex:1;min-width:0}

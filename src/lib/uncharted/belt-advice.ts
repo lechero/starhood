@@ -1,6 +1,6 @@
 import type { Phase } from '../flight/simulation';
 import { cutRoom, firstRoom, kitPrice, kitWords, partsHold, raiseRig, rigHold, roomHold } from './bases';
-import { claimBudget, dig, digHold, leftIn, listing, recall, rockUnder, siteOf } from './claims';
+import { claimBudget, dig, digHold, lastTrip, leftIn, listing, recall, rockUnder, siteOf } from './claims';
 import { wagesPerDay } from './crew';
 import { hoursLeft } from './game';
 import { freePods, goodsNames, listPrice, ores, ownPods, quoteBuy, quoteSell, wantsHere } from './goods';
@@ -10,7 +10,7 @@ import type { ShoreAdvice } from './highport';
 import { forHere, inShort, jobHold, loadHours, payOf, settlement, together } from './jobs';
 import { short } from './money';
 import { core, craftFor, errandHours, errandName, fileFee, findsAt, fileHold, survey, surveyHold, type FindRow } from './prospecting';
-import { regions, rockOf, surelySolid, type RegionId } from './rocks';
+import { isRock, regions, rockOf, surelySolid, type RegionId } from './rocks';
 import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './rooms';
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
@@ -52,6 +52,21 @@ export function stepName(game: Game, step: Step): string {
     default: return 'Cut the ' + rooms[step.move].name.toLowerCase();
   }
 }
+/** The step in a word or two, where it is done on a rock in sight. Nothing where the captain has a choice to make at the Belt board. */
+export function rockWork(step: Step): string | undefined {
+  if (step.at !== 'aboard' || !step.move || !isRock(step.pick ?? '')) return;
+  switch (step.move) {
+    case 'survey': case 'recall': return;
+    case 'core': return 'Take a core';
+    case 'dig': return 'Start digging';
+    case 'fetch': return 'Bring it up';
+    case 'rig': return 'Raise the rig';
+    default: return 'Cut the ' + rooms[step.move].name.toLowerCase();
+  }
+}
+/** The parts a step takes out of the hold. */
+export const stepKit = (step: Step | undefined): Kit =>
+  step?.move === 'rig' ? RIG : step?.move && step.move in rooms ? rooms[step.move as RoomId].kit : {};
 /** Do a step that is done from the ship. */
 export function doStep(game: Game, step: Step): Did {
   const id = step.pick ?? '';
@@ -226,6 +241,13 @@ function waiting(game: Game): Step | undefined {
   }
   const text = craft.name + ' is ' + (craft.away.task === 'core' ? 'drilling ' : craft.away.task ? 'surveying ' : 'digging at ') + errandName(craft.away) + ' for another ' + left + '.';
   return { at: 'aboard', text, lead: text };
+}
+/** What a craft of ours is out for and when she is done, for whoever has nothing else to do at the berth. */
+export function craftOut(game: Game): string | undefined {
+  const craft = game.craft.find((c) => c.away);
+  if (!craft?.away) return;
+  if (craft.away.task) return waiting({ ...game, craft: [craft] })!.text;
+  return craft.name + ' is digging at ' + errandName(craft.away) + '. She’ll have all we can carry in ' + hoursLeft(lastTrip(game, craft) - game.at) + '. The Belt board can call her in sooner.';
 }
 const freed = (game: Game): Game => ({ ...game, at: game.busy!.until, busy: undefined });
 /** Where Pip’s Skip ahead ends. When there is only more waiting after the unloading, with a drill or a rig at work, one skip covers both. */

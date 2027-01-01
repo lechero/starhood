@@ -38,7 +38,8 @@ import {
 } from './navigation';
 import type { Instruments } from './telemetry';
 
-export type InteriorFrame = (renderer: WebGLRenderer, dt: number, reduced: boolean) => boolean;
+/** Draws for the deck, and says whether the next frame will differ. `ambient` may come at the pace of a small device. */
+export type InteriorFrame = (renderer: WebGLRenderer, dt: number, reduced: boolean) => boolean | 'ambient';
 interface Tag {
   index: number;
   x: number;

@@ -10,6 +10,7 @@ import { isStationDoor, type Door } from '~/lib/uncharted/stations';
 import type { WindowChoice } from '~/lib/uncharted/job-route';
 import { pipStop } from '~/lib/uncharted/belt-advice';
 import { portSkip, portStop, type PortStop, type Skip } from '~/lib/uncharted/port-clock';
+import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { towns } from '~/lib/uncharted/towns';
 import type { JobTab } from './job-board';
@@ -53,6 +54,8 @@ export function createUi() {
   let choice: WindowChoice | undefined;
   const [board, setBoard] = createSignal<BoardId>();
   const [selected, watch] = createSignal<number>();
+  // A rock near the port that the main view shows in place of the ship.
+  const [site, visit] = createSignal<string>();
   const [openSystems, setOpenSystems] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
@@ -190,6 +193,8 @@ export function createUi() {
     selected,
     watching: () => selected() !== undefined,
     watch,
+    site,
+    visit,
     posting,
     setPosting,
     jobView,
@@ -263,6 +268,15 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     if (!quiet || !made) ui().setSaid(lastSaid);
     return made;
   }
+  /** Work on a rock. Once it is begun the main view goes there, and the captain sees it done. */
+  function workOn(id: string, move: (game: Game) => Did) {
+    const made = act(move);
+    if (made && !visitHold(deck().session().extra as Game, id)) {
+      ui().setBoard(undefined);
+      ui().visit(id);
+    }
+    return made;
+  }
   /** Change the game with no word about it. */
   const change = (move: (game: Game) => Game) => deck().play((state) => advanceStory(move(state as Game)));
   const now = () => deck().status().state.elapsed;
@@ -274,7 +288,10 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     if (runsOf(game()).length) ui().pauseShuttle(true);
     // Whatever somebody said is hours old by then.
     ui().setSaid('');
-    ui().setSkip(jump);
+    // On a rock there is work to watch, and a little more time to watch it. A page of the story waits until what it made has been seen.
+    const watched = ui().site() ? { ...jump, speed: jump.speed * 0.7 } : undefined;
+    if (watched) ui().holdPage((1000 * (jump.until - jump.from)) / watched.speed + 3800);
+    ui().setSkip(watched ?? jump);
     return true;
   }
   /** Let time pass from any board: at a berth the clock plays it and stops at the next event, elsewhere it is a plain wait. */
@@ -324,7 +341,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, convoy?.to === to ? convoyDrive : undefined);
   }
-  return { game, act, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, settleUp, plot };
+  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

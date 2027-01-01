@@ -1,7 +1,8 @@
-import { craftHold, MAX_DEEDS, officeOf, siteOf, trueReserve } from './claims';
+import { craftHold, knownRange, MAX_DEEDS, officeOf, siteOf, trueReserve } from './claims';
 import { credit, mateAt } from './crew';
+import { goodsNames } from './goods';
 import { note, pay } from './money';
-import { regions, regionsOf, rockOf, rocksIn, spinWords, type Region, type RegionId, type Rock } from './rocks';
+import { regions, regionsOf, rockOf, rocksIn, spinWords, surelySolid, type Region, type RegionId, type Rock } from './rocks';
 import { pilotSkill, roster } from './shuttle-roster';
 import { towns } from './towns';
 import { cr, dayOf, did, no, HOUR, type Did, type Errand, type Find, type Game, type Prospects } from './types';
@@ -178,3 +179,10 @@ export function file(game: Game, id: string): Did {
 
 /** What can be read off a rock before anyone has touched it. */
 export const seenWords = (rock: Rock) => rock.metres + ' m, one turn in ' + spinWords(rock.spin);
+/** What is known of a rock on the plot, in a line: what its spin says of it, or what the core found. */
+export function findWord(game: Game, find: Pick<FindRow, 'rock' | 'cored'>) {
+  const { rock } = find;
+  if (!find.cored) return surelySolid(rock) ? 'One solid piece, or it would fly apart' : 'Slow enough to be a pile of rubble';
+  if (!rock.site) return 'Nothing in it but rock';
+  return goodsNames[rock.site.ore] + ', ' + knownRange(game, rock.site).join(' to ') + ' pods · ' + (rock.solid ? 'solid' : 'rubble, no rooms');
+}

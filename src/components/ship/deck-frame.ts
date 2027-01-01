@@ -2,6 +2,7 @@ import type { Arm } from '~/lib/flight/ship-docking';
 import type { Course, Order } from '~/lib/flight/navigation';
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
+import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { Capital } from '~/engine/capital-table';
 import type { AdmiralSheet } from './AdmiralDock';
 
@@ -55,6 +56,10 @@ export interface DeckFrame {
   watchAction: (draw?: (time: number) => import('~/engine/ship-local').OrbitalAction, live?: boolean) => void;
   /** Look at our own ship from close by, and go back to the view it was before. */
   closeUp: (on: boolean) => void;
+  /** Draw another place with the deck's own renderer, for as long as it is given. The ship and her instruments wait. */
+  visit: (frame?: InteriorFrame) => void;
+  /** Ask for a frame: something the visit draws has changed. */
+  wake: () => void;
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
   session: () => ShipSession;
