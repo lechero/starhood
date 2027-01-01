@@ -96,7 +96,8 @@ export function humCard(game: Game): HumCard | undefined {
   const hum = game.engineering?.hum;
   if (!hum) return;
   const told: Told | undefined = hum.part === 'answer' ? (hum.way === 'sold' ? 'sold' : 'open') : hum.part === 'heard' || hum.part === 'crack' || hum.part === 'quiet' ? hum.part : undefined;
-  if (!told) return;
+  // With the collar on the bench there is nothing more to ask.
+  if (!told || (told === 'crack' && game.engineering?.job?.of === 'collar')) return;
   const voice = teller(game), mate = engineer(game), later: HumAsk = { id: 'later', label: 'Later' };
   const asks: Record<Told, HumAsk[]> = {
     heard: [{ id: 'open', label: 'Open the coupling', small: Math.round(COUPLING_HOURS * jobPace(game) * 10) / 10 + ' h', hold: game.engineering?.job && 'A job is in hand already.' }, later],
@@ -119,6 +120,8 @@ export function humState(game: Game): string | undefined {
 }
 
 const turn = (game: Game, hum: NonNullable<ReturnType<typeof engineOf>['hum']>): Game => ({ ...game, engineering: { ...engineOf(game), hum } });
+/** The captain heard it. What it asks waits in Engineering. */
+export const heardHum = (game: Game): Game => (humNews(game) ? turn(game, { ...game.engineering!.hum!, read: true }) : game);
 /** The captain answers. */
 export function answerHum(game: Game, choice: HumChoice): Did {
   const hum = game.engineering?.hum, card = humCard(game);

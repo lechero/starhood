@@ -50,8 +50,8 @@ import { drawCargo, drawRacks, magpieMetresPerUnit, magpiePodMetres, magpieRacks
 // pressure tube runs through the beam, between the two rows of pods and under
 // the arm, so her crew can walk aft to the engines. The wide stern quarter
 // holds twin drives and a pair of radiators, and two cradles hang under it side
-// by side, open below, for the small craft she works with. Three scout drones
-// sit in a nest on its deck. Her guns are parts on her mounts
+// by side, open below, for the small craft she works with. On its deck stand
+// the engine house, with a light on, and three scout drones in a nest. Her guns are parts on her mounts
 // (src/lib/fitting/class-frames.ts), so this hull draws none.
 
 export { magpieMetresPerUnit, magpiePodMetres, magpieRacks };
@@ -192,7 +192,7 @@ export const magpieBells = { y: [-drive, drive], r: 9.4, root: 21.5 };
 // The tube itself: plain at a distance, and closer with a hoop at every frame,
 // a window to each side and one overhead in every bay, a lit hatch at both
 // ends and the trunk up to the gun tub.
-function drawPassage(c: Ctx) {
+export function drawPassage(c: Ctx) {
   const { from, to, z, r, trunk } = magpiePassage,
     seg = c.fine ? 12 : 8;
   tube(c, point(from, 0, z), point(to, 0, z), r, white, { seg, open: true });
@@ -214,6 +214,84 @@ function drawPassage(c: Ctx) {
   // A grab rail along each shoulder of it, for whoever goes outside.
   for (const side of sides)
     tube(c, point(firstBay, side * 1.5, z + 1.95), point(firstBay + bays * pitch, side * 1.5, z + 1.95), 0.14, amber, { seg: 4 });
+}
+
+/**
+ * The engine house: a small glazed deckhouse at the fore end of the after deck,
+ * over the reactor, where whoever keeps her engines stands. Its stations, half
+ * its width, the deck it stands on and its roof. Hull units.
+ */
+export const magpieEngineHouse = { from: 46, to: 55, half: 4.4, deck: 9, roof: 13.4 };
+function drawEngineHouse(c: Ctx) {
+  const { b } = c,
+    { from, to, half, deck, roof } = magpieEngineHouse,
+    mid = (from + to) / 2,
+    pane = deck + 2.9;
+  slab(c, from, to, 0, 2 * half, deck - 0.5, roof, white, { round: 1, bevel: 0.9, ends: pearl });
+  // A light is always on in there: windows aft over the drives, and one to each side.
+  b.box(at(from - 0.05), 0, pane, 0.4, 2 * half - 2.6, 1.7, lamp, 1.15);
+  for (const side of sides) b.box(at(mid), side * (half + 0.02), pane, to - from - 2.8, 0.4, 1.7, lamp, 0.95);
+  if (!c.fine) return;
+  // Bars between the panes, and a band of her paint under them.
+  for (const y of [-1.5, 1.5]) b.box(at(from - 0.2), y, pane, 0.35, 0.3, 1.9, white);
+  for (const side of sides) for (const s of [mid - 1.4, mid + 1.4]) b.box(at(s), side * (half + 0.16), pane, 0.3, 0.35, 1.9, white);
+  for (const side of sides) b.box(at(mid), side * (half + 0.05), deck + 1.2, to - from - 2, 0.3, 0.8, c.paint);
+  // The door forward, the hatch and two fans on the roof, and a rail round it.
+  b.box(at(to + 0.05), 0, deck + 1.9, 0.3, 2.2, 3.2, slate);
+  b.box(at(to + 0.15), 0, deck + 2.6, 0.3, 1, 0.8, lamp, 1.1);
+  b.box(at(mid), 0, roof + 0.05, to - from - 2.4, 2 * half - 2.6, 0.2, slate);
+  for (const side of sides) {
+    spin(c, mid + 1.6, side * 1.7, roof, [[1.2, 0.1], [1.2, 0.7], [0, 0.45]], steel, { seg: 8 });
+    tube(c, point(from + 1, side * (half - 0.5), roof + 1), point(to - 1, side * (half - 0.5), roof + 1), 0.13, amber, { seg: 4 });
+    for (const s of [from + 1, to - 1]) b.box(at(s), side * (half - 0.5), roof + 0.4, 0.3, 0.3, 1.3, slate);
+  }
+  b.box(at(from + 2.2), 0, roof + 0.3, 1.5, 1.5, 0.6, c.paint);
+}
+
+/** One panel of the pair, with the pipes on its faces. */
+export function drawRadiator(c: Ctx, side: number) {
+  const climb = Math.sin(magpieRadiator.cant),
+    run = Math.cos(magpieRadiator.cant);
+  const out = (reach: number, s: number, lift = 0) => onRadiator(side, reach, s, lift);
+  blade(
+    c,
+    [
+      { lead: out(0, 52), trail: out(0, 27), thick: 1.5 },
+      { lead: out(1, 50), trail: out(1, 29), thick: 0.8 },
+    ],
+    [0, -side * climb, run],
+    shade(slate, -0.22),
+    steel,
+  );
+  if (c.mid) slab(c, 28, 51, side * 20.4, 3.4, 6.2, 9, steel, { round: 0.7, bevel: 1 });
+  if (c.fine)
+    // Heat pipes down both faces, and the headers they run between.
+    for (const face of sides) {
+      for (const s of [32, 36, 40, 44, 48])
+        tube(c, out(0.04, s, face * 0.75), out(0.96, s, face * 0.45), 0.28, amber, { glow: 0.6, seg: 4, open: true });
+      for (const reach of [0.04, 0.96])
+        tube(c, out(reach, 30.5, face * 0.7), out(reach, 49.5, face * 0.7), 0.4, steel, { seg: 5, open: true });
+    }
+}
+/** One sphere of reaction mass beside the beam, with its belt and the line to the top chord. */
+export function drawTank(c: Ctx, side: number) {
+  const round = c.fine ? 20 : c.mid ? 12 : 8;
+  drum(c, 164.2, 174.6, side * 9.6, 0.4, 5.2, white, { seg: round, head: 5.2 });
+  if (c.mid)
+    turn(
+      c,
+      side * 9.6,
+      0.4,
+      [
+        [168.3, 5.22],
+        [168.3, 5.6],
+        [170.5, 5.6],
+        [170.5, 5.22],
+      ],
+      slate,
+      { seg: round },
+    );
+  if (c.fine) tube(c, point(169.4, side * 6, 4), point(169.4, side * 1.2, apex), 0.4, silver, { seg: 5 });
 }
 
 export function magpie(c: Ctx): Built {
@@ -267,28 +345,7 @@ export function magpie(c: Ctx): Built {
   // on both faces, with the running lights on their tips.
   const { cant, span } = magpieRadiator,
     [run, climb] = [Math.cos(cant), Math.sin(cant)];
-  for (const side of sides) {
-    const out = (reach: number, s: number, lift = 0) => onRadiator(side, reach, s, lift);
-    blade(
-      c,
-      [
-        { lead: out(0, 52), trail: out(0, 27), thick: 1.5 },
-        { lead: out(1, 50), trail: out(1, 29), thick: 0.8 },
-      ],
-      [0, -side * climb, run],
-      shade(slate, -0.22),
-      steel,
-    );
-    if (c.mid) slab(c, 28, 51, side * 20.4, 3.4, 6.2, 9, steel, { round: 0.7, bevel: 1 });
-    if (c.fine)
-      // Heat pipes down both faces, and the headers they run between.
-      for (const face of sides) {
-        for (const s of [32, 36, 40, 44, 48])
-          tube(c, out(0.04, s, face * 0.75), out(0.96, s, face * 0.45), 0.28, amber, { glow: 0.6, seg: 4, open: true });
-        for (const reach of [0.04, 0.96])
-          tube(c, out(reach, 30.5, face * 0.7), out(reach, 49.5, face * 0.7), 0.4, steel, { seg: 5, open: true });
-      }
-  }
+  for (const side of sides) drawRadiator(c, side);
   // Each light stands on a shoe at the tip.
   if (c.mid) for (const side of sides) b.box(at(40), side * (21.1 + span * run), 7.7 + span * climb, 2.6, 1.3, 1.3, slate);
   const lights = sides.map((side) =>
@@ -361,24 +418,7 @@ export function magpie(c: Ctx): Built {
   }
 
   // Reaction mass: a sphere either side of the beam, hard against the cabin.
-  for (const side of sides) {
-    drum(c, 164.2, 174.6, side * 9.6, 0.4, 5.2, white, { seg: round, head: 5.2 });
-    if (c.mid)
-      turn(
-        c,
-        side * 9.6,
-        0.4,
-        [
-          [168.3, 5.22],
-          [168.3, 5.6],
-          [170.5, 5.6],
-          [170.5, 5.22],
-        ],
-        slate,
-        { seg: round },
-      );
-    if (c.fine) tube(c, point(169.4, side * 6, 4), point(169.4, side * 1.2, apex), 0.4, silver, { seg: 5 });
-  }
+  for (const side of sides) drawTank(c, side);
 
   // The sensor mast behind the cabin: a house at its foot, a yard, a dish
   // and a lamp at the truck.
@@ -626,6 +666,7 @@ export function magpie(c: Ctx): Built {
       }
     }
 
+  if (c.mid) drawEngineHouse(c);
   if (c.fine)
     // A grab rail along each edge of the roof, and one round the fore end of the after deck.
     for (const side of sides) {
@@ -641,7 +682,7 @@ export function magpie(c: Ctx): Built {
     // The after deck: vents, tie-downs, and the class code on its port side.
     for (const side of sides) {
       b.box(at(29), side * 14.2, 9.06, 9, 5, 0.2, navy);
-      for (let i = 0; i < 5; i++) b.box(at(25.8 + i * 1.6), side * 14.2, 9.2, 0.7, 4.2, 0.2, slate);
+      for (let i = 0; i < 4; i++) b.box(at(25.8 + i * 2.1), side * 14.2, 9.2, 0.9, 4.2, 0.2, slate);
       for (const s of [24.5, 35, 45.5, 56]) b.box(at(s), side * 10.05, 9.2, 1, 0.8, 0.5, amber);
     }
     // A slate pad in the middle of the deck, and a walkway on the cabin roof.
@@ -655,14 +696,11 @@ export function magpie(c: Ctx): Built {
     b.box(at(stations[1]), nest, deck + 0.1, 10, 5, 0.24, navy);
     for (const edge of sides) b.box(at(stations[1]), nest + edge * 2.5, deck + 0.3, 10, 0.3, 0.5, steel);
     for (const s of stations) {
-      spin(c, s, nest, deck, [[1.5, 0.1], [1.5, 0.36], [1.1, 0.36], [1.1, 0.2]], amber, { seg: 8 });
+      spin(c, s, nest, deck, [[1.5, 0.1], [1.5, 0.36], [1.1, 0.36]], amber, { seg: 8 });
       spin(c, s, nest, deck, [[0.5, 0.2], [0.95, 0.5], [1.12, 0.9], [0.9, 1.3]], white, { seg: 8 });
       spin(c, s, nest, deck, [[0.95, 1.25], [0.5, 1.52], [0, 1.58]], c.paint, { seg: 8 });
       b.box(at(s) + 1, nest, deck + 0.95, 0.4, 0.6, 0.46, ice, 1.7);
-      for (const edge of sides) {
-        b.box(at(s), nest + edge * 1.25, deck + 0.9, 1.7, 0.24, 0.24, silver);
-        for (const end of sides) b.box(at(s) + end * 0.8, nest + edge * 1.5, deck + 0.9, 0.5, 0.5, 0.6, slate);
-      }
+      for (const edge of sides) b.box(at(s), nest + edge * 1.4, deck + 0.9, 2.1, 0.6, 0.6, slate);
     }
 
     // What the years have left on her: scuffed plating, soot round the

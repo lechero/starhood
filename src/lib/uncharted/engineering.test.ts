@@ -223,6 +223,8 @@ describe('the hum', () => {
     expect(humNews(game)?.title).toBe('The casting');
     expect(listed(game, 'collar')).toBe(true);
     expect(crossing(ok(answerHum(game, 'later')), 30).engineering!.hum!.part).toBe('crack');
+    // While it is made there is nothing to answer.
+    expect(humCard(ok(answerHum(game, 'collar')))).toBeUndefined();
     const collared = quiet();
     expect(built(collared, 'collar')).toBe(true);
     expect(humNews(collared)?.asks.map((ask) => ask.id)).toEqual(['letter', 'sell']);

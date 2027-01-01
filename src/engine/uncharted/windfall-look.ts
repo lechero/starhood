@@ -26,6 +26,8 @@ export interface WindfallLook {
   hull?: number;
   /** A shield is fitted. */
   shield?: boolean;
+  /** The hull crawler is built: which of its places it is at today. */
+  crawler?: number;
   /** Parts on her mounts, by mount. Left out: the two guns a captain first takes her with. */
   fit?: Readonly<Record<string, string>>;
 }
@@ -74,6 +76,7 @@ export function lookKey(look: WindfallLook) {
     Object.values(dressOf(look)).join(''),
     hurtOf(look.hull),
     look.shield ? 'shield' : '',
+    look.crawler === undefined ? '' : 'crawler' + look.crawler,
     fit,
   ].join('|');
 }

@@ -622,9 +622,54 @@ Each cell is her new number, the price, the mass it adds and the hours on the sl
 
 Tier 1 costs 1,200 to 2,000 cr. One good run with a full hold can pay for it. Tier 3 costs 12,000 to 20,000 cr. The added mass costs fuel on every crossing after.
 
+## Engineering
+
+Her engineer works aft, in the stern quarter. The glazed house on the after deck stands over it, with a light on. Choose **Engineering** on the ship button, in port or under way. The ship stands there as glass, with everything that wears inside her, and the engineer walking the rounds. Tap a system on her or in the list to come closer. **All of her** steps back again.
+
+Three lists stand beside her: **Systems**, **To build** and **Bench**.
+
+### The rounds
+
+Six things wear with use:
+
+| System | Where | What wears it | What lets go first |
+| --- | --- | --- | --- |
+| Drives | The stern, ahead of the two bells | Wears by the tonne burned | An injector valve |
+| Reactor | The middle of the stern quarter | Wears by the day under way | A breaker |
+| Radiators | The panels off both shoulders | Wear by the day under way, and ten times as fast while sealed | A coolant pump |
+| Tanks and pumps | The two spheres behind the cabin, and the line aft | Wear by the tonne pumped | A feed pump |
+| Cargo arm | The rail along the starboard racks | Wears by the pod lifted | A winch brake |
+| Air and water | Under the cabin floor | Wears by the head and the day | A scrubber fan |
+
+The engineer walks the rounds every day and mends the most worn one first: 1.0 point a day at skill 2 and 0.35 more for each point. From 50 points a system is **Worn**, and something small fails on 0.5% more of the days under way. From 80 it is **Badly worn**, and that is 1.5%. A worn system costs no speed, no fuel and no hull, and never strands her. With nobody at Engineering there are no rounds.
+
+**Take it apart** makes one system as new. It takes some hours and some metal from the bunker. Without the metal the old parts are cleaned and go back in, in twice the time.
+
+What fails is named in the log and lashed up. The hours it asks at the next berth are fewer for every hour the rounds come by. A patch plate still puts it right on the spot.
+
+### Something to build
+
+The engineer also has a list. Everything on it comes out of the bunker, stays in the ship and counts as her own mass. There is one job at a time, and while it lasts the engineer is off the rounds. It goes on in flight and in port. **Set it down** gives the material back.
+
+| To build | Takes | Time | Asks for | Does |
+| --- | --- | --- | --- | --- |
+| Coupling collar | 60 kg metal | 2 days | nobody | The hum stops, and the drive gives 2% more for the same fuel |
+| Jigs for the bench | 70 kg metal | 2 days | nobody | The bench works a fifth faster |
+| Hull crawler | 110 kg metal | 4 days | skill 2 | Walks the rounds by itself, also while the engineer builds |
+| Second arm trolley | 120 kg metal | 4 days | skill 2 | Loading takes a fifth less time |
+| Basalt heat store | 60 kg metal, 100 kg basalt | 4 days | skill 2 | The radiators can stay sealed 4 hours longer |
+| Second water loop | 80 kg metal, 2 kg platinum group | 5 days | skill 3 | Stores last a tenth longer under way |
+| Cold sensor mounts | 30 kg metal, 3 kg platinum group | 3 days | skill 3 | The sensors reach 5% farther |
+
+An engineer is 10% faster for each skill point. With nobody at the desk you and Pip do it by the manual, and it takes half as long again. The crawler is out on the hull every day, at another place each time.
+
+### The hum in the stern
+
+On the way to Mars, four days out, the engineer hears something in the port coupling. What it is, and what you do about it, is told in parts. Each part comes to you once and then waits at Engineering. The clock stands still while you read it. Nothing bad happens if you leave it. The collar is not on the list before you know what hums. Outside the story it starts on any long crossing after your first.
+
 ## The bench
 
-Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
+The bench stands at **Engineering** too. Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, basalt or platinum group from the hold into the bunker, then choose **Make**. With 600 kg of metal aboard the first three items can be made. The board says what each of the others still needs.
 
 | Item | Takes | Hours | Needs | Does |
 | --- | --- | --- | --- | --- |
@@ -665,7 +710,7 @@ What a skill point does:
 | Helm | 2% more from the drive for the same fuel, and 4 points at getting clear of a raider | crossings: 5, 15, 40, 100 |
 | Tactical | 5 points in a fight, 3 more at skill 3 and 6 more at skill 5 | meetings: 2, 6, 15, 40 |
 | Operations | 1.5% on every price, 2% on every job, loading 10% faster | cr of deals: 10,000, 40,000, 150,000, 500,000 |
-| Engineer | repairs and the bench 10% faster. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
+| Engineer | repairs, the bench and everything built aft 10% faster, and 0.35 points more wear mended a day. From skill 3 half the breakdowns | points mended or kilograms made: 100, 400, 1,500, 5,000 |
 | Gunner | a second gun in a fight: 4 points and 2 a skill point | meetings: 2, 6, 15, 40 |
 | Shuttle pilot | 10% more speed per skill point on their own trips and one more craft out per pilot | shuttle runs: 10, 30, 80, 200 |
 | Prospector | a quarter more ore a trip, and a free look at a site's ground | pods dug: 50, 200, 600, 2,000 |
@@ -673,7 +718,7 @@ What a skill point does:
 
 A skill stops at 5. An empty desk works at skill 0 and the deck says what that costs: the drive gives 5% less, guns fire at half rate, loading takes half as long again.
 
-On 1.5% of days under way something small fails. It costs one patch plate if the bench has made one. Without a plate it costs 4 to 8 hours of mending at the next berth, 12 at most for a crossing. It never costs hull points.
+On 1.5% of days under way something small fails, and on more of them once a system is worn: see [Engineering](#engineering). It costs one patch plate if the bench has made one. Without a plate it costs 4 to 8 hours of mending at the next berth, 12 at most for a crossing. It never costs hull points.
 
 ## Fares
 
@@ -1047,6 +1092,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Upgrade lines, prices and hours | `upgrades.ts` |
 | Repairs, small craft, the drill pack | `yard.ts` |
 | Bench items | `bench.ts` |
+| Engineering | `engine-room.ts` has the six systems, what wears them and the list to build. `engineering.ts` has the rounds, the services and the jobs, `engine-desk.ts` what the engineer and the keys say, `EngineeringDesk.tsx` shows it, and `src/engine/uncharted/engineering-view.ts` draws the glass ship with `engine-parts.ts` |
+| The hum in the stern | `hum.ts` has the parts of the tale, once for each engineer and once for Pip |
 | Officers, hires, wages and what a skill point does | `crew.ts`, and `desks.ts` for the line each desk shows |
 | Raiders, the odds and the tow | `raiders.ts`, `skirmish.ts`, `distress.ts` and `raider-crews.ts` |
 | The hunt before an encounter | `hunt.ts` for the rules and the advice, `raider-crews.ts` for how each raider hunts, `src/engine/uncharted/hunt-chart.ts` and `HuntOrbit.tsx` for the view. A test plays 120 hunts a raider and holds the odds |

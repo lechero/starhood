@@ -89,11 +89,11 @@ it('opens View over the flight view, without the layout of Admiral’s zoom tray
   expect(strips[0]).toContain('[data-hud=docked][data-sheet]');
 });
 
-it('has the ship’s own six stations in the fan, her status at the crown', () => {
+it('has the ship’s own seven stations in the fan, her status at the crown', () => {
   // The deck places each key of the fan along one arc by its number, so any count of them fits.
   const list = (source: string) => source.slice(source.indexOf('const stations'), source.indexOf('];', source.indexOf('const stations')));
   const keys = (source: string) => [...list(source).matchAll(/^\s+(?:\{ key: |ship\()'([^']+)'/gm)].map((found) => found[1]);
-  expect(keys(frame)).toEqual(['helm', 'navigation', 'ship', 'crew', 'ledger', 'log']);
+  expect(keys(frame)).toEqual(['helm', 'navigation', 'engine', 'ship', 'crew', 'ledger', 'log']);
   expect(keys(dock)).toHaveLength(5);
   expect(keys(dock)[2]).toBe('Bridge');
   expect(deckStyles).toMatch(/\.am-fan button \{[^}]*--turn:calc\(\(var\(--i\)/);

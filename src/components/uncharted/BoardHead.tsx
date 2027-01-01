@@ -6,6 +6,7 @@ import type { BoardId } from './play';
 /** A board's own picture, name and light: on the fan, on its tab and at its head. */
 export const boardFaces: Record<BoardId, { name: string; ink: string; icon: (size: number) => JSX.Element }> = {
   ship: { name: 'Ship', ink: '#edece8', icon: (size) => <Mark size={size + 2} /> },
+  engine: { name: 'Engineering', ink: '#ffc79a', icon: (size) => <Icon name="engine" size={size} /> },
   crew: { name: 'Crew', ink: '#c3abff', icon: (size) => <Icon name="crew" size={size} /> },
   ledger: { name: 'Purse', ink: '#ffe08a', icon: (size) => <Icon name="purse" size={size} /> },
   log: { name: 'Log', ink: '#ffb994', icon: (size) => <Icon name="story" size={size} /> },
