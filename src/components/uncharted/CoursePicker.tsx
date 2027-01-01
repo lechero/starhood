@@ -14,6 +14,7 @@ import { openingCall } from '~/lib/uncharted/highport';
 import { burnOf, leg } from '~/lib/uncharted/legs';
 import { townOn } from '~/lib/uncharted/towns';
 import { DAY, type Game } from '~/lib/uncharted/types';
+import { awaits } from '~/lib/uncharted/old-ships';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Destination, openPlanner } from './CourseReview';
 import { stationPicture } from './course';
@@ -36,7 +37,8 @@ interface Row {
   port?: string;
   /** What is sold there, where it is a balance point. */
   way?: WayStation;
-  job: boolean;
+  /** Why we have to be there: a job, an experiment for its laboratory, or a ship of ours that waits for an order. */
+  job?: 'Job' | 'Lab' | 'Ship';
   here?: boolean;
   trip?: Trip;
   /** Pip's reckoning while the planner is still at it. */
@@ -69,7 +71,7 @@ export function CoursePicker(props: CoursePickerProps) {
       world: town ? name : '',
       port: town && destination(town.id)?.stop,
       way: wayStation(id),
-      job: game().jobs.some((job) => !!town && job.to === town.id),
+      job: game().jobs.some((job) => !!town && job.to === town.id) ? 'Job' : awaits(game(), id),
       here: solved.here,
       trip: solved.trip,
       rough: solved.here ? undefined : rough(id),
@@ -144,7 +146,7 @@ export function CoursePicker(props: CoursePickerProps) {
       </div>
       <ul class="uc-picker-rows">
         <For each={rows()} keyed={(row) => row.id}>{(row) => (
-          <li data-picked={picked(row()) && !row().here} data-job={row().job} data-short={!!row().short || !!row().reason}>
+          <li data-picked={picked(row()) && !row().here} data-job={!!row().job} data-short={!!row().short || !!row().reason}>
             <button class="uc-place" aria-pressed={picked(row()) ? 'true' : 'false'}
               aria-expanded={row().stops.length ? (shown(row()) ? 'true' : 'false') : undefined}
               onClick={() => press(row())}>
@@ -152,7 +154,7 @@ export function CoursePicker(props: CoursePickerProps) {
               <span class="uc-place-name">
                 <b>{row().here ? 'Near us' : row().name}</b>
                 <small>
-                  <Show when={row().job}><em><Icon name="jobs" size={13} />Job</em></Show>
+                  <Show when={row().job}><em><Icon name={row().job === 'Ship' ? 'hull' : row().job === 'Lab' ? 'lab' : 'jobs'} size={13} />{row().job}</em></Show>
                   <span>{row().here ? placeCount(row().stops) : row().way ? wayNote(row().way!) : row().world || (row().stops.length ? placeCount(row().stops) : 'No port')}</span>
                 </small>
               </span>

@@ -1,4 +1,4 @@
-import { buildStation } from './orbital-station';
+import { buildMoored, buildStation } from './orbital-station';
 import type { PlayerHullSpec } from './player-hull';
 import type { DeckStatus } from './ship-ports';
 import { paintSky } from './sky';
@@ -11,6 +11,7 @@ export function* shipViewParts(hull?: PlayerHullSpec, moored?: DeckStatus['local
   if (moored) {
     buildStation(moored.port, moored.dock, hull?.pier?.setback);
     yield;
+    yield* buildMoored(moored.port);
   }
   paintClouds();
   yield;

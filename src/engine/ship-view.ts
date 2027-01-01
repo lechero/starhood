@@ -154,6 +154,7 @@ import { facilityKey } from './facilities';
 import { makeStation } from './orbital-station';
 import { orbitStations } from './orbit-stations';
 import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
+import { COLLIDER, loopPlace } from './uncharted/loop-place';
 import { RING_RADIUS, ringEye, ringPlace, underRing } from './uncharted/ring-place';
 import type { InteriorFrame } from './aurora/interior/view';
 import {
@@ -881,6 +882,8 @@ export function shipView(
   let ringShown = 0,
     ringLies: boolean | undefined;
   if (ring) scene.add(ring.root);
+  const loop = other?.loop?.();
+  if (loop) scene.add(loop.root);
   const { ship, engines, craft, drill } = aurora;
   // The deck adds a squadron's fighters to this list as it first draws them.
   const escorts = craft.tracked;
@@ -2956,6 +2959,7 @@ export function shipView(
           hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), station.mesh.quaternion);
         }
         if (mooring?.angle) station.mesh.rotateZ(Math.PI);
+        station.face(to.copy(origin).negate());
         const metres = sited.range * 1000;
         const perspective = s.freeFlight ? { scale: 1, gap: metres } : stationPerspective(metres);
         const scale =
@@ -2965,7 +2969,7 @@ export function shipView(
           (1 - smooth(Math.max(0, Math.min(1, (sited.range - 4) / 2996))));
         const unit = 1 / (360 * metresPerUnit);
         station.mesh.scale.setScalar(scale * unit);
-        if (ring) ringBerth.set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0)).applyQuaternion(station.mesh.quaternion);
+        if (ring || loop) ringBerth.set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0)).applyQuaternion(station.mesh.quaternion);
         const position = station.mesh.position
           .set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0))
           .applyQuaternion(station.mesh.quaternion)
@@ -3732,6 +3736,17 @@ export function shipView(
           ringMoving = ringShown < 1;
         } else ring.hide();
       }
+      if (loop) {
+        const lies = loopPlace(s);
+        const alight = (1 - smooth(Math.min(1, blend * 2.5))) * (1 - detail);
+        if (lies && alight > 0 && !battle && !watch && !layers.exercise && !layers.strike) {
+          const hall = station.mesh.visible && sited?.port.id === COLLIDER;
+          if (loop.show({
+            ...lies, ...(hall && { berth: ringBerth, station: station.mesh.quaternion }),
+            ship: ship.position, scale: sceneUnitsPerMetre, depth: 28 * room, origin, focal, opacity: alight, dt: reduced.matches ? 0 : dt,
+          })) traffic = true;
+        } else loop.hide();
+      }
       if (chartInk < 1) inkSeen = String(chartInk);
       write(scope, 'opacity', inkSeen);
       renderer.render(scene, camera);
@@ -3790,6 +3805,7 @@ export function shipView(
       tangent.dispose();
       tender?.dispose();
       ring?.dispose();
+      loop?.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();

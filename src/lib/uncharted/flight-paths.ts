@@ -60,7 +60,7 @@ function estimator({ game, course, epoch, due }: Question) {
   const { origin, target, samples, startFuel, mass } = course;
   const now = samples[0].elapsed;
   const jd = epoch + now / DAY;
-  const rates = ratesAt(origin);
+  const rates = ratesAt(game, origin);
   const wages = wagesPerDay(game), people = heads(game);
   const usual = crossing(origin, target, jd).days * DAY;
   const limit = (sheet(game).provisionsDays / (townOn(target) ? 1 : 2)) * DAY;

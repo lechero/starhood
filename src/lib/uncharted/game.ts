@@ -1,5 +1,5 @@
 import type { CourseAsk, GameFacts } from '../flight/deck-profile';
-import { fuelMoney, mooredAt, spotName as worldName, wayOn, wayStation, type WayStation } from './anchorages';
+import { fuelMoney, mooredAt, spotName as worldName, stopFor, wayOn, wayStation, type WayStation } from './anchorages';
 import { thereAndBack } from './legs';
 import type { MassProfile } from '../flight/fuel';
 import { finishWork, stockKg } from './bench';
@@ -7,6 +7,7 @@ import { settleDigs } from './claims';
 import { breakdownChance, credit, heads, startingCrew, trim, wagesPerDay, workPace } from './crew';
 import { convoyDue, convoyHold, matchesLane, trackConvoy } from './convoys';
 import { seePrices, usedPods } from './goods';
+import { fleetNews } from './fleet-news';
 import { hailEnd, receiveHail } from './hails';
 import { berthFee, mouths } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
@@ -164,7 +165,7 @@ export function crossingHold(game: Game, ask: CourseAsk): string | undefined {
  */
 export function farHold(game: Game, ask: CourseAsk): string | undefined {
   if (townOn(ask.to) || ask.to === ask.from) return;
-  const stop = wayStation(ask.to);
+  const stop = stopFor(game, ask.to);
   const name = worldName(ask.to);
   const days = ask.seconds / DAY;
   const limit = sheet(game).provisionsDays;
@@ -244,7 +245,7 @@ function moorAt(game: Game, stop: WayStation, sailed: boolean): Game {
 
 function comeIn(game: Game, town: TownId | undefined, world: string, sailed: boolean): Game {
   let next: Game = { ...clearLane(endAtPort(game)), short: false, meeting: undefined, quiet: undefined };
-  const stop = wayStation(world);
+  const stop = stopFor(next, world);
   if (stop) return moorAt(next, stop, sailed);
   if (!town) {
     return next.tally.far.includes(world) ? next : note({ ...next, tally: { ...next.tally, far: [...next.tally.far, world] } }, say.log('noPort', { world: worldName(world) }));
@@ -374,7 +375,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     }
   }
   if (next.busy && next.busy.until <= next.at) next = { ...next, busy: undefined };
-  next = finishWork(next);
+  next = fleetNews(finishWork(next), game.at);
   next = trackConvoy(next, facts);
   if (left) next = castOff(next, mooredAt(game));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);

@@ -29,6 +29,12 @@ const book: Record<Design, { worth: number; takings: number; ore: number; needs:
     torus: { worth: 38000, takings: 620, ore: 15, needs: ['ice', 'basalt'], goods: 'Garden produce' },
     deepwatch: { worth: 15000, takings: 230, ore: 15, needs: ['metal', 'pgm'], goods: 'Mirror blanks' },
     raft: { worth: 7000, takings: 130, ore: 15, needs: ['ice', 'metal'], goods: 'Salvaged fittings' },
+    collider: { worth: 52000, takings: 700, ore: 15, needs: ['metal', 'pgm'], goods: 'Magnet coils' },
+    helios: { worth: 16000, takings: 240, ore: 15, needs: ['metal', 'pgm'], goods: 'Mirror blanks' },
+    sunfarm: { worth: 28000, takings: 470, ore: 15, needs: ['ice', 'basalt'], goods: 'Garden produce' },
+    shiplot: { worth: 12000, takings: 220, ore: 15, needs: ['metal', 'ice'], goods: 'Salvaged fittings' },
+    mothballs: { worth: 9000, takings: 140, ore: 15, needs: ['metal', 'ice'], goods: 'Salvaged fittings' },
+    hullworks: { worth: 36000, takings: 600, ore: 30, needs: ['metal', 'basalt'], goods: 'Hull frames' },
   };
 // Traffic is thickest round Earth. Far stations are cheap and pay a little
 // better for what they cost, if she will make the trip.

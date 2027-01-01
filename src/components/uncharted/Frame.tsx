@@ -12,8 +12,10 @@ import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay }
 import { accepting, convoyReminder, escort, inFormation, launching } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
 import { mooredAt, spotName, type WayStation } from '~/lib/uncharted/anchorages';
+import { offers, readyHere, trialAt } from '~/lib/uncharted/labs';
+import { collectFleet, fleetPay, shipsFor, waitingAt } from '~/lib/uncharted/old-ships';
 import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
-import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
+import { freePods, goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
 import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
 import { fuelFor } from '~/lib/flight/fuel';
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
@@ -60,7 +62,7 @@ import { callers, captainOf, orbitName } from '~/lib/uncharted/captains';
 import { incomingHail } from '~/lib/uncharted/hails';
 import { HailCard, Radio } from './Hails';
 import { workWaiting } from './station-pods';
-import { BuoyPod, OrbitPods, StationPods } from './StationPods';
+import { BuoyPods, OrbitPods, StationPods } from './StationPods';
 import { BeltBoard } from './BeltBoard';
 import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, localStops, orbitOf } from './Bridge';
@@ -77,6 +79,7 @@ import { dronesOut } from '~/lib/uncharted/soundings';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
+import { wayTabs, type WayTab } from './way-tabs';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
 import { flying, runsOf } from '~/lib/uncharted/shuttle-roster';
 import './bridge.css';
@@ -199,9 +202,22 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
   });
   /** At a way station: what she needs first, then the way on. */
   const atBuoy = (g: Game, stop: WayStation) => {
-    const services = () => ui().setBoard('way');
+    const at = (page?: WayTab) => () => { ui().setWayPage(page); ui().setBoard('way'); };
+    const services = at('supplies');
     if (g.busy) return {
       label: 'Skip ahead', title: g.busy.what, skip: true, hint: g.busy.what + ', ' + hoursLeft(g.busy.until - now()) + ' to go.', run: skipOn,
+    };
+    const [trial] = readyHere(g, stop);
+    if (trial) return {
+      label: 'Hand it in', title: 'Hand in an experiment for ' + cr(trialAt(g, trial, stop).pay),
+      hint: trial.name + ' is for this laboratory. I haven’t touched it, Captain. I only looked.', run: at('lab'),
+    };
+    const earned = fleetPay(g);
+    if (earned.cr >= 300) return collectShips(earned);
+    const [hull] = waitingAt(g, stop);
+    if (hull) return {
+      label: 'Give the order', title: 'Say what ' + hull.name + ' will be',
+      hint: 'There she lies, Captain. They can begin today, as soon as somebody tells them what to make of her.', run: at('works'),
     };
     const { tankKg, provisionsDays } = sheet(g);
     if (fuel() < 0.9 * tankKg || daysAboard(g) < Math.min(20, provisionsDays / 2)) return {
@@ -215,8 +231,21 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       label: 'Plot course', title: 'Plot a course to ' + towns[job.to].name,
       hint: 'We’re filled up, and ' + towns[job.to].name + ' is waiting for its delivery.', run: () => plot(job.to),
     };
+    // Nothing is waiting, so he shows her round: once, and only what she could take up.
+    if (stop.dealer && !g.oldShips?.length && shipsFor(g, stop).some((ship) => ship.price * 1.8 < g.purse)) return {
+      label: 'See the ships', title: 'Look at the old ships', hint: stop.word, run: at('ships'),
+    };
+    if (stop.lab && !g.trials?.length && offers(g, stop).some((offer) => offer.pods <= freePods(g))) return {
+      label: 'Laboratory', title: 'Ask at the laboratory',
+      hint: 'They have things to be flown, and no ship. We have a ship, and ' + (freePods(g) === 1 ? 'one pod' : freePods(g) + ' pods') + ' to spare.', run: at('lab'),
+    };
     return { label: 'Navigation', title: 'Choose where to go next', hint: stop.word, run: () => { ui().setBoard(undefined); deck().destinations(); } };
   };
+  const collectShips = (earned: ReturnType<typeof fleetPay>) => ({
+    label: 'Collect ' + cr(earned.cr), title: 'Collect ' + cr(earned.cr) + ' from our old ships',
+    hint: (earned.rows.length === 1 ? earned.rows[0].name + ' has' : 'Our ' + earned.rows.length + ' old ships have') + ' been busy, Captain. We were told they would never fly again.',
+    run: () => { if (act(collectFleet)) deck().tell(last()); },
+  });
   const action = createMemo(() => {
     const g = game();
     const here = g.call?.town;
@@ -255,6 +284,8 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       label: 'Collect ' + cr(sold.cr), title: 'Collect ' + cr(sold.cr) + ' from our ground', hint: sold.text,
       run: () => { if (act(collectPay)) deck().tell(last()); },
     };
+    const earned = fleetPay(g);
+    if (earned.cr >= 300) return collectShips(earned);
     // Past the Moon Pip knows the next step at Phobos Yard and at Occator, and says the same here as ashore.
     const step = far();
     const sale = buyer();
@@ -428,7 +459,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     if (!props.ui.prefs().pip) return false;
     return !!convoyPhase() || view() === 'arrival' || view() === 'leaving' || view() === 'approach' ||
       // Up to the first base Pip keeps the next step in view at every berth. Folded, he stays folded there.
-      (view() === 'deck' && !!g.call && (roomy || led(g)) && !!ways.action());
+      (view() === 'deck' && (!!g.call || !!mooredAt(g)) && (roomy || led(g)) && !!ways.action());
   });
   // View opens clear of Pip. The card stays up, so the zoom rail above it keeps its length.
   const expanded = createMemo(() => briefing() && !props.ui.board() && !props.deck.sheet() && !props.deck.fan.open());
@@ -517,8 +548,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   /** The world whose orbit she shares with other ships. */
   const orbit = createMemo(() => props.deck.fan.open() || !berth() ? orbitOf(props.deck) : undefined);
   const stops = createMemo(() => orbit() ? localStops(props.deck, orbit()!) : []);
-  /** A way station has one counter for everything it sells. */
+  /** A way station has no town: its counters are the pages of one board. */
   const buoy = createMemo(() => props.deck.preview() ? undefined : mooredAt(game()));
+  const waitsAt = (stop: WayStation, tab: WayTab) =>
+    tab === 'lab' ? !!readyHere(game(), stop).length : tab === 'works' && !!waitingAt(game(), stop).length;
   const calling = () => game().inPort ? game().hail && incomingHail(game()) : undefined;
   return (
     <Show when={!props.ui.ashore() && !props.ui.watching() && !alongside(props.deck, true)}>
@@ -669,7 +702,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         />
         <Show when={berth()} fallback={
           <Show when={stops().length} fallback={
-            <Show when={buoy()}>{stop => <BuoyPod stop={stop()} open={props.deck.fan.open()} enter={() => board('way', false)} />}</Show>
+            <Show when={buoy()}>{stop => <BuoyPods stop={stop()} open={props.deck.fan.open()} waits={tab => waitsAt(stop(), tab)}
+              enter={tab => { props.ui.setWayPage(tab); board('way', false); }} />}</Show>
           }>
             <OrbitPods open={props.deck.fan.open()} stops={stops()} waits={calling()?.captain.to}
               pick={to => { board('near', false); props.ui.setAim(to); }} all={() => board('near', false)} />
@@ -867,6 +901,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
         if (before) props.ui.setBoard(now => now === 'way' ? undefined : now);
         return;
       }
+      props.ui.setWayPage(undefined);
+      props.ui.setSaid('');
       const g = props.deck.session().extra as Game;
       if (before === undefined && !g.meeting && matchMedia('(min-width: 900px)').matches) props.ui.setBoard('way');
     },
@@ -979,7 +1015,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     { key: 'ledger', word: cr(game().purse), ink: '#ffe08a' },
     { key: 'log', word: chapterOf(game()) ? 'Chapter ' + chapterOf(game())!.n : day(now()), ink: '#ffb994' },
     ...(near() ? [{ key: 'near' as const, word: orbitOf(props.deck) ? orbitName(orbitOf(props.deck)!) : 'Convoy', ink: '#d8d5cd', first: true }] : []),
-    ...(stop() ? [{ key: 'way' as const, word: 'Fuel', ink: stop()!.point.color, first: !near() }] : []),
+    ...(stop() ? [{ key: 'way' as const, word: wayTabs(stop()!)[0].label, ink: stop()!.point.color, first: !near() }] : []),
     ...(work() ? [{ key: 'earn' as const, word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4', first: !near() && !stop() }] : []),
     { key: 'jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: '#ffd277', count: game().jobs.length, first: !near() && !stop() && !work() },
     ...(beltOpen() ? [{ key: 'belt' as const, word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#d3d0c8' }] : []),
@@ -1022,7 +1058,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
           <Show when={props.ui.board() === 'way' && stop()}>{stop => <>
             <BoardHead board="way" title={stop().name} sub={stop().point.designation + ' · ' + cr(game().purse)} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll">
-              <Show when={told()}><p class="uc-told">{told()}</p></Show>
               <WayServices deck={props.deck} ui={props.ui} stop={stop()} />
             </div>
           </>}</Show>
@@ -1158,8 +1193,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 <For each={game().hold} fallback={<li>Empty.</li>}>
                   {(lot, i) => (
                     <li>
-                      <small>{lot.job ? 'For a job: not yours to sell' : lot.cost ? 'Yours · cost ' + cr(lot.cost) : 'Yours · dug'}</small>
-                      {lot.pods} pods of {goodsNames[lot.goods].toLowerCase()} <small>{podWords(stowed()[i()] ?? [])}</small>
+                      <small>{lot.job?.startsWith('trial/') ? 'An experiment: not yours to sell' : lot.job ? 'For a job: not yours to sell' : lot.cost ? 'Yours · cost ' + cr(lot.cost) : 'Yours · dug'}</small>
+                      {lot.pods} pods of {(game().trials?.find((t) => t.id === lot.job)?.name ?? goodsNames[lot.goods]).toLowerCase()} <small>{podWords(stowed()[i()] ?? [])}</small>
                     </li>
                   )}
                 </For>

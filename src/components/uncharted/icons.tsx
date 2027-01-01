@@ -56,6 +56,8 @@ const drawn = {
   /** A drone on its feet, and what it listens to. */
   lander: 'M7.500 8h9v5h-9V8Zm2 0a2.500 2.500 0 0 1 5 0M12 5.500v-3M8.500 13 5 20.500M3.500 20.500h3M15.500 13l3.500 7.500m-1.500 0h3M12 13v8',
   echo: 'M2.500 12H7l1.800-5.500 3.200 12 2.600-9.500 1.600 3h5.300',
+  // A flask, half full.
+  lab: 'M9 3.500h6M10 3.500v6L5 18a1.700 1.700 0 0 0 1.500 2.500h11A1.700 1.700 0 0 0 19 18l-5-8.500v-6M7.500 14.500h9',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;

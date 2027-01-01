@@ -30,6 +30,7 @@ export const forcePages: Record<string, string> = {
   'Port guard': 'org/occator-port-guard',
   'Ironvale escort wing': 'org/ironvale-escorts',
   'Raider crews': 'org/raiders',
+  'Still Watch': 'org/still-watch',
 };
 
 // The faction beside a ship of the Frontiers books. Takaran and Ta’Akar are one

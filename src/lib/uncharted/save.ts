@@ -4,6 +4,10 @@ import { mateAt } from './crew';
 import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
+import { SHIPS_MOST } from './old-ships';
+import { hullIds, useIds } from './old-hulls';
+import { TRIALS_MOST } from './labs';
+import { wayStations } from './anchorages';
 import { craftKinds, isShuttle } from './ship';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
@@ -59,6 +63,8 @@ const shuttleTrip = v.object({
   })),
 });
 
+/** A way station, by the id of its balance point. */
+const point = v.picklist(wayStations.map((stop) => stop.id));
 const charges = v.pipe(count, v.integer(), v.maxValue(2));
 const percent = v.pipe(count, v.maxValue(100));
 const meeting = v.object({
@@ -117,6 +123,15 @@ export const gameSchema = v.object({
     ships: v.pipe(v.array(v.object({ id, to: id, docks: n })), v.minLength(1), v.maxLength(visitorBerths.length)),
   })),
   shipOrders: v.optional(v.object({ period: v.pipe(count, v.integer()), filled: v.record(id, v.pipe(count, v.integer())) })),
+  counters: v.optional(v.object({ period: v.pipe(count, v.integer()), moved: v.record(id, v.pipe(count, v.integer())) })),
+  trials: v.optional(v.pipe(v.array(v.object({
+    id, name: text, from: point, to: v.optional(point), pods: v.pipe(count, v.integer(), v.maxValue(9)), pay: count, taken: n, due: n,
+  })), v.maxLength(TRIALS_MOST))),
+  science: v.optional(v.object({ done: v.pipe(count, v.integer()), prize: v.optional(v.boolean()) })),
+  oldShips: v.optional(v.pipe(v.array(v.object({
+    id, hull: v.picklist(hullIds), name: text, sound: percent, cost: count, works: point, due: n,
+    use: v.optional(v.picklist(useIds)), ready: v.optional(n), paid: v.optional(n),
+  })), v.maxLength(SHIPS_MOST))),
   shuttle: v.optional(v.object({
     day: v.pipe(count, v.integer()),
     served: v.pipe(v.array(id), v.maxLength(townIds.length * 3)),

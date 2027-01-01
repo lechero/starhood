@@ -2,8 +2,12 @@
 @scope (:root) {
 .uc-waycard {min-height:132px;background:radial-gradient(circle at 70% 30%,color-mix(in srgb,var(--ink) 26%,#111317),#0a0b0e 70%)}
 .uc-waycard .uc-art {object-fit:cover}
+.uc-waycard::after {background:linear-gradient(180deg,#0000 22%,#060709cc 66%,#060709f2)}
+.uc-waycard small {color:color-mix(in srgb,var(--ink) 55%,#fff);text-shadow:0 1px 5px #060709}
 .uc-way {display:grid;gap:11px}
 .uc-way-word {margin:0;color:#d3d2cd;font:500 13.5px/1.42 var(--font-sans)}
+/* What was said of the last order. It stays in sight, wherever the board is scrolled to. */
+.uc-way-told {position:sticky;bottom:-5px;z-index:2;background:#3a3222;color:#fdf1d8;box-shadow:inset 0 0 0 1px #e6bd7259,0 0 14px 8px #121418}
 .uc-way-refits > :not(summary) {margin-top:7px}
 @media (max-height:500px) {.uc-waycard {min-height:84px}}
 }

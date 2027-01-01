@@ -7,6 +7,7 @@ import { BoardBlank, BoardHead } from './BoardHead';
 import { Icon } from './icons';
 import { day, usePlay, type Ui } from './play';
 import { accountName, accounts, daysPaid } from './purse-accounts';
+import { FleetCard } from './WayTrades';
 import './purse.css';
 
 const signed = (amount: number) => (amount < 0 ? '−' + cr(-amount) : '+' + cr(amount));
@@ -32,6 +33,7 @@ export function PurseBoard(props: { deck: DeckFrame; ui: Ui; earn?: () => void }
           </div>
           <div><dt><Icon name="jobs" size={14} />Jobs will pay</dt><dd>{cr(signedFor())}</dd></div>
         </dl>
+        <FleetCard deck={props.deck} ui={props.ui} />
         <Show when={sums().list.length} fallback={
           <BoardBlank icon="purse" title="Nothing booked yet"
             text="Every pay and every bill is written down here, so you can see what earns and what costs.">

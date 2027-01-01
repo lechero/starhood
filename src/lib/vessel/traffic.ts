@@ -10,6 +10,7 @@
 import { TAU } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { burnSeconds, flightSeconds } from '../world/forces';
+import type { PointShipId } from '../world/point-ships';
 import { random } from '../world/random';
 import { fix, phasing, phasingWait, transfer, turnRate, type Circle, type Leg } from './track';
 
@@ -97,6 +98,8 @@ export interface Runner {
   kind: CraftKind;
   // The class of a ship of the fleet, for the charts that draw her from her hull's model.
   hull?: string;
+  // The model she flies, where it is not the usual one of her kind.
+  craft?: PointShipId;
   // Ships in the flight. A pair flies as one contact.
   count?: number;
   home: [host: string, place: string];
@@ -177,6 +180,7 @@ export interface Sighting {
   name: string;
   kind: CraftKind;
   hull?: string;
+  craft?: PointShipId;
   count: number;
   stage: Stage;
   // What she is doing, as a chart says it: "Docking · Meridian Yard".
@@ -510,7 +514,8 @@ export class TrafficSchedule {
   }
 
   private underWay(runner: Runner, move: Hop | Transit, time: number): Sighting {
-    const base = { id: runner.id, name: runner.name, kind: runner.kind, hull: runner.hull, count: runner.count ?? 1 };
+    const { id, name, kind, hull, craft, count = 1 } = runner;
+    const base = { id, name, kind, hull, craft, count };
     const span = move.until - move.from;
     const since = time - move.from,
       left = move.until - time;
@@ -631,6 +636,7 @@ export class TrafficSchedule {
       name: runner.name,
       kind: runner.kind,
       hull: runner.hull,
+      craft: runner.craft,
       count: runner.count ?? 1,
       stage,
       label: stageSaid(runner.kind, stage) + ' · ' + spot.place.name,
@@ -649,7 +655,8 @@ export class TrafficSchedule {
   // An escort flies her leader's runs and stands off while she lies alongside.
   private company(runner: Runner, time: number): Sighting {
     const lead = this.sighting(runner.lead!, time);
-    const base = { id: runner.id, name: runner.name, kind: runner.kind, hull: runner.hull, count: runner.count ?? 2 };
+    const { id, name, kind, hull, craft, count = 2 } = runner;
+    const base = { id, name, kind, hull, craft, count };
     if (!lead.place || !lead.berth)
       return { ...lead, ...base, stage: 'escorting', label: stageNames.escorting + ' · ' + lead.name };
     const spot = this.placed(lead.host, lead.place, time);

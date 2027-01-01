@@ -12,6 +12,7 @@ import { gaugeReading } from './gauge-reading';
 import { OrbitPod, PodArt } from './PodArt';
 import { Icon } from './icons';
 import { podDeck } from './station-pods';
+import { wayTabNames, wayTabs, type WayTab } from './way-tabs';
 import './berth-menu.css';
 
 const short: Record<Door, string> = {
@@ -69,17 +70,22 @@ export function OrbitPods(props: { open: boolean; stops: readonly string[]; wait
   );
 }
 
-/** Moored at a way station the ring has one pod: there is one counter, and nobody else to call on. */
-export function BuoyPod(props: { stop: WayStation; open: boolean; enter: () => void }) {
-  const title = () => props.stop.name + ' · ' + props.stop.role + ' · Fuel, stores and services';
+/** Moored at a way station the ring holds her counters, what the place is known for first. Where there is only one it stands in the middle. */
+export function BuoyPods(props: { stop: WayStation; open: boolean; waits: (tab: WayTab) => boolean; enter: (tab: WayTab) => void }) {
+  const tabs = createMemo(() => wayTabs(props.stop));
+  const only = () => tabs().length === 1;
+  const title = (tab: WayTab) => props.stop.name + ' · ' + wayTabNames[tab] + (props.open && props.waits(tab) ? ' · Something waits here' : '');
   return (
     <>
       <RingSwitch open={props.open} inner="ship controls" outer="the way station" controls="uc-stations uc-keepers" />
-      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': 2 }}>
-        <button style={{ '--seat': 0.5 }} data-place="way" aria-label={title()} title={title()} onClick={() => props.enter()}>
-          <OrbitPod faces={[]} lamp={props.stop.point.color} icon="fuel" port />
-          <span>{props.stop.name}</span>
-        </button>
+      <nav id="uc-keepers" aria-label={props.stop.name} inert={!props.open} data-open={props.open} style={{ '--seats': Math.max(2, tabs().length) }}>
+        <For each={tabs()}>{(tab, i) => (
+          <button style={{ '--seat': only() ? 0.5 : i() }} data-place="way" data-waits={props.open && props.waits(tab.id)}
+            aria-label={title(tab.id)} title={title(tab.id)} onClick={() => props.enter(tab.id)}>
+            <OrbitPod faces={[]} lamp={props.stop.point.color} icon={tab.icon} port />
+            <span>{only() ? props.stop.name : tab.label}</span>
+          </button>
+        )}</For>
       </nav>
     </>
   );

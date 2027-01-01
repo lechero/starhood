@@ -39,7 +39,7 @@ export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationSce
             </article>
           )}
         </Show>
-        <Show when={mooredAt(game())}>{stop => <WayCard stop={stop()} onOpen={() => props.ui.setBoard('way')} />}</Show>
+        <Show when={mooredAt(game())}>{stop => <WayCard stop={stop()} onOpen={() => { props.ui.setWayPage(undefined); props.ui.setBoard('way'); }} />}</Show>
         <Show when={town() && props.station}>{here =>
           <DockedHere game={game()} station={here()} open={id => {
             props.ashore('lounge');
