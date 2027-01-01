@@ -14,6 +14,7 @@ import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
 import { Destination } from './CourseReview';
 import { pressed } from './first-tap';
+import { holdDialog } from './held-dialog';
 import './pip.css';
 
 /** Windfall’s magpie, shared by the ship’s reports and the story log. */
@@ -36,21 +37,24 @@ function PipFace(props: { open: boolean; toggle: () => void }) {
   );
 }
 
+/** What Pip's key says. The same step has the same word aboard and ashore. */
+export function tipWord(tip: ShoreAdvice, town?: TownId) {
+  if (tip.skip) return 'Skip ahead';
+  if (tip.course) return 'Plot course';
+  if (tip.local) return 'Local runs';
+  if (tip.board) return tip.board === 'belt' ? 'Belt' : 'Navigation';
+  if (tip.door === 'aboard') return 'Back aboard';
+  if (tip.door === 'harbour') return 'Harbour office';
+  if (tip.door === 'jobs') return 'Job board';
+  if (tip.door) return town ? placeName(towns[town], tip.door) : 'Go there';
+  return 'Show me';
+}
+
 /** Pip ashore: one sentence and the one thing to press. On a phone it is a line of the footer, so it never lies over the counter. */
 export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?: TownId; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
   const open = () => choice() ?? !!props.advice;
-  const label = () => {
-    const tip = props.advice;
-    if (tip?.skip) return 'Skip ahead';
-    if (tip?.course) return 'Plot course';
-    if (tip?.door === 'aboard') return 'Back aboard';
-    if (tip?.door === 'harbour') return 'Harbour office';
-    if (tip?.door === 'jobs') return 'Job board';
-    if (tip?.door) return props.town ? placeName(towns[props.town], tip.door) : 'Go there';
-    return 'Show me';
-  };
-  const leads = () => !!(props.advice && (props.advice.door || props.advice.course || props.advice.skip));
+  const leads = () => !!(props.advice && (props.advice.door || props.advice.course || props.advice.skip || props.advice.local));
   return (
     <aside class="uc-shore-pip" aria-label="Pip, ship advisor" data-hint={!!props.advice} data-open={open()}>
       <PipFace open={open()} toggle={() => setChoice(!open())} />
@@ -59,7 +63,7 @@ export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?:
           <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
           <Show when={leads() || props.advice?.pick}>
             <button class="uc-pip-action" data-here={!leads()} data-skip={!!props.advice?.skip} onClick={() => props.onGuide?.()}>
-              {label()} <Glyph name={props.advice?.skip ? 'faster' : 'right'} size={16} />
+              {props.advice && tipWord(props.advice, props.town)} <Glyph name={props.advice?.skip ? 'faster' : 'right'} size={16} />
             </button>
           </Show>
         </div>
@@ -126,8 +130,7 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
   onSettled(() => {
     // Command was taken on the same card before the deck stood.
     if (pressed()) return props.onContinue();
-    dialog.showModal();
-    return () => dialog.close();
+    return holdDialog(dialog);
   });
   return (
     <dialog ref={dialog} class="uc-veil" aria-label="Story" onCancel={(event) => event.preventDefault()}>

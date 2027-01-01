@@ -41,7 +41,7 @@ export function Shipyard(props: YardProps) {
   createEffect(
     () => props.ui.aim(),
     aim => {
-      if (aim === 'craft' || aim === 'parts') setView(aim);
+      if (aim === 'craft' || aim === 'parts' || aim === 'repairs') setView(aim);
       else if (aim && aim in lines) setView('upgrades');
     },
   );
@@ -60,10 +60,9 @@ export function Shipyard(props: YardProps) {
         active={view()} onTab={setView} ui={props.ui} />
       <div class="uc-takings">
         <span><Icon name="yard" /> {yard().yard ? 'Tier ' + yard().yard + (yard().yard === 1 ? ' outfitter' : ' shipyard') : 'Repair dock'}</span>
-        <b><Icon name="purse" /> {cr(game().purse)}</b>
       </div>
       <Show when={view() === 'repairs'}>
-        <section class="uc-supply uc-repairs">
+        <section class="uc-supply uc-repairs" data-pick={props.pick === 'repairs'}>
           <header>
             <img src={detailOf('repairs').small} alt="" />
             <div><h3>Hull repairs</h3><small>{cr(quote().rate)} per point</small></div>

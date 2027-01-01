@@ -30,8 +30,8 @@
 :is(.uc-status,.uc-record) meter::-webkit-meter-bar {background:#30485c;border:0;height:4px}
 :is(.uc-status,.uc-record) meter::-webkit-meter-optimum-value {background:var(--level);border-radius:4px}
 :is(.uc-status,.uc-record) meter::-moz-meter-bar {background:var(--level);border-radius:4px}
-.uc-earn {min-height:50px;border-radius:12px;padding:8px 13px;background:#93f2cc;color:#042920;font:660 15px/1.3 var(--font-sans)}
-.uc-earn:hover,.uc-run .uc-go:hover {background:#c2ffe5}
+.uc-earn {min-height:50px;border-radius:12px;padding:8px 13px;background:#123a35;color:#b4f7dd;box-shadow:inset 0 0 0 1px #8bf0c955;font:640 15px/1.3 var(--font-sans)}
+.uc-earn:hover {background:#17493f}
 .uc-earn span,.uc-work-title span {margin-left:auto}
 .uc-earn span {font-size:13px;font-weight:580}
 .uc-work,.uc-run,.uc-return {display:grid;gap:10px;min-width:0}
@@ -44,7 +44,7 @@
 .uc-manifest-line small {display:block;color:#9bdcff;font:580 11px/1.5 var(--font-mono);text-transform:uppercase;letter-spacing:.05em}
 .uc-run b,.uc-return b {font:650 16px/1.25 var(--font-sans)}
 .uc-run strong {font:580 14px/1.4 var(--font-sans);color:#eaf6ff}
-.uc-run .uc-go {margin-top:3px;justify-content:space-between;background:#93f2cc;color:#042920}
+.uc-run .uc-go {margin-top:3px;justify-content:space-between}
 .uc-return .uc-go {min-height:44px}
 .uc-flight-stage,.uc-flight-actions {display:flex;gap:8px;align-items:center;justify-content:space-between}
 .uc-flight-stage b {color:#93f2cc;white-space:nowrap}
@@ -64,12 +64,21 @@
 .uc-services [data-open=shuttle] {color:#93f2cc}
 @media (max-width:950px),(max-height:600px) {
   .sd[data-hud][data-board] > .am-board.uc-board {
-    inset:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) calc(var(--foot) + var(--dock) + 10px) max(5px,env(safe-area-inset-left));
-    width:auto;max-width:560px;height:auto;max-height:none;z-index:24;margin:auto;
+    /* A low sheet: as tall as what it says, with the ship in view above it. */
+    --top:var(--board-top,max(5px,env(safe-area-inset-top)));--bottom:var(--board-bottom,calc(var(--foot) + var(--dock) + 10px));
+    inset:auto max(5px,env(safe-area-inset-right)) var(--bottom) max(5px,env(safe-area-inset-left));
+    width:auto;max-width:560px;height:auto;max-height:calc(100% - var(--top) - var(--bottom));z-index:24;margin:0 auto;
   }
   .sd[data-hud] .uc-board > .uc-head {padding:5px 8px 5px 12px}
+  .sd[data-hud] .uc-board > .uc-head p {white-space:normal;text-wrap:balance}
   .sd[data-hud] .uc-board .bs-tabs b {font-size:13px}
   .uc-board .uc-scroll {padding:10px;gap:9px}
+}
+@media (max-width:680px) and (orientation:portrait),(max-width:539px) {
+  .sd[data-hud][data-board] {--board-top:clamp(64px,22dvh,190px)}
+}
+@media (max-height:600px) and (max-width:539px) {
+  .sd[data-hud][data-board] {--board-top:64px}
 }
 @media (max-width:360px),(max-height:670px) {
   .uc-status .uc-portcard {min-height:75px;padding:8px}
@@ -90,5 +99,17 @@
   .uc-status .uc-balance {align-self:center}
   .sd[data-hud] .uc-board > .uc-head {padding:1px 8px 1px 12px}
   .sd[data-hud] .uc-board .uc-head div {display:flex;align-items:center;gap:12px}
+}
+/* On its side a phone is short: the name, the switch and the close key share one row. */
+@media (min-width:640px) and (max-height:480px) {
+  .sd[data-hud][data-board] > .am-board.uc-board {display:grid;grid-template:auto minmax(0,1fr) / minmax(120px,auto) minmax(0,1fr) auto}
+  .sd[data-hud] .uc-board > .bs {grid-area:1/2;padding:4px 0}
+  .sd[data-hud] .uc-board > .uc-head {display:contents}
+  .sd[data-hud] .uc-board > .uc-head > :not(div,button) {display:none}
+  .sd[data-hud] .uc-board > .uc-head > div {grid-area:1/1;align-self:center;display:block;max-width:210px;padding:0 8px 0 12px}
+  .sd[data-hud] .uc-board > .uc-head h2 {font-size:15px;line-height:1.15}
+  .sd[data-hud] .uc-board > .uc-head p {margin:1px 0 0;font-size:11px;line-height:1.2}
+  .sd[data-hud] .uc-board > .uc-head > button[aria-label=Close] {grid-area:1/3;align-self:center;margin:0 5px}
+  .uc-board > :not(.bs,.uc-head) {grid-area:2/1/3/-1;border-top:1px solid #a7d6ff24}
 }
 }

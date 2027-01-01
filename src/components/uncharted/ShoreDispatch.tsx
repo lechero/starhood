@@ -35,7 +35,7 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
 
   return (
     <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch">
-      <PortBanner title="Shuttles" town={game().call!.town} when={day(now())}
+      <PortBanner title="Shuttles" town={game().call!.town} when={day(now())} credits={game().purse}
         closeLabel="Close shuttle dispatch" onClose={close} />
       <div class="uc-office">
         <nav aria-label="Shuttle desk">

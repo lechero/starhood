@@ -22,7 +22,7 @@
 }
 .uc-state span {display:inline-flex;align-items:center;gap:6px}
 .uc-state .uc-icon {color:var(--ink)}
-.uc-bridge .uc-state {overflow-x:auto;gap:clamp(12px,2.4vw,36px);justify-content:safe center}
+.uc-bridge .uc-clamped {color:#a8f1ff}
 .uc-port-foot .uc-ship-status {gap:clamp(12px,1.8vw,22px)}
 .uc-port-foot .uc-port-clock {grid-area:1/3/3/4}
 @media (min-width:621px) {
@@ -50,7 +50,7 @@
   .uc-port-foot .uc-fleet-key > span {display:none}
   .uc-port-foot .uc-fleet-key b {position:absolute;right:-2px;top:-2px}
   .uc-state {align-self:center;gap:8px}
-  .uc-port-foot .uc-ship-status,.uc-bridge .uc-state {
+  .uc-port-foot .uc-ship-status {
     display:grid;grid-template-rows:repeat(2,1fr);grid-auto-flow:column;gap:2px 10px;
     scroll-snap-type:x proximity;mask-image:linear-gradient(to left,transparent,#000 8px);
     padding-right:10px;font-size:11.5px;
@@ -78,8 +78,8 @@
   .sd[data-hud]:has(> .uc-shortcuts) .am-zoom {--rail-bottom:calc(var(--foot) + 106px)}
 }
 @media (max-width:950px),(max-height:600px) {
-  .sd[data-hud][data-board]:has(> .uc-shortcuts) > .am-board.uc-board {bottom:calc(var(--foot) + 106px)}
-  .sd[data-hud][data-board]:has(> .uc-port-clock) > .am-board.uc-board {bottom:calc(var(--foot) + 148px)}
+  .sd[data-hud][data-board]:has(> .uc-shortcuts) {--board-bottom:calc(var(--foot) + 106px)}
+  .sd[data-hud][data-board]:has(> .uc-port-clock) {--board-bottom:calc(var(--foot) + 148px)}
   .sd[data-hud]:has(> .uc-port-clock):not([data-sheet]:not([data-sheet=view])) .am-zoom {--rail-bottom:calc(var(--foot) + 148px)}
 }
 
@@ -142,7 +142,7 @@
 }
 /* The two keys share a thumb's width of height: each takes the room on its own side. */
 .uc-port-clock :is(.uc-time,.uc-skip) {position:relative}
-.uc-port-clock .uc-time::before {content:"";position:absolute;inset:-12px -4px 0}
+.uc-port-clock .uc-time::before {content:"";position:absolute;inset:-16px -4px 0}
 .sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock::before {content:"";position:absolute;inset:-12px -4px -4px}
 .uc-port-clock .uc-skip::before {content:"";position:absolute;inset:0 -4px -8px}
 .uc-time svg {color:var(--lamp);flex:none}
@@ -157,6 +157,8 @@
 /* Gold says that something is under way. With nothing to wait for the key is there, and quiet. */
 .uc-skip[data-idle] {background:#10263bd9;color:#cfe6f7;box-shadow:inset 0 0 0 1px #8fc9ee4d}
 .sd .uc-skip[data-idle]:not(:disabled):hover {background:#1a3649;color:white}
+/* The dial is drawn small in a room, but it is as wide as a thumb to press. */
+.uc-play::before {content:"";position:absolute;inset:-5px;border-radius:50%}
 .sd .uc-play:not(:disabled):hover {background:#1a3649}
 .sd .uc-time:not(:disabled):hover,.sd[data-hud]:has(> .uc-shortcuts) > .sd-time .am-clock:hover {background:#173449;color:white}
 /* While Pip holds the key to skip ahead, the clock need not hold it too. */
@@ -191,7 +193,7 @@
 .uc-skip-menu form {margin-top:14px;align-items:flex-end}
 .uc-skip-menu label {display:grid;gap:4px;flex:1;min-width:0;color:#b9daef;font:550 12px var(--font-sans)}
 .uc-skip-menu input {min-width:0;width:100%;font-size:16px;border:1px solid #83b9e350;background:#08121f}
-.uc-skip-menu form button {color:#071525;background:#9feaff}
+.uc-skip-menu form button {color:var(--skip-ink);background:var(--skip)}
 .uc-skip-menu button:disabled {opacity:.5}
 
 /* Only the live sky, the minimized room and the clock stay in view. The

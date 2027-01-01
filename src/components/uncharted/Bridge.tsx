@@ -1,13 +1,13 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { PortFooter } from './PortFooter';
+import { PortFooter, ShipState } from './PortFooter';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { PassageQuote } from '~/engine/ship-session';
 import { facilityKey } from '~/lib/flight/ship-stations';
 import { callers, captainOf, orbitName, returnPort, type Captain } from '~/lib/uncharted/captains';
 import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
-import { daysAboard, fuelQuote } from '~/lib/uncharted/harbour';
+import { fuelQuote } from '~/lib/uncharted/harbour';
 import { fares } from '~/lib/uncharted/fares';
-import { freePods, goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
+import { freePods, goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { handOver, loadHours, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import {
   askAround, briefing, captainOffer, dispatchBrief, duty, heardAboard, homePort, introduction, localTender, mission, missionHold, nextSupply, shipGoods, shipRepair,
@@ -16,7 +16,6 @@ import {
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { townOn, towns } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib/uncharted/types';
-import { sheet } from '~/lib/uncharted/upgrades';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { greeting, priorityTrust, privatePremium, privateTrust, standing } from '~/lib/uncharted/reputation';
 import { incomingHail } from '~/lib/uncharted/hails';
@@ -300,7 +299,6 @@ export function Bridge(props: Frame & { captain: Captain }) {
   };
   const held = createMemo(() => game().jobs.find((job) => job.id === offer().id));
   const hold = () => missionHold(game(), offer());
-  const room = () => sheet(game());
   const repairReason = () => {
     const q = shop();
     if (!q) return;
@@ -664,13 +662,9 @@ export function Bridge(props: Frame & { captain: Captain }) {
         </Show>
       </div>
       <PortFooter deck={props.deck} ui={props.ui} room={ship().name} fallback={'We’re hard docked with ' + ship().name + '. Check the captain’s offers before we undock.'}>
-        <div class="uc-state">
-          <span><i class="uc-emblem" />Hard docked</span>
-          <span><Icon name="purse" size={18} /> {cr(game().purse)}</span>
-          <span><Icon name="pod" size={18} /> {usedPods(game())}/{room().pods} pods</span>
-          <span><Icon name="hull" size={18} /> Hull {game().hull}/{room().hullPoints}</span>
-          <span><Icon name="fuel" size={18} /> {Math.round(fuel()).toLocaleString('en-US')} kg</span>
-          <span><Icon name="provisions" size={18} /> {daysOf(Math.floor(daysAboard(game())))}</span>
+        <div class="uc-state uc-shore-state" aria-label="The ship">
+          <span class="uc-clamped"><i class="uc-emblem" />Hard docked</span>
+          <ShipState deck={props.deck} ui={props.ui} />
         </div>
       </PortFooter>
     </section>

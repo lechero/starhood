@@ -132,6 +132,18 @@ export function answers(game: Game, drop = 0) {
   return { meeting: m, raider, run, runParts, fight, fightParts, toll: m.toll, canPay: game.purse >= m.toll };
 }
 
+export type Answer = 'pay' | 'fight' | 'run';
+/** From these odds on Pip would fight for the bunker, while her hull can take the worst of a lost fight. */
+export const SURE_FIGHT = 0.7;
+/** The three answers to jumpers at a claim, the one Pip would give first. Only a toll or a won fight keeps the bunker. */
+export function counsel(game: Game, drop = 0): Answer[] {
+  const a = answers(game, drop);
+  if (!a) return [];
+  if (a.fight >= SURE_FIGHT && game.hull - LOST_HULL[1] > LIMP_HULL) return ['fight', 'pay', 'run'];
+  if (a.canPay) return ['pay', 'fight', 'run'];
+  return a.fight > a.run ? ['fight', 'run', 'pay'] : ['run', 'fight', 'pay'];
+}
+
 export function hurt(game: Game, points: number): Game {
   const hull = Math.max(LIMP_HULL, game.hull - points);
   if (hull === game.hull) return game;
@@ -213,11 +225,13 @@ export function run(game: Game, drop = 0): Did {
     const away = note(close(next, false), say.log('clear', { raider: a.raider.name }));
     return did(away, 'She gets clear. ' + a.raider.name + ' falls astern and gives it up.' + (drop ? ' ' + drop + ' pods are gone.' : '') + bunkerWord(game, away));
   }
-  const points = 12 + Math.floor(roll(game.seed, a.meeting.id, 'hit') * 10);
+  const points = CAUGHT_HULL[0] + Math.floor(roll(game.seed, a.meeting.id, 'hit') * (CAUGHT_HULL[1] - CAUGHT_HULL[0] + 1));
   const taken = plunder(hurt(next, points), 1 / 3);
   const caught = note(close(taken.game, false), say.log('caught', { raider: a.raider.name }));
   return did(caught, 'They catch her. ' + points + ' hull points and ' + taken.lost + ' pods are lost before they let her go.' + bunkerWord(game, caught));
 }
+/** Hull points it costs when they catch her on the run, least and most. */
+export const CAUGHT_HULL: [number, number] = [12, 21];
 /** Hull points a fight costs, least and most: won (18 in the middle, as the fights flown) and lost. */
 export const WON_HULL: [number, number] = [8, 28];
 export const LOST_HULL: [number, number] = [40, 54];

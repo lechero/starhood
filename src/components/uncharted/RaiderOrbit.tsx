@@ -16,6 +16,7 @@ import { counsel, inTime, slipOdds } from '~/lib/uncharted/skirmish-advice';
 import { cr, type Did, type Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { EncounterPod } from './EncounterPod';
+import { holdDialog } from './held-dialog';
 import { Icon } from './icons';
 import { Pip } from './Pip';
 import { usePlay, type Ui } from './play';
@@ -68,7 +69,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
   let last: { picture: Picture; action: Order; start: number; duration: number } | undefined;
 
   onSettled(() => {
-    panel.showModal();
+    const letGo = holdDialog(panel);
     const deck = props.deck;
     const stop = () => { if (document.hidden) setAuto(false); };
     document.addEventListener('visibilitychange', stop);
@@ -76,7 +77,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
       clearTimeout(delay);
       document.removeEventListener('visibilitychange', stop);
       deck.watchAction();
-      panel.close();
+      letGo();
     };
   });
   createEffect(

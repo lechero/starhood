@@ -3,24 +3,22 @@ import { Glyph } from '~/components/ui/icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { ROUND, ROUNDS_A_CALL } from '~/lib/uncharted/bar';
 import { listing, priceOf, sellBack, sellBackValue } from '~/lib/uncharted/claims';
-import { people } from '~/lib/uncharted/crew';
-import { highportAdvice } from '~/lib/uncharted/highport';
+import { highportAdvice, type ShoreAdvice } from '~/lib/uncharted/highport';
 import { debtAdvice, marsOffer, moonArrival, officeAdvice, phobosAdvice, phobosFreight, shackletonAdvice } from '~/lib/uncharted/shakedown';
 import { ceresStep, occatorAdvice, phobosYardAdvice } from '~/lib/uncharted/belt-advice';
-import { Purse } from './Purse';
-import { PortFooter } from './PortFooter';
+import { portStep } from '~/lib/uncharted/port-step';
+import { PortFooter, ShipState } from './PortFooter';
 import { cameAboard, castOffHold, hoursLeft } from '~/lib/uncharted/game';
-import { usedPods } from '~/lib/uncharted/goods';
-import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
-import { board, freeCabins, handOver, handOverAll, loadHours, settlement } from '~/lib/uncharted/jobs';
+import { berthFee, crossingSupplies } from '~/lib/uncharted/harbour';
+import { board, handOver, handOverAll, loadHours, settlement } from '~/lib/uncharted/jobs';
 import { keepers, placeName, towns, type Town as TownData } from '~/lib/uncharted/towns';
-import { cr, dayOf, daysOf, type Deed as DeedOfClaim, type TownId } from '~/lib/uncharted/types';
+import { cr, dayOf, type Deed as DeedOfClaim, type PlaceId, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { apart, greeting, placeLines } from '~/lib/uncharted/words';
 import { repairQuote } from '~/lib/uncharted/yard';
 import type { HandedBack } from '~/lib/uncharted/deed-paper';
 import { LOUNGE, conversation, isStationDoor, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
-import { guestsAt } from '~/lib/uncharted/lounge';
+import { guestsAt, relayHold, relayOf } from '~/lib/uncharted/lounge';
 import { postings } from '~/lib/uncharted/joint';
 import { officeName, ownerAt } from '~/lib/uncharted/owners';
 import { procurement } from '~/lib/uncharted/procurement';
@@ -45,7 +43,7 @@ import { counterAction, type JobTab } from './job-board';
 import { ShoreDispatch } from './ShoreDispatch';
 import { Shipyard } from './Shipyard';
 import { Icon } from './icons';
-import { stepInside, tonnes, usePlay, type Ui } from './play';
+import { stepInside, usePlay, type Ui } from './play';
 import './port-panel.css';
 
 // A town, the way a harbour town is in an old trading game: a picture of the
@@ -53,7 +51,7 @@ import './port-panel.css';
 // things to do. Every command shows its price before it is pressed.
 
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
-  const { game, act, change, now, fuel, plot } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, plot, passTime } = usePlay(() => props.deck, () => props.ui);
   const town = (): TownData => towns[props.town];
   const place = () => {
     const door = props.ui.place();
@@ -148,26 +146,30 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   const matters = () => castOffHold(game()) ?? 'We’re cleared to leave. Check fuel and provisions before we go.';
   const offers = createMemo(() => board(game(), props.town, fuel()));
   const localJobs = () => place() === 'jobs' && props.ui.jobView() === 'local';
-  const advice = createMemo(() => {
-    if (office()) return {
-      text: waits('office') ? 'We have cargo they’re buying, Captain. The offer includes their premium.'
-        : 'Bring your own cargo for supply orders. Check Trade leads for goods we can carry on the next crossing.',
-    };
-    if (lounge()) return {
-      text: guests().length ? 'Everybody at the berths is in here, Captain. Ask for news, or look at the joint contracts. Those need more than one ship.'
-        : 'Nobody else is docked here. We could wait for the next ship, or try another station.',
-    };
-    if (localJobs()) return {
-      text: runsOf(game()).length
-        ? 'We get paid when the shuttle docks. Until then it’s the pilot’s problem.'
-        : shuttleOffers(game()).length ? 'Local runs use a Wren. They leave our hold and freight contracts untouched.'
-        : offers().length ? 'That was all the local work for now, Captain. The long hauls are under Postings.' : 'That was all the local work for now, Captain.',
-    };
-    const tip = highportAdvice(game(), counter(), offers) ?? shackletonAdvice(game(), counter()) ?? phobosAdvice(game(), counter(), fuel())
-      ?? phobosYardAdvice(game(), counter(), fuel(), offers) ?? occatorAdvice(game(), counter());
+  /** The counter the captain stands at, when it is one of the town's own and not the owner's or the Lounge. */
+  const room = (): PlaceId | undefined => {
+    const door = place();
+    return !door || isStationDoor(door) || localJobs() ? undefined : door;
+  };
+  /** What the story and the purse ask for at a counter, or in the port as a whole. */
+  const asked = (at?: PlaceId) => highportAdvice(game(), at, offers) ?? shackletonAdvice(game(), at) ?? phobosAdvice(game(), at, fuel())
+    ?? phobosYardAdvice(game(), at, fuel(), offers) ?? occatorAdvice(game(), at) ?? debtAdvice(game(), at);
+  /** The word for a room with something for us in it. A room without says what is next in the port. */
+  const here = (): ShoreAdvice | undefined => {
+    if (office()) return waits('office') ? { text: 'We have cargo they’re buying, Captain. The offer includes their premium.', pick: 'supply' } : undefined;
+    if (lounge()) {
+      const caller = guests().find(guest => { const run = relayOf(game(), guest); return run && !relayHold(game(), run); });
+      return caller && caller.visitor.id !== props.ui.guest()
+        ? { text: 'Captain ' + caller.visitor.name + ' has a run to pass on, and we have the room for it.', pick: caller.visitor.id } : undefined;
+    }
+    if (!localJobs()) return asked(counter());
+    if (runsOf(game()).length) return { text: 'We get paid when the shuttle docks. Until then it’s the pilot’s problem.', skip: true };
+    const runs = shuttleHold(game()) ? [] : shuttleOffers(game());
+    if (runs.length) return { text: 'Local runs use a Wren. They leave our hold and freight contracts untouched.', pick: runs.reduce((a, b) => b.net > a.net ? b : a).id };
+  };
+  const advice = createMemo((): ShoreAdvice | undefined => {
+    const tip = here();
     if (tip) return tip;
-    const debt = debtAdvice(game(), counter());
-    if (debt) return debt;
     const next = marsOffer(game(), counter(), offers);
     const paid = place() === 'jobs' ? receipt() : undefined;
     if (paid) {
@@ -176,7 +178,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
     if (next) return next;
     const trip = crossing();
-    if (trip) return officeAdvice(game(), fuel(), trip.port);
+    const bill = trip && officeAdvice(game(), fuel(), trip.port);
+    if (bill) return bill;
+    // Nothing for us in this room: the next step in the port, the same as aboard.
+    const away = asked();
+    return away && away.door !== place() ? away : game().call && portStep(game(), room(), fuel(), offers);
   });
   function showJobs(view?: JobTab) {
     props.ui.setJobView(view);
@@ -218,13 +224,15 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   createEffect(
     () => {
       const here = place();
-      return { here, pick: here && !advice()?.door ? advice()?.pick : undefined };
+      return { here, view: props.ui.jobView(), pick: here && !localJobs() && !advice()?.door ? advice()?.pick : undefined };
     },
     (now, before) => {
+      // Turning to another tab is the captain's own doing.
+      if (before && now.here === before.here && now.pick === before.pick) return;
       if (now.here !== 'jobs') meant = undefined;
       // The job board moves on by itself, from one job to the next, and to the tab it is on.
       if (now.pick && now.here === 'jobs') {
-        if (now.pick !== meant && props.ui.jobView()) showJobs();
+        if (now.pick !== meant && now.view) showJobs();
         meant = now.pick;
         return reveal(false, true);
       }
@@ -234,8 +242,13 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     },
   );
   function guide() {
-    const door = advice()?.door;
-    const course = advice()?.course;
+    const tip = advice();
+    const door = tip?.door;
+    const course = tip?.course;
+    if (tip?.local) {
+      if (place() !== 'jobs') open('jobs');
+      return showJobs('local');
+    }
     if (course) {
       aboard();
       return props.ui.boardThen(() => plot(course));
@@ -243,7 +256,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     if (door === 'aboard') {
       aboard();
       // What is left to do from the ship is on the Belt board, except the course itself.
-      props.ui.setBoard(ceresStep(game()) ? 'belt' : undefined);
+      props.ui.setBoard(tip?.board ?? (ceresStep(game()) ? 'belt' : undefined));
       return;
     }
     if (door) {
@@ -253,7 +266,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     const pick = advice()?.pick;
     // The board is seen first, with the key lit. A second press goes to it.
     if (!pick || (door && door === 'jobs')) return;
-    if (place() !== 'jobs') return show(pick);
+    if (lounge()) return props.ui.setGuest(pick);
+    if (place() !== 'jobs' || localJobs()) return show(pick);
     // Reveal Pip's tab before looking for the suggested contract.
     showJobs();
     flush();
@@ -373,7 +387,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
                 <p class="uc-busy uc-town-busy uc-flight-bar">
                   <span><b>{game().shuttle!.runs.length} in flight</b> · {hoursLeft(trip().until - now())}</span>
                   <button onClick={() => props.ui.watch(trip().cradle)}>Watch</button>
-                  <button onClick={() => props.deck.wait(trip().until - now())}>Wait for return</button>
+                  <button onClick={() => passTime(trip().until - now())}>Skip ahead</button>
                 </p>
               )}
             </Show>
@@ -416,7 +430,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             </Show>
 
             <Show when={office()}>
-              <OwnerOffice deck={props.deck} ui={props.ui} town={props.town} owner={owner()} requests={requests()} />
+              <OwnerOffice deck={props.deck} ui={props.ui} town={props.town} owner={owner()} requests={requests()} pick={advice()?.pick} />
             </Show>
             <Show when={lounge()}>
               {(station) => <Lounge deck={props.deck} ui={props.ui} station={station()} />}
@@ -464,15 +478,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
             <Icon name="wren" size={20} /> <span>Shuttles</span>
             <Show when={runsOf(game()).length}>{(n) => <b>{n()}</b>}</Show>
           </button>
-          <div class="uc-ship-status">
-            <span title="Purse"><Icon name="purse" /> <Purse credits={game().purse} /></span>
-            <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())}<i> of {tonnes(s().tankKg)}</i></span>
-            <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
-            <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
-            <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
-            <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
-            <span title="Crew"><Icon name="crew" /> {game().crew.length} · {people[game().crew[0]?.id]?.name ? cr(game().owed) + ' owed' : ''}</span>
-          </div>
+          <ShipState deck={props.deck} ui={props.ui} />
         </div>
       </PortFooter>
     </section>

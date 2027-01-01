@@ -17,7 +17,7 @@ interface OfficeProps {
   ui: Ui;
   town: TownId;
   trip?: ReturnType<typeof crossingSupplies> & { to: string; port: TownId };
-  /** What Pip points at: the bill. */
+  /** What Pip points at: the bill, or the food. */
   pick?: string;
 }
 
@@ -145,7 +145,7 @@ export function Harbour(props: OfficeProps) {
                 onBuy={() => takeFuel(props.town, tonne().kg)} />
             </div>
           </section>
-          <section class="uc-supply uc-stores">
+          <section class="uc-supply uc-stores" data-pick={props.pick === 'stores'}>
             <Supply name="Provisions" rate={cr(towns[props.town].provisionsPerHeadDay) + ' per person/day · ' + stores().heads + ' aboard'}
               value={daysAboard(game())} max={stores().limit} reading={aboard() + ' / ' + daysOf(stores().limit)}
               warning={props.trip && props.trip.days > stores().limit ? 'This crossing exceeds storage capacity.' : undefined} />

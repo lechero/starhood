@@ -6,7 +6,7 @@ The deck is the same deck as [Admiral](ADMIRAL.md): the chart, the helm and the 
 
 ## A first run
 
-In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. With nothing under way the key is dim and opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
+In port, Pip stays at the bottom left. Tap his portrait to fold or reopen the advice. The clock at the bottom right shows UTC in AM and PM. The sun reaches the top at noon and the moon at midnight. Tap the dial to play or pause. **Skip ahead** runs to the next event, such as a completed load or a shuttle return. Wherever a wait can be cut short, the key has this name and is amber. The key for the next step is always the light blue one. With nothing under way the key is dim and opens the duration picker. Tap the time to choose an interval in hours and minutes at any point. Time spent waiting counts toward wages and deadlines. The clock runs on while the page is closed, but left alone in port it stops a day after the last thing under way, a filling bunker of yours included.
 
 During a skip, your room shrinks to the lower left. The camera closes in on the planet or moon and its docking ring. Look for your ship beside the highlighted station. Gold circles mark surface starports. Follow the dashed lanes to see cyan launches and amber landings. These civilian shuttles fly independently of your Wrens. The room reopens when the clock stops. To return early, tap the miniature, choose **Pause skip**, or press **Esc**.
 
@@ -15,7 +15,7 @@ During a skip, your room shrinks to the lower left. The camera closes in on the 
 3. Under **In hand**, choose **Load both**, then **Skip ahead**.
 4. At the **Harbour office** one bill covers docking fees, wages, fuel and food for **Shackleton Port**. **Pay it all** settles it. You can also buy each on its own below it: **Fill the tanks**, **Add 1 tonne**, or stores for any port.
 5. Choose **Plot course**. The sheet shows the time, the fuel left and how early you arrive. **Execute** starts the crossing, **Preview** flies it on the chart first, and **Adjust** opens the burns. Pip checks the earliest deadline among the jobs loaded for that port.
-6. Pip talks you through the burn, the coast, the turn and the docking. Before the turn the ship waits for you: choose **Turn her round** when you are ready. On later crossings she turns by herself. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
+6. Pip talks you through the burn, the coast, the turn and the docking. Before the turn the ship waits for you: choose **Turn her round** in Pip’s bubble or on **Status** when you are ready. On later crossings she turns by herself. At Shackleton Port choose **Job board**, then **Hand over both**. The purse counts up by the pay and the tips, and the next chapter opens after it.
 7. If the purse could not settle wages as she came in, they join the next bill.
 
 The story card on the deck names the next step and takes you to the right desk. **Leave the story** ends it and keeps the ship.
@@ -30,11 +30,11 @@ Tap **View** at the top of the chart for the same kind of fan. **Top**, **Tilt**
 
 The round key below the zoom rail switches between top down and perspective. From above, a look widens until both ends show. In perspective it closes in on the place you look from. On your own ship’s chart the zoom level stays as it was, and perspective looks towards the Sun, or towards your destination while you are under way. Hold **Shift** and drag, or hold **Shift** with the arrow keys, to slide the chart across the view. The target key below brings it back to the middle.
 
-On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. Tap Pip for advice and swipe the bottom strip to check your stores and cargo. Tap the corners icon for a closer look at the room.
+On desktop, counters open above Pip. Tap the ship button to switch departments. On a phone, the chart stays above the counter in portrait and beside it in landscape. The boards aboard open as a low sheet too, with the ship in view above them. Pip’s advice stands under every counter, with a key when the next step is somewhere else. The bottom strip shows your credits, fuel and days of food. Tap the corners icon for a closer look at the room.
 
 Choose **Decks** to see the station where you berthed. Highport serves Earth, for example, but Meridian Yard and Kepler Array have their own floor plans. Tap a lift number to see who is on that deck and what they charge. The exchange quotes one pod, including any discount your crew earned. **All decks** restores the whole plan. **Street** takes you back to the painted concourse.
 
-Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
+Ashore, the numbers **1** to **6** open departments in street order. Press **7** for the station owner’s office. The back arrow or **Esc** returns you to the pods, street or deck you came from, even after reloading in a room. Aboard, **Esc** closes the open board. Choose **Pods** to return to the overview. Tap **×** in a department or at the centre of the overview to go back aboard.
 
 ### Supplying the station
 
@@ -136,7 +136,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 
 Tap the purse for **Ledger**. Use **Navigation** beside **Helm** or on the **Status** board to compare ports. Job destinations appear first.
 
-Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. Pip recommends a next step based on your berth, jobs and supplies. Tap the report to act on it. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
+Tap **Status** on the chart to see your location, credits, wages, supplies, hull and space aboard. The first card is Pip’s next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Story** to reread the current chapter and check its orders.
 
 At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a Wren and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
 
@@ -228,13 +228,15 @@ For a short trade, buy food from Verdancy and sell it to Riveter while the tug�
 
 The deck says the first of these that holds, with the number:
 
-- A shuttle is out on a paid run. Wait for its return on **Status**.
+- A shuttle is out on a paid run. **Skip ahead** on **Status** or on the course sheet runs to its return.
 - A raider is astern, or at your claim, and has not been answered.
 - Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
 - Docking fees are unpaid.
 - The crew is owed more than the purse holds.
 - Her hull is at 10 points, at a port with a yard or a repair dock. It must be mended first.
 - A craft is out at a claim. Recall it.
+
+When the tanks are too low for a course asked for at a berth, Pip opens a card with what the trip takes and what is aboard. **Take on fuel** goes to the harbour office, **Choose another port** opens **Navigation**, and **Stay here** or **Esc** drops the course. Navigation marks such ports **fuel up first**.
 
 A course is refused when it is longer in days than her store room, when she has no fuel for it, and, for a world with no port, when she could not carry stores and fuel for the way back.
 
@@ -551,7 +553,7 @@ Her fabricator has one line and a 600 kg bunker. Move pods of your own metal, ba
 
 ## Crew
 
-She has four desks and six bunks. Four officers come with her. Twelve more people look for a berth, three at each port. Two or three of them are in the bar on a given day, drawn from the save, so a reload shows the same faces. Somebody let go is paid what they are owed and waits at that port.
+She has four desks and six bunks. Four officers come with her. Twelve more people look for a berth, three at each port. Two or three of them are in the bar on a given day, drawn from the save, so a reload shows the same faces. Somebody let go is paid what they are owed and waits at that port. On the **Crew** board each card says first what that officer does for the ship. **More about** opens the rest.
 
 | Name | Desk | Skill | Wage a day | Found at | |
 | --- | --- | --- | --- | --- | --- |
@@ -681,7 +683,7 @@ A site listed **watched** or **raided** draws jumpers once it has an outpost. A 
 
 - A watched site is jumped in about one window of twelve days in four, a raided one in one in two.
 - **The warning comes first**: a note in the log, and a record on the Belt board and in the claims office with its deadline. They arrive six days after the warning.
-- **Be there.** If she lies at the world of the site when they come, the raider's card opens, at your claim. Win the fight or pay the toll and the bunker is untouched. Run, or lose the fight, and they take their share. The toll is half of what their share is worth, 200 cr at least. No answer in six hours counts as paying.
+- **Be there.** If she lies at the world of the site when they come, a card opens over the live ship. Pip says what he would do, and the three answers show their price or their odds: **Pay**, **Fight** and **Run**. **What makes the odds** lists the points. The card stays until you answer. Win the fight or pay the toll and the bunker is untouched. Run, or lose the fight, and they take their share. The toll is half of what their share is worth, 200 cr at least. No answer in six hours counts as paying.
 - **Post a guard.** A claims office hires a cutter from Ironvale Security for 30 cr a day, twelve days at a time, paid in advance. While it stands over the site nothing is taken. Hiring again adds days.
 - **Take the loss.** Away and unguarded, a watched site loses a third of the bunker and a raided one half of it. **Let them have it** marks the warning as read.
 - They never take the deed, the outpost or its works, and they never touch the purse.
@@ -854,6 +856,8 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
+| Pip’s next step in port, aboard and ashore, outside the story | `port-step.ts` |
+| The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |
 | Regions, rocks and craft on the chart | `belt-field.ts` says what is where, `src/engine/field-chart.ts` draws it |
 | Outposts, their works, claim jumpers and the guard | `outposts.ts` |

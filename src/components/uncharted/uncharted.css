@@ -9,6 +9,11 @@
    See "Her style sheets" in docs/UNCHARTED.md. */
 @keyframes uc-in {from {opacity:0;scale:1.015}}
 @scope (:root) {
+/* One look for the key that goes on, wherever it stands, and one for the key that skips time. */
+.sd {
+  --go:#a4ecff;--go-lit:#d6f8ff;--go-ink:#06182a;
+  --skip:linear-gradient(#ffda98,#ffba6b);--skip-ink:#281809;
+}
 /* The Uncharted frame on the shared deck. It borrows the deck's glass, rim
    and shade, and adds the town: a screen of its own over the chart. */
 .uc-icon {flex:none}
@@ -60,8 +65,10 @@
 .uc-more a {color:#9fdcff;text-underline-offset:3px}
 .uc-more a:hover {color:#e9f4ff}
 
-.uc-next {display:grid;gap:3px;padding:11px 12px;border-radius:13px;text-align:left;background:linear-gradient(140deg,#16405c,#0f2a40);box-shadow:inset 0 0 0 1px #74dfff40}
-.uc-next:hover {background:linear-gradient(140deg,#1b4d6e,#12334d)}
+.uc-next {display:grid;gap:4px;padding:11px 12px;border-radius:13px;background:linear-gradient(140deg,#16405c,#0f2a40);box-shadow:inset 0 0 0 1px #74dfff40}
+.uc-next .uc-go {margin-top:5px;justify-content:space-between}
+button.uc-next {text-align:left}
+button.uc-next:hover {background:linear-gradient(140deg,#1b4d6e,#12334d)}
 .uc-next b {font:620 15px/1.25 var(--font-sans);color:#fff}
 .uc-next span {font:500 12.5px/1.4 var(--font-sans);color:#c5d9ea}
 
@@ -71,8 +78,9 @@
 .uc-portcard > :not(.uc-art) {position:relative;z-index:1}
 .uc-portcard small {display:block;font:600 10px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 .uc-portcard b {font:640 18px/1.2 var(--font-sans);color:#fff}
-.uc-go {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 15px;border-radius:11px;background:#e9f6ff;color:#06131f;font:640 13.5px/1 var(--font-sans)}
-.uc-go:hover {background:#fff}
+.uc-go {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 15px;border-radius:11px;background:var(--go);color:var(--go-ink);font:640 13.5px/1 var(--font-sans)}
+.uc-go:hover,.sd .uc-go:not([data-quiet]):enabled:hover {background:var(--go-lit);color:var(--go-ink)}
+.uc-go[data-skip],.sd .uc-go[data-skip]:enabled:hover {background:var(--skip);color:var(--skip-ink)}
 .uc-go[data-quiet] {background:#17344c;color:#e9f4ff;box-shadow:inset 0 0 0 1px #8fd4ff40}
 .uc-busy,.uc-ready {display:flex;align-items:center;gap:7px;margin:0;padding:8px 10px;border-radius:10px;font:520 12.5px/1.4 var(--font-sans)}
 .uc-busy {background:#2a2410;color:#ffe08a}
@@ -106,7 +114,7 @@
 .uc-pips i {width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #5f84a3}
 .uc-pips i[data-on] {background:#8fe0ff;box-shadow:0 0 6px #50daff80}
 .uc-feed {display:flex;flex-wrap:wrap;gap:6px}
-.uc-deal {min-height:32px;padding:0 11px;border-radius:9px;background:#173f5a;color:#fff;font:580 12px/1 var(--font-sans);box-shadow:inset 0 0 0 1px #8fd4ff40;white-space:nowrap}
+.uc-deal {min-height:44px;min-width:44px;padding:0 11px;border-radius:9px;background:#173f5a;color:#fff;font:580 12px/1 var(--font-sans);box-shadow:inset 0 0 0 1px #8fd4ff40;white-space:nowrap}
 .uc-deal:hover:not(:disabled) {background:#1e5173}
 .uc-deal:disabled {opacity:.45}
 .uc-deal[data-quiet] {background:none;color:#b9cde0}
@@ -118,6 +126,11 @@
 .uc-people small {font:500 12px/1.4 var(--font-sans);color:#9fc0d8}
 .uc-people p {margin:2px 0;font:500 13px/1.4 var(--font-sans);color:#d5e3f0}
 .uc-portrait {flex:none;border-radius:10px}
+.uc-more-of summary {display:flex;align-items:center;min-height:44px;margin:-4px 0 -8px;cursor:pointer;color:#9be2fc;font:600 13px/1.3 var(--font-sans);list-style:none}
+.uc-more-of summary::-webkit-details-marker {display:none}
+.uc-more-of summary::after {content:"";width:7px;height:7px;margin:-3px 0 0 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg}
+.uc-more-of[open] summary::after {margin-top:4px;rotate:225deg}
+.uc-more-of[open] {display:grid;gap:3px;padding-bottom:4px}
 
 .uc-jobs {display:grid;gap:8px}
 .uc-jobs article {display:grid;gap:5px;padding:10px 11px;border-radius:12px;background:#0c1d2e;box-shadow:inset 0 0 0 1px #a7d6ff14}
@@ -221,18 +234,33 @@
 .uc-card p {margin:0;font:500 14.5px/1.6 var(--font-sans);color:#dfeaf5}
 .uc-card .uc-go {justify-self:start;margin-top:4px}
 .uc-two {display:flex;flex-wrap:wrap;gap:8px}
-.uc-meeting {width:min(860px,100%)}
-.uc-meeting > small:first-child {color:#ffb38a}
-.uc-answers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.uc-answers section {display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:13px;background:#07121e;box-shadow:inset 0 0 0 1px #a7d6ff1f}
-.uc-answers h3 {margin:0;font:660 15px/1.2 var(--font-sans);color:#fff}
-.uc-answers ul {list-style:none;margin:0;padding:0;display:grid;gap:3px}
-.uc-answers li {display:flex;justify-content:space-between;gap:8px;font:500 11.5px/1.35 var(--font-sans);color:#c9dbeb}
-.uc-answers li b {font-family:var(--font-mono);color:#fff}
-.uc-answers label {display:grid;grid-template-columns:1fr auto;gap:2px 8px;font:550 11.5px/1.3 var(--font-sans);color:#c9dbeb}
-.uc-answers input {grid-column:1;width:100%}
-.uc-answers small {flex:1;font:500 11.5px/1.4 var(--font-sans);color:#9fb4c8}
-.uc-answers .uc-go {align-self:stretch}
+/* The answers to a question: one lit key, the others beside it in the same shape. */
+.uc-ways {display:grid;gap:8px;margin-top:3px}
+.uc-card .uc-ways .uc-go {
+  display:grid;grid-template-columns:22px 1fr;gap:2px 10px;align-items:center;justify-items:start;
+  width:100%;min-height:56px;margin:0;padding:9px 16px;border-radius:16px;text-align:left;white-space:normal;
+}
+.uc-ways svg {grid-row:1/3}
+.uc-ways b {font:660 15px/1.25 var(--font-sans)}
+.uc-ways small {font:540 12.5px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:inherit;opacity:.86}
+.uc-story[data-alert] header small {color:#ffb38a}
+@media (max-height:480px) and (min-width:640px) {
+  .uc-card.uc-story[data-page]:has(.uc-ways) {width:min(760px,100%);gap:6px;padding:10px 16px}
+  .uc-card .uc-ways {grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .uc-card .uc-ways .uc-go {align-content:start}
+}
+.uc-odds summary {display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;color:#a9e6ff;font:620 13.5px/1.2 var(--font-sans);list-style:none}
+.uc-odds summary::-webkit-details-marker {display:none}
+.uc-odds[open] summary svg {rotate:180deg}
+.uc-odds[open] {display:grid;gap:10px}
+.uc-odds > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 20px}
+.uc-odds::details-content {display:grid;gap:10px}
+.uc-odds h3 {display:flex;justify-content:space-between;margin:0 0 6px;font:660 14px/1.2 var(--font-sans);color:#fff}
+.uc-odds ul {list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.uc-odds li {display:flex;justify-content:space-between;gap:10px;font:500 12.5px/1.35 var(--font-sans);color:#c9dbeb}
+.uc-odds li b {font-family:var(--font-mono);color:#fff}
+.uc-odds label {display:grid;grid-template-columns:1fr auto;gap:0 8px;font:560 13px/1.3 var(--font-sans);color:#dcecf9}
+.uc-odds input {grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:#81dffa}
 
 @media (max-width:820px) {
   .uc-doors {grid-template-columns:1fr 1fr}
@@ -240,7 +268,6 @@
   .uc-town-art {height:auto;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end}
   .uc-town-art .uc-art {position:absolute;inset:0}
   .uc-town-title {position:relative;left:auto;bottom:auto;max-width:none;padding:64px 16px 0}
-  .uc-answers {grid-template-columns:1fr}
 }
 @media (max-width:520px) {
   .uc-doors {grid-template-columns:1fr}

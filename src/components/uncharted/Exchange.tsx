@@ -48,7 +48,6 @@ export function Exchange(props: { deck: DeckFrame; ui: Ui; town: TownId; pick?: 
         <div class="uc-takings">
           <span><Icon name="pod" /> {freePods(game())} pods free</span>
           <div class="uc-level"><i style={{ width: 100 * freePods(game()) / sheet(game()).pods + '%' }} /></div>
-          <b><Icon name="purse" /> {cr(game().purse)}</b>
         </div>
         <div class="uc-lot-size" role="group" aria-label="Pods per deal">
           Pods per deal

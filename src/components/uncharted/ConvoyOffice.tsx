@@ -95,7 +95,7 @@ export function ConvoyOffice(props: {
   return (
     <dialog ref={dialog} class="uc-port-desk uc-convoys" aria-label={title()} onClose={() => props.close()}
       onClick={e => { if (e.target === dialog) dialog.close(); }}>
-      <PortBanner title={title()} town={props.town} when={date(game().at) + ' UTC'}
+      <PortBanner title={title()} town={props.town} when={date(game().at) + ' UTC'} credits={game().purse}
         closeLabel="Close convoy office" onClose={() => dialog.close()} />
       <div class="uc-sailings uc-desk-scroll">
         <div class="uc-departures">

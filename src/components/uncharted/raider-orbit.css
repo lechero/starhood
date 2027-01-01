@@ -80,7 +80,7 @@
   overscroll-behavior:contain;scrollbar-color:#44627a transparent;scrollbar-width:thin;
 }
 .ur-result {grid-area:controls;place-self:end center;padding:18px;width:min(380px,100%)}
-.uc-raid .ur-primary:enabled,.uc-raid .ur-primary:enabled:hover {color:#061b29;background:linear-gradient(120deg,#a1eeff,#61d3f5);border-color:#a6f2ff}
+.uc-raid .ur-primary:enabled,.uc-raid .ur-primary:enabled:hover {color:var(--go-ink);background:var(--go);border-color:var(--go-lit)}
 
 /* The ship key and the berth's glass enclosure stay the same size in both
    phases. All instrument positions are relative to that one centre. */
