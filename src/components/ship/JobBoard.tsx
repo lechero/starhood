@@ -65,6 +65,7 @@ const dispatches = {
   torus: 'crew rotations',
   deepwatch: 'telescope observations',
   raft: 'old registry papers',
+  buoy: 'clock corrections',
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;

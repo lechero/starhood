@@ -706,7 +706,36 @@ function raft(port: Port, k: StationKit) {
   k.hoop(pitch * 2.52, 500, 1.6, warm, 0.5, 5);
 }
 
+/** A survey buoy: a drum with its clock and batteries, four solar leaves, a dish that talks to Ceres, and a lamp. */
+function beacon(port: Port, k: StationKit) {
+  const trim = port.color;
+  k.lathe([0, 0, 0], 'y', [[0, 206, white, 0], [13, 206], [16, 209], [16, 220, trim, 0], [16, 226], [16, 262, white, 0], [13, 266], [0, 266]], white);
+  for (const y of [214, 244]) k.collar([0, y, 0], 'y', 16, 2, 1.2, steel);
+  // Tanks of cold gas under the drum: the buoy pushes itself back a hand's breadth a day.
+  for (let i = 0; i < 4; i++) {
+    const a = (TAU * (i + 0.5)) / 4, [x, , z] = around(21, a, 0);
+    k.ball(x, 234, z, 6.4, i % 2 ? gold : alloy);
+    k.tube(around(16, a, 234), around(21, a, 234), 1.2, steel, { sides: 5 });
+    // The leaves stand between them.
+    const b = (TAU * i) / 4, out = around(1, b, 0);
+    k.truss(around(16, b, 252), around(82, b, 252), 3.4, steel, { bays: 8 });
+    for (let j = 0; j < 3; j++) {
+      const at = around(34 + j * 20, b, 252);
+      k.plate([at[0] - out[0] * 9, 241, at[2] - out[2] * 9], [out[0] * 18, 0, out[2] * 18], [0, 22, 0], cells[j % 2]);
+    }
+    k.ball(...around(84, b, 252), 1.5, i % 2 ? red : green, 2);
+  }
+  k.truss([0, 266, 0], [0, 332, 0], 6, steel, { bays: 9 });
+  k.dish([0, 300, 9], [0, 0.35, 0.94], 17, 5, white, steel);
+  k.tube([0, 300, 0], [0, 300, 9], 1.6, steel, { sides: 6 });
+  k.hoop(7, 334, 1.1, trim, 0.6, 6);
+  k.ball(0, 342, 0, 7, warm, 2.4);
+  k.tube([0, 349, 0], [0, 372, 0], 0.7, white, { sides: 5, r2: 0.3 });
+  k.ball(0, 373, 0, 1.8, red, 2);
+}
+
 export function attachLagrangeModules(port: Port, k: StationKit) {
+  if (hasModule(port, 'beacon')) beacon(port, k);
   if (hasModule(port, 'moorings')) moorings(port, k);
   if (hasModule(port, 'spheres')) spheres(port, k);
   if (hasModule(port, 'parasol')) parasol(port, k);

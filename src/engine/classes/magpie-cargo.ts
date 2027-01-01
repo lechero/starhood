@@ -57,6 +57,11 @@ export const podPaint: Record<GoodsId, number> = {
   ceramics: 0xc96b4b,
   filters: 0x2fb5a8,
   cells: 0xe39a3c,
+  ammonia: 0xd8dfa0,
+  tar: 0x3a3340,
+  cobalt: 0x3f63c8,
+  pallasite: 0x9fc35a,
+  deuterium: 0x8f78e0,
 };
 
 /** One pod about a middle. Propellant travels in a tank in a frame, and everything else in a box. */

@@ -31,6 +31,11 @@ export const goodsIds = [
   'ceramics',
   'filters',
   'cells',
+  'ammonia',
+  'tar',
+  'cobalt',
+  'pallasite',
+  'deuterium',
 ] as const;
 export type GoodsId = (typeof goodsIds)[number];
 
@@ -193,6 +198,26 @@ export interface Prospects {
   seen: Record<string, number>;
   finds: Find[];
   drones?: Sounding;
+}
+export const lookKinds = ['heat', 'radar', 'climb'] as const;
+/** The three ways to look for a cluster: see `belt-scout.ts`. */
+export type LookKind = (typeof lookKinds)[number];
+/** What she knows of the long belt, and who went out on the strength of it. */
+export interface BeltLog {
+  /** Looks taken at each reach, by kind, and the times she only passed it. */
+  looks: Record<string, Partial<Record<LookKind | 'pass', number>>>;
+  /** The look that is being taken now. */
+  look?: { kind: LookKind; reach: string; since: number; until: number };
+  /** Clusters that are settled: on her chart, or proved to be dust. */
+  found: string[];
+  /** Clusters an old miner told her about. */
+  tips: string[];
+  /** Charts she sold: who bought, when, and for how much. */
+  sold: Record<string, { to: OwnerId | 'register'; day: number; cr: number }>;
+  /** Fuel tenders that go out to a reach, and the moment each is there. */
+  tenders: Record<string, { owner: OwnerId; from: number }>;
+  /** The place in the belt she cast off from, while she is under way. */
+  from?: string;
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {
@@ -518,6 +543,7 @@ export interface Game {
   assays: Record<string, Assay>;
   /** What her own crew has found round the worlds of the belt. */
   prospects?: Prospects;
+  belt?: BeltLog;
   /** Jumpers warned of, and how each ended. The last dozen are kept. */
   jumps?: Jump[];
   meeting?: Meeting;

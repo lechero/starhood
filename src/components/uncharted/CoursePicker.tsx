@@ -6,7 +6,8 @@ import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { placeCount } from '~/engine/places';
 import { duration } from '~/lib/astro/format';
 import { fuelFor } from '~/lib/flight/fuel';
-import { wayStation, type WayStation } from '~/lib/uncharted/anchorages';
+import { beltReach } from '~/lib/flight/belt-reaches';
+import { darkAt, stopAt, type WayStation } from '~/lib/uncharted/anchorages';
 import { destination } from '~/lib/uncharted/destinations';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { massOf } from '~/lib/uncharted/game';
@@ -36,6 +37,8 @@ interface Row {
   port?: string;
   /** What is sold there, where it is a balance point. */
   way?: WayStation;
+  /** A reach of the belt with no fuel: where it lies. */
+  dark?: string;
   job: boolean;
   here?: boolean;
   trip?: Trip;
@@ -68,7 +71,8 @@ export function CoursePicker(props: CoursePickerProps) {
       name: town?.name ?? name,
       world: town ? name : '',
       port: town && destination(town.id)?.stop,
-      way: wayStation(id),
+      way: stopAt(game(), id),
+      dark: darkAt(game(), id) ? beltReach(id)!.designation : undefined,
       job: game().jobs.some((job) => !!town && job.to === town.id),
       here: solved.here,
       trip: solved.trip,
@@ -92,7 +96,7 @@ export function CoursePicker(props: CoursePickerProps) {
     // Work first, then the ports, then the worlds nobody trades at. Each by how far it is, which never changes as the planner fills in.
     const rank = (row: Row) => (row.here ? 0 : row.job ? 1 : row.port ? 2 : row.way ? 3 : 4);
     return all
-      .filter((row) => kind() === 'Way' ? row.way : kind() === 'All' || row.stops.length)
+      .filter((row) => kind() === 'Way' ? row.way || row.dark : kind() === 'All' || row.stops.length)
       .sort((a, b) => rank(a) - rank(b) || (a.rough?.seconds ?? 0) - (b.rough?.seconds ?? 0));
   });
   // A row opens to its stations and ships where the pick is one of them, or on a second press.
@@ -153,7 +157,7 @@ export function CoursePicker(props: CoursePickerProps) {
                 <b>{row().here ? 'Near us' : row().name}</b>
                 <small>
                   <Show when={row().job}><em><Icon name="jobs" size={13} />Job</em></Show>
-                  <span>{row().here ? placeCount(row().stops) : row().way ? wayNote(row().way!) : row().world || (row().stops.length ? placeCount(row().stops) : 'No port')}</span>
+                  <span>{row().here ? placeCount(row().stops) : row().way ? wayNote(row().way!) : row().dark ? 'No fuel · ' + row().dark : row().world || (row().stops.length ? placeCount(row().stops) : 'No port')}</span>
                 </small>
               </span>
               <Show when={!row().here} fallback={<Glyph name={shown(row()) ? 'up' : 'down'} size={16} />}>
@@ -205,7 +209,7 @@ export function CoursePicker(props: CoursePickerProps) {
 
 /** What a way station is, and what its fuel costs. */
 const wayNote = ({ point, role, fuelPerTonne }: WayStation) =>
-  'L' + point.point + ' · ' + role + ' · ' + fuelPerTonne + ' cr/t';
+  (point.point ? 'L' + point.point : point.designation.replace(' of Ceres', '').replace(' Ceres', '')) + ' · ' + role + ' · ' + fuelPerTonne + ' cr/t';
 
 /** Days and tonnes, with the tank it comes out of. */
 function Cost(props: { row: Row; tank: number; aboard: number; stores: number }) {

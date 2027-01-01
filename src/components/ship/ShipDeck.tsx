@@ -432,6 +432,7 @@ export function ShipDeck(props: {
   }
   /** A place her own game shows in the main view. */
   const [visiting, setVisiting] = createSignal(false);
+  const [beltStop, setBeltStop] = createSignal<{ open: () => void }>();
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   // The ship the store keeps: Aurora's own, unless the deck was given another.
@@ -4667,6 +4668,9 @@ export function ShipDeck(props: {
     orbitView: () => navigating() && !observer() && !localGrid() && !routeLens() && !surface() &&
       !preview() && !focused() && !sheet() && !panel() && !tray() && !engaged() && !spaceLayer(),
     pickTrack: (key) => pickContact(key, false),
+    beltStop(open) {
+      setBeltStop(open && { open });
+    },
     fitBand(km) {
       leaving();
       setHost('');
@@ -6504,6 +6508,10 @@ export function ShipDeck(props: {
         more: viewMore,
       } : undefined}
       canRoute={canFrameRoute() || !!s().course?.passage}
+      belt={beltStop() && (() => {
+        setTray(undefined);
+        beltStop()?.open();
+      })}
       gridHold={gridHold()}
       toggleGrid={toggleGrid}
       route={routeLens()}

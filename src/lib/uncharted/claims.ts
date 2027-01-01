@@ -1,10 +1,11 @@
+import type { ReachId } from '../flight/belt-reaches';
 import { credit, mateAt } from './crew';
 import { flying, pilotSkill, roster, runsOf } from './shuttle-roster';
 import { freePods, goodsNames, listPrice, stow } from './goods';
 import { portDues } from './harbour';
 import { DRILL_PACK } from './yard';
 import { book, note, pay } from './money';
-import { rockOf, type Rock } from './rocks';
+import { nearName, rockOf, type Rock } from './rocks';
 import { hasRoom } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roll, dayOf, HOUR, type Assay, type Craft, type Deed, type Did, type Game, type GoodsId, type TownId } from './types';
@@ -23,7 +24,8 @@ export interface Site {
   id: string;
   name: string;
   ring: Ring;
-  near: 'ceres' | 'vesta' | 'pallas' | 'psyche';
+  /** The world or the reach of the belt it goes round the Sun with. */
+  near: 'ceres' | 'vesta' | 'pallas' | 'psyche' | ReachId;
   ore: GoodsId;
   grade: Grade;
   /** Pods, as listed. */
@@ -269,7 +271,7 @@ export function craftHold(game: Game, index: number, near: Site['near'], drill: 
   if (craft.kind === 'fighter') return 'A fighter does not dig.';
   if (drill && craft.kind === 'lark') return craft.name + ' takes no drill. Send a Wren.';
   if (drill && craft.kind === 'wren' && !craft.pack) return craft.name + ' needs a drill pack. A yard or the outfitter fits one for ' + cr(DRILL_PACK) + '.';
-  if (!game.inPort || game.world !== near) return 'She must lie at ' + near[0].toUpperCase() + near.slice(1) + ' to ' + to + '.';
+  if (!game.inPort || game.world !== near) return 'She must lie at ' + nearName(near) + ' to ' + to + '.';
   if (runsOf(game).length >= roster(game).seats)
     return mateAt(game, 'pilot') ? 'All pilots are busy. Recall a craft or hire another shuttle pilot.' : 'One craft out at a time without a shuttle pilot.';
 }

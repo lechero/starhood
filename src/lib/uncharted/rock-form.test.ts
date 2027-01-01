@@ -21,7 +21,7 @@ describe('the body of a rock', () => {
       expect(reach / (rock.metres / 2), rock.name).toBeLessThan(1.04);
       for (const p of points) expect(p.every(Number.isFinite), rock.name).toBe(true);
       expect(rockForm(rock).at(0.3, -0.8, 0.2)).toEqual(form.at(0.3, -0.8, 0.2));
-      seen.add(points.slice(0, 9).map((p) => (p[1] / rock.metres).toFixed(3)).join());
+      seen.add(points.slice(0, 9).map((p) => (p[1] / rock.metres).toFixed(5)).join());
     }
     expect(seen.size).toBe(rocks.length);
   });

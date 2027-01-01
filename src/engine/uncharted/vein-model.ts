@@ -18,7 +18,18 @@ export function veinLine(form: Pick<RockForm, 'at'>, vein: Pick<Vein, 'path' | '
     const p = new Vector3(...form.at(...way)).multiplyScalar(k);
     return p.addScaledVector(p.clone().normalize(), -Math.min(vein.thick / 2, p.length() * 0.4));
   });
-  return new CatmullRomCurve3(points, false, 'centripetal');
+  const line = new CatmullRomCurve3(points, false, 'centripetal'), p = new Vector3();
+  // Over a dent in the rock the line between two points could come out of the ground. Then the whole vein lies deeper.
+  for (let tries = 0; tries < 8; tries++) {
+    let most = 0;
+    for (let i = 0; i <= 40; i++) {
+      line.getPoint(i / 40, p);
+      most = Math.max(most, p.length() / Math.hypot(...form.at(p.x, p.y, p.z)));
+    }
+    if (most < 0.985) break;
+    for (const point of points) point.multiplyScalar(0.95);
+  }
+  return line;
 }
 /** Where along the line it lies highest, 0 to 1: under its sign, and where the drones hear it first. */
 const heart = (vein: Pick<Vein, 'sign'>) => (vein.sign === undefined ? 0.5 : 3 / 8);

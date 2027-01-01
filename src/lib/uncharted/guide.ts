@@ -4,14 +4,17 @@ import { sites } from './claims';
 import { hires, officers, stationNames, type Person } from './crew';
 import { fares } from './fares';
 import { goodsNames, prices, sellsHere, wantsHere } from './goods';
-import { wayStations } from './anchorages';
+import { beltReaches } from '../flight/belt-reaches';
+import { stopAt, wayStations } from './anchorages';
+import { looks } from './belt-scout';
+import { buyersOf, recipes as plants, resources } from './belt-works';
 import { craftKinds, lark, magpie, wren, POD_KG } from './ship';
 import { towns } from './towns';
 import { OUTPOST_PRICE, works } from './outposts';
-import { classes, regionIds, regions } from './rocks';
+import { classes, homeIds, nearName, regions, regionsOf } from './rocks';
 import { kitPrice, kitWords } from './bases';
 import { RIG, RIG_HOURS, rooms } from './rooms';
-import { fareIds, firstTownIds, goodsIds, lineIds, outpostWorks, roomIds, townIds, type TownId } from './types';
+import { cr, fareIds, firstTownIds, goodsIds, lineIds, lookKinds, outpostWorks, roomIds, townIds, type TownId } from './types';
 import { figure, hoursOnSlip, lines } from './upgrades';
 
 // The tables of the player's guide, written from the same records the rules
@@ -123,7 +126,24 @@ export const workRows = () => outpostWorks.map((work) => row(works[work].name, n
 
 /** Where a craft can look for rocks nobody has filed, what the surface of a rock says, and what a rig and the rooms are made of. */
 export const regionRows = () =>
-  regionIds.map((id) => regions[id]).map((r) => row(r.name, r.near[0].toUpperCase() + r.near.slice(1), n(r.far * 1_000) + ' km', r.risk, r.rocks, r.hours + ' h'));
+  homeIds.map((id) => regions[id]).map((r) => row(r.name, nearName(r.near), n(r.far * 1_000) + ' km', r.risk, r.rocks, r.hours + ' h'));
+/** The long belt: its reaches, the ways of looking, the plants and the ores. */
+export const reachRows = () =>
+  beltReaches.map((r) => {
+    const stop = stopAt({ belt: undefined, at: 0 }, r.id);
+    return row(
+      r.name, r.arm === 'opposite' ? 'opposite Ceres' : Math.abs(r.turn) + '° ' + (r.arm === 'ahead' ? 'ahead' : 'behind'), stop ? n(stop.fuelPerTonne) + ' cr' : 'none',
+      regionsOf(r.id).filter((c) => c.sign!.known === 'charted').map((c) => c.name).join(', ') || 'nothing',
+    );
+  });
+export const lookRows = () => lookKinds.map((kind) => row(looks[kind].name, looks[kind].hours + ' h', looks[kind].does));
+export const plantRows = () =>
+  plants.map((r) => row(r.plant, towns[r.town].name, r.take + ' ' + goodsNames[r.from].toLowerCase(), r.give + ' ' + goodsNames[r.to].toLowerCase(), cr(r.fee)));
+export const oreRows = () =>
+  resources.map((r) => {
+    const best = buyersOf(r.goods)[0];
+    return row(goodsNames[r.goods], r.is, r.where, best.name + ', ' + cr(best.price));
+  });
 export const classRows = () => Object.values(classes).map((c) => row(c.name, c.does));
 export const kitRows = () => [
   row('Mining rig', kitWords(RIG), n(kitPrice(RIG)) + ' cr', RIG_HOURS + ' h', 'Digs by itself once it stands.'),

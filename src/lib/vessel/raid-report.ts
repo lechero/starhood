@@ -30,6 +30,7 @@ const runs: Record<Design, FactionId> = {
   torus: 'independents',
   deepwatch: 'earth-accord',
   raft: 'independents',
+  buoy: 'occator',
 };
 export function operatorOf(port: Port): FactionId {
   const power = runs[designFor(port)];

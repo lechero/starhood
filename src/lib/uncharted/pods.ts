@@ -30,6 +30,11 @@ export const usualPod: Record<GoodsId, PodSize> = {
   pgm: 1,
   optics: 1,
   cells: 1,
+  ammonia: 4,
+  tar: 2,
+  cobalt: 2,
+  pallasite: 1,
+  deuterium: 1,
 };
 
 /** One place in her racks. Bay 0 is the aftermost. Side 1 is port. An outer seat stands outboard of the first rows. */

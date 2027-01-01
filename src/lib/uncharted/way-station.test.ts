@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { beltReaches } from '../flight/belt-reaches';
 import { lagrangePoints } from '../flight/lagrange';
 import { fuelMoney, mooredAt, ratesAt, spotName, wayOn, wayStation, wayStations } from './anchorages';
 import { castOffHold, courseHold, massOf, newGame, tick } from './game';
@@ -50,7 +51,7 @@ const done = <T extends object>(did: T) => {
 };
 
 it('has a way station at every balance point, with a name and a port to go on to', () => {
-  expect(wayStations.map((s) => s.id).sort()).toEqual(lagrangePoints.map((p) => p.id).sort());
+  expect(wayStations.map((s) => s.id).sort()).toEqual([...lagrangePoints, ...beltReaches.filter((r) => r.camp)].map((p) => p.id).sort());
   for (const stop of wayStations) {
     expect(stop.fuelPerTonne).toBeGreaterThan(0);
     expect(stop.ports.length).toBeGreaterThan(0);

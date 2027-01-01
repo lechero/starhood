@@ -524,7 +524,7 @@ Crew sign on at the first four ports only. Nobody is looking for a berth further
 
 ### Way stations at the Lagrange points
 
-There are places where the pull of a world and of what it circles balance, so that whatever is parked there keeps its place beside them. People have built on eight of them. Each has a ring of eight stations, in up to six designs: mooring fields, tank farms, yards, wheels, relays and towns made of old hulls.
+There are places where the pull of a world and of what it circles balance, so that whatever is parked there keeps its place beside them. People have built on eight of them, and four camps along [the long belt](#the-long-belt) work the same way. Each has a ring of eight stations, in up to six designs: mooring fields, tank farms, yards, wheels, relays and towns made of old hulls.
 
 | Way station | Where | What it is | Fuel a tonne | Stores, a head a day | Repairs, a point | Refits |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -536,6 +536,10 @@ There are places where the pull of a world and of what it circles balance, so th
 | Eureka | Sun–Mars L5 | yard and tanks | 66 cr | 4 cr | 9 cr | tier 1 |
 | Greek Camp | Sun–Jupiter L4 | raft town | 118 cr | 6 cr | 11 cr | no |
 | Trojan Camp | Sun–Jupiter L5 | raft town | 112 cr | 6 cr | 11 cr | no |
+| Larkspur Camp | Sun–Ceres L4 | prospectors’ camp | 104 cr | 6 cr | 10 cr | no |
+| Anchor Camp | Sun–Ceres L5 | company camp | 92 cr | 7 cr | 9 cr | tier 1 |
+| Long Lamp | 120° ahead of Ceres | lamp and tanks | 128 cr | 8 cr | no | no |
+| Last Kettle | 120° behind Ceres | freehold camp | 142 cr | 7 cr | 13 cr | no |
 
 L1 is between the two bodies, L2 behind the smaller one. L4 runs 60 degrees ahead of it and L5 follows 60 degrees behind.
 
@@ -568,6 +572,11 @@ Credits for a pod of 50 kg on a quiet day, with nobody at Operations. "Costs" is
 | Heat tiles | pays 188 (reentry shields) | · | pays 197 (atmospheric landers) | · |
 | Air filters | pays 139 (the ring breathes) | pays 161 (dust in the locks) | costs 92 (grown fibre membranes) | pays 201 (ice dust) |
 | Power cells | · | costs 134 (solar farms) | pays 187 (yard cranes) | pays 217 (the freezer banks) |
+| Ammonia salts | · | pays 143 (the domes grow beans) | pays 166 (feeds the farms of Mars) | pays 67 (the brine works) |
+| Carbon tar | pays 195 (plastics and seals) | · | pays 181 (hoses and seals) | pays 90 (the filter plant) |
+| Cobalt | pays 608 (the battery works) | pays 532 (the cell works) | pays 570 (turbine blades) | pays 285 (the cell plant) |
+| Pallasite | pays 1,948 (the jewellers) | · | pays 1,330 (the medal makers) | pays 808 (for the trip in) |
+| Heavy ice | pays 5,130 (the reactors) | pays 4,465 (the reactor school) | pays 4,085 (the long-haul drives) | pays 2,565 (the separators) |
 
 The five further ports:
 
@@ -586,6 +595,11 @@ The five further ports:
 | Heat tiles | pays 219 (skimmer shields) | costs 107 (solar kilns) | costs 122 (fired basalt) | · | pays 233 (no questions) |
 | Air filters | costs 100 (scrubber workshops) | pays 178 (foundry fumes) | pays 203 (the crushers) | pays 230 (metal dust) | · |
 | Power cells | · | pays 203 (night shifts) | pays 220 (the quarry winches) | costs 149 (nickel electrodes) | pays 242 (no questions) |
+| Ammonia salts | pays 157 (the hanging gardens) | · | · | · | pays 105 (no questions) |
+| Carbon tar | pays 204 (the raft leaks) | pays 171 (electrodes) | pays 114 (belts and seals) | pays 133 (the shafts leak) | pays 128 (no questions) |
+| Cobalt | · | pays 627 (hard steel) | pays 314 (the smelter) | pays 295 (nickel cobalt cells) | pays 399 (no questions) |
+| Pallasite | · | pays 1,188 (the olivine ovens) | pays 855 (for the trip in) | · | pays 1,235 (no questions) |
+| Heavy ice | · | pays 3,895 (the night reactor) | · | · | pays 3,135 (no questions) |
 
 ## Upgrades
 
@@ -797,10 +811,10 @@ The registrar’s cabinet holds sixteen sites. Four worlds of the belt also have
 
 | Sign | What the scouts saw | What it may be |
 | --- | --- | --- |
-| Water | Hydrogen in the ground | Hydrated ore or ice, or a little frost |
+| Water | Hydrogen in the ground | Hydrated ore, ice or salts, or a little frost |
 | Metal | A bright patch on the radar | Iron-nickel or something better, or one loose boulder |
-| Heavy ground | A scout sank a little as she passed | Platinum group or iron-nickel, or packed gravel |
-| Layers | Bands in the infrared | Basalt, or glass from an old impact |
+| Heavy ground | A scout sank a little as she passed | Platinum group, pallasite or iron-nickel, or packed gravel |
+| Layers | Bands in the infrared | Basalt or carbon tar, or glass from an old impact |
 
 - **Read the bars.** Three bars are a strong sign and one is faint. Six in ten strong signs have ore under them, and a faint one seldom does.
 - **Deep veins.** Some veins lie so deep that no sign stands over them. Once three signs on a rock have been tried, in one go or in several, the drones hear those as well.
@@ -816,11 +830,83 @@ A filed rock is a claim like any other. You can dig it, sell it back, and it cou
 | Stony | Grey stone with metal in it, or just stone. |
 | Metal | Bright on the radar. Most hold iron-nickel, a few platinum. |
 | Vesta chip | A piece knocked off Vesta. Basalt, now and then metal. |
+| Dark | Black and red, from the cold outside. Tar, salts and, once in a while, heavy ice. |
+| Mantle | From deep inside a world that broke. Green crystal, and metal by the seam. |
+
+Dark and mantle rock is found on [the long belt](#the-long-belt) only.
 
 - **Read the spin.** Loose rubble flies apart when it turns faster than once in 2.2 hours, so a rock that does is one solid piece. A slower one may be either. One drone on the ground settles it, and so does a core.
 - Many rocks hold nothing worth the trip. One in every region is solid and has ore in it, and it is always among the first three you find.
 - A trip costs hours and nothing else. A shuttle pilot makes it shorter.
 - The regions, the rocks and your craft are on the chart. **On the chart** beside the regions shows them, and so does **Orbit**. Tap a region or a rock there to open it on the board. A small circle is a rock you have seen. A gold ring is yours, and a rig or a base has its own mark.
+
+### The long belt
+
+Ceres takes four years and seven months to go round the Sun, and the belt goes all the way round with her. From Occator you can scout it in two directions: **ahead**, the way she runs, or **astern**, where she came from. The two ways meet on the far side of the Sun. That is where the best of it lies.
+
+Most of what is out there is on no chart. Dark rock in the plane of the planets is hard to see, because everything else in that plane is in front of it or behind it. Somebody has to fly there and look.
+
+**The Belt view.** Press **Belt** on the zoom rail while you are in the belt, or open it from the **Belt** board. It has three steps: the whole **Belt**, one **Arm** of it, and a single **Reach** with its rocks round the buoys. Drag to turn it, and use the wheel or two fingers to come closer. Stretches light up as they are surveyed. The keys 1, 2 and 3 pick a step, and the comma and the full stop go from place to place.
+
+| Reach | From Ceres | Fuel a tonne | On everybody’s chart |
+| --- | --- | --- | --- |
+| Bow Shoals | 30° ahead | none | The Breadcrumbs |
+| Larkspur Camp | 60° ahead | 104 cr | Larkspur Field |
+| Fore Quarter | 90° ahead | none | nothing |
+| Long Lamp | 120° ahead | 128 cr | nothing |
+| The Unlit | 150° ahead | none | nothing |
+| Wake Shoals | 30° behind | none | Company Ground |
+| Anchor Camp | 60° behind | 92 cr | The Paddock |
+| Aft Quarter | 90° behind | none | nothing |
+| Last Kettle | 120° behind | 142 cr | nothing |
+| The Hush | 150° behind | none | nothing |
+| The Far Side | opposite Ceres | none | nothing |
+
+**Looking.** Moor at the buoys of a reach and pick a way to look. What the looks bring adds up. Four of the same see twice as deep as one, so it pays to mix them. Halfway you have a **contact**. At the end it is either a cluster on your chart or dust. The sensor suite and a prospector both see deeper. You notice a little of every reach you fly through, too.
+
+| Look | Takes | What it does |
+| --- | --- | --- |
+| Infrared watch | 24 h | Dark rock soaks up the Sun and glows with it. Finds wet and carbon rock, and nobody can hear you do it. |
+| Radar sweep | 6 h | Metal shouts back. Quick, and everybody within a light minute knows we are here. |
+| Drones over the plane | 72 h | The drones climb out of the dust and look down on the belt. They see a little of everything, and into the next reach on both sides. |
+
+- **The way back.** Seven reaches have no fuel and no stores. The ship will not cast off for one of them unless she can go on from there to a place that has both, with four days left to look around. The card beside the view says how far that place is.
+- **The far side** is about 70 days from the nearest camp. It takes the larger stores, or a tender that waits for you there.
+- **If it goes wrong** and the tank cannot take you anywhere, call a **relief tender**. It needs twelve days and costs what is in the purse at most.
+- **Camps.** Larkspur Camp, Anchor Camp, Long Lamp and Last Kettle sell fuel and stores. Each buys the ore its owner wants, for about 60% of what Occator pays, and somebody there always saw something once. A round at the bar buys the bearing.
+- **What a cluster is worth.** Survey it, prospect its rocks and file them like any other. Out here you file by radio, which costs half as much again.
+- **Selling the chart.** A cluster you found can be sold. The Occator Water Company, Halden and the Freehold each pay for the ore they want, take the rocks that are not on your plot yet, and send a fuel tender out to that reach within 45 days if it has none. The public register pays less and leaves the rocks free.
+
+**What is real here.** The gaps in the cloud are in the real belt too. A rock there would go round in step with Jupiter, four, three or two times for each of his, or five for two, so that the same pull comes again and again until it is thrown out. The families, the spread of the orbits, and the Hildas and Trojans outside it follow the real ones too, and everything moves by Kepler’s laws. The mass does not. The whole real belt weighs about 3% of our Moon and its larger rocks are all known. This game assumes there is more, and that nobody has found it. Ceres is also far too light to hold anything 60 degrees ahead of her. The camps do that with their own engines.
+
+### Plants and resources
+
+The **Resources** page of the **Belt** board lists everything the belt is dug for, who pays most for it, and what it can become. A hold carries the same number of pods whatever is in them, so it can pay to refine first. The plants work at the berth, for a fee on every pod that goes in.
+
+| Plant | At | Takes | Gives | A pod |
+| --- | --- | --- | --- | --- |
+| Ahuna Iceworks | Occator Exchange | 3 water ice | 2 propellant | 12 cr |
+| Ahuna Iceworks | Occator Exchange | 3 hydrated ore | 2 propellant | 15 cr |
+| Hamak Filter Plant | Occator Exchange | 3 carbon tar | 2 air filters | 22 cr |
+| Piazzi Cell Plant | Occator Exchange | 1 cobalt | 2 power cells | 40 cr |
+| Marcia Kilns | Rheasilvia Works | 3 basalt | 2 heat tiles | 14 cr |
+| Aelia Lens Shop | Rheasilvia Works | 1 pallasite | 5 optics | 90 cr |
+| Psyche Cell Line | Psyche Deep | 1 cobalt | 2 power cells | 35 cr |
+
+| Ore | What it is | Where it lies | Pays most |
+| --- | --- | --- | --- |
+| Water ice | Frozen water. Drink it, breathe it or burn it. | Ceres, Pallas, and dark rock that never got warm | Terminator Foundry, 210 cr |
+| Hydrated ore | Clay with water locked in the crystal. | Carbon rock, everywhere outside 2.7 AU | Terminator Foundry, 220 cr |
+| Iron-nickel | Metal as it came out of a melted world. | Psyche, metal rock, and one stony rock in three | Terminator Foundry, 340 cr |
+| Basalt | Old lava. Heavy, common and good for building. | Vesta and the pieces knocked off her | Terminator Foundry, 100 cr |
+| Platinum group | Platinum, palladium and iridium, a few grams in a tonne of metal. | One metal rock in six on the long belt | Terminator Foundry, 2,500 cr |
+| Ammonia salts | Bright salts that farms turn into beans. | Carbon and dark rock, from a quarter of the way round | Phobos Yard, 175 cr |
+| Carbon tar | The black stuff comets are painted with. Plastics start here. | Dark rock | Ishtar Aerostat, 215 cr |
+| Cobalt | Blue-grey metal that batteries and turbine blades cannot do without. | Metal and mantle rock | Terminator Foundry, 660 cr |
+| Pallasite | Green olivine crystal set in bright metal, from the edge of a dead world’s core. | Mantle rock. The best is opposite Ceres | Highport, 2,050 cr |
+| Heavy ice | Ice with heavy hydrogen in it, from before the Sun. Reactors run on it. | Dark rock past 150 degrees, and on the far side | Highport, 5,400 cr |
+
+The best price is before the day’s mood and the broker’s share.
 
 ### A rig and a base
 
@@ -969,6 +1055,11 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |
 | What lies in a rock | `rock-veins.ts` has the signs and the veins, all from the rock’s id, so nothing of it is saved. `soundings.ts` says how much of it the drones have heard |
+| The long belt | `src/lib/flight/belt-reaches.ts` for where the reaches are, `clusters.ts` for what is hidden in them, one row a cluster |
+| Looking, contacts and the way back | `belt-scout.ts` for the rules, `belt-plan.ts` for the crossing on the card, `scout-advice.ts` for what Pip says |
+| Charts, companies, tips and the ore desk of a camp | `belt-trade.ts` |
+| Plants and the list of resources | `belt-works.ts`, and `Resources.tsx` shows them |
+| The Belt view | `belt-chart.ts` has the orbits, `src/engine/uncharted/belt-view.ts` draws them, `BeltView.tsx` and `Scouting.tsx` are the keys and cards |
 | The prospecting desk | `prospect-desk.ts` says what Pip and the keys do, `ProspectDesk.tsx` shows it, `src/engine/uncharted/prospect-view.ts` draws it with `vein-model.ts` and `landers.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
 | A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts`, `rock-ground.ts` and `rock-works.ts` draw it |

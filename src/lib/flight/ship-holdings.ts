@@ -29,6 +29,7 @@ const book: Record<Design, { worth: number; takings: number; ore: number; needs:
     torus: { worth: 38000, takings: 620, ore: 15, needs: ['ice', 'basalt'], goods: 'Garden produce' },
     deepwatch: { worth: 15000, takings: 230, ore: 15, needs: ['metal', 'pgm'], goods: 'Mirror blanks' },
     raft: { worth: 7000, takings: 130, ore: 15, needs: ['ice', 'metal'], goods: 'Salvaged fittings' },
+    buoy: { worth: 900, takings: 10, ore: 5, needs: ['metal', 'pgm'], goods: 'Spare lamps' },
   };
 // Traffic is thickest round Earth. Far stations are cheap and pay a little
 // better for what they cost, if she will make the trip.

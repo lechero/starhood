@@ -50,6 +50,8 @@ const drawnAt: Partial<Record<Design, string>> = {
 export function stationPicture(stop?: string) {
   // The places at the balance points are not in the encyclopedia. Each design has a picture of its own.
   const port = stop?.startsWith('station/') ? stationOf(stop) : undefined;
+  // The buoys of a reach are small lights and a mast: the mark of a station says as much.
+  if (port && designFor(port) === 'buoy') return;
   if (port && lagrangePoint(port.id)) return drawnAt[designFor(port)] ?? wayPicture(port.id);
   return stop?.startsWith('station/') ? `/encyclopedia/index/${fileOf(stop)}.webp` : undefined;
 }

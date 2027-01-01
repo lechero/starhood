@@ -152,7 +152,7 @@ describe('the files of the kit', () => {
     // Each file with its row, and whether it is the full picture (1) or the small one (2).
     const rows = new Map<string, KitFile & { half: number }>();
     for (const one of paintings()) rows.set(one.file, { ...one, half: 1 }).set(one.small, { ...one, half: 2 });
-    expect(rows.size).toBe(246);
+    expect(rows.size).toBe(256);
     for (const file of rows.keys()) expect(existsSync(onDisk(file)), file).toBe(true);
     for (const folder of kitFolders) {
       const where = onDisk('/uncharted/' + folder);
