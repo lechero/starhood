@@ -10,7 +10,7 @@ import { build, engineer, service, setDown, wentAft } from '~/lib/uncharted/engi
 import { faces, pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames, ownPods } from '~/lib/uncharted/goods';
-import { answerHum, heardHum, humNews, humState, type HumAsk, type HumCard as Tale, type HumChoice } from '~/lib/uncharted/hum';
+import { answerHum, heardHum, humCard, humNews, humState, type HumAsk, type HumCard as Tale, type HumChoice } from '~/lib/uncharted/hum';
 import { systemIds, type Did, type Game, type GoodsId, type SystemId, type WorkId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { Portrait } from './art';
@@ -45,7 +45,9 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
   const [failed, setFailed] = createSignal(false);
   const mate = createMemo(() => engineer(game()));
   const own = () => { const p = pick(); return p && (p.kind === 'system') === (tab() === 'systems') ? p : undefined; };
-  const about = createMemo(() => { const at = tab(); return at === 'bench' ? undefined : own() ?? firstPick(game(), at); });
+  // While the engineer asks something, that comes first: nothing else is offered until it is chosen.
+  const about = createMemo(() => { const at = tab(); return at === 'bench' ? undefined : own() ?? (humCard(game()) ? undefined : firstPick(game(), at)); });
+  const hums = () => ['heard', 'opening', 'crack'].includes(game().engineering?.hum?.part ?? '') && !built(game(), 'collar');
   const desk = createMemo(() => engineDesk(game(), about(), now()));
   const s = () => sheet(game());
   const skip = () => props.ui.skip();
@@ -93,7 +95,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
         return {
           states: Object.fromEntries(systemIds.map((id) => [id, conditionOf(g, id)])) as Record<SystemId, ReturnType<typeof conditionOf>>,
           chosen: place, system: systemIds.find((id) => id === place), look: look(), built: engineOf(g).built, manned: !!engineer(g), job: desk().job?.at,
-          hums: ['heard', 'opening', 'crack'].includes(g.engineering?.hum?.part ?? '') && !built(g, 'collar'), dress: dressOf(g),
+          hums: hums(), dress: dressOf(g),
         };
       });
     }).catch(() => { if (!dead) setFailed(true); });
@@ -126,7 +128,7 @@ export function EngineeringDesk(props: { deck: DeckFrame; ui: Ui }) {
             <i><Icon name={systemIcons[id]} size={20} /></i><span>{systems[id].name}</span>
           </button>
         }</For>
-        <Show when={desk().hum}>
+        <Show when={hums() && desk().hum}>
           <button class="uc-sign uc-aft-mark uc-aft-hum" ref={(el) => { marks.set('hum', el); }} title={desk().hum!.title} aria-label={desk().hum!.title}
             onClick={() => scroll.scrollTo({ top: 0, behavior: 'smooth' })}><i><Icon name="hum" size={20} /></i></button>
         </Show>
