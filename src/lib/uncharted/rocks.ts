@@ -3,6 +3,7 @@ import type { Grade, Site } from './claims';
 import { clusterIds, clusters, type ClusterId, type Signature } from './clusters';
 import { listPrice } from './goods';
 import { roll, HOUR, type Game, type GoodsId } from './types';
+import { span } from './readings';
 
 // The rocks nobody has filed. Four worlds of the belt have loose rock round
 // them, in regions a Wren can survey, and the long belt between them has its
@@ -194,7 +195,7 @@ function claim(id: string, region: Region, name: string, metres: number, spin: n
   };
 }
 
-export const spinWords = (hours: number) => (hours < 1 ? Math.round(hours * 60) + ' min' : hours.toFixed(1) + ' h');
+export const spinWords = (hours: number) => span(hours * HOUR);
 /** Whether the turning alone says a rock is one piece. */
 export const surelySolid = (rock: Pick<Rock, 'spin'>) => rock.spin < SPIN_LIMIT;
 
@@ -216,4 +217,4 @@ export const roundOf = (region: Pick<Region, 'far' | 'near'>) =>
   region.near in pull ? 2 * Math.PI * Math.sqrt((region.far * 1_000) ** 3 / pull[region.near as keyof typeof pull]) : Infinity;
 /** Where the middle of a region stands at a moment of the voyage, in degrees. */
 export const bearingAt = (region: Region, at: number) => (region.bearing + (at / roundOf(region)) * 360) % 360;
-export const roundWords = (region: Region) => (region.sign ? 'drifts along' : Math.round(roundOf(region) / HOUR) + ' h');
+export const roundWords = (region: Region) => (region.sign ? 'drifts along' : span(Math.round(roundOf(region) / HOUR) * HOUR));

@@ -1,7 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { DriveLever } from './DriveLever';
 import type { BurnPlan as Maneuvers } from '~/lib/flight/maneuvers';
 import { transferTimes } from '~/lib/flight/navigation';
@@ -11,6 +10,7 @@ import type { Game } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { ManeuverEditor } from './ManeuverEditor';
 import { speedProfile, type Phase } from './burn-profile';
+import { span, tonnes } from '~/lib/uncharted/readings';
 
 const phases = [
   { key: 'burn', label: 'Burn' },
@@ -82,20 +82,20 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
       <div class="uc-phases" aria-label="Edit flight times" role="group">
         <For each={phases}>{(phase, i) =>
           <button data-phase={phase.key} aria-expanded={selected() === phase.key ? 'true' : 'false'}
-            aria-label={'Edit ' + phase.key + ' duration · ' + duration(timing()[phase.key])}
+            aria-label={'Edit ' + phase.key + ' duration · ' + span(timing()[phase.key])}
             onClick={() => select(selected() === phase.key ? undefined : phase.key)}>
             <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
               <path d={graph()[i()] + 'L100 28H0Z'} fill="currentColor" opacity=".12" />
               <path d={graph()[i()]} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
             </svg>
             <span>{phase.label}<Glyph name="down" size={11} /></span>
-            <b>{duration(timing()[phase.key])}</b>
+            <b>{span(timing()[phase.key])}</b>
           </button>
         }</For>
       </div>
       <Show when={selected()}>
         <div class="uc-time-edit">
-          <button aria-label={'Shorten ' + selected() + ' by ' + duration(increment())}
+          <button aria-label={'Shorten ' + selected() + ' by ' + span(increment())}
             disabled={interval() <= increment()} onClick={() => change(interval() - increment())}><Glyph name="minus" /></button>
           <For each={parts}>{part =>
             <label>
@@ -111,7 +111,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
               <span>{part.unit}</span>
             </label>
           }</For>
-          <button aria-label={'Lengthen ' + selected() + ' by ' + duration(increment())}
+          <button aria-label={'Lengthen ' + selected() + ' by ' + span(increment())}
             onClick={() => change(interval() + increment())}><Glyph name="plus" /></button>
         </div>
       </Show>
@@ -123,8 +123,8 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
           <div class="uc-exposure" data-risk={exposed() > 0}
             title="A sustained hot drive is easier to track beyond the 1.9 AU patrol line.">
             <Glyph name="flame" size={14} />
-            <strong>IR {duration(heat().visibleSeconds)}</strong>
-            <span>{exposed() > 0 ? duration(exposed()) + ' exposed' : 'No raid exposure'}</span>
+            <strong>IR {span(heat().visibleSeconds)}</strong>
+            <span>{exposed() > 0 ? span(exposed()) + ' exposed' : 'No raid exposure'}</span>
           </div>
         </Show>
         <div class="uc-burn-cost" data-boost={heat().boost}>
@@ -135,7 +135,7 @@ export function BurnPlan(props: { deck: DeckFrame; origin?: string; target?: str
             </i>
             {heat().boost ? 'Boost · ' : ''}{heat().signature} IR
           </span>
-          <b>{(course().fuelUsed / 1000).toFixed(2)} t used</b>
+          <b>{tonnes(course().fuelUsed)} used</b>
           <button class="uc-mode" onClick={toggle} title={plan() ? 'Clear maneuvers and switch to simple timing' : undefined}>
             <Glyph name="orbit" size={14} />{editor() ? 'Simple' : 'Advanced'}
           </button>

@@ -4,7 +4,8 @@ import { knownRange, listing, priceOf, sites, type Site } from './claims';
 import { whereOf } from './deed-paper';
 import { circle, line, path, rect, text, type Drawing, type Mark, type Part } from './drawing';
 import { goodsNames } from './goods';
-import { cr, dayOf, DAY, type Game } from './types';
+import { cr, DAY, type Game } from './types';
+import { dateAt } from './readings';
 
 // The table map of the claims office, 1200 by 450: one drawing in three parts.
 // Ceres from pole to pole with her six ground sites, the five drift rocks on a
@@ -104,8 +105,8 @@ function pin(x: number, y: number, state: PinState): Mark[] {
   return [hit, circle(x, y, 8, 'pin spent'), line(x - 5, y - 5, x + 5, y + 5, 'cross'), line(x - 5, y + 5, x + 5, y - 5, 'cross')];
 }
 
-/** The table map on a Julian date. `day` is the game's day, as the page counts it. */
-export function beltMap(pins: PinFact[], jd: number, day?: number): Drawing {
+/** The table map on a Julian date. `today` is that date, as the page writes it. */
+export function beltMap(pins: PinFact[], jd: number, today?: string): Drawing {
   const fact = (id: string) => pins.find((p) => p.id === id) ?? { id, state: 'quiet' as PinState, line: '' };
   const parts: Part[] = [];
   const put = (s: Site, x: number, y: number, label: Mark[]) => {
@@ -172,7 +173,7 @@ export function beltMap(pins: PinFact[], jd: number, day?: number): Drawing {
     id: 'bm-belt',
     k: 'bm-sheet',
     marks: [
-      text(belt.x - 150, 44, 'THE BELT FROM ABOVE' + (day === undefined ? '' : ' · DAY ' + day), 'title'),
+      text(belt.x - 150, 44, 'THE BELT FROM ABOVE' + (today === undefined ? '' : ' · ' + today.toUpperCase()), 'title'),
       ...worlds.map(orbit),
       circle(belt.x, belt.y, 5, 'sun'),
       text(belt.x + 9, belt.y + 5, 'Sun', 'note'),
@@ -227,4 +228,4 @@ export function beltMap(pins: PinFact[], jd: number, day?: number): Drawing {
 }
 
 /** The table map for a game, as it stands on its own clock. */
-export const beltMapOf = (game: Game) => beltMap(pinsOf(game), jdOf(game), dayOf(game.at) + 1);
+export const beltMapOf = (game: Game) => beltMap(pinsOf(game), jdOf(game), dateAt(game));

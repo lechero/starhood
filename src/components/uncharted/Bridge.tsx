@@ -4,7 +4,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import type { PassageQuote } from '~/engine/ship-session';
 import { facilityKey } from '~/lib/flight/ship-stations';
 import { callers, captainOf, orbitName, returnPort, type Captain } from '~/lib/uncharted/captains';
-import { castOffHold, hoursLeft } from '~/lib/uncharted/game';
+import { castOffHold } from '~/lib/uncharted/game';
 import { fuelQuote } from '~/lib/uncharted/harbour';
 import { fares } from '~/lib/uncharted/fares';
 import { freePods, goodsNames, ownPods } from '~/lib/uncharted/goods';
@@ -15,7 +15,7 @@ import {
 } from '~/lib/uncharted/shipboard';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { townOn, towns } from '~/lib/uncharted/towns';
-import { cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib/uncharted/types';
+import { HOUR, cr, daysOf, type Did, type Game, type GoodsId, type Offer } from '~/lib/uncharted/types';
 import { rumourTarget } from '~/lib/uncharted/destinations';
 import { greeting, priorityTrust, privatePremium, privateTrust, standing } from '~/lib/uncharted/reputation';
 import { incomingHail } from '~/lib/uncharted/hails';
@@ -25,7 +25,8 @@ import { CourseKey } from './CourseKey';
 import { ContactArt } from './art';
 import { ShuttleRuns } from './ShuttleRuns';
 import { Icon, type IconName } from './icons';
-import { day, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
+import { momentAt, span, spoken, tonnes } from '~/lib/uncharted/readings';
 
 interface Frame {
   deck: DeckFrame;
@@ -149,7 +150,7 @@ export function LocalFleet(props: Frame & { open?: boolean }) {
                       {(offer) => {
                         const details = () => {
                           const q = offer();
-                          return q.ok ? hoursLeft(q.seconds) + ' · ' + Math.ceil(q.fuel) + ' kg fuel' : q.reason;
+                          return q.ok ? span(q.seconds) + ' · ' + tonnes(q.fuel, 'up') + ' of fuel' : q.reason;
                         };
                         return (
                           <div class="uc-proposal">
@@ -266,7 +267,7 @@ function Trade(props: { game: Game; captain: Captain; onDeal: (goods: GoodsId, c
         <Show when={order().normal !== order().price}>
           <span class="uc-known">{order().premium ? 'Private bid' : 'Your rate'} · {cr(order().price)} <s>{cr(order().normal)}</s></span> ·{' '}
         </Show>
-        Resupply on {day(nextSupply(props.game))}
+        Resupply on {momentAt(props.game, nextSupply(props.game))}
       </p>
     </>
   );
@@ -370,7 +371,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
     const { kg } = delivery();
     if (!kg || !stillDocked()) return;
     const paid = takeFuel(homePort(who()), kg);
-    setReply(paid ? paid.kg.toLocaleString('en-US') + ' kg transferred for ' + cr(paid.cost) + '.' : last());
+    setReply(paid ? tonnes(paid.kg) + ' transferred for ' + cr(paid.cost) + '.' : last());
   };
 
   const hints = (key: Service) => {
@@ -399,12 +400,12 @@ export function Bridge(props: Frame & { captain: Captain }) {
         if (!q) return 'We have no slip. Ask Captain ' + tender().name + ' on ' + tender().ship.name + ' for a full repair.';
         if (!q.worn) return 'We’ve scanned your hull. There’s nothing to mend.';
         if (q.ceiling < q.max) return 'We can patch your hull up to ' + q.ceiling + ' points. For a full rebuild, try ' + tender().ship.name + '.';
-        return 'We can put you on the slip now. The work takes ' + q.hours + ' hours and we’ll keep the collar locked.';
+        return 'We can put you on the slip now. The work takes ' + spoken(q.hours * HOUR) + ' and we’ll keep the collar locked.';
       }
       case 'mission': return kind() === 'priority' && !bond().priority
         ? 'I save my priority runs for people I trust. Earn ' + priorityTrust + ' trust with me and I’ll put you on the list.'
         : held() ? nextStep(game(), held()!) + '.' : game().taken.includes(offer().id)
-        ? 'That job is closed. Check back on ' + day(nextSupply(game())) + '.'
+        ? 'That job is closed. Check back on ' + momentAt(game(), nextSupply(game())) + '.'
         : offer().recipient ? dispatchBrief(offer()) : briefing(game(), who());
       case 'rumours': return bond().privateLead
         ? 'I can put in a word with a buyer for you. Ask for a private lead and I’ll make the call.'
@@ -577,7 +578,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                     <div class="uc-offer">
                       <strong>Hull integrity · {game().hull} / {q().max}</strong>
                       <progress value={game().hull} max={q().max} aria-label="Hull integrity" />
-                      <span>{cr(q().rate)} per point · Slip limit {q().ceiling} · {q().hours} h</span>
+                      <span>{cr(q().rate)} per point · Slip limit {q().ceiling} · {span(q().hours * HOUR)}</span>
                     </div>
                     <button class="uc-go" disabled={!!repairReason()} onClick={() => run((g) => shipRepair(g, who()))}>
                       <Icon name="yard" size={18} />{repairReason() ?? 'Repair ' + q().points + ' points · ' + cr(q().cost)}
@@ -624,7 +625,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                 <Show when={held()} fallback={
                   <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
                     <button class="uc-go" onClick={sign}>
-                      <Icon name="pod" size={18} />Accept &amp; load · {loadHours(game(), offer())} h
+                      <Icon name="pod" size={18} />Accept &amp; load · {span(loadHours(game(), offer()) * HOUR)}
                     </button>
                   </Show>
                 }>
@@ -657,13 +658,13 @@ export function Bridge(props: Frame & { captain: Captain }) {
               <Show when={lead()}>
                 {(report) => <CourseKey target={rumourTarget(report(), game().at)} deck={props.deck} ui={props.ui} onLeave={leave} />}
               </Show>
-              <p class="uc-brief">Your notes are in the log. Fresh reports on {day(nextSupply(game()))}.</p>
+              <p class="uc-brief">Your notes are in the log. Fresh reports on {momentAt(game(), nextSupply(game()))}.</p>
             </Show>
             <Show when={service() === 'fuel'}>
               <p class="uc-brief">{cr(delivery().perTonne)} per tonne · {Math.floor(delivery().room).toLocaleString('en-US')} kg space left</p>
               <button class="uc-go" disabled={!delivery().kg} onClick={transfer}>
                 <Icon name="fuel" size={18} />
-                {delivery().kg ? 'Buy ' + delivery().kg.toLocaleString('en-US') + ' kg · ' + cr(delivery().cost) : delivery().full ? 'Tanks full' : 'Insufficient credits'}
+                {delivery().kg ? 'Buy ' + tonnes(delivery().kg) + ' · ' + cr(delivery().cost) : delivery().full ? 'Tanks full' : 'Insufficient credits'}
               </button>
             </Show>
             <Show when={service() === 'talk'}>

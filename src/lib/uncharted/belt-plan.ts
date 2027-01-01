@@ -6,6 +6,7 @@ import { crossingHold, massOf } from './game';
 import { burnOf, leg } from './legs';
 import { dateOf, townOn, USUAL_JD } from './towns';
 import { DAY, type Game } from './types';
+import { tonnes } from './readings';
 
 // A crossing along the belt, reckoned before the planner is asked: how long,
 // how much, and where the next fuel is from there.
@@ -36,7 +37,7 @@ export function beltPlan(game: Game, to: string, fuel: number): BeltPlan | undef
   const there = jd + best.days;
   const dark = darkAt({ belt: game.belt, at: game.at + best.days * DAY }, to) && !townOn(to);
   const hold = best.fuelKg > fuel
-    ? 'It takes ' + (best.fuelKg / 1000).toFixed(1) + ' t of fuel, and she has ' + (fuel / 1000).toFixed(1) + ' t.'
+    ? 'It takes ' + tonnes(best.fuelKg, 'up') + ' of fuel, and she has ' + tonnes(fuel, 'down') + '.'
     : crossingHold({ ...game, fuel }, { from, to, seconds: best.days * DAY, fuelKg: best.fuelKg });
   return { to, name: townOn(to)?.worldName ?? spotName(to), ...best, there, on: dark ? waysBack(game, to, there, mass, Math.max(0, fuel - best.fuelKg))[0] : undefined, hold };
 }

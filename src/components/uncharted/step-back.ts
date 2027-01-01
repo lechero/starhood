@@ -7,7 +7,10 @@ export function useBack(deck: () => DeckFrame, ui: () => Ui) {
   const fan = () => { if (!deck().fan.open()) deck().fan.toggle(); };
   return () => {
     if (ui().ashore()) {
-      if (ui().place() === 'lounge' && ui().guest()) {
+      // What lies over the town goes first: the view tools, then the settings.
+      if (deck().camera.open()) deck().camera.toggle();
+      else if (ui().board() === 'settings') ui().setBoard(undefined);
+      else if (ui().place() === 'lounge' && ui().guest()) {
         ui().setSaid('');
         ui().setGuest(undefined);
       } else if (ui().place()) ui().leaveRoom();

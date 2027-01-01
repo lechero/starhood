@@ -1,7 +1,8 @@
 import { approachNames } from '../lib/flight/approach';
 import { flagGold, pennant, type ChartFlags } from './chart-flags';
 import { AU_KM, TAU } from '../lib/astro/constants';
-import { duration, formatDistance, formatMoment } from '../lib/astro/format';
+import { formatDistance } from '../lib/astro/format';
+import { plainFigures, type DeckFigures } from '../lib/flight/deck-figures';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
@@ -81,9 +82,11 @@ export function drawCourse(
     // The worlds where the player holds a place of their own, and what to say of each.
     flags?: ChartFlags;
     paths?: readonly SidePath[];
+    /** How a game on the flight writes its figures. */
+    figures?: DeckFigures;
   } = {},
 ) {
-  const { tracks = true, overlays = [], assist } = options;
+  const { tracks = true, overlays = [], assist, figures = plainFigures } = options;
   const { path, place, ship, station, width: w, height: h, viewport } = f;
   const { course } = path;
   const hits: MapHit[] = [];
@@ -554,7 +557,7 @@ export function drawCourse(
   const ticks = stages && labels ? drawTimeMarks(ctx, f, s.state.elapsed, orbits && !f.localMix, busy) : [];
   if (f.projected && tracks && labels) {
     drawPass(ctx, f, s, busy, visibleFix);
-    drawCloseUps(ctx, f, s.state.elapsed, busy, visibleFix);
+    drawCloseUps(ctx, f, s.state.elapsed, busy, visibleFix, figures.span);
   }
   // Give the route, velocity arrows and captions first choice of space.
   function drawScale() {
@@ -596,10 +599,9 @@ export function drawCourse(
   }
   const berth = port ? port.name + ' · ' + berthNames[assignedDock(port, s.docks, s.merchantFleet)] : '';
   if (forecast) {
-    const eta = formatMoment(f.arrivalJd);
     const label = course.approach ? approachNames[course.approach.kind] : 'Arrival';
-    if (!caption(forecast, label + ' · ' + eta + ' UTC', silver, arrivalId) &&
-      !caption(forecast, 'Arrival · ' + eta.replace(/ \d\d:\d\d$/, ''), silver, arrivalId, true))
+    if (!caption(forecast, label + ' · ' + [figures.moment(f.arrivalJd), figures.zone].filter(Boolean).join(' '), silver, arrivalId) &&
+      !caption(forecast, 'Arrival · ' + figures.day(f.arrivalJd), silver, arrivalId, true))
       caption(forecast, 'Arrival', silver, arrivalId, true);
   }
   if (port && !f.combined && !caption(station, berth, amber, arrivalId) && options.route)
@@ -652,7 +654,7 @@ export function drawCourse(
   coasts.some(p => caption(p, 'Coast', stageInk.coast, undefined, true));
   if (timing) {
     const planned = s.state.elapsed <= course.departure;
-    const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));
+    const time = (planned ? figures.span : figures.left)(course.arrival - Math.max(course.departure, s.state.elapsed));
     if (!caption(timing, time + (planned ? ' flight' : ' left'), silver, undefined, true))
       caption(timing, time, silver, undefined, true);
   }

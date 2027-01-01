@@ -5,22 +5,24 @@ import type { DeckGame, DeckProfile, PlayerShip } from '../flight/deck-profile';
 import { voyageStep } from '../flight/voyage-pace';
 import { START_FUEL_KG, courseHold, courseWarning, massOf, tick } from './game';
 import { note, OPENING_PURSE } from './money';
-import { jdFromUnixMs } from '../astro/time';
+import { jdFromUnixMs, unixMsFromJd } from '../astro/time';
 import { openGame, readGame } from './save';
 import { beltReach } from '../flight/belt-reaches';
-import { stopAt } from './anchorages';
+import { mooredAt, stopAt } from './anchorages';
+import { reachHere } from './belt-scout';
 import { awaits } from './old-ships';
 import { beltField } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
 import { huntPace } from './hunt';
 import { dockedAt } from './lounge';
-import { portTime, restAt } from './port-clock';
+import { restAt } from './port-clock';
 import { turnOnWord } from './shakedown';
 import { magpie } from './ship';
 import { townOn } from './towns';
 import { sheet } from './upgrades';
 import { cr, type Game } from './types';
+import { date, left, momentOfJd, portTime, span, tonnes } from './readings';
 
 // The deck profile of the Uncharted page: one small ship of the captain's
 // own, no navy, no free fuel, and a game of trade and claims on the flight.
@@ -110,6 +112,8 @@ export const unchartedGame: DeckGame<Game> = {
   name: (game) => game.name,
   line: (game) => cr(game.purse),
   berthed: (game) => !!game.inPort,
+  // A way station and the buoys of a reach have no dock: she lies there on a line.
+  berth: (game) => mooredAt(game) || reachHere(game) ? 'Moored' : undefined,
 };
 
 export const unchartedProfile: DeckProfile = {
@@ -123,6 +127,8 @@ export const unchartedProfile: DeckProfile = {
   freeFuel: false,
   rank: 'Captain',
   dayClock: portTime,
+  // The deck and its charts write figures as the boards do.
+  figures: { span, left, moment: momentOfJd, day: (jd) => date(unixMsFromJd(jd)), zone: '', fuel: (kg, aboard) => tonnes(kg, aboard ? 'down' : 'near') },
   page: '/uncharted',
   system: voyageSol,
   reset: {

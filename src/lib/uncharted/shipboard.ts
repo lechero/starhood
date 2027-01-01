@@ -10,7 +10,7 @@ import { note } from './money';
 import { privatePremium, rememberTrade, standing } from './reputation';
 import { magpie } from './ship';
 import { townOn, towns, typicalBurn, typicalDays } from './towns';
-import { cr, DAY, dayOf, did, no, pick, roll, townIds, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
+import { daysOf, cr, DAY, dayOf, did, no, pick, roll, townIds, type Did, type Game, type GoodsId, type Offer, type Rumour, type TownId } from './types';
 import { sheet } from './upgrades';
 import { hullQuote, mendHull } from './yard';
 
@@ -213,8 +213,8 @@ export function signMission(game: Game, captain: Captain, id: string): Did {
   if ('no' in taken) return taken;
   const recipient = captainOf(offer.recipient);
   const words = recipient
-    ? 'All aboard. Hard dock with ' + recipient.ship.name + ' and hand over to Captain ' + recipient.name + ' within ' + offer.days + ' days.'
-    : 'All loaded. Hand over the cargo at the job board in ' + towns[offer.to].name + ' within ' + offer.days + ' days.';
+    ? 'All aboard. Hard dock with ' + recipient.ship.name + ' and hand over to Captain ' + recipient.name + ' within ' + daysOf(offer.days) + '.'
+    : 'All loaded. Hand over the cargo at the job board in ' + towns[offer.to].name + ' within ' + daysOf(offer.days) + '.';
   return did(note(taken.game, words, captain.name), words);
 }
 

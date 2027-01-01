@@ -201,7 +201,7 @@ describe('C3 and U14: one tested effect for each desk', () => {
     expect(worst.hull).toBe(under.hull);
     const berthed = tick(worst, facts(30 * DAY, 'mars', 'arrived', 1.52));
     expect(berthed.mend).toBeUndefined();
-    expect(castOffHold(ok(payBerth(berthed)))).toMatch(/Mending what broke on the way: 12 h more/);
+    expect(castOffHold(ok(payBerth(berthed)))).toMatch(/Mending what broke on the way: 12 hours more/);
     // Over a hundred long crossings the hull is never touched by one.
     for (let seed = 1; seed <= 100; seed++) {
       const ship = begin(seed, DEC_2026 + 400, 'phobos-yard');

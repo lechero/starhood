@@ -13,6 +13,7 @@ import { exposedSeconds, thermalProfile } from './thermal';
 import { townOn } from './towns';
 import { cr, DAY, type Game } from './types';
 import { sheet } from './upgrades';
+import { tonnes, spoken } from './readings';
 
 // The ways Pip finds to fly one trip. An estimate runs through hundreds of
 // departure days, lengths and engine settings in a moment: where both worlds
@@ -195,11 +196,6 @@ export function findPaths(question: Question, fly: (change: Change, done: (resul
   return () => { for (const stop of stops.values()) stop(); };
 }
 
-const tonnes = (kg: number) => (kg / 1000).toFixed(1) + ' t';
-const days = (seconds: number) => {
-  const n = Math.round(seconds / DAY);
-  return n >= 2 ? n + ' days' : Math.max(1, Math.round(seconds / 3600)) + ' h';
-};
 /** What a path brings beside the usual run, in Pip's words. */
 export function pipSays(path: FlightPath, paths: readonly FlightPath[]) {
   const { kind, course, quote, exposed } = path;
@@ -207,12 +203,12 @@ export function pipSays(path: FlightPath, paths: readonly FlightPath[]) {
   const usual = paths.find((other) => other.kind === 'standard')?.quote;
   const sooner = usual ? usual.arrival - quote.arrival : 0;
   const saved = usual ? usual.fuelUsed - quote.fuelUsed : 0;
-  const left = tonnes(course.startFuel - quote.fuelUsed) + ' left in the tank.';
-  const than = (word: string) => (Math.abs(sooner) < 3600 ? '' : days(Math.abs(sooner)) + (sooner > 0 ? ' sooner' : ' later') + word);
+  const left = tonnes(course.startFuel - quote.fuelUsed, 'down') + ' left in the tank.';
+  const than = (word: string) => (Math.abs(sooner) < 3600 ? '' : spoken(Math.abs(sooner)) + (sooner > 0 ? ' sooner' : ' later') + word);
   const say = () => {
     switch (kind) {
       case 'standard':
-        return quote.wait > 900 ? 'A short push, a long coast. We leave in ' + days(quote.wait) + ', when our orbit points the right way.' : 'A short push, a long coast, then the brakes.';
+        return quote.wait > 900 ? 'A short push, a long coast. We leave in ' + spoken(quote.wait) + ', when our orbit points the right way.' : 'A short push, a long coast, then the brakes.';
       case 'fast':
         return 'As fast as our fuel allows' + (than('') && ': ' + than('')) + ', ' + left;
       case 'cheap':
@@ -220,7 +216,7 @@ export function pipSays(path: FlightPath, paths: readonly FlightPath[]) {
       case 'saver':
         return 'A soft push and a longer coast' + (saved > 0 ? ' save ' + tonnes(saved) : '') + (than('') && ', ' + than('')) + '.';
       case 'window':
-        return 'Wait ' + days(quote.wait) + ': the worlds stand better then' + (saved > 0 ? ', and we save ' + tonnes(saved) : '') + '.';
+        return 'Wait ' + spoken(quote.wait) + ': the worlds stand better then' + (saved > 0 ? ', and we save ' + tonnes(saved) : '') + '.';
       case 'sling': {
         const by = course.flyby;
         return (by ? 'Past ' + (by.body === 'moon' ? 'the Moon' : 'Earth') + ', whose pull turns us ' + by.turn.toFixed(0) + '°' : 'Past the world next door') +
@@ -232,7 +228,7 @@ export function pipSays(path: FlightPath, paths: readonly FlightPath[]) {
   if (quote.late) return say() + ' Too late for our delivery.';
   const bargain = kind !== 'cheap' && quote.cost && paths.length > 1 && paths.every((other) => other.quote) && least(path, paths)
     ? ' At ' + cr(quote.cost) + ' all told, the cheapest too.' : '';
-  return say() + bargain + (exposed > 1800 ? ' Our engine glows for ' + days(exposed) + ' beyond the patrols.' : '');
+  return say() + bargain + (exposed > 1800 ? ' Our engine glows for ' + spoken(exposed) + ' beyond the patrols.' : '');
 }
 
 /** The thrusts worth comparing on a hop round one world: each whole G she is rated for, and her limit. */
@@ -247,5 +243,5 @@ export function hopSays(hop: Hop, hops: readonly Hop[]) {
   const easy = hops[0];
   if (hop === easy) return 'An easy ' + hop.drive + ' G. Nobody spills their tea.';
   const sooner = Math.round((easy.seconds - hop.seconds) / 60);
-  return (sooner > 0 ? sooner + ' min sooner' : 'No sooner') + ' at ' + hop.drive + ' G, for ' + tonnes(Math.max(0, hop.fuelKg - easy.fuelKg)) + ' more.';
+  return (sooner > 0 ? spoken(sooner * 60) + ' sooner' : 'No sooner') + ' at ' + hop.drive + ' G, for ' + tonnes(Math.max(0, hop.fuelKg - easy.fuelKg)) + ' more.';
 }

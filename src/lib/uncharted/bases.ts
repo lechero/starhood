@@ -6,6 +6,7 @@ import { roomDoes, settleOutposts, windowOf, worldName } from './outposts';
 import { cutting, goodsIn, kitPods, missing, RIG, RIG_HOURS, roomFor, rooms, type Kit } from './rooms';
 import { towns } from './towns';
 import { cr, did, no, roomIds, HOUR, type Deed, type Did, type Game, type GoodsId, type RoomId, type TownId } from './types';
+import { spoken } from './readings';
 
 // A base in a rock of her own. The rig comes first: a drill and a bunker
 // bolted down from parts out of her hold. Then a shaft, and rooms off it. A
@@ -93,7 +94,7 @@ export function raiseRig(game: Game, id: string): Did {
   const next = unload(game, RIG, 'Bringing the rig down to ' + s.name);
   return did(
     put(next, { ...deedOf(next, id)!, outpost: { ready, pods: 0, at: ready, works: [], seen: windowOf(ready) } }),
-    'The rig goes down to ' + s.name + ' in pieces. It stands in ' + RIG_HOURS + ' h and digs by itself from then on.',
+    'The rig goes down to ' + s.name + ' in pieces. It stands in ' + spoken(RIG_HOURS * HOUR) + ' and digs by itself from then on.',
   );
 }
 
@@ -150,6 +151,6 @@ export function cutRoom(game: Game, id: string, room: RoomId): Did {
   const base = deed.base ?? { rooms: [], cut: 0 };
   return did(
     put(next, { ...deed, base: { ...base, rooms: [...base.rooms, { id: room, since: game.at, ready: game.at + hours * HOUR }] } }),
-    'The drill turns to the ' + name.toLowerCase() + ' in ' + s.name + '. It is open in ' + hours + ' h.',
+    'The drill turns to the ' + name.toLowerCase() + ' in ' + s.name + '. It is open in ' + spoken(hours * HOUR) + '.',
   );
 }

@@ -133,7 +133,7 @@ describe('filing a rock', () => {
     expect(fee).toBeLessThan(siteOf(id)!.price * 0.3);
     const filed = ok(file(back, id));
     expect(filed.purse).toBe(back.purse - fee);
-    expect(filed.deeds).toEqual([{ site: id, day: 0, price: fee, taken: 0, state: 'held' }]);
+    expect(filed.deeds).toEqual([{ site: id, day: 0, at: filed.at, price: fee, taken: 0, state: 'held' }]);
     expect(refusal(file(filed, id))).toMatch(/yours already/);
     expect(refusal(file({ ...back, purse: 10 }, id))).toMatch(/short/);
     expect(readGame(JSON.parse(JSON.stringify(filed)))).toEqual(filed);

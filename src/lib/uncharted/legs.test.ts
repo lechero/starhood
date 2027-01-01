@@ -73,7 +73,7 @@ describe('U4: a crossing on a date, before the planner is asked', () => {
     const mass = massOf(game);
     const out = burnOf(126, mass, 12_000);
     expect(thereAndBack(out, 12_000, mass).short).toBeGreaterThan(0);
-    expect(farHold(game, { from: 'ceres', to: 'jupiter', seconds: 30 * DAY, fuelKg: out })).toMatch(/No port at Jupiter: she carries fuel for the way back too, and is \d+\.\d t short of it\./);
+    expect(farHold(game, { from: 'ceres', to: 'jupiter', seconds: 30 * DAY, fuelKg: out })).toMatch(/No port at Jupiter: she carries fuel for the way back too, and is \d+\.\d\st short of it\./);
     expect(farHold(game, { from: 'ceres', to: 'jupiter', seconds: 77 * DAY, fuelKg: out })).toMatch(/stores for the way back too\. 154 days/);
     // A port sells fuel and stores: nothing is asked for the way back. Vesta has one now.
     expect(farHold(game, { from: 'ceres', to: 'vesta', seconds: 77 * DAY, fuelKg: out })).toBeUndefined();

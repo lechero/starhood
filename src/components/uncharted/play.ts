@@ -195,8 +195,11 @@ export function createUi() {
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   });
+  /** The settings lie over the place they were opened in. Whoever walks on leaves them there. */
+  const settingsAway = () => { setBoard((open) => (open === 'settings' ? undefined : open)); };
   const setAshore = (on: boolean) => {
     letGo();
+    settingsAway();
     now.ashore = on;
     if (!on) {
       leaveJobs();
@@ -210,6 +213,7 @@ export function createUi() {
   };
   const setPlace = (next?: Door) => {
     letGo();
+    settingsAway();
     openedFrom();
     setOpenSystems(false);
     if (next !== 'jobs') leaveJobs();
@@ -315,7 +319,7 @@ export function createUi() {
     setBoard: (next?: BoardId) => {
       letGo();
       if (next !== 'earn') setCharting(false);
-      openedFrom();
+      if (!now.ashore) openedFrom();
       setBoard(next);
     },
     /** From one page of the desks to another. The way back stays what it was. */
@@ -327,7 +331,8 @@ export function createUi() {
     leaveBoard: (which: BoardId) => { setBoard((now) => (now === which ? undefined : now)); },
     toggle: (next: BoardId) => {
       setCharting(false);
-      openedFrom();
+      // Ashore a board lies over the room, and the way back out of the room stays what it was.
+      if (!now.ashore) openedFrom();
       setBoard((now) => (now === next ? undefined : next));
     },
     ashore,
@@ -499,5 +504,3 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   }
   return { game, act, workOn, change, now, fuel, ui, last, takeFuel, pour, skipAhead, watchLoad, passTime, skipOn, watchOn, listen, settleUp, plot };
 }
-export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
-export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

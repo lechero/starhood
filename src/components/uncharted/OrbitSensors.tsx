@@ -8,9 +8,10 @@ import { HELM_HORIZON_KM } from '~/lib/flight/nav-plot';
 import { LINK_RANGE } from '~/lib/flight/ranges';
 import { deploy, droneReach, km, probeLeft, pulse, radarKm, rechargeIn, sweepLeft } from '~/lib/uncharted/equipment';
 import { towns } from '~/lib/uncharted/towns';
-import { remaining } from '~/lib/uncharted/port-clock';
+
 import { beside } from './held-dialog';
 import { usePlay, type Ui } from './play';
+import { left } from '~/lib/uncharted/readings';
 import './orbit-sensors.css';
 
 export function OrbitSensors(props: { deck: DeckFrame; ui: Ui; watch: OrbitWatch; yard: () => void }) {
@@ -40,7 +41,7 @@ export function OrbitSensors(props: { deck: DeckFrame; ui: Ui; watch: OrbitWatch
       <button class="uc-sensors" data-over-chart aria-haspopup="dialog" aria-label="Sensors and IFF" onClick={() => dialog.showModal()}>
         <Glyph name="radar" size={21} />
         <span><b>Sensors · {ships().length - relayed() - probes()}</b>
-          <small>{sweep() ? 'Pulse ' + remaining(sweep()) : radar() ? 'Radar on' : 'Passive'}{drone() ? (props.watch.droneLinked ? ' + drone' : ' · link lost') : ''}</small>
+          <small>{sweep() ? 'Pulse ' + left(sweep()) : radar() ? 'Radar on' : 'Passive'}{drone() ? (props.watch.droneLinked ? ' + drone' : ' · link lost') : ''}</small>
         </span>
         <span class="uc-net"><b>{link() ? link()!.network + ' IFF' : 'IFF offline'}</b>
           <small>{link() ? relayed() + ' relayed' : 'No local link'}</small>
@@ -88,13 +89,13 @@ export function OrbitSensors(props: { deck: DeckFrame; ui: Ui; watch: OrbitWatch
           </div>
           <Show when={game().equipment?.pulse}>
             <div class="uc-sensor-control">
-              <div><b>Active pulse</b><small>{sweep() ? 'Sweeping · ' + remaining(sweep()) : recharge() ? 'Ready in ' + remaining(recharge()) : '2 min sweep · 6 h recharge'}</small></div>
+              <div><b>Active pulse</b><small>{sweep() ? 'Sweeping · ' + left(sweep()) : recharge() ? 'Ready in ' + left(recharge()) : '2m sweep · 6h recharge'}</small></div>
               <button disabled={!!recharge()} onClick={() => act(g => pulse(g, now()), true)}>Sweep</button>
             </div>
           </Show>
           <Show when={game().equipment?.drone}>
             <div class="uc-sensor-control">
-              <div><b>Sensor drone</b><small>{drone() ? (props.watch.droneLinked ? 'Linked' : 'Link lost') + ' · returns in ' + remaining(drone())
+              <div><b>Sensor drone</b><small>{drone() ? (props.watch.droneLinked ? 'Linked' : 'Link lost') + ' · returns in ' + left(drone())
                 : game().inPort ? km(droneReach) + ' infrared · 3 orbits' : 'Launch at a berth'}</small></div>
               <button disabled={!!drone() || !game().inPort || (props.deck.status().local?.range ?? Infinity) > 1} onClick={launch}>Launch</button>
             </div>

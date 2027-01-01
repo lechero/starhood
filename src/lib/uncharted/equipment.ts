@@ -8,6 +8,7 @@ import { built, MOUNTS_GAIN, STORE_HOURS } from './engine-room';
 import { pay } from './money';
 import { towns } from './towns';
 import { cr, did, equipmentIds, HOUR, no, type Did, type EquipmentId, type Game, type TownId } from './types';
+import { span, spoken } from './readings';
 
 const suite = partById('sensor-suite')!.effect;
 const boost = suite.kind === 'sensor' ? suite.gain : 0;
@@ -35,7 +36,7 @@ export const equipment = {
   drone: { name: 'Sensor drone', price: 1250, hours: 3, mass: 90, detail: 'Scout for three station orbits from a berth, or launch during an intercept to spot targets and guide point defense.',
     performance: km(droneReach) + ' passive' },
   bank: { name: 'Heat bank', price: 1400, hours: 4, mass: 120, detail: 'A tank of wax that melts instead of the crew. Keep the radiators sealed for longer while a raider listens.',
-    performance: sealedHours() + ' h → ' + sealedHours(true) + ' h sealed' },
+    performance: span(sealedHours() * HOUR) + ' → ' + span(sealedHours(true) * HOUR) + ' sealed' },
   rail: { name: rail.label, price: 1900, hours: 6, mass: 110, detail: 'Replaces the chin chain gun. Hit harder and open fire before a raider can bring her guns to bear.',
     performance: km(chain.km) + ' → ' + km(rail.km) },
   rack: { name: 'Missile cells', price: 3200, hours: 12, mass: 260, detail: 'Includes one salvo. Fire on a tracked ship with clear line of sight. Fabricate replacements at the bench.',
@@ -64,7 +65,7 @@ export function fitEquipment(g: Game, town: TownId, id: EquipmentId): Did {
     salvos: id === 'rack' ? (g.salvos ?? 0) + 1 : g.salvos,
     busy: { until: Math.max(g.at, g.busy?.until ?? 0) + item.hours * HOUR, what: 'Fitting ' + item.name },
     tally: { ...g.tally, refits: g.tally.refits + 1 },
-  }, item.name + ' fitted for ' + cr(item.price) + '. Allow ' + item.hours + ' h on the slip.');
+  }, item.name + ' fitted for ' + cr(item.price) + '. Allow ' + spoken(item.hours * HOUR) + ' on the slip.');
 }
 
 export const installedParts = (g: Game) => ({

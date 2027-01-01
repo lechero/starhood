@@ -1,6 +1,7 @@
 import { note } from './money';
-import { cr, roll, DAY, HOUR, type FareId, type Game, type PlaceId, type RumourKind, type TownId } from './types';
+import { cr, roll, HOUR, type FareId, type Game, type PlaceId, type RumourKind, type TownId } from './types';
 import { towns, type KeeperId } from './towns';
+import { clockAt } from './readings';
 
 // Every line a person says on /uncharted, and every line the log writes,
 // grouped by who speaks, so the tone is one and a translator can find them.
@@ -59,12 +60,6 @@ export function choose(lines: Lines, facts: Facts = {}, seed: Seed = 0, last?: s
   const from = unsaid.length ? unsaid : others.length ? others : pool;
   const parts = ([] as (string | number)[]).concat(seed);
   return fill(from[Math.floor(roll(...parts) * from.length)], facts);
-}
-
-/** The hour on the voyage clock as a harbour office writes it: 06:40. */
-export function clock(at: number) {
-  const minutes = Math.floor((((at % DAY) + DAY) % DAY) / 60);
-  return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
 }
 
 // ── The keepers ────────────────────────────────────────────────────────
@@ -996,7 +991,7 @@ export const logPatterns = {
   favourReturned: ['The agent of the Calliope has paid your docking fees. The favour is returned.'],
   towed: ['A tug brought her in on {hull} hull points. The tow cost {fee}.'],
   patched: ['{part} let go. A patch plate holds it: {patches} left in the locker.'],
-  lashed: ['{part} let go, and there is no patch plate aboard. It is lashed up: {hours} h of work at the next berth.'],
+  lashed: ['{part} let go, and there is no patch plate aboard. It is lashed up: {hours} of work at the next berth.'],
   signal: ['A signal: the liner Calliope asks you to relay her mail to Mars.'],
   shortRations: ['The stores are empty. Short rations until the next port: every skill counts one lower.'],
   unanswered: ['Nobody answered. {what}'],
@@ -1043,7 +1038,7 @@ export type LogEvent = keyof typeof logPatterns;
 // One pattern for each booking: the words beside an amount in the ledger.
 // They are labels, so they carry no full stop.
 export const bookingPatterns = {
-  fuel: ['{tonnes} t of fuel at {town}'],
+  fuel: ['{fuel} of fuel at {town}'],
   stores: ['Stores for {heads} aboard at {town}'],
   berth: ['Docking fees at {town}'],
   wages: ['Wages for a crew of {crew}, {rate} a day in all'],
@@ -1128,7 +1123,7 @@ export function answer<P extends PlaceId>(
   game: Pick<Game, 'seed' | 'at'>, town: TownId | undefined, place: P, result: Result<P>, figure = '', facts: Facts = {},
 ): string {
   const keeper = town && towns[town].keepers[place];
-  const words = keeper ? say.keeper(keeper, place, result, { time: clock(game.at), ...facts }, [game.seed, game.at, place, result]) : '';
+  const words = keeper ? say.keeper(keeper, place, result, { time: clockAt(game), ...facts }, [game.seed, game.at, place, result]) : '';
   return [words, figure].filter(Boolean).join('\n');
 }
 /** The two halves of a keeper's answer: their own words, and the figure. */
@@ -1184,8 +1179,8 @@ export function fareSay(game: Pick<Game, 'seed' | 'crew'>, kind: FareId, mood: F
 // ── For the screens ────────────────────────────────────────────────────
 
 /** The greeting for this keeper on this call: the same one for a reload. Give the last one heard and it is another. */
-export const greeting = (keeper: KeeperId, town: TownId, call: number, seed: number, last?: string) =>
-  say.greeting(keeper, { time: clock(call), tier: towns[town].yard }, [seed, 'greet', keeper, town, Math.round(call)], last);
+export const greeting = (keeper: KeeperId, town: TownId, call: number, game: Pick<Game, 'epoch' | 'at' | 'seed'>, last?: string) =>
+  say.greeting(keeper, { time: clockAt(game, call), tier: towns[town].yard }, [game.seed, 'greet', keeper, town, Math.round(call)], last);
 
 /** What a place is for, in a line under its name. */
 export const placeLines: Record<PlaceId, string> = {

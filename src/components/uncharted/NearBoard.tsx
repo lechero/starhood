@@ -2,7 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { mooredAt } from '~/lib/uncharted/anchorages';
-import { convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
+import { convoyReminder, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import type { Door, StationScene } from '~/lib/uncharted/stations';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, type TownId } from '~/lib/uncharted/types';
@@ -17,6 +17,7 @@ import { ClientPicture, useOutlook } from './ShuttleRuns';
 import { localRuns, type Run } from '~/lib/uncharted/shuttle';
 import { isShuttle } from '~/lib/uncharted/ship';
 import { WayCard } from './WayStation';
+import { momentAt } from '~/lib/uncharted/readings';
 
 /** Who of them has people or pods to move and no boat for it. Each leads to its card at the shuttle desk. */
 function BoatsWanted(props: { deck: DeckFrame; ui: Ui }) {
@@ -81,7 +82,7 @@ export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationSce
         <article class="uc-cover">
           <strong>{escort(s()).name} · {towns[s().to].name}</strong>
           <Show when={inFormation(game())} fallback={<>
-            <p>Reserved · {convoyTime(game(), s().depart)} UTC · {cr(escort(s()).fee)} at departure</p>
+            <p>Reserved · {momentAt(game(), s().depart)} · {cr(escort(s()).fee)} at departure</p>
             <p>{convoyReminder(game())}</p>
             <Show when={launching(s(), game().at) && town() === s().from}>
               <button class="uc-go" onClick={() => props.plot(s().to)}><Glyph name="route" size={17} />Plot convoy course</button>

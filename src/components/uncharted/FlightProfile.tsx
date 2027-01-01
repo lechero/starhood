@@ -1,7 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { stageInk } from '~/engine/course-stages';
 import { Glyph } from '~/components/ui/icons';
-import { duration } from '~/lib/astro/format';
 import { DriveLever } from './DriveLever';
 import { G } from '~/lib/flight/controls';
 import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
@@ -12,11 +11,11 @@ import { BurnShares } from './BurnShares';
 import { automatic, boundaryLimit, byHand, moveBoundary, profileDrag, phaseNames, phaseShare, profileTimes, speedProfile, timeStep,
   type Phase, type Powered } from './burn-profile';
 import { profileClock } from './profile-clock';
+import { span } from '~/lib/uncharted/readings';
 import './flight-profile.css';
 
 const phases = ['brake', 'coast', 'burn'] as const;
 const grips = ['brake', 'burn'] as const;
-const stamp = (s: number) => duration(s).replace(/ 0[smh]$/, '');
 
 export function FlightProfile(props: EditorProps & { compact: boolean; expand: () => void }) {
   const [selected, select] = createSignal<Phase>('burn');
@@ -33,7 +32,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
     const { events, position, start } = clock();
     const t = inspected.time;
     const i = events.findLastIndex(event => event.time <= t + 1e-5);
-    return { ...inspected, stage: events[i].name, percent: position(t) * 100, since: stamp(t - start),
+    return { ...inspected, stage: events[i].name, percent: position(t) * 100, since: span(t - start),
       previous: events[t > events[i].time + .001 ? i : i - 1], next: events[i + 1] };
   });
   const seek = (time: number) => setCursor({ course: props.course, time });
@@ -44,7 +43,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   // is under power then. Keep their times out of the free-coast readout.
   const arcs = () => props.course.burns ?? [];
   const powered = () => arcs().reduce((s, b) => s + (b.end - b.start), 0);
-  const phaseTime = (key: Phase) => stamp(key === 'coast' ? Math.max(0, times().coast - powered()) : times()[key]);
+  const phaseTime = (key: Phase) => span(key === 'coast' ? Math.max(0, times().coast - powered()) : times()[key]);
   const powerLabel = () => props.course.flyby && arcs().length === 1 ? 'Boost' : arcs().length === 1 ? 'Burn' : 'Burns';
   const line = (key: Phase, arc?: { start: number; end: number }) => {
     const c = props.course;
@@ -61,7 +60,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   };
   const readout = (phase: Phase) => {
     if (props.blocked) return '—';
-    if (phase === 'coast') return powered() ? powerLabel() + ' ' + stamp(powered()) : graph().peak.toFixed(1) + ' km/s';
+    if (phase === 'coast') return powered() ? powerLabel() + ' ' + span(powered()) : graph().peak.toFixed(1) + ' km/s';
     return (norm(phase === 'burn' ? props.course.outbound : props.course.inbound) / G).toFixed(2) + ' G';
   };
   const timed = () => !automatic(props.plan, props.timing);
@@ -158,7 +157,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
           }</Show>
           <For each={grips}>{key =>
             <button type="button" class="uc-trace-grip" role="slider" aria-orientation="vertical"
-              aria-valuenow={Math.round(times()[key])} aria-valuetext={duration(times()[key])}
+              aria-valuenow={Math.round(times()[key])} aria-valuetext={span(times()[key])}
               aria-valuemin={minimum(key)} aria-valuemax={maximum(key)} disabled={locked(key)}
               aria-label={phaseNames[key] + ' duration'} title={key === 'burn' ? 'Drag up to burn longer' : 'Drag down to brake earlier'}
               style={{ top: (key === 'burn' ? 1 - share(key) : share(key)) * 100 + '%',
@@ -189,7 +188,7 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
               <button aria-label={selected() === 'coast' ? 'Slower flight' : 'Shorten ' + phaseNames[selected()]}
                 title={selected() === 'coast' ? 'Slower · 5% more flight time' : 'Shorten ' + phaseNames[selected()]}
                 onClick={() => change(-1)}><Glyph name={selected() === 'coast' ? 'slower' : 'minus'} size={17} /></button>
-              <em>{selected() === 'coast' ? 'Flight ±5%' : (selected() === 'brake' ? 'Brake' : 'Burn') + ' ±' + stamp(timeStep(times()[selected()]))}</em>
+              <em>{selected() === 'coast' ? 'Flight ±5%' : (selected() === 'brake' ? 'Brake' : 'Burn') + ' ±' + span(timeStep(times()[selected()]))}</em>
               <button aria-label={selected() === 'coast' ? 'Faster flight' : 'Lengthen ' + phaseNames[selected()]}
                 title={selected() === 'coast' ? 'Faster · 5% less flight time' : 'Lengthen ' + phaseNames[selected()]}
                 onClick={() => change(1)}><Glyph name={selected() === 'coast' ? 'faster' : 'plus'} size={17} /></button>

@@ -1,4 +1,4 @@
-import { unixMsFromJd } from '../astro/time';
+
 import { heads, wagesPerDay } from './crew';
 import { buy, freePods, goodsNames, listPrice, ownCost, ownPods, quoteBuy, quoteSell, stow, unstow } from './goods';
 import { berthFee, fuelCost, portDues, storesQuote } from './harbour';
@@ -9,6 +9,7 @@ import { magpie } from './ship';
 import { dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
 import { DAY, cr, daysOf, did, goodsIds, no, type Did, type Game, type GoodsId, type TownId } from './types';
 import { sheet } from './upgrades';
+import { dateAt } from './readings';
 
 // Straight there, or by way of Mars. Two questions are answered here for the
 // Exchange, Navigation and Pip: whether the worlds stand well for a crossing
@@ -86,13 +87,8 @@ export function daysBy(from: string, via: string, to: string, jd: number) {
 export const windowTo = (game: Game, from: TownId, to: TownId) =>
   windowOn(towns[from].world, towns[to].world, dateOf(game) ?? USUAL_JD + game.at / DAY);
 
-const soon = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const far = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** A date so many days from now as people say it: a day within the half year, and the month after that. */
-export function dayWords(game: Game, days: number) {
-  const date = unixMsFromJd((dateOf(game) ?? USUAL_JD + game.at / DAY) + days);
-  return (days < 180 ? soon : far).format(date);
-}
+export const dayWords = (game: Game, days: number) => dateAt(game, game.at + days * DAY);
 /** The window in a few words: "Good window until 2 Mar", "Next good window Mar 2028". */
 export function windowWords(game: Game, w: Window) {
   if (w.open) return w.closes === undefined ? 'Good window' : 'Good window until ' + dayWords(game, w.closes);

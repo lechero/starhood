@@ -1,6 +1,6 @@
 import { Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { hoursLeft } from '~/lib/uncharted/game';
+
 import { bestPlan, bookTrip, netOf, planFor, runsIn, tripRuns } from '~/lib/uncharted/shuttle-plan';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { many } from '~/lib/uncharted/ship-desks';
@@ -9,6 +9,7 @@ import { Icon } from './icons';
 import { aheadName, useOutlook } from './ShuttleRuns';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { usePlay, type Ui } from './play';
+import { left } from '~/lib/uncharted/readings';
 
 /** What her shuttles can earn round this course: before the burn here, and as soon as she is there. */
 export function CourseRuns(props: { deck: DeckFrame; ui: Ui }) {
@@ -36,7 +37,7 @@ export function CourseRuns(props: { deck: DeckFrame; ui: Ui }) {
         <Show when={fit().length || (hereOut() && wait() > 0)}>
           <button onClick={() => open(false)}>
             <Icon name="wren" size={19} />
-            <span><small>Burn in {hoursLeft(wait())}</small>
+            <span><small>Burn in {left(wait())}</small>
               <b>{fit().length ? many(fit().length, 'run') : many(hereOut(), 'run')}<i>{fit().length ? ' · +' + sum(fit()) : ' on the way'}</i></b></span>
           </button>
         </Show>

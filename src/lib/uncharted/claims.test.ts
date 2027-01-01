@@ -93,7 +93,7 @@ describe('B2: the claims office', () => {
     expect(assayFee(site)).toBe(230);
     expect(knownRange(done, site)).toEqual([Math.round(real * 0.9), Math.round(real * 1.1)]);
     expect(trueReserve(done, site)).toBe(real);
-    expect(castOffHold(done)).toMatch(/Waiting for the assay of Dantu Flats: 6 h more/);
+    expect(castOffHold(done)).toMatch(/Waiting for the assay of Dantu Flats: 6 hours more/);
     expect(refusal(assay(done, site.id))).toMatch(/It has been assayed/);
     expect(refusal(assay({ ...game, purse: 10 }, site.id))).toMatch(/220 cr short/);
     // An ordinary result does not move the price.

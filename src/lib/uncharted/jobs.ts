@@ -20,6 +20,7 @@ import {
 } from './types';
 import { towns, typicalBurn, typicalDays } from './towns';
 import { answer, fareSay, say } from './words';
+import { spoken, tonnes } from './readings';
 
 // Jobs you carry yourself: accept, load your own hold, fly your own ship,
 // hand over at the right port, and be paid once. Each step changes the save
@@ -198,7 +199,7 @@ export function jobHold(game: Game, offer: Offer) {
   // The posting reckons with her class as built. A crossing that burns more than her tank holds waits for another month.
   const burn = typicalBurn(offer.from, offer.to, game) * magpie.tankKg;
   if (burn > sheet(game).tankKg)
-    return 'Too far for her tanks this month: about ' + (burn / 1000).toFixed(1) + ' t of fuel, and she carries ' + sheet(game).tankKg / 1000 + ' t.';
+    return 'Too far for her tanks this month: about ' + tonnes(burn, 'up') + ' of fuel, and she carries ' + tonnes(sheet(game).tankKg) + '.';
 }
 
 /** What a place asks for fuel and stores: a port, or a way station. */
@@ -284,7 +285,7 @@ export function loadAll(game: Game): Did {
 /** A title without its aside, for a line that has something else to say. */
 export const inShort = (title: string) => title.split(', and ')[0];
 const loadWords = (hours: number, pods: number, heads: number) =>
-  'Loading takes ' + hours + ' h. ' + [pods && pods + ' pods', heads && heads + ' passengers'].filter(Boolean).join(' and ') + ' aboard.';
+  'Loading takes ' + spoken(hours * HOUR) + '. ' + [pods && pods + ' pods', heads && heads + ' passengers'].filter(Boolean).join(' and ') + ' aboard.';
 
 /** Captain contracts transfer across the collar as soon as both parties sign. */
 export function acceptAboard(game: Game, offer: Offer): Did {

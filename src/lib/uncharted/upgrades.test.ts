@@ -59,12 +59,12 @@ describe('U11 and H9: twelve lines, three tiers', () => {
     expect(one.ledger[0]).toMatchObject({ kind: 'Refit', amount: -1_500 });
     expect(sheet(one).tankKg).toBe(15_000);
     expect(massOf(one).dryKg).toBe(8_300);
-    expect(castOffHold(one)).toBe('On the slip: tanks: 6 h more.');
-    expect(castOffHold(tick(one, facts(5 * HOUR, 'earth', 'parked')))).toBe('On the slip: tanks: 1 h more.');
+    expect(castOffHold(one)).toBe('On the slip: tanks: 6 hours more.');
+    expect(castOffHold(tick(one, facts(5 * HOUR, 'earth', 'parked')))).toBe('On the slip: tanks: 1 hour more.');
     const free = tick(one, facts(6 * HOUR + 1, 'earth', 'parked'));
     expect(castOffHold(free)).toBeUndefined();
     const two = ok(upgrade(free, 'highport', 'tanks'));
-    expect(castOffHold(two)).toMatch(/24 h more/);
+    expect(castOffHold(two)).toMatch(/24 hours more/);
     const three = ok(upgrade(two, 'highport', 'tanks'));
     // Work queues on the slip: three days after the day already owed.
     expect(castOffHold(three)).toMatch(/4 days more/);

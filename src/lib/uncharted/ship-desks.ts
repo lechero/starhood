@@ -2,7 +2,7 @@ import { metalKg, recipes, type ItemId } from './bench';
 import { hires, mateAt, officers, people, stationNames } from './crew';
 import { cutOut } from './faces';
 import { engineerSays } from './engine-desk';
-import { hoursLeft } from './game';
+
 import { freePods } from './goods';
 import { humCard } from './hum';
 import { mooredAt } from './anchorages';
@@ -13,6 +13,7 @@ import { nextOrder } from './story';
 import { towns } from './towns';
 import { berths, cr, type Game, type Mate, type Station } from './types';
 import { sheet } from './upgrades';
+import { spoken, tonnes } from './readings';
 
 // The ship has desks as a station has counters: a room, somebody who works
 // there, and what they look after. This file is who and what. ShipDesk.tsx
@@ -139,21 +140,21 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
   const s = sheet(game);
   switch (page) {
     case 'helm':
-      if (sight.bound) return 'We’re on course for ' + sight.bound.to + ', ' + hoursLeft(sight.bound.left) + ' to go.';
-      if (sight.fuelKg < 0.25 * s.tankKg) return 'We’re down to ' + (sight.fuelKg / 1000).toFixed(1) + ' t of fuel, Captain. Let’s fill up before we go anywhere.';
+      if (sight.bound) return 'We’re on course for ' + sight.bound.to + ', ' + spoken(sight.bound.left) + ' to go.';
+      if (sight.fuelKg < 0.25 * s.tankKg) return 'We’re down to ' + tonnes(sight.fuelKg, 'down') + ' of fuel, Captain. Let’s fill up before we go anywhere.';
       return own();
     case 'tactical':
       if (game.hull < s.hullPoints / 2) return 'I wouldn’t pick a fight with the hull like this. Let’s mend it first.';
       if (!game.bench.belts && !game.bench.decoys) return 'We have no decoys and no spare ammo. The bench can make both.';
       return own();
     case 'ship':
-      if (game.busy) return game.busy.what + '. ' + hoursLeft(game.busy.until - sight.now) + ' to go, Captain.';
+      if (game.busy) return game.busy.what + '. ' + spoken(game.busy.until - sight.now) + ' to go, Captain.';
       if (humCard(game)) return engineerSays(game);
       if (game.hull < s.hullPoints) return 'The hull is at ' + game.hull + ' of ' + s.hullPoints + '. ' + (game.bench.patches ? 'I have a plate ready to weld on.' : 'A yard can make it whole.');
       return own();
     case 'bench': {
       const work = game.bench.queue[0];
-      if (work) return 'The bench is at work: ' + (recipes[work.item as ItemId]?.name ?? work.item).toLowerCase() + ', ' + hoursLeft(work.until - sight.now) + ' to go.';
+      if (work) return 'The bench is at work: ' + (recipes[work.item as ItemId]?.name ?? work.item).toLowerCase() + ', ' + spoken(work.until - sight.now) + ' to go.';
       return metalKg(game) < 1 ? 'The bunker has no metal. Give me a pod of it and I’ll make what we need.' : 'The bench is free. What shall I make?';
     }
     case 'ledger':
@@ -172,12 +173,12 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
     }
     case 'earn': {
       const out = runsOf(game), booked = game.plan?.length ?? 0;
-      if (sight.rush) return sight.rush.who + ' needs a boat in a hurry, and pays double. The call ends in ' + hoursLeft(sight.rush.left).replace(' ', '\u00a0') + '.';
-      if (out.length) return many(out.length, 'boat') + (out.length === 1 ? ' is out, back in ' : ' are out, the first back in ') + hoursLeft(Math.min(...out.map((run) => run.until)) - sight.now) + '.' +
+      if (sight.rush) return sight.rush.who + ' needs a boat in a hurry, and pays double. The call ends in ' + spoken(sight.rush.left) + '.';
+      if (out.length) return many(out.length, 'boat') + (out.length === 1 ? ' is out, back in ' : ' are out, the first back in ') + spoken(Math.min(...out.map((run) => run.until)) - sight.now) + '.' +
         (booked ? ' ' + many(booked, 'more run') + ' booked behind ' + (out.length === 1 ? 'it' : 'them') + '.' : '');
-      if (sight.burn) return 'We burn in ' + hoursLeft(sight.burn - sight.now) + '. The boats can earn until then, Captain.';
+      if (sight.burn) return 'We burn in ' + spoken(sight.burn - sight.now) + '. The boats can earn until then, Captain.';
       if (sight.ahead) return booked ? many(booked, 'run') + ' booked for when we reach ' + sight.ahead.to + '. The boats go as soon as we’re there.'
-        : sight.ahead.to + ' is ' + hoursLeft(sight.ahead.left) + ' off. Book now, and the boats leave as we arrive.';
+        : sight.ahead.to + ' is ' + spoken(sight.ahead.left) + ' off. Book now, and the boats leave as we arrive.';
       return 'A shuttle in its cradle earns nothing. Let’s send one out.';
     }
     case 'belt':

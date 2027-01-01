@@ -1,10 +1,11 @@
-import { hoursLeft } from './game';
+
 import { goodsNames } from './goods';
 import { coreHold, coreHours, fileFee, findsAt, type FindRow } from './prospecting';
 import { signs, type SignKind } from './rock-veins';
 import { surelySolid } from './rocks';
 import { barren, bestSpots, DRONES, dronesOut, groundMap, onVein, soundHold, SOUND_HOURS, type GroundMap } from './soundings';
-import { cr, type Game } from './types';
+import { HOUR, cr, type Game } from './types';
+import { span, spoken } from './readings';
 
 // The prospecting desk: one rock, from the signs the scouts marked to the day
 // it is filed. This says how far she is with it, what Pip makes of it and what
@@ -50,12 +51,11 @@ export const pickSign = (picked: number[], n: number) => (picked.includes(n) ? p
 const count = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const listed = (words: string[]) => (words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words.at(-1));
-const spin = (hours: number) => (hours < 1 ? Math.round(hours * 60) + ' minutes' : hours + ' hours');
 
 function pipSays(game: Game, find: FindRow, map: GroundMap, now: number): string {
   const { rock } = map, craft = game.craft.find((c) => c.away?.task === 'core' && c.away.site === rock.id);
   if (dronesOut(game)?.rock === rock.id) return 'Each of them hits the ground and listens. An echo that is back early comes from a vein.';
-  if (craft) return craft.name + ' is down there for the core. Back in ' + hoursLeft(craft.away!.until - now) + '.';
+  if (craft) return craft.name + ' is down there for the core. Back in ' + spoken(craft.away!.until - now) + '.';
   if (find.filed) return rock.name + ' is ours, Captain.';
   const body = map.body === 'solid' ? 'It’s one solid piece, so we can build in it.' : 'It’s a pile of rubble. We can dig there, but nobody can live in it.';
   if (find.cored) {
@@ -73,7 +73,7 @@ function pipSays(game: Game, find: FindRow, map: GroundMap, now: number): string
   const strong = [...new Set(map.spots.filter((s) => s.strength === 3).map((s) => s.kind))].map((kind: SignKind) => signs[kind].name.toLowerCase());
   return capital(count[map.spots.length]) + ' signs on ' + rock.name + '. Some are ore and some are nothing. ' +
     (strong.length ? 'The strong ones say ' + listed(strong) + '. ' : 'None of them is strong. ') +
-    (surelySolid(rock) ? 'It turns once in ' + spin(rock.spin) + ', so it’s one solid piece.' : 'It turns slowly, so it may be a pile of rubble. The drones will hear that too.');
+    (surelySolid(rock) ? 'It turns once in ' + spoken(rock.spin * HOUR) + ', so it’s one solid piece.' : 'It turns slowly, so it may be a pile of rubble. The drones will hear that too.');
 }
 
 /** The signs in the order they are read: what was found, what can still be tried, and what was nothing. */
@@ -90,9 +90,9 @@ export function deskOf(game: Game, id: string, picked: number[], office: boolean
   const spots = picked.length || !(vein || find.cored) ? picked : best;
   const coring = game.craft.find((c) => c.away?.task === 'core' && c.away.site === id);
   const drones: DeskKey | undefined = left
-    ? { move: 'sound', spots, label: (spots.length ? 'Land ' + count[spots.length] + (map.heard ? ' more' : spots.length === 1 ? ' drone' : ' drones') : 'Land the drones') + ' · ' + SOUND_HOURS + ' h', hold: soundHold(game, id, spots) }
+    ? { move: 'sound', spots, label: (spots.length ? 'Land ' + count[spots.length] + (map.heard ? ' more' : spots.length === 1 ? ' drone' : ' drones') : 'Land the drones') + ' · ' + span(SOUND_HOURS * HOUR), hold: soundHold(game, id, spots) }
     : undefined;
-  const core: DeskKey = { move: 'core', label: (vein ? 'Take a core' : 'Core it blind') + ' · ' + coreHours(game, rock) + ' h', hold: coreHold(game, id) };
+  const core: DeskKey = { move: 'core', label: (vein ? 'Take a core' : 'Core it blind') + ' · ' + span(coreHours(game, rock) * HOUR), hold: coreHold(game, id) };
   const others = deskRocks(game).filter((f) => f.id !== id && !(f.cored ? !f.rock.site : barren(game, f.rock)));
   const next: DeskKey | undefined = others.length ? { move: 'next', label: 'Next: ' + others[0].rock.name } : undefined;
   const keys = (): Pick<Desk, 'main' | 'other' | 'step'> => {

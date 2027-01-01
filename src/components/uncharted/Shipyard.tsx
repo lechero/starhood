@@ -7,7 +7,7 @@ import { craftKinds } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { placeName, towns } from '~/lib/uncharted/towns';
 import { equipment, fitEquipment, fitHold, instruments, km } from '~/lib/uncharted/equipment';
-import { cr, equipmentIds, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
+import { HOUR, cr, equipmentIds, type Game, type LineId, type TownId } from '~/lib/uncharted/types';
 import { depts, figure, lines, offerOf, sheet, type Line } from '~/lib/uncharted/upgrades';
 import { buyCraft, craftOn, craftSale, fitDrill, repair, repairQuote, sellCraft, upgrade, DRILL_PACK } from '~/lib/uncharted/yard';
 import { CounterTabs } from './CounterTabs';
@@ -16,6 +16,7 @@ import { DeckPlan } from './DeckPlan';
 import { PartsCounter } from './PartsCounter';
 import { Icon, type IconName } from './icons';
 import { usePlay, type Ui } from './play';
+import { span } from '~/lib/uncharted/readings';
 
 const tabs = [
   { id: 'repairs', label: 'Repairs', icon: 'hull' },
@@ -75,7 +76,7 @@ export function Shipyard(props: YardProps) {
             </div>
             <CounterOrder icon="bench" label={quote().points < quote().worn ? 'Partial repair' : 'Mend her hull'}
               off={!quote().points ? 'Not enough credits for one point.' : undefined}
-              note={quote().points ? '+' + quote().points + ' hull · ' + quote().hours + ' h on the slip' : undefined}
+              note={quote().points ? '+' + quote().points + ' hull · ' + span(quote().hours * HOUR) + ' on the slip' : undefined}
               price={quote().points ? quote().cost : undefined} onOrder={mend} />
           </Show>
         </section>
@@ -115,7 +116,7 @@ export function Shipyard(props: YardProps) {
                 <div class="uc-rating">{item.performance}</div>
                 <p>{item.detail}</p>
                 <Show when={!game().equipment?.[id]} fallback={<span class="uc-sound"><Icon name="paid" /> Installed</span>}>
-                  <small>{item.hours} h on slip · +{item.mass} kg</small>
+                  <small>{span(item.hours * HOUR)} on the slip · +{item.mass} kg</small>
                   <button class="uc-counter-action" disabled={!!hold()}
                     onClick={() => act(g => fitEquipment(g, props.town, id))}>
                     <span>Fit <b>{cr(item.price)}</b></span>
@@ -151,7 +152,7 @@ function Refit(props: { game: Game; town: TownId; part: Line; pick?: boolean; on
       </div>
       <p>{props.part.word}</p>
       <Show when={offer().next && !offer().hold}>
-        <small><Icon name="clock" size={16} /> {offer().hours} h · +{offer().addsKg} kg</small>
+        <small><Icon name="clock" size={16} /> {span(offer().hours! * HOUR)} · +{offer().addsKg} kg</small>
       </Show>
       <Show when={offer().hold} fallback={
         <button class="uc-counter-action" disabled={missing() > 0} onClick={() => props.onFit()}>

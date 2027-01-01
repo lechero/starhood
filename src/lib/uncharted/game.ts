@@ -33,6 +33,7 @@ import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type Lot, type TownId } from './types';
 import { dateOf, townOn, towns, USUAL_JD } from './towns';
 import { crewSay, say } from './words';
+import { spoken, tonnes } from './readings';
 
 // The game on the voyage clock. The deck tells it the time and where she
 // is. It settles what the time cost, and notices when she comes in or casts
@@ -121,10 +122,10 @@ export function feeDue(game: Game, burn?: number): number | undefined {
 export function castOffHold(game: Game, burn?: number): string | undefined {
   const out = runsOf(game);
   if (out.length && !(burn !== undefined && lastHome(game)! + BURN_MARGIN <= burn)) return 'Wait for ' + (out.length === 1 ? 'the shuttle' : 'all shuttles') + ' to return in ' +
-    hoursLeft(lastHome(game)! - game.at) + '.';
+    spoken(lastHome(game)! - game.at) + '.';
   if (game.meeting) return game.meeting.raider + (game.meeting.site ? ' is at your claim. Answer her first.' : ' is astern. Answer her first.');
   if (game.busy && game.busy.until > game.at)
-    return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
+    return game.busy.what + ': ' + spoken(game.busy.until - game.at) + ' more.';
   const call = game.call;
   if (call && !call.berthPaid)
     return feeHold(game, berthFee(game, call.town));
@@ -139,14 +140,8 @@ export function castOffHold(game: Game, burn?: number): string | undefined {
   const drones = dronesOut(game);
   if (drones) return 'The drones are down on ' + errandName({ site: drones.rock }) + '. Call them in first.';
   const look = looking(game);
-  if (look) return looks[look.kind].name + ' runs for ' + hoursLeft(look.until - game.at) + ' more. Call it off first.';
+  if (look) return looks[look.kind].name + ' runs for ' + spoken(look.until - game.at) + ' more. Call it off first.';
 }
-/** Time still to go: never less than it takes, and to a tenth where an hour would say too much. */
-export const hoursLeft = (seconds: number) => {
-  const hours = Math.max(0, seconds) / HOUR;
-  const tenths = Math.ceil(hours * 10 - 1e-6) / 10;
-  return hours >= 48 ? daysOf(Math.ceil(hours / 24)) : hours >= 1 ? (hours < 10 ? tenths : Math.ceil(hours)) + ' h' : Math.max(1, Math.ceil(hours * 60)) + ' min';
-};
 /** Why a course cannot be flown, or nothing. */
 export function courseHold(game: Game, ask: CourseAsk): string | undefined {
   return castOffHold(game, ask.burn) ?? convoyHold(game, ask) ?? crossingHold(game, ask);
@@ -194,7 +189,7 @@ export function farHold(game: Game, ask: CourseAsk): string | undefined {
   const home = { ...mass, cargoKg: sheet(game).pods * POD_KG + heads(game) * HEAD_KG + stockKg(game) };
   const { short } = thereAndBack(ask.fuelKg, game.fuel, mass, home);
   if (short > 0)
-    return 'No port at ' + name + ': she carries fuel for the way back too, and is ' + (Math.ceil(short / 100) / 10).toFixed(1) + ' t short of it.';
+    return 'No port at ' + name + ': she carries fuel for the way back too, and is ' + tonnes(short, 'up') + ' short of it.';
 }
 /** What the captain should know before a course is flown, though it may be. */
 export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
@@ -320,7 +315,7 @@ export function breakdown(game: Game, day = dayOf(game.at)): Game {
   }
   const hours = Math.min(MEND_HOURS_MOST - (game.mend ?? 0), Math.max(1, Math.round((4 + Math.floor(roll(game.seed, 'wear-hours', day) * 5)) * workPace(game))));
   if (hours <= 0) return game;
-  return note({ ...lashedUp(game, id), mend: (game.mend ?? 0) + hours }, say.log('lashed', { part, hours }));
+  return note({ ...lashedUp(game, id), mend: (game.mend ?? 0) + hours }, say.log('lashed', { part, hours: spoken(hours * HOUR) }));
 }
 
 /** One day under way: what may break, who may be astern, what the liner asks. */

@@ -3,10 +3,11 @@ import { fuelMoney, wayOn, type WayStation } from './anchorages';
 import { massOf } from './game';
 import { daysAboard, fillQuote, storesQuote } from './harbour';
 import { book, pay } from './money';
-import { cr, daysOf, did, no, type Did, type Game, type LineId } from './types';
+import { HOUR, cr, daysOf, did, no, type Did, type Game, type LineId } from './types';
 import { lines, offerAt } from './upgrades';
 import { say } from './words';
 import { fitLine, hullQuote, mendHull } from './yard';
+import { spoken, tonnes } from './readings';
 
 // The counter of a way station: fuel, stores, the slip and refits. It works
 // like a harbour office with one rule more. There is no work to be had here,
@@ -34,13 +35,12 @@ export const stopFuel = (game: Game, stop: WayStation, fuelKg: number, wantKg?: 
 export function buyStopFuel(game: Game, stop: WayStation, kg: number): Did {
   if (kg <= 0) return no('The tanks are full.');
   const cost = Math.round((kg * stop.fuelPerTonne) / 1000);
-  const tonnes = (kg / 1000).toFixed(1);
   return pay(
     game,
     'Fuel',
-    say.booking('fuel', { tonnes, town: stop.name }),
+    say.booking('fuel', { fuel: tonnes(kg), town: stop.name }),
     cost,
-    tonnes + ' t aboard for ' + cr(cost) + '.',
+    tonnes(kg) + ' aboard for ' + cr(cost) + '.',
   );
 }
 
@@ -54,7 +54,7 @@ export function takeLastFill(game: Game, stop: WayStation, kg: number): Did {
   const paid = book(
     game,
     'Fuel',
-    say.booking('fuel', { tonnes: (kg / 1000).toFixed(1), town: stop.name }),
+    say.booking('fuel', { fuel: tonnes(kg), town: stop.name }),
     -game.purse,
   );
   return did(paid, 'Filled for the way to a port, for what was in the purse. They do that for everybody.');
@@ -83,7 +83,7 @@ export function repairAtStop(game: Game, stop: WayStation, fuelKg: number): Did 
   if (!q.points) return no(keepSay(game, stop, fuelKg));
   return did(
     mendHull(game, stop.name, q),
-    q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + q.hours + ' h.',
+    q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + spoken(q.hours * HOUR) + '.',
   );
 }
 

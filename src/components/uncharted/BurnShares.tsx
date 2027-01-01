@@ -1,9 +1,9 @@
 import { For, createEffect, createMemo, createSignal } from 'solid-js';
-import { duration } from '~/lib/astro/format';
 import { fuelFor } from '~/lib/flight/fuel';
 import { type Result, type Course, transferTimes } from '~/lib/flight/navigation';
 import type { EditorProps } from './ManeuverEditor';
 import { automatic, sharePlan } from './burn-profile';
+import { span, tonnes } from '~/lib/uncharted/readings';
 import './burn-shares.css';
 
 const choices = [
@@ -13,8 +13,6 @@ const choices = [
   { share: 0.75, label: '¾', says: 'Engine on three quarters of the way' },
   { share: 1, label: '50/50', says: 'Burn half the way, brake the other half' },
 ] as const;
-const tonnes = (kg: number) => (kg / 1000).toFixed(kg < 9950 ? 1 : 0) + ' t';
-const short = (seconds: number) => duration(seconds).split(' ').slice(0, 2).join(' ');
 
 /** How long to keep the engine on. Every choice shows what it costs before
  * it is made: the workers fly them all while the pilot reads. */
@@ -84,7 +82,7 @@ export function BurnShares(props: EditorProps) {
           };
           const time = () =>
             course()
-              ? short(course()!.arrival - course()!.departure)
+              ? span(course()!.arrival - course()!.departure)
               : problem()
                 ? problem()!.needed
                   ? 'Low fuel'
@@ -94,7 +92,7 @@ export function BurnShares(props: EditorProps) {
             course()
               ? tonnes(course()!.fuelUsed)
               : problem()?.needed
-                ? 'need ' + tonnes(Math.ceil(fuelFor(problem()!.needed!, props.course.mass, props.course.drive) / 100) * 100)
+                ? 'need ' + tonnes(fuelFor(problem()!.needed!, props.course.mass, props.course.drive), 'up')
                 : '';
           return (
             <button

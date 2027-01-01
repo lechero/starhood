@@ -5,6 +5,7 @@ import { figure, lines, offerOf, sheet } from './upgrades';
 import { cr, did, no, HOUR, type Did, type Game, type LineId, type TownId } from './types';
 import { towns } from './towns';
 import { answer, crewSay, say, wantedSay } from './words';
+import { spoken } from './readings';
 
 // The shipyard and the outfitter: where she is mended and improved. Work
 // costs money and hours on the clock, and she cannot cast off from the slip.
@@ -32,7 +33,7 @@ export function repair(game: Game, town: TownId, points?: number): Did {
   const q = repairQuote(game, town, points);
   if (!q.worn) return no(answer(game, town, 'yard', 'sound', 'Her hull is sound: ' + game.hull + ' of ' + q.max + ' points.'));
   if (!q.points) return no(answer(game, town, 'yard', 'short', 'A point of hull costs ' + cr(q.rate) + ' here.'));
-  return did(mendHull(game, towns[town].name, q), answer(game, town, 'yard', 'repaired', q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + q.hours + ' h.'));
+  return did(mendHull(game, towns[town].name, q), answer(game, town, 'yard', 'repaired', q.points + ' points mended for ' + cr(q.cost) + '. She is on the slip for ' + spoken(q.hours * HOUR) + '.'));
 }
 
 export function mendHull(game: Game, workshop: string, q: ReturnType<typeof hullQuote>) {
@@ -69,7 +70,7 @@ export function fitLine(game: Game, workshop: string, offer: ReturnType<typeof o
   return did(
     next,
     offer.line.name + ': ' + offer.from + ' to ' + figure(offer.line, offer.to!) + ' for ' + cr(offer.price!) +
-      '. She is on the slip for ' + offer.hours + ' h' + (offer.addsKg ? ' and ' + offer.addsKg + ' kg heavier.' : '.'),
+      '. She is on the slip for ' + spoken(offer.hours * HOUR) + (offer.addsKg ? ' and ' + offer.addsKg + ' kg heavier.' : '.'),
   );
 }
 

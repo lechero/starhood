@@ -299,6 +299,8 @@ export interface Base {
 export interface Deed {
   site: string;
   day: number;
+  /** The second it was signed, for the date on the paper. A deed from an older save has only its day. */
+  at?: number;
   price: number;
   /** Pods taken out so far. */
   taken: number;

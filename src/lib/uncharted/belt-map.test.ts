@@ -122,7 +122,7 @@ describe('the pins of the table map', () => {
 
   it('is drawn from the pins and the day alone', () => {
     const pins = pinsOf(game);
-    expect(markup(beltMap(JSON.parse(JSON.stringify(pins)), Math.floor(jdOf(game)), 13))).toBe(markup(beltMap(pins, Math.floor(jdOf(game)), 13)));
+    expect(markup(beltMap(JSON.parse(JSON.stringify(pins)), Math.floor(jdOf(game)), '13 Jan'))).toBe(markup(beltMap(pins, Math.floor(jdOf(game)), '13 Jan')));
     expect(JSON.stringify(pinsOf({ ...game, at: game.at + 60, purse: 5 }))).toBe(JSON.stringify(pins));
   });
 });

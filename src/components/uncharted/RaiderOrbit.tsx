@@ -9,7 +9,7 @@ import { sourceInk } from '~/lib/flight/orbit-sensors';
 import { partReach, tacticalReach } from '~/lib/flight/ranges';
 import { distressRoutes, patrolRoutes } from '~/lib/uncharted/distress';
 import { km, rechargeIn } from '~/lib/uncharted/equipment';
-import { remaining } from '~/lib/uncharted/port-clock';
+
 import { answers, LIMP_HULL, payToll, run, salvageFor } from '~/lib/uncharted/raiders';
 import { order, skirmish, type Order, type Picture } from '~/lib/uncharted/skirmish';
 import { counsel, inTime, slipOdds } from '~/lib/uncharted/skirmish-advice';
@@ -20,9 +20,9 @@ import { holdDialog } from './held-dialog';
 import { Icon } from './icons';
 import { Pip } from './Pip';
 import { usePlay, type Ui } from './play';
+import { left } from '~/lib/uncharted/readings';
 import './raider-orbit.css';
 
-const eta = (s: number) => s >= 86400 ? (s / 86400).toFixed(1) + ' d' : remaining(s);
 const crossing = (offset: number) => Math.abs(offset).toFixed(2) + ' km' + (offset < 0 ? ' port' : offset > 0 ? ' starboard' : '');
 const timer = (seconds: number) => [Math.floor(seconds / 60), Math.floor(seconds % 60)]
   .map(n => String(n).padStart(2, '0')).join(':');
@@ -261,7 +261,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                       disabled={busy()} aria-haspopup="dialog" aria-label={pic().t.distress ? undefined : 'Call for help'}>
                       <EncounterPod instrument="radio" />
                       <span>{pic().t.distress ? pic().replyIn ? 'Reply' : pic().arrivalIn ? 'Arrival' : 'Patrol' : 'SOS'}
-                        <Show when={pic().t.distress}><small>{pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? eta(pic().arrivalIn!) : 'On station'}</small></Show>
+                        <Show when={pic().t.distress}><small>{pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? left(pic().arrivalIn!) : 'On station'}</small></Show>
                       </span>
                     </button>
                     <Show when={!pic().t.distress}>
@@ -294,7 +294,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     <Show when={game().equipment?.pulse}>
                       <button disabled={busy() || auto() || !pic().pulseReady} onClick={() => move('pulse')}>
                         <EncounterPod instrument="pulse" />
-                        <span>Pulse<small>{pic().pulseLeft ? timer(pic().pulseLeft) : pic().pulseReady ? 'Sweep' : remaining(rechargeIn(game(), now()))}</small></span>
+                        <span>Pulse<small>{pic().pulseLeft ? timer(pic().pulseLeft) : pic().pulseReady ? 'Sweep' : left(rechargeIn(game(), now()))}</small></span>
                       </button>
                     </Show>
                     <Show when={game().equipment?.drone}>
@@ -328,7 +328,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                     <button class="ur-call" aria-label={pic().t.distress ? 'Distress call status' : 'Call for help'}
                       title={pic().t.distress ? pic().t.distress!.ship : 'Call for help'} disabled={busy()}
                       onClick={() => show(pic().t.distress ? 'log' : 'help')}>
-                      <Glyph name="signal" size={16} /><small>{pic().t.distress ? pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? eta(pic().arrivalIn!) : 'Here' : 'SOS'}</small>
+                      <Glyph name="signal" size={16} /><small>{pic().t.distress ? pic().replyIn ? timer(pic().replyIn!) : pic().arrivalIn ? left(pic().arrivalIn!) : 'Here' : 'SOS'}</small>
                     </button>
                   }>
                     <button title="Fit encounter" aria-label="Fit" onClick={() => scaleTo(1)}><Glyph name="focus" /></button>
@@ -401,10 +401,10 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
             <Show when={pic().t.distress}>{call =>
               <Show when={call().patrol} fallback={
                 <Show when={!pic().done}><p>{call().force} · {call().ship}<br />
-                  {pic().replyIn ? 'Radio reply in ' + timer(pic().replyIn!) : 'Warning ignored'} · Arrival in {eta(pic().arrivalIn!)}</p></Show>
+                  {pic().replyIn ? 'Radio reply in ' + timer(pic().replyIn!) : 'Warning ignored'} · Arrival in {left(pic().arrivalIn!)}</p></Show>
               }>{pair =>
                 <p class="ur-cover">{call().force} · {pic().replyIn ? 'Reply in ' + timer(pic().replyIn!) :
-                  pic().arrivalIn ? 'Inbound · ' + eta(pic().arrivalIn!) : 'On station'}<br />
+                  pic().arrivalIn ? 'Inbound · ' + left(pic().arrivalIn!) : 'On station'}<br />
                   {call().ship} · Radar &amp; rail · {km(tacticalReach.rail)}<br />
                   {pair().wing} · Missile defense</p>
               }</Show>
@@ -436,7 +436,7 @@ export function RaiderOrbit(props: { deck: DeckFrame; ui: Ui; answer: (move: (g:
                   <Show when={route.patrol} fallback={
                     <><b>{route.force} <span>{route.chance}% to deter</span></b>
                       <span>{route.ship} · {route.port}</span>
-                      <small>Reply {timer(route.reply)} · Arrival {eta(route.arrival)}</small></>
+                      <small>Reply {timer(route.reply)} · Arrival {left(route.arrival)}</small></>
                   }>{pair => <>
                     <b>{route.force} <span>ETA {timer(route.arrival)}</span></b>
                     <span>{route.ship} &amp; {pair().wing}</span>

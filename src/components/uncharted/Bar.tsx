@@ -3,7 +3,7 @@ import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DEAR_ROUND, ROUND, ROUNDS_A_CALL, fresh, round, rumourKinds } from '~/lib/uncharted/bar';
 import { berthFor, dismiss, hire, looking, payOff, people, stationNames, wagesPerDay, type Person } from '~/lib/uncharted/crew';
 import { rumourTarget } from '~/lib/uncharted/destinations';
-import { hoursLeft } from '~/lib/uncharted/game';
+import { left } from '~/lib/uncharted/readings';
 import { towns } from '~/lib/uncharted/towns';
 import { cr, type Game, type Mate, type RumourKind, type TownId } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
@@ -65,7 +65,7 @@ export function Bar(props: BarProps) {
 function Rumours(props: BarProps) {
   const { game, act } = usePlay(() => props.deck, () => props.ui);
   const [pick, choose] = createSignal<RumourKind>();
-  const left = () => ROUNDS_A_CALL - (game().call?.rounds ?? 0);
+  const rounds = () => ROUNDS_A_CALL - (game().call?.rounds ?? 0);
   const available = createMemo(() => new Set(fresh(game(), props.town).map(r => r.kind)));
   const topic = createMemo(() => {
     const chosen = pick();
@@ -75,12 +75,12 @@ function Rumours(props: BarProps) {
   const order = (kind?: RumourKind) => act(g => round(g, kind));
   return (
     <>
-      <Show when={left() > 0 && topic()} fallback={
-        <p class="uc-counter-note">{left() ? 'Nothing new to tell today.' : 'Last round served. Come back next call.'}</p>
+      <Show when={rounds() > 0 && topic()} fallback={
+        <p class="uc-counter-note">{rounds() ? 'Nothing new to tell today.' : 'Last round served. Come back next call.'}</p>
       }>
         <button class="uc-payment uc-round" disabled={game().purse < ROUND} onClick={() => order()}>
           <Icon name="bar" size={28} />
-          <span>Buy a round<small>One new rumour on any topic · {left()} left</small></span>
+          <span>Buy a round<small>One new rumour on any topic · {rounds()} left</small></span>
           <b>{cr(ROUND)}</b>
         </button>
         <section class="uc-supply uc-bottle">
@@ -109,7 +109,7 @@ function Rumours(props: BarProps) {
               <Icon name={marks[r().lead ?? r().kind]} />
               <strong>{r().premium ? 'Private' : topics[r().lead ?? r().kind]}</strong>
               <span>{r().source ? 'Aboard ' + r().source : towns[r().town].name}</span>
-              <small>{hoursLeft(r().until - game().at)} left</small>
+              <small>{left(r().until - game().at)} left</small>
             </header>
             <p>{r().text}</p>
             <CourseKey target={rumourTarget(r(), game().at)} deck={props.deck} ui={props.ui} onLeave={props.onLeave} />

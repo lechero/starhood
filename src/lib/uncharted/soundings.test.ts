@@ -128,7 +128,7 @@ describe('the prospector drones', () => {
     const out = ok(sound(game, id, [0, 1])), half = siteLook(out, id, out.at + HOUR)!;
     expect(half.drones).toMatchObject({ spots: [0, 1], hours: SOUND_HOURS });
     expect(half.drones!.share).toBeCloseTo(0.5);
-    expect(siteWords(out, half, out.at + HOUR)).toBe('The drones are listening · back in 1 h');
+    expect(siteWords(out, half, out.at + HOUR)).toBe('The drones are listening · back in 1h');
     expect(siteAlt(half)).toMatch(/Prospector drones stand on it/);
     expect(siteLook(game, id)!.drones).toBeUndefined();
   });

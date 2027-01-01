@@ -190,6 +190,7 @@ export const gameSchema = v.object({
     v.object({
       site: id,
       day: n,
+      at: v.optional(n),
       price: count,
       taken: count,
       state: v.picklist(['held', 'empty']),

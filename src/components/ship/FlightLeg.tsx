@@ -9,6 +9,7 @@ import { dockingCue } from '~/engine/ship-transit';
 import { earthFrame } from '~/lib/flight/navigation';
 import { burnLabel } from '~/lib/flight/maneuvers';
 import { playhead } from '~/lib/flight/playback';
+import type { DeckFigures } from '~/lib/flight/deck-figures';
 import { duration } from './FlightTime';
 
 type Status = ReturnType<ShipSession['snapshot']>;
@@ -16,6 +17,7 @@ type Status = ReturnType<ShipSession['snapshot']>;
 // Live phase buttons aim the main camera. A preview seeks on the same
 // clock as Course, without changing the zoom or the ship being watched.
 export function FlightLeg(props: {
+  figures?: DeckFigures;
   status: Status;
   preview: boolean;
   seek: (value: number) => void;
@@ -86,7 +88,7 @@ export function FlightLeg(props: {
           )}
         </For>
       </div>
-      <Show when={props.preview} fallback={<time>{duration(Math.max(0, course().arrival - props.status.state.elapsed))} left</time>}>
+      <Show when={props.preview} fallback={<time>{(props.figures?.left ?? duration)(Math.max(0, course().arrival - props.status.state.elapsed))} left</time>}>
         <input type="range" min="0" max="1" step="0.001" aria-label="Preview position"
           value={progress()} onInput={(event) => props.seek(event.currentTarget.valueAsNumber)} />
         <button class="am-exit" aria-label="Exit preview" onClick={() => props.exit()}>Exit</button>

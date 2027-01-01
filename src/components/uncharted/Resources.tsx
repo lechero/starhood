@@ -6,8 +6,9 @@ import { goodsNames, ownPods } from '~/lib/uncharted/goods';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { oreInk } from '~/lib/uncharted/rock-look';
 import { towns } from '~/lib/uncharted/towns';
-import { cr, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { HOUR, cr, type Did, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { usePlay, type Ui } from './play';
+import { span } from '~/lib/uncharted/readings';
 import './resources.css';
 
 // The plants of this port, and the list of everything the belt is dug for.
@@ -41,7 +42,7 @@ function Plant(props: { game: Game; recipe: Recipe; run: (move: (g: Game) => Did
         <b>{props.recipe.plant}</b>
         <small>{goodsNames[props.recipe.from]} to {goodsNames[props.recipe.to].toLowerCase()} · {cr(props.recipe.fee)} a pod</small>
         <p>{props.recipe.word}</p>
-        <Show when={hold()} fallback={<small>{lot().taken} pods in, {lot().made} out · {lot().hours} h</small>}>{(why) => <small class="uc-why">{why()}</small>}</Show>
+        <Show when={hold()} fallback={<small>{lot().taken} pods in, {lot().made} out · {span(lot().hours * HOUR)}</small>}>{(why) => <small class="uc-why">{why()}</small>}</Show>
         <Show when={gain() < 0}><small class="uc-why">The ore fetches more as it is, at the right port.</small></Show>
       </div>
       <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => { const { id } = props.recipe; props.run((g) => refine(g, id)); }}>Refine{hold() ? '' : ' · ' + cr(lot().cr)}</button>

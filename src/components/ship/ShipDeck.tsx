@@ -185,7 +185,8 @@ import { routePreview } from '~/engine/route-preview';
 import type { CourseTarget } from '~/engine/ship-course';
 import type { shipView, Astray, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
-import { formatDistance, formatJd, formatMoment } from '~/lib/astro/format';
+import { formatDistance } from '~/lib/astro/format';
+import { plainFigures, type DeckFigures } from '~/lib/flight/deck-figures';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import { burnLabel } from '~/lib/flight/maneuvers';
 import { norm, type Course, type Order } from '~/lib/flight/navigation';
@@ -253,7 +254,7 @@ import { encounters, watchAt } from '~/lib/vessel/security';
 import { withBridge } from '~/lib/flight/bridge-link';
 import { entryLink } from '~/engine/encyclopedia-links';
 import { authorityFor, type StationKey } from '~/engine/vessel-roster';
-import { duration, FlightTime, RateSelect } from './FlightTime';
+import { FlightTime, RateSelect } from './FlightTime';
 import { FlightLeg, StationOrbits } from './FlightLeg';
 import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
@@ -314,12 +315,11 @@ const initialLayers = () => ({
   tactical: { shield: false, grid: false, destination: true, stars: true },
   cinematic: { shield: true, grid: false, destination: false, stars: true },
 });
-const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
-function nextEvent(course: Course, phase: Phase, now: number, last = true) {
+function nextEvent(course: Course, phase: Phase, now: number, left: DeckFigures['left'], last = true) {
   if (phase === 'arrived') return 'Velocity matched';
   if (now >= course.cutoff) {
     const next = course.burns?.find(b => b.end > now);
-    if (next) return now < next.start ? 'Burn in ' + duration(next.start - now) : 'Coast in ' + duration(next.end - now);
+    if (next) return now < next.start ? 'Burn in ' + left(next.start - now) : 'Coast in ' + left(next.end - now);
   }
   const event = {
     parked: ['Departure', course.departure],
@@ -331,7 +331,7 @@ function nextEvent(course: Course, phase: Phase, now: number, last = true) {
     braking: [course.intercept ? (last ? 'On station' : 'Turn') : 'Dock', course.arrival],
   } as const;
   const [name, time] = event[phase];
-  return name + ' in ' + duration(time - now);
+  return name + ' in ' + left(time - now);
 }
 
 function Planet(props: { id: string }) {
@@ -443,6 +443,8 @@ export function ShipDeck(props: {
   const store = new ShipStore(setSaveError, undefined, kept);
   // What her game keeps, as the deck last read it.
   const [played, setPlayed] = createSignal<unknown>();
+  const figures = () => profile().figures ?? plainFigures;
+  const zone = () => figures().zone && ' · ' + figures().zone;
   // The worlds the game flags on the charts: where the player holds a place of their own.
   const chartFlags = createMemo(() => {
     const state = played();
@@ -2894,7 +2896,7 @@ export function ShipDeck(props: {
       note: told(body.id)?.note ?? beltSite(body.id)?.ore ?? orbitalPort(body.id, course.slot).name,
       mine: !game && !!beltSite(body.id),
       mission: told(body.id)?.wanted ?? mission()?.next?.world === body.id,
-      time: duration(course.arrival - status.now),
+      time: figures().span(course.arrival - status.now),
       fuel: percent(course.fuelUsed),
       trip: { seconds: course.arrival - status.now, fuelKg: course.fuelUsed },
       stops: props.unified ? placesAt(body.id, status) : [],
@@ -2916,7 +2918,7 @@ export function ShipDeck(props: {
       stops: [
         ...near.reachable.flatMap((row) =>
           stop(row.offer, {
-            time: duration(row.arrival - status.now),
+            time: figures().span(row.arrival - status.now),
             fuel: percent(row.fuelUsed),
             trip: { seconds: row.arrival - status.now, fuelKg: row.fuelUsed },
             legs: row.legs.length,
@@ -2947,8 +2949,8 @@ export function ShipDeck(props: {
           : call
             ? undefined
             : 'The nearest berth. Pick a station or a ship above to end there.',
-      time: flight ? duration(flight.arrival - flight.start) : undefined,
-      arrival: flight ? formatMoment(session.ship.epoch + flight.arrival / SECONDS_PER_DAY) : undefined,
+      time: flight ? figures().span(flight.arrival - flight.start) : undefined,
+      arrival: flight ? figures().moment(session.ship.epoch + flight.arrival / SECONDS_PER_DAY) : undefined,
       fuel: flight ? percent(flight.left) : undefined,
       trip: flight ? { seconds: flight.arrival - flight.start, fuelKg: flight.fuelUsed, left: flight.left } : undefined,
       error: course ? undefined : s().error,
@@ -3035,7 +3037,8 @@ export function ShipDeck(props: {
       const index = course.burns.findIndex(b => b.start <= t && t < b.end);
       if (index >= 0) return burnLabel(course, index);
     }
-    return phases[phase() === 'parked' && profile().game?.berthed?.(played()) ? 'arrived' : phase()];
+    const now = phase() === 'parked' && profile().game?.berthed?.(played()) ? 'arrived' : phase();
+    return now === 'arrived' && !preview() && profile().game?.berth?.(played()) || phases[now];
   };
   const phaseLabel = () => {
     // Outside preview, the draft may be overlaid on a real docked ship.
@@ -3092,7 +3095,7 @@ export function ShipDeck(props: {
       );
     }
     if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
-    return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
+    return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed, figures().left);
   }
   let shuttleView: Parameters<DeckFrame['watchBerth']>[0];
   let orbitAction: Parameters<DeckFrame['watchAction']>[0];
@@ -3871,6 +3874,7 @@ export function ShipDeck(props: {
         ),
         security: !practice,
         flags: chartFlags(),
+        figures: profile().figures,
         paths: current.planning && !current.preview && !practice ? sidePaths : undefined,
         docked: practice ? undefined : chartDocked(),
         field: practice ? undefined : chartField(),
@@ -4544,6 +4548,7 @@ export function ShipDeck(props: {
       !spaceLayer() && !localGrid() && !surface() && !cinematic() && !showOrders()}>
       <FlightLeg
         status={s()}
+        figures={profile().figures}
         preview={preview()}
         seek={seekPreview}
         exit={cancel}
@@ -4838,7 +4843,7 @@ export function ShipDeck(props: {
       return () => { moment = undefined; wake(); };
     },
     previewRoute(canvas, course, layout) {
-      routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout);
+      routeInspection = routePreview(canvas, course, session.ship.epoch, session.name, wake, layout, profile().figures);
       wake();
       return () => {
         routeInspection?.dispose();
@@ -5700,12 +5705,12 @@ export function ShipDeck(props: {
           ? 'Standing off ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km'
           : 'In company with ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km astern';
       if (passage && s().state.elapsed < passage.departure!)
-        return 'Waiting for a clear run to ' + passage.name + ' · burn in ' + duration(passage.departure! - s().state.elapsed);
+        return 'Waiting for a clear run to ' + passage.name + ' · burn in ' + figures().left(passage.departure! - s().state.elapsed);
       if (passage)
-        return phaseLabel() + ' to ' + passage.name + ' · ' + duration(passage.arrival! - s().state.elapsed) + ' left';
+        return phaseLabel() + ' to ' + passage.name + ' · ' + figures().left(passage.arrival! - s().state.elapsed) + ' left';
       if (docked()) return rig()?.active ? 'Docked. Mining rig running' : 'Docked. Awaiting orders';
       if (parked()) return 'Holding orbit. Awaiting orders';
-      const left = s().course ? ' · ' + duration(s().course!.arrival - s().state.elapsed) + ' left' : '';
+      const left = s().course ? ' · ' + figures().left(s().course!.arrival - s().state.elapsed) + ' left' : '';
       return phaseLabel() + to + left;
     },
     readings: () => [
@@ -8090,7 +8095,7 @@ export function ShipDeck(props: {
                 {speed().value} <em>{speed().unit}</em>
               </button>
             </div>
-            <div class="sd-fuel" title={fuel(s().fuel) + ' of ' + fuel(tank())}>
+            <div class="sd-fuel" title={figures().fuel(s().fuel, true) + ' of ' + figures().fuel(tank())}>
               <small>Fuel</small>
               <span class="sd-tank">
                 <i style={{ width: percent(s().fuel) }} />
@@ -9058,16 +9063,16 @@ export function ShipDeck(props: {
                   >
                     <div>
                       <small>Travel time</small>
-                      {duration(trip(course()).arrival - trip(course()).start)}
+                      {figures().span(trip(course()).arrival - trip(course()).start)}
                     </div>
                   </Show>
                   <div>
-                    <small>Arrival · UTC</small>
-                    {formatMoment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
+                    <small>Arrival{zone()}</small>
+                    {figures().moment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
                   </div>
                   <div>
                     <small>Fuel left</small>
-                    {fuel(trip(course()).left)}
+                    {figures().fuel(trip(course()).left, true)}
                   </div>
                 </div>
               )}
@@ -9147,11 +9152,11 @@ export function ShipDeck(props: {
               origin={(s().plot && s().departure?.port.name) || name(s().course!.origin)}
               target={s().plot?.name ?? name(s().course!.target)}
               station={station()}
-              travel={duration(leg().arrival - leg().start)}
-              wait={leg().departure > leg().start ? duration(leg().departure - leg().start) : undefined}
-              arrival={formatJd(session.ship.epoch + leg().arrival / SECONDS_PER_DAY)}
+              travel={figures().span(leg().arrival - leg().start)}
+              wait={leg().departure > leg().start ? figures().span(leg().departure - leg().start) : undefined}
+              arrival={figures().moment(session.ship.epoch + leg().arrival / SECONDS_PER_DAY)}
               deltaV={leg().deltaV.toFixed(1) + ' km/s'}
-              reserve={fuel(leg().left)}
+              reserve={figures().fuel(leg().left, true)}
               choose={() => navigation(true)}
               preview={pause}
               execute={execute}
@@ -9213,14 +9218,15 @@ export function ShipDeck(props: {
             </div>
             <button
               class="sd-details"
-              aria-label={expandedCourse() ? 'Collapse course details' : 'Expand course details'}
+              aria-label={expandedCourse() ? (profile().game ? 'Close the course' : 'Collapse course details') : 'Expand course details'}
               aria-expanded={expandedCourse() ? 'true' : 'false'}
               onClick={() => {
                 if (hasDock()) changeSheet(expandedCourse() ? undefined : 'course');
                 else setDetailsOpen(!detailsOpen());
               }}
             >
-              <Glyph name={expandedCourse() ? 'down' : 'up'} size={16} />
+              {/* Folded in a game it is gone, and what goes away has a cross. */}
+              <Glyph name={expandedCourse() ? (profile().game ? 'close' : 'down') : 'up'} size={16} />
             </button>
           </div>
           <Show
@@ -9259,7 +9265,7 @@ export function ShipDeck(props: {
                               </div>
                               <div>
                                 <small>Period</small>
-                                {duration(orbit().period)}
+                                {figures().span(orbit().period)}
                               </div>
                             </>
                           )}
@@ -9281,7 +9287,7 @@ export function ShipDeck(props: {
                     </div>
                     <div>
                       <small>Orbit period</small>
-                      {duration(orbit().period)}
+                      {figures().span(orbit().period)}
                     </div>
                     <div>
                       <small>Orbit speed</small>
@@ -9302,8 +9308,8 @@ export function ShipDeck(props: {
                   >
                     <div>
                       <strong>{phaseLabel()}</strong>{' '}
-                      {nextEvent(course(), phase(), s().state.elapsed, course() === tripLegs(course()).at(-1))}
-                      <b>{duration(trip(course()).arrival - s().state.elapsed)} left</b>
+                      {nextEvent(course(), phase(), s().state.elapsed, figures().left, course() === tripLegs(course()).at(-1))}
+                      <b>{figures().left(trip(course()).arrival - s().state.elapsed)} left</b>
                     </div>
                     <input
                       type="range"
@@ -9324,14 +9330,14 @@ export function ShipDeck(props: {
                 <div class="sd-numbers">
                   <div>
                     <small>Travel time</small>
-                    {duration(trip(course()).arrival - trip(course()).start)}
+                    {figures().span(trip(course()).arrival - trip(course()).start)}
                     <Show when={trip(course()).departure > trip(course()).start}>
-                      <em>Incl. {duration(trip(course()).departure - trip(course()).start)} wait</em>
+                      <em>Incl. {figures().span(trip(course()).departure - trip(course()).start)} wait</em>
                     </Show>
                   </div>
                   <div>
-                    <small>{docked() ? 'Arrived' : 'Arrival'} · UTC</small>
-                    {formatMoment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
+                    <small>{docked() ? 'Arrived' : 'Arrival'}{zone()}</small>
+                    {figures().moment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
                   </div>
                   <div>
                     <small>Δv</small>
@@ -9339,7 +9345,7 @@ export function ShipDeck(props: {
                   </div>
                   <div>
                     <small>{docked() ? 'Fuel used' : 'Fuel left'}</small>
-                    {fuel(docked() ? trip(course()).fuelUsed : trip(course()).left)}
+                    {docked() ? figures().fuel(trip(course()).fuelUsed) : figures().fuel(trip(course()).left, true)}
                   </div>
                 </div>
               </Show>

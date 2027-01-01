@@ -262,7 +262,7 @@
 @media (max-width:430px) and (orientation:portrait) {
   .uc-ai-brief {bottom:calc(100% + 50px)}
   /* The clock grows by a key when the port has work under way. */
-  .sd[data-hud]:has(> .uc-port-clock > .uc-skip):not(:has(.uc-ai-brief [data-skip])) .uc-ai-brief {bottom:calc(100% + 97px)}
+  .sd[data-hud]:has(> .uc-port-clock > .uc-skip:not([data-idle])):not(:has(.uc-ai-brief [data-skip])) .uc-ai-brief {bottom:calc(100% + 97px)}
 }
 @media (max-width:475px) {
   .sd[data-hud] .uc-shortcuts [data-tool=couple] {position:absolute;bottom:calc(100% + 8px);left:0;width:auto;padding-inline:12px}

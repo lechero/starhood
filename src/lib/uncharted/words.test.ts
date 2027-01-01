@@ -12,15 +12,12 @@ import { fareIds, placeIds, townIds, DAY, HOUR, type Did, type Game, type PlaceI
 import { keepers, towns, type KeeperId } from './towns';
 import { repair, upgrade } from './yard';
 import {
-  afterDeal, allGreetings, allLines, answer, apart, bookingPatterns, cameFrom, choose, clock, crewSay, fareMoods, fareSay, fareVoices,
-  fill, greeting, hireIds, hireMoments, hireSay, hireVoices, isOfficer, keeperVoices, logPatterns, officerEvents, officerIds,
-  officerVoices, placeLines, results, rumourPatterns, say, wantedSay,
-  type BookingEvent, type Facts, type LogEvent, type OfficerEvent, type Result,
+  afterDeal, allGreetings, allLines, answer, apart, bookingPatterns, cameFrom, choose, crewSay, fareMoods, fareSay, fareVoices, fill, greeting, hireIds, hireMoments, hireSay, hireVoices, isOfficer, keeperVoices, logPatterns, officerEvents, officerIds, officerVoices, placeLines, results, rumourPatterns, say, wantedSay, type BookingEvent, type Facts, type LogEvent, type OfficerEvent, type Result,
 } from './words';
 
 /** Facts as long as the game can make them, so a filled line is as long as it gets. */
 const long: Facts = {
-  time: '23:59', tier: 3,
+  time: '12:59 PM', tier: 3,
   hull: 130, hold: '48 pods in the hold', owed: '12,480 cr', margin: '12,480 cr', mate: 'Marguerite',
   goods: 'Platinum group', cargo: 'platinum group', to: 'Occator Exchange', here: '2,400 cr', there: '1,100 cr',
   town: 'Occator Exchange', job: 'Food for the belt, and the tomatoes have right of way', pay: '12,350 cr',
@@ -29,9 +26,11 @@ const long: Facts = {
   world: 'Vesta', points: 60, fee: '150 cr', craft: 'Harvester Three', skill: 5,
   what: 'The purse does not cover it. They take the 12,480 cr there is and 24 pods.',
   word: 'She has been on the Ceres lane since the convoys thinned.',
-  tonnes: '20.0', heads: 12, crew: 6, rate: '96 cr', days: '112 days', pods: 48, late: '25 days', part: 'Fabricator lines',
-  patches: 12, hours: 12,
+  fuel: '20.0 t', tonnes: '20.0 t', heads: 12, crew: 6, rate: '96 cr', days: '112 days', pods: 48, late: '25 days', part: 'Fabricator lines',
+  patches: 12, hours: '12 hours',
 };
+/** A game as far as a greeting looks at it. */
+const morning = { at: 0, seed: 7 };
 const seeds = Array.from({ length: 40 }, (_, i) => i);
 const clean = (line: string) => {
   expect(line.trim()).not.toBe('');
@@ -69,7 +68,7 @@ describe('every key the rules and the screens ask for', () => {
           clean(say.keeper(keeper!, place, result, long, 1));
           count++;
         }
-        clean(greeting(keeper!, town, 14 * HOUR + 600, 7));
+        clean(greeting(keeper!, town, 14 * HOUR + 600, morning));
       }
     expect(count).toBeGreaterThan(100);
     // A place a keeper does not keep has no line, and says nothing.
@@ -113,7 +112,7 @@ describe('every key the rules and the screens ask for', () => {
       clean(say.booking(event, long));
     }
     expect(say.log('berthed', { town: 'Highport' })).toBe('Berthed at Highport.');
-    expect(say.booking('fuel', { tonnes: '1.2', town: 'Highport' })).toBe('1.2 t of fuel at Highport');
+    expect(say.booking('fuel', { fuel: '1.2 t', town: 'Highport' })).toBe('1.2 t of fuel at Highport');
   });
 });
 
@@ -171,7 +170,7 @@ describe('one habit of speech each', () => {
     all(said('petra-ilves'), /weigh|heav|light/i);
     all(said('babajide-stroud'), /\b(eat|eggs|breakfast|toast|plate|feed|canteen)\b/i);
     all(said('iris-kowalczyk'), /weld|seam|plate|slip|built/i);
-    all(said('lucan-mbeki'), /^(It is |You berthed at |Logged in at )?23:59/);
+    all(said('lucan-mbeki'), /^(It is |You berthed at |Logged in at )?12:59 PM/);
     all(said('rosalind-achterberg'), /kind|on the left/);
     all(said('emeka-solheim'), /^(Look|Spend|Tell|Leave|Keep|Stand|Stop|Mind|Fly|Take|Count|Come)\b/);
     all(said('yusra-halloran'), /\bline/);
@@ -212,8 +211,6 @@ describe('the picker', () => {
     expect(fill('Berthed at {town}.')).toBe('');
     expect(fill('{a} and {b}.', { a: 1 })).toBe('');
     expect(fill('Costs {n}.', { n: 0 })).toBe('Costs 0.');
-    expect(clock(14 * HOUR + 10 * 60)).toBe('14:10');
-    expect(clock(3 * 86_400 + 6 * HOUR + 40 * 60 + 59)).toBe('06:40');
   });
   it('says a pattern with all its facts before one that lost a sentence, and the plain line last', () => {
     const set = ['It is {time}. Full.', 'Plainly full.'];
@@ -225,7 +222,7 @@ describe('the picker', () => {
   });
   it('gives the same line for the same seed', () => {
     for (const seed of seeds) {
-      expect(greeting('old-benedikt', 'occator', 5_000, seed)).toBe(greeting('old-benedikt', 'occator', 5_000, seed));
+      expect(greeting('old-benedikt', 'occator', 5_000, { ...morning, seed })).toBe(greeting('old-benedikt', 'occator', 5_000, { ...morning, seed }));
       expect(say.rumour('job', long, [seed, 'x'])).toBe(say.rumour('job', long, [seed, 'x']));
     }
   });
@@ -248,7 +245,7 @@ describe('the picker', () => {
     };
     for (const id of Object.keys(keepers) as KeeperId[]) {
       twice((seed, last) => say.greeting(id, long, seed, last));
-      twice((seed, last) => greeting(id, 'occator', seed * 900, 7, last));
+      twice((seed, last) => greeting(id, 'occator', seed * 900, morning, last));
     }
     for (const kind of rumourKinds) twice((seed, last) => say.rumour(kind, long, seed, last));
     twice((seed, last) => say.fare('family', 'pleased', long, seed, last));
@@ -280,8 +277,8 @@ describe('for the rules', () => {
   const game = (): Game => ({ ...newGame(5), at: 3 * 86_400 + 14 * HOUR + 600 });
   it('answers in the words of the keeper of that place in that town, with the figure on a line of its own', () => {
     const said = answer(game(), 'phobos-yard', 'harbour', 'fuel', '12.0 t aboard for 1,320 cr.');
-    expect(said).toBe('It is 14:10. Tanks closed and logged. A captain who fuels early sleeps well.\n12.0 t aboard for 1,320 cr.');
-    expect(apart(said)).toEqual({ words: 'It is 14:10. Tanks closed and logged. A captain who fuels early sleeps well.', figure: '12.0 t aboard for 1,320 cr.' });
+    expect(said).toBe('It is 2:10 PM. Tanks closed and logged. A captain who fuels early sleeps well.\n12.0 t aboard for 1,320 cr.');
+    expect(apart(said)).toEqual({ words: 'It is 2:10 PM. Tanks closed and logged. A captain who fuels early sleeps well.', figure: '12.0 t aboard for 1,320 cr.' });
     expect(apart('Only a figure.')).toEqual({ words: 'Only a figure.', figure: '' });
     expect(answer(game(), 'occator', 'yard', 'short', 'You are 40 cr short.')).toMatch(/^The cage stays locked\..*\nYou are 40 cr short\.$/);
     // Nobody keeps a claims office at Highport, and the outfitter sells no craft: the figure stands alone.
@@ -410,7 +407,7 @@ describe('through the rules', () => {
   });
   it('answers at the harbour office in the harbour master’s words, with the figure after them', () => {
     const game = lying('highport');
-    answered(buyFuel(game, 'highport', 1_000), 'highport', 'harbour', 'fuel', /^1\.0 t aboard for \d+ cr\.$/);
+    answered(buyFuel(game, 'highport', 1_000), 'highport', 'harbour', 'fuel', /^1\.0\st aboard for \d+ cr\.$/);
     answered(buyFuel(game, 'highport', 0), 'highport', 'harbour', 'full', /^The tanks are full\.$/);
     answered(buyFuel({ ...game, purse: 0 }, 'highport', 1_000), 'highport', 'harbour', 'short', /short/);
     const stocked = answered(buyProvisions({ ...game, provisions: 0 }, 'highport'), 'highport', 'harbour', 'stores', /^Stores for \d+ days aboard, [\d,]+ cr\.$/)!;
@@ -424,7 +421,7 @@ describe('through the rules', () => {
     answered(rename(game, 'Second Wind'), 'highport', 'harbour', 'renamed', /^She is Second Wind from today/);
     // Lucan gives the time first, and it is the time on the voyage clock.
     const late = { ...lying('phobos-yard'), at: 2 * DAY + 6 * HOUR + 40 * 60 };
-    expect(words(payBerth(late)).words).toBe('It is 06:40. Docking fees paid and entered. You are in good standing here.');
+    expect(words(payBerth(late)).words).toBe('It is 6:40 AM. Docking fees paid and entered. You are in good standing here.');
   });
   it('answers at the exchange, the yard, the bar and the claims office the same way', () => {
     const game = lying('highport');

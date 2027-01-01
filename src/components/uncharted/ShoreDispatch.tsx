@@ -6,7 +6,8 @@ import { ShuttleActivity } from './Earnings';
 import { ShuttleRuns } from './ShuttleRuns';
 import { beside } from './held-dialog';
 import { Icon } from './icons';
-import { day, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
+import { dateAt } from '~/lib/uncharted/readings';
 import './dispatch.css';
 
 /** The room stays mounted behind the desk. A visit to the flight camera
@@ -38,7 +39,7 @@ export function ShoreDispatch(props: { deck: DeckFrame; ui: Ui }) {
   return (
     <dialog ref={dialog} class="uc-port-desk uc-shore-runs" aria-label="Shuttle dispatch"
       onClick={e => { if (beside(dialog, e)) close(); }}>
-      <PortBanner title="Shuttles" town={game().call!.town} when={day(now())} credits={game().purse}
+      <PortBanner title="Shuttles" town={game().call!.town} when={dateAt(game(), now())} credits={game().purse}
         closeLabel="Close shuttle dispatch" onClose={close} />
       <div class="uc-office">
         <nav aria-label="Shuttle desk">

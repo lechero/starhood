@@ -4,9 +4,10 @@ import { payOf } from '~/lib/uncharted/jobs';
 import { cr, daysOf } from '~/lib/uncharted/types';
 import { BoardBlank } from './BoardHead';
 import { Icon } from './icons';
-import { day, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
 import { accountName, accounts, daysPaid } from './purse-accounts';
 import { FleetCard } from './WayTrades';
+import { dateAt } from '~/lib/uncharted/readings';
 import './purse.css';
 
 const signed = (amount: number) => (amount < 0 ? '−' + cr(-amount) : '+' + cr(amount));
@@ -50,7 +51,7 @@ export function PurseBoard(props: { deck: DeckFrame; ui: Ui; earn?: () => void }
             <For each={game().ledger.slice(0, 80)}>
               {(row) => (
                 <tr>
-                  <td>{day(row.at)}</td>
+                  <td>{dateAt(game(), row.at)}</td>
                   <th>{accountName(row.kind)}</th>
                   <td>{row.kind === 'Berth' ? row.text.replace(/^Berth at /, 'Docking fees at ') : row.text}</td>
                   <td data-sign={row.amount < 0 ? 'out' : 'in'}>{signed(row.amount)}</td>
