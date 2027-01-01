@@ -16,6 +16,7 @@ import { armSpacing, axial, stationScale } from './docking';
 export { stationReference, stationScale } from './docking';
 import { makeMiningYard } from './mining-yard';
 import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
+import { surveyBuoy } from './lagrange-modules';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import { stock, taken } from './shelf';
@@ -53,6 +54,11 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
   const wheel = hasModule(port, 'wheel'),
     wings = hasModule(port, 'solar');
   const metres = stationScale(port);
+  // Nobody is in a buoy: no arms, no service hub and no pier.
+  if (type === 'buoy') {
+    surveyBuoy(port, k);
+    return k.geometry();
+  }
   const center = 222;
   // Below the flare one grid unit is a metre across but `metres` along the
   // boom, so lamps there are flattened to come out round.
@@ -118,11 +124,6 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
   const secondStart = k.count;
   if (twinArms) fork();
   const secondEnd = k.count;
-  // Nobody is in a buoy: the boom ends in a drum with a lamp on it.
-  if (type === 'buoy') {
-    attachModules(port, ring, k);
-    return finish();
-  }
 
   // The service hub: a sealed throat for the boom, six banded decks with
   // their own windows, then a shoulder, a neck and the beacon mast.
@@ -411,48 +412,44 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
     }
   }
 
-  return finish();
-
-  function finish() {
-    k.warp(0, k.count, (x, y, z) => {
-      const taper = 1 + (metres - 1) * Math.max(0, Math.min(1, (y - 46) / 96));
-      return [x * taper, axial(y, metres), z * taper];
-    });
-    // Retract both telescoping booms to make room for a pier. The cross-members
-    // and everything from the service hub upwards stay at their original height.
-    if (setback) {
-      const joint = axial(145, metres);
-      k.warp(0, secondEnd, (x, y, z) => [x, y + setback * Math.max(0, (joint - y) / (joint - 21)), z]);
-    }
-    k.warp(secondStart, secondEnd, (x, y, z) => [x, y, z - armSpacing]);
-    // Twin cross-members are built directly in metres so every station
-    // has the same clearance between the two transfer arms.
-    if (twinArms)
-      for (const y of [145, 178]) {
-        const joint = axial(y, metres);
-        k.truss([0, joint, -34], [0, joint, 34 - armSpacing], 46, graphite, { bays: 8, rod: 3 });
-        k.tube([0, joint, 0], [0, joint, -armSpacing], 13, silver, { sides: k.seg(14) });
-        for (let j = 1; j < 6; j++) {
-          const z = (-armSpacing * j) / 6;
-          k.tube([0, joint, z - 5], [0, joint, z + 5], 14.4, ice, { sides: k.seg(14), glow: 1.6 });
-        }
-        for (const z of [0, -armSpacing])
-          k.lathe(
-            [0, joint, z],
-            'y',
-            [
-              [9.6 * metres, -26],
-              [12.4 * metres, -26],
-              [13.4 * metres, -19],
-              [13.4 * metres, 19],
-              [12.4 * metres, 26],
-              [9.6 * metres, 26],
-            ],
-            trim,
-          );
-      }
-    return k.geometry();
+  k.warp(0, k.count, (x, y, z) => {
+    const taper = 1 + (metres - 1) * Math.max(0, Math.min(1, (y - 46) / 96));
+    return [x * taper, axial(y, metres), z * taper];
+  });
+  // Retract both telescoping booms to make room for a pier. The cross-members
+  // and everything from the service hub upwards stay at their original height.
+  if (setback) {
+    const joint = axial(145, metres);
+    k.warp(0, secondEnd, (x, y, z) => [x, y + setback * Math.max(0, (joint - y) / (joint - 21)), z]);
   }
+  k.warp(secondStart, secondEnd, (x, y, z) => [x, y, z - armSpacing]);
+  // Twin cross-members are built directly in metres so every station
+  // has the same clearance between the two transfer arms.
+  if (twinArms)
+    for (const y of [145, 178]) {
+      const joint = axial(y, metres);
+      k.truss([0, joint, -34], [0, joint, 34 - armSpacing], 46, graphite, { bays: 8, rod: 3 });
+      k.tube([0, joint, 0], [0, joint, -armSpacing], 13, silver, { sides: k.seg(14) });
+      for (let j = 1; j < 6; j++) {
+        const z = (-armSpacing * j) / 6;
+        k.tube([0, joint, z - 5], [0, joint, z + 5], 14.4, ice, { sides: k.seg(14), glow: 1.6 });
+      }
+      for (const z of [0, -armSpacing])
+        k.lathe(
+          [0, joint, z],
+          'y',
+          [
+            [9.6 * metres, -26],
+            [12.4 * metres, -26],
+            [13.4 * metres, -19],
+            [13.4 * metres, 19],
+            [12.4 * metres, 26],
+            [9.6 * metres, 26],
+          ],
+          trim,
+        );
+    }
+  return k.geometry();
 }
 
 export function stationMaterial(sunlight: Vector3) {
@@ -556,7 +553,9 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
     mesh,
     sunlight,
     show(port: Port, berth?: Berth, elapsed?: number) {
-      berths?.update(port, berth, elapsed);
+      const buoy = designFor(port) === 'buoy';
+      if (berths) berths.root.visible = !buoy;
+      if (!buoy) berths?.update(port, berth, elapsed);
       if (port.name !== callSign) {
         callSign = port.name;
         label.fillStyle = '#0c1926';
@@ -570,7 +569,7 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
         map.needsUpdate = true;
         const scale = stationScale(port);
         // A buoy has no board to write on.
-        sign.visible = designFor(port) !== 'buoy';
+        sign.visible = !buoy;
         sign.scale.setScalar(scale);
         sign.position.set(0, axial(188, scale), rimRadius(port) * scale);
       }

@@ -54,8 +54,10 @@
 /* Keep the exterior scene and its sizing frame behind the flight camera. */
 .sd[data-watching] > :not(.sd-space,.fo,.sd-save-error) { visibility:hidden; pointer-events:none; }
 .sd[data-watching]::before { display:none; }
-/* Another place in the main view: the ship's instruments wait, and what her own game puts round them stays. */
-.sd[data-visit] > :is(.sd-window,.sd-time,.sd-modes,.am-zoom,.sd-zoom,.am-tools,.am-fleet,.sb-hud) { visibility:hidden; pointer-events:none; }
+/* Another place in the main view: the ship's instruments wait, and what her own game puts round them stays.
+   A place with a camera of its own keeps the clock, the zoom rail and the chart tools. */
+.sd[data-visit] > :is(.sd-window,.sd-zoom,.am-fleet),
+.sd[data-visit=closed] > :is(.sd-time,.sd-modes,.am-zoom,.am-tools,.sb-hud) { visibility:hidden; pointer-events:none; }
 @media (max-width:900px) { .sd[data-visit] > .vc { visibility:hidden; pointer-events:none; } }
 .sd > .fo {
   inset:0;

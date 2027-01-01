@@ -22,6 +22,7 @@ import { did, no, roll, DAY, HOUR, lookKinds, type BeltLog, type Did, type Game,
 // see twice as deep as one. At half of what it takes she has a contact. At all
 // of it she has a cluster on her chart, or she knows that it was dust.
 
+export const lookIcons = { heat: 'heat', radar: 'radar', climb: 'lander' } as const satisfies Record<LookKind, string>;
 export const looks: Record<LookKind, { name: string; hours: number; does: string; busy: string }> = {
   heat: {
     name: 'Infrared watch', hours: 24, busy: 'Infrared watch',

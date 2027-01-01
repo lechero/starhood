@@ -1,25 +1,25 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
-import type { DeckFrame } from '~/components/ship/deck-frame';
+import type { DeckFrame, VisitCamera } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
+import type { RailStop } from '~/engine/admiral-zoom';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
-import type { BeltLevel, BeltStage } from '~/engine/uncharted/belt-view';
+import type { BeltStage } from '~/engine/uncharted/belt-view';
 import { AU_KM } from '~/lib/astro/constants';
 import { beltReach, beltReaches } from '~/lib/flight/belt-reaches';
 import { spotName, stopAt } from '~/lib/uncharted/anchorages';
-import { clusterMarks, isBeltPlace, surveyed } from '~/lib/uncharted/belt-chart';
+import { clusterMarks, isBeltPlace, reachSpan, seenKm, standAt, surveyed, type BeltLevel } from '~/lib/uncharted/belt-chart';
 import { beltPlan } from '~/lib/uncharted/belt-plan';
 import { clustersAt, covered, looking } from '~/lib/uncharted/belt-scout';
 import { placeAu } from '~/lib/uncharted/legs';
 import { dateOf, townOn, USUAL_JD } from '~/lib/uncharted/towns';
+import { BeltDial, beltRound } from './BeltDial';
 import { Icon } from './icons';
 import { usePlay, type Ui } from './play';
 import { Cover, PlanCard, ReachCard, TwoWays } from './Scouting';
 import './belt-view.css';
 
 type V3 = [number, number, number];
-/** The places one steps through, from Ceres all the way round. */
-const round = ['ceres', ...[...beltReaches].sort((a, b) => ((a.turn + 360) % 360) - ((b.turn + 360) % 360)).map((r) => r.id)];
-const levels: { key: BeltLevel; name: string; title: string }[] = [
+const levels: { key: BeltLevel; name: RailStop['name']; title: string }[] = [
   { key: 'reach', name: 'Reach', title: 'The rocks beside the buoys' },
   { key: 'arm', name: 'Arm', title: 'One way round from Ceres' },
   { key: 'belt', name: 'Belt', title: 'The whole belt' },
@@ -35,7 +35,7 @@ export function BeltView(props: { deck: DeckFrame; ui: Ui }) {
 
 function Stage(props: { deck: DeckFrame; ui: Ui }) {
   const { game, fuel } = usePlay(() => props.deck, () => props.ui);
-  let pane!: HTMLDivElement, panel!: HTMLElement, rail!: HTMLElement;
+  let pane!: HTMLDivElement, panel!: HTMLElement;
   const marks = new Map<string, HTMLElement>();
   const [stage, setStage] = createSignal<BeltStage>();
   const [failed, setFailed] = createSignal(false);
@@ -45,7 +45,12 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
   const [want, setWant] = createSignal<{ level: BeltLevel; asked: number }>({ level: 'belt', asked: 0 });
   /** What the wheel made of it, for the key that is lit. */
   const [level, setLevel] = createSignal<BeltLevel>('belt');
+  const [km, setKm] = createSignal(seenKm(standAt('belt', [])));
+  const [above, setAbove] = createSignal(false);
+  const [drift, setDrift] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
+  /** The View menu of the deck says what is drawn here too. */
+  const tools = () => props.deck.view.tools();
   const show = (next: BeltLevel) => { setWant((now) => ({ level: next, asked: now.asked + 1 })); };
   const choose = (id: string) => {
     if (id === pick() && beltReach(id)) return show(level() === 'reach' ? 'arm' : 'reach');
@@ -55,8 +60,8 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
     if (!beltReach(id) && want().level === 'reach') show('arm');
   };
   const stepBy = (n: number) => {
-    const at = round.indexOf(pick());
-    choose(round[((at < 0 ? 0 : at) + n + round.length) % round.length]);
+    const at = beltRound.indexOf(pick());
+    choose(beltRound[((at < 0 ? 0 : at) + n + beltRound.length) % beltRound.length]);
   };
   const leave = () => props.ui.showBelt(undefined);
   const plan = createMemo(() => (pick() !== lies() && game().inPort ? beltPlan(game(), pick(), fuel()) : undefined));
@@ -76,22 +81,24 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
   });
   // She has come in: down to the buoys.
   createEffect(() => props.ui.beltClose() && !!reach(), (close) => { if (close) show('reach'); });
-  createEffect(() => [pick(), want(), cover(), clusters(), route(), path()] as const, () => { props.deck.wake(); });
+  createEffect(() => [pick(), want(), cover(), clusters(), route(), path(), drift(), tools()] as const, () => { props.deck.wake(); });
 
   // What covers the picture, measured now and then. The belt is drawn in what is left.
   let clear = { top: 0, right: 0, bottom: 0, left: 0 }, measured = -1;
   function room(time: number) {
     if (time - measured < 250) return clear;
     measured = time;
-    const all = pane.getBoundingClientRect(), box = panel.getBoundingClientRect(), side = rail.getBoundingClientRect();
+    const all = pane.getBoundingClientRect(), box = panel.getBoundingClientRect(), rail = document.querySelector('.am-zoom')?.getBoundingClientRect();
     const card = document.querySelector('.uc-bubble')?.getBoundingClientRect(), pip = document.querySelector('.uc-pip-toggle')?.getBoundingClientRect();
     const narrow = all.width <= 760;
     const low = card?.height ? Math.max(0, all.bottom - card.top) : 0, strip = document.querySelector('.am-leg')?.getBoundingClientRect();
     // Pip stands under the panel, and taller while he speaks.
     panel.style.setProperty('--under', Math.max(84, (pip?.height ? all.bottom - pip.top : 0) + 10, low + 10) + 'px');
+    // The names of the stops stand beside the rail.
+    const right = rail?.height ? all.right - rail.left + (narrow ? 0 : 52) : 0;
     return (clear = narrow
-      ? { top: Math.max(0, side.height && side.width > side.height ? side.bottom - all.top : 0), right: 0, bottom: Math.max(0, all.bottom - box.top), left: 0 }
-      : { top: 0, right: 0, bottom: all.height < 560 ? 0 : Math.max(Math.min(low, 110), strip?.height ? all.bottom - strip.top : 0), left: Math.max(0, box.right - all.left) });
+      ? { top: 64, right, bottom: box.height ? Math.max(0, all.bottom - box.top) : 0, left: 0 }
+      : { top: 62, right, bottom: all.height < 560 ? 0 : Math.max(Math.min(low, 110), strip?.height ? all.bottom - strip.top : 0), left: Math.max(0, box.right - all.left) });
   }
   onSettled(() => {
     const desk = pane.closest('.sd'), measuring = setInterval(() => room(performance.now()), 400);
@@ -107,9 +114,14 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
         return {
           jd: day, cover: cover(), pick: pick(), level: now.level, asked: now.asked, ship: at, path: path(), route: route(), clusters: clusters(),
           look: look && look.reach === pick() ? { kind: look.kind, share: Math.min(1, (clock - look.since) / (look.until - look.since)) } : undefined,
+          layers: { rocks: tools().belt.on, orbits: tools().orbits.on, ways: tools().paths.on }, drift: drift(),
           clear: room(performance.now()),
         };
-      }, marks, () => props.deck.wake());
+      }, marks, () => props.deck.wake(), () => {
+        // Closer than the buoys there is only herself.
+        if (pick() === lies()) leave();
+      });
+      let told = 0, high = false;
       const frame: InteriorFrame = (renderer, dt, reduced) => {
         const more = view!.render(renderer, dt, reduced);
         if (view!.level() !== lit) {
@@ -117,9 +129,33 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
           const now = lit;
           queueMicrotask(() => { if (!dead) setLevel(now); });
         }
+        const far = view!.km(), up = view!.above();
+        if (Math.abs(Math.log(far / told)) > 0.01 || !more && far !== told || up !== high) {
+          [told, high] = [far, up];
+          queueMicrotask(() => {
+            if (dead) return;
+            setKm(far);
+            setAbove(up);
+          });
+        }
         return more;
       };
-      props.deck.visit(frame);
+      const stage = view, seen = (key: BeltLevel) => seenKm(standAt(key, clusters()));
+      const camera: VisitCamera = {
+        stops: () => levels.filter(({ key }) => key !== 'reach' || reach()).map(({ key, name, title }) => ({ name, title, km: seen(key), press: () => show(key) })),
+        km, above, leave,
+        reach: () => stage.reachKm(),
+        seek: (to) => { stage.seek(to); },
+        step: (way) => { stage.zoom(way === 'in' ? 1 / 1.35 : 1.35); },
+        lie(on) {
+          stage.lie(on);
+          setAbove(on);
+        },
+        drifting: drift,
+        drift: (on) => { setDrift(on); },
+        get course() { return path() || route() ? () => show('belt') : undefined; },
+      };
+      props.deck.visit(frame, camera);
       setStage(view);
     }).catch(() => { if (!dead) setFailed(true); });
     const keys = (event: KeyboardEvent) => {
@@ -127,11 +163,22 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
       if (document.querySelector('.uc-veil, dialog[open]') || (event.target as Element | null)?.closest?.('input,select,textarea')) return;
       if (event.key === 'Escape') {
         if (props.ui.board()) return;
-        leave();
+        // The fan over the picture folds first.
+        if (props.deck.full.on()) props.deck.full.toggle();
+        else if (props.deck.camera.open()) props.deck.camera.toggle();
+        else if (props.deck.fan.open()) props.deck.fan.toggle();
+        else leave();
       } else if (props.ui.board()) return;
+      else if (event.key === 'Backspace') leave();
+      else if (event.key === 'f' || event.key === 'F') props.deck.full.toggle();
+      else if (event.key === '+' || event.key === '=') stage()?.zoom(1 / 1.35);
+      else if (event.key === '-') stage()?.zoom(1.35);
       else if (event.key === ',' || event.key === '[') stepBy(-1);
       else if (event.key === '.' || event.key === ']') stepBy(1);
-      else if (/^[1-3]$/.test(event.key)) show(levels[Number(event.key) - 1].key);
+      else if (/^[1-3]$/.test(event.key)) {
+        const { key } = levels[Number(event.key) - 1];
+        if (key !== 'reach' || reach()) show(key);
+      }
       else return;
       event.preventDefault();
       event.stopPropagation();
@@ -151,6 +198,10 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
   });
   const worlds = ['ceres', 'vesta', 'pallas', 'psyche', 'earth', 'mars', 'jupiter'] as const;
   const title = () => reach()?.name ?? spotName(pick());
+  const bound = () => {
+    const { course } = props.deck.status();
+    return course && course.arrival > props.deck.status().state.elapsed ? course.target : undefined;
+  };
   return (
     <>
       <div class="uc-bv" ref={pane} tabindex="0" role="group" aria-label="The belt. Drag to turn it, and pick a place to read about it." data-ready={!!stage()}
@@ -159,7 +210,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
           const id = stage()?.under(event.clientX, event.clientY);
           if (id && id !== pick()) choose(id);
         }}>
-        <div class="uc-bv-marks">
+        <div class="uc-bv-marks" data-plain={!tools().names.on}>
           <For each={worlds}>{(id) =>
             <Show when={isBeltPlace(id)} fallback={<span class="uc-bv-mark" data-kind="far" data-rank="9" data-long={id.length} ref={(el) => { marks.set(id, el); }}><b>{spotName(id)}</b></span>}>
               <button class="uc-bv-mark" data-kind="world" data-rank={id === 'ceres' ? 2 : 6} data-long={id.length} data-picked={pick() === id} ref={(el) => { marks.set(id, el); }} onClick={() => choose(id)}><b>{spotName(id)}</b></button>
@@ -168,9 +219,9 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
           <For each={beltReaches}>{(place) => {
             const state = createMemo(() => ({ share: covered(game(), place.id), found: clustersAt(game(), place.id).filter((c) => c.own).length, fuel: !!stopAt(game(), place.id) }));
             return (
-              <button class="uc-bv-mark" data-kind={state().fuel ? 'camp' : 'dark'} data-rank={state().fuel ? 3 : 4} data-long={place.name.length + (state().found ? 3 : 0)} style={{ '--ink': place.color }}
+              <button class="uc-bv-mark" data-kind={state().fuel ? 'camp' : 'dark'} data-rank={state().fuel ? 3 : 4} data-long={place.name.length + (state().found ? 3 : 0) + (state().fuel ? 3 : 0)} style={{ '--ink': place.color }}
                 data-picked={pick() === place.id} title={place.name + ' · ' + place.designation} ref={(el) => { marks.set(place.id, el); }} onClick={() => choose(place.id)}>
-                <b>{place.name}<Show when={state().found}><i>{state().found}</i></Show></b>
+                <b><Show when={state().fuel}><Icon name="fuel" size={13} /></Show>{place.name}<Show when={state().found}><i>{state().found}</i></Show></b>
               </button>
             );
           }}</For>
@@ -180,27 +231,30 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
               marks.set(id, el);
             }}><b>{c().state === 'chart' ? c().name : 'Contact ' + Math.round(c().sure * 100) + '%'}</b></span>
           }</For>
+          <Show when={reach()}>
+            <For each={[0.5, 1]}>{(share) =>
+              <span class="uc-bv-mark" data-kind="ring" data-long="8" ref={(el) => { marks.set('ring/' + share, el); }}><b>{(Math.round((share * 1.06 * reachSpan(clusters()) * AU_KM) / 100) * 100).toLocaleString('en-US')} km</b></span>
+            }</For>
+          </Show>
           <span class="uc-bv-mark" data-kind="ship" data-long={game().name.length} data-off={lies() !== undefined && level() !== 'reach'} ref={(el) => { marks.set('ship', el); }}><b>{game().name}</b></span>
         </div>
       </div>
-      <nav class="uc-bv-rail" ref={rail} aria-label="Zoom">
-        <button onClick={leave} title="Back to the ship · Esc"><Icon name="hull" size={19} /><span>Ship</span></button>
-        <For each={levels}>{(l, i) =>
-          <button aria-pressed={level() === l.key ? 'true' : 'false'} title={l.title + ' · ' + (i() + 1)} disabled={l.key === 'reach' && !reach()} onClick={() => show(l.key)}><span>{l.name}</span></button>
-        }</For>
-        <button onClick={() => { leave(); props.deck.fitBand(30 * AU_KM); }} title="The whole solar system"><Glyph name="stars" size={17} /><span>Sol</span></button>
-      </nav>
       <section class="uc-bv-panel" ref={panel} aria-label={title()} data-folded={folded()} data-under={!!props.ui.board()}>
-        <header>
-          <button onClick={() => stepBy(-1)} title="The next place astern · ," aria-label="The next place astern"><Glyph name="left" size={18} /></button>
+        <header class="uc-head">
+          <i aria-hidden="true"><Icon name="belt" size={20} /></i>
           <div>
-            <strong>{title()}</strong>
-            <small>{failed() ? 'The picture did not load. The chart still works.' : reach() ? reach()!.designation : townOn(pick())?.name ?? 'In the belt'}<Show when={lies() === pick()}> · here now</Show></small>
+            <h2>{title()}</h2>
+            <p>{failed() ? 'The picture did not load. The chart still works.' : reach() ? reach()!.designation : townOn(pick())?.name ?? 'In the belt'}<Show when={lies() === pick()}> · She is here</Show></p>
           </div>
-          <button onClick={() => stepBy(1)} title="The next place ahead · ." aria-label="The next place ahead"><Glyph name="right" size={18} /></button>
           <button class="uc-bv-fold" aria-expanded={folded() ? 'false' : 'true'} aria-label={folded() ? 'Show what is known' : 'Fold away'} onClick={() => setFolded((on) => !on)}><Glyph name={folded() ? 'up' : 'down'} size={18} /></button>
+          <button onClick={leave} title="Back to the ship · Esc" aria-label="Back to the ship"><Glyph name="close" size={16} /></button>
         </header>
         <div class="uc-bv-body">
+          <div class="uc-bv-round">
+            <button onClick={() => stepBy(-1)} title="The next place astern · ," aria-label="The next place astern"><Glyph name="left" size={18} /></button>
+            <BeltDial game={game()} pick={pick()} here={lies()} bound={bound()} onPick={choose} />
+            <button onClick={() => stepBy(1)} title="The next place ahead · ." aria-label="The next place ahead"><Glyph name="right" size={18} /></button>
+          </div>
           <Show when={reach()} fallback={<>
             <Show when={pick() === 'ceres'} fallback={<p class="sc-note">{townOn(pick())?.name ?? 'Nobody lives here'}. Fuel, stores and a market, at a world that keeps its own time round the Sun.</p>}>
               <p class="sc-note">The long belt goes both ways from here, and the two meet on the far side of the Sun. What lies out there is dark and flat in the plane of the planets. Somebody has to fly to it and look.</p>

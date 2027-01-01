@@ -5,7 +5,7 @@ import { beltReach, beltReaches, type BeltReach } from '~/lib/flight/belt-reache
 import { darkAt, stopAt } from '~/lib/uncharted/anchorages';
 import { coverWord } from '~/lib/uncharted/belt-chart';
 import { beltPlan, stranded, type BeltPlan } from '~/lib/uncharted/belt-plan';
-import { clustersAt, contactWord, covered, looking, lookHold, looks, startLook, stopLook, type ClusterRow } from '~/lib/uncharted/belt-scout';
+import { clustersAt, contactWord, covered, lookIcons, looking, lookHold, looks, startLook, stopLook, type ClusterRow } from '~/lib/uncharted/belt-scout';
 import { buyTip, chartHold, chartOffers, relief, reliefQuote, sellChart, settledBy, tipHere, workedBy } from '~/lib/uncharted/belt-trade';
 import type { ClusterId } from '~/lib/uncharted/clusters';
 import { hoursLeft } from '~/lib/uncharted/game';
@@ -129,11 +129,10 @@ export function ReachCard(props: ReachProps) {
   );
 }
 
-const lookIcons: Record<LookKind, 'flame' | 'radar' | 'lander'> = { heat: 'flame', radar: 'radar', climb: 'lander' };
 function LookKey(props: { kind: LookKind; hold?: string; done: number; onLook: () => void }) {
   return (
     <button class="sc-look" data-kind={props.kind} aria-disabled={props.hold ? 'true' : 'false'} title={props.hold} onClick={() => { if (!props.hold) props.onLook(); }}>
-      <Show when={lookIcons[props.kind] === 'lander'} fallback={<Glyph name={lookIcons[props.kind] as 'flame' | 'radar'} size={22} />}><Icon name="lander" size={22} /></Show>
+      <Icon name={lookIcons[props.kind]} size={22} />
       <span><b>{looks[props.kind].name}</b><small>{props.hold ?? looks[props.kind].does}</small></span>
       <em>{looks[props.kind].hours} h<Show when={props.done}><small>{props.done}× done</small></Show></em>
     </button>
@@ -188,7 +187,7 @@ export function TwoWays(props: { deck: DeckFrame; ui: Ui; pick: (id: string) => 
   return (
     <div class="sc-ways">
       <For each={ways()} keyed={(way) => way.reach.id}>{(way) =>
-        <button style={{ '--ink': way().reach.arm === 'ahead' ? '#63d8ff' : '#ffb35c' }} onClick={() => props.pick(way().reach.id)}>
+        <button style={{ '--ink': way().reach.arm === 'ahead' ? '#efe9da' : '#f1b97c' }} onClick={() => props.pick(way().reach.id)}>
           <Glyph name={way().reach.arm === 'ahead' ? 'right' : 'left'} size={18} />
           <b>{way().reach.arm === 'ahead' ? 'Ahead' : 'Astern'}</b>
           <small>{way().reach.arm === 'ahead' ? 'Prograde, the way Ceres runs' : 'Retrograde, where she came from'}</small>

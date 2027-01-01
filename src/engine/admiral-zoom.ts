@@ -41,7 +41,7 @@ export const CHART_CLOSEUPS = [
 const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Belt' | 'Sol';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Leg' | 'Reach' | 'Arm' | 'Belt' | 'Sol';
 export type SmartFit = { name: SmartView; position: number; log: number; range: string };
 // Where a zoom stands, on any ruler: its range, and for a close-up the distance
 // of the hull lens, which is measured in lengths of the ship and not in km.
@@ -355,6 +355,31 @@ export function chartCloseup({ levels, position, current }: AdmiralScale) {
   const ring = levels.findIndex((level) => level.name === 'Stations');
   return current.zone === 'navigation' && ring > 0 && position < ring - 1e-6;
 }
+
+/** A stop that a frame adds to the ruler, for a picture of its own. */
+export interface RailStop {
+  name: SmartView;
+  /** From the middle of the picture to its edge. */
+  km: number;
+  title: string;
+  press: () => void;
+}
+/** The ruler's place for a range. */
+const logAt = (scale: AdmiralScale, km: number) => admiralTick(scale, 'log') + Math.log(km / scale.place.km);
+/** Where such a stop stands among the ruler's own. */
+export function stopFit(scale: AdmiralScale, { name, km }: RailStop, units: DistanceUnit): SmartFit {
+  const log = logAt(scale, km);
+  return { name, log, position: admiralPosition(scale.levels, log, 'log'), range: admiralRange(km, units) };
+}
+/** The same ruler with its mark at the range of that picture, and under the name of the stop that is nearest. */
+export function scaleAt(scale: AdmiralScale, km: number, stops: readonly RailStop[], units: DistanceUnit): AdmiralScale {
+  const gap = (stop: RailStop) => Math.abs(Math.log(stop.km / km));
+  const name = stops.reduce((best, stop) => (gap(stop) < gap(best) ? stop : best)).name;
+  return { ...scale, position: admiralPosition(scale.levels, logAt(scale, km), 'log'), place: { km }, current: { name, zone: 'solar', range: admiralRange(km, units) } };
+}
+/** The range at a place on the ruler. */
+export const kmAt = (scale: AdmiralScale, position: number) =>
+  scale.place.km * Math.exp(admiralTick({ ...scale, position }, 'log') - admiralTick(scale, 'log'));
 
 // Keys walk instrument ticks. Dragging, pinching and scrolling use log(km)
 // so doubling the range takes the same travel at every magnification.

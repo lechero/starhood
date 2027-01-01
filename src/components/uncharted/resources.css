@@ -1,33 +1,33 @@
 @scope (:root) {
 /* The plants of a port and the list of ores, on the Belt board. */
-.uc-belt-tabs {position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;margin:0 0 10px;border-radius:13px;background:#0a1826}
-.uc-belt-tabs button {min-height:44px;border:1px solid transparent;border-radius:10px;background:none;color:#b9cfe0;font:600 14px var(--font-sans);cursor:pointer}
-.uc-belt-tabs button[aria-pressed=true] {color:#b4ffea;background:#104139;border-color:#76dec3}
-.uc-belt-tabs button:focus-visible {outline:2px solid #8fe3ff;outline-offset:1px}
-.uc-belt-open {width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:11px 13px;margin-bottom:10px;border:1px solid #63d8ff55;border-radius:14px;background:linear-gradient(100deg,#0e3346,#2b2436);color:#eefaff;text-align:left;cursor:pointer}
-.uc-belt-open:focus-visible {outline:2px solid #8fe3ff;outline-offset:1px}
+.uc-belt-tabs {position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;margin:0 0 10px;border-radius:13px;background:#111317}
+.uc-belt-tabs button {min-height:44px;border:1px solid transparent;border-radius:10px;background:none;color:#cdcbc7;font:600 14px var(--font-sans);cursor:pointer}
+.uc-belt-tabs button[aria-pressed=true] {color:#ffd694;background:#3e2e15;border-color:#f5bc57}
+.uc-belt-tabs button:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px}
+.uc-belt-open {width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:11px 13px;margin-bottom:10px;border:1px solid #f3bc5c66;border-radius:14px;background:linear-gradient(100deg,#2e2517,#1b1a1f);color:#f7f6f4;text-align:left;cursor:pointer}
+.uc-belt-open:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px}
 .uc-belt-open b {display:block;font:650 15px/1.25 var(--font-sans)}
-.sd .uc-belt-open small {color:#c3d7e6;font:500 13px/1.35 var(--font-sans);letter-spacing:0;text-transform:none}
+.sd .uc-belt-open small {color:#cdcbc7;font:500 13px/1.35 var(--font-sans);letter-spacing:0;text-transform:none}
 .rs-plants,.rs-list {display:grid;gap:7px;margin:0 0 12px;padding:0;list-style:none}
-.rs-plants li {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px;border:1px solid #41607955;border-radius:13px;background:#0d2031}
+.rs-plants li {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px;border:1px solid #c6c3bb2b;border-radius:13px;background:#191b1f}
 .rs-plants li > div:nth-child(2),.rs-list li > div {display:grid;gap:4px;min-width:0}
-.rs-flow {display:flex;align-items:center;gap:5px;color:#8fb0c6}
+.rs-flow {display:flex;align-items:center;gap:5px;color:#919498}
 .rs-flow span {display:grid;justify-items:center;gap:2px}
 .rs-flow img {width:44px;height:44px;object-fit:contain}
-.rs-flow b {font:700 13px/1 var(--font-sans);color:#eefaff}
+.rs-flow b {font:700 13px/1 var(--font-sans);color:#f7f6f4}
 .rs-plants b,.rs-list b {font:650 14.5px/1.25 var(--font-sans)}
-.rs-plants p,.rs-list p {margin:0;color:#c9dcea;font:500 13px/1.4 var(--font-sans)}
-.sd .rs-plants small,.sd .rs-list small {color:#a9c3d6;font:500 12.5px/1.4 var(--font-sans);letter-spacing:0;text-transform:none}
+.rs-plants p,.rs-list p {margin:0;color:#cdcbc7;font:500 13px/1.4 var(--font-sans)}
+.sd .rs-plants small,.sd .rs-list small {color:#b9b7b2;font:500 12.5px/1.4 var(--font-sans);letter-spacing:0;text-transform:none}
 .sd .rs-plants small.uc-why {color:#ffc9a8}
-.rs-list li {display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px;border:1px solid #41607944;border-left:3px solid var(--ore);border-radius:13px;background:#0b1b2a}
+.rs-list li {display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px;border:1px solid #d3d0c81f;border-left:3px solid var(--ore);border-radius:13px;background:#15161b}
 .rs-list img {object-fit:contain}
-.rs-list b i {margin-left:8px;padding:2px 7px;border-radius:8px;background:#104139;color:#b4ffea;font:600 12px/1 var(--font-sans);font-style:normal}
-.rs-list em {font-style:normal;color:#7f9cb2;margin-right:3px}
+.rs-list b i {margin-left:8px;padding:2px 7px;border-radius:8px;background:#3e2e15;color:#ffd694;font:600 12px/1 var(--font-sans);font-style:normal}
+.rs-list em {font-style:normal;color:#919498;margin-right:3px}
 .rs-list strong {font:700 14.5px/1.3 var(--font-sans);color:var(--ore);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rs-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .rs-head span {display:flex;gap:4px}
-.rs-head button {min-height:36px;padding:0 10px;border:1px solid #41607966;border-radius:9px;background:none;color:#b9cfe0;font:600 12.5px var(--font-sans);cursor:pointer}
-.rs-head button[aria-pressed=true] {color:#b4ffea;background:#104139;border-color:#76dec3}
+.rs-head button {min-height:36px;padding:0 10px;border:1px solid #c6c3bb33;border-radius:9px;background:none;color:#cdcbc7;font:600 12.5px var(--font-sans);cursor:pointer}
+.rs-head button[aria-pressed=true] {color:#ffd694;background:#3e2e15;border-color:#f5bc57}
 @media (max-width:480px) {
   .rs-plants li {grid-template-columns:auto minmax(0,1fr)}
   .rs-plants li > button {grid-column:1/-1}

@@ -3,6 +3,7 @@ import type { Course, Order } from '~/lib/flight/navigation';
 import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
+import type { RailStop } from '~/engine/admiral-zoom';
 import type { Capital } from '~/engine/capital-table';
 import type { SidePath } from '~/engine/course-ink';
 import type { AdmiralSheet } from './AdmiralDock';
@@ -48,6 +49,25 @@ export interface CourseReviewProps {
 
 // What the deck hands the dock and boards of another ship than Aurora. The
 // deck flies her and draws her. The frame is her own game on top of it.
+/** The camera of a place that a frame draws itself. */
+export interface VisitCamera {
+  /** Its stops on the zoom rail, from close by to far out. */
+  stops(): readonly RailStop[];
+  /** How far it sees now, and the nearest and the farthest it can. Beyond those the chart takes over. */
+  km(): number;
+  reach(): readonly [near: number, far: number];
+  seek(km: number): void;
+  step(direction: 'in' | 'out'): void;
+  above(): boolean;
+  lie(above: boolean): void;
+  /** It turns by itself. */
+  drifting(): boolean;
+  drift(on: boolean): void;
+  /** Show the course in hand, where there is one. */
+  course?: () => void;
+  leave(): void;
+}
+
 export interface DeckFrame {
   /** The helm, for a frame that draws its own dock: whether she can be taken in hand now, whether the helm is up, and taking it. */
   helm: { ready(): boolean; shown(): boolean; inHand(): boolean; take(): void };
@@ -74,14 +94,17 @@ export interface DeckFrame {
   watchAction: (draw?: (time: number) => import('~/engine/ship-local').OrbitalAction, live?: boolean) => void;
   /** Look at our own ship from close by, and go back to the view it was before. */
   closeUp: (on: boolean) => void;
-  /** Draw another place with the deck's own renderer, for as long as it is given. The ship and her instruments wait. */
-  visit: (frame?: InteriorFrame) => void;
+  /** The view with nothing round it. */
+  full: { on(): boolean; toggle(): void };
+  /** Draw another place with the deck's own renderer, for as long as it is given. The ship and her instruments wait.
+   * With a camera of its own the zoom rail and the View menu stay, and answer for that camera. */
+  visit: (frame?: InteriorFrame, camera?: VisitCamera) => void;
   /** Ask for a frame: something the visit draws has changed. */
   wake: () => void;
   pickTrack: (key: string) => void;
   fitBand: (km: number) => void;
-  /** Put a stop for the belt on the zoom rail that opens a view of the game's own, or take it off again. */
-  beltStop: (open?: () => void) => void;
+  /** Put stops on the zoom rail that open a view of the game's own, or take them off again. */
+  railStops: (stops?: readonly RailStop[]) => void;
   session: () => ShipSession;
   berthing: { hold(): string | undefined; move(arm: Arm): void };
   /** What her game keeps, as of the deck's last reading. */
