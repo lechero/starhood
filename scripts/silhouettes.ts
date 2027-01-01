@@ -26,10 +26,12 @@ import { libraryHull } from '../src/engine/library-hulls';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from '../src/engine/mining-vessels';
 import { newSpeciesHulls } from '../src/engine/new-species-fleet';
 import { makeLark } from '../src/engine/uncharted/lark';
+import { navyGeometry } from '../src/engine/uncharted/navy-ships';
 import { makeWren } from '../src/engine/uncharted/wren';
 import { outlines as kept } from '../src/data/encyclopedia/outlines';
 import { displayDesign, registry, type Class } from '../src/lib/flight/registry';
 import { shipModel } from '../src/lib/flight/ship-model';
+import { navyIds } from '../src/lib/world/navy';
 
 type Way = (p: Vector3) => [across: number, up: number];
 const side: Way = (p) => [p.x, p.z];
@@ -212,6 +214,7 @@ await add('wren', () => {
   return root;
 });
 await add('lark', () => makeLark(skin).root);
+for (const id of navyIds) await add(id, () => new Mesh(navyGeometry(id)));
 for (const [name, geometry] of Object.entries({ kestrel: kestrelGeometry, mammoth: mammothGeometry, mite: miteGeometry }))
   await add(name, () => holding(geometry()));
 // A round stands upright in its own model, and flies nose first here.

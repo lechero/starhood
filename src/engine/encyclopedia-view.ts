@@ -9,7 +9,9 @@ import { planet, makeSun } from './ship-worlds';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
+import { navy, type NavyId } from '../lib/world/navy';
 import { larkMetres, makeLark } from './uncharted/lark';
+import { navyGeometry } from './uncharted/navy-ships';
 import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
 import { registryPaint } from './aurora/paint';
@@ -46,7 +48,7 @@ import { rounds } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/shell';
 import { workboatMetresPerUnit } from './docking';
 import { daylight } from './finish/daylight';
-import { finishMaterial } from './finish/finish';
+import { finishMaterial, type Finish } from './finish/finish';
 import { hollows } from './finish/hollows';
 
 export type Inspection = {
@@ -68,12 +70,29 @@ export type Inspection = {
   beside: string;
 };
 
+/** The Navy's models are in metres. It keeps its ships smooth and newly painted, and a black boat needs a shine to be seen. */
+const grey = (id: NavyId): Finish & { unit: number } => ({
+  metres: navy[id].metres,
+  unit: 1,
+  plated: 0.25,
+  open: 0.05,
+  worn: 0.12,
+  relief: 0.4,
+  lamps: 0.1,
+  gloss: id === 'barracuda' ? 0.6 : 0,
+});
+const isNavy = (model: Specimen): model is NavyId => model in navy;
 const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
 /** Length in meters, and how many modeling units go to a meter. */
-const sizes: Record<Exclude<Specimen, 'aurora'>, { metres: number; unit: number }> = {
+const sizes: Record<Exclude<Specimen, 'aurora'>, Finish & { unit: number }> = {
   petrel: { metres: lengthM.petrel, unit: 1 / petrelMetres },
   wren: { metres: wrenMetres, unit: 1 },
   lark: { metres: larkMetres, unit: 1 },
+  yorktown: grey('yorktown'),
+  tarawa: grey('tarawa'),
+  decatur: grey('decatur'),
+  barracuda: grey('barracuda'),
+  yellowjacket: grey('yellowjacket'),
   Cutter: boat(60),
   Hauler: boat(150),
   Tug: boat(30),
@@ -100,6 +119,8 @@ function specimen(model: Specimen) {
     root.add(wren.root);
   } else if (model === 'lark') {
     root.add(makeLark(skin).root);
+  } else if (isNavy(model)) {
+    root.add(new Mesh(navyGeometry(model), skin));
   } else {
     const geometry =
       model === 'aurora'
