@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
+import { lagrangePoints, voyageSol } from '../lib/flight/lagrange';
 import { J2000, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { FlightSimulation } from '../lib/flight/simulation';
@@ -104,4 +105,19 @@ it('meets the globe of a chart exactly where its orbits say the ground is', () =
       expect(mask.hides(along(1.07))).toBe(false);
       expect(mask.hides(along(-1.07))).toBe(true);
     }
+});
+
+it('hides nothing behind the buoy of a balance point, which has no globe', () => {
+  const sim = new FlightSimulation(voyageSol, 'earth', J2000);
+  const status = new OrbitalPorts(J2000).snapshot(new Navigation(sim, () => {}, false, undefined, true).snapshot());
+  for (const { id } of lagrangePoints) {
+    const scale = orbitScale(status, id);
+    const follow = { admiral: true, hullSize: 84, centerHost: true };
+    const frame = localFrame(status, 1440, 760, 1, 0.4, id, 0.6, scale, follow);
+    // Her marker is on the view, and big enough to cut a line that went behind it.
+    expect(frame.planets.find((p) => p.body.id === id)).toMatchObject({ visible: true });
+    const mask = globeMask(frame);
+    expect(mask.disc).toBeUndefined();
+    expect(mask.hides([0, 0, 0])).toBe(false);
+  }
 });

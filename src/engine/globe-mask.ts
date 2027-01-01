@@ -2,6 +2,7 @@
 // its world and then behind it, so the near half is drawn across the globe and
 // the far half goes down at the limb and comes up again on the other side.
 import type { Vec3 } from '../lib/astro/kepler';
+import { isLagrange } from '../lib/flight/lagrange';
 import { chartDepth } from './ship-solar';
 import type { localFrame } from './ship-local';
 
@@ -84,7 +85,9 @@ type MaskedFrame = Pick<ReturnType<typeof localFrame>, 'id' | 'planets' | 'proje
 /** The globe a chart is about, where it is on the view, and the chart's points with their depth against it. */
 export function globeMask(frame: MaskedFrame) {
   const host = frame.planets.find((p) => p.body.id === frame.id);
-  const disc: Disc | undefined = host?.visible ? { x: host.x, y: host.y, r: host.size } : undefined;
+  // A balance point has no globe. Its buoy is open, and hides nothing.
+  const disc: Disc | undefined =
+    host?.visible && !isLagrange(host.body) ? { x: host.x, y: host.y, r: host.size } : undefined;
   const away = chartDepth(frame.angle, frame.polar);
   const place = (v: Vec3): Placed => {
     const { x, y } = frame.project(v);
