@@ -1,11 +1,12 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh,
-  Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
+  Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, Quaternion, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { TAU } from '~/lib/astro/constants';
-import { PAD, rockForm, roomScale, type RockForm, type V3 } from '~/lib/uncharted/rock-form';
+import { groundUnder, rockForm, roomScale, type RockForm } from '~/lib/uncharted/rock-form';
 import { rockInks } from '~/lib/uncharted/rock-look';
 import { docks, type SiteLook, type SiteShot } from '~/lib/uncharted/rock-site';
+import { groundOf } from '~/lib/uncharted/rock-veins';
 import { regions, type Rock } from '~/lib/uncharted/rocks';
 import type { RoomId } from '~/lib/uncharted/types';
 import { livingSol } from '~/lib/world/system';
@@ -17,8 +18,10 @@ import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { handheld } from '../turns';
+import { makeLanders } from './landers';
+import { clamp, ease, groundMesh } from './rock-ground';
 import { makeCut, makePods, makeRig, makeRoom, makeTug, PODS, stand, type RoomModel } from './rock-works';
-import { makeScouts, scanShader, type ScanUniforms } from './scouts';
+import { makeScouts } from './scouts';
 import { makeWren } from './wren';
 
 // Her rock in the main view, in metres: the lump itself under its own sky, the
@@ -26,83 +29,16 @@ import { makeWren } from './wren';
 // renderer, and stands on the rock: the sun, the stars and the world go round.
 
 /** Where the sun and the world stand when the light is good, and what the sky turns about. */
-const SUN = new Vector3(-0.84, -0.34, 0.42).normalize(),
+const UP = new Vector3(0, 0, 1),
+  SUN = new Vector3(-0.84, -0.34, 0.42).normalize(),
   WORLD = new Vector3(0.2, 0.95, 0.19).normalize(),
   // Where she lies with us aboard: behind whoever looks at the rock first.
   SHIP = new Vector3(-0.5, -0.82, 0.28).normalize(),
   AXLE = new Vector3(0.12, 0.74, 0.66).normalize();
 const FOV = 42;
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-const ease = (t: number) => t * t * (3 - 2 * t);
 
-// ── The ground ─────────────────────────────────────────────────────────
+// ── Loose stones ───────────────────────────────────────────────────────
 
-function groundMesh(rock: Rock, form: RockForm, detail: number, scan: ScanUniforms) {
-  // One ball of triangles, its corners shared, and closer together on top where people work.
-  const ball = new IcosahedronGeometry(1, detail).attributes.position;
-  const index: number[] = [], known = new Map<string, number>(), xyz: number[] = [], rgb: number[] = [];
-  const base = new Color(rockInks[rock.cls].rock), edge = new Color(rockInks[rock.cls].edge), tone = new Color();
-  for (let i = 0; i < ball.count; i++) {
-    const d: V3 = [ball.getX(i), ball.getY(i), ball.getZ(i)];
-    const key = d.map((v) => Math.round(v * 1e4)).join();
-    let at = known.get(key);
-    if (at === undefined) {
-      known.set(key, (at = xyz.length / 3));
-      const polar = Math.acos(clamp(d[2], -1, 1)), close = Math.PI * (polar / Math.PI) ** 1.4, flat = Math.hypot(d[0], d[1]) || 1;
-      const p = form.at((d[0] / flat) * Math.sin(close), (d[1] / flat) * Math.sin(close), Math.cos(close));
-      xyz.push(...p);
-      // Ground that was worked is paler: dust off the drill.
-      const worn = 1 - ease(clamp((Math.hypot(p[0], p[1]) - PAD * 0.7) / (PAD * 0.8), 0, 1));
-      tone.copy(base).lerp(edge, p[2] > 0 ? 0.18 * worn : 0);
-      rgb.push(tone.r, tone.g, tone.b);
-    }
-    index.push(at);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(xyz), 3));
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(rgb), 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return new Mesh(geometry, stone(rock, scan));
-}
-/** Rock with grit, pits and veins down to a hand’s breadth, so the corners of the mesh never show. */
-function stone(rock: Pick<Rock, 'cls'>, scan: ScanUniforms) {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: rock.cls === 'M' ? 0.62 : 0.96, metalness: rock.cls === 'M' ? 0.34 : 0.02 });
-  const vein = { C: '0.10', S: '0.16', M: '0.22', V: '0.30' }[rock.cls];
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, scan);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;' + scanShader.vertexHead)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;' + scanShader.vertex);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vRock;
-        ${scanShader.head}
-        float rHash(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
-        float rNoise(vec3 p){
-          vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 d=vec2(1.,0.);
-          return mix(mix(mix(rHash(i),rHash(i+d.xyy),f.x),mix(rHash(i+d.yxy),rHash(i+d.xxy),f.x),f.y),
-            mix(mix(rHash(i+d.yyx),rHash(i+d.xyx),f.x),mix(rHash(i+d.yxx),rHash(i+1.),f.x),f.y),f.z);
-        }
-        float rPit(vec3 p){ float n=rNoise(p); return smoothstep(.62,.82,n); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float broad=rNoise(vRock*.028+7.), mid=rNoise(vRock*.11), fine=rNoise(vRock*.55), grit=rNoise(vRock*2.3);
-        float seam=smoothstep(.06,.0,abs(rNoise(vRock*.034+31.)-.5));
-        diffuseColor.rgb*=.5+.72*broad+.3*mid+.26*fine+.2*grit;
-        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.9+.02,seam*${vein}*2.);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + scanShader.light)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {
-          float far=length(vViewPosition);
-          float h=3.4*mid-1.7*rPit(vRock*.07+3.)+(.62*fine-.34*rPit(vRock*.31))*(1.-smoothstep(260.,900.,far))+.11*grit*(1.-smoothstep(70.,260.,far));
-          vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
-          vec3 r1=cross(sy,normal), r2=cross(normal,sx);
-          float det=dot(sx,r1);
-          vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
-          normal=normalize(abs(det)*normal-g);
-        }`);
-  };
-  return material;
-}
 function stones(form: RockForm, rock: Rock, material: MeshStandardMaterial) {
   const mesh = new InstancedMesh(new IcosahedronGeometry(1, 2), material, form.stones.length);
   const shape = mesh.geometry.attributes.position;
@@ -208,12 +144,15 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   let shot = '', range = 0, swing = 0, turned = 0, clock = 0, run = 0, skipping: { turns: number } | undefined, last = 0;
   /** The way a camera looks at a place from outside. */
   const bearing = (p: Vector3) => Math.atan2(p.x, -p.y);
+  /** The drone the camera stands beside, which way is up there, and how far the camera has leaned that way. */
+  let watched: ReturnType<ReturnType<typeof makeLanders>['facing']> | undefined;
+  const upright = new Quaternion(), lean = new Quaternion(), back_ = new Quaternion(), aim = new Matrix4();
   const was = new Vector3(), pivot = new Vector3(), target = new Vector3(), toSun = new Vector3(), toWorld = new Vector3(), v = new Vector3(), w = new Vector3();
 
   function build(rock: Rock) {
     const form = rockForm(rock), root = new Group();
-    const scouts = makeScouts(form, dot);
-    const ground = groundMesh(rock, form, light ? 34 : 54, scouts.scan);
+    const scouts = makeScouts(form, dot), landers = makeLanders(form, groundOf(rock).signs.map((s) => s.way), dot);
+    const ground = groundMesh(rock, form, light ? 34 : 54, scouts.scan, landers.echo);
     ground.receiveShadow = ground.castShadow = true;
     const loose = stones(form, rock, ground.material);
     const top = new Group();
@@ -226,17 +165,18 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const dust = makeDust(light ? 260 : 620, rockInks[rock.cls].edge), spray = makeDust(light ? 220 : 480, rockInks[rock.cls].edge);
     top.add(rig.root, pods, dust.points);
     cut.root.add(spray.points);
-    root.add(ground, loose, top, cut.root, wren.root, scouts.root);
+    root.add(ground, loose, top, cut.root, wren.root, scouts.root, landers.root);
     scene.add(root);
     const scale = roomScale(rock.metres);
     return {
-      rock, form, root, rig, pods, cut, wren, scouts, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
+      rock, form, root, rig, pods, cut, wren, scouts, landers, out: clock, dust, spray, scale, tug: undefined as (ReturnType<typeof makeTug> & { flare: Sprite }) | undefined, rooms: new Map<RoomId, RoomModel & { lit: number }>(),
       dispose() {
         for (const room of this.rooms.values()) disposeModel(room.root);
         wren.root.removeFromParent();
         wren.dispose();
         skin.dispose();
         scouts.dispose();
+        landers.dispose();
         this.tug?.flare.material.dispose();
         pods.dispose();
         loose.dispose();
@@ -250,9 +190,18 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
   }
   /** What the camera looks at, from where and from how far. */
   function frame(s: NonNullable<typeof site>, to: SiteShot, bare: boolean) {
+    upright.identity();
     if (to === 'rock') return { at: target.set(0, 0, s.form.half[2] * 0.12), az: -0.42, polar: 1.3, range: s.rock.metres * 1.5 };
     // Beside a scout and a little behind her, with the ground she scans beyond.
     if (to === 'scouts') return { at: target.copy(s.scouts.first), az: bearing(s.scouts.first) + 0.62, polar: 1.16, range: 21 };
+    if (to === 'drones') {
+      // The one in the best light when we come to look, seen from the ground beside it. Up is what is up for the drone.
+      if (watched?.on === undefined || shot !== to) watched = s.landers.facing(toSun);
+      if (!watched) return { at: target.set(0, 0, s.form.half[2] * 0.12), az: -0.42, polar: 1.3, range: s.rock.metres * 1.5 };
+      upright.setFromUnitVectors(UP, watched.up);
+      v.copy(toSun).applyQuaternion(back_.copy(upright).invert());
+      return { at: target.copy(watched.at).addScaledVector(watched.up, 1.35), az: bearing(v) + 0.75, polar: 1.08, range: 13 };
+    }
     // A Wren on bare ground is smaller than a rig.
     if (bare && to === 'works') return { at: target.set(0, 0, s.form.top + 7), az: -0.45, polar: 1.4, range: 62 };
     if (to === 'works' || to === 'shaft') return { at: target.set(0, 0, s.form.top + 17), az: to === 'works' ? -0.3 : 0.34, polar: 1.43, range: to === 'works' ? 92 : 78 };
@@ -392,6 +341,8 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     // ── The scouts: out from the ship when we come to a rock, and round it for as long as we look ──
     was.copy(s.scouts.first);
     s.scouts.fly(clock - s.out, SHIP, reduced);
+    // The drones on the ground, each on a sign of its own.
+    s.landers.stand(look.drones?.spots, clock, SHIP, reduced, (look.drones?.share ?? 0) > 0.05);
 
     // ── The camera ──
     const to = frame(s, picture.shot, !look.rig);
@@ -412,6 +363,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
         input.setAngles(to.az, to.polar);
         input.setDistance(shot || reduced ? 1 : 1.5);
         pivot.copy(to.at);
+        lean.copy(upright);
         range = to.range;
       } else input.turnTo(to.az, to.polar);
       input.zoomTo(1);
@@ -424,6 +376,7 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const settling = Math.abs(range - to.range) > 0.05 || pivot.distanceToSquared(to.at) > 0.01;
     range += (to.range - range) * glide;
     pivot.lerp(to.at, glide);
+    lean.slerp(upright, glide);
     const moving = input.update(reduced ? 10 : dt);
     // The rig fits into what is left of the screen, however narrow it is.
     const clear = picture.clear, free = Math.max(0.3 * rect.height, rect.height - clear.top - clear.bottom);
@@ -431,11 +384,16 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     camera.aspect = aspect;
     const fit = Math.max(tall, (picture.shot === 'rock' ? 0.96 : 0.86) / aspect);
     const distance = range * input.distance * fit;
-    shipOrbit(input.azimuth + swing, input.polar, camera.quaternion);
+    shipOrbit(input.azimuth + swing, input.polar, camera.quaternion).premultiply(lean);
     camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
     // Never inside the rock.
-    const out = camera.position.length(), ground = Math.hypot(...form.at(camera.position.x, camera.position.y, camera.position.z));
-    if (out < ground + 5) camera.position.multiplyScalar((ground + 5) / out);
+    const out = camera.position.length(), ground = groundUnder(form, camera.position.x, camera.position.y, camera.position.z);
+    const over = picture.shot === 'drones' ? 2.5 : 5;
+    if (out < ground + over) {
+      camera.position.multiplyScalar((ground + over) / out);
+      // Lifted over a lump, it still looks at the drone.
+      if (watched && picture.shot === 'drones') camera.quaternion.setFromRotationMatrix(aim.lookAt(camera.position, pivot, v.copy(UP).applyQuaternion(lean)));
+    }
     camera.near = clamp(distance * 0.02, 0.8, 12);
     const shift = (clear.bottom - clear.top) / 2;
     if (Math.abs(shift) > 1) camera.setViewOffset(rect.width, rect.height, 0, shift, rect.width, rect.height);
@@ -443,6 +401,9 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     s.scouts.shine(camera.position, (2 * Math.tan((FOV * Math.PI) / 360)) / rect.height);
+    s.landers.shine(camera.position, (2 * Math.tan((FOV * Math.PI) / 360)) / rect.height);
+    // Close to the ground a ring is a line that runs by, and not a flash over the whole picture.
+    s.landers.echo.ringScale.value = clamp(camera.position.distanceTo(pivot) / s.landers.echo.reach.value, 0.04, 1);
     heavens.position.copy(camera.position);
     heavens.updateMatrixWorld();
     w.copy(toSun).negate();
@@ -460,8 +421,14 @@ export function rockView(el: HTMLElement, read: () => RockPicture | undefined, w
     const dark = 1 - day;
     lamps[0].position.set(3, -13, form.top + 17);
     lamps[0].intensity = look.rig >= 1 ? 260 + 1100 * dark : raising ? 1300 * dark : craft ? 620 * dark : 0;
-    const beside: RoomId | undefined = cut?.id ?? (picture.shot !== 'rock' && picture.shot !== 'works' && picture.shot !== 'scouts' ? picture.shot : look.open.at(-1));
-    if (beside) {
+    const beside: RoomId | undefined = cut?.id ?? (picture.shot !== 'rock' && picture.shot !== 'works' && picture.shot !== 'scouts' && picture.shot !== 'drones' ? picture.shot : look.open.at(-1));
+    const post = picture.shot === 'drones' ? watched : undefined;
+    if (post) {
+      // Its own lamp, on a mast nobody sees.
+      lamps[1].position.copy(post.at).addScaledVector(post.up, 7).addScaledVector(w.copy(camera.position).sub(post.at).normalize(), 6);
+      lamps[1].color.setHex(0xffe2b8);
+      lamps[1].intensity = 34 + 90 * (1 - clamp(post.up.dot(toSun) * 3, 0, 1));
+    } else if (beside) {
       const { at, out: way } = form.door(beside);
       lamps[1].position.set(at[0] + way[0] * 13, at[1] + way[1] * 13, at[2] + way[2] * 13 + 4);
       lamps[1].color.setHex(cut ? 0xffd08a : beside === 'quarters' ? 0xffc98a : beside === 'dock' || beside === 'vault' ? 0xffa53a : 0x8fe2ff);

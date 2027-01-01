@@ -11,6 +11,7 @@ import { berthFee, mouths } from './harbour';
 import { book, note, OPENING_PURSE } from './money';
 import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
+import { dronesHome, dronesOut, settleDrones } from './soundings';
 import { moorPartners, partnersCastOff, partnersDue } from './partners';
 import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
 import { beginHunt, endAtPort, playHunt, STEP as HUNT_STEP } from './hunt';
@@ -127,6 +128,8 @@ export function castOffHold(game: Game): string | undefined {
     return 'Her hull is at ' + game.hull + ' points. A yard must see her before she casts off.';
   const away = game.craft.find((c) => c.away);
   if (away) return away.name + ' is out at ' + (away.away!.task ? errandName(away.away!) : 'a claim') + '. Recall it first.';
+  const drones = dronesOut(game);
+  if (drones) return 'The drones are down on ' + errandName({ site: drones.rock }) + '. Call them in first.';
 }
 /** Time still to go: never less than it takes, and to a tenth where an hour would say too much. */
 export const hoursLeft = (seconds: number) => {
@@ -237,7 +240,7 @@ function castOff(game: Game): Game {
     next = partnersCastOff(next);
   }
   return {
-    ...next,
+    ...dronesHome(next),
     call: undefined,
     busy: undefined,
     craft: next.craft.map((c) => (c.away ? { ...c, away: undefined } : c)),
@@ -304,6 +307,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||
+    (dronesOut(game)?.until ?? Infinity) <= facts.elapsed ||
     game.deeds.some((d) => (cutting(d)?.ready ?? Infinity) <= facts.elapsed ||
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     tugDue(game, facts.elapsed) ||
@@ -337,7 +341,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);
   next = settleShuttle(next);
-  next = settleErrands(settleDigs(next));
+  next = settleDrones(settleErrands(settleDigs(next)));
   // Outposts dig while she is away, and jumpers come for what they dug.
   if (next.deeds.some((d) => d.outpost) || next.jumps?.some((j) => !j.end)) next = settleOutposts(next);
   if (!inPort && !facts.withShip) next = underWay(next, facts.au, facts.transfer);

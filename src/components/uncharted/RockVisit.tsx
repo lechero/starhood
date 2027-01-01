@@ -4,6 +4,7 @@ import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { RockStage } from '~/engine/uncharted/rock-view';
 import { siteAlt, siteLook, siteShot, siteWords, visitHold, type SiteShot } from '~/lib/uncharted/rock-site';
 import { siteOf } from '~/lib/uncharted/claims';
+import { deskRocks } from '~/lib/uncharted/prospect-desk';
 import { rooms } from '~/lib/uncharted/rooms';
 import type { RoomId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
@@ -36,7 +37,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   /** What the captain asked to see, and the work it was asked beside: new work has the camera again. */
   const [asked, setAsked] = createSignal<{ shot: SiteShot; beside: string }>();
   const look = createMemo(() => siteLook(game(), props.id, now())!);
-  const work = () => look().cutting?.id ?? (look().craft ? 'craft' : look().rig > 0 && look().rig < 1 ? 'rig' : '');
+  const work = () => look().cutting?.id ?? (look().craft ? 'craft' : look().rig > 0 && look().rig < 1 ? 'rig' : look().drones ? 'drones' : '');
   const shot = createMemo((): SiteShot => {
     const a = asked();
     return a && a.beside === work() ? a.shot : siteShot(look());
@@ -44,6 +45,7 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
   const shots = createMemo((): { key: SiteShot; name: string }[] => [
     { key: 'rock', name: 'Rock' },
     { key: 'scouts', name: 'Scouts' },
+    ...(look().drones ? [{ key: 'drones' as const, name: 'Drones' }] : []),
     ...(look().rig > 0 || look().craft ? [{ key: 'works' as const, name: look().rig > 0 ? 'Rig' : look().craft!.name }] : []),
     ...[...look().open, ...(look().cutting ? [look().cutting!.id] : [])].map((room: RoomId) => ({ key: room, name: rooms[room].name.replace(' room', '') })),
   ]);
@@ -54,6 +56,8 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
     return mine().length > 1 || (mine().length && at < 0) ? mine()[(at + 1) % mine().length] : undefined;
   });
   const leave = () => props.ui.visit(undefined);
+  /** A rock nobody has filed has more to tell. */
+  const open = createMemo(() => deskRocks(game()).some((find) => find.id === props.id));
   const see = (key: SiteShot) => { setAsked({ shot: key, beside: work() }); };
   // A room that opens is looked at until there is other work, or the captain looks elsewhere: its lights come on.
   let lit: number | undefined;
@@ -137,8 +141,11 @@ function Stage(props: { id: string; deck: DeckFrame; ui: Ui }) {
             props.ui.setBoard('belt');
           }}>Belt</button>
         </header>
-        <Show when={shots().length > 1 || after()}>
+        <Show when={shots().length > 1 || after() || open()}>
           <div class="uc-visit-row">
+            <Show when={open()}>
+              <button class="uc-visit-desk" onClick={() => props.ui.setProspect(props.id)}><Icon name="lander" size={18} />Prospect</button>
+            </Show>
             <Show when={after()}>{(site) =>
               <button class="uc-visit-next" title={'To ' + siteOf(site())!.name + ' · N'} aria-label={'Next rock: ' + siteOf(site())!.name} onClick={() => props.ui.visit(site())}>
                 {mine().indexOf(props.id) + 1 || '–'} / {mine().length}<span aria-hidden="true">›</span>

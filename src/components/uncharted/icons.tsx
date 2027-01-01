@@ -48,6 +48,14 @@ const drawn = {
   /** Two sliders. */
   settings: 'M4 8h8m5 0h3M14.500 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5ZM4 16h3m5 0h8M9.500 13.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z',
   raider: 'M12 3 4 9l3 9 5 3 5-3 3-9-8-6Zm-3 8 2 1.500M15 11l-2 1.500M10 16h4',
+  /** What the scouts mark on a rock: a drop over a wave, an ingot, a weight that pulls down, and bands of rock. */
+  water: 'M12 3c2.800 3.500 4.500 5.800 4.500 8.200a4.500 4.500 0 0 1-9 0C7.500 8.800 9.200 6.500 12 3ZM3.500 20c1.400-1.300 2.800-1.300 4.250 0s2.800 1.300 4.250 0 2.800-1.300 4.250 0 2.800 1.300 4.250 0',
+  metal: 'M8 6.500h8l1.500 4.500h-11L8 6.500ZM4.500 13h6.500l1 5h-9l1.500-5Zm8.500 0h6.500l1.500 5h-9',
+  heavy: 'M7 10h10l2.500 10.500h-15L7 10Zm2-.200a3 3 0 1 1 6 0M12 12.500v5m-2.200-2 2.200 2.200 2.200-2.200',
+  layers: 'M3.500 8 20.500 4M3.500 12.500l17-4M3.500 17l17-4M3.500 21l17-4M10 6.500v4m5 1.300v4M8 16v4',
+  /** A drone on its feet, and what it listens to. */
+  lander: 'M7.500 8h9v5h-9V8Zm2 0a2.500 2.500 0 0 1 5 0M12 5.500v-3M8.500 13 5 20.500M3.500 20.500h3M15.500 13l3.500 7.500m-1.500 0h3M12 13v8',
+  echo: 'M2.500 12H7l1.800-5.500 3.200 12 2.600-9.500 1.600 3h5.300',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;

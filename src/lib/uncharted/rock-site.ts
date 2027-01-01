@@ -4,6 +4,7 @@ import { siteOf } from './claims';
 import { findsAt, findWord } from './prospecting';
 import { regions, rockOf, spinWords, type Rock } from './rocks';
 import { cutting, RIG_HOURS, rooms } from './rooms';
+import { dronesOut } from './soundings';
 import { DAY, HOUR, type Deed, type Game, type RoomId } from './types';
 
 // A rock near the port as the main view draws it: what stands on it, what is
@@ -24,6 +25,8 @@ export interface SiteLook {
   cutting?: { id: RoomId; share: number };
   /** A craft of ours at work on it: how far through its trip, and how long a trip is. */
   craft?: { name: string; task: 'core' | 'dig'; share: number; hours: number };
+  /** The prospector drones on it: the signs they stand on, and how far through the hours they listen. */
+  drones?: { spots: number[]; share: number; hours: number };
   /** The tug on the ore run while she is in sight: coming down, loading or going up, and how far along. */
   tug?: TugLook;
 }
@@ -76,6 +79,7 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
   const craft = game.craft.find((c) => c.away?.site === id && c.away.task !== 'survey');
   const stands = !!o && o.ready <= now;
   const tug = deed && tugAt(deed, now);
+  const out = dronesOut(game);
   return {
     rock,
     rig: !o ? 0 : Math.max(0.001, share(now, o.ready - RIG_HOURS * HOUR, o.ready)),
@@ -88,16 +92,17 @@ export function siteLook(game: Game, id: string, now = game.at): SiteLook | unde
       name: craft.name, task: craft.away.task === 'core' ? 'core' : 'dig', share: share(now, craft.away.since, craft.away.until),
       hours: (craft.away.until - craft.away.since) / HOUR,
     },
+    ...(out?.rock === id ? { drones: { spots: out.spots, share: share(now, out.since, out.until), hours: (out.until - out.since) / HOUR } } : {}),
     tug: tug && tug.does !== 'away' && stands ? { name: tugName(id), does: tug.does, share: tug.share, pods: tug.does === 'comes' ? 0 : Math.min(tugLoad(deed!), tug.does === 'goes' ? o!.tug!.pods || tugLoad(deed!) : Math.floor(store!.pods)) } : undefined,
   };
 }
 
 /** A craft that digs loads at the dock, where there is one. */
 export const docks = (look: SiteLook) => look.craft?.task === 'dig' && look.open.includes('dock');
-/** What the camera is turned to: one of the scouts that go round the rock, the ground where the work is, or a room on its face. */
-export type SiteShot = 'rock' | 'scouts' | 'works' | RoomId;
+/** What the camera is turned to: one of the scouts that go round the rock, a drone that listens on it, the ground where the work is, or a room on its face. */
+export type SiteShot = 'rock' | 'scouts' | 'drones' | 'works' | RoomId;
 export const siteShot = (look: SiteLook): SiteShot =>
-  look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.rig > 0 || look.craft ? 'works' : 'rock';
+  look.cutting ? look.cutting.id : docks(look) ? 'dock' : look.rig > 0 || look.craft ? 'works' : look.drones ? 'drones' : 'rock';
 
 /** One line on what is going on there. */
 export function siteWords(game: Game, look: SiteLook, now = game.at): string {
@@ -115,6 +120,7 @@ export function siteWords(game: Game, look: SiteLook, now = game.at): string {
   if (look.store) return deed!.state === 'empty' ? (look.rock.solid ? 'The seam is dug out · a shaft reaches deep ore' : 'Worked out')
     : !look.drilling ? 'The store is full · ' + look.pods + ' pods'
     : (isDeep(game, deed!) ? 'Deep ore · ' + paceWords(game, deed!) : 'The drill is running') + ' · ' + look.pods + ' of ' + look.store + (isDeep(game, deed!) ? ' in store' : ' pods in store');
+  if (look.drones) return 'The drones are listening · back in ' + hoursLeft(dronesOut(game)!.until - now);
   const find = findsAt(game, game.world).find((f) => f.id === look.rock.id);
   return find ? findWord(game, find) : look.rock.metres + ' m across · one turn in ' + spinWords(look.rock.spin);
 }
@@ -126,6 +132,7 @@ export function siteAlt(look: SiteLook) {
     (!look.rig ? 'Nothing stands on it.' : look.rig < 1 ? 'A rig is going up.' : 'A rig stands on it.') +
     (names.length ? ' Lights are on in the ' + names.join(', ') + '.' : '') +
     (look.craft ? ' ' + look.craft.name + ' is at work.' : '') +
+    (look.drones ? ' Prospector drones stand on it and listen.' : '') +
     (look.tug ? ' ' + look.tug.name + ', the tug, ' + { comes: 'comes down.', loads: 'stands loading.', goes: 'goes up with ore.' }[look.tug.does] : '');
 }
 
