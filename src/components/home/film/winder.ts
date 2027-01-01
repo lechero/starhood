@@ -37,7 +37,9 @@ export function wind(reel: Reel) {
   const distance = reel.bar.querySelector('[data-distance]')!.firstChild as Text,
     delay = reel.bar.querySelector('[data-delay]')!.firstChild as Text,
     stops = [...reel.bar.querySelectorAll('a[href^="#"]')],
-    star = reel.finale.querySelector('.vm-star')!;
+    star = reel.finale.querySelector('.vm-star')!,
+    berth = reel.finale.querySelector('.vm-berth')!,
+    play = reel.finale.querySelector('.vm-play')!;
   let film: Film | undefined,
     asked = false,
     gone = false,
@@ -45,6 +47,7 @@ export function wind(reel: Reel) {
     last = 0,
     anchors: Anchor[] = [],
     beat = -1,
+    boxed = -1,
     speed = 0,
     stop = -1;
 
@@ -84,7 +87,8 @@ export function wind(reel: Reel) {
 
   function measure() {
     const top = (element: Element) => element.getBoundingClientRect().top + window.scrollY;
-    const view = window.innerHeight,
+    // The window as it is without the bars of a phone's browser. Those come and go, and the film must not jump.
+    const view = reel.canvas.clientHeight || window.innerHeight,
       hero = reel.curtain.parentElement!;
     const next: Anchor[] = [
       [0, 0],
@@ -95,8 +99,9 @@ export function wind(reel: Reel) {
       next.push([y, chapters[i].beat], [y + chapter.offsetHeight - view, chapters[i].beat + 1]);
     });
     const end = top(reel.finale) + reel.finale.offsetHeight - view;
-    // The badge stands still for a moment before the page ends.
-    next.push([end - view * 0.45, LAST]);
+    // First the badge comes together, then she comes in. She lies still for a moment before the page ends.
+    next.push([top(reel.finale) + (end - top(reel.finale)) * 0.44, 10], [end - view * 0.3, LAST]);
+    boxed = -1;
     anchors = next;
     film?.resize();
     wake();
@@ -105,6 +110,7 @@ export function wind(reel: Reel) {
   function words() {
     const lift = smooth(0, 1, beat) * 0.5 + part(beat) * 0.5;
     for (const piece of lifted) put(piece, '--lift', lift);
+    reel.curtain.classList.toggle('vm-lifting', beat > 0 && beat <= 0.45);
     reel.curtain.classList.toggle('vm-away', beat > 0.45);
     reel.curtain.classList.toggle('vm-gone', beat > 1.02);
     pages.forEach(({ chapter, shade, view, story, kicker, tale, words }, i) => {
@@ -148,6 +154,27 @@ export function wind(reel: Reel) {
 
   function badge() {
     if (!film) return;
+    // Where the last picture has its badge, and room for the ship.
+    if (beat > 9.4 && boxed !== window.scrollY) {
+      boxed = window.scrollY;
+      const box = star.getBoundingClientRect(),
+        room = berth.getBoundingClientRect(),
+        x = reel.canvas.clientWidth / 2,
+        y = reel.canvas.clientHeight / 2;
+      film.stage({
+        star: {
+          x: box.left + box.width * STAR.x - x,
+          y: box.top + box.height * STAR.y - y,
+          scale: box.width / 244,
+        },
+        berth: {
+          x: room.left + room.width / 2 - x,
+          y: room.top + room.height / 2 - y,
+          wide: room.width,
+          high: room.height,
+        },
+      });
+    }
     const show = smooth(9.04, 9.26, beat) * (1 - smooth(9.93, 9.99, beat));
     if (!show) return film.orbits(0, 0, 1, 0, 1);
     // From one grain of the Belt back to the whole badge.
@@ -270,6 +297,9 @@ export function wind(reel: Reel) {
     else if (reel.finale.contains(to) && !reel.finale.classList.contains('vm-landed'))
       window.scrollTo(0, anchors[anchors.length - 1][0] + 2);
   };
+  const onEager = (event: Event) => film?.eager(event.type === 'pointerenter' || event.type === 'focus');
+  const EAGER = ['pointerenter', 'pointerleave', 'focus', 'blur'];
+  for (const type of EAGER) play.addEventListener(type, onEager);
   const onHide = () => {
     last = 0;
     wake();
@@ -301,6 +331,7 @@ export function wind(reel: Reel) {
       window.removeEventListener('resize', measure);
       window.removeEventListener('pointermove', onLean);
       root.removeEventListener('focusin', onFocus);
+      for (const type of EAGER) play.removeEventListener(type, onEager);
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener(LEAVING, rest);
       for (const [element, known] of written) for (const name in known) element.style.removeProperty(name);

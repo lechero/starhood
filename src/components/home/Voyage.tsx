@@ -137,6 +137,17 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
               Play Uncharted <Glyph name="right" size={22} />
             </a>
           </div>
+          {/* The film brings the ship here itself. Without it, this is a picture of that. */}
+          <div class="vm-berth">
+            <img
+              src="/windfall-home.webp"
+              width="1800"
+              height="528"
+              alt={`${magpie.name} in orbit over the Earth`}
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
           <a class="vm-credits" href="/worlds/credits.txt" target="_blank" rel="noopener">
             Map credits
           </a>

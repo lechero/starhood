@@ -45,11 +45,19 @@ export function readyToLaunch(address: string, cover: HTMLElement) {
       idle(() => {
         if (gone || document.hidden || !roomy()) return;
         fetchPage(address, () => gone)
+          .then(still)
           .then(() => (gone ? undefined : import('~/engine/uncharted/ahead')))
           .catch(() => {});
       }),
     3600,
   );
+  // Unpacking the game takes a phone a moment, and nobody should feel that under a finger that scrolls.
+  let scrolled = 0;
+  const onScroll = () => (scrolled = performance.now());
+  window.addEventListener('scroll', onScroll, { passive: true });
+  const still = async () => {
+    while (!gone && performance.now() - scrolled < 1500) await new Promise((go) => setTimeout(go, 400));
+  };
   let back = 0;
   const leave = (event: MouseEvent) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -64,6 +72,7 @@ export function readyToLaunch(address: string, cover: HTMLElement) {
   document.addEventListener('click', leave, true);
   return () => {
     gone = true;
+    window.removeEventListener('scroll', onScroll);
     clearTimeout(later);
     clearTimeout(back);
     document.removeEventListener('click', leave, true);

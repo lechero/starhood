@@ -194,6 +194,9 @@
 .vm-finale h2 { margin-top: clamp(16px, 3svh, 34px); }
 .vm-finale p { margin: 16px 0 clamp(22px, 3.6svh, 40px); font-size: clamp(16px, 2.1svh, 21px); line-height: 1.45; color: #c3d1e2; text-wrap: balance; }
 .vm-finale p span { display: inline-block; }
+.vm-berth { align-self: stretch; margin: 14px -18px 0; }
+.vm-berth img { display: block; width: 100%; height: clamp(220px, min(60vw, 46svh), 528px); object-fit: cover; object-position: 48% 50%; mask-image: linear-gradient(transparent, black 30%, black 78%, transparent); }
+.vm-filming .vm-berth img { display: none; }
 .vm-credits { display: inline-flex; align-items: center; min-height: 44px; margin-top: 22px; font-size: 13px; color: #8fa3bd; }
 .vm-credits:hover { color: var(--color-accent); }
 .vm-bar { display: none; }
@@ -223,20 +226,23 @@
 .vm-filming .vm-curtain::before, .vm-filming .vm-curtain::after { --lift: inherit; }
 /* The dock sinks, and comes nearer as it does. */
 .vm-filming .vm-highport {
-  bottom: 0;
+  /* The bars of a phone's browser go away while the page scrolls. The dock and its shade reach to the end of the window that is there then. */
+  bottom: calc(100svh - 100lvh);
   height: 100lvh;
   transform-origin: 50% 80%;
   transform: translateY(calc(9% + var(--lift, 0) * 96%)) scale(calc(1 + var(--lift, 0) * .5));
   will-change: transform;
 }
 .vm-filming .vm-gone { visibility: hidden; }
-.vm-filming .vm-curtain::after { opacity: calc(1 - var(--lift, 0) * 2.4); }
+.vm-filming .vm-curtain::after { bottom: calc(100svh - 100lvh - 1px); height: calc(18% + 100lvh - 100svh); opacity: calc(1 - var(--lift, 0) * 2.4); }
 .vm-filming .vm-horizon { opacity: calc(1 - var(--lift, 0) * 6); }
 /* The title comes at the reader and goes by on both sides. */
+/* A filter would be worked out again at every size. */
+.vm-filming .vm-star { filter: none; background: radial-gradient(closest-side, #ffbd5b12, transparent); }
 .vm-filming .vm-star { scale: calc(1 + var(--lift, 0) * var(--lift, 0) * 26); opacity: calc(1.5 - var(--lift, 0) * 3.4); }
 .vm-filming .vm-launch h1 { scale: calc(1 + var(--lift, 0) * var(--lift, 0) * 9); opacity: calc(1.7 - var(--lift, 0) * 3); translate: 0 calc(var(--lift, 0) * 9svh); }
 .vm-filming .vm-launch .vm-letter { translate: calc((var(--n) - 4) * var(--lift, 0) * 24px) calc(var(--lift, 0) * var(--lift, 0) * (var(--n) - 3) * (var(--n) - 5) * 3px); }
-.vm-filming .vm-launch > :is(p, .vm-go) { translate: 0 calc(var(--lift, 0) * -26svh); }
+.vm-filming .vm-launch > :is(p, .vm-go) { translate: 0 calc(var(--lift, 0) * 20svh); }
 .vm-filming .vm-launch > p { opacity: calc(1 - var(--lift, 0) * 5); }
 .vm-filming .vm-launch > .vm-go { opacity: calc(1.2 - var(--lift, 0) * 5); }
 
@@ -317,12 +323,16 @@
 .vm-filming :is(.vm-at-cradles, .vm-at-bridge) span { bottom: auto; top: calc(var(--long, 92px) + 6px); }
 
 /* The end: the camera draws back until the orbits are the badge. */
-.vm-filming .vm-finale { z-index: 1; height: 270lvh; padding: 0; pointer-events: none; }
-.vm-filming .vm-badge { position: sticky; top: 0; height: 100svh; justify-content: center; }
+.vm-filming .vm-finale { z-index: 1; height: 385lvh; padding: 0; pointer-events: none; }
+.vm-filming .vm-badge { position: sticky; top: 0; height: 100svh; padding: clamp(26px, 7svh, 84px) 18px 0; }
+.vm-filming .vm-finale .vm-star { width: clamp(150px, 27svh, 300px); }
+/* The room for Windfall. She is in the film behind the page, and as big as this. */
+.vm-filming .vm-berth { flex: 1; align-self: center; width: min(760px, 88vw); min-height: 0; margin: 10px 0 clamp(34px, 7svh, 70px); }
+.vm-filming .vm-credits { position: absolute; bottom: 4px; margin: 0; color: #dce5f2; }
 .vm-filming .vm-landed .vm-badge { pointer-events: auto; }
 .vm-filming .vm-finale .vm-star :is(.vm-ring, .vm-world) { opacity: 0; transition: opacity .35s; animation-play-state: paused; }
 .vm-filming .vm-finale .vm-shard { opacity: 0; }
-.vm-filming .vm-badge > :not(.vm-star) { opacity: 0; translate: 0 26px; }
+.vm-filming .vm-badge > :not(.vm-star, .vm-berth) { opacity: 0; translate: 0 26px; }
 
 /* The flight bar: where she is, how far that is from home, and the way in. */
 .vm-filming .vm-bar {
@@ -400,7 +410,14 @@
     height: max(67%, 55vw);
     mask-image: linear-gradient(transparent, black 26%);
   }
-  .vm-filming .vm-highport { height: max(67%, 55vw); transform: translateY(calc(var(--lift, 0) * 110%)) scale(calc(1 + var(--lift, 0) * .4)); }
+  /* Here the lower edge of the dock comes into view as it sinks, so the picture itself ends softly there. */
+  .vm-filming .vm-highport {
+    bottom: 0;
+    height: max(67%, 55vw);
+    mask-image: linear-gradient(transparent, black 26%, black 73%, #000b 82%, #0005 92%, transparent);
+    transform: translateY(calc(var(--lift, 0) * 110%)) scale(calc(1 + var(--lift, 0) * .4));
+  }
+  .vm-filming .vm-curtain::after { display: none; }
 }
 @media (min-aspect-ratio: 2/1) {
   .vm-highport img { object-position: center 38%; }
@@ -415,6 +432,8 @@
     background: url('/highport-plate.webp') center top / 180svh auto no-repeat;
     opacity: calc(1 - var(--lift, 0) * 3.4);
   }
+  /* What the dock hides at first is the same dock again, further down. It must not show when that one sinks. */
+  .vm-filming .vm-curtain::before { mask-image: linear-gradient(black 42%, transparent 54%); }
 }
 /* The same sky, cut out for a phone (scripts/homepage-phone-pictures.ts). */
 @media (max-aspect-ratio: 2/3) {
@@ -444,10 +463,18 @@
   .vm-filming .vm-shade, .vm-filming .vm-chapter:nth-of-type(even) .vm-shade { background: linear-gradient(transparent 42%, #020a19b8 60%, #020a19e8); }
   .vm-filming .vm-story h3 { font-size: clamp(31px, 8.6vw, 52px); margin-block: 10px 12px; }
   /* A thumb winds the film on, so it is a sixth shorter. */
-  .vm-filming .vm-sky { height: 150lvh; }
+  .vm-filming .vm-sky { height: 190lvh; }
+  /* The title is as wide as the window, so it goes before it could meet the sides. Only the star comes at the reader. */
+  .vm-filming .vm-star { scale: calc(1 + var(--lift, 0) * var(--lift, 0) * 15); opacity: calc(1.5 - var(--lift, 0) * 4.6); }
+  .vm-filming .vm-launch h1 { scale: calc(1 + var(--lift, 0) * .3); opacity: calc(1.3 - var(--lift, 0) * 5); translate: 0 calc(var(--lift, 0) * 26svh); }
+  .vm-filming .vm-launch .vm-letter { translate: none; }
+  .vm-filming .vm-launch > :is(p, .vm-go) { translate: 0 calc(var(--lift, 0) * 32svh); }
+  /* It is drawn once for that, and then only moved. */
+  .vm-filming .vm-lifting :is(.vm-star, .vm-launch h1, .vm-launch > p, .vm-launch > .vm-go) { will-change: scale, translate, opacity; }
+  .vm-filming .vm-lifting :is(.vm-world, .vm-sheen::before) { animation-play-state: paused; }
   .vm-filming .vm-voyage { margin-top: 10lvh; }
   .vm-filming .vm-chapter { height: 170lvh; margin-bottom: 42lvh; scroll-margin-top: -31lvh; }
-  .vm-filming .vm-finale { height: 225lvh; }
+  .vm-filming .vm-finale { height: 325lvh; }
 }
 @media (max-aspect-ratio: 19/20), (max-width: 1080px), (max-height: 620px) {
   .vm-filming .vm-labels { display: none; }
@@ -472,6 +499,15 @@
   .vm-filming .vm-bar { padding-top: 22px; }
   .vm-finale h2 { font-size: 34px; }
   .vm-finale .vm-star { width: 150px; }
+  /* No room below the words, so the ship lies beside them. */
+  .vm-filming .vm-badge { justify-content: center; padding: 10px 52% 10px max(18px, env(safe-area-inset-left)); }
+  .vm-filming .vm-finale .vm-star { width: min(150px, 34svh); }
+  .vm-filming .vm-finale p { margin-block: 10px 18px; font-size: 15px; }
+  .vm-filming .vm-berth { position: absolute; inset: 16% 3vw 24% auto; align-self: stretch; width: 46vw; margin: 0; }
+  .vm-filming .vm-credits { left: max(18px, env(safe-area-inset-left)); }
+}
+@media (max-width: 360px) {
+  .vm-finale p span { display: block; }
 }
 @media (max-width: 560px) and (orientation: portrait) {
   .vm-launch { padding-top: max(90px,13svh); }
@@ -535,8 +571,8 @@
   .vm-filming .vm-landed .vm-low { animation-delay: .16s; }
   .vm-filming .vm-landed .vm-mid { animation-delay: .08s; }
   .vm-filming .vm-landed .vm-flash { animation: vm-flash 1.5s ease-out .3s both; }
-  .vm-filming .vm-badge > :not(.vm-star) { transition: opacity .3s, translate .3s; }
-  .vm-filming .vm-landed .vm-badge > :not(.vm-star) { opacity: 1; translate: 0 0; transition: opacity .7s calc(.3s + var(--late, 0s)), translate .9s cubic-bezier(.16,1,.3,1) calc(.3s + var(--late, 0s)); }
+  .vm-filming .vm-badge > :not(.vm-star, .vm-berth) { transition: opacity .3s, translate .3s; }
+  .vm-filming .vm-landed .vm-badge > :not(.vm-star, .vm-berth) { opacity: 1; translate: 0 0; transition: opacity .7s calc(.3s + var(--late, 0s)), translate .9s cubic-bezier(.16,1,.3,1) calc(.3s + var(--late, 0s)); }
   .vm-finale p { --late: .1s; }
   .vm-finale .vm-go { --late: .2s; animation: none; }
   .vm-finale .vm-credits { --late: .4s; }
