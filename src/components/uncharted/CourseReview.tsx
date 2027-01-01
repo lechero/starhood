@@ -30,7 +30,7 @@ export function Destination(props: { mark: CourseMark }) {
           <i class="uc-target-stop">
             <Glyph name={stop().startsWith('fleet/') ? 'ship' : 'station'} size={18} />
             <Show when={stationPicture(stop())} keyed>
-              {(src) => <img src={src} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
+              {(src) => <img src={src} alt="" />}
             </Show>
           </i>
         )}

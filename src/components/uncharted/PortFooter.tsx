@@ -17,6 +17,7 @@ import { usedPods } from '~/lib/uncharted/goods';
 import { daysAboard } from '~/lib/uncharted/harbour';
 import { cr, daysOf } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
+import { beside } from './held-dialog';
 import { Icon } from './icons';
 import { ShorePip } from './Pip';
 import { Purse } from './Purse';
@@ -71,7 +72,9 @@ export function ShipState(props: { deck: DeckFrame; ui: Ui }) {
       <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
       <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
       <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
-      <span title="Crew"><Icon name="crew" /> {game().crew.length}{game().owed >= 1 ? ' · ' + cr(game().owed) + ' owed' : ''}</span>
+      <span title={'Crew of ' + game().crew.length} data-crew data-owed={game().owed >= 1}>
+        <Icon name="crew" /> {game().owed >= 1 ? cr(game().owed) + ' owed' : game().crew.length}
+      </span>
     </div>
   );
 }
@@ -208,7 +211,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
           </Show>
         )}</Show>
       </dialog>
-      <dialog class="uc-skip-menu" ref={menu} aria-label="Skip ahead">
+      <dialog class="uc-skip-menu" ref={menu} aria-label="Skip ahead" onClick={e => { if (beside(menu, e)) menu.close(); }}>
         <header><strong>Skip ahead</strong>
           <button aria-label="Close" onClick={() => menu.close()}><Glyph name="close" /></button>
         </header>

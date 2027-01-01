@@ -132,7 +132,7 @@ export function ShuttleAssignmentFields(props: { desk: ReturnType<typeof useShut
       <label>Shuttle
         <select aria-label="Shuttle" value={String(props.desk.choice().cradle ?? '')}
           onChange={(e) => props.desk.setPicked({ ...props.desk.choice(), cradle: e.currentTarget.value ? Number(e.currentTarget.value) : undefined })}>
-          <option value="">Best for the run</option>
+          <option value="">Best fit</option>
           <For each={props.desk.ready().freeCradles}>{(index) => (
             <option value={String(index)}>{props.desk.game().craft[index].name}</option>
           )}</For>

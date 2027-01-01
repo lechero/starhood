@@ -175,7 +175,7 @@ export function CoursePicker(props: CoursePickerProps) {
                 <p>
                   <span><Glyph name="clock" size={14} />{span(trip().seconds)}</span>
                   <span><DeckIcon name="fuel" size={15} />{tonnes(trip().fuelKg)}</span>
-                  <span><Glyph name="calendar" size={14} />{pick().arrival?.slice(3)}</span>
+                  <span><Glyph name="calendar" size={14} />{pick().arrival}</span>
                 </p>
               )}</Show>
             </Show>
@@ -238,7 +238,7 @@ function Stops(props: { row: Row; picked?: string; choose: (to: string) => void 
           title={stop().hold ?? stop().name + ' · ' + stop().about} onClick={() => props.choose(stop().to)}>
           <i aria-hidden="true">
             <Glyph name={stop().kind === 'ship' ? 'ship' : 'station'} size={17} />
-            <Show when={stationPicture(stop().to)} keyed>{(src) => <img src={src} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />}</Show>
+            <Show when={stationPicture(stop().to)} keyed>{(src) => <img src={src} alt="" loading="lazy" />}</Show>
           </i>
           <span>
             <b>{stop().name}</b>

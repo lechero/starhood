@@ -6,7 +6,7 @@
 }
 .uc-shares strong {font:650 12.5px/1.1 var(--font-sans);color:#eae8e4}
 .uc-shares b {font:600 10px/1.15 var(--font-mono);letter-spacing:-.04em;white-space:nowrap;color:#f4f3f1}
-.uc-shares button > span {font:500 9.5px/1.1 var(--font-mono);letter-spacing:-.03em;color:#b5b8be;min-height:1.1em;white-space:nowrap}
+.uc-shares button > span {font:520 10.5px/1.1 var(--font-sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:#b5b8be;min-height:1.1em;white-space:nowrap}
 /* The trip as a bar: burn, coast and counter burn in the colours of the chart. */
 .uc-shares i {
   width:calc(100% - 12px);height:4px;border-radius:3px;

@@ -142,6 +142,8 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
   const [open, setOpen] = createSignal<string>();
   const guests = createMemo(() => guestsAt(game(), props.station.key));
   const guest = createMemo(() => guests().find(g => g.visitor.id === props.ui.guest()));
+  // A captain can leave port while we talk. The page reads the last one until it has gone back to the list.
+  const shown = createMemo<Guest | undefined>(last => guest() ?? last);
   const due = createMemo(() => dueNext(game(), props.station.key).slice(0, 2));
   const list = createMemo(() => postings(game(), props.station.key));
   const inHand = createMemo(() => jointJob(game()));
@@ -187,16 +189,17 @@ export function Lounge(props: { deck: DeckFrame; ui: Ui; station: StationScene }
               </div>
             </Show>
           </>
-        }>{who => (
-          <Captain game={game()} guest={who()} ui={props.ui} act={act} back={() => talk()}
-            along={!inHand() && !who().withUs && list().length > 0} ask={() => {
-              const { id } = who().visitor;
-              const p = list().find(x => !askOf(game(), x, who()).hold) ?? list()[0];
+        }>
+          <Captain game={game()} guest={shown()!} ui={props.ui} act={act} back={() => talk()}
+            along={!inHand() && !shown()!.withUs && list().length > 0} ask={() => {
+              const who = shown()!;
+              const { id } = who.visitor;
+              const p = list().find(x => !askOf(game(), x, who).hold) ?? list()[0];
               show('joint');
               setOpen(p.id);
               setTeam([id]);
             }} />
-        )}</Show>
+        </Show>
       </Show>
 
       <Show when={view() === 'joint'}>

@@ -182,7 +182,8 @@ function Contract(props: { row: Job | Offer; counter: Counter }) {
         </button>
         <Show when={doing()}>{action =>
           <button class="uc-job-do" data-action={action()} onClick={act}>
-            {action() === 'accept' ? 'Take job' : action() === 'load' ? 'Load it · ' + loadHours(props.counter.game, props.row) + ' h' : 'Hand over'}
+            {action() === 'accept' ? 'Take job' : action() === 'load' ? 'Load it' : 'Hand over'}
+            <Show when={action() === 'load'}><small>{loadHours(props.counter.game, props.row)} h</small></Show>
           </button>
         }</Show>
       </div>

@@ -20,6 +20,10 @@
   & button::before {content:"";position:absolute;inset:-5px 0}
 }
 .sd[data-hud]:has(> .uc-shortcuts) .am-leg {padding-right:9px}
+/* Centred over the ship's key, it ends before the clock on the right. */
+@media (min-width:600px) and (max-width:820px) {
+  .sd[data-hud]:has(> .uc-shortcuts) .am-leg {width:min(580px,100vw - 236px)}
+}
 /* Under way the course sheet says where we are bound and how long yet. On a small screen the line that repeats it gives up its room. */
 @media (max-width:820px),(max-height:510px) {
   .sd[data-hud][data-sheet=course]:has(> .uc-shortcuts) > .sb-hud:has(> .uc-track) {display:none}
@@ -28,6 +32,10 @@
 /* An open board lies over the strip. It waits until the board is closed. */
 @media (max-width:1400px) {
   .sd:has(.uc-board) .am-leg {visibility:hidden}
+}
+/* The helm tells the same phase and time. On a small screen the strip would lie over its last key. */
+@media (max-width:979px),(max-height:600px) {
+  .sd[data-hud][data-helm] .am-leg {visibility:hidden}
 }
 /* A world, with the actual station portrait overlapping its limb. */
 .sd[data-hud] .uc-target,.sd[data-hud] [data-tool=course] .uc-target {
@@ -56,6 +64,10 @@
     container:course / inline-size;
     width:var(--review-width);min-height:0;padding:8px;gap:6px;
     background:radial-gradient(ellipse at 10% 12%,#7d818826,transparent 58%),#111317f7;
+  }
+  /* With the editor open there is a row of five to read, and a wide screen has the room. */
+  @media (min-width:1101px) and (min-height:601px) {
+    &:has(> .uc-course :is(.uc-paths,.uc-maneuvers,.uc-launch-scan)) {--review-width:384px}
   }
   @media (max-width:699px) and (orientation:landscape) {
     --review-width:clamp(240px,48vw,288px);

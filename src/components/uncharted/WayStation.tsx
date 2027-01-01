@@ -23,7 +23,7 @@ interface WayProps { deck: DeckFrame; ui: Ui; stop: WayStation }
 export function WayCard(props: { stop: WayStation; onOpen?: () => void; quiet?: boolean }) {
   return (
     <article class="uc-portcard uc-waycard" style={{ '--ink': props.stop.point.color }}>
-      <img class="uc-art" src={wayPicture(props.stop.id)} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />
+      <img class="uc-art" src={wayPicture(props.stop.id)} alt="" />
       <div>
         <small>{props.stop.point.designation} · {props.stop.role}</small>
         <b>{props.stop.name}</b>

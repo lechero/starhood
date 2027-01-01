@@ -10,3 +10,11 @@ export function holdDialog(dialog: HTMLDialogElement) {
     dialog.close();
   };
 }
+
+/** Whether a click on an open dialog fell beside it, on the dimmed page. Its own padding answers to the same name,
+    so the place decides. Every desk that holds nothing up closes on such a tap. */
+export function beside(dialog: HTMLDialogElement, click: MouseEvent) {
+  if (click.target !== dialog) return false;
+  const { left, right, top, bottom } = dialog.getBoundingClientRect();
+  return click.clientX < left || click.clientX > right || click.clientY < top || click.clientY > bottom;
+}

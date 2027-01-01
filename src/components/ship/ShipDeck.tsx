@@ -185,7 +185,7 @@ import { routePreview } from '~/engine/route-preview';
 import type { CourseTarget } from '~/engine/ship-course';
 import type { shipView, Astray, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
-import { formatDistance, formatJd } from '~/lib/astro/format';
+import { formatDistance, formatJd, formatMoment } from '~/lib/astro/format';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import { burnLabel } from '~/lib/flight/maneuvers';
 import { norm, type Course, type Order } from '~/lib/flight/navigation';
@@ -2942,7 +2942,7 @@ export function ShipDeck(props: {
             ? undefined
             : 'The nearest berth. Pick a station or a ship above to end there.',
       time: flight ? duration(flight.arrival - flight.start) : undefined,
-      arrival: flight ? formatJd(session.ship.epoch + flight.arrival / SECONDS_PER_DAY).slice(2, 16) : undefined,
+      arrival: flight ? formatMoment(session.ship.epoch + flight.arrival / SECONDS_PER_DAY) : undefined,
       fuel: flight ? percent(flight.left) : undefined,
       trip: flight ? { seconds: flight.arrival - flight.start, fuelKg: flight.fuelUsed, left: flight.left } : undefined,
       error: course ? undefined : s().error,
@@ -7303,9 +7303,14 @@ export function ShipDeck(props: {
         </VelocityPanel>
       </Show>
       <Show when={saveError()}>
-        <p role="alert" class="sd-save-error">
-          {saveError()}
-        </p>
+        <div role="alert" class="sd-save-error">
+          <span>{saveError()}</span>
+          <Show when={saveError() && store.overtaken}>
+            <button onClick={() => location.reload()}>
+              <Glyph name="reset" size={15} /> Reload
+            </button>
+          </Show>
+        </div>
       </Show>
       <Show
         when={!profile().ship.hull}
@@ -8997,7 +9002,7 @@ export function ShipDeck(props: {
                   </Show>
                   <div>
                     <small>Arrival · UTC</small>
-                    {formatJd(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY).slice(2, 16)}
+                    {formatMoment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
                   </div>
                   <div>
                     <small>Fuel left</small>
@@ -9265,7 +9270,7 @@ export function ShipDeck(props: {
                   </div>
                   <div>
                     <small>{docked() ? 'Arrived' : 'Arrival'} · UTC</small>
-                    {formatJd(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY).slice(2, 16)}
+                    {formatMoment(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY)}
                   </div>
                   <div>
                     <small>Δv</small>

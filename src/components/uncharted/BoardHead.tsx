@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
-import { Icon, Mark } from './icons';
+import { Icon, Mark, type IconName } from './icons';
 import type { BoardId } from './play';
 
 /** A board's own picture, name and light: on the fan, on its tab and at its head. */
@@ -31,5 +31,17 @@ export function BoardHead(props: { board: BoardId; title: string; sub: string; o
         <Glyph name="close" size={16} />
       </button>
     </header>
+  );
+}
+
+/** A board with nothing on it yet: what will stand here, and the way to the first of it. */
+export function BoardBlank(props: { icon: IconName; title: string; text: string; children?: JSX.Element }) {
+  return (
+    <div class="uc-blank">
+      <i aria-hidden="true"><Icon name={props.icon} size={26} /></i>
+      <b>{props.title}</b>
+      <p>{props.text}</p>
+      <div>{props.children}</div>
+    </div>
   );
 }

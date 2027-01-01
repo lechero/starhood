@@ -1,3 +1,4 @@
+import { onSettled } from 'solid-js';
 import type { CourseReviewProps, DeckFrame } from '~/components/ship/deck-frame';
 import { ShipDeck } from '~/components/ship/ShipDeck';
 import { unchartedProfile } from '~/lib/uncharted/profile';
@@ -6,6 +7,7 @@ import { Boards, Dock } from './Frame';
 import { CoursePicker } from './CoursePicker';
 import { CourseReview } from './CourseReview';
 import { HelmApproach } from './HelmApproach';
+import { mindPictures } from './picture-care';
 import { createUi } from './play';
 import './brand.css';
 import './deck-fit.css';
@@ -17,6 +19,7 @@ import './speed-fan.css';
 // save, her own dock and boards, and a game of trade and claims on top.
 export function UnchartedDeck() {
   const ui = createUi();
+  onSettled(() => mindPictures());
   const frame = (props: { deck: DeckFrame }) => <Dock deck={props.deck} ui={ui} />;
   const boards = (props: { deck: DeckFrame }) => <Boards deck={props.deck} ui={ui} />;
   const review = (props: CourseReviewProps) => <CourseReview {...props} ui={ui} />;

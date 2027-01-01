@@ -50,6 +50,7 @@
 }
 .uc-load-all b {margin-left:auto;font:640 13px/1 var(--font-mono)}
 /* With all of it in one key, the keys on the cards step back. */
+.sd .uc-job-do small {font:600 12px/1.2 var(--font-mono);letter-spacing:0;text-transform:none;color:inherit;opacity:.82;white-space:nowrap}
 .uc-load-all ~ .uc-office-grid .uc-job-do {color:#dfdcd4;background:#2d3038;box-shadow:inset 0 0 0 1px #b9bdc44d}
 /* The deck turns the words of a hovered key white, and a phone keeps a tapped key hovered. Pale keys keep their dark words. */
 .sd :is(.uc-job-do,.uc-load-all):enabled:hover {color:var(--go-ink)}

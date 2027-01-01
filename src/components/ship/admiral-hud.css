@@ -592,7 +592,7 @@
 .am-leg .am-bearings {display:grid;gap:2px;color:#dfdcd5;font:500 10px/1.2 var(--font-mono);white-space:nowrap}
 .am-leg .am-bearings b {font-weight:500;color:#ffca81}
 .am-leg time {font:500 11px/1.2 var(--font-mono);color:#d9d8d5}
-.sd[data-hud] .am-leg .am-exit {flex:0 0 auto;color:#ffcd8e;min-height:34px}
+.sd[data-hud] .am-leg .am-exit {flex:0 0 auto;min-width:44px;color:#ffcd8e;min-height:34px}
 .am-leg input {width:112px;min-width:0;height:30px;accent-color:#dddad2;cursor:pointer}
 .am-orbits {font:500 12px/1.45 var(--font-sans);color:#cfcec9}
 .am-orbits summary {cursor:pointer;padding:7px 0;color:var(--cyan)}
