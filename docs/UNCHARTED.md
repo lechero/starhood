@@ -202,6 +202,8 @@ From chapter 9 you run a company. The rules are in [The company](COMPANY.md).
 
 Your ships are on the charts. Solar shows the ones between two worlds, filled when they carry cargo. Orbital shows the ones that fly between your rocks and the port you lie in. Tap one to open **Lines**.
 
+In port, **Skip ahead** goes to the next thing the company has to show when nothing else is under way: a new ship that calls, a bay that opens, or the books of the week. Its menu offers a day and a week, and a longer time passes those by.
+
 ## Earning in orbit
 
 Tap **Purse** (**E**) for how many days your wages last, what the crew is owed and what your jobs will pay. Under it, one bar for each account shows what came in and what went out, with the ledger below. Use **Nav** on the ship’s key to compare ports. Those with a job of yours carry a gold light.
