@@ -11,12 +11,13 @@ import { beltReach } from '../flight/belt-reaches';
 import { mooredAt, stopAt } from './anchorages';
 import { reachHere } from './belt-scout';
 import { awaits } from './old-ships';
-import { beltField } from './belt-field';
+import { beltField, lanesOf } from './belt-field';
 import { siteOf } from './claims';
 import { instruments } from './equipment';
 import { huntPace } from './hunt';
 import { dockedAt } from './lounge';
 import { restAt } from './port-clock';
+import { ringBook } from './ring-orders';
 import { turnOnWord } from './shakedown';
 import { magpie } from './ship';
 import { townOn } from './towns';
@@ -97,6 +98,8 @@ export const unchartedGame: DeckGame<Game> = {
   flags,
   docked: dockedAt,
   field: beltField,
+  lanes: lanesOf,
+  ring: (game) => ringBook(game).stage,
   mass: massOf,
   instruments,
   pace: huntPace,

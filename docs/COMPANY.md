@@ -64,7 +64,7 @@ A base with twelve people or more is a **town**. It can have a name of its own, 
 
 ## The Ring
 
-24 sites of the Ring are still open. The Accord at Highport buys for them in four stages. It has the Moon's yards for plate, so from us it takes only what we made ourselves. A line that calls at Highport delivers to the Ring first, and the captain's own hold can too. A stage that is complete pays its prize and closes its sites: the gaps in the skin are gone from the sky.
+24 sites of the Ring are still open. The Accord at Highport buys for them in four stages. It has the Moon's yards for plate, so from us it takes only what we made ourselves. A line that calls at Highport delivers to the Ring first, and the captain's own hold can too. A stage that is complete pays its prize and closes its sites: the gaps in the skin are gone from the sky. `ring-sites.ts` lists them by stage.
 
 A pod pays: machinery 480, food 320, propellant 340, metals 360, heat tiles 360.
 

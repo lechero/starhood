@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { haulAlong } from '../flight/chart-field';
 import { orderBay } from './bays';
+import { beltField, lanesOf } from './belt-field';
 import { alerts, buyVi, register, startLine, transfer, VI } from './company';
 import { companyStep, doCompany } from './company-advice';
 import { settleCompany } from './company-clock';
@@ -84,5 +86,29 @@ describe('the second half of the story', () => {
     expect(ok(doCompany(thin, companyStep(thin)!)).purse).toBe(6_300);
     expect(companyStep({ ...thin, call: undefined })?.move).not.toBe('draw');
     expect(companyStep({ ...thin, purse: 5_000 })?.move).not.toBe('draw');
+  });
+});
+
+describe('a ship on a line, on the charts', () => {
+  it('is drawn on her leg beside the port she lies in, and between the worlds on the way out', () => {
+    const { game, site } = captain();
+    const hers = (stops: string[]) => ok(startLine(ok(transfer(ok(buyVi(ok(register(game, 'X')))), 20_000)), VI.id, stops.map((at) => ({ at, loads: ['makes' as const] }))));
+    let near = hers(['occator', site]);
+    const legs = new Set<string>();
+    for (let i = 0; i < 120; i++) {
+      near = { ...near, at: near.at + 0.1 * DAY };
+      near = settleCompany(near);
+      expect(lanesOf(near)).toEqual([]);
+      for (const c of beltField(near, 'ceres')!.craft) {
+        expect(c).toMatchObject({ name: VI.name, haul: 'line/' + VI.id });
+        expect(haulAlong(c, near.at)!.share).toBeGreaterThanOrEqual(0);
+        legs.add(c.leg!);
+      }
+    }
+    expect([...legs].sort()).toEqual(['in', 'out']);
+    let far = hers([site, 'highport']);
+    far = settleCompany({ ...far, at: far.at + 12 * DAY });
+    expect(lanesOf(far)).toEqual([expect.objectContaining({ id: VI.id, from: 'ceres', to: 'earth', full: true })]);
+    expect(beltField(far, 'ceres')!.craft).toEqual([]);
   });
 });

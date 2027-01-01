@@ -84,6 +84,10 @@ export interface DeckGame<State = unknown> {
   flags?(state: State): Readonly<Record<string, string>> | undefined;
   /** The loose rock round a world that this game wants on the orbital chart, with what the player holds there. */
   field?(state: State, world: string): import('./chart-field').FieldPicture | undefined;
+  /** The player's ships that fly between the worlds on their own, for the solar chart. */
+  lanes?(state: State): readonly import('./chart-field').LaneShip[];
+  /** How many stages of the Ring round the Earth are closed, where the game builds it. */
+  ring?(state: State): number;
   /** How many other ships lie docked at a station, by its key. The orbital chart writes the number on it. */
   docked?(state: State, station: string): number;
   /** What she is called now, when the game lets her be renamed. */

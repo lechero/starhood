@@ -1006,6 +1006,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     // A region, a rock or a craft picked on the chart opens the Belt board at its own row.
     props.deck.marks((id) => {
       ui().setAim(undefined);
+      // A ship of ours on her line: her page is the one about the lines.
+      if (id.startsWith('line/')) return ui().setBoard('lines' as 'belt');
       ui().setBoard('belt');
       flush();
       ui().setAim(id.replace(/^region\//, ''));
