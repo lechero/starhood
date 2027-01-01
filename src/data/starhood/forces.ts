@@ -47,7 +47,7 @@ export const forces: Organisation[] = [
           title: 'Norfolk',
           text: [
             'The Navy has three kilometers of the Ring to itself, and painted them gray so that nobody would ask. Three piers hang off the quay: one for the carrier, one for the marines and one for two black boats that are not there. Next to them is a dry dock. It is the only part of the Ring where people still salute the furniture.',
-            'A destroyer walks up and down in front of it all day, and four fighters go round the two of them. You can watch from any berth at Highport. Lighters that come too close are asked, very politely, what they are for.',
+            'A destroyer walks up and down in front of it all day, and four fighters go round the two of them. The Yorktown launches another one every minute, whether anybody is coming or not, and takes one back in between. You can watch from any berth at Highport. Lighters that come too close are asked, very politely, what they are for.',
           ],
         },
         {

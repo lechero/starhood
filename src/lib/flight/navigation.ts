@@ -21,6 +21,7 @@ import { Propagator, type StepCache, type State, subtract } from './propagator';
 import { flightSystem } from './ship-belt';
 import { isLagrange, lagrangePoint, worldBetween } from './lagrange';
 import { BodyPaths } from './body-paths';
+import { throughRing } from './clear-of-ring';
 import {
   arcImpulse, clearTurns, companion, flybyPath, flybyApproach, maneuverArcs, TURN, validPlan,
   type BurnPlan, type EngineArc, type Flyby,
@@ -983,6 +984,16 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const steering = order.constantDrive && !plan?.assist && !plan?.nodes.length &&
     (drive < 1 || [plan?.share, plan?.duration, plan?.burn, plan?.brake].some((v) => v !== undefined));
   const exits: { window: number; count: number }[] = [];
+  // Uncharted's Ring runs close by the berths of the Earth. She waits for an
+  // exit that is clear of it, unless the pilot chose one.
+  const ringed = order.constantDrive && windows > 1 && plan?.window === undefined && !order.holding && !order.approach;
+  const crossesRing = (course: Course) => {
+    const at = (elapsed: number) => sampleCourse(course, elapsed);
+    return ringed &&
+      ((origin === 'earth' && throughRing(gravity, at(course.departure), at, true)) ||
+        (target === 'earth' && throughRing(gravity, at(course.arrival), at, false)));
+  };
+  let spare: Course | undefined;
   const check = (window: number, count: number, timeScale = 1, flown?: Course) => {
     const course = flown ?? launch(gravity, order, wait[count - 1], wait.slice(0, count), timeScale);
     if (!course && flexible && timeScale === 1) retry.push({ window, count });
@@ -992,7 +1003,11 @@ export function planCourse(system: StarSystem, order: Order): Course {
     if (course && (order.timing || plan) && Math.max(norm(course.outbound), norm(course.inbound)) > drive * G + 1e-10) {
       requiredG = Math.min(requiredG, Math.max(norm(course.outbound), norm(course.inbound)) / G);
     } else if (course) {
-      if (course.deltaV <= budget) return course;
+      if (course.deltaV <= budget) {
+        if (!crossesRing(course)) return course;
+        spare ??= course;
+        return undefined;
+      }
       needed = Math.min(needed, course.deltaV);
       // A later window can at best turn both circles round, the one she leaves
       // and the one she meets: twice their speeds, and 2.1 times at most in a
@@ -1034,6 +1049,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
       if (good) return good;
       if (good === null || Number.isFinite(needed)) break;
     }
+    if (spare) return spare;
     if (plan?.share !== undefined && !Number.isFinite(needed))
       throw new NoCourseError('No clear course with the engine on for that share of the trip. Try another share or exit.');
     // Fall back on burns in one fixed direction.
@@ -1047,6 +1063,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
     const course = check(window, count);
     if (course) return course;
   }
+  // Every exit goes through it: then the first one will do.
+  if (spare) return spare;
   if (!Number.isFinite(needed) && retry.length) {
     for (const scale of [.98, 1.02, .95, 1.05]) {
       for (const { window, count } of retry) {

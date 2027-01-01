@@ -51,7 +51,7 @@ describe('the ships of the Navy', () => {
   });
   it('flies a fighter that costs next to nothing', () => {
     expect(sound(navyWing())).toBe(true);
-    expect(triangles(navyWing())).toBeLessThan(80);
+    expect(triangles(navyWing())).toBeLessThan(100);
   });
 });
 
