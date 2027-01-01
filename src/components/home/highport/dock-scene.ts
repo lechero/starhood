@@ -8,6 +8,7 @@ import {
   InstancedBufferGeometry,
   LinearFilter,
   LinearSRGBColorSpace,
+  MathUtils,
   Mesh,
   NearestFilter,
   NoBlending,
@@ -154,6 +155,8 @@ export interface DockOptions {
   focus: () => { x: number; y: number };
   /** The whole painting, also on an upright phone. */
   whole?: boolean;
+  /** Called once everything it needs has come in. */
+  onHere?: () => void;
   /** Called once the first frame stands. */
   onReady?: () => void;
   onLost?: () => void;
@@ -184,6 +187,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   const upright = matchMedia(UPRIGHT);
   let whole = options.whole || !upright.matches;
   const image = await loadPlate(whole);
+  options.onHere?.();
 
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace;
@@ -589,6 +593,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     running = false,
     gone = false,
     lean = 0,
+    age = 0,
     ready = false;
 
   // Slow frames make the picture coarser. If that does not help, the browser
@@ -632,7 +637,9 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     if (last) pace(now - last);
     last = now;
-    step(dt);
+    // It takes over from the still picture in the same pose, and sets off gently: otherwise every arm is there twice.
+    age += dt;
+    step(dt * MathUtils.smoothstep(age, 0.25, 1.9));
     if (!ready) {
       ready = true;
       options.onReady?.();

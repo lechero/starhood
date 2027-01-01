@@ -10,6 +10,7 @@ import {
   homeward,
   LAST,
   length,
+  paced,
   PHOBOS,
   PORT,
   sayDelay,
@@ -178,6 +179,38 @@ describe('winding the film', () => {
     expect(beatAt([], 100)).toBe(0);
   });
 
+  it('gives the busy moments between two chapters more of the page', () => {
+    // As a page of 1000 pixels high has them.
+    const page = paced([
+      [0, 0],
+      [900, 1],
+      [2060, 2],
+      [2960, 3],
+      [4700, 4],
+      [5600, 5],
+      [7340, 6],
+      [8240, 7],
+      [9980, 8],
+      [10880, 9],
+      [13800, 10],
+      [15000, LAST],
+    ]);
+    const where = (beat: number) => {
+      let y = 0;
+      while (beatAt(page, y) < beat) y++;
+      return y;
+    };
+    // The camera goes by the whole ship, and a hand can follow.
+    expect(where(7.76) - where(7.62)).toBeGreaterThan(420);
+    // Nothing else is moved: the chapters stand where the page has them.
+    expect(beatAt(page, 2060)).toBe(2);
+    expect(beatAt(page, 9980)).toBe(8);
+    for (let y = 1; y < 15000; y += 1) {
+      const pace = (beatAt(page, y + 1) - beatAt(page, y)) * 1000;
+      expect(pace, `at ${y}`).toBeGreaterThan(0.15);
+      expect(pace, `at ${y}`).toBeLessThan(1.9);
+    }
+  });
   it('changes pace gently between a chapter and the way to the next', () => {
     const anchors = [
       [0, 0],

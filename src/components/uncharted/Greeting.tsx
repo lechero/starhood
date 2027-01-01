@@ -11,7 +11,14 @@ export function Greeting(props: {
   return (
     <>
       <span class="uc-boot-pip">
-        <img src={pipPicture} alt="" width="96" height="96" fetchpriority={props.later ? 'low' : 'high'} />
+        <img
+          src={pipPicture}
+          alt=""
+          width="96"
+          height="96"
+          fetchpriority={props.later ? 'low' : 'high'}
+          loading={props.later ? 'lazy' : undefined}
+        />
       </span>
       <strong>
         Welcome <span class="uc-boot-new">aboard</span>

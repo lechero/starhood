@@ -1,12 +1,13 @@
 import { createSignal, onSettled } from 'solid-js';
 
+import type { Arrival } from './arrival';
 import { LEAVING } from './launch';
 import type { Dock } from './highport/dock-scene';
 import { UPRIGHT } from './highport/plate';
 
 /** The Highport painting, and over it the same dock at work. The still one
  * stands until the scene is ready, and stays for anyone who asked for less motion. */
-export function HighportDock() {
+export function HighportDock(props: { arrival: Arrival }) {
   let still!: HTMLImageElement, canvas!: HTMLCanvasElement;
   const [live, setLive] = createSignal(false);
 
@@ -30,8 +31,15 @@ export function HighportDock() {
                 .map((v) => parseFloat(v) / 100);
               return { x, y };
             },
-            onReady: () => setLive(true),
-            onLost: () => setLive(false),
+            onHere: props.arrival.clear,
+            onReady: () => {
+              setLive(true);
+              props.arrival.done('dock');
+            },
+            onLost: () => {
+              setLive(false);
+              props.arrival.done('dock');
+            },
           }),
         )
         .then((made) => {
@@ -39,10 +47,13 @@ export function HighportDock() {
           dock = made;
           if (import.meta.env.DEV) Object.assign(window, { highport: made });
           run();
+          // Further down the page nobody sees it, and it does not run.
+          if (!near || document.hidden) props.arrival.done('dock');
         })
         // No WebGL, or no picture: the painting is still there.
         .catch((error) => {
           setLive(false);
+          props.arrival.done('dock');
           if (import.meta.env.DEV) console.warn('The dock scene did not start', error);
         });
     };

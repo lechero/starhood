@@ -1,9 +1,12 @@
-import { Title } from '@solidjs/meta';
+import { Link, Title } from '@solidjs/meta';
 import { onSettled } from 'solid-js';
 
-import { EARLY, mayFilm } from '~/components/home/film/motion';
+import { createArrival } from '~/components/home/arrival';
+import { ALONE, EARLY, FIRST, LOCKED, mayFilm } from '~/components/home/film/motion';
+import { UPRIGHT } from '~/components/home/highport/plate';
 import { HighportDock } from '~/components/home/HighportDock';
 import { readyToLaunch } from '~/components/home/launch';
+import { Loader } from '~/components/home/Loader';
 import { Star, Wordmark } from '~/components/home/Masthead';
 import { Voyage } from '~/components/home/Voyage';
 import { Greeting } from '~/components/uncharted/Greeting';
@@ -13,14 +16,26 @@ import '../home.css';
 
 export default function Home() {
   let curtain!: HTMLDivElement, cover!: HTMLDivElement;
-  onSettled(() => readyToLaunch(paths.uncharted(), cover));
+  const arrival = createArrival();
+  onSettled(() => {
+    const stop = readyToLaunch(paths.uncharted(), cover, arrival.open);
+    return () => {
+      stop();
+      arrival.release();
+      document.documentElement.classList.remove(LOCKED, FIRST, ALONE);
+    };
+  });
   return (
     <main ref={(main) => mayFilm() && main.classList.add('vm-filming')} class="vm-home">
       <script>{EARLY}</script>
       <Title>Void Mogul · A space trading game</Title>
+      {/* The first screen has the line to itself: with these in its head, the server lets the scripts wait. */}
+      <Link rel="preload" as="image" href="/highport-phone.webp" media={UPRIGHT} fetchpriority="high" />
+      <Link rel="preload" as="image" href="/highport-sky-phone.webp" media={UPRIGHT} fetchpriority="high" />
+      <Link rel="preload" as="image" href="/highport.webp" media={`not all and ${UPRIGHT}`} fetchpriority="high" />
       <section class="vm-sky" aria-label="Void Mogul">
         <div ref={curtain} class="vm-curtain">
-          <HighportDock />
+          <HighportDock arrival={arrival} />
           <div class="vm-launch">
             <Star id="vm-flash" />
             <Wordmark />
@@ -43,7 +58,8 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <Voyage curtain={() => curtain} />
+      <Voyage curtain={() => curtain} arrival={arrival} />
+      <Loader arrival={arrival} />
       <div ref={cover} class="uc-boot vm-cover" aria-hidden="true">
         <Greeting later />
       </div>

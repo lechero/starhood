@@ -1,7 +1,9 @@
 import { LEAVING } from '../launch';
+import type { Arrival } from '../arrival';
 import type { Film } from './film-scene';
-import { beatAt, follow, homeward, LAST, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
+import { beatAt, follow, homeward, LAST, paced, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
 import { chapters, labels } from './chapters';
+import { fetchStores } from './stores';
 
 /** The outer world of the badge, from its star, in units of the artwork. */
 const GRAIN = { x: 74.2, y: -67.3 };
@@ -26,6 +28,8 @@ export interface Reel {
   finale: HTMLElement;
   bar: HTMLElement;
   labels: HTMLElement[];
+  /** What the page still waits for. */
+  arrival: Arrival;
   /** Film loading failed, or the machine lost it. */
   onFail: () => void;
 }
@@ -43,6 +47,9 @@ export function wind(reel: Reel) {
   let film: Film | undefined,
     asked = false,
     gone = false,
+    leaving = false,
+    // Every shot has been drawn once, and now it may be seen.
+    ready = false,
     frame = 0,
     last = 0,
     anchors: Anchor[] = [],
@@ -102,7 +109,7 @@ export function wind(reel: Reel) {
     // First the badge comes together, then she comes in. She lies still for a moment before the page ends.
     next.push([top(reel.finale) + (end - top(reel.finale)) * 0.44, 10], [end - view * 0.3, LAST]);
     boxed = -1;
-    anchors = next;
+    anchors = paced(next);
     film?.resize();
     wake();
   }
@@ -152,28 +159,32 @@ export function wind(reel: Reel) {
     reel.finale.classList.toggle('vm-landed', beat > 9.8);
   }
 
+  /** Where the last picture has its badge, and room for the ship. */
+  function setStage(above = 0) {
+    const box = star.getBoundingClientRect(),
+      room = berth.getBoundingClientRect(),
+      x = reel.canvas.clientWidth / 2,
+      y = reel.canvas.clientHeight / 2 + above;
+    film?.stage({
+      star: {
+        x: box.left + box.width * STAR.x - x,
+        y: box.top + box.height * STAR.y - y,
+        scale: box.width / 244,
+      },
+      berth: {
+        x: room.left + room.width / 2 - x,
+        y: room.top + room.height / 2 - y,
+        wide: room.width,
+        high: room.height,
+      },
+    });
+  }
+
   function badge() {
     if (!film) return;
-    // Where the last picture has its badge, and room for the ship.
     if (beat > 9.4 && boxed !== window.scrollY) {
       boxed = window.scrollY;
-      const box = star.getBoundingClientRect(),
-        room = berth.getBoundingClientRect(),
-        x = reel.canvas.clientWidth / 2,
-        y = reel.canvas.clientHeight / 2;
-      film.stage({
-        star: {
-          x: box.left + box.width * STAR.x - x,
-          y: box.top + box.height * STAR.y - y,
-          scale: box.width / 244,
-        },
-        berth: {
-          x: room.left + room.width / 2 - x,
-          y: room.top + room.height / 2 - y,
-          wide: room.width,
-          high: room.height,
-        },
-      });
+      setStage();
     }
     const show = smooth(9.04, 9.26, beat) * (1 - smooth(9.93, 9.99, beat));
     if (!show) return film.orbits(0, 0, 1, 0, 1);
@@ -246,7 +257,7 @@ export function wind(reel: Reel) {
     }
     words();
     const seen = beat > 0.015;
-    if (film) {
+    if (film && ready) {
       put(reel.canvas, '--seen', smooth(0.015, 0.2, beat));
       if (seen) {
         badge();
@@ -254,28 +265,65 @@ export function wind(reel: Reel) {
         pointAt();
       }
     }
-    if ((seen && film) || beat !== wanted) frame = requestAnimationFrame(tick);
+    if ((seen && film && ready) || beat !== wanted) frame = requestAnimationFrame(tick);
     else last = 0;
   }
   function wake() {
     if (!frame && !gone && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
+  /** The photographs of the chapters, which would otherwise wait until they are nearly in view. */
+  async function pictures() {
+    // A phone shows the words alone.
+    const all = [...root.querySelectorAll<HTMLImageElement>('.vm-view')].filter(
+      (picture) => getComputedStyle(picture).display !== 'none',
+    );
+    for (const picture of all) picture.loading = 'eager';
+    await Promise.allSettled(all.map((picture) => picture.decode()));
+  }
+
   async function load() {
-    if (asked || gone) return;
+    if (asked || gone || leaving) return;
     asked = true;
+    const { arrival } = reel,
+      stopped = () => gone || leaving;
     try {
-      const { createFilm } = await import('./film-scene');
       const small = Math.min(window.screen.width, window.screen.height) < 700,
-        few = (navigator.hardwareConcurrency ?? 8) <= 4;
-      const made = await createFilm(reel.canvas, { light: small || few, onLost: reel.onFail });
-      if (gone) return made.dispose();
+        few = (navigator.hardwareConcurrency ?? 8) <= 4,
+        light = small || few;
+      // The dock's own files go first. Then all of the film is sent for at once, and put together when the dock moves.
+      await arrival.free;
+      if (stopped()) return void (asked = false);
+      const stores = fetchStores(light, arrival.done),
+        code = import('./film-scene');
+      void pictures().then(() => arrival.done('pictures'));
+      const { createFilm } = await code;
+      arrival.done('code');
+      await arrival.alive;
+      if (stopped()) return void (asked = false);
+      const made = await createFilm(reel.canvas, { light, stores, stopped, onLost: reel.onFail });
       film = made;
+      await Promise.race([made.dressed, arrival.open]);
+      // Not under somebody who scrolls already, because the line was too slow to wait for.
+      if (!arrival.isOpen()) {
+        setStage(reel.finale.querySelector('.vm-badge')!.getBoundingClientRect().top);
+        await made.rehearse();
+        boxed = -1;
+      }
+      if (gone) return;
+      ready = true;
       if (import.meta.env.DEV) Object.assign(window, { film: made });
       measure();
+      // In the middle of the page it would be there from one moment to the next.
+      if (window.scrollY > 0) reel.canvas.animate([{ opacity: 0 }, {}], { duration: 700, easing: 'ease-out' });
+      arrival.done('film');
     } catch (error) {
+      if (stopped()) {
+        film = undefined;
+        return void (asked = false);
+      }
       if (import.meta.env.DEV) console.warn('The film did not start', error);
-      if (!gone) reel.onFail();
+      reel.onFail();
     }
   }
 
@@ -313,18 +361,26 @@ export function wind(reel: Reel) {
   root.addEventListener('focusin', onFocus);
   document.addEventListener('visibilitychange', onHide);
   const rest = () => {
+    leaving = true;
+    reel.arrival.release();
     cancelAnimationFrame(frame);
     frame = 0;
   };
+  // Back from the game, with the page as it was left.
+  const back = (event: PageTransitionEvent) => {
+    if (!event.persisted) return;
+    leaving = false;
+    void load();
+    wake();
+  };
   window.addEventListener(LEAVING, rest);
+  window.addEventListener('pageshow', back);
   measure();
-  // Nobody has to wait for it: it is ready soon after the dock is.
-  const later = setTimeout(() => void load(), window.scrollY > 0 ? 0 : 2600);
+  void load();
 
   return {
     dispose() {
       gone = true;
-      clearTimeout(later);
       cancelAnimationFrame(frame);
       sizes.disconnect();
       window.removeEventListener('scroll', onScroll);
@@ -334,6 +390,7 @@ export function wind(reel: Reel) {
       for (const type of EAGER) play.removeEventListener(type, onEager);
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener(LEAVING, rest);
+      window.removeEventListener('pageshow', back);
       for (const [element, known] of written) for (const name in known) element.style.removeProperty(name);
       film?.dispose();
     },

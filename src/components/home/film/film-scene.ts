@@ -41,7 +41,7 @@ import {
 } from 'three';
 
 import { nextTurn } from '~/engine/turns';
-import { shapeOf, shapesFor } from './built';
+import { shapeOf } from './built';
 import { beamsOf, etcher, plan, SHEET, worldsAt } from './etch';
 import {
   BELT_VERTEX,
@@ -63,6 +63,7 @@ import {
 import { backToFront, CLAIM, filmAt, LAST, PHOBOS, PORT, RING, smooth, WORLDS, type V3 } from './flight-plan';
 import { homecoming, RIM, type Homecoming, type Stage } from './homecoming';
 import { dice } from './rock-shapes';
+import type { Picture, Stores } from './stores';
 import { BELLS, POINTS } from './windfall-points';
 
 const CYAN = [0.5, 0.86, 1],
@@ -72,6 +73,9 @@ const CYAN = [0.5, 0.86, 1],
   WARM = [1, 0.74, 0.5];
 /** When the Earth comes up under the badge. */
 const RISES = 10;
+/** How fast the Earth turns in the last picture, in radians a second: once round in three and a half minutes, and to the east. */
+const TURNS = 0.03;
+const POLE = new Vector3(0, 1, 0);
 const FAR = 60_000,
   NEAR = 0.3,
   ROOM = 150;
@@ -118,42 +122,17 @@ function swarm(count: number, parts: Record<string, number>) {
   return { shape, data };
 }
 
-/** Upside down, as the graphics card wants it, and with its colours as they are. */
-const TURNED: ImageBitmapOptions = {
-  imageOrientation: 'flipY',
-  premultiplyAlpha: 'none',
-  colorSpaceConversion: 'none',
-};
-/** Whether this browser can turn a picture while it unpacks it. Some say they can, and do not. */
-const turns = async () => {
-  try {
-    const dots = new ImageData(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 255]), 1, 2);
-    const ctx = document.createElement('canvas').getContext('2d')!;
-    ctx.drawImage(await createImageBitmap(dots, TURNED), 0, 0);
-    return ctx.getImageData(0, 0, 1, 2).data[4] > 200;
-  } catch {
-    return false;
-  }
-};
-let turning: Promise<boolean> | undefined;
-/** A picture, unpacked away from the page. That takes a phone longer than a whole picture of the film may. */
-async function image(src: string): Promise<ImageBitmap | HTMLImageElement> {
-  if (await (turning ??= turns())) {
-    const answer = await fetch(src);
-    if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
-    return createImageBitmap(await answer.blob(), TURNED);
-  }
-  const picture = new Image();
-  picture.src = src;
-  await picture.decode();
-  return picture;
-}
-
 export interface FilmOptions {
   /** A small or slow machine gets fewer rocks and a plainer hull. */
   light: boolean;
+  stores: Stores;
+  /** Nobody waits for the film any more. */
+  stopped?: () => boolean;
   onLost?: () => void;
 }
+
+/** The film was given up before it was ready. Nothing is wrong with it. */
+export class Stopped extends Error {}
 
 /** The voyage, drawn for any beat of the film. */
 export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions) {
@@ -163,10 +142,27 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   renderer.setClearColor(0, 0);
   // Asking a phone whether a program is in order holds up the page.
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
-  const making = shapesFor(options.light);
   const bin: { dispose(): void }[] = [];
   let gone = false;
   const keep = <T extends { dispose(): void }>(thing: T) => (bin.push(thing), thing);
+  const dispose = () => {
+    gone = true;
+    canvas.removeEventListener('webglcontextlost', lost);
+    for (const thing of bin) thing.dispose();
+    renderer.dispose();
+  };
+  const lost = (event: Event) => {
+    event.preventDefault();
+    options.onLost?.();
+  };
+  canvas.addEventListener('webglcontextlost', lost);
+  /** Lets the page have a turn, and looks whether the film is still wanted. */
+  const breathe = async () => {
+    await nextTurn();
+    if (!options.stopped?.()) return;
+    dispose();
+    throw new Stopped();
+  };
 
   const quad = keep(new PlaneGeometry(2, 2));
   const full = (material: RawShaderMaterial, order: number) => {
@@ -202,9 +198,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     return target.texture;
   };
   const clouds = bake(CLOUD_FRAGMENT, options.light ? 1024 : 2048, options.light ? 512 : 1024);
-  await nextTurn();
+  await breathe();
   const ground = bake(CRATER_FRAGMENT, 1024, 1024);
-  await nextTurn();
+  await breathe();
 
   // What every pass reads.
   const sun = new Vector3(0, 1, 0),
@@ -271,11 +267,11 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     };
     const mesh = full(blend(raw(SKY_VERTEX, WORLD_FRAGMENT, uniforms, { KIND: i }), 'over'), 2);
     back.add(mesh);
-    return { world, uniforms, mesh, spin: turn, asked: false, distance: 0 };
+    return { world, uniforms, mesh, spin: turn, distance: 0 };
   });
-  const load = async (one: (typeof worlds)[number]) => {
-    one.asked = true;
-    const picture = await image(one.world.map),
+  /** Puts the map on a world. Without one it keeps its plain colour. */
+  const dress = async (one: (typeof worlds)[number], map: Promise<Picture>) => {
+    const picture = await map,
       texture = new Texture(picture);
     texture.flipY = picture instanceof HTMLImageElement;
     texture.colorSpace = NoColorSpace;
@@ -290,14 +286,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     if (picture instanceof ImageBitmap) picture.close();
     one.uniforms.map.value = keep(texture);
   };
-  /** The other worlds, one after another from the moment the film is wound on, and the nearest one first. */
-  let others: Promise<void> | undefined,
-    shown = 0;
-  const loadOthers = async () => {
-    const off = ({ world }: (typeof worlds)[number]) => Math.abs((world.from + world.to) / 2 - shown);
-    for (let left = worlds; (left = left.filter((one) => !one.asked)).length && !gone;)
-      await load(left.reduce((a, b) => (off(b) < off(a) ? b : a))).catch(() => {});
-  };
+  const dressed = worlds.map((one, i) => dress(one, options.stores.maps[i]).catch(() => {}));
 
   // Everything built, and every rock, in a buffer of its own for the ink.
   const eye = new Camera(),
@@ -363,7 +352,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   const globe = covers[0];
 
   // The ship, the ports and the rocks have been under way since the start.
-  const built = await making;
+  const built = await options.stores.built;
   const ship = new Group();
   place(ship, shapeOf(built.ship));
   machines.add(ship);
@@ -411,7 +400,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   place(stand(CLAIM.at, 6.85, LAST + 1), shapeOf(built.claim), carved);
   const cutter = stand(CLAIM.at, 7.2, LAST + 1);
   const shuttle = place(cutter, shapeOf(built.shuttle));
-  await nextTurn();
+  await breathe();
 
   const target = keep(new WebGLRenderTarget(4, 4, { count: 2, colorSpace: NoColorSpace }));
   target.textures[0].minFilter = target.textures[0].magFilter = LinearFilter;
@@ -539,6 +528,8 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     b = new Vector3(),
     c = new Vector3();
   let time = 0,
+    // How far the Earth has turned since she came home.
+    turned = 0,
     leanX = 0,
     leanY = 0,
     toX = 0,
@@ -884,8 +875,6 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     dustUniforms.blur.value.copy(b.clampLength(0, 26));
     dustMesh.visible = ending > 0;
 
-    shown = beat;
-    others ??= loadOthers();
     // On the way back she looks past the Moon at the Earth, so which one is in front changes.
     const order = backToFront([here.x, here.y, here.z], WORLDS);
     for (const one of worlds) {
@@ -908,7 +897,9 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     ship.rotation.set(Math.sin(time * 0.47) * 0.012, shot.yaw, shot.bank + Math.sin(time * 0.36) * 0.028, 'YXZ');
     ship.updateMatrixWorld();
     comeHome(beat, dt);
+    if (!home) turned = 0;
     if (home && beat > RISES) {
+      turned += dt * TURNS;
       // The Earth once more, under her. Its map turns with the picture, so that the same side is up on every screen.
       const { uniforms, mesh } = worlds[0];
       mesh.visible = ring.visible = globe.visible = true;
@@ -918,13 +909,17 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       basis.makeRotationFromQuaternion(spin.copy(eye.quaternion).invert());
       uniforms.turn.value.setFromMatrix4(
         upright
-          .makeRotationY(4.8 + time * 0.003)
+          .makeRotationY(4.8 + turned)
           .multiply(atlantic)
           .multiply(basis),
       );
       ring.position.copy(uniforms.at.value);
       globe.position.copy(uniforms.at.value);
-      ring.quaternion.copy(eye.quaternion).multiply(risen);
+      // The ring runs ahead of the ground, as everything in a low orbit does.
+      ring.quaternion
+        .copy(eye.quaternion)
+        .multiply(risen)
+        .multiply(spin.setFromAxisAngle(POLE, turned * 1.5));
     }
     hub.rotation.z = time * 0.05;
     for (const material of steels) material.uniforms.dots.value = focal.value / dots;
@@ -951,7 +946,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
         renderer.setRenderTarget(onto);
         renderer.render(scene, eye);
         thing.visible = false;
-        await nextTurn();
+        await breathe();
       }
       for (const thing of all) thing.visible = true;
     }
@@ -959,12 +954,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
     draw();
   }
 
-  const lost = (event: Event) => {
-    event.preventDefault();
-    options.onLost?.();
-  };
-  canvas.addEventListener('webglcontextlost', lost);
-  await load(worlds[0]).catch(() => {});
+  await dressed[0];
   // The graphics card gets its programs while the page goes on, and the big picture on its own.
   renderer.setRenderTarget(target);
   const ready = [renderer.compileAsync(machines, eye)];
@@ -972,7 +962,7 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
   ready.push(renderer.compileAsync(back, eye), renderer.compileAsync(front, eye));
   await Promise.all(ready);
   renderer.initTexture(etched);
-  await nextTurn();
+  await breathe();
   await warm();
 
   return {
@@ -1017,12 +1007,16 @@ export async function createFilm(canvas: HTMLCanvasElement, options: FilmOptions
       quality = by;
       resize();
     },
-    dispose() {
-      gone = true;
-      canvas.removeEventListener('webglcontextlost', lost);
-      for (const thing of bin) thing.dispose();
-      renderer.dispose();
+    /** Every world has its map. */
+    dressed: Promise.all(dressed),
+    /** Every shot once, for nobody: what is drawn for the first time takes longer, and now nobody feels it. */
+    async rehearse() {
+      for (let beat = 0.25; beat <= LAST; beat += 0.43) {
+        frame(beat, 0);
+        await breathe();
+      }
     },
+    dispose,
   };
 }
 export type Film = Awaited<ReturnType<typeof createFilm>>;

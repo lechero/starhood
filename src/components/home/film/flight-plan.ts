@@ -435,6 +435,38 @@ export function sayDelay(km: number) {
 
 /** A place on the page, and the beat of the film that belongs to it. */
 export type Anchor = readonly [scroll: number, beat: number];
+/**
+ * On the way between two chapters the camera is not equally busy all the time:
+ * it passes the whole ship in a moment, and then there is a long stretch of
+ * dark. So the busy moments get more of the scrollbar, and the empty ones less.
+ * Each mark says how much of that way lies behind at a beat.
+ */
+const PACE: Marks<number> = [
+  // She comes over our heads.
+  [0.62, 0.5],
+  [1.15, 0.22],
+  // Away from the Earth, and down to the Moon.
+  [3.15, 0.23],
+  [3.72, 0.52],
+  // Away from the Moon, and round to Mars.
+  [5.2, 0.36],
+  [5.75, 0.7],
+  // Past Mars. Then the camera goes by the whole length of her.
+  [7.3, 0.27],
+  [7.6, 0.42],
+  [7.76, 0.74],
+  // Back through the rocks.
+  [9.18, 0.2],
+  [9.46, 0.54],
+];
+/** The places on the page between two anchors where the film goes faster or slower. */
+export const paced = (anchors: readonly Anchor[]): Anchor[] =>
+  anchors.flatMap(([y, beat], i): Anchor[] => {
+    const next = anchors[i + 1];
+    if (!next) return [[y, beat]];
+    const between = PACE.filter(([at]) => at > beat && at < next[1]);
+    return [[y, beat], ...between.map(([at, share]): Anchor => [y + (next[0] - y) * share, at])];
+  });
 /** The beat for a place on the page. It runs evenly from one anchor to the next. */
 export function beatAt(anchors: readonly Anchor[], scroll: number): number {
   const way = anchors.filter(([y], i) => i === anchors.length - 1 || y < anchors[i + 1][0]),
