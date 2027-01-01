@@ -174,16 +174,25 @@ export interface Craft {
 }
 export const errands = ['survey', 'core'] as const;
 export type Errand = (typeof errands)[number];
-/** A rock her own crew found: when, and whether it has been cored. */
+/** A rock her own crew found: when, whether it has been cored, and the signs on it her drones have listened at. */
 export interface Find {
   id: string;
   day: number;
   cored?: boolean;
+  sounded?: number[];
+}
+/** Her prospector drones while they stand on a rock, each on a sign. */
+export interface Sounding {
+  rock: string;
+  spots: number[];
+  since: number;
+  until: number;
 }
 export interface Prospects {
   /** Rocks looked at so far, by region. */
   seen: Record<string, number>;
   finds: Find[];
+  drones?: Sounding;
 }
 /** One call at a port, from the berth to casting off. */
 export interface Call {

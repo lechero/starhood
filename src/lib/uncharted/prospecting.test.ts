@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { dig, siteOf, trueReserve } from './claims';
 import { castOffHold, tick } from './game';
 import { payBerth } from './harbour';
-import { core, coreSpread, craftFor, errandHours, file, fileFee, findsAt, looks, prospectsOf, survey, surveyHold, unseen } from './prospecting';
+import { core, craftFor, file, fileFee, findsAt, looks, prospectsOf, survey, surveyHold, surveyHours, unseen } from './prospecting';
 import { regions, rockOf, rocksIn } from './rocks';
 import { readGame } from './save';
+import { coreSpread } from './soundings';
 import { facts, lying, ok, refusal } from './test-kit';
 import { DAY, HOUR, type Game } from './types';
 
@@ -36,7 +37,7 @@ describe('surveying a region', () => {
     expect(out.purse).toBe(game.purse);
     // The Lark goes to look, and the Wren stays home with the drill.
     expect(out.craft[0].away).toBeUndefined();
-    expect(out.craft[1].away).toMatchObject({ site: 'region/shallows', task: 'survey', until: game.at + errandHours(game, 'survey', regions.shallows) * HOUR });
+    expect(out.craft[1].away).toMatchObject({ site: 'region/shallows', task: 'survey', until: game.at + surveyHours(game, regions.shallows) * HOUR });
     expect(prospectsOf(wait(out, 1)).finds).toEqual([]);
     const back = surveyed();
     expect(errand(back)).toBeUndefined();

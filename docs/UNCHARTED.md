@@ -157,7 +157,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 3. **The long leg.** Ceres is five weeks away in a good month and more than three months in a bad one, so buy stores for every day of it. Pip counts them down and says when the patrols turn back, at 1.9 AU. After that a raider may follow you.
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
 5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
-6. **Off the paper.** On the Belt board send a shuttle to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
+6. **Off the paper.** On the Belt board send a shuttle to survey **The Shallows**. It needs no drill to look. Pip picks a rock that turns fast and opens the **prospecting desk** on it. Land the three drones on its signs, watch them listen, and send the drill to the vein they hear. When the core shows ore, file the rock under **Finds** at the claims office.
 7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
 8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then, and he wants a **tug** on the ore run: 1,400 cr at the claims office. Once she is ordered he takes you to the rock to watch her first load. What she sells is paid out at any berth, and that is the first thing he says when you get there. After that he points at the shaft, the quarters and the dock when you can spare the money. With those in place the rock looks after itself, and he starts looking for a second one, and then a third. Each gets a rig, a tug and its rooms before the next. The story leaves five suggestions: the tug, every room of the rock, three rocks at work, a tier 2 drive and a call at Rheasilvia Works.
 
@@ -779,9 +779,23 @@ The registrar’s cabinet holds sixteen sites. Four worlds of the belt also have
 | The Tilt | Pallas | 1,800 km | watched | 6 | 7 h |
 | The Filings | Psyche | 800 km | raided | 7 | 6 h |
 
-1. **Survey** a region. Any shuttle can go, with or without a drill. The Lark goes first if she is free, so the Wren stays at hand for the drill. A survey puts three rocks on the plot each time, or four with the improved sensor suite, and shows the surface, the size and how fast each one turns.
-2. **Core** a rock. The Wren needs its drill pack and is gone for four hours. The core says what is inside and how much, to within 30%, or 10% with a prospector aboard.
-3. **File it** under **Finds** at a claims office. The fee is a fifth of what a listed claim like it would cost, 200 cr at least. Rocks round Ceres are filed at Occator Exchange. Rocks round Vesta, Pallas and Psyche can also be filed at Rheasilvia Works. The table at Pallas Freehold keeps no record and files nothing.
+1. **Survey** a region. Any shuttle can go, with or without a drill. The Lark goes first if she is free, so the Wren stays at hand for the drill. A survey puts three rocks on the plot each time, or four with the improved sensor suite, and shows the surface, the size and how fast each one turns. It also marks four to six **signs** on each rock: places that look like something from above.
+2. **Prospect** a rock. The prospecting desk opens with the rock in 3D and an icon on every sign. Pick up to three and **land the drones**. They fly out by themselves, listen for two hours and cost nothing, so both shuttles stay free. Each drone hears whether a vein runs under its sign, how deep it is and how much it holds, to within 35%, or 15% with a prospector aboard.
+3. **Take a core.** The Wren needs its drill pack. She is gone for two hours when the drones have found her a vein, and for four when she drills blind. The core says what is inside and how much, to within 30%, or 10% with a prospector aboard. Every sign the drones have tried makes that closer, down to half of it when none is left.
+4. **File it** under **Finds** at a claims office. The fee is a fifth of what a listed claim like it would cost, 200 cr at least. Rocks round Ceres are filed at Occator Exchange. Rocks round Vesta, Pallas and Psyche can also be filed at Rheasilvia Works. The table at Pallas Freehold keeps no record and files nothing.
+
+| Sign | What the scouts saw | What it may be |
+| --- | --- | --- |
+| Water | Hydrogen in the ground | Hydrated ore or ice, or a little frost |
+| Metal | A bright patch on the radar | Iron-nickel or something better, or one loose boulder |
+| Heavy ground | A scout sank a little as she passed | Platinum group or iron-nickel, or packed gravel |
+| Layers | Bands in the infrared | Basalt, or glass from an old impact |
+
+- **Read the bars.** Three bars are a strong sign and one is faint. Six in ten strong signs have ore under them, and a faint one seldom does.
+- **Deep veins.** Some veins lie so deep that no sign stands over them. Once three signs on a rock have been tried, in one go or in several, the drones hear those as well.
+- **Inside** shows the rock as glass, with every vein the drones have heard where it runs. **Surface** goes back to the ground. Drag to turn it, and tap a sign to see what is known of it.
+- **Skip ahead** on the desk plays the two hours in a few seconds. **Call them in** ends it early, and then they bring nothing. They must be back aboard before she casts off.
+- The row at the foot of the picture holds every rock on your plot here that is not filed yet.
 
 A filed rock is a claim like any other. You can dig it, sell it back, and it counts toward your eight deeds.
 
@@ -792,7 +806,7 @@ A filed rock is a claim like any other. You can dig it, sell it back, and it cou
 | Metal | Bright on the radar. Most hold iron-nickel, a few platinum. |
 | Vesta chip | A piece knocked off Vesta. Basalt, now and then metal. |
 
-- **Read the spin.** Loose rubble flies apart when it turns faster than once in 2.2 hours, so a rock that does is one solid piece. A slower one may be either. The core settles it.
+- **Read the spin.** Loose rubble flies apart when it turns faster than once in 2.2 hours, so a rock that does is one solid piece. A slower one may be either. One drone on the ground settles it, and so does a core.
 - Many rocks hold nothing worth the trip. One in every region is solid and has ore in it, and it is always among the first three you find.
 - A trip costs hours and nothing else. A shuttle pilot makes it shorter.
 - The regions, the rocks and your craft are on the chart. **On the chart** beside the regions shows them, and so does **Orbit**. Tap a region or a rock there to open it on the board. A small circle is a rock you have seen. A gold ring is yours, and a rig or a base has its own mark.
@@ -821,7 +835,7 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 
 #### See it from outside
 
-Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Three scout drones come out with you. They circle the rock just above its ground and sweep it with light, and every sweep leaves a line of contours behind. Choose **Scouts** to fly along with the first of them. They are there to look at: what you know about a rock still comes from **Survey** and **Core**. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. With more than one rock round this world, the key with **1 / 3** on it goes to the next. On a keyboard the arrows turn it, **1** to **8** pick what to look at, **N** goes to the next rock and **Esc** goes back to the ship.
+Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Three scout drones come out with you. They circle the rock just above its ground and sweep it with light, and every sweep leaves a line of contours behind. Choose **Scouts** to fly along with the first of them. They are there to look at: what you know about a rock comes from the survey, the drones you land and the core. While prospector drones are down you see them on their signs, and their blows run out over the ground as rings. Choose **Drones** to stand beside one. **Prospect** opens the desk from here. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. With more than one rock round this world, the key with **1 / 3** on it goes to the next. On a keyboard the arrows turn it, **1** to **8** pick what to look at, **N** goes to the next rock and **Esc** goes back to the ship.
 
 Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way. The tug is there as well: she lands on small jets before the rig, her back fills with pods, and she leaves on her main engines.
 
@@ -943,8 +957,10 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Sites, assays and digging | `claims.ts` |
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |
+| What lies in a rock | `rock-veins.ts` has the signs and the veins, all from the rock’s id, so nothing of it is saved. `soundings.ts` says how much of it the drones have heard |
+| The prospecting desk | `prospect-desk.ts` says what Pip and the keys do, `ProspectDesk.tsx` shows it, `src/engine/uncharted/prospect-view.ts` draws it with `vein-model.ts` and `landers.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
-| A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts` and `rock-works.ts` draw it |
+| A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts`, `rock-ground.ts` and `rock-works.ts` draw it |
 | Pip’s next step in port, aboard and ashore, outside the story | `port-step.ts` |
 | The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |

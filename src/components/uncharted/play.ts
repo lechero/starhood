@@ -17,6 +17,7 @@ import { visitHold } from '~/lib/uncharted/rock-site';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { towns } from '~/lib/uncharted/towns';
 import type { JobTab } from './job-board';
+import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
 /** Number keys, story orders and street buttons must all record the same visit. */
@@ -59,6 +60,8 @@ export function createUi() {
   const [selected, watch] = createSignal<number>();
   // A rock near the port that the main view shows in place of the ship.
   const [site, visit] = createSignal<string>();
+  // A rock on the prospecting desk, over everything else.
+  const [prospect, setProspect] = createSignal<string>();
   const [openSystems, setOpenSystems] = createSignal(false);
   const [posting, setPosting] = createSignal<string>();
   const [ashore, showAshore] = createSignal(first.ashore);
@@ -202,6 +205,8 @@ export function createUi() {
     watch,
     site,
     visit,
+    prospect,
+    setProspect,
     posting,
     setPosting,
     jobView,
@@ -290,7 +295,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
   const change = (move: (game: Game) => Game) => deck().play((state) => advanceStory(move(state as Game)));
   const now = () => deck().status().state.elapsed;
   const fuel = () => deck().status().liveFuel;
-  function skipAhead(seconds: number, stop: PortStop | undefined = portStop(game()), site = ui().site()) {
+  function skipAhead(seconds: number, stop: PortStop | undefined = portStop(game()), site = ui().site(), take?: number) {
     const jump = portSkip(now(), seconds, stop);
     if (!jump || deck().preview()) return false;
     deck().pause(true);
@@ -299,7 +304,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     ui().setSaid('');
     // On a rock there is work to watch, and a little more time to watch it. A page of the story waits until what it made has been seen.
     // A tug that comes down, loads and goes up again is the longest thing to see.
-    const watched = site ? { ...jump, speed: jump.speed * (firstLoad(game())?.site === site ? 0.25 : 0.7) } : undefined;
+    const watched = take ? { ...jump, speed: (jump.until - jump.from) / take } : site ? { ...jump, speed: jump.speed * (firstLoad(game())?.site === site ? 0.25 : 0.7) } : undefined;
     if (watched) ui().holdPage((1000 * (jump.until - jump.from)) / watched.speed + 3800);
     // Loading is filmed too, with the arm at work, while the main view is on her.
     const filmed = !site && deck().onShip() ? loadingSeconds(game(), jump) : 0;
@@ -330,6 +335,14 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     ui().setBoard(undefined);
     ui().visit(rock);
     return skipAhead(stop.until - now(), stop, rock);
+  }
+  /** The hours the drones listen, on the prospecting desk: long enough to see them come down and strike. */
+  function listen() {
+    const out = dronesOut(game());
+    if (!out) return false;
+    ui().setBoard(undefined);
+    ui().setProspect(out.rock);
+    return skipAhead(out.until - now(), portStop(game()), undefined, 8 * Math.min(1, 0.35 + (out.until - now()) / (out.until - out.since)));
   }
   /** What the last move said, at once: the signal it is kept in is read a beat later. */
   const last = () => lastSaid;
@@ -370,7 +383,7 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
     const convoy = game().convoy;
     deck().course(towns[to].world, destination(to)?.stop, drive ?? (convoy?.to === to ? convoyDrive : undefined));
   }
-  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, pour, skipAhead, watchLoad, passTime, skipOn, watchOn, settleUp, plot };
+  return { game, act, workOn, change, now, fuel, ui, last, takeFuel, pour, skipAhead, watchLoad, passTime, skipOn, watchOn, listen, settleUp, plot };
 }
 export const day = (seconds: number) => 'Day ' + (Math.floor(seconds / 86_400) + 1);
 export const tonnes = (kg: number) => (kg / 1000).toFixed(1) + '\u00a0t';

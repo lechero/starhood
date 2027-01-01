@@ -7,7 +7,10 @@ import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
-import { core, coreHold, errandHours, errandName, fileFee, findsAt, findWord, seenWords, survey, surveyHold, unseen, type FindRow } from '~/lib/uncharted/prospecting';
+import { errandName, fileFee, findsAt, findWord, seenWords, survey, surveyHold, surveyHours, unseen, type FindRow } from '~/lib/uncharted/prospecting';
+import { signs } from '~/lib/uncharted/rock-veins';
+import { dronesOut, groundMap, recallDrones } from '~/lib/uncharted/soundings';
+import { oreInk } from '~/lib/uncharted/rock-look';
 import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
 import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
@@ -29,7 +32,7 @@ const beltWorlds = ['ceres', 'vesta', 'pallas', 'psyche'] as const;
 
 /** The mining desk: where to look, what was found, and what stands on the rocks that are hers. */
 export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore: (place: PlaceId) => void; office: (site: string) => void }) {
-  const { game, act, workOn, now, last, skipOn, watchOn } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, workOn, now, last, skipOn, watchOn, listen } = usePlay(() => props.deck, () => props.ui);
   let list!: HTMLDivElement;
   const [said, setSaid] = createSignal<{ text: string; at: number; made: boolean }>();
   /** Pip waits for work under way, and skips to its end. */
@@ -58,7 +61,6 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   /** A drill pack is fitted at a yard: where there is one, it is a key away. */
   const packHere = () => !!game().call && towns[game().call!.town].places.includes('yard') && /drill pack/.test(noDig() ?? '');
   const noSurvey = createMemo(() => shared(fields().filter((region) => unseen(game(), region.id)).map((region) => surveyHold(game(), region.id))));
-  const noCore = createMemo(() => shared(finds().filter((find) => !find.cored).map((find) => coreHold(game(), find.id))));
   const tugs = createMemo(() => game().deeds.filter((deed) => deed.outpost?.tug));
   const due = createMemo(() => earnings(game()));
   const out = createMemo(() => game().craft.map((craft, i) => ({ craft, i })).filter(({ craft }) => craft.away));
@@ -68,10 +70,11 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     setSaid({ text: last(), at: now(), made });
     if (!made && last()) props.deck.tell(last());
   }
-  const runAt = (move: (game: Game, id: string) => Did, id: string) => run((g) => move(g, id), id);
   function follow(step: Step) {
     if (step.at !== 'aboard') return props.ashore(step.at);
+    if (step.move === 'sound') return void props.ui.setProspect(step.pick);
     if (step.move) return run((g) => doStep(g, step), step.move === 'survey' || step.move === 'recall' ? undefined : step.pick);
+    if (dronesOut(game()) && dronesOut(game())!.rock === step.pick && listen()) return;
     // What is worth waiting for on a rock in sight is worth seeing.
     if (step.pick && inSight(step.pick)) watchOn(step.pick);
     else skipOn();
@@ -146,9 +149,19 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </ul>
       </Show>
 
-      <Show when={out().length}>
+      <Show when={out().length || dronesOut(game())}>
         <h3>Out from the ship</h3>
         <ul class="uc-craft">
+          <Show when={dronesOut(game())}>{(drones) =>
+            <li data-row="drones" data-pick={props.step?.pick === drones().rock}>
+              <Icon name="lander" size={22} />
+              <span>
+                <b>{drones().spots.length === 1 ? 'A prospector drone' : drones().spots.length + ' prospector drones'}</b>
+                <small>Listening on {errandName({ site: drones().rock })} · back in {hoursLeft(drones().until - now())}</small>
+              </span>
+              <button class="uc-deal" onClick={() => run(recallDrones)}>Call in</button>
+            </li>
+          }</Show>
           <For each={out()}>{({ craft, i }) =>
             <li data-row={'craft/' + craft.name} data-pick={meant('craft/' + craft.name)}>
               <Icon name="wren" size={22} />
@@ -210,10 +223,9 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
 
       <Show when={finds().length}>
         <h3>On the plot · {finds().length}</h3>
-        <Show when={noCore()}><p class="uc-hint uc-why">{noCore()}</p></Show>
         <ul class="uc-finds">
           <For each={finds()} keyed={(find) => find.id}>{(find) =>
-            <FindItem game={game()} inSight={inSight(find().id)} onSee={() => see(find().id)} find={find()} pick={meant(find().id)} said={!!noCore()} onCore={() => runAt(core, find().id)}
+            <FindItem game={game()} inSight={inSight(find().id)} onSee={() => see(find().id)} find={find()} pick={meant(find().id)} onProspect={() => props.ui.setProspect(find().id)}
               office={!!game().call && towns[game().call!.town].places.includes('claims')} onFile={() => props.ashore('claims')} />
           }</For>
         </ul>
@@ -237,15 +249,14 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boo
         </span>
       </div>
       <Show when={left()} fallback={<small class="uc-done">All on the plot</small>}>
-        <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onSurvey()}>Survey · {errandHours(props.game, 'survey', props.region)} h</button>
+        <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onSurvey()}>Survey · {surveyHours(props.game, props.region)} h</button>
       </Show>
     </li>
   );
 }
 
-function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find: FindRow; pick: boolean; said: boolean; office: boolean; onCore: () => void; onFile: () => void }) {
+function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find: FindRow; pick: boolean; office: boolean; onProspect: () => void; onFile: () => void }) {
   const rock = () => props.find.rock;
-  const hold = createMemo(() => coreHold(props.game, props.find.id));
   const word = () => findWord(props.game, props.find);
   return (
     <li data-row={props.find.id} data-pick={props.pick} data-plain={props.find.cored && !rock().site}>
@@ -254,7 +265,7 @@ function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find
         <b>{rock().name}</b>
         <small>{classes[rock().cls].name} · {seenWords(rock())} · {props.find.region.name}</small>
         <small class="uc-word" data-good={props.find.cored ? !!rock().site : surelySolid(rock())}>{word()}</small>
-        <Show when={!props.find.cored && !props.said && hold()}><small class="uc-why">{hold()}</small></Show>
+        <SignRow game={props.game} rock={props.find.id} />
         <Show when={rock().site && props.find.cored && !props.office}><small class="uc-why">File it at a claims office for {cr(fileFee(rock()))}.</small></Show>
       </div>
       <Show when={!props.find.cored} fallback={
@@ -262,9 +273,23 @@ function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find
           <button class="uc-deal" onClick={() => props.onFile()}>File · {cr(fileFee(rock()))}</button>
         </Show>
       }>
-        <button class="uc-deal" disabled={!!hold()} title={hold()} onClick={() => props.onCore()}>Core · {errandHours(props.game, 'core', props.find.region)} h</button>
+        <button class="uc-deal" disabled={!props.inSight} title={props.inSight ? 'Look for what lies under it' : 'She must lie near it.'} onClick={() => props.onProspect()}>Prospect</button>
       </Show>
     </li>
+  );
+}
+/** What the scouts marked on a rock, and what the drones made of it: one small picture for every sign. */
+function SignRow(props: { game: Game; rock: string }) {
+  const map = createMemo(() => groundMap(props.game, props.rock)!);
+  const words = { sign: '', out: ', a drone is listening', vein: ', a vein', nothing: ', nothing' };
+  return (
+    <span class="uc-signs" role="img" aria-label={'Signs: ' + map().spots.map((s) => signs[s.kind].name + words[s.state]).join('; ')}>
+      <For each={map().spots} keyed={(s) => s.n}>{(spot) =>
+        <i data-state={spot().state} data-strength={spot().strength} title={signs[spot().kind].name + words[spot().state]} style={{ '--ore': spot().vein && oreInk(spot().vein!.ore) }}>
+          <Icon name={spot().kind} size={15} />
+        </i>
+      }</For>
+    </span>
   );
 }
 
