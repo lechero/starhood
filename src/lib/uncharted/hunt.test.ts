@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUIET_RANGE, huntingEars, passiveRange, silentRange } from '../flight/ranges';
 import { massOf, tick } from './game';
-import { beginHunt, COOLED, CROSSING_KM, crewLag, cruiseBank, endAtPort, habitOf, hunted as standing, huntAdvice, huntHold, huntOrder, huntPace, live, NAMED, playHunt, QUARTER, radiatorLook, reading, STEP, recordFee, runQuiet, shine } from './hunt';
+import { beginHunt, COOLED, CROSSING_KM, crewLag, cruiseBank, endAtPort, habitOf, hunted as standing, huntCounsel, huntHold, huntOrder, huntPace, live, NAMED, playHunt, QUARTER, radiatorLook, reading, STEP, recordFee, runQuiet, shine } from './hunt';
 import { daysAboard, QUIET_STORES } from './harbour';
 import { drawMeeting, meetingChance, QUIET_RISK, raiders } from './raiders';
 import { readGame } from './save';
@@ -215,7 +215,12 @@ describe('a hunt on the lane', () => {
     const says = new Set<string>();
     for (let seed = 1; seed < 30; seed++) {
       fly(hunted(seed, raiders[seed % 3].name), (g) => {
-        const line = huntAdvice(g, reading(g)!);
+        const { text: line, order } = huntCounsel(g, reading(g)!);
+        // The lit key can be pressed, and is the one the line names.
+        if (order) {
+          expect(huntHold(g, order), line).toBeUndefined();
+          expect(line).toMatch({ seal: /seal/i, open: /open|let some heat out/i, jet: /cold jet/i }[order as 'seal']);
+        } else expect(line).not.toMatch(/^(Seal|Open|Fire)|\. (Seal|Open|Fire) /);
         expect(line.length).toBeGreaterThan(20);
         expect(line).not.toMatch(/\bshe\b|undefined|NaN/i);
         // It never asks for a switch that is already thrown.
@@ -226,6 +231,35 @@ describe('a hunt on the lane', () => {
     }
     expect(says.size).toBeGreaterThan(6);
   });
+});
+
+it('gets most captains away who press nothing but the lit key', () => {
+  // An answer takes them a quarter of an hour of flight, half a second at the hunt’s own pace.
+  const lit = (g: Game) => {
+    const { order } = huntCounsel(g, reading(g)!);
+    return order ? give(g, order) : g;
+  };
+  for (const { name } of raiders.slice(0, 3)) expect(share(name, lit), name).toBeGreaterThan(0.7);
+});
+it('does not ask for the radiators back the moment they are open', () => {
+  // Named, listening for hours yet, and the bank three quarters full.
+  const h = hunted().hunt!;
+  let g: Game = { ...hunted(), hunt: { ...h, burning: false, dark: true, fix: 80, bank: 75, km: 300_000, until: h.at + 8 * HOUR } };
+  expect(huntCounsel(g, reading(g)!).order).toBe('open');
+  g = give(g, 'open');
+  expect(huntCounsel(g, reading(g)!).order).toBeUndefined();
+  let turns = 0;
+  let last = 'open' as string | undefined;
+  for (let i = 0; i < 90 && g.hunt && !g.hunt.burning; i++) {
+    const { order } = huntCounsel(g, reading(g)!);
+    if (order === 'open' || order === 'seal') {
+      if (order !== last) turns++;
+      last = order;
+      g = give(g, order);
+    }
+    g = playHunt(g, g.hunt!.at + STEP);
+  }
+  expect(turns).toBeLessThanOrEqual(2);
 });
 
 describe('quiet running', () => {

@@ -129,7 +129,7 @@ Pip stays with you past the Moon. At Phobos Yard and at Occator Exchange he name
 4. **Occator Exchange.** Hand over the job and sell any food of your own. At the claims office Pip points out the small claim that leaves you the most, with 500 cr set aside for a drill pack. Buy it, then visit the outfitter. Open **Craft** and choose **Fit drill pack** under Wren One.
 5. **The Belt board.** Back aboard, open **Belt** and choose **Dig**. **Skip ahead** runs to the first load, and after that to a full hold. Sell the ore at the exchange and Pip shows you **What it took**. The next chapter opens once you are back aboard.
 6. **Off the paper.** On the Belt board send the Wren to survey **The Shallows**. It needs no drill to look. Pick a rock that turns fast and send the drill for a core. When the core shows ore, file the rock under **Finds** at the claims office.
-7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
+7. **A roof of stone.** Buy the parts for a rig under **Parts** at the outfitter and raise it from the Belt board. Then cut a shaft and a first room. The main view goes to the rock, so you can watch it all go up. Pip’s **Skip ahead** covers the unloading and the drilling in one go, and the one on the clock stops after each. When money runs short Pip sends the Wren to dig, or has you bring up what the rig dug.
 8. **Your own account.** You have a base. Pip speaks up when its store is full, because the drill stops then. The story leaves four suggestions: fill every room of the rock, own three claims, fit a tier 2 drive and call at Rheasilvia Works.
 
 ## Earning in orbit
@@ -742,6 +742,12 @@ No builder goes to a rock that is not in the cabinet, so you raise the rig yours
 - Jumpers can come to a watched or a raided region. They cannot reach what is in a vault.
 - The drawing on the Belt board shows your rock cut open: the rig, the shaft and each room, and how far the drill has come.
 
+#### See it from outside
+
+Tap a rock’s drawing on the Belt board, or **Look at it** on your own, and the main view goes there. You see the rock at its true size, with the world it circles overhead: the rig, the pods waiting in store, and the front of every room you have cut. Drag to walk round it, pinch or scroll to come closer, and tap a name at the top to look at one thing. On a keyboard the arrows turn it, **1** to **7** pick what to look at, and **Esc** goes back to the ship.
+
+Work on a rock takes you there by itself. Take a core, raise a rig, cut a room or send a craft to dig, and then **Skip ahead** to watch hours of it in a few seconds: the Wren brings the rig down piece by piece, the cutter works its way in, and a new room puts its lights on. A page of the story waits until you have seen it. Only rocks round the world you are berthed at can be seen this way.
+
 ## Raiders
 
 Routine patrol coverage ends at 1.9 AU. Inside that line nobody meets her. Outside it, on the way to Ceres and beyond, a raider may pick up her trail: once a crossing at most. First comes the hunt, and only if they find her the encounter.
@@ -783,6 +789,8 @@ How often she gets away, over 300 hunts for each raider with the ship as bought:
 | Radiators, an hour late each time | 54% | 97% | 25% |
 | Radiators an hour late, and both jets | 99% | 100% | 73% |
 | Tactical at skill 2, and both jets | 86% | 98% | 68% |
+
+The key that is lit is always the one Pip names in the line at the top: the radiators, or a cold jet. When no key is lit, wait.
 
 Quick hands, a decoy, quiet running and the heat bank each raise these. Sealed all along fails because the bank runs over while they are close.
 
@@ -856,6 +864,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Regions and the rocks in them | `rocks.ts`, and `rock-look.ts` for how one is drawn |
 | Surveys, cores and filing | `prospecting.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
+| A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts` and `rock-works.ts` draw it |
 | Pip’s next step in port, aboard and ashore, outside the story | `port-step.ts` |
 | The cards that hold the game for an answer | `AskCard.tsx` for the sheet and its answers, `held-dialog.ts` for keeping it open, `Jumpers.tsx` for the claim |
 | Pip at Phobos Yard and at Ceres | `belt-advice.ts`. `follow.ts` plays a captain who takes all of Pip’s advice, and a test runs it through many saves |

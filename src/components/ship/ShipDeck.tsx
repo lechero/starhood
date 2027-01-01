@@ -421,6 +421,8 @@ export function ShipDeck(props: {
     interiorFrame = frame;
     wake();
   }
+  /** A place her own game shows in the main view. */
+  const [visiting, setVisiting] = createSignal(false);
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   // The ship the store keeps: Aurora's own, unless the deck was given another.
@@ -744,6 +746,7 @@ export function ShipDeck(props: {
     outpost() ||
     facility() ||
     inside() ||
+    visiting() ||
     watching();
   let freeButton: HTMLButtonElement | undefined;
   function openFreeView() {
@@ -4607,6 +4610,11 @@ export function ShipDeck(props: {
       if (on && mode() !== 'ship') camera('ship');
       else if (back && back !== mode()) camera(back);
     },
+    visit(frame) {
+      mountInterior(frame);
+      setVisiting(!!frame);
+    },
+    wake,
     watchBerth(next) {
       // The watch sends orders from an effect. Frame the camera and
       // publish the new deck state on the same tick as the shuttle.
@@ -4868,6 +4876,7 @@ export function ShipDeck(props: {
         outpost() ||
         facility() ||
         inside() ||
+        visiting() ||
         watching() ||
         exercise() ||
         strike()
@@ -6625,6 +6634,7 @@ export function ShipDeck(props: {
       }}
       data-watching={!!watching() || !!exercise() || !!strike()}
       data-aboard={!!inside() || !!facility() || !!outpost()}
+      data-visit={visiting()}
       data-menu={menuOpen()}
       data-dynamics={vectors()}
       data-focus={focused()}

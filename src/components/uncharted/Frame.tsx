@@ -5,7 +5,7 @@ import { DeckIcon } from '~/components/ship/deck-icons';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { benchHold, feed, hoursFor, make, metalKg, metals, patch, recipes, stockKg, type ItemId } from '~/lib/uncharted/bench';
-import { busyStep, ceresStep, longLeg, phobosYardAdvice, pipStop, stepName, type Step } from '~/lib/uncharted/belt-advice';
+import { busyStep, ceresStep, craftOut, doStep, longLeg, phobosYardAdvice, pipStop, rockWork, stepKit, stepName, type Step } from '~/lib/uncharted/belt-advice';
 import { recall } from '~/lib/uncharted/claims';
 import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
@@ -64,6 +64,7 @@ import { CourseKey } from './CourseKey';
 import { alongside, Bridge, DockKey, LocalFleet } from './Bridge';
 import './uncharted.css';
 import { PortWork, ShuttleReceipts, ShuttleReturn, ShuttleWork } from './Earnings';
+import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
 import { flying, runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -105,7 +106,7 @@ const LED = 7;
 
 /** The ways off the deck: ashore to a town or one of its places, and to wherever an order is done. */
 function useWays(deck: () => DeckFrame, ui: () => Ui) {
-  const { game, change, now, fuel, skipOn, plot } = usePlay(deck, ui);
+  const { game, change, now, fuel, skipOn, plot, workOn, last } = usePlay(deck, ui);
   const town = () => game().call?.town;
   function ashore(place?: Door) {
     const here = town();
@@ -213,16 +214,17 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       hint: 'Here we are, Captain: ' + towns[here].name + '. I’ve checked the manifest, and ' + (brought.some(j => j.pods) ? 'nothing fell off.' : 'everybody is still aboard.') + ' Let’s collect our ' + pay + '.',
       run: () => ashore('jobs'),
     };
+    // Past the Moon Pip knows the next step at Phobos Yard and at Occator, and says the same here as ashore.
+    const step = far();
     const sale = buyer();
-    if (sale) return {
+    // Parts that are aboard for work on her rock go into the rock first: a room asks for goods that somebody here always wants to buy.
+    if (sale && !Object.keys(stepKit(step)).length) return {
       label: officeName(sale.owner), title: 'Supply ' + sale.owner.name,
       hint: sale.owner.name + ' offers ' + cr(sale.order.total) + ' for our ' + goodsNames[sale.order.goods].toLowerCase() + '. We can sell at the office.',
       run: () => ashore('office'),
     };
-    // Past the Moon Pip knows the next step at Phobos Yard and at Occator, and says the same here as ashore.
-    const step = far();
     if (step) return {
-      label: step.at === 'aboard' ? (step.move ? 'Belt' : 'Skip ahead') : stepName(g, step),
+      label: step.at === 'aboard' ? rockWork(step) ?? (step.move ? 'Belt' : 'Skip ahead') : stepName(g, step),
       title: step.at === 'aboard' ? stepName(g, step) : 'Go ashore: ' + stepName(g, step),
       skip: step.at === 'aboard' && !step.move,
       hint: step.at === 'aboard' ? step.text : step.lead,
@@ -231,6 +233,11 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
         if (!ask) return;
         if (ask.at !== 'aboard') return ashore(ask.at);
         if (!ask.move && skipOn()) return;
+        // On a rock in sight the work begins at once, and the main view goes there.
+        if (rockWork(ask)) {
+          if (!workOn(ask.pick!, (game) => doStep(game, ask))) deck().tell(last());
+          return;
+        }
         ui().setBoard('belt');
       },
     };
@@ -247,7 +254,9 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
       if (bound) return { label: 'Harbour office', title: (!g.call!.berthPaid ? 'Pay docking fees' : 'Pay the crew') + ' · ' + cr(due), hint: 'We can’t cast off until we settle up at the harbour office.', run: () => ashore('harbour') };
     }
     if (g.hull <= LIMP_HULL && towns[here].places.includes('yard')) return { label: 'Shipyard', title: 'Repair the hull', hint: castOffHold(g), run: () => ashore('yard') };
-    if (g.craft.some((c) => c.away)) return { label: 'Belt', title: 'Recall the craft', hint: castOffHold(g), run: () => ui().setBoard('belt') };
+    // She was sent out on purpose: wait for her, rather than call her in.
+    const out = craftOut(g);
+    if (out) return { label: 'Skip ahead', title: 'Wait for the craft', skip: true, hint: out, run: skipOn };
     const planned = plottedDelivery(deck());
     if (planned) return {
       label: 'Review course', title: 'Review the course to ' + planned.port,
@@ -886,6 +895,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
 
   return (
     <>
+      <RockVisit deck={props.deck} ui={props.ui} />
       <ShuttleWatch deck={props.deck} ui={props.ui} ashore={() => ashore()}
         more={earnings() > 0 && !props.ui.ashore()} onMore={() => { if (!bridge()) props.ui.setBoard('earn'); }} />
       <Show when={!props.ui.watching() && props.ui.board() && !props.ui.ashore() && !bridge()}>

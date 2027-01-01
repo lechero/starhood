@@ -7,7 +7,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { huntLook, huntPlot } from '~/engine/uncharted/hunt-chart';
 import { mateAt } from '~/lib/uncharted/crew';
 import { km, rechargeIn, sealedHours } from '~/lib/uncharted/equipment';
-import { huntAdvice, huntHold, huntOrder, live, reading, type HuntOrder, type Reading } from '~/lib/uncharted/hunt';
+import { huntCounsel, huntHold, huntOrder, live, reading, type HuntOrder, type Reading } from '~/lib/uncharted/hunt';
 import { remaining } from '~/lib/uncharted/port-clock';
 import { raiders } from '~/lib/uncharted/raider-crews';
 import { engineHeat } from '~/lib/uncharted/thermal';
@@ -95,8 +95,9 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
     const rating = sheet(game()).drives.at(-1)!;
     act(g => huntOrder(g, order, at => engineHeat(course, rating, at)), true);
   }
-  /** The radiators are the wrong way for what they are doing: open while they listen, or shut on a full bank while they burn. */
-  const wrong = (r: Reading) => r.h.burning === r.h.dark && !(r.h.dark && r.h.bank < 25);
+  /** What Pip would do now. The key that does it is lit, whichever it is. */
+  const counsel = createMemo(() => { const r = look(); return r && huntCounsel(game(), r); });
+  const meant = (...orders: HuntOrder[]) => orders.includes(counsel()?.order as HuntOrder);
   const hold = (order: HuntOrder) => huntHold(game(), order, engines);
   function begin(crew: boolean) {
     take(game().hunt!.meeting.id);
@@ -156,7 +157,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
             </div>
             <Show when={!briefing(r())}>
               <button class="ur-report" aria-label="Read the watch log" aria-haspopup="dialog" onClick={() => openLog(true)} data-alert={r().seen}>
-                <Icon name="ledger" size={16} /><span role="status">{huntAdvice(game(), r())}</span>
+                <Icon name="ledger" size={16} /><span role="status">{counsel()?.text}</span>
                 <Glyph name="right" size={14} />
               </button>
             </Show>
@@ -168,12 +169,12 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
                 <ShipKey open={expanded()} toggle={() => setExpanded(v => !v)} controls="ur-orders" hull={hull()} fuel={tank()} />
                 <div id="ur-orders" inert={!expanded()}>
                   <nav class="ur-outer" aria-label="Orders" data-seats={seats()}>
-                    <button class={r().dark ? 'uh-open' : 'ur-quiet'} data-urgent={wrong(r())} data-meant={wrong(r())}
+                    <button class={r().dark ? 'uh-open' : 'ur-quiet'} data-urgent={meant('seal', 'open')} data-meant={meant('seal', 'open')}
                       disabled={!!hold(r().h.dark ? 'open' : 'seal')} onClick={() => give(r().h.dark ? 'open' : 'seal')}>
                       <EncounterPod instrument={r().h.dark ? 'vent' : 'seal'} />
                       <span>{r().h.dark ? 'Open' : 'Seal'}<small>{hold(r().h.dark ? 'open' : 'seal') ?? 'Radiators'}</small></span>
                     </button>
-                    <button class="ur-quiet" disabled={!!hold('jet')} onClick={() => give('jet')}>
+                    <button class="ur-quiet" data-meant={meant('jet')} disabled={!!hold('jet')} onClick={() => give('jet')}>
                       <EncounterPod instrument="starboard" />
                       <span>Cold jet<small>{hold('jet') ?? (r().seen ? 'They’d see it' : r().h.jets + ' of 2')}</small></span>
                     </button>
@@ -239,7 +240,7 @@ export function HuntOrbit(props: { deck: DeckFrame; ui: Ui }) {
               <h3 id="uh-title">The watch log</h3>
               <button aria-label="Back to the watch" onClick={() => openLog(false)}><Glyph name="close" /></button>
             </header>
-            <p class="ur-tip">{huntAdvice(game(), r())}</p>
+            <p class="ur-tip">{counsel()?.text}</p>
             <Show when={r().habit}>{habit =>
               <p><b>{r().h.meeting.raider}.</b> {habit().words} {raiders.find(x => x.name === r().h.meeting.raider)?.word}</p>
             }</Show>
