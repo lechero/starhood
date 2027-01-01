@@ -60,7 +60,7 @@ const shuttleTrip = v.object({
   pilot: v.optional(id),
   cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
   route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
-  manifest: v.optional(manifest),
+  manifest: v.optional(manifest), linked: v.optional(v.boolean()), onward: v.optional(v.boolean()),
 });
 /** A run that is booked and has not left yet. */
 const plannedRun = v.pipe(v.object({

@@ -2,11 +2,13 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'so
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { shuttleFlight, watchSeconds } from '~/lib/uncharted/shuttle-flight';
 import { pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
+import { flightPlan, planFor } from '~/lib/uncharted/shuttle-plan';
 import { HOUR } from '~/lib/uncharted/types';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Icon } from './icons';
 import { ShorePip } from './Pip';
 import { PortClock } from './PortFooter';
+import { useOutlook } from './ShuttleRuns';
 import { usePlay, type Ui } from './play';
 import './shuttle-watch.css';
 
@@ -20,6 +22,13 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
   const stage = createMemo(() => {
     const run = props.ui.watching() && trip();
     return run && shuttleFlight(run, now());
+  });
+  const outlook = useOutlook(props);
+  /** The load that waits where this one goes. The boat takes it without coming home. */
+  const next = createMemo(() => {
+    const run = trip();
+    return run && props.ui.watching() && game().plan?.length
+      ? flightPlan(game(), planFor(game(), outlook.here())).flights.find((f) => f.linked && f.cradle === run.cradle && f.since < run.until)?.run : undefined;
   });
   const [focus, setFocus] = createSignal(true);
   /** With a course on the table the clock waits: the burn it was reckoned for must not slip away under it. */
@@ -121,6 +130,7 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
                 {game().craft[trip().cradle].name} · {trip().load}
                 {trip().manifest && (' × ' + (leg().heads || leg().pods))} · {pilotName(game(), trip().pilot)}
               </small>
+              <Show when={next()}>{(run) => <em>Then straight on: {run().load} to {run().route.split(' → ')[1]}</em>}</Show>
             </div>
             <progress aria-label="Round trip" value={leg().progress} max="1" />
             <div class="uc-watch-keys">

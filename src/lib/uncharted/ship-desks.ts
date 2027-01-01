@@ -115,6 +115,8 @@ export interface Sight {
   burn?: number;
   /** The port she will lie in next, or the ship she will lie beside, and the seconds until then. */
   ahead?: { to: string; left: number };
+  /** A rush call nobody has answered yet: who waits, and the seconds left. */
+  rush?: { who: string; left: number };
   /** Another captain is calling. */
   calling?: boolean;
   ships?: number;
@@ -165,6 +167,7 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
     }
     case 'earn': {
       const out = runsOf(game), booked = game.plan?.length ?? 0;
+      if (sight.rush) return sight.rush.who + ' needs a boat in a hurry, and pays double. The call ends in ' + hoursLeft(sight.rush.left).replace(' ', '\u00a0') + '.';
       if (out.length) return many(out.length, 'boat') + (out.length === 1 ? ' is out, back in ' : ' are out, the first back in ') + hoursLeft(Math.min(...out.map((run) => run.until)) - sight.now) + '.' +
         (booked ? ' ' + many(booked, 'more run') + ' booked behind ' + (out.length === 1 ? 'it' : 'them') + '.' : '');
       if (sight.burn) return 'We burn in ' + hoursLeft(sight.burn - sight.now) + '. The boats can earn until then, Captain.';

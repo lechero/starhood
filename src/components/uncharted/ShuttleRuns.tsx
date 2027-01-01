@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { unixMsFromJd } from '~/lib/astro/time';
@@ -6,11 +6,12 @@ import { captainOf } from '~/lib/uncharted/captains';
 import { wagesPerDay } from '~/lib/uncharted/crew';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
-import type { Client } from '~/lib/uncharted/orbit-work';
+import { nextRush, type Client } from '~/lib/uncharted/orbit-work';
 import { portStop, portTime, remaining } from '~/lib/uncharted/port-clock';
 import { freightOf } from '~/lib/uncharted/port-kit';
 import { homePort } from '~/lib/uncharted/shipboard';
-import type { Run } from '~/lib/uncharted/shuttle';
+import { localRuns, type Run } from '~/lib/uncharted/shuttle';
+import { isShuttle } from '~/lib/uncharted/ship';
 import { many } from '~/lib/uncharted/ship-desks';
 import { bestPlan, bookBest, bookRun, fits, flightPlan, giveBack, missSay, netOf, planFor, runsIn, type Ahead } from '~/lib/uncharted/shuttle-plan';
 import { BURN_MARGIN, pilotName, runsOf } from '~/lib/uncharted/shuttle-roster';
@@ -22,7 +23,7 @@ import { stationPicture } from './course';
 import { canLaunch, localShip, ShuttleAssignmentFields, ShuttleReceipts, ShuttleReturn, useShuttleDesk } from './Earnings';
 import { Icon } from './icons';
 import { localWindow } from './job-board';
-import { day, usePlay, type Ui } from './play';
+import { usePlay, type Ui } from './play';
 import './local-jobs.css';
 import './shuttle-runs.css';
 
@@ -56,7 +57,10 @@ export function useOutlook(props: Props & { laid?: boolean }) {
     const town = to?.startsWith('station/') ? townAt(to) : leg.passage ? undefined : townOn(leg.target)?.id;
     return town && town !== here() ? { town, at: leg.arrival } : undefined;
   });
-  return { game, now, captain, here, burn, ahead, laid };
+  /** A rush call here that nobody has answered, for as long as we have a boat to send. */
+  const rush = createMemo(() => here() && game().craft.some((craft) => isShuttle(craft.kind) && !craft.away)
+    ? localRuns(game(), captain()).find((run) => run.lift?.rush !== undefined) : undefined);
+  return { game, now, captain, here, burn, ahead, laid, rush };
 }
 
 /** Where she will be next: beside a ship, or in port. */
@@ -72,15 +76,17 @@ export function ClientPicture(props: { client: Client }) {
 }
 const kinds: Record<Client['kind'], string> = { captain: 'Captain', visitor: 'Docked captain', station: 'Station' };
 
+/** `linked`: it goes on from the one before it. `onward`: the next one goes on from it. */
+interface Bar { from: number; until: number; flying: boolean; label: string; linked?: boolean; onward?: boolean }
 /** One boat a row: what is in the air, what is booked behind it, and the burn. */
-function Lanes(props: { rows: { name: string; bars: { from: number; until: number; flying: boolean; label: string }[] }[]; from: number; burn?: number; ahead: boolean }) {
+function Lanes(props: { rows: { name: string; bars: Bar[] }[]; from: number; burn?: number; ahead: boolean }) {
   const end = createMemo(() => Math.max(props.from + 2 * HOUR, props.burn ?? 0, ...props.rows.flatMap((row) => row.bars.map((bar) => bar.until))) + 0.03 * HOUR);
   const at = (second: number) => 100 * Math.max(0, Math.min(1, (second - props.from) / (end() - props.from))) + '%';
   const ticks = createMemo(() => {
     const hours = (end() - props.from) / HOUR;
     const step = [0.5, 1, 2, 3, 6, 12, 24, 48, 96].find((h) => hours / h <= 6) ?? 240;
     // The word at the start needs the room of a whole mark.
-    return Array.from({ length: Math.floor(hours / step) + 1 }, (_, n) => n * step).filter((h) => !h || (h / hours > (props.ahead ? 0.24 : 0.16) && !(props.burn && Math.abs(props.from + h * HOUR - props.burn) < 0.1 * hours * HOUR)));
+    return Array.from({ length: Math.floor(hours / step) + 1 }, (_, n) => n * step).filter((h) => !h || (h / hours > (props.ahead ? 0.24 : 0.16) && h / hours < 0.96 && !(props.burn && Math.abs(props.from + h * HOUR - props.burn) < 0.1 * hours * HOUR)));
   });
   return (
     <div class="uc-lanes" aria-hidden="true">
@@ -92,7 +98,7 @@ function Lanes(props: { rows: { name: string; bars: { from: number; until: numbe
           <b>{row().name}</b>
           <div>
             <For each={row().bars} keyed={false}>{(bar) => (
-              <i data-flying={bar().flying} style={{ left: at(bar().from), width: `calc(${at(bar().until)} - ${at(bar().from)})` }}><Show when={!bar().flying} fallback={<Icon name="wren" size={14} />}><span>{bar().label}</span></Show></i>
+              <i data-flying={bar().flying} data-linked={bar().linked} data-onward={bar().onward} style={{ left: at(bar().from), width: `calc(${at(bar().until)} - ${at(bar().from)})` }}><Show when={!bar().flying} fallback={<Icon name="wren" size={14} />}><span>{bar().label}</span></Show></i>
             )}</For>
           </div>
         </div>
@@ -103,19 +109,20 @@ function Lanes(props: { rows: { name: string; bars: { from: number; until: numbe
 }
 
 /** The posting of one run, the same wherever it is read. */
-function RunCard(props: { run: Run; pick: boolean; note: string; late?: boolean; off?: string; label: string; go: () => void }) {
+function RunCard(props: { run: Run; pick: boolean; note: string; link?: string; late?: boolean; off?: string; label: string; go: () => void }) {
   const load = () => props.run.heads ? props.run.heads + (props.run.heads === 1 ? ' passenger' : ' passengers')
     : 'Freight · ' + props.run.cargo!.pods + (props.run.cargo!.pods === 1 ? ' pod' : ' pods');
   const part = () => props.run.lift && props.run.lift.flights > 1
     ? 'Flight ' + (props.run.lift.flights - props.run.left + 1) + ' of ' + props.run.lift.flights : undefined;
   return (
-    <article class="uc-office-card uc-local-run" data-fare={!!props.run.heads} data-pick={props.pick} data-lift={!!props.run.lift}>
+    <article class="uc-office-card uc-local-run" data-fare={!!props.run.heads} data-pick={props.pick} data-lift={!!props.run.lift} data-rush={props.run.lift?.rush !== undefined}>
       <header>
         <ClientPicture client={props.run.client} />
         <div>
           <small>{kinds[props.run.client.kind]}</small>
           <strong>{props.run.client.name}</strong>
           <span><Icon name="reputation" size={14} />{props.run.gain ? '+' + props.run.gain + ' trust' : 'Trust on the last flight'}</span>
+          <Show when={props.run.regular}>{(known) => <em title={known().name + ': pays ' + known().rate + '% more'}>{known().name} · +{known().rate}%</em>}</Show>
         </div>
         <div class="uc-local-net"><b>+{cr(props.run.net)}</b><span>after fuel</span></div>
       </header>
@@ -129,7 +136,8 @@ function RunCard(props: { run: Run; pick: boolean; note: string; late?: boolean;
       </div>
       <div class="uc-local-route"><Icon name="docking" size={16} />{props.run.route}</div>
       <Show when={props.run.lift}>{(lift) => <p class="uc-local-why"><b>{lift().lack}</b>{lift().why}</p>}</Show>
-      <p class="uc-local-when" data-late={props.late}>{remaining(props.run.seconds)} round trip · {props.note}</p>
+      <p class="uc-local-when" data-late={props.late}>
+        <Show when={props.link} fallback={remaining(props.run.seconds) + ' round trip · '}>{(link) => <><b class="uc-link"><Glyph name="route" size={14} />{link()}</b> </>}</Show>{props.note}</p>
       <button disabled={!!props.off} onClick={() => props.go()}
         aria-label={props.off ?? props.label + ' for ' + props.run.load + ' · ' + props.run.route + ' · +' + cr(props.run.net) + ' after fuel'}>
         <Show when={!props.off} fallback={props.off}><Icon name="wren" size={19} />{props.label}</Show>
@@ -155,15 +163,21 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
   const plan = createMemo(() => flightPlan(side() ? { ...game(), at: side()!.at, busy: undefined, leaves: undefined, shuttle: undefined } : game(), booked(), side()?.at ?? game().at, burn()));
   const from = () => side()?.at ?? now();
   const active = createMemo(() => runsOf(game()));
+  /** The booked runs as they will be flown. */
+  const queue = createMemo(() => [...plan().flights.toSorted((a, b) => a.since - b.since).map((flight) => flight.run), ...plan().misses.map((miss) => miss.run)]);
   const best = createMemo(() => bestPlan(game(), side(), view.captain(), burn()));
   const utc = () => unixMsFromJd(props.deck.status().jd) / 1000;
   const clock = (second: number) => portTime(utc() + second - now(), 'minutes').label;
   /** When something leaves: by the clock here, and from her arrival there. */
   const moment = (second: number) => side() ? (second - side()!.at < 60 ? 'on arrival' : hoursLeft(second - side()!.at) + ' after arrival') : second - now() < 60 ? 'now' : 'at ' + clock(second);
   const rows = createMemo(() => game().craft.flatMap((craft, cradle) => {
-    const bars = [
-      ...(side() ? [] : active().filter((run) => run.cradle === cradle).map((run) => ({ from: run.since, until: run.until, flying: true, label: run.load }))),
-      ...plan().flights.filter((f) => f.cradle === cradle).map((f) => ({ from: f.since, until: f.until, flying: false, label: String(booked().indexOf(f.run) + 1) })),
+    const flights = plan().flights.filter((f) => f.cradle === cradle);
+    const bars: Bar[] = [
+      ...(side() ? [] : active().filter((run) => run.cradle === cradle).map((run) => {
+        const next = flights.find((f) => f.linked && f.since < run.until);
+        return { from: run.since, until: next?.since ?? run.until, flying: true, label: run.load, onward: !!next };
+      })),
+      ...flights.map((f) => ({ from: f.since, until: f.until, flying: false, label: String(queue().indexOf(f.run) + 1), linked: !!f.linked, onward: !!f.onward })),
     ];
     return (craft.kind === 'wren' || craft.kind === 'lark') && !craft.away ? [{ name: craft.name, bars }] : [];
   }));
@@ -181,7 +195,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
     : lastHome() ? 'All boats home at ' + clock(lastHome()) + '.' : 'Clients supply the load. We supply the boat.';
 
   const offer = (run: Run) => {
-    const here = side(), { flight, miss } = fits(game(), run, here);
+    const here = side(), { flight, miss, sooner } = fits(game(), run, here);
     const blocked = !here && desk.blocked(run);
     const home = flight?.until ?? 0;
     const late = !!burn() && home + BURN_MARGIN > burn()!;
@@ -190,7 +204,8 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
     const back = free ? now() + run.seconds : home;
     return {
       free,
-      note: miss ? 'no boat is free in time' : late && !firm() ? word(back) + ', after the burn' : word(back),
+      link: !free && !miss && sooner ? remaining(sooner) + ' saved' : undefined,
+      note: !free && !miss && sooner ? (flight!.linked ? 'Loads where the boat unloads. ' : 'Ends where the next load waits. ') + word(back).replace('back', 'Back') + (late && !firm() ? ', after the burn' : '') : miss ? 'no boat is free in time' : late && !firm() ? word(back) + ', after the burn' : word(back),
       late: late || !!miss,
       off: miss === 'boat' ? blocked || missSay.boat : miss === 'burn' ? 'Too late for the burn' : miss ? missSay[miss] : !game().craft.some((c) => c.kind === 'wren' || c.kind === 'lark') ? desk.hold() : undefined,
       label: free ? 'Send ' + desk.craft(run) : 'Book · leaves ' + (flight ? moment(flight.since) : 'later'),
@@ -224,17 +239,24 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
     setAll(false);
   };
   const giveUp = (index: number) => {
-    const run = booked()[index];
+    const run = queue()[index];
     act((g) => did(giveBack(g, g.plan!.indexOf(run))), true);
   };
   const selectable = () => !side() && !desk.hold() && (ready().freeCradles.length > 1 || ready().freePilots.length > 1);
   const convoy = createMemo(() => side() ? undefined : localWindow(game(), now(), utc(), Math.max(0, ...runs().map((run) => run.seconds))).convoy);
-  const refresh = () => DAY - now() % DAY;
+  /** The next work: tomorrow's board, or a call that comes in before that. */
+  const refresh = () => Math.min(DAY - now() % DAY, (nextRush(game(), town()!, now()) ?? Infinity) - now());
   const canWait = () => !side() && !!game().call && (portStop(game())?.until ?? Infinity) > now() + refresh();
   const groups = createMemo(() => [
+    { name: 'Rush call', list: runs().filter((run) => run.lift?.rush !== undefined) },
     { name: 'From the port', list: runs().filter((run) => !run.lift) },
-    { name: 'Other ships and stations', list: runs().filter((run) => run.lift) },
+    { name: 'Other ships and stations', list: runs().filter((run) => run.lift && run.lift.rush === undefined) },
   ].filter((group) => group.list.length));
+  const picked = (run: Run) => props.pick === run.id || props.ui.aim() === run.slot;
+  // Somebody pointed at one of the runs: it is in view when the board comes up.
+  createEffect(() => runs().some(picked), (any) => {
+    if (any) requestAnimationFrame(() => board.querySelector('.uc-local-run[data-pick]')?.scrollIntoView({ block: 'center' }));
+  });
 
   return (
     <section ref={board} class="uc-local" aria-label="Local shuttle jobs">
@@ -270,7 +292,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
         <Show when={booked().length}>
           <div class="uc-plan-booked">
             <ol aria-label="Booked runs">
-              <For each={short() ? booked().slice(0, 3) : booked()}>{(run, i) => {
+              <For each={short() ? queue().slice(0, 3) : queue()}>{(run, i) => {
                 const flight = createMemo(() => plan().flights.find((f) => f.run === run));
                 const miss = () => plan().misses.find((m) => m.run === run)?.why;
                 const crew = () => rows().length > 1 ? ' · ' + game().craft[flight()!.cradle].name + ', ' + pilotName(game(), flight()!.pilot) : '';
@@ -278,7 +300,7 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
                   <li data-late={!!miss()}>
                     <i>{i() + 1}</i>
                     <div><b>{run.route}</b>
-                      <small>{flight() ? run.load + ' · leaves ' + moment(flight()!.since) + crew()
+                      <small>{flight() ? run.load + (flight()!.linked ? ' · flies on ' : ' · leaves ') + moment(flight()!.since) + crew()
                         : miss() === 'burn' ? 'Not home before the burn. It goes back when we leave.' : missSay[miss() ?? 'late']}</small></div>
                     <span>+{cr(netOf(run))}</span>
                     <button aria-label={'Give back ' + run.route} title="Give it back" onClick={() => giveUp(i())}><Glyph name="close" size={15} /></button>
@@ -317,17 +339,17 @@ export function ShuttleRuns(props: Props & { /** The course has been on the tabl
             <Icon name="paid" size={24} />
             <strong>{side() ? 'Every run there is ours' : 'All local runs claimed'}</strong>
             <Show when={!side()}>
-              <p>New work on {day(now() + DAY)}, in {remaining(refresh())}. Waiting costs about {cr(wagesPerDay(game()) * refresh() / DAY)} in wages. Delivery deadlines keep running.</p>
+              <p>New work comes in {remaining(refresh())}. Waiting costs about {cr(wagesPerDay(game()) * refresh() / DAY)} in wages. Delivery deadlines keep running.</p>
               <Show when={canWait()}><button onClick={() => desk.skipAhead(refresh())}>Skip ahead to new jobs</button></Show>
             </Show>
           </div>
         }>{(group) => (
           <>
-            <h3 class="uc-local-group">{group().name}<small>{many(group().list.length, 'posting')}</small></h3>
+            <h3 class="uc-local-group" data-rush={group().name === 'Rush call'}>{group().name}<small>{group().name === 'Rush call' ? 'Pays double · ' + remaining(group().list[0].by - now()) + ' left' : many(group().list.length, 'posting')}</small></h3>
             <div class="uc-local-list">
               <For each={group().list} keyed={(run) => run.slot}>{(run) => {
                 const key = createMemo(() => offer(run()));
-                return <RunCard run={run()} pick={props.pick === run().id} note={key().note} late={key().late} off={key().off} label={key().label} go={() => go(run())} />;
+                return <RunCard run={run()} pick={picked(run())} note={key().note} link={key().link} late={key().late} off={key().off} label={key().label} go={() => go(run())} />;
               }}</For>
             </div>
           </>

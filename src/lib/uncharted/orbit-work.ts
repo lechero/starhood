@@ -8,7 +8,7 @@ import { wren } from './ship';
 import { stationNamed, townAt, visitorOf, visitsAt, type Visit } from './visitors';
 import { stations, type StationScene } from './stations';
 import { towns } from './towns';
-import { DAY, dayOf, fareIds, pick, roll, type FareId, type Game, type GoodsId, type TownId } from './types';
+import { DAY, dayOf, HOUR, fareIds, pick, roll, type FareId, type Game, type GoodsId, type TownId } from './types';
 
 // Lifts: work between the other stations and ships of one orbit. A port has
 // its own two runs a day (`shuttle.ts`). These come from everybody else, who
@@ -47,6 +47,8 @@ export interface Lift {
   hours: number;
   /** The voyage second at which the offer ends. */
   by: number;
+  /** A rush call: the second it came in. It pays double, and is gone in a few hours. */
+  rush?: number;
 }
 
 export const liftPeriod = (at: number) => Math.floor(dayOf(at) / WINDOW_DAYS);
@@ -125,7 +127,7 @@ function docked(game: Game, town: TownId, since: number) {
     .filter((v) => v.until > since + 1.5 * DAY && !away.has(v.visitor.id));
 }
 
-function makeLift(game: Game, town: TownId, period: number, n: number): Lift | undefined {
+function makeLift(game: Game, town: TownId, period: number, n: number, earlier: readonly Lift[]): Lift | undefined {
   const id = ['lift', town, period, n].join('/');
   const seed = [game.seed, id] as const;
   const since = period * WINDOW_DAYS * DAY, end = since + WINDOW_DAYS * DAY;
@@ -169,18 +171,68 @@ function makeLift(game: Game, town: TownId, period: number, n: number): Lift | u
     load = people ? undefined : pick([...towns[town].sells, ...towns[town].wants], ...seed, 'goods');
   }
 
+  // Work often begins where other work of the same board ends. One boat can fly both without coming home.
+  const place = inbound && earlier.length && roll(...seed, 'chain') < 0.6 ? pick(earlier, ...seed, 'chained').to : undefined;
+  if (place && place.at !== client.at) other = place;
+
   const fare = party && fares[party];
   const flights = roll(...seed, 'lot') < (people ? 0.2 : 0.45) ? 2 + Math.floor(roll(...seed, 'flights') * (people ? 1 : 2)) : 1;
   const heads = fare ? fare.heads[0] + Math.floor(roll(...seed, 'heads') * (Math.min(wren.seats, fare.heads[1]) - fare.heads[0] + 1)) : 0;
   const pods = load ? (flights > 1 ? wren.pods : 1 + Math.floor(roll(...seed, 'pods') * wren.pods)) : 0;
   const hours = Math.round((1.1 + farther(seed, client, other)) * 10) / 10;
-  // By the load, as the port pays for its own runs, and something for the way.
-  const base = fare ? 28 + 0.55 * fare.boarding * heads : 26 + pods * (15 + 0.045 * Math.min(600, listPrice(town, load!) ?? 150));
   const [from, to] = inbound ? [other, client] : [client, other];
   return {
     id, town, from, to, client: client.key, lack: lack[0], why: lack[1], party, goods: load, heads, pods, flights, hours, by,
-    pay: Math.round(base * (0.7 + 0.3 * hours)),
+    pay: payFor(town, hours, heads, pods, party, load),
   };
+}
+
+/** By the load, as the port pays for its own runs, and something for the way. */
+function payFor(town: TownId, hours: number, heads: number, pods: number, party?: FareId, load?: GoodsId, rate = 1) {
+  const base = party ? 28 + 0.55 * fares[party].boarding * heads : 26 + pods * (15 + 0.045 * Math.min(600, listPrice(town, load!) ?? 150));
+  return Math.round(base * (0.7 + 0.3 * hours) * rate);
+}
+
+const rushes: { people: readonly Lack[]; pods: readonly Lack[] } = {
+  people: [
+    ['Shift is short', 'The next shift cannot start without them.'],
+    ['Missed the ferry', 'They missed the last ferry, and the work will not wait.'],
+    ['Needed now', 'Something broke over there, and these are the people who can mend it.'],
+  ],
+  pods: [
+    ['Running out', 'They have enough for a few hours, and no more.'],
+    ['Work stopped', 'A whole deck stands still until this is there.'],
+    ['Wrong delivery', 'The first delivery was the wrong one. There is no time for a third.'],
+  ],
+};
+/** How long somebody waits for a rush call to be answered. */
+export const RUSH_HOURS = 8;
+const RUSH_RATE = 2;
+/** The rush call of a day. One comes in at every port, some time before the afternoon. */
+export function rushOn(game: Pick<Game, 'seed'>, town: TownId, day: number): Lift | undefined {
+  const id = ['lift', town, liftPeriod(day * DAY), 'rush' + day].join('/');
+  const seed = [game.seed, id] as const;
+  const fleet = callers.filter((c) => homePort(c) === town);
+  const ends = [...stations.filter((s) => s.town === town).map(stationEnd), ...fleet.map(shipEnd)];
+  if (ends.length < 2) return;
+  const to = pick(ends, ...seed, 'to');
+  const from = pick(ends.filter((end) => end.at !== to.at), ...seed, 'from');
+  const people = roll(...seed, 'people') < 0.5;
+  const lack = pick(rushes[people ? 'people' : 'pods'], ...seed, 'lack');
+  const party: FareId | undefined = people ? pick(['engineers', 'survey'] as const, ...seed, 'party') : undefined;
+  const goods = people ? undefined : pick(towns[town].wants, ...seed, 'goods');
+  const heads = party ? Math.min(wren.seats, fares[party].heads[0]) : 0;
+  const pods = goods ? wren.pods : 0;
+  const hours = Math.round((1.1 + farther(seed, from, to)) * 10) / 10;
+  const rush = day * DAY + (2 + Math.floor(11 * roll(...seed, 'hour'))) * HOUR;
+  return {
+    id, town, from, to, client: to.key, lack: lack[0], why: lack[1], party, goods, heads, pods, flights: 1, hours,
+    pay: payFor(town, hours, heads, pods, party, goods, RUSH_RATE), rush, by: rush + RUSH_HOURS * HOUR,
+  };
+}
+/** When the next call comes in, after this second. */
+export function nextRush(game: Pick<Game, 'seed'>, town: TownId, at: number) {
+  return [0, 1].map((n) => rushOn(game, town, dayOf(at) + n)?.rush).find((rush) => rush !== undefined && rush > at);
 }
 
 const kept = new Map<string, Lift[]>();
@@ -191,7 +243,11 @@ export function liftsAt(game: Game, town: TownId, at = game.at): Lift[] {
   const key = [game.seed, town, period, jointJob(game)?.id, game.moored?.since].join('|');
   const before = kept.get(key);
   if (before) return before;
-  const lifts = Array.from({ length: liftsPosted(town) }, (_, n) => makeLift(game, town, period, n)).filter((lift) => lift !== undefined);
+  const lifts: Lift[] = [];
+  for (let n = 0; n < liftsPosted(town); n++) {
+    const lift = makeLift(game, town, period, n, lifts);
+    if (lift) lifts.push(lift);
+  }
   if (kept.size > 12) kept.clear();
   kept.set(key, lifts);
   return lifts;

@@ -192,12 +192,21 @@ While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a 
 
 The list has two parts. **From the port** holds the daily runs between the port and its fleet. **Other ships and stations** holds work for those who have people or pods to move and no boat for it: a ship in the same orbit, a captain at one of the berths, or a station. The card says what they lack, such as “No clamps” or “Ferry full”, and why. These runs go from ship to ship, from station to station, or between the two. A port posts four to six of them, more where more ships call, and posts afresh every three days. A load too big for one shuttle is flown in parts: the card says “Flight 1 of 2”, each flight pays, and the trust comes with the last. A station’s thanks go to whoever owns it. Their round trips take a little longer than the port’s own, and pay for it.
 
+**Regular clients** pay more for that work: 10% once you are Familiar with them, 20% when they trust you and 30% as a Confidant. The card says so beside their name.
+
+**A rush call** comes in once a day at every port, some time before the afternoon. It pays double and stands for eight hours. Pip tells you once, the card is at the top of the list, and a booked rush call goes before everything else you booked. Nobody hears of a call before it comes in, so it cannot be booked for a port you will reach later in the day.
+
+**Nearby** shows a row of everybody in reach who needs a shuttle. Tap one to open that card.
+
 ### Planning shuttle runs
 
 The same list plans ahead. Booked runs leave by themselves, one after another, each with the boat and pilot who have it home first. A bar for each boat shows what is flying and what follows. Up to 12 runs can be booked. Tap **×** to give one back, or **Give all back**. Nothing is paid or lost until a run leaves. An offer that ends before its turn goes back by itself. Pip’s key books the best set he can find, by what each pays for the hour.
 
+**Runs link.** When one run ends where another begins, the shuttle goes straight on with the next load and is spared half a round trip. The card of such a run says how much time it saves, and a gold seam joins the two on the bar. You need not book them in order. The plan puts linked runs together by itself, unless that would cost another booked run its place before the burn. Each run is paid when its load is off the boat. Pip’s key looks for links too.
+
 - **Before you leave.** With a course laid, the course sheet says how long it is to the burn and how many runs fit before it. Tap it to send or book them. The clock waits while the course is on the table, and **Back to the course** returns to it. A shuttle has to be home a quarter of an hour before the burn. **Execute** works with shuttles out as long as they all make that. Work goes on while she waits at the berth, and a run that no longer fits is given back when she leaves.
 - **Before you arrive.** The second key of the course sheet names the next port, or the ship you are flying to, and opens its list. Under way it is in **Ops → Shuttles**. Book there, and the shuttles leave as soon as she is in. With both places in reach, the keys at the top switch between here and there.
+- **Both at once.** Pip’s key on the course sheet books the best runs before the burn and the best ones for your arrival in one press.
 - **Skip ahead** runs on to the last of the booked flights, and stops at the burn if that comes first.
 
 ### Shuttles and pilots
@@ -208,7 +217,7 @@ The ship’s watch can fly one shuttle. Each hired shuttle pilot can fly another
 
 Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named client. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
 
-You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Purse** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
+You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Purse** shows the shuttle payment and the fuel charge separately. The port’s own runs are posted afresh at the start of each game day.
 
 Sending a shuttle from shore keeps the desk open for your next assignment. **In flight** lists your crews, progress and earnings. Choose **Focus** to watch one or **Wait** to advance to its return. **Runs** takes you back to the desk. When the fleet is home, **Returns** shows your receipts. Close the desk to pick up where you left off.
 

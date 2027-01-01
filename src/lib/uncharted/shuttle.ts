@@ -4,10 +4,10 @@ import { fares, type Fare } from './fares';
 import { goodsNames, sellsHere, wantsHere } from './goods';
 import { fuelCost } from './harbour';
 import { book, note } from './money';
-import { clientOf, liftLoad, liftPeriod, liftsAt, type Client, type Lift } from './orbit-work';
+import { clientOf, liftLoad, liftPeriod, liftsAt, rushOn, type Client, type Lift } from './orbit-work';
 import { remember, visitorStanding } from './partners';
 import { creditOwnerJob, ownerTrust } from './procurement';
-import { rememberShuttle, shuttleTrust, standing } from './reputation';
+import { rankOf, ranks, rememberShuttle, shuttleTrust, standing } from './reputation';
 import { isShuttle, wren } from './ship';
 import { manifestOf } from './shuttle-flight';
 import { BURN_MARGIN, cradleFor, roster, runsOf, shuttleSeconds } from './shuttle-roster';
@@ -49,6 +49,8 @@ export interface Run {
   trust: number;
   pendingTrust: number;
   gain: number;
+  /** A client who knows us pays more: who we are to them, and how much more in per cent. */
+  regular?: { name: string; rate: number };
   /** Work between the other ships and stations of this orbit. */
   lift?: Lift;
   /** Flights still to go for the whole of it, this one among them. */
@@ -149,6 +151,8 @@ const trustOf = (game: Game, client: Client) => {
   const captain = captainOf(client.key), station = stationNamed(client.key);
   return captain ? standing(game, captain).points : station ? ownerTrust(game, station.owner.id) : 0;
 };
+/** What a client pays on top, in per cent, by how well they know us. */
+export const regularRates = [0, 10, 20, 30] as const;
 /** Flights of a lift that are flown, in the air or booked. */
 const liftTaken = (game: Game, id: string) =>
   (game.lifts?.filter((flown) => flown === id).length ?? 0) + (game.plan?.filter((run) => run.slot === id).length ?? 0);
@@ -158,20 +162,24 @@ export function liftOffers(game: Game, alongside?: Captain, choice?: ShuttleAssi
   const town = townHere(game, alongside);
   if (!town) return [];
   const { pilot } = roster(game);
-  return liftsAt(game, town).flatMap((lift): Run[] => {
+  const call = rushOn(game, town, dayOf(game.at));
+  // A rush call is on the board from the second it comes in.
+  return [...(call && call.rush! <= game.at ? [call] : []), ...liftsAt(game, town)].flatMap((lift): Run[] => {
     const left = lift.flights - liftTaken(game, lift.id);
     const client = clientOf(lift.client);
     if (left <= 0 || lift.by <= game.at || !client) return [];
     const cradle = cradleFor(game, !!lift.pods, choice?.cradle);
     const fuel = runFuel(town, lift.hours);
+    const trust = trustOf(game, client), rank = rankOf(trust);
+    const gross = Math.round(lift.pay * (1 + regularRates[rank] / 100));
     return [{
-      id: [lift.id, lift.flights - left, lift.pay].join('/'), slot: lift.id, town, cradle, client, lift, left,
+      id: [lift.id, lift.flights - left, gross].join('/'), slot: lift.id, town, cradle, client, lift, left,
       kind: lift.heads ? 'Fare' : 'Freight', inbound: lift.from.key === lift.client, load: liftLoad(lift),
       route: lift.from.name + ' → ' + lift.to.name, heads: lift.heads,
       cargo: lift.goods && { goods: lift.goods, pods: lift.pods },
       hours: lift.hours, seconds: shuttleSeconds(game, cradle, choice ? choice.pilot : pilot?.id, lift.hours),
-      gross: lift.pay, fuel, net: lift.pay - fuel,
-      trust: trustOf(game, client), pendingTrust: 0, gain: left === 1 ? shuttleTrust : 0, by: lift.by,
+      gross, fuel, net: gross - fuel, ...(rank ? { regular: { name: ranks[rank].name, rate: regularRates[rank] } } : {}),
+      trust, pendingTrust: 0, gain: left === 1 ? shuttleTrust : 0, by: lift.by,
     }];
   });
 }
@@ -195,20 +203,21 @@ export function bookingOf(run: Run): PlannedRun {
 }
 
 /** Put a run in flight: take it off the board, and its pods off the captain's order. */
-export function takeOff(game: Game, run: PlannedRun, boat: { cradle: number; pilot?: string; since: number; seconds: number }): Game {
+export function takeOff(game: Game, run: PlannedRun, boat: { cradle: number; pilot?: string; since: number; seconds: number; linked?: boolean }): Game {
   const { slot, kind, route, load, gross, fuel, order } = run;
   const day = dayOf(game.at);
   const book = game.shuttle?.day === day ? game.shuttle : undefined;
   const lift = slot.startsWith('lift/');
   const flown = lift ? [...(game.lifts ?? []).filter((id) => Number(id.split('/')[2]) >= liftPeriod(game.at)), slot] : game.lifts;
   const manifest = run.manifest.parts ? { ...run.manifest, part: flown!.filter((id) => id === slot).length } : run.manifest;
-  const trip: ShuttleTrip = { cradle: boat.cradle, pilot: boat.pilot, since: boat.since, until: boat.since + boat.seconds, kind, route, load, gross, fuel, manifest };
+  const trip: ShuttleTrip = { cradle: boat.cradle, pilot: boat.pilot, since: boat.since, until: boat.since + boat.seconds, kind, route, load, gross, fuel, manifest, ...(boat.linked ? { linked: true } : {}) };
   const next = order ? fillOrder(game, order, manifest.pods) : game;
   return {
     ...next, ...(flown ? { lifts: flown } : {}),
     shuttle: {
       day, served: lift || run.posted !== day ? book?.served ?? [] : [...book?.served ?? [], slot],
-      runs: [...runsOf(game), trip].sort((a, b) => a.until - b.until || a.cradle - b.cradle),
+      // The run before it is over when its load is off the boat.
+      runs: [...runsOf(game).map((run) => boat.linked && run.cradle === boat.cradle && !run.onward ? { ...run, until: boat.since, onward: true } : run), trip].sort((a, b) => a.until - b.until || a.cradle - b.cradle),
       receipts: book?.receipts ?? [],
     },
   };
@@ -271,9 +280,9 @@ export function settleShuttle(game: Game): Game {
     if (game.at < trip.until) break;
     const { kind, route, gross, fuel } = trip;
     const craft = game.craft[trip.cradle].name;
-    const paid = book(book(next, 'Shuttle', craft + ' · ' + kind + ' · ' + route, gross), 'Fuel', craft + ' · round trip', -fuel);
+    const paid = book(book(next, 'Shuttle', craft + ' · ' + kind + ' · ' + route, gross), 'Fuel', craft + (trip.onward || trip.linked ? ' · linked run' : ' · round trip'), -fuel);
     const { game: home, say } = thanks(paid, trip);
-    const receipt = craft + ' returned · ' + route + ' · +' + cr(gross - fuel) + ' after fuel' + say;
+    const receipt = craft + (trip.onward ? ' unloaded and flew on · ' : ' returned · ') + route + ' · +' + cr(gross - fuel) + ' after fuel' + say;
     next = note(trip.pilot ? credit(home, 'pilot', 1, trip.pilot) : home, receipt);
     receipts.unshift(receipt);
     returned++;

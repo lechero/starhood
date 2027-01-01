@@ -5,7 +5,8 @@ import { merchantArms } from '../../lib/flight/ship-docking';
 import { massOf, tick } from '../../lib/uncharted/game';
 import { magpie } from '../../lib/uncharted/ship';
 import { launchShuttle, liftOffers, shuttleOffers } from '../../lib/uncharted/shuttle';
-import { shuttleFlight } from '../../lib/uncharted/shuttle-flight';
+import { dropOf, shuttleFlight } from '../../lib/uncharted/shuttle-flight';
+import { bookRun } from '../../lib/uncharted/shuttle-plan';
 import { facts, lying, ok } from '../../lib/uncharted/test-kit';
 import { armContacts } from '../docking';
 import { ShipSession } from '../ship-session';
@@ -125,6 +126,42 @@ it('flies between two ships, two stations and a docked ship, wherever the client
     }
   }
   expect([...kinds].sort()).toEqual(['fleet and fleet', 'fleet and station', 'station and station']);
+});
+
+it('goes from one load to the next at the same landing stage, without a jump and without the way home', () => {
+  let pair: { game: ReturnType<typeof lying>; runs: ReturnType<typeof liftOffers> } | undefined;
+  for (let seed = 1; !pair && seed < 40; seed++) {
+    const game = lying('highport', seed), lifts = liftOffers(game);
+    const runs = lifts.flatMap((a) => lifts.filter((b) => a.slot !== b.slot && a.lift!.to.at === b.lift!.from.at && a.lift!.from.at !== b.lift!.to.at).map((b) => [a, b]))[0];
+    if (runs) pair = { game, runs };
+  }
+  const { game, runs: [first, second] } = pair!;
+  let now = ok(bookRun(ok(bookRun(game, first.id)), second.id));
+  const whole = now.shuttle!.runs[0];
+  const session = new ShipSession(() => {}, J2000, 1000, { name: magpie.name, navy: false, mass: () => massOf(game), fuel: magpie.tankKg });
+  const scene = makeShuttleFlight(new Texture(), 0);
+  const camera = new PerspectiveCamera(38, 1, .01, 100);
+  const at = (second: number, game = (now = tick(now, facts(second, 'earth', 'parked')))) => {
+    session.ship.clock.elapsed = second;
+    session.ship.sync();
+    const trip = game.shuttle!.runs[0];
+    scene.update({ game, ship: new Group(), station: new Group(), camera, focus: false, origin: new Vector3(),
+      input: { azimuth: 0, polar: 1 }, width: 600, height: 600, focal: 300 * camera.projectionMatrix.elements[5], dt: 0, status: session.snapshot() });
+    expect(scene.root.children).toHaveLength(1);
+    return { route: trip.route, phase: shuttleFlight(trip, second).phase, position: scene.root.getObjectByName('Shuttle')!.position.clone() };
+  };
+  const swap = dropOf(whole);
+  expect(at(swap - 2)).toMatchObject({ route: first.route, phase: 'delivery' });
+  // The same second, with the next run taken and without it: the boat lies at the same stage.
+  const unlinked = now;
+  const after = at(swap + 1), before = at(swap + 1, unlinked);
+  expect(after).toMatchObject({ route: second.route, phase: 'pickup' });
+  expect(before).toMatchObject({ route: first.route, phase: 'return' });
+  expect(before.position.distanceTo(after.position)).toBeLessThan(1);
+  const { until } = now.shuttle!.runs[0];
+  expect(at(until - 30).phase).toBe('recovery');
+  expect(until - whole.since).toBeLessThan(0.8 * (whole.until - whole.since + second.seconds));
+  scene.dispose();
 });
 
 it('switches the camera between two live craft and retires only the returning Wren', () => {

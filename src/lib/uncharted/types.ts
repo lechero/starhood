@@ -417,6 +417,10 @@ export interface ShuttleTrip {
   fuel: number;
   /** Older postings only saved the two names in route. */
   manifest?: Manifest;
+  /** It began where the boat had just unloaded, without a stop in the cradle. */
+  linked?: boolean;
+  /** The boat went straight on to another load, and never came home from this one. */
+  onward?: boolean;
 }
 /** Who and what a shuttle carries. `captain` is whoever asked for the run: a captain in orbit, one at a berth, or a station. */
 export interface Manifest {

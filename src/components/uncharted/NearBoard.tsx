@@ -1,4 +1,4 @@
-import { Show, createMemo } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { Glyph } from '~/components/ui/icons';
 import { mooredAt } from '~/lib/uncharted/anchorages';
@@ -13,7 +13,41 @@ import { Icon } from './icons';
 import { DockedHere } from './Lounge';
 import { usePlay, type Ui } from './play';
 import { CaptainBook } from './Reputation';
+import { ClientPicture, useOutlook } from './ShuttleRuns';
+import { localRuns, type Run } from '~/lib/uncharted/shuttle';
+import { isShuttle } from '~/lib/uncharted/ship';
 import { WayCard } from './WayStation';
+
+/** Who of them has people or pods to move and no boat for it. Each leads to its card at the shuttle desk. */
+function BoatsWanted(props: { deck: DeckFrame; ui: Ui }) {
+  const view = useOutlook(props);
+  const wanted = createMemo(() => {
+    if (!view.here() || !view.game().craft.some((craft) => isShuttle(craft.kind))) return [];
+    const best = new Map<string, Run>();
+    const urgent = (run: Run) => Number(run.lift?.rush !== undefined);
+    for (const run of localRuns(view.game(), view.captain()).sort((a, b) => urgent(b) - urgent(a) || b.net - a.net))
+      if (!best.has(run.client.key)) best.set(run.client.key, run);
+    return [...best.values()];
+  });
+  return (
+    <Show when={wanted().length}>
+      <section class="uc-wanted" aria-label="Who needs a shuttle">
+        <h3>Need a shuttle · {wanted().length}</h3>
+        <div>
+          <For each={wanted()} keyed={(run) => run.slot}>{(run) => (
+            <button data-rush={run().lift?.rush !== undefined} aria-label={(run().client.kind === 'station' ? run().client.name : run().client.of) + ' · ' + run().load + ' · +' + cr(run().net)}
+              onClick={() => { props.ui.setBound(false); props.ui.setBoard('earn'); props.ui.setAim(run().slot); }}>
+              <ClientPicture client={run().client} />
+              <strong>{run().client.kind === 'station' ? run().client.name : run().client.of}</strong>
+              <span>{run().lift?.rush !== undefined ? 'Rush call' : run().lift?.lack ?? run().kind}</span>
+              <b>+{cr(run().net)}</b>
+            </button>
+          )}</For>
+        </div>
+      </section>
+    </Show>
+  );
+}
 
 /** Everything within reach: the port she lies at, who docks there, and the ships in the same orbit. */
 export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationScene; ashore: (door?: Door) => void; plot: (to: TownId) => void }) {
@@ -42,6 +76,7 @@ export function NearBoard(props: { deck: DeckFrame; ui: Ui; station?: StationSce
           props.ui.setGuest(id);
         }} />
       }</Show>
+      <BoatsWanted deck={props.deck} ui={props.ui} />
       <Show when={game().convoy}>{s =>
         <article class="uc-cover">
           <strong>{escort(s()).name} · {towns[s().to].name}</strong>

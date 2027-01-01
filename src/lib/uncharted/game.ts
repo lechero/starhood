@@ -20,6 +20,7 @@ import { engineHeat } from './thermal';
 import { HEAD_KG, POD_KG, magpie, shuttles } from './ship';
 import { cutting } from './rooms';
 import { settleShuttle } from './shuttle';
+import { dropOf } from './shuttle-flight';
 import { flyPlan, waitsFor } from './shuttle-plan';
 import { BURN_MARGIN, lastHome, runsOf, shoreBoat } from './shuttle-roster';
 import { advanceStory, SCRIPT } from './story';
@@ -344,6 +345,8 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     dayOf(facts.elapsed) !== dayOf(game.at) ||
     (game.hail && facts.elapsed >= hailEnd(game.hail)) ||
     runsOf(game).some((r) => r.until <= facts.elapsed) ||
+    // A boat that has unloaded may go straight on. That is settled there and then, or she would turn for home first.
+    (game.plan?.length && runsOf(game).some((r) => dropOf(r) > game.at && dropOf(r) <= facts.elapsed)) ||
     (game.busy && game.busy.until <= facts.elapsed) ||
     game.bench.queue.some((w) => w.until <= facts.elapsed) ||
     game.craft.some((c) => c.away && c.away.until <= facts.elapsed) ||

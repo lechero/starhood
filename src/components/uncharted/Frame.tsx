@@ -430,6 +430,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     props.ui.setBoard(undefined);
     props.deck.change(props.deck.sheet() === 'course' ? undefined : 'course');
   };
+  /** The rush call the captain has looked at. Pip speaks of it once, and then of the next step again. */
+  const [heard, setHeard] = createSignal<string>();
   const advice = createMemo(() => {
     if (props.deck.preview()) return {
       label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
@@ -471,6 +473,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
         idle: true, run: () => { props.ui.setBound(true); board('earn', false); } };
     }
     if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, idle: true, run: toggleCourse };
+    const call = outlook.rush();
+    if (call && call.slot !== heard() && !led(game())) return { label: 'Rush call', title: 'Answer the rush call',
+      hint: call.client.name + ' needs a boat in a hurry: ' + call.load + ', for ' + cr(call.net) + '. The call stands for another ' + hoursLeft(call.by - now()) + '.',
+      run: () => { setHeard(call.slot); board('earn', false); props.ui.setAim(call.slot); } };
     const step = ways.action();
     if (step) return step;
     const g = game();
@@ -977,6 +983,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       now: now(), fuelKg: fuel(), calling: !!game().inPort && !!game().hail && !!incomingHail(game()), leads: reports().length,
       bound: !game().inPort && course && course.arrival > now() ? { to: worldName(course.target), left: course.arrival - now() } : undefined,
       burn: outlook.burn(), ahead: outlook.ahead() && { to: aheadName(outlook.ahead()!), left: outlook.ahead()!.at - now() },
+      rush: outlook.rush() && { who: outlook.rush()!.client.name, left: outlook.rush()!.by - now() },
       ships: orbitOf(props.deck) ? localStops(props.deck, orbitOf(props.deck)!).filter((to) => captainOf(to)).length : 0,
     });
   });
