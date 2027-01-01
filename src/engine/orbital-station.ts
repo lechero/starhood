@@ -18,6 +18,7 @@ export { stationReference, stationScale } from './docking';
 import { makeMiningYard } from './mining-yard';
 import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
 import { followsSun, SUN_SHAFT, sunHeads } from './lagrange-works';
+import { surveyBuoy } from './lagrange-modules';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import { stock, taken } from './shelf';
@@ -57,6 +58,11 @@ export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false
   const wheel = hasModule(port, 'wheel'),
     wings = hasModule(port, 'solar');
   const metres = stationScale(port);
+  // Nobody is in a buoy: no arms, no service hub and no pier.
+  if (type === 'buoy') {
+    surveyBuoy(port, k);
+    return k.geometry();
+  }
   const center = 222;
   // Below the flare one grid unit is a metre across but `metres` along the
   // boom, so lamps there are flattened to come out round.
@@ -595,7 +601,9 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
     mesh,
     sunlight,
     show(port: Port, berth?: Berth, elapsed?: number) {
-      berths?.update(port, berth, elapsed);
+      const buoy = designFor(port) === 'buoy';
+      if (berths) berths.root.visible = !buoy;
+      if (!buoy) berths?.update(port, berth, elapsed);
       if (port.name !== callSign) {
         callSign = port.name;
         label.fillStyle = '#0c1926';
@@ -608,6 +616,8 @@ export function makeStation({ twinArms = false, pier }: { twinArms?: boolean; pi
         label.fillText(callSign.toUpperCase(), 256, 92, 478);
         map.needsUpdate = true;
         const scale = stationScale(port);
+        // A buoy has no board to write on.
+        sign.visible = !buoy;
         sign.scale.setScalar(scale);
         sign.position.set(0, axial(188, scale), rimRadius(port) * scale);
       }

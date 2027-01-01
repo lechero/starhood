@@ -1,3 +1,4 @@
+import { beltReaches } from '../lib/flight/belt-reaches';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { launchable } from '../lib/flight/controls';
@@ -47,7 +48,7 @@ it('assigns independent station kits to the same berth on different bodies', () 
   expect(designFor(orbitalPort('earth', 0))).toBe('habitat');
   expect(designFor(orbitalPort('moon', 0))).toBe('relay');
   expect(designFor(orbitalPort('ceres', 0))).toBe('mining');
-  const points = lagrangePoints.flatMap((p) => facilitiesFor(p.id));
+  const points = [...lagrangePoints, ...beltReaches].flatMap((p) => facilitiesFor(p.id));
   const kits = new Map([...points, ...earth, orbitalPort('ceres', 0)].map((p) => [designFor(p), p]));
   expect(kits.size).toBe(Object.keys(designs).length);
   const shapes = new Set<number>();
@@ -129,4 +130,24 @@ it('fits the entire Aurora envelope along both slip approaches and the drydock c
     }
   }
   ship.dispose();
+});
+
+it('moors her at a buoy on the long belt: one probe, and nothing anybody could live in', () => {
+  const dark = beltReaches.filter((reach) => !reach.camp);
+  expect(dark).toHaveLength(7);
+  for (const reach of dark) {
+    const port = orbitalPort(reach.id, 0);
+    expect(dockingOptions(port), reach.id).toEqual(['arm-a']);
+    const mesh = stationGeometry(port);
+    mesh.computeBoundingBox();
+    const { min, max } = mesh.boundingBox!;
+    // Her collar meets the same rail as on a station, and the mast ends well below one.
+    expect(min.y, reach.id).toBeCloseTo(21);
+    expect(max.y, reach.id).toBeLessThan(200);
+    expect(mesh.attributes.position.count, reach.id).toBeLessThan(20_000);
+    expect(mesh.attributes.position.array.every(Number.isFinite)).toBe(true);
+    expect(mesh.attributes.glow.array.some((v) => v > 0), 'a lamp to find it by').toBe(true);
+    mesh.dispose();
+  }
+  for (const camp of beltReaches.filter((reach) => reach.camp)) expect(dockingOptions(orbitalPort(camp.id, 0)).length, camp.id).toBeGreaterThan(1);
 });

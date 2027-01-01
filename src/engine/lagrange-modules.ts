@@ -628,6 +628,44 @@ function raft(port: Port, k: StationKit) {
   k.hoop(pitch * 2.52, 500, 1.6, warm, 0.5, 5);
 }
 
+/** A survey buoy in metres, and nothing else: a drum with its clock and batteries, four solar leaves, a dish that
+ * talks to Ceres and a lamp on a mast. One short probe holds a ship by her rail. */
+export function surveyBuoy(port: Port, k: StationKit) {
+  const trim = port.color, drum = 74;
+  // The probe: a soft collar on the rail, two telescoping stages, and a shoulder under the drum.
+  k.lathe([0, 0, 0], 'y', [
+    [0, 21, white, 0], [3.4, 21], [4.2, 22], [4.2, 24, green, 1.6], [4.2, 25.4, steel, 0], [2.6, 27],
+    [2.6, 44, steel], [3.5, 45, trim], [3.5, 47], [3.5, 62, white], [7.4, 69, steel], [7.4, drum],
+  ], white);
+  for (let i = 0; i < 3; i++) {
+    const a = (TAU * i) / 3;
+    k.tube(around(3.9, a, 29), around(9.4, a, drum + 2), 0.5, steel, { sides: 5 });
+  }
+  k.lathe([0, 0, 0], 'y', [[0, drum, white, 0], [8, drum], [10, drum + 2], [10, drum + 9, trim, 0], [10, drum + 12], [10, drum + 33, white, 0], [8, drum + 36], [0, drum + 36]], white);
+  for (const y of [drum + 5, drum + 24]) k.collar([0, y, 0], 'y', 10, 1.2, 0.7, steel);
+  for (let i = 0; i < 4; i++) {
+    // Tanks of cold gas: the buoy pushes itself back a hand's breadth a day.
+    const a = (TAU * (i + 0.5)) / 4, [x, , z] = around(13, a, 0);
+    k.ball(x, drum + 17, z, 3.9, i % 2 ? gold : alloy);
+    k.tube(around(10, a, drum + 17), around(13, a, drum + 17), 0.7, steel, { sides: 5 });
+    // The leaves stand between them.
+    const b = (TAU * i) / 4, out = around(1, b, 0);
+    k.truss(around(10, b, drum + 28), around(50, b, drum + 28), 2, steel, { bays: 8 });
+    for (let j = 0; j < 3; j++) {
+      const at = around(21 + j * 12, b, 0);
+      k.plate([at[0] - out[0] * 5.4, drum + 21, at[2] - out[2] * 5.4], [out[0] * 10.8, 0, out[2] * 10.8], [0, 14, 0], cells[j % 2]);
+    }
+    k.ball(...around(51, b, drum + 28), 0.9, i % 2 ? red : green, 2.2);
+  }
+  k.truss([0, drum + 36, 0], [0, drum + 78, 0], 3.6, steel, { bays: 9 });
+  k.dish([0, drum + 57, 5.6], [0, 0.35, 0.94], 10.5, 3, white, steel);
+  k.tube([0, drum + 57, 0], [0, drum + 57, 5.6], 1, steel, { sides: 6 });
+  k.hoop(4.2, drum + 79, 0.7, trim, 0.6, 6);
+  k.ball(0, drum + 84, 0, 4.2, warm, 2.6);
+  k.tube([0, drum + 88, 0], [0, drum + 102, 0], 0.4, white, { sides: 5, r2: 0.2 });
+  k.ball(0, drum + 102.6, 0, 1.1, red, 2.2);
+}
+
 export function attachLagrangeModules(port: Port, k: StationKit) {
   if (hasModule(port, 'moorings')) moorings(port, k);
   if (hasModule(port, 'spheres')) spheres(port, k);

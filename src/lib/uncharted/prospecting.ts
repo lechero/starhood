@@ -1,8 +1,11 @@
+import { beltReach } from '../flight/belt-reaches';
+import { beltLog, clusterState, onChart } from './belt-scout';
+import type { ClusterId } from './clusters';
 import { craftHold, knownRange, MAX_DEEDS, officeOf, siteOf } from './claims';
 import { credit } from './crew';
 import { goodsNames } from './goods';
 import { note, pay } from './money';
-import { regions, regionsOf, rockOf, rocksIn, spinWords, surelySolid, type Region, type RegionId, type Rock } from './rocks';
+import { nearName, regions, regionsOf, rockOf, rocksIn, spinWords, surelySolid, type Region, type RegionId, type Rock } from './rocks';
 import { pilotSkill, roster } from './shuttle-roster';
 import { groundMap, mapWord, onVein, read } from './soundings';
 import { towns } from './towns';
@@ -27,8 +30,11 @@ export const FILE_LEAST = 200;
 
 const nothing: Prospects = { seen: {}, finds: [] };
 export const prospectsOf = (game: Pick<Game, 'prospects'>) => game.prospects ?? nothing;
-export const regionsHere = (game: Pick<Game, 'world' | 'inPort'>) => (game.inPort ? regionsOf(game.world) : []);
-export const unseen = (game: Game, region: RegionId) => regions[region].rocks - Math.min(regions[region].rocks, prospectsOf(game).seen[region] ?? 0);
+/** The regions a craft can be sent to from here. A cluster is one once it is on her chart. */
+export const regionsHere = (game: Game) => (game.inPort ? regionsOf(game.world).filter((region) => onChart(game, region)) : []);
+/** A company that bought the chart took everything that was not on her plot by then. */
+export const taken = (game: Pick<Game, 'belt'>, region: RegionId) => (beltLog(game).sold[region]?.to ?? 'register') !== 'register';
+export const unseen = (game: Game, region: RegionId) => taken(game, region) ? 0 : regions[region].rocks - Math.min(regions[region].rocks, prospectsOf(game).seen[region] ?? 0);
 const errandId = (region: RegionId) => 'region/' + region;
 /** The region a craft is surveying, or the rock it is coring. */
 export const errandName = (away: { site: string }) =>
@@ -74,6 +80,8 @@ function send(game: Game, index: number, site: string, task: Errand, hours: numb
 
 export function surveyHold(game: Game, id: RegionId) {
   const region = regions[id];
+  if (region.sign && clusterState(game, id as ClusterId) !== 'chart') return 'Nobody knows yet where that is.';
+  if (taken(game, id)) return 'The rest of ' + region.name + ' went with the chart.';
   if (!unseen(game, id)) return 'Every rock in ' + region.name + ' is on the plot already.';
   if (game.craft.some((c) => c.away?.site === errandId(id))) return 'A craft is out there now.';
   return craftFor(game, region.near, false).hold;
@@ -149,10 +157,18 @@ function cored(game: Game, craft: string, id: string): Game {
       (rock.solid ? 'The core is one piece all through. A base could stand in it.' : 'The core came up in crumbs. It will take a rig, but no rooms.'),
   );
 }
-const oreWords: Partial<Record<string, string>> = { hydrate: 'hydrated ore', ice: 'water ice', 'iron-nickel': 'iron-nickel', basalt: 'basalt', pgm: 'platinum group metal' };
+const oreWords: Partial<Record<string, string>> = {
+  hydrate: 'hydrated ore', ice: 'water ice', 'iron-nickel': 'iron-nickel', basalt: 'basalt', pgm: 'platinum group metal',
+  ammonia: 'ammonia salts', tar: 'carbon tar', cobalt: 'cobalt', pallasite: 'pallasite', deuterium: 'heavy ice',
+};
 
+/** What the office asks more to take a filing down over the radio. */
+export const RADIO_MORE = 0.5;
+/** Out on the long belt a rock is filed from where she lies: the office at Occator writes it down. */
+export const byRadio = (game: Pick<Game, 'inPort' | 'world'>, rock: Rock) => !!game.inPort && !!beltReach(game.world) && regions[rock.region].near === game.world;
 /** What the office asks to put a rock on paper. */
-export const fileFee = (rock: Rock) => (rock.site ? Math.max(FILE_LEAST, Math.round((rock.site.price * FILE_SHARE) / 50) * 50) : 0);
+export const fileFee = (rock: Rock, radio = false) =>
+  rock.site ? Math.round((Math.max(FILE_LEAST, Math.round((rock.site.price * FILE_SHARE) / 50) * 50) * (radio ? 1 + RADIO_MORE : 1)) / 10) * 10 : 0;
 export function fileHold(game: Game, id: string) {
   const rock = rockOf(id);
   const find = prospectsOf(game).finds.find((f) => f.id === id);
@@ -160,23 +176,27 @@ export function fileHold(game: Game, id: string) {
   if (game.deeds.some((d) => d.site === id)) return rock.name + ' is yours already.';
   if (!find.cored) return 'The office wants to see a core first.';
   if (!rock.site) return 'There is nothing in ' + rock.name + ' to file.';
+  if (game.deeds.length >= MAX_DEEDS) return 'Eight deeds is the limit. Hand one back first.';
+  if (byRadio(game, rock)) return;
   const { cabinet } = towns[officeOf(game)];
-  if (!game.call || !towns[game.call.town].cabinet) return 'A rock is filed at a claims office. Occator Exchange has one.';
+  if (!game.call || !towns[game.call.town].cabinet)
+    return beltReach(regions[rock.region].near)
+      ? 'File it by radio from ' + nearName(regions[rock.region].near) + ', or at a claims office.'
+      : 'A rock is filed at a claims office. Occator Exchange has one.';
   if (cabinet?.unchecked) return 'This table keeps no record. File it at Occator Exchange or Rheasilvia Works.';
   if (cabinet?.rings && !cabinet.rings.includes(rock.site.ring)) return 'This registrar keeps the deep belt. Rocks round Ceres are filed at Occator Exchange.';
-  if (game.deeds.length >= MAX_DEEDS) return 'Eight deeds is the limit. Hand one back first.';
 }
 /** Put a rock on paper: from then on it is a claim like any other. */
 export function file(game: Game, id: string): Did {
   const hold = fileHold(game, id);
   if (hold) return no(hold);
   const rock = rockOf(id)!;
-  const fee = fileFee(rock);
+  const radio = byRadio(game, rock), fee = fileFee(rock, radio);
   const paid = pay(game, 'Claim', 'Filed ' + rock.name, fee);
   if ('no' in paid) return paid;
   return did(
     { ...paid.game, deeds: [...game.deeds, { site: id, day: dayOf(game.at), price: fee, taken: 0, state: 'held' }] },
-    rock.name + ' is on paper in your name for ' + cr(fee) + '. Nobody has ever owned it before.',
+    rock.name + ' is on paper in your name for ' + cr(fee) + '. ' + (radio ? 'Occator heard us, and wrote it down.' : 'Nobody has ever owned it before.'),
   );
 }
 

@@ -1,0 +1,34 @@
+@scope (:root) {
+/* The belt from above: a ring of twelve stretches, filled as far as each is known. */
+.bd {position:relative;width:100%;max-width:216px;aspect-ratio:1;margin-inline:auto;flex:none}
+.bd svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bd path {fill:none;stroke-width:7;stroke-linecap:butt}
+.bd .bd-way {stroke:#33363d;transition:stroke .2s}
+.bd .bd-way[data-picked] {stroke:#7a5f2e}
+.bd .bd-known {stroke:#dcd8ce}
+.bd .bd-sun {fill:#ffd694;filter:drop-shadow(0 0 7px #ffb84f)}
+.bd .bd-run {stroke:#919498;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bd button {
+  position:absolute;width:20%;aspect-ratio:1;translate:-50% -50%;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
+  background:none;color:#dcdbd6;cursor:pointer;
+}
+.bd i {
+  display:grid;place-items:center;width:17px;height:17px;border-radius:50%;box-sizing:border-box;
+  border:2px solid #84878d;background:#15161b;font:700 10.5px/1 var(--font-sans);font-style:normal;color:#f7f6f4;transition:scale .15s;
+}
+.bd button:hover i {scale:1.16}
+.bd [data-found] i {width:21px;height:21px}
+.bd [data-fuel] i {border-color:#7deeb9}
+.bd [data-home] i {width:24px;height:24px;background:#e7e2d6;border-color:#fffaf0}
+.bd [data-bound] i {border-style:dashed;border-color:#ffd694}
+/* She herself: a green ring round the place. */
+.bd [data-here]::before {content:"";position:absolute;width:33px;height:33px;border-radius:50%;border:2px solid #8bf0c9}
+.bd [aria-pressed=true] i {background:#f5bc57;border-color:#ffe0a3;color:#2b1c04}
+.bd button:focus-visible {outline:2px solid #d8d5cd;outline-offset:-2px}
+.bd-key {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:0;color:#c0bdb7;font:500 12.5px/1.3 var(--font-sans)}
+.bd-key span {display:flex;align-items:center;gap:6px}
+.bd-key span::before {content:"";box-sizing:border-box;width:11px;height:11px;border-radius:50%;border:2px solid #84878d}
+.bd-key [data-mark=fuel]::before {border-color:#7deeb9}
+.bd-key [data-mark=known]::before {width:15px;height:5px;border:0;border-radius:2px;background:#dcd8ce}
+.bd-key [data-mark=here]::before {width:15px;height:15px;border-color:#8bf0c9}
+}

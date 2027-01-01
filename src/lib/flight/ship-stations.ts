@@ -1,3 +1,4 @@
+import { beltReaches } from './belt-reaches';
 import { lagrangePoints } from './lagrange';
 import { mines } from './ship-belt';
 import { hubs } from './ship-traffic';
@@ -17,10 +18,11 @@ const ports: Record<string, PortRow> = {
   uranus: ['Caelus', 0x49ddd7, 'relay'],
   neptune: ['Triton', 0x719bff, 'depot'],
 };
-// The stations at the balance points. They are a list of their own: the trade,
-// the contracts and the encyclopedia go by `stationWorlds`, and know the worlds.
+// The stations at the balance points and round the belt. They are a list of their own: the
+// trade, the contracts and the encyclopedia go by `stationWorlds`, and know the worlds.
+const buoyed = [...lagrangePoints, ...beltReaches];
 const pointPorts: Record<string, PortRow> = Object.fromEntries(
-  lagrangePoints.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
+  buoyed.map((p) => [p.id, [p.family, parseInt(p.color.slice(1), 16), 'depot'] as PortRow]),
 );
 const rowOf = (id: string) => ports[id] ?? pointPorts[id];
 
@@ -34,8 +36,8 @@ export type Port = ReturnType<typeof orbitalPort>;
 /** What the numbered stations of a world are called. */
 export const portFamily = (id: string) => rowOf(id)[0];
 export const stationWorlds = Object.keys(ports);
-/** The same, with the balance points that one game sails to. */
-export const portWorlds = [...stationWorlds, ...lagrangePoints.map((p) => p.id)];
+/** The same, with the balance points and the reaches of the belt that one game sails to. */
+export const portWorlds = [...stationWorlds, ...buoyed.map((p) => p.id)];
 
 // Hull kits are independent of the transfer solver's eight numbered slots.
 // Change the module recipe once or select another design for a single berth.
@@ -152,6 +154,11 @@ export const designs = {
     role: 'An old hull goes in at one end, is cut open in the middle, and comes out as something else.',
     modules: ['cutters', 'solar'],
   },
+  buoy: {
+    name: 'Survey buoy',
+    role: 'A lamp, a clock and a mooring line. It keeps the place, and nobody is in.',
+    modules: ['beacon'],
+  },
 } as const;
 export type Design = keyof typeof designs;
 export type StationModule = (typeof designs)[Design]['modules'][number];
@@ -252,8 +259,13 @@ const pointSlots: Record<string, Design[]> = {
   'sun-mars-l5': ['freeyard', 'bunker', 'raft', 'roadstead', 'bunker', 'freeyard', 'roadstead', 'relay'],
   'sun-jupiter-l4': ['raft', 'bunker', 'raft', 'roadstead', 'deepwatch', 'raft', 'bunker', 'raft'],
   'sun-jupiter-l5': ['raft', 'bunker', 'roadstead', 'raft', 'freeyard', 'raft', 'bunker', 'raft'],
+  // The four camps of the belt. Round the other reaches there are buoys and nothing else.
+  'ahead-60': ['raft', 'bunker', 'roadstead', 'raft', 'terminal', 'raft', 'bunker', 'research'],
+  'astern-60': ['freeyard', 'bunker', 'terminal', 'roadstead', 'foundry', 'bunker', 'terminal', 'relay'],
+  'ahead-120': ['bunker', 'deepwatch', 'bunker', 'raft', 'bunker', 'roadstead', 'bunker', 'relay'],
+  'astern-120': ['raft', 'bunker', 'raft', 'freeyard', 'raft', 'roadstead', 'raft', 'bunker'],
 };
-for (const { id } of lagrangePoints) networks[id] = { slots: pointSlots[id] };
+for (const { id } of buoyed) networks[id] = { slots: pointSlots[id] ?? ['buoy'] };
 for (const hub of hubs) {
   const support = (networks[hub.world].support ??= []);
   support.push(

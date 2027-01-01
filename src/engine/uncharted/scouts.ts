@@ -45,7 +45,9 @@ export function scoutRounds(form: Pick<RockForm, 'at'>) {
     const on = (all: number[], k: number) => all[(k + STEPS) % STEPS];
     // The highest ground near every step, and then the mean of those: never under the ground itself.
     const high = ground.map((_, k) => Math.max(...about.map((d) => on(ground, k + d))));
-    return high.map((_, k) => about.reduce((sum, d) => sum + on(high, k + d), 0) / about.length);
+    const mean = high.map((_, k) => about.reduce((sum, d) => sum + on(high, k + d), 0) / about.length);
+    // Beside a tall lump she comes down into the dip with the ground, or she could not see what she scans.
+    return mean.map((h, k) => Math.max(high[k] * 0.9, Math.min(h, (ground[k] * 2.4 - 9) / 1.04)));
   });
   return (i: number, seconds: number, out = new Vector3()) => {
     const turn = rounds[i][2] / TAU + seconds / ROUND, k = (turn - Math.floor(turn)) * STEPS, from = Math.floor(k) % STEPS;

@@ -36,6 +36,7 @@ const runs: Record<Design, FactionId> = {
   shiplot: 'independents',
   mothballs: 'meridian',
   hullworks: 'selene',
+  buoy: 'occator',
 };
 export function operatorOf(port: Port): FactionId {
   const power = runs[designFor(port)];

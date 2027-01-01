@@ -1,4 +1,4 @@
-import { wayStation, wayStations, type WayStation } from './anchorages';
+import { mooredAt, wayStation, wayStations, type WayStation } from './anchorages';
 import { leg } from './legs';
 import { book, note } from './money';
 import { hullClasses, madeInto, uses, working, type HullId, type OldShip, type UseId } from './old-hulls';
@@ -209,7 +209,7 @@ export function fleetPay(game: Game) {
 }
 /** Paid wherever there is somebody to pay it out: at a port, or at a way station. */
 export function collectFleet(game: Game): Did {
-  if (!game.inPort || !(game.call || wayStation(game.world)))
+  if (!game.inPort || !(game.call || mooredAt(game)))
     return no('The fleet pays out at a port or at a way station.');
   const due = fleetPay(game);
   if (!due.cr) return no('Nothing has come in since the last time.');

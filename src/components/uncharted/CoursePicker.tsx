@@ -6,7 +6,8 @@ import { Glyph, PlayIcon } from '~/components/ui/icons';
 import { placeCount } from '~/engine/places';
 import { duration } from '~/lib/astro/format';
 import { fuelFor } from '~/lib/flight/fuel';
-import { wayPicture, wayStation, type WayStation } from '~/lib/uncharted/anchorages';
+import { beltReach } from '~/lib/flight/belt-reaches';
+import { darkAt, stopAt, wayPicture, type WayStation } from '~/lib/uncharted/anchorages';
 import { captainOf } from '~/lib/uncharted/captains';
 import { destination } from '~/lib/uncharted/destinations';
 import { pipPortrait } from '~/lib/uncharted/faces';
@@ -14,6 +15,7 @@ import { massOf } from '~/lib/uncharted/game';
 import { openingCall } from '~/lib/uncharted/highport';
 import { burnOf, leg } from '~/lib/uncharted/legs';
 import { portPictures } from '~/lib/uncharted/pictures';
+import { detailOf } from '~/lib/uncharted/port-kit';
 import { townOn } from '~/lib/uncharted/towns';
 import { DAY, type Game } from '~/lib/uncharted/types';
 import { awaits } from '~/lib/uncharted/old-ships';
@@ -33,7 +35,7 @@ const span = (seconds: number) => duration(seconds).split(' ').slice(0, 2).join(
 const groups = [
   { key: 'ports', side: 'left', label: 'Ports', title: 'The ports', icon: 'harbour', ink: '#ffd277' },
   { key: 'near', side: 'left', label: 'Near us', title: 'Stations and ships near us', icon: 'convoy', ink: '#d8d5cd' },
-  { key: 'way', side: 'right', label: 'Fuel', title: 'Way stations at the Lagrange points', icon: 'fuel', ink: '#ffb170' },
+  { key: 'way', side: 'right', label: 'Stops', title: 'Way stations, and the reaches of the belt', icon: 'fuel', ink: '#ffb170' },
   { key: 'far', side: 'right', label: 'Worlds', title: 'Worlds without a port', icon: 'expand', ink: '#c3abff' },
 ] as const satisfies readonly RingSide[];
 type Group = (typeof groups)[number]['key'];
@@ -50,6 +52,8 @@ interface Row {
   port?: string;
   /** What is sold there, where it is a balance point. */
   way?: WayStation;
+  /** A reach of the belt with no fuel: where it lies. */
+  dark?: string;
   /** Why we have to be there: a job, an experiment for its laboratory, or a ship of ours that waits for an order. */
   job?: keyof typeof waitsFor;
   here?: boolean;
@@ -62,7 +66,7 @@ interface Row {
   reason?: string;
   stops: Stop[];
 }
-const groupOf = (row: Row): Group => (row.here ? 'near' : row.port ? 'ports' : row.way ? 'way' : 'far');
+const groupOf = (row: Row): Group => (row.here ? 'near' : row.port ? 'ports' : row.way || row.dark ? 'way' : 'far');
 
 /** Where to go. The key of the fan folds it in, and out comes a ring with every port, and the days to it.
  * In the middle stands the course to the one picked. It is worked out on the burn planner. */
@@ -85,7 +89,8 @@ export function CoursePicker(props: CoursePickerProps) {
       name: town?.name ?? name,
       world: town ? name : '',
       port: town && destination(town.id)?.stop,
-      way: wayStation(id),
+      way: stopAt(game(), id),
+      dark: darkAt(game(), id) ? beltReach(id)!.designation : undefined,
       job: game().jobs.some((job) => !!town && job.to === town.id) ? 'Job' : awaits(game(), id),
       here: solved.here,
       trip: solved.trip,
@@ -114,9 +119,9 @@ export function CoursePicker(props: CoursePickerProps) {
     const cost = row.reason ? 'No way' : row.short ? 'Needs ' + (row.short < 1e4 ? tonnes(row.short) : Math.ceil(row.short / 1000) + ' t') : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
     return {
       key: row.id, label: row.world || row.name, note: cost,
-      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.job && waitsFor[row.job], row.reason ?? cost].filter(Boolean).join(' · '),
-      icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
-      ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : { globe: row.id }),
+      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.dark && row.dark + ', no fuel there', row.job && waitsFor[row.job], row.reason ?? cost].filter(Boolean).join(' · '),
+      icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : row.dark ? 'belt' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
+      ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : row.dark ? { thing: detailOf('pallas-freehold').small } : { globe: row.id }),
       bare: !row.job, waits: !!row.job, dim: !!row.reason || !!row.short || far,
     };
   };
@@ -178,7 +183,7 @@ export function CoursePicker(props: CoursePickerProps) {
     const row = picked();
     if (!row) return 'Pick a place on the ring';
     if (!atPort()) return stop()?.about ?? (row.world || row.name);
-    return [row.world || (row.way ? row.way.role : 'No port'), row.job && waitsFor[row.job]].filter(Boolean).join(' · ');
+    return [row.world || (row.way ? row.way.role : row.dark ? 'No fuel · ' + row.dark : 'No port'), row.job && waitsFor[row.job]].filter(Boolean).join(' · ');
   };
   const trouble = () => {
     const { needed, drive } = status();

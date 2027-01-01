@@ -65,7 +65,7 @@
 @supports (animation-timeline:scroll()) {
   /* With nothing to scroll the timeline stands still, and so nothing fades.
      The build folds a whole `animation` and its timeline into one line no browser reads, so each part stands alone. */
-  :is(.uc-scroll,.uc-town-body,.uc-job-body,.uc-desk-scroll,.uc-course-body,.uc-timeline,.uc-card,.uc-sailings) {
+  :is(.uc-scroll,.uc-town-body,.uc-job-body,.uc-desk-scroll,.uc-course-body,.uc-timeline,.uc-card,.uc-sailings,.uc-bv-body) {
     mask-image:linear-gradient(#000 calc(100% - var(--uc-more)),#0000);
     animation-name:uc-more;animation-duration:1ms;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(self block);
   }

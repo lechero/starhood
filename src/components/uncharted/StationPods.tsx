@@ -7,6 +7,9 @@ import { officeName, type StationOwner } from '~/lib/uncharted/owners';
 import { LOUNGE, representative, type Door, type StationScene } from '~/lib/uncharted/stations';
 import { captainOf, type Captain } from '~/lib/uncharted/captains';
 import type { WayStation } from '~/lib/uncharted/anchorages';
+import { lookIcons, looks } from '~/lib/uncharted/belt-scout';
+import { lookKinds, type LookKind } from '~/lib/uncharted/types';
+import type { BeltReach } from '~/lib/flight/belt-reaches';
 import type { Visitor } from '~/lib/uncharted/visitors';
 import { keepers, placeName, type Town } from '~/lib/uncharted/towns';
 import { captainFace } from './captain-art';
@@ -88,6 +91,46 @@ export function BuoyPods(props: { stop: WayStation; open: boolean; waits: (tab: 
             <span>{only() ? props.stop.name : tab.label}</span>
           </button>
         )}</For>
+      </nav>
+    </>
+  );
+}
+
+const lamps: Record<LookKind, string> = { heat: '#ff9d6e', radar: '#8bf0c9', climb: '#cfb8ff' };
+const lookNames: Record<LookKind, string> = { heat: 'Infrared', radar: 'Radar', climb: 'Drones' };
+/** At a reach of the belt the ring is the lookout: the whole belt, the three ways to look for rock, and what was found.
+ * A camp has its counter there as well. */
+export function ReachPods(props: {
+  reach: BeltReach; stop?: WayStation; open: boolean;
+  /** Why a look cannot begin now, and the one that runs. */
+  hold: (kind: LookKind) => string | undefined; running?: LookKind;
+  found: number;
+  enter: () => void; belt: () => void; look: (kind: LookKind) => void; ground: () => void;
+}) {
+  const first = () => (props.stop ? 1 : 0);
+  return (
+    <>
+      <RingSwitch open={props.open} inner="ship controls" outer="the lookout" controls="uc-stations uc-keepers" />
+      <nav id="uc-keepers" aria-label={props.reach.name} inert={!props.open} data-open={props.open} style={{ '--seats': 5 + first() }}>
+        <Show when={props.stop}>{(stop) =>
+          <button style={{ '--seat': 0 }} data-place="way" aria-label={stop().name + ' · ' + stop().role} title={stop().name + ' · ' + stop().role} onClick={() => props.enter()}>
+            <OrbitPod faces={[]} lamp="#7deeb9" icon="fuel" port /><span>Fuel</span>
+          </button>
+        }</Show>
+        <button style={{ '--seat': first() }} data-place="belt" aria-label="The long belt" title="The long belt, both ways round from Ceres" onClick={() => props.belt()}>
+          <OrbitPod faces={[]} lamp="#ffd98a" icon="belt" /><span>Belt</span>
+        </button>
+        <For each={lookKinds}>{(kind, i) => {
+          const title = () => looks[kind].name + ' · ' + (props.running === kind ? 'Running' : props.hold(kind) ?? looks[kind].hours + ' hours');
+          return (
+            <button style={{ '--seat': first() + 1 + i() }} data-place="look" data-waits={props.running === kind} aria-disabled={props.hold(kind) ? 'true' : 'false'} aria-label={title()} title={title()} onClick={() => props.look(kind)}>
+              <OrbitPod faces={[]} lamp={lamps[kind]} icon={lookIcons[kind]} /><span>{lookNames[kind]} <b>{looks[kind].hours} h</b></span>
+            </button>
+          );
+        }}</For>
+        <button style={{ '--seat': first() + 4 }} data-place="ground" aria-label="Our ground" title={props.found ? props.found + ' on the chart here' : 'Nothing on the chart here yet'} onClick={() => props.ground()}>
+          <OrbitPod faces={[]} lamp="#ddd9d2" icon="claim" /><span>Ground<Show when={props.found}><b> · {props.found}</b></Show></span>
+        </button>
       </nav>
     </>
   );

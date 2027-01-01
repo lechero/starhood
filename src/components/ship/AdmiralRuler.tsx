@@ -7,7 +7,9 @@ import {
   fitLabels,
   nextSmartFit,
   smartBand,
+  stopFit,
   type AdmiralScale,
+  type RailStop,
   type SmartFit,
 } from '~/engine/admiral-zoom';
 import { DeckIcon } from './deck-icons';
@@ -22,6 +24,9 @@ const views = {
   Local: { icon: 'cube', zone: 'local', title: 'Center the heaviest body on a 3D grid' },
   Leg: { icon: 'route', zone: 'solar', title: 'Frame this leg on the solar chart' },
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
+  Reach: { icon: 'focus', zone: 'solar', title: 'The rocks beside the buoys' },
+  Arm: { icon: 'route', zone: 'solar', title: 'One way round from Ceres' },
+  Belt: { icon: 'orbit', zone: 'solar', title: 'The long belt, both ways round from Ceres' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
 /** The icon the rail draws beside a view, for a key that has no room for its name. */
@@ -42,6 +47,10 @@ export function AdmiralRuler(props: {
     more: () => void;
   };
   canRoute: boolean;
+  /** Stops of a view that the frame draws itself. */
+  stops?: readonly RailStop[];
+  /** That view is on screen, and the ruler stands for it. */
+  visit?: boolean;
   toggleGrid?: () => void;
   gridHold?: string;
   route: boolean;
@@ -82,16 +91,26 @@ export function AdmiralRuler(props: {
     return () => observer.disconnect();
   });
   // Grid is an overlay and route length changes in flight. Neither is a distance stop.
-  const fits = createMemo(() => scale().fits.filter(fit => fit.name !== 'Route'));
+  const fits = createMemo(() => {
+    const own = scale().fits.filter(fit => fit.name !== 'Route' && !(props.visit && fit.name === 'Leg'));
+    if (!props.stops?.length) return own;
+    return [...own, ...props.stops.map(stop => stopFit(scale(), stop, props.units))].sort((a, b) => a.log - b.log);
+  });
+  const frame = (fit: SmartFit) => {
+    const stop = props.stops?.find(({ name }) => name === fit.name);
+    return stop ? stop.press() : props.frame(fit);
+  };
+  const title = (view: SmartFit['name']) => props.stops?.find(({ name }) => name === view)?.title ?? views[view].title;
   const routeFit = () => props.canRoute && scale().fits.find(fit => fit.name === 'Route');
   const labels = createMemo(() => fitLabels(fits(), height(), scale().levels.at(-1)!.log));
   const index = () => scale().position;
   const level = () => scale().current;
   const active = () => smartBand(scale(), props.route);
-  const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
+  // A view of its own is framed by eye, so it is at a stop when it is about there.
+  const fitted = () => fits().find((fit) => fit.name === (props.visit ? level().name : active()) && (Math.abs(fit.position - index()) < 1e-6 || !!props.visit && Math.abs(fit.log - tick()) < 0.06));
   const nextView = () => nextSmartFit(fits(), index(), props.route && !!props.camera);
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
-  const name = () => (props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);
+  const name = () => (props.visit ? level().name : props.vertical ? active() === 'Local' ? 'Grid' : active() : level().name);
   const selection = () => {
     const fit = props.vertical && fitted();
     if (fit) return fit.name;
@@ -100,7 +119,7 @@ export function AdmiralRuler(props: {
     return !props.route && level() === scale().levels[index()] ? String(index()) : '';
   };
   const range = () => props.battleRadius ? admiralRange(props.battleRadius, props.units) : level().range;
-  const scaleNote = () => level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
+  const scaleNote = () => props.visit ? 'Drawn to scale' : level().zone === 'solar' ? 'Compressed beyond 1 AU' : 'Ship icons enlarged';
   const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
   const unitsKey = () => (
@@ -128,7 +147,7 @@ export function AdmiralRuler(props: {
               <Glyph name="cube" size={16}/> Grid
             </button>
             <Show when={routeFit()}>{fit => (
-              <button title="Fit departure and arrival" onClick={() => props.frame(fit())}>
+              <button title="Fit departure and arrival" onClick={() => frame(fit())}>
                 <Glyph name="route" size={16}/> Fit route
               </button>
             )}</Show>
@@ -150,7 +169,7 @@ export function AdmiralRuler(props: {
           <label class="ad-reading" title={props.camera ? 'Choose a zoom level · ' + scaleNote() : 'Choose a zoom level'}>
             <b>
               {name()}
-              {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
+              {props.vertical && level().zone === 'solar' && !props.route && !props.visit ? ' · log' : ''}
             </b>
             <em>{range()}</em>
             <Glyph name="down" size={13} />
@@ -160,7 +179,7 @@ export function AdmiralRuler(props: {
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 const fit = value === 'Local' ? scale().localFit : value === 'Route' ? routeFit() : fits().find((item) => item.name === value);
-                if (fit) return props.frame(fit);
+                if (fit) return frame(fit);
                 props.leave?.();
                 if (value.startsWith('km:')) {
                   const km = Number(value.slice(3));
@@ -205,7 +224,7 @@ export function AdmiralRuler(props: {
             class="ad-advance"
             aria-label={advance()}
             title={advance()}
-            onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
+            onClick={() => (props.vertical ? frame(nextView()) : props.fit())}
           >
             <Glyph name="forward" size={16} />
           </button>
@@ -332,12 +351,12 @@ export function AdmiralRuler(props: {
             <For each={fits()} keyed={false}>
               {(fit, i) => (
                 <button
-                  title={views[fit().name].title + ' · ' + fit().range}
+                  title={title(fit().name) + ' · ' + fit().range}
                   aria-label={'Zoom to ' + fit().name}
                   aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
                   data-zone={views[fit().name].zone}
                   style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
-                  onClick={() => props.frame(fit())}
+                  onClick={() => frame(fit())}
                 >
                   <span>
                     {fit().name}

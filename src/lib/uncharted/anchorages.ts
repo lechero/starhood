@@ -1,6 +1,7 @@
 import { LOW_DRIVES } from '../flight/controls';
 import type { MassProfile } from '../flight/fuel';
-import { lagrangePoint, type LagrangePoint } from '../flight/lagrange';
+import { beltReach } from '../flight/belt-reaches';
+import { lagrangePoint, type BuoyedPoint } from '../flight/lagrange';
 import { burnOf, leg } from './legs';
 import { have, type HullId } from './old-hulls';
 import { towns, townOn } from './towns';
@@ -45,6 +46,8 @@ export interface Anchorage {
   dealer?: Dealer;
   /** What the hull works asks of the usual price. */
   works?: number;
+  /** Other stations on the way to one, where the nearest port may be a year off. */
+  next?: string[];
 }
 
 // A camp on Jupiter's orbit sees the inner worlds come and go: which port is near changes by the year.
@@ -208,9 +211,49 @@ const table: Record<string, Anchorage> = {
     yard: 0,
     ports: everywhere,
   },
+  // The camps of the long belt, a sixth and a third of the way round from Ceres.
+  'ahead-60': {
+    role: 'Prospectors’ camp',
+    word: 'Forty tents, one pump and a great many opinions. Everybody here has found something, and nobody will say where.',
+    fuelPerTonne: 104,
+    provisionsPerHeadDay: 6,
+    repair: 10,
+    yard: 0,
+    ports: everywhere,
+    next: ['ahead-120'],
+  },
+  'astern-60': {
+    role: 'Company camp',
+    word: 'Halden runs it like a shop floor. Wipe your boots, sign the book, and don’t photograph the fence.',
+    fuelPerTonne: 92,
+    provisionsPerHeadDay: 7,
+    repair: 9,
+    yard: 1,
+    ports: everywhere,
+    next: ['astern-120'],
+  },
+  'ahead-120': {
+    role: 'Lamp and tanks',
+    word: 'They make fuel out of whatever drifts by. The lamp is for us, Captain. There is nobody else to light it for.',
+    fuelPerTonne: 128,
+    provisionsPerHeadDay: 8,
+    yard: 0,
+    ports: everywhere,
+    next: ['ahead-60'],
+  },
+  'astern-120': {
+    role: 'Freehold camp',
+    word: 'The last warm meal before the far side. They ask no questions, and would like the same from us.',
+    fuelPerTonne: 142,
+    provisionsPerHeadDay: 7,
+    repair: 13,
+    yard: 0,
+    ports: everywhere,
+    next: ['astern-60'],
+  },
 };
 
-export type WayStation = Anchorage & { id: string; name: string; point: LagrangePoint };
+export type WayStation = Anchorage & { id: string; name: string; point: BuoyedPoint };
 const stops = new Map<string, WayStation>(
   Object.entries(table).map(([id, stop]) => {
     const point = lagrangePoint(id)!;
@@ -243,16 +286,34 @@ export function stopFor(game: Pick<Game, 'at' | 'oldShips'>, world: string | und
   return mine;
 }
 /** Where a flight from this world is paid for: at its port, or at the way station. */
-export const ratesAt = (game: Game, world: string) => townOn(world) ?? stopFor(game, world);
-/** The way station she lies at now. */
-export const mooredAt = (game: Pick<Game, 'inPort' | 'world' | 'at' | 'oldShips'>) =>
-  game.inPort ? stopFor(game, game.world) : undefined;
+export const ratesAt = (game: Game, world: string) => townOn(world) ?? stopAt(game, world);
+
+type Berthed = Pick<Game, 'inPort' | 'world' | 'belt' | 'at' | 'oldShips'>;
+/** The fuel tender a company keeps at a reach of the belt, once one has come out. */
+export function tenderAt(game: Pick<Game, 'belt' | 'at'>, world: string | undefined): WayStation | undefined {
+  const reach = beltReach(world), tender = reach && game.belt?.tenders[reach.id];
+  if (!reach || !tender || tender.from > game.at) return;
+  return {
+    id: reach.id, name: reach.name, point: reach, role: 'Fuel tender',
+    word: 'One tender, two people and a pack of cards. They came out on the strength of our chart.',
+    fuelPerTonne: 150, provisionsPerHeadDay: 9, yard: 0, ports: everywhere, next: ['ahead-60', 'astern-60', 'ahead-120', 'astern-120'].filter((id) => id !== reach.id),
+  };
+}
+/** Where she could fill up at a place without a port: a way station, or a tender that lies there by now. */
+export const stopAt = (game: Pick<Game, 'belt' | 'at' | 'oldShips'>, world: string | undefined) => stopFor(game, world) ?? tenderAt(game, world);
+/** The way station or the tender she lies at now. */
+export const mooredAt = (game: Berthed) => (game.inPort ? stopAt(game, game.world) : undefined);
+/** A reach of the belt with nothing in it but buoys: no fuel, no stores, nobody to ask. */
+export const darkAt = (game: Pick<Game, 'belt' | 'at' | 'oldShips'>, world: string | undefined) => !!beltReach(world) && !stopAt(game, world);
 
 /** What a place on the chart is called: a balance point by its own name, a world by that of its id. */
-export const spotName = (id: string) => wayStation(id)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
+export const spotName = (id: string) => wayStation(id)?.name ?? beltReach(id)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
 
 export interface WayOn {
-  town: TownId;
+  /** The world or the station it leads to, and its port, if it has one. */
+  to: string;
+  name: string;
+  town?: TownId;
   days: number;
   drive: number;
   /** What the crossing burns with full tanks, and a tenth to spare. */
@@ -263,14 +324,18 @@ export interface WayOn {
 export function wayOn(game: Game, stop: WayStation, mass: MassProfile, jd: number): WayOn | undefined {
   let best: WayOn | undefined;
   const { provisionsDays } = sheet(game);
-  for (const town of stop.ports)
+  const ends = [
+    ...stop.ports.map((town) => ({ to: towns[town].world, name: towns[town].name, town })),
+    ...(stop.next ?? []).map((to) => ({ to, name: spotName(to) })),
+  ];
+  for (const end of ends)
     for (const drive of [...LOW_DRIVES, 1]) {
-      const { days, deltaV } = leg(stop.id, towns[town].world, jd, drive);
+      const { days, deltaV } = leg(stop.id, end.to, jd, drive);
       const fuelKg = Math.ceil(burnOf(deltaV, mass, mass.tankKg, drive) * 1.1);
       if (!days || fuelKg > mass.tankKg) continue;
       const late = days > provisionsDays;
       const better = !best || (best.days > provisionsDays ? !late || days < best.days : !late && fuelKg < best.fuelKg);
-      if (better) best = { town, days, drive, fuelKg };
+      if (better) best = { ...end, days, drive, fuelKg };
     }
   return best;
 }

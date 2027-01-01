@@ -22,6 +22,8 @@ const habits: Record<RockClass, { lumps: number; faces: number; craters: number;
   S: { lumps: 0.12, faces: 8, craters: 15, layers: 0, depth: 0.74, height: 0.62 },
   M: { lumps: 0.07, faces: 13, craters: 9, layers: 0, depth: 0.7, height: 0.66 },
   V: { lumps: 0.08, faces: 7, craters: 13, layers: 0.022, depth: 0.78, height: 0.6 },
+  D: { lumps: 0.13, faces: 3, craters: 26, layers: 0, depth: 0.88, height: 0.76 },
+  A: { lumps: 0.06, faces: 12, craters: 11, layers: 0.012, depth: 0.72, height: 0.68 },
 };
 /** How large the rooms of a rock are made: a small one has no face for a full-sized dock. */
 export const roomScale = (metres: number) => Math.max(0.55, Math.min(1, metres / 230));

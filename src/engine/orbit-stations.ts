@@ -69,11 +69,16 @@ function pointHull(design: Design, k: StationKit) {
       k.box(s * 16, y, 0, 11, 0.8, 12, glass, 0, 0.5);
     }
   };
-  const large = ['roadstead', 'bunker', 'freeyard', 'torus', 'deepwatch', 'raft', 'collider', 'helios', 'sunfarm', 'shiplot', 'mothballs', 'hullworks'];
+  const large = ['roadstead', 'bunker', 'freeyard', 'torus', 'deepwatch', 'raft', 'collider', 'helios', 'sunfarm', 'shiplot', 'mothballs', 'hullworks', 'buoy'];
   if (!large.includes(design)) return false;
   k.box(0, -13, 0, 5, 12, 5, steel);
   k.box(0, -9, 0, 6.5, 2, 6.5, lamp, 0, 0.9);
-  if (design === 'roadstead') {
+  if (design === 'buoy') {
+    k.capsule([0, -1, 0], 'y', 4.4, 12, white, { head: 0.5 });
+    for (const a of [0, Math.PI / 2]) k.box(0, 3, 0, 34, 0.8, 7, glass, a, 0.5);
+    k.tube([0, 8, 0], [0, 20, 0], 0.8, steel, { sides: 4 });
+    k.ball(0, 21, 0, 2.6, amber, 1.6);
+  } else if (design === 'roadstead') {
     wings(-15);
     k.box(0, 4, 0, 2.4, 26, 2.4, steel);
     for (let i = 0; i < 4; i++) {

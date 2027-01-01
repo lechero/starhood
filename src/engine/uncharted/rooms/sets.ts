@@ -179,6 +179,11 @@ export const cargo: Record<GoodsId, number> = {
   ceramics: 0xffddaa,
   filters: 0x6bb993,
   cells: 0xe6b535,
+  ammonia: 0xe4ebaa,
+  tar: 0x4a4352,
+  cobalt: 0x4f78e6,
+  pallasite: 0xb2d66a,
+  deuterium: 0xa893ff,
 };
 
 /** Harbour office: a departure board with real destinations, a rack of ship papers, a window on the piers. */

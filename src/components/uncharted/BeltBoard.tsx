@@ -7,18 +7,26 @@ import { pipPortrait } from '~/lib/uncharted/faces';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
-import { errandName, fileFee, findsAt, findWord, seenWords, survey, surveyHold, surveyHours, unseen, type FindRow } from '~/lib/uncharted/prospecting';
+import { spotName } from '~/lib/uncharted/anchorages';
+import { isBeltPlace } from '~/lib/uncharted/belt-chart';
+import { looking, looks, reachHere } from '~/lib/uncharted/belt-scout';
+import { byRadio, errandName, file, fileFee, findsAt, findWord, regionsHere, seenWords, survey, surveyHold, surveyHours, unseen, type FindRow } from '~/lib/uncharted/prospecting';
 import { signs } from '~/lib/uncharted/rock-veins';
 import { dronesOut, groundMap, recallDrones } from '~/lib/uncharted/soundings';
 import { oreInk } from '~/lib/uncharted/rock-look';
-import { classes, regionsOf, surelySolid, type Region } from '~/lib/uncharted/rocks';
+import { classes, surelySolid, type Region } from '~/lib/uncharted/rocks';
 import { tugLine, visitHold } from '~/lib/uncharted/rock-site';
 import { RIG, RIG_HOURS } from '~/lib/uncharted/rooms';
 import { canMine } from '~/lib/uncharted/ship';
 import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
+import { Glyph } from '~/components/ui/icons';
+import { BeltDial, DialKey } from './BeltDial';
+import { BoardBlank } from './BoardHead';
 import { Icon } from './icons';
+import { Plants, Resources } from './Resources';
+import { ReachList } from './Scouting';
 import { StepKey } from './StepKey';
 import { RockCut, RockFace } from './RockDrawing';
 import { usePlay, type Ui } from './play';
@@ -43,7 +51,20 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
     return line && now() - line.at < 600 && !(line.made && waiting(props.step)) ? line.text : '';
   };
   const world = () => (game().inPort ? game().world : undefined);
-  const fields = createMemo(() => regionsOf(world()));
+  const fields = createMemo(() => regionsHere(game()));
+  const [page, setPage] = createSignal<'ground' | 'scout' | 'goods'>('ground');
+  /** A row somebody asked for is on the first page. */
+  const shown = () => (props.ui.aim() ? 'ground' : page());
+  const open = (place: string) => {
+    props.ui.setBoard(undefined);
+    props.ui.visit(undefined);
+    props.ui.showBelt(place);
+  };
+  const look = () => looking(game());
+  const bound = () => {
+    const { course } = props.deck.status();
+    return course && course.arrival > now() ? course.target : undefined;
+  };
   const here = (deed: Deed) => siteOf(deed.site)?.near === world();
   const rocks = createMemo(() => game().deeds.filter((deed) => rockUnder(deed)));
   const papers = createMemo(() => game().deeds.filter((deed) => !rockUnder(deed)));
@@ -84,6 +105,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
   function chart() {
     props.ui.setBoard(undefined);
     props.ui.visit(undefined);
+    if (fields()[0]?.sign) return open(world()!);
     const spread = matchMedia('(max-width:700px)').matches ? 550 : 450;
     props.deck.fitBand(spread * Math.max(...fields().map((region) => region.far)));
   }
@@ -115,8 +137,27 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
           <StepKey label={stepName(game(), step())} town={game().call?.town} skip={waiting(step())} onClick={() => follow(step())} />
         </section>
       }</Show>
+      <nav class="uc-belt-tabs" aria-label="The Belt board">
+        <For each={[{ key: 'ground' as const, name: 'Our ground' }, { key: 'scout' as const, name: 'Scouting' }, { key: 'goods' as const, name: 'Resources' }]}>{(tab) =>
+          <button aria-pressed={shown() === tab.key ? 'true' : 'false'} onClick={() => { props.ui.setAim(undefined); setPage(tab.key); list.scrollTop = 0; }}>{tab.name}</button>
+        }</For>
+      </nav>
       <Show when={told()}><p class="uc-told" aria-live="polite">{told()}</p></Show>
 
+      <Show when={shown() === 'goods'}><Resources deck={props.deck} ui={props.ui} run={run} /></Show>
+      <Show when={shown() === 'scout'}>
+        <button class="uc-belt-open" onClick={() => open(isBeltPlace(game().world) ? game().world! : 'ceres')}>
+          <Icon name="belt" size={26} />
+          <span><b>Open the belt</b><small>{look() ? looks[look()!.kind].name + ' at ' + spotName(look()!.reach) + ', ' + hoursLeft(look()!.until - now()) + ' to go' : 'Both ways round from Ceres, and what is known of it'}</small></span>
+          <Glyph name="right" size={18} />
+        </button>
+        <div class="sc-overview">
+          <BeltDial game={game()} here={world()} bound={bound()} onPick={open} />
+          <DialKey />
+        </div>
+        <ReachList deck={props.deck} ui={props.ui} pick={open} />
+      </Show>
+      <Show when={shown() === 'ground'}>
       <Show when={tugs().length}>
         <section class="uc-payday" aria-label="What our ground earns">
           <div>
@@ -207,10 +248,15 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </ul>
       </Show>
 
-      <Show when={fields().length} fallback={
-        <p class="uc-hint">Loose rock is surveyed from a berth in the belt: {beltWorlds.map((id) => townOn(id)!.worldName).join(', ').replace(/, (\w+)$/, ' or $1')}. Three regions lie round Ceres.</p>
+      <Show when={fields().length} fallback={<Show when={!reachHere(game())} fallback={
+        <BoardBlank icon="radar" title="Nothing found here yet"
+          text="The rocks here are dark, and on nobody’s chart. Look from the buoys, and what you find is surveyed from here.">
+          <button class="uc-go" onClick={() => open(world()!)}>Look around</button>
+        </BoardBlank>
       }>
-        <h3>Regions round {townOn(world()!)?.worldName}
+        <p class="uc-hint">Loose rock is surveyed from a berth in the belt, or from the buoys of a reach once a cluster is found there. The ports are {beltWorlds.map((id) => townOn(id)!.worldName).join(', ').replace(/, (\w+)$/, ' and $1')}. Three regions lie round Ceres.</p>
+      </Show>}>
+        <h3>{fields()[0].sign ? 'Clusters by ' + spotName(world()!) : 'Regions round ' + townOn(world()!)?.worldName}
           <button class="uc-on-chart" onClick={chart}>On the chart</button>
         </h3>
         <Show when={noSurvey()}><p class="uc-hint uc-why">{noSurvey()}</p></Show>
@@ -226,9 +272,12 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         <ul class="uc-finds">
           <For each={finds()} keyed={(find) => find.id}>{(find) =>
             <FindItem game={game()} inSight={inSight(find().id)} onSee={() => see(find().id)} find={find()} pick={meant(find().id)} onProspect={() => props.ui.setProspect(find().id)}
-              office={!!game().call && towns[game().call!.town].places.includes('claims')} onFile={() => props.ashore('claims')} />
+              office={!!game().call && towns[game().call!.town].places.includes('claims')} onFile={() => props.ashore('claims')}
+              onRadio={() => { const { id } = find(); run((g) => file(g, id)); }} />
           }</For>
         </ul>
+      </Show>
+      <Plants game={game()} run={run} />
       </Show>
     </div>
   );
@@ -241,7 +290,7 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boo
     <li data-row={props.region.id} data-pick={props.pick} data-risk={props.region.risk}>
       <div>
         <b>{props.region.name}</b>
-        <small><i>{risks[props.region.risk]}</i> · {(props.region.far * 1000).toLocaleString('en-US')} km out</small>
+        <small><i>{risks[props.region.risk]}</i> · {(props.region.far * 1000).toLocaleString('en-US')} km {props.region.sign ? 'from the buoys' : 'out'}</small>
         <p>{props.region.word}</p>
         <Show when={left() && !props.said && hold()}><small class="uc-why">{hold()}</small></Show>
         <span class="uc-seen" role="img" aria-label={props.region.rocks - left() + ' of ' + props.region.rocks + ' rocks on the plot'}>
@@ -255,8 +304,9 @@ function RegionRow(props: { game: Game; region: Region; pick: boolean; said: boo
   );
 }
 
-function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find: FindRow; pick: boolean; office: boolean; onProspect: () => void; onFile: () => void }) {
+function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find: FindRow; pick: boolean; office: boolean; onProspect: () => void; onFile: () => void; onRadio: () => void }) {
   const rock = () => props.find.rock;
+  const radio = () => byRadio(props.game, rock());
   const word = () => findWord(props.game, props.find);
   return (
     <li data-row={props.find.id} data-pick={props.pick} data-plain={props.find.cored && !rock().site}>
@@ -266,11 +316,11 @@ function FindItem(props: { game: Game; inSight: boolean; onSee: () => void; find
         <small>{classes[rock().cls].name} · {seenWords(rock())} · {props.find.region.name}</small>
         <small class="uc-word" data-good={props.find.cored ? !!rock().site : surelySolid(rock())}>{word()}</small>
         <SignRow game={props.game} rock={props.find.id} />
-        <Show when={rock().site && props.find.cored && !props.office}><small class="uc-why">File it at a claims office for {cr(fileFee(rock()))}.</small></Show>
+        <Show when={rock().site && props.find.cored && !props.office && !radio()}><small class="uc-why">File it at a claims office for {cr(fileFee(rock()))}.</small></Show>
       </div>
       <Show when={!props.find.cored} fallback={
-        <Show when={rock().site && props.office}>
-          <button class="uc-deal" onClick={() => props.onFile()}>File · {cr(fileFee(rock()))}</button>
+        <Show when={rock().site && (radio() || props.office)}>
+          <button class="uc-deal" onClick={() => (radio() ? props.onRadio() : props.onFile())}>{radio() ? 'File by radio' : 'File'} · {cr(fileFee(rock(), radio()))}</button>
         </Show>
       }>
         <button class="uc-deal" disabled={!props.inSight} title={props.inSight ? 'Look for what lies under it' : 'She must lie near it.'} onClick={() => props.onProspect()}>Prospect</button>

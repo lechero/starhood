@@ -22,6 +22,11 @@ export const goodsNames: Record<GoodsId, string> = {
   ceramics: 'Heat tiles',
   filters: 'Air filters',
   cells: 'Power cells',
+  ammonia: 'Ammonia salts',
+  tar: 'Carbon tar',
+  cobalt: 'Cobalt',
+  pallasite: 'Pallasite',
+  deuterium: 'Heavy ice',
 };
 
 /** What a pod is worth at each exchange on a quiet day, with the reason in a word. */
@@ -36,6 +41,10 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     optics: [180, 'precision glassworks'],
     filters: [146, 'the ring breathes'],
     ceramics: [198, 'reentry shields'],
+    tar: [205, 'plastics and seals'],
+    cobalt: [640, 'the battery works'],
+    pallasite: [2_050, 'the jewellers'],
+    deuterium: [5_400, 'the reactors'],
   },
   shackleton: {
     propellant: [60, 'made here'],
@@ -47,6 +56,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cells: [128, 'solar farms'],
     optics: [206, 'polar observatories'],
     filters: [169, 'dust in the locks'],
+    ammonia: [150, 'the domes grow beans'],
+    cobalt: [560, 'the cell works'],
+    deuterium: [4_700, 'the reactor school'],
   },
   'phobos-yard': {
     food: [70, 'the farms of Mars'],
@@ -59,6 +71,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cells: [197, 'yard cranes'],
     ceramics: [207, 'atmospheric landers'],
     optics: [250, 'the survey office'],
+    ammonia: [175, 'feeds the farms of Mars'],
+    tar: [190, 'hoses and seals'],
+    cobalt: [600, 'turbine blades'],
+    pallasite: [1_400, 'the medal makers'],
+    deuterium: [4_300, 'the long-haul drives'],
   },
   occator: {
     ice: [60, 'cut below'],
@@ -70,6 +87,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     pgm: [1_100, 'for the trip in'],
     cells: [228, 'the freezer banks'],
     filters: [212, 'ice dust'],
+    ammonia: [70, 'the brine works'],
+    tar: [95, 'the filter plant'],
+    cobalt: [300, 'the cell plant'],
+    pallasite: [850, 'for the trip in'],
+    deuterium: [2_700, 'the separators'],
   },
   ishtar: {
     propellant: [70, 'distilled from the air'],
@@ -80,6 +102,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     filters: [95, 'scrubber workshops'],
     ceramics: [230, 'skimmer shields'],
     optics: [252, 'weather cameras'],
+    ammonia: [165, 'the hanging gardens'],
+    tar: [215, 'the raft leaks'],
   },
   terminator: {
     metals: [95, 'smelted on the spot'],
@@ -94,6 +118,10 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     optics: [156, 'annealed in shadow'],
     cells: [214, 'night shifts'],
     filters: [187, 'foundry fumes'],
+    tar: [180, 'electrodes'],
+    cobalt: [660, 'hard steel'],
+    pallasite: [1_250, 'the olivine ovens'],
+    deuterium: [4_100, 'the night reactor'],
   },
   rheasilvia: {
     metals: [120, 'refined below'],
@@ -107,6 +135,9 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     ceramics: [116, 'fired basalt'],
     cells: [232, 'the quarry winches'],
     filters: [214, 'the crushers'],
+    tar: [120, 'belts and seals'],
+    cobalt: [330, 'the smelter'],
+    pallasite: [900, 'for the trip in'],
   },
   'psyche-deep': {
     'iron-nickel': [120, 'the whole world is ore'],
@@ -118,6 +149,8 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     cells: [142, 'nickel electrodes'],
     optics: [322, 'shaft alignment'],
     filters: [242, 'metal dust'],
+    cobalt: [310, 'nickel cobalt cells'],
+    tar: [140, 'the shafts leak'],
   },
   // The black market: no papers, so dearer to buy and better to sell.
   'pallas-freehold': {
@@ -133,6 +166,11 @@ export const prices: Record<TownId, Partial<Record<GoodsId, [price: number, why:
     optics: [262, 'salvaged lenses'],
     cells: [255, 'no questions'],
     ceramics: [245, 'no questions'],
+    ammonia: [110, 'no questions'],
+    tar: [135, 'no questions'],
+    cobalt: [420, 'no questions'],
+    pallasite: [1_300, 'no questions'],
+    deuterium: [3_300, 'no questions'],
   },
 };
 
@@ -228,7 +266,7 @@ export function purchasePods(game: Game, seller: string, goods: GoodsId, pods: n
   }, 'operations', cost);
 }
 
-export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm'];
+export const ores: GoodsId[] = ['ice', 'hydrate', 'iron-nickel', 'basalt', 'pgm', 'ammonia', 'tar', 'cobalt', 'pallasite', 'deuterium'];
 export function sell(game: Game, town: TownId, goods: GoodsId, pods: number): Did {
   if (pods < 1) return no('Say how many pods.');
   const gain = quoteSell(game, town, goods, pods);

@@ -35,6 +35,7 @@ const book: Record<Design, { worth: number; takings: number; ore: number; needs:
     shiplot: { worth: 12000, takings: 220, ore: 15, needs: ['metal', 'ice'], goods: 'Salvaged fittings' },
     mothballs: { worth: 9000, takings: 140, ore: 15, needs: ['metal', 'ice'], goods: 'Salvaged fittings' },
     hullworks: { worth: 36000, takings: 600, ore: 30, needs: ['metal', 'basalt'], goods: 'Hull frames' },
+    buoy: { worth: 900, takings: 10, ore: 5, needs: ['metal', 'pgm'], goods: 'Spare lamps' },
   };
 // Traffic is thickest round Earth. Far stations are cheap and pay a little
 // better for what they cost, if she will make the trip.

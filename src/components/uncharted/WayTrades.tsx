@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
-import { wayStation, type WayStation } from '~/lib/uncharted/anchorages';
+import { mooredAt, wayStation, type WayStation } from '~/lib/uncharted/anchorages';
 import { freePods } from '~/lib/uncharted/goods';
 import { giveBack, handIn, offers, PRIZE, PRIZE_AFTER, takeTrial, trialAt, TRIALS_MOST } from '~/lib/uncharted/labs';
 import { hullClasses, hullPicture, uses, type OldShip } from '~/lib/uncharted/old-hulls';
@@ -270,7 +270,7 @@ export function FleetCard(props: { deck: DeckFrame; ui: Ui }) {
   const { game, act, last } = usePlay(() => props.deck, () => props.ui);
   const ships = () => game().oldShips ?? [];
   const due = createMemo(() => fleetPay(game()));
-  const berthed = () => game().inPort && (!!game().call || !!wayStation(game().world));
+  const berthed = () => game().inPort && (!!game().call || !!mooredAt(game()));
   return (
     <Show when={ships().length}>
       <section class="uc-old-fleet" aria-label="Our old ships">

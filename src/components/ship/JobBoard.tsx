@@ -71,6 +71,7 @@ const dispatches = {
   shiplot: 'old registry papers',
   mothballs: 'inventory of the laid-up fleet',
   hullworks: 'cutting plans',
+  buoy: 'clock corrections',
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;
