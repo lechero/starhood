@@ -1,23 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
+import { LETS_GO, seatAt, TURN, VISIT, workAt } from '../windfall/deck';
 import { poseAt, solve, tipOf } from './arm-motion';
-import { along, FLIGHTS, LAUNCH, ROUND, STATIONS } from './dock-plan';
+import { along, FLIGHTS, LAUNCH, onBerth, ROUND, STATIONS, type Station } from './dock-plan';
 import { coverCrop, horizon, OUTLINES, PLATE, SUN } from './plate';
 
-const moments = Array.from({ length: ROUND * 10 }, (_, i) => i / 10);
+const moments = (round: number) => Array.from({ length: round * 10 }, (_, i) => i / 10);
+const station = (name: string) => STATIONS.find((s) => s.name === name)!;
+const posed = ({ marks, round }: Station, time: number) => poseAt(marks, round ?? ROUND, time);
 
 /** Where the tip of an arm's tool is, in pixels of the picture and in depth. */
-function tip(name: string, time: number) {
-  const { build, foot, marks } = STATIONS.find((s) => s.name === name)!;
-  const pose = poseAt(marks, ROUND, time),
+function tip(plan: Station, time: number) {
+  const { build, foot } = plan;
+  const pose = posed(plan, time),
     at = tipOf(build, solve(build, pose, pose.tool));
   return { x: foot.x + Math.cos(at.yaw) * at.out, y: foot.y - at.up, z: foot.z + Math.sin(at.yaw) * at.out, pose };
 }
+/** What hides a place in the picture, if something does. */
+const coverOf = (at: { x: number; z: number }) =>
+  Object.values(OUTLINES).find(({ points, z }) => {
+    const xs = points.map(([x]) => x);
+    return at.z < z && at.x > Math.min(...xs) && at.x < Math.max(...xs);
+  });
 
 describe('the arms of the Highport dock', () => {
-  it.each(STATIONS)('reaches every place on its round: $name', ({ build, marks }) => {
-    for (const t of moments) {
-      const pose = poseAt(marks, ROUND, t),
+  it.each(STATIONS)('reaches every place on its round: $name', (plan) => {
+    const { build } = plan;
+    for (const t of moments(plan.round ?? ROUND)) {
+      const pose = posed(plan, t),
         joints = solve(build, pose, pose.tool),
         at = tipOf(build, joints);
       expect(joints.short, `at ${t} s`).toBe(false);
@@ -26,37 +36,74 @@ describe('the arms of the Highport dock', () => {
     }
   });
 
-  it.each(STATIONS)('ends its round where it begins the next: $name', ({ marks }) => {
-    const before = poseAt(marks, ROUND, ROUND - 0.001),
-      after = poseAt(marks, ROUND, ROUND + 0.001);
+  it.each(STATIONS)('ends its round where it begins the next: $name', (plan) => {
+    const round = plan.round ?? ROUND,
+      before = posed(plan, round - 0.001),
+      after = posed(plan, round + 0.001);
     for (const key of ['yaw', 'out', 'up', 'tool'] as const) expect(after[key]).toBeCloseTo(before[key], 0);
   });
 
-  it.each(STATIONS)('never jerks: $name', ({ marks }) => {
-    for (const t of moments) {
-      const a = poseAt(marks, ROUND, t),
-        b = poseAt(marks, ROUND, t + 0.1);
+  it.each(STATIONS)('never jerks: $name', (plan) => {
+    for (const t of moments(plan.round ?? ROUND)) {
+      const a = posed(plan, t),
+        b = posed(plan, t + 0.1);
       expect(Math.abs(b.yaw - a.yaw), `turn at ${t} s`).toBeLessThan(0.16);
       expect(Math.hypot(b.out - a.out, b.up - a.up), `reach at ${t} s`).toBeLessThan(22);
     }
   });
 
   it('holds a box with a closed claw, and lets go and takes hold out of sight', () => {
-    for (const { name, marks, carries } of STATIONS.filter((s) => s.carries))
-      for (const [from, to] of carries!) {
-        for (const t of moments.filter((m) => m >= from + 0.7 && m < to - 0.5))
-          expect(poseAt(marks, ROUND, t).grip, `${name} at ${t} s`).toBeGreaterThan(0.6);
+    for (const plan of STATIONS)
+      for (const [from, to] of plan.carries ?? []) {
+        for (const t of moments(ROUND).filter((m) => m >= from + 0.7 && m < to - 0.5))
+          expect(posed(plan, t).grip, `${plan.name} at ${t} s`).toBeGreaterThan(0.6);
         for (const t of [from, to]) {
-          const at = tip(name, t);
-          const cover = Object.values(OUTLINES).find(({ points, z }) => {
-            const xs = points.map(([x]) => x);
-            return at.z < z && at.x > Math.min(...xs) && at.x < Math.max(...xs);
-          });
-          expect(cover, `${name} at ${t} s, ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`).toBeDefined();
+          const at = tip(plan, t),
+            cover = coverOf(at);
+          expect(
+            cover,
+            `${plan.name} at ${t} s, ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`,
+          ).toBeDefined();
           // Even the top of the box is below the edge of what hides it.
           expect(at.y).toBeGreaterThan(Math.min(...cover!.points.map(([, y]) => y)));
         }
       }
+  });
+
+  it('has a hand free when Windfall leaves, and its way there is within reach', () => {
+    for (const { name, build, clear } of STATIONS)
+      if (clear) expect(solve(build, clear, clear.tool).short, name).toBe(false);
+    expect(station('loader').clear).toBeDefined();
+  });
+});
+
+describe('the pods that the gantry and Windfall hand over', () => {
+  const loader = station('loader');
+  const held = (t: number) => workAt(t).pods.includes('gantry');
+
+  it('takes the same time as the work on her deck', () => expect(loader.round).toBe(TURN));
+
+  it('sets one down on her aft rack, and takes the other from there', () => {
+    const [x, y, z] = onBerth(seatAt('drop').toArray());
+    for (const t of [LETS_GO, VISIT + LETS_GO]) {
+      const at = tip(loader, t);
+      expect(Math.hypot(at.x - x, at.y - y, at.z - z), `at ${t} s`).toBeLessThan(2);
+    }
+  });
+
+  it('holds them with a closed claw, and has them come and go behind the dome', () => {
+    let changes = 0;
+    for (const t of moments(TURN)) {
+      if (held(t) && held(t - 0.7) && held(t + 0.5)) expect(posed(loader, t).grip, `at ${t} s`).toBeGreaterThan(0.6);
+      const gone = (at: number) => workAt(at).pods.filter((holder) => holder === 'gone').length;
+      if (gone(t) === gone(t + 0.1)) continue;
+      changes++;
+      const at = tip(loader, t),
+        cover = coverOf(at);
+      expect(cover, `at ${t} s, ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`).toBeDefined();
+      expect(at.y).toBeGreaterThan(Math.min(...cover!.points.map(([, y]) => y)));
+    }
+    expect(changes).toBeGreaterThan(1);
   });
 });
 

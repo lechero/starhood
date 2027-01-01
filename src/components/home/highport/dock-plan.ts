@@ -1,5 +1,6 @@
 import { buildOf, type ArmPlan } from './arm-model';
-import { markAt, type Mark } from './arm-motion';
+import { markAt, type Mark, type Reach } from './arm-motion';
+import { LETS_GO, seatAt, TURN, VISIT } from '../windfall/deck';
 
 // Who does what at the dock, and when. All the arms keep to one round, so
 // that their ways never cross: the searchlight turns away while the big arm
@@ -13,37 +14,68 @@ export const POSTER = 10.4;
 export interface Station extends ArmPlan {
   name: string;
   marks: Mark[];
+  /** Seconds until it all begins again, if that is not one round of work. */
+  round?: number;
+  /** Where the arm is out of her way when she leaves. */
+  clear?: Reach & { tool: number };
   /** From when to when the claw holds a box. */
   carries?: [from: number, to: number][];
 }
+
+/** Where Windfall lies: her middle, how many pixels one unit of her shape takes up, and how far her nose is turned to the reader. */
+export const BERTH = { x: 744, y: 704, z: -60, size: 35, yaw: 0.13 } as const;
+/** Where the two trestles hold her, along her keel, and how far under her middle. */
+export const HELD_AT = [-2.72, 2.35] as const,
+  KEEL = -0.5;
+/** A place on her, in her own frame, as the arms here count: x to the right, y down, z to the reader. */
+export function onBerth([x, y, z]: readonly [number, number, number], berth: Berth = BERTH): [number, number, number] {
+  const s = Math.cos(berth.yaw) * berth.size,
+    c = -Math.sin(berth.yaw) * berth.size;
+  return [berth.x + x * c + z * s, berth.y - y * berth.size, berth.z - x * s + z * c];
+}
+export type Berth = { x: number; y: number; z: number; size: number; yaw: number };
 
 const loader = { x: 1112, y: 535, z: 0 };
 const pods = { x: 267, y: 758, z: 0 };
 const welder = { x: 557, y: 795, z: 26 };
 const light = { x: 1455, y: 664, z: 0 };
 
+/** The gantry's way to her and back. It comes with a pod, or goes with one. */
+function visit(from: number, brings: boolean): Mark[] {
+  const [x, y, z] = onBerth(seatAt('drop').toArray()),
+    there = brings ? 1 : 0,
+    back = 1 - there;
+  return [
+    markAt(loader, from + 0.6, [1404, 796, -24], there),
+    markAt(loader, from + 3.2, [1396, 640, -10], there, { through: true }),
+    markAt(loader, from + 6.6, [1250, 600, 285], there, { through: true }),
+    markAt(loader, from + 9.4, [956, 570, 205], there, { through: true }),
+    markAt(loader, from + 11.4, [x, y - 84, z], there),
+    markAt(loader, from + LETS_GO - 0.8, [x, y, z], there),
+    markAt(loader, from + LETS_GO, [x, y, z], back),
+    markAt(loader, from + 15.4, [x - 6, y - 96, z + 30], back, { through: true }),
+    markAt(loader, from + 19, [1090, 570, 300], back, { through: true }),
+    markAt(loader, from + 22.4, [1396, 650, -10], back),
+    markAt(loader, from + 25, [1404, 796, -24], back),
+  ];
+}
+
+/** A place on the port side of her cabin where the torch burns, or so far off it. */
+const seam = (along: number, up: number, off = 0): [number, number, number] =>
+  onBerth([-1.78 - Math.max(0, along + 7) * -0.32 + Math.max(0, -7 - along) * 0.3 - off, up, along]);
+
 export const STATIONS: Station[] = [
   {
-    // Lifts a box from behind the dome, swings it round the front of the
-    // gantry and lowers it into the open hold.
+    // Lifts a pod from behind the dome, swings it round the front of the
+    // gantry and sets it down on Windfall's aft rack. On its next visit it
+    // takes one away.
     name: 'loader',
     foot: loader,
     build: buildOf(184, 226, 'grab'),
     tool: 'grab',
-    carries: [[0, 13.4]],
-    marks: [
-      markAt(loader, 0.6, [1404, 796, -24], 1),
-      markAt(loader, 3.2, [1396, 640, -10], 1, { through: true }),
-      markAt(loader, 6.6, [1250, 600, 285], 1, { through: true }),
-      markAt(loader, 9.4, [960, 606, 205], 1, { through: true }),
-      markAt(loader, 11.4, [893, 640, -20], 1),
-      markAt(loader, 13, [893, 728, -20], 1),
-      markAt(loader, 13.8, [893, 728, -20], 0),
-      markAt(loader, 15.6, [868, 640, 30], 0, { through: true }),
-      markAt(loader, 19, [1090, 590, 300], 0, { through: true }),
-      markAt(loader, 22.4, [1396, 650, -10], 0),
-      markAt(loader, 25, [1404, 796, -24], 0),
-    ],
+    round: TURN,
+    clear: markAt(loader, 0, [1330, 470, 190], 0),
+    marks: [...visit(0, true), ...visit(VISIT, false)],
   },
   {
     // Moves pods between the two piers.
@@ -72,20 +104,20 @@ export const STATIONS: Station[] = [
     foot: welder,
     build: buildOf(84, 78, 'torch'),
     tool: 'torch',
+    clear: markAt(welder, 0, [486, 826, 70], 0, { tool: -50 }),
     marks: [
-      markAt(welder, 0, [612, 742, 34], 1, { tool: 42 }),
-      markAt(welder, 3.4, [644, 746, 34], 1, { tool: 40 }),
-      markAt(welder, 4, [644, 752, 48], 0, { tool: 30 }),
-      markAt(welder, 6.2, [604, 728, 40], 0, { tool: 50 }),
-      markAt(welder, 7, [604, 722, 34], 1, { tool: 52 }),
-      markAt(welder, 10.6, [636, 730, 34], 1, { tool: 44 }),
-      markAt(welder, 11.4, [630, 744, 60], 0, { tool: 20 }),
-      markAt(welder, 14.4, [560, 740, 86], 0, { tool: 10, through: true }),
-      markAt(welder, 17, [520, 716, 34], 0, { tool: 48 }),
-      markAt(welder, 17.6, [522, 710, 30], 1, { tool: 52 }),
-      markAt(welder, 21, [500, 706, 30], 1, { tool: 50 }),
-      markAt(welder, 21.8, [500, 716, 50], 0, { tool: 40 }),
-      markAt(welder, 24, [570, 730, 80], 0, { tool: 14, through: true }),
+      markAt(welder, 0, seam(-8.3, 0.34), 1, { tool: 44 }),
+      markAt(welder, 3.4, seam(-7.2, 0.42), 1, { tool: 44 }),
+      markAt(welder, 4, seam(-7.2, 0.3, 0.7), 0, { tool: 34 }),
+      markAt(welder, 6.2, seam(-8, -0.1, 0.6), 0, { tool: 30 }),
+      markAt(welder, 7, seam(-8.2, -0.22), 1, { tool: 34 }),
+      markAt(welder, 10.6, seam(-7.1, -0.3), 1, { tool: 34 }),
+      markAt(welder, 11.4, seam(-7.1, -0.5, 1), 0, { tool: 14 }),
+      markAt(welder, 14.4, seam(-8.6, -0.7, 1.4), 0, { tool: 6, through: true }),
+      markAt(welder, 17, seam(-8.9, 0, 0.7), 0, { tool: 30 }),
+      markAt(welder, 17.6, seam(-8.9, 0.1), 1, { tool: 38 }),
+      markAt(welder, 21, seam(-8, 0.16), 1, { tool: 42 }),
+      markAt(welder, 21.8, seam(-8, 0, 0.8), 0, { tool: 30 }),
     ],
   },
   {

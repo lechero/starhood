@@ -32,14 +32,18 @@ import {
 
 import { nextTurn } from '~/engine/turns';
 import { armMaterial, createArm } from './arm-model';
+import { createTrestle } from './berth-model';
 import { poseAt, solve } from './arm-motion';
-import { along, FLIGHTS, LAUNCH, POSTER, ROUND, STATIONS } from './dock-plan';
+import { FADED, OVER, smooth } from '../film/flight-plan';
+import { assemble, calledAway } from '../windfall/deck';
+import { BELLS } from '../windfall/points';
+import { windfall } from '../windfall/yard';
+import { along, BERTH, FLIGHTS, HELD_AT, KEEL, LAUNCH, onBerth, POSTER, ROUND, STATIONS } from './dock-plan';
 import { GLOW_FRAGMENT, GLOW_VERTEX, INK_FRAGMENT, INK_VERTEX, PICTURE_FRAGMENT, PICTURE_VERTEX } from './dock-shaders';
 import {
   BEACONS,
   BUILT,
   coverCrop,
-  JETS,
   LIGHTS,
   LIMB,
   OUTLINES,
@@ -148,6 +152,7 @@ type Point3 = [x: number, y: number, size: number];
 const CYAN = [0.55, 0.9, 1],
   AMBER = [1, 0.62, 0.24],
   RED = [1, 0.2, 0.16],
+  GREEN = [0.27, 1, 0.75],
   WHITE = [0.9, 0.97, 1];
 
 export interface DockOptions {
@@ -182,8 +187,17 @@ function plateMap(image: HTMLImageElement) {
   return map;
 }
 
+/** How far she is on her way out of the dock, and where the film has her: a place on the page, and the size of one unit of her shape. */
+export interface Departure {
+  beat: number;
+  x: number;
+  y: number;
+  size: number;
+}
+
 /** The living picture of the Highport dock. */
 export async function createDock(canvas: HTMLCanvasElement, options: DockOptions) {
+  const yard = windfall();
   const upright = matchMedia(UPRIGHT);
   let whole = options.whole || !upright.matches;
   const image = await loadPlate(whole);
@@ -242,7 +256,23 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     machines.add(mesh);
     return mesh;
   });
-  // The painted hull and docks hide what is behind them.
+  const place = (x: number, y: number, z: number, to = new Vector3()) => {
+    const w = 1 - z / EYE;
+    return to.set(MID.x + (x - MID.x) * w, -(MID.y + (y - MID.y) * w - TILT * z), z);
+  };
+  const ship = assemble(await yard, steel);
+  machines.add(ship.root);
+  const trestles = HELD_AT.map((along) => {
+    const [x, y, z] = onBerth([0, KEEL, along]),
+      // The pier runs up to the right a little.
+      foot = place(x, 862 - (x - 650) * 0.04, z).y;
+    const trestle = createTrestle(-y - foot, steel);
+    trestle.root.position.set(x, foot, z);
+    trestle.root.rotation.y = BERTH.yaw;
+    machines.add(trestle.root);
+    return trestle;
+  });
+  // The painted docks hide what is behind them.
   const hide = new RawShaderMaterial({
     glslVersion: GLSL3,
     side: DoubleSide,
@@ -251,10 +281,6 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     fragmentShader: `precision highp float; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b;
       void main() { a = b = vec4(0.); }`,
   });
-  const place = (x: number, y: number, z: number, to = new Vector3()) => {
-    const w = 1 - z / EYE;
-    return to.set(MID.x + (x - MID.x) * w, -(MID.y + (y - MID.y) * w - TILT * z), z);
-  };
   const covers = Object.values(OUTLINES).map(({ z, points }) => {
     const shape = new ShapeGeometry(new Shape(points.map(([x, y]) => new Vector2(x, y))));
     const at = shape.getAttribute('position'),
@@ -352,13 +378,63 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
     }
   }
 
-  function pose(time: number, dt: number) {
+  let out: Departure | undefined;
+  const berth = new Vector3(BERTH.x, -BERTH.y, BERTH.z);
+  /** Puts her in her berth, or on her way from there to where the film takes over. */
+  function setShip(time: number, deck: number) {
+    const { root } = ship;
+    root.position.copy(berth);
+    let { size } = BERTH as { size: number };
+    if (out) {
+      const box = canvas.getBoundingClientRect(),
+        fine = crop.z / (box.width || 1),
+        k = smooth(0.02, OVER, out.beat);
+      place(crop.x + (out.x - box.left) * fine, crop.y + (out.y - box.top) * fine, BERTH.z, at);
+      root.position.lerp(at, k);
+      size += (out.size * fine * (1 - BERTH.z / EYE) - size) * k;
+    }
+    root.scale.setScalar(size);
+    root.rotation.y = Math.PI / 2 + BERTH.yaw;
+    root.updateMatrixWorld();
+    const away = out?.beat ?? 0;
+    for (const trestle of trestles) trestle.open(smooth(0, 0.12, away));
+    ship.work(calledAway(deck, smooth(0, 0.09, away)), root.worldToLocal(at.copy(arms[0].tip())));
+    const onShip = (p: readonly [number, number, number]) => project(root.localToWorld(at.set(...p)));
+    const big = size / BERTH.size;
+    ship.lamps.forEach((lamp, i) => {
+      const [x, y] = onShip(lamp),
+        wink = 0.3 + 0.9 * Math.max(0, Math.sin(time * 2.6)) ** 8;
+      over.add(x, y, 15 * big, 15 * big, i ? GREEN : RED, wink);
+      over.add(x, y, 3.2 * big, 3.2 * big, WHITE, wink);
+    });
+    // Her drives are warm. Small jets lift her off.
+    const lift = smooth(0.01, 0.05, away) * (1 - smooth(0.12, OVER, away));
+    for (const bell of BELLS) {
+      const [x, y] = onShip(bell);
+      over.add(x + 3 * big, y, 26 * big, 30 * big, CYAN, 0.24 + 0.05 * Math.sin(time * 2.1));
+    }
+    if (lift > 0)
+      for (const z of [-8, -5.6, 6, 9]) {
+        const [x, y] = onShip([-1.6, -1.2, z]),
+          push = lift * (0.8 + 0.2 * Math.sin(time * 31 + z * 2));
+        over.add(x, y + 34 * big * push, 36 * big, 15 * big, CYAN, push * 0.8, 2, Math.PI / 2);
+        over.add(x, y, 13 * big, 13 * big, WHITE, push * 0.6);
+      }
+  }
+
+  /** `deck` is the time for the gantry and the work on her deck. */
+  function pose(time: number, dt: number, deck: number) {
     under.clear();
     over.clear();
     let torch = 0;
+    // The arms that are in her way swing out of it.
+    const clear = smooth(0, 0.13, out?.beat ?? 0);
     arms.forEach((arm, k) => {
       const plan = STATIONS[k];
-      const now = poseAt(plan.marks, ROUND, time);
+      const now = plan.round ? poseAt(plan.marks, plan.round, deck) : poseAt(plan.marks, ROUND, time);
+      if (clear && plan.clear)
+        for (const key of ['yaw', 'out', 'up', 'tool'] as const) now[key] += (plan.clear[key] - now[key]) * clear;
+      if (clear && plan.tool === 'torch') now.grip *= 1 - clear;
       const joints = solve(plan.build, now, now.tool);
       const clock = ((time % ROUND) + ROUND) % ROUND;
       const holds = plan.carries?.some(([a, b]) => clock >= a && clock < b);
@@ -416,6 +492,8 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       const [wx, wy] = project(arm.wristAt(at));
       over.add(wx, wy, 26 * s, 26 * s, AMBER, 0.28);
     });
+
+    setShip(time, deck);
 
     FLIGHTS.forEach((flight, k) => {
       const craftMesh = shuttles[k];
@@ -500,11 +578,6 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       under.add(x, y, 15, 15, RED, wink * 0.95);
       under.add(x, y, 3.4, 3.4, [1, 0.75, 0.7], wink);
     });
-    JETS.forEach(([x, y], i) => {
-      const push = 0.72 + 0.16 * Math.sin(time * 23 + i * 2) + 0.12 * Math.sin(time * 9.1 + i);
-      under.add(x - 7, y + 26, 30, 17, CYAN, push * 0.85, 2, Math.PI / 2 + 0.28);
-      under.add(x, y, 17, 17, CYAN, push * 0.7);
-    });
     // A pulse runs down each row of lights.
     rows.forEach((spot, k) => {
       const n = k ? 7 : 15;
@@ -588,6 +661,8 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
   }
 
   let time = POSTER,
+    // How long the work on her deck has stood still, because she was away.
+    idle = 0,
     last = 0,
     frame = 0,
     running = false,
@@ -623,17 +698,24 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
 
   function step(dt: number, show = true) {
     time += dt;
+    if (out) idle += dt;
     sway += (lean - sway) * Math.min(1, dt * 2.4);
     const { uniforms } = pictureMaterial;
     uniforms.time.value = time;
     uniforms.bloom.value = Math.min(1, uniforms.bloom.value + dt / 9);
-    pose(time, dt);
+    pose(time, dt, time - idle);
     if (show) draw();
   }
 
+  /** Somebody else says when to draw, as long as she leaves with the scrollbar. */
+  let led = 0;
   function tick(now: number) {
     frame = 0;
-    if (!running || gone) return;
+    if (!running || gone || (out && out.beat >= FADED)) return;
+    if (now - led > 120) advance(now);
+    frame = requestAnimationFrame(tick);
+  }
+  function advance(now: number) {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     if (last) pace(now - last);
     last = now;
@@ -644,7 +726,6 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       ready = true;
       options.onReady?.();
     }
-    frame = requestAnimationFrame(tick);
   }
 
   const observer = new ResizeObserver(() => {
@@ -680,6 +761,20 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       last = 0;
       if (on && !frame) frame = requestAnimationFrame(tick);
     },
+    /** She leaves, as far as the page is wound on. */
+    depart(now: number, next?: Departure) {
+      const hidden = (out?.beat ?? 0) >= FADED;
+      out = next;
+      if (!running || gone || !ready || (out && out.beat >= FADED)) return;
+      if (hidden) last = 0;
+      if (out) {
+        led = now;
+        advance(now);
+      }
+      if (!frame) frame = requestAnimationFrame(tick);
+    },
+    /** The time on her deck. It stands still while she is away. */
+    deck: () => time - idle,
     /** The pointer, from -1 at the left to 1 at the right. The machines lean with it. */
     lean(x: number) {
       lean = x * 0.05;
@@ -689,6 +784,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       sparks.length = 0;
       seed = 7;
       time = moment - lead;
+      idle = 0;
       for (let i = 0; i < lead * 30; i++) step(1 / 30, false);
       pictureMaterial.uniforms.bloom.value = bloom;
       step(0);
@@ -699,7 +795,7 @@ export async function createDock(canvas: HTMLCanvasElement, options: DockOptions
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
-      for (const arm of arms) arm.dispose();
+      for (const thing of [...arms, ...trestles, ship]) thing.dispose();
       for (const cover of covers) cover.geometry.dispose();
       craft.dispose();
       hide.dispose();

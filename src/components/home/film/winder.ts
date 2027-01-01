@@ -1,7 +1,20 @@
 import { LEAVING } from '../launch';
 import type { Arrival } from '../arrival';
 import type { Film } from './film-scene';
-import { beatAt, follow, homeward, LAST, paced, sayDelay, sayDistance, smooth, type Anchor } from './flight-plan';
+import {
+  beatAt,
+  FADED,
+  follow,
+  homeward,
+  LAST,
+  outsetIn,
+  OVER,
+  paced,
+  sayDelay,
+  sayDistance,
+  smooth,
+  type Anchor,
+} from './flight-plan';
 import { chapters, labels } from './chapters';
 import { fetchStores } from './stores';
 
@@ -56,7 +69,9 @@ export function wind(reel: Reel) {
     beat = -1,
     boxed = -1,
     speed = 0,
-    stop = -1;
+    stop = -1,
+    // Where the film has her when she comes out of the dock.
+    outset = outsetIn(1, 1);
 
   // Everything that moves on its own gets its own values. One on the whole chapter would have the
   // browser work out every word in it again for every picture, and a phone has no time for that.
@@ -72,6 +87,7 @@ export function wind(reel: Reel) {
       words: [...chapter.querySelectorAll<HTMLElement>('.vm-word')],
     };
   });
+  const highport = reel.curtain.querySelector<HTMLElement>('.vm-highport')!;
   const lifted = [
     reel.curtain,
     ...reel.curtain.querySelectorAll<HTMLElement>('.vm-highport, .vm-horizon, .vm-star, .vm-launch > *, .vm-letter'),
@@ -110,13 +126,20 @@ export function wind(reel: Reel) {
     next.push([top(reel.finale) + (end - top(reel.finale)) * 0.44, 10], [end - view * 0.3, LAST]);
     boxed = -1;
     anchors = paced(next);
+    outset = outsetIn(reel.canvas.clientWidth || window.innerWidth, view);
     film?.resize();
     wake();
   }
 
-  function words() {
+  function words(moment: number) {
     const lift = smooth(0, 1, beat) * 0.5 + part(beat) * 0.5;
     for (const piece of lifted) put(piece, '--lift', lift);
+    // The dock fades away round her while the film has her in the same place. Without the film she stays where she is.
+    const shown = film && ready;
+    put(highport, 'opacity', shown ? 1 - smooth(OVER + 0.01, FADED, beat) : 1);
+    highport.classList.toggle('vm-gone', !!shown && beat >= FADED);
+    if (shown && beat > 0 && beat < FADED) film!.stow(reel.arrival.dock?.deck());
+    reel.arrival.dock?.depart(moment, shown && beat > 0 ? { beat, ...outset } : undefined);
     reel.curtain.classList.toggle('vm-lifting', beat > 0 && beat <= 0.45);
     reel.curtain.classList.toggle('vm-away', beat > 0.45);
     reel.curtain.classList.toggle('vm-gone', beat > 1.02);
@@ -255,7 +278,7 @@ export function wind(reel: Reel) {
       beat = wanted;
       speed = 0;
     }
-    words();
+    words(now);
     const seen = beat > 0.015;
     if (film && ready) {
       put(reel.canvas, '--seen', smooth(0.015, 0.2, beat));
@@ -312,7 +335,7 @@ export function wind(reel: Reel) {
       }
       if (gone) return;
       ready = true;
-      if (import.meta.env.DEV) Object.assign(window, { film: made });
+      if (import.meta.env.DEV) Object.assign(window, { film: made, beatOf: (y: number) => beatAt(anchors, y) });
       measure();
       // In the middle of the page it would be there from one moment to the next.
       if (window.scrollY > 0) reel.canvas.animate([{ opacity: 0 }, {}], { duration: 700, easing: 'ease-out' });

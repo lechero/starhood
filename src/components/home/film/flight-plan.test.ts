@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { chapters, labels } from './chapters';
 import {
+  ALIKE,
   backToFront,
   beatAt,
   CLAIM,
+  FADED,
   filmAt,
   follow,
   homeward,
   LAST,
   length,
+  outsetIn,
+  OVER,
   paced,
   PHOBOS,
   PORT,
@@ -18,7 +22,8 @@ import {
   type V3,
   WORLDS,
 } from './flight-plan';
-import { POINTS } from './windfall-points';
+import { BERTH } from '../highport/dock-plan';
+import { POINTS } from '../windfall/points';
 
 const STEPS = 2000;
 const beats = Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * LAST);
@@ -84,10 +89,43 @@ describe('the film of the first voyage', () => {
   it('keeps the camera out of Windfall', () => {
     for (const beat of beats) {
       const { eye, ship } = filmAt(beat);
-      // She comes over the camera at the start, close above it, and is five units high.
+      // She is five units high.
       if (Math.abs(eye[2] - ship[2]) < HALF && Math.abs(eye[0] - ship[0]) < 3)
         expect(Math.abs(eye[1] - ship[1]), `at ${beat}`).toBeGreaterThan(2.5);
     }
+  });
+
+  it('sees Windfall just as the dock does until the dock has faded away', () => {
+    expect(OVER).toBeLessThan(FADED);
+    expect(FADED).toBeLessThanOrEqual(ALIKE);
+    const side = (beat: number) => {
+      const { eye, ship, aim, yaw, bank, lens, roll } = filmAt(beat);
+      return [...ship.map((v, i) => v - eye[i]), ...aim.map((v, i) => v - eye[i]), yaw, bank, lens, roll];
+    };
+    const first = side(0);
+    for (const beat of beats.filter((b) => b <= FADED))
+      side(beat).forEach((v, i) => expect(v, `${i} at ${beat}`).toBeCloseTo(first[i], 3));
+    // The camera is on her port side, turned as far as she lies in her berth.
+    const { eye, ship } = filmAt(0);
+    expect(Math.atan2(ship[0] - eye[0], eye[2] - ship[2])).toBeCloseTo(Math.PI / 2 + BERTH.yaw, 5);
+  });
+
+  it.each([
+    [320, 568],
+    [390, 664],
+    [844, 390],
+    [1024, 768],
+    [1440, 900],
+    [2560, 1080],
+  ])('has all of her in the picture when she leaves: %i × %i', (wide, high) => {
+    const { x, y, size } = outsetIn(wide, high);
+    expect(x).toBeCloseTo(wide / 2, 3);
+    // A little under the middle, clear of the title.
+    expect(y / high).toBeGreaterThan(0.5);
+    expect(y / high).toBeLessThan(0.66);
+    const long = (2 * HALF * size) / wide;
+    expect(long).toBeLessThan(0.97);
+    expect(long * wide).toBeGreaterThan(Math.min(wide * 0.5, high * 0.5));
   });
 
   it('never cuts: the view turns and moves without a jump', () => {
