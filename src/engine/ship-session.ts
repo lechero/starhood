@@ -1384,6 +1384,11 @@ export class ShipSession {
     return true;
   }
 
+  /** The berth she ties up at there: the one reserved, or the one a port gives by itself. */
+  dockAt(port: Port) {
+    return assignedDock(port, this.docks, !this.navy);
+  }
+
   private checkArrival() {
     if (this.jobs.active && this.ship.phase === 'arrived')
       this.jobs = recordWork(this.jobs, { kind: 'dock', world: this.ship.reference.id, fleet: this.fleet });
@@ -1922,7 +1927,7 @@ export class ShipSession {
         credits: balance,
         reserved: this.reservedRig(site.id),
       },
-      ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks, !this.navy)),
+      ...this.ports.snapshot(this.nav.snapshot(), (port) => this.dockAt(port)),
       passage: this.passage(),
       effectiveRate: this.effectiveRate,
       slowedFrom: this.slowedFrom,
@@ -1964,7 +1969,7 @@ export class ShipSession {
    * or switch the editor into playback while the pilot drags the profile. */
   inspectCourse(elapsed: number) {
     return this.ports.snapshot(this.nav.snapshot(undefined, undefined, elapsed),
-      port => assignedDock(port, this.docks, !this.navy));
+      port => this.dockAt(port));
   }
 
   seek(fraction: number) {
