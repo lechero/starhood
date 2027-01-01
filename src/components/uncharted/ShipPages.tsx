@@ -53,9 +53,9 @@ function Page(props: { children: JSX.Element }) {
   return <div class="uc-scroll uc-own-page"><div class="uc-office uc-counter">{props.children}</div></div>;
 }
 /** A card with a picture, a name, a figure and a bar, as the harbour office has for fuel and stores. */
-function Gauge(props: { icon: IconName; name: string; note: string; reading: string; value: number; max: number; children?: JSX.Element }) {
+function Gauge(props: { part: string; icon: IconName; name: string; note: string; reading: string; value: number; max: number; children?: JSX.Element }) {
   return (
-    <section class="uc-supply">
+    <section class="uc-supply" data-part={props.part}>
       <header>
         <Icon name={props.icon} size={26} />
         <div><h3>{props.name}</h3><small>{props.note}</small></div>
@@ -83,7 +83,7 @@ function Refits(props: { game: Game; dept: Dept; ashore: (place: PlaceId) => voi
   const own = createMemo(() => Object.values(lines).filter((line) => line.dept === props.dept));
   const yard = () => !!props.game.call && towns[props.game.call.town].places.includes('yard');
   return (
-    <section class="uc-supply uc-own-refits">
+    <section class="uc-supply uc-own-refits" data-part="refits">
       <header><Icon name="yard" size={22} /><div><h3>Refits</h3><small>Three tiers each, fitted at a yard</small></div></header>
       <ul class="uc-lines">
         <For each={own()}>
@@ -111,7 +111,7 @@ function Watch(props: { game: Game; station: Station; ashore: (place: PlaceId) =
   const mate = () => mateAt(props.game, props.station);
   const bar = () => !!props.game.call && towns[props.game.call.town].places.includes('bar');
   return (
-    <section class="uc-supply uc-own-watch" data-empty={!mate()}>
+    <section class="uc-supply uc-own-watch" data-part="watch" data-empty={!mate()}>
       <header>
         <Icon name="crew" size={22} />
         <div><h3>{mate() ? 'What ' + mate()!.name.split(' ')[0] + ' brings' : 'Nobody has this desk'}</h3></div>
@@ -134,7 +134,7 @@ export function HelmPage(props: PageProps & { where: string }) {
   const leave = (then: () => void) => () => { props.ui.setBoard(undefined); then(); };
   return (
     <Page>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="fuel">
         <Supply name="Fuel" rate={props.where} value={fuel()} max={s().tankKg} reading={(fuel() / 1000).toFixed(1) + ' / ' + tonnes(s().tankKg)} />
         <Cells cells={[
           ['route', 'Drive', s().drives.at(-1)! + ' g'],
@@ -164,12 +164,12 @@ export function TacticalPage(props: PageProps) {
   const points = createMemo((): [string, number][] => [...fightPoints(game(), s().hullPoints), ['Getting clear instead', runPoints(game())]]);
   return (
     <Page>
-      <Gauge icon="hull" name="Hull" note={game().hull < s().hullPoints ? 'Worn. A yard mends it, or a patch plate' : 'Sound'} reading={game().hull + ' / ' + s().hullPoints} value={game().hull} max={s().hullPoints}>
+      <Gauge part="hull" icon="hull" name="Hull" note={game().hull < s().hullPoints ? 'Worn. A yard mends it, or a patch plate' : 'Sound'} reading={game().hull + ' / ' + s().hullPoints} value={game().hull} max={s().hullPoints}>
         <Show when={game().bench.patches && game().hull < s().hullPoints}>
           <CounterOrder icon="bench" label="Fit a patch plate" note={game().bench.patches + ' aboard'} onOrder={() => props.run(patch)} />
         </Show>
       </Gauge>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="fight">
         <header><Icon name="shield" size={24} /><div><h3>In a fight</h3><small>{chinGun(game()).label} · {km(chinGun(game()).km)}</small></div></header>
         <Cells cells={[
           ['rounds', 'Ammo packs', String(game().bench.belts), !game().bench.belts],
@@ -181,7 +181,7 @@ export function TacticalPage(props: PageProps) {
         </ul>
         <button class="uc-counter-action" onClick={() => props.open('bench')}><Icon name="bench" size={18} />Make more at the bench</button>
       </section>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="heat">
         <header><Icon name="echo" size={24} /><div><h3>Our heat</h3><small>How far off a stranger sees us</small></div><strong>{km(reach())}</strong></header>
         <CounterOrder icon="unseen" label={game().quiet ? 'Back to normal running' : 'Run quiet'} off={game().inPort ? 'An order for the crossing, not for a berth' : undefined}
           note={game().quiet ? 'The stores last as long as usual again' : 'Fewer raiders find us, and the stores go a quarter faster'} onOrder={() => props.run(runQuiet)} />
@@ -227,7 +227,7 @@ export function BenchPage(props: PageProps) {
   const ends = () => Math.max(...game().bench.queue.map((work) => work.until));
   return (
     <Page>
-      <Gauge icon="metal" name="Bunker" note={Math.round(metalKg(game())) + ' kg of it metal'} reading={Math.round(stockKg(game())) + ' / ' + s().bunkerKg + ' kg'} value={stockKg(game())} max={s().bunkerKg}>
+      <Gauge part="bunker" icon="metal" name="Bunker" note={Math.round(metalKg(game())) + ' kg of it metal'} reading={Math.round(stockKg(game())) + ' / ' + s().bunkerKg + ' kg'} value={stockKg(game())} max={s().bunkerKg}>
         <For each={[...metals, 'basalt', 'pgm'] as GoodsId[]}>
           {(goods) => (
             <Show when={ownPods(game(), goods)}>
@@ -236,7 +236,7 @@ export function BenchPage(props: PageProps) {
           )}
         </For>
       </Gauge>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="bench">
         <header><Icon name="bench" size={24} /><div><h3>On the bench</h3><small>{s().lines} {s().lines === 1 ? 'line' : 'lines'} · tooling {s().tooling}</small></div>
           <strong>{game().bench.queue.length ? hoursLeft(ends() - now()) : 'Free'}</strong></header>
         <Show when={game().bench.queue.length}>
@@ -275,7 +275,7 @@ export function HoldPage(props: PageProps & { work: boolean }) {
   const stowed = createMemo(() => stowage(game().hold, tierOf(game(), 'hold')));
   return (
     <Page>
-      <Gauge icon="pod" name="Hold" note={s().pods - usedPods(game()) + ' pods free'} reading={usedPods(game()) + ' / ' + s().pods} value={usedPods(game())} max={s().pods}>
+      <Gauge part="hold" icon="pod" name="Hold" note={s().pods - usedPods(game()) + ' pods free'} reading={usedPods(game()) + ' / ' + s().pods} value={usedPods(game())} max={s().pods}>
         <Show when={game().hold.length}>
           <ul class="uc-own-lots">
             <For each={game().hold}>
@@ -297,7 +297,7 @@ export function HoldPage(props: PageProps & { work: boolean }) {
           <button class="uc-counter-action" onClick={() => props.ashore('exchange')}><Icon name="exchange" size={18} />{placeName(towns[game().call!.town], 'exchange')}</button>
         </Show>
       </Gauge>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="craft">
         <header><Icon name="cradle" size={24} /><div><h3>Cradles</h3><small>What hangs under the stern</small></div><strong>{game().craft.length} / {s().cradles}</strong></header>
         <ul class="uc-craft">
           <For each={game().craft}>
@@ -400,7 +400,7 @@ export function CrewPage(props: PageProps) {
       <Show when={game().short}><p class="uc-ready" data-held>Short rations: every skill counts one lower until the next port.</p></Show>
       <For each={game().crew}>
         {(mate) => (
-          <article class="uc-shipmate uc-own-mate">
+          <article class="uc-shipmate uc-own-mate" data-part={mate.id}>
             <header>
               <Portrait id={mate.id} size={64} label={mate.name} />
               <div>
@@ -474,15 +474,15 @@ export function NewsPage(props: PageProps) {
   return (
     <Page>
       <For each={leads()}>
-        {(lead) => (
-          <section class="uc-supply uc-own-lead">
+        {(lead, i) => (
+          <section class="uc-supply uc-own-lead" data-part={i() ? undefined : 'heard'}>
             <header><Icon name="echo" size={22} /><div><h3>{lead.source ?? towns[lead.town].name}</h3><small>{day(lead.heard)} · {lead.premium ? 'Private' : lead.lead === 'ship' ? 'Ship' : 'Port'}</small></div></header>
             <p>{lead.text}</p>
             <CourseKey target={rumourTarget(lead, game().at)} deck={props.deck} ui={props.ui} />
           </section>
         )}
       </For>
-      <section class="uc-supply">
+      <section class="uc-supply" data-part="log">
         <header><Icon name="ledger" size={24} /><div><h3>Ship’s log</h3><small>The last twenty entries</small></div></header>
         <ul class="uc-list uc-log">
           <For each={game().log.slice(0, 20)} fallback={<li>Nothing yet. She has not left the pier.</li>}>

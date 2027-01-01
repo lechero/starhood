@@ -7,14 +7,16 @@ import { hasStarports } from '~/engine/starport-traffic';
 import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { hoursLeft } from '~/lib/uncharted/game';
-import { forHere, freeCabins } from '~/lib/uncharted/jobs';
+import { forHere, freeCabins, jobSpace } from '~/lib/uncharted/jobs';
 import { loadingLine } from '~/lib/uncharted/moments';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
-import { usedPods } from '~/lib/uncharted/goods';
+import { freePods, usedPods } from '~/lib/uncharted/goods';
 import { daysAboard } from '~/lib/uncharted/harbour';
+import { WORN_HULL } from '~/lib/uncharted/port-step';
+import type { Door } from '~/lib/uncharted/stations';
 import { cr, daysOf } from '~/lib/uncharted/types';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { beside } from './held-dialog';
@@ -60,21 +62,40 @@ export function PortFooter(props: {
   );
 }
 
-/** What the ship has and holds, in one row. Every room and bridge shows the same row, so no counter has to repeat it. */
-export function ShipState(props: { deck: DeckFrame; ui: Ui }) {
+/** The counters that put something in the hold. */
+const trades: readonly Door[] = ['exchange', 'office', 'lounge', 'claims', 'jobs'];
+/** The purse, and what this place asks about. A counter with its own gauges is not repeated here,
+ * and passengers, a worn hull and unpaid wages come up only when there are any. */
+export function ShipState(props: { deck: DeckFrame; ui: Ui; room?: Door }) {
   const { game, fuel } = usePlay(() => props.deck, () => props.ui);
   const s = () => sheet(game());
+  const space = createMemo(() => props.room === 'jobs' ? jobSpace(game()) : { pods: freePods(game()), cabins: freeCabins(game()) });
+  const guests = () => s().cabins - freeCabins(game());
+  const free = (n: number, one: string) => Math.max(0, n) + ' ' + one + (n === 1 ? '' : 's') + ' free';
   return (
     <div class="uc-ship-status">
       <span title="Purse"><Icon name="purse" /> <Purse credits={game().purse} /></span>
-      <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())}<i> of {tonnes(s().tankKg)}</i></span>
-      <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
-      <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
-      <span title="Cabins"><Icon name="cabins" /> {s().cabins - freeCabins(game())} of {s().cabins}</span>
-      <span title="Hull"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
-      <span title={'Crew of ' + game().crew.length} data-crew data-owed={game().owed >= 1}>
-        <Icon name="crew" /> {game().owed >= 1 ? cr(game().owed) + ' owed' : game().crew.length}
-      </span>
+      <Show when={props.room} fallback={
+        <>
+          <span title="Fuel"><Icon name="fuel" /> {tonnes(fuel())}<i> of {tonnes(s().tankKg)}</i></span>
+          <span title="Provisions"><Icon name="provisions" /> {daysOf(Math.floor(daysAboard(game())))}</span>
+          <span title="Hold"><Icon name="hold" /> {usedPods(game())} of {s().pods} pods</span>
+          <Show when={guests()}><span title="Cabins"><Icon name="cabins" /> {guests()} of {s().cabins}</span></Show>
+        </>
+      }>
+        {room => (
+          <>
+            <Show when={trades.includes(room())}><span title="Hold"><Icon name="hold" /> {free(space().pods, 'pod')}</span></Show>
+            <Show when={room() === 'jobs'}><span title="Cabins"><Icon name="cabins" /> {free(space().cabins, 'cabin')}</span></Show>
+          </>
+        )}
+      </Show>
+      <Show when={props.room !== 'yard' && game().hull < s().hullPoints * WORN_HULL}>
+        <span title="Hull" data-owed="true"><Icon name="hull" /> {game().hull} of {s().hullPoints}</span>
+      </Show>
+      <Show when={props.room !== 'harbour' && game().owed >= 1}>
+        <span title={'Crew of ' + game().crew.length} data-owed="true"><Icon name="crew" /> {cr(game().owed)} owed</span>
+      </Show>
     </div>
   );
 }

@@ -59,21 +59,20 @@ export function Shipyard(props: YardProps) {
     <div class="uc-office uc-counter uc-shipyard">
       <CounterTabs label={placeName(yard(), 'yard')} tabs={tabs.filter(t => t.id === 'systems' ? yard().yard >= 2 : t.id === 'parts' ? sellsParts(props.town) : t.id !== 'upgrades' || yard().yard > 0)}
         active={view()} onTab={setView} ui={props.ui} />
-      <div class="uc-takings">
-        <span><Icon name="yard" /> {yard().yard ? 'Tier ' + yard().yard + (yard().yard === 1 ? ' outfitter' : ' shipyard') : 'Repair dock'}</span>
-      </div>
       <Show when={view() === 'repairs'}>
         <section class="uc-supply uc-repairs" data-pick={props.pick === 'repairs'}>
           <header>
             <img src={detailOf('repairs').small} alt="" />
-            <div><h3>Hull repairs</h3><small>{cr(quote().rate)} per point</small></div>
+            <Show when={quote().worn} fallback={<div><h3>Her hull is sound</h3></div>}>
+              <div><h3>Hull repairs</h3><small>{cr(quote().rate)} per point</small></div>
+            </Show>
             <strong>{game().hull} / {quote().max}</strong>
           </header>
-          <div class="uc-level" role="meter" aria-label="Hull points" aria-valuenow={game().hull}
-            aria-valuemin={0} aria-valuemax={quote().max}>
-            <i style={{ width: game().hull / quote().max * 100 + '%' }} />
-          </div>
-          <Show when={quote().worn} fallback={<div class="uc-sound"><Icon name="paid" /> Her hull is sound</div>}>
+          <Show when={quote().worn}>
+            <div class="uc-level" role="meter" aria-label="Hull points" aria-valuenow={game().hull}
+              aria-valuemin={0} aria-valuemax={quote().max}>
+              <i style={{ width: game().hull / quote().max * 100 + '%' }} />
+            </div>
             <CounterOrder icon="bench" label={quote().points < quote().worn ? 'Partial repair' : 'Mend her hull'}
               off={!quote().points ? 'Not enough credits for one point.' : undefined}
               note={quote().points ? '+' + quote().points + ' hull · ' + quote().hours + ' h on the slip' : undefined}
@@ -86,7 +85,7 @@ export function Shipyard(props: YardProps) {
         <OfficeDrawing title="Deck plan"><DeckPlan game={game()} /></OfficeDrawing>
       </Show>
       <Show when={view() === 'upgrades'}>
-        <Show when={yard().yard === 1}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>
+        <Show when={yard().yard === 1} fallback={<p class="uc-counter-note">Tier {yard().yard} shipyard</p>}><p class="uc-counter-note">This outfitter fits the first tier of Operations and Engineering.</p></Show>
         <For each={departments.filter(d => yard().yard > 1 || d.name === 'Operations' || d.name === 'Engineering')}>
           {dept => <>
             <h3 class="uc-notes-title">{dept.name}</h3>
