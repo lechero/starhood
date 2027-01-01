@@ -1,6 +1,6 @@
 # Flying from Admiral
 
-Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open the [flight view](/admiral). Tap Aurora or the ship button at bottom center to open **Helm**, **Fire control**, **Air wing** and **Economy**. The green arc shows hull integrity and the blue arc shows fuel. **Bridge** gives the exact percentages and opens the ship’s stations.
+Choose **Play Admiral** on Home. If a flight is saved, the button reads **Continue Admiral**. Both open the [flight view](/admiral). Tap Aurora or the ship button at bottom center to open **Helm**, **Fire control**, **Air wing** and **Economy**. The green arc shows hull integrity and the silver arc shows fuel. **Bridge** gives the exact percentages and opens the ship’s stations.
 
 - Tap a ship, world or station for its available actions. The selected contact stays marked when you switch stations. Use the round frame key on its card to find it again, or the × beside it to clear the mark. A lost track shows no bearing until sensors reacquire it.
 - Open **Fleet** on the left for vessels, orders and signals. The radar button at bottom left switches between the formation and the ship. The smaller button beside it opens **Course** and shows the destination when one is known.
@@ -29,7 +29,7 @@ In a preview, use the dock slider or choose **Depart**, **Coast**, **Flip**, **B
 ## Take the helm
 
 1. At Meridian Yard, tap the ship button and select **Helm**, or press **H**. Choose **Cast off**. Aurora lets go of the yard and coasts on its orbit.
-2. If the orbit is out of view, select **Chart** on the card. The cyan loop is the way ahead. Point at a burn and a dotted line shows where a minute of it would take her. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
+2. If the orbit is out of view, select **Chart** on the card. The silver loop is the way ahead. Point at a burn and a dotted line shows where a minute of it would take her. Hold **W** and watch the far side of the loop rise, with **High point** marked on it. Let go and she coasts on the new orbit.
 3. Hold **S** to bring it back down. If the loop turns red and ends on **Impact**, burn prograde again: the clock slows to give you the time.
 4. Click any ship on the chart. The card gives her bearing and current range. Open the details key, the chevron at the head of the card, for the separate rendezvous distance to the safe point astern. Check the flight time and Δv, choose **Review flight**, then confirm **Fly to**. Closing a review leaves your orders alone.
 5. Cast off again, pick **Meridian Yard** from the target list, beside the ringed mark, and fly back. Close by and slow, the button reads **Dock at Meridian Yard**.

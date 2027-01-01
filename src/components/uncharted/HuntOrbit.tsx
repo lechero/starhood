@@ -286,10 +286,10 @@ function Watch(props: { r: Reading; now: number }) {
       <svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
         <For each={lanes()} keyed={false}>{span =>
           <rect x={x(span().from)} width={width(span().from, span().to)} y={span().dark ? 5 : 0} height={span().dark ? 7 : 12}
-            fill={span().dark ? '#3a9fb4' : span().burning ? '#ffc36b' : '#ff8a70'} />
+            fill={span().dark ? '#8c9097' : span().burning ? '#ffc36b' : '#ff8a70'} />
         }</For>
         <Show when={props.r.dark}>
-          <rect x={x(props.now)} width={width(props.now, full())} y="5" height="7" fill="#3a9fb4" opacity=".42" />
+          <rect x={x(props.now)} width={width(props.now, full())} y="5" height="7" fill="#8c9097" opacity=".42" />
         </Show>
       </svg>
       <i class="uh-now" />

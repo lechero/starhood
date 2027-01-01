@@ -134,9 +134,9 @@ export function DayMarkers(props: { turn: number }) {
             stroke="#ffda82" stroke-width="1.5" stroke-linecap="round" />
         </g>
         <g transform={`translate(0 -39) rotate(${-props.turn})`}>
-          <circle r="10" fill="#101e36" stroke="#587fa5" />
-          <path d="M6 2A6.4 6.4 0 1 1-2 -6A6.2 6.2 0 0 0 6 2Z" fill="#c7e5ff" />
-          <circle cx="3.5" cy="-3.5" r="1.2" fill="#e1f3ff" />
+          <circle r="10" fill="#1a1d23" stroke="#787b82" />
+          <path d="M6 2A6.4 6.4 0 1 1-2 -6A6.2 6.2 0 0 0 6 2Z" fill="#e3e0da" />
+          <circle cx="3.5" cy="-3.5" r="1.2" fill="#f1f0ed" />
         </g>
       </g>
     </svg>

@@ -146,7 +146,7 @@ export function PlaceCard(props: {
   close: () => void;
 }) {
   return (
-    <section class="am-pick" aria-label={'Selected ' + props.name} style={{ '--ship': '#8ee7ff' }}>
+    <section class="am-pick" aria-label={'Selected ' + props.name} style={{ '--ship': '#dad7d0' }}>
       <header>
         <div>
           <small>{props.detail}</small>

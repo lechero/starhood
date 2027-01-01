@@ -61,7 +61,7 @@ export function ArrivalPicker(props: {
       <div class="uc-arrival-scope">
         <div class="uc-conic" aria-hidden="true">
           <svg viewBox="0 0 112 104" fill="none">
-            <circle cx="56" cy="52" r={scene().ring} stroke="#85bbdc77" stroke-dasharray="3 4"/>
+            <circle cx="56" cy="52" r={scene().ring} stroke="#afb3ba77" stroke-dasharray="3 4"/>
             <path d={scene().path} stroke="currentColor" stroke-width="1.7" />
             <circle cx={scene().pin[0]} cy={scene().pin[1]} r="3" fill="white" stroke="currentColor" />
             <path d="M-4 3L0 -2L4 3" transform={'translate(' + scene().x + ' 52) rotate(' + (orbit()?.retrograde ? 180 : 0) + ')'}

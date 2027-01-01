@@ -77,7 +77,7 @@ export function SystemsMap(props: {
 }) {
   const tint = (id: SystemId) => {
     const r = props.grid.rows[id];
-    return r.status === 'Isolated' ? '#557184' : !r.online ? '#ff6460' : r.health < 100 ? '#ffbf68' : '#61e6ec';
+    return r.status === 'Isolated' ? '#6a6d72' : !r.online ? '#ff6460' : r.health < 100 ? '#ffbf68' : '#d2cfc7';
   };
   const selected = () => position(props.selected);
   return (
@@ -90,16 +90,16 @@ export function SystemsMap(props: {
     >
       <defs>
         <pattern id="grid-lines" width="22" height="22" patternUnits="userSpaceOnUse">
-          <path d="M22 0H0V22" fill="none" stroke="#1b3548" stroke-width=".65" />
+          <path d="M22 0H0V22" fill="none" stroke="#2d3036" stroke-width=".65" />
         </pattern>
         <linearGradient id="ship-fill" x2="0" y2="1">
-          <stop stop-color="#37536c" />
-          <stop offset=".48" stop-color="#142d43" />
-          <stop offset="1" stop-color="#283f59" />
+          <stop stop-color="#494c54" />
+          <stop offset=".48" stop-color="#26292f" />
+          <stop offset="1" stop-color="#383a42" />
         </linearGradient>
         <linearGradient id="drive-wake">
-          <stop stop-color="#48d6ff" stop-opacity="0" />
-          <stop offset="1" stop-color="#48d6ff" stop-opacity=".85" />
+          <stop stop-color="#c6c3bb" stop-opacity="0" />
+          <stop offset="1" stop-color="#c6c3bb" stop-opacity=".85" />
         </linearGradient>
       </defs>
       <rect width="740" height="222" fill="url(#grid-lines)" />
@@ -108,19 +108,19 @@ export function SystemsMap(props: {
           d={hull}
           transform="scale(1.09 1.17)"
           fill="none"
-          stroke="#41bbff"
+          stroke="#abafb6"
           stroke-dasharray="2 2"
           opacity={props.grid.shield / 130}
         />
-        <path d={hull} fill="url(#ship-fill)" stroke="#94bdd8" />
-        <path d={rim} fill="#0c2336" stroke="#426988" />
-        <For each={frames}>{(s) => <path d={'M' + s.x + ' ' + -s.w * 0.96 + 'v' + s.w * 1.92} stroke="#2e526e" />}</For>
+        <path d={hull} fill="url(#ship-fill)" stroke="#b3b7be" />
+        <path d={rim} fill="#1d1f25" stroke="#61656b" />
+        <For each={frames}>{(s) => <path d={'M' + s.x + ' ' + -s.w * 0.96 + 'v' + s.w * 1.92} stroke="#474b53" />}</For>
         <For each={[-1, 1]}>
           {(side) => (
             <g transform={'scale(1 ' + side + ')'}>
               <path
                 d={frame}
-                stroke="#527c95"
+                stroke="#72767d"
                 stroke-width="2"
                 fill="none"
               />
@@ -131,19 +131,19 @@ export function SystemsMap(props: {
                 fill="none"
                 stroke-width=".9"
               />
-              <path d="M-82 33H-55M-106 22H-95M-12 19H24M48 24H76" stroke="#a1cde0" stroke-dasharray="3 1" />
+              <path d="M-82 33H-55M-106 22H-95M-12 19H24M48 24H76" stroke="#c8c5be" stroke-dasharray="3 1" />
               <For each={bands}>
                 {(i) => (
                   <g>
-                    <rect x={-91 + 7 * i} y="21" width="5.6" height="6" fill="#243f57" stroke="#6892a9" />
+                    <rect x={-91 + 7 * i} y="21" width="5.6" height="6" fill="#373a41" stroke="#888c92" />
                     <rect x={-89.8 + 7 * i} y="22" width="3" height="1" fill={tint('cooling')} />
-                    <rect x={8.4 + 2.6 * i} y="2" width="1.8" height="7.4" fill="#4a7188" />
+                    <rect x={8.4 + 2.6 * i} y="2" width="1.8" height="7.4" fill="#686c72" />
                     <rect
                       x={bay.aft + berths * i}
                       y={bay.inner + 0.4}
                       width={berths - 1}
                       height={bay.outer - bay.inner - 0.8}
-                      fill="#1c4154"
+                      fill="#373a41"
                       stroke={tint('eagles')}
                     />
                     <path d={'M' + (bay.aft + 1.2 + berths * i) + ' 13.4l3 -2 -3 -2z'} fill={tint('eagles')} />
@@ -152,7 +152,7 @@ export function SystemsMap(props: {
               </For>
               <For each={guns}>
                 {(gun) => (
-                  <g stroke={tint('rails')} fill="#152934">
+                  <g stroke={tint('rails')} fill="#232428">
                     <circle cx={gun.x} cy={gun.y} r="2.4" />
                     <path d={'M' + gun.x + ' ' + (gun.y - 0.7) + 'v5m1.4 -5v5'} />
                   </g>
@@ -172,7 +172,7 @@ export function SystemsMap(props: {
               <Show when={props.grid.rows[id].online}>
                 <path d="M-4 -3H-18V3H-4Z" fill="url(#drive-wake)" />
               </Show>
-              <rect x="-3" y="-4.2" width="25" height="8.4" rx="1" fill="#061525" stroke={tint(id)} />
+              <rect x="-3" y="-4.2" width="25" height="8.4" rx="1" fill="#111317" stroke={tint(id)} />
               <For each={bands}>
                 {(n) => (
                   <rect x={n * 3.4} y="-3.3" height="6.6" width="1.8" fill={tint(id)} opacity={0.88 - n * 0.09} />
@@ -188,8 +188,8 @@ export function SystemsMap(props: {
               transform={'translate(' + position(id).x + ' ' + position(id).y + ')'}
               onClick={() => props.pick(id)}
             >
-              <circle r="7.2" fill="#091b2b" stroke={tint(id)} stroke-width="1.2" />
-              <circle r="5.1" fill="#173e54" stroke={tint(id)} stroke-dasharray="2 .6" />
+              <circle r="7.2" fill="#16181d" stroke={tint(id)} stroke-width="1.2" />
+              <circle r="5.1" fill="#34373e" stroke={tint(id)} stroke-dasharray="2 .6" />
               <circle r="3.3" fill={tint(id)} />
             </g>
           )}
@@ -201,7 +201,7 @@ export function SystemsMap(props: {
               transform={'translate(' + position(id).x + ' ' + position(id).y + ')'}
               onClick={() => props.pick(id)}
             >
-              <rect x="-4" y="-2.5" width="8" height="5" rx=".8" fill="#112d3d" stroke={tint(id)} />
+              <rect x="-4" y="-2.5" width="8" height="5" rx=".8" fill="#25282d" stroke={tint(id)} />
               <path d="M-2.8 0h5.6" stroke={tint(id)} stroke-width="1" />
             </g>
           )}
@@ -216,10 +216,10 @@ export function SystemsMap(props: {
           <g class="as-pick" onClick={() => props.pick(id)}>
             <path
               d={'M' + (x + 36) + ' ' + y + ' L' + (371 + u * 2.17) + ' ' + (111 - v * 2.17)}
-              stroke="#7eaac1"
+              stroke="#9fa3aa"
               stroke-width=".85"
             />
-            <rect x={x} y={y - 11} width="74" height="22" fill="#061321" rx="4" stroke={tint(id)} />
+            <rect x={x} y={y - 11} width="74" height="22" fill="#0f1115" rx="4" stroke={tint(id)} />
             <text x={x + 37} y={y + 4} text-anchor="middle" fill={props.selected === id ? '#ffbf70' : tint(id)}>
               {name}
             </text>

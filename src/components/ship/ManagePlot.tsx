@@ -116,8 +116,8 @@ export function ManagePlot(props: {
             <circle r={DISC} />
           </clipPath>
           <radialGradient id="mg-shade" cx=".36" cy=".32" r=".78">
-            <stop offset=".35" stop-color="#04101c" stop-opacity="0" />
-            <stop offset="1" stop-color="#04101c" stop-opacity=".88" />
+            <stop offset=".35" stop-color="#0c0e11" stop-opacity="0" />
+            <stop offset="1" stop-color="#0c0e11" stop-opacity=".88" />
           </radialGradient>
         </defs>
         <circle class="mg-lane" r={RING} />

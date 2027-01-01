@@ -5,7 +5,7 @@ import type { CoursePoint } from './ship-course';
 
 // Match the burn editor. Engine-off turns have their own dashed stroke.
 export const stageInk = {
-  wait: '#779ec2', burn: '#ffc07a', coast: '#89e9ff', pass: '#89e9ff',
+  wait: '#969aa1', burn: '#ffc07a', coast: '#dbd8d0', pass: '#dbd8d0',
   flip: '#bca2ff', brake: '#bca2ff', dock: '#83efd1',
 };
 type Phase = keyof typeof stageInk;

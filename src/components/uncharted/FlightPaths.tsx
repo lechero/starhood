@@ -15,7 +15,7 @@ import './flight-paths.css';
 
 /** One colour for a path, on its card and on the chart. */
 const looks: Record<PathKind, { name: string; ink: string; icon: (course: Course) => JSX.Element }> = {
-  standard: { name: 'Standard', ink: '#88efff', icon: () => <Glyph name="route" size={17} /> },
+  standard: { name: 'Standard', ink: '#f0ede6', icon: () => <Glyph name="route" size={17} /> },
   fast: { name: 'Fastest', ink: '#ff9f6b', icon: () => <Glyph name="rocket" size={17} /> },
   cheap: { name: 'Cheapest', ink: '#87f0c4', icon: () => <Icon name="purse" size={17} /> },
   saver: { name: 'Least fuel', ink: '#a9b7ff', icon: () => <DeckIcon name="fuel" size={17} /> },
@@ -128,7 +128,7 @@ export function FlightPaths(props: { deck: DeckFrame; course: Course; due?: numb
 
 const hops = [
   { name: 'Gentle', ink: '#a9b7ff', icon: () => <Glyph name="route" size={17} /> },
-  { name: 'Brisk', ink: '#88efff', icon: () => <Glyph name="rocket" size={17} /> },
+  { name: 'Brisk', ink: '#f0ede6', icon: () => <Glyph name="rocket" size={17} /> },
   { name: 'Fastest', ink: '#ff9f6b', icon: () => <Glyph name="flame" size={17} /> },
 ];
 /** The same for a hop round one world, where the thrust is all there is to choose. */

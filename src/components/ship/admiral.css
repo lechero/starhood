@@ -3,12 +3,12 @@
 .sd[data-vessel] .sd-modes button.ad-home:not(.sd-expand) svg {display:block;fill:#ffd799;}
 /* Named for the ink they switch. Ad blockers hide a class that reads as an
    advert's, and these switches with it: class-names.test.ts lists the names. */
-.sd[data-vessel] .sd-modes .ink-switch {color:#a7bacd;gap:7px;}
-.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] {color:var(--cyan);background:#102637;}
-.sd[data-vessel] .sd-modes .ink-switch i {width:23px;height:13px;border-radius:12px;background:#344457;padding:2px;}
-.sd[data-vessel] .sd-modes .ink-switch i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#a7bacd;}
-.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i {background:#216379;}
-.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {background:#93efff;transform:translateX(10px);}
+.sd[data-vessel] .sd-modes .ink-switch {color:#b5b8bc;gap:7px;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] {color:var(--color-accent);background:#2b2010;}
+.sd[data-vessel] .sd-modes .ink-switch i {width:23px;height:13px;border-radius:12px;background:#3d4045;padding:2px;}
+.sd[data-vessel] .sd-modes .ink-switch i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#b5b8bc;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i {background:#65533a;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {background:#ffd188;transform:translateX(10px);}
 .sd[data-vessel] .sd-modes .vb-open::after {display:none;}
 .sd[data-vessel] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
 .sd[data-vessel] .sd-kicker .sd-mark {background:#ffd799}
@@ -31,10 +31,10 @@
 .sd[data-vessel] .sd-ruler .vs-scale::after {display:none;}
 .sd[data-vessel] .sd-zoom .sd-perspectives .sd-ruler button.ad-step {
   width:94px;min-width:94px;flex:0 0 94px;display:grid;justify-items:start;gap:1px;text-align:left;
-  min-height:32px;padding:2px 6px;font:500 10px/1.2 var(--font-mono);background:#183448;color:#e3f7ff;
+  min-height:32px;padding:2px 6px;font:500 10px/1.2 var(--font-mono);background:#2c2f35;color:#f4f3f0;
 }
 .sd[data-vessel] .sd-ruler .ad-step em {display:flex;align-items:center;gap:4px;}
-.sd[data-vessel] .sd-ruler .ad-step:hover {background:#23506c;}
+.sd[data-vessel] .sd-ruler .ad-step:hover {background:#444850;}
 .sd[data-vessel] .sd-ruler .ad-step:focus-visible {outline:1px solid var(--cyan);}
 .sd[data-vessel] .sd-ruler .vs-scale {min-width:0;}
 .sd[data-vessel] .sd-ruler .ad-step svg {display:block;}
@@ -46,7 +46,7 @@
   .sd[data-vessel] .sd-modes button.ink-switch {gap:3px;padding-inline:4px;}
   .sd[data-vessel] .sd-modes .ink-switch i {width:8px;height:8px;padding:0;}
   .sd[data-vessel] .sd-modes .ink-switch i::before {width:8px;height:8px;}
-  .sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #7ceeff99}
+  .sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #ffcc7999}
 }
 @media (max-width:450px) {
   .sd[data-vessel] .sd-modes .ad-nav-long {display:none}
@@ -57,8 +57,8 @@
   .sd[data-vessel] .sd-modes .ink-switch i {display:none;}
   .sd[data-vessel] .sd-modes button.ink-switch {padding-inline:2px;}
 }
-.sd[data-vessel]:not([data-admiral]) .ad-home {color:#8eecff;background:#18384b;border-color:#76dbfc47}
-.sd[data-vessel]:not([data-admiral]) .sd-modes button.ad-home svg {fill:#8eecff}
+.sd[data-vessel]:not([data-admiral]) .ad-home {color:#dedbd3;background:#2f3238;border-color:#cecbc347}
+.sd[data-vessel]:not([data-admiral]) .sd-modes button.ad-home svg {fill:#dedbd3}
 .sd .sd-id[hidden],.sd[data-observing] :is(.sd-console,.sd-open) {display:none}
 .sd[data-observing] {--bottom:0px}
 .sd[data-observing] .sd-zoom {bottom:var(--pad)}
@@ -86,11 +86,11 @@
   }
   .sd[data-vessel][data-navigation]:is([data-folded],:not([data-plan])) .so-frame {top:8px}
 }
-.sd .sd-zoom .vf-orbits {color:#92eaff;background:#173248;}
-.sd .vf-entry {color:#8eedff;display:flex;align-items:center;justify-content:center;gap:6px;flex:auto;font:540 12px var(--font-sans);border-radius:8px;text-decoration:none}
-.sd .vf-entry:hover {background:#143649}
+.sd .sd-zoom .vf-orbits {color:#dddad2;background:#2b2d34;}
+.sd .vf-entry {color:#dfdcd4;display:flex;align-items:center;justify-content:center;gap:6px;flex:auto;font:540 12px var(--font-sans);border-radius:8px;text-decoration:none}
+.sd .vf-entry:hover {background:#2d3036}
 .sd .vf-fleet {grid-template-columns:auto 1fr auto;align-items:center;gap:16px;font:500 12px var(--font-mono);padding-inline:6px}
-.sd .vf-fleet select {font:inherit;background:#0d2032;color:var(--cyan);border:none;cursor:pointer;width:100%}
+.sd .vf-fleet select {font:inherit;background:#1b1d22;color:var(--cyan);border:none;cursor:pointer;width:100%}
 .sd .vf-fleet small {display:block}
 @media (max-width:620px) {
   .sd .so-frame:has(.vf-picker) {gap:3px}
@@ -149,16 +149,16 @@
 /* Live free-fall coordinates, with the camera footprint over the contacts. */
 .sd[data-admiral] .ad-sector {
   position:absolute;z-index:3;top:var(--battle-top);right:var(--battle-edge);
-  width:178px;overflow:hidden;border:1px solid #7ddffd55;border-radius:10px;
-  background:#061321e8;color:#adcee2;box-shadow:0 6px 26px #0003;
+  width:178px;overflow:hidden;border:1px solid #d2cfc755;border-radius:10px;
+  background:#0f1115e8;color:#cbc8c3;box-shadow:0 6px 26px #0003;
 }
 .sd[data-admiral] .ad-sector canvas {position:static;display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;pointer-events:auto}
 .sd[data-admiral] .ad-sector :is(span,button) {
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;width:100%;
-  color:inherit;border:0;border-top:1px solid #7ddffd2b;font:550 12px var(--font-sans);
+  color:inherit;border:0;border-top:1px solid #d2cfc72b;font:550 12px var(--font-sans);
 }
-.sd[data-admiral] .ad-sector button {background:#14374c;color:#8cecff;cursor:pointer;pointer-events:auto}
-.sd[data-admiral] .ad-sector button:is(:hover,:focus-visible) {background:#20536a;color:white}
+.sd[data-admiral] .ad-sector button {background:#2e3138;color:#dedbd3;cursor:pointer;pointer-events:auto}
+.sd[data-admiral] .ad-sector button:is(:hover,:focus-visible) {background:#464951;color:white}
 .sd[data-admiral][data-focus] .ad-sector {display:none}
 @media (max-width:1270px) {
   .sd[data-admiral] .ad-sector {top:calc(var(--battle-top) + 77px);width:148px}

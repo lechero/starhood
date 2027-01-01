@@ -1,18 +1,18 @@
 .sd .sd-vectors {
   left:var(--pad);top:calc(var(--pad) + 115px);
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:33px;padding:0 10px;
-  color:var(--cyan);font:550 12px var(--font-sans);border:1px solid #28516a;
-  border-radius:8px;background:#081729e6;
+  color:var(--cyan);font:550 12px var(--font-sans);border:1px solid #454951;
+  border-radius:8px;background:#13151ae6;
 }
-.sd .sd-vectors[aria-pressed=true] {color:#baf9ff;background:#13435c;border-color:#76edff99;}
+.sd .sd-vectors[aria-pressed=true] {color:#f4ebd6;background:#49381f;border-color:#ffca7399;}
 .sd-dynamics {
   --amber:#ffc079;
   left:var(--pad);top:calc(var(--pad) + 155px);width:238px;
-  background:linear-gradient(125deg,#0d2136f5,#06101feb);border:1px solid #395c74;
-  border-radius:12px;padding:12px;box-shadow:0 6px 24px #02051040;
-  font:500 12px/1.5 var(--font-mono);color:#bfcee2;pointer-events:none;
+  background:linear-gradient(125deg,#1c1e24f5,#0d0f13eb);border:1px solid #50545c;
+  border-radius:12px;padding:12px;box-shadow:0 6px 24px #04050740;
+  font:500 12px/1.5 var(--font-mono);color:#ceccc8;pointer-events:none;
 }
-.sd-dynamics b {color:#f1f8ff;font-weight:500;white-space:nowrap;}
+.sd-dynamics b {color:#f8f7f5;font-weight:500;white-space:nowrap;}
 .sd-dynamics :is(.fd-motion,.fd-accel) > div,.fd-drive span,.fd-reference label,.fd-reference label span {
   display:flex;align-items:center;justify-content:space-between;gap:6px;
 }
@@ -29,11 +29,11 @@
 .fd-drive .fd-rcs,.fd-drive .fd-rcs b {color:#8ef7d3;}
 .fd-motion,.fd-accel {display:grid;gap:3px;}
 .fd-accel {border-top:1px solid var(--line);margin-top:9px;padding-top:9px;}
-.fd-sum {color:#f6fbff;}
-.fd-v,.fd-motion .fd-v b {color:#76edff;}
+.fd-sum {color:#fbfaf9;}
+.fd-v,.fd-motion .fd-v b {color:#dcd8d1;}
 .fd-t,.fd-t b {color:var(--amber);}
 .fd-motion :is(.fd-t,.fd-v) span::before {content:'↗ ';font-size:13px;}
-.fd-gauge {position:relative;height:4px;border-radius:4px;background:#223b50;margin:3px 0 5px;}
+.fd-gauge {position:relative;height:4px;border-radius:4px;background:#33363c;margin:3px 0 5px;}
 .fd-gauge::after {content:'';position:absolute;left:50%;height:10px;width:1px;background:white;}
 .fd-gauge i {position:absolute;height:100%;border-radius:4px;background:#77ead2;}
 .sd[data-dynamics] :is(.sd-tactical-key,.sn-heading,.sn-vector) {display:none;}

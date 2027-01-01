@@ -12,7 +12,7 @@ export function pennant(ctx: CanvasRenderingContext2D, p: { x: number; y: number
   ctx.save();
   ctx.setLineDash([]);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#030c18';
+  ctx.strokeStyle = '#090a0e';
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(foot.x, foot.y - 11);

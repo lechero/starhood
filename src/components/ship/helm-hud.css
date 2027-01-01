@@ -3,24 +3,24 @@
 .sd[data-hud] > .hh {
   position:absolute;left:var(--edge-x);top:calc(var(--am-top) + 12px);z-index:3;
   width:min(304px,100% - 2 * var(--edge-x));max-height:calc(100% - var(--am-top) - 12px - var(--shelf) - 10px);overflow:auto;
-  padding:12px;border-radius:14px;display:grid;gap:9px;color:#d6ebfa;
-  background:var(--glass);border:var(--rim);border-left:3px solid #7fe9ff;box-shadow:var(--shade);backdrop-filter:blur(14px);
+  padding:12px;border-radius:14px;display:grid;gap:9px;color:#e9e7e3;
+  background:var(--glass);border:var(--rim);border-left:3px solid #dad7cf;box-shadow:var(--shade);backdrop-filter:blur(14px);
 }
 .sd[data-hud] > .hh[data-lit] {border-left-color:#ffb84d;box-shadow:var(--shade),0 0 0 1px #ffb84d40,0 0 28px #ff9a2e33}
 .sd[data-hud] > .hh[data-mode=down] {border-left-color:#ff8f7a}
 .hh header {display:flex;align-items:flex-start;gap:8px}
 .hh header > div {min-width:0;flex:1}
-.hh small {display:block;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#a9c4d8}
-.hh small b {color:#5f7b91;font-weight:500}
-.hh h2 {margin:3px 0 1px;font-size:18px;line-height:1.15;color:#eef7ff}
-.hh p {margin:0;font-size:12.5px;line-height:1.35;color:#c3d6e6}
+.hh small {display:block;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#c2c0bb}
+.hh small b {color:#74777c;font-weight:500}
+.hh h2 {margin:3px 0 1px;font-size:18px;line-height:1.15;color:#f6f5f4}
+.hh p {margin:0;font-size:12.5px;line-height:1.35;color:#d4d3cf}
 .sd[data-hud] .hh-close {
   width:44px;height:44px;margin:-10px -10px 0 0;display:grid;place-items:center;flex-shrink:0;
-  background:none;border:0;color:#a9c4d8;
+  background:none;border:0;color:#c2c0bb;
 }
 .sd[data-hud] .hh-close:hover {color:#fff}
 .sd[data-hud] .hh-more {display:none}
-.hh .hh-verdict {padding:6px 9px;border-radius:8px;font:600 12.5px var(--font-sans);background:#0d2d3d;color:#8eeeff}
+.hh .hh-verdict {padding:6px 9px;border-radius:8px;font:600 12.5px var(--font-sans);background:#25272d;color:#dfdcd5}
 .hh .hh-verdict[data-tone=impact] {background:#3d1b1d;color:#ffa493}
 .hh .hh-verdict[data-tone=escape] {background:#352b10;color:#ffd98a}
 /* Where she goes after that, a line for each world, in the ink of its leg on the chart. */
@@ -28,63 +28,63 @@
 .sd[data-hud] .hh-onward button {
   --leg:#a9b8ff;
   display:block;width:100%;min-height:32px;padding:5px 9px;border:0;border-left:3px solid var(--leg);border-radius:0 8px 8px 0;
-  background:#0f2434a6;color:#e4f2fc;font:560 12.5px/1.3 var(--font-sans);text-align:left;
+  background:#1e2025a6;color:#f1efed;font:560 12.5px/1.3 var(--font-sans);text-align:left;
 }
 .sd[data-hud] .hh-onward li:nth-child(2) button {--leg:#ff9ed2}
 .sd[data-hud] .hh-onward li:nth-child(3) button {--leg:#9fe8a8}
 .sd[data-hud] .hh-onward button[data-tone=impact] {--leg:#ff8f7a;color:#ffbfb2}
-.sd[data-hud] .hh-onward button:hover {background:#183a52}
-.sd[data-hud] .hh-onward button small {display:block;margin-top:1px;font:500 11px var(--font-mono);letter-spacing:0;text-transform:none;color:#a9c4d8}
+.sd[data-hud] .hh-onward button:hover {background:#31343c}
+.sd[data-hud] .hh-onward button small {display:block;margin-top:1px;font:500 11px var(--font-mono);letter-spacing:0;text-transform:none;color:#c2c0bb}
 .sd[data-hud] .hh-onward button[data-tone=gain] small {color:#8ff0b4}
 .sd[data-hud] .hh-onward button[data-tone=loss] small {color:#ffc58f}
 /* What the burn looked at would do: the dotted line on the chart, in words. */
 .hh .hh-what-if {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-left:8px;border-left:2px dotted #fff}
 .hh .hh-what-if b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#fff}
-.hh .hh-what-if[data-idle] {border-left-color:#a7d6ff4d;color:#a9c4d8;font-size:12px}
+.hh .hh-what-if[data-idle] {border-left-color:#d3d0c84d;color:#c2c0bb;font-size:12px}
 /* A finger has no way to look before it presses. */
 @media(hover:none) {.hh .hh-what-if[data-idle] {display:none}}
 .hh .hh-what-if span {font:500 11px var(--font-mono);color:#ffce85;white-space:nowrap}
 .hh dl {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
-.hh dt {font-size:10.5px;color:#93adc2}
-.hh dd {margin:2px 0 0;font:550 13px var(--font-mono);color:#eef7ff;white-space:nowrap}
-.hh dd em {font-style:normal;font-size:10px;color:#93adc2}
+.hh dt {font-size:10.5px;color:#a7a9ae}
+.hh dd {margin:2px 0 0;font:550 13px var(--font-mono);color:#f6f5f4;white-space:nowrap}
+.hh dd em {font-style:normal;font-size:10px;color:#a7a9ae}
 
 /* The six burns, in pairs. Each keeps the colour of its direction. */
 .hh-pad {display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .sd[data-hud] .hh-pad button {
   --axis:#8dffb1;
   display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:0 9px 0 10px;
-  border:var(--rim);border-left:3px solid var(--axis);border-radius:9px;background:#0f2434;color:#e4f2fc;
+  border:var(--rim);border-left:3px solid var(--axis);border-radius:9px;background:#1e2025;color:#f1efed;
   font:580 13px var(--font-sans);text-align:left;user-select:none;-webkit-user-select:none;touch-action:none;
 }
 .sd[data-hud] .hh-pad button:is([data-axis=radialIn],[data-axis=radialOut]) {--axis:#7fd4ff}
 .sd[data-hud] .hh-pad button:is([data-axis=normal],[data-axis=antinormal]) {--axis:#d6a8ff}
-.sd[data-hud] .hh-pad button:not(:disabled):hover {background:#183a52}
+.sd[data-hud] .hh-pad button:not(:disabled):hover {background:#31343c}
 .sd[data-hud] .hh-pad button[aria-pressed=true] {
   background:#4a3110;border-color:#ffb84d;color:#fff4dc;box-shadow:0 0 16px #ff9a2e55,inset 0 0 0 1px #ffb84d88;
 }
 .sd[data-hud] .hh-pad button:disabled {opacity:.45}
 .hh kbd {
-  min-width:20px;padding:2px 5px;border:1px solid #a7d6ff3d;border-radius:5px;text-align:center;
-  font:600 10.5px var(--font-mono);color:#a9c4d8;background:#07131f;
+  min-width:20px;padding:2px 5px;border:1px solid #d3d0c83d;border-radius:5px;text-align:center;
+  font:600 10.5px var(--font-mono);color:#c2c0bb;background:#0f1114;
 }
 .hh-drive {display:flex;gap:6px}
 .hh-throttle {flex:1;display:grid;grid-template-columns:repeat(3,1fr);border:var(--rim);border-radius:9px;overflow:hidden}
 .sd[data-hud] .hh-throttle button {
-  min-height:44px;padding:0 2px;border:0;border-radius:0;background:#0f2434;color:#d6ebfa;font:580 12.5px var(--font-sans);
+  min-height:44px;padding:0 2px;border:0;border-radius:0;background:#1e2025;color:#e9e7e3;font:580 12.5px var(--font-sans);
 }
-.sd[data-hud] .hh-throttle button + button {border-left:1px solid #a7d6ff26}
-.sd[data-hud] .hh-throttle button small {margin-top:1px;font-size:9.5px;letter-spacing:0;text-transform:none;color:#93adc2}
-.sd[data-hud] .hh-throttle button[aria-pressed=true] {background:#14506b;color:#effaff}
-.sd[data-hud] .hh-throttle button[aria-pressed=true] small {color:#bfe9ff}
+.sd[data-hud] .hh-throttle button + button {border-left:1px solid #d3d0c826}
+.sd[data-hud] .hh-throttle button small {margin-top:1px;font-size:9.5px;letter-spacing:0;text-transform:none;color:#a7a9ae}
+.sd[data-hud] .hh-throttle button[aria-pressed=true] {background:#54432a;color:#fff7e6}
+.sd[data-hud] .hh-throttle button[aria-pressed=true] small {color:#fcd79c}
 .sd[data-hud] :is(.hh-latch,.hh-cut) {
-  min-width:52px;min-height:44px;padding:0 8px;border:var(--rim);border-radius:9px;background:#0f2434;color:#d6ebfa;
+  min-width:52px;min-height:44px;padding:0 8px;border:var(--rim);border-radius:9px;background:#1e2025;color:#e9e7e3;
   font:580 12.5px var(--font-sans);
 }
 .sd[data-hud] .hh-latch[aria-pressed=true] {background:#2b2350;border-color:#b9a2ff8c;color:#e8deff}
 .sd[data-hud] .hh-cut:not(:disabled) {background:#4a1f22;border-color:#ff8f7a8c;color:#ffd9d1}
 .sd[data-hud] .hh-cut:disabled {opacity:.45}
-.hh .hh-hint {display:flex;align-items:center;gap:8px;min-height:18px;font-size:12px;color:#a9c4d8}
+.hh .hh-hint {display:flex;align-items:center;gap:8px;min-height:18px;font-size:12px;color:#c2c0bb}
 .hh .hh-hint:not(:has(button)):has(span:empty) {display:none}
 .hh .hh-hint span {flex:1;min-width:0}
 .hh .hh-hint[data-held] span {color:#ffd98a}
@@ -92,42 +92,42 @@
   display:flex;align-items:center;gap:5px;min-height:32px;padding:0 10px;flex-shrink:0;
   border:1px solid #ffd27a80;border-radius:8px;background:#3a2d0f;color:#ffe6ae;font:600 12px var(--font-sans);
 }
-.sd[data-hud] .hh-hint .hh-chart {border-color:#7fe9ff66;background:#0f2f3f;color:#bdf3ff}
+.sd[data-hud] .hh-hint .hh-chart {border-color:#dad7cf66;background:#27292f;color:#ebe8e1}
 
 /* What she is flown at, and the one thing to do about it. */
-.hh-aim {display:grid;gap:7px;padding-top:9px;border-top:1px solid #a7d6ff1f}
+.hh-aim {display:grid;gap:7px;padding-top:9px;border-top:1px solid #d3d0c81f}
 .hh-aim label {display:flex;align-items:center;gap:8px}
-.hh-aim label > span {font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#a9c4d8}
-.sd[data-hud] .hh-aim select {flex:1;min-width:0;min-height:40px;padding:0 8px;font:550 13px var(--font-sans);background:#0f2434;border:var(--rim);border-radius:9px;color:#eef7ff}
+.hh-aim label > span {font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#c2c0bb}
+.sd[data-hud] .hh-aim select {flex:1;min-width:0;min-height:40px;padding:0 8px;font:550 13px var(--font-sans);background:#1e2025;border:var(--rim);border-radius:9px;color:#f6f5f4}
 .hh .hh-aim-reads {display:flex;align-items:baseline;gap:9px}
-.hh .hh-aim-reads b {font:600 15px var(--font-mono);color:#eef7ff}
-.hh .hh-aim-reads span {font-size:12px;color:#a9c4d8}
+.hh .hh-aim-reads b {font:600 15px var(--font-mono);color:#f6f5f4}
+.hh .hh-aim-reads span {font-size:12px;color:#c2c0bb}
 .hh .hh-aim-note {color:#ffd98a}
 /* How the chart is looked at, and out to where. */
 .hh-eyes {display:flex;align-items:center;gap:5px;min-width:0}
 .hh-aim > * {min-width:0}
-.hh-eyes > span {margin-right:3px;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#a9c4d8}
-.sd[data-hud] .hh-eyes button {flex:1;min-width:0;min-height:34px;padding:0 6px;border:var(--rim);border-radius:8px;background:#0f2434;color:#d6ebfa;font:580 11.5px var(--font-sans);white-space:nowrap}
-.sd[data-hud] .hh-eyes button[aria-pressed=true] {background:#14506b;border-color:#6fd8ffa0;color:#effaff}
-.sd[data-hud] .hh-eyes .hh-reach {flex:none;padding:0 8px;border-color:#5fb8d880;color:#a8e6ff;font-family:var(--font-mono);font-size:11px}
+.hh-eyes > span {margin-right:3px;font:600 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#c2c0bb}
+.sd[data-hud] .hh-eyes button {flex:1;min-width:0;min-height:34px;padding:0 6px;border:var(--rim);border-radius:8px;background:#1e2025;color:#e9e7e3;font:580 11.5px var(--font-sans);white-space:nowrap}
+.sd[data-hud] .hh-eyes button[aria-pressed=true] {background:#54432a;border-color:#f2b953a0;color:#fff7e6}
+.sd[data-hud] .hh-eyes .hh-reach {flex:none;padding:0 8px;border-color:#a7abb280;color:#dedbd3;font-family:var(--font-mono);font-size:11px}
 /* The lines the chart draws to what she is flown at, each in the ink it is drawn in. */
 .hh dl.hh-lines {display:grid;grid-template-columns:1fr;gap:3px;margin:0}
 .hh .hh-lines div {display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-left:8px;border-left:2px solid #c9b6ff}
 .hh .hh-lines div[data-line=Nearest] {border-left-color:#ffe08a}
-.hh .hh-lines div[data-line=Circles] {border-left-color:#5fb8d8}
-.hh .hh-lines dt {font:600 10px var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:#a9c4d8}
-.hh .hh-lines dd {margin:0;font:560 12.5px var(--font-mono);color:#eef7ff;text-align:right}
+.hh .hh-lines div[data-line=Circles] {border-left-color:#a7abb2}
+.hh .hh-lines dt {font:600 10px var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:#c2c0bb}
+.hh .hh-lines dd {margin:0;font:560 12.5px var(--font-mono);color:#f6f5f4;text-align:right}
 .sd[data-hud] .hh-go[data-kind=plot] {background:#3a2d0f;border-color:#ffd27a80;color:#ffe6ae}
 .sd[data-hud] .hh-go[data-kind=plot]:hover {background:#4a3912}
 .sd[data-hud] .hh-go {
   display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:4px 12px;width:100%;
-  border:1px solid #6fd8ffa0;border-radius:10px;background:#14506b;color:#effaff;font:620 14px var(--font-sans);text-align:left;
+  border:1px solid #cbc8c1a0;border-radius:10px;background:#43464e;color:#f8f8f6;font:620 14px var(--font-sans);text-align:left;
 }
-.sd[data-hud] .hh-go:not(:disabled):hover {background:#1a6586}
+.sd[data-hud] .hh-go:not(:disabled):hover {background:#565961}
 .sd[data-hud] .hh-go[data-kind=dock] {background:#12533f;border-color:#7dffc4a8}
 .sd[data-hud] .hh-go[data-kind=dock]:hover {background:#17694f}
 .sd[data-hud] .hh-go:disabled {opacity:.5}
-.sd[data-hud] :is(.hh-go,.hh-quote) small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-wrap:balance;text-transform:none;color:#c9e8f7}
+.sd[data-hud] :is(.hh-go,.hh-quote) small {margin-top:1px;font-size:10.5px;letter-spacing:.01em;text-wrap:balance;text-transform:none;color:#e4e2dd}
 
 /* The helm has the left of the view to itself. It reads her speed, and the
    story's orders move to its side. */
@@ -191,8 +191,8 @@
 .hh-review .hh-quote,.sd[data-hud] :is(.hh-review,.hh-confirm) button {
   min-height:46px;padding:4px 6px;font-size:13px;text-align:center;overflow-wrap:anywhere;
 }
-.hh-review .hh-quote {display:grid;align-content:center;color:#e8f6ff;font-weight:600}
-.sd[data-hud] .hh-confirm button:first-child {background:#142c41;color:#def3ff;border-radius:9px}
+.hh-review .hh-quote {display:grid;align-content:center;color:#f4f3f1;font-weight:600}
+.sd[data-hud] .hh-confirm button:first-child {background:#25282e;color:#f0efec;border-radius:9px}
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] .hh[data-contact]:not([data-more]) > :is(dl,.hh-go,.hh-verdict,.hh-hint:not([data-held])),
   .hh[data-contact]:not([data-more]) .hh-lines {display:none}

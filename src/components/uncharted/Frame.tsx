@@ -85,9 +85,9 @@ import './flow.css';
 
 /** The stations of the fan, left to right along its arc. Navigation sits beside Helm. */
 const stations: FanStation<BoardId | 'helm' | 'navigation'>[] = [
-  { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#85e6ff', icon: 'helm', shortcut: 'H' },
+  { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#d8d5ce', icon: 'helm', shortcut: 'H' },
   { key: 'navigation', label: 'Navigation', title: 'Plot a course', ink: '#87f0c4', icon: () => <Glyph name="compass" size={24} /> },
-  { key: 'ship', label: 'Ship', title: 'Ship status, papers, decks and equipment', ink: '#dcefff', icon: () => <Icon name="wren" size={24} /> },
+  { key: 'ship', label: 'Ship', title: 'Ship status, papers, decks and equipment', ink: '#edece8', icon: () => <Icon name="wren" size={24} /> },
   { key: 'crew', label: 'Crew', title: 'Officers, hands and wages', ink: '#c3abff', icon: () => <Icon name="crew" size={24} /> },
   { key: 'story', label: 'Story', title: 'The story so far', ink: '#ffd28a', icon: () => <Icon name="story" size={24} />, shortcut: 'M' },
 ];
@@ -922,11 +922,11 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const work = createMemo(() => !!town() || !!runsOf(game()).length || !!alongside(props.deck, false) || props.ui.board() === 'earn');
   /** The boards are one desk, and each carries the same switch at its head. Six names share it, so each says its word in six letters or so. */
   const tabs = (): { key: BoardId; name: string; word: string; ink?: string }[] => [
-    { key: 'port', name: 'Status', word: day(now()), ink: '#8fe3ff' },
+    { key: 'port', name: 'Status', word: day(now()), ink: '#d8d5cd' },
     ...(work() ? [{ key: 'earn' as const, name: 'Earn', word: runsOf(game()).length ? runsOf(game()).length + ' out' : 'Work', ink: '#87f0c4' }] : []),
     { key: 'jobs', name: 'Jobs', word: game().jobs.length ? game().jobs.length + ' held' : 'None', ink: game().jobs.length ? '#ffd277' : undefined },
     { key: 'ship', name: 'Ship', word: 'Hull ' + game().hull, ink: game().hull < s().hullPoints / 2 ? '#ff9274' : undefined },
-    ...(beltOpen() ? [{ key: 'belt' as const, name: 'Belt', word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#9fd8ff' }] : []),
+    ...(beltOpen() ? [{ key: 'belt' as const, name: 'Belt', word: warnings(game()).length ? 'Jumpers' : game().deeds.length ? game().deeds.length + ' held' : 'Survey', ink: warnings(game()).length ? '#ff9274' : '#d3d0c8' }] : []),
     { key: 'crew', name: 'Crew', word: game().crew.length + ' hands' },
     { key: 'ledger', name: 'Ledger', word: game().purse.toLocaleString('en-US') },
   ];

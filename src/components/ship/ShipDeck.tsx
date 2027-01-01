@@ -6508,7 +6508,7 @@ export function ShipDeck(props: {
     const picture = hunts();
     const lead = picture?.lead;
     return [
-      { key: 'operations', name: 'Operations', word: operationsWord(duties()), ink: '#8fe3ff', shortcut: 'G' },
+      { key: 'operations', name: 'Operations', word: operationsWord(duties()), ink: '#d8d5cd', shortcut: 'G' },
       { key: 'threats', name: 'Threats', word: condition.word, ink: condition.ink, shortcut: 'B' },
       {
         key: 'contracts',
@@ -6518,7 +6518,7 @@ export function ShipDeck(props: {
           : picture?.onOffer
             ? picture.onOffer + (picture.onOffer === 1 ? ' offer' : ' offers')
             : 'Quiet',
-        ink: lead ? '#ffd277' : picture?.onOffer ? '#7fe8ff' : undefined,
+        ink: lead ? '#ffd277' : picture?.onOffer ? '#d9d6ce' : undefined,
         shortcut: 'C',
       },
       { key: 'economy', name: 'Economy', word: cr(account(traffic(), session.mining).balance), shortcut: 'E' },

@@ -3,8 +3,21 @@
 
 export const IVORY = '#F5E9CE',
   GOLD = '#FFBE5C',
-  PALE = '#EFF5FC',
-  BLUE = '#8BE4FF';
+  SILVER = '#E9EAEC';
+
+/** The two metals of the letters, from the top of one to its foot: the light of a sky, a horizon, and the ground under it. */
+export const SILVER_PLATE = [
+    [0, '#FFFFFF'],
+    [0.47, '#D9DCE2'],
+    [0.53, '#A7ADB8'],
+    [1, '#F3F4F6'],
+  ] as const,
+  GOLD_PLATE = [
+    [0, '#FFF1CC'],
+    [0.47, '#FFC767'],
+    [0.53, '#DB8F2D'],
+    [1, '#FFDD9A'],
+  ] as const;
 
 /** The star, on a sheet of 244 by 172 whose top left corner is at -42, -9. */
 export const STAR = {
@@ -24,7 +37,8 @@ export const ORBITS = {
 
 /** The letters, on a sheet of 534 by 60. Each begins at a place along its word. */
 export const VOID = {
-  ink: PALE,
+  ink: SILVER,
+  plate: SILVER_PLATE,
   from: 0,
   scale: [0.8642, 0.875],
   letters: [
@@ -35,7 +49,8 @@ export const VOID = {
   ],
 } as const;
 export const MOGUL = {
-  ink: BLUE,
+  ink: GOLD,
+  plate: GOLD_PLATE,
   from: 229,
   scale: [0.8288, 0.875],
   letters: [

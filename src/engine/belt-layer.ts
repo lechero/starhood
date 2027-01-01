@@ -19,7 +19,7 @@ interface View {
 
 type Point = [number, number];
 type Project = (km: Vec3) => Point | null;
-const cyan = '#87eaff',
+const silver = '#dcd8d1',
   gold = '#ffbd69';
 const vesta = BELT_BODIES.find((b) => b.id === 'vesta')!;
 
@@ -195,7 +195,7 @@ export class BeltLayer {
       c.font = '550 11px "Geist Mono Variable",monospace';
       c.lineJoin = 'round';
       c.lineWidth = 5;
-      c.strokeStyle = '#06101f';
+      c.strokeStyle = '#0d0f13';
       c.strokeText(t, x, y);
       c.fillStyle = color;
       c.fillText(t, x, y);
@@ -211,12 +211,12 @@ export class BeltLayer {
       const [x, y] = base;
       const r = PULSE_RANGE * unit;
       c.setLineDash([3, 5]);
-      for (let i = 1; i <= 3; i++) ring(x, y, (r * i) / 3, '#80dff84d');
+      for (let i = 1; i <= 3; i++) ring(x, y, (r * i) / 3, '#d2cfc74d');
       c.setLineDash([]);
       for (let i = 0; i < 60; i++) {
         const a = (i * TAU) / 60;
         const radius = r - (i % 5 ? 4 : 10);
-        c.strokeStyle = '#93e1ff66';
+        c.strokeStyle = '#d7d4cc66';
         c.beginPath();
         c.moveTo(x + radius * Math.cos(a), y + radius * Math.sin(a));
         c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
@@ -225,10 +225,10 @@ export class BeltLayer {
       const wave = (real - this.start) / 1600;
       if (b && wave < 1 && !this.reduced) {
         c.globalAlpha = 1 - wave;
-        ring(x, y, r * wave, cyan, 2);
+        ring(x, y, r * wave, silver, 2);
         c.globalAlpha = 1;
       }
-      label(x, y - r + 28, '3 M km', cyan);
+      label(x, y - r + 28, '3 M km', silver);
     }
     if (v.course) {
       const course = v.course;
@@ -276,14 +276,14 @@ export class BeltLayer {
         const radius = here ? Math.min(115, width * 0.13, height * 0.24) : selected ? 11 : 8;
         const installed = b.outposts?.some((s) => s.batch === b.batch && s.index === rock.index);
         const color = installed
-          ? cyan
+          ? silver
           : !rock.left
-            ? '#909fb2'
+            ? '#9b9da1'
             : protectedAt(rock, time)
-              ? cyan
+              ? silver
               : selected
                 ? gold
-                : '#c8d6e5';
+                : '#d5d4d1';
         this.hits.push({ index: rock.index, x, y });
         c.save();
         c.translate(x, y);
@@ -338,7 +338,7 @@ export class BeltLayer {
             }
             c.shadowBlur = 0;
           }
-          label(hullX, d * 0.58, beam ? 'EXTRACTING' : 'STANDBY', beam ? gold : cyan);
+          label(hullX, d * 0.58, beam ? 'EXTRACTING' : 'STANDBY', beam ? gold : silver);
         }
         if (selected) {
           c.setLineDash([6, 4]);
@@ -369,7 +369,7 @@ export class BeltLayer {
           : forward.position,
       );
       if (p && q) {
-        ring(...p, 22, cyan);
+        ring(...p, 22, silver);
         paintHull(
           c,
           { hull: 'Prospector', load: run?.tonnes ?? 0 },

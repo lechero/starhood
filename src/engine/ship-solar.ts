@@ -356,7 +356,7 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   ctx.fillRect(centre.x - halfW, (centre.y - halfH) / squash, halfW * 2, (halfH * 2) / squash);
   ctx.restore();
   for (let layer = 0; layer < 3; layer++) {
-    ctx.fillStyle = ['#b2c2d53b', '#c4bcb567', '#f7d8ac9c'][layer];
+    ctx.fillStyle = ['#c2c0bc3b', '#c4bcb567', '#f7d8ac9c'][layer];
     ctx.beginPath();
     for (let i = 0; i < particles.length; i += 3) {
       const z = Math.abs(particles[i + 2]);
@@ -425,15 +425,15 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   if (i < 0) return;
   ctx.save();
   const end = c.samples.at(-1)!.position;
-  ctx.strokeStyle = '#89ccf26b';
+  ctx.strokeStyle = '#c5c2ba6b';
   track(ctx, [...c.samples.slice(0, i).map((p) => p.position), s.state.position], frame);
   ctx.setLineDash([2, 4]);
   ctx.strokeStyle = '#ffd38ca8';
   track(ctx, c.targetPath.slice(i), frame);
   ctx.lineWidth = 1.8;
   ctx.setLineDash(s.planning ? [6, 4] : []);
-  ctx.strokeStyle = '#99f3ff';
-  ctx.shadowColor = '#36d1ff';
+  ctx.strokeStyle = '#e5e2da';
+  ctx.shadowColor = '#c1beb7';
   ctx.shadowBlur = 6;
   track(ctx, [s.state.position, ...c.samples.slice(i).map((p) => p.position)], frame);
   ctx.restore();
@@ -574,12 +574,12 @@ export function drawSolar(
     const d = p.size + 5;
     const hit = Math.max(frame.overview ? 14 : 32, d * 2);
     hits.push({ x: p.x, y: p.y, id: p.body.id, w: hit, h: hit });
-    if (p.body.id === target) circle(ctx, p, d, '#9deeff');
+    if (p.body.id === target) circle(ctx, p, d, '#e2dfd7');
   }
   for (const mark of frame.edges) {
     const { lead, bearing, next } = takeTurns(mark, target);
     edgeArrow(ctx, { ...mark, bearing }, lead.color);
-    if (lead.id === target) circle(ctx, mark, 13, '#9deeff');
+    if (lead.id === target) circle(ctx, mark, 13, '#e2dfd7');
     for (const id of next) hits.push({ x: mark.x, y: mark.y, id: chartKey(id), w: 30, h: 30 });
   }
   if (frame.overview && frame.sunShown) {
@@ -628,12 +628,12 @@ export function drawSolar(
         ctx.strokeStyle = color + 'aa';
         ctx.stroke();
       }
-      ctx.fillStyle = group ? '#0a2439ef' : '#060e19dc';
+      ctx.fillStyle = group ? '#1e2026ef' : '#0b0d0fdc';
       ctx.beginPath();
       ctx.roundRect(x - w / 2, y - h / 2, w, h, group ? 9 : 4);
       ctx.fill();
       if (group) {
-        ctx.strokeStyle = '#65d9ffac';
+        ctx.strokeStyle = '#cbc8c0ac';
         ctx.stroke();
       }
       ctx.textAlign = 'center';
@@ -641,7 +641,7 @@ export function drawSolar(
       ctx.fillStyle = color;
       ctx.fillText(name, x, y - (detail ? 7 : 0));
       if (detail) {
-        ctx.fillStyle = group ? '#77ebff' : '#aec1d6';
+        ctx.fillStyle = group ? '#dad7cf' : '#c0beba';
         ctx.font = '10px "Geist Mono Variable",monospace';
         ctx.fillText(detail, x, y + 8);
       }
@@ -653,10 +653,10 @@ export function drawSolar(
     const a = Math.atan2(ship.y - fix.y, ship.x - fix.x);
     ctx.moveTo(fix.x + size * 0.32 * Math.cos(a), fix.y + size * 0.32 * Math.sin(a));
     ctx.lineTo(ship.x - size * 0.5 * Math.cos(a), ship.y - size * 0.5 * Math.sin(a));
-    ctx.strokeStyle = '#95ebffa0';
+    ctx.strokeStyle = '#dedbd3a0';
     ctx.stroke();
   }
-  ctx.strokeStyle = '#8de9ff';
+  ctx.strokeStyle = '#dcd9d1';
   const d = size * 0.56;
   for (const x of [-1, 1])
     for (const y of [-1, 1]) {
@@ -681,9 +681,9 @@ export function drawSolar(
     const [mark] = edgeMarks([{ ...arrival, km: 0 }], frame.clear, blocked.map(frame.view.screen), 12);
     if (mark) {
       const p = { x: mark.x + frame.view.centre.x, y: mark.y + frame.view.centre.y, bearing: mark.bearing };
-      edgeArrow(ctx, p, '#8beaff');
+      edgeArrow(ctx, p, '#dcd9d1');
       blocked.push({ ...p, w: 18, h: 18 });
-      if (labels) label(p, 10, 'Arrival', '#8beaff');
+      if (labels) label(p, 10, 'Arrival', '#dcd9d1');
     }
   } else if (berth && frame.boundary(berth) > 1 && !frame.overview) {
     const p = frame.edge(berth);
@@ -695,14 +695,14 @@ export function drawSolar(
     ctx.lineTo(-5, 5);
     ctx.lineTo(-5, -5);
     ctx.closePath();
-    ctx.fillStyle = '#8beaff';
+    ctx.fillStyle = '#dcd9d1';
     ctx.fill();
     ctx.restore();
-    if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#8beaff');
+    if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#dcd9d1');
   } else if (berth && (arrival || onChart(berth)) && !worlds.some((p) => Math.hypot(berth.x - p.x, berth.y - p.y) < p.size + 8)) {
-    circle(ctx, berth, 5, '#a2f6ff');
+    circle(ctx, berth, 5, '#e8e5dd');
     if (arrival) blocked.push({ ...berth, w: 14, h: 14 });
-    if (labels && (arrival || (!small && (!frame.overview || halfW >= 300)))) label(berth, 6, 'Arrival', '#a2f6ff');
+    if (labels && (arrival || (!small && (!frame.overview || halfW >= 300)))) label(berth, 6, 'Arrival', '#e8e5dd');
   }
   if (labels && frame.overview) {
     for (const p of worlds) {
@@ -710,7 +710,7 @@ export function drawSolar(
       // A fleet to be wary of says whose it is, in the ink of its standing.
       const wary = watched?.lines.get(p.body.id);
       const title = (wary?.text ?? p.ships + (p.ships === 1 ? ' ship' : ' ships')) + '  ›';
-      const color = wary?.color ?? '#ebfaff';
+      const color = wary?.color ?? '#f8f7f5';
       const id = 'fleet-at/' + p.body.id;
       // In a crowd the plate closes up to one line.
       if (!label(p, berthOf(p), p.body.name + ' orbit', color, title, id))
@@ -730,7 +730,7 @@ export function drawSolar(
       ship,
       frame.overview ? room / 2 : d,
       frame.view.follow?.name ?? own.name?.toUpperCase() ?? 'AURORA',
-      '#8beaff',
+      '#dcd9d1',
       frame.outside ? admiralRange(Math.hypot(...(frame.look ? subtract(s.state.position, frame.look.at) : s.state.position)), units) : '',
     );
   if (labels) {
