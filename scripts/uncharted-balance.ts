@@ -1,5 +1,5 @@
 // The money of Uncharted, played without a screen.
-//   node --import tsx scripts/uncharted-balance.ts [--legs] [--date=days] [--seeds=n]
+//   node --import tsx scripts/uncharted-balance.ts [--legs] [--date=days] [--seeds=n] [--only=names]
 //
 // Three captains fly the first three runs (Highport to the Moon, the Moon to
 // Mars, Mars to Ceres) and then work claims at Occator for a month. Every
@@ -7,11 +7,15 @@
 // and every crossing is laid by the real planner on the date. It prints the
 // purse over time, what the first deed cost and when its ore had paid for it,
 // and whether anybody was ever stuck. Replay the careful run with a working
-// stop on the Moon on exactly the same dates and seeds.
+// stop on the Moon on exactly the same dates and seeds. Direct skips Mars and
+// flies from Highport straight to Ceres: at once, and after a round trip to
+// the Moon (Moon+direct). By Mars is the same captain with the same mixed
+// cargo on the usual route, so that the two ways are compared and nothing else.
 //
 // `--legs` uses the quick estimate of a crossing instead of the planner.
 // `--date=400` starts 400 days after 26 Dec 2026. `--seeds=20` plays that
-// many saves and prints the middle one and the spread.
+// many saves and prints the middle one and the spread. `--only=direct,greedy`
+// plays those captains, so that several can be run side by side.
 import { jdFromUnixMs } from '../src/lib/astro/time';
 import { OPENING_PURSE } from '../src/lib/uncharted/money';
 import { portDues } from '../src/lib/uncharted/harbour';
@@ -31,15 +35,20 @@ const real: Fly = (game, from, to, fuelKg, drive) => {
   return typeof course === 'string' ? course : { days: (course.arrival - course.departure) / DAY, fuelKg: course.fuelUsed };
 };
 const fly = process.argv.includes('--legs') ? byLegs : real;
-const route: TownId[] = ['shackleton', 'phobos-yard', 'occator'];
+const names = ['careful', 'fleet', 'greedy', 'careless', 'by mars', 'direct', 'moon+direct'] as const;
+type Name = (typeof names)[number];
+const only = flag('only')?.split(',');
+/** The ports of the table, in its order, and the way each captain takes through them. */
+const ports: TownId[] = ['shackleton', 'phobos-yard', 'occator'];
+const routes: Partial<Record<Name, TownId[]>> = { direct: ['occator'], 'moon+direct': ['shackleton', 'highport', 'occator'] };
 // Days worked at the claims: a month, or `--stay=days` to see further.
 const MONTH = Number(flag('stay') ?? 30);
 
 interface Played {
   seed: number;
-  /** The purse at the berth of each port of the route, after the hand-over. */
-  ports: number[];
-  days: number[];
+  /** The purse at the berth of each port of the table, after the hand-over, and the day. Left out where she did not call. */
+  ports: (number | undefined)[];
+  days: (number | undefined)[];
   met: string[];
   month: number[];
   deed?: Dig['deed'];
@@ -52,9 +61,9 @@ interface Played {
   /** The purse she began with. */
   start: number;
 }
-function play(captain: Captain, seed: number, fleet: boolean): Played {
+function play(captain: Captain, seed: number, fleet: boolean, route = ports): Played {
   let ship: Ship = begin(seed, START);
-  const out: Played = { seed, ports: [], days: [], met: [], month: [], stuck: [], start: ship.game.purse };
+  const out: Played = { seed, ports: ports.map(() => undefined), days: ports.map(() => undefined), met: [], month: [], stuck: [], start: ship.game.purse };
   for (const to of route) {
     if (fleet && ship.game.call?.town === 'shackleton') {
       const stop = workOrbit(ship);
@@ -79,8 +88,11 @@ function play(captain: Captain, seed: number, fleet: boolean): Played {
       break;
     }
     if (run.met) out.met.push(run.met);
-    out.ports.push(ship.game.purse);
-    out.days.push(Math.round(ship.game.at / DAY));
+    const column = ports.indexOf(to);
+    if (column >= 0) {
+      out.ports[column] = ship.game.purse;
+      out.days[column] = Math.round(ship.game.at / DAY);
+    }
   }
   if (!out.stuck.length) {
     out.spendable = ship.game.purse - portDues(ship.game);
@@ -100,11 +112,14 @@ console.log('Uncharted balance. Start ' + new Date((START - 2440587.5) * 8640000
 console.log('Median credits after each hand-over, then at Occator. Claim payback counts ore sales less digging wages. Fleet repeats Careful with a working stop at the Moon.\n');
 console.log('captain    start    Moon     Mars    Ceres   +5 d   +10 d   +15 d   +20 d   +25 d   +30 d   days to Ceres   deed paid back   met a raider   stuck');
 let baseline: Played[] = [];
-for (const name of ['careful', 'fleet', 'greedy', 'careless'] as const) {
+for (const name of names) {
+  if (only && !only.includes(name)) continue;
   const fleet = name === 'fleet';
-  const captain = fleet ? captains.careful : captains[name];
-  const runs = Array.from({ length: SEEDS }, (_, i) => play(captain, 11 + i * 101, fleet));
+  const captain = fleet ? captains.careful : name === 'moon+direct' ? { ...captains.direct, name: 'Moon+dir.' } : name === 'by mars' ? { ...captains.direct, name: 'By Mars' } : captains[name];
+  const fleetOf = (fleet: boolean) => Array.from({ length: SEEDS }, (_, i) => play(captain, 11 + i * 101, fleet, routes[name]));
+  const runs = fleetOf(fleet);
   if (name === 'careful') baseline = runs;
+  else if (fleet && !baseline.length) baseline = fleetOf(false);
   const col = (pick: (p: Played) => number | undefined) => {
     const values = runs.map(pick).filter((v): v is number => v !== undefined);
     return values.length ? middle(values) : undefined;
@@ -120,7 +135,7 @@ for (const name of ['careful', 'fleet', 'greedy', 'careless'] as const) {
       (back.length ? 'day ' + middle(back) + ' (' + back.length + ' of ' + runs.length + ')' : 'not in the month').padEnd(17) +
       (runs.filter((p) => p.met.length).length + ' of ' + runs.length).padEnd(15) + (stuck.length ? stuck.length + ': ' + stuck[0].stuck[0] : 'never'),
   );
-  const ceres = runs.map((p) => p.ports[2]).filter((v) => v !== undefined);
+  const ceres = runs.map((p) => p.ports[2]).filter((v): v is number => v !== undefined);
   if (!ceres.length) continue;
   const third = runs.filter((p) => p.third !== undefined);
   console.log('          Ceres after berth and wages ' + cr(col((p) => p.spendable)).trim() +
@@ -144,8 +159,7 @@ for (const name of ['careful', 'fleet', 'greedy', 'careless'] as const) {
   const on = (p: Played, day: number) => {
     const ceres = p.days[2];
     if (ceres !== undefined && day > ceres && p.month.length) return p.month[Math.min(p.month.length, day - ceres) - 1];
-    const calls = p.days.filter((d) => d <= day).length;
-    return calls ? p.ports[calls - 1] : p.start;
+    return p.ports.findLast((_, i) => p.days[i] !== undefined && p.days[i]! <= day) ?? p.start;
   };
   console.log(
     '          tiers 1, 2 and 3 within reach of the purse · day 30: ' + reach(col((p) => on(p, 30)) ?? 0) +

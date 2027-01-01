@@ -78,6 +78,12 @@ export function leg(from: string, to: string, jd: number, drive = 1): Leg {
   return found;
 }
 
+/** Only the days of such a crossing. A search over years asks for hundreds of dates, and this needs one look at the worlds for each. */
+export function daysOn(from: string, to: string, jd: number, drive = 1) {
+  if (from === to || !charted(from) || !charted(to)) return 0;
+  return transferDuration(gap(place(to, jd), place(from, jd)), drive) / 86_400;
+}
+
 /** The two burns, in km/s, of a crossing that has to be over in this many seconds, for a ship casting off on this
  * Julian date. Both worlds move meanwhile. Nothing when an engine this strong cannot do it in the time. */
 export function paced(from: string, to: string, jd: number, seconds: number, drive: number): number | undefined {

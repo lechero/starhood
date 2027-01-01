@@ -50,6 +50,22 @@ describe('the save', () => {
     game = kept(ok(sell(game, 'shackleton', 'machinery', 1)));
     expect(game.jobs).toEqual([]);
   });
+  it('opens a save from before electronics were traded, and keeps them in one from after', () => {
+    const before = JSON.parse(JSON.stringify(seePrices(tick(newGame(3), at(0, 'earth', 'parked', 1, 400)), 'highport')));
+    const strip = (o: unknown): void => {
+      if (!o || typeof o !== 'object') return;
+      for (const key of Object.keys(o)) {
+        if (key === 'electronics') Reflect.deleteProperty(o, key);
+        else strip((o as Record<string, unknown>)[key]);
+      }
+    };
+    strip(before);
+    expect(JSON.stringify(before)).not.toContain('electronics');
+    const opened = readGame(before)!;
+    expect(opened).toEqual(before);
+    const laden = kept(ok(buy(opened, 'highport', 'electronics', 2)));
+    expect(laden.hold.find((l) => l.goods === 'electronics')).toMatchObject({ pods: 2 });
+  });
   it('refuses a slice that is not a game', () => {
     expect(readGame({ ...newGame(1), purse: -5 })).toBeUndefined();
     expect(readGame('nonsense')).toBeUndefined();

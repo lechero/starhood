@@ -14,6 +14,7 @@ import { isRock, regions, rockOf, surelySolid, type RegionId } from './rocks';
 import { cutting, hasRoom, kitPods, missing, RIG, rooms, type Kit } from './rooms';
 import { portStop, type PortStop } from './port-clock';
 import { stockUp } from './shakedown';
+import { wares } from './straight-run';
 import { barren, bestSpots, dronesOut, groundMap, onVein, sound } from './soundings';
 import { signs } from './rock-veins';
 import { placeName, towns, townOn } from './towns';
@@ -87,6 +88,8 @@ export function doStep(game: Game, step: Step): Did {
     default: return cutRoom(game, id, step.move);
   }
 }
+/** What a captain brings out to sell. A base needs some of it later on, so this is for the chapters before. */
+const tradeGoods: GoodsId[] = ['electronics', 'optics', 'food', 'machinery', 'filters', 'cells'];
 const counters: PlaceId[] = ['harbour', 'jobs', 'exchange', 'yard', 'claims'];
 /** The step as the counter she stands at should say it. */
 export function shoreSay(step: Step | undefined, place: PlaceId | undefined): ShoreAdvice | undefined {
@@ -113,7 +116,8 @@ function arrived(game: Game): Step | undefined {
   const paid = game.call!.berthPaid;
   const dues = paid ? portDues(game) : berthFee(game, here);
   if (paid && dues < wagesPerDay(game) * 7) return;
-  if (dues > game.purse) return earn(game, dues, paid ? 'wages' : 'docking fees');
+  // A captain who put her last credits in the cargo has the money in the hold.
+  if (dues > game.purse) return (game.story!.chapter < 7 ? sale(game, tradeGoods, 'That pays what we owe here, and more.') : undefined) ?? earn(game, dues, paid ? 'wages' : 'docking fees');
   return {
     at: 'harbour', pick: 'bill',
     text: paid ? 'Choose “Crew wages” to pay the ' + cr(dues) + ' we owe.' : 'Choose “Docking fees”, Captain. Then the port is ours.',
@@ -176,7 +180,7 @@ export function crossingBill(game: Game, from: 'phobos-yard' | 'occator', to: 'p
 /** Pip at Phobos Yard, from the berth to the course for Ceres. */
 export function phobosYardAdvice(game: Game, place: PlaceId | undefined, fuelKg: number, offers: () => Offer[]): ShoreAdvice | undefined {
   if (!told(game, 3, 4) || game.call?.town !== 'phobos-yard' || (place && !counters.includes(place))) return;
-  const first = arrived(game) ?? sale(game, ['propellant'], 'It’s what we brought it for.');
+  const first = arrived(game) ?? sale(game, ['propellant', ...wares(game, 'phobos-yard').map((row) => row.goods)], 'It’s what we brought it for.');
   if (first) return shoreSay(first, place);
   const bill = crossingBill(game, 'phobos-yard', 'occator', fuelKg);
   const spare = game.purse - bill;
@@ -490,7 +494,7 @@ function keepStore(game: Game): Step | undefined {
 export function ceresStep(game: Game): Step | undefined {
   if (!told(game, 4, 8) || game.call?.town !== 'occator') return;
   if (game.story!.chapter === 8) return keepStore(game) ?? grow(game);
-  const first = arrived(game) ?? (game.story!.chapter < 7 ? sale(game, ['food', 'machinery', 'filters', 'cells'], 'Everything is dear out here.') : undefined);
+  const first = arrived(game) ?? (game.story!.chapter < 7 ? sale(game, tradeGoods, 'Everything is dear out here.') : undefined);
   if (first) return first;
   if (game.story!.chapter === 7) return settle(game);
   if (game.story!.chapter === 6) return prospect(game);

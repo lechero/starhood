@@ -89,6 +89,7 @@ const counters: Record<Door, (game: Game, port: Port) => RingItem[]> = {
     return [
       { key: 'buy', label: 'Buy', note: count(town.sells.length, 'good'), title: 'Buy cargo · ' + count(town.sells.length, 'good') + ' for sale', icon: 'pod', lamp: '#6bffc1', thing: freightOf(town.sells[0]).small },
       { key: 'sell', label: 'Sell', note: pods ? count(pods, 'pod') : 'None aboard', title: 'Sell cargo · ' + (pods ? count(pods, 'pod') + ' of ours they want' : 'Nothing of ours they want'), icon: 'purse', lamp: '#ffd974', thing: freightOf(own[0] ?? town.wants[0]).small, waits: !!pods },
+      { key: 'runs', label: 'Runs', note: 'Port by port', title: 'Runs with our own cargo · What each port in reach would leave us', icon: 'route', lamp: '#ffb170', thing: propOf('pods').small },
       { key: 'prices', label: 'Prices', note: 'Every port', title: 'What every port pays', icon: 'ledger', lamp: '#d8d5cd', thing: propOf('notice-stand').small },
     ];
   },

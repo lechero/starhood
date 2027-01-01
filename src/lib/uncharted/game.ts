@@ -19,7 +19,7 @@ import { settleOutposts, tugDue } from './outposts';
 import { errandName, settleErrands } from './prospecting';
 import { dronesHome, dronesOut, settleDrones } from './soundings';
 import { moorPartners, partnersCastOff, partnersDue } from './partners';
-import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider } from './raiders';
+import { LIMP_HULL, TOW_FEE, clearLane, drawMeeting, payToll, storyRaider, trailWords } from './raiders';
 import { beginHunt, endAtPort, playHunt, STEP as HUNT_STEP } from './hunt';
 import { engineHeat } from './thermal';
 import { HEAD_KG, POD_KG, magpie, shuttles } from './ship';
@@ -205,6 +205,9 @@ export function courseWarning(game: Game, ask: CourseAsk): string | undefined {
       '. On short rations every skill counts one lower.';
   const waiting = game.jobs.filter((j) => !j.loaded && j.from === game.call?.town);
   if (waiting.length) return waiting[0].title + ' is taken and not loaded. It is still on the quay.';
+  const from = townOn(ask.from)?.id, to = townOn(ask.to)?.id;
+  // Said on the way out. Whoever turns for home knows what is out there.
+  if (from && to && towns[to].au > towns[from].au) return trailWords(game, from, to);
 }
 
 /** Pay the crew what the purse allows. What is left stays owed. */
@@ -415,7 +418,7 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
     const paid = payToll(next);
     if ('game' in paid) next = note(paid.game, say.log('unanswered', { what: paid.say }));
   }
-  return receiveHail(advanceStory(next), facts.phase);
+  return receiveHail(advanceStory(next, inPort ? undefined : facts.transfer?.target), facts.phase);
 }
 
 /** Answer the liner: a fee now, or a favour owed. */

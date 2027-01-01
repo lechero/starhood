@@ -54,7 +54,8 @@ describe('U13: the story', () => {
     // Why 100: a card is read aloud at 150 words a minute, and 40 seconds of that is 100 words.
     // A card that grows past it is cut, not read faster.
     const ALOUD_WORDS = 100;
-    for (const chapter of chapters) expect(words(chapter.card), 'chapter ' + chapter.n + ': ' + chapter.title).toBeLessThanOrEqual(ALOUD_WORDS);
+    for (const chapter of chapters) for (const card of [chapter.card, ...(chapter.other ? [chapter.other.card] : [])])
+      expect(words(card), 'chapter ' + chapter.n + ': ' + chapter.title).toBeLessThanOrEqual(ALOUD_WORDS);
     // The ending is read the same way, so it keeps to the same length.
     expect(words(ending(lying('occator')).text)).toBeLessThanOrEqual(ALOUD_WORDS);
   });
@@ -89,6 +90,51 @@ describe('U13: the story', () => {
     expect(orders(at3).find((o) => o.id === 'mars-cargo')).toMatchObject({ done: false, skipped: true });
     const flown = advanceStory(cameAboard(wentAshore(at3)));
     expect(chapterOf(flown)?.n).toBe(4);
+  });
+  it('goes on with the crossing when she flies straight to Ceres: nothing is asked of the Moon or Mars', () => {
+    const start = advanceStory(wentAshore(readCard(lying('highport'))));
+    expect(chapterOf(start)?.n).toBe(1);
+    const course = { planned: false, target: 'ceres' } as never;
+    const away = tick(ok(payBerth(start)), { ...facts(start.at + 600, 'earth', 'accelerating'), transfer: course });
+    expect(chapterOf(away)).toMatchObject({ n: 4, where: 'Straight to Ceres', card: expect.stringMatching(/straight past Mars/) });
+    expect(words(chapterOf(away)!.card)).toBeLessThanOrEqual(75);
+    // One page turned in the log, not three, and nothing ticked that she did not do.
+    expect(away.log.filter((l) => /^Chapter \d/.test(l.text)).map((l) => l.text)).toEqual(['Chapter 4: The long leg.']);
+    expect(away.story!.done).not.toContain('2:reach-moon');
+    expect(away.story!.done).not.toContain('3:reach-mars');
+    expect(orders(away).filter((o) => !o.skipped).map((o) => o.id)).toEqual(['shadow', 'reach-ceres']);
+    const there = sailTo(away, 'occator', 44, 2.8);
+    expect(chapterOf(there)?.n).toBe(5);
+    // And a save keeps it.
+    expect(readGame(JSON.parse(JSON.stringify(there)))!.story).toEqual(there.story);
+  });
+  it('goes straight on to Mars when she leaves out the Moon', () => {
+    const start = advanceStory(wentAshore(readCard(lying('highport'))));
+    const away = tick(ok(payBerth(start)), { ...facts(start.at + 600, 'earth', 'accelerating'), transfer: { planned: false, target: 'mars' } as never });
+    expect(chapterOf(away)).toMatchObject({ n: 3, where: 'Earth to Mars', card: expect.stringMatching(/left the Moon for later/) });
+    expect(words(chapterOf(away)!.card)).toBeLessThanOrEqual(75);
+    const there = sailTo(away, 'phobos-yard', 25, 1.5);
+    expect(orders(there).filter((o) => !o.done && !o.skipped).map((o) => o.id)).toEqual(['shuttle']);
+    expect(chapterOf(advanceStory(cameAboard(wentAshore(there))))).toMatchObject({ n: 4, where: 'Mars to Ceres' });
+  });
+  it('turns no page for a course that is only plotted, or for a trip to the Moon', () => {
+    const start = advanceStory(wentAshore(readCard(lying('highport'))));
+    expect(chapterOf(tick(start, { ...facts(start.at + 600, 'earth', 'parked'), transfer: { planned: true, target: 'ceres' } as never }))?.n).toBe(1);
+    const moon = tick(ok(payBerth(start)), { ...facts(start.at + 600, 'earth', 'accelerating'), transfer: { planned: false, target: 'moon' } as never });
+    expect(chapterOf(moon)!.n).toBeLessThanOrEqual(2);
+  });
+  it('frees an old save that lay at Occator with the orders of the Moon or Mars still open', () => {
+    for (const chapter of [1, 2, 3, 4]) {
+      const at = lying('occator');
+      const old = { ...at, story: { chapter, done: [], began: 0, read: chapter, purse: 4_000 }, tally: { ...at.tally, visited: ['highport', 'occator'], casts: 1, ashore: 1, shuttleRuns: 1 } };
+      const game = readGame(JSON.parse(JSON.stringify(old)))!;
+      expect(chapterOf(advanceStory(game))?.n, 'from chapter ' + chapter).toBe(5);
+    }
+  });
+  it('tells the voyage by the Moon and Mars as it always was', () => {
+    const by = (town: 'shackleton' | 'phobos-yard', chapter: number, visited: string[]): Game => ({ ...lying(town), story: { chapter, done: [], began: 0, read: chapter, purse: 4_000 }, tally: { ...lying(town).tally, visited: visited as never } });
+    expect(chapterOf(by('shackleton', 3, ['highport', 'shackleton']))).toMatchObject({ where: 'The Moon to Mars', card: chapters[2].card });
+    expect(chapterOf(by('phobos-yard', 4, ['highport', 'shackleton', 'phobos-yard']))).toMatchObject({ where: 'Mars to Ceres', card: chapters[3].card });
   });
   it('credits Vesta at Rheasilvia Works and remembers visits made before she had a port', () => {
     const game: Game = { ...lying('occator'), story: { chapter: 8, done: [], began: 0, read: 8, purse: 4_000, script: 2 } };

@@ -13,6 +13,8 @@ export interface ShoreAdvice {
   pick?: string;
   /** Everything is done here: the port to plot a course to. */
   course?: TownId;
+  /** The port the one bill is for. With no job for the road the harbour office knows it from here alone. */
+  bound?: TownId;
   /** The port has work under way for us, and the clock can be moved on to the end of it. */
   skip?: boolean;
   /** The local shuttle runs, on the job board. */

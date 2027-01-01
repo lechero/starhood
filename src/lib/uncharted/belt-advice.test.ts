@@ -29,6 +29,12 @@ describe('Pip at Phobos Yard', () => {
     const job = board(lying('shackleton'), 'shackleton').find((o) => o.id === 'first-propellant')!;
     return { ...game, jobs: [{ ...job, taken: 0, loaded: true }], hold: stow([], 'propellant', job.pods, 0, job.id), taken: [job.id] };
   };
+  it('sells the electronics and machinery bought at Highport for the way by Mars', () => {
+    const laden = { ...paid(at(4, 'phobos-yard')), hold: stow([], 'electronics', 6, 3_600) };
+    expect(mars(laden)).toMatchObject({ door: 'exchange', text: expect.stringMatching(/6 pods of electronics to sell/) });
+    // The pods that came with the ship cost nothing, and Pip leaves those to the captain.
+    expect(mars({ ...laden, hold: stow([], 'machinery', 8, 0) })?.pick).not.toBe('machinery');
+  });
   it('starts with the freight, then the bills, wherever the captain goes first', () => {
     const game = freight(at(3, 'phobos-yard'));
     expect(mars(game)).toMatchObject({ door: 'jobs', text: expect.stringContaining('2,') });
@@ -54,6 +60,12 @@ describe('Pip at Phobos Yard', () => {
 });
 
 describe('Pip at Occator Exchange', () => {
+  it('sends a captain whose money is in the hold to the exchange, not to the job board', () => {
+    const laden = { ...at(5, 'occator', 0), hold: stow(stow([], 'electronics', 8, 4_800), 'food', 20, 1_700) };
+    expect(occatorAdvice(laden, undefined)).toMatchObject({ door: 'exchange', text: expect.stringMatching(/8 pods of electronics to sell/) });
+    expect(occatorAdvice(laden, 'exchange')).toMatchObject({ pick: 'electronics' });
+    expect(occatorAdvice({ ...laden, hold: [] }, undefined)).toMatchObject({ door: 'jobs' });
+  });
   it('finds a claim the purse can carry, then the drill, then the dig', () => {
     let game = paid(at(5, 'occator', 4_000));
     const claim = occatorAdvice(game, 'claims')!;

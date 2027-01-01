@@ -42,7 +42,7 @@ export const OWN_LEAST = 4;
 export const RUNNER_DAYS = 4;
 
 const kinds: Partial<Record<GoodsId, JointKind>> = {
-  food: 'relief', filters: 'relief', ice: 'relief', machinery: 'plant', cells: 'plant', ceramics: 'plant', optics: 'sealed', pgm: 'sealed', 'iron-nickel': 'sealed',
+  food: 'relief', filters: 'relief', ice: 'relief', machinery: 'plant', cells: 'plant', ceramics: 'plant', optics: 'sealed', electronics: 'sealed', pgm: 'sealed', 'iron-nickel': 'sealed',
 };
 const titles: Record<JointKind, (goods: string, to: string) => string> = {
   relief: (goods, to) => 'Relief for ' + to + ' · ' + goods,

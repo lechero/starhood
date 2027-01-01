@@ -157,10 +157,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   }
   /** What waits behind a door: a small mark on its button. */
   const waits = (p: Door) => workWaiting(game(), props.town, p, requests().orders.some(order => !order.hold), props.station?.key);
+  const tripTo = (port: TownId) => ({ to: towns[port].name, port, ...crossingSupplies(game(), props.town, port) });
   const crossing = createMemo(() => {
     if (place() !== 'harbour') return;
     const job = phobosFreight(game()) ?? game().jobs.find(j => j.loaded && j.to !== props.town) ?? game().jobs.find(j => j.to !== props.town);
-    if (job) return { to: towns[job.to].name, port: job.to, ...crossingSupplies(game(), props.town, job.to) };
+    if (job) return tripTo(job.to);
   });
   const matters = () => castOffHold(game()) ?? 'We’re cleared to leave. Check fuel and provisions before we go.';
   const offers = createMemo(() => board(game(), props.town, fuel()));
@@ -202,6 +203,11 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     // Nothing for us in this room: the next step in the port, the same as aboard.
     const away = asked();
     return away && away.door !== place() ? away : game().call && portStep(game(), room(), fuel(), offers);
+  });
+  /** With no job for the road the office stocks her for the port Pip means: a run with our own cargo. */
+  const voyage = createMemo(() => {
+    const port = advice()?.bound;
+    return crossing() ?? (place() === 'harbour' && port ? tripTo(port) : undefined);
   });
   function showJobs(view?: JobTab) {
     props.ui.setJobView(view);
@@ -483,7 +489,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
               {(station) => <Lounge deck={props.deck} ui={props.ui} station={station()} />}
             </Show>
             <Show when={place() === 'harbour'}>
-              <Harbour deck={props.deck} ui={props.ui} town={props.town} trip={crossing()} pick={advice()?.pick} />
+              <Harbour deck={props.deck} ui={props.ui} town={props.town} trip={voyage()} pick={advice()?.pick} />
             </Show>
 
             <Show when={place() === 'exchange'}>

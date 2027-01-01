@@ -6,10 +6,11 @@ import { credit, fightPoints, runPoints } from './crew';
 import { listPrice, ownPods, unstow, usedPods } from './goods';
 import { loaded } from './equipment';
 import { book, note } from './money';
+import { towns } from './towns';
 import { sheet } from './upgrades';
 import { settleOutposts } from './outposts';
 import { RAIDER_DAYS, abroad, raiders } from './raider-crews';
-import { cr, did, no, roll, dayOf, DAY, type Did, type Game, type GoodsId, type Meeting } from './types';
+import { cr, did, no, roll, dayOf, DAY, type Did, type Game, type GoodsId, type Meeting, type TownId } from './types';
 import { crewSay, say } from './words';
 
 // Raiders on the lane: run, fight or pay. A meeting can only happen outside
@@ -52,6 +53,19 @@ export const storyRaider = (game: Game, au: number) =>
   game.story?.chapter === 4 && game.tally.meetings === 0 && au > PATROLLED_AU + 0.15;
 export const laneRisk = (rate: number, exposedAU: number, protectedLane: boolean) =>
   1 - Math.exp(-rate * exposedAU / (protectedLane ? 3 : 1));
+/** The share of trips between two ports on which a raider picks up her trail, for the hold she has. The story's first one always comes. */
+export function trailRisk(game: Game, from: TownId, to: TownId) {
+  const out = Math.abs(Math.max(PATROLLED_AU, towns[to].au) - Math.max(PATROLLED_AU, towns[from].au));
+  if (!out) return 0;
+  const told = game.story && game.story.chapter <= 4 && !game.tally.meetings && !game.tally.visited.includes('occator') && towns[to].au > PATROLLED_AU;
+  return told ? 1 : laneRisk(meetingChance(game), out, false);
+}
+/** What is said of it before she leaves. Nothing for a trip the cutters watch over from end to end. */
+export function trailWords(game: Game, from: TownId, to: TownId) {
+  const risk = trailRisk(game, from, to);
+  if (!risk) return;
+  return 'Patrols stop at ' + PATROLLED_AU + ' AU. ' + (risk === 1 ? 'Expect a raider on our trail past it.' : 'Past it a raider finds our trail on ' + Math.max(1, Math.round(risk * 10)) + ' trips in 10.');
+}
 const beyond = (au: number) => Math.max(PATROLLED_AU, au);
 
 /** An exposed day on hot radiators adds the same risk as another 0.04 AU
