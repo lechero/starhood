@@ -126,6 +126,13 @@
       .sd-nav-head button,.ds-review {min-width:44px;min-height:44px}
     }
   }
+  /* A low window has no room for the rail between the tools and the planner. Two fingers still zoom, and the way back stays. */
+  @media (max-height:539px) {
+    .sd[data-hud]:has(> .uc-shortcuts):has(> .uc-course[data-expanded]) .am-zoom {
+      visibility:hidden;
+      .ad-back {visibility:visible}
+    }
+  }
   /* Two fingers still zoom behind the list. The rail would lie half under what we are doing. */
   .sd[data-hud][data-list]:has(> .uc-shortcuts) .am-zoom {visibility:hidden}
   /* What we are doing stands beside it, from the left edge. */
