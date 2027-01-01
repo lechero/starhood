@@ -39,7 +39,7 @@ button.uc-bv-mark:hover b {background:#24272ee6}
 
 .uc-bv-panel {
   --line:#d3d0c824;position:absolute;z-index:6;left:var(--edge-x,12px);top:calc(var(--edge-y,12px) + 76px);width:min(348px,calc(100% - 24px));
-  max-height:calc(100% - var(--edge-y,12px) - 76px - var(--under,119px));display:grid;grid-template-rows:auto minmax(0,1fr);
+  max-height:calc(100% - var(--edge-y,12px) - 76px - var(--under,119px));display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
   border:1px solid #c3c0b845;border-radius:16px;background:linear-gradient(160deg,#1f2127f5,#0e0f13f2 48%,#0f1013f7);color:#f7f6f4;font:500 14px/1.4 var(--font-sans);overflow:hidden;
   box-shadow:0 18px 50px #0009;
 }
@@ -49,6 +49,7 @@ button.uc-bv-mark:hover b {background:#24272ee6}
 @media (max-width:1180px) {.sd[data-belt] > .sb-hud {visibility:hidden}}
 .uc-bv-panel > .uc-head {padding:8px 8px 8px 14px}
 .uc-bv-panel > .uc-head button {width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;cursor:pointer}
+.uc-bv-panel > .uc-head p {white-space:normal}
 .uc-bv-panel > .uc-head .uc-bv-fold {display:none}
 .uc-bv-panel button:focus-visible {outline:2px solid #d8d5cd;outline-offset:1px}
 .uc-bv-body {overflow:auto;overscroll-behavior:contain;padding:12px 14px 14px;scrollbar-width:thin}
@@ -59,12 +60,14 @@ button.uc-bv-mark:hover b {background:#24272ee6}
 
 /* Where the window is low the panel goes down to the keys, and Pip stands beside it. */
 @media (max-height:720px) and (min-width:761px) {.uc-bv-panel {max-height:calc(100% - var(--edge-y,12px) - 76px - 84px);z-index:8}}
-/* On a phone the panel stands where Pip speaks. What he would say is on its keys. */
+/* On a phone the panel stands where Pip speaks, beside the rail and over the clock. What he would say is on its keys,
+   and its cross does what the key beside the rail would. */
 @media (max-width:760px) {
-  .sd[data-belt] .uc-bubble {display:none}
-  .uc-bv-panel {left:8px;right:8px;width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));max-height:44%}
+  .sd[data-belt] :is(.uc-bubble,.am-zoom .ad-back) {display:none}
+  .uc-bv-panel {left:8px;right:calc(var(--edge-x,12px) + 52px);width:auto;top:auto;bottom:calc(var(--foot,10px) + var(--leg-clear,108px));max-height:44%}
   .uc-bv-panel > .uc-head .uc-bv-fold {display:grid}
   .uc-bv-panel[data-folded] .uc-bv-body {display:none}
+  .uc-bv-round {gap:0}
   .uc-bv-round .bd {max-width:216px}
 }
 @media (prefers-reduced-motion:reduce) {.uc-bv {transition:none}}

@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { chapters } from '~/components/home/film/chapters';
 import { wayPictures } from './anchorages';
 import { callers } from './captains';
 import { faces, pipPortrait } from './faces';
@@ -23,6 +24,9 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
   ];
+  // The home page borrows most of its pictures from the game, and has a few of its own.
+  for (const file of chapters.flatMap(({ image }) => ['/uncharted/' + image + '.webp', '/uncharted/' + image + '-small.webp']))
+    if (!expected.includes(file)) expected.push(file);
   const actual = readdirSync('public/uncharted', { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.webp'))
     .map((name) => '/uncharted/' + name.replaceAll('\\', '/'));
