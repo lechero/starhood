@@ -283,8 +283,8 @@ export function HoldPage(props: PageProps & { work: boolean }) {
                 <li>
                   <img src={freightOf(lot.goods).small} alt="" width="48" height="48" loading="lazy" />
                   <span>
-                    <b>{goodsNames[lot.goods]}</b>
-                    <small>{lot.job ? 'For a job: not ours to sell' : lot.cost ? 'Ours · cost ' + cr(lot.cost) : 'Ours · dug'}</small>
+                    <b>{game().trials?.find((trial) => trial.id === lot.job)?.name ?? goodsNames[lot.goods]}</b>
+                    <small>{lot.job?.startsWith('trial/') ? 'An experiment: not ours to sell' : lot.job ? 'For a job: not ours to sell' : lot.cost ? 'Ours · cost ' + cr(lot.cost) : 'Ours · dug'}</small>
                     <small>{podWords(stowed()[i()] ?? [])}</small>
                   </span>
                   <strong>{lot.pods} {lot.pods === 1 ? 'pod' : 'pods'}</strong>

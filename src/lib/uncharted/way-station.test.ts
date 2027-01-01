@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lagrangePoints } from '../flight/lagrange';
 import { fuelMoney, mooredAt, ratesAt, spotName, wayOn, wayStation, wayStations } from './anchorages';
 import { castOffHold, courseHold, massOf, newGame, tick } from './game';
-import { wayRows } from './guide';
+import { hullRows, shelfRows, useRows, wayRows } from './guide';
 import { expensesAt } from './jobs';
 import { unchartedGame } from './profile';
 import { towns, USUAL_JD } from './towns';
@@ -160,10 +160,10 @@ describe('a course there', () => {
     expect(courseHold(game, { ...ask, to: 'jupiter' })).toContain('No port at Jupiter');
   });
   it('is priced at the buoy when she leaves from there', () => {
-    expect(ratesAt('earth-moon-l1')).toMatchObject({ fuelPerTonne: 54, provisionsPerHeadDay: 3 });
-    expect(ratesAt('earth')).toBe(towns.highport);
-    expect(ratesAt('jupiter')).toBeUndefined();
-    expect(expensesAt(ratesAt('earth-moon-l1')!, 2, 1000, 40, 3)).toEqual({ fuel: 54, wages: 80, provisions: 18 });
+    expect(ratesAt(start(), 'earth-moon-l1')).toMatchObject({ fuelPerTonne: 54, provisionsPerHeadDay: 3 });
+    expect(ratesAt(start(), 'earth')).toBe(towns.highport);
+    expect(ratesAt(start(), 'jupiter')).toBeUndefined();
+    expect(expensesAt(ratesAt(start(), 'earth-moon-l1')!, 2, 1000, 40, 3)).toEqual({ fuel: 54, wages: 80, provisions: 18 });
   });
   it('is described in the list of destinations', () => {
     expect(unchartedGame.place!(start(), 'earth-moon-l1')).toEqual({
@@ -173,7 +173,7 @@ describe('a course there', () => {
   });
 });
 
-it('is the table in the guide', () => {
+it('has its tables in the guide', () => {
   const guide = readFileSync('docs/UNCHARTED.md', 'utf8');
-  for (const row of wayRows()) expect(guide, row).toContain(row);
+  for (const row of [...wayRows(), ...shelfRows(), ...hullRows(), ...useRows()]) expect(guide, row).toContain(row);
 });

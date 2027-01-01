@@ -10,7 +10,9 @@ import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import { makePetrel } from './aurora/petrel';
 import { navy, type NavyId } from '../lib/world/navy';
+import { pointShipIds, pointShips, type PointShipId } from '../lib/world/point-ships';
 import { larkMetres, makeLark } from './uncharted/lark';
+import { pointShip } from './point-ships';
 import { navyGeometry } from './uncharted/navy-ships';
 import { makeWren, wrenMetres } from './uncharted/wren';
 import { explorerGeometry } from './aurora/fittings';
@@ -82,6 +84,18 @@ const grey = (id: NavyId): Finish & { unit: number } => ({
   gloss: id === 'barracuda' ? 0.6 : 0,
 });
 const isNavy = (model: Specimen): model is NavyId => model in navy;
+/** So are those of the balance points, and they have worked for a living: all but the ones with sashes. */
+const working = (id: PointShipId): Finish & { unit: number } => ({
+  metres: pointShips[id].metres,
+  unit: 1,
+  plated: 0.35,
+  open: 0.05,
+  worn: { watch: 0.1, trade: 0.3, raider: 0.6 }[pointShips[id].fleet],
+  relief: 0.4,
+  lamps: 0.1,
+  gloss: 0,
+});
+const isPointShip = (model: Specimen): model is PointShipId => model in pointShips;
 const boat = (metres: number) => ({ metres, unit: 1 / workboatMetresPerUnit });
 /** Length in meters, and how many modeling units go to a meter. */
 const sizes: Record<Exclude<Specimen, 'aurora'>, Finish & { unit: number }> = {
@@ -93,6 +107,7 @@ const sizes: Record<Exclude<Specimen, 'aurora'>, Finish & { unit: number }> = {
   decatur: grey('decatur'),
   barracuda: grey('barracuda'),
   yellowjacket: grey('yellowjacket'),
+  ...(Object.fromEntries(pointShipIds.map((id) => [id, working(id)])) as Record<PointShipId, Finish & { unit: number }>),
   Cutter: boat(60),
   Hauler: boat(150),
   Tug: boat(30),
@@ -121,6 +136,8 @@ function specimen(model: Specimen) {
     root.add(makeLark(skin).root);
   } else if (isNavy(model)) {
     root.add(new Mesh(navyGeometry(model), skin));
+  } else if (isPointShip(model)) {
+    root.add(new Mesh(pointShip(model, 'display').geometry, skin));
   } else {
     const geometry =
       model === 'aurora'

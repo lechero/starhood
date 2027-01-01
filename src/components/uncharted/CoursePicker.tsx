@@ -16,6 +16,7 @@ import { burnOf, leg } from '~/lib/uncharted/legs';
 import { portPictures } from '~/lib/uncharted/pictures';
 import { townOn } from '~/lib/uncharted/towns';
 import { DAY, type Game } from '~/lib/uncharted/types';
+import { awaits } from '~/lib/uncharted/old-ships';
 import { sheet } from '~/lib/uncharted/upgrades';
 import { openPlanner } from './CourseReview';
 import { stationPicture } from './course';
@@ -37,6 +38,9 @@ const groups = [
 ] as const satisfies readonly RingSide[];
 type Group = (typeof groups)[number]['key'];
 
+/** Why we have to be there, in full. */
+const waitsFor = { Job: 'We have a job there', Lab: 'An experiment of ours is for them', Ship: 'A ship of ours waits for an order' } as const;
+
 interface Row {
   id: string;
   name: string;
@@ -46,7 +50,8 @@ interface Row {
   port?: string;
   /** What is sold there, where it is a balance point. */
   way?: WayStation;
-  job: boolean;
+  /** Why we have to be there: a job, an experiment for its laboratory, or a ship of ours that waits for an order. */
+  job?: keyof typeof waitsFor;
   here?: boolean;
   trip?: Trip;
   /** Pip's reckoning while the planner is still at it. */
@@ -81,7 +86,7 @@ export function CoursePicker(props: CoursePickerProps) {
       world: town ? name : '',
       port: town && destination(town.id)?.stop,
       way: wayStation(id),
-      job: game().jobs.some((job) => !!town && job.to === town.id),
+      job: game().jobs.some((job) => !!town && job.to === town.id) ? 'Job' : awaits(game(), id),
       here: solved.here,
       trip: solved.trip,
       rough: solved.here ? undefined : rough(id),
@@ -109,10 +114,10 @@ export function CoursePicker(props: CoursePickerProps) {
     const cost = row.reason ? 'No way' : row.short ? 'Needs ' + (row.short < 1e4 ? tonnes(row.short) : Math.ceil(row.short / 1000) + ' t') : far ? 'Too far' : trip ? (row.trip ? '' : '~') + span(trip.seconds) : '';
     return {
       key: row.id, label: row.world || row.name, note: cost,
-      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.job && 'We have a job there', row.reason ?? cost].filter(Boolean).join(' · '),
-      icon: row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
+      title: [row.name, row.world, row.way && row.way.role + ', ' + row.way.fuelPerTonne + ' cr a tonne', row.job && waitsFor[row.job], row.reason ?? cost].filter(Boolean).join(' · '),
+      icon: row.job === 'Ship' ? 'hull' : row.job === 'Lab' ? 'lab' : row.job ? 'jobs' : row.port ? 'harbour' : row.way ? 'fuel' : 'expand', lamp: row.way?.point.color ?? (row.port ? '#ffd277' : '#c3abff'),
       ...(row.way ? { scene: stationPicture(destination(row.id)?.stop) ?? wayPicture(row.id) } : { globe: row.id }),
-      bare: !row.job, waits: row.job, dim: !!row.reason || !!row.short || far,
+      bare: !row.job, waits: !!row.job, dim: !!row.reason || !!row.short || far,
     };
   };
   const stopPod = (stop: Stop): RingItem => {
@@ -128,7 +133,9 @@ export function CoursePicker(props: CoursePickerProps) {
     const row = inside() ? rows().find((one) => one.id === inside()) : undefined;
     if (row) return { page: 'in ' + row.id, items: row.stops.map(stopPod) };
     if (group() === 'near') return { page: 'near', items: rows().filter((one) => one.here).flatMap((one) => one.stops.map(stopPod)) };
-    return { page: group(), items: rows().filter((one) => groupOf(one) === group()).map(rowPod) };
+    const all = rows().filter((one) => groupOf(one) === group());
+    // There are more way stations than the ring has seats: the ones that wait for us are on its first turn.
+    return { page: group(), items: (group() === 'way' ? [...all].sort((a, b) => Number(!!b.job) - Number(!!a.job)) : all).map(rowPod) };
   };
   // The planner solves the flights one by one, and sorts them as they come in. A pod
   // that is shown stays where it stands, under the finger that is on its way to it.
@@ -171,7 +178,7 @@ export function CoursePicker(props: CoursePickerProps) {
     const row = picked();
     if (!row) return 'Pick a place on the ring';
     if (!atPort()) return stop()?.about ?? (row.world || row.name);
-    return [row.world || (row.way ? row.way.role : 'No port'), row.job && 'We have a job there'].filter(Boolean).join(' · ');
+    return [row.world || (row.way ? row.way.role : 'No port'), row.job && waitsFor[row.job]].filter(Boolean).join(' · ');
   };
   const trouble = () => {
     const { needed, drive } = status();

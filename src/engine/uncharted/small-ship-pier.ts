@@ -1,5 +1,6 @@
 import { Group, MathUtils, Mesh, type BufferGeometry, type Vector3 } from 'three';
 import { TAU } from '../../lib/astro/constants';
+import { lagrangePoint } from '../../lib/flight/lagrange';
 import { facilityKey } from '../../lib/flight/ship-stations';
 import { classMetres } from '../../lib/fitting/class-frames';
 import { displayDesign, registry } from '../../lib/flight/registry';
@@ -17,6 +18,7 @@ import { stock, taken } from '../shelf';
 import type { Port } from '../ship-ports';
 import { StationKit, type P } from '../station-kit';
 import type { VisitorBerth } from '../../lib/uncharted/visitors';
+import { pointTraffic, trafficParts } from './point-traffic';
 import { pierLook, type PierLook } from './windfall-look';
 import { makeWren } from './wren';
 
@@ -145,6 +147,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         stock('Pier/' + name, build);
         yield;
       }
+      if (port) yield* trafficParts(port);
     },
     make(material) {
       const root = new Group();
@@ -154,7 +157,9 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         material,
       );
       const ships = new Group();
-      root.add(dock, ships);
+      // At a balance point there is more about: see point-rounds.ts.
+      const passing = pointTraffic();
+      root.add(dock, ships, passing.root);
       const paint = hullMaterial();
       // Every coat of paint is a shape of its own. One is made when a ship
       // that wears it first docks, and kept for the next.
@@ -241,12 +246,16 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
         lane('Yard tug', mite, 2, 685, 360, 206, -636),
         outerLane,
       ];
+      // These two lanes belong to the ships of point-rounds.ts at a balance point.
+      const workboats = lanes.slice(-2);
       let site: Port | undefined;
       let offset = 0;
       return {
         root,
         update(port, berth, elapsed) {
           ships.visible = elapsed !== undefined;
+          passing.update(port, elapsed);
+          for (const { path } of workboats) path.visible = !lagrangePoint(port.id);
           if (elapsed === undefined) return;
           moor(port);
           if (site?.id !== port.id || site.slot !== port.slot) {
@@ -275,6 +284,7 @@ export function smallShipPier(keel: number, halfBeam: number): StationPier {
           }
         },
         dispose() {
+          passing.dispose();
           dock.geometry.dispose();
           for (const geometry of coats.values()) geometry.dispose();
           shuttle.dispose();

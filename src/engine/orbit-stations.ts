@@ -69,7 +69,8 @@ function pointHull(design: Design, k: StationKit) {
       k.box(s * 16, y, 0, 11, 0.8, 12, glass, 0, 0.5);
     }
   };
-  if (!['roadstead', 'bunker', 'freeyard', 'torus', 'deepwatch', 'raft'].includes(design)) return false;
+  const large = ['roadstead', 'bunker', 'freeyard', 'torus', 'deepwatch', 'raft', 'collider', 'helios', 'sunfarm', 'shiplot', 'mothballs', 'hullworks'];
+  if (!large.includes(design)) return false;
   k.box(0, -13, 0, 5, 12, 5, steel);
   k.box(0, -9, 0, 6.5, 2, 6.5, lamp, 0, 0.9);
   if (design === 'roadstead') {
@@ -116,6 +117,61 @@ function pointHull(design: Design, k: StationKit) {
     k.lathe([0, 7, 0], 'y', [[1.6, 0, 0xffc65a, 0.4], [6, 0.7], [11, 2.4], [11, 1.4, steel, 0], [1.6, -1]], amber, { steps: 6 });
     k.tube([0, 8, 0], [0, 21, 0], 0.6, white, { sides: 4 });
     k.ball(0, 21, 0, 1.4, lamp, 1);
+  } else if (design === 'collider') {
+    k.hoop(17, -4, 1.3, 0x3f74b8, 0, 6);
+    ring(12, (a) => k.ball(17 * Math.cos(a), -4, 17 * Math.sin(a), 1.7, white, 0.3));
+    for (const a of [0, TAU / 6, TAU / 3]) k.box(0, -4, 0, 33, 1, 1, steel, a);
+    k.lathe([0, 8, 0], 'x', [[2, -11, lamp, 1], [5, -11, amber, 0.2], [9.5, -11, white, 0], [10.5, -10], [10.5, 10], [9.5, 11], [5, 11, amber, 0.2], [2, 11, lamp, 1], [0, 11]], white, { steps: 8, crease: 4 });
+    for (const x of [-6, 0, 6]) k.lathe([x, 8, 0], 'x', [[10.8, -1], [10.8, 1]], amber, { steps: 8 });
+    k.box(0, 8, 0, 42, 1.3, 1.3, 0x3f74b8);
+  } else if (design === 'helios' || design === 'sunfarm') {
+    // Two heads on a shaft, one over the other, both looking the same way.
+    k.box(0, 4, 0, 2, 26, 2, steel);
+    k.box(0, 6, 0, 2, 2, 46, steel);
+    for (const s of [-1, 1]) {
+      const z = s * 15;
+      if (design === 'sunfarm') {
+        k.lathe([0, 3, z], [0, -1, 0], [[0, 0, leaf, 0.35], [8, 0.6], [8.4, 0.8, 0xffcf5e, 0.3], [12.6, 3], [12.6, 2], [0, -1.4, steel, 0]], leaf, { steps: 21, crease: 4 });
+        k.ball(s * 7, -4, 0, 4.4, s > 0 ? 0x3c8fb0 : white);
+      } else if (s > 0) {
+        k.box(0, 2, z, 9, 11, 9, white);
+        k.lathe([0, -10, z], [0, -1, 0], [[0, 0, 0x05070b, 0.01], [8.4, 0], [9.2, 0.4, 0xffc65a, 0.6], [9.2, -0.6], [0, -0.8, steel, 0]], steel, { steps: 20 });
+      } else k.lathe([0, 3, z], [0, -1, 0], [[0, 0, 0xffc65a, 0.35], [10, 3.4], [10, 2.2, steel, 0], [0, -1]], amber, { steps: 8 });
+      if (design === 'helios') k.box(s * 8, -5, 0, 12, 9, 0.7, white);
+    }
+  } else if (design === 'shiplot' || design === 'mothballs') {
+    const old = design === 'mothballs';
+    const paint = old ? [0x9a9482, 0x84503b, 0x7c8489, 0xb9b4a4] : [0xc23b32, 0x3f7d68, 0xd8a53b, 0xb7643c];
+    if (!old) wings(-15);
+    k.box(0, 4, 0, 2, 28, 2, steel);
+    for (let i = 0; i < 4; i++) {
+      const y = -4 + i * 7.4;
+      k.box(0, y, 0, 38, 0.8, 1, steel);
+      for (let j = 0; j < 6; j++) {
+        const x = -16.5 + j * 6.6;
+        if ((i * 5 + j * 3) % 7 === 2) continue;
+        k.capsule([x, y, j % 2 ? 3 : -3], 'y', j % 3 ? 1.5 : 2, 5.4, paint[(i * 3 + j) % 4], { head: 0.7 });
+      }
+    }
+    if (old) k.capsule([0, 25, 0], 'x', 3, 34, 0xb9b4a4, { head: 1 });
+    else {
+      // The sign, and the string of lamps round the lot.
+      k.box(0, -8, 9, 27, 1, 6, 0x1e2c43);
+      k.box(0, -8.8, 9, 23, 0.6, 2.6, 0xffd873, 0, 1.2);
+      for (const s of [-1, 1]) k.box(0, -8.8, 9 + s * 3, 27, 0.6, 0.6, 0xff5448, 0, 1);
+    }
+  } else if (design === 'hullworks') {
+    wings(-15);
+    k.box(0, -4, 0, 17, 6, 9, 0x4a5b6a);
+    k.box(0, -4, 4.8, 10, 2, 0.5, amber, 0, 1.2);
+    for (let i = 0; i < 6; i++) {
+      const x = -19 + i * 7.6;
+      k.rail([[x, 1, -8], [x, 1, 8], [x, 17, 8], [x, 17, -8]], [1, 0, 0], 1.2, 1.2, i % 2 ? white : 0x86dcae, { closed: true });
+    }
+    k.capsule([-13, 9, 0], 'x', 4, 15, 0x84503b, { head: 0.5 });
+    k.capsule([14, 9, 0], 'x', 4, 15, white, { head: 0.5 });
+    k.box(14, 12.6, 0, 11, 1.8, 6, leaf, 0, 0.5);
+    for (const d of [-1, 1]) k.ball(d * 2.4, 9 + d, d * 2, 1.2, lamp, 1.4);
   } else {
     wings(-15);
     const paint = [0x9a5b41, white, 0xa88a52, 0x6f7d58, 0x8fb0c8, 0x7c4f63, steel];

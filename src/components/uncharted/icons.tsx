@@ -73,6 +73,8 @@ const drawn = {
   shield: 'M12 3l7 2.500v5.500c0 4.500-3 7.800-7 10-4-2.200-7-5.500-7-10V5.500L12 3ZM12 7.500v8M8.500 11.500h7',
   news: 'M4 5h13v14H6a2 2 0 0 1-2-2V5Zm13 4h3v8a2 2 0 0 1-2 2M7 8.500h7M7 12h7M7 15.500h4',
   echo: 'M2.500 12H7l1.800-5.500 3.200 12 2.600-9.500 1.600 3h5.300',
+  // A flask, half full.
+  lab: 'M9 3.500h6M10 3.500v6L5 18a1.700 1.700 0 0 0 1.500 2.500h11A1.700 1.700 0 0 0 19 18l-5-8.500v-6M7.500 14.500h9',
 } as const;
 /** Every icon of the page by name. A place of a town is its own name, so `claims`, `hold` and `cabins` are kept beside the short ones. */
 export const iconPaths = { ...drawn, claims: drawn.claim, hold: drawn.pod, cabins: drawn.cabin } as const;

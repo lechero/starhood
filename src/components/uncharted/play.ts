@@ -20,6 +20,7 @@ import { towns } from '~/lib/uncharted/towns';
 import { createPrefs } from './prefs';
 import type { JobTab } from './job-board';
 import type { RingKey } from './ring-options';
+import type { WayTab } from './way-tabs';
 import { dronesOut } from '~/lib/uncharted/soundings';
 import { placeIds, type Did, type Game, type PlaceId, type TownId } from '~/lib/uncharted/types';
 
@@ -79,6 +80,8 @@ export function createUi() {
   const [said, setSaid] = createSignal('');
   // The captain across the table in the Lounge, by id.
   const [guest, setGuest] = createSignal<string>();
+  // The page of a way station's board. Left open, it is what the place is known for.
+  const [wayPage, setWayPage] = createSignal<WayTab>();
   // What Pip or the chart points at: a site, a rock, a region, a pod of goods, a part.
   const [aim, setAim] = createSignal<string>();
   // The station of the fan that is open as a ring of its own.
@@ -287,6 +290,8 @@ export function createUi() {
     setSaid,
     guest,
     setGuest,
+    wayPage,
+    setWayPage,
   };
 }
 export type Ui = ReturnType<typeof createUi>;

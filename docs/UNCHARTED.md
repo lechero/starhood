@@ -560,30 +560,113 @@ Crew sign on at the first four ports only. Nobody is looking for a berth further
 
 ### Way stations at the Lagrange points
 
-There are places where the pull of a world and of what it circles balance, so that whatever is parked there keeps its place beside them. People have built on eight of them. Each has a ring of eight stations, in up to six designs: mooring fields, tank farms, yards, wheels, relays and towns made of old hulls.
+There are places where the pull of a world and of what it circles balance, so that whatever is parked there keeps its place beside them. People have built on thirteen of them. Each has a ring of eight stations, in up to twelve designs: mooring fields, tank farms, yards, wheels, relays, towns made of old hulls, a collider, observatories, a farm, used ships, a fleet laid up in rows, and a works that cuts them open.
 
 | Way station | Where | What it is | Fuel a tonne | Stores, a head a day | Repairs, a point | Refits |
 | --- | --- | --- | --- | --- | --- | --- |
 | Halfway | Earth–Moon L1 | filling station | 54 cr | 3 cr | no | no |
 | Magpie Bridge | Earth–Moon L2 | relay | 72 cr | 3 cr | no | no |
-| Dust Roads | Earth–Moon L4 | mooring field | 68 cr | 2 cr | no | no |
+| Carousel | Earth–Moon L3 | collider | 76 cr | 3 cr | no | no |
+| Dust Roads | Earth–Moon L4 | used ships | 68 cr | 2 cr | no | no |
 | O’Neill Yards | Earth–Moon L5 | shipyard | 74 cr | 3 cr | 7 cr | tier 2 |
+| Dayside | Sun–Earth L1 | sun observatory | 70 cr | 3 cr | no | no |
 | Cold Harbour | Sun–Earth L2 | tank farm | 46 cr | 3 cr | no | no |
+| Mothball Row | Sun–Earth L4 | old fleet | 84 cr | 4 cr | no | no |
+| Second Wind | Sun–Earth L5 | hull works | 72 cr | 3 cr | 6 cr | tier 2 |
+| Long Noon | Sun–Venus L4 | farm | 82 cr | 1 cr | no | no |
 | Eureka | Sun–Mars L5 | yard and tanks | 66 cr | 4 cr | 9 cr | tier 1 |
 | Greek Camp | Sun–Jupiter L4 | raft town | 118 cr | 6 cr | 11 cr | no |
 | Trojan Camp | Sun–Jupiter L5 | raft town | 112 cr | 6 cr | 11 cr | no |
 
-L1 is between the two bodies, L2 behind the smaller one. L4 runs 60 degrees ahead of it and L5 follows 60 degrees behind.
+L1 is between the two bodies, L2 behind the smaller one and L3 on the far side of the larger one. L4 runs 60 degrees ahead and L5 follows 60 degrees behind.
 
-**Navigation** shows them under **Fuel**, with the time and the fuel like any port. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
+**Navigation** shows them under **Fuel**, with the time and the fuel like any port. A pod with a flask is a place that waits for an experiment you carry, and one with a hull is where an old ship of yours waits for an order. Both stand first. On the chart they are small buoys in gimbal rings. Around Earth, zoom out until the Moon’s whole orbit is in view.
 
-Mooring is free, for as long as you like. Nobody lives there, so there is no market, no job board and no crew to hire. The board with the buoy’s name sells fuel and stores. While you are moored it is the one pod on the outer ring around the ship controls, and the **G** key opens it. A yard also mends the hull and fits upgrades up to its tier.
+Mooring is free, for as long as you like. Nobody lives there, so there is no job board and no crew to hire. The board with the buoy’s name opens on what the place is known for. While you are moored its pages are the pods on the outer ring around the ship controls, with a gold light where something of yours waits, and the **G** key opens the board. Its page **Supplies** sells fuel and stores. A yard also mends the hull and fits upgrades up to its tier.
 
 - **On the way.** You do not need fuel for the way back to fly to a point, only the money to buy it there.
-- **Fuel first.** The credits for the fuel to a port stay in the purse until the tank holds it. Pip counts with the port that takes the least. Stores, repairs and refits are paid from the rest.
+- **Fuel first.** The credits for the fuel to a port stay in the purse until the tank holds it. Pip counts with the port that takes the least. Everything else is paid from the rest.
 - **Nobody is left behind.** If the purse cannot pay for the way to a port, they fill the tank for what is in it. Wages that are owed do not hold the ship there either.
 - **Halfway and Magpie Bridge** have the Moon right between them. From one to the other, call at the Moon first if Navigation finds no way past it.
+- **Carousel** lies behind the Earth as the Moon sees it. A ship on her way to the Moon flies past the Earth first.
 - **The camps at Jupiter** are the far end of the map. Fuel is dear there and the next port is three to four months away. Fill the stores before you go.
+
+#### Who flies there
+
+Something always goes past the window. Each station has its own rounds, by what it is for, and nobody waits for you.
+
+| Ship | What she does | Length | Where to see her |
+| --- | --- | --- | --- |
+| Whistle | interceptor | 19 m | in twos and fours round every station |
+| Truncheon | heavy fighter | 31 m | where the Still Watch has a house, and at Jupiter |
+| Constable | patrol cutter | 92 m | on her beat at every station |
+| Bailiff | corvette | 168 m | at the first station of every point, and at Jupiter |
+| Turnkey | armed transport | 64 m | on the beat behind the cutter; close by at the camps and the rescue station |
+| Matron | rescue tender | 78 m | close by at every station; behind the cutter at the camps and the rescue station |
+| Errand | mail courier | 38 m | everywhere, for half a minute |
+| Dromedary | tanker | 260 m | at filling stations, terminals, foundries and camps |
+| Clydesdale | container ship | 310 m | at mooring fields, terminals and the farm |
+| Stork | heavy lifter | 150 m | at yards, hull works and laboratories |
+| Charabanc | passenger ferry | 120 m | at the wheel and the camps, and past anything worth a look |
+| Badger | heavy tug | 44 m | in pairs, with an old Mule between them |
+
+The **Still Watch** keeps the peace at the balance points, in cream and dark with an orange sash and a blue lamp. Its cutters also keep a beat between the stations of every point, so the chart shows police there. Raiders fly a **Pickpocket** of 70 m. None of these ships is for sale, and all of them have a page in the encyclopedia.
+
+#### A counter for a few goods
+
+Some of them trade. The price is the same for everybody, and it does not move. What moves is how much they have: so many pods, and the rest in ten days. An officer at Operations talks a little off.
+
+| Way station | Has (pods in ten days) | Wants (pods in ten days) |
+| --- | --- | --- |
+| Magpie Bridge | · | optics 246 (4), power cells 222 (4) |
+| Carousel | · | optics 262 (6), power cells 236 (6), platinum group 2,560 (2) |
+| Dayside | · | optics 254 (6), heat tiles 248 (6), air filters 190 (4) |
+| Second Wind | metals 84 (16) | machinery 318 (8), power cells 232 (6) |
+| Long Noon | food 44 (24), air filters 80 (8) | water ice 236 (12), hydrated ore 186 (8), basalt 94 (8) |
+
+Long Noon is a farm. Its two sunflowers, 1.6 km across with their petals, turn to keep their faces to the Sun, which never sets there and is almost twice as strong as on Earth. Food costs half of what Highport asks.
+
+#### The laboratories
+
+Magpie Bridge, Carousel, Dayside and Long Noon have a laboratory and no ship. Each has two experiments to be flown, and two others every 15 days.
+
+- **One is carried to another laboratory**, within the days it says. It is worth half when it comes late.
+- **One is kept aboard** for 20 to 50 days, and then any laboratory takes it. It takes up room in the hold and asks for nothing else, so take it along on a long run.
+- You can have three aboard. They are not yours to sell, and raiders do not want them. Any laboratory takes one back, without pay.
+- Every experiment that you hand in adds 5% to what the next one pays, up to 25%. After the fifth, they share their prize with you: 2,500 cr, once.
+
+Carousel is one machine. Its eight halls stand 45 degrees apart round the balance point, and the beam pipe runs through all of them in a ring of 136 km. Dayside watches the Sun. Cold Harbour has a small detector of its own, where it is cold for free.
+
+#### Old ships
+
+Two places sell ships that do not fly any more. Honest Ozan at Dust Roads has three at a time. The Receivers at Mothball Row have five, and ask a fifth less. There are others every 30 days.
+
+| Class | What she was | Length | As good as new | What can be made of her |
+| --- | --- | --- | --- | --- |
+| Mule | short-haul freighter | 90 m | 4,200 cr | freighter, laboratory |
+| Pelican | tanker | 120 m | 6,000 cr | fuel tender, greenhouse |
+| Starling | liner | 110 m | 5,200 cr | excursion liner, laboratory |
+| Ox | ore carrier | 210 m | 9,500 cr | freighter, greenhouse, floating dock |
+| Cathedral | colony transport | 420 m | 16,000 cr | habitat, floating dock, greenhouse |
+
+None is as good as new. **Sound** says how much of her is. A low number makes her cheaper to buy and dearer to rebuild.
+
+1. **Buy her.** Choose the works, and a tug takes her there. O’Neill Yards is near the Earth. Second Wind does the same work for 15% less.
+2. **Give the order** at the works when the tow is in, on the page **Works**. The price is for a Mule. A larger hull costs more by her size, and earns more by the same measure. You can also sell her there for the steel.
+3. **Leave.** They do not need you. The log says when she is done.
+4. **Collect** what she has earned at any port or way station, from **Purse** or when Pip offers it. Nothing is lost when you come late. A ship has paid for herself in three to five months. A platform takes six to eight, and does something for you besides.
+
+| Made into | The work, for a Mule | In the works | Earns a day, for a Mule | While one works for you |
+| --- | --- | --- | --- | --- |
+| Freighter | 3,200 cr | 12 days | 80 cr | · |
+| Fuel tender | 2,900 cr | 10 days | 62 cr | a quarter off our fuel at every way station |
+| Excursion liner | 4,400 cr | 16 days | 86 cr | · |
+| Greenhouse | 3,000 cr | 24 days | 44 cr | cheaper stores at every way station |
+| Laboratory | 3,800 cr | 28 days | 48 cr | experiments pay us half again |
+| Floating dock | 3,400 cr | 24 days | 42 cr | cheaper hull repairs at every way station |
+| Habitat | 5,200 cr | 40 days | 74 cr | · |
+
+Two of a kind do not double what they do for you. You can have papers for six ships. A dealer buys a working one back for 55% of all she has cost.
 
 ## Goods
 
@@ -981,8 +1064,14 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Her mass, tank, hold, drive and stores | `ship.ts` |
 | Ports, their fees, what they sell, the lanes their boards post for, their claims office | `towns.ts`: one row a port |
 | The Lagrange points: where they are, their names and colours | `src/lib/flight/lagrange.ts`: one row a point. The other pages do not have them |
-| What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules of its counter, `WayStation.tsx` the board |
-| How a way station looks | `src/engine/lagrange-modules.ts` for the six designs, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models |
+| What a way station is, what it sells and what Pip says there | `anchorages.ts`: one row a station. `way-station.ts` has the rules for fuel, stores and the slip, `WayStation.tsx` the board, `WayTrades.tsx` its other pages |
+| What a way station trades in, and the experiments | `anchorages.ts` has the goods with their prices. `way-trade.ts` has the rules of the counter, `labs.ts` the laboratories |
+| The old ships: classes, prices, what they can become and earn | `old-hulls.ts` has both tables. `old-ships.ts` has the rules, `fleet-news.ts` what the log says |
+| How a way station looks | `src/engine/lagrange-modules.ts` and `lagrange-works.ts` for the twelve designs, `old-hulls.ts` beside them for the old ships, `src/lib/flight/ship-stations.ts` for which stands where, `src/engine/balance-marker.ts` for the buoy on the chart. The pictures in `public/uncharted/way` are renders of these models |
+| The ships of the balance points | `src/lib/world/point-ships.ts` for their sizes, crews and names, `src/engine/point-ships` for the models, `src/data/starhood/points.ts` for their pages. After a change to a model run `node --import tsx scripts/silhouettes.ts` with her id |
+| Who flies round a way station, and where | `src/engine/uncharted/point-rounds.ts`: a list of stops for each, in meters round the station. `point-rounds.test.ts` checks that nobody hits the station, a berth or another lane. `point-traffic.ts` draws them, `src/engine/moored-ships.ts` those at their moorings |
+| The runs between the worlds | `roster` in `src/engine/harbour.ts`. A new ship goes last, or the others get another berth and another hour |
+| The great ring at Carousel | `src/engine/uncharted/loop-place.ts` for where it runs, `collider-loop.ts` for how it looks |
 | Prices and how far a sale moves them | `goods.ts` |
 | Captain portraits, rooms and dialogue | `captains.ts` |
 | Captain memory, trust and rank perks | `reputation.ts` |

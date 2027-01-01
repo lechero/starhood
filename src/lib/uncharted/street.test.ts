@@ -6,6 +6,7 @@ import { wayPictures } from './anchorages';
 import { callers } from './captains';
 import { faces, pipPortrait } from './faces';
 import { buy, goodsNames, quoteBuy, quoteSell, sell, stow } from './goods';
+import { hullPictures } from './old-hulls';
 import { portPictures } from './pictures';
 import { frames, framings, openLots, paintings, plateOn, solidOn, standing, streetOf } from './port-kit';
 import { decorations, exchangeNotice, marketCargo, serviceDetail } from './street';
@@ -23,6 +24,7 @@ it('names exactly the WebPs that ship, including arrival views and portraits', (
     ...paintings().flatMap((one) => [one.file, one.small]),
     ...wayPictures,
     ...captainPictures,
+    ...hullPictures,
     ...Object.values(portPictures).flatMap((one) => [one.file, one.small]),
     ...Object.values(faces).flatMap((one) => [one.file, one.round, ...(one.card ? [one.card] : [])]),
     ...deskPictures(),

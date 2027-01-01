@@ -1,0 +1,207 @@
+import type { Game } from './types';
+
+// The old ships that change hands at the balance points, and what the hull
+// works make of them. Plain tables: old-ships.ts has the rules, and
+// src/engine/old-hulls.ts draws them.
+
+export const hullIds = ['mule', 'pelican', 'starling', 'ox', 'cathedral'] as const;
+export type HullId = (typeof hullIds)[number];
+export const useIds = ['freighter', 'tanker', 'liner', 'greenhouse', 'laboratory', 'drydock', 'habitat'] as const;
+export type UseId = (typeof useIds)[number];
+
+export interface HullClass {
+  name: string;
+  /** What she was. */
+  was: string;
+  metres: number;
+  /** How much she holds, where a Mule is one. Work on her, a tow and what she earns go by it. */
+  size: number;
+  /** As good as new, which none of them is. */
+  price: number;
+  /** What can be made of her. */
+  uses: UseId[];
+  /** What the dealer says. One of them is true. */
+  lore: string[];
+}
+export const hullClasses: Record<HullId, HullClass> = {
+  mule: {
+    name: 'Mule',
+    was: 'short-haul freighter',
+    metres: 90,
+    size: 1,
+    price: 4_200,
+    uses: ['freighter', 'laboratory'],
+    lore: [
+      'Thirty years on the Moon run, and only ever late.',
+      'One careful owner, and then eleven more.',
+      'The dent is from a pier. The pier came off worse.',
+    ],
+  },
+  pelican: {
+    name: 'Pelican',
+    was: 'tanker',
+    metres: 120,
+    size: 1.3,
+    price: 6_000,
+    uses: ['tanker', 'greenhouse'],
+    lore: [
+      'She flew water, so the tanks are clean. Cleaner than the crew was.',
+      'Two spheres are new. Ask me which two.',
+      'Never leaked. Sweated a little.',
+    ],
+  },
+  starling: {
+    name: 'Starling',
+    was: 'liner',
+    metres: 110,
+    size: 1.15,
+    price: 5_200,
+    uses: ['liner', 'laboratory'],
+    lore: [
+      'The ballroom still has its chandelier. It hangs sideways.',
+      'A minister was sick in cabin nine.',
+      'Forty cabins, all with a view. Of each other, mostly.',
+    ],
+  },
+  ox: {
+    name: 'Ox',
+    was: 'ore carrier',
+    metres: 210,
+    size: 2,
+    price: 9_500,
+    uses: ['freighter', 'greenhouse', 'drydock'],
+    lore: [
+      'You could drop her on a rock. They did, twice.',
+      'There is still ore in the corners. I throw it in for free.',
+      'Ugly, I grant you. So is money in the bank.',
+    ],
+  },
+  cathedral: {
+    name: 'Cathedral',
+    was: 'colony transport',
+    metres: 420,
+    size: 3.4,
+    price: 16_000,
+    uses: ['habitat', 'drydock', 'greenhouse'],
+    lore: [
+      'She took nine hundred people to Mars and brought back their piano.',
+      'Nobody builds them like this any more. Nobody can afford to.',
+      'The echo in the main hall is included.',
+    ],
+  },
+};
+
+export interface Use {
+  name: string;
+  /** A ship flies a line with a crew of her own. A platform stays where it is put. */
+  platform: boolean;
+  /** Credits, a unit of size. */
+  price: number;
+  /** Days in the works, for a Mule. */
+  days: number;
+  /** Credits a day after wages and fuel, a unit of size. */
+  earns: number;
+  does: string;
+  /** What else it is good for, as long as one of them works for us. */
+  perk?: string;
+}
+export const uses: Record<UseId, Use> = {
+  freighter: {
+    name: 'Freighter',
+    platform: false,
+    price: 3_200,
+    days: 12,
+    earns: 80,
+    does: 'Flies freight on a line of her own, with a hired crew.',
+  },
+  tanker: {
+    name: 'Fuel tender',
+    platform: false,
+    price: 2_900,
+    days: 10,
+    earns: 62,
+    does: 'Carries fuel from the tank farms to the buoys.',
+    perk: 'A quarter off our fuel at every way station',
+  },
+  liner: {
+    name: 'Excursion liner',
+    platform: false,
+    price: 4_400,
+    days: 16,
+    earns: 86,
+    does: 'Shows people the Earth from behind the Moon, with lunch.',
+  },
+  greenhouse: {
+    name: 'Greenhouse',
+    platform: true,
+    price: 3_000,
+    days: 24,
+    earns: 44,
+    does: 'Glass in place of plates, and beans in place of ore.',
+    perk: 'Cheaper stores at every way station',
+  },
+  laboratory: {
+    name: 'Laboratory',
+    platform: true,
+    price: 3_800,
+    days: 28,
+    earns: 48,
+    does: 'Quiet rooms for people with grants.',
+    perk: 'Experiments pay us half again',
+  },
+  drydock: {
+    name: 'Floating dock',
+    platform: true,
+    price: 3_400,
+    days: 24,
+    earns: 42,
+    does: 'Her hold is opened at both ends, and smaller ships are mended inside.',
+    perk: 'Cheaper hull repairs at every way station',
+  },
+  habitat: {
+    name: 'Habitat',
+    platform: true,
+    price: 5_200,
+    days: 40,
+    earns: 74,
+    does: 'Flats, a school and a bakery, in what was a hold.',
+  },
+};
+
+/** Her picture as she is found, or as what she was made into. Both are drawn from the models. */
+export const hullPicture = (hull: HullId, use?: UseId) =>
+  '/uncharted/way/hull-' + hull + (use ? '-' + use : '') + '.webp';
+/** Every picture the boards of the dealers and the works show. */
+export const hullPictures = hullIds.flatMap((hull) => [
+  hullPicture(hull),
+  ...hullClasses[hull].uses.map((use) => hullPicture(hull, use)),
+]);
+
+/** A ship bought from a dealer, until she is sold or scrapped. */
+export interface OldShip {
+  id: string;
+  hull: HullId;
+  name: string;
+  /** How much of her was sound when she was bought, in percent. */
+  sound: number;
+  /** Everything she has cost us. */
+  cost: number;
+  /** The hull works she was towed to, and the second she gets there. */
+  works: string;
+  due: number;
+  /** What she is made into, and the second that is done. */
+  use?: UseId;
+  ready?: number;
+  /** What she earned is paid up to this second. */
+  paid?: number;
+}
+
+/** What she is made into, in a sentence: a freighter, an excursion liner. */
+export const madeInto = (use: UseId) => {
+  const name = uses[use].name.toLowerCase();
+  return (/^[aeiou]/.test(name) ? 'an ' : 'a ') + name;
+};
+export const working = (game: Pick<Game, 'at'>, ship: OldShip) => ship.ready !== undefined && ship.ready <= game.at;
+/** Whether something of this kind works for us by now. */
+export const have = (game: Pick<Game, 'at' | 'oldShips'>, use: UseId) =>
+  !!game.oldShips?.some((ship) => ship.use === use && working(game, ship));
