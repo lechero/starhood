@@ -76,7 +76,7 @@ describe('Norfolk, the harbor on the Ring', () => {
     const yard = navyYard(),
       { min, max } = boxOf(yard);
     expect(sound(yard)).toBe(true);
-    expect(triangles(yard)).toBeLessThan(42_000);
+    expect(triangles(yard)).toBeLessThan(52_000);
     expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(YARD.half);
     // Its floor is outside the wall of the band, and its quay no wider than that wall is tall.
     expect(HARBOR.y).toBeLessThan(-RING_DEEP / 2);

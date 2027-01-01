@@ -224,7 +224,9 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 | Great towers | One at each of the eight berths, under a saucer. A bridge leads from its foot to the station |
 | Beside a berth | It passes 3.45 km on the side of the Earth and 2.9 km to the north, so it arches over the station with the Earth behind, as in the painting |
 | The band | 300 m tall and 520 m deep, with a small tower every 10.5 km, and saucers and masts between them |
-| Flights | A ship that leaves a berth of the Earth takes an exit whose way is clear of the band, the great tower and the harbour, mostly the next one, 33 minutes later (`throughRing` in `src/lib/flight/clear-of-ring.ts`). An exit that the captain chose is kept. Before that 1 in 14 departures for Mars and 1 in 8 for the balance point behind it went through, and of more than 700 checked since then none does. A ship that comes home from a balance point has only one exit, so fewer than 1 in 100 of those still pass through the band |
+| Finished | 86 in 100. The rest is still being built, at 24 sites (below) |
+| Elevators | One at each berth, 5.3 km past the great tower: the Plumb Line (below) |
+| Flights | A ship that leaves a berth of the Earth takes an exit whose way is clear of the band, the great tower, the harbour, the elevator and the rafts of the building sites, mostly the next one, 33 minutes later (`throughRing` in `src/lib/flight/clear-of-ring.ts`). An exit that the captain chose is kept. Before that 1 in 14 departures for Mars and 1 in 8 for the balance point behind it went through, and of more than 700 checked since then none does. A ship that comes home from a balance point has only one exit, so fewer than 1 in 100 of those still pass through the band |
 
 **The launch yard.** A new captain starts at the yard, whose orbit lies in the ecliptic and not over the equator like the berths. Until the captain comes to another berth the Ring is drawn through the yard, and from then on through the berths. No course leads back to the yard, so nobody sees it change.
 
@@ -232,11 +234,32 @@ The Ring is the station in the painting at the foot of the homepage and in its f
 
 **Near and far.** The band is one shape from the berth to about 200 km, where it turns into a line with soft edges that never gets thinner than 2.2 pixels. What stands on it is drawn only as far as it can be seen: houses to 16 km, ribs and saucers to 21 km, small towers to 95 km. Each sinks into the band over the second half of that distance and is gone before it is left out, so nothing jumps. Tones run together before they get so thin that they would flicker. The Earth hides its far side, and in the shadow of the Earth only the windows and the Navy's lamps are left.
 
+**Still being built.** The sites are listed in `ring-sites.ts`, counted in joints from the first berth. Two lie at every berth, from 2 to 18 km on one side of the great tower and from 6 to 28 km on the other. Eight more are 670 to 2,300 km long, far from any berth, and are seen from high up as gaps in the line.
+
+| What | How |
+| --- | --- |
+| The skin | The shader leaves plates out, more and more towards the middle of a site (`bareAt`). Some that are on have only their first coat. Behind the last of them a lattice of frames is left, which runs together into a dark band from about 60 km. The far line is fainter there and has hardly any lights. Nothing else on the Ring pays for this: only the band and the line are drawn with `SKIN` |
+| Inside | Frames, braces, floors, a trunk and pipes, with welders and lamps (`bones`), drawn to 31 km |
+| On it | Cranes that straddle the band and small towers that are half done. Houses, saucers and masts are left out there |
+| Beside it | A raft with plates at each site by a berth, and six tugs that take them to the wall |
+| Edges | The band is drawn with alpha to coverage, so that the edges of the holes stay smooth and nothing has to be sorted. Its blending leaves the alpha of the picture alone, or the rendered arrival picture would be see-through there |
+| Near and far | What stands at a site shrinks to nothing before it is left out. Elsewhere a tenth is left, which hides in the band, but here the band is open |
+
+**The Plumb Line, the elevator.** The Ring goes round in four and a half hours and the ground in twenty-four, so a cable from it cannot be tied to the ground. It hangs, and ends at the Bob, a station 100 km up. There it goes over the ground at about 2 km/s, a quarter of the speed of an orbit.
+
+| What | Where |
+| --- | --- |
+| The head | A hall on the side of the band that faces the berths, under a headframe with a wheel. The cable runs over the wheel to a winch on the roof. Rails with a running light lead the cars out |
+| The cable | 7,224 km long and 24 m wide. It is a tape that always faces the view, never thinner than about a pixel, and it goes to the middle of the Earth's disc. The Bob is the dot of light at its end |
+| The cars | A hundred metres long, one every 44 seconds each way: down on the east side, up on the west. After about 90 km they turn into lights that run along the cable |
+| From far off | Eight faint spokes inside the Ring, which fade out between 60,000 and 260,000 km |
+
 **Norfolk, the harbour of the Navy.** Three kilometres from the great tower the Earth Navy has a grey quay on the side of the band that faces the berths, with three piers, a dry dock under two cranes and a tower. Every berth has one, and it is drawn within 52 km. It works all the time: wait at the berth and something takes off every minute.
 
 | What | Where |
 | --- | --- |
 | At the piers | The carrier Yorktown (10), the assault ship Tarawa (4), two destroyers (73 and 61) and two attack boats (21 and 24). A third destroyer (88) is in the dock |
+| Being built | The Hornet, the next carrier of the Yorktown class, on a raft at the east end: her stern is plated, her bow is only frames, and her island hangs from one of two gantry cranes |
 | Under way | A destroyer (105) at 46 m/s, and four Yellowjackets at 210 m/s. Both stay clear of the station and the bridge. Of 489 flights to and from the Moon none came within 1 km of them |
 | Flying | Four Yellowjackets from the Yorktown, one every 58 seconds: up on a lift, off the bow over the quay, round by the great tower, back over the stern into the lane and down on another lift. Two landers fly between the Tarawa and the quay |
 | At work | Seven harbour boats in the channels, 14 carts on the quay and the piers, two cranes that go to and fro over the dock, and somebody who welds on the 88 |
@@ -260,6 +283,10 @@ In the arrival picture it runs further back than beside a berth, so that a whole
 | How a template is drawn | `src/lib/uncharted/port-kit-sheets.ts` |
 | The shape, the windows and the line of the Ring | `src/engine/uncharted/earth-ring.ts` |
 | Where the Ring lies, and the view from below it | `src/engine/uncharted/ring-place.ts` |
+| Where the Ring is still being built | `sites` in `src/engine/uncharted/ring-sites.ts`. No harbour, tower or elevator may lie in one: `ring-works.test.ts` checks it |
+| What stands at a building site, the rafts and the tugs | `src/engine/uncharted/ring-works.ts` |
+| The elevator and its cars | `src/engine/uncharted/ring-lift.ts`. The cable itself is `cableShader` in `earth-ring.ts` |
+| The carrier that is being built at Norfolk | `src/engine/uncharted/navy-slip.ts` |
 | The ships of the Navy | `src/engine/uncharted/navy-ships.ts`, their sizes in `src/lib/world/navy.ts`, their pages in `src/data/starhood/navy.ts` |
 | The harbour Norfolk and who lies there | `src/engine/uncharted/navy-yard.ts` |
 | Where the harbour hangs, and the rounds of the destroyer and the fighters | `src/engine/uncharted/navy-patrol.ts` |
