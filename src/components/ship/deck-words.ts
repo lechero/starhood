@@ -62,6 +62,7 @@ export const deckWords = {
   course: 'her own course controls',
   'helm-approach': 'the approach, drawn up at the helm',
   board: 'one of her boards',
+  own: 'a desk of her own ship, wider than a board',
   settings: 'the settings',
   watch: 'a shuttle that is watched',
   town: 'a town, or the bridge of another ship',

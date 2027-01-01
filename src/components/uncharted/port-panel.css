@@ -5,16 +5,21 @@
 .sd[data-hud][data-board] > .uc-town ~ .am-board.uc-settings {z-index:91}
 /* Counters float over the left side of the chart, or the bottom on portrait phones. */
 .sd[data-hud][data-has-town][data-has-panel] {
-  --port-width:clamp(364px,30vw,456px);
-  --port-left:var(--edge-x);--port-top:calc(var(--am-top) + 8px);--port-bottom:102px;
-  --port-height:min(640px,100dvh - var(--port-top) - var(--port-bottom));
+  /* Her measures stand on the town, and not on the deck, where every part would inherit them. */
+  & > .uc-town {
+    --port-width:clamp(364px,30vw,456px);
+    --port-left:var(--edge-x);--port-top:calc(var(--am-top) + 8px);--port-bottom:102px;
+    --port-height:min(640px,100dvh - var(--port-top) - var(--port-bottom));
+  }
   .am-zoom > .am-scale,.am-zoom .ad-ruler .ad-advance {display:none}
   /* The view tools open over a counter: on a phone there is little left beside one. */
   &[data-tray=view] .am-zoom {z-index:92}
   @media (max-width:979px),(max-height:600px) {
-    --port-width:clamp(310px,46vw,390px);
-    --port-left:max(7px,env(safe-area-inset-left));--port-top:max(8px,env(safe-area-inset-top));
-    --port-bottom:calc(68px + env(safe-area-inset-bottom));
+    & > .uc-town {
+      --port-width:clamp(310px,46vw,390px);
+      --port-left:max(7px,env(safe-area-inset-left));--port-top:max(8px,env(safe-area-inset-top));
+      --port-bottom:calc(68px + env(safe-area-inset-bottom));
+    }
     .am-zoom {--rail-top:calc(var(--edge-y) + 48px);--rail-bottom:94px;height:auto}
   }
   @media (max-height:510px) and (min-width:540px) {
@@ -22,13 +27,15 @@
     /* The panel is over her name, which would look out above it. */
     &:not([data-has-town][data-has-hub]) > :is(.vc,.sd-menu) {visibility:hidden}
     /* As tall as the counter they cover. */
-    &[data-board] {--board-bottom:var(--port-bottom)}
+    &[data-board] > .uc-board {--board-bottom:calc(68px + env(safe-area-inset-bottom))}
     /* So little height: Pip's line waits for what lies over it. */
     &[data-board] .uc-shore-tip,&[data-tray=view] > .uc-town[data-hub] .uc-shore-tip {visibility:hidden}
   }
   @media (max-width:680px) and (orientation:portrait),(max-width:539px) {
-    --port-width:min(460px,100% - var(--port-left) * 2);
-    --port-top:22dvh;--port-height:min(60dvh,520px);
+    & > .uc-town {
+      --port-width:min(460px,100% - var(--port-left) * 2);
+      --port-top:22dvh;--port-height:min(60dvh,520px);
+    }
     /* The ship behind a counter is a view, not a chart. Pinching still zooms. */
     &:not([data-has-town][data-has-hub]) .am-zoom {visibility:hidden;.ad-options {visibility:visible}.ad-back {visibility:hidden}}
     &[data-has-town][data-has-hub]:not([data-has-port-desk][data-has-port-desk]) .am-zoom {--rail-bottom:176px}

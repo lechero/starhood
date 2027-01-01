@@ -134,7 +134,7 @@
 .sd[data-hud][data-helm] > :is(.am-battle,.sd-radii) {display:none}
 .sd[data-hud][data-helm] .sd-window .sn-vector {display:none}
 @media(min-width:951px) and (min-height:601px) {
-  .sd.sd[data-hud][data-navigation][data-helm] {--beside:calc(var(--edge-x) + 316px)}
+  .sd.sd[data-hud][data-navigation][data-helm] > .sb-hud {--beside:calc(var(--edge-x) + 316px)}
 }
 
 /* A phone keeps the chart above and the helm at the thumb. */
