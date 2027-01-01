@@ -24,6 +24,17 @@ describe('U4: a crossing on a date, before the planner is asked', () => {
         expect(burn / course.fuelUsed).toBeLessThan(1.15);
       }
   }, 60_000);
+  it('burns a third more at 3 G than at 1 G: a full tank that is refused one flies the other', () => {
+    // Mars to Ceres at 1.35 AU, with the 3 g drive, the builder's 12 t tank and a part load.
+    const jd = 2_461_423.5;
+    const game = { ...loaded, upgrades: { drive: 3 as const } };
+    const fast = lay('mars', 'ceres', jd, 3, game);
+    const [, need, have] = /^Insufficient fuel\. Need ([\d.]+) km\/s Δv, have ([\d.]+)\.$/.exec(String(fast)) ?? [];
+    expect(+need, String(fast)).toBeGreaterThan(+have);
+    const careful = lay('mars', 'ceres', jd, 1, game);
+    if (typeof careful === 'string') throw new Error(careful);
+    expect(careful.fuelUsed).toBeLessThan(9_600);
+  });
   it('follows the calendar: the same crossing is three times as long in a bad month', () => {
     const days = Array.from({ length: 74 }, (_, i) => leg('mars', 'ceres', DEC_2026 + i * 15).days);
     expect(Math.min(...days)).toBeGreaterThan(30);

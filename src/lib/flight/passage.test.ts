@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { J2000, TAU } from '../astro/constants';
 import { livingSol } from '../world/system';
 import { G } from './controls';
-import { TANK_CAPACITY, availableDeltaV } from './fuel';
+import { TANK_CAPACITY, availableDeltaV, fuelRefusal } from './fuel';
 import { norm, stationAt } from './navigation';
-import { circling, fuelRefusal, passageCourse, planPassage, sketch, type PassageOrder, type PassagePlan } from './passage';
+import { circling, passageCourse, planPassage, sketch, type PassageOrder, type PassagePlan } from './passage';
 import { Propagator, subtract, type State } from './propagator';
 import { FlightSimulation } from './simulation';
 

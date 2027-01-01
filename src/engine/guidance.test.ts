@@ -36,6 +36,67 @@ afterEach(() => {
   Planner.instances.length = 0;
 });
 
+describe('a transfer her tank is too small for', () => {
+  const refusal = { error: 'Insufficient fuel. Need 214.0 km/s Δv, have 213.9.', needed: 213.95 };
+  const working = () => Planner.instances.filter((planner) => !planner.terminate.mock.calls.length);
+  /** A game's helm, set to the 3 G of her last flight, with only the flight picked to solve. */
+  function helm(eases = true) {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, false, 'moon', true);
+    nav.compareAll(false);
+    nav.eases = eases;
+    nav.plan('moon', 3);
+    return nav;
+  }
+
+  it('is asked for again at 1 G, and says which setting it was eased from', () => {
+    const nav = helm();
+    expect(working()[0].order.drive).toBe(3);
+    working()[0].onmessage({ data: refusal });
+    // No refusal reaches the deck while there is 1 G to try.
+    expect(nav.snapshot()).toMatchObject({ planning: true, course: null, error: '', drive: 1, easedFrom: 3 });
+    expect(working().map((planner) => planner.order.drive)).toEqual([1]);
+    working()[0].finish();
+    expect(nav.course).toMatchObject({ target: 'moon', drive: 1 });
+    expect(nav.snapshot()).toMatchObject({ error: '', drive: 1, easedFrom: 3 });
+    expect(working()).toHaveLength(0);
+  });
+
+  it('leaves the setting as the captain had it when the plan is dropped, or her load or fuel changes', () => {
+    const nav = helm();
+    working()[0].onmessage({ data: refusal });
+    nav.replan();
+    expect(working().map((planner) => planner.order.drive)).toEqual([3]);
+    expect(nav.snapshot().easedFrom).toBeUndefined();
+    working()[0].onmessage({ data: refusal });
+    nav.discard();
+    expect(nav.snapshot()).toMatchObject({ planning: false, drive: 3, easedFrom: undefined });
+  });
+
+  it('is refused once 1 G takes more than she carries, with the Δv it needs', () => {
+    const nav = helm();
+    for (const drive of [3, 1]) {
+      expect(working().map((planner) => planner.order.drive)).toEqual([drive]);
+      working()[0].onmessage({ data: refusal });
+    }
+    expect(working()).toHaveLength(0);
+    expect(nav.snapshot()).toMatchObject({ course: null, error: refusal.error, needed: 213.95, drive: 1 });
+    // Any other trouble is told at once: a gentler engine would not help.
+    nav.plan('mars', 3);
+    working()[0].onmessage({ data: { error: 'No clear course.' } });
+    expect(nav.snapshot()).toMatchObject({ error: 'No clear course.', needed: undefined, drive: 3 });
+  });
+
+  it('stays at the setting chosen on a deck without a game', () => {
+    const nav = helm(false);
+    working()[0].onmessage({ data: refusal });
+    expect(working()).toHaveLength(0);
+    expect(nav.snapshot()).toMatchObject({ error: refusal.error, drive: 3, easedFrom: undefined });
+  });
+});
+
 describe('the flights to compare with', () => {
   const busy = () => Planner.instances.filter((planner) => !planner.terminate.mock.calls.length);
 

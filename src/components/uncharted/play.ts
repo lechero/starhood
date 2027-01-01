@@ -345,11 +345,11 @@ export function usePlay(deck: () => DeckFrame, ui: () => Ui) {
       return 'no' in paid ? paid : { ...paid, game: { ...paid.game, fuel: Math.round(before + taken) } };
     });
   }
-  /** Lay the course to a port, at her convoy's pace where she sails with one. */
-  function plot(to: TownId) {
+  /** Lay the course to a port, at her convoy's pace where she sails with one, or at the setting named. */
+  function plot(to: TownId, drive?: number) {
     ui().setBoard(undefined);
     const convoy = game().convoy;
-    deck().course(towns[to].world, destination(to)?.stop, convoy?.to === to ? convoyDrive : undefined);
+    deck().course(towns[to].world, destination(to)?.stop, drive ?? (convoy?.to === to ? convoyDrive : undefined));
   }
   return { game, act, workOn, change, now, fuel, ui, last, takeFuel, skipAhead, passTime, skipOn, watchOn, settleUp, plot };
 }

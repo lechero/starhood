@@ -11,9 +11,10 @@ import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { accepting, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
-import { answerSignal, cameAboard, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
+import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
-import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
+import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
+import { fuelFor } from '~/lib/flight/fuel';
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { collectPay, warnings } from '~/lib/uncharted/outposts';
@@ -672,7 +673,7 @@ function Pips(props: { n: number; of: number }) {
 }
 
 export function Boards(props: { deck: DeckFrame; ui: Ui }) {
-  const { game, act, change, now, fuel, ui, last, passTime } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, ui, last, passTime, plot: plotTo } = usePlay(() => props.deck, () => props.ui);
   const reports = createMemo(() => game().rumours.filter((r) => rumourTarget(r, game().at)));
   const s = () => sheet(game());
   const stowed = createMemo(() => stowage(game().hold, tierOf(game(), 'hold')));
@@ -701,11 +702,19 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   };
   /** A course asked for from a berth that the tanks cannot fly: the planner has only a figure for it, so Pip has the way out. */
   const dry = createMemo(() => {
-    const { planning, course, error } = props.deck.status();
+    const { planning, course, error, needed, drive } = props.deck.status();
     if (!town() || !planning || course || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
     if (!/^Insufficient fuel\b/.test(error)) return;
     const to = townOn(props.deck.mark()?.world ?? '')?.id;
-    return to && to !== town() ? 'The trip to ' + towns[to].name + ' takes about ' + tonnes(crossingSupplies(game(), town()!, to).fuelKg) + '.' : 'The crossing takes more than we carry.';
+    const trip = to && to !== town() ? 'The trip to ' + towns[to].name : 'The crossing';
+    // The planner's own figure, for her load and this setting. It is rounded up and the tank down, so they never read the same.
+    const kg = needed && Math.ceil(fuelFor(needed, massOf(game()), drive) / 100) * 100;
+    return {
+      to,
+      drive,
+      word: trip + (kg ? ' takes ' + tonnes(kg) + ' at ' + drive + ' G.' : ' takes more than we carry.'),
+      gentler: to && gentlerCrossing(game(), massOf(game()), town()!, to, drive, fuel()),
+    };
   });
   const dryWays = createMemo((): Way[] => {
     const drop = (then: () => void) => () => {
@@ -716,10 +725,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       then();
     };
     const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
+    const { to, gentler: slow } = dry() ?? {};
+    const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg) + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
     const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.ui.setBoard('navigation')) };
     const stay: Way = { key: 'stay', icon: () => <Glyph name="close" size={18} />, title: 'Stay here', note: 'Forget this course.', run: drop(() => {}) };
     // Full tanks are the most she carries: more fuel is no answer then.
-    return fuel() < s().tankKg - 50 ? [fill, other, stay] : [other, stay];
+    return fuel() < s().tankKg - 50 ? [fill, ...ease, other, stay] : [...ease, other, stay];
   });
   const signals: Way[] = [
     { key: 'fee', icon: () => <Icon name="purse" size={18} />, title: 'Take the fee · 150 cr', note: 'Paid now, for a job on our way.', run: () => reply('fee') },
@@ -1394,8 +1405,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
 
       <Show when={dry()}>
-        <AskCard label="Not enough fuel" topic="Fuel" title="That’s further than our fuel will take us" leave={() => dryWays().at(-1)!.run()}>
-          <p>{dry()} We have {tonnes(fuel())} of {tonnes(s().tankKg)} aboard.</p>
+        <AskCard label="Not enough fuel" topic="Fuel" title={dry()?.gentler ? 'Not enough fuel at ' + dry()!.drive + ' G' : 'That’s further than our fuel will take us'} leave={() => dryWays().at(-1)!.run()}>
+          <p>{dry()?.word} We have {tonnes(Math.floor((fuel() + 1) / 100) * 100)} of {tonnes(s().tankKg)} aboard.</p>
           <Ways ways={dryWays()} />
         </AskCard>
       </Show>

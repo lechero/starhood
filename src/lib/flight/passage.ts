@@ -1,6 +1,6 @@
 import type { Vec3 } from '../astro/kepler';
 import { DRIVE_SETTINGS, G } from './controls';
-import { availableDeltaV, propellant, type MassProfile } from './fuel';
+import { availableDeltaV, fuelRefusal, propellant, type MassProfile } from './fuel';
 import { interceptArcs, norm, type Course } from './navigation';
 import { subtract, surfaceCrossing, type Propagator, type State } from './propagator';
 
@@ -84,16 +84,6 @@ interface Search {
   readonly have: number;
   whole: number;
   part: number;
-}
-
-// Why her tank will not do. What she needs is rounded up and what she has
-// down, so the two never read the same and a tank with the first is enough,
-// unless the trip was refused part way and needs `more` than that.
-export function fuelRefusal(need: number, have: number, digits = 1, more = false) {
-  const unit = 10 ** digits;
-  const up = (Math.ceil(need * unit) / unit).toFixed(digits);
-  const down = (Math.floor(have * unit) / unit).toFixed(digits);
-  return 'Insufficient fuel. Need ' + (more ? 'more than ' : '') + up + ' km/s Δv, have ' + down + '.';
 }
 
 // The circle a state is on about a world, turned on to any time, and round

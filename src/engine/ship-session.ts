@@ -171,6 +171,8 @@ export interface FlightOptions {
   turn?: (extra: unknown, course: Course) => boolean;
   /** False if only the flight picked is solved, until a chart or a list asks for the others. */
   compare?: boolean;
+  /** True if a transfer her tank cannot fly is solved again at 1 G. */
+  eases?: boolean;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -379,6 +381,7 @@ export class ShipSession {
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
     this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !this.fleet.shuttles.some(away));
     if (options.compare === false) this.nav.compareAll(false);
+    this.nav.eases = !!options.eases;
     this.nav.offers = () => this.passageOffers();
     this.nav.nameOf = (to) => stationOf(to)?.name ?? shipOf(to)?.name;
     this.nav.onward = (typeof start !== 'number' && start.onward) || undefined;

@@ -122,6 +122,9 @@ export function CourseReview(props: CourseReviewProps) {
         <Show when={sailing()}>{s => <p class="uc-launch-note">
           {withEscort() ? escort(s()).name + ' · ' + cr(escort(s()).fee) + ' on departure' : convoyReminder(game())}
         </p>}</Show>
+        <Show when={status().easedFrom}>{from => <p class="uc-launch-note">
+          At {from()} G this trip burns more than we carry. Eased to {status().drive} G.
+        </p>}</Show>
         <Show when={course().schedule}>
           <div class="uc-scheduled">
             <Glyph name="calendar" size={15} />Wait {duration(course().departure - course().samples[0].elapsed)}

@@ -5,7 +5,7 @@ import { climb, steer, type Climbed } from './climb';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, LOW_DRIVES, MAX_THRUST, cruiseSpeed, launchable, transferDuration } from './controls';
-import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
+import { type MassProfile, TANK_CAPACITY, availableDeltaV, fuelRefusal, propellant } from './fuel';
 import {
   portAcceleration,
   portFrame,
@@ -1053,9 +1053,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     }
   }
   if (Number.isFinite(needed))
-    throw new NoCourseError(
-      'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.', needed,
-    );
+    throw new NoCourseError(fuelRefusal(needed, budget), needed);
   if (Number.isFinite(requiredG) && plan?.brake && !plan.burn)
     throw new NoCourseError('Braking needs ' + (Math.ceil(requiredG * 100) / 100).toFixed(2) + ' G. Allow more time.');
   if (Number.isFinite(requiredG))

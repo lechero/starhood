@@ -111,6 +111,10 @@ export class Navigation {
   }
   /** Whether the flights to every other place are solved beside the one picked. */
   private comparing = true;
+  /** Whether a transfer that burns more than she carries is asked for again at
+   * 1 G, and the setting that was asked for first. */
+  eases = false;
+  private easedFrom?: number;
   private adjustment?: { drive: number; timing?: TransferTimes; plan?: BurnPlan; approach?: Course['approach']; error?: string };
   // Use the same inertial reference as the solar map and job previews.
   rotatingChart = false;
@@ -207,6 +211,7 @@ export class Navigation {
     if (!leg || !this.constantDrive || !this.planning || this.forecasting || this.bound) return;
     const approach = arrival === null ? undefined : arrival ?? (this.adjustment ? this.adjustment.approach : leg.approach);
     this.cancelTune();
+    if (drive !== leg.drive) this.easedFrom = undefined;
     const order = this.adjusted(leg, drive, { timing, plan, approach, delay });
     const request = { drive, timing, plan, approach };
     this.adjustment = request;
@@ -323,6 +328,7 @@ export class Navigation {
     const origin = stop?.course.target ?? this.sim.reference.id;
     if (target === origin || !this.sites.some(({ body }) => body.id === target)) return;
     this.resetTune();
+    this.easedFrom = undefined;
     if (!this.planning || drive !== this.drive || longCoast !== this.longCoast) this.resetResults();
     this.bound = '';
     this.scrub(0);
@@ -345,6 +351,20 @@ export class Navigation {
     this.planning = true;
     this.draft = { ...this.draft, drive };
     this.solve();
+    return true;
+  }
+
+  /** The flight picked is refused for want of fuel. Its setting is the one of
+   * the last flight, which may have been a shorter one, while every list reckons
+   * with 1 G: ask for that. False when she is at it already. */
+  private ease() {
+    const { chosen } = this;
+    if (!this.eases || !this.planning || this.bound || !chosen || !('error' in chosen) || chosen.needed === undefined)
+      return false;
+    const { target, drive, longCoast, call } = this.draft;
+    if (drive <= 1) return false;
+    this.plan(target, 1, longCoast, call);
+    this.easedFrom = drive;
     return true;
   }
 
@@ -450,8 +470,11 @@ export class Navigation {
           if (offered.some((offer) => offer.to === id)) this.flights = { ...this.flights, [id]: data as PassagePlan };
           else if (atBerth(id)) this.berths = { ...this.berths, [id]: data as Result };
           else this.routes = { ...this.routes, [id]: data as Result };
+          const picked = atBerth(id) || id === (this.bound || this.target);
+          // Every planner was sent home to start again at 1 G.
+          if (picked && this.ease()) return this.wake();
           assign(worker);
-          this.tell(atBerth(id) || id === (this.bound || this.target));
+          this.tell(picked);
         };
         worker.onerror = () => {
           const id = this.workers.get(worker);
@@ -545,7 +568,9 @@ export class Navigation {
     this.stop = null;
     this.bound = '';
     this.planning = false;
-    this.draft = { ...this.draft, call: undefined };
+    // A plan that is dropped leaves the setting as the captain had it.
+    this.draft = { ...this.draft, drive: this.easedFrom ?? this.draft.drive, call: undefined };
+    this.easedFrom = undefined;
   }
 
   /** The last leg of the plotted course, where the transfer does not end at
@@ -587,7 +612,7 @@ export class Navigation {
     if (!this.planning) return;
     this.resetResults();
     if (this.bound) this.plot(this.bound, this.drive);
-    else this.plan(this.target, this.drive);
+    else this.plan(this.target, this.easedFrom ?? this.drive);
   }
 
   refuel() {
@@ -641,7 +666,8 @@ export class Navigation {
     const targetVelocity =
       velocities[this.siteOffsets.indexOf(target * 3)] ?? gravity.velocity(target * 3, state.elapsed);
     const velocity = subtract(state.velocity, targetVelocity);
-    const selected = this.planning && this.bound ? this.flights[this.bound] : this.chosen;
+    const { chosen } = this;
+    const selected = this.planning && this.bound ? this.flights[this.bound] : chosen;
     return {
       jd,
       phase,
@@ -675,6 +701,7 @@ export class Navigation {
       planning: this.planning,
       target: this.target,
       drive: this.tuned?.drive ?? this.drive,
+      easedFrom: this.planning ? this.easedFrom : undefined,
       tuning: this.adjustment,
       manualBurns: this.manualBurns,
       solvingBurns: !!this.tuner,
@@ -702,6 +729,8 @@ export class Navigation {
             }
           : null,
       error: selected && 'error' in selected ? selected.error : '',
+      // The Δv in km/s of the flight her tank is too small for.
+      needed: selected === chosen && chosen && 'error' in chosen ? chosen.needed : undefined,
       range: norm(delta),
       relativeSpeed: norm(velocity),
       speed: norm(state.velocity),
