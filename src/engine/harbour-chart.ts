@@ -13,6 +13,8 @@ export interface HarbourTools {
   report?(ship: Sighting, offset: Vec3): Report | undefined;
   host: string;
   project(v: Vec3): Point;
+  /** Whether the chart's world is in front of a place. What lies there is drawn thin. */
+  behind?(v: Vec3): boolean;
   onChart(p: Point, gap: number): boolean;
   reserve?(p: Point): boolean;
   path(points: Vec3[], color: string, weight?: number, dash?: number[]): void;
@@ -54,6 +56,8 @@ const stageInk: Record<Stage, string> = {
 };
 // A wake is this long on any chart, however long the run.
 const wakePixels = 46;
+// How much of its ink a craft keeps with the world in front of it.
+const BEHIND = 0.45;
 // A cutter on her beat and a raider on the prowl.
 const watched = (kind: Sighting['kind']) => !!kindForce[kind];
 
@@ -178,6 +182,8 @@ interface Contact {
   heading: number;
   legs?: ReturnType<Harbour['legs']>;
   deep: boolean;
+  // The world of the chart is in front of her.
+  behind: boolean;
   // Her marker, when the chart draws her from her hull's model.
   hulled?: { size: number; color: string; own?: boolean };
 }
@@ -218,7 +224,7 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
             ? inward + Math.PI / 2
             : inward;
     }
-    list.push({ seen, report, p, heading, legs, deep, hulled });
+    list.push({ seen, report, p, heading, legs, deep, behind: !!tools.behind?.(offset), hulled });
   }
   return list;
 }
@@ -231,14 +237,21 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
   );
   return {
     marks() {
-      for (const { seen, legs, p, hulled } of seenHere) {
+      const ink = ctx.globalAlpha;
+      for (const { seen, legs, p, behind, hulled } of seenHere) {
         if (!legs || seen.kind === 'escort') continue;
         const color = hulled?.color ?? kindInk[seen.kind];
         if (tools.onChart(p, 400) || seen.between) tools.path(legs.ahead, color + '5c', 1, [2, 5]);
+        ctx.globalAlpha = behind ? ink * BEHIND : ink;
         if (tools.onChart(p, wakePixels)) wake(ctx, [...legs.astern.slice(0, -1).map(tools.project), p], color);
+        ctx.globalAlpha = ink;
       }
-      for (const { seen, p, heading, hulled } of seenHere)
-        if (!hulled && tools.onChart(p, 10)) drawCraft(ctx, seen, p, heading);
+      for (const { seen, p, heading, behind, hulled } of seenHere) {
+        if (hulled || !tools.onChart(p, 10)) continue;
+        ctx.globalAlpha = behind ? ink * BEHIND : ink;
+        drawCraft(ctx, seen, p, heading);
+      }
+      ctx.globalAlpha = ink;
     },
     names() {
       const shown = seenHere

@@ -23,6 +23,7 @@ import { formatDistance } from '../lib/astro/format';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
+import { globeMask, roundGlobe, splitLine, traceRuns } from './globe-mask';
 import { orbit } from './orbit-path';
 import { designFor, hasModule, facilityKey, facilityPositions, facilitiesFor, supportRadius } from './facilities';
 import type { DeckStatus } from './ship-ports';
@@ -69,6 +70,8 @@ const CLOSEUP_GROWTH = 9;
 const outerDistances = [5 * AU_KM, 30 * AU_KM];
 // How much of their ink the marks and the name of a hull behind the world keep.
 const GHOST_INK = 0.5;
+// And a line: enough to follow it round the far side, and no more.
+const GHOST_LINE = 0.3;
 // The hulls of a ring are drawn from their models once its radius is more than this many pixels.
 export const MARKED_RING = 45;
 // A hull alone in open space is drawn at least this large, in pixels: room for her own model.
@@ -594,6 +597,14 @@ export function localFrame(
     const b = (along.x * p.y - p.x * along.y) / plane;
     return ring.slots[0].map((v, i) => a * v + b * ring.slots[2][i]) as Vec3;
   }
+  // And in the level plane through the ship, where the rings about her lie.
+  function levelAt(p: Point) {
+    const tilt = Math.cos(polar);
+    if (look?.mix || Math.abs(tilt) < 0.06) return;
+    const [right, near] = [((p.x - fix.x) * reach) / radius, ((p.y - fix.y) * reach) / (radius * tilt)];
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return [offset[0] + right * cos + near * sin, offset[1] + right * sin - near * cos, offset[2]] as Vec3;
+  }
   return {
     id,
     grid,
@@ -604,6 +615,7 @@ export function localFrame(
     offset,
     orbitAt,
     planeAt,
+    levelAt,
     overview,
     resolved,
     resolve,
@@ -631,6 +643,8 @@ export function localFrame(
     light,
     radius,
     reach,
+    /** Pixels to a kilometre at the world in the middle. */
+    perKm: (radius / reach) * (lens?.scale([0, 0, 0]) ?? 1),
     closeup,
     fix,
     edge,
@@ -657,6 +671,14 @@ function satellitePath(moon: LocalFrame['moons'][number], jd: number) {
 }
 
 const localAngles = labelSlots<number>();
+
+// Whether a name's plate runs into something. A globe is round: the open
+// space beside it, in the corners of its square, is free for a name.
+function touches(o: Point & { w: number; h: number; disc?: boolean }, x: number, y: number, w: number, h: number) {
+  const [dx, dy] = [Math.abs(x - o.x), Math.abs(y - o.y)];
+  if (!o.disc) return dx < (w + o.w) / 2 + 1 && dy < (h + o.h) / 2 + 1;
+  return Math.hypot(Math.max(0, dx - w / 2), Math.max(0, dy - h / 2)) < o.w / 2 + 1;
+}
 
 /** The number of ships docked at each station: dark ink on a lit disc, so it reads at any zoom. */
 function markDocked(ctx: CanvasRenderingContext2D, berths: readonly (Point & { count: number })[]) {
@@ -758,16 +780,21 @@ export function drawLocal(
     ctx.strokeStyle = color;
     ctx.stroke();
   };
+  const mask = globeMask(frame);
+  // A line crosses the near side of the world in full, and is a trace of
+  // itself where the world is in front of it.
   const path = (points: Vec3[], color: string, weight = 1, dash: number[] = []) => {
-    ctx.beginPath();
-    for (const v of points) {
-      const p = project(v);
-      ctx.lineTo(p.x, p.y);
-    }
+    const runs = splitLine(points.map(mask.place), mask.disc);
     ctx.lineWidth = weight;
     ctx.strokeStyle = color;
     ctx.setLineDash(dash);
-    ctx.stroke();
+    if (traceRuns(ctx, runs, false)) ctx.stroke();
+    if (runs.some((run) => run.hidden) && traceRuns(ctx, runs, true)) {
+      const ink = ctx.globalAlpha;
+      ctx.globalAlpha = ink * GHOST_LINE;
+      ctx.stroke();
+      ctx.globalAlpha = ink;
+    }
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
   };
@@ -810,12 +837,7 @@ export function drawLocal(
       const y = viewport.y + within(p.y - viewport.y + away.y, clear.top + h / 2 + 2, clear.bottom - h / 2 - 2);
       // Clamping an edge label can push it back over the body it identifies.
       if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) return false;
-      if (
-        labels.some(
-          (o) => !(over && o.disc) && Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1,
-        )
-      )
-        return false;
+      if (labels.some((o) => !(over && o.disc) && touches(o, x, y, w, h))) return false;
       labels.push({ x, y, w, h, tagged: extra });
       ctx.fillStyle = '#0d0f13eb';
       ctx.beginPath();
@@ -876,7 +898,11 @@ export function drawLocal(
     ctx.save();
     ctx.globalAlpha *= inner * beside * (d > radius ? 0.75 : 1);
     ctx.setLineDash([2, 5]);
+
+    roundGlobe(ctx, mask.disc, () => arc({ x: 0, y: 0 }, d, '#739ec34d'));
+
     arc({ x: 0, y: 0 }, d, '#9599a04d');
+
     ctx.setLineDash([]);
     ctx.restore();
     if (small) return;
@@ -925,7 +951,9 @@ export function drawLocal(
     ctx.save();
     ctx.globalAlpha = opacity * resolve * Math.max(layers.navigation, layers.tactical);
     const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
-    drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus);
+    roundGlobe(ctx, mask.disc, () =>
+      drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus),
+    );
     ctx.restore();
   }
   const roster = new Map(rosterFor(id).map((vessel) => [vessel.id as string, vessel]));
@@ -1269,9 +1297,10 @@ export function drawLocal(
       }
   }
   if (frame.sun?.visible) {
+    const { sun } = frame;
     ctx.save();
-    ctx.globalAlpha *= frame.sun.ink;
-    sunDisc(frame.sun, frame.sun.size);
+    ctx.globalAlpha *= sun.ink;
+    roundGlobe(ctx, mask.disc, () => sunDisc(sun, sun.size));
     ctx.restore();
   }
   let arrivalLabel: Point | undefined;
@@ -1348,6 +1377,7 @@ export function drawLocal(
       path(plan.path, color, 1.9, [7, 4]);
       ctx.fillStyle = color;
       for (const burn of plan.burns) {
+        if (mask.hides(burn)) continue;
         const p = project(burn);
         ctx.beginPath();
         ctx.arc(p.x, p.y, 3.2, 0, TAU);
@@ -1370,7 +1400,8 @@ export function drawLocal(
   const limit = !helm && !follow?.hull && !frame.grid && !frame.timeLapse &&
     reach > HELM_HORIZON_KM / 5 && s.watch;
   const helmChart: HelmChart | undefined = (helm || limit) ? {
-    project,
+    project: mask.place,
+    disc: mask.disc,
     origin: helm && worldAt(helm.host),
     about: id,
     world: worldAt,
@@ -1381,7 +1412,7 @@ export function drawLocal(
       bottom: viewport.y + height / 2,
     },
     at: frame.offset,
-    fix: ship,
+    fix: { x: ship.x, y: ship.y, depth: mask.place(frame.offset).depth },
     size,
     step: reach * 0.01,
     inView,
@@ -1423,15 +1454,18 @@ export function drawLocal(
     ctx.restore();
   };
   clearShip();
-  // Keep the textured sphere visible under the instrument overlay.
+  // Keep the small globes clear of the ink. The world in the middle has each
+  // line drawn before it or behind it, and no more is wiped from it.
   for (const p of planets) {
     if (!p.visible) continue;
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+    if (p.body.id !== id) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     ctx.globalAlpha *= p.ink;
     arc(p, p.size + 2, '#c8c5bd65');
@@ -1466,13 +1500,20 @@ export function drawLocal(
   if (host.size > 24 && host.visible) {
     // A close-up leaves the centre far off the chart. Name the limb that shows.
     let at: Point | undefined = { x: 0, y: 0 };
-    if (!onChart(at, -24)) {
-      const inset = (host.size - 24) / (Math.hypot(viewport.x, viewport.y) || 1);
-      const limb = { x: viewport.x * inset, y: viewport.y * inset };
-      const clear = !overlays.some(
-        (o) => Math.abs(limb.x - o.x) < o.w / 2 + 34 && Math.abs(limb.y - o.y) < o.h / 2 + 12,
-      );
-      at = host.visible && onChart(limb, -24) && clear ? limb : undefined;
+    const free = (p: Point) => !labels.some((o) => !o.disc && touches(o, p.x, p.y, 64, 20));
+    if (onChart(at, -24)) {
+      // The orbits seen edge-on run across the middle with all that is on them. The name goes over or under.
+      const rows = [0, 1, -1, 2, -2, 3, -3].map((row) => row * 22).filter((y) => Math.abs(y) < host.size * 0.72);
+      at = place<Point>('host/' + id, rows, (y) => free({ x: 0, y }) && { x: 0, y }) ?? at;
+    } else {
+      // The nearest place along it that is clear of the ship, the stations and the cards.
+      const inset = host.size - 24;
+      const facing = Math.atan2(viewport.y - host.y, viewport.x - host.x);
+      at = place<Point>('limb/' + id, [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5], (step) => {
+        const a = facing + (step * 44) / inset;
+        const limb = { x: host.x + Math.cos(a) * inset, y: host.y + Math.sin(a) * inset };
+        return onChart(limb, -24) && free(limb) && limb;
+      });
     }
     // Over the middle of the disc the ship takes its place. Name it beside her.
     const room = size * 0.66 + 14;
@@ -1532,6 +1573,7 @@ export function drawLocal(
       report: watch && ((seen, offset) => seen.hull ? watch.tracks.get(seen.id)
         : watch.read(subtract(offset, subtract(watch.origin, ring.position)), 100, seen.kind === 'pirate')),
       project,
+      behind: mask.hides,
       onChart,
       reserve: frame.overview ? reserveTraffic(labels) : undefined,
       path,

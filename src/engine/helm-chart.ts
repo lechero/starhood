@@ -2,13 +2,15 @@ import { horizon, sensorTag, type OrbitWatch } from '../lib/flight/orbit-sensors
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { pathAhead, type OrbitKind, type PathMark, type Prediction } from '../lib/flight/hand-helm';
+import { roundGlobe, splitLine, type Disc } from './globe-mask';
 import { flybyWords, type CourseInk, type LegInk, type LegMark, type Track } from './helm-course';
 import type { PlanInk } from './helm-swing';
 import { helmDistance, helmTime, spoken } from './helm-words';
 
 export { helmDistance, helmTime, spoken };
 
-type Point = { x: number; y: number };
+/** `depth` is how far beyond the middle of the chart's world it lies, in pixels. Without one it is in front. */
+type Point = { x: number; y: number; depth?: number };
 export type Box = { left: number; right: number; top: number; bottom: number };
 
 /**
@@ -93,6 +95,8 @@ export interface NavInk {
 
 export interface HelmChart {
   project(v: Vec3): Point;
+  /** The globe the chart is about, which a line can go down behind. */
+  disc?: Disc;
   /** The world the ink is about, from the world the chart is about, in km. Nothing where the chart cannot place it. */
   origin?: Vec3;
   /** Where she is: from the chart's world in km, and on the chart, with the size of her marker. */
@@ -178,6 +182,20 @@ export function clipLine(points: readonly Point[], box: Box) {
   return runs;
 }
 
+// How much of its ink a line keeps behind the world. The way ahead is there to be followed.
+const BEHIND = 0.38;
+const IN_FRONT = -1e12;
+
+// The parts of a line within a gap of the chart's edges, in front of its world and behind it.
+function runsOf({ box, disc }: HelmChart, points: readonly Point[], gap = 0) {
+  const pieces = splitLine(points.map(({ x, y, depth = IN_FRONT }) => ({ x, y, depth })), disc);
+  if (!box) return pieces;
+  const wide = { left: box.left - gap, right: box.right + gap, top: box.top - gap, bottom: box.bottom + gap };
+  return pieces.flatMap(({ hidden, from, points }) =>
+    clipLine(points, wide).map((run) => ({ hidden, from: from + run.from, points: run.points })),
+  );
+}
+
 function strokeLine(
   ctx: CanvasRenderingContext2D,
   chart: HelmChart,
@@ -186,22 +204,20 @@ function strokeLine(
   style: string,
   dash: number[] = [],
 ) {
-  const gap = 60;
-  const { box } = chart;
-  const runs = box
-    ? clipLine(points, { left: box.left - gap, right: box.right + gap, top: box.top - gap, bottom: box.bottom + gap })
-    : [{ from: 0, points }];
   const beat = dash.reduce((a, b) => a + b, 0);
+  const ink = ctx.globalAlpha;
   ctx.lineWidth = width;
   ctx.strokeStyle = style;
   ctx.setLineDash(dash);
-  for (const run of runs) {
+  for (const run of runsOf(chart, points, 60)) {
     // The dashes keep their places as the chart moves under its edges.
     ctx.lineDashOffset = beat ? run.from % beat : 0;
+    ctx.globalAlpha = run.hidden ? ink * BEHIND : ink;
     ctx.beginPath();
     for (const p of run.points) ctx.lineTo(p.x, p.y);
     ctx.stroke();
   }
+  ctx.globalAlpha = ink;
   ctx.setLineDash([]);
   ctx.lineDashOffset = 0;
 }
@@ -216,8 +232,8 @@ function arrows(
   every = 120,
 ) {
   ctx.fillStyle = color;
-  const { box } = chart;
-  for (const run of box ? clipLine(points, box) : [{ from: 0, points }]) {
+  for (const run of runsOf(chart, points)) {
+    if (run.hidden) continue;
     let along = run.from;
     let next = first + Math.max(0, Math.ceil((along - first) / every)) * every;
     for (let i = 1; i < run.points.length; i++) {
@@ -503,18 +519,20 @@ export function drawHorizon(ctx: CanvasRenderingContext2D, nav: Pick<NavInk, 'ho
   const outer = ring.filter((p, i) => !samples[i].masked && chart.inView(p));
   if (wide < 60 || !outer.length) return;
   ctx.save();
-  ctx.beginPath();
-  for (const p of ring) ctx.lineTo(p.x, p.y);
   if (samples.some(p => p.masked)) {
     // Tint only the missing sectors, between the near limb and the limit.
-    ctx.closePath();
-    for (const { angle } of samples) {
-      const p = at(angle, nav.horizon);
-      if (angle === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    }
-    ctx.fillStyle = '#9374ce17';
-    ctx.fill('evenodd');
+    roundGlobe(ctx, chart.disc, () => {
+      ctx.beginPath();
+      for (const p of ring) ctx.lineTo(p.x, p.y);
+      ctx.closePath();
+      for (const { angle } of samples) {
+        const p = at(angle, nav.horizon);
+        if (angle === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.fillStyle = '#9374ce17';
+      ctx.fill('evenodd');
+    });
     for (const { name, at: [x, y, z], radius } of nav.watch?.masks ?? []) {
       const d = Math.hypot(x, y);
       if (d >= nav.horizon * 0.65 || radius ** 2 - z ** 2 < (0.1 * d) ** 2) continue;
@@ -523,13 +541,7 @@ export function drawHorizon(ctx: CanvasRenderingContext2D, nav: Pick<NavInk, 'ho
     }
   }
   if (!nav.watch?.fit.sweeping) {
-    ctx.beginPath();
-    for (const p of ring) ctx.lineTo(p.x, p.y);
-    ctx.strokeStyle = navInks.ring + '88';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([3, 7]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    strokeLine(ctx, chart, ring, 1.2, navInks.ring + '88', [3, 7]);
     const top = outer.reduce((a, b) => (b.y < a.y ? b : a));
     if (chart.inView(top))
       chart.label(top, 'Helm horizon', navInks.ring, 6, 'helm/horizon', {
@@ -544,16 +556,8 @@ export function drawHorizon(ctx: CanvasRenderingContext2D, nav: Pick<NavInk, 'ho
 // picked, where the two orbits cross, the drop to her plane, and the course.
 function drawNavLines(ctx: CanvasRenderingContext2D, nav: NavInk, chart: HelmChart, origin: Vec3) {
   const at = (v: Vec3) => chart.project(add(v, origin));
-  const line = (points: Point[], color: string, width: number, dash: number[] = []) => {
-    if (points.length < 2) return;
-    ctx.beginPath();
-    for (const p of points) ctx.lineTo(p.x, p.y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dash);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  };
+  const line = (points: Point[], color: string, width: number, dash: number[] = []) =>
+    strokeLine(ctx, chart, points, width, color, dash);
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
