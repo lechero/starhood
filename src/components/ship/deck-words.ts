@@ -55,6 +55,7 @@ export const deckWords = {
   'skip-advice': 'that advice, with a key to let time go by',
   'skip-belt': 'the same key on the Belt board',
   berthed: 'the fan with the berth round it',
+  wide: 'the inner ring of that fan, drawn as the large one',
   'port-clock': 'the port’s clock on the deck itself, not in a town',
   'skip-key': 'that clock, with something to skip to',
   'skip-view': 'the orbit, while hours go by',
