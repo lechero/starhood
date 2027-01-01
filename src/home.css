@@ -59,10 +59,12 @@
   height: 100%;
   mask-image: linear-gradient(transparent, black 16%);
 }
+/* A tiny copy of the painting stands in until the real one is here. */
+.vm-highport { --at: 8% 30%; background: url('data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAACwBQCdASogABIAPu1gp06ppaOiN/qoATAdiUAIf/bf5dgDJPFM97RDAl1XgHs3dae9kvhzxAAA/vKaBQn6VOQv5vlYBPyBfAIUoiNVQU7rpyqd1hVkV0AFy2SJ0hqnhepbxINyhG7ys8r7t9Ga/8oH/ym1/kwst7qLpZGzTuPKJ/8A99sz72hkYZGK0Sat0PJgziJAeU5SeIlUJmDKunCIfrm7vbz6eu7e3UAA') var(--at) / cover no-repeat; }
 .vm-highport :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The scene reads its crop from this position. */
-.vm-highport img { object-fit: cover; object-position: 8% 30%; }
-.vm-highport canvas { opacity: 0; transition: opacity 1.2s ease; }
+.vm-highport img { object-fit: cover; object-position: var(--at); }
+.vm-highport canvas { opacity: 0; transition: opacity .45s ease; }
 .vm-highport canvas.vm-live { opacity: 1; }
 .vm-curtain::after {
   content: '';
@@ -160,6 +162,45 @@
 .vm-horizon > * { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
 .vm-horizon svg, .vm-horizon a:hover { color: var(--color-accent); }
 
+/* While the film comes in the page holds still, and a small orbit closes where the way down will be. */
+.vm-locked { overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; scrollbar-gutter: stable; }
+/* Only the first screen is laid out until it has been drawn. */
+.vm-first :is(.vm-chapter, .vm-finale, .vm-bar) > *, .vm-first .vm-cover { display: none; }
+/* Pip and the small worlds of the bar are not in view yet, and let the dock go first. */
+.vm-alone .vm-cover img { display: none; }
+.vm-alone .vm-globe i { background-image: none !important; }
+.vm-loader { display: none; }
+.vm-filming .vm-loader {
+  position: fixed;
+  z-index: 5;
+  right: max(4vw, 18px);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 550 12px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  text-shadow: 0 0 5px #030b18, 0 0 14px #030b18;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .3s .25s, visibility 0s .55s;
+}
+.vm-locked .vm-filming .vm-loader { visibility: visible; opacity: 1; transition: none; }
+.vm-loader::before { content: ''; position: absolute; z-index: -1; inset: -16px -36px; background: radial-gradient(closest-side, #030b18d0, #030b1880 55%, transparent); }
+/* Further down the page it stands where the film will be, clear of the words. */
+.vm-filming .vm-bar.vm-shown ~ .vm-loader { inset: auto auto 104px 50%; translate: -50% 0; }
+.vm-loader svg { width: 22px; height: 22px; rotate: -90deg; fill: none; stroke: #8be4ff40; stroke-width: 2; filter: drop-shadow(0 0 5px #8be4ff66); }
+.vm-loader .vm-loaded { stroke: var(--color-accent); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--share, 0)); transition: stroke-dashoffset .6s cubic-bezier(.3,.7,.3,1); }
+.vm-loader .vm-moonlet { fill: #e8fbff; stroke: none; transform-origin: 12px 12px; }
+@property --pct { syntax: '<integer>'; inherits: false; initial-value: 0; }
+.vm-share { min-width: 5ch; color: var(--color-accent); font-variant-numeric: tabular-nums; counter-reset: pct var(--pct); transition: --pct .6s ease-out; }
+.vm-share::after { content: counter(pct) '%'; }
+.vm-filming .vm-horizon a { transition: opacity .6s .5s; }
+.vm-locked .vm-filming .vm-horizon a { visibility: hidden; opacity: 0; transition: none; }
+
 /* The voyage as a page: words and pictures, one port after another. */
 .vm-stage { display: none; }
 .vm-voyage {
@@ -211,7 +252,7 @@
   background: #020a19;
 }
 .vm-stage canvas { width: 100%; height: 100%; opacity: var(--seen, 0); }
-.vm-filming .vm-sky { position: relative; z-index: 2; height: 175lvh; pointer-events: none; }
+.vm-filming .vm-sky { position: relative; z-index: 2; height: 190lvh; pointer-events: none; }
 .vm-filming .vm-curtain {
   position: sticky;
   top: 0;
@@ -248,7 +289,9 @@
 
 .vm-filming .vm-voyage { position: relative; z-index: 1; max-width: none; margin: 16lvh 0 0; padding: 0; pointer-events: none; }
 .vm-filming .vm-voyage > header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.vm-filming .vm-chapter { height: 190lvh; margin-bottom: 62lvh; padding: 0; scroll-margin-top: -40lvh; }
+.vm-filming .vm-chapter { height: 190lvh; margin-bottom: 74lvh; padding: 0; scroll-margin-top: -40lvh; }
+/* The ground of the Moon is close, and would race by. */
+.vm-filming #moon { height: 225lvh; scroll-margin-top: -56lvh; }
 .vm-filming .vm-panel {
   position: sticky;
   top: 0;
@@ -420,7 +463,7 @@
   .vm-filming .vm-curtain::after { display: none; }
 }
 @media (min-aspect-ratio: 2/1) {
-  .vm-highport img { object-position: center 38%; }
+  .vm-highport { --at: center 38%; }
 }
 @media (max-aspect-ratio: 1/1) {
   /* Continue the sky above the shorter, bottom-aligned portrait crop. */
@@ -438,6 +481,7 @@
 /* The same sky, cut out for a phone (scripts/homepage-phone-pictures.ts). */
 @media (max-aspect-ratio: 2/3) {
   .vm-curtain::before { background-image: url('/highport-sky-phone.webp'); background-size: 71.053svh auto; }
+  .vm-highport { background-image: url('data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAADwBACdASoUABMAPu1epk6ppSOiN/qoATAdiUAVgAQ72gAXmY/MKPnGZeGvs4CRJkAA/vKZ7yc1pWQOhZ8ToXAjl7VNDaYmZZFDmGEzowSJWtiw/A8RfDmJ5bhflwmnsrPuFteQyuxEOnfKd3C8W6ifaroXxamxzLCwSGiJB5CuT0O7R1QGL00RRsLbnxEgxXkHqXwAAAA='); }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .sh-header[data-home] { height: 54px; }
@@ -449,7 +493,7 @@
   .vm-play { min-height: 44px; font-size: 16px; }
 }
 @media (max-width: 760px) {
-  .vm-horizon { font-size: 10px; letter-spacing: .06em; }
+  .vm-horizon, .vm-filming .vm-loader { font-size: 10px; letter-spacing: .06em; }
   .vm-horizon > * { gap: 5px; }
   .vm-voyage { padding-block: 60px 0; }
   .vm-panel, .vm-chapter:nth-of-type(even) .vm-panel { grid-template-columns: 1fr; gap: 26px; }
@@ -463,7 +507,7 @@
   .vm-filming .vm-shade, .vm-filming .vm-chapter:nth-of-type(even) .vm-shade { background: linear-gradient(transparent 42%, #020a19b8 60%, #020a19e8); }
   .vm-filming .vm-story h3 { font-size: clamp(31px, 8.6vw, 52px); margin-block: 10px 12px; }
   /* A thumb winds the film on, so it is a sixth shorter. */
-  .vm-filming .vm-sky { height: 190lvh; }
+  .vm-filming .vm-sky { height: 200lvh; }
   /* The title is as wide as the window, so it goes before it could meet the sides. Only the star comes at the reader. */
   .vm-filming .vm-star { scale: calc(1 + var(--lift, 0) * var(--lift, 0) * 15); opacity: calc(1.5 - var(--lift, 0) * 4.6); }
   .vm-filming .vm-launch h1 { scale: calc(1 + var(--lift, 0) * .3); opacity: calc(1.3 - var(--lift, 0) * 5); translate: 0 calc(var(--lift, 0) * 26svh); }
@@ -473,7 +517,8 @@
   .vm-filming .vm-lifting :is(.vm-star, .vm-launch h1, .vm-launch > p, .vm-launch > .vm-go) { will-change: scale, translate, opacity; }
   .vm-filming .vm-lifting :is(.vm-world, .vm-sheen::before) { animation-play-state: paused; }
   .vm-filming .vm-voyage { margin-top: 10lvh; }
-  .vm-filming .vm-chapter { height: 170lvh; margin-bottom: 42lvh; scroll-margin-top: -31lvh; }
+  .vm-filming .vm-chapter { height: 170lvh; margin-bottom: 56lvh; scroll-margin-top: -31lvh; }
+  .vm-filming #moon { height: 215lvh; scroll-margin-top: -51lvh; }
   .vm-filming .vm-finale { height: 325lvh; }
 }
 @media (max-aspect-ratio: 19/20), (max-width: 1080px), (max-height: 620px) {
@@ -517,15 +562,23 @@
   .vm-star { width: min(50vw, 23svh); }
   .vm-horizon span { display: none; }
   .vm-horizon { justify-content: center; font-size: 12px; }
+  .vm-filming .vm-loader { right: auto; left: 50%; translate: -50% 0; font-size: 12px; white-space: nowrap; }
+  .vm-filming .vm-bar.vm-shown ~ .vm-loader { top: 26svh; bottom: auto; }
   .sh-header[data-home] { height: 62px; }
   .sh-header[data-home] nav { gap: 8px; }
   .sh-header[data-home] .sh-admiral { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.vm-home) { scroll-behavior: smooth; }
+  /* A link to a chapter lands there at once while there is nothing to see on the way. */
+  html.vm-locked.vm-locked { scroll-behavior: auto; }
   .vm-home a svg { transition: transform .18s ease; }
   .vm-play:hover svg, .vm-board:hover svg { transform: translateX(4px); }
   .vm-horizon a:hover svg { transform: translateY(3px); }
+  .vm-locked .vm-moonlet { animation: vm-round 1.5s linear infinite; }
+  /* The way down is open. */
+  .vm-filming .vm-horizon a svg { animation: vm-beckon 2.4s ease-in-out .6s infinite; }
+  .vm-locked .vm-horizon a svg, .vm-filming .vm-away .vm-horizon a svg { animation-play-state: paused; }
 
   /* The title puts itself together: rings, star, letters, line, key. */
   .vm-ring { stroke-dasharray: 1; animation: vm-draw 1.7s cubic-bezier(.5,0,.1,1) both; }
@@ -537,10 +590,10 @@
   .vm-low { --from: 0, 70px; animation-delay: .3s; }
   .vm-mid { --from: 0, 46px; animation-delay: .2s; }
   .vm-flash { transform-origin: 80px 77px; animation: vm-flash 1.5s ease-out .5s both; }
-  .vm-letter { animation: vm-letter .8s cubic-bezier(.16,1,.3,1) calc(.36s + var(--n) * .055s) both; }
-  .vm-launch p { animation: vm-rise .9s cubic-bezier(.16,1,.3,1) .85s both; }
-  .vm-launch p span { animation: vm-rise .9s cubic-bezier(.16,1,.3,1) 1.15s both; }
-  .vm-go { animation: vm-rise .8s cubic-bezier(.16,1,.3,1) .7s both; }
+  .vm-letter { animation: vm-letter .7s cubic-bezier(.16,1,.3,1) calc(.14s + var(--n) * .045s) both; }
+  .vm-launch p { animation: vm-rise .8s cubic-bezier(.16,1,.3,1) .5s both; }
+  .vm-launch p span { animation: vm-rise .8s cubic-bezier(.16,1,.3,1) .68s both; }
+  .vm-go { animation: vm-rise .7s cubic-bezier(.16,1,.3,1) .35s both; }
 
   /* Then it lives on, quietly. */
   .vm-sheen::before { animation: vm-sheen 9s ease-in-out 2.4s infinite; }
@@ -598,6 +651,8 @@
 @keyframes vm-lock { from { opacity: 0; transform: translate(var(--from)) scale(.7); } }
 @keyframes vm-flash { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes vm-letter { from { opacity: 0; transform: translateY(34px) skewX(-14deg); } }
+@keyframes vm-round { to { rotate: 360deg; } }
+@keyframes vm-beckon { 0%, 55%, 100% { translate: 0 0; } 75% { translate: 0 6px; } }
 @keyframes vm-rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes vm-sheen { 0% { transform: translateX(-120%); } 26%, 100% { transform: translateX(460%); } }
 @keyframes vm-breathe { from { opacity: .24; } to { opacity: .58; } }

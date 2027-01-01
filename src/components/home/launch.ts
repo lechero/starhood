@@ -35,22 +35,23 @@ const roomy = () => {
   return !line?.saveData && !/2g/.test(line?.effectiveType ?? '');
 };
 
-export function readyToLaunch(address: string, cover: HTMLElement) {
+export function readyToLaunch(address: string, cover: HTMLElement, open: Promise<void>) {
   let gone = false;
   const idle = (run: () => void) =>
     'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 4000 }) : setTimeout(run, 400);
   // The dock and the film come first.
-  const later = setTimeout(
-    () =>
-      idle(() => {
-        if (gone || document.hidden || !roomy()) return;
-        fetchPage(address, () => gone)
-          .then(still)
-          .then(() => (gone ? undefined : import('~/engine/uncharted/ahead')))
-          .catch(() => {});
-      }),
-    3600,
-  );
+  let later = 0;
+  const fetchAhead = () =>
+    idle(() => {
+      if (gone || document.hidden || !roomy()) return;
+      fetchPage(address, () => gone)
+        .then(still)
+        .then(() => (gone ? undefined : import('~/engine/uncharted/ahead')))
+        .catch(() => {});
+    });
+  void open.then(() => {
+    if (!gone) later = window.setTimeout(fetchAhead, 900);
+  });
   // Unpacking the game takes a phone a moment, and nobody should feel that under a finger that scrolls.
   let scrolled = 0;
   const onScroll = () => (scrolled = performance.now());

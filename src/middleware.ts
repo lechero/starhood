@@ -21,5 +21,5 @@ import { firstPictureFirst } from './server/first-picture';
 export default [
   createAPIHandler(routes),
   // A page asks for its scripts once its first picture stands.
-  async (_, next) => firstPictureFirst(await next()),
+  async (_, next) => await firstPictureFirst(await next()),
 ] satisfies StartMiddleware[];

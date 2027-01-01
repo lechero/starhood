@@ -3,6 +3,7 @@ import { For, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '~/router';
+import type { Arrival } from './arrival';
 import { chapters, labels } from './film/chapters';
 import { mayFilm } from './film/motion';
 import { wind } from './film/winder';
@@ -26,7 +27,7 @@ function Words(props: { of: string }) {
  * scrollbar winds on, and the words stand still in front of it. Without
  * motion, or without WebGL, the same words are a page with pictures.
  */
-export function Voyage(props: { curtain: () => HTMLElement }) {
+export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) {
   let stage!: HTMLDivElement, canvas!: HTMLCanvasElement, finale!: HTMLElement, bar!: HTMLElement;
   const sections: HTMLElement[] = [],
     tags: HTMLElement[] = [];
@@ -46,6 +47,7 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
       home.classList.toggle('vm-filming', on);
       near?.scrollIntoView({ behavior: 'instant', block: 'center' });
       if (on && !reel) {
+        props.arrival.begin();
         reel = wind({
           canvas,
           finale,
@@ -53,6 +55,7 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
           curtain: props.curtain(),
           chapters: sections,
           labels: tags,
+          arrival: props.arrival,
           onFail() {
             failed = true;
             start();
@@ -61,6 +64,8 @@ export function Voyage(props: { curtain: () => HTMLElement }) {
       } else if (!on) {
         reel?.dispose();
         reel = undefined;
+        // A page of words and pictures has nothing to wait for.
+        props.arrival.release();
       }
     };
     calm.addEventListener('change', start);
