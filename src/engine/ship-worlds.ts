@@ -26,15 +26,31 @@ import type { Body } from '../lib/astro/types';
 import type { Vec3 } from '../lib/astro/kepler';
 import { makeCloudTexture, makeCorona, makeRingTexture, makeSurfaceTexture } from './textures';
 
+// A flat chart has no vanishing point, and its orbits are drawn to one scale
+// wherever they lie. A sphere under a lens is not: off to the side it is
+// smaller than that scale, and it bulges. With `plan` at one each point keeps
+// its place across the view as if it lay as deep as the middle of the globe, so
+// the limb is the circle the chart reckons with. What is left of the depth
+// keeps the near side over the far side, clear of the camera.
+const planView = `
+  uniform float plan;
+  vec3 onPlan(vec3 p) {
+    vec3 middle = modelViewMatrix[3].xyz;
+    float deep = .25 * abs(middle.z) / length(modelViewMatrix[0].xyz);
+    float z = middle.z + (p.z - middle.z) * min(1., deep);
+    return mix(p, vec3(p.xy * z / middle.z, z), plan);
+  }`;
+
 const vertexShader = `
   varying vec2 tex;
   varying vec3 n, eye;
+  ${planView}
   void main() {
-    vec4 p = modelViewMatrix * vec4(position, 1.);
+    vec3 p = (modelViewMatrix * vec4(position, 1.)).xyz;
     n = normalMatrix * normal;
-    eye = -p.xyz;
+    eye = mix(-p, vec3(0., 0., abs(modelViewMatrix[3].z)), plan);
     tex = uv;
-    gl_Position = projectionMatrix * p;
+    gl_Position = projectionMatrix * vec4(onPlan(p), 1.);
   }`;
 
 const hazes: Record<string, [number, number]> = {
@@ -54,6 +70,7 @@ export function planet(body: Body, wake: () => void) {
     earthDirection = new Vector3(),
     lunarPosition = new Vector3();
   const inverse = new Quaternion();
+  const plan = { value: 0 };
   const maps = surfaceMaps(body.id, makeSurfaceTexture(body, 128), wake);
   const atmosphere = hazes[body.id];
   const haze = new Color(atmosphere?.[0] ?? 0);
@@ -88,6 +105,7 @@ export function planet(body: Body, wake: () => void) {
       chart: { value: 0 },
       backdrop: { value: 0 },
       adapted: { value: 0 },
+      plan,
     },
     vertexShader,
     fragmentShader: `
@@ -169,7 +187,7 @@ export function planet(body: Body, wake: () => void) {
   const air = atmosphere
     ? new ShaderMaterial({
         vertexShader,
-        uniforms: { tint: { value: haze }, sun: { value: sun } },
+        uniforms: { tint: { value: haze }, sun: { value: sun }, plan },
         transparent: true,
         depthWrite: false,
         side: BackSide,
@@ -200,15 +218,17 @@ export function planet(body: Body, wake: () => void) {
           sun: { value: ringSun },
           inner: { value: inner },
           outer: { value: outer },
+          plan,
         },
         transparent: true,
         side: DoubleSide,
         depthWrite: false,
         vertexShader: `
           varying vec3 local;
+          ${planView}
           void main(){
             local=vec3(position.x,0.,position.y);
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            gl_Position=projectionMatrix*vec4(onPlan((modelViewMatrix*vec4(position,1.)).xyz),1.);
           }`,
         fragmentShader: `
           varying vec3 local;
@@ -228,8 +248,27 @@ export function planet(body: Body, wake: () => void) {
     rings.rotation.x = Math.PI / 2;
     pole.add(rings);
   }
+  // On a chart the globe is picked by the disc that is drawn there.
+  for (const part of pole.children)
+    if (part instanceof Mesh) {
+      const solid = part.raycast;
+      part.raycast = (ray, hits) => {
+        if (plan.value < 0.5 || !ray.camera) return solid.call(part, ray, hits);
+        if (part !== sphere) return;
+        const middle = part.getWorldPosition(new Vector3()).applyMatrix4(ray.camera.matrixWorldInverse);
+        const at = ray.ray.direction.clone().transformDirection(ray.camera.matrixWorldInverse);
+        at.multiplyScalar(middle.z / at.z);
+        if (Math.hypot(at.x - middle.x, at.y - middle.y) > part.getWorldScale(new Vector3()).x) return;
+        const distance = at.length();
+        hits.push({ distance, point: ray.ray.at(distance, new Vector3()), object: part });
+      };
+    }
   return {
     pole,
+    /** How far the globe is drawn to the one scale of a flat chart: 0 as a lens sees it, 1 as the chart does. */
+    lay(share: number) {
+      plan.value = share;
+    },
     hide() {
       pole.visible = false;
       maps.resolve(false);

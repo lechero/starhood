@@ -8,6 +8,7 @@ import { labelSlots } from './label-slots';
 import { bearing } from './scope';
 import type { localFrame } from './ship-local';
 import type { DeckStatus } from './ship-ports';
+import { globeMask, hides, splitLine, traceRuns } from './globe-mask';
 import { blocker, horizon } from '../lib/flight/orbit-sensors';
 import { rings, tacticalContacts, type Projection } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
@@ -18,9 +19,20 @@ const fleetSlots = labelSlots<[number, number]>();
 const flagSlots = labelSlots<number>();
 const scaleSlots = labelSlots<number>();
 const rangeSlots = labelSlots<number>();
-// Where round a range ring its name may go, in turns: diagonals, axes, then
-// between. One close about her passes berths and hulls, so it has many to try.
-const RING_TURNS = [1, 3, 5, 7, 2, 6, 0, 4, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((eighth) => eighth / 8);
+// Where round a ring its name may go, in turns from the right of the screen
+// towards the eye. The distances read out along the near right of her and the
+// weapons and sensors along the near left, each in a line. A name that has no
+// room there takes another place, near before far. One close about her passes
+// berths and hulls, so it has many to try.
+const RANGE_TURNS = [1, 2, 0, 3, 4, 7, 5, 6].map((eighth) => eighth / 8);
+const RING_TURNS = [3, 1, 2, 4, 0, 5, 7, 6, 2.5, 1.5, 3.5, 0.5, 4.5, 7.5, 5.5, 6.5].map((eighth) => eighth / 8);
+// What a ring keeps of its ink at its farthest. Nearer, it comes up to all of
+// it, so that it is seen to lie down and not to stand.
+const FAR_INK = 0.5;
+// A disc of more pixels than this from its middle to its limb leaves room for a name on it.
+const WIDE_DISC = 90;
+// The height of a name over her marker or under it, with its gap.
+const NAME_ROW = 24;
 
 // The width a ring fades in over once it clears the ship's marker, in pixels.
 const SCALE_FADE = 30;
@@ -37,10 +49,14 @@ function figureRoom(frame: ReturnType<typeof localFrame>, blocked: Box[], plate 
     ...blocked,
     ...frame.fleet.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.2, h: p.size * 1.2 })),
     ...frame.facilities.map((site) => ({ ...project(site.offset), w: 26, h: 26 })),
-    ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
+    // A world that fills much of the view is a disc and no square: the open
+    // space beside it is free, and a line across its near side is named there.
+    ...frame.planets
+      .filter((p) => p.visible && p.size <= WIDE_DISC)
+      .map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
     ...frame.edges.map((p) => ({ x: p.x, y: p.y, w: 26, h: 26 })),
-    // Her name goes beside her.
-    { ...frame.ship, w: frame.size * 1.4 + plate, h: frame.size * 1.4 },
+    // Her name goes beside her, or over or under her.
+    { ...frame.ship, w: frame.size * 1.4 + plate, h: frame.size * 1.4 + (plate ? 2 * NAME_ROW : 0) },
   ];
   const inside = (p: Point, w: number, h: number) => {
     const [x, y] = [p.x - centre.x, p.y - centre.y];
@@ -50,18 +66,47 @@ function figureRoom(frame: ReturnType<typeof localFrame>, blocked: Box[], plate 
   return { marks, inside };
 }
 
+// Every ring about a ship lies in the one level plane through her: the plane
+// her deck is level in and her sensors sweep. So they are all the same shape on
+// the view, one inside the other, whichever way the orbits under them are
+// tilted. `turn` begins at the right of the screen and goes towards the eye.
+function levelPlane(frame: ReturnType<typeof localFrame>, [x, y, z]: Vec3) {
+  const mask = globeMask(frame);
+  const centre = mask.place([x, y, z]);
+  const toward = (km: number, bearing: number) =>
+    mask.place([x + km * Math.cos(bearing), y + km * Math.sin(bearing), z]);
+  const around = (km: number, turn: number) => toward(km, frame.angle - turn * TAU);
+  // A ring that has faded into the distance and comes back out of it.
+  const ink = (ctx: CanvasRenderingContext2D, km: number, color: string) => {
+    const [far, near] = [around(km, 0.75), around(km, 0.25)];
+    // Seen along the plane there is no far side to fade.
+    if (Math.abs(far.y - near.y) < 1) return color;
+    const fade = ctx.createLinearGradient(centre.x, far.y, centre.x, near.y);
+    const alpha = color.length > 7 ? parseInt(color.slice(7, 9), 16) : 255;
+    const at = (share: number) => color.slice(0, 7) + Math.round(alpha * share).toString(16).padStart(2, '0');
+    fade.addColorStop(0, at(FAR_INK));
+    fade.addColorStop(0.5, at((1 + FAR_INK) / 2));
+    fade.addColorStop(1, at(1));
+    return fade;
+  };
+  // Only what the world leaves in sight. A ring that runs into the ground ends there.
+  const trace = (ctx: CanvasRenderingContext2D, points: ReturnType<typeof around>[]) =>
+    traceRuns(ctx, splitLine(points, mask.disc), false);
+  const clear = (p: ReturnType<typeof around>) => !mask.disc || !hides(mask.disc, p);
+  return { centre, toward, around, ink, trace, clear };
+}
+
 // Round ranges from the ship the chart is about: 1, 2 and 5 of every decade,
-// in the plane the fleet circles in. A ring grows with the zoom, fades in as
-// it clears her marker and leaves by the edge of the chart, so open space
-// reads as a distance at every notch. Returns the room its figures took.
+// in the level plane her weapon and sensor rings lie in. A ring grows with the
+// zoom, fades in as it clears her marker and leaves by the edge of the chart,
+// so open space reads as a distance at every notch. Returns the room its
+// figures took.
 export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, blocked: Box[], units?: DistanceUnit) {
   const taken: Box[] = [];
   if (frame.ship.outside || frame.wide) return taken;
-  const { ring, offset, project, fix } = frame;
-  const unit = (v: Vec3) => v.map((x) => x / norm(v)) as Vec3;
-  const [u, v] = [unit(ring.slots[0]), unit(ring.slots[2])];
-  const around = (km: number, a: number) =>
-    project(offset.map((x, i) => x + km * (u[i] * Math.cos(a) + v[i] * Math.sin(a))) as Vec3);
+  const { fix } = frame;
+  const level = levelPlane(frame, frame.offset);
+  const { around } = level;
   const perKm = frame.radius / frame.reach;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
@@ -78,7 +123,7 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   ctx.font = '500 9px ui-monospace,monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.2;
   for (let decade = Math.floor(Math.log10(near / perKm)); 10 ** decade <= far; decade++)
     for (const step of [1, 2, 5]) {
       const km = step * 10 ** decade;
@@ -86,24 +131,20 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
       if (pixels <= near || km > far) continue;
       const fade = Math.min(1, (pixels - near) / SCALE_FADE);
       ctx.globalAlpha = opacity * fade;
-      ctx.beginPath();
-      for (let i = 0; i <= 96; i++) {
-        const p = around(km, (i * TAU) / 96);
-        ctx.lineTo(p.x, p.y);
-      }
-      ctx.setLineDash([1, 4]);
-      ctx.strokeStyle = '#a4d6ffa6';
-      ctx.stroke();
+      ctx.setLineDash([1.5, 4]);
+      ctx.strokeStyle = level.ink(ctx, km, '#a4d6ffd8');
+      if (level.trace(ctx, Array.from({ length: 97 }, (_, i) => around(km, i / 96)))) ctx.stroke();
       ctx.setLineDash([]);
       if (fade < 0.5) continue;
       const text = admiralRange(km, units);
       const w = ctx.measureText(text).width + 8,
         h = 13;
       // The figure sits on the line, at whichever side of the ring is free.
-      place(km, [0.25, 0, 0.5, 0.75, 0.125, 0.375, 0.625, 0.875], (turn) => {
-        const p = around(km, turn * TAU);
+      place(km, RANGE_TURNS, (turn) => {
+        const p = around(km, turn);
         const box = { x: p.x, y: p.y, w, h };
-        if (!inside(p, w, h) || [...marks, ...taken].some((other) => overlaps(box, other))) return false;
+        if (!level.clear(p) || !inside(p, w, h)) return false;
+        if ([...marks, ...taken].some((other) => overlaps(box, other))) return false;
         taken.push(box);
         ctx.fillStyle = '#041120e0';
         ctx.beginPath();
@@ -121,7 +162,8 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
 // What the pointer is on, read from the ship the chart is about: a line to
 // it, its range and its bearing. Over a hull or a station the line ends on
 // her and the range is hers. Over open space the point is taken in the
-// plane the fleet circles in. Returns the reading it drew.
+// level plane her rings lie in, so a point on a ring reads what the ring says.
+// Returns the reading it drew.
 export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, pointer: Point, units?: DistanceUnit) {
   const { offset, fix } = frame;
   const from = (p: Point) => Math.hypot(p.x - pointer.x, p.y - pointer.y);
@@ -131,7 +173,7 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   const port = hull
     ? undefined
     : frame.facilities.map((site) => ({ ...frame.project(site.offset), site })).find((p) => near(p, 12));
-  const place = hull?.offset ?? port?.site.offset ?? frame.planeAt(pointer);
+  const place = hull?.offset ?? port?.site.offset ?? frame.levelAt(pointer);
   if (!place || frame.ship.outside) return;
   const to: Point = hull ?? port ?? pointer;
   // On her own marker there is nothing to measure.
@@ -202,9 +244,8 @@ export function orbitalRanges(
   position = status.watch?.origin ?? status.state.position,
 ) {
   const taken: Box[] = [];
-  const [x, y, z] = subtract(position, frame.ring.position);
-  const origin = frame.project([x, y, z]);
-  const around = (km: number, a: number) => frame.project([x + km * Math.cos(a), y + km * Math.sin(a), z]);
+  const level = levelPlane(frame, subtract(position, frame.ring.position));
+  const { centre: origin, around } = level;
   const near = frame.size * 0.66 + 12;
   // A ring close about her passes her name. The name finds its own way round.
   const { marks, inside } = figureRoom(frame, blocked, 0);
@@ -226,27 +267,25 @@ export function orbitalRanges(
   for (const ring of set) {
     const masks = status.watch?.masks;
     const samples = masks && horizon(masks, ring.km);
-    const round = samples ? samples.map(({ distance, angle }) => around(distance, angle))
-      : Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
+    const round = samples ? samples.map(({ distance, angle }) => level.toward(distance, angle))
+      : Array.from({ length: 97 }, (_, i) => around(ring.km, i / 96));
     const d = Math.max(...round.map((p) => Math.hypot(p.x - origin.x, p.y - origin.y)));
     if (d < 9 || !round.some((p, i) => !samples?.[i].masked && onView(p))) continue;
-    ctx.strokeStyle = ring.color;
-    ctx.globalAlpha = opacity * 0.73;
+    ctx.strokeStyle = level.ink(ctx, ring.km, ring.color);
+    ctx.globalAlpha = opacity * 0.85;
     ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
-    ctx.beginPath();
-    for (const p of round) ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    if (level.trace(ctx, round)) ctx.stroke();
     if (d <= near) continue;
     const text = ring.short + ' ' + admiralRange(ring.km, units) + (ring.note ? ' · ' + ring.note : '');
     const w = ctx.measureText(text).width + 10,
       h = 14;
-    // The diagonals first: the round ranges write their figures on the axes.
     place(ring.km, RING_TURNS, (turn) => {
-      const angle = turn * TAU;
+      const angle = frame.angle - turn * TAU;
       if (masks && blocker(masks, [0, 0, 0], [ring.km * Math.cos(angle), ring.km * Math.sin(angle), 0])) return false;
-      const p = around(ring.km, angle);
+      const p = around(ring.km, turn);
       const box = { x: p.x, y: p.y, w, h };
-      if (!inside(p, w, h) || [...marks, ...taken].some((other) => overlaps(box, other))) return false;
+      if (!level.clear(p) || !inside(p, w, h)) return false;
+      if ([...marks, ...taken].some((other) => overlaps(box, other))) return false;
       taken.push(box);
       ctx.setLineDash([]);
       ctx.globalAlpha = opacity;
