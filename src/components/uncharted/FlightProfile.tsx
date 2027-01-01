@@ -5,7 +5,7 @@ import { duration } from '~/lib/astro/format';
 import { DriveLever } from './DriveLever';
 import { G } from '~/lib/flight/controls';
 import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
-import { norm, type Course } from '~/lib/flight/navigation';
+import { earthFrame, norm, type Course } from '~/lib/flight/navigation';
 import { terminalTime } from '~/lib/flight/terminal';
 import type { EditorProps } from './ManeuverEditor';
 import { BurnShares } from './BurnShares';
@@ -94,7 +94,8 @@ export function FlightProfile(props: EditorProps & { compact: boolean; expand: (
   const spare = () => availableDeltaV(props.course.startFuel, props.course.mass, props.course.drive) - props.course.deltaV;
   return (
     <div class="uc-profile" data-compact={props.compact}>
-      <Show when={!props.compact}><BurnShares {...props} /></Show>
+      {/* Between planets no tank holds enough to keep the engine on for a quarter of the way. */}
+      <Show when={!props.compact && earthFrame(props.course)}><BurnShares {...props} /></Show>
       <div class="uc-trace" role="group" aria-label="Speed relative to arrival velocity. Read upwards. Short burns enlarged.">
         <div class="uc-trace-end">
           <i class="sd-planet" data-id={props.course.target} />

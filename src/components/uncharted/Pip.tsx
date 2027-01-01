@@ -5,8 +5,10 @@ import { BrandLockup } from '~/components/ui/brand';
 import { Glyph } from '~/components/ui/icons';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
+import { gist } from '~/lib/uncharted/gist';
 import { phobosFreight } from '~/lib/uncharted/shakedown';
 import { Icon } from './icons';
+import { StepKey } from './StepKey';
 import { people, stationNames } from '~/lib/uncharted/crew';
 import type { unread } from '~/lib/uncharted/story';
 import { placeName, towns } from '~/lib/uncharted/towns';
@@ -51,6 +53,21 @@ export function tipWord(tip: ShoreAdvice, town?: TownId) {
   return 'Show me';
 }
 
+/** Pip says the gist. The rest of it is a press away. */
+function Words(props: { text: string; whole?: boolean }) {
+  const parts = createMemo(() => (props.whole ? { gist: props.text, rest: '' } : gist(props.text)));
+  const [read, setRead] = createSignal('');
+  const open = () => read() === props.text;
+  return (
+    <p aria-live="polite" aria-atomic="true">
+      <strong>Pip</strong> {parts().gist}{open() ? ' ' + parts().rest : ''}
+      <Show when={parts().rest && !open()}>
+        <button class="uc-read-on" aria-label="Read on" title="Read on" onClick={() => setRead(props.text)}><Glyph name="dots" size={15} /></button>
+      </Show>
+    </p>
+  );
+}
+
 /** Pip ashore: one sentence and the one thing to press. On a phone it is a line of the footer, so it never lies over the counter. */
 export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?: TownId; onGuide?: () => void }) {
   const [choice, setChoice] = createSignal<boolean>();
@@ -61,12 +78,10 @@ export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?:
       <PipFace open={open()} toggle={() => setChoice(!open())} />
       <Show when={open()}>
         <div class="uc-bubble uc-shore-tip">
-          <p aria-live="polite" aria-atomic="true"><strong>Pip</strong> {props.advice?.text ?? props.fallback}</p>
-          <Show when={leads() || props.advice?.pick}>
-            <button class="uc-pip-action" data-here={!leads()} data-skip={!!props.advice?.skip} onClick={() => props.onGuide?.()}>
-              {props.advice && tipWord(props.advice, props.town)} <Glyph name={props.advice?.skip ? 'faster' : 'right'} size={16} />
-            </button>
-          </Show>
+          <Words text={props.advice?.text ?? props.fallback} />
+          <Show when={leads() || props.advice?.pick ? props.advice : undefined}>{(tip) =>
+            <StepKey label={tipWord(tip(), props.town)} town={props.town} here={!leads()} skip={tip().skip} onClick={() => props.onGuide?.()} />
+          }</Show>
         </div>
       </Show>
     </aside>
@@ -148,6 +163,9 @@ interface AdvisorProps {
   open: boolean;
   /** A briefing is up, though a sheet may have folded it for now. */
   held: boolean;
+  /** The first chapter is read in full: everything in it is new. */
+  whole: boolean;
+  town?: TownId;
   toggle: () => void;
   mark: ReturnType<DeckFrame['mark']>;
   course: () => void;
@@ -169,20 +187,16 @@ export function Advisor(props: AdvisorProps) {
       <PipFace open={props.open} toggle={() => props.toggle()} />
       <Show when={props.open}>
         <div class="uc-bubble uc-ai-brief" data-over-chart>
-          <header>
-            <strong>Pip</strong>
-            <small>Ship advisor</small>
-            <button class="uc-pip-purse" aria-label={'Purse ' + props.purse} title="Open ledger" onClick={() => props.ledger()}>
-              <Icon name="purse" size={15} />{props.purse}
-            </button>
-            <button class="uc-pip-hide" data-quiet aria-label="Stay aboard" title="Stay aboard · Minimise Pip" onClick={() => props.toggle()}>
-              <Glyph name="down" />
-            </button>
-          </header>
-          <p>{props.step.hint || props.step.title}</p>
-          <button class="uc-pip-action uc-land" title={props.step.title} data-idle={!!props.step.idle} data-skip={!!props.step.skip} onClick={() => props.step.run()}>
-            {props.step.label}<Glyph name={props.step.skip ? 'faster' : 'right'} size={16} />
+          <Words text={props.step.hint || props.step.title} whole={props.whole} />
+          <button class="uc-pip-hide" data-quiet aria-label="Stay aboard" title="Stay aboard · Minimise Pip" onClick={() => props.toggle()}>
+            <Glyph name="down" size={18} />
           </button>
+          <div class="uc-brief-keys">
+            <StepKey label={props.step.label} town={props.town} title={props.step.title} idle={props.step.idle} skip={props.step.skip} onClick={() => props.step.run()} />
+            <button class="uc-pip-purse" aria-label={'Purse ' + props.purse} title="Open ledger" onClick={() => props.ledger()}>
+              <Icon name="purse" size={17} />{props.purse.replace(/ cr$/, '')}
+            </button>
+          </div>
         </div>
       </Show>
       <button class="uc-destination" data-tool="course" data-empty={!target()} aria-label="Course" aria-describedby="uc-destination-label" aria-expanded={props.courseOpen ? 'true' : 'false'}

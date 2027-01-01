@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { For, onSettled } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
 import { holdDialog } from './held-dialog';
 import { Pip } from './Pip';
 
@@ -38,7 +39,7 @@ export function Ways(props: { ways: readonly Way[] }) {
     <div class="uc-ways">
       <For each={props.ways} keyed={way => way.key}>{(way, i) => (
         <button class="uc-go" data-way={way().key} data-quiet={i() > 0} onClick={() => way().run()}>
-          {way().icon()}<b>{way().title}</b><small>{way().note}</small>
+          <i aria-hidden="true">{way().icon()}</i><b>{way().title}</b><Glyph name="right" size={16} /><small>{way().note}</small>
         </button>
       )}</For>
     </div>

@@ -7,12 +7,17 @@ import { earthFrame, transferTimes, type Course, type Order } from '~/lib/flight
 import { duration } from '~/lib/astro/format';
 import { openingCall } from '~/lib/uncharted/highport';
 import { terminalTime } from '~/lib/flight/terminal';
+import { feeDue } from '~/lib/uncharted/game';
+import { payBerth } from '~/lib/uncharted/harbour';
 import { convoyReminder, escort, launching, matchesLane } from '~/lib/uncharted/convoys';
-import { cr, type Game } from '~/lib/uncharted/types';
+import { cr } from '~/lib/uncharted/types';
 import { BurnPlan } from './BurnPlan';
 import { speedProfile } from './burn-profile';
+import { FlightPaths, HopPaths } from './FlightPaths';
 import { LaunchWindows } from './LaunchWindows';
 import { plottedDelivery, stationPicture } from './course';
+import { Icon } from './icons';
+import { usePlay, type Ui } from './play';
 import './course.css';
 
 /** The same pair on the chart and on Pip's shortcut. A world alone has no inset. */
@@ -62,9 +67,11 @@ function FlightStrip(props: { course: Course; open: () => void }) {
 
 // Whether the burn planner is out, kept from one course to the next.
 const [planner, setPlanner] = createSignal<boolean>();
+/** Plotting a course leads to its burns. */
+export const openPlanner = () => { setPlanner(true); };
 
-export function CourseReview(props: CourseReviewProps) {
-  const game = () => props.deck.played() as Game;
+export function CourseReview(props: CourseReviewProps & { ui: Ui }) {
+  const { game, act } = usePlay(() => props.deck, () => props.ui);
   // Junia's own plan is a good one. On a phone, and on the first flight, it is shown before its controls.
   const first = () => !!openingCall(game());
   const phone = matchMedia('(max-width:700px),(max-height:600px)').matches;
@@ -80,7 +87,11 @@ export function CourseReview(props: CourseReviewProps) {
   const course = () => status().course!;
   const blocked = () => status().solvingBurns || !!status().tuning?.error;
   const adjust = () => !status().appending && !course().passage && !props.recovering;
-  const caution = createMemo(() => adjust() && !blocked() && (props.deck.hold() ?? props.deck.warning()));
+  const hop = () => !props.recovering && !!course().passage;
+  const held = () => (adjust() || hop()) && props.deck.hold();
+  const caution = createMemo(() => (adjust() || hop()) && !blocked() && (props.deck.hold() ?? props.deck.warning()));
+  // What keeps her at the berth is often a small fee. It is paid from here.
+  const bill = createMemo(() => (held() ? feeDue(game()) : undefined));
   const [scan, setScan] = createSignal<{ leg: Course; order: Order; workers: number }>();
   const windows = () => adjust() && !sailing() && !!course().ports?.release && !status().onward &&
     !props.deck.session().ship.order(course().target, course().drive).holding;
@@ -131,6 +142,11 @@ export function CourseReview(props: CourseReviewProps) {
         <Show when={first() && !planning()}>
           <p class="uc-first-course">Junia’s plan: a short push, a long coast, then the brakes. Execute, and we’re off.</p>
         </Show>
+        {/* Under the list of places nobody sees them, and the list needs the planner for itself. */}
+        <Show when={adjust() && (planning() || !first()) && !props.deck.picking()}>
+          <FlightPaths deck={props.deck} course={course()} due={delivery()?.due} waits={windows()} blocked={blocked()} />
+        </Show>
+        <Show when={hop() && !props.deck.picking()}><HopPaths deck={props.deck} course={course()} /></Show>
         <Show when={adjust()}>
           <Show when={planning()} fallback={<FlightStrip course={course()} open={() => setPlanner(true)} />}>
             <BurnPlan deck={props.deck} origin={props.origin} target={props.target} station={props.station} />
@@ -167,7 +183,7 @@ export function CourseReview(props: CourseReviewProps) {
             <button disabled={blocked()} onClick={() => props.deck.transit()?.()}><Glyph name="orbit" />Preview transfer</button>
           </div>
         </Show>
-        <Show when={props.cancel}>
+        <Show when={props.cancel && !hop()}>
           <button class="uc-cancel-course" onClick={() => props.cancel?.()}>Cancel course</button>
         </Show>
       </div>
@@ -179,8 +195,11 @@ export function CourseReview(props: CourseReviewProps) {
           <button onClick={() => props.deck.session().nav.keepLastCourse()}>{status().tuning?.error ? 'Undo' : 'Stop'}</button>
         </div>
       </Show>
-      <Show when={caution()}>{message => <div class="uc-course-caution" role="status">{message()}</div>}</Show>
-      <div class="uc-course-keys" data-windows={windows()}>
+      <Show when={caution()}>{message => <div class="uc-course-caution" role="status">
+        <span>{bill() ? 'Docking fees are due.' : message()}</span>
+        <Show when={bill()}>{fee => <button onClick={() => act(payBerth)}><Icon name="purse" size={17} />Pay {cr(fee())}</button>}</Show>
+      </div>}</Show>
+      <div class="uc-course-keys" data-windows={windows() || !!props.cancel && hop()}>
         <button title="Choose destination" aria-label="Choose destination" onClick={() => props.choose()}>
           <Glyph name="radar" /><span>Target</span>
         </button>
@@ -189,10 +208,15 @@ export function CourseReview(props: CourseReviewProps) {
             <Glyph name="calendar" /><span>Windows</span>
           </button>
         </Show>
+        <Show when={props.cancel && hop()}>
+          <button title="Cancel course" aria-label="Cancel course" onClick={() => props.cancel?.()}>
+            <Glyph name="close" /><span>Cancel</span>
+          </button>
+        </Show>
         <button title="Preview" aria-label="Preview" disabled={blocked()} onClick={() => props.preview()}>
           <PlayIcon /><span>Preview</span>
         </button>
-        <button class="uc-launch" disabled={blocked() || (adjust() && !!props.deck.hold())} title={props.recovering ? 'Recover Petrel' : 'Execute course'} onClick={() => props.execute()}>
+        <button class="uc-launch" disabled={blocked() || !!held()} title={props.recovering ? 'Recover Petrel' : 'Execute course'} onClick={() => props.execute()}>
           <Glyph name="rocket" /><span>{props.recovering ? 'Recover' : withEscort() ? 'Depart' : 'Execute'}</span>
         </button>
       </div>

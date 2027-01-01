@@ -144,7 +144,7 @@ export function LocalFleet(props: Frame) {
                               </button>
                             </Show>
                             <Show when={offer().ok && !hold()}>
-                              <button class="uc-go" onClick={() => fly(to)}>Fly to {offer().name}</button>
+                              <button class="uc-go" onClick={() => fly(to)}><Icon name="docking" size={17} />Fly to {offer().name}</button>
                             </Show>
                           </div>
                         );
@@ -519,7 +519,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                   <span>{job.client} · {due().late ? daysOf(due().late) + ' late' : 'On time'}
                     {due().tip ? ' · ' + cr(due().tip) + ' bonus included' : ''}
                   </span>
-                  <button class="uc-go" onClick={deliver}>Hand over · {cr(due().total)}</button>
+                  <button class="uc-go" onClick={deliver}><Icon name="paid" size={17} />Hand over · {cr(due().total)}</button>
                 </section>
               );
             }}
@@ -561,7 +561,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                       <span>{cr(q().rate)} per point · Slip limit {q().ceiling} · {q().hours} h</span>
                     </div>
                     <button class="uc-go" disabled={!!repairReason()} onClick={() => run((g) => shipRepair(g, who()))}>
-                      {repairReason() ?? 'Repair ' + q().points + ' points · ' + cr(q().cost)}
+                      <Icon name="yard" size={18} />{repairReason() ?? 'Repair ' + q().points + ' points · ' + cr(q().cost)}
                     </button>
                   </>
                 )}
@@ -605,7 +605,7 @@ export function Bridge(props: Frame & { captain: Captain }) {
                 <Show when={held()} fallback={
                   <Show when={!hold()} fallback={<p class="uc-brief">{hold()}</p>}>
                     <button class="uc-go" onClick={sign}>
-                      Accept &amp; load · {loadHours(game(), offer())} h
+                      <Icon name="pod" size={18} />Accept &amp; load · {loadHours(game(), offer())} h
                     </button>
                   </Show>
                 }>

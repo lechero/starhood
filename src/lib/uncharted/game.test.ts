@@ -5,7 +5,7 @@ import { holdsTrue, round, rumoursAt, ROUNDS_A_CALL } from './bar';
 import { feed, finishWork, make, patch } from './bench';
 import { assay, buyClaim, dig, listing, sellBack, settleDigs, siteOf, sites, trueReserve, trip } from './claims';
 import { dismiss, hire, hires, looking, skill, wagesPerDay } from './crew';
-import { answerSignal, cameAboard, castOffHold, courseHold, courseWarning, massOf, newGame, stoodIn, tick, wentAshore } from './game';
+import { answerSignal, cameAboard, castOffHold, courseHold, courseWarning, feeDue, massOf, newGame, stoodIn, tick, wentAshore } from './game';
 import { buy, freePods, quoteBuy, quoteSell, sell, stow, usedPods } from './goods';
 import { berthFee, buyFuel, buyProvisions, daysAboard, fuelQuote, payBerth, payCrew, rename } from './harbour';
 import { accept, board, cancel, estimate, firstOffers, handOver, jobHold, load, settlement } from './jobs';
@@ -269,8 +269,13 @@ describe('the clock', () => {
   it('holds her for an unpaid berth, work on the slip, and a course past her stores', () => {
     const game = lying();
     expect(castOffHold(game)).toMatch(/30 cr in docking fees.*Highport/);
+    // The planner's own key pays it, while nothing else keeps her and the purse covers it.
+    expect(feeDue(game)).toBe(30);
+    expect(feeDue({ ...game, purse: 29 })).toBeUndefined();
+    expect(feeDue({ ...game, busy: { what: 'Loading', until: game.at + 60 } } as typeof game)).toBeUndefined();
     const paid = ok(payBerth(game));
     expect(castOffHold(paid)).toBeUndefined();
+    expect(feeDue(paid)).toBeUndefined();
     const slip = ok(upgrade({ ...paid, purse: 9_000 }, 'highport', 'hold'));
     expect(castOffHold(slip)).toMatch(/On the slip: .*6 h more/);
     expect(castOffHold(tick(slip, at(6 * HOUR + 1, 'earth', 'parked')))).toBeUndefined();

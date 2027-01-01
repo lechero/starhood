@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { castOffHold, tick } from './game';
-import { buyFuel, buyProvisions, cleanName, crossingSupplies, daysAboard, fuelQuote, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from './harbour';
+import { castOffHold, massOf, tick } from './game';
+import { buyFuel, buyProvisions, cleanName, crossingSupplies, daysAboard, fuelQuote, gentlerCrossing, payBerth, payCrew, provisionsQuote, rename, RENAME_FEE } from './harbour';
 import { book, LEDGER_ROWS, OPENING_PURSE } from './money';
-import { balance, facts, lying, ok, refusal } from './test-kit';
+import { balance, DEC_2026, facts, lying, ok, refusal } from './test-kit';
 import { DAY, townIds } from './types';
 import { towns } from './towns';
 
@@ -44,6 +44,18 @@ describe('U7: every cost is booked once', () => {
     const paid = ok(buyProvisions(game, 'highport', trip.stores));
     expect(daysAboard(paid)).toBe(trip.stores);
     expect(game.purse - paid.purse).toBe(quote.cost);
+  });
+  it('finds the fastest economy setting her fuel covers, and none when even the gentlest falls short', () => {
+    const game = { ...lying('highport'), epoch: DEC_2026 };
+    const ask = (fuel: number, below = 1) => gentlerCrossing(game, massOf(game), 'highport', 'phobos-yard', below, fuel);
+    expect(ask(12_000)?.drive).toBe(0.75);
+    const tight = ask(3_800)!;
+    expect(tight.drive).toBeLessThan(0.75);
+    expect(tight.fuelKg).toBeLessThan(3_800);
+    // Each refusal at a low setting leaves only the lower ones, so the offer comes to an end.
+    expect(ask(12_000, tight.drive)!.drive).toBeLessThan(tight.drive);
+    expect(ask(12_000, 0.05)).toBeUndefined();
+    expect(ask(2_000)).toBeUndefined();
   });
   it('can pay the first credit as soon as the displayed wage rounds up', () => {
     const game = lying('highport');

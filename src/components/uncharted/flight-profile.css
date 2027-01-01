@@ -169,10 +169,10 @@
     & .uc-trace-phase > span strong {font-size:11px}
   }
 }
-/* Keep the interactive plot in the first screenful on phones. The ship
-   controls and course itself stay in place while the rest scrolls. */
+/* Keep the interactive plot in the first screenful on phones, unless Pip's
+   ways to fly are there to choose from: those and the trip come first. */
 @media (max-height:520px) and (orientation:landscape),(max-height:799px) and (orientation:portrait) {
-  .uc-course-body:has(.uc-maneuvers) .uc-burn-plan {order:-1}
+  .uc-course-body:has(.uc-maneuvers):not(:has(.uc-paths)) .uc-burn-plan {order:-1}
   .uc-maneuvers .uc-profile {order:-1}
   .uc-profile {--plot-height:clamp(106px,var(--sheet-size,312px) - 213px,144px)}
   .uc-trace-phase > span {gap:1px}

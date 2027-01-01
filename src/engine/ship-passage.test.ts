@@ -170,6 +170,12 @@ it('finds a flight from the yard to every ship round Earth', () => {
     expect(quote.seconds).toBeLessThan(5 * 3600);
     expect(quote.fuel).toBeLessThan(TANK_CAPACITY / 2);
   }
+  // A harder push is asked for without touching the setting: sooner there, for more fuel.
+  const [easy, hard] = [1, 3].map((drive) => session.quotePassage(fleetKey(round[0]), drive));
+  if (!easy.ok || !hard.ok) throw new Error('No passage');
+  expect(hard.seconds).toBeLessThan(easy.seconds);
+  expect(hard.fuel).toBeGreaterThan(easy.fuel);
+  expect(hard.legs[0].drive).toBe(3);
   expect(session.quotePassage('station/earth/yard')).toMatchObject({ ok: false });
   expect(session.quotePassage('station/moon/2')).toMatchObject({ ok: false });
   const elsewhere = { ok: false, reason: 'Aurora can fly to a ship or a station of Earth' };

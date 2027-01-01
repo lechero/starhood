@@ -1,6 +1,6 @@
 import { AU_KM } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
-import { transferDuration } from '../flight/controls';
+import { G, transferDuration } from '../flight/controls';
 import { inertMass, propellant, type MassProfile } from '../flight/fuel';
 import { livingSol } from '../world/system';
 
@@ -67,6 +67,33 @@ export function leg(from: string, to: string, jd: number, drive = 1): Leg {
   const found: Leg = { days: seconds / 86_400, deltaV: (out + back) * (local ? LOCAL_BEND : 1), au: gap(a, zero) && range / AU_KM };
   if (known.size > 4_000) known.clear();
   known.set(key, found);
+  return found;
+}
+
+/** The two burns, in km/s, of a crossing that has to be over in this many seconds, for a ship casting off on this
+ * Julian date. Both worlds move meanwhile. Nothing when an engine this strong cannot do it in the time. */
+export function paced(from: string, to: string, jd: number, seconds: number, drive: number): number | undefined {
+  const day = Math.round(jd * 4) / 4;
+  const end = Math.round((day + seconds / 86_400) * 4) / 4;
+  const a = spot(from, day), b = spot(to, end);
+  const mean: V = [(b.place[0] - a.place[0]) / seconds, (b.place[1] - a.place[1]) / seconds, (b.place[2] - a.place[2]) / seconds];
+  // The days the engine runs are slower than the coast, so the coast makes up for them.
+  const pull = (drive * G) / 2;
+  const burn = (speed: number) => {
+    const room = seconds * seconds - (2 * speed * seconds) / pull;
+    return room > 0 ? pull * (seconds - Math.sqrt(room)) : undefined;
+  };
+  const out = burn(gap(mean, a.speed)), back = burn(gap(mean, b.speed));
+  return out === undefined || back === undefined ? undefined : out + back;
+}
+const spots = new Map<string, { place: V; speed: V }>();
+function spot(id: string, jd: number) {
+  const key = id + '@' + jd;
+  let found = spots.get(key);
+  if (!found) {
+    if (spots.size > 4_000) spots.clear();
+    spots.set(key, (found = { place: place(id, jd), speed: speed(id, jd) }));
+  }
   return found;
 }
 

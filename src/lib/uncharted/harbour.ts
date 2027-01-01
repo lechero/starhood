@@ -2,7 +2,10 @@ import { has, heads, wagesPerDay } from './crew';
 import { book, pay, short } from './money';
 import { sheet } from './upgrades';
 import { cr, daysOf, did, no, type Did, type Game, type TownId } from './types';
-import { towns, typicalBurn, typicalDays } from './towns';
+import { dateOf, towns, typicalBurn, typicalDays, USUAL_JD } from './towns';
+import { burnOf, leg } from './legs';
+import { LOW_DRIVES } from '../flight/controls';
+import type { MassProfile } from '../flight/fuel';
 import { magpie } from './ship';
 import { answer, say } from './words';
 
@@ -17,6 +20,19 @@ export function crossingSupplies(game: Game, from: TownId, to: TownId) {
   const limit = sheet(game).provisionsDays;
   // Pip recommends one day in reserve. The port offers up to three spare.
   return { days, fuelKg, minimum: Math.min(days + 1, limit), stores: Math.min(days + 3, limit) };
+}
+
+/** The fastest economy setting below this one that should fly her there on the
+ * fuel aboard, for the load she has. The estimate is good to one part in
+ * ten at these settings, so that much is kept back. */
+export function gentlerCrossing(game: Game, mass: MassProfile, from: TownId, to: TownId, below: number, fuel: number) {
+  const jd = dateOf(game) ?? USUAL_JD;
+  for (const drive of LOW_DRIVES.toReversed()) {
+    if (drive >= below) continue;
+    const { days, deltaV } = leg(towns[from].world, towns[to].world, jd, drive);
+    const fuelKg = burnOf(deltaV, mass, fuel, drive);
+    if (fuelKg * 1.1 < fuel) return { drive, days, fuelKg };
+  }
 }
 
 /** The local price for a delivery, rounded once to whole credits. */

@@ -4,7 +4,9 @@ import type { JSX } from '@solidjs/web';
 import type { ShipSession } from '~/engine/ship-session';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import type { Capital } from '~/engine/capital-table';
+import type { SidePath } from '~/engine/course-ink';
 import type { AdmiralSheet } from './AdmiralDock';
+import type { DestinationsProps } from './Destinations';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -20,6 +22,9 @@ export interface HelmApproachProps {
   execute(course: Course): string | undefined;
   close(): void;
 }
+
+/** The list of places to fly to, for a ship with a list of her own. */
+export type CoursePickerProps = DestinationsProps & { deck: DeckFrame };
 
 /** A frame can supply its own review of a plotted transfer. Flight commands stay on the deck. */
 export interface CourseReviewProps {
@@ -101,6 +106,14 @@ export interface DeckFrame {
   /** Show a candidate on the existing chart without replacing the order. */
   inspectWindow(plotted: Course, candidate: Course): () => void;
   inspectMoment(plotted: Course, elapsed: number): () => void;
+  /** Draw other flights to the same place on the chart. */
+  showPaths(paths: readonly SidePath[]): void;
+  /** Open the list of places to fly to. Under way it is the course she is on. */
+  destinations(): void;
+  /** Whether that list is up. */
+  picking(): boolean;
+  /** Fly whatever is plotted at another setting. */
+  redrive(drive: number): void;
   /** Fit the transfer on the chart, while there is one to fit. */
   transit: () => (() => void) | undefined;
   /** Follow the destination on the live chart without moving the clock. */

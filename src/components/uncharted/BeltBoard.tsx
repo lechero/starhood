@@ -15,6 +15,7 @@ import { flying } from '~/lib/uncharted/shuttle-roster';
 import { towns, townOn } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
 import { Icon } from './icons';
+import { StepKey } from './StepKey';
 import { RockCut, RockFace } from './RockDrawing';
 import { usePlay, type Ui } from './play';
 import './belt.css';
@@ -107,7 +108,7 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         <section class="uc-belt-pip" aria-label="Pip">
           <img src={pipPortrait} alt="" width="52" height="52" />
           <p aria-live="polite">{step().at === 'aboard' ? step().text : step().lead}</p>
-          <button class="uc-go" data-skip={waiting(step())} onClick={() => follow(step())}>{stepName(game(), step())}</button>
+          <StepKey label={stepName(game(), step())} town={game().call?.town} skip={waiting(step())} onClick={() => follow(step())} />
         </section>
       }</Show>
       <Show when={told()}><p class="uc-told" aria-live="polite">{told()}</p></Show>

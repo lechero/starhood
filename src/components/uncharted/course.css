@@ -95,7 +95,13 @@
 .uc-course-check b {margin-left:auto;color:#8ef0c8;white-space:nowrap}
 .uc-course-check[data-late] {background:#3e2525}
 .uc-course-check[data-late] b {color:#ffb598}
-.uc-course-caution {flex:none;font:520 12px/1.35 var(--font-sans);padding:5px 7px;background:#392923;color:#ffce99;border-radius:8px}
+.uc-course-caution {display:flex;align-items:center;gap:8px;flex:none;font:520 12px/1.35 var(--font-sans);padding:5px 7px;background:#392923;color:#ffce99;border-radius:8px}
+.uc-course-caution span {flex:1}
+.uc-course .uc-course-caution button {
+  display:flex;align-items:center;gap:6px;flex:none;min-height:34px;padding:0 11px 0 8px;border-radius:9px;
+  background:linear-gradient(115deg,#ffe3a8,#ffc168);color:#2b1a05;font:680 12.5px/1 var(--font-sans);white-space:nowrap;box-shadow:0 2px 12px #ffb54a30;
+}
+.uc-course .uc-course-caution button:hover {background:linear-gradient(115deg,#ffecc4,#ffd083);color:#2b1a05}
 .uc-course-keys {flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .uc-course-keys button {flex-direction:column;gap:3px;font-size:11px;line-height:1;border-radius:10px}
 .uc-course-keys svg {width:18px;height:18px}

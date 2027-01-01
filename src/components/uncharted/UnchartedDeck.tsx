@@ -1,8 +1,9 @@
-import type { DeckFrame } from '~/components/ship/deck-frame';
+import type { CourseReviewProps, DeckFrame } from '~/components/ship/deck-frame';
 import { ShipDeck } from '~/components/ship/ShipDeck';
 import { unchartedProfile } from '~/lib/uncharted/profile';
 import { Boarding } from './Boarding';
 import { Boards, Dock } from './Frame';
+import { CoursePicker } from './CoursePicker';
 import { CourseReview } from './CourseReview';
 import { HelmApproach } from './HelmApproach';
 import { createUi } from './play';
@@ -17,8 +18,9 @@ export function UnchartedDeck() {
   const ui = createUi();
   const frame = (props: { deck: DeckFrame }) => <Dock deck={props.deck} ui={ui} />;
   const boards = (props: { deck: DeckFrame }) => <Boards deck={props.deck} ui={ui} />;
+  const review = (props: CourseReviewProps) => <CourseReview {...props} ui={ui} />;
   // Her own hull, loaded with the view that draws it.
   const hull = () => import('~/engine/uncharted/windfall').then((model) => model.windfallHull);
-  return <ShipDeck unified admiral panelLayout="overlay" profile={unchartedProfile} frame={frame} review={CourseReview} approach={HelmApproach}
+  return <ShipDeck unified admiral panelLayout="overlay" profile={unchartedProfile} frame={frame} review={review} picker={CoursePicker} approach={HelmApproach}
     boards={boards} frameBoard={ui.watching() ? undefined : ui.board()} hull={hull} opening={Boarding} />;
 }

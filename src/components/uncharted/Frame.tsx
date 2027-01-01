@@ -11,9 +11,10 @@ import { errandName, findsAt, regionsHere } from '~/lib/uncharted/prospecting';
 import { growthUnit, nextStep as nextGrowth, people, stationNames, wagesPerDay } from '~/lib/uncharted/crew';
 import { accepting, convoyReminder, convoyTime, escort, inFormation, launching, withdrawConvoy } from '~/lib/uncharted/convoys';
 import { fares } from '~/lib/uncharted/fares';
-import { answerSignal, cameAboard, castOffHold, hoursLeft, wentAshore } from '~/lib/uncharted/game';
+import { answerSignal, cameAboard, castOffHold, hoursLeft, massOf, wentAshore } from '~/lib/uncharted/game';
 import { goodsNames, ownPods, usedPods } from '~/lib/uncharted/goods';
-import { berthFee, crossingSupplies, daysAboard } from '~/lib/uncharted/harbour';
+import { berthFee, crossingSupplies, daysAboard, gentlerCrossing } from '~/lib/uncharted/harbour';
+import { fuelFor } from '~/lib/flight/fuel';
 import { board as jobsAt, forHere, freeCabins, nextStep, payOf, settlement } from '~/lib/uncharted/jobs';
 import { OPENING_PURSE } from '~/lib/uncharted/money';
 import { collectPay, warnings } from '~/lib/uncharted/outposts';
@@ -40,7 +41,7 @@ import { engineHeat } from '~/lib/uncharted/thermal';
 import { guestsAt } from '~/lib/uncharted/lounge';
 import { jointJob, partnerHulls } from '~/lib/uncharted/partners';
 import { cradleLooks } from './cradle-look';
-import { cr, DAY, daysOf, ledgerKinds, townIds, type Game, type GoodsId } from '~/lib/uncharted/types';
+import { cr, DAY, daysOf, ledgerKinds, type Game, type GoodsId } from '~/lib/uncharted/types';
 import { podWords, stowage } from '~/lib/uncharted/pods';
 import { depts, figure, lines, sheet, tierOf, valueOf } from '~/lib/uncharted/upgrades';
 import { Arrival, Portrait } from './art';
@@ -50,6 +51,7 @@ import { plottedDelivery, previewDestination, reviewingOrder, voyageMark } from 
 import { PortClock } from './PortFooter';
 import { portStop } from '~/lib/uncharted/port-clock';
 import { Gauges, ShipStatus } from './ShipStatus';
+import { StepKey } from './StepKey';
 import { Icon, type IconName, Mark } from './icons';
 import { day, stepInside, tonnes, usePlay, type BoardId, type Ui } from './play';
 import { DockedHere } from './Lounge';
@@ -80,7 +82,7 @@ import './flow.css';
 // the deck's own parts. Her boards and shore counters share the chart.
 
 /** The stations of the fan, left to right along its arc. Navigation sits beside Helm. */
-const stations: FanStation<BoardId | 'helm'>[] = [
+const stations: FanStation<BoardId | 'helm' | 'navigation'>[] = [
   { key: 'helm', label: 'Helm', title: 'Take the helm', ink: '#85e6ff', icon: 'helm', shortcut: 'H' },
   { key: 'navigation', label: 'Navigation', title: 'Plot a course', ink: '#87f0c4', icon: () => <Glyph name="compass" size={24} /> },
   { key: 'ship', label: 'Ship', title: 'Ship status, papers, decks and equipment', ink: '#dcefff', icon: () => <Icon name="wren" size={24} /> },
@@ -304,6 +306,7 @@ function useWays(deck: () => DeckFrame, ui: () => Ui) {
     return { label: tipWord(tip, here), title: tip.title, hint: tip.text, skip: tip.skip, run: () => {
       if (tip.skip) { skipOn(); return; }
       if (tip.course) return plot(tip.course);
+      if (tip.board === 'navigation') return deck().destinations();
       if (tip.board) return ui().setBoard(tip.board);
       ashore(tip.local ? 'jobs' : tip.door === 'aboard' ? undefined : tip.door);
       if (tip.local) ui().setJobView('local');
@@ -535,6 +538,7 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       <nav class="am-shortcuts uc-shortcuts" aria-label="Captain’s shortcuts" data-first={chapterOf(game())?.n === 1}>
         <Advisor
           mark={mark()} open={expanded()} held={briefing()} toggle={togglePip}
+          whole={(game().story?.chapter ?? 9) <= 1} town={game().call?.town}
           purse={cr(game().purse)} ledger={() => board('ledger')}
           course={toggleCourse} courseOpen={props.deck.sheet() === 'course'} step={advice()}
           port={game().call && towns[game().call!.town].name} ashore={() => ways.ashore()}
@@ -622,9 +626,10 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
           hull={hull()}
           fuel={tank()}
           pick={(key) => {
-            if (key !== 'helm') return board(key, false);
+            if (key !== 'helm' && key !== 'navigation') return board(key, false);
             props.ui.setBoard(undefined);
-            props.deck.helm.take();
+            if (key === 'helm') props.deck.helm.take();
+            else props.deck.destinations();
           }}
         />
         <Show when={berth()}>
@@ -672,7 +677,7 @@ function Pips(props: { n: number; of: number }) {
 }
 
 export function Boards(props: { deck: DeckFrame; ui: Ui }) {
-  const { game, act, change, now, fuel, ui, last, passTime } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, ui, last, passTime, plot: plotTo } = usePlay(() => props.deck, () => props.ui);
   const reports = createMemo(() => game().rumours.filter((r) => rumourTarget(r, game().at)));
   const s = () => sheet(game());
   const stowed = createMemo(() => stowage(game().hold, tierOf(game(), 'hold')));
@@ -701,11 +706,20 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   };
   /** A course asked for from a berth that the tanks cannot fly: the planner has only a figure for it, so Pip has the way out. */
   const dry = createMemo(() => {
-    const { planning, course, error } = props.deck.status();
-    if (!town() || !planning || course || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
+    const { planning, course, error, needed, drive } = props.deck.status();
+    // On the list of places the figures say so themselves, and another is a press away.
+    if (!town() || !planning || course || props.deck.picking() || props.ui.board() || props.ui.ashore() || game().meeting || hunted(game())) return;
     if (!/^Insufficient fuel\b/.test(error)) return;
     const to = townOn(props.deck.mark()?.world ?? '')?.id;
-    return to && to !== town() ? 'The trip to ' + towns[to].name + ' takes about ' + tonnes(crossingSupplies(game(), town()!, to).fuelKg) + '.' : 'The crossing takes more than we carry.';
+    const trip = to && to !== town() ? 'The trip to ' + towns[to].name : 'The crossing';
+    // The planner's own figure, for her load and this setting. It is rounded up and the tank down, so they never read the same.
+    const kg = needed && Math.ceil(fuelFor(needed, massOf(game()), drive) / 100) * 100;
+    return {
+      to,
+      drive,
+      word: trip + (kg ? ' takes ' + tonnes(kg) + ' at ' + drive + ' G.' : ' takes more than we carry.'),
+      gentler: to && gentlerCrossing(game(), massOf(game()), town()!, to, drive, fuel()),
+    };
   });
   const dryWays = createMemo((): Way[] => {
     const drop = (then: () => void) => () => {
@@ -716,10 +730,12 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       then();
     };
     const fill: Way = { key: 'fill', icon: () => <Icon name="fuel" size={18} />, title: 'Take on fuel', note: 'At the harbour office, ' + cr(towns[town()!]?.fuelPerTonne ?? 0) + ' a tonne.', run: drop(() => ashore('harbour')) };
-    const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.ui.setBoard('navigation')) };
+    const { to, gentler: slow } = dry() ?? {};
+    const ease: Way[] = to && slow ? [{ key: 'ease', icon: () => <Glyph name="clock" size={18} />, title: 'Ease the engine to ' + slow.drive + ' G', note: 'About ' + tonnes(slow.fuelKg) + ' and ' + daysOf(Math.ceil(slow.days)) + '.', run: () => plotTo(to, slow.drive) }] : [];
+    const other: Way = { key: 'other', icon: () => <Glyph name="compass" size={18} />, title: 'Choose another port', note: 'See what each crossing takes.', run: drop(() => props.deck.destinations()) };
     const stay: Way = { key: 'stay', icon: () => <Glyph name="close" size={18} />, title: 'Stay here', note: 'Forget this course.', run: drop(() => {}) };
     // Full tanks are the most she carries: more fuel is no answer then.
-    return fuel() < s().tankKg - 50 ? [fill, other, stay] : [other, stay];
+    return fuel() < s().tankKg - 50 ? [fill, ...ease, other, stay] : [...ease, other, stay];
   });
   const signals: Way[] = [
     { key: 'fee', icon: () => <Icon name="purse" size={18} />, title: 'Take the fee · 150 cr', note: 'Paid now, for a job on our way.', run: () => reply('fee') },
@@ -878,14 +894,6 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     },
   );
 
-  const routes = createMemo(() => {
-    if (props.ui.board() !== 'navigation' || !game().inPort) return [];
-    const here = town();
-    return townIds.filter(id => id !== here).map(id => ({
-      id, job: game().jobs.some(j => j.to === id),
-      estimate: here && crossingSupplies(game(), here, id),
-    })).sort((a, b) => Number(b.job) - Number(a.job));
-  });
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
@@ -933,7 +941,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 {(step) => (
                   <article class="uc-next">
                     <small>Pip</small><b>{step().title}</b><span>{step().hint}</span>
-                    <button class="uc-go" data-skip={!!step().skip} onClick={() => step().run()}>{step().label} <Glyph name="right" size={18} /></button>
+                    <StepKey label={step().label} town={town()} skip={step().skip} onClick={() => step().run()} />
                   </article>
                 )}
               </Show>
@@ -945,7 +953,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                       <small>{station()?.name ?? towns[here()].owner} · {towns[here()].worldName}</small>
                       <b>{towns[here()].name}</b>
                     </div>
-                    <button class="uc-go" data-quiet={!!action()} onClick={() => ashore()}>Go ashore</button>
+                    <button class="uc-go" data-quiet={!!action()} onClick={() => ashore()}><Icon name="street" size={17} />Go ashore</button>
                   </article>
                 )}
               </Show>
@@ -962,9 +970,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                     <p>Reserved · {convoyTime(game(), s().depart)} UTC · {cr(escort(s()).fee)} at departure</p>
                     <p>{convoyReminder(game())}</p>
                     <Show when={launching(s(), game().at) && town() === s().from}>
-                      <button class="uc-go" onClick={() => plot(s().to)}>Plot convoy course</button>
+                      <button class="uc-go" onClick={() => plot(s().to)}><Glyph name="route" size={17} />Plot convoy course</button>
                     </Show>
-                    <button class="uc-go" data-quiet onClick={() => act(g => withdrawConvoy(g, s()))}>Withdraw reservation</button>
+                    <button class="uc-go" data-quiet onClick={() => act(g => withdrawConvoy(g, s()))}><Glyph name="close" size={15} />Withdraw reservation</button>
                   </>}>
                     <p>{escort(s()).faction} · {escort(s()).lead} and {escort(s()).wing}. Leaving this course ends protection.</p>
                   </Show>
@@ -975,7 +983,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
                 <span>Wages · {cr(wagesPerDay(game()))}/day<small>{cr(game().owed)} owed ›</small></span>
               </button>
               <Gauges game={game()} fuel={fuel()} />
-              <button class="uc-go uc-nav-key" data-quiet onClick={() => props.ui.setBoard('navigation')}>
+              <button class="uc-go uc-nav-key" data-quiet onClick={() => { props.ui.setBoard(undefined); props.deck.destinations(); }}>
                 <Glyph name="compass" size={20} /> Navigation <span>{game().inPort ? 'Plot a course' : 'View course'} <Glyph name="right" /></span>
               </button>
               <Show when={work() && (!runsOf(game()).length || earnings())}>
@@ -1045,42 +1053,13 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             </div>
           </Show>
 
-          <Show when={props.ui.board() === 'navigation'}>
-            <Head icon="decks" title="Navigation" sub={where()} onClose={() => props.ui.setBoard(undefined)} />
-            <div class="uc-scroll uc-routes">
-              <button class="uc-go" onClick={() => {
-                props.ui.setBoard(undefined);
-                props.deck.change('course');
-              }}>
-                <Glyph name="compass" size={19} />{game().inPort ? 'Open course planner' : 'View current course'}
-              </button>
-              <Show when={game().inPort}>
-                <h3>Plot a course</h3>
-                <p class="uc-hint">Choose a port to review the route. Times and fuel are estimates.</p>
-                <For each={routes()}>
-                  {route => (
-                    <button class="uc-route" data-job={route.job} disabled={!!route.estimate && route.estimate.days > s().provisionsDays}
-                      onClick={() => plot(route.id)}>
-                      <Icon name={route.job ? 'jobs' : 'docking'} size={22} />
-                      <span>{towns[route.id].name}<small>{towns[route.id].worldName}{route.job ? ' · Job' : ''}</small></span>
-                      <Show when={route.estimate}>
-                        {trip => <span>{daysOf(trip().days)}<small>{trip().days > s().provisionsDays ? 'Beyond stores' : tonnes(trip().fuelKg) + (trip().fuelKg > fuel() ? ' · fuel up first' : ' fuel')}</small></span>}
-                      </Show>
-                      <Glyph name="right" />
-                    </button>
-                  )}
-                </For>
-              </Show>
-            </div>
-          </Show>
-
           <Show when={props.ui.board() === 'earn'}>
             <Head icon="purse" title={'Earn credits · ' + cr(game().purse)} sub={day(now()) + ' · ' + where()} onClose={() => props.ui.setBoard(undefined)} />
             <div class="uc-scroll uc-income">
               <ShuttleWork deck={props.deck} ui={props.ui} />
               <Show when={town()}>
                 <Show when={runsOf(game()).length}>
-                  <button class="uc-go" onClick={() => ashore()}>Go ashore at {towns[town()!].name}</button>
+                  <button class="uc-go" onClick={() => ashore()}><Icon name="street" size={18} />Go ashore at {towns[town()!].name}</button>
                 </Show>
                 <PortWork town={town()!} deck={props.deck} ui={props.ui} ashore={ashore} />
               </Show>
@@ -1120,7 +1099,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
               <p class="uc-hint">A yard fits the next tier. Highport and Phobos Yard fit all three, Shackleton two, and the outfitter at Occator the first of Operations and Engineering.</p>
 
               <h3>Cradles · {game().craft.length} of {s().cradles}</h3>
-              <Show when={work()}><button class="uc-go" data-quiet onClick={() => props.ui.setBoard('earn')}>Shuttle runs · Earn credits</button></Show>
+              <Show when={work()}><button class="uc-go" data-quiet onClick={() => props.ui.setBoard('earn')}><Icon name="wren" size={18} />Shuttle runs · Earn credits</button></Show>
               <ul class="uc-craft">
                 <For each={game().craft}>
                   {(craft, i) => (
@@ -1394,8 +1373,8 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
       </Show>
 
       <Show when={dry()}>
-        <AskCard label="Not enough fuel" topic="Fuel" title="That’s further than our fuel will take us" leave={() => dryWays().at(-1)!.run()}>
-          <p>{dry()} We have {tonnes(fuel())} of {tonnes(s().tankKg)} aboard.</p>
+        <AskCard label="Not enough fuel" topic="Fuel" title={dry()?.gentler ? 'Not enough fuel at ' + dry()!.drive + ' G' : 'That’s further than our fuel will take us'} leave={() => dryWays().at(-1)!.run()}>
+          <p>{dry()?.word} We have {tonnes(Math.floor((fuel() + 1) / 100) * 100)} of {tonnes(s().tankKg)} aboard.</p>
           <Ways ways={dryWays()} />
         </AskCard>
       </Show>

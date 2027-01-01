@@ -70,10 +70,10 @@ export function ShuttleReturn(props: Frame & { local?: boolean }) {
           </div>
           <div class="uc-flight-actions">
             <button class="uc-go" onClick={() => props.ui.watch(trip.cradle)}>
-              {props.local ? 'Watch' : 'Focus'} {game().craft[trip.cradle].name}
+              <Icon name="wren" size={18} />{props.local ? 'Watch' : 'Focus'} {game().craft[trip.cradle].name}
             </button>
             <button class="uc-go" data-quiet onClick={() => passTime(trip.until - now())}>
-              {waitLabel(trip.until)}
+              <Icon name="clock" size={17} />{waitLabel(trip.until)}
             </button>
           </div>
         </article>
@@ -207,7 +207,7 @@ export function ShuttleWork(props: Frame) {
                   <Show when={game().call}>
                     <p>Waiting adds about {cr(wagesPerDay(game()) * tomorrow() / DAY)} in wages. Job deadlines keep running.</p>
                     <button class="uc-go" data-quiet onClick={() => desk.passTime(tomorrow())}>
-                      Skip ahead to new runs · {hoursLeft(tomorrow())}
+                      <Icon name="clock" size={17} />Skip ahead to new runs · {hoursLeft(tomorrow())}
                     </button>
                   </Show>
                 </>

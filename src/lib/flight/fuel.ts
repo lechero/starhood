@@ -37,6 +37,16 @@ export function fuelFor(deltaV: number, mass?: MassProfile, drive = 1) {
   return inertMass(mass) * Math.expm1(deltaV / exhaust(mass, drive));
 }
 
+// Why her tank will not do. What she needs is rounded up and what she has
+// down, so the two never read the same and a tank with the first is enough,
+// unless the trip was refused part way and needs `more` than that.
+export function fuelRefusal(need: number, have: number, digits = 1, more = false) {
+  const unit = 10 ** digits;
+  const up = (Math.ceil(need * unit) / unit).toFixed(digits);
+  const down = (Math.floor(have * unit) / unit).toFixed(digits);
+  return 'Insufficient fuel. Need ' + (more ? 'more than ' : '') + up + ' km/s Δv, have ' + down + '.';
+}
+
 /** Integrate thrust magnitude in km/s. Braking also costs propellant. */
 export function burnDeltaV(course: Course, elapsed: number) {
   const burned = (start: number, end: number) => Math.max(0, Math.min(end, elapsed) - start);

@@ -28,6 +28,8 @@ export const storeShip = (profile?: DeckProfile): StoreShip | undefined =>
           fuel: profile.game?.startFuel,
           // A game opens in port, on a phone as often as not. Its deck asks once a chart is up.
           compare: !profile.game,
+          // A game's lists quote a crossing at 1 G. She can fly that one when the last flight's setting asks too much.
+          eases: !!profile.game,
         },
       }
     : undefined;

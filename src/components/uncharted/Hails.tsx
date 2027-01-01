@@ -81,7 +81,7 @@ export function HailCard(props: Frame) {
             <Show when={hold()}>{(reason) => <small>{reason()}</small>}</Show>
             <div class="uc-hail-actions">
               <button onClick={() => respond(c(), false)}>Pass</button>
-              <button class="uc-go" disabled={!!hold()} onClick={() => respond(c(), true)}>{label(c())}</button>
+              <button class="uc-go" disabled={!!hold()} onClick={() => respond(c(), true)}><Glyph name={c().kind === 'distress' ? 'rocket' : c().kind === 'trade' ? 'trends' : 'jobs'} size={17} />{label(c())}</button>
             </div>
           </>}>
             <Show when={deal()}>

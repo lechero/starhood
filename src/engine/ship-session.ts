@@ -171,6 +171,8 @@ export interface FlightOptions {
   turn?: (extra: unknown, course: Course) => boolean;
   /** False if only the flight picked is solved, until a chart or a list asks for the others. */
   compare?: boolean;
+  /** True if a transfer her tank cannot fly is solved again at 1 G. */
+  eases?: boolean;
 }
 export const OTHER_HULL = 'This flight was saved for another ship.';
 
@@ -379,6 +381,7 @@ export class ShipSession {
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
     this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !this.fleet.shuttles.some(away));
     if (options.compare === false) this.nav.compareAll(false);
+    this.nav.eases = !!options.eases;
     this.nav.offers = () => this.passageOffers();
     this.nav.nameOf = (to) => stationOf(to)?.name ?? shipOf(to)?.name;
     this.nav.onward = (typeof start !== 'number' && start.onward) || undefined;
@@ -560,9 +563,10 @@ export class ShipSession {
     return this.nav.plot(to, Math.max(1, drive));
   }
 
-  quotePassage(to: string): PassageQuote {
+  quotePassage(to: string, drive?: number): PassageQuote {
     const plan = this.passageTo(to);
     if (typeof plan === 'string') return { ok: false, to, reason: plan };
+    if (drive) plan.order.drive = Math.max(1, drive);
     const { name } = plan.order;
     const result = planPassage(plan.gravity, plan.order, plan.target);
     if ('error' in result) return { ok: false, to, name, reason: result.error.replace(/\.$/, '') };
