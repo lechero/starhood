@@ -21,7 +21,7 @@ import { procurement } from '~/lib/uncharted/procurement';
 import { chapterOf, firstBriefing, nextOrder, readCard, unread } from '~/lib/uncharted/story';
 import { type Order } from '~/lib/uncharted/story-script';
 import { berthing, marsOffer, moonArrival, moonFlight, phobosFreight, turnCall, turnOnWord } from '~/lib/uncharted/shakedown';
-import { deskOf, deskWord, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
+import { deskOf, deskWord, many, pagesOf, type PageId } from '~/lib/uncharted/ship-desks';
 import { placeName, townOn, towns } from '~/lib/uncharted/towns';
 import { HeatReading } from './HeatReading';
 import { AskCard, Ways, type Way } from './AskCard';
@@ -64,7 +64,8 @@ import { NearBoard } from './NearBoard';
 import { PurseBoard } from './PurseBoard';
 import { RestartCard, Settings } from './Settings';
 import './uncharted.css';
-import { PortWork, ShuttleWork } from './Earnings';
+import { PortWork } from './Earnings';
+import { ShuttleRuns, aheadName, useOutlook } from './ShuttleRuns';
 import { Moments } from './Moments';
 import { ProspectDesk } from './ProspectDesk';
 import { deskRocks } from '~/lib/uncharted/prospect-desk';
@@ -72,7 +73,8 @@ import { dronesOut } from '~/lib/uncharted/soundings';
 import { RockVisit } from './RockVisit';
 import { ShuttleWatch } from './ShuttleWatch';
 import { WayServices } from './WayStation';
-import { shuttleHold, shuttleOffers } from '~/lib/uncharted/shuttle';
+import { localRuns, shuttleHold } from '~/lib/uncharted/shuttle';
+import { bestPlan, netOf, planFor } from '~/lib/uncharted/shuttle-plan';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import './bridge.css';
 import './flow.css';
@@ -399,13 +401,20 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
     crossing() ? (crossing()!.close ? 'approach' : crossing()!.out ? 'leaving' : 'crossing') : 'deck');
   // With the room for it Pip reports at every berth. On a phone he leads up to her first base, and waits to be asked after that.
   const roomy = typeof matchMedia !== 'undefined' && matchMedia('(min-width: 900px) and (min-height: 601px)').matches;
+  const outlook = useOutlook(props);
+  /** She waits for her burn. That is time a shuttle can earn in. */
+  const wait = createMemo(() => {
+    const burn = game().leaves;
+    return burn !== undefined && burn > now() && !props.deck.preview() ? { burn, fit: bestPlan(game(), undefined, outlook.captain(), burn) } : undefined;
+  });
   const briefing = createMemo(() => {
     const g = game();
     if (g.meeting || hunted(g) || g.signal || (unread(g) && quiet(g, props.deck.status().phase))) return false;
-    if (leaving() && !props.deck.preview()) return false;
+    if (leaving() && !wait() && !props.deck.preview()) return false;
     const last = choice();
     if (last?.seed === g.seed && last.ashore === g.tally.ashore && last.view === view()) return last.open;
     if (!props.ui.prefs().pip) return false;
+    if (wait()) return roomy && !!wait()!.fit.length;
     return !!convoyPhase() || view() === 'arrival' || view() === 'leaving' || view() === 'approach' ||
       // Up to the first base Pip keeps the next step in view at every berth. Folded, he stays folded there.
       (view() === 'deck' && !!g.call && (roomy || led(g)) && !!ways.action());
@@ -426,6 +435,16 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Course', title: 'Review course', hint: 'This is a preview, Captain. We can check the route before we cast off.',
       run: toggleCourse,
     };
+    const waiting = wait();
+    if (waiting) {
+      const { burn, fit } = waiting;
+      const out = runsOf(game()).length + planFor(game(), outlook.here()).length;
+      const word = 'We burn in ' + hoursLeft(burn - now()) + ', Captain. ';
+      if (fit.length) return { label: 'Shuttles', title: 'Plan the shuttles',
+        hint: word + (fit.length === 1 ? 'One shuttle run fits' : fit.length + ' shuttle runs fit') + ' before that, for ' + cr(fit.reduce((n, run) => n + netOf(run), 0)) + '.', run: () => board('earn', false) };
+      if (out) return { label: 'Shuttles', title: 'View the shuttles', hint: word + 'Every boat is home before that.', idle: true, run: () => board('earn', false) };
+      return { label: 'Course', title: 'View the course', hint: word + 'Nothing holds us here.', idle: true, run: toggleCourse };
+    }
     if (leaving()) return { label: 'Course', title: 'View the course', hint: 'The clamps are off, Captain. Junia’s taking us out.', idle: true, run: toggleCourse };
     const captain = alongside(props.deck, false);
     if (captain) return {
@@ -444,12 +463,19 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
       label: 'Watch docking', title: 'Follow the approach', hint: flight.text,
       run: () => { props.deck.watchArrival(); togglePip(); },
     };
+    const next = outlook.ahead();
+    if (flight && next && !game().plan?.length && !flight.docking) {
+      const runs = bestPlan(game(), next);
+      if (runs.length) return { label: 'Shuttles', title: 'Book work ahead',
+        hint: flight.text + ' There is shuttle work where we’re going: ' + runs.length + (runs.length === 1 ? ' run' : ' runs') + ' for ' + cr(runs.reduce((n, run) => n + netOf(run), 0)) + '.',
+        idle: true, run: () => { props.ui.setBound(true); board('earn', false); } };
+    }
     if (flight) return { label: 'Course', title: 'View the course', hint: flight.text, idle: true, run: toggleCourse };
     const step = ways.action();
     if (step) return step;
     const g = game();
     const run = runsOf(g)[0];
-    const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + '. I’ll track the flight.' :
+    const hint = run ? 'The shuttle is out for another ' + hoursLeft(run.until - now()) + (g.plan?.length ? ', with ' + many(g.plan.length, 'more run') + ' booked behind it.' : '. I’ll track the flight.') :
       g.busy ? g.busy.what + '. Use Skip ahead to reach the next event.' :
       ways.where() + '. ' + (g.inPort ? 'Choose our next destination, Captain.' : 'I’ll keep an eye on our fuel and stores.');
     const reminder = convoyReminder(g);
@@ -478,8 +504,8 @@ export function Dock(props: { deck: DeckFrame; ui: Ui }) {
   /** Where she is bound, and how long yet. The flight strip on a phone says the second. */
   const bound = () => ways.where().split(' · ');
   const shuttleSummary = () => {
-    const runs = runsOf(game());
-    return runs.length ? runs.length + ' flying · ' + hoursLeft(runs[0].until - now()) : undefined;
+    const runs = runsOf(game()), booked = game().plan?.length ?? 0;
+    return runs.length ? runs.length + ' flying · ' + (booked ? booked + ' booked' : hoursLeft(runs[0].until - now())) : undefined;
   };
   const hull = () => (100 * game().hull) / sheet(game()).hullPoints;
   const tank = () => (100 * fuel()) / sheet(game()).tankKg;
@@ -828,7 +854,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     (stop, before) => {
       if (stop === before) return;
       if (!stop) {
-        if (before) props.ui.setBoard(now => now === 'way' ? undefined : now);
+        if (before) props.ui.leaveBoard('way');
         return;
       }
       const g = props.deck.session().extra as Game;
@@ -918,7 +944,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
   const local = createMemo(() => alongside(props.deck, false));
   const earnings = createMemo(() => {
     if (shuttleHold(game())) return 0;
-    return Math.max(0, ...shuttleOffers(game(), bridge() ?? local()).filter((r) => r.cradle >= 0).map((r) => r.net));
+    return Math.max(0, ...localRuns(game(), bridge() ?? local()).filter((r) => r.cradle >= 0).map((r) => r.net));
   });
   /** The mining desk stands among the boards in the belt, and wherever she is once she owns or found something there. */
   const beltOpen = () => props.ui.board() === 'belt' || !!regionsHere(game()).length || !!game().deeds.length || !!findsAt(game()).length;
@@ -928,8 +954,9 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return id && !props.ui.ashore() && !game().meeting && !props.deck.preview() && deskRocks(game()).some((find) => find.id === id) ? id : undefined;
   });
   createEffect(() => !!props.ui.prospect() && !prospected(), (gone) => { if (gone) props.ui.setProspect(undefined); });
-  /** Work is found at a port or beside another ship. On the way there is none, and nothing that points to it. */
-  const work = createMemo(() => !!town() || !!runsOf(game()).length || !!alongside(props.deck, false) || props.ui.board() === 'earn');
+  const outlook = useOutlook(props);
+  /** Work is found at a port or beside another ship, and can be booked on the way to one. */
+  const work = createMemo(() => !!town() || !!runsOf(game()).length || !!game().plan?.length || !!alongside(props.deck, false) || !!outlook.ahead() || props.ui.board() === 'earn');
   /** The way station she is moored at. */
   const stop = createMemo(() => mooredAt(game()));
   /** A port, other ships or a booked convoy. */
@@ -940,7 +967,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     if (!props.ui.board() || props.ui.board() === 'settings') return [];
     const there: Partial<Record<PageId, boolean>> = { earn: work(), belt: beltOpen(), near: near(), way: !!stop() };
     return pagesOf[deskOf(page())].filter((id) => there[id] !== false || id === page()).map((id) => ({
-      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length : undefined, alarm: id === 'belt' && !!warnings(game()).length,
+      id, count: id === 'jobs' ? game().jobs.length : id === 'earn' ? runsOf(game()).length + (game().plan?.length ?? 0) : undefined, alarm: id === 'belt' && !!warnings(game()).length,
     }));
   });
   const word = createMemo(() => {
@@ -949,6 +976,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
     return deskWord(game(), page(), {
       now: now(), fuelKg: fuel(), calling: !!game().inPort && !!game().hail && !!incomingHail(game()), leads: reports().length,
       bound: !game().inPort && course && course.arrival > now() ? { to: worldName(course.target), left: course.arrival - now() } : undefined,
+      burn: outlook.burn(), ahead: outlook.ahead() && { to: aheadName(outlook.ahead()!), left: outlook.ahead()!.at - now() },
       ships: orbitOf(props.deck) ? localStops(props.deck, orbitOf(props.deck)!).filter((to) => captainOf(to)).length : 0,
     });
   });
@@ -999,7 +1027,7 @@ export function Boards(props: { deck: DeckFrame; ui: Ui }) {
             <Match when={page() === 'news'}><NewsPage {...desk} /></Match>
             <Match when={page() === 'earn'}>
               <div class="uc-scroll uc-income">
-                <ShuttleWork deck={props.deck} ui={props.ui} />
+                <ShuttleRuns deck={props.deck} ui={props.ui} laid={outlook.laid()} sent={(cradle) => props.ui.watch(cradle)} />
                 <Show when={town()}>
                   <Show when={runsOf(game()).length}>
                     <button class="uc-go" onClick={() => ashore()}><Icon name="street" size={18} />Go ashore at {towns[town()!].name}</button>

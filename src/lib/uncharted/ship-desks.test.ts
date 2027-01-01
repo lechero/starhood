@@ -5,7 +5,7 @@ import { hires, officers, people } from './crew';
 import { cutOut } from './faces';
 import { newGame } from './game';
 import { PIP, companyAt, deskNames, deskOf, deskWord, facesAt, pagesOf, podAt, roomAt, seatIds, seatTitle, speakerAt, waitsAt, type DeskId, type PageId } from './ship-desks';
-import type { Game, Mate } from './types';
+import { HOUR, type Game, type Mate } from './types';
 import { sheet } from './upgrades';
 
 const pages = Object.values(pagesOf).flat();
@@ -42,6 +42,14 @@ describe('the desks of the ship', () => {
       // The rest of the desk stays with its officer.
       expect(speakerAt(more, 'hold').id).toBe('sefa-lindqvist');
     }
+  });
+
+  it('know how long the shuttles have: to the burn, or to the next port', () => {
+    const plan = [{}, {}] as Game['plan'];
+    expect(word('earn')).toMatch(/Let’s send one out/);
+    expect(word('earn', {}, { burn: game.at + 2 * HOUR })).toMatch(/^We burn in 2 h\./);
+    expect(word('earn', {}, { ahead: { to: 'Avendahl', left: 1800 } })).toMatch(/^Avendahl is 30 min off\. Book now/);
+    expect(word('earn', { plan }, { ahead: { to: 'Shackleton Port', left: 1800 } })).toMatch(/^2 runs booked for when we reach Shackleton Port/);
   });
 
   it('say so when nobody works there, on the ring as well', () => {

@@ -4,7 +4,7 @@ import { J2000 } from '../../lib/astro/constants';
 import { merchantArms } from '../../lib/flight/ship-docking';
 import { massOf, tick } from '../../lib/uncharted/game';
 import { magpie } from '../../lib/uncharted/ship';
-import { launchShuttle, shuttleOffers } from '../../lib/uncharted/shuttle';
+import { launchShuttle, liftOffers, shuttleOffers } from '../../lib/uncharted/shuttle';
 import { shuttleFlight } from '../../lib/uncharted/shuttle-flight';
 import { facts, lying, ok } from '../../lib/uncharted/test-kit';
 import { armContacts } from '../docking';
@@ -89,6 +89,42 @@ it.each(['Fare', 'Freight'] as const)('rebuilds the %s run from the voyage clock
   scene.update({ ...frame, game, status: session.snapshot(), focus: false, origin: new Vector3() });
   expect(scene.root.children).toHaveLength(0);
   scene.dispose();
+});
+
+it('flies between two ships, two stations and a docked ship, wherever the client lies', () => {
+  const kinds = new Set<string>();
+  for (let seed = 1; kinds.size < 3 && seed < 40; seed++) {
+    const game = lying('highport', seed);
+    for (const run of liftOffers(game)) {
+      const lift = run.lift!;
+      const kind = [lift.from.at, lift.to.at].map((key) => key.split('/')[0]).sort().join(' and ');
+      if (kinds.has(kind) || run.cradle < 0) continue;
+      kinds.add(kind);
+      const launched = ok(launchShuttle(game, run.id, 0));
+      const trip = launched.shuttle!.runs[0];
+      const session = new ShipSession(() => {}, J2000, 1000, { name: magpie.name, navy: false, mass: () => massOf(game), fuel: magpie.tankKg });
+      const scene = makeShuttleFlight(new Texture(), 0);
+      scene.root.scale.setScalar(236 / (360 * 140));
+      const camera = new PerspectiveCamera(38, 1, .01, 100);
+      const at = (progress: number) => {
+        session.ship.clock.elapsed = trip.since + progress * (trip.until - trip.since);
+        session.ship.sync();
+        scene.update({
+          // From afar: a close-up would paint the names of the stations, and a test has no canvas.
+          game: launched, ship: new Group(), station: new Group(), camera, focus: false, origin: new Vector3(),
+          input: { azimuth: 0, polar: 1 }, width: 600, height: 600, focal: 300 * camera.projectionMatrix.elements[5], dt: 0, status: session.snapshot(),
+        });
+        expect(scene.root.visible, run.route).toBe(true);
+        return scene.root.getObjectByName('Shuttle')!.position.clone();
+      };
+      // The two stops are different places, and neither of them is home.
+      const [home, pickup, delivery] = [at(0), at(.34), at(.71)];
+      expect(pickup.distanceTo(delivery), run.route).toBeGreaterThan(1000);
+      expect(Math.min(home.distanceTo(pickup), home.distanceTo(delivery)), run.route).toBeGreaterThan(20);
+      scene.dispose();
+    }
+  }
+  expect([...kinds].sort()).toEqual(['fleet and fleet', 'fleet and station', 'station and station']);
 });
 
 it('switches the camera between two live craft and retires only the returning Wren', () => {

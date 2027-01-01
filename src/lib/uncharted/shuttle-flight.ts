@@ -1,12 +1,12 @@
 import { callers } from './captains';
-import type { ShuttleTrip } from './types';
+import type { Manifest, ShuttleTrip } from './types';
 
 export type Trip = ShuttleTrip;
 export const watchSeconds = 36;
 
 // The first save format kept the names but no head count. Show one representative
 // passenger or pod. Never requote a reservation from today's remaining offers.
-export function manifestOf(trip: Trip) {
+export function manifestOf(trip: Trip): Omit<Manifest, 'captain'> & { captain?: string } {
   if (trip.manifest) return trip.manifest;
   const [from, to] = trip.route.split(' → ');
   const client = callers.find((c) => c.ship.name === from || c.ship.name === to);

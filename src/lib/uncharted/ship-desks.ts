@@ -111,6 +111,10 @@ export interface Sight {
   fuelKg: number;
   /** The world on the other end of a course under way, and the seconds left. */
   bound?: { to: string; left: number };
+  /** The second she burns, where that is settled or on the table. */
+  burn?: number;
+  /** The port she will lie in next, or the ship she will lie beside, and the seconds until then. */
+  ahead?: { to: string; left: number };
   /** Another captain is calling. */
   calling?: boolean;
   ships?: number;
@@ -160,8 +164,13 @@ export function deskWord(game: Game, page: PageId, sight: Sight): string {
       return many(game.jobs.length, 'job') + ' in hand, worth ' + cr(game.jobs.reduce((sum, job) => sum + payOf(game, job), 0)) + (game.jobs.length > 1 ? ' together.' : '.');
     }
     case 'earn': {
-      const run = runsOf(game)[0];
-      return run ? (game.craft[run.cradle]?.name ?? 'The shuttle') + ' is out and back in ' + hoursLeft(run.until - sight.now) + '.' : 'A shuttle in its cradle earns nothing. Let’s send one out.';
+      const out = runsOf(game), booked = game.plan?.length ?? 0;
+      if (out.length) return many(out.length, 'boat') + (out.length === 1 ? ' is out, back in ' : ' are out, the first back in ') + hoursLeft(Math.min(...out.map((run) => run.until)) - sight.now) + '.' +
+        (booked ? ' ' + many(booked, 'more run') + ' booked behind ' + (out.length === 1 ? 'it' : 'them') + '.' : '');
+      if (sight.burn) return 'We burn in ' + hoursLeft(sight.burn - sight.now) + '. The boats can earn until then, Captain.';
+      if (sight.ahead) return booked ? many(booked, 'run') + ' booked for when we reach ' + sight.ahead.to + '. The boats go as soon as we’re there.'
+        : sight.ahead.to + ' is ' + hoursLeft(sight.ahead.left) + ' off. Book now, and the boats leave as we arrive.';
+      return 'A shuttle in its cradle earns nothing. Let’s send one out.';
     }
     case 'belt':
       if (warnings(game).length) return 'Jumpers are on their way to our ground, Captain.';

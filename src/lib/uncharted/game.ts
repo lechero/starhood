@@ -20,7 +20,8 @@ import { engineHeat } from './thermal';
 import { HEAD_KG, POD_KG, magpie, shuttles } from './ship';
 import { cutting } from './rooms';
 import { settleShuttle } from './shuttle';
-import { runsOf, shoreBoat } from './shuttle-roster';
+import { flyPlan, waitsFor } from './shuttle-plan';
+import { BURN_MARGIN, lastHome, runsOf, shoreBoat } from './shuttle-roster';
 import { advanceStory, SCRIPT } from './story';
 import { sheet } from './upgrades';
 import { cr, daysOf, roll, dayOf, DAY, HOUR, type Game, type Lot, type TownId } from './types';
@@ -105,16 +106,16 @@ const berthed = (phase: string, inPort?: boolean) =>
 const feeHold = ({ call }: Game, fee: number) =>
   'Pay ' + cr(fee) + ' in docking fees at the ' + towns[call!.town].name + ' harbour office.';
 /** The fee, where it is the one thing that keeps her and the purse covers it. */
-export function feeDue(game: Game): number | undefined {
+export function feeDue(game: Game, burn?: number): number | undefined {
   if (!game.call || game.call.berthPaid) return;
   const fee = berthFee(game, game.call.town);
-  return fee <= game.purse && castOffHold(game) === feeHold(game, fee) ? fee : undefined;
+  return fee <= game.purse && castOffHold(game, burn) === feeHold(game, fee) ? fee : undefined;
 }
-/** Why she cannot cast off now, whatever the course. */
-export function castOffHold(game: Game): string | undefined {
+/** Why she cannot cast off now, whatever the course. Where the burn is known, a shuttle that is home before it keeps nobody waiting. */
+export function castOffHold(game: Game, burn?: number): string | undefined {
   const out = runsOf(game);
-  if (out.length) return 'Wait for ' + (out.length === 1 ? 'the shuttle' : 'all shuttles') + ' to return in ' +
-    hoursLeft(Math.max(...out.map((r) => r.until)) - game.at) + '.';
+  if (out.length && !(burn !== undefined && lastHome(game)! + BURN_MARGIN <= burn)) return 'Wait for ' + (out.length === 1 ? 'the shuttle' : 'all shuttles') + ' to return in ' +
+    hoursLeft(lastHome(game)! - game.at) + '.';
   if (game.meeting) return game.meeting.raider + (game.meeting.site ? ' is at your claim. Answer her first.' : ' is astern. Answer her first.');
   if (game.busy && game.busy.until > game.at)
     return game.busy.what + ': ' + hoursLeft(game.busy.until - game.at) + ' more.';
@@ -140,7 +141,7 @@ export const hoursLeft = (seconds: number) => {
 };
 /** Why a course cannot be flown, or nothing. */
 export function courseHold(game: Game, ask: CourseAsk): string | undefined {
-  return castOffHold(game) ?? convoyHold(game, ask) ?? crossingHold(game, ask);
+  return castOffHold(game, ask.burn) ?? convoyHold(game, ask) ?? crossingHold(game, ask);
 }
 
 /** Limits that vary between departure dates. Shore errands and fees are
@@ -351,13 +352,14 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
       (d.outpost && d.outpost.ready > game.at && d.outpost.ready <= facts.elapsed)) ||
     tugDue(game, facts.elapsed) ||
     (game.meeting && facts.elapsed - game.meeting.at > MEETING_WAIT) ||
-    partnersDue(game, facts.station);
+    partnersDue(game, facts.station) ||
+    facts.leaves !== game.leaves;
   // A short final approach can end inside STEP. Settle the arrival time
   // and tank before a captain quotes loading or repair work.
-  const alongside = facts.withShip && facts.phase === 'parked';
+  const alongside = facts.withShip && (facts.phase === 'parked' || facts.phase === 'waiting');
   const fuelled = berthed(facts.phase) && Math.round(facts.fuel) !== game.fuel;
   // Shore transactions can now take place while the shuttle clock is running.
-  const step = runsOf(game).length ? 60 : game.hunt ? HUNT_STEP : STEP;
+  const step = runsOf(game).length || (game.plan?.length && (inPort || alongside)) ? 60 : game.hunt ? HUNT_STEP : STEP;
   if (!came && !left && !due && !fuelled && !(alongside && dt > 0) && dt < step && game.inPort !== undefined)
     return receiveHail(game, facts.phase);
   if (dt < 0) return { ...game, at: facts.elapsed };
@@ -379,6 +381,11 @@ export function tick(game: Game, told: GameFacts & { jd?: number }): Game {
   if (left) next = castOff(next, mooredAt(game));
   if (came) next = comeIn(next, town, facts.world, game.inPort === false);
   next = moorPartners(next, facts.station);
+  // What is booked leaves on the minute, even where the clock took a long step: first send, then settle.
+  next = flyPlan(waitsFor(next, facts.leaves), {
+    here: inPort ? town : facts.withShip && berthed(facts.phase) ? townOn(facts.world)?.id : undefined,
+    only: came ? facts.world : berthed(facts.phase, game.inPort) ? undefined : facts.transfer?.target,
+  }, came ? next.at : Math.max(game.at, Math.min(next.at, game.busy?.until ?? 0)));
   next = settleShuttle(next);
   next = settleDrones(settleErrands(settleDigs(next)));
   // Outposts dig while she is away, and jumpers come for what they dug.

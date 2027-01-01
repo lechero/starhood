@@ -84,6 +84,10 @@ export function createUi() {
   // What a delivery paid, for as long as it is looked at.
   const [paid, setPaid] = createSignal<PaySlip>();
   const [shuttlePaused, pauseShuttle] = createSignal(false);
+  // The shuttle page, opened from a course that is laid and not begun. The clock waits until the captain goes back to it.
+  const [charting, setCharting] = createSignal(false);
+  // Which board the shuttle page shows first: the one here, or the one where she is bound.
+  const [bound, setBound] = createSignal(false);
   // Reads lag writes, so what is kept is told apart from what is shown.
   const now = { ...first };
   const keep = () => {
@@ -210,6 +214,10 @@ export function createUi() {
     setPaid,
     shuttlePaused,
     pauseShuttle,
+    charting,
+    setCharting,
+    bound,
+    setBound,
     selected,
     watching: () => selected() !== undefined,
     watch,
@@ -226,8 +234,16 @@ export function createUi() {
     },
     routeChoice: () => choice,
     rememberWindow: (next?: WindowChoice) => { choice = next; },
-    setBoard,
-    toggle: (next: BoardId) => setBoard((now) => (now === next ? undefined : next)),
+    setBoard: (next?: BoardId) => {
+      if (next !== 'earn') setCharting(false);
+      setBoard(next);
+    },
+    /** Close this board and no other. */
+    leaveBoard: (which: BoardId) => { setBoard((now) => (now === which ? undefined : now)); },
+    toggle: (next: BoardId) => {
+      setCharting(false);
+      setBoard((now) => (now === next ? undefined : next));
+    },
     ashore,
     setAshore,
     /** Back aboard, then the next thing. A sheet opened before the browser's trail has caught up would be walked away again. */

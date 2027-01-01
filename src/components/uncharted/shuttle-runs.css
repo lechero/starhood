@@ -1,0 +1,137 @@
+@scope (:root) {
+.uc-plan-back {
+  display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 14px 4px 10px;justify-self:start;border-radius:12px;
+  color:#f6f4ee;background:#2b2e35;box-shadow:inset 0 0 0 1px #d3d0c838;font:640 14px/1.2 var(--font-sans);touch-action:manipulation;
+}
+.uc-plan-back:hover {background:#383b43}
+/* Where the work is: here, or where she is bound. */
+.uc-plan-sides {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:15px;background:#0c0d11;box-shadow:inset 0 0 0 1px #d3d0c824;
+  button {
+    display:grid;gap:1px;min-height:48px;padding:6px 12px;border-radius:11px;text-align:left;color:#d6d3cc;
+    font:640 14.5px/1.2 var(--font-sans);touch-action:manipulation;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  small {font:570 11.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#b4b2ac}
+  button:hover {background:#1f2127}
+  button[aria-pressed=true] {color:#fff;background:linear-gradient(160deg,#3a3d45,#25282e);box-shadow:inset 0 0 0 1px #d8b87166}
+  button[aria-pressed=true] small {color:#efcf8c}
+}
+.uc-local .uc-plan-head {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:13px 15px;border-radius:16px;
+  background:radial-gradient(70% 120% at 0 0,#3c3f47,transparent),#15171c;box-shadow:inset 0 0 0 1px #d3d0c829;
+  > div:not(.uc-lanes) {display:grid;gap:3px;align-content:start;min-width:0}
+  > div:nth-child(2) {justify-items:end;text-align:right}
+  strong {font-size:clamp(16px,4.6cqw,20px)}
+  > div:not(.uc-lanes) > span {font:530 13px/1.35 var(--font-sans);color:#d0cec8}
+  > div > span[data-late] {color:#ffc08a}
+  .uc-plan-sum {color:#8af0c8;font-family:var(--font-mono);white-space:nowrap}
+}
+.uc-local .uc-plan-head[data-burn] {background:radial-gradient(70% 130% at 0 0,#5a441f8c,transparent),#17171a;box-shadow:inset 0 0 0 1px #d8b87155}
+/* One boat a row. Left is now, and the gold line is the burn. */
+.uc-lanes {
+  --name:clamp(68px,19cqw,84px);
+  grid-column:1/-1;position:relative;display:grid;gap:5px;margin-top:8px;padding-bottom:2px;
+}
+.uc-lane-marks {
+  position:relative;height:15px;margin-left:var(--name);
+  span {position:absolute;transform:translateX(-50%);font:560 10.5px/1.3 var(--font-mono);color:#b9b6af;white-space:nowrap}
+  span:first-child {transform:none}
+}
+.uc-lane {
+  display:grid;grid-template-columns:var(--name) minmax(0,1fr);align-items:center;
+  b {font:600 12px/1.2 var(--font-sans);color:#dedbd4;padding-right:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  > div {position:relative;height:26px;border-radius:8px;background:repeating-linear-gradient(90deg,#26292f 0 1px,transparent 1px 12.5%),#1c1e23}
+  i {
+    position:absolute;inset-block:3px;min-width:4px;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+    color:#1a1b1e;background:linear-gradient(#eceae4,#b9b6af);font:680 11px/1 var(--font-sans);box-shadow:inset 0 0 0 1px #ffffff55;
+  }
+  i span {overflow:hidden;text-overflow:clip;white-space:nowrap;padding:0 4px}
+  i[data-flying] {color:#072a20;background:linear-gradient(#a6f5d6,#5fcfa5)}
+}
+.uc-lane-burn {
+  position:absolute;inset:0 0 0 var(--name);pointer-events:none;
+  i {position:absolute;inset-block:13px 0;width:2px;margin-left:-1px;background:linear-gradient(#ffd98d,#e0ad4c);border-radius:2px}
+  svg {position:absolute;top:-13px;left:50%;transform:translateX(-50%);color:#ffd98d}
+}
+.uc-local .uc-plan-booked {
+  display:grid;gap:6px;
+  ol {display:grid;gap:5px;margin:0;padding:0;list-style:none}
+  li {
+    display:grid;grid-template-columns:24px minmax(0,1fr) auto 44px;align-items:center;gap:9px;min-height:50px;padding-left:12px;
+    border-radius:13px;background:#1b1d22;box-shadow:inset 0 0 0 1px #d3d0c821;
+  }
+  li > i {display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#1a1b1e;background:#d9d6cf;font:690 12px/1 var(--font-sans)}
+  li > div {display:grid;gap:2px;min-width:0;padding-block:6px}
+  b {font:620 13.5px/1.25 var(--font-sans)}
+  small {display:block;font:520 12px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:#bfbcb5}
+  li > span {font:670 14px/1.2 var(--font-mono);color:#8af0c8;white-space:nowrap}
+  li > button {display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:#c9c6bf;touch-action:manipulation}
+  li > button:hover {color:#fff;background:#34373e}
+  .uc-plan-more {display:flex;gap:6px}
+  .uc-plan-more button {
+    min-height:44px;padding:4px 14px;border-radius:12px;color:#e6e3dc;background:#22252b;box-shadow:inset 0 0 0 1px #d3d0c826;
+    font:600 13px/1.2 var(--font-sans);touch-action:manipulation;
+  }
+  .uc-plan-more button:hover {color:#fff;background:#34373e}
+  li[data-late] small {color:#ffc08a}
+  li[data-late] > span {color:#b9b6af}
+}
+/* Pip's own plan, in one press. */
+.uc-plan-fill {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;min-height:58px;padding:7px 16px 7px 10px;border-radius:16px;
+  text-align:left;color:var(--go-ink);background:var(--go);box-shadow:inset 0 1px #fff6;touch-action:manipulation;
+  span {display:grid;gap:1px;min-width:0}
+}
+.uc-plan-fill:hover {background:var(--go-lit)}
+.uc-local .uc-plan-fill :is(b,strong,small) {color:var(--go-ink)}
+.uc-local .uc-plan-fill b {font-size:16px}
+.uc-local .uc-plan-fill small {font:560 12.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;opacity:.86}
+.uc-local .uc-plan-fill strong {font:720 17px/1.2 var(--font-mono);white-space:nowrap}
+/* With Pip's plan on offer the keys of the single runs step back. */
+.uc-local:has(.uc-plan-fill) .uc-local-run button:enabled {color:#f2f0ea;background:#2d3038;box-shadow:inset 0 0 0 1px #b9bdc44d}
+.uc-local:has(.uc-plan-fill) .uc-local-run button:enabled:hover {background:#3a3e47}
+.uc-local .uc-local-group {
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 2px -2px;font:650 15px/1.25 var(--font-sans);letter-spacing:0;text-transform:none;color:#f4f2ec;
+  small {font:550 12px/1.2 var(--font-sans);letter-spacing:0;text-transform:none;color:#b9b6af}
+}
+.uc-local-load em {margin-left:auto;padding:4px 8px;border-radius:8px;background:#2f3239;color:#e8e5de;font:620 11.5px/1.2 var(--font-sans);white-space:nowrap}
+.uc-local .uc-local-why {
+  font:510 12.5px/1.4 var(--font-sans);color:#c6c3bc;
+  b {display:inline-block;margin-right:7px;padding:2px 7px;border-radius:7px;color:#ffd99a;background:#43361f;font:640 11.5px/1.35 var(--font-sans)}
+}
+.uc-local .uc-local-when[data-late] {color:#ffc08a}
+.uc-local-run header img[data-kind=station] {object-position:center;background:#101216}
+/* On the course sheet: what the shuttles earn round this crossing. */
+.uc-course-runs {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;
+  button {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;min-height:48px;padding:6px 8px 6px 10px;border-radius:13px;
+    text-align:left;color:#f5f3ed;background:#24272d;box-shadow:inset 0 0 0 1px #d3d0c830;touch-action:manipulation;
+  }
+  button:hover {background:#32353d}
+  button > svg {color:#d6d3cb}
+  span {display:grid;gap:1px;min-width:0}
+  small {display:block;font:560 11.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#bdbab3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  b {font:640 13.5px/1.25 var(--font-sans);letter-spacing:-.01em}
+}
+/* On a phone the burns stand under these two. A bill needs the room of Junia's line. */
+@media (max-width:700px),(max-height:600px) {
+  .uc-course:has(.uc-course-caution):has(.uc-course-runs) .uc-first-course {display:none}
+}
+/* The desktop port lays a card out in two columns. The reason has a row to itself there. */
+.uc-town[data-panel] .uc-local .uc-local-run .uc-local-why {grid-column:1/-1;grid-row:5}
+@container (min-width:560px) {
+  .uc-local .uc-local-run:only-child .uc-local-why {grid-column:1/-1;grid-row:5}
+}
+/* A phone on its side: the plan on the left, what is booked and Pip's key beside it. The postings take the whole width. */
+@media (max-height:600px) and (orientation:landscape) {
+  .uc-income .uc-local {
+    grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;
+    > :is(.uc-local-list,.uc-local-group,.uc-local-empty,.uc-plan-sides,.uc-local-margin,p) {grid-column:1/-1}
+  }
+}
+@container (max-width:410px) {
+  .uc-local .uc-plan-head {padding:11px 12px}
+  .uc-local .uc-plan-booked li {grid-template-columns:22px minmax(0,1fr) auto 40px;gap:7px;padding-left:9px}
+}
+}

@@ -184,17 +184,29 @@ There is no separate status page. What belongs to the ship is at the desks on th
 
 Pip gives the next step, from your berth, jobs and supplies, with the key that takes you there. It is the same step he gives ashore. Once the story’s orders are done he looks at these in turn: freight to hand over, a load still on the dock, dues the purse cannot settle, a hull under 60%, stores for the job aboard and its course, the best posting, docking fees and wages, and food for less than a week. With none of these left he offers a local run, or the next port. Pip also narrates each chapter. Open **Story** (**M**) in the crew quarters to reread the current chapter and check its orders. **News** beside it has what you heard on the way and the ship’s log.
 
-At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the captain, load, route, pay after fuel and trust earned on return. Choose a shuttle and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
+At the **Job board**, open **Local** for passenger and freight runs in the current orbit. Each card shows the client, load, route, pay after fuel and trust earned on return. Choose a shuttle and pilot if you have several free. Check the return time against convoy muster, then tap **Send**. With every shuttle out the key reads **Book**, and the run leaves with the first one back. The shuttle uses its own seats and pods. **In hand** still lists your ship’s contracts.
 
 Watch the flight from **Local** or use **Skip ahead** to reach the next event. The board keeps the day’s receipts. **Local** and **Shuttles** share the same daily work.
 
 While ashore, tap **Shuttles** beside the ship’s supplies on the street, on a station deck or at any counter. On desktop, the shuttle desk opens on the left above Pip. Close it to return to the same counter. Open **Dispatch** to choose a free shuttle and pilot. The craft that suits the run and the fastest available pilot are selected first. Change the pilot to see the new round-trip time. You can also send shuttles from **Ops → Shuttles** aboard your own ship or **Shuttle runs** on a local captain’s bridge.
 
+The list has two parts. **From the port** holds the daily runs between the port and its fleet. **Other ships and stations** holds work for those who have people or pods to move and no boat for it: a ship in the same orbit, a captain at one of the berths, or a station. The card says what they lack, such as “No clamps” or “Ferry full”, and why. These runs go from ship to ship, from station to station, or between the two. A port posts four to six of them, more where more ships call, and posts afresh every three days. A load too big for one shuttle is flown in parts: the card says “Flight 1 of 2”, each flight pays, and the trust comes with the last. A station’s thanks go to whoever owns it. Their round trips take a little longer than the port’s own, and pay for it.
+
+### Planning shuttle runs
+
+The same list plans ahead. Booked runs leave by themselves, one after another, each with the boat and pilot who have it home first. A bar for each boat shows what is flying and what follows. Up to 12 runs can be booked. Tap **×** to give one back, or **Give all back**. Nothing is paid or lost until a run leaves. An offer that ends before its turn goes back by itself. Pip’s key books the best set he can find, by what each pays for the hour.
+
+- **Before you leave.** With a course laid, the course sheet says how long it is to the burn and how many runs fit before it. Tap it to send or book them. The clock waits while the course is on the table, and **Back to the course** returns to it. A shuttle has to be home a quarter of an hour before the burn. **Execute** works with shuttles out as long as they all make that. Work goes on while she waits at the berth, and a run that no longer fits is given back when she leaves.
+- **Before you arrive.** The second key of the course sheet names the next port, or the ship you are flying to, and opens its list. Under way it is in **Ops → Shuttles**. Book there, and the shuttles leave as soon as she is in. With both places in reach, the keys at the top switch between here and there.
+- **Skip ahead** runs on to the last of the booked flights, and stops at the burn if that comes first.
+
+### Shuttles and pilots
+
 Each of the nine ports shares a daily passenger run and a freight run across its fleet. You start with two shuttles. The Wren is for cargo: two pods, or up to four people in a cabin module. The Lark is for people: four seats in a cabin of her own, and a round trip a fifth quicker. She takes no pods and no drill pack. Clients provide the load. A freight run reserves those pods against the captain’s current stock or order, so check the remaining quantity before buying goods to sell there.
 
 The ship’s watch can fly one shuttle. Each hired shuttle pilot can fly another. Look for Pavo Lindahl at Shackleton Port or Ezekiel Moto at Occator Exchange, and both your shuttles can be out at once. Both cradles are full from the start, so a third craft needs a **Cradles** upgrade first, or the sale of one you have. With both pilots and three shuttles, the port offers a third run taking passengers out to a ship. A pilot and craft on a mining trip stay busy until you recall them.
 
-Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named captain. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
+Compare the captains’ offers. **Send Wren** or **Send Lark** shows your pay after fuel. Each completed run earns **+1 trust** with the named client. When other shuttles are out for that captain, **after all** shows the total trust you’ll have once those runs and the new one return.
 
 You can start with an empty purse. The station supplies 60 kg of shuttle fuel at its local rate and deducts the charge on return. A round trip takes one hour, or 48 minutes for passengers in the Lark, and less with a shuttle pilot. The clock still counts wages and deadlines. **Purse** shows the shuttle payment and the fuel charge separately. New runs appear at the start of the next game day.
 
@@ -204,9 +216,9 @@ Sending a shuttle from aboard follows it in the flight view. Choose **+ Run** to
 
 All the shuttles use the same voyage clock. **Pause all** holds it while you watch. **Finish** advances to the selected shuttle’s return, paying any earlier arrivals too. Leave the flight view and the runs keep going. Reopen a flight from **Ops → Shuttles** or the captain’s shuttle desk.
 
-At a berth, **Go ashore** takes the port launch while your shuttles are out. If you send a shuttle from shore, the port launch takes you back aboard, even if you own just one. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a shuttle, then **Ashore** to return to the same room. The ship can cast off once the last one is home.
+At a berth, **Go ashore** takes the port launch while your shuttles are out. If you send a shuttle from shore, the port launch takes you back aboard, even if you own just one. Visit the exchange or take work while the crews earn their fares. The bar at the top shows the next return. Choose **Watch** to follow a shuttle, then **Ashore** to return to the same room. The ship can cast off once the last one is home, or with a burn far enough ahead for all of them to be back.
 
-**Shuttles** is among the pages of **Ops** while there is work to find: in port, beside another ship or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
+**Shuttles** is among the pages of **Ops** while there is work to find: in port, beside another ship, on the way to either or with a shuttle out. For a longer voyage, it shows a job that fits your available space and estimates what remains after fuel, wages and provisions. Tap it to open the job board with that posting first. **Exchange** shows what your own cargo can fetch or compares a local price with a captain’s bid.
 
 ## Visiting another ship
 
@@ -274,7 +286,7 @@ For a short trade, buy food from Verdancy and sell it to Riveter while the tug�
 
 The deck says the first of these that holds, with the number:
 
-- A shuttle is out on a paid run. **Skip ahead** in Pip’s bubble or on the course sheet runs to its return.
+- A shuttle is out on a paid run and is not home a quarter of an hour before the burn. **Skip ahead** in Pip’s bubble or on the course sheet runs to its return.
 - A raider is astern, or at your claim, and has not been answered.
 - Work is in hand: loading, a yard job, an assay, or mending what broke on the way.
 - Docking fees are unpaid.

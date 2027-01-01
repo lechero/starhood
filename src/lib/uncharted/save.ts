@@ -5,6 +5,7 @@ import { newGame } from './game';
 import { ownerIds } from './owners';
 import { tradeCap } from './reputation';
 import { craftKinds, isShuttle } from './ship';
+import { MAX_PLAN } from './shuttle-roster';
 import { retold } from './story';
 import { visitorBerths } from './visitors';
 import { equipmentIds, fareIds, goodsIds, hailKinds, ledgerKinds, lineIds, errands, outpostWorks, placeIds, roomIds, stations, berths, townIds, type Game } from './types';
@@ -48,16 +49,25 @@ const offer = {
     partners: v.pipe(v.array(v.object({ id, name: id, ship: id, pods: count, guns: count, share: count })), v.minLength(1), v.maxLength(visitorBerths.length)),
   })),
 };
+const flights = v.pipe(count, v.integer(), v.minValue(1), v.maxValue(9));
+const manifest = v.object({
+  captain: id, inbound: v.boolean(),
+  heads: v.pipe(count, v.integer(), v.maxValue(4)),
+  pods: v.pipe(count, v.integer(), v.maxValue(2)),
+  from: v.optional(id), to: v.optional(id), part: v.optional(flights), parts: v.optional(flights),
+});
 const shuttleTrip = v.object({
   pilot: v.optional(id),
   cradle: v.pipe(count, v.integer(), v.maxValue(3)), since: count, until: count, kind: v.picklist(['Fare', 'Freight']),
   route: id, load: id, gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
-  manifest: v.optional(v.object({
-    captain: id, inbound: v.boolean(),
-    heads: v.pipe(count, v.integer(), v.maxValue(4)),
-    pods: v.pipe(count, v.integer(), v.maxValue(2)),
-  })),
+  manifest: v.optional(manifest),
 });
+/** A run that is booked and has not left yet. */
+const plannedRun = v.pipe(v.object({
+  slot: id, posted: v.pipe(count, v.integer()), town, kind: v.picklist(['Fare', 'Freight']), route: id, load: id,
+  gross: v.pipe(count, v.integer(), v.maxValue(500)), fuel: v.pipe(count, v.integer(), v.maxValue(50)),
+  hours: v.pipe(count, v.minValue(0.5), v.maxValue(12)), manifest, order: v.optional(id), by: count,
+}), v.check((run) => run.gross > run.fuel));
 
 const charges = v.pipe(count, v.integer(), v.maxValue(2));
 const percent = v.pipe(count, v.maxValue(100));
@@ -126,6 +136,9 @@ export const gameSchema = v.object({
     active: v.optional(shuttleTrip),
     receipt: v.optional(text),
   })),
+  plan: v.optional(v.pipe(v.array(plannedRun), v.maxLength(MAX_PLAN))),
+  lifts: v.optional(v.pipe(v.array(id), v.maxLength(200))),
+  leaves: v.optional(count),
   convoy: v.optional(v.object({ from: town, to: town, depart: count, arrival: v.optional(count) })),
   call: v.optional(v.object({ town, since: n, berthPaid: v.boolean(), rounds: count, portLaunch: v.optional(v.boolean()) })),
   busy: v.optional(v.object({ until: n, what: text })),

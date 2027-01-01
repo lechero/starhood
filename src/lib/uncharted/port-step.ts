@@ -3,7 +3,7 @@ import { crossingSupplies, daysAboard, portDues } from './harbour';
 import type { ShoreAdvice } from './highport';
 import { forHere, inShort, loadHours, settlement, suggestedJob, together } from './jobs';
 import { debtAdvice, stockUp } from './shakedown';
-import { shuttleHold, shuttleOffers } from './shuttle';
+import { shuttleHold, localRuns } from './shuttle';
 import { towns } from './towns';
 import { sheet } from './upgrades';
 import { repairQuote } from './yard';
@@ -70,6 +70,6 @@ export function portStep(game: Game, place: PlaceId | undefined, fuelKg: number,
   const food = Math.floor(daysAboard(game));
   if (food < LOW_STORES && game.purse > 0) return at('harbour', 'Restock the lockers', 'We have ' + daysOf(food) + ' of food left. Let’s restock before the next crossing.',
     'We have ' + daysOf(food) + ' of food left. Fill up before the next crossing.', 'stores');
-  if (!shuttleHold(game) && shuttleOffers(game).length) return local('Fly a local run', 'No freight pays its way from here today. A local shuttle run does.');
+  if (!shuttleHold(game) && localRuns(game).length) return local('Fly a local run', 'No freight pays its way from here today. A local shuttle run does.');
   return { title: 'Choose where to go', text: 'We’re done here, Captain. Pick the next port and I’ll check the tanks.', door: 'aboard', board: 'navigation' };
 }

@@ -22,7 +22,11 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
     return run && shuttleFlight(run, now());
   });
   const [focus, setFocus] = createSignal(true);
-  const paused = () => props.ui.shuttlePaused();
+  /** With a course on the table the clock waits: the burn it was reckoned for must not slip away under it. */
+  const charting = () => props.ui.charting() || (props.deck.status().planning && (props.deck.sheet() === 'course' || props.deck.picking()));
+  const paused = () => props.ui.shuttlePaused() || charting();
+  /** With nothing in the air the wait for a burn is over in seconds. It holds for a captain at the shuttle desk. */
+  const choosing = () => game().leaves !== undefined && props.ui.board() === 'earn' && !props.deck.preview();
   const close = () => props.ui.watch(undefined);
   const select = (i: number) => {
     props.ui.watch(i);
@@ -47,9 +51,9 @@ export function ShuttleWatch(props: { deck: DeckFrame; ui: Ui; ashore: () => voi
       const first = runs()[0];
       const watching = props.ui.watching();
       const jump = skip();
-      if (!jump && !first) return;
+      if (!jump && !first && !choosing()) return;
       return {
-        until: jump?.until ?? first.until, speed: jump?.speed ?? (paused() ? 0 : rate), watching,
+        until: jump?.until ?? first?.until ?? game().leaves!, speed: jump?.speed ?? (paused() || !first ? 0 : rate), watching,
         finishSkip: jump ? finishSkip : undefined, filmed: !!jump?.scene,
         focus: watching && focus() ? trip()?.cradle : undefined,
       };
