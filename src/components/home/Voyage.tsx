@@ -4,7 +4,7 @@ import { Glyph } from '~/components/ui/icons';
 import { magpie } from '~/lib/uncharted/ship';
 import { paths } from '~/router';
 import type { Arrival } from './arrival';
-import { chapters, labels } from './film/chapters';
+import { chapters, finds, labels, stops } from './film/chapters';
 import { mayFilm } from './film/motion';
 import { wind } from './film/winder';
 import { Star } from './Masthead';
@@ -19,6 +19,24 @@ function Words(props: { of: string }) {
         </>
       )}
     </For>
+  );
+}
+
+/** Every label of the film, in the order the winder has them: those on the ship, and those on what she finds. */
+const all = [...labels, ...finds];
+const tagged = (id: string) => all.filter((label) => ('chapter' in label ? label.chapter : 'earth') === id);
+
+/** A few rocks, where the other stops have a globe. */
+function Rocks() {
+  return (
+    <svg viewBox="0 0 34 34" width="100%" height="100%">
+      <path d="M0 0h34v34H0z" fill="#0b1626" />
+      <path d="M7 15l5-6 8-1 6 5 1 7-5 6-9 1-5-5Z" fill="#8f9196" />
+      <path d="M12 9l8-1 2 6-7 4-5-3Z" fill="#c9cacd" />
+      <path d="M15 18l7-4 5 6-5 6-5-1Z" fill="#6b6e75" />
+      <path d="M25 5l4 1 1 3-3 2-3-2Z" fill="#a7a9ae" />
+      <path d="M5 25l3-1 2 3-2 2-3-1Z" fill="#a7a9ae" />
+    </svg>
   );
 }
 
@@ -90,7 +108,7 @@ export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) 
           {(chapter, i) => (
             <section
               ref={(element: HTMLElement) => (sections[i()] = element)}
-              class="vm-chapter"
+              class={['vm-chapter', { 'vm-right': chapter.side === 'right' }]}
               id={chapter.id}
               aria-labelledby={`${chapter.id}-title`}
             >
@@ -112,11 +130,17 @@ export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) 
                   <p class="vm-tale">{chapter.story}</p>
                 </div>
               </div>
-              {chapter.id === 'earth' && (
-                <ul class="vm-labels" aria-label={`${magpie.name} at a glance`}>
-                  <For each={labels}>
-                    {(label, k) => (
-                      <li ref={(element: HTMLElement) => (tags[k()] = element)} class={`vm-label vm-at-${label.at}`}>
+              {tagged(chapter.id).length > 0 && (
+                <ul
+                  class="vm-labels"
+                  aria-label={chapter.id === 'earth' ? `${magpie.name} at a glance` : 'What she found'}
+                >
+                  <For each={tagged(chapter.id)}>
+                    {(label) => (
+                      <li
+                        ref={(element: HTMLElement) => (tags[all.indexOf(label)] = element)}
+                        class={`vm-label vm-at-${label.at}`}
+                      >
                         <span>
                           <b>{label.head}</b> {label.text}
                         </span>
@@ -161,13 +185,17 @@ export function Voyage(props: { curtain: () => HTMLElement; arrival: Arrival }) 
 
       <nav ref={bar} class="vm-bar" aria-label="The first voyage">
         <div class="vm-route">
-          <For each={chapters}>
-            {(chapter) => (
-              <a href={`#${chapter.id}`}>
+          <For each={stops}>
+            {(stop) => (
+              <a href={`#${stop.id}`}>
                 <span class="vm-globe" aria-hidden="true">
-                  <i style={{ 'background-image': `url(/worlds/${chapter.id}-small.webp)` }} />
+                  {stop.id === 'belt' ? (
+                    <Rocks />
+                  ) : (
+                    <i style={{ 'background-image': `url(/worlds/${stop.id}-small.webp)` }} />
+                  )}
                 </span>
-                {chapter.world}
+                {stop.world}
               </a>
             )}
           </For>

@@ -4,7 +4,7 @@ import { parked, placeArmPart, type ArmPart } from '~/engine/classes/magpie-arm'
 import { podMiddle } from '~/engine/classes/magpie-cargo';
 import { shapeOf } from '../plain-shape';
 import type { ShipParts } from './build';
-import { SCALE, SEATS, type SeatName } from './points';
+import { SCALE, SEATS, type Boat, type SeatName } from './points';
 
 // Windfall put together from the parts of the yard, as she flies in the film.
 
@@ -39,10 +39,20 @@ export function assemble(parts: ShipParts, material: Material) {
     turned([at.x, at.y, at.z], mesh.position);
     mesh.quaternion.set(-turn.y, turn.z, -turn.x, turn.w);
   }
+  // In her cradles. They can leave them, and the Wren comes back from Ceres with a drill.
+  const boat = (name: Boat) => {
+    const mesh = piece(made(parts.boats[name]));
+    mesh.position.set(...parts.cradles[name === 'lark' ? 1 : 0]);
+    return mesh;
+  };
+  const boats = { wren: boat('wren'), drill: boat('drill'), lark: boat('lark') };
+  boats.drill.visible = false;
   const pod = made(parts.pod);
   for (const seat of Object.keys(SEATS) as SeatName[]) piece(pod).position.copy(seatAt(seat));
   return {
     root,
+    boats,
+    cradles: parts.cradles,
     lamps: parts.lamps,
     dispose() {
       for (const shape of shapes) shape.dispose();

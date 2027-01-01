@@ -47,6 +47,16 @@ function skin(roll: () => number) {
   };
 }
 
+/** The ground of one rock: the place on it that lies in some direction from its middle. */
+export function groundOf(seed: number, size: number) {
+  const out = skin(dice(seed));
+  return ([x, y, z]: V3): V3 => {
+    const l = Math.hypot(x, y, z),
+      r = (out([x / l, y / l, z / l]) * size) / l;
+    return [x * r, y * r, z * r];
+  };
+}
+
 /** One rock of radius 1 or so. `cut` saws it flat at that height, facing z. */
 export function rockShape(seed: number, fine: number, size = 1, cut = Infinity) {
   const roll = dice(seed),
@@ -118,14 +128,32 @@ export interface Rock {
   r: number;
 }
 
-/** Every rock she passes: thick round her way, but never on it, nor between the camera and the claim. */
-export function strewn(count: number): Rock[] {
+/** Every rock she passes: thick round her way, but never on it, nor between the camera and what it looks at. */
+export function strewn(count: number, known: readonly Rock[] = []): Rock[] {
   const roll = dice(41),
-    rocks: Rock[] = [];
-  const beats = Array.from({ length: 121 }, (_, i) => 7 + i / 80);
+    rocks: Rock[] = [...known];
+  const beats = Array.from({ length: 401 }, (_, i) => 9.2 + i / 80);
   const track = beats.map((beat) => filmAt(beat));
+  // While she listens, every rock that answers is in plain sight, and so is she.
+  const looks = track.flatMap(({ eye, ship }, i) => {
+    const listens = beats[i] > 10 && beats[i] < 11.1,
+      // And behind the glass there is nothing that could be taken for ore.
+      glass = beats[i] > 12.5 && beats[i] < 13.3;
+    if (i % 8 || !(listens || glass)) return [];
+    return (glass ? [CLAIM.at] : [ship, CLAIM.at, ...known.map((one) => one.at)]).map((to) => {
+      const way = to.map((v, k) => v - eye[k]);
+      return { eye, way, long: way.reduce((sum, v) => sum + v * v, 0) };
+    });
+  });
+  const hides = (at: V3, r: number) =>
+    looks.some(({ eye, way, long }) => {
+      const k = way.reduce((sum, v, j) => sum + v * (at[j] - eye[j]), 0) / long;
+      return (
+        k > 0 && k < 7 && Math.hypot(...way.map((v, j) => eye[j] + v * k - at[j])) < r * 1.5 + 9 * Math.min(k, 1.4) + 2
+      );
+    });
   while (rocks.length < count) {
-    const z = -4060 - roll() * 1900,
+    const z = CLAIM.at[2] + 1560 - roll() * 1900,
       r = 0.7 + roll() ** 3 * 13,
       a = roll() * Math.PI * 2,
       off = 7 + roll() ** 1.7 * 210;
@@ -140,7 +168,9 @@ export function strewn(count: number): Rock[] {
     // The claim has room round it, and nothing stands before its face.
     const [dx, dy, dz] = [at[0] - CLAIM.at[0], at[1] - CLAIM.at[1], at[2] - CLAIM.at[2]];
     const wall = Math.hypot(dx, dy) < 26 + r + Math.max(0, dz) * 0.5 && dz > -60 && dz < 90;
-    if (clear && !wall && Math.hypot(dx, dy, dz) > CLAIM.r + r * 1.5 + 8) rocks.push({ at, r });
+    const free = known.every((one) => Math.hypot(...at.map((v, k) => v - one.at[k])) > one.r * 1.4 + r * 1.5 + 6);
+    if (clear && free && !wall && !hides(at, r) && Math.hypot(dx, dy, dz) > CLAIM.r + r * 1.5 + 8)
+      rocks.push({ at, r });
   }
   return rocks;
 }

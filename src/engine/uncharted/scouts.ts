@@ -55,7 +55,7 @@ export function scoutRounds(form: Pick<RockForm, 'at'>) {
 }
 
 /** One of them: a white body with an eye in front, the scanner under it and a jet at the end of each arm. */
-function drone() {
+export function drone() {
   const p = new Parts();
   p.sphere(0, 0, 0, 1.05, 0.72, 0.5, 0xe6edf4);
   p.box(-0.1, 0, 0.42, 1.1, 0.62, 0.2, 0x219aa4);

@@ -30,7 +30,7 @@ export function groundUp(form: Pick<RockForm, 'at'>, way: V3, out = new Vector3(
 
 const pale = 0xe6edf4, slate = 0x33424f, steel = 0x94a9c2, amber = 0xffb347, orange = 0xe58a2c, ice = 0xbfeaff;
 /** One of them: a drum on three legs, a mast, an eye, and the hammer under it. Its feet are at zero. */
-function lander() {
+export function lander() {
   const p = new Parts();
   p.disc(0, 0, 1.28, 0.62, 0.5, pale);
   p.disc(0, 0, 1.3, 0.66, 0.16, orange);
@@ -53,7 +53,8 @@ function lander() {
   p.disc(0.2, -0.12, 1.96, 0.2, 0.05, steel);
   return p.build('Lander');
 }
-function hammer() {
+/** What it strikes the ground with. */
+export function hammer() {
   const p = new Parts();
   p.disc(0, 0, 0.62, 0.11, 0.9, steel);
   p.disc(0, 0, 0.16, 0.2, 0.18, orange);
