@@ -3949,13 +3949,13 @@ export function ShipDeck(props: {
     refresh();
   }
   // A pick in the list. The list stays up: the course is read and flown from its foot.
-  function chooseWorld(id: string) {
+  function chooseWorld(id: string, drive = s().drive) {
     setFocused(false);
     if (navigating()) {
       setRendezvous(true);
       if (!hasDock()) fitCourse();
     }
-    plan(id);
+    plan(id, drive);
     if (props.unified) return;
     setOpen(false);
     setDetailsOpen(false);
@@ -4816,7 +4816,9 @@ export function ShipDeck(props: {
         setFolded(false);
         setOpen(false);
       } else {
-        chooseWorld(to);
+        chooseWorld(to, drive);
+        // With its thrust settled there is nothing left to pick.
+        if (drive && hasDock()) return reviewCourse();
         navigation(true);
       }
     },

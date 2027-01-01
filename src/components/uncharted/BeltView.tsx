@@ -10,6 +10,7 @@ import { spotName, stopAt } from '~/lib/uncharted/anchorages';
 import { clusterMarks, isBeltPlace, reachSpan, seenKm, standAt, surveyed, type BeltLevel } from '~/lib/uncharted/belt-chart';
 import { beltPlan } from '~/lib/uncharted/belt-plan';
 import { clustersAt, covered, looking } from '~/lib/uncharted/belt-scout';
+import { hunted } from '~/lib/uncharted/hunt';
 import { placeAu } from '~/lib/uncharted/legs';
 import { dateOf, townOn, USUAL_JD } from '~/lib/uncharted/towns';
 import { BeltDial, beltRound } from './BeltDial';
@@ -28,7 +29,7 @@ const levels: { key: BeltLevel; name: RailStop['name']; title: string }[] = [
 /** The long belt in the main view: where the known stretches are, what was found, and where she can go and still get away. */
 export function BeltView(props: { deck: DeckFrame; ui: Ui }) {
   const { game } = usePlay(() => props.deck, () => props.ui);
-  const gone = () => !!props.ui.belt() && (props.ui.ashore() || props.ui.watching() || props.deck.preview() || !!props.ui.site() || !!game().meeting || !!props.deck.sheet() || props.deck.status().planning);
+  const gone = () => !!props.ui.belt() && (props.ui.ashore() || props.ui.watching() || props.deck.preview() || !!props.ui.site() || !!game().meeting || !!hunted(game()) || !!props.deck.sheet() || props.deck.status().planning);
   createEffect(() => gone(), (left) => { if (left) props.ui.showBelt(undefined); });
   return <Show when={!gone() && !!props.ui.belt()}><Stage deck={props.deck} ui={props.ui} /></Show>;
 }
@@ -261,7 +262,7 @@ function Stage(props: { deck: DeckFrame; ui: Ui }) {
               <TwoWays deck={props.deck} ui={props.ui} pick={(id) => { choose(id); show('arm'); }} />
               <p class="sc-where"><b>The belt is known for</b><Cover share={cover().reduce((a, b) => a + b, 0) / 12} /></p>
             </Show>
-            <Show when={plan()}>{(p) => <PlanCard plan={p()} onCourse={() => { const to = pick(); leave(); props.deck.course(townOn(to)?.world ?? to); }} />}</Show>
+            <Show when={plan()}>{(p) => <PlanCard plan={p()} onCourse={() => { const to = pick(), { drive } = p(); leave(); props.deck.course(townOn(to)?.world ?? to, undefined, drive); }} />}</Show>
           </>} keyed>{(at) => <ReachCard deck={props.deck} ui={props.ui} reach={at} />}</Show>
         </div>
       </section>

@@ -874,7 +874,7 @@ Most of what is out there is on no chart. Dark rock in the plane of the planets 
 | Radar sweep | 6 h | Metal shouts back. Quick, and everybody within a light minute knows we are here. |
 | Drones over the plane | 72 h | The drones climb out of the dust and look down on the belt. They see a little of everything, and into the next reach on both sides. |
 
-- **The way back.** Seven reaches have no fuel and no stores. The ship will not cast off for one of them unless she can go on from there to a place that has both, with four days left to look around. The card beside the view says how far that place is.
+- **The way back.** Seven reaches have no fuel and no stores. The ship will not cast off for one of them unless she can go on from there to a place that has both, with four days left to look around. The card beside the view says how far that place is, and what the trip burns at the thrust that saves the most. **Set course** opens the review at that thrust.
 - **The far side** is about 70 days from the nearest camp. It takes the larger stores, or a tender that waits for you there.
 - **If it goes wrong** and the tank cannot take you anywhere, call a **relief tender**. It needs twelve days and costs what is in the purse at most.
 - **Camps.** Larkspur Camp, Anchor Camp, Long Lamp and Last Kettle sell fuel and stores. Each buys the ore its owner wants, for about 60% of what Occator pays, and somebody there always saw something once. A round at the bar buys the bearing.
@@ -1063,7 +1063,7 @@ Everything is in `src/lib/uncharted`, one file a subject, with a test beside it.
 | Looking, contacts and the way back | `belt-scout.ts` for the rules, `belt-plan.ts` for the crossing on the card, `scout-advice.ts` for what Pip says |
 | Charts, companies, tips and the ore desk of a camp | `belt-trade.ts` |
 | Plants and the list of resources | `belt-works.ts`, and `Resources.tsx` shows them |
-| The Belt view | `belt-chart.ts` has the orbits, `src/engine/uncharted/belt-view.ts` draws them, `BeltView.tsx` and `Scouting.tsx` are the keys and cards |
+| The Belt view | `belt-chart.ts` has the orbits, `src/engine/uncharted/belt-view.ts` draws them, `BeltView.tsx`, `BeltDial.tsx` and `Scouting.tsx` are the keys and cards, and `ReachPods` in `StationPods.tsx` is the ring at the buoys |
 | The prospecting desk | `prospect-desk.ts` says what Pip and the keys do, `ProspectDesk.tsx` shows it, `src/engine/uncharted/prospect-view.ts` draws it with `vein-model.ts` and `landers.ts` |
 | Rigs, parts and the rooms of a base | `rooms.ts` for the lists, `bases.ts` for the rules |
 | A rock in the main view | `rock-site.ts` says what stands there, `rock-form.ts` gives it its shape, `src/engine/uncharted/rock-view.ts`, `rock-ground.ts` and `rock-works.ts` draw it |

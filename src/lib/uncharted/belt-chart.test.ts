@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reachIds } from '../flight/belt-reaches';
-import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, gapAt, gaps, isBeltPlace, surveyed, swarmAt } from './belt-chart';
+import { BELT_EPOCH, beltSwarm, clusterMarks, coverWord, gapAt, gaps, isBeltPlace, seenKm, standAt, standFor, surveyed, swarmAt } from './belt-chart';
 import { clustersAt } from './belt-scout';
 import { newGame } from './game';
 import { longitude, placeAu } from './legs';
@@ -75,4 +75,16 @@ describe('the chart over it', () => {
     expect(isBeltPlace('far-side')).toBe(true);
     expect(isBeltPlace('mars')).toBe(false);
   });
+});
+
+it('counts each step of the picture in kilometres, the way the zoom rail does', () => {
+  const game = newGame(7, USUAL_JD);
+  for (const reach of reachIds) {
+    const marks = clusterMarks(game, reach, USUAL_JD), [close, arm, belt] = (['reach', 'arm', 'belt'] as const).map((level) => standAt(level, marks));
+    expect(close, reach).toBeLessThan(arm / 1000);
+    expect(arm, reach).toBeLessThan(belt);
+    // Every cluster is inside the edge of the picture.
+    for (const c of marks) expect(Math.hypot(...c.off) * 149_597_870.7, c.id).toBeLessThan(seenKm(close));
+    for (const stand of [close, arm, belt]) expect(standFor(seenKm(stand)) / stand).toBeCloseTo(1, 9);
+  }
 });

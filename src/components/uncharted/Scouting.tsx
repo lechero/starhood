@@ -33,7 +33,7 @@ export function PlanCard(props: { plan: BeltPlan; onCourse: () => void; quiet?: 
     <section class="sc-plan" data-hold={!!props.plan.hold} aria-label={'The way to ' + props.plan.name}>
       <dl>
         <div><dt>There in</dt><dd>{Math.ceil(props.plan.days)} days</dd></div>
-        <div><dt>Fuel</dt><dd>{tons(props.plan.fuelKg)}</dd></div>
+        <div><dt>Fuel at {props.plan.drive} g</dt><dd>{tons(props.plan.fuelKg)}</dd></div>
         <div><dt>{props.plan.on ? 'Next fuel' : 'Fuel there'}</dt><dd>{props.plan.on ? props.plan.on.name + ', ' + Math.ceil(props.plan.on.days) + ' d' : 'Yes'}</dd></div>
       </dl>
       <Show when={props.plan.hold}><p class="sc-hold">{props.plan.hold}</p></Show>
@@ -81,7 +81,7 @@ export function ReachCard(props: ReachProps) {
         <p class="sc-dark"><Icon name="fuel" size={16} />{owner() ? 'No fuel yet. A tender of ' + owner()!.name + ' is here in ' + daysOf(owner()!.days) + '.' : 'Buoys only. No fuel, no stores, nobody to ask.'}</p>
       }>{(at) => <p class="sc-dark" data-lit><Icon name="fuel" size={16} />{at().role} · fuel {cr(at().fuelPerTonne)} a tonne</p>}</Show>
       <Show when={news()}><p class="uc-told" aria-live="polite">{news()}</p></Show>
-      <Show when={plan()}>{(p) => <PlanCard plan={p()} onCourse={() => { props.ui.setBoard(undefined); props.deck.course(props.reach.id); }} />}</Show>
+      <Show when={plan()}>{(p) => <PlanCard plan={p()} onCourse={() => { const { drive } = p(); props.ui.setBoard(undefined); props.deck.course(props.reach.id, undefined, drive); }} />}</Show>
 
       <Show when={stuck()}>{(short) =>
         <section class="sc-plan" data-hold>

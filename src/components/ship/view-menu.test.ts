@@ -1,7 +1,7 @@
 import { renderToString } from '@solidjs/web';
 import { createComponent } from 'solid-js';
 import { expect, it } from 'vitest';
-import { admiralZoom } from '~/engine/admiral-zoom';
+import { admiralZoom, scaleAt, type RailStop } from '~/engine/admiral-zoom';
 import { chartZoom } from '~/engine/ship-zoom';
 import { AU_KM } from '~/lib/astro/constants';
 import { AdmiralRuler } from './AdmiralRuler';
@@ -72,4 +72,19 @@ it('leaves the ruler of every other deck as it was', () => {
   const html = ruler();
   expect(html).toContain('Distance units');
   for (const mark of ['ad-tool', 'ad-camera', 'uc-ring', 'id="ad-presets"']) expect(html).not.toContain(mark);
+});
+
+it('carries the stops of a view that the frame draws itself, and lights the one it stands at', () => {
+  const stops: RailStop[] = [['Reach', 24_000], ['Arm', 1.69 * AU_KM], ['Belt', 3.6 * AU_KM]].map(([name, km]) => ({ name, km, title: 'To the ' + name, press: nothing }) as RailStop);
+  const html = renderToString(() => createComponent(AdmiralRuler, {
+    scale: scaleAt(at, 3.6 * AU_KM, stops, 'auto'), units: 'auto', changeUnits: nothing, vertical: true, canRoute: false, route: false,
+    frame: nothing, fit: nothing, seek: nothing, step: nothing, stops, visit: true,
+  }));
+  const keys = html.match(/<button[^>]*aria-label="Zoom to [^>]*>/g)!;
+  const names = keys.map((key) => key.match(/Zoom to (\w+)/)![1]);
+  expect(names.filter((name) => stops.some((stop) => stop.name === name))).toEqual(['Reach', 'Arm', 'Belt']);
+  expect(names).toContain('Ship');
+  expect(names).not.toContain('Leg');
+  expect(keys.filter((key) => key.includes('aria-pressed="true"')).map((key) => key.match(/Zoom to (\w+)/)![1])).toEqual(['Belt']);
+  expect(html).toContain('To the Arm · ');
 });

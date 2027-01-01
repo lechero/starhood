@@ -9,7 +9,7 @@ import { goodsNames } from '~/lib/uncharted/goods';
 import { bunker, collect, collectHold, collectPay, earnings, restTug, tugName, tugWeek, warnings, workHold, works } from '~/lib/uncharted/outposts';
 import { spotName } from '~/lib/uncharted/anchorages';
 import { isBeltPlace } from '~/lib/uncharted/belt-chart';
-import { looking, looks } from '~/lib/uncharted/belt-scout';
+import { looking, looks, reachHere } from '~/lib/uncharted/belt-scout';
 import { byRadio, errandName, file, fileFee, findsAt, findWord, regionsHere, seenWords, survey, surveyHold, surveyHours, unseen, type FindRow } from '~/lib/uncharted/prospecting';
 import { signs } from '~/lib/uncharted/rock-veins';
 import { dronesOut, groundMap, recallDrones } from '~/lib/uncharted/soundings';
@@ -23,6 +23,7 @@ import { towns, townOn } from '~/lib/uncharted/towns';
 import { cr, daysOf, type Deed, type Did, type Game, type PlaceId, type RoomId } from '~/lib/uncharted/types';
 import { Glyph } from '~/components/ui/icons';
 import { BeltDial, DialKey } from './BeltDial';
+import { BoardBlank } from './BoardHead';
 import { Icon } from './icons';
 import { Plants, Resources } from './Resources';
 import { ReachList } from './Scouting';
@@ -247,9 +248,14 @@ export function BeltBoard(props: { deck: DeckFrame; ui: Ui; step?: Step; ashore:
         </ul>
       </Show>
 
-      <Show when={fields().length} fallback={
-        <p class="uc-hint">Loose rock is surveyed from a berth in the belt, or from the buoys of a reach once a cluster is found there. The ports are {beltWorlds.map((id) => townOn(id)!.worldName).join(', ').replace(/, (\w+)$/, ' and $1')}. Three regions lie round Ceres.</p>
+      <Show when={fields().length} fallback={<Show when={!reachHere(game())} fallback={
+        <BoardBlank icon="radar" title="Nothing found here yet"
+          text="The rocks here are dark, and on nobody’s chart. Look from the buoys, and what you find is surveyed from here.">
+          <button class="uc-go" onClick={() => open(world()!)}>Look around</button>
+        </BoardBlank>
       }>
+        <p class="uc-hint">Loose rock is surveyed from a berth in the belt, or from the buoys of a reach once a cluster is found there. The ports are {beltWorlds.map((id) => townOn(id)!.worldName).join(', ').replace(/, (\w+)$/, ' and $1')}. Three regions lie round Ceres.</p>
+      </Show>}>
         <h3>{fields()[0].sign ? 'Clusters by ' + spotName(world()!) : 'Regions round ' + townOn(world()!)?.worldName}
           <button class="uc-on-chart" onClick={chart}>On the chart</button>
         </h3>

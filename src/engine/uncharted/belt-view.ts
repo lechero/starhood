@@ -628,13 +628,17 @@ export function beltView(el: HTMLElement, read: () => BeltPicture | undefined, m
   function place(rect: DOMRect, p: BeltPicture, close: number) {
     const taken: { x: number; y: number; w: number; h: number }[] = [];
     const near = new Map(p.clusters.map((c) => [c.id, c]));
+    // A name on the Sun would read as the Sun's own.
+    const sunAt = project(0, 0, 0, rect), eye = [camera.position.x + pivot.x, camera.position.y + pivot.y, camera.position.z + pivot.z], sunFar = Math.hypot(...eye);
+    const behindSun = (at: V3, x: number, y: number) =>
+      !!sunAt?.on && Math.hypot(x - sunAt.x, y - sunAt.y) < 26 && Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) > sunFar;
     const rank = (id: string) => (near.has(id) ? 0.5 : id.startsWith('ring') ? 0.7 : id === 'ship' ? 1 : id === p.pick ? 0 : id === 'ceres' ? 2 : id === 'far-side' ? 3 : Number(marks.get(id)?.dataset.rank ?? 5));
     for (const id of [...marks.keys()].sort((a, b) => rank(a) - rank(b))) {
       const mark = marks.get(id)!, cluster = near.get(id);
       const ring = id.startsWith('ring') && beltReaches.some((r) => r.id === p.pick) ? Number(id.slice(5)) : 0;
       const at: V3 | undefined = ring ? onScale(sites.get(p.pick)!, ring) : id === 'ship' ? p.ship : cluster ? sites.get(p.pick) && add(sites.get(p.pick)!, cluster.off) : sites.get(id);
       const spot = at && project(...at, rect);
-      const seen = !!spot?.on && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
+      const seen = !!spot?.on && (id === p.pick || !behindSun(at!, spot.x, spot.y)) && (!(cluster || ring) || close > 0.35) && spot.y > p.clear.top - 8 && spot.x > p.clear.left - 20 && spot.x < rect.width - p.clear.right + 20 && spot.y < rect.height - p.clear.bottom + 10;
       mark.style.visibility = seen ? 'visible' : 'hidden';
       if (!seen || mark.dataset.off === 'true' || mark.dataset.off === '') {
         if (seen) mark.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
