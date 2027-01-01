@@ -288,7 +288,7 @@ export function pipStop(game: Game): PortStop | undefined {
   const past = game.busy?.until;
   if (!past || stop?.until !== past) return stop;
   const then = portStop(game, past);
-  const next = then && ceresStep(freed(game));
+  const next = then && !then.soft ? ceresStep(freed(game)) : undefined;
   return next?.at === 'aboard' && !next.move ? { ...then!, past } : stop;
 }
 /** While all hands are on one thing nothing else can start, and the Belt board says for how long. */

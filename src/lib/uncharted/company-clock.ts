@@ -4,7 +4,7 @@ import { HULL_WORTH, OWN_HULL, payIn } from './company';
 import { enter, tell } from './company-books';
 import type { Line } from './company-types';
 import { siteOf } from './claims';
-import { arrive } from './lines';
+import { arrive, placeName, shipOf } from './lines';
 import type { OldShip } from './old-hulls';
 import { DAY, type Game } from './types';
 
@@ -14,6 +14,22 @@ import { DAY, type Game } from './types';
 
 /** When the next ship comes in. */
 const nextIn = (game: Game) => game.company!.lines.reduce<Line | undefined>((a, l) => (!l.laid && (!a || l.due < a.due) ? l : a), undefined);
+/** What the company has to show next, for a captain with nothing else to wait for: a ship on her first loop that calls somewhere,
+ * a bay or a hull that is done, and otherwise the books of the week. Once her ships know their way nobody waits for each of them. */
+export function companyStop(game: Game): { until: number; label: string } | undefined {
+  const c = game.company;
+  if (!c || !(c.lines.some((l) => !l.laid) || game.deeds.some((d) => d.gallery?.bays.length))) return;
+  const stops = [{ until: (Math.floor(c.day / 7) + 1) * 7 * DAY, label: 'The week’s books' }];
+  const first = nextIn({ ...game, company: { ...c, lines: c.lines.filter((l) => !l.loops) } });
+  if (first) stops.push({ until: first.due, label: shipOf(game, first.ship)?.name + ' calls at ' + placeName(game, first.to) });
+  for (const deed of game.deeds) {
+    const { bays: cut = [], hull } = deed.gallery ?? {};
+    // A base is reckoned by whole days: what is done in the course of one is there at its end.
+    for (const bay of cut) if (bay.ready !== undefined && bay.ready > c.day * DAY) stops.push({ until: Math.ceil(bay.ready / DAY) * DAY, label: bays[bay.id].name + ' at ' + baseName(deed) + ' opens' });
+    if (hull) stops.push({ until: Math.ceil(hull.ready / DAY) * DAY, label: hull.name + ' leaves the slip' });
+  }
+  return stops.filter((s) => s.until > game.at).sort((a, b) => a.until - b.until)[0];
+}
 /** Whether anything of the company happens between the game's last look and a moment. */
 export const companyDue = (game: Game, t: number) => !!game.company && ((nextIn(game)?.due ?? Infinity) <= t || (game.company.day + 1) * DAY <= t);
 
