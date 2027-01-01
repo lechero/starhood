@@ -2,6 +2,7 @@ import { Group, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } 
 import type { Vec3 } from '../../lib/astro/kepler';
 import { lifts, restow, stowage, type Load, type Move, type PodSize, type Stowed } from '../../lib/uncharted/pods';
 import type { GoodsId } from '../../lib/uncharted/types';
+import type { ArmOrders } from './windfall-look';
 import { HullBuilder } from '../aurora/mesh';
 import { amber, green, lamp, pit, quality, sides, slab, slate, steel, tube, white, type Ctx } from '../classes/kit';
 import {
@@ -189,6 +190,8 @@ export function cargoDeck(material: Material) {
     tier = 0,
     clock = 0,
     pace = 1,
+    // The orders the pace was set by.
+    told: ArmOrders | undefined,
     // Every pod where it stands once all the work on the clock is done, and the ones nobody is moving now.
     stowed: Stowed[] = [],
     racked: Stowed[] = [],
@@ -264,6 +267,7 @@ export function cargoDeck(material: Material) {
       end = last ? last.legs.at(-1)!.to : pose;
     home = { from: end, legs: homeward(end), start: last ? last.drop : clock };
     pace = Math.min(2.6, Math.max(1, (home.start - clock) / 16));
+    told = undefined;
     rest();
     draw();
   }
@@ -310,12 +314,18 @@ export function cargoDeck(material: Material) {
       stowed = stowage(load, tier).flat();
       finish();
     },
-    /** True while the arm or a tug is at work. `hurry`: nobody can watch, so it is done at once. */
-    tick(dt: number, hurry: boolean) {
+    /** True while the arm or a tug is at work. `hurry`: there is no watching it, so it is done at once. */
+    tick(dt: number, hurry: boolean, orders: ArmOrders = {}) {
       if (!running.length && !home) return false;
       if (hurry) {
         finish();
         return false;
+      }
+      if (orders.waits) return false;
+      if (orders.within && orders !== told) {
+        // From here to the last pod in the time there is. It never dawdles for it.
+        if (home) pace = Math.min(4, Math.max(1, (home.start - clock) / orders.within));
+        told = orders;
       }
       clock += dt * pace;
       const done = home ? home.start + seconds(home.legs) : 0;

@@ -8,6 +8,8 @@ import { unixMsFromJd } from '~/lib/astro/time';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { hoursLeft } from '~/lib/uncharted/game';
 import { forHere, freeCabins } from '~/lib/uncharted/jobs';
+import { loadingLine } from '~/lib/uncharted/moments';
+import { pipPortrait } from '~/lib/uncharted/faces';
 import { portStop, portTime, remaining, skipSeconds } from '~/lib/uncharted/port-clock';
 import { runsOf } from '~/lib/uncharted/shuttle-roster';
 import { accepting, convoyReminder } from '~/lib/uncharted/convoys';
@@ -106,6 +108,11 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
     else if (shuttle()) props.ui.pauseShuttle(!props.ui.shuttlePaused());
     else props.deck.toggleOrbit();
   };
+  /** Enough seen: the same hours go by in a blink. */
+  const hasten = () => {
+    const jump = skip();
+    if (jump) props.ui.setSkip({ ...jump, speed: Math.max(jump.speed, (jump.until - now()) / 0.3) });
+  };
   function chooseDuration() {
     if (skip()) {
       props.ui.setSkip(undefined);
@@ -161,10 +168,22 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
         <Show when={stop()}><b>{left()}</b></Show>
       </button>
       {dial()}
-      <dialog class="uc-skip-view" ref={orbit} aria-label="Skipping ahead"
-        onCancel={() => props.ui.setSkip(undefined)} onKeyDown={e => e.stopPropagation()}>
+      <dialog class={skip()?.scene ? 'uc-filmed' : 'uc-skip-view'} ref={orbit} aria-label="Skipping ahead"
+        onCancel={event => {
+          if (!skip()?.scene) return props.ui.setSkip(undefined);
+          event.preventDefault();
+          hasten();
+        }} onKeyDown={e => e.stopPropagation()}>
         <Show when={skip()}>{jump => (
-          <>
+          <Show when={!jump().scene} fallback={
+            <section class="uc-loading">
+              <img src={pipPortrait} alt="" width="58" height="58" />
+              <small>{game().busy?.what ?? 'All aboard'}<b>{left()}</b></small>
+              <p>{loadingLine(game())}</p>
+              <button autofocus onClick={hasten}>Skip<Glyph name="faster" size={15} /></button>
+              <progress aria-label="Loading" max={jump().until - jump().from} value={now() - jump().from} />
+            </section>
+          }>
             <header data-orbit-control>
               <small><Glyph name="orbit" size={18} />{body().name} orbit</small>
               <strong>{stop()?.until === jump().until ? stop()?.label : 'Skipping ahead'}</strong>
@@ -185,7 +204,7 @@ export function PortClock(props: { deck: DeckFrame; ui: Ui; room: string }) {
             <button class="uc-restore" data-orbit-control aria-label={'Restore ' + props.room + ' and pause skip'} onClick={toggle}>
               <span><Glyph name="expand" size={16} />{props.room}</span>
             </button>
-          </>
+          </Show>
         )}</Show>
       </dialog>
       <dialog class="uc-skip-menu" ref={menu} aria-label="Skip ahead">

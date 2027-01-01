@@ -38,6 +38,7 @@ import { drawOperations, operationBounds } from './operations-chart';
 import type { OperationsLayer } from './space-operations';
 import { drawSolar, solarFrame, solarPlace, solarRadius, type ShipCamera } from './ship-solar';
 import { EyeSwing, clearOf, globeEye, nightEye, voyageWorld, type Eye } from './voyage-eye';
+import { ShotPlayer, acrossHer, type Shot } from './ship-shot';
 import { OWN_SHIP, SUN, SUN_RADIUS_KM, lookBearing, lookHost, lookPlace, lookRange, lookSpan, type Look } from './chart-look';
 import {
   ZoomGesture,
@@ -143,7 +144,7 @@ import { chartFlight, chartRuler, lensRange, lensAt, morphCharts, morphCourse, n
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
 import { chartHull } from './chart-viewport';
-import { OrbitInput } from './camera';
+import { OrbitInput, modelNear } from './camera';
 import { shipFreeView } from './ship-free-view';
 import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
@@ -909,9 +910,11 @@ export function shipView(
   const phone = handheld();
   const fleet = capitalMarkers(dot, DETAIL_BUDGET[phone ? 'coarse' : 'fine']);
   let hullsTurn = false;
-  // From 1, close by the ship, to 0, where the camera belongs.
-  let closeness = 0,
-    drawingBack = false;
+  const shots = new ShotPlayer();
+  const shotEye = new Quaternion(),
+    shotAt = new Vector3();
+  // What the captain's hands had done to the view when the shot began.
+  let shotHands = 0;
   // The stylesheet fades the chart's edges under the instrument bands. Names
   // and hulls keep to the part it leaves clear.
   function scopeFade() {
@@ -1488,10 +1491,10 @@ export function shipView(
         yield;
       }
     },
-    /** Stands close by her, and goes from there to where the captain left the camera. */
-    drawBack(go: boolean) {
-      closeness = 1;
-      drawingBack = go;
+    /** Films her for a while, from the camera the captain left and back to it. With nothing, the shot that plays lets go. */
+    film(shot?: Shot) {
+      shots.play(shot);
+      shotHands = input.zoomGeneration + input.rotationGeneration;
       wake();
     },
     zoomStop(index: number, fine = !Number.isInteger(index)) {
@@ -2179,11 +2182,6 @@ export function shipView(
       }
       const moving = input.update(reduced.matches ? 10 : dt);
       let displayed = zoomControl.display(input.distance, dt, reduced.matches);
-      if (closeness) {
-        // A finger on the view wants it now.
-        if (drawingBack) closeness = reduced.matches ? 0 : toward(closeness, 0, dt / (input.pressed ? 0.3 : 3));
-        displayed *= 1 - 0.42 * smooth(closeness);
-      }
       // A manual tilt or a scale change owns the camera until Recenter.
       if (next === 'ship' && autoFrame) {
         if (Math.abs(input.azimuth - lastAzimuth) > 1e-5 || Math.abs(input.polar - lastPolar) > 1e-5) autoFrame = false;
@@ -2221,6 +2219,8 @@ export function shipView(
         borrowed || reduced.matches || (admiral && routePhase === 1),
         admiral && !gliding && !battle,
       );
+      const hands = input.zoomGeneration + input.rotationGeneration;
+      const shot = shots.step(dt, reduced.matches, hands !== shotHands || input.pressed, next !== 'ship');
       const route = routeBlend(routePhase, !!onCourse, motion.navigation === 1 ? dt : 0, !!action || !glide || reduced.matches);
       routePhase = route.phase;
       const { chartInk, courseInk, models: inFlight } = route;
@@ -2291,8 +2291,7 @@ export function shipView(
       const chartEye = action ? { azimuth: 0, polar: 0.32 } : berthOrbit
         ? { azimuth: 0, polar: w < h ? 0.16 : 0.52 }
         : onCourse && routeEye && inFlight < 1 ? routeEye : input;
-      const { azimuth: bearing, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
-      const azimuth = next === 'ship' ? bearing - 0.55 * smooth(closeness) : bearing;
+      const { azimuth, polar } = next === 'cinematic' ? close : surfaceId ? chartPose : chartEye;
       const rig = next === 'cinematic' ? input : cinema;
       const filmDistance = next === 'cinematic' ? displayed : cinema.distance;
       const dial = tacticalProjection(
@@ -2567,10 +2566,11 @@ export function shipView(
       // oblique view. Keep the same hull scale when clear of the berth.
       // A small ship has neighbours on both sides. Leave room for them at
       // the normal zoom stop, while keeping close-ups centred on her keel.
-      const yardMargin = other?.pier ? 1.46 + 0.46 * portrait : admiral ? 1.08 - 0.18 * portrait : 1.08 + 0.6 * portrait;
+      // A phone has the length for the pier one way or the other, so there it is she who fills the view.
+      const yardMargin = other?.pier ? 1.46 + (layers.voyage ? -0.96 * Math.max(portrait, landscape) : 0.46 * portrait) : admiral ? 1.08 - 0.18 * portrait : 1.08 + 0.6 * portrait;
       const stationFit = (frame: number) =>
         fit *
-        (1 + (0.14 + 0.13 * portrait) * approach + frame * (yardMargin + overheadMargin + 1.35 * landscape));
+        (1 + (0.14 + 0.13 * portrait) * approach + frame * (yardMargin + overheadMargin + (layers.voyage ? 0.1 : 1.35) * landscape));
       const zoom = berthZoom(distance, berthFrame) * (1 - film) + filmDistance * film;
       // Keep the docked pair in frame. Admiral stays over the selected
       // keel while the other decks can shift towards the docking arm.
@@ -2588,8 +2588,9 @@ export function shipView(
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.far = sightFar;
       if (layers.voyage || moved.x || moved.y) {
-        // At a berth the pier has a frame of its own.
-        const card = next === 'ship' && dockFit < 0.5 && layers.voyage?.card ? document.querySelector(layers.voyage.card) : undefined;
+        // At a berth the pier has a frame of its own, but for the screen of a phone: a card takes half the picture there.
+        const over = next !== 'ship' ? undefined : shot ? shots.clear : dockFit < 0.5 || portrait > 0.5 || landscape > 0.5 ? layers.voyage?.card : undefined;
+        const card = over ? document.querySelector(over) : undefined;
         const goal = clearOf(card?.getBoundingClientRect(), (locked ? scope : frame).getBoundingClientRect());
         const ease = first || reduced.matches ? 1 : 1 - Math.exp(-4 * dt);
         moved.moving = Math.abs(goal.x - moved.x) + Math.abs(goal.y - moved.y) > 0.5;
@@ -2748,6 +2749,20 @@ export function shipView(
             trueScale: admiral && !observer && !escort,
           })
         : undefined;
+      // A shot has the eye for a while. All that was worked out above goes on, so it comes back to where it would have been.
+      if (shot && framing && !engagement) {
+        const share = shots.weight * (1 - smooth(Math.min(1, 2 * blend)));
+        const perMetre = sceneUnitsPerMetre * framing.scale;
+        const span = fw < fh ? Math.max(shot.span, acrossHer(shot.round, shots.whole)) : shot.span;
+        shipOrbit((shot.round * Math.PI) / 180 + Math.PI / 2, Math.PI / 2 - (shot.rise * Math.PI) / 180, shotEye).premultiply(ship.quaternion);
+        shotAt.fromArray(shot.at).applyQuaternion(ship.quaternion).multiplyScalar(perMetre);
+        camera.position.addScaledVector(from.set(0, 0, framing.depth).applyQuaternion(camera.quaternion), -1).lerp(shotAt, share);
+        camera.quaternion.slerp(shotEye, share);
+        framing.depth = mixScale(framing.depth, (span * perMetre * focal) / Math.min(fw, fh), share);
+        camera.position.add(from.set(0, 0, framing.depth).applyQuaternion(camera.quaternion));
+        camera.near = Math.min(camera.near, Math.max(0.00002, modelNear(framing.depth)));
+        camera.updateProjectionMatrix();
+      }
       if (map && (map.ready || orders?.enabled) && engagement && framing) {
         const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
         map.update(
@@ -3740,7 +3755,7 @@ export function shipView(
         fleet.waiting ||
         // The compass is worked out in full once the finger is up.
         (input.pressed && compassStrength > 0) ||
-        (!!closeness && drawingBack) ||
+        shots.moving ||
         linearMix !== scaleGoal;
       // Work about the pier and the glow of her radiators. Nothing the captain does waits for them.
       return busy || ((traffic || burning) && 'ambient');

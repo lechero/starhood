@@ -1,7 +1,9 @@
 import { Show, createEffect, createSignal } from 'solid-js';
+import type { Shot } from '~/engine/ship-shot';
 import { meetCaptain, NEW, UNCHARTED_KEY } from '~/lib/uncharted/captain';
 import { newGame } from '~/lib/uncharted/game';
 import { unread } from '~/lib/uncharted/story';
+import { shots } from '~/lib/uncharted/shots';
 import { HEARD, press } from './first-tap';
 import { Greeting } from './Greeting';
 import { StoryPage } from './Pip';
@@ -30,8 +32,8 @@ export function Boarding(props: {
   ready: boolean;
   /** Her ship is on the screen. */
   seen: boolean;
-  /** Has the camera stand beside her, or go from there to its own place. */
-  drawBack: (go: boolean) => void;
+  /** Films her, and lets go of her again. */
+  film: (shot?: Shot) => void;
 }) {
   const [gone, setGone] = createSignal(false);
   const opening = newGame(1);
@@ -42,8 +44,8 @@ export function Boarding(props: {
       if (!seen) return;
       // A new captain sees her ship once she has taken command.
       const reading = document.querySelector('dialog.uc-veil[open] .uc-go');
-      props.drawBack(!reading);
-      reading?.addEventListener('click', () => props.drawBack(true), { once: true });
+      props.film(reading ? shots.welcome : shots.back);
+      reading?.addEventListener('click', () => props.film(), { once: true });
       // As long as it takes to fade, and a little.
       const done = setTimeout(() => {
         setGone(true);

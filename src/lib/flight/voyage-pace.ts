@@ -8,9 +8,9 @@ import { terminalTime } from './terminal';
 // moments, so the world behind her shrinks and the one ahead grows evenly.
 
 /** Seconds of watching for each part of a flight, at the least. */
-export const voyageSeconds = { wait: 1.5, port: 2.4, burn: 3.6, correction: 2, turn: 4.4, brake: 4, berth: 3.4 };
+export const voyageSeconds = { wait: 1.5, port: 5, burn: 4, correction: 2, turn: 4.4, brake: 4, berth: 5.5 };
 /** What a flight takes to watch, unless it is too short to fill that. */
-export const VOYAGE_SECONDS = 30;
+export const VOYAGE_SECONDS = 34;
 /** Nothing grows faster than this on the screen, in e-foldings a second. */
 const FASTEST = 3;
 /** Seconds in which the clock takes up a new pace. */

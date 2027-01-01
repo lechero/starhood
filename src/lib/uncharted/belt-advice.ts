@@ -511,5 +511,8 @@ export function longLeg(game: Game, phase: Phase, target: string, left: number):
     return past + (game.quiet || game.raids.met < 0 ? 'If anyone lights a drive behind us, I’ll say so.' : 'Out here they hunt by heat. We can run quiet, if the stores allow it.');
   }
   if (phase === 'braking') return 'Engines first, all the way down to ' + port.worldName + '. ' + days + ' to go.';
-  if (phase === 'accelerating' || phase === 'coasting') return port.worldName + ' in ' + days + '. Fuel and stores both cover it. I checked again while you were asleep.';
+  if (phase === 'accelerating') return target === 'mars'
+    ? 'Next stop Mars, Captain, in ' + days + '. This is the loud part. After that it’s cards.'
+    : 'Next stop ' + port.worldName + ', in ' + days + '. Nobody on this ship has ever been further out. Not even me.';
+  if (phase === 'coasting') return port.worldName + ' in ' + days + '. Fuel and stores both cover it. I checked again while you were asleep.';
 }

@@ -189,7 +189,9 @@ describe('Pip with a base to look after', () => {
 describe('Pip on the long legs', () => {
   const under = (chapter: number, au?: number): Game => ({ ...at(chapter, 'phobos-yard'), inPort: false, call: undefined, raids: { day: 3, met: 0, ...(au ? { au } : {}) } });
   it('counts the days and says where the patrols stop', () => {
-    expect(longLeg(under(3), 'accelerating', 'mars', 20 * DAY)).toMatch(/^Mars in 20 days/);
+    expect(longLeg(under(3), 'accelerating', 'mars', 20 * DAY)).toMatch(/^Next stop Mars, Captain, in 20 days/);
+    expect(longLeg(under(4), 'accelerating', 'ceres', 60 * DAY)).toMatch(/^Next stop Ceres/);
+    expect(longLeg(under(3), 'coasting', 'mars', 20 * DAY)).toMatch(/^Mars in 20 days/);
     expect(longLeg(under(3), 'braking', 'mars', 8 * DAY)).toMatch(/Engines first/);
     expect(longLeg(under(3), 'braking', 'mars', 8 * HOUR)).toMatch(/Braking for Phobos Yard/);
     expect(longLeg(under(4, 2.1), 'coasting', 'ceres', 9 * DAY)).toMatch(/1\.9 AU/);

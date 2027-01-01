@@ -84,8 +84,8 @@ export interface DeckFrame {
   toggleOrbit: () => void;
   /** Let this many seconds go by at once. Only while she lies at a berth. */
   wait: (seconds: number) => void;
-  /** Bounded time at a berth, shared by local work, shuttles and the ship. */
-  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; finishSkip?: () => void }) => void;
+  /** Bounded time at a berth, shared by local work, shuttles and the ship. `filmed`: the view stays on her, and not on the orbit. */
+  watchBerth: (view?: { until: number; speed: number; watching: boolean; focus?: number; finishSkip?: () => void; filmed?: boolean }) => void;
   /** Local flights use the same holds and drive as a chart order. */
   flyTo(to: string): string | undefined;
   inspectShip(ship: Capital): void;
@@ -122,6 +122,8 @@ export interface DeckFrame {
   redraw(): void;
   /** Come in close on her own hull, from any chart. */
   watchShip(): void;
+  /** Films her for a few seconds from a place on her own hull. With nothing, the shot that plays lets go. */
+  film(shot?: import('~/engine/ship-shot').Shot): void;
   onRoute: () => boolean;
   /** Our own ship fills the view. */
   onShip: () => boolean;

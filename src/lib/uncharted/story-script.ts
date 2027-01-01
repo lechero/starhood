@@ -155,7 +155,7 @@ export const chapters: Chapter[] = [
     title: 'Your own account',
     where: 'Anywhere',
     card:
-      `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has found you one of your own.\n\nA mine should earn while its owner is elsewhere, so put a tug on the ore run first. After that: fill every room your rock will hold, own three claims, fit a faster drive and call at Rheasilvia Works on Vesta. Where to, Captain?`,
+      `I’ve kept the receipt for ${magpie.name}. You bought a ship with the proceeds of a mine, and now the ship has found you one of your own.\n\nA mine should earn while its owner is elsewhere, so put a tug on the ore run first. After that: fill every room your rock will hold, have three rocks at work, fit a faster drive and call at Rheasilvia Works on Vesta. Where to, Captain?`,
     orders: [
       { id: 'tug', text: 'Put a tug on the ore run', hint: 'The claims office at Occator Exchange sends one. She sells our ore every week, and we are paid at the next berth.', go: 'claims', at: 'occator', met: (g) => g.deeds.some((d) => d.outpost?.tug) },
       { id: 'full', text: 'Open every room a rock will hold', hint: 'The bigger the rock, the more rooms it takes. One is cut at a time, and the drill goes on while we fly.', go: 'belt', at: 'occator', met: (g) => rocks(g).some((d) => (d.base?.cut ?? 0) > roomFor(rockOf(d.site)?.metres ?? Infinity)) },

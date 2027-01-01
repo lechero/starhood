@@ -51,7 +51,7 @@ import './port-panel.css';
 // things to do. Every command shows its price before it is pressed.
 
 export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: StationScene }) {
-  const { game, act, change, now, fuel, plot, passTime } = usePlay(() => props.deck, () => props.ui);
+  const { game, act, change, now, fuel, plot, passTime, watchLoad } = usePlay(() => props.deck, () => props.ui);
   const town = (): TownData => towns[props.town];
   const place = () => {
     const door = props.ui.place();
@@ -99,7 +99,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     }
     const scope = landing ? '#uc-keepers' : decks ? '.uc-tier:not([hidden])' : '.uc-port-panel';
     const buttons = landing ? '#uc-keepers button' : decks ? '.uc-tier:not([hidden]) .uc-module' : '.uc-post, .uc-door';
-    const target = inside ? '.uc-back' : scope + ' [data-' + (decks ? 'room' : 'place') + '="' + lastDoor + '"]';
+    // In a room Pip's key comes first, where he has one and it is on the screen: on a phone his advice is words alone. Escape is the way back.
+    const target = inside ? (dialog.querySelector('.uc-pip-action')?.checkVisibility() ? '.uc-pip-action' : '.uc-back') : scope + ' [data-' + (decks ? 'room' : 'place') + '="' + lastDoor + '"]';
     (dialog.querySelector<HTMLElement>(target) ?? dialog.querySelector<HTMLElement>(buttons))?.focus({ preventScroll: true });
     dialog.scrollTo(0, 0);
     dialog.querySelector('.uc-town-head')?.scrollTo(0, 0);
@@ -202,6 +203,21 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     const last = receipt();
     setReceipt({ jobs: (last?.jobs ?? 0) + paid.jobs, total: (last?.total ?? 0) + paid.total });
   }
+  /** The key Pip put the keyboard on. */
+  let onKey: Element | null = null;
+  const hand = (key?: HTMLElement | null) => {
+    key?.focus({ preventScroll: true });
+    onKey = document.activeElement;
+  };
+  // Once it is pressed it may offer something else, at another price. The keyboard is back with Pip before that.
+  createEffect(
+    () => advice()?.text,
+    () => {
+      if (onKey && (document.activeElement === onKey || document.activeElement === document.body))
+        dialog.querySelector<HTMLElement>('.uc-pip-action')?.focus({ preventScroll: true });
+      onKey = null;
+    },
+  );
   /** The thing Pip means at this counter, once its tab is open, and the key that does it. */
   function reveal(focus: boolean, still = false) {
     requestAnimationFrame(() => {
@@ -209,7 +225,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       if (!still) row?.scrollIntoView({ block: 'center' });
       // On a low screen a card is taller than the counter.
       row?.querySelector('.uc-job-do,.uc-counter-action,.uc-order')?.scrollIntoView({ block: 'nearest' });
-      if (focus) (row?.matches('button') ? row : row?.querySelector<HTMLElement>('button:enabled'))?.focus({ preventScroll: true });
+      if (focus) hand(row?.matches('button') ? row : row?.querySelector<HTMLElement>('button:enabled'));
     });
   }
   /** Bring what Pip means into view at this counter: its tab, then the thing itself. */
@@ -234,7 +250,8 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
       if (now.pick && now.here === 'jobs') {
         if (now.pick !== meant && now.view) showJobs();
         meant = now.pick;
-        return reveal(false, true);
+        // The key that was pressed may now be another job's. Who plays from the keyboard goes along to the next.
+        return reveal(!!document.activeElement?.closest('.uc-town-body'), true);
       }
       if (!now.pick || now.here === before?.here) return;
       props.ui.setAim(now.pick);
@@ -276,7 +293,7 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
     const ready = dialog.querySelector<HTMLButtonElement>('.uc-load-all, .uc-contract[data-pick] .uc-job-do');
     if (ready) {
       ready.scrollIntoView({ block: 'center' });
-      return ready.focus({ preventScroll: true });
+      return hand(ready);
     }
     const details = dialog.querySelector<HTMLButtonElement>('.uc-contract[data-pick] button[aria-haspopup="dialog"]');
     details?.focus({ preventScroll: true });
@@ -284,7 +301,9 @@ export function Town(props: { deck: DeckFrame; ui: Ui; town: TownId; station?: S
   }
   function jobAction(move: Parameters<typeof act>[0], view?: JobTab) {
     setReceipt(undefined);
-    if (act(move)) showJobs(view);
+    if (!act(move)) return;
+    showJobs(view);
+    if (view === 'hand') watchLoad();
   }
   /** One live detail per counter when the captain zooms in on a deck. */
   const notice = (p: Door) => {

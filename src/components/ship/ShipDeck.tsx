@@ -390,7 +390,7 @@ export function ShipDeck(props: {
   hull?: () => Promise<PlayerHullSpec>;
   // What stands on the screen until the deck does, and until her ship is drawn.
   // It says when the camera may leave her side.
-  opening?: (props: { ready: boolean; seen: boolean; drawBack: (go: boolean) => void }) => JSX.Element;
+  opening?: (props: { ready: boolean; seen: boolean; film: DeckFrame['film'] }) => JSX.Element;
 }) {
   const desks = useContext(FleetDesks);
   const profile = () => props.profile ?? profileFor(props.unified, props.admiral);
@@ -3780,7 +3780,7 @@ export function ShipDeck(props: {
       !battleMap() &&
       view?.render(scene, facility() && interiorFrame ? frameSeconds : dt, active === 'course' || active === 'speed' ? 'ship' : active, {
         action,
-        berthOrbit: !!shuttleView?.finishSkip && !preview(),
+        berthOrbit: !!shuttleView?.finishSkip && !shuttleView.filmed && !preview(),
         tender: props.hull && !preview() ? {
           game: session.extra, focus: shuttleView?.focus !== undefined, cradle: shuttleView?.focus,
         } : undefined,
@@ -4729,6 +4729,7 @@ export function ShipDeck(props: {
     watchArrival: () => { if (canFrameRoute() && !planning() && !preview()) framePhase('Arrival'); },
     redraw: () => wake(),
     watchShip: () => { if (!planning() && !preview()) framePhase('Ship'); },
+    film: (shot) => view?.film(shot),
     onRoute: routeLens,
     onShip: () => mode() === 'ship' && !routeLens(),
     preview,
@@ -6704,7 +6705,7 @@ export function ShipDeck(props: {
     >
       <Show when={props.opening}>
         {(opening) => (
-          <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} drawBack={(go) => view?.drawBack(go)} />
+          <Dynamic component={opening()} ready={!!snapshot()} seen={seen()} film={(shot) => view?.film(shot)} />
         )}
       </Show>
       <Show

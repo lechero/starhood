@@ -57,6 +57,9 @@ describe('the voyage eye', () => {
     expect(clearOf(box(8, 380, 260, 420), tall)).toEqual({ x: 0, y: 0 });
     expect(clearOf(box(54, 98, 344, 245), wide)).toMatchObject({ y: 0 });
     expect(clearOf(box(54, 98, 344, 245), wide).x).toBeGreaterThan(100);
+    // A card on the other side sends her the other way.
+    expect(clearOf(box(468, 98, 758, 245), wide).x).toBeLessThan(-100);
+    expect(clearOf(box(740, 98, 800, 245), wide)).toEqual({ x: 0, y: 0 });
     // A desk has room for both.
     expect(clearOf(box(27, 455, 347, 625), box(0, 0, 1280, 800))).toEqual({ x: 0, y: 0 });
   });

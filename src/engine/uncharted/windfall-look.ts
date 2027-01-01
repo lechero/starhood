@@ -102,6 +102,19 @@ export function showPier(next?: PierLook) {
   pier = next;
 }
 
+/** How the cargo arm goes about its work. Read each frame, so it stays out of the look. */
+export interface ArmOrders {
+  /** Nobody can see her: the work keeps until somebody can. */
+  waits?: boolean;
+  /** Seconds in which the last pod has to be in its place. Left out: its own pace. */
+  within?: number;
+}
+let armOrders: ArmOrders = {};
+export const windfallArm = () => armOrders;
+export function orderArm(next: ArmOrders) {
+  armOrders = next;
+}
+
 /** What her radiators are doing. Read each frame and eased there, so it stays out of the look: heat never rebuilds her hull. */
 export interface WindfallHeat {
   /** 0 cold and dark, 1 as hot as they ever run. */

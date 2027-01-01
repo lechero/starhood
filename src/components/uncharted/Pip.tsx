@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Repeat, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import type { DeckFrame } from '~/components/ship/deck-frame';
 import { DeckIcon } from '~/components/ship/deck-icons';
 import { BrandLockup } from '~/components/ui/brand';
@@ -6,6 +6,7 @@ import { Glyph } from '~/components/ui/icons';
 import { pipPortrait } from '~/lib/uncharted/faces';
 import type { ShoreAdvice } from '~/lib/uncharted/highport';
 import { gist } from '~/lib/uncharted/gist';
+import type { progress } from '~/lib/uncharted/moments';
 import { phobosFreight } from '~/lib/uncharted/shakedown';
 import { Icon } from './icons';
 import { StepKey } from './StepKey';
@@ -80,7 +81,7 @@ export function ShorePip(props: { advice?: ShoreAdvice; fallback: string; town?:
         <div class="uc-bubble uc-shore-tip">
           <Words text={props.advice?.text ?? props.fallback} />
           <Show when={leads() || props.advice?.pick ? props.advice : undefined}>{(tip) =>
-            <StepKey label={tipWord(tip(), props.town)} town={props.town} here={!leads()} skip={tip().skip} onClick={() => props.onGuide?.()} />
+            <StepKey label={tipWord(tip(), props.town)} town={props.town} here={!leads()} enter skip={tip().skip} onClick={() => props.onGuide?.()} />
           }</Show>
         </div>
       </Show>
@@ -153,7 +154,13 @@ export function StoryCard(props: { game: Game; card: NonNullable<ReturnType<type
     return holdDialog(dialog);
   });
   return (
-    <dialog ref={dialog} class="uc-veil" aria-label="Story" onCancel={(event) => event.preventDefault()}>
+    <dialog ref={dialog} class="uc-veil" aria-label="Story" onCancel={(event) => event.preventDefault()}
+      onKeyDown={(event) => {
+        // The page has the focus, to be read from its top. Enter turns it all the same.
+        if (event.key !== 'Enter' || event.repeat || (event.target as Element).closest('button')) return;
+        event.preventDefault();
+        props.onContinue();
+      }}>
       <StoryPage game={props.game} card={props.card} onContinue={() => props.onContinue()} />
     </dialog>
   );
@@ -174,6 +181,9 @@ interface AdvisorProps {
   ashore: () => void;
   purse: string;
   ledger: () => void;
+  /** How far the chapter is, while Pip leads. */
+  chapter: ReturnType<typeof progress>;
+  story: () => void;
   /** `idle` is a look at something, `skip` lets time go by. Anything else is the next thing to do, and lit. */
   step: { title: string; label: string; hint?: string; idle?: boolean; skip?: boolean; run: () => void };
 }
@@ -187,12 +197,21 @@ export function Advisor(props: AdvisorProps) {
       <PipFace open={props.open} toggle={() => props.toggle()} />
       <Show when={props.open}>
         <div class="uc-bubble uc-ai-brief" data-over-chart>
+          <Show when={props.chapter}>
+            {(chapter) => (
+              <button class="uc-pip-chapter" title="The story so far"
+                aria-label={`Chapter ${chapter().n}, ${chapter().title}: ${chapter().done} of ${chapter().of} done`} onClick={() => props.story()}>
+                <small>{chapter().title}</small>
+                <span><Repeat count={chapter().of}>{(i) => <i data-done={i < chapter().done} />}</Repeat></span>
+              </button>
+            )}
+          </Show>
           <Words text={props.step.hint || props.step.title} whole={props.whole} />
           <button class="uc-pip-hide" data-quiet aria-label="Stay aboard" title="Stay aboard · Minimise Pip" onClick={() => props.toggle()}>
             <Glyph name="down" size={18} />
           </button>
           <div class="uc-brief-keys">
-            <StepKey label={props.step.label} town={props.town} title={props.step.title} idle={props.step.idle} skip={props.step.skip} onClick={() => props.step.run()} />
+            <StepKey label={props.step.label} town={props.town} title={props.step.title} idle={props.step.idle} skip={props.step.skip} enter={!props.step.idle} onClick={() => props.step.run()} />
             <button class="uc-pip-purse" aria-label={'Purse ' + props.purse} title="Open ledger" onClick={() => props.ledger()}>
               <Icon name="purse" size={17} />{props.purse.replace(/ cr$/, '')}
             </button>
